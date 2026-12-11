@@ -5,11 +5,11 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-COMP-004 |
-> | Revision       | 1.3 |
+> | Revision       | 1.4 |
 > | Effective Date | 2026-09-23 |
 > | Status         | Planning — non-normative (component record) |
 > | Author         | Effect Lean Engineering |
-> | Change History | 1.3 (2026-10-04): the translator writes each module file and records every declaration's Lean line; `tsl-map/1` maps are built from the translator's per-declaration outcomes, not from the Lean text; a translator refusal row carries the outcome's code, detail and line (CCR-EL-194). 1.2 (2026-09-29): a translator refusal is a registered `TSL-E5NN` line in place of the declaration; refused functions are reported like refused constants (CCR-EL-159). 1.1 (2026-09-29): ts-lean section — `tsl-map/1` per-module Lean declaration to TS span maps (CCR-EL-143). 1.0 (2026-09-23): Initial record — el-map/0 side-tables + proofSpan in el-check/0 (CCR-EL-019). |
+> | Change History | 1.4 (2026-12-11): a type entry takes its span from its TSIR declaration (`tsir/0.10`, EL-COMP-005 §2): `spanSource` is `tsir` for every entry, a synthesized type (an inline object type, a literal union, a variant record, an instantiation) is spanned at the earliest site the front end synthesized it at, the manifest's `typeSpans` no longer reach the maps, the round trip exempts a synthesized type from the identifier check and requires every type entry to carry its TSIR span (CCR-EL-293, T-P0-27). 1.3 (2026-10-04): the translator writes each module file and records every declaration's Lean line; `tsl-map/1` maps are built from the translator's per-declaration outcomes, not from the Lean text; a translator refusal row carries the outcome's code, detail and line (CCR-EL-194). 1.2 (2026-09-29): a translator refusal is a registered `TSL-E5NN` line in place of the declaration; refused functions are reported like refused constants (CCR-EL-159). 1.1 (2026-09-29): ts-lean section — `tsl-map/1` per-module Lean declaration to TS span maps (CCR-EL-143). 1.0 (2026-09-23): Initial record — el-map/0 side-tables + proofSpan in el-check/0 (CCR-EL-019). |
 
 Two traceability artifacts, both gate-checked (DoD 14):
 
@@ -35,12 +35,12 @@ idea forward for the TSIR translator. The translator (`translate()`) writes
 each module's Lean file, `<Root>/<M>.lean` (the imports, `open TsLean`, then
 three namespace blocks: types, functions, extern comments), and records for
 every declaration of the module an outcome: emitted (its Lean name, its 1-based
-line in the file, its TSIR span) or refused (its `TSL-E5NN` code, the detail and
+line in the file, its TSIR span, a type's included) or refused (its `TSL-E5NN` code, the detail and
 the line of the refusal comment). `buildSourceMap(translation, module, front)`
 builds a module's map from those outcomes alone; it does not read the Lean text
 back, so a map cannot drift from the file it describes, and a TSIR declaration
 cannot be lost between the two. `front` supplies what only the front end
-knows: its refusals and the statement spans of the module's named types.
+knows: its refusals.
 `verifySourceMap` is the independent check of a built (or committed) map
 against the Lean text and the TS sources. The corpus generator
 (`scripts/gen-corpus-lean.mjs`) writes one map next to each generated module,
@@ -66,16 +66,17 @@ file).
   `constant` or `type`; `leanLine` is the 1-based line of the declaration in
   the module's Lean file. Spans are the front end's UTF-16 `SourceSpan`s and
   are never recomputed.
-- **Span provenance** (`spanSource`): `tsir` for functions and constants (the
-  TSIR node's own span; for a function bound as `const f = (..) => ..` that is
-  the arrow's span, the identifier precedes it on its first line);
-  `statement` for a named type (the span of the top-level `interface` / `type`
-  / `enum` statement, from the golden manifest's `typeSpans`); `null` with
-  `ts: null` for a type the type mapper synthesized (inline object types,
-  string-literal unions): TSIR type declarations carry no span and there is no
-  source statement, so the gap is recorded and counted (`summarize`), never
-  hidden. Giving TSIR type declarations a span is a TSIR contract change
-  (EL-COMP-005), out of scope for the map.
+- **Span provenance** (`spanSource`): `tsir` for every entry, the TSIR
+  declaration's own span (for a function bound as `const f = (..) => ..` that is
+  the arrow's span, the identifier precedes it on its first line). A type's span
+  is its TSIR `span` (`tsir/0.10`, EL-COMP-005 §2, CCR-EL-293): the top-level
+  `interface` / `type` / `enum` / `class` statement of a named type, and for a
+  type the type mapper synthesized (an inline object type, a string-literal
+  union, a variant record, a generic instantiation), which has no statement of
+  its own, the earliest site in source order the front end synthesized it at.
+  A type whose TSIR has no span (a document of an older spelling) has
+  `spanSource: null` and `ts: null`, counted by `summarize`, never hidden; the
+  corpus has none.
 - **Refused declarations are reported, never absent.** `refused` lists every
   declaration that did not reach Lean: `reporter: "front"` rows come from the
   front end's census outcomes (the golden manifest's `refused` rows, whose
@@ -95,8 +96,11 @@ file).
 - **Round trip** (`scripts/check-corpus-sourcemaps.mjs`, check-step 79):
   `verifySourceMap` proves each entry's Lean declaration sits at `leanLine`,
   each span lies inside its source file with line/column agreeing with the
-  UTF-16 offsets and names the declaration's identifier, and forward
+  UTF-16 offsets and names the declaration's identifier (a type the source does
+  not declare by its name is synthesized, and its site never spells that name:
+  it is exempt from this one check), and forward
   (`leanToTs`) and reverse (`tsToLean`, innermost span containing an offset)
   lookups agree; an oracle built from the TSIR goldens and the manifest proves
   every TSIR function, constant and type is an entry (or a reported refusal)
-  and every front-end refusal appears in `refused`.
+  carrying exactly its TSIR span (a type entry without one is a problem), and
+  every front-end refusal appears in `refused`.

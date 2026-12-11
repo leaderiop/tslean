@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.27 |
+> | Revision | 1.28 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.28 (2026-12-11): CCR-EL-293 — T-P0-27 gives every type declaration a source span and moves the spelling to `tsir/0.10` (§2, §3, §8.1, §8.2). TSIR type declarations carried none, so a Lean declaration made from a type the type mapper synthesizes (an inline object type, a string-literal union, a variant record, a generic instantiation: 86 of the corpus's 155 types) could not be traced to TypeScript (the EL-COMP-004 source maps reported them `ts: null`), and the named ones were located only through the golden manifest's statement spans. Each `TsirTypeDecl` kind gains an optional `span`: a named type's top-level statement (an interface, enum or class declaration, or the alias of a named union), and for a synthesized type the earliest site in source order at which the front end synthesized it (the smaller start, then the smaller end), so the order the mapper meets its sites in never decides it; its file is the declaring module's. Optional, not required, because a span is a location and never part of a declaration's meaning (two declarations that differ by their spans alone are one type), a `tsir/0.9` document has none, and hand-built declarations (translator, DRT and SMT tests) need none; the front end writes it on every declaration it emits, and the corpus source-map gate requires it on every type. A consumer of `tsir/0.9` refuses the key (strict decode); a `tsir/0.9` (or older) document reads losslessly, and the decoder refuses a span on a document that declares `tsir/0.9` or older, a span outside the declaring module's file and an empty one in every version. The goldens differ from their `tsir/0.9` form by the spans and the manifest's `schemaVersion`. |
 > | Change History | 1.27 (2026-12-11): CCR-EL-288 — T-P0-62 (TSL-C1) states in §6 how `a ** b` lowers: it has no numeric operation and is the `Math.pow` libCall (`model: lib:es/Math#pow`, `form: Math.pow`, no receiver, the operands as the two arguments), the very node `Math.pow(a, b)` lowers to, so both run `JsNum.pow` (EL-COMP-006 §3) and the SMT encoder reports both as an unsupported library call. Operands that are not both numbers (BigInt exponentiation) are refused `TSL-E212`. It lowered to `floorDiv` until T-P0-52 (`2 ** 3` was 0) and was refused `TSL-E214` since. No key, node or kind is added, so the spelling is unchanged (§8). |
 > | Change History | 1.26 (2026-12-03): CCR-EL-285 — T-P3-17 (spec EL-COMP-007 §9 R-External) adds the external contract and moves the spelling to `tsir/0.9` (§2, §8.1, §8.2). `TsirExternal` gains an optional `contract`: `modifies`, the argument places the external may write during the call, and `captures`, the places whose value it may retain beyond it; a place is `"receiver"` (the value a member call is called on) or the zero-based index of a positional argument (a rest list is one argument). Each list is in place order (`"receiver"` first, then ascending indices) without repeats, so a contract has one spelling; absent means uncontracted (every place may be written and retained). The front end copies it from the external's library registry entry (`LibraryModelEntry.contract`, an `opaque` entry that is no ES built-in), never from a declaration file (`readonly` is no contract, EL-COMP-007 §2). A consumer of `tsir/0.8` refuses the key (strict decode); a `tsir/0.8` (or older) document reads losslessly (no external in it carries one, and every external was judged uncontracted), and the decoder refuses a contract on a document that declares `tsir/0.8` or older and a contract out of its spelling in every version. The goldens differ from their `tsir/0.8` form only by the manifest's `schemaVersion` (no corpus external has a registry contract). |
 > | Change History | 1.25 (2026-12-02): CCR-EL-277 — T-P6-14 (P6 generality census gap #5, TSL-C3; ADR-EL-001) admits boolean variant tags and moves the spelling to `tsir/0.8` (§1, §3, §8.1, §8.2). The front end chose a union's discriminant among three fixed property names (`_tag`, `kind`, `type`) and string literals only, and refused every other union `TSL-E103` (33 generality census declarations: zod's `code`-, `status`- and `success`-discriminated unions, tempo's); it now chooses, as TypeScript's narrowing does, any property every member declares with a unit literal type (a string or a boolean literal), distinct per member (EL-COMP-018), so a union's `tagField` may be any property name and its variants' `tag` a string or, from `tsir/0.8`, a boolean (`success: true \| false`). In every version the tags of one union are pairwise distinct and all strings or all booleans (a document that breaks it is refused); a `tsir/0.7` (or older) document with a boolean tag is refused, and reads losslessly otherwise. A variant's name (`variantName`: the tag as a string, `"true"`) names its tsl-value/0 `{variant}` (EL-COMP-009) and its Lean constructor. Unions already discriminated by `_tag`, `kind` or `type` keep their form: the goldens differ from their `tsir/0.7` form only by the manifest's `schemaVersion`. |
@@ -90,6 +91,15 @@ no package version. <!-- k:local --> <!-- k:package --> <!-- k:lib -->
 A `SourceSpan` is `{ file, start, end, line, column }`. Offsets are UTF-16 code
 units; `start` and `end` are non-negative integers; line and column are
 one-based positive integers.
+
+From `tsir/0.10`, a type declaration (§3) may carry a `span` (T-P0-27): where it comes from in its module's source,
+in the declaring module's own file and never empty. A named type's span is its top-level statement (an interface,
+enum or class declaration, or the alias statement of a named union). A type the front end's type mapper synthesizes
+(an inline object type, a string-literal union, a variant record, a generic instantiation) has no statement of its
+own: its span is the earliest site in source order at which the mapper synthesized it (the smaller start, then the
+smaller end), the node it was mapping there, so the order the mapper meets the sites in never decides it. The key is
+optional (an older document, a hand-built declaration); the front end writes it on every declaration it emits. A
+span is a location: two declarations that differ by their spans alone are the same type.
 
 A module contains `path`, `types`, `functions`, `constants`, `externals`, and
 `assumptions`. A function contains an empty `typeParams` tuple in v0,
@@ -210,6 +220,8 @@ them all finds the same writers (a function nothing calls included).
 | `enum` | `id`, `name`, `members` | String-literal union. <!-- k:enum --> |
 | `alias` | `id`, `name`, `target` | Named alias after checker reduction and monomorphization. <!-- k:alias --> |
 | `typeofUnion` | `id`, `name`, `members` | From `tsir/0.7`: a union of members of distinct primitive kinds, discriminated by `typeof` at run time (`string \| number`). Each member is `str`, `num`, `bigint` or `bool`, a `lit` of one of them, or a `ref` to a string `enum` (kind `string`); there are at least two, their `typeof` tags (`string`, `number`, `bigint`, `boolean`) are pairwise distinct and the members are in that tag order. A value is a value of exactly one member, the one its `typeof` names. A union that also admits `null` or `undefined` is an `option` of it (one nil only, `TSL-E123`); a union of string literals alone is an `enum`. <!-- k:typeofUnion --> |
+
+Every kind may also carry `span` (from `tsir/0.10`, §2).
 
 Declarations may reference each other, cyclically. A record field, an array element,
 an option payload or a union variant may name a declaration that (transitively) names the
@@ -578,6 +590,7 @@ drifting fails the merge gate.
 | | The `spreadMerge` expression and its source list (`props`, `spread`, `when`), where the front-end used to refuse (`TSL-E214`). | CCR-EL-142 |
 | | `TsirFunction.ownership` filled (EL-COMP-007 §2) where it was always `null`, the five `realm` assumptions on every module, and `mutatesParams` narrowed to a write below the parameter. | CCR-EL-152 |
 | `tsir/0.2` | One `LocalId` per binding (§5.1): the first binding of a name in a declaration is `l:<name>`, a later one `l:<name>#<k>` (`k ≥ 2`); a declaration binds no id twice. No key, node or kind is new; the spelling of the ids of later bindings is, and a `tsir/0.1` consumer that parsed the text after the last `#` of an id would misread it, so the spelling changes. The ownership facts and `mutatesParams` of a function name bindings, so a parameter and a block-level binding of its name are no longer one entry. | CCR-EL-163 |
+| `tsir/0.10` | The type declaration span (§2, §3): an optional `span` on every `TsirTypeDecl` kind, the statement of a named type or the earliest site of a synthesized one, in the declaring module's file. Refused on a `tsir/0.9` (or older) document; a span outside its module's file, or empty, is refused in every version. The EL-COMP-004 source maps read it (`spanSource: "tsir"` for every entry). The goldens differ from their `tsir/0.9` form by the spans and the manifest's `schemaVersion`. | CCR-EL-293 |
 | `tsir/0.9` | The external contract (§2): an optional `contract: { modifies, captures }` on `TsirExternal`, each a list of argument places (`"receiver"` or an argument index) in place order without repeats; absent means uncontracted. Refused on a `tsir/0.8` (or older) document; a contract out of its spelling is refused in every version. R-External reads it (EL-COMP-007 §9). The goldens differ from their `tsir/0.8` form only by the manifest's `schemaVersion`. | CCR-EL-285 |
 | `tsir/0.8` | Boolean variant tags (§3): a `union` discriminated by a boolean literal property (`success: true \| false`) carries the booleans as its variants' `tag`. Refused on a `tsir/0.7` (or older) document; in every version a union's tags are pairwise distinct and all strings or all booleans. The goldens differ from their `tsir/0.7` form only by the manifest's `schemaVersion`. | CCR-EL-277 |
 | `tsir/0.7` | The declaration kind `typeofUnion` (§3): a union of members of distinct primitive kinds, discriminated by `typeof`. Refused on a `tsir/0.6` (or older) document; an ill-formed one (fewer than two members, a member with no `typeof` tag, tags repeated or out of order) is refused in every version. The goldens differ from their `tsir/0.6` form only by the manifest's `schemaVersion`. | CCR-EL-276 |
@@ -606,15 +619,15 @@ recorded it with the existing kind `cast`; CCR-EL-235 gives it the kind `exact`,
 
 ### 8.2 Accepted range
 
-Producers write `tsir/0.9`. Every decoder of `@ts-lean/tsir` (`decodeTsirProgram`,
+Producers write `tsir/0.10`. Every decoder of `@ts-lean/tsir` (`decodeTsirProgram`,
 `decodeTsirModule`), and through them the translator (its tests read the corpus goldens with `readTsirGoldens`), the corpus
 generator (which also writes the corpus source maps and DRT oracles) and the source-map
-gate, accepts exactly `tsir/0.9`, `tsir/0.8`, `tsir/0.7`, `tsir/0.6`, `tsir/0.5`, `tsir/0.4`, `tsir/0.3`, `tsir/0.2`, `tsir/0.1` and `tsir/0`. The versions are spelled in one place,
+gate, accepts exactly `tsir/0.10`, `tsir/0.9`, `tsir/0.8`, `tsir/0.7`, `tsir/0.6`, `tsir/0.5`, `tsir/0.4`, `tsir/0.3`, `tsir/0.2`, `tsir/0.1` and `tsir/0`. The versions are spelled in one place,
 `packages/tsir/src/version.ts` (`SCHEMA_VERSION`, `ACCEPTED_SCHEMA_VERSIONS`), and every
 other producer or consumer names them through it.
 
 - **Unknown versions are refused.** A document whose `schemaVersion` is outside the range
-  (including a later minor such as `tsir/0.10`, and a missing one) is refused before its
+  (including a later minor such as `tsir/0.11`, and a missing one) is refused before its
   shape is decoded, with a message naming the accepted range.
 - **Unknown keys are refused.** A key the schema does not declare, at any depth, is a
   decode error, never dropped (the codec runs with `onExcessProperty: "error"`; the open
@@ -643,6 +656,11 @@ other producer or consumer names them through it.
   A `tsir/0.1` document the front-end wrote for a bare block that shadows an outer local
   states the spliced scope (the block's binding visible to the rest of the list): that
   loss happened in its producer, and the reading keeps what the document states.
+- **Reading `tsir/0.9` as `tsir/0.10` is lossless.** The schema differs by one optional key on every type declaration
+  (§2, §3). A `tsir/0.9` document never carries a type declaration `span` (no producer wrote one), so it decodes to the
+  same value, keeps its `schemaVersion` and re-encodes to the same bytes; a span is a location, so its absence changes no
+  declaration's meaning (a source map reports such a type `ts: null`, EL-COMP-004). The decoder refuses the key in a
+  document that declares `tsir/0.9` or older.
 - **Reading `tsir/0.8` as `tsir/0.9` is lossless.** The schema differs by one optional key on `TsirExternal` (§2). A
   `tsir/0.8` document never carries `contract` (no producer wrote one), so it decodes to the same value, keeps its
   `schemaVersion` and re-encodes to the same bytes, and every external in it is uncontracted, which is how every
