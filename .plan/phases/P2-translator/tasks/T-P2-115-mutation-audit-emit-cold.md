@@ -3,7 +3,7 @@ id: T-P2-115
 title: "Cold re-run of the emit mutation area (T-P2-76) under D-15: strict full-denominator score ≥ 80 at the branch head"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf40-impl-T-P2-115
 claimed_at: 2026-12-03T06:53:44Z
 size: M
@@ -58,7 +58,7 @@ D-15 accepts an area only on a cold run at its own head whose sources match the 
 - [x] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
 - [x] `npx vitest run packages/translate` green
 - [x] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -113,3 +113,9 @@ D-15 accepts an area only on a cold run at its own head whose sources match the 
 - Loads: 6.6 to 11 during the reviewer runs; Stryker runs machine-wide ≤ 1 before the enumeration.
 - Verdict: approved (train).
 train: ready
+
+### 2026-12-11T12:46Z · wf44-train-9 · review → done
+- full gate: train wf44-train-9, `pnpm check` exit 0 ("run-check: all steps passed") on the stack top 757ba0c3 (main ee2217ce + T-P2-92 + T-P2-115); vitest 457/458 files, 15340/15343 tests, the 3 failures are the baseline KNOWN-FAILURE evaluate-decision.differential tests (baseline-only). Load 6-9 during the run.
+- R4: no regenerated artifact listed by any carried task; nothing regenerated.
+- Main moved during the gate (ee2217ce → 5224d14f: plan-only commits, no package touched); §9 step 3: the stack was re-applied onto 5224d14f cleanly and `node scripts/check-plan.mjs` re-run on the rebased top.
+- Ticks the "`pnpm check` exits 0" acceptance line. Status done.
