@@ -1,0 +1,132 @@
+{
+  "commit": "da5c014bbfb42d58141e8bba7f5807d9bdfee72a",
+  "concurrency": [
+    {
+      "concurrency": 4,
+      "id": "cold"
+    },
+    {
+      "concurrency": 4,
+      "id": "reconfirm-timeouts"
+    }
+  ],
+  "date": "2026-12-11",
+  "evidenceSha256": "751a90846f36acd51b229d13cc34160d7fac74738d0b221b7d9d44d94d493c18",
+  "format": "tsl-mutation-attestation/1",
+  "inputHash": "fd8184a1dc0c602505de6b2b02d5ebca03fbf7261d563f3fc9b2f00af2fa7d6d",
+  "kills": {
+    "unconfirmed": 0
+  },
+  "package": "tsir",
+  "profile": "audit",
+  "provenance": [
+    {
+      "id": "cold",
+      "kind": "cold"
+    },
+    {
+      "executed": 3,
+      "id": "reconfirm-timeouts",
+      "kind": "seeded",
+      "seedFrom": [
+        "cold"
+      ],
+      "targets": 3
+    }
+  ],
+  "reconfirmation": {
+    "factor": 2,
+    "loadLimit": 24,
+    "loadSamples": [
+      11.91
+    ],
+    "outcomes": [
+      {
+        "after": "Timeout",
+        "before": "Timeout",
+        "detected": true,
+        "key": "packages/tsir/src/flows.ts:689:9-689:28 ConditionalExpression \"true\"",
+        "reason": "time-based-timeout",
+        "why": "timed out again at timeoutFactor x2"
+      },
+      {
+        "after": "Timeout",
+        "before": "Timeout",
+        "detected": true,
+        "key": "packages/tsir/src/flows.ts:697:7-697:39 CallExpression \";\"",
+        "reason": "time-based-timeout",
+        "why": "timed out again at timeoutFactor x2"
+      },
+      {
+        "after": "Timeout",
+        "before": "Timeout",
+        "detected": true,
+        "key": "packages/tsir/src/groups.ts:66:5-66:19 CallExpression \";\"",
+        "reason": "time-based-timeout",
+        "why": "timed out again at timeoutFactor x2"
+      }
+    ],
+    "run": "reconfirm-timeouts",
+    "timeoutFactor": {
+      "base": 1.5,
+      "rerun": 3
+    }
+  },
+  "reportSha256": "76bae466f17b77fcd03390d685a819e500401a7f360c8343cf11d542190dbfc5",
+  "sampledLoad": [
+    {
+      "id": "cold",
+      "load": [
+        6.32,
+        11.91
+      ]
+    },
+    {
+      "id": "reconfirm-timeouts",
+      "load": [
+        11.91,
+        11.55
+      ]
+    }
+  ],
+  "scopes": [
+    {
+      "id": "cold",
+      "scope": "full"
+    },
+    {
+      "id": "reconfirm-timeouts",
+      "scope": "full"
+    }
+  ],
+  "score": {
+    "break": 80,
+    "standard": 87.29426433915212,
+    "strict": 85.49273415557454
+  },
+  "statusCounts": {
+    "compileError": 0,
+    "detected": 7001,
+    "equivalent": 0,
+    "extra": 0,
+    "ignored": 0,
+    "killed": 6974,
+    "missing": 0,
+    "noCoverage": 316,
+    "other": 0,
+    "runtimeError": 169,
+    "survived": 703,
+    "timeout": 27,
+    "total": 8189
+  },
+  "timeouts": {
+    "confirmed": 3,
+    "hitLimit": 24,
+    "timeBased": 3
+  },
+  "verdict": "green",
+  "versions": {
+    "node": "v26.13.0",
+    "stryker": "10.1.1"
+  }
+}
