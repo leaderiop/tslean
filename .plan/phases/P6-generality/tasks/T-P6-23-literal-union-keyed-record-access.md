@@ -3,7 +3,7 @@ id: T-P6-23
 title: "Element access on a `const` object literal with a key whose type is a union of its own keys (`map[op]`, `op: '>' | '>=' | …`) lowers to a match on the key (TSL-E214 today)"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf43-impl-T-P6-23
 claimed_at: 2026-12-11T04:14:23Z
 size: S
@@ -29,7 +29,7 @@ ccr: CCR-EL-289
 
 # T-P6-23 — Element access on a `const` object literal with a key whose type is a union of its own keys
 
-> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-02](T-P6-02-generality-census.md)
 > **Filed by:** wf17-plan-P6 (plan hygiene after T-P6-03a was blocked, PROTOCOL §10), from the end-to-end measurement of generality library A: `TSL-E214` *element access key on a record whose value is not fixed by the program's constants* (census rank 43: 1 declaration, compare-versions 1).
 > **Unblocks:** [T-P6-EXIT](T-P6-EXIT-p6-exit.md) (and `compare`, library A's operator API; not on the minimal path T-P6-03a depends on)
@@ -114,3 +114,14 @@ Evidence (`ts-lean extract --project … --json`; probe in a scratch copy under 
 - Open: none filed. Risks: the match repeats the key expression per arm, so it is admitted only when `isTotalPure` (a variable, a field path, a literal…).
 - Next: reviewer: re-run both new test files, the qadi census replay (step 71) and step 88; the full `pnpm check` is yours (§9 step 5).
 
+
+### 2026-12-11T06:40Z · wf43-rev-T-P6-23 · review → in-progress (changes requested)
+- Reviewed: branch head 0474d535 (base 522ce334 = main, no rebase needed), §9 steps 1–4. Tracker diff vs main: empty. Diff inside touches (+ `spec/README.md` CCR cell, the one `SPAWNING_TESTS` line).
+- Re-run (reviewer, from the worktree): `npx vitest run packages/front/test/literal-union-keyed-record-access.test.ts packages/translate/test/literal-union-keyed-record-access.test.ts` → exit 0, 15 passed; compare-versions extract (`--json --out .tmp/rv-t23`) → exit 1, `compare` TSL-E217, `operatorResMap` TSL-E244, `allowedOperators` TSL-E305, `assertValidOperator` TSL-E205 (as reported); the Deviation-1 probe copy (assert call removed, `compareVersions` replaced, `satisfies.ts` deleted) → `compare` and `operatorResMap` extracted (reproduced); `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → all steps passed; `check-registries && check-links && check-ccr` → exit 0 (285/285); `pnpm typecheck:packages` → 0; `check-front-hygiene` → ok; `check-plan` → 645 valid (stale-tracker warning, by design).
+- Reviewer mutations (front test): R1 drop `ownKeys.includes` → killed; R3 `strict: false` on the string test → killed; R4 reversed key-order sort → killed (3 tests); R2 no de-dup in `objectLiteralStaticKeys` → survives (equivalent: a duplicate key is a TS error and `indexOf` takes the first); R5 `optionalChain: false` in the arm read → survives (no fixture has `rec?.[k]`; nit).
+- Findings (changes requested):
+  - [ ] **F1 (soundness, blocking): the last arm is unguarded, so a key outside the member set silently reads the last field instead of failing closed.** The checker's key type is trusted for membership, but nothing in the model checks it: a string-literal union is carried as `JsString` (`Enum_EnumAB` is a string), and narrowing to it inserts no projection. Repro (reviewer probe `.tmp/rp3`, this branch): `const tbl = { a: 1, b: 2, c: 3 }; function isAB(s: string): s is "a" | "b" { return s.length > 0 }; export function viaPredicate2(s: string): number { if (isAB(s)) return tbl[s]; return 0 }` extracts and translates to `if (s == "a") then tbl.a else tbl.b`; Node `viaPredicate2("zzz")` → `undefined`, the model → `2`. With a one-literal predicate (`s is "a"`) the read is `tbl.a` with no test at all. On main this was refused TSL-E214. The established convention is fail-closed: an exhaustive `switch (k) { case "a": …; case "b": … }` on `k: "a" | "b"` guards every case and ends in `TsLean.failModel TsLean.ModelError.unsupported` (`packages/translate/src/stmt.ts`; probe `.tmp/rp4` `sw2`), a union narrowed by the same lying predicate projects with `getDM (failModel unsupported)` (`.tmp/rp2` `f`, `g`), and `s === "a"` under the narrowing stays a runtime test (`sameButEq`). Required: either guard every arm and make the non-member case fail the model (no TSIR expression fails today: e.g. lower to a recorded assumption, an `assumeCast` of the key to the member type with a `freshAssumption` like `as`/`!` so it is an explicit TSL-S4 trust point, or another fail-closed form you justify), or refuse when membership is not checked. Add a refused-or-failing case with a lying type predicate (one-literal and union) and a Node-vs-Lean row showing the model fails (or refuses) where Node gives `undefined`; update the CCR narrative and the EL-COMP-008 row text to state the non-member behaviour.
+  - [ ] **F2 (process): acceptance line 2 is ticked but not met.** `operatorResMap` still carries TSL-E244 on the real fixture (reproduced). The probe evidence is good (reproduced) and shows the access itself no longer blocks, but an unmet line must not be ticked: leave it unticked and record it per §10 (the plan's line is wrong: `compare` has other refusals, T-P6-17/T-P6-24/T-P6-07/TSL-E313), or have the line amended in a plan commit on main, citing the probe.
+  - [ ] F3 (nit): no fixture covers `rec?.[k]` (mutation R5 survives); add one accepted case if cheap.
+- Not run: §9 step 5 (rebase, pre-merge gate, full check): the outcome is not approve.
+- baseline-only: n/a (no full run).
