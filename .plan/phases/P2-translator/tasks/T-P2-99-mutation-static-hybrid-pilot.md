@@ -3,7 +3,7 @@ id: T-P2-99
 title: "Static and hybrid mutant pilot: Phase B on lean-tokens.ts, Phase C on one hybrid-heavy translate file, and the audit-cycle projection"
 phase: P2
 lane: process
-status: in-progress
+status: review
 owner: wf45-impl-T-P2-99
 claimed_at: 2026-12-11T11:14:00Z
 size: M
@@ -75,7 +75,7 @@ A committed measurement table gives the real cost per mutant of the audit profil
   - Phase C `scope.ts` (78 hybrids Phase A detected; ignoreStatic off): 77 Killed, 1 Survived; **7.7 s / 30.9 worker-s / 27.8 CPU-s per mutant**.
   - Phase A uniform sample (120 of the 14,686 iterate Run plans, first 120 by sha256("T-P2-99"+key)): 110 K, 6 S, 4 NC; 8.9 s / 35.5 worker-s / 42.1 CPU-s per mutant.
   - Phase C sample (60 detected hybrids of that sample): 59 K, 1 S; **37.4 s / 149.7 worker-s / 172.9 CPU-s per mutant**.
-- Reversed Phase A kills (every one): `packages/translate/src/scope.ts:114:49-114:68 ConditionalExpression "true"`. Phase A: Killed by `backward-mode.test.ts` "… > is deterministic" (a collection-time vs in-test comparison under runtime activation). Phase C: Survived, 2,357 tests completed. It reversed in both independent pairs (scope and sample; the sample drew the key independently). 1 of 137 distinct Phase C targets.
+- Reversed Phase A kills (every one): `packages/translate/src/scope.ts:114:49-114:68 ConditionalExpression "true"`. Phase A: Killed by `backward-mode.test.ts` "… > is deterministic" (a collection-time vs in-test comparison under runtime activation). Phase C: Survived, 2,357 tests completed. It reversed in both independent pairs (scope and sample; the sample drew the key independently). 1 of 137 distinct Phase C targets. *(Corrected at the F2 fix, 2026-12-11: it survives only Stryker's in-process test set. The mutant makes every mutated parameter's post-state type the first parameter's; the repository's Lean-compiling tests kill it, 4 in `backward-mode.test.ts` and the `oracle-post-state.test.ts` suite, and the mutation config skips them by design.)*
 - Projection (projection.json; one runner slot = one Stryker run at concurrency 4; machine-h = worker-h; wall-days at load ≤32 / 40 / 50 / 60 / 70, f(L) = max(1, L/32)):
   - translate A 144.8 machine-h (bracket 71.4 to 171.4); B 68.5; C 306.1 (63.2 to 761.6; 7,362 targets = 7,575 hybrids × 0.97); **translate cycle 519.4 machine-h, 5.43 / 6.78 / 8.48 / 10.17 / 11.87 wall-days**.
   - tsir (one full run, B/C empty under the committed profile table): 3.4 machine-h, 0.04 to 0.08 wall-days (T-P2-111's measured 51 min 34 s).
@@ -105,7 +105,7 @@ A committed measurement table gives the real cost per mutant of the audit profil
   3. **Front is modelled, not measured.** No front mutation run can complete on the committed config without the T-P2-102 skip file, and a front Phase B/C pilot is not in this task. The front figure scales translate's measured static per-mutant cost by front's dry-run net. tsir uses T-P2-111's measured run. Both are stated in the assumptions.
   4. **Load 20 to 70 is modelled.** The runs were made under the §14 guard at load 2 to 27, and the projection scales them by f(L) = max(1, L/32).
   5. The Phase B CPU sampler was attached after its dry run, so its dry-run CPU is the median of the four sampled ones (marked `cpuDryRunEstimated`). The `run-scoped.sh` wrapper of that run exited 2 because I edited the script while bash was still reading it. The measured inner command had already finished (cpu.stat and the result written, "224 executed (0 extra, 0 missing)"), so the run stands.
-  6. Finding for T-P2-69/T-P2-114: 215 of `lean-tokens.ts`'s 224 only-static mutants are real survivors under Phase B. Not fixed here (out of scope).
+  6. Finding for T-P2-69/T-P2-114: 215 of `lean-tokens.ts`'s 224 only-static mutants are survivors of Stryker's in-process test set under Phase B *(wording corrected at the F3 fix)*. Not fixed here (out of scope).
 - Open: none. Next: T-P2-100 (Phase B/C cost per mutant), T-P2-108 and H-16 (projection).
 
 ### 2026-12-11T19:45Z · wf45-rev-T-P2-99 · review → in-progress (changes requested)
@@ -127,3 +127,17 @@ A committed measurement table gives the real cost per mutant of the audit profil
   - [ ] F3 (optional, consistency): wherever "real survivors" is used for Phase B, say "survivors of Stryker's in-process test set" (the reviewer probe on `"then"` agrees that only the generator test kills it).
 - Next review: steps 1 to 4 for the new diff (text only), then the pre-merge gate and `train: ready`.
 - baseline-only: n/a (no full gate run; changes requested before §9 step 5).
+
+### 2026-12-11T21:00Z · wf45-impl-T-P2-99 · in-progress → review
+- Did (text only; no figure, JSON or method script changed):
+  - **F1:** README "Phase A kills reversed by Phase C": the explanation is rewritten. The mutant (`scope.ts:114:49-114:68`, `String(p.id) === id` → `true` inside `fn.params.find(...)`) makes every mutated parameter's post-state type the **first** parameter's type; line 115 (parenthesisation) is untouched. The collection-time vs in-test mechanism still holds for this mutant: Phase A mutates only the in-test translation of "is deterministic"; Phase C mutates both, so they agree, and no in-process test checks the post-state type of a non-first mutated parameter whose type differs from the first.
+  - **F2:** README states that the mutant is not a survivor of the repository's suite (killed by 4 Lean-compiling `backward-mode.test.ts` tests and the `oracle-post-state.test.ts` suite) and survives only Stryker's in-process set, which by design reports Lean-only kills as survivors (`stryker.config.vitest.mjs` header). The "about 50" sentence now says "about 50 reversals: Phase A kills that the in-process set cannot confirm under static activation", not mutants no repository test detects. The "Result in one paragraph" sentence no longer calls it a false kill. The earlier handoff's "Reversed Phase A kills" line carries an italic correction note. reversals.json unchanged.
+  - **F3:** README Phase B bullet and the earlier handoff's Deviation 6 now say "survivors of Stryker's in-process test set" instead of "real survivors".
+- Evidence for F1/F2 (my own re-run, load 13.3; mutant applied by `sed` to `scope.ts:114`, file restored from a copy afterwards, `git status --short packages` empty):
+  - `npx vitest run packages/translate/test/backward-mode.test.ts packages/translate/test/oracle-post-state.test.ts` → exit 1, 4 failed | 31 passed | 5 skipped: the four `backward-mode.test.ts` "translation agrees with Node in the real Lean compiler" tests named above, and the `oracle-post-state.test.ts` suite (its `leanBuild` status ≠ 0). "is deterministic" passes (static activation).
+  - `TSL_LEAN_PROBE=skip npx vitest run packages/translate/test/backward-mode.test.ts` (the mutation config's env) → exit 0, 27 passed | 5 skipped. `LEAN_PROBE_ONLY_TESTS` (stryker.config.vitest.mjs) includes `backward-mode.test.ts` and not `oracle-post-state.test.ts` (excluded as spawning).
+- Acceptance: unchanged from the previous entry (ticks stand; the edits are explanatory text). `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src' | wc -c` → 0. `pnpm check` → deferred to §9 step 5.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0 (645 tasks valid, stale-tracker warning only, by design on a branch). No generator output can change; the five JSON figures are unchanged (`git diff --quiet`).
+- Pre-review gate: no `packages/<pkg>/` file in the diff, no check-step input changed.
+- Implementer mutations: none new (no guard, branch or fallback added; text only).
+- Open: none.

@@ -17,9 +17,10 @@
 A Phase B (only-static) translate mutant costs **372 worker-seconds** (93 s of wall time at concurrency 4; 463 CPU-seconds), because it runs the whole
 suite with a full reload. 215 of `lean-tokens.ts`'s 224 only-static mutants **survive** the whole suite. A Phase C (hybrid
 re-confirmation) mutant costs **150 worker-seconds** on a uniform translate sample and 31 on the cheapest file
-(`scope.ts`). Phase C reversed **one** Phase A kill: `scope.ts:114:49-114:68 ConditionalExpression "true"`, a false kill by a
-determinism test that compares a collection-time result with an in-test result. The same reversal showed up in two
-independent run pairs. A full audit cycle of tsir, front and translate at one runner slot is about **4,960 machine-hours**:
+(`scope.ts`). Phase C reversed **one** Phase A kill: `scope.ts:114:49-114:68 ConditionalExpression "true"`. Phase A credited it to a
+determinism test that compares a collection-time result with an in-test result; under static activation no test of
+Stryker's in-process set fails. The repository's Lean-compiling tests, which that set skips by design, do kill it. The
+same reversal showed up in two independent run pairs. A full audit cycle of tsir, front and translate at one runner slot is about **4,960 machine-hours**:
 **52 wall-days** at load up to 32 and **113 wall-days** at load 70 (central). Front is **89 %** of it. The cycle does not fit the
 7-day staleness target at any load from 20 to 70, even on the low bracket (23 to 51 wall-days). Translate alone takes 5.4
 to 11.9 wall-days (central). This is the H-16 input: see "For H-16".
@@ -55,8 +56,9 @@ What the rows show:
 - **`lean-tokens.ts` is 96 % survivors under Phase B.** The file is the generated `LEAN_IDENT_TOKENS` set (224 strings). A
   mutant that empties one string survives unless a test escapes that exact keyword. The killing tests checked `let`, `match`,
   `at`, `def`, `do`, `end`, `from` and `fun`, and the empty-set mutant. Under the strict full-denominator score these 224 were
-  already undetected (Ignored). Phase B confirms that 215 of them are real survivors. That is input for T-P2-69 and
-  T-P2-114: translate's audit score carries them, and the file's `--check` generator test is not a Stryker test.
+  already undetected (Ignored). Phase B confirms that 215 of them are survivors of Stryker's in-process test set. That is
+  input for T-P2-69 and T-P2-114: translate's audit score carries them, and the file's `--check` generator test (the
+  only test that notices an emptied keyword such as `"then"`) is not a Stryker test.
 - **Phase C is cheap when it kills early.** A killed hybrid stops at its first failing test: on `scope.ts` that was a median
   of 4 completed tests, on the sample a median of 138 (range 1 to 2,323). The one survivor ran the whole suite.
   Vitest reorders files after a failure, so the cost of a kill depends on where the killing test runs.
@@ -69,14 +71,38 @@ What the rows show:
 |---|---|---|---|
 | `packages/translate/src/scope.ts:114:49-114:68 ConditionalExpression "true"` | Killed, by `backward-mode.test.ts` "backward mode: which functions, and what is emitted > is deterministic" (`expected { …(6) } to deeply equal { …(6) }`) | **Survived**, 2,357 tests completed, none failed | `phaseA-scope` → `phaseC-scope`, and again `phaseA-sample` → `phaseC-sample` (the sample drew this key independently) |
 
-**Why it is a false kill.** Line 114 decides whether a component of a backward-mode post-state type is parenthesised
-(`/\s/.test(t) ? "(t)" : t`). The killing test compares a translation computed in its `describe` body, at collection,
-with one computed in the test. Under runtime activation (Phase A) the mutant is active only inside the test, so the two
-results differ and the test fails. That is the cross-file effect T-P2-103 described for `type-decls.ts`. Under static
-activation (Phase C) both results are mutated. They agree, and none of the 26 covering tests or the rest of the suite
-notices the extra parentheses. So the mutant is a real survivor. Over 137 distinct Phase C targets (78 + 60 − 1 shared),
-this is 1 reversal (0.7 %). Applied to translate's 7,362 projected Phase C targets, that would be about 50 false kills.
-The sample is small and this is an order of magnitude only.
+**What the mutant does.** Line 114 builds a backward-mode function's post-state type: for each mutated parameter id it
+looks the parameter up with `fn.params.find((p) => String(p.id) === id)` and translates its type. The mutant replaces
+the predicate `String(p.id) === id` with `true`, so `find` always returns the **first** parameter, and every mutated
+parameter's post-state type becomes the first parameter's type. The output changes only for a function with a mutated
+parameter that is not first and whose type differs from the first parameter's. (Line 115, which parenthesises a
+component that contains a space, is untouched.)
+
+**Why Phase A killed it.** The killing test, "is deterministic", compares a translation computed at collection time
+(`const translation = translate([MODULE])`, module scope of `backward-mode.test.ts`) with one computed inside the test.
+Under runtime activation (Phase A) the mutant is active only inside the test, so the in-test translation carries the
+wrong post-state type and the collection-time one does not. The two differ and the test fails. That is the cross-file
+effect T-P2-103 described for `type-decls.ts`: the test does not check the post-state type, it only notices that the two
+translations disagree.
+
+**Why Phase C does not.** Under static activation both translations are mutated, so they agree. No other test of
+Stryker's in-process set checks the post-state type of a non-first mutated parameter whose type differs from the first
+one's, so 2,357 tests completed and none failed.
+
+**It is not a survivor of the repository's suite.** Applied statically by hand, with the whole `packages/translate`
+suite run normally, it fails four Lean-compiling tests of `backward-mode.test.ts` ("rows 1-4 and 8 …", "post-state on
+the throw path …", "rows 23-27 and 28 …" and "rows 30 and 32 (review): mutated parameters not first and not adjacent
+…") and the `oracle-post-state.test.ts` suite (its Lean build fails). Stryker's in-process set does not run them: the
+mutation config (`stryker.config.vitest.mjs`, header) excludes the spawning test files and runs the Lean-probe-only
+files with `TSL_LEAN_PROBE=skip`, which reports every Lean-compiling test as skipped. With `TSL_LEAN_PROBE=skip` the same
+mutated `backward-mode.test.ts` passes (27 passed, 5 skipped). So the mutant survives only Stryker's in-process test
+set, which by design reports Lean-only kills as survivors. Phase A's kill was right about the mutant but for the wrong
+reason, and Phase C, restricted to that set, cannot confirm it.
+
+**Rate.** Over 137 distinct Phase C targets (78 + 60 − 1 shared), this is 1 reversal (0.7 %). Applied to translate's
+7,362 projected Phase C targets, that would be about 50 reversals: Phase A kills that the in-process set cannot confirm
+under static activation. They are not mutants that no repository test detects; this one is killed by the Lean-compiling
+tests. The sample is small and this is an order of magnitude only.
 
 ## Translate's mutant classes (at 8dcbb31b)
 
