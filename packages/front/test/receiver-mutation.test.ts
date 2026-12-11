@@ -278,13 +278,20 @@ describe("T-P0-47 the corpus", async () => {
   const root = repositoryRoot()
   const { program, outcomes } = await extractCached("tsconfig.json", resolve(root, "fixtures"))
 
-  it("refuses both copies of groupByHead with TSL-E313 and nothing else", () => {
+  it("refuses both copies of groupByHead and roleNames' explicit stack with TSL-E313 and nothing else", () => {
     const refused = outcomes.filter((o) => o.codes.includes("TSL-E313")).map((o) => o.decl).sort()
-    expect(refused).toEqual(["v:apps/field-path-project.ts#groupByHead", "v:apps/group-by-head.ts#groupByHead"])
+    // roleNames (T-P0-31): its `Role` parameter maps by named instantiation, so the body is lowered and its `stack.pop()`
+    // is the refusal (it was TSL-E118 at the parameter before).
+    expect(refused).toEqual(["v:apps/field-path-project.ts#groupByHead", "v:apps/group-by-head.ts#groupByHead", "v:apps/iterative-role-names.ts#roleNames"])
     for (const decl of refused) expect(outcomes.find((o) => o.decl === decl)?.status).toBe("refused")
     const diagnostics = program.diagnostics.filter((d) => d.code === "TSL-E313")
-    expect(diagnostics.length).toBeGreaterThanOrEqual(2)
-    for (const d of diagnostics) expect(d.message).toContain("`Map#set` mutates its receiver, the local `groups`")
+    expect(diagnostics.length).toBeGreaterThanOrEqual(3)
+    const groups = diagnostics.filter((d) => d.span.file !== "apps/iterative-role-names.ts")
+    expect(groups.length).toBeGreaterThanOrEqual(2)
+    for (const d of groups) expect(d.message).toContain("`Map#set` mutates its receiver, the local `groups`")
+    const stack = diagnostics.filter((d) => d.span.file === "apps/iterative-role-names.ts")
+    expect(stack.length).toBeGreaterThanOrEqual(1)
+    for (const d of stack) expect(d.message).toContain("`Array#pop` mutates its receiver, the local `stack`")
   })
 
   it("finds no receiver mutation left in any extracted declaration (the census of fresh storage is in value-sources.test.ts)", () => {

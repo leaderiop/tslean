@@ -17,7 +17,9 @@ export interface UsesMode {
 
 // `expanding`: a generic recursive object type has no declaration to refer to,
 // so mapping it expands in place and refuses at the first re-entry (TSL-E118).
-export interface Chain<T> {
+// A type ALIAS: a generic recursive INTERFACE maps by named instantiation
+// (T-P0-31), so it would close instead of refusing.
+export type Chain<T> = {
   readonly head: T
   readonly rest: Chain<T> | undefined
 }

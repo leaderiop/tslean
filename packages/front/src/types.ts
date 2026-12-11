@@ -2370,7 +2370,7 @@ function mapObject(
     )
   }
   if (instance !== undefined) {
-    const polymorphic = polymorphicRecursion(ctx, type, instance, at)
+    const polymorphic = polymorphicRecursion(ctx, instance, at)
     if (polymorphic !== undefined) return polymorphic
   }
   expanding.add(handleId)
@@ -2401,7 +2401,7 @@ function mapObject(
     }
   }
   if (recursive !== undefined) {
-    const declared = genericInstanceDeclaration(ctx, type, recursive, fields, at)
+    const declared = genericInstanceDeclaration(ctx, recursive, fields, at)
     if (isDiagnostic(declared)) return declared
     caches(ctx).instances.set(handleId, recursive)
     return { k: "ref", decl: recursive }
@@ -2674,56 +2674,44 @@ function genericInstanceId(ctx: TypeMapContext, instance: GenericInstance, at: N
  * properly contains a type argument of that enclosing instantiation (`Nest<number>` → `Nest<Nest<number>>`, or
  * `Nest<number[]>`). Each such step is a new instantiation, so the set never closes: it is refused, never expanded until
  * the depth bound. Conservative: a growing argument whose own instantiation would close is refused as well. */
-function polymorphicRecursion(ctx: TypeMapContext, type: CheckerType, instance: GenericInstance, at: Node): Diagnostic | undefined {
+function polymorphicRecursion(ctx: TypeMapContext, instance: GenericInstance, at: Node): Diagnostic | undefined {
   for (const outer of caches(ctx).expandingInstances.values()) {
     if (outer.symbolId !== instance.symbolId) continue
     const outerIds = new Set(outer.args.map((arg) => ctx.adapter.typeId(arg)))
     if (instance.args.some((arg) => properlyContains(ctx, arg, outerIds, 0))) {
-      return typeDiagnostic(
-        ctx,
-        "TSL-E118",
-        at,
-        `polymorphic recursion: ${ctx.adapter.typeText(type)} instantiates ${instance.name} at a type argument that contains an argument of the enclosing ${instance.name} instantiation, so its instantiations never close`,
-      )
+      const name = instance.name
+      return typeDiagnostic(ctx, "TSL-E118", at, `polymorphic recursion: ${name} re-enters itself at a type argument that contains an argument of the enclosing ${name} instantiation, so its instantiations never close`)
     }
   }
   return undefined
 }
 
-/** Whether a type argument, union member or intersection member of `type`, at any depth up to the bound, has one of `ids`. */
+/** Whether a type argument of `type` (of a reference: an instantiation, an array), at any depth up to the bound, has one
+ * of `ids`. A growth hidden in a union argument (`Nest<Nest<T> | undefined>`) is not seen here; it still stops, at the
+ * mapper depth bound (TSL-E118). */
 function properlyContains(ctx: TypeMapContext, type: CheckerType, ids: ReadonlySet<number>, depth: number): boolean {
   if (depth > 16) return false
-  const parts = [
-    ...(typeArgumentsOf(ctx, type) ?? []),
-    ...unionOrIntersectionParts(ctx, type),
-  ]
-  return parts.some((part) => ids.has(ctx.adapter.typeId(part)) || properlyContains(ctx, part, ids, depth + 1))
-}
-
-function unionOrIntersectionParts(ctx: TypeMapContext, type: CheckerType): readonly CheckerType[] {
-  const own = ctx.adapter.typeId(type)
-  const parts = [...ctx.adapter.unionParts(type), ...ctx.adapter.intersectionParts(type)]
-  return parts.filter((part) => ctx.adapter.typeId(part) !== own)
+  return (typeArgumentsOf(ctx, type) ?? []).some((part) => ids.has(ctx.adapter.typeId(part)) || properlyContains(ctx, part, ids, depth + 1))
 }
 
 /** Registers the record of a recursive instantiation under the id its re-entry chose (T-P0-31). The same instantiation
  * mapped again registers the same record; a different record at that id is refused (TSL-E108). A recursion through a
  * Map/Set value or a function type is refused TSL-E109, as for a named interface (T-P0-29 positivity). */
-function genericInstanceDeclaration(ctx: TypeMapContext, type: CheckerType, id: TypeId, fields: readonly TsirField[], at: Node): TypeId | Diagnostic {
+function genericInstanceDeclaration(ctx: TypeMapContext, id: TypeId, fields: readonly TsirField[], at: Node): TypeId | Diagnostic {
   const decl: TsirTypeDecl = { k: "record", id, name: idName(id), fields, exact: true }
   const decls = caches(ctx).decls
   const existing = decls.get(id)
   if (existing !== undefined) {
     return canonicalJson(existing) === canonicalJson(decl)
       ? id
-      : typeDiagnostic(ctx, "TSL-E108", at, `${decl.name}: two different instantiations of ${ctx.adapter.typeText(type)} have the same declaration id`)
+      : typeDiagnostic(ctx, "TSL-E108", at, `${decl.name}: two different records of one instantiation have the same declaration id`)
   }
   decls.set(id, decl)
   const nonPositive = nonPositiveDeclarations(decls)
   const reason = (declarationGroups(decls).get(id) ?? [id]).map((member) => nonPositive.get(member)).find((found) => found !== undefined)
   if (reason !== undefined) {
     decls.delete(id)
-    return typeDiagnostic(ctx, "TSL-E109", at, `${ctx.adapter.typeText(type)} ${reason}`)
+    return typeDiagnostic(ctx, "TSL-E109", at, `${decl.name} ${reason}`)
   }
   return id
 }

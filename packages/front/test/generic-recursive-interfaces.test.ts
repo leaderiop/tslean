@@ -80,14 +80,14 @@ describe("generic recursive interfaces map by named instantiation (T-P0-31)", as
   it("refuses polymorphic recursion (Nest<number> needs Nest<Nest<number>>) at its first growing step, not at the depth bound", () => {
     expect(status("nestValue")).toMatchObject({ status: "refused", codes: ["TSL-E118"] })
     const message = program.diagnostics.find((d) => d.code === "TSL-E118")?.message ?? ""
-    expect(message).toContain("polymorphic recursion: Nest<Nest<number>>")
+    expect(message).toContain("polymorphic recursion: Nest re-enters itself")
     expect(message).not.toContain("depth bound")
     expect([...decls.keys()].filter((key) => key.includes("#Nest"))).toEqual([])
   })
 
   it("still refuses a generic recursion through a Map value (TSL-E109), emitting no declaration for it", () => {
     expect(status("mapTreeLabel")).toMatchObject({ status: "refused", codes: ["TSL-E109"] })
-    expect(program.diagnostics.find((d) => d.code === "TSL-E109")?.message).toContain("MapTree<number> recurses through a Map/Set/function position")
+    expect(program.diagnostics.find((d) => d.code === "TSL-E109")?.message).toContain("MapTree__num recurses through a Map/Set/function position")
     expect([...decls.keys()].filter((key) => key.includes("#MapTree"))).toEqual([])
   })
 

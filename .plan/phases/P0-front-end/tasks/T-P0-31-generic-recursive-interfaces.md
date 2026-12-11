@@ -18,6 +18,8 @@ touches:
   - "packages/front/test/fixtures/generic-recursive-interfaces/**"
   - "packages/front/test/recursive-types.test.ts"
   - "packages/front/test/fixtures/recursive/input.ts"
+  - "packages/front/test/receiver-mutation.test.ts"
+  - "packages/front/test/fixtures/types-detached/input.ts"
   - "packages/front/test/types.test.ts"
   - "packages/front/test/lower-module.test.ts"
   - "packages/front/test/mono.test.ts"
