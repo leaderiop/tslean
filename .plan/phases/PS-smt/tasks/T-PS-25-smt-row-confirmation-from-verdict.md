@@ -3,7 +3,7 @@ id: T-PS-25
 title: "smt-analyze/4 rows: the replay-confirmation fact is the row's own verdict word, so a row relabelled unconfirmed → REFUTED (summary re-summed) passes claimInvariants and ts-lean report headlines it REFUTED (INV-EL-011: no level from a producer's own label)"
 phase: PS
 lane: smt
-status: review
+status: done
 owner: wf43-impl-T-PS-25
 claimed_at: 2026-12-10T22:02:47Z
 size: M
@@ -66,7 +66,7 @@ One of, decided and justified in the handoff:
 - [x] `npx vitest run packages/cli` → exit 0; a test in `claims.test.ts` pins the chosen behavior for a relabelled row
 - [x] `npx vitest run features/ts_lean_analyze.steps.test.ts` → exit 0
 - [x] spec gates (`check-registries`, `check-links`, `check-ccr`) exit 0 if `spec/` changed
-- [ ] `pnpm check` exits 0 (reviewer, §9 step 5)
+- [x] `pnpm check` exits 0 (reviewer, §9 step 5) — full gate: train wf43-train-4 (baseline-only + 1 load flake re-run alone green)
 
 ## Out of scope
 
@@ -183,3 +183,8 @@ One of, decided and justified in the handoff:
 - Nits (not blocking): CCR-EL-286 entry has "…CANNOT bind"; Every other…" (capital after a semicolon); `isSafeIntegerValue` accepts the non-canonical `{int:"-0"}` as safe (`fromJson` rejects it; unreachable from the producer, harmless).
 - Baseline-only: n/a (no full check; the train runs it).
 - train: ready
+
+### 2026-12-11T01:40Z · wf43-train-4 · review → done
+- Train wf43-train-4 (§9.1) boarded `e799c47d` alone; stacked by cherry-pick onto main `1645d137` (detached worktree `../tsl-train-wf43-4`). The only conflict was the append-only `spec/README.md` Change History cell (T-P0-61's CCR-EL-283 now holds revision 1.285): resolved per §8, both entries kept, this task's CCR-EL-286 re-bumped to **1.286** on top, Revision 1.286; every other file byte-identical to the branch. `check-ccr` (282 registered, 282 cited), `check-registries`, `check-links` → exit 0 on the stack. R4: no regenerated artifact listed or touched (no-op).
+- full gate: train wf43-train-4, `pnpm check` on stack `7cd9a179` → exit 1, baseline-only: 94 of 95 steps ok; vitest 4 failed of 15003 = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests (baseline) + 1 load flake `packages/front/test/scale-sweep.test.ts` › "10,000 interfaces, each with an object literal of its record, are extracted within 20 s" (20271 ms vs 20 s budget, load1 ~24); re-run alone (§11 rule 10) → passed in 9029 ms, load 27.20 22.91 20.32. The train touches no `packages/front` file. `main` did not move during the gate.
+- Status done; merged by the train (`git merge --ff-only`).
