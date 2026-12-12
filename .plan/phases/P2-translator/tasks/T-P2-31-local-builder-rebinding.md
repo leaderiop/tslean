@@ -3,7 +3,7 @@ id: T-P2-31
 title: "Accept local builders: emit `push`/`unshift`/`pop`/`shift`/`splice`, `Map#set/delete/clear`, `Set#add/delete/clear` on an owned, non-escaping local as a rebinding, narrowing TSL-E313, and re-port the groupByHead theorems"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf54-impl-T-P2-31
 claimed_at: 2026-12-12T13:07:32Z
 size: M
@@ -68,7 +68,7 @@ T-P0-47 refuses every declaration that calls a receiver-mutating built-in on any
 
 - [x] `groupByHead` extracts and its emitted Lean returns the grouped map (`#guard` against the Node value); a local builder that escapes or is aliased stays TSL-E313 — `npx vitest run packages/translate/test/local-builder-rebinding.test.ts` exit 0, 7 tests (11 builders extracted and `#guard`ed against Node, 40+ guards; 24 refused shapes each exactly `TSL-E313` (20 + the 4 second-holder fixtures of the 2026-12-12 review fix); control guard fails); `fixtures/golden/tsir/manifest.json`: `group-by-head#groupByHead`, `field-path-project#groupByHead` no longer refused
 - [x] every legacy theorem of `proof/Proof/GroupByHead.lean` is listed in `.plan/reports/P2-proof-port/T-P2-31.md` (counterpart or obsolete with witness) — 9/9 ported (counterparts in `proof/TsLeanProofs/GroupByHead.lean`, 18 theorems; `FieldPathProject` +4), 0 obsolete
-- [x] `pnpm check`, `lake build TsLeanCorpus TsLeanProofs`, `check-lean-axioms` (three libraries) exit 0 — `pnpm check`: deferred to §9 step 5; `lake build TsLeanCorpus` exit 0 (76 jobs), `lake build TsLeanProofs` exit 0 (89 jobs); `node scripts/check-lean-axioms.mjs TsLean|TsLeanCorpus|TsLeanProofs`: clean ×3; check-steps 75/76 exit 0
+- [x] `pnpm check`, `lake build TsLeanCorpus TsLeanProofs`, `check-lean-axioms` (three libraries) exit 0 — `pnpm check`: exit 0, full gate train wf54-train-1 (baseline-only: the 3 KNOWN-FAILURE evaluate-decision.differential tests); `lake build TsLeanCorpus` exit 0 (76 jobs), `lake build TsLeanProofs` exit 0 (89 jobs); `node scripts/check-lean-axioms.mjs TsLean|TsLeanCorpus|TsLeanProofs`: clean ×3; check-steps 75/76 exit 0
 - [x] `.reports/tsl/drt/pr.json` re-pinned in this change, after the other generators it runs (TSIR goldens → Lean corpus → digest) (EL-COMP-009 §8.6, T-P4-14): `pnpm ts-lean drt --profile pr --out .tmp/drt-repin`, copy only `pr.json`; check-step 80 (`node -e 'import("./scripts/check-steps/80-drt-pr.mjs").then(async m=>process.exit(await m.run()))'`) → exit 0 with `0 stale module(s)`, and `pnpm vitest run packages/cli/test/drt-gate.test.ts` ("the committed pin is fresh") → exit 0; every rise and every changed per-declaration count of the re-pin is justified in the handoff — `pnpm ts-lean drt --profile pr --out .tmp/drt-repin` PASS (22604 cases), `pr.json` copied; check-step 80 exit 0, "117 declaration(s) held …, 0 rise(s), 0 stale module(s), 0 unpinned"; `packages/cli/test/drt-gate.test.ts` exit 0 (44 tests, in the cli suite 879/879); changes justified in the handoff
 
 ## Pitfalls
@@ -152,3 +152,9 @@ T-P0-47 refuses every declaration that calls a receiver-mutating built-in on any
 - baseline-only: n/a (no full gate run by the reviewer: merge train).
 - Verdict: approved (train). Not a solo exception (no §7 (a)/(b) path, priority normal, not an exit task).
 train: ready
+
+### 2026-12-12T17:10Z · wf54-train-1 · review → done
+- Train wf54-train-1 (§9.1): carried T-P2-31 alone; boarded head b99c1befd on `main` c27e8c3e5. Stack worktree `../tsl-train-wf54-1` (detached); R4: no regeneration needed (the full gate's generator steps 72/74/77 and the digest/DRT-pin tests reproduce every listed artifact byte-identically; no regeneration commit).
+- full gate: train wf54-train-1, `pnpm check` exit 0 on stack top b99c1befd ("run-check: all steps passed"; vitest 15776 passed, 3 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests, baseline-only; load 1-min 22.2 at start, 10.1 at end).
+- Main moved during the gate (c27e8c3e5 → dc73fb832: T-FLOW-EXIT merge, T-P4-19/T-P4-20 plan commits; files `.plan/GLOSSARY.md`, task files, `.tasks/reports/FLOW-exit.md`, trackers only; no package or generator input). §9 step 3 rule: stack rebased cleanly onto dc73fb832 (head 69721aa3e); re-ran what those commits can affect: check-steps 10-plan-lint and 90-report-claims exit 0; `node scripts/check-plan.mjs` exit 0 (679 valid, tracker-stale warning only).
+- Verdict: done (merged by the train, --ff-only).
