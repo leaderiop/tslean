@@ -3,7 +3,7 @@ id: T-P2-118
 title: "Runner attests an ignoreStatic package (translate) through the audit profile's Phases A, B and C"
 phase: P2
 lane: process
-status: in-progress
+status: review
 owner: wf49-impl-T-P2-118
 claimed_at: "2026-12-12T07:02:58Z"
 size: S
@@ -20,7 +20,7 @@ evidence: []
 
 # T-P2-118 — Runner attests translate through the audit profile
 
-> **Status:** `todo` · **Size:** S · **Lane:** process · **Priority:** normal
+> **Status:** `review` · **Size:** S · **Lane:** process · **Priority:** normal
 > **Decision:** [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) clauses 2 and 8. Filed by wf48-impl-T-P2-100 (§6 step 5): T-P2-100 delivers `auditRuns` in `scripts/mutation-ledger.mjs`, but the runner (T-P2-101, `scripts/mutation-runner.mjs`, outside T-P2-100's touches) still skips every package whose Stryker config sets `ignoreStatic`. **§7 exception (a):** the diff touches `scripts/**`.
 
 ## Goal
@@ -49,9 +49,9 @@ T-P2-69's sequence needs "the T-P2-101 runner attest translate at a pinned `main
 
 ## Acceptance criteria
 
-- [ ] `npx vitest run tests/mutation-runner.test.ts tests/mutation-gate.test.ts tests/mutation-ledger.test.ts` → exit 0, including the ignoreStatic package attested with Phases A, B and C
-- [ ] `rg -n "until the audit profile" scripts/mutation-runner.mjs` → no match
-- [ ] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's)
+- [x] `npx vitest run tests/mutation-runner.test.ts tests/mutation-gate.test.ts tests/mutation-ledger.test.ts` → exit 0, including the ignoreStatic package attested with Phases A, B and C
+- [x] `rg -n "until the audit profile" scripts/mutation-runner.mjs` → no match
+- [x] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's)
 
 ## Out of scope
 
@@ -63,3 +63,29 @@ T-P2-69's sequence needs "the T-P2-101 runner attest translate at a pinned `main
 
 ### 2026-12-12 · wf48-impl-T-P2-100 · created
 - Filed from T-P2-100 (§6 step 5): the audit profile exists in `scripts/mutation-ledger.mjs` (`auditRuns`), and the runner, outside T-P2-100's touches, still skips translate. T-P2-69 gains `depends_on` T-P2-118.
+
+### 2026-12-12T07:55Z · wf49-impl-T-P2-118 · in-progress → review
+- Did: `scripts/mutation-runner.mjs`: the cold stage became the audit stage. `DEFAULT_STAGES` is now `{ install, enumerate, audit: auditRuns, cold: coldRun, seeded: seededRerun, attest }`; `attestPackage` hands `audit` the run functions `cold` and `seeded`, each behind its own `waitForSlot` (load ≤ 24 and < 3 Stryker runs, PROTOCOL §14) and run at the concurrency of the load that admitted it (`TSL_STRYKER_CONCURRENCY` per phase run, plus `TSL_STRYKER_PACKAGE`); `auditRuns` adds `TSL_STRYKER_PROFILE=audit` and the phase. The attest stage (timeout re-confirmation, a Stryker run, then verify and publish) also waits for its own slot. The evidence carries every phase run, each with its phase (auditRuns stamps it). The `ignoresStatic` stage and its skip are removed; the header and the §14 note describe each phase run and its wait. `pathToFileURL` import dropped (only the removed stage used it).
+- Tests (`tests/mutation-runner.test.ts`): (1) the "skips an ignoreStatic package" test is replaced by a describe that attests a real ignoreStatic fixture package end to end through `runOnce`: the fixture's Stryker config sets `ignoreStatic` in Phase A only (as `ignoreStaticOf` does for translate) and `limits.ts` adds an only-static mutant (`scale(5) + 1`) and hybrid ones (`scale`'s body). Asserted: attested green (not skipped), 1 cold and 2 seeded runs; evidence runs `phase-A/A/cold/ignoreStatic true`, `phase-B/B/seeded/false`, `phase-C/C/seeded/false`; B/C targets equal `auditTargets` of Phase A (B = exactly the `scale(5) - 1` mutant); manifest `provenance` and `phases` record the three phases and every result; nothing stays Ignored for `STATIC_REASON`; check-step 66 verifies it. (2) the slot-wait test now checks a wait before the enumeration, before Phase A, B and C each and before attest, each run at its own admitting load's concurrency (3, 4, 2, 1), with the package env. (3) the shared `stages()` spreads `DEFAULT_STAGES` so the default audit stage is exercised by every `runOnce` run; the green manifest now records `phase-A` and its phases; the killed-worktree and pin probes no longer use the removed stage.
+- Deviation (local, keeps the Goal and D-15): the Deliverable says "auditRuns with the package and concurrency env". The concurrency is set per phase run (each at the load of its own admission) instead of once for the whole audit, which is what Instruction 2 (a wait before each phase run) implies; a single concurrency picked before Phase A would be stale by Phase C (T-P2-99: translate's cycle is days).
+- Acceptance:
+  - `npx vitest run tests/mutation-runner.test.ts tests/mutation-gate.test.ts tests/mutation-ledger.test.ts` → exit 0, 3 files, 132 passed (incl. the ignoreStatic package attested with Phases A, B and C)
+  - `rg -n "until the audit profile" scripts/mutation-runner.mjs` → no match (exit 1)
+  - `pnpm check` (§7 exception (a): `scripts/**`; the implementer's one full run, detached, branch head 622e2890) → exit 0, `run-check: all steps passed`; vitest 470/471 files, 3 failed | 15646 passed: the 3 failures are the known `evaluate-decision.differential` KNOWN-FAILURE baseline. baseline-only: yes. Load during the run peaked at ~59 (1-min) from other agents; no flake seen.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (656 tasks valid; warnings: stale tracker on the branch by design, and the pre-existing T-P0-74/T-P5-09 active overlap); `npx vitest run tests/vitest-projects.test.ts` → 7 passed (no new test file; `tests/mutation-runner.test.ts` was already in SPAWNING_TESTS). No generator's output can change (no TSIR/Lean/digest/census input touched).
+- Pre-review gate: no `packages/**` touched; no check-step's input changes (the runner is read by no check-step; check-step 66 reads the ledger and ran green inside the full check).
+- Implementer mutations (each applied alone to `scripts/mutation-runner.mjs`, the test file run, restored; script in my private scratch dir):
+  - M1 no slot wait before the Phase A cold run → killed by "attestPackage waits for a slot … before each audit phase run (A, B, C) and before attest …"
+  - M2 no slot wait before the seeded Phase B/C runs → killed by the same test
+  - M3 no slot wait before attest (the re-confirmation run) → killed by the same test
+  - M4 one concurrency for every stage (the first sample) → killed by the same test
+  - M5 audit stage given ungated run functions (wait result ignored) → killed by the same test
+  - M6 evidence keeps Phase A only → killed by "attests it (green), not skips it …" (+4 more)
+  - M7 the ignoreStatic skip reinstated (after Phase A) → killed by "attests it (green), not skips it …" (+3 more)
+  - M8 audit stage called without the package env → killed by the slot-wait test
+  - M9 default audit stage runs Phase A only → killed by "attests it (green), not skips it …" and "the evidence carries the phase runs in order …"
+  - M10 no slot wait before the enumeration → killed by the slot-wait test
+  - M11 attest env without the concurrency → killed by the slot-wait test
+  - survivors: none
+- `git diff --stat main...HEAD` → only `scripts/mutation-runner.mjs`, `tests/mutation-runner.test.ts` and this task file; no tracker edits.
+- Open: none. / Next: T-P2-69 can run the translate attestation through the runner (the Phase B and C costs are in `.reports/tsl/mutation-pilot/README.md`).
