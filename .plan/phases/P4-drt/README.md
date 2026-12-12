@@ -10,6 +10,7 @@ T-P2-09 (corpus Lean), T-P1-06/08 (built-ins), T-P0-01 (TSIR).
 ## Note on T-P4-08
 T-P4-08 (nightly CI and the 7-night record) intentionally feeds **T-P7-01** (cutover), not T-P4-EXIT: it needs H-10 and a week of calendar time, which shouldn't hold up P5.
 The 7-night record itself moved to **T-P4-16** (filed 2026-12-12 from the T-P4-08 review), which also feeds T-P7-01.
+T-P4-16 was split on 2026-12-12: it keeps the runner heartbeat, and the 7-night record moved to **T-P4-19**, which also feeds T-P7-01.
 
 ## Exit gate
 [KPI-GATES › P4 exit](../../KPI-GATES.md#p4-exit-drt).
@@ -29,6 +30,7 @@ The 7-night record itself moved to **T-P4-16** (filed 2026-12-12 from the T-P4-0
 | [T-P4-07](tasks/T-P4-07-drt-mutation.md) | DRT harness mutation check (seeded translator bugs) | drt | M | normal | T-P4-05 |
 | [T-P4-08](tasks/T-P4-08-nightly-ci.md) | Nightly CI: DRT nightly profile, canaries, 7-day record | drt | M | normal | T-P4-05, T-P0-17, T-P1-11, T-M0-14 |
 | [T-P4-16](tasks/T-P4-16-nightly-record.md) | Nightly record: runner heartbeat in the liveness check, then 7 consecutive green nights recorded | drt | M | normal | T-P4-08, T-P2-100 |
+| [T-P4-19](tasks/T-P4-19-nightly-seven-green-nights.md) | Nightly record: 7 consecutive green nights recorded in the record page | drt | M | normal | T-P4-16, T-P2-100, T-P2-120, T-P2-136, T-P2-137 (H-16) |
 | [T-P4-17](tasks/T-P4-17-drt-mono-instance-export.md) | A monomorphized function instance: DRT, the oracle test and the source-map verifier use its generic's name | drt | M | normal | — |
 | [T-P4-09](tasks/T-P4-09-p409-normative.md) | Normative layer for ADR-EL-014 | drt | S | normal | T-P4-07 |
 | [T-P4-EXIT](tasks/T-P4-EXIT-p4-exit.md) | P4 exit: DRT gates, ADR-EL-014 Accepted | drt | S | normal | T-P4-06, T-P4-07, T-P4-09, T-P2-EXIT |
