@@ -2,7 +2,8 @@ import { createHash } from "node:crypto"
 import { refuse } from "./diagnostics.ts"
 import { spanOf } from "./span.ts"
 import type { Diagnostic, SourceSpan } from "@ts-lean/tsir"
-import { TYPEOF_TAGS, UNKNOWN_TYPE, declEdges, mentionsUnknown, declarationGroups, idName, typeofTagOfMember, unaliased, variantName } from "@ts-lean/tsir"
+import { holdsUnknown } from "./unknown-holders.ts"
+import { TYPEOF_TAGS, UNKNOWN_TYPE, declEdges, declarationGroups, idName, typeofTagOfMember, unaliased, variantName } from "@ts-lean/tsir"
 import type { TypeofTag } from "@ts-lean/tsir"
 import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
 import type {
@@ -588,7 +589,7 @@ export function withDetachedMapper<A>(ctx: TypeMapContext, use: (mapper: Detache
         // The scratch session serves the call-flow relation (what a callee outside the program may do with a value): an
         // `unknown` there is the callee's, never an inspection the program makes, so it stays unmapped as before T-P0-45.
         const mapped = usableMapping(mapType(ctx, type, at, 0))
-        return mapped !== undefined && mentionsUnknown(mapped) ? undefined : mapped
+        return mapped !== undefined && holdsUnknown(mapped, declarations(ctx)) ? undefined : mapped
       },
     })
   } finally {
@@ -1068,10 +1069,20 @@ function mapPropertyField(
   propType: CheckerType,
   at: Node,
   depth: number,
+  unknownSlot = false,
 ): TsirType | Diagnostic {
   const optional = prop.optional
   // A field of `unknown` type, optional or not (`x?: unknown` is `unknown`, whose non-nullable part is `{}`): stored, T-P0-45.
-  if (ctx.adapter.typeFacts(propType).has("unknown")) return typeDiagnostic(ctx, "TSL-E101", at, `\`unknown\` in field \`${prop.name}\`: a record that stores an \`unknown\` value passes it through, it does not inspect it (only an inspected \`unknown\` is admitted, T-P0-45)`)
+  // The one exception (T-P0-79) is a REQUIRED field typed exactly `unknown` of an anonymous object type (`unknownSlot`, the
+  // caller's judgement: no interface, no alias names the type): the carrier itself, a slot of a local record such as an
+  // explicit stack's frame `{ readonly value: unknown; readonly depth: number }`. Whether the record is only built, kept
+  // in locals and read back into an inspection is the uses pass's judgement (`lower/unknown-uses.ts`, `holderRecords`):
+  // every other use of it (a parameter, a result, a module constant, a call argument, a stored element of anything but
+  // a local list) is refused TSL-E101 there.
+  if (ctx.adapter.typeFacts(propType).has("unknown")) {
+    if (unknownSlot && !optional) return UNKNOWN_TYPE
+    return typeDiagnostic(ctx, "TSL-E101", at, `\`unknown\` in field \`${prop.name}\`: a record that stores an \`unknown\` value passes it through, it does not inspect it (only an inspected \`unknown\` is admitted, T-P0-45)`)
+  }
   // `x?: T | null` is absent-or-null-or-T: a `null` value and a missing key are
   // different (`o.x === undefined` is false for `null`), but the field flag
   // plus the option's single `none` cannot tell them apart (TSL-E123).
@@ -1082,7 +1093,8 @@ function mapPropertyField(
   const mapped = mapType(ctx, declared, at, depth)
   if (isDiagnostic(mapped)) return mapped
   // A field that holds an `unknown` value stores it, which is not an inspection (T-P0-45): a passthrough, T-P0-46.
-  if (mentionsUnknown(mapped)) return typeDiagnostic(ctx, "TSL-E101", at, `\`unknown\` in field \`${prop.name}\`: a record that stores an \`unknown\` value passes it through, it does not inspect it (only an inspected \`unknown\` is admitted, T-P0-45)`)
+  // References are followed: a field holding a holder record (T-P0-79) stores an `unknown` value one level down.
+  if (holdsUnknown(mapped, declarations(ctx))) return typeDiagnostic(ctx, "TSL-E101", at, `\`unknown\` in field \`${prop.name}\`: a record that stores an \`unknown\` value passes it through, it does not inspect it (only an inspected \`unknown\` is admitted, T-P0-45)`)
   return optional && mapped.k === "ref" ? { k: "option", some: mapped, none: "undef" } : mapped
 }
 
@@ -2520,6 +2532,9 @@ function mapObject(
   }
   expanding.add(handleId)
   if (instance !== undefined) caches(ctx).expandingInstances.set(handleId, instance)
+  // An anonymous object type (no interface, no alias, no generic instance, no data class) may hold the `unknown`
+  // carrier in a required field (T-P0-79, `mapPropertyField`).
+  const unknownSlot = interfaceName === undefined && instance === undefined && dataClass === undefined && certain(() => ctx.adapter.aliasSymbol(type)) === undefined
   const fields: TsirField[] = []
   let recursive: TypeId | undefined
   try {
@@ -2533,7 +2548,7 @@ function mapObject(
       if (propType === undefined) {
         return typeDiagnostic(ctx, "TSL-E116", at, `no type found for property ${fieldName}`)
       }
-      const mapped = mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, at, depth + 1)
+      const mapped = mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, at, depth + 1, unknownSlot)
       if (isDiagnostic(mapped)) return mapped
       fields.push({ name: fieldName, type: mapped, optional: ctx.adapter.symbolFacts(prop).has("optional") })
     }

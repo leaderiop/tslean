@@ -288,26 +288,25 @@ describe("T-P0-47 the corpus", async () => {
   const root = repositoryRoot()
   const { program, outcomes } = await extractCached("tsconfig.json", resolve(root, "fixtures"))
 
-  it("refuses the explicit stacks of iterative-role-names with TSL-E313 and nothing else; both copies of groupByHead extract (T-P2-31)", () => {
-    const refused = outcomes.filter((o) => o.codes.includes("TSL-E313")).map((o) => o.decl).sort()
-    // roleNames (T-P0-31): its `Role` parameter maps by named instantiation, so the body is lowered and its `stack.pop()`
-    // is the refusal (it was TSL-E118 at the parameter before). flattenPermissions (T-P0-74): its
-    // `ReadonlySet<PermissionKey>` result maps (a template literal type is `str`), so its body is lowered too, and
-    // `stack.pop()` is the refusal (it was TSL-E110 at the result type before): the stack is not an owned local builder,
-    // its `pop()` result is kept. T-P2-31: both copies of groupByHead are owned local Map builders, and flattenAll's
-    // `keys.add(k)` an owned local Set builder; flattenAll calls flattenPermissions, so it is TSL-E217.
-    expect(refused).toEqual(["v:apps/iterative-role-names.ts#flattenPermissions", "v:apps/iterative-role-names.ts#roleNames"])
-    for (const decl of refused) expect(outcomes.find((o) => o.decl === decl)?.status).toBe("refused")
-    for (const decl of ["v:apps/field-path-project.ts#groupByHead", "v:apps/group-by-head.ts#groupByHead"]) {
+  it("refuses no corpus declaration with TSL-E313: the explicit stacks take their elements out (T-P0-79); both copies of groupByHead extract (T-P2-31)", () => {
+    // roleNames (T-P0-31) and flattenPermissions (T-P0-74) walk an explicit stack: `const current = stack.pop()` was the
+    // refusal until T-P0-79 made a `pop()` whose result initialises a local the taking call of an owned local builder (the
+    // element is read, then the builder rebound). Their first refusal is now the `Set<Role>` keyed by object identity
+    // (TSL-E304, R-Identity; T-P0-75). exceedsJsonDepth's stack of frames extracts. T-P2-31: both copies of groupByHead
+    // are owned local Map builders, and flattenAll's `keys.add(k)` an owned local Set builder; flattenAll calls
+    // flattenPermissions, so it is TSL-E217.
+    expect(outcomes.filter((o) => o.codes.includes("TSL-E313")).map((o) => o.decl)).toEqual([])
+    expect(program.diagnostics.filter((d) => d.code === "TSL-E313")).toEqual([])
+    for (const decl of ["v:apps/iterative-role-names.ts#flattenPermissions", "v:apps/iterative-role-names.ts#roleNames"]) {
+      expect(outcomes.find((o) => o.decl === decl), decl).toMatchObject({ status: "refused", codes: ["TSL-E304"] })
+    }
+    for (const decl of ["v:apps/field-path-project.ts#groupByHead", "v:apps/group-by-head.ts#groupByHead", "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"]) {
       expect(outcomes.find((o) => o.decl === decl), decl).toMatchObject({ status: "extracted", codes: [] })
     }
     expect(outcomes.find((o) => o.decl === "v:apps/iterative-role-names.ts#flattenAll")).toMatchObject({ status: "refused", codes: ["TSL-E217"] })
-    const diagnostics = program.diagnostics.filter((d) => d.code === "TSL-E313")
-    expect(diagnostics.length).toBeGreaterThanOrEqual(2)
-    expect(diagnostics.filter((d) => d.span.file !== "apps/iterative-role-names.ts")).toEqual([])
-    const stack = diagnostics.filter((d) => d.span.file === "apps/iterative-role-names.ts")
-    expect(stack.length).toBeGreaterThanOrEqual(1)
-    for (const d of stack) expect(d.message).toMatch(/`Array#pop` mutates its receiver, the local `stack`|`Set#add` mutates its receiver, the local `keys`/)
+    const identity = program.diagnostics.filter((d) => d.code === "TSL-E304" && d.span.file === "apps/iterative-role-names.ts")
+    expect(identity).toHaveLength(2)
+    for (const d of identity) expect(d.message).toMatch(/a Set of .*Role__str compares elements by reference/)
   })
 
   it("finds no receiver mutation left in any extracted declaration (the census of fresh storage is in value-sources.test.ts)", () => {

@@ -183,6 +183,40 @@
         "line": 37,
         "start": 2057
       }
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "lit",
+            "value": "LiteralRef"
+          }
+        },
+        {
+          "name": "value",
+          "optional": false,
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "id": "t:apps/schema-union-widening.ts#Record_tagValue-0740d20ec9ef",
+      "k": "record",
+      "name": "Record_tagValue-0740d20ec9ef",
+      "span": {
+        "column": 55,
+        "end": 2188,
+        "file": "apps/schema-union-widening.ts",
+        "line": 39,
+        "start": 2159
+      }
     }
   ]
 }

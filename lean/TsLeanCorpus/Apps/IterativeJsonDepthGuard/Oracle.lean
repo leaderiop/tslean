@@ -6,12 +6,15 @@ import TsLeanCorpus.Apps.IterativeJsonDepthGuard
 
 namespace TsLeanCorpus.Oracle.Apps.IterativeJsonDepthGuard
 
+/-- `v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth`: no oracle — a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45) -/
+def entry_0 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
 /-- `v:apps/iterative-json-depth-guard.ts#isPlainObject`: no oracle — a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45) -/
-def entry_0 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/iterative-json-depth-guard.ts#isPlainObject: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
+def entry_1 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/iterative-json-depth-guard.ts#isPlainObject: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/
 def table : List (String × TsLean.Oracle.Entry) := [
-  ("v:apps/iterative-json-depth-guard.ts#isPlainObject", entry_0)
+  ("v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth", entry_0),
+  ("v:apps/iterative-json-depth-guard.ts#isPlainObject", entry_1)
 ]
 
 end TsLeanCorpus.Oracle.Apps.IterativeJsonDepthGuard

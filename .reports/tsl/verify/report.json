@@ -603,14 +603,16 @@
       "statement": "v:apps/payment-service.ts#withStoredReceipt relies on realm assumption 6 (declared properties are own, enumerable data properties): the first-position spread of l:state (PaymentState) is modelled as a copy of its declared fields; its result is not exact, so reflection over it stays refused (spec 007 §6)"
     },
     {
-      "decls": [],
+      "decls": [
+        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
+      ],
       "id": "a:trust-1",
       "kind": "any",
       "level": "ASSUMED",
       "modules": [
         "apps/iterative-json-depth-guard.ts"
       ],
-      "scope": "module",
+      "scope": "declaration",
       "source": {
         "column": 18,
         "file": "fixtures/apps/iterative-json-depth-guard.ts",
@@ -620,9 +622,27 @@
     },
     {
       "decls": [
-        "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
+        "v:apps/json-depth-guard.ts#exceedsJsonDepth"
       ],
       "id": "a:trust-10",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/json-depth-guard.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 33,
+        "file": "fixtures/apps/json-depth-guard.ts",
+        "line": 56
+      },
+      "statement": "exceedsJsonDepth: numeric inputs range over all JS numbers"
+    },
+    {
+      "decls": [
+        "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
+      ],
+      "id": "a:trust-11",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -640,7 +660,7 @@
       "decls": [
         "v:apps/json-get-by-path.ts#getByPathAt"
       ],
-      "id": "a:trust-11",
+      "id": "a:trust-12",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -658,7 +678,7 @@
       "decls": [
         "v:apps/json-keys.ts#amountField"
       ],
-      "id": "a:trust-12",
+      "id": "a:trust-13",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -676,7 +696,7 @@
       "decls": [
         "v:apps/json-keys.ts#auditEntry"
       ],
-      "id": "a:trust-13",
+      "id": "a:trust-14",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -694,7 +714,7 @@
       "decls": [
         "v:apps/json-keys.ts#labelledScores"
       ],
-      "id": "a:trust-14",
+      "id": "a:trust-15",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -712,7 +732,7 @@
       "decls": [
         "v:apps/json-keys.ts#pointLine"
       ],
-      "id": "a:trust-15",
+      "id": "a:trust-16",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -730,7 +750,7 @@
       "decls": [
         "v:apps/json-keys.ts#pointLineYFirst"
       ],
-      "id": "a:trust-16",
+      "id": "a:trust-17",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -748,7 +768,7 @@
       "decls": [
         "v:apps/json-keys.ts#scoresLine"
       ],
-      "id": "a:trust-17",
+      "id": "a:trust-18",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -766,7 +786,7 @@
       "decls": [
         "v:apps/json-keys.ts#settingsLine"
       ],
-      "id": "a:trust-18",
+      "id": "a:trust-19",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -782,9 +802,27 @@
     },
     {
       "decls": [
+        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
+      ],
+      "id": "a:trust-2",
+      "kind": "any",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/iterative-json-depth-guard.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 52,
+        "file": "fixtures/apps/iterative-json-depth-guard.ts",
+        "line": 58
+      },
+      "statement": "value is typed any — its behavior is unverified"
+    },
+    {
+      "decls": [
         "v:apps/json-parse.ts#retryCount"
       ],
-      "id": "a:trust-19",
+      "id": "a:trust-20",
       "kind": "any",
       "level": "ASSUMED",
       "modules": [
@@ -799,26 +837,10 @@
       "statement": "value is typed any — its behavior is unverified"
     },
     {
-      "decls": [],
-      "id": "a:trust-2",
-      "kind": "any",
-      "level": "ASSUMED",
-      "modules": [
-        "apps/iterative-json-depth-guard.ts"
-      ],
-      "scope": "module",
-      "source": {
-        "column": 52,
-        "file": "fixtures/apps/iterative-json-depth-guard.ts",
-        "line": 58
-      },
-      "statement": "value is typed any — its behavior is unverified"
-    },
-    {
       "decls": [
         "v:apps/json-parse.ts#isObjectText"
       ],
-      "id": "a:trust-20",
+      "id": "a:trust-21",
       "kind": "any",
       "level": "ASSUMED",
       "modules": [
@@ -836,7 +858,7 @@
       "decls": [
         "v:apps/json-parse.ts#entryCount"
       ],
-      "id": "a:trust-21",
+      "id": "a:trust-22",
       "kind": "any",
       "level": "ASSUMED",
       "modules": [
@@ -854,7 +876,7 @@
       "decls": [
         "v:apps/json-parse.ts#settingsRetries"
       ],
-      "id": "a:trust-22",
+      "id": "a:trust-23",
       "kind": "any",
       "level": "ASSUMED",
       "modules": [
@@ -872,7 +894,7 @@
       "decls": [
         "v:apps/json-parse.ts#settingsLabel"
       ],
-      "id": "a:trust-23",
+      "id": "a:trust-24",
       "kind": "any",
       "level": "ASSUMED",
       "modules": [
@@ -890,7 +912,7 @@
       "decls": [
         "v:apps/json-parse.ts#tagCount"
       ],
-      "id": "a:trust-24",
+      "id": "a:trust-25",
       "kind": "any",
       "level": "ASSUMED",
       "modules": [
@@ -908,7 +930,7 @@
       "decls": [
         "v:apps/json-parse.ts#scoreOf"
       ],
-      "id": "a:trust-25",
+      "id": "a:trust-26",
       "kind": "any",
       "level": "ASSUMED",
       "modules": [
@@ -926,7 +948,7 @@
       "decls": [
         "v:apps/ledger-service.ts#applyCredit"
       ],
-      "id": "a:trust-26",
+      "id": "a:trust-27",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -944,7 +966,7 @@
       "decls": [
         "v:apps/number-guard-erasure.ts#clampDepth"
       ],
-      "id": "a:trust-27",
+      "id": "a:trust-28",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -962,7 +984,7 @@
       "decls": [
         "v:apps/number-guard-erasure.ts#isBoundedValue"
       ],
-      "id": "a:trust-28",
+      "id": "a:trust-29",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -978,9 +1000,27 @@
     },
     {
       "decls": [
+        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
+      ],
+      "id": "a:trust-3",
+      "kind": "any",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/iterative-json-depth-guard.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 52,
+        "file": "fixtures/apps/iterative-json-depth-guard.ts",
+        "line": 58
+      },
+      "statement": "value is typed any — its behavior is unverified"
+    },
+    {
+      "decls": [
         "v:apps/number-guard-erasure.ts#isInvalidPermits"
       ],
-      "id": "a:trust-29",
+      "id": "a:trust-30",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -995,26 +1035,10 @@
       "statement": "isInvalidPermits: numeric inputs range over all JS numbers"
     },
     {
-      "decls": [],
-      "id": "a:trust-3",
-      "kind": "any",
-      "level": "ASSUMED",
-      "modules": [
-        "apps/iterative-json-depth-guard.ts"
-      ],
-      "scope": "module",
-      "source": {
-        "column": 52,
-        "file": "fixtures/apps/iterative-json-depth-guard.ts",
-        "line": 58
-      },
-      "statement": "value is typed any — its behavior is unverified"
-    },
-    {
       "decls": [
         "v:apps/number-guard-erasure.ts#isValidPermits"
       ],
-      "id": "a:trust-30",
+      "id": "a:trust-31",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1032,7 +1056,7 @@
       "decls": [
         "v:apps/payment-service.ts#makeReceipt"
       ],
-      "id": "a:trust-31",
+      "id": "a:trust-32",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1050,7 +1074,7 @@
       "decls": [
         "v:apps/policy-trees.ts#evalChain"
       ],
-      "id": "a:trust-32",
+      "id": "a:trust-33",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1068,7 +1092,7 @@
       "decls": [
         "v:apps/predicate-agreement.ts#evalAll2"
       ],
-      "id": "a:trust-33",
+      "id": "a:trust-34",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1086,7 +1110,7 @@
       "decls": [
         "v:apps/predicate-agreement.ts#evalAny2"
       ],
-      "id": "a:trust-34",
+      "id": "a:trust-35",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1104,7 +1128,7 @@
       "decls": [
         "v:apps/predicate-agreement.ts#evalMatcher"
       ],
-      "id": "a:trust-35",
+      "id": "a:trust-36",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1122,7 +1146,7 @@
       "decls": [
         "v:apps/predicate-agreement.ts#evalNegate"
       ],
-      "id": "a:trust-36",
+      "id": "a:trust-37",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1140,7 +1164,7 @@
       "decls": [
         "v:apps/predicate-agreement.ts#runAll2"
       ],
-      "id": "a:trust-37",
+      "id": "a:trust-38",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1158,7 +1182,7 @@
       "decls": [
         "v:apps/predicate-agreement.ts#runAny2"
       ],
-      "id": "a:trust-38",
+      "id": "a:trust-39",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1174,9 +1198,27 @@
     },
     {
       "decls": [
+        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
+      ],
+      "id": "a:trust-4",
+      "kind": "any",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/iterative-json-depth-guard.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 59,
+        "file": "fixtures/apps/iterative-json-depth-guard.ts",
+        "line": 58
+      },
+      "statement": "value is typed any — its behavior is unverified"
+    },
+    {
+      "decls": [
         "v:apps/predicate-agreement.ts#runFilter"
       ],
-      "id": "a:trust-39",
+      "id": "a:trust-40",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1191,26 +1233,10 @@
       "statement": "runFilter: numeric inputs range over all JS numbers"
     },
     {
-      "decls": [],
-      "id": "a:trust-4",
-      "kind": "any",
-      "level": "ASSUMED",
-      "modules": [
-        "apps/iterative-json-depth-guard.ts"
-      ],
-      "scope": "module",
-      "source": {
-        "column": 59,
-        "file": "fixtures/apps/iterative-json-depth-guard.ts",
-        "line": 58
-      },
-      "statement": "value is typed any — its behavior is unverified"
-    },
-    {
       "decls": [
         "v:apps/predicate-agreement.ts#runNegate"
       ],
-      "id": "a:trust-40",
+      "id": "a:trust-41",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1228,7 +1254,7 @@
       "decls": [
         "v:apps/predicate-tree.ts#evalTree"
       ],
-      "id": "a:trust-41",
+      "id": "a:trust-42",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1246,7 +1272,7 @@
       "decls": [
         "v:apps/predicate-tree.ts#evalTreeDirect"
       ],
-      "id": "a:trust-42",
+      "id": "a:trust-43",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1264,7 +1290,7 @@
       "decls": [
         "v:apps/volume-quote.ts#basePrice"
       ],
-      "id": "a:trust-43",
+      "id": "a:trust-44",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1282,7 +1308,7 @@
       "decls": [
         "v:apps/volume-quote.ts#bulkTotal"
       ],
-      "id": "a:trust-44",
+      "id": "a:trust-45",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1300,7 +1326,7 @@
       "decls": [
         "v:apps/volume-quote.ts#handlingFee"
       ],
-      "id": "a:trust-45",
+      "id": "a:trust-46",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1318,7 +1344,7 @@
       "decls": [
         "v:apps/volume-quote.ts#quote"
       ],
-      "id": "a:trust-46",
+      "id": "a:trust-47",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1336,7 +1362,7 @@
       "decls": [
         "v:apps/volume-quote.ts#total"
       ],
-      "id": "a:trust-47",
+      "id": "a:trust-48",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1354,7 +1380,7 @@
       "decls": [
         "v:apps/volume-quote.ts#totalOrZero"
       ],
-      "id": "a:trust-48",
+      "id": "a:trust-49",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1370,9 +1396,27 @@
     },
     {
       "decls": [
-        "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
+        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
       ],
       "id": "a:trust-5",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/iterative-json-depth-guard.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 33,
+        "file": "fixtures/apps/iterative-json-depth-guard.ts",
+        "line": 49
+      },
+      "statement": "exceedsJsonDepth: numeric inputs range over all JS numbers"
+    },
+    {
+      "decls": [
+        "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
+      ],
+      "id": "a:trust-6",
       "kind": "any",
       "level": "ASSUMED",
       "modules": [
@@ -1390,7 +1434,7 @@
       "decls": [
         "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
       ],
-      "id": "a:trust-6",
+      "id": "a:trust-7",
       "kind": "any",
       "level": "ASSUMED",
       "modules": [
@@ -1408,7 +1452,7 @@
       "decls": [
         "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
       ],
-      "id": "a:trust-7",
+      "id": "a:trust-8",
       "kind": "any",
       "level": "ASSUMED",
       "modules": [
@@ -1426,7 +1470,7 @@
       "decls": [
         "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
       ],
-      "id": "a:trust-8",
+      "id": "a:trust-9",
       "kind": "any",
       "level": "ASSUMED",
       "modules": [
@@ -1439,24 +1483,6 @@
         "line": 51
       },
       "statement": "value is typed any — its behavior is unverified"
-    },
-    {
-      "decls": [
-        "v:apps/json-depth-guard.ts#exceedsJsonDepth"
-      ],
-      "id": "a:trust-9",
-      "kind": "numberInput",
-      "level": "ASSUMED",
-      "modules": [
-        "apps/json-depth-guard.ts"
-      ],
-      "scope": "declaration",
-      "source": {
-        "column": 33,
-        "file": "fixtures/apps/json-depth-guard.ts",
-        "line": 56
-      },
-      "statement": "exceedsJsonDepth: numeric inputs range over all JS numbers"
     },
     {
       "decls": [],
@@ -2600,11 +2626,7 @@
         "a:realm.3",
         "a:realm.4",
         "a:realm.5",
-        "a:realm.6",
-        "a:trust-1",
-        "a:trust-2",
-        "a:trust-3",
-        "a:trust-4"
+        "a:realm.6"
       ],
       "build": "built",
       "deps": [],
@@ -2632,11 +2654,7 @@
         "a:realm.3",
         "a:realm.4",
         "a:realm.5",
-        "a:realm.6",
-        "a:trust-1",
-        "a:trust-2",
-        "a:trust-3",
-        "a:trust-4"
+        "a:realm.6"
       ],
       "build": "built",
       "deps": [],
@@ -2654,6 +2672,34 @@
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.IterativeJsonDepthGuard.Record_Recordᵤ002D2d9b305be449",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/iterative-json-depth-guard.ts#RecordDepthValue-76a3302db291",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/iterative-json-depth-guard.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.IterativeJsonDepthGuard.Record_RecordDepthValueᵤ002D76a3302db291",
         "status": "translated"
       }
     },
@@ -7518,6 +7564,34 @@
         "a:realm.5",
         "a:realm.6"
       ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/schema-union-widening.ts#Record_tagValue-0740d20ec9ef",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/schema-union-widening.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagValueᵤ002D0740d20ec9ef",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
       "build": "not-reached",
       "deps": [],
       "extraction": {
@@ -11694,33 +11768,34 @@
         "a:trust-1",
         "a:trust-2",
         "a:trust-3",
-        "a:trust-4"
+        "a:trust-4",
+        "a:trust-5"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E101"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/iterative-json-depth-guard.ts",
       "opaques": [],
       "span": {
-        "column": 1,
-        "end": 3330,
+        "column": 33,
+        "end": 3329,
         "file": "apps/iterative-json-depth-guard.ts",
         "line": 49,
-        "start": 2660
+        "start": 2692
       },
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.IterativeJsonDepthGuard.exceedsJsonDepth",
+        "status": "translated"
       }
     },
     {
@@ -11730,11 +11805,7 @@
         "a:realm.3",
         "a:realm.4",
         "a:realm.5",
-        "a:realm.6",
-        "a:trust-1",
-        "a:trust-2",
-        "a:trust-3",
-        "a:trust-4"
+        "a:realm.6"
       ],
       "build": "built",
       "deps": [],
@@ -11823,7 +11894,7 @@
       "deps": [],
       "extraction": {
         "codes": [
-          "TSL-E313"
+          "TSL-E304"
         ],
         "status": "refused"
       },
@@ -11859,7 +11930,7 @@
       "deps": [],
       "extraction": {
         "codes": [
-          "TSL-E313"
+          "TSL-E304"
         ],
         "status": "refused"
       },
@@ -11890,7 +11961,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-9"
+        "a:trust-10"
       ],
       "build": "built",
       "deps": [
@@ -11968,11 +12039,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-10",
-        "a:trust-5",
+        "a:trust-11",
         "a:trust-6",
         "a:trust-7",
-        "a:trust-8"
+        "a:trust-8",
+        "a:trust-9"
       ],
       "build": "built",
       "deps": [],
@@ -12123,7 +12194,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-11"
+        "a:trust-12"
       ],
       "build": "built",
       "deps": [
@@ -12252,7 +12323,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-12"
+        "a:trust-13"
       ],
       "build": "built",
       "deps": [],
@@ -12287,7 +12358,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-13"
+        "a:trust-14"
       ],
       "build": "built",
       "deps": [
@@ -12395,7 +12466,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-14"
+        "a:trust-15"
       ],
       "build": "built",
       "deps": [
@@ -12500,7 +12571,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-15"
+        "a:trust-16"
       ],
       "build": "built",
       "deps": [
@@ -12537,7 +12608,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-16"
+        "a:trust-17"
       ],
       "build": "built",
       "deps": [
@@ -12608,7 +12679,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-17"
+        "a:trust-18"
       ],
       "build": "built",
       "deps": [],
@@ -12643,7 +12714,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-18"
+        "a:trust-19"
       ],
       "build": "built",
       "deps": [],
@@ -12746,7 +12817,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-21"
+        "a:trust-22"
       ],
       "build": "built",
       "deps": [],
@@ -12781,7 +12852,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-20"
+        "a:trust-21"
       ],
       "build": "built",
       "deps": [
@@ -12818,7 +12889,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-19"
+        "a:trust-20"
       ],
       "build": "built",
       "deps": [
@@ -12856,7 +12927,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-25"
+        "a:trust-26"
       ],
       "build": "built",
       "deps": [
@@ -12894,7 +12965,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-23"
+        "a:trust-24"
       ],
       "build": "built",
       "deps": [
@@ -12932,7 +13003,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-22"
+        "a:trust-23"
       ],
       "build": "built",
       "deps": [
@@ -12970,7 +13041,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24"
+        "a:trust-25"
       ],
       "build": "built",
       "deps": [
@@ -13657,7 +13728,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-26"
+        "a:trust-27"
       ],
       "build": "built",
       "deps": [
@@ -14444,7 +14515,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-27"
+        "a:trust-28"
       ],
       "build": "built",
       "deps": [],
@@ -14500,7 +14571,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-28"
+        "a:trust-29"
       ],
       "build": "built",
       "deps": [],
@@ -14556,7 +14627,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-29"
+        "a:trust-30"
       ],
       "build": "built",
       "deps": [],
@@ -14604,7 +14675,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-30"
+        "a:trust-31"
       ],
       "build": "built",
       "deps": [],
@@ -14820,7 +14891,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-31"
+        "a:trust-32"
       ],
       "build": "built",
       "deps": [],
@@ -15720,7 +15791,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-32"
+        "a:trust-33"
       ],
       "build": "built",
       "deps": [
@@ -15892,7 +15963,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-33"
+        "a:trust-34"
       ],
       "build": "built",
       "deps": [
@@ -15939,7 +16010,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-34"
+        "a:trust-35"
       ],
       "build": "built",
       "deps": [
@@ -15986,7 +16057,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-35"
+        "a:trust-36"
       ],
       "build": "built",
       "deps": [
@@ -16036,7 +16107,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-36"
+        "a:trust-37"
       ],
       "build": "built",
       "deps": [
@@ -16290,7 +16361,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-37"
+        "a:trust-38"
       ],
       "build": "built",
       "deps": [
@@ -16337,7 +16408,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-38"
+        "a:trust-39"
       ],
       "build": "built",
       "deps": [
@@ -16384,7 +16455,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-39"
+        "a:trust-40"
       ],
       "build": "built",
       "deps": [
@@ -16430,7 +16501,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-40"
+        "a:trust-41"
       ],
       "build": "built",
       "deps": [
@@ -16477,7 +16548,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41"
+        "a:trust-42"
       ],
       "build": "built",
       "deps": [
@@ -16623,7 +16694,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-43"
       ],
       "build": "built",
       "deps": [
@@ -19307,7 +19378,7 @@
         "a:realm.4.basePrice",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-43"
+        "a:trust-44"
       ],
       "build": "built",
       "deps": [],
@@ -19343,7 +19414,7 @@
         "a:realm.4.bulkTotal",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-44"
+        "a:trust-45"
       ],
       "build": "built",
       "deps": [
@@ -19386,7 +19457,7 @@
         "a:realm.4.handlingFee",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-45"
+        "a:trust-46"
       ],
       "build": "built",
       "deps": [],
@@ -19422,7 +19493,7 @@
         "a:realm.4.quote",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-46"
+        "a:trust-47"
       ],
       "build": "built",
       "deps": [
@@ -19462,7 +19533,7 @@
         "a:realm.4.total",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-47"
+        "a:trust-48"
       ],
       "build": "built",
       "deps": [
@@ -19503,7 +19574,7 @@
         "a:realm.4.totalOrZero",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-48"
+        "a:trust-49"
       ],
       "build": "built",
       "deps": [
@@ -19603,7 +19674,7 @@
       },
       {
         "path": "apps/iterative-json-depth-guard.ts",
-        "tsirHash": "dceb0083cb6de10ec70ea0ba10ed94a7f816c4309854c9a8f36cc3e2ae92f4ce"
+        "tsirHash": "f903cdf1f2ebfd9858c8569960a48a9738d74646a3f7051311c79f084e85137d"
       },
       {
         "path": "apps/iterative-role-names.ts",
@@ -19611,19 +19682,19 @@
       },
       {
         "path": "apps/json-depth-guard.ts",
-        "tsirHash": "71c2e17c1a22f188b8db38ecde52e14bd105065a31a59027ca13d6ea776e640f"
+        "tsirHash": "75beeef3f6ea8839ee92e6ae869b164a1d24c4a94ee4e1ca80c0c213c0745ffb"
       },
       {
         "path": "apps/json-get-by-path.ts",
-        "tsirHash": "988587b623facc0612e9e3d824bcc1f5e5784afbe2effc96f557332776e049e5"
+        "tsirHash": "b54223732b1c56bb44180d730ff10a633f7cd5dc88fe20dea1a2544d5be3ca19"
       },
       {
         "path": "apps/json-keys.ts",
-        "tsirHash": "8fe93e355f72a3a3fe62c342edc65a9ecd64f371ba3e854551acd0da398d5ce6"
+        "tsirHash": "6480b4e4ce3cc0fd2f3eb3ec595f2994b5c7c042c7bf270001826445f4213d6c"
       },
       {
         "path": "apps/json-parse.ts",
-        "tsirHash": "eed5884cdc54e7f175ffa3824ce022625195c7ca3b1af9fce6568e978d922208"
+        "tsirHash": "55cfda9c0c838dc7e223566f3cab0877fec2aa275acc55b36931780b0a88628b"
       },
       {
         "path": "apps/json-predicates.ts",
@@ -19635,7 +19706,7 @@
       },
       {
         "path": "apps/ledger-service.ts",
-        "tsirHash": "4c90135e21472fa8ad078464de58638171bc5d2767da17ed4853fcb46ce40a75"
+        "tsirHash": "8ea0a3e2642b6980c4145adb447a01280f082fb94db6081d543863bb1ea0bd56"
       },
       {
         "path": "apps/matcher-eval.ts",
@@ -19651,7 +19722,7 @@
       },
       {
         "path": "apps/number-guard-erasure.ts",
-        "tsirHash": "d2f52730b58bbcfe296246da9c6d0b2ee6c4018b692e04c06fa4f6fd68e514c3"
+        "tsirHash": "b28ee50ee264591b4b24be5000e7e3813dc33eb38475c822322ebd06fc2fd58c"
       },
       {
         "path": "apps/payment-port.ts",
@@ -19659,7 +19730,7 @@
       },
       {
         "path": "apps/payment-service.ts",
-        "tsirHash": "a775e2ead82a5f7e3ef7e87f11d9fd11a4f6f9072a94ec913a09de14739f036f"
+        "tsirHash": "519377b1250b150aa5a21c9ed1cd603a438cfa8c4e7ed678755cbbcddb902861"
       },
       {
         "path": "apps/permission-key.ts",
@@ -19687,15 +19758,15 @@
       },
       {
         "path": "apps/policy-trees.ts",
-        "tsirHash": "097be1780d5b6b47577744cb865c54325add61ed4cceecf6b7145174a4e5e9f5"
+        "tsirHash": "815ad5824515803c8e3bbc3845bdab9ed654cc098bb71117bcbcda8b3bf243d6"
       },
       {
         "path": "apps/predicate-agreement.ts",
-        "tsirHash": "b0d0650484d72281b42bf459712f1bd15e8450903bc296b3361474d426d54af6"
+        "tsirHash": "95419b7d0e92f3e3ae32d72fbcfb54ea930ece0277a94d03751edcb6dde8d919"
       },
       {
         "path": "apps/predicate-tree.ts",
-        "tsirHash": "515aff9b3630d41c0da0bb80e4fab1a1c80bc3c6a2d2b4505c390caea961f6b5"
+        "tsirHash": "43e171f719f9303acdc05d4227dc151d2ed228b0729cc2b460ecdea505cb01ca"
       },
       {
         "path": "apps/record-unknown-widening.ts",
@@ -19719,7 +19790,7 @@
       },
       {
         "path": "apps/schema-union-widening.ts",
-        "tsirHash": "e52047294d1918b3957f69d1b8bdc551be28de055d8de59ab4144d4717efd267"
+        "tsirHash": "a46b66fffc7d88774e3073ea5070cdd803f77e3107112e80968dcf727bd4e428"
       },
       {
         "path": "apps/security-label.ts",
@@ -19755,7 +19826,7 @@
       },
       {
         "path": "apps/volume-quote.ts",
-        "tsirHash": "4fe6ab570c3a0e83a676e8998bcf138f0b6d878e728df09c76789bfff5646a35"
+        "tsirHash": "0b471f954c36b25073775c4690472d4ed30ad8f8907cd06eaf9b898cc243f509"
       }
     ],
     "proofLibrary": "TsLeanProofs",
@@ -19767,13 +19838,13 @@
   },
   "steps": [
     {
-      "detail": "fixtures/tsconfig.json: 51 modules in fixtures/apps, 320 declaration outcomes (62 refused); committed goldens identical",
+      "detail": "fixtures/tsconfig.json: 51 modules in fixtures/apps, 320 declaration outcomes (61 refused); committed goldens identical",
       "failures": [],
       "status": "pass",
       "step": "extract"
     },
     {
-      "detail": "51 modules (TSIR tsir/0.12, strict decoder), 313 declarations translated, 0 refused by the translator; committed Lean corpus identical",
+      "detail": "51 modules (TSIR tsir/0.12, strict decoder), 316 declarations translated, 0 refused by the translator; committed Lean corpus identical",
       "failures": [],
       "status": "pass",
       "step": "translate"
@@ -19798,16 +19869,16 @@
     }
   ],
   "summary": {
-    "built": 313,
-    "declarations": 375,
+    "built": 316,
+    "declarations": 377,
     "declarationsWithProvenTheorems": 167,
-    "extracted": 313,
-    "extractionRefused": 62,
+    "extracted": 316,
+    "extractionRefused": 61,
     "proven": 697,
     "theorems": 697,
     "theoremsAboutNoDeclaration": 139,
     "theoremsWithExternalHypotheses": 6,
-    "translated": 313,
+    "translated": 316,
     "translationRefused": 0,
     "unproven": 0
   },
@@ -19824,7 +19895,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-32"
+        "a:trust-33"
       ],
       "axioms": [
         "Classical.choice",
@@ -19855,7 +19926,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-32"
+        "a:trust-33"
       ],
       "axioms": [
         "Classical.choice",
@@ -19895,7 +19966,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-32"
+        "a:trust-33"
       ],
       "axioms": [
         "Classical.choice",
@@ -19935,7 +20006,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-32"
+        "a:trust-33"
       ],
       "axioms": [
         "Classical.choice",
@@ -19975,7 +20046,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-32"
+        "a:trust-33"
       ],
       "axioms": [
         "Classical.choice",
@@ -20015,7 +20086,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-32"
+        "a:trust-33"
       ],
       "axioms": [
         "Classical.choice",
@@ -20055,7 +20126,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-32"
+        "a:trust-33"
       ],
       "axioms": [
         "Classical.choice",
@@ -20095,7 +20166,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-32"
+        "a:trust-33"
       ],
       "axioms": [
         "Classical.choice",
@@ -20135,7 +20206,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-32"
+        "a:trust-33"
       ],
       "axioms": [
         "Classical.choice",
@@ -20175,7 +20246,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-32"
+        "a:trust-33"
       ],
       "axioms": [
         "Classical.choice",
@@ -20215,7 +20286,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-32"
+        "a:trust-33"
       ],
       "axioms": [
         "Classical.choice",
@@ -20263,7 +20334,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-32"
+        "a:trust-33"
       ],
       "axioms": [
         "Classical.choice",
@@ -20311,7 +20382,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-32"
+        "a:trust-33"
       ],
       "axioms": [
         "Classical.choice",
@@ -20351,7 +20422,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-32"
+        "a:trust-33"
       ],
       "axioms": [
         "Classical.choice",
@@ -20415,7 +20486,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-32"
+        "a:trust-33"
       ],
       "axioms": [
         "Classical.choice",
@@ -20446,7 +20517,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-32"
+        "a:trust-33"
       ],
       "axioms": [
         "Classical.choice",
@@ -20543,7 +20614,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-32"
+        "a:trust-33"
       ],
       "axioms": [
         "Classical.choice",
@@ -20574,7 +20645,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-32"
+        "a:trust-33"
       ],
       "axioms": [
         "Classical.choice",
@@ -20605,7 +20676,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-32"
+        "a:trust-33"
       ],
       "axioms": [
         "Classical.choice",
@@ -25539,11 +25610,7 @@
         "a:realm.3",
         "a:realm.4",
         "a:realm.5",
-        "a:realm.6",
-        "a:trust-1",
-        "a:trust-2",
-        "a:trust-3",
-        "a:trust-4"
+        "a:realm.6"
       ],
       "axioms": [
         "Classical.choice",
@@ -25572,11 +25639,7 @@
         "a:realm.3",
         "a:realm.4",
         "a:realm.5",
-        "a:realm.6",
-        "a:trust-1",
-        "a:trust-2",
-        "a:trust-3",
-        "a:trust-4"
+        "a:realm.6"
       ],
       "axioms": [
         "Classical.choice",
@@ -25605,11 +25668,7 @@
         "a:realm.3",
         "a:realm.4",
         "a:realm.5",
-        "a:realm.6",
-        "a:trust-1",
-        "a:trust-2",
-        "a:trust-3",
-        "a:trust-4"
+        "a:realm.6"
       ],
       "axioms": [
         "Classical.choice",
@@ -25672,11 +25731,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-10",
-        "a:trust-5",
+        "a:trust-11",
         "a:trust-6",
         "a:trust-7",
-        "a:trust-8"
+        "a:trust-8",
+        "a:trust-9"
       ],
       "axioms": [
         "Classical.choice",
@@ -25706,11 +25765,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-10",
-        "a:trust-5",
+        "a:trust-11",
         "a:trust-6",
         "a:trust-7",
-        "a:trust-8"
+        "a:trust-8",
+        "a:trust-9"
       ],
       "axioms": [
         "Classical.choice",
@@ -25740,11 +25799,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-10",
-        "a:trust-5",
+        "a:trust-11",
         "a:trust-6",
         "a:trust-7",
-        "a:trust-8"
+        "a:trust-8",
+        "a:trust-9"
       ],
       "axioms": [
         "Classical.choice",
@@ -25774,11 +25833,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-10",
-        "a:trust-5",
+        "a:trust-11",
         "a:trust-6",
         "a:trust-7",
-        "a:trust-8"
+        "a:trust-8",
+        "a:trust-9"
       ],
       "axioms": [
         "Classical.choice",
@@ -25808,11 +25867,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-10",
-        "a:trust-5",
+        "a:trust-11",
         "a:trust-6",
         "a:trust-7",
-        "a:trust-8"
+        "a:trust-8",
+        "a:trust-9"
       ],
       "axioms": [
         "Classical.choice",
@@ -25842,11 +25901,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-10",
-        "a:trust-5",
+        "a:trust-11",
         "a:trust-6",
         "a:trust-7",
-        "a:trust-8"
+        "a:trust-8",
+        "a:trust-9"
       ],
       "axioms": [
         "Classical.choice",
@@ -25894,7 +25953,7 @@
         "a:realm.5",
         "a:realm.6",
         "a:trust-10",
-        "a:trust-5",
+        "a:trust-11",
         "a:trust-6",
         "a:trust-7",
         "a:trust-8",
@@ -25938,7 +25997,7 @@
         "a:realm.5",
         "a:realm.6",
         "a:trust-10",
-        "a:trust-5",
+        "a:trust-11",
         "a:trust-6",
         "a:trust-7",
         "a:trust-8",
@@ -25973,7 +26032,7 @@
         "a:realm.5",
         "a:realm.6",
         "a:trust-10",
-        "a:trust-5",
+        "a:trust-11",
         "a:trust-6",
         "a:trust-7",
         "a:trust-8",
@@ -26008,7 +26067,7 @@
         "a:realm.5",
         "a:realm.6",
         "a:trust-10",
-        "a:trust-5",
+        "a:trust-11",
         "a:trust-6",
         "a:trust-7",
         "a:trust-8",
@@ -26044,7 +26103,7 @@
         "a:realm.5",
         "a:realm.6",
         "a:trust-10",
-        "a:trust-5",
+        "a:trust-11",
         "a:trust-6",
         "a:trust-7",
         "a:trust-8",
@@ -26079,7 +26138,7 @@
         "a:realm.5",
         "a:realm.6",
         "a:trust-10",
-        "a:trust-5",
+        "a:trust-11",
         "a:trust-6",
         "a:trust-7",
         "a:trust-8",
@@ -26131,7 +26190,7 @@
         "a:realm.5",
         "a:realm.6",
         "a:trust-10",
-        "a:trust-5",
+        "a:trust-11",
         "a:trust-6",
         "a:trust-7",
         "a:trust-8",
@@ -26166,7 +26225,7 @@
         "a:realm.5",
         "a:realm.6",
         "a:trust-10",
-        "a:trust-5",
+        "a:trust-11",
         "a:trust-6",
         "a:trust-7",
         "a:trust-8",
@@ -26210,7 +26269,7 @@
         "a:realm.5",
         "a:realm.6",
         "a:trust-10",
-        "a:trust-5",
+        "a:trust-11",
         "a:trust-6",
         "a:trust-7",
         "a:trust-8",
@@ -26245,7 +26304,7 @@
         "a:realm.5",
         "a:realm.6",
         "a:trust-10",
-        "a:trust-5",
+        "a:trust-11",
         "a:trust-6",
         "a:trust-7",
         "a:trust-8",
@@ -26419,11 +26478,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-10",
-        "a:trust-5",
+        "a:trust-11",
         "a:trust-6",
         "a:trust-7",
-        "a:trust-8"
+        "a:trust-8",
+        "a:trust-9"
       ],
       "axioms": [
         "Classical.choice",
@@ -26453,11 +26512,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-10",
-        "a:trust-5",
+        "a:trust-11",
         "a:trust-6",
         "a:trust-7",
-        "a:trust-8"
+        "a:trust-8",
+        "a:trust-9"
       ],
       "axioms": [
         "Classical.choice",
@@ -26496,11 +26555,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-10",
-        "a:trust-5",
+        "a:trust-11",
         "a:trust-6",
         "a:trust-7",
-        "a:trust-8"
+        "a:trust-8",
+        "a:trust-9"
       ],
       "axioms": [
         "Classical.choice",
@@ -26563,11 +26622,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-10",
-        "a:trust-5",
+        "a:trust-11",
         "a:trust-6",
         "a:trust-7",
-        "a:trust-8"
+        "a:trust-8",
+        "a:trust-9"
       ],
       "axioms": [
         "Classical.choice",
@@ -26597,11 +26656,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-10",
-        "a:trust-5",
+        "a:trust-11",
         "a:trust-6",
         "a:trust-7",
-        "a:trust-8"
+        "a:trust-8",
+        "a:trust-9"
       ],
       "axioms": [
         "Classical.choice",
@@ -26631,11 +26690,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-10",
-        "a:trust-5",
+        "a:trust-11",
         "a:trust-6",
         "a:trust-7",
-        "a:trust-8"
+        "a:trust-8",
+        "a:trust-9"
       ],
       "axioms": [
         "Classical.choice",
@@ -26839,7 +26898,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-11"
+        "a:trust-12"
       ],
       "axioms": [
         "Classical.choice",
@@ -26879,7 +26938,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-11"
+        "a:trust-12"
       ],
       "axioms": [
         "Classical.choice",
@@ -26919,7 +26978,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-11"
+        "a:trust-12"
       ],
       "axioms": [
         "Classical.choice",
@@ -26959,7 +27018,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-11"
+        "a:trust-12"
       ],
       "axioms": [
         "Classical.choice",
@@ -26990,7 +27049,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-11"
+        "a:trust-12"
       ],
       "axioms": [
         "Classical.choice",
@@ -27022,7 +27081,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-11"
+        "a:trust-12"
       ],
       "axioms": [
         "Classical.choice",
@@ -27070,7 +27129,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-11"
+        "a:trust-12"
       ],
       "axioms": [
         "Classical.choice",
@@ -27110,7 +27169,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-11"
+        "a:trust-12"
       ],
       "axioms": [
         "Classical.choice",
@@ -27158,7 +27217,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-11"
+        "a:trust-12"
       ],
       "axioms": [
         "Classical.choice",
@@ -27230,7 +27289,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-11"
+        "a:trust-12"
       ],
       "axioms": [
         "Classical.choice",
@@ -27286,7 +27345,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-11"
+        "a:trust-12"
       ],
       "axioms": [
         "Classical.choice",
@@ -27334,7 +27393,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-11"
+        "a:trust-12"
       ],
       "axioms": [
         "Classical.choice",
@@ -27374,7 +27433,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-11"
+        "a:trust-12"
       ],
       "axioms": [
         "Classical.choice",
@@ -27405,7 +27464,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-11"
+        "a:trust-12"
       ],
       "axioms": [
         "Classical.choice",
@@ -27436,7 +27495,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-11"
+        "a:trust-12"
       ],
       "axioms": [
         "Classical.choice",
@@ -27468,7 +27527,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-11"
+        "a:trust-12"
       ],
       "axioms": [
         "Classical.choice",
@@ -27508,7 +27567,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-11"
+        "a:trust-12"
       ],
       "axioms": [
         "Classical.choice",
@@ -27539,7 +27598,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-11"
+        "a:trust-12"
       ],
       "axioms": [
         "Classical.choice",
@@ -32071,7 +32130,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-27"
+        "a:trust-28"
       ],
       "axioms": [
         "propext"
@@ -32099,7 +32158,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-27"
+        "a:trust-28"
       ],
       "axioms": [
         "propext"
@@ -32127,7 +32186,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-27"
+        "a:trust-28"
       ],
       "axioms": [
         "propext"
@@ -32164,7 +32223,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-27"
+        "a:trust-28"
       ],
       "axioms": [
         "propext"
@@ -32192,7 +32251,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-27"
+        "a:trust-28"
       ],
       "axioms": [
         "propext"
@@ -32229,7 +32288,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-28"
+        "a:trust-29"
       ],
       "axioms": [
         "Quot.sound",
@@ -32258,7 +32317,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-28"
+        "a:trust-29"
       ],
       "axioms": [
         "Quot.sound",
@@ -32287,7 +32346,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-28"
+        "a:trust-29"
       ],
       "axioms": [
         "Quot.sound",
@@ -32316,7 +32375,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-28"
+        "a:trust-29"
       ],
       "axioms": [
         "Quot.sound",
@@ -32362,7 +32421,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-28"
+        "a:trust-29"
       ],
       "axioms": [
         "Quot.sound",
@@ -32400,7 +32459,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-29"
+        "a:trust-30"
       ],
       "axioms": [
         "Quot.sound",
@@ -32429,7 +32488,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-29"
+        "a:trust-30"
       ],
       "axioms": [
         "Quot.sound",
@@ -32459,8 +32518,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-29",
-        "a:trust-30"
+        "a:trust-30",
+        "a:trust-31"
       ],
       "axioms": [
         "Quot.sound",
@@ -32489,7 +32548,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-30"
+        "a:trust-31"
       ],
       "axioms": [
         "Quot.sound",
@@ -32518,7 +32577,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-30"
+        "a:trust-31"
       ],
       "axioms": [
         "Quot.sound",
@@ -32547,7 +32606,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-30"
+        "a:trust-31"
       ],
       "axioms": [
         "Quot.sound",
@@ -32576,7 +32635,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-30"
+        "a:trust-31"
       ],
       "axioms": [
         "Quot.sound",
@@ -32605,7 +32664,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-30"
+        "a:trust-31"
       ],
       "axioms": [
         "Quot.sound",
@@ -32634,7 +32693,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-30"
+        "a:trust-31"
       ],
       "axioms": [
         "Quot.sound",
@@ -32663,7 +32722,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-30"
+        "a:trust-31"
       ],
       "axioms": [
         "Quot.sound",
@@ -35082,10 +35141,10 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-33",
-        "a:trust-35",
-        "a:trust-37",
-        "a:trust-39"
+        "a:trust-34",
+        "a:trust-36",
+        "a:trust-38",
+        "a:trust-40"
       ],
       "axioms": [
         "Classical.choice",
@@ -35119,10 +35178,10 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-33",
-        "a:trust-35",
-        "a:trust-37",
-        "a:trust-39"
+        "a:trust-34",
+        "a:trust-36",
+        "a:trust-38",
+        "a:trust-40"
       ],
       "axioms": [
         "Classical.choice",
@@ -35202,10 +35261,10 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-34",
         "a:trust-35",
-        "a:trust-38",
-        "a:trust-39"
+        "a:trust-36",
+        "a:trust-39",
+        "a:trust-40"
       ],
       "axioms": [
         "Classical.choice",
@@ -35239,10 +35298,10 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-34",
         "a:trust-35",
-        "a:trust-38",
-        "a:trust-39"
+        "a:trust-36",
+        "a:trust-39",
+        "a:trust-40"
       ],
       "axioms": [
         "Classical.choice",
@@ -35349,8 +35408,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-35",
-        "a:trust-39"
+        "a:trust-36",
+        "a:trust-40"
       ],
       "axioms": [
         "Classical.choice",
@@ -35384,8 +35443,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-35",
-        "a:trust-39"
+        "a:trust-36",
+        "a:trust-40"
       ],
       "axioms": [
         "Classical.choice",
@@ -35415,7 +35474,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-35"
+        "a:trust-36"
       ],
       "axioms": [
         "Classical.choice",
@@ -35840,10 +35899,10 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-35",
         "a:trust-36",
-        "a:trust-39",
-        "a:trust-40"
+        "a:trust-37",
+        "a:trust-40",
+        "a:trust-41"
       ],
       "axioms": [
         "Classical.choice",
@@ -35877,10 +35936,10 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-35",
         "a:trust-36",
-        "a:trust-39",
-        "a:trust-40"
+        "a:trust-37",
+        "a:trust-40",
+        "a:trust-41"
       ],
       "axioms": [
         "Classical.choice",
@@ -36137,7 +36196,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41"
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -36168,7 +36227,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-43"
       ],
       "axioms": [
         "Classical.choice",
@@ -36199,7 +36258,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-43"
       ],
       "axioms": [
         "Classical.choice",
@@ -36230,7 +36289,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-43"
       ],
       "axioms": [
         "Classical.choice",
@@ -36270,7 +36329,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-43"
       ],
       "axioms": [
         "Classical.choice",
@@ -36301,7 +36360,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-43"
       ],
       "axioms": [
         "Classical.choice",
@@ -36332,7 +36391,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-43"
       ],
       "axioms": [
         "Classical.choice",
@@ -36363,7 +36422,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-43"
       ],
       "axioms": [
         "Classical.choice",
@@ -36403,7 +36462,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-43"
       ],
       "axioms": [
         "Classical.choice",
@@ -36434,7 +36493,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-43"
       ],
       "axioms": [
         "Classical.choice",
@@ -36465,7 +36524,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-43"
       ],
       "axioms": [
         "Classical.choice",
@@ -36496,7 +36555,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-43"
       ],
       "axioms": [
         "Classical.choice",
@@ -36527,7 +36586,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-43"
       ],
       "axioms": [
         "Classical.choice",
@@ -36567,7 +36626,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-43"
       ],
       "axioms": [
         "Classical.choice",
@@ -36615,7 +36674,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-43"
       ],
       "axioms": [
         "Classical.choice",
@@ -36663,7 +36722,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-43"
       ],
       "axioms": [
         "Classical.choice",
@@ -36711,7 +36770,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-43"
       ],
       "axioms": [
         "Classical.choice",
@@ -36775,7 +36834,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-43"
       ],
       "axioms": [
         "Classical.choice",
@@ -36815,7 +36874,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-43"
       ],
       "axioms": [
         "Classical.choice",
@@ -36855,7 +36914,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-43"
       ],
       "axioms": [
         "Classical.choice",
@@ -36895,7 +36954,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-43"
       ],
       "axioms": [
         "Classical.choice",
@@ -36926,7 +36985,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-43"
       ],
       "axioms": [
         "Classical.choice",
@@ -36966,7 +37025,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-43"
       ],
       "axioms": [
         "Classical.choice",
@@ -37046,7 +37105,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41"
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -37086,7 +37145,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41"
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -37134,7 +37193,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41"
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -37182,7 +37241,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41"
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -37230,7 +37289,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41"
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -37294,7 +37353,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41"
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -37335,8 +37394,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41",
-        "a:trust-42"
+        "a:trust-42",
+        "a:trust-43"
       ],
       "axioms": [
         "Classical.choice",
@@ -37376,7 +37435,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41"
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -37416,7 +37475,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41"
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -37456,7 +37515,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41"
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -37487,7 +37546,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41"
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -37527,7 +37586,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41"
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -37607,7 +37666,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41"
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -37638,7 +37697,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41"
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -37669,7 +37728,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41"
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -37700,7 +37759,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41"
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -37731,7 +37790,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41"
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -37771,7 +37830,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41"
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -37802,7 +37861,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41"
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -37833,7 +37892,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41"
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -37864,7 +37923,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41"
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -37904,7 +37963,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41"
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -37935,7 +37994,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41"
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -37966,7 +38025,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41"
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -38275,7 +38334,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-43"
       ],
       "axioms": [
         "Classical.choice",
@@ -38306,7 +38365,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41"
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -38450,7 +38509,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41"
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",

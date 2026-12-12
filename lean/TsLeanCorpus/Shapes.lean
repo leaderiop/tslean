@@ -150,6 +150,11 @@ structure Shape_depth_fields_69d3beff where
   fields : (Option (List TsLean.JsString))
   deriving Repr, BEq
 
+structure Shape_depth_value_7d17642a where
+  depth : TsLean.JsNum
+  value : TsLean.Unknown
+  deriving Repr, BEq
+
 structure Shape_durationMillis_subjectId_b3e44954 where
   durationMillis : TsLean.JsNum
   subjectId : TsLean.JsString
@@ -346,6 +351,11 @@ structure Shape_tag_reason_subjectId_f0de425c where
   _tag : TsLean.JsString
   reason : TsLean.JsString
   subjectId : TsLean.JsString
+  deriving Repr, BEq
+
+structure Shape_tag_value_24b2d5d1 where
+  _tag : TsLean.JsString
+  value : TsLean.Unknown
   deriving Repr, BEq
 
 structure Shape_tag_value_47794f9a where

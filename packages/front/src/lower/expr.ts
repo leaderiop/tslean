@@ -15,7 +15,7 @@ import type {
   TsirTypeDecl,
   TypeId,
 } from "@ts-lean/tsir"
-import { UNKNOWN_TYPE, isUnknownType, pushAll, typeTable, unaliased } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE, isUnknownType, pushAll, recordOf, typeTable, unaliased } from "@ts-lean/tsir"
 import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { Node, SourceFile, SymbolRef, TypeFact } from "../tsapi.ts"
 import { isEsGlobalAt, resolveOrigin } from "../origin.ts"
@@ -248,7 +248,7 @@ function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
     // the deferred refusal: `typeof x === "…"` tests are legal over it, and
     // the function-level guard in `lowerFunctionLike` refuses any function
     // that still carries one.
-    const declared = declaredTypeOf(ctx, node, shorthand) ?? unknownCallbackParamOf(ctx, node, typed)
+    const declared = declaredTypeOf(ctx, node, shorthand) ?? unknownCallbackParamOf(ctx, node, typed) ?? unknownForOfBindingOf(ctx, node, typed)
     // A local declared `unknown` read where the checker narrowed it (T-P0-45): at the kind the narrowing proved, which
     // the translator extracts by a match on the carrier's constructor.
     if (declared !== undefined && isUnknownType(declared)) {
@@ -460,8 +460,36 @@ function lowerPropertyAccess(ctx: LowerContext, node: Node): Lowered {
   if (functionProperty !== undefined) return functionProperty
   const dataMember = refuseDataClassMember(ctx, node, obj, name)
   if (dataMember !== undefined) return dataMember
+  // The carrier field of a holder record (T-P0-79, `frame.value` of `{ readonly value: unknown; … }`) is read like a
+  // local declared `unknown`: at the kind the checker narrowed it to.
+  if (!optionalChain && carrierField(ctx, obj, name)) {
+    const read = unknownReadType(ctx, node, typeAt(ctx, node))
+    return "code" in read ? read : { k: "field", obj, name, optionalChain, type: read, span: ctxSpan(ctx, node) }
+  }
   const type = deferredType(typeAt(ctx, node))
   return { k: "field", obj, name, optionalChain, type, span: ctxSpan(ctx, node) }
+}
+
+/** Is `node` (`o.f`, no `?.`) a read of a property DECLARED as a required `unknown`, the field the type mapper maps to
+ * the carrier in a holder record (T-P0-79)? Judged on the property's declaration, without lowering `o`: where `o`'s
+ * type is no holder record (an interface, an alias), it is refused TSL-E101 when `o` lowers. */
+function carrierFieldDeclared(ctx: LowerContext, node: Node): boolean {
+  const view = node as unknown as { name: Node; questionDotToken?: unknown }
+  if (view.questionDotToken !== undefined) return false
+  const symbol = certain(() => ctx.adapter.symbolAt(view.name))
+  if (symbol === undefined || ctx.adapter.symbolFacts(symbol).has("optional")) return false
+  const declared = certain(() => ctx.adapter.typeOfSymbol(symbol))
+  return declared !== undefined && ctx.adapter.typeFacts(declared).has("unknown")
+}
+
+/** Is `obj.name` a field the type mapper typed as the `unknown` carrier (a required field typed exactly `unknown` of an
+ * anonymous record, `types.ts#mapPropertyField`, T-P0-79)? */
+function carrierField(ctx: LowerContext, obj: TsirExpr, name: string): boolean {
+  if ("code" in obj.type) return false
+  const decls = declarations(ctx.types)
+  const record = recordOf(unaliased(obj.type, decls), decls)
+  const field = record?.fields.find((f) => f.name === name)
+  return field !== undefined && isUnknownType(field.type)
 }
 
 /** A read of a property of a function value (`f.length`, `f.name`, `f["v"]`, `g?.length`) is refused, located
@@ -979,12 +1007,19 @@ function yieldsUnknownElements(ctx: LowerContext, receiver: Node): boolean {
     const checker = certain(() => ctx.adapter.typeAt(receiver))
     return declared !== undefined && isUnknownType(declared) && checker !== undefined && certain(() => ctx.adapter.typeFacts(checker).has("array")) === true
   }
+  // The carrier field of a holder record narrowed to an array (`frame.value` after `Array.isArray(frame.value)`, T-P0-79).
+  if (receiver.kind === SyntaxKind.PropertyAccessExpression) {
+    const checker = certain(() => ctx.adapter.typeAt(receiver))
+    return carrierFieldDeclared(ctx, receiver) && checker !== undefined && certain(() => ctx.adapter.typeFacts(checker).has("array")) === true
+  }
   if (receiver.kind !== SyntaxKind.CallExpression) return false
   const call = receiver as unknown as { expression: Node; arguments: readonly Node[] }
   const origin = resolveOrigin(ctx.adapter, ctx.program, call.expression)
   const ref = origin?.k === "lib" ? builtinRefOfOrigin(origin) : undefined
   if (ref === undefined || ref.owner !== "Object" || ref.member !== "values" || ref.placement !== "static" || call.arguments.length !== 1) return false
   const operand = call.arguments[0]!
+  // `Object.values(frame.value)` of a holder record's carrier field (T-P0-79).
+  if (operand.kind === SyntaxKind.PropertyAccessExpression) return carrierFieldDeclared(ctx, operand)
   if (operand.kind !== SyntaxKind.Identifier || localOf(ctx, operand) === undefined) return false
   const declared = declaredTypeOf(ctx, operand)
   return declared !== undefined && isUnknownType(declared)
@@ -1000,6 +1035,22 @@ function unknownCallbackParamOf(ctx: LowerContext, node: Node, typed: TypeAt): T
   const lambda = declaration.parent
   if (lambda === undefined || (lambda.kind !== SyntaxKind.ArrowFunction && lambda.kind !== SyntaxKind.FunctionExpression)) return undefined
   return unknownCallbackParam(ctx, lambda, declaration as unknown as { readonly type?: Node })
+}
+
+/** A read of the unannotated binding of a `for…of` over a list of `unknown` values (`for (const item of frame.value)`
+ * after `Array.isArray(frame.value)`, T-P0-79), whose elements the checker types `any`: the carrier, as for a callback
+ * parameter over the same list ({@link unknownCallbackParam}); `undefined` for every other read. */
+function unknownForOfBindingOf(ctx: LowerContext, node: Node, typed: TypeAt): TsirType | undefined {
+  if (!("refusal" in typed) || typed.refusal.code !== "TSL-E100") return undefined
+  const symbol = certain(() => ctx.adapter.symbolAt(node))
+  const declaration = symbol === undefined ? undefined : certain(() => ctx.adapter.primaryDeclaration(symbol))
+  if (declaration === undefined || declaration.kind !== SyntaxKind.VariableDeclaration || (declaration as unknown as { type?: Node }).type !== undefined) return undefined
+  const list = declaration.parent
+  const loop = list?.parent
+  if (list === undefined || list.kind !== SyntaxKind.VariableDeclarationList || loop === undefined || loop.kind !== SyntaxKind.ForOfStatement) return undefined
+  const view = loop as unknown as { initializer: Node; expression: Node; awaitModifier?: unknown }
+  if (view.awaitModifier !== undefined || !sameNode(view.initializer, list)) return undefined
+  return yieldsUnknownElements(ctx, view.expression) ? UNKNOWN_TYPE : undefined
 }
 
 /** The carrier for an unannotated callback parameter the checker types `any` because the callback is passed to a member

@@ -15,10 +15,13 @@ abbrev Record_Record_tagᵤ002D754cb9eb04ae := TsLeanCorpus.Shapes.Shape_tag_807
 abbrev Record_Record_tagPathᵤ002D07d006181059 := TsLeanCorpus.Shapes.Shape_tag_path_f11b7eb6
 /-- `Record_tag-5434a723f810`: the canonical shape `Shape_tag_807ba3e2` (structural identity, T-P2-09-F4). -/
 abbrev Record_Record_tagᵤ002D5434a723f810 := TsLeanCorpus.Shapes.Shape_tag_807ba3e2
+/-- `Record_tagValue-0740d20ec9ef`: the canonical shape `Shape_tag_value_24b2d5d1` (structural identity, T-P2-09-F4). -/
+abbrev Record_Record_tagValueᵤ002D0740d20ec9ef := TsLeanCorpus.Shapes.Shape_tag_value_24b2d5d1
 end TsLeanCorpus.Apps.SchemaUnionWidening
 
 namespace TsLeanCorpus.Apps.SchemaUnionWidening.Codec
   -- codecs of apps/schema-union-widening.ts's records and unions (T-VAL-05) — do not edit
+  -- no codec for Record_tagValue-0740d20ec9ef: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
   /-- `Record_tagPath-06c415df1d35` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_Record_tagPathᵤ002D06c415df1d35 (x : TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagPathᵤ002D06c415df1d35) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr x._tag)] ++ [("path", TsLean.Oracle.encStr x.path)])

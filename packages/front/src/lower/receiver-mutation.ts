@@ -329,6 +329,24 @@ function rebindableStatement(s: TsirStmt): { readonly call: CallNode; readonly l
   return { call: s.expr as CallNode, local }
 }
 
+/** The members whose RESULT a local builder may keep (T-P0-79): `const x = xs.pop()` / `xs.shift()` takes the removed
+ * element (or `undefined`) out of the builder; the translator emits it as the element read followed by the rebinding
+ * (`packages/translate/src/builders.ts`, `TAKEN_ELEMENTS`). */
+export const TAKING_MEMBERS: { readonly [owner: string]: readonly string[] } = {
+  Array: ["pop", "shift"],
+}
+
+/** A rebindable taking call that initialises a `let`/`const`: `const frame = stack.pop()`, and the local it writes. */
+function takingInitialiser(s: TsirStmt): { readonly call: CallNode; readonly local: string } | undefined {
+  if (s.k !== "let" || s.init === null) return undefined
+  const write = writeCallOf(s.init)
+  if (write === undefined || write.indirect === true || write.target !== "receiver") return undefined
+  const local = localOf(write.operand)
+  const owner = write.ref.owner
+  if (local === undefined || !Object.hasOwn(TAKING_MEMBERS, owner) || !TAKING_MEMBERS[owner]!.includes(write.ref.member)) return undefined
+  return { call: s.init as CallNode, local }
+}
+
 /** A call that only READS its receiver and hands out nothing that shares the receiver's own slots: a value
  * (`xs.includes(v)`, `m.has(k)`), a fresh copy (`xs.slice()`, `xs.concat(ys)`) or an element (`m.get(k)`, `xs.find(p)`).
  * A live view (`m.values()`), a call returning its operand (`valueOf`) and a call the catalogue cannot classify
@@ -357,8 +375,12 @@ function isReceiverRead(expr: TsirExpr): boolean {
  *   base of a field or index read (`x.length`, `x[i]`), as a spread item of an array literal (`[...x]`, a copy), as the
  *   iterable of a `for…of` whose body does not update it, and as the whole operand of `return x` (a move).
  *
+ * A `pop()`/`shift()` call that is the whole initialiser of a `let`/`const` (`const frame = stack.pop()`, T-P0-79) is a
+ * candidate too: its result is the removed element, which the local takes over (the builder no longer holds it), so no
+ * second name holds the builder's own slots.
+ *
  * Every other occurrence (a bare `x` bound to another name, passed, stored, compared or captured; a write call whose
- * result is kept; a member outside the table) can make a second name hold the value, or is an update the emission does
+ * result is kept otherwise; a member outside the table) can make a second name hold the value, or is an update the emission does
  * not carry: the local is not admitted and all its calls stay `TSL-E313`. Then no other name, element, closure or
  * callee can observe `x`'s own slots, and the rebinding IS the JavaScript update. The ownership passes (spec 007 §13)
  * still run on the declaration (R-Escape, R-LiveIteration), and `desugarMapWriteBacks` has already turned the
@@ -376,7 +398,7 @@ export function admittedLocalBuilders(body: readonly TsirStmt[]): ReadonlySet<Ts
     for (const s of stmts) visitStmt(s, frame, inFinally)
   }
   const visitStmt = (s: TsirStmt, frame: Frame, inFinally: boolean): void => {
-    const rebind = rebindableStatement(s)
+    const rebind = rebindableStatement(s) ?? takingInitialiser(s)
     if (rebind !== undefined) {
       if (inFinally) bad.add(rebind.local)
       candidates.push({ call: rebind.call, local: rebind.local, frame })

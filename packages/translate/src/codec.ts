@@ -1,4 +1,4 @@
-import { pushAll } from "@ts-lean/tsir"
+import { mentionsUnknown, pushAll } from "@ts-lean/tsir"
 import { declEdges, declarationGroups } from "@ts-lean/tsir"
 import type { KeyForm, TsirModule, TsirTypeDecl, ValueCodec, ValueForm } from "@ts-lean/tsir"
 import { FORM_REFUSALS, variantName } from "@ts-lean/tsir"
@@ -250,6 +250,10 @@ function declCodec(decl: CodecDecl, view: CodecView, keyword: "def" | "partial d
   const dec = `dec_${names.site(decl.id, decl.k)}`
   const encS = `encS_${names.site(decl.id, decl.k)}`
   if (decl.k === "record") {
+    // A holder record's `unknown` field (T-P0-79) is `TsLean.Unknown`, which has no tsl-value/0 codec (the wire has no
+    // `null` and no `other` value; T-P0-45): the record has none either, nor has any declaration that holds it.
+    const carrier = decl.fields.find((f) => mentionsUnknown(f.type))
+    if (carrier !== undefined) throw new CodecRefused(`the field \`${carrier.name}\` holds a value typed \`unknown\`, which has no tsl-value/0 codec (T-P0-45)`)
     const shape = codec.recordForm(decl.id)
     if (shape.fields === undefined) throw new CodecRefused((shape as { readonly refused: string }).refused)
     const fields = shape.fields.map((f, i) => {

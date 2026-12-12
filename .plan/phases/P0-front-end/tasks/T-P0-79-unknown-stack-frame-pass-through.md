@@ -21,6 +21,10 @@ touches:
   - "lean/TsLeanCorpus/**"
   - "lean/TsLeanCorpus.lean"
   - "packages/cli/test/golden/corpus.report.digest.json"
+  - "spec/components/007-ownership-tier1.md"
+  - ".reports/tsl/verify/report.json"
+  - ".reports/tsl/census/qadi.json"
+  - ".reports/tsl/drt/pr.json"
 kpis: [TSL-E3, TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-005]
 evidence: []

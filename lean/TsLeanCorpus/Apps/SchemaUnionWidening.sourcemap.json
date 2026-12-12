@@ -30,6 +30,20 @@
     },
     {
       "kind": "type",
+      "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagValueᵤ002D0740d20ec9ef",
+      "leanLine": 19,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 55,
+        "end": 2188,
+        "file": "apps/schema-union-widening.ts",
+        "line": 39,
+        "start": 2159
+      },
+      "tsirId": "t:apps/schema-union-widening.ts#Record_tagValue-0740d20ec9ef"
+    },
+    {
+      "kind": "type",
       "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagᵤ002D5434a723f810",
       "leanLine": 17,
       "spanSource": "tsir",

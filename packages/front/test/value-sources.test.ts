@@ -512,14 +512,18 @@ describe("every receiver-mutating call of every extracted corpus declaration is 
       for (const fn of module.functions) inspect(fn.id, fn.body)
     }
     expect(census.filter((line) => !line.endsWith(" fresh") && !line.endsWith(" builder"))).toEqual([])
-    // The sort of a spread copy in visible-fields, a facade call since T-P2-29 (`TsLean.Array.sortDefaultStr`), and the
+    // The sort of a spread copy in visible-fields, a facade call since T-P2-29 (`TsLean.Array.sortDefaultStr`), the
     // updates of the owned local `Map` builder of both copies of groupByHead (T-P2-31: each `existing.push(rest)` is the
-    // second `set`, its write-back).
+    // second `set`, its write-back), and the explicit stack of exceedsJsonDepth (T-P0-79: `const frame = stack.pop()`
+    // takes the element out, the two `stack.push(…)` statements put frames in).
     expect(census.sort()).toEqual([
       "v:apps/field-path-project.ts#groupByHead x:es/Map#prototype.set builder",
       "v:apps/field-path-project.ts#groupByHead x:es/Map#prototype.set builder",
       "v:apps/group-by-head.ts#groupByHead x:es/Map#prototype.set builder",
       "v:apps/group-by-head.ts#groupByHead x:es/Map#prototype.set builder",
+      "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth x:es/Array#prototype.pop builder",
+      "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth x:es/Array#prototype.push builder",
+      "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth x:es/Array#prototype.push builder",
       "v:apps/visible-fields.ts#unionFields lib:es/Array#prototype.sort fresh",
     ])
   })

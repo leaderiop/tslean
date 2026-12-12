@@ -884,19 +884,12 @@
     {
       "source": "DecodeDepthGuard.ts",
       "declared": 2,
-      "extracted": 1,
+      "extracted": 2,
       "typeOnly": 0,
-      "refused": 1,
+      "refused": 0,
       "advisory": 0,
       "loc": 54,
-      "refusals": [
-        {
-          "decl": "v:packages/core/src/DecodeDepthGuard.ts#exceedsJsonDepth",
-          "codes": [
-            "TSL-E101"
-          ]
-        }
-      ]
+      "refusals": []
     },
     {
       "source": "EncodeRefusalReport.ts",
@@ -3945,7 +3938,7 @@
         {
           "decl": "v:packages/core/src/Role.ts#roleNames",
           "codes": [
-            "TSL-E313"
+            "TSL-E304"
           ]
         },
         {
@@ -4783,12 +4776,12 @@
   "summary": {
     "modules": 73,
     "declaredTotal": 986,
-    "extractedTotal": 67,
+    "extractedTotal": 68,
     "typeOnlyTotal": 257,
-    "refusedTotal": 662,
+    "refusedTotal": 661,
     "advisoryTotal": 0,
     "panicTotal": 0,
-    "extractionRate": 0.068,
+    "extractionRate": 0.069,
     "codeRanking": [
       {
         "code": "TSL-E108",
@@ -4804,7 +4797,7 @@
       },
       {
         "code": "TSL-E101",
-        "count": 81
+        "count": 80
       },
       {
         "code": "TSL-E213",
@@ -4859,10 +4852,6 @@
         "count": 5
       },
       {
-        "code": "TSL-E313",
-        "count": 5
-      },
-      {
         "code": "TSL-E107",
         "count": 4
       },
@@ -4876,6 +4865,10 @@
       },
       {
         "code": "TSL-E303",
+        "count": 4
+      },
+      {
+        "code": "TSL-E313",
         "count": 4
       },
       {
@@ -4904,6 +4897,10 @@
       },
       {
         "code": "TSL-E212",
+        "count": 1
+      },
+      {
+        "code": "TSL-E304",
         "count": 1
       },
       {
@@ -5085,10 +5082,8 @@
       {
         "source": "DecodeDepthGuard.ts",
         "legacyExtracted": 2,
-        "newExtracted": 1,
-        "newRefusedCodes": [
-          "TSL-E101"
-        ]
+        "newExtracted": 2,
+        "newRefusedCodes": []
       },
       {
         "source": "EncodeRefusalReport.ts",
@@ -5523,7 +5518,7 @@
           "TSL-E217",
           "TSL-E230",
           "TSL-E251",
-          "TSL-E313"
+          "TSL-E304"
         ]
       },
       {

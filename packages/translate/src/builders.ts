@@ -75,6 +75,32 @@ export const REBINDINGS: { readonly [owner: string]: { readonly [member: string]
   },
 }
 
+/** The element a TAKING call hands out (T-P0-79): `const x = xs.pop()` keeps the removed element, the last one or
+ * `undefined` on an empty array (ECMA-262 §23.1.3.22), `xs.shift()` the first one (§23.1.3.27). Each is the Lean
+ * `Option` of the element, read from the builder's value BEFORE its update (the rebinding follows it). The same table as
+ * the front end's `TAKING_MEMBERS` (`receiver-mutation.ts`). */
+export const TAKEN_ELEMENTS: { readonly [owner: string]: { readonly [member: string]: string } } = {
+  Array: {
+    pop: "_root_.List.getLast?",
+    shift: "_root_.List.head?",
+  },
+}
+
+/** The Lean function giving the element `owner`'s `member` takes out, own properties only. */
+export function takenElementFn(owner: string, member: string): string | undefined {
+  const rows = Object.hasOwn(TAKEN_ELEMENTS, owner) ? TAKEN_ELEMENTS[owner] : undefined
+  return rows !== undefined && Object.hasOwn(rows, member) ? rows[member] : undefined
+}
+
+/** The element reads {@link rebindStatements} put before a taking call's rebinding: a copy of the call node, keyed to the
+ * rebinding it reads the builder of (`emitExpr` emits it as the {@link TAKEN_ELEMENTS} term of the builder's value). */
+const TAKEN_READS = new WeakMap<TsirExpr, Rebinding>()
+
+/** The rebinding whose taken element `expr` reads, when `expr` is one of {@link TAKEN_READS}. */
+export function takenReadOf(expr: TsirExpr): Rebinding | undefined {
+  return TAKEN_READS.get(expr)
+}
+
 /** The row of `owner`'s `member`, own properties only (a member named like an `Object.prototype` property is no row). */
 export function rebindingRow(owner: string, member: string): RebindingRow | undefined {
   const rows = Object.hasOwn(REBINDINGS, owner) ? REBINDINGS[owner] : undefined
@@ -100,6 +126,8 @@ export const REBINDING_NAMES: readonly string[] = [
   "TsLean.JsKey.str",
   "TsLean.JsKey.num",
   "TsLean.JsKey.bool",
+  "_root_.List.getLast?",
+  "_root_.List.head?",
 ]
 
 /** A rebinding: the local the call updates, and the member (canonical owner and name) whose row emits it. */
@@ -140,8 +168,9 @@ function frameBlocks(s: TsirStmt): readonly (readonly TsirStmt[])[] {
 }
 
 /** The rebindings of `fn`: each receiver-mutating STATEMENT (`out.push(x);`, its result discarded) of a member of
- * {@link REBINDINGS} whose receiver is a bare local declared by a `let` of the function body itself (not of a lambda or
- * a `genBlock`, and not a parameter), keyed by the call. That the local is owned and never aliased is the front end's
+ * {@link REBINDINGS}, and each TAKING call that is the whole initialiser of a `let` (`const frame = stack.pop()`, a member
+ * of {@link TAKEN_ELEMENTS}, T-P0-79), whose receiver is a bare local declared by a `let` of the function body itself
+ * (not of a lambda or a `genBlock`, and not a parameter), keyed by the call. That the local is owned and never aliased is the front end's
  * judgement (`admittedLocalBuilders`), which this reads off the program it extracted: such a call reaches the
  * translator only when it was admitted. */
 export function localBuilderRebindings(fn: Pick<TsirFunction, "body">): ReadonlyMap<TsirExpr, Rebinding> {
@@ -150,6 +179,10 @@ export function localBuilderRebindings(fn: Pick<TsirFunction, "body">): Readonly
   const visit = (stmts: readonly TsirStmt[]): void => {
     for (const s of stmts) {
       if (s.k === "let") declared.add(String(s.id))
+      if (s.k === "let" && s.init !== null) {
+        const write = localWriteOf(s.init)
+        if (write !== undefined && rebindingRow(write.owner, write.member) !== undefined && takenElementFn(write.owner, write.member) !== undefined) found.set(s.init, write)
+      }
       if (s.k === "expr") {
         const write = localWriteOf(s.expr)
         if (write !== undefined && rebindingRow(write.owner, write.member) !== undefined) found.set(s.expr, write)
@@ -163,16 +196,25 @@ export function localBuilderRebindings(fn: Pick<TsirFunction, "body">): Readonly
 }
 
 /** `body` with every rebinding statement an assignment of its local (`out := <update>`): the call node is kept as the
- * assigned value, and `emitExpr` emits it as the update ({@link REBINDINGS}). Pure; the blocks of a lambda or a
- * `genBlock` are left as they are (no rebinding lies in them). */
+ * assigned value, and `emitExpr` emits it as the update ({@link REBINDINGS}). A taking `let` (`const frame =
+ * stack.pop()`, T-P0-79) becomes the `let` of the element read (a copy of the call, {@link takenReadOf}) followed by the
+ * assignment: JavaScript reads the element, then removes it. Pure; the blocks of a lambda or a `genBlock` are left as
+ * they are (no rebinding lies in them). */
 export function rebindStatements(body: readonly TsirStmt[], rebindings: ReadonlyMap<TsirExpr, Rebinding>): readonly TsirStmt[] {
   if (rebindings.size === 0) return body
-  const block = (stmts: readonly TsirStmt[]): TsirStmt[] => stmts.map(statement)
-  const statement = (s: TsirStmt): TsirStmt => {
+  const block = (stmts: readonly TsirStmt[]): TsirStmt[] => stmts.flatMap(statement)
+  const statement = (s: TsirStmt): TsirStmt | TsirStmt[] => {
     switch (s.k) {
       case "expr": {
         const rebinding = rebindings.get(s.expr)
         return rebinding === undefined ? s : ({ k: "assign", target: { k: "local", local: rebinding.local }, value: s.expr } as unknown as TsirStmt)
+      }
+      case "let": {
+        const rebinding = s.init === null ? undefined : rebindings.get(s.init)
+        if (rebinding === undefined || s.init === null) return s
+        const read = { ...s.init } as TsirExpr
+        TAKEN_READS.set(read, rebinding)
+        return [{ ...s, init: read }, { k: "assign", target: { k: "local", local: rebinding.local }, value: s.init } as unknown as TsirStmt]
       }
       case "if":
         return { ...s, then: block(s.then), else: block(s.else) }

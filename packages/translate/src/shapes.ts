@@ -1,4 +1,4 @@
-import { pushAll, typeTable } from "@ts-lean/tsir"
+import { isUnknownType, pushAll, typeTable } from "@ts-lean/tsir"
 import { createHash } from "node:crypto"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { mangleIdent } from "./names.ts"
@@ -87,6 +87,10 @@ export function derivable(type: TsirType, decls: TypeDecls, seen: ReadonlySet<st
       return true
     case "array":
       return derivable(type.elem, decls, seen)
+    case "opaque":
+      // The `unknown` carrier `TsLean.Unknown` derives `Repr` and `BEq` (a holder record's slot, T-P0-79); every other
+      // opaque type is an `opaque` constant with neither.
+      return isUnknownType(type)
     case "option":
       return derivable(type.some, decls, seen)
     case "tuple":

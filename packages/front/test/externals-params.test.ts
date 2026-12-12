@@ -47,10 +47,17 @@ describe("externals record their resolved parameter types (T-CHK-08, C09.6)", ()
   })
 
   it("the golden corpus (and the fixture) records at least one parameter for every external", async () => {
+    // A member that takes no parameter records none: `Array#pop` and `Array#shift` (the taking calls of a local builder,
+    // `const frame = stack.pop()`, T-P0-79).
+    const NO_PARAMETER = new Set(["x:es/Array#prototype.pop", "x:es/Array#prototype.shift"])
     let seen = 0
     for (const { name, module } of await modulesWithExternals()) {
       for (const external of module.externals) {
         seen++
+        if (NO_PARAMETER.has(external.id)) {
+          expect({ name, id: external.id, params: external.params }).toEqual({ name, id: external.id, params: [] })
+          continue
+        }
         expect({ name, id: external.id, empty: external.params.length === 0 }).toEqual({ name, id: external.id, empty: false })
       }
     }

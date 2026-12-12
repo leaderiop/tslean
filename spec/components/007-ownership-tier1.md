@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.21 |
+> | Revision | 1.22 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.22 (2026-12-12): CCR-EL-301 — T-P0-79 narrows `TSL-E313` (§4a, *The taking call*): a `pop()` or `shift()` on an owned local builder whose result is the whole initialiser of a `let`/`const` (`const frame = stack.pop()`) is admitted like the statement form, and emitted as the element read (`List.getLast?` / `List.head?` of the builder's value, an option) followed by the rebinding. `fixtures/apps/iterative-json-depth-guard.ts#exceedsJsonDepth` extracts; the explicit stacks of `iterative-role-names.ts` now stop at their identity-keyed `Set<Role>` (`TSL-E304`, §5). Every other use of the result of a writer stays `TSL-E313`. No new diagnostic code. |
 > | Change History | 1.21 (2026-12-12): CCR-EL-302 — T-P2-31 narrows `TSL-E313` (§4a, *The owned local builder*): a receiver-mutating call statement (`push`, `unshift`, `pop`, `shift`, `Map#set`/`delete`/`clear`, `Set#add`/`delete`/`clear`) on a local of the function's own body, initialised with fresh storage, never assigned, and otherwise only read (field/element reads, value-returning built-in receivers, spread items, a `for…of` it does not update, `return`), is admitted and emitted as a rebinding of the local; the get-then-push idiom over such a `Map` builder (`const e = m.get(k); … e.push(v)`) is lowered to `m.set(k, [...e, v])` under the stated path and holder conditions (no other `get` local, iteration or callback can hold a stored array). `fixtures/apps/group-by-head.ts#groupByHead` and its copy in `field-path-project.ts` extract. Every other operand, `splice` and the other writers stay `TSL-E313`. No new diagnostic code. |
 > | Change History | 1.20 (2026-12-12): CCR-EL-299 — T-P5-09 (H-14, plan amendment 2026-12-01) states, after the rule table of §6, why the vacuous relation of R6 and R8 for a value passed at an `unknown` position stays sound once a declared record can be recovered from `unknown`: the one admitted recovery, the ASSUMED cast `JSON.parse(s) as T` (EL-COMP-011 §12), holds no program value (its operand is the parse of a string, so the record is a fresh value the parse builds, aliased by nothing a call received), and the model decodes it at `T` (a JSON array or primitive never lands at a declared record: a model failure); it is not exact. A cast of any other `unknown` value and a type predicate `x is DeclaredRecord` on one stay refused (`TSL-E101`). No rule and no diagnostic code changes. |
 > | Change History | 1.19 (2026-12-11): CCR-EL-290 — T-P6-24: §6 *The exact origins* adds an exact module constant: a module-level `const` initialised by an object literal (no spread, no `__proto__` member, at its own type, nested values exact for the deep reading) that no code of the program writes. A helper returning one has an exact result, a spread over one needs no realm assumption 6. §6 *Listed reflection* lowers `Object.keys`/`values`/`entries` of one to the list they return, in OrdinaryOwnPropertyKeys order, on the final program. |
@@ -238,6 +239,19 @@ parameter that is never assigned, `e` is only tested against `undefined` and wri
 every path from the `get` at most one write-back is reached and no write of `m` precedes it (a
 write-back inside a loop, a `switch` or a `try` is not admitted). Every other shape keeps
 `TSL-E313`.
+
+*The taking call (T-P0-79).* `const x = b.pop()` and `const x = b.shift()`, where `b` is such a
+builder and the call is the whole initialiser of a `let`/`const` of the function's own body, are
+admitted under the same conditions as the statement form, the call counting as one of the
+builder's updates. The result is the element the call removes (the last or the first one, or
+`undefined` on an empty array, ECMA-262 §23.1.3.22 and §23.1.3.27): the local takes it over and
+the builder no longer holds it, so no second name holds the builder's own slots. It is emitted as
+the read of that element from the builder's current value, `let x := List.getLast? b` (`List.head?
+b` for `shift`), followed by the rebinding `b := List.dropLast b` (`List.tail b`): JavaScript reads
+the element, then removes it. The explicit stack of an iterative walk is this shape (`while
+(stack.length > 0) { const frame = stack.pop(); … stack.push(next) }`). The result of a writer used
+in any other way (`return b.pop()`, `1 + (b.pop() ?? 0)`, `const n = b.push(x)`), and a taking call
+in a `finally` block, keep `TSL-E313`.
 
 **R-InteriorAssignment.** An assignment whose target is not a whole local (`o.f = v`,
 `xs[i] = v`, `xs.length = n`, `o.f += v`, nested places included) is refused: `TSL-E314`.

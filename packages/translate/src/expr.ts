@@ -19,7 +19,7 @@ import { assignedOuterLocals } from "./loops.ts"
 import { backwardCallee, postTerm, thrownErrName, writeBacksOf } from "./backward-mode.ts"
 import { FACADE, facadeMonadic, setKey } from "./facade.ts"
 import type { FacadeEmission } from "./facade.ts"
-import { localWriteOf, rebindingRow } from "./builders.ts"
+import { localWriteOf, rebindingRow, takenElementFn, takenReadOf } from "./builders.ts"
 import type { Rebinding } from "./builders.ts"
 import { builtinConstant, builtinRef, declResolver, memberResultOf } from "@ts-lean/tsir/builtins"
 import type { ObjectSource, Place, TsirExpr, TsirStmt, TsirTag, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
@@ -777,6 +777,15 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
           return narrowedVariant(expr.name, read, pathVariant, [...obj.bindings, ...(some === undefined ? [] : [some.binding])], ctx)
         }
       }
+      // The carrier field of a holder record read where the checker narrowed it (`frame.value` inside
+      // `if (Array.isArray(frame.value))`, T-P0-79): the carrier's constructor of that kind is extracted, as for a local
+      // declared `unknown` (`narrow`), a wrong narrowing a model failure. A read at the carrier itself is the field.
+      if (stored !== undefined && isUnknownType(stored) && !isUnknownType(expr.type)) {
+        const extractor = unknownExtractor(expr.type)
+        if (extractor === undefined) return refuse("TSL-E500", `the \`unknown\` field \`.${expr.name}\` read at \`${expr.type.k}\` has no narrowing of the carrier`)
+        const bound = bindMonadic(`${expr.name}_kind`, `(${extractor} ${arg(proj(obj.doc, expr.name))}).getDM (${NARROW_FAIL})`, ctx)
+        return { bindings: [...obj.bindings, bound.binding], doc: ident(bound.name) }
+      }
       // A field of a union of primitive members read at one of its kinds (`typeof o.f === "string" ? o.f.length : 0`,
       // T-P6-08): narrowed like a local, through the field's option first when it is optional.
       if (stored !== undefined && !isOptionType(expr.type) && !isNilType(expr.type)) {
@@ -918,6 +927,8 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
     case "extCall": {
       const rebinding = ctx.rebindings.get(expr)
       if (rebinding !== undefined) return emitRebinding(expr, rebinding, ctx)
+      const taken = takenReadOf(expr)
+      if (taken !== undefined) return emitTakenRead(expr, taken, ctx)
       refuseDroppedLocalWrite(expr, ctx)
       // The receiver of a member call is the external's first argument and is
       // evaluated first (JS order): `xs.find(f)` is `ext_…find_<hash> xs f`.
@@ -2211,6 +2222,16 @@ function emitRebinding(expr: Extract<TsirExpr, { readonly k: "extCall" }>, rebin
   if (!emitted.monadic) return { bindings: all, doc: raw(applied) }
   const bound = bindMonadic(emitted.fn.split(".").pop() ?? "update", applied.slice(1, -1), ctx)
   return { bindings: [...all, bound.binding], doc: ident(bound.name) }
+}
+
+/** The element a taking call hands out (T-P0-79, `builders.ts#TAKEN_ELEMENTS`), read from the builder's current value:
+ * `List.getLast? stack` for `stack.pop()`, `List.head? stack` for `stack.shift()`. The rebinding that removes it follows
+ * (`rebindStatements`). */
+function emitTakenRead(expr: Extract<TsirExpr, { readonly k: "extCall" }>, rebinding: Rebinding, ctx: DeclarationScope): Emission {
+  const fn = takenElementFn(rebinding.owner, rebinding.member)
+  if (fn === undefined || expr.receiver === undefined || expr.args.length !== 0) return refuse("TSL-E500", `the element \`${rebinding.owner}#${rebinding.member}\` takes out of a local builder has no emission`)
+  const receiver = emitExpr(expr.receiver, ctx)
+  return { bindings: receiver.bindings, doc: raw(`(${fn} ${arg(receiver.doc)})`) }
 }
 
 /** A receiver-mutating call on a bare local that is not a rebinding has no emission (T-P2-31): emitted as a library

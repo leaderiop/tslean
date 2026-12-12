@@ -61,7 +61,7 @@
     },
     {
       "codes": [
-        "TSL-E313"
+        "TSL-E304"
       ],
       "reporter": "front",
       "ts": {
@@ -75,7 +75,7 @@
     },
     {
       "codes": [
-        "TSL-E313"
+        "TSL-E304"
       ],
       "reporter": "front",
       "ts": {
