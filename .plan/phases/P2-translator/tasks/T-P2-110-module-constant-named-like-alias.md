@@ -92,3 +92,22 @@ export const useT = (n: number): number => n + T
   - test sanity: each numeric `#guard`'s expected value +1 → the Lean test fails (Lean judges the rows)
 - Diff: `git diff --stat main...HEAD` → the task file, the two tests, the fixture (input.ts, tsconfig.json), and one `vitest.config.ts` line (membership-only); no tracker change.
 - Open: none.
+
+### 2026-12-12T13:40Z · wf53-rev-T-P2-110 · review (approved (train))
+- §9.1 diff: 4 new paths (front test, fixture input.ts + tsconfig.json, translate test), the task file, and one membership-only `SPAWNING_TESTS` line in `vitest.config.ts` (§8: inside touches, no §7 exception (b)). No source change, so no §7 exception (a)/(b): the merge train applies. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. No regenerated artifact listed or changed, so R4 is a no-op.
+- Deviations, judged against reproduced evidence:
+  - (1) no `types.ts` change: accepted. Reviewer probe A (`namesAType` accepts every identifier, i.e. a variable's name keys the alias lookup again) → all 3 front tests and the Lean test fail, so the T-P2-78 gate is exactly what closes the filed path and the new tests pin it. T-P2-78's history matches the implementer's account (`c3ee3c72a` dropped `VariableDeclaration` after the filing commit `0d6d5fb2a`).
+  - (2) `lit 3` and not `num`: accepted. Throwaway probe `export const K = 3` with no alias → `K` typed `{k:"lit",value:3}`, so the constant is typed by its value as any other module constant.
+  - (3) the touches amendment for the translate test: accepted (T-P2-78 precedent, `tests/stryker-lean-skip.test.ts` passes).
+  - (4) process note for the orchestrator: T-P2-110 was claimed (11:52Z) while T-P0-79 (claimed 11:45Z) held overlapping globs (`packages/front/src/**`, `packages/front/test/**`, `packages/translate/test/**`), against §3 rule 4. The branch adds only new files plus the append-only `SPAWNING_TESTS` line and leaves `types.ts` untouched, so there is no merge conflict; if T-P0-79 changes the alias lookup, these tests run in its whole-package gate. Not a bounce.
+- Acceptance re-run (reviewer, clean branch tree): `pnpm vitest run packages/front/test/constant-alias-name.test.ts packages/translate/test/constant-alias-name.test.ts` → 2 files, 4 passed (the Lean test ran in `|spawning|`, not skipped); `gen-tsir-goldens --check` → 52 byte-identical; `gen-corpus-lean --check` → 146 byte-identical. `pnpm check exits 0` → left to the merge train (§9.1).
+- Reviewer mutations (independent of the implementer's list):
+  - A: `namesAType`, identifier case `return parent !== undefined` (any identifier names a type) → killed: 3 front tests + the translate Lean test (4 failed)
+  - B: `namesAType` TypeReference case returns false → survives the new tests (the alias reaches type references by another path), killed by `packages/front/test/lower-panic.test.ts` (checker-string-fidelity nodeText) in the whole front suite: a T-P2-78/T-P1-17 guard, not this task's
+  - C: `InterfaceDeclaration` removed from `ALIAS_NAMING_DECLARATIONS` → survives the new tests (interface `I` keeps `t:…#I` either way); T-P2-78 recorded the name-position check as equivalent for alias and interface declarations, not this task's guard
+  - T1 (test): the Lean string `#guard` expectations changed to `value + "x"` → the Lean test fails
+  - T2 (test): the constant row for `I` compared with `"j"` → the Lean test fails
+- Rebased onto `main` e7c8506df (clean). Pre-merge gate on the rebased tree (load 9 to 16): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0 (675 valid, warnings: stale trackers by design, active overlaps); `npx vitest run tests/vitest-projects.test.ts tests/stryker-lean-skip.test.ts <both new tests>` → 28 passed; `npx vitest run packages/front` → 129 files, 7967 passed; `npx vitest run packages/translate` → 3162 passed; check-steps one at a time with `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step`: 12-fixture-types, 13-idiom-freeze, 72-tsir-goldens, 74-corpus-lean, 84-translate-imports, 85-extract-callers → each ok.
+- baseline-only: n/a (no full gate run by the reviewer; the train runs it).
+- Verdict: approved (train)
+- train: ready
