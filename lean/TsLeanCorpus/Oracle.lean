@@ -6,6 +6,7 @@ import TsLeanCorpus.Apps.DecisionsFailClosed.Oracle
 import TsLeanCorpus.Apps.EvaluatorKernels.Oracle
 import TsLeanCorpus.Apps.FieldPathProject.Oracle
 import TsLeanCorpus.Apps.FieldPathShape.Oracle
+import TsLeanCorpus.Apps.GroupByHead.Oracle
 import TsLeanCorpus.Apps.InlineObjectParam.Oracle
 import TsLeanCorpus.Apps.IterativeJsonDepthGuard.Oracle
 import TsLeanCorpus.Apps.JsonDepthGuard.Oracle
@@ -55,6 +56,7 @@ def table : List (String × TsLean.Oracle.Entry) :=
   ++ TsLeanCorpus.Oracle.Apps.EvaluatorKernels.table
   ++ TsLeanCorpus.Oracle.Apps.FieldPathProject.table
   ++ TsLeanCorpus.Oracle.Apps.FieldPathShape.table
+  ++ TsLeanCorpus.Oracle.Apps.GroupByHead.table
   ++ TsLeanCorpus.Oracle.Apps.InlineObjectParam.table
   ++ TsLeanCorpus.Oracle.Apps.IterativeJsonDepthGuard.table
   ++ TsLeanCorpus.Oracle.Apps.JsonDepthGuard.table

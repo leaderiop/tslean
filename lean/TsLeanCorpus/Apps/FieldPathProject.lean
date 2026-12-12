@@ -39,6 +39,26 @@ def grantsWhole {ε : Type} (tails : (List (List TsLean.JsString))) : TsLean.JsR
             pure ((if eq_3 then TsLean.Array.getIndex tail (TsLean.JsNum.int 0) else (some (TsLean.JsString.ofUtf16 ""))) == (TsLean.JsString.ofUtf16 "**"))) tails
         pure someM_4
     return or_5
+def groupByHead (tails : (List (List TsLean.JsString))) : TsLean.JsResult TsLean.TslValue (TsLean.JsMap (List (List TsLean.JsString))) :=
+  do
+    let mut groups := (TsLean.JsMap.empty : (TsLean.JsMap (List (List TsLean.JsString))))
+    for tail in tails do
+      let head := TsLean.Array.getIndex tail (TsLean.JsNum.int 0)
+      if (head).isNone then
+        continue
+      let slice_6 ← TsLean.Array.slice tail (TsLean.JsNum.int 1) (TsLean.Array.length tail)
+      let rest := slice_6
+      let head_some_7 ← head.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+      let es_Map_prototype_get_8 ← TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786 groups head_some_7
+      let existing := es_Map_prototype_get_8
+      if (existing).isNone then
+        let head_some_9 ← head.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+        groups := (TsLean.JsMap.set groups (TsLean.JsKey.str head_some_9) (TsLean.List.ofArray [rest]))
+      else
+        let head_some_10 ← head.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+        let existing_some_11 ← existing.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+        groups := (TsLean.JsMap.set groups (TsLean.JsKey.str head_some_10) (existing_some_11 ++ (TsLean.List.ofArray [rest])))
+    return groups
 def isPlainObject {ε : Type} (value : TsLean.Unknown) : TsLean.JsResult ε Bool :=
   do
     return ((((TsLean.Unknown.typeOf value) == (TsLean.JsString.ofUtf16 "object")) && (!(TsLean.Unknown.isNull value))) && (!(TsLean.Unknown.isArray value)))
@@ -46,4 +66,7 @@ end TsLeanCorpus.Apps.FieldPathProject
 
 namespace TsLeanCorpus.Apps.FieldPathProject
 -- extern signatures for apps/field-path-project.ts (T-P2-07 regeneration)
+-- extern x:es/Map#prototype.get
+-- extern x:es/Map#prototype.set
+-- extern x:es/Array#prototype.push
 end TsLeanCorpus.Apps.FieldPathProject

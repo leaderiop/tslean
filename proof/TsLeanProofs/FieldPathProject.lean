@@ -1,12 +1,14 @@
 import TsLean
 import TsLean.Spec
 import TsLeanCorpus.Apps.FieldPathProject
+import TsLeanProofs.GroupByHead
 
 /-!
 # FieldPathProject — proofs over the GENERATED corpus (T-P2-11m)
 
 Every theorem below is stated over the emitted definition
-`TsLeanCorpus.Apps.FieldPathProject.grantsWhole`
+`TsLeanCorpus.Apps.FieldPathProject.grantsWhole` and
+`TsLeanCorpus.Apps.FieldPathProject.groupByHead`
 (`lean/TsLeanCorpus/Apps/FieldPathProject.lean`).
 
 ## What is extracted, and what is not
@@ -16,14 +18,17 @@ Every theorem below is stated over the emitted definition
 
 | Declaration | Code | Blocked by |
 | --- | --- | --- |
-| `groupByHead` (local `Map` builder, `Map#set` / `Array#push` on non-fresh operands) | `TSL-E313` | T-P2-31 |
 | `isPlainObject` (type predicate `value is Record<string, unknown>`) | `TSL-E101` | T-P2-25 / T-P2-28 |
 | `projectRec` (`Record<string, unknown>` value, `Object.entries`) | `TSL-E106` | T-P2-25 / T-P2-28 |
 | `project` | `TSL-E106` | T-P2-25 / T-P2-28 |
 
 so the only legacy theorem of the module, `project_empty_specs` (about
-`project`), is BLOCKED (nothing to state it over).  One helper IS extracted:
-`grantsWhole`, proved completely below (no legacy theorem existed for it).
+`project`), is BLOCKED (nothing to state it over).  Two helpers ARE extracted:
+`grantsWhole`, proved completely below (no legacy theorem existed for it), and
+`groupByHead` (T-P2-31: its local `Map` builder is emitted as a rebinding), the
+same emitted body as `TsLeanCorpus.Apps.GroupByHead.groupByHead`
+(`groupByHead_eq_app`), so the port of the legacy `GroupByHead` theorems in
+`TsLeanProofs.GroupByHead` carries over (`groupByHead_mem`, `groupByHead_witness`).
 
 History (superseded: fixed by refusal in T-P0-47).  Before T-P0-47 this
 module's `groupByHead` (a second copy of the `group-by-head` builder) was
@@ -33,11 +38,14 @@ return the empty map; T-P2-11m proved that divergence (as T-P2-11k did for
 CCR-EL-151), so those theorems were about a declaration that no longer exists
 and were retired at merge; the analysis is kept in
 `.plan/reports/P2-proof-port/T-P2-11m.md`.  T-P2-31 re-ports them once the
-builder extracts as a rebinding.
+builder extracts as a rebinding, which it now does.
 
 ## Assumptions
 
-None: `grantsWhole` uses the array facade and `JsNum`/`JsString` only.
+None for `grantsWhole` (the array facade and `JsNum`/`JsString` only).  The
+`groupByHead` theorems that run a `Map#get` take
+`TsLeanProofs.GroupByHead.MapGetSpec` (the opaque `Map.prototype.get` external
+is the model's `JsMap.get`; satisfiable, `mapGetSpec_satisfiable`).
 -/
 namespace TsLeanProofs.FieldPathProject
 
@@ -140,5 +148,29 @@ theorem grantsWhole_append (a b : List (List JsString)) :
   simp [List.any_append]
   cases a.any isEmptyTail <;> cases b.any isEmptyTail <;> cases a.any isStarStarTail <;>
     cases b.any isStarStarTail <;> rfl
+
+/-! ## `groupByHead` (T-P2-31) -/
+
+/-- This module's `groupByHead` (a byte-faithful copy of qadi's) is emitted exactly as `apps/group-by-head.ts`'s. -/
+theorem groupByHead_eq_app : groupByHead = TsLeanCorpus.Apps.GroupByHead.groupByHead := rfl
+
+/-- Every non-empty tail `h :: t` is reachable in the group of `h`. -/
+theorem groupByHead_mem (hget : TsLeanProofs.GroupByHead.MapGetSpec) (tails : List (List JsString)) (h : JsString)
+    (t : List JsString) (hin : (h :: t) ∈ tails) :
+    ∃ m vs, groupByHead tails = pure m ∧ m.get (.str h) = some vs ∧ t ∈ vs := by
+  rw [groupByHead_eq_app]; exact TsLeanProofs.GroupByHead.groupByHead_mem hget tails h t hin
+
+/-- An empty tail is dropped (no hypothesis). -/
+theorem groupByHead_drops_empty (rest : List (List JsString)) :
+    groupByHead ([] :: rest) = groupByHead rest := by
+  rw [groupByHead_eq_app]; exact TsLeanProofs.GroupByHead.groupByHead_drops_empty rest
+
+/-- Node: `groupByHead([["a","x"],["b","y"],["a","z"]])` is `Map {"a" => [["x"],["z"]], "b" => [["y"]]}`. -/
+theorem groupByHead_witness (hget : TsLeanProofs.GroupByHead.MapGetSpec) :
+    groupByHead [[JsString.ofUtf16 "a", JsString.ofUtf16 "x"], [JsString.ofUtf16 "b", JsString.ofUtf16 "y"],
+        [JsString.ofUtf16 "a", JsString.ofUtf16 "z"]] =
+      pure ⟨[(.str (JsString.ofUtf16 "a"), [[JsString.ofUtf16 "x"], [JsString.ofUtf16 "z"]]),
+        (.str (JsString.ofUtf16 "b"), [[JsString.ofUtf16 "y"]])]⟩ := by
+  rw [groupByHead_eq_app]; exact TsLeanProofs.GroupByHead.groupByHead_witness hget
 
 end TsLeanProofs.FieldPathProject

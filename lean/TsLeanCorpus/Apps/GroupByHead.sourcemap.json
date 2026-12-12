@@ -1,21 +1,21 @@
 {
-  "entries": [],
-  "module": "apps/group-by-head.ts",
-  "refused": [
+  "entries": [
     {
-      "codes": [
-        "TSL-E313"
-      ],
-      "reporter": "front",
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.GroupByHead.groupByHead",
+      "leanLine": 14,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
-        "end": 2251,
+        "column": 28,
+        "end": 2250,
         "file": "apps/group-by-head.ts",
         "line": 27,
-        "start": 1472
+        "start": 1499
       },
       "tsirId": "v:apps/group-by-head.ts#groupByHead"
     }
   ],
+  "module": "apps/group-by-head.ts",
+  "refused": [],
   "version": "tsl-map/1"
 }
