@@ -3,7 +3,7 @@ id: T-P0-75
 title: "An explicit-stack walk with an identity-keyed visited set (`while (stack.length > 0) { stack.pop() … }`) is refused TSL-E313: extract roleNames and flattenPermissions"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf54-impl-T-P0-75
 claimed_at: 2026-12-12T20:40:37Z
 size: L
@@ -51,9 +51,9 @@ The legacy pipeline extracted this exact idiom by a narrow recognizer (`iterativ
 
 ## Acceptance criteria
 
-- [ ] `apps/iterative-role-names.ts#roleNames` and `#flattenPermissions` absent from `refused` in `fixtures/golden/tsir/manifest.json`, with the soundness argument for the identity-keyed set recorded; or refused with a code that names the gap, with T-P2-24 re-planned
-- [ ] `packages/front/test/receiver-mutation.test.ts`'s corpus census updated
-- [ ] regenerated TSIR goldens → Lean corpus → digest (R3), qadi census (check-step 71) and DRT pin (check-step 80) in the same change
+- [x] `apps/iterative-role-names.ts#roleNames` and `#flattenPermissions` absent from `refused` in `fixtures/golden/tsir/manifest.json`, with the soundness argument for the identity-keyed set recorded; or refused with a code that names the gap, with T-P2-24 re-planned
+- [x] `packages/front/test/receiver-mutation.test.ts`'s corpus census updated
+- [x] regenerated TSIR goldens → Lean corpus → digest (R3), qadi census (check-step 71) and DRT pin (check-step 80) in the same change
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Handoff log
@@ -64,3 +64,35 @@ The legacy pipeline extracted this exact idiom by a narrow recognizer (`iterativ
 - T-P0-79 (branch `tsl/T-P0-79-unknown-stack-frame`, in review) implements the TAKING call of an owned local builder (`const x = b.pop()` / `b.shift()`, front `receiver-mutation.ts` `TAKING_MEMBERS`, translator `builders.ts` `TAKEN_ELEMENTS`, EL-COMP-007 §4a, CCR-EL-301), which T-P2-31 did not admit (statement form only).
 - Measured on that branch: `apps/iterative-role-names.ts#roleNames` and `#flattenPermissions` move from TSL-E313 (`Array#pop` on the local `stack`) to TSL-E304 (the identity-keyed `seen = new Set<Role>()`). This task's pop/push part is therefore delivered by T-P0-79; what remains is the identity-keyed visited set (TSL-E304) and its soundness argument.
 - Edge added: `depends_on` += T-P0-79 (same code paths, `packages/front/src/lower/**`). The planner should rewrite the Goal and acceptance once T-P0-79 is `done` (title and E313 wording are stale after it).
+
+### 2026-12-12T23:30Z · wf54-impl-T-P0-75 · in-progress → review
+- Did: the identity-keyed visited set of a last-in-first-out explicit-stack walk is DROPPED by the lowering, so the walk extracts as written (option "extract soundly" of the Goal). New module `packages/front/src/lower/visited-set.ts` (`elideVisitedSets`, `findVisitedSetWalk`), called in `lower/module.ts` right after `desugarMapWriteBacks` (the T-P2-31 precedent for a TSIR rewrite before the receiver-mutation check and the passes), so `TSL-E304` (`ownership/integrate.ts`) never sees the `Set<Role>`. No translator or Lean library change: the remaining walk is the `TsLean.Loop.run` loop T-P0-79 already emits (the Lean `JsSet` model is primitive keys only, so a record-keyed set was not an option inside touches).
+- The recognizer is exact (any deviation keeps the set, which stays `TSL-E304`): top-level `const seen = new Set<T>()` (T not primitive, read only by the guard and the mark, counted over the body text); top-level `const stack` array read only by the test, the pop and the pushes; unlabelled `while (stack.length > 0)` whose body is exactly `const current = stack.pop(); if (current === undefined) continue; if (seen.has(current)) continue; seen.add(current);` + a VISIT of three forms only: `out.add(e)` (out a top-level const `Set` of string/boolean elements), `stack.push(x)` (x a STRICT sub-value of current: a non-optional field chain from current or a for…of binding over one), `for (const b of e) <visit>`; every `e` reads only current, the visit's bindings and the parameters.
+- Soundness argument (spec 007 §5a, CCR-EL-304, and the module's doc comment): on a finite acyclic graph (every model value), (1) without the set the walk observes no identity, so it computes on the graph what it computes on its unfolding, and terminates (pushes are strictly smaller); (2) with LIFO order and no cycle, when a node is popped again every node reachable from it was already visited, so the walk without the set = the walk with it plus redundant sub-walks that only re-add present elements (string/boolean `add` is a no-op in JS and `TsLean.JsSet`; number elements excluded because the model's frac comparison fails) and leave the stack as they found it: same elements, same insertion order, same first throw. Limit stated: a cyclic argument graph has no model value (no claim, no DRT input); JS terminates on it through the set. Run evidence: `explicit-stack-walk.test.ts` runs the JS walk with and without the set on 300 seeded random DAGs with shared nodes and shared names (insertion order compared), plus a diamond.
+- Acceptance:
+  - 1: `fixtures/golden/tsir/manifest.json` no longer lists `roleNames`, `flattenPermissions` (nor `flattenAll`, formerly TSL-E217) as refused (`git diff main...HEAD -- fixtures/golden/tsir/manifest.json`: three refused rows and two E304 diagnostics removed); argument recorded in spec 007 §5a. T-P2-24 needs no re-plan: its two blockers are gone.
+  - 2: `receiver-mutation.test.ts` "T-P0-47 the corpus": the three functions extracted, no E304 on the file → `npx vitest run packages/front/test/receiver-mutation.test.ts` 53 passed.
+  - 3: `gen-tsir-goldens` → `gen-corpus-lean` → `pnpm ts-lean verify --gate --report … --digest …` (exit 0, verdict pass); `node --experimental-strip-types scripts/tsl-census.mjs` (qadi); `ts-lean drt --profile pr` re-pin (PASS). Check-steps 71-census-freshness and 80-drt-pr exit 0.
+  - 4: `pnpm check` exits 0: deferred to §9 step 5.
+- Claims diff (digest `{verdict, steps, summary, register, theorems}` vs `main`): summary only: extracted/translated/built 316 → 319, extractionRefused 61 → 58. Verdict, steps, register and theorems unchanged (700/700 PROVEN).
+  - qadi census: `Role.ts#roleNames` extracted (extractedTotal 68 → 69, refused 661 → 660, TSL-E304 1 → 0).
+  - DRT pin: three new functions, 200 cases each, 0 divergences, 0 outside; iterative-role-names tsirHash; totals 117 → 120 functions. The run also rewrote `.reports/tsl/drt/divergences.json` (profile `nightly` → `pr` only); restored, outside touches.
+- Pre-review gate (TMPDIR=$PWD/.tmp, load 9–42 over the session):
+  - `npx vitest run packages/front` → 131 files, 8114 passed (first run: 3 failures, all consequences of this change: a hygiene hit on the word "covers" in my comment, and the corpus censuses in `ownership-integration.test.ts` and `value-sources.test.ts`; fixed in 10ee65bfb, re-run green).
+  - `npx vitest run packages/cli` → 31 files, 879 passed.
+  - `npx vitest run tests/vitest-projects.test.ts` → 7 passed (the new test reaches no child-process API; not spawning, like its siblings).
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one at a time: 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 77-regeneration, 79-source-maps, 80-lake-oracle, 80-drt-pr all exit 0.
+- Cheap gates: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` 0 (warning: stale tracker, by design on a branch); `gen-tsir-goldens --check` 52 identical; `gen-corpus-lean --check` 148 identical (generated twice: byte-identical); `check-lean-axioms` TsLean, TsLeanCorpus, TsLeanProofs clean; spec `check-registries`, `check-links`, `check-ccr` OK; `git diff --stat main...HEAD` 22 files, all inside touches (no tracker).
+- Implementer mutations (78 on `visited-set.ts` + 1 on the wiring; runner `mutate.py` in the private scratch dir; each mutant runs `explicit-stack-walk.test.ts` + `receiver-mutation.test.ts`):
+  - Killed: M01–M04, M06–M13, M15–M21, M23, M25–M34, M36–M38, M40, M41, M43, M44, M46–M50, M52–M55, M57–M68, M70–M76 by the `explicit-stack-walk.test.ts` rows (fixture refusals such as doWhileWalk, labelled, queueWalk, numberResult, pushesCurrent, and the synthetic table "finds no walk with …"); the wiring removed in `module.ts` → 6 failures ("names is extracted", corpus row, …).
+  - First-round survivors now killed by added rows: M14 (`current && undefined`), M24 (a seen that is a list of records), M42 and M63 (the occurrence counts masked them when one extra read compensates: rows "… the stack read once more", "… seen read once more"; a real unsoundness the count alone did not cover), M45 (a visit loop over the result set).
+  - Removed as redundant code (survivors M35, M51): `id !== seen && id !== stack` in the result-set filter, `local !== scope.current` in `isSubValue` (the types already exclude them).
+  - Equivalent, justified: M05, M22, M39 (narrowing guards: `lets.get(undefined)` / `outputs.has(undefined)` already fail the next check); M56 (`cond.k !== "num"`: only a `num` node carries `op: "gt"`); M69 (`startsWith("l:")`: a module id is never in `lets` nor equal to an `l:` id).
+- Regenerated artifacts: `fixtures/golden/tsir/apps__iterative-role-names.tsir.json`, `manifest.json`; `lean/TsLeanCorpus/Apps/IterativeRoleNames.lean`, `.sourcemap.json`, new `IterativeRoleNames/Oracle.lean`, `TsLeanCorpus/Oracle.lean`; digest, verify report, qadi census, DRT pin.
+- Flakes: none. Baseline-only: n/a (no full check run, §7).
+- Deviations:
+  1. touches += `spec/components/007-ownership-tier1.md`, `spec/README.md` (§6.3): narrowing an ownership rule is normative (CCR-EL-304 reserved in the claim commit), and `packages/front/test/ownership-integration.test.ts`, `packages/front/test/value-sources.test.ts` (their corpus censuses pinned the E304 refusals). No active task lists any of the four.
+  2. Overlap for the reviewer/train: T-P2-121 (blocked, branch `tsl/T-P2-121-front-static-mutants`) also edits `packages/front/test/receiver-mutation.test.ts`; its hunk turns the "T-P0-47 the corpus" `describe` from async to `beforeEach`, next to the `it` this task rewrote. Whichever lands second gets a small textual conflict (keep both: its setup, this census body).
+  3. The task title and Goal still say TSL-E313 (stale since T-P0-79, as the re-plan note said); left as is (the planner's text).
+- Open: none. Next: T-P2-24 (IterativeRoleNames theorems) is unblocked on the front-end side; its proofs reason over `TsLean.Loop.run` (`partial_fixpoint`), i.e. termination needs the measure of T-P2-35.
+
