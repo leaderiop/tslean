@@ -9,6 +9,7 @@ import TsLeanCorpus.Apps.FieldPathShape.Oracle
 import TsLeanCorpus.Apps.GroupByHead.Oracle
 import TsLeanCorpus.Apps.InlineObjectParam.Oracle
 import TsLeanCorpus.Apps.IterativeJsonDepthGuard.Oracle
+import TsLeanCorpus.Apps.IterativeRoleNames.Oracle
 import TsLeanCorpus.Apps.JsonDepthGuard.Oracle
 import TsLeanCorpus.Apps.JsonGetByPath.Oracle
 import TsLeanCorpus.Apps.JsonKeys.Oracle
@@ -59,6 +60,7 @@ def table : List (String × TsLean.Oracle.Entry) :=
   ++ TsLeanCorpus.Oracle.Apps.GroupByHead.table
   ++ TsLeanCorpus.Oracle.Apps.InlineObjectParam.table
   ++ TsLeanCorpus.Oracle.Apps.IterativeJsonDepthGuard.table
+  ++ TsLeanCorpus.Oracle.Apps.IterativeRoleNames.table
   ++ TsLeanCorpus.Oracle.Apps.JsonDepthGuard.table
   ++ TsLeanCorpus.Oracle.Apps.JsonGetByPath.table
   ++ TsLeanCorpus.Oracle.Apps.JsonKeys.table

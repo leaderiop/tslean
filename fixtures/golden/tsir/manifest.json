@@ -175,45 +175,6 @@
       }
     },
     {
-      "decl": "v:apps/iterative-role-names.ts#flattenPermissions",
-      "codes": [
-        "TSL-E304"
-      ],
-      "span": {
-        "file": "apps/iterative-role-names.ts",
-        "start": 4979,
-        "end": 5487,
-        "line": 88,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/iterative-role-names.ts#flattenAll",
-      "codes": [
-        "TSL-E217"
-      ],
-      "span": {
-        "file": "apps/iterative-role-names.ts",
-        "start": 5551,
-        "end": 5774,
-        "line": 106,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/iterative-role-names.ts#roleNames",
-      "codes": [
-        "TSL-E304"
-      ],
-      "span": {
-        "file": "apps/iterative-role-names.ts",
-        "start": 6437,
-        "end": 6884,
-        "line": 125,
-        "column": 1
-      }
-    },
-    {
       "decl": "v:apps/ledger-service.ts#transfer",
       "codes": [
         "TSL-E400"
@@ -2552,36 +2513,6 @@
         "end": 3463,
         "line": 82,
         "column": 31
-      }
-    },
-    {
-      "code": "TSL-E304",
-      "span": {
-        "file": "apps/iterative-role-names.ts",
-        "start": 5013,
-        "end": 5486,
-        "line": 88,
-        "column": 35
-      }
-    },
-    {
-      "code": "TSL-E304",
-      "span": {
-        "file": "apps/iterative-role-names.ts",
-        "start": 6462,
-        "end": 6883,
-        "line": 125,
-        "column": 26
-      }
-    },
-    {
-      "code": "TSL-E217",
-      "span": {
-        "file": "apps/iterative-role-names.ts",
-        "start": 5577,
-        "end": 5773,
-        "line": 106,
-        "column": 27
       }
     }
   ],

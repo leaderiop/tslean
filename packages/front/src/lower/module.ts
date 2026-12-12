@@ -35,6 +35,7 @@ import { lowerExpr } from "./expr.ts"
 import { staticPropertyKey } from "./literal-text.ts"
 import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessage } from "../literal-range.ts"
 import { desugarMapWriteBacks, refuseInPlaceMutation } from "./receiver-mutation.ts"
+import { elideVisitedSets } from "./visited-set.ts"
 import { lowerOpaqueCall } from "./call-flows.ts"
 import { isAmbientStatement, isInstantiatedNamespace, moduleInitRefusals, presentDeclarations } from "./module-init.ts"
 import { paramMutationFacts } from "../effects.ts"
@@ -1283,11 +1284,14 @@ function lowerFunctionLikeBound(
   // The get-then-push idiom over a local map builder is an update of the map (T-P2-31): rewritten before the
   // receiver-mutation check and every pass, which then see the `set` it is. The `set` is built by the one constructor
   // of opaque call nodes, at a synthesized site (its arguments are the source's `get` key and a copy of the entry).
-  const statements = desugarMapWriteBacks(lowered, (fields, span) => {
+  const desugared = desugarMapWriteBacks(lowered, (fields, span) => {
     const built = lowerOpaqueCall(ctx, { synthesized: "the write-back of a map entry (T-P2-31)" }, { extCall: fields }, body ?? node, "`Map#set`")
     if ("code" in built) throw new Error(`a synthesized call is never refused: ${built.message}`)
     return { ...built, span }
   })
+  // The identity-keyed visited set of an explicit-stack walk changes nothing the walk computes on an acyclic graph
+  // (T-P0-75, spec 007 §5a): dropped before the identity rule (`TSL-E304`) and every other pass see it.
+  const statements = elideVisitedSets(desugared, new Set<string>(paramIds))
   // A receiver-mutating built-in on a non-temporary vanishes from the value
   // semantics (T-P0-47): refuse before the body is emitted as a different program.
   const mutation = ctx.keepReceiverMutation ? undefined : refuseInPlaceMutation(statements, new Set<string>(paramIds))

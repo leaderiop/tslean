@@ -74,8 +74,1375 @@
     }
   ],
   "constants": [],
-  "externals": [],
-  "functions": [],
+  "externals": [
+    {
+      "id": "x:es/Array#prototype.pop",
+      "origin": {
+        "k": "lib",
+        "name": "es/Array#prototype.pop"
+      },
+      "params": [],
+      "result": {
+        "k": "option",
+        "none": "undef",
+        "some": {
+          "decl": "t:apps/iterative-role-names.ts#Role__str",
+          "k": "ref"
+        }
+      },
+      "throws": null
+    },
+    {
+      "id": "x:es/Set#prototype.add",
+      "origin": {
+        "k": "lib",
+        "name": "es/Set#prototype.add"
+      },
+      "params": [
+        {
+          "k": "opaque",
+          "origin": {
+            "k": "lib",
+            "name": "es/Set#prototype.add"
+          }
+        }
+      ],
+      "result": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "es/Set#prototype.add"
+        }
+      },
+      "throws": null
+    },
+    {
+      "id": "x:es/Array#prototype.push",
+      "origin": {
+        "k": "lib",
+        "name": "es/Array#prototype.push"
+      },
+      "params": [
+        {
+          "elem": {
+            "decl": "t:apps/iterative-role-names.ts#Role__str",
+            "k": "ref"
+          },
+          "k": "array",
+          "readonly": false
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "throws": null
+    }
+  ],
+  "functions": [
+    {
+      "body": [
+        {
+          "id": "l:keys",
+          "init": {
+            "args": [],
+            "form": "Set.new",
+            "k": "libCall",
+            "model": "lib:es/Set#constructor",
+            "receiver": null,
+            "span": {
+              "column": 16,
+              "end": 5678,
+              "file": "apps/iterative-role-names.ts",
+              "line": 107,
+              "start": 5654
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "set"
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "keys",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "set"
+          }
+        },
+        {
+          "binding": "l:r",
+          "body": [
+            {
+              "binding": "l:k",
+              "body": [
+                {
+                  "expr": {
+                    "args": [
+                      {
+                        "k": "var",
+                        "ref": "l:k",
+                        "span": {
+                          "column": 74,
+                          "end": 5754,
+                          "file": "apps/iterative-role-names.ts",
+                          "line": 108,
+                          "start": 5753
+                        },
+                        "type": {
+                          "k": "str"
+                        }
+                      }
+                    ],
+                    "ext": "x:es/Set#prototype.add",
+                    "k": "extCall",
+                    "receiver": {
+                      "k": "var",
+                      "ref": "l:keys",
+                      "span": {
+                        "column": 65,
+                        "end": 5748,
+                        "file": "apps/iterative-role-names.ts",
+                        "line": 108,
+                        "start": 5744
+                      },
+                      "type": {
+                        "elem": {
+                          "k": "str"
+                        },
+                        "k": "set"
+                      }
+                    },
+                    "span": {
+                      "column": 65,
+                      "end": 5755,
+                      "file": "apps/iterative-role-names.ts",
+                      "line": 108,
+                      "start": 5744
+                    },
+                    "type": {
+                      "elem": {
+                        "k": "str"
+                      },
+                      "k": "set"
+                    }
+                  },
+                  "k": "expr"
+                }
+              ],
+              "iterable": {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:r",
+                    "span": {
+                      "column": 61,
+                      "end": 5741,
+                      "file": "apps/iterative-role-names.ts",
+                      "line": 108,
+                      "start": 5740
+                    },
+                    "type": {
+                      "decl": "t:apps/iterative-role-names.ts#Role__str",
+                      "k": "ref"
+                    }
+                  }
+                ],
+                "callee": "v:apps/iterative-role-names.ts#flattenPermissions",
+                "k": "call",
+                "span": {
+                  "column": 42,
+                  "end": 5742,
+                  "file": "apps/iterative-role-names.ts",
+                  "line": 108,
+                  "start": 5721
+                },
+                "type": {
+                  "elem": {
+                    "k": "str"
+                  },
+                  "k": "set"
+                }
+              },
+              "k": "forOf",
+              "label": null
+            }
+          ],
+          "iterable": {
+            "k": "var",
+            "ref": "l:roles",
+            "span": {
+              "column": 19,
+              "end": 5703,
+              "file": "apps/iterative-role-names.ts",
+              "line": 108,
+              "start": 5698
+            },
+            "type": {
+              "elem": {
+                "decl": "t:apps/iterative-role-names.ts#Role__str",
+                "k": "ref"
+              },
+              "k": "array",
+              "readonly": true
+            }
+          },
+          "k": "forOf",
+          "label": null
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "var",
+            "ref": "l:keys",
+            "span": {
+              "column": 10,
+              "end": 5770,
+              "file": "apps/iterative-role-names.ts",
+              "line": 109,
+              "start": 5766
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "set"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/Set#constructor"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": true
+      },
+      "exported": true,
+      "id": "v:apps/iterative-role-names.ts#flattenAll",
+      "name": "flattenAll",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:r",
+          "l:roles"
+        ],
+        "ownedLocals": [
+          "l:keys"
+        ]
+      },
+      "params": [
+        {
+          "id": "l:roles",
+          "name": "roles",
+          "type": {
+            "elem": {
+              "decl": "t:apps/iterative-role-names.ts#Role__str",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "result": {
+        "elem": {
+          "k": "str"
+        },
+        "k": "set"
+      },
+      "span": {
+        "column": 27,
+        "end": 5773,
+        "file": "apps/iterative-role-names.ts",
+        "line": 106,
+        "start": 5577
+      },
+      "specs": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "id": "l:keys",
+          "init": {
+            "args": [],
+            "form": "Set.new",
+            "k": "libCall",
+            "model": "lib:es/Set#constructor",
+            "receiver": null,
+            "span": {
+              "column": 16,
+              "end": 5098,
+              "file": "apps/iterative-role-names.ts",
+              "line": 89,
+              "start": 5074
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "set"
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "keys",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "set"
+          }
+        },
+        {
+          "id": "l:stack",
+          "init": {
+            "items": [
+              {
+                "k": "item",
+                "value": {
+                  "k": "var",
+                  "ref": "l:self",
+                  "span": {
+                    "column": 31,
+                    "end": 5166,
+                    "file": "apps/iterative-role-names.ts",
+                    "line": 91,
+                    "start": 5162
+                  },
+                  "type": {
+                    "decl": "t:apps/iterative-role-names.ts#Role__str",
+                    "k": "ref"
+                  }
+                }
+              }
+            ],
+            "k": "array",
+            "span": {
+              "column": 30,
+              "end": 5167,
+              "file": "apps/iterative-role-names.ts",
+              "line": 91,
+              "start": 5161
+            },
+            "type": {
+              "elem": {
+                "decl": "t:apps/iterative-role-names.ts#Role__str",
+                "k": "ref"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "stack",
+          "type": {
+            "elem": {
+              "decl": "t:apps/iterative-role-names.ts#Role__str",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": false
+          }
+        },
+        {
+          "body": [
+            {
+              "id": "l:current",
+              "init": {
+                "args": [],
+                "ext": "x:es/Array#prototype.pop",
+                "k": "extCall",
+                "receiver": {
+                  "k": "var",
+                  "ref": "l:stack",
+                  "span": {
+                    "column": 21,
+                    "end": 5224,
+                    "file": "apps/iterative-role-names.ts",
+                    "line": 94,
+                    "start": 5219
+                  },
+                  "type": {
+                    "elem": {
+                      "decl": "t:apps/iterative-role-names.ts#Role__str",
+                      "k": "ref"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                },
+                "span": {
+                  "column": 21,
+                  "end": 5230,
+                  "file": "apps/iterative-role-names.ts",
+                  "line": 94,
+                  "start": 5219
+                },
+                "type": {
+                  "k": "option",
+                  "none": "undef",
+                  "some": {
+                    "decl": "t:apps/iterative-role-names.ts#Role__str",
+                    "k": "ref"
+                  }
+                }
+              },
+              "k": "let",
+              "mutable": false,
+              "name": "current",
+              "type": {
+                "k": "option",
+                "none": "undef",
+                "some": {
+                  "decl": "t:apps/iterative-role-names.ts#Role__str",
+                  "k": "ref"
+                }
+              }
+            },
+            {
+              "cond": {
+                "k": "eq",
+                "l": {
+                  "k": "var",
+                  "ref": "l:current",
+                  "span": {
+                    "column": 9,
+                    "end": 5247,
+                    "file": "apps/iterative-role-names.ts",
+                    "line": 95,
+                    "start": 5240
+                  },
+                  "type": {
+                    "k": "option",
+                    "none": "undef",
+                    "some": {
+                      "decl": "t:apps/iterative-role-names.ts#Role__str",
+                      "k": "ref"
+                    }
+                  }
+                },
+                "negate": false,
+                "r": {
+                  "k": "libConst",
+                  "model": "lib:es/undefined#value",
+                  "span": {
+                    "column": 21,
+                    "end": 5261,
+                    "file": "apps/iterative-role-names.ts",
+                    "line": 95,
+                    "start": 5252
+                  },
+                  "type": {
+                    "k": "undef"
+                  }
+                },
+                "span": {
+                  "column": 9,
+                  "end": 5261,
+                  "file": "apps/iterative-role-names.ts",
+                  "line": 95,
+                  "start": 5240
+                },
+                "strict": true,
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "else": [],
+              "k": "if",
+              "then": [
+                {
+                  "k": "continue",
+                  "label": null
+                }
+              ]
+            },
+            {
+              "binding": "l:p",
+              "body": [
+                {
+                  "expr": {
+                    "args": [
+                      {
+                        "args": [
+                          {
+                            "k": "var",
+                            "ref": "l:p",
+                            "span": {
+                              "column": 65,
+                              "end": 5398,
+                              "file": "apps/iterative-role-names.ts",
+                              "line": 98,
+                              "start": 5397
+                            },
+                            "type": {
+                              "decl": "t:apps/iterative-role-names.ts#Permission",
+                              "k": "ref"
+                            }
+                          }
+                        ],
+                        "callee": "v:apps/permission-support.ts#permissionKey__str_str",
+                        "k": "call",
+                        "span": {
+                          "column": 51,
+                          "end": 5399,
+                          "file": "apps/iterative-role-names.ts",
+                          "line": 98,
+                          "start": 5383
+                        },
+                        "type": {
+                          "k": "str"
+                        }
+                      }
+                    ],
+                    "ext": "x:es/Set#prototype.add",
+                    "k": "extCall",
+                    "receiver": {
+                      "k": "var",
+                      "ref": "l:keys",
+                      "span": {
+                        "column": 42,
+                        "end": 5378,
+                        "file": "apps/iterative-role-names.ts",
+                        "line": 98,
+                        "start": 5374
+                      },
+                      "type": {
+                        "elem": {
+                          "k": "str"
+                        },
+                        "k": "set"
+                      }
+                    },
+                    "span": {
+                      "column": 42,
+                      "end": 5400,
+                      "file": "apps/iterative-role-names.ts",
+                      "line": 98,
+                      "start": 5374
+                    },
+                    "type": {
+                      "elem": {
+                        "k": "str"
+                      },
+                      "k": "set"
+                    }
+                  },
+                  "k": "expr"
+                }
+              ],
+              "iterable": {
+                "k": "field",
+                "name": "permissions",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:current",
+                  "span": {
+                    "column": 21,
+                    "end": 5360,
+                    "file": "apps/iterative-role-names.ts",
+                    "line": 98,
+                    "start": 5353
+                  },
+                  "type": {
+                    "decl": "t:apps/iterative-role-names.ts#Role__str",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 21,
+                  "end": 5372,
+                  "file": "apps/iterative-role-names.ts",
+                  "line": 98,
+                  "start": 5353
+                },
+                "type": {
+                  "elem": {
+                    "decl": "t:apps/iterative-role-names.ts#Permission",
+                    "k": "ref"
+                  },
+                  "k": "array",
+                  "readonly": true
+                }
+              },
+              "k": "forOf",
+              "label": null
+            },
+            {
+              "binding": "l:parent",
+              "body": [
+                {
+                  "expr": {
+                    "args": [
+                      {
+                        "k": "var",
+                        "ref": "l:parent",
+                        "span": {
+                          "column": 55,
+                          "end": 5462,
+                          "file": "apps/iterative-role-names.ts",
+                          "line": 99,
+                          "start": 5456
+                        },
+                        "type": {
+                          "decl": "t:apps/iterative-role-names.ts#Role__str",
+                          "k": "ref"
+                        }
+                      }
+                    ],
+                    "ext": "x:es/Array#prototype.push",
+                    "k": "extCall",
+                    "receiver": {
+                      "k": "var",
+                      "ref": "l:stack",
+                      "span": {
+                        "column": 44,
+                        "end": 5450,
+                        "file": "apps/iterative-role-names.ts",
+                        "line": 99,
+                        "start": 5445
+                      },
+                      "type": {
+                        "elem": {
+                          "decl": "t:apps/iterative-role-names.ts#Role__str",
+                          "k": "ref"
+                        },
+                        "k": "array",
+                        "readonly": false
+                      }
+                    },
+                    "span": {
+                      "column": 44,
+                      "end": 5463,
+                      "file": "apps/iterative-role-names.ts",
+                      "line": 99,
+                      "start": 5445
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  },
+                  "k": "expr"
+                }
+              ],
+              "iterable": {
+                "k": "field",
+                "name": "inherits",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:current",
+                  "span": {
+                    "column": 26,
+                    "end": 5434,
+                    "file": "apps/iterative-role-names.ts",
+                    "line": 99,
+                    "start": 5427
+                  },
+                  "type": {
+                    "decl": "t:apps/iterative-role-names.ts#Role__str",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 26,
+                  "end": 5443,
+                  "file": "apps/iterative-role-names.ts",
+                  "line": 99,
+                  "start": 5427
+                },
+                "type": {
+                  "elem": {
+                    "decl": "t:apps/iterative-role-names.ts#Role__str",
+                    "k": "ref"
+                  },
+                  "k": "array",
+                  "readonly": true
+                }
+              },
+              "k": "forOf",
+              "label": null
+            }
+          ],
+          "cond": {
+            "args": [
+              {
+                "k": "field",
+                "name": "length",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:stack",
+                  "span": {
+                    "column": 10,
+                    "end": 5184,
+                    "file": "apps/iterative-role-names.ts",
+                    "line": 93,
+                    "start": 5179
+                  },
+                  "type": {
+                    "elem": {
+                      "decl": "t:apps/iterative-role-names.ts#Role__str",
+                      "k": "ref"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 10,
+                  "end": 5191,
+                  "file": "apps/iterative-role-names.ts",
+                  "line": 93,
+                  "start": 5179
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              {
+                "k": "lit",
+                "span": {
+                  "column": 25,
+                  "end": 5195,
+                  "file": "apps/iterative-role-names.ts",
+                  "line": 93,
+                  "start": 5194
+                },
+                "type": {
+                  "k": "lit",
+                  "value": 0
+                },
+                "value": 0
+              }
+            ],
+            "k": "num",
+            "op": "gt",
+            "span": {
+              "column": 10,
+              "end": 5195,
+              "file": "apps/iterative-role-names.ts",
+              "line": 93,
+              "start": 5179
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "init": [],
+          "k": "loop",
+          "kind": "while",
+          "label": null,
+          "update": []
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "var",
+            "ref": "l:keys",
+            "span": {
+              "column": 10,
+              "end": 5483,
+              "file": "apps/iterative-role-names.ts",
+              "line": 102,
+              "start": 5479
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "set"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/Set#constructor"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": true
+      },
+      "exported": true,
+      "id": "v:apps/iterative-role-names.ts#flattenPermissions",
+      "name": "flattenPermissions",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:self",
+          "l:stack",
+          "l:parent",
+          "l:current"
+        ],
+        "ownedLocals": [
+          "l:keys"
+        ]
+      },
+      "params": [
+        {
+          "id": "l:self",
+          "name": "self",
+          "type": {
+            "decl": "t:apps/iterative-role-names.ts#Role__str",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "elem": {
+          "k": "str"
+        },
+        "k": "set"
+      },
+      "span": {
+        "column": 35,
+        "end": 5486,
+        "file": "apps/iterative-role-names.ts",
+        "line": 88,
+        "start": 5013
+      },
+      "specs": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "id": "l:names",
+          "init": {
+            "args": [],
+            "form": "Set.new",
+            "k": "libCall",
+            "model": "lib:es/Set#constructor",
+            "receiver": null,
+            "span": {
+              "column": 17,
+              "end": 6534,
+              "file": "apps/iterative-role-names.ts",
+              "line": 126,
+              "start": 6517
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "set"
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "names",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "set"
+          }
+        },
+        {
+          "id": "l:stack",
+          "init": {
+            "items": [
+              {
+                "k": "item",
+                "value": {
+                  "k": "var",
+                  "ref": "l:self",
+                  "span": {
+                    "column": 31,
+                    "end": 6602,
+                    "file": "apps/iterative-role-names.ts",
+                    "line": 128,
+                    "start": 6598
+                  },
+                  "type": {
+                    "decl": "t:apps/iterative-role-names.ts#Role__str",
+                    "k": "ref"
+                  }
+                }
+              }
+            ],
+            "k": "array",
+            "span": {
+              "column": 30,
+              "end": 6603,
+              "file": "apps/iterative-role-names.ts",
+              "line": 128,
+              "start": 6597
+            },
+            "type": {
+              "elem": {
+                "decl": "t:apps/iterative-role-names.ts#Role__str",
+                "k": "ref"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "stack",
+          "type": {
+            "elem": {
+              "decl": "t:apps/iterative-role-names.ts#Role__str",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": false
+          }
+        },
+        {
+          "body": [
+            {
+              "id": "l:current",
+              "init": {
+                "args": [],
+                "ext": "x:es/Array#prototype.pop",
+                "k": "extCall",
+                "receiver": {
+                  "k": "var",
+                  "ref": "l:stack",
+                  "span": {
+                    "column": 21,
+                    "end": 6660,
+                    "file": "apps/iterative-role-names.ts",
+                    "line": 131,
+                    "start": 6655
+                  },
+                  "type": {
+                    "elem": {
+                      "decl": "t:apps/iterative-role-names.ts#Role__str",
+                      "k": "ref"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                },
+                "span": {
+                  "column": 21,
+                  "end": 6666,
+                  "file": "apps/iterative-role-names.ts",
+                  "line": 131,
+                  "start": 6655
+                },
+                "type": {
+                  "k": "option",
+                  "none": "undef",
+                  "some": {
+                    "decl": "t:apps/iterative-role-names.ts#Role__str",
+                    "k": "ref"
+                  }
+                }
+              },
+              "k": "let",
+              "mutable": false,
+              "name": "current",
+              "type": {
+                "k": "option",
+                "none": "undef",
+                "some": {
+                  "decl": "t:apps/iterative-role-names.ts#Role__str",
+                  "k": "ref"
+                }
+              }
+            },
+            {
+              "cond": {
+                "k": "eq",
+                "l": {
+                  "k": "var",
+                  "ref": "l:current",
+                  "span": {
+                    "column": 9,
+                    "end": 6683,
+                    "file": "apps/iterative-role-names.ts",
+                    "line": 132,
+                    "start": 6676
+                  },
+                  "type": {
+                    "k": "option",
+                    "none": "undef",
+                    "some": {
+                      "decl": "t:apps/iterative-role-names.ts#Role__str",
+                      "k": "ref"
+                    }
+                  }
+                },
+                "negate": false,
+                "r": {
+                  "k": "libConst",
+                  "model": "lib:es/undefined#value",
+                  "span": {
+                    "column": 21,
+                    "end": 6697,
+                    "file": "apps/iterative-role-names.ts",
+                    "line": 132,
+                    "start": 6688
+                  },
+                  "type": {
+                    "k": "undef"
+                  }
+                },
+                "span": {
+                  "column": 9,
+                  "end": 6697,
+                  "file": "apps/iterative-role-names.ts",
+                  "line": 132,
+                  "start": 6676
+                },
+                "strict": true,
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "else": [],
+              "k": "if",
+              "then": [
+                {
+                  "k": "continue",
+                  "label": null
+                }
+              ]
+            },
+            {
+              "expr": {
+                "args": [
+                  {
+                    "k": "field",
+                    "name": "name",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:current",
+                      "span": {
+                        "column": 15,
+                        "end": 6790,
+                        "file": "apps/iterative-role-names.ts",
+                        "line": 135,
+                        "start": 6783
+                      },
+                      "type": {
+                        "decl": "t:apps/iterative-role-names.ts#Role__str",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 15,
+                      "end": 6795,
+                      "file": "apps/iterative-role-names.ts",
+                      "line": 135,
+                      "start": 6783
+                    },
+                    "type": {
+                      "k": "str"
+                    }
+                  }
+                ],
+                "ext": "x:es/Set#prototype.add",
+                "k": "extCall",
+                "receiver": {
+                  "k": "var",
+                  "ref": "l:names",
+                  "span": {
+                    "column": 5,
+                    "end": 6778,
+                    "file": "apps/iterative-role-names.ts",
+                    "line": 135,
+                    "start": 6773
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "set"
+                  }
+                },
+                "span": {
+                  "column": 5,
+                  "end": 6796,
+                  "file": "apps/iterative-role-names.ts",
+                  "line": 135,
+                  "start": 6773
+                },
+                "type": {
+                  "elem": {
+                    "k": "str"
+                  },
+                  "k": "set"
+                }
+              },
+              "k": "expr"
+            },
+            {
+              "binding": "l:parent",
+              "body": [
+                {
+                  "expr": {
+                    "args": [
+                      {
+                        "k": "var",
+                        "ref": "l:parent",
+                        "span": {
+                          "column": 55,
+                          "end": 6858,
+                          "file": "apps/iterative-role-names.ts",
+                          "line": 136,
+                          "start": 6852
+                        },
+                        "type": {
+                          "decl": "t:apps/iterative-role-names.ts#Role__str",
+                          "k": "ref"
+                        }
+                      }
+                    ],
+                    "ext": "x:es/Array#prototype.push",
+                    "k": "extCall",
+                    "receiver": {
+                      "k": "var",
+                      "ref": "l:stack",
+                      "span": {
+                        "column": 44,
+                        "end": 6846,
+                        "file": "apps/iterative-role-names.ts",
+                        "line": 136,
+                        "start": 6841
+                      },
+                      "type": {
+                        "elem": {
+                          "decl": "t:apps/iterative-role-names.ts#Role__str",
+                          "k": "ref"
+                        },
+                        "k": "array",
+                        "readonly": false
+                      }
+                    },
+                    "span": {
+                      "column": 44,
+                      "end": 6859,
+                      "file": "apps/iterative-role-names.ts",
+                      "line": 136,
+                      "start": 6841
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  },
+                  "k": "expr"
+                }
+              ],
+              "iterable": {
+                "k": "field",
+                "name": "inherits",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:current",
+                  "span": {
+                    "column": 26,
+                    "end": 6830,
+                    "file": "apps/iterative-role-names.ts",
+                    "line": 136,
+                    "start": 6823
+                  },
+                  "type": {
+                    "decl": "t:apps/iterative-role-names.ts#Role__str",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 26,
+                  "end": 6839,
+                  "file": "apps/iterative-role-names.ts",
+                  "line": 136,
+                  "start": 6823
+                },
+                "type": {
+                  "elem": {
+                    "decl": "t:apps/iterative-role-names.ts#Role__str",
+                    "k": "ref"
+                  },
+                  "k": "array",
+                  "readonly": true
+                }
+              },
+              "k": "forOf",
+              "label": null
+            }
+          ],
+          "cond": {
+            "args": [
+              {
+                "k": "field",
+                "name": "length",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:stack",
+                  "span": {
+                    "column": 10,
+                    "end": 6620,
+                    "file": "apps/iterative-role-names.ts",
+                    "line": 130,
+                    "start": 6615
+                  },
+                  "type": {
+                    "elem": {
+                      "decl": "t:apps/iterative-role-names.ts#Role__str",
+                      "k": "ref"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 10,
+                  "end": 6627,
+                  "file": "apps/iterative-role-names.ts",
+                  "line": 130,
+                  "start": 6615
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              {
+                "k": "lit",
+                "span": {
+                  "column": 25,
+                  "end": 6631,
+                  "file": "apps/iterative-role-names.ts",
+                  "line": 130,
+                  "start": 6630
+                },
+                "type": {
+                  "k": "lit",
+                  "value": 0
+                },
+                "value": 0
+              }
+            ],
+            "k": "num",
+            "op": "gt",
+            "span": {
+              "column": 10,
+              "end": 6631,
+              "file": "apps/iterative-role-names.ts",
+              "line": 130,
+              "start": 6615
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "init": [],
+          "k": "loop",
+          "kind": "while",
+          "label": null,
+          "update": []
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "var",
+            "ref": "l:names",
+            "span": {
+              "column": 10,
+              "end": 6880,
+              "file": "apps/iterative-role-names.ts",
+              "line": 139,
+              "start": 6875
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "set"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/Set#constructor"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": true
+      },
+      "exported": true,
+      "id": "v:apps/iterative-role-names.ts#roleNames",
+      "name": "roleNames",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:self",
+          "l:stack",
+          "l:parent",
+          "l:current"
+        ],
+        "ownedLocals": [
+          "l:names"
+        ]
+      },
+      "params": [
+        {
+          "id": "l:self",
+          "name": "self",
+          "type": {
+            "decl": "t:apps/iterative-role-names.ts#Role__str",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "elem": {
+          "k": "str"
+        },
+        "k": "set"
+      },
+      "span": {
+        "column": 26,
+        "end": 6883,
+        "file": "apps/iterative-role-names.ts",
+        "line": 125,
+        "start": 6462
+      },
+      "specs": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
+      "typeParams": []
+    }
+  ],
   "path": "apps/iterative-role-names.ts",
   "types": [
     {
