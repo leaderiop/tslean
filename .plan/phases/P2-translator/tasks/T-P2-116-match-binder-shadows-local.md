@@ -3,7 +3,7 @@ id: T-P2-116
 title: "Fixed `v` binder in the emitted `match` arms shadows a mutable source local named `v`"
 phase: P2
 lane: translate
-status: review
+status: in-progress
 owner: wf47-impl-T-P2-116
 claimed_at: 2026-12-12T01:50:11Z
 size: S
@@ -171,3 +171,14 @@ Both declarations extract; the emitted Lean fails to elaborate (`Probe.lean:73:1
 - Flakes: none.
 - Verdict: approved (train)
 - train: ready
+
+### 2026-12-12T04:20Z · wf47-train-3 · review → in-progress (changes requested: full gate red)
+- Merge train wf47-train-3 (§9.1), stack = main 82d37814 + this branch at 23d3d13e (sole carried task; no rebase needed, R4 n/a: no regenerated artifact listed).
+- Full gate: `pnpm check` on the stack top 23d3d13e → exit 1 (load 2.6-4.5). First failure: check-step `53-loop-examples` FAILED (1): "gen-loop-examples: lean/TsLean/Examples/EmittedLoops.lean differs from the emission of packages/translate/test/fixtures/loops/input.ts; run: node --experimental-strip-types scripts/gen-loop-examples.mjs, then re-check the proofs in lean/TsLean/Examples/EmittedLoopProofs.lean". The gate aborted there, so later check-steps were not reached on this tree.
+- Bisect (targeted, one module): `node --input-type=module -e '…' ./scripts/check-steps/53-loop-examples.mjs` → exit 1 on 23d3d13e, exit 0 on main 82d37814 alone. Culprit: this task (not a main failure, not a flake).
+- Cause: the fresh `present_<n>` binder changes the emission of `nullishAssign` (and renumbers every later fresh name) in `lean/TsLean/Examples/EmittedLoops.lean`: regenerating it gives a 240+/240- diff, e.g. `| some v => pure v` → `| some present_167 => pure present_167`, `gt_167` → `gt_168`. That file is not a §8 regenerated artifact and is outside `touches`.
+- Changes requested:
+  - [ ] amend `touches` (§6.3) with `lean/TsLean/Examples/EmittedLoops.lean` (and `lean/TsLean/Examples/EmittedLoopProofs.lean` if the proofs need an edit), run `node --experimental-strip-types scripts/gen-loop-examples.mjs`, and re-check the proofs (`52-lake-tslean-examples`, `53-loop-examples`)
+  - [ ] search for other checked-in emissions of the translator that pin the old `some v` binder or the fresh-name numbering (grep the check-steps from 49 up for generator `--check` forms) and run each such step individually, since the train's full gate stopped at 53
+  - [ ] pre-review gate again, then back to review; the next train re-runs the full gate
+- train: not ready
