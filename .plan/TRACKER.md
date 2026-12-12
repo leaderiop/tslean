@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 69 |
-| `claimed` | 6 |
+| `claimed` | 5 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 336 |
+| `done` | 337 |
 | `dropped` | 6 |
 | **total** | **417** |
 
@@ -288,7 +288,7 @@ Sizes: S = 152, M = 197, L = 68 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-107](phases/P2-translator/tasks/T-P2-107-mutation-done-area-audit.md) | Audit of done mutation areas: recompute the strict full-denominator score of tsir (T-P2-63), T-P2-65, T-P2-71, T-P2-73, and of T-P2-72/74/75/76 if they merge under their old acceptance | process | S |  | — |  | `done` | wf38-impl-T-P2-107 |
 | [T-P2-108](phases/P2-translator/tasks/T-P2-108-mutation-mainline-policy.md) | Main-line mutation enforcement over the ledger: red-package admission rule, staleness bound, attested phase exits and releases | process | L |  | T-P2-96, T-P2-99, T-P2-101, T-P2-102 |  | `done` | wf48-impl-T-P2-108 |
 | [T-P2-109](phases/P2-translator/tasks/T-P2-109-mutation-equivalence-register.md) | Committed equivalence register .plan/mutation-equivalents.json, keyed by mutant key, commit and enclosing-function source hash | process | M |  | T-P2-94 |  | `done` | wf38-impl-T-P2-109 |
-| [T-P2-110](phases/P2-translator/tasks/T-P2-110-module-constant-named-like-alias.md) | A module-level constant named like a type alias (`export type T = { … }` beside `export const T = 3`) is refused TSL-E305: its value flows into the alias's record | front | S |  | T-P2-78 |  | `claimed` | wf53-impl-T-P2-110 |
+| [T-P2-110](phases/P2-translator/tasks/T-P2-110-module-constant-named-like-alias.md) | A module-level constant named like a type alias (`export type T = { … }` beside `export const T = 3`) is refused TSL-E305: its value flows into the alias's record | front | S |  | T-P2-78 |  | `done` | wf53-impl-T-P2-110 |
 | [T-P2-111](phases/P2-translator/tasks/T-P2-111-mutation-audit-tsir-cold.md) | Cold re-run of the tsir package mutation area (T-P2-63) under D-15: strict full-denominator score ≥ 80 at the branch head | process | S |  | T-P2-63, T-P2-95 |  | `done` | wf41-impl-T-P2-111 |
 | [T-P2-112](phases/P2-translator/tasks/T-P2-112-mutation-audit-type-decls-cold.md) | Cold re-run of the type-decls.ts mutation area (T-P2-65) under D-15: strict full-denominator score ≥ 80 at the branch head | translate | S |  | T-P2-65, T-P2-95 |  | `done` | wf40-impl-T-P2-112 |
 | [T-P2-113](phases/P2-translator/tasks/T-P2-113-mutation-audit-model-run-cold.md) | Cold re-run of the model-run.ts mutation area (T-P2-71) under D-15: strict full-denominator score ≥ 80 at the branch head | translate | S |  | T-P2-71, T-P2-95 |  | `done` | wf40-impl-T-P2-113 |
