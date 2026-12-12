@@ -1,8 +1,10 @@
 /**
  * T-P2-16 (DoD 45): the mutation gate's pure rules, from stryker.config.gate.mjs, and (T-P2-70) the step
- * scripts/check-steps/65-mutation.mjs run with a fake Stryker run. This file starts no process; it is in
- * SPAWNING_TESTS only because the step it imports can (rule (d) of tests/vitest-projects.test.ts is static).
+ * scripts/check-steps/65-mutation.mjs run with a fake Stryker run, and (T-P2-100) the audit profile's table, phases
+ * and verifier with fake runs. It starts no Stryker run; one test runs `git rev-parse HEAD`, and the file is in
+ * SPAWNING_TESTS (rule (d) of tests/vitest-projects.test.ts is static).
  */
+import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -29,7 +31,7 @@ import {
 import { canonicalJson, mutantKey } from "../scripts/mutation-enumerate.mjs"
 import { REGISTER_PATH } from "../scripts/mutation-equivalents.mjs"
 import { enumerations, run as runStep, scoreLines, strykerEnv } from "../scripts/check-steps/65-mutation.mjs"
-import { EVIDENCE_FORMAT, auditRuns, auditTargets, manifestOf, mergeReports, resultPhases, verify, workerEnv } from "../scripts/mutation-ledger.mjs"
+import { EVIDENCE_FORMAT, auditRuns, auditTargets, manifestOf, mergeReports, reconfirmTimeouts, resultPhases, verify, workerEnv } from "../scripts/mutation-ledger.mjs"
 
 const roots: string[] = []
 afterEach(() => {
@@ -819,32 +821,49 @@ describe("the audit profile: iterate and audit, Phases A, B and C (T-P2-100, D-1
 
     it("auditRuns: Phase A cold, then B and C through the seeded primitive at full scope, ignoreStatic off, each seeded from every earlier run", async () => {
       const calls: Json[] = []
-      const cold = async (options: Json) => (calls.push({ run: "cold", ...options }), { ...phaseA(), id: options.id, phase: options.phase })
+      // The fakes return runs without a phase: auditRuns stamps it.
+      const unphased = (run: Json): Json => ({ ...run, phase: undefined })
+      const cold = async (options: Json) => (calls.push({ run: "cold", ...options }), unphased({ ...phaseA(), id: options.id }))
       const seeded = async (seed: Json, targets: string[], options: Json) => {
-        calls.push({ run: "seeded", seed: mergeReports([seed]).files[FILE].mutants.map((m: Json) => m.id), targets, ...options })
-        return options.phase === "B" ? phaseB() : phaseC()
+        calls.push({ run: "seeded", seed: mergeReports([seed]).files[FILE].mutants.map((m: Json) => `${m.id.split(":")[1]} ${m.status}`), targets, ...options })
+        return unphased(options.id === "phase-B" ? phaseB() : phaseC())
       }
       const runs = await auditRuns({ root: "/r", configFile: "c.mjs", env: { TSL_STRYKER_PACKAGE: "translate" }, cold, seeded })
       expect(runs.map((run: Json) => [run.id, run.phase])).toEqual([["phase-A", "A"], ["phase-B", "B"], ["phase-C", "C"]])
       const env = (phase: string) => ({ TSL_STRYKER_PACKAGE: "translate", TSL_STRYKER_PROFILE: "audit", TSL_STRYKER_PHASE: phase })
+      // The seed of Phase C carries Phase B's result for the only-static mutant (line 2 Killed, not Ignored).
       expect(calls).toEqual([
-        { run: "cold", root: "/r", configFile: "c.mjs", id: "phase-A", phase: "A", env: env("A") },
-        { run: "seeded", seed: [1, 2, 3, 4, 5, 6].map(keyOf), targets: [keyOf(2)], root: "/r", configFile: "c.mjs", id: "phase-B", phase: "B", seedFrom: ["phase-A"], env: env("B") },
-        { run: "seeded", seed: [1, 2, 3, 4, 5, 6].map(keyOf), targets: [keyOf(3), keyOf(5)], root: "/r", configFile: "c.mjs", id: "phase-C", phase: "C", seedFrom: ["phase-A", "phase-B"], env: env("C") },
+        { run: "cold", root: "/r", configFile: "c.mjs", id: "phase-A", env: env("A") },
+        { run: "seeded", seed: ["1 Killed", "2 Ignored", "3 Killed", "4 Survived", "5 Timeout", "6 Killed"], targets: [keyOf(2)], root: "/r", configFile: "c.mjs", id: "phase-B", seedFrom: ["phase-A"], env: env("B") },
+        { run: "seeded", seed: ["1 Killed", "2 Killed", "3 Killed", "4 Survived", "5 Timeout", "6 Killed"], targets: [keyOf(3), keyOf(5)], root: "/r", configFile: "c.mjs", id: "phase-C", seedFrom: ["phase-A", "phase-B"], env: env("C") },
       ])
-      // The seed of Phase C carries Phase B's result for the only-static mutant.
       expect(verifyOf(evidenceOf(runs)).verdict).toBe("green")
     })
 
     it("auditRuns: a Phase A without ignoreStatic (tsir, front) is the whole audit; an empty phase is not run", async () => {
       const seededCalls: string[] = []
-      const seeded = async (_seed: Json, _targets: string[], options: Json) => (seededCalls.push(options.phase), phaseC())
+      const seeded = async (_seed: Json, _targets: string[], options: Json) => (seededCalls.push(options.id), phaseC())
       const full = { ...phaseA(), report: reportOf([mutant(1, "Killed", { static: true })], { ignoreStatic: false }) }
       expect((await auditRuns({ cold: async () => full, seeded })).length).toBe(1)
       const noStatic = { ...phaseA(), report: reportOf([mutant(3, "Killed", { static: true })], { ignoreStatic: true }) }
       expect((await auditRuns({ cold: async () => noStatic, seeded })).length).toBe(2)
-      expect(seededCalls).toEqual(["C"])
+      expect(seededCalls).toEqual(["phase-C"])
     })
+  })
+
+  it("the timeout re-confirmation after Phase C runs as the audit's reconfirm stage, with full activation", async () => {
+    // reconfirmTimeouts runs at the checked-out commit: this repository's HEAD (one `git rev-parse`).
+    const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim()
+    const timedOut = phaseC()
+    timedOut.report = reportOf(replace(timedOut.report.files[FILE].mutants, 6, mutant(6, "Timeout", { static: false, killedBy: undefined })), { ignoreStatic: false, incremental: true })
+    const calls: Json[] = []
+    const seeded = async (_seed: Json, targets: string[], options: Json) => (calls.push({ targets, ...options }), { id: options.id })
+    const evidence = { ...evidenceOf([phaseA(), phaseB(), timedOut]), commit: head }
+    const out = await reconfirmTimeouts(evidence, { root: process.cwd(), env: { TSL_STRYKER_PACKAGE: "translate" }, seeded, sampleLoad: () => 0 })
+    expect(calls).toEqual([
+      expect.objectContaining({ targets: [keyOf(6)], seedFrom: ["phase-A", "phase-B", "phase-C"], env: { TSL_STRYKER_PACKAGE: "translate", TSL_STRYKER_PROFILE: "audit", TSL_STRYKER_PHASE: RECONFIRM_PHASE } }),
+    ])
+    expect(out.runs.map((run: Json) => run.phase)).toEqual(["A", "B", "C", RECONFIRM_PHASE])
   })
 
   describe("the verifier accepts only the audit profile", () => {
@@ -888,6 +907,8 @@ describe("the audit profile: iterate and audit, Phases A, B and C (T-P2-100, D-1
 
     it("rejects Phases B or C after a Phase A that measured everything, a mixed Phase A, and an unknown or misplaced phase", () => {
       const fullA = { ...phaseA(), report: reportOf(phaseAMutants().map((m) => (m.status === "Ignored" ? mutant(2, "Killed", { static: true }) : m)), { ignoreStatic: false }) }
+      // A full-activation Phase A (tsir, front) is a whole audit, its detected static mutants included.
+      expect(profileFailuresOf(evidenceOf([fullA]))).toEqual([])
       expect(profileFailuresOf(evidenceOf([fullA, { ...phaseC(), seedFrom: ["phase-A"] }]))).toEqual(["profile: run phase-C is a Phase C run, but no Phase A run set ignoreStatic, so Phase A already measured every mutant with full activation"])
       const fill = { ...phaseA(), id: "fill", report: reportOf(phaseAMutants(), { ignoreStatic: false }) }
       expect(profileFailuresOf(evidenceOf([phaseA(), fill, { ...phaseB(), seedFrom: ["phase-A", "fill"] }, { ...phaseC(), seedFrom: ["phase-A", "fill", "phase-B"] }]))).toContain(

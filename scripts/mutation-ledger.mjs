@@ -865,13 +865,11 @@ const dryRunOf = (status) => (status === "complete" ? "green" : `not green (${st
 
 /**
  * A cold (non-incremental) full-scope Stryker run at the commit checked out in `root`, as an evidence run
- * `{ id, kind: "cold", scope: "full", dryRun, report, sampledLoad }` (plus `phase` when `options.phase` is given).
- * `options` as for seededRerun.
+ * `{ id, kind: "cold", scope: "full", dryRun, report, sampledLoad }`. `options` as for seededRerun.
  */
 export async function coldRun(options = {}) {
   const raw = await runWorker("cold", options.root ?? ROOT, options.configFile ?? "stryker.config.mjs", undefined, options.env)
-  const run = { id: options.id ?? "cold", kind: "cold", scope: "full", dryRun: dryRunOf(raw.dryRun), report: raw.report, sampledLoad: raw.sampledLoad }
-  return options.phase === undefined ? run : { ...run, phase: options.phase }
+  return { id: options.id ?? "cold", kind: "cold", scope: "full", dryRun: dryRunOf(raw.dryRun), report: raw.report, sampledLoad: raw.sampledLoad }
 }
 
 /**
@@ -882,8 +880,7 @@ export async function coldRun(options = {}) {
  * the new dry run, and `executed` records every mutant whose result is fresh. It never claims to re-test exactly R.
  *
  * `options`: `root`, `configFile` (default stryker.config.mjs), `env` (extra environment, e.g. TSL_STRYKER_PACKAGE),
- * `id`, `seedFrom` (the ids of the runs the seed merges), `timeoutFactor` (Stryker's, when not the config's), `phase`
- * (the audit phase the run records, T-P2-100).
+ * `id`, `seedFrom` (the ids of the runs the seed merges), `timeoutFactor` (Stryker's, when not the config's).
  */
 export async function seededRerun(seed, targets, options = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), "tsl-ledger-seed-"))
@@ -893,7 +890,6 @@ export async function seededRerun(seed, targets, options = {}) {
     writeFileSync(seedFile, JSON.stringify(seeded))
     const raw = await runWorker("seeded", options.root ?? ROOT, options.configFile ?? "stryker.config.mjs", seedFile, options.env, options.timeoutFactor)
     return {
-      ...(options.phase === undefined ? {} : { phase: options.phase }),
       id: options.id ?? "seeded",
       kind: "seeded",
       scope: "full",
@@ -951,13 +947,14 @@ export async function auditRuns(options = {}) {
   const seeded = options.seeded ?? seededRerun
   const common = { root: options.root, configFile: options.configFile }
   const envOf = (phase) => ({ ...options.env, TSL_STRYKER_PROFILE: "audit", TSL_STRYKER_PHASE: phase })
-  const runs = [await cold({ ...common, id: "phase-A", phase: "A", env: envOf("A") })]
+  // The phase is stamped on each returned run here, whatever the run function returns.
+  const runs = [{ ...(await cold({ ...common, id: "phase-A", env: envOf("A") })), phase: "A" }]
   if (runs[0].report?.config?.ignoreStatic !== true) return runs
   const targets = auditTargets(runs[0].report)
   for (const phase of ["B", "C"]) {
     if (targets[phase].length === 0) continue
     const seed = mergeReports(runs.map((run) => ({ report: run.report, include: includeOf(run) })))
-    runs.push(await seeded(seed, targets[phase], { ...common, id: `phase-${phase}`, phase, seedFrom: runs.map((run) => run.id), env: envOf(phase) }))
+    runs.push({ ...(await seeded(seed, targets[phase], { ...common, id: `phase-${phase}`, seedFrom: runs.map((run) => run.id), env: envOf(phase) })), phase })
   }
   return runs
 }
@@ -991,7 +988,9 @@ export async function waitForLoad({ limit = LOAD_LIMIT, sample = () => loadavg()
  * loadSamples, factor }`. verify judges the outcomes from the run's own report; nothing here is trusted by it.
  *
  * `options`: `root`, `configFile`, `env` (as for seededRerun), `flakyTests` (default FLAKY_TESTS), `sampleLoad`,
- * `sleep` and `interval` (as for waitForLoad).
+ * `sleep` and `interval` (as for waitForLoad), `seeded` (the seeded run function, default seededRerun; tests pass a
+ * fake). The run records the re-confirmation stage as its phase and runs with TSL_STRYKER_PROFILE=audit and
+ * TSL_STRYKER_PHASE=reconfirm, so with full activation (no `ignoreStatic`) whatever Phase A set (T-P2-100).
  */
 export async function reconfirmTimeouts(evidence, options = {}) {
   const root = options.root ?? ROOT
@@ -1005,16 +1004,16 @@ export async function reconfirmTimeouts(evidence, options = {}) {
   const base = baseTimeoutFactor(runs)
   if (base.error !== undefined) throw new Error(base.error)
   const loadSamples = await waitForLoad({ sample: options.sampleLoad, sleep: options.sleep, interval: options.interval })
-  const run = await seededRerun(merged, targets, {
+  const rerun = await (options.seeded ?? seededRerun)(merged, targets, {
     root,
     configFile: options.configFile,
     // The re-confirmation is an attestation stage with full activation (no ignoreStatic), whatever Phase A set.
     env: { ...options.env, TSL_STRYKER_PROFILE: "audit", TSL_STRYKER_PHASE: RECONFIRM_PHASE },
-    phase: RECONFIRM_PHASE,
     id: RECONFIRM_RUN,
     seedFrom: runs.map((r) => r.id),
     timeoutFactor: base.factor * TIMEOUT_FACTOR_MULTIPLIER,
   })
+  const run = { ...rerun, phase: RECONFIRM_PHASE }
   return { ...evidence, runs: [...runs, run], reconfirmation: { run: run.id, loadLimit: LOAD_LIMIT, loadSamples, factor: TIMEOUT_FACTOR_MULTIPLIER } }
 }
 
