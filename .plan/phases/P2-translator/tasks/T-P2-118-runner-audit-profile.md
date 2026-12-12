@@ -3,7 +3,7 @@ id: T-P2-118
 title: "Runner attests an ignoreStatic package (translate) through the audit profile's Phases A, B and C"
 phase: P2
 lane: process
-status: review
+status: done
 owner: wf49-impl-T-P2-118
 claimed_at: "2026-12-12T07:02:58Z"
 size: S
@@ -20,7 +20,7 @@ evidence: []
 
 # T-P2-118 — Runner attests translate through the audit profile
 
-> **Status:** `review` · **Size:** S · **Lane:** process · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** process · **Priority:** normal
 > **Decision:** [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) clauses 2 and 8. Filed by wf48-impl-T-P2-100 (§6 step 5): T-P2-100 delivers `auditRuns` in `scripts/mutation-ledger.mjs`, but the runner (T-P2-101, `scripts/mutation-runner.mjs`, outside T-P2-100's touches) still skips every package whose Stryker config sets `ignoreStatic`. **§7 exception (a):** the diff touches `scripts/**`.
 
 ## Goal
@@ -89,3 +89,25 @@ T-P2-69's sequence needs "the T-P2-101 runner attest translate at a pinned `main
   - survivors: none
 - `git diff --stat main...HEAD` → only `scripts/mutation-runner.mjs`, `tests/mutation-runner.test.ts` and this task file; no tracker edits.
 - Open: none. / Next: T-P2-69 can run the translate attestation through the runner (the Phase B and C costs are in `.reports/tsl/mutation-pilot/README.md`).
+
+### 2026-12-12T09:50Z · wf49-rev-T-P2-118 · review → done
+- Verdict: **approved (solo)**. `train: solo`: the diff touches `scripts/**` (§7 exception (a)), so the reviewer ran the full gate once and merges alone.
+- §9 step 1: the diff is inside `touches` (`scripts/mutation-runner.mjs`, `tests/mutation-runner.test.ts`, this task file); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Deliverables met: the cold stage is the audit stage (`DEFAULT_STAGES.audit` = `auditRuns`), evidence carries every phase run with its phase, the `ignoresStatic` skip is gone, header and §14 note cover each phase run. Deviation (concurrency per phase run instead of once per audit) accepted: Instruction 2 asks for a wait before each phase run, and a concurrency from an earlier admission would contradict §14's load-aware intent; env merge checked (`auditRuns` sets `TSL_STRYKER_PROFILE=audit` and the phase, the runner's `admitted` adds the package and concurrency on top, `runWorker` merges with `process.env`). The extra slot wait before `attest` is consistent with §14 (its re-confirmation is a Stryker run).
+- §9 step 2 (acceptance, re-run from the branch):
+  - `npx vitest run tests/mutation-runner.test.ts tests/mutation-gate.test.ts tests/mutation-ledger.test.ts` → exit 0, 3 files, 132 passed (incl. the ignoreStatic fixture attested through Phases A, B and C)
+  - `rg -n "until the audit profile" scripts/mutation-runner.mjs` → no match (exit 1)
+  - `pnpm check` → see step 5
+- §9 step 3 (independent probes, each applied alone, `tests/mutation-runner.test.ts` run, restored):
+  - R1 admit takes the first load sample, not the admitting one → killed (slot-wait test)
+  - R2 default audit stage ignores the gated cold function → killed (5 tests incl. "attests it (green)…")
+  - R3 default audit stage ignores the gated seeded function → killed ("attests it (green)…")
+  - R4 `DEFAULT_STAGES.seeded` drops its targets → **survived**: the test's `stages()` overrides `seeded` (and `cold`, a pre-existing pattern from T-P2-101) with direct `seededRerun`/`coldRun` calls, so the default pass-through lines are never exercised. Probe: with the test's counters routed through `DEFAULT_STAGES.seeded`/`.cold`, R4 is killed by 4 tests and the attestation is refused (outcome not attested green), i.e. a fault here fails loudly, never attests wrongly. Recorded, not blocking; a follow-up may route the counters through `DEFAULT_STAGES`.
+  - R5 cold wrapper drops its options → killed (5+ tests)
+  - R6 seeded wrapper ignores the seed → killed (manifest-phases and slot-wait tests)
+  - R7 `admitted` drops the phase env of `auditRuns` → killed (4 tests of the ignoreStatic describe)
+  - R8 attest env without the package → killed (slot-wait test)
+  - R9 evidence runs reversed → killed (4 tests)
+  - R10 audit stage called without `root` → killed (5+ tests)
+  - T1 (test) fixture config without `ignoreStatic` → killed (4 tests); T2 (test) fixture without the only-static mutant → killed (4 tests)
+- §9 step 4 (cheap gates, on the rebased tree): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (672 tasks valid; warnings: stale tracker on the branch by design, pre-existing T-P0-74/T-P5-09 overlap); `npx vitest run tests/vitest-projects.test.ts` → 7 passed. No generator output can change; no `packages/**` touched.
+- §9 step 5: rebased onto main `badb5b2d` (clean). R4 duty: no regenerated artifact listed, none changed. Full gate once, detached, on rebased head `45dfcbcf`: `pnpm check` → exit 0, `run-check: all steps passed`; vitest 1 failed | 470 passed files, 3 failed | 15646 passed tests, the 3 failures are the known `evaluate-decision.differential` KNOWN-FAILURE baseline. **baseline-only: yes**. Load 1-min 5 to 24 during the run. Ticks "`pnpm check` exits 0".
