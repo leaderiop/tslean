@@ -74,31 +74,7 @@
     }
   ],
   "constants": [],
-  "externals": [
-    {
-      "id": "x:es/String#prototype.includes",
-      "origin": {
-        "k": "lib",
-        "name": "es/String#prototype.includes"
-      },
-      "params": [
-        {
-          "k": "str"
-        },
-        {
-          "k": "option",
-          "none": "undef",
-          "some": {
-            "k": "num"
-          }
-        }
-      ],
-      "result": {
-        "k": "bool"
-      },
-      "throws": null
-    }
-  ],
+  "externals": [],
   "functions": [
     {
       "body": [
@@ -304,8 +280,9 @@
                     }
                   }
                 ],
-                "ext": "x:es/String#prototype.includes",
-                "k": "extCall",
+                "form": "String.includes",
+                "k": "libCall",
+                "model": "lib:es/String#prototype.includes",
                 "receiver": {
                   "k": "var",
                   "ref": "l:value",
@@ -356,11 +333,12 @@
       "effects": {
         "async": false,
         "libEffects": [
-          "lib:es/Array#prototype.includes"
+          "lib:es/Array#prototype.includes",
+          "lib:es/String#prototype.includes"
         ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/json-predicates.ts#containsValue",
@@ -408,13 +386,7 @@
         "start": 2760
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {

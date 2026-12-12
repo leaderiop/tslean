@@ -26,7 +26,7 @@ end TsLeanCorpus.Apps.JsonPredicates.Codec
 
 namespace TsLeanCorpus.Apps.JsonPredicates
 -- generated from apps/json-predicates.ts — do not edit
-def containsValue (value : TsLean.Unknown) (needle : TsLean.Unknown) : TsLean.JsResult TsLean.TslValue Bool :=
+def containsValue {ε : Type} (value : TsLean.Unknown) (needle : TsLean.Unknown) : TsLean.JsResult ε Bool :=
   do
     if (TsLean.Unknown.isArray value) then
       let value_kind_1 ← (TsLean.Unknown.asArr value).getDM (TsLean.failModel TsLean.ModelError.unsupported)
@@ -35,8 +35,8 @@ def containsValue (value : TsLean.Unknown) (needle : TsLean.Unknown) : TsLean.Js
     if (((TsLean.Unknown.typeOf value) == (TsLean.JsString.ofUtf16 "string")) && ((TsLean.Unknown.typeOf needle) == (TsLean.JsString.ofUtf16 "string"))) then
       let value_kind_3 ← (TsLean.Unknown.asStr value).getDM (TsLean.failModel TsLean.ModelError.unsupported)
       let needle_kind_4 ← (TsLean.Unknown.asStr needle).getDM (TsLean.failModel TsLean.ModelError.unsupported)
-      let es_String_prototype_includes_5 ← TsLeanCorpus.External.ext_es_String_prototype_includes_db58fa42 value_kind_3 needle_kind_4
-      return es_String_prototype_includes_5
+      let includes_5 ← TsLean.JsString.includes value_kind_3 needle_kind_4 none
+      return includes_5
     return false
 def isObject {ε : Type} (v : TsLean.Unknown) : TsLean.JsResult ε Bool :=
   do
@@ -57,5 +57,4 @@ end TsLeanCorpus.Apps.JsonPredicates
 
 namespace TsLeanCorpus.Apps.JsonPredicates
 -- extern signatures for apps/json-predicates.ts (T-P2-07 regeneration)
--- extern x:es/String#prototype.includes
 end TsLeanCorpus.Apps.JsonPredicates

@@ -19,10 +19,10 @@ the corpus over the `unknown` carrier `TsLean.Unknown`.
 * Narrowed reads are `(Unknown.asArr v).getDM failModel` (T-P0-45; the constructor match is T-P0-76): on the branch where
   the test holds the extractor is `some`, so the failure branch is never taken (each statement shows it by computation).
 * `value.includes(needle)` on the array branch is the facade `Unknown.includes` (SameValueZero, ECMA-262 §23.1.3.16);
-  on the string branch it is the opaque external `ext_es_String_prototype_includes_db58fa42` (no facade row yet:
-  T-P0-78). The theorems about that branch state the reduction TO the external; no theorem assumes anything about it
-  (no hypothesis anywhere in this module).
-* `containsValue` is emitted at the fault type `TslValue` (the external fixes it); the other three are fault-polymorphic.
+  on the string branch it is the facade `JsString.includes s t none` (the call form `String.includes`, T-P0-78: a search
+  over UTF-16 code units, ECMA-262 §22.1.3.8, EL-COMP-012 §8), where T-P0-45 emitted an opaque external. No hypothesis
+  anywhere in this module.
+* All four functions are fault-polymorphic (`{ε : Type}`).
 * No axiom, no `sorry`, no `native_decide`; equalities are `rfl` (definitional computation) or `simp` over the facade.
 
 ## Divergences from the legacy theorems (D1-D5, `.plan/reports/P2-proof-port/T-P2-11g.md`, Node-checked)
@@ -173,57 +173,74 @@ theorem lengthOf_none_iff {ε : Type} (v : Unknown) :
 /-! ## `containsValue` (legacy 18-24) -/
 
 /-- Legacy `containsValue_arr`, restated (D3, D4): the array branch is the facade's SameValueZero `includes`. -/
-theorem containsValue_arr (xs : List Unknown) (needle : Unknown) :
-    containsValue (.arr xs) needle = Unknown.includes xs needle := by
+theorem containsValue_arr {ε : Type} (xs : List Unknown) (needle : Unknown) :
+    (containsValue (.arr xs) needle : JsResult ε Bool) = Unknown.includes xs needle := by
   simp [containsValue]
 
 /-- D3 witness: `NaN` is found (SameValueZero; Node: `containsValue([NaN], NaN)` is `true`, legacy `BEq` said `false`). -/
-theorem containsValue_nan : containsValue (.arr [.num .nan]) (.num .nan) = pure true := rfl
+theorem containsValue_nan {ε : Type} : (containsValue (.arr [.num .nan]) (.num .nan) : JsResult ε Bool) = pure true := rfl
 
 /-- D3: `[0].includes(-0)`: the model has one zero (EL-COMP-006 §2), and it is found. -/
-theorem containsValue_zero : containsValue (.arr [.num (.int 0)]) (.num (.int 0)) = pure true := rfl
+theorem containsValue_zero {ε : Type} :
+    (containsValue (.arr [.num (.int 0)]) (.num (.int 0)) : JsResult ε Bool) = pure true := rfl
 
 /-- D4 witness: two objects are compared by identity in JavaScript, which the carrier erases, so the model fails
 instead of answering (Node: `containsValue([{}], {})` is `false`; the legacy structural `BEq` said `true`). -/
-theorem containsValue_obj_identity_fails :
-    containsValue (.arr [.obj []]) (.obj []) = failModel .unsupported := rfl
+theorem containsValue_obj_identity_fails {ε : Type} :
+    (containsValue (.arr [.obj []]) (.obj []) : JsResult ε Bool) = failModel .unsupported := rfl
 
-/-- Legacy `containsValue_str_str`: two strings reach the `String.prototype.includes` external, with no hypothesis. -/
-theorem containsValue_str_str (s n : JsString) :
-    containsValue (.str s) (.str n) = TsLeanCorpus.External.ext_es_String_prototype_includes_db58fa42 s n := by
+/-- Legacy `containsValue_str_str`, restated (T-P0-78): two strings reach the facade's UTF-16 search
+`JsString.includes s n none` (the call form `String.includes`), with no hypothesis. -/
+theorem containsValue_str_str {ε : Type} (s n : JsString) :
+    (containsValue (.str s) (.str n) : JsResult ε Bool) = JsString.includes s n none := by
   simp [containsValue, typeOf_eq_string]
 
+/-- T-P0-78 witness: the search is over UTF-16 code units, so the low surrogate of an astral character is found inside
+it (Node: `containsValue("😀", "\uDE00")` is `true`; a code-point search would say `false`). -/
+theorem containsValue_str_low_surrogate {ε : Type} :
+    (containsValue (.str (JsString.ofUnits #[0xD83D, 0xDE00])) (.str (JsString.ofUnits #[0xDE00])) : JsResult ε Bool) =
+      pure true := rfl
+
+/-- T-P0-78 witness: the empty needle is found, even in the empty string (Node: `"".includes("")` is `true`). -/
+theorem containsValue_str_empty {ε : Type} :
+    (containsValue (.str (JsString.ofUnits #[])) (.str (JsString.ofUnits #[])) : JsResult ε Bool) = pure true := rfl
+
+/-- T-P0-78 witness: a needle longer than the string is not found (Node: `containsValue("a", "ab")` is `false`). -/
+theorem containsValue_str_absent {ε : Type} :
+    (containsValue (.str (JsString.ofUnits #[0x61])) (.str (JsString.ofUnits #[0x61, 0x62])) : JsResult ε Bool) =
+      pure false := rfl
+
 /-- Legacy `containsValue_null`. -/
-theorem containsValue_null (needle : Unknown) : containsValue .null needle = pure false := rfl
+theorem containsValue_null {ε : Type} (needle : Unknown) : (containsValue .null needle : JsResult ε Bool) = pure false := rfl
 
 /-- Legacy `containsValue_bool`. -/
-theorem containsValue_bool (b : Bool) (needle : Unknown) : containsValue (.bool b) needle = pure false := rfl
+theorem containsValue_bool {ε : Type} (b : Bool) (needle : Unknown) :
+    (containsValue (.bool b) needle : JsResult ε Bool) = pure false := rfl
 
 /-- Legacy `containsValue_num`. -/
-theorem containsValue_num (n : JsNum) (needle : Unknown) : containsValue (.num n) needle = pure false := rfl
+theorem containsValue_num {ε : Type} (n : JsNum) (needle : Unknown) :
+    (containsValue (.num n) needle : JsResult ε Bool) = pure false := rfl
 
 /-- Legacy `containsValue_obj`. -/
-theorem containsValue_obj (fs : List (JsString × Unknown)) (needle : Unknown) :
-    containsValue (.obj fs) needle = pure false := rfl
+theorem containsValue_obj {ε : Type} (fs : List (JsString × Unknown)) (needle : Unknown) :
+    (containsValue (.obj fs) needle : JsResult ε Bool) = pure false := rfl
 
 /-- D5: `undefined` contains nothing. -/
-theorem containsValue_undef (needle : Unknown) : containsValue .undef needle = pure false := rfl
+theorem containsValue_undef {ε : Type} (needle : Unknown) : (containsValue .undef needle : JsResult ε Bool) = pure false := rfl
 
 /-- A string with a needle that is not a string: `false`, whatever the needle. -/
-theorem containsValue_str_nonstr (s : JsString) (needle : Unknown) (h : ∀ t, needle ≠ .str t) :
-    containsValue (.str s) needle = pure false := by
+theorem containsValue_str_nonstr {ε : Type} (s : JsString) (needle : Unknown) (h : ∀ t, needle ≠ .str t) :
+    (containsValue (.str s) needle : JsResult ε Bool) = pure false := by
   cases needle with
   | str t => exact absurd rfl (h t)
   | other t => cases t <;> rfl
   | _ => rfl
 
-/-- Legacy `containsValue_str_iff`, restated without any hypothesis: a string contains a needle exactly when the needle
-is a string and the `String.prototype.includes` external answers `true`. Identifying the external with the facade's
-UTF-16 search (`JsString.includes s t none`) waits for its facade row (T-P0-78); until then no theorem assumes it. -/
-theorem containsValue_str_iff (s : JsString) (needle : Unknown) :
-    containsValue (.str s) needle = pure true ↔
-      ∃ t, needle = .str t ∧
-        (TsLeanCorpus.External.ext_es_String_prototype_includes_db58fa42 s t : JsResult TslValue Bool) = pure true := by
+/-- Legacy `containsValue_str_iff`, restated without any hypothesis (T-P0-78): a string contains a needle exactly when the
+needle is a string and the facade's UTF-16 search `JsString.includes s t none` answers `true`. -/
+theorem containsValue_str_iff {ε : Type} (s : JsString) (needle : Unknown) :
+    (containsValue (.str s) needle : JsResult ε Bool) = pure true ↔
+      ∃ t, needle = .str t ∧ (JsString.includes s t none : JsResult ε Bool) = pure true := by
   constructor
   · intro h
     cases needle with
