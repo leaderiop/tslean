@@ -12,6 +12,14 @@ depends_on: []
 human_gate: null
 touches:
   - "packages/tsir/src/schema.ts"
+  - "packages/tsir/src/version.ts"
+  - "packages/tsir/test/version.test.ts"
+  - "packages/tsir/test/sample.tsir.json"
+  - "packages/tsir/test/generate-sample.mjs"
+  - "packages/tsir/test/form-migration.test.ts"
+  - "packages/tsir/test/rest-migration.test.ts"
+  - "packages/translate/src/translation.ts"
+  - "spec/components/004-source-maps.md"
   - "packages/front/src/mono.ts"
   - "packages/front/src/lower/module.ts"
   - "packages/translate/src/oracle.ts"
