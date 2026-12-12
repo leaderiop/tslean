@@ -427,9 +427,9 @@ describe("mapType refusals", () => {
     })
   })
 
-  it("refuses a template literal type (TSL-E110)", () => {
+  it("maps a template literal type to `str` instead of refusing it TSL-E110 (T-P0-74)", () => {
     typesFixture(({ mapDeclared }) => {
-      expectDiag(mapDeclared("Tpl"), "TSL-E110")
+      expect(mapDeclared("Tpl")).toEqual({ k: "str" })
     })
   })
 
