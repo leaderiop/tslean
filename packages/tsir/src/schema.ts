@@ -2,7 +2,7 @@ import { Schema } from "effect"
 
 import { ACCEPTED_SCHEMA_VERSIONS, STRICT_PARSE_OPTIONS, assertAcceptedSchemaVersion, isAcceptedSchemaVersion, unsupportedVersionMessage } from "./version.ts"
 import type { AcceptedSchemaVersion } from "./version.ts"
-import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5, TSIR_0_6, TSIR_0_7, TSIR_0_8, TSIR_0_9, TSIR_0_10, TSIR_0_11, versionAtLeast } from "./version.ts"
+import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5, TSIR_0_6, TSIR_0_7, TSIR_0_8, TSIR_0_9, TSIR_0_10, TSIR_0_11, TSIR_0_12, versionAtLeast } from "./version.ts"
 import { builtinRef, builtinRow } from "./builtins/index.ts"
 import { FORM_IDS, declResolver, deriveLibCallForm, formById } from "./builtins/forms.ts"
 import type { FormId } from "./builtins/forms.ts"
@@ -275,16 +275,21 @@ const TsirSpecs: Schema.Codec<TsirSpecs> = Schema.Struct({ requires: Schema.Arra
  * instance's `exported` is its generic statement's (ownership reads `exported` as "unknown callers", EL-COMP-007). */
 export interface TsirInstanceOf { readonly name: string; readonly default?: true }
 const TsirInstanceOf: Schema.Codec<TsirInstanceOf> = Schema.Struct({ name: Schema.String, default: Schema.optionalKey(Schema.Literal(true)) })
-export interface TsirFunction { readonly id: DeclId; readonly name: string; readonly exported: boolean; readonly typeParams: readonly []; readonly params: ReadonlyArray<TsirParam>; readonly result: TsirType; readonly throws: TsirType | null; readonly effects: EffectSummary; readonly ownership: OwnershipFacts | null; readonly body: ReadonlyArray<TsirStmt>; readonly span: SourceSpan; readonly specs: TsirSpecs | null; readonly hoisted?: true; readonly instanceOf?: TsirInstanceOf }
-export const TsirFunction: Schema.Codec<TsirFunction> = Schema.Struct({ id: DeclId, name: Schema.String, exported: Schema.Boolean, typeParams: Schema.Tuple([]), params: Schema.Array(TsirParam), result: TsirType, throws: Nullable(TsirType), effects: EffectSummary, ownership: Nullable(OwnershipFacts), body: Schema.Array(TsirStmt), span: SourceSpan, specs: Nullable(TsirSpecs), hoisted: Schema.optionalKey(Schema.Literal(true)), instanceOf: Schema.optionalKey(TsirInstanceOf) })
+/* `tsir/0.12` (T-P4-18, CCR-EL-300): `TsirFunction.defaultExport: true` on a plain (non-instance) function the module
+ * exports as its default export (`export default function f(..)`): the module's export of it is `default`, not `name`
+ * (absent otherwise, never `false`). An instance carries the same fact as `instanceOf.default` (its generic is the
+ * declaration), never `defaultExport`. `exported` is unchanged (`true`): ownership reads it as "unknown callers". */
+export interface TsirFunction { readonly id: DeclId; readonly name: string; readonly exported: boolean; readonly typeParams: readonly []; readonly params: ReadonlyArray<TsirParam>; readonly result: TsirType; readonly throws: TsirType | null; readonly effects: EffectSummary; readonly ownership: OwnershipFacts | null; readonly body: ReadonlyArray<TsirStmt>; readonly span: SourceSpan; readonly specs: TsirSpecs | null; readonly hoisted?: true; readonly instanceOf?: TsirInstanceOf; readonly defaultExport?: true }
+export const TsirFunction: Schema.Codec<TsirFunction> = Schema.Struct({ id: DeclId, name: Schema.String, exported: Schema.Boolean, typeParams: Schema.Tuple([]), params: Schema.Array(TsirParam), result: TsirType, throws: Nullable(TsirType), effects: EffectSummary, ownership: Nullable(OwnershipFacts), body: Schema.Array(TsirStmt), span: SourceSpan, specs: Nullable(TsirSpecs), hoisted: Schema.optionalKey(Schema.Literal(true)), instanceOf: Schema.optionalKey(TsirInstanceOf), defaultExport: Schema.optionalKey(Schema.Literal(true)) })
 
 /** The name of the module export a caller outside the module calls a function by (Node, in DRT and the oracle tests,
  * EL-COMP-009 §8): an instance's generic's export (`default` for a default-exported generic, else the generic's name;
- * type arguments are erased at run time, so the generic called with the instance's arguments IS the instance), else the
- * function's own name. Meaningful only for an `exported` function. */
-export function exportNameOf(fn: Pick<TsirFunction, "name" | "instanceOf">): string {
-  if (fn.instanceOf === undefined) return fn.name
-  return fn.instanceOf.default === true ? "default" : fn.instanceOf.name
+ * type arguments are erased at run time, so the generic called with the instance's arguments IS the instance), else
+ * `default` for a plain function the module exports as its default export (`defaultExport`, `tsir/0.12`, T-P4-18), else
+ * the function's own name. Meaningful only for an `exported` function. */
+export function exportNameOf(fn: Pick<TsirFunction, "name" | "instanceOf" | "defaultExport">): string {
+  if (fn.instanceOf !== undefined) return fn.instanceOf.default === true ? "default" : fn.instanceOf.name
+  return fn.defaultExport === true ? "default" : fn.name
 }
 export interface TsirConst { readonly id: DeclId; readonly name: string; readonly exported: boolean; readonly type: TsirType; readonly value: TsirExpr; readonly span: SourceSpan }
 export const TsirConst: Schema.Codec<TsirConst> = Schema.Struct({ id: DeclId, name: Schema.String, exported: Schema.Boolean, type: TsirType, value: TsirExprNode, span: SourceSpan })
@@ -404,6 +409,21 @@ function validateInstanceOf(modules: ReadonlyArray<TsirModule>, version: Accepte
       const generic = fn.instanceOf.name
       if (!/^[A-Za-z_$][\w$]*$/.test(generic)) fail(`its generic's name ${JSON.stringify(generic)} is not an identifier`)
       if (!(fn.name.startsWith(`${generic}__`) && fn.name.length > generic.length + 2)) fail(`it is not named as an instance of \`${generic}\` (\`${generic}__<key>\`)`)
+    }
+  }
+}
+
+/** `tsir/0.12` adds the default-export mark of a plain function (T-P4-18, CCR-EL-300): a document declaring `tsir/0.11` or
+ * older that carries one is refused, and in every version the mark sits only on an `exported` function (a default export
+ * is an export) that is not an instance (an instance's mark is `instanceOf.default`). */
+function validateDefaultExport(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion): void {
+  for (const module of modules) {
+    for (const fn of module.functions) {
+      if (fn.defaultExport === undefined) continue
+      const fail = (why: string): never => { throw new Error(`ts-lean/tsir: function ${fn.id} in ${module.path}: ${why}`) }
+      if (!versionAtLeast(version, TSIR_0_12)) fail(`a ${version} document does not carry \`defaultExport\` (tsir/0.12)`)
+      if (!fn.exported) fail("`defaultExport` on a function that is not `exported`")
+      if (fn.instanceOf !== undefined) fail("`defaultExport` on an instance (its generic's default export is `instanceOf.default`)")
     }
   }
 }
@@ -597,6 +617,7 @@ export function decodeTsirProgram(data: unknown): TsirProgram {
   validateExternalContracts(program.modules, program.schemaVersion)
   validateTypeDeclSpans(program.modules, program.schemaVersion)
   validateInstanceOf(program.modules, program.schemaVersion)
+  validateDefaultExport(program.modules, program.schemaVersion)
   return program
 }
 
@@ -618,6 +639,7 @@ export function decodeTsirModule(schemaVersion: unknown, data: unknown, context?
   validateExternalContracts([module], schemaVersion)
   validateTypeDeclSpans([module], schemaVersion)
   validateInstanceOf([module], schemaVersion)
+  validateDefaultExport([module], schemaVersion)
   return module
 }
 

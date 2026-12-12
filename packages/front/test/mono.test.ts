@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
-import { decodeTsirModule } from "@ts-lean/tsir"
+import { decodeTsirModule, exportNameOf } from "@ts-lean/tsir"
 import type { TsirProgram } from "@ts-lean/tsir"
 
 function repositoryRoot(): string {
@@ -125,6 +125,45 @@ describe("an instance links to its generic (tsir/0.11, T-P4-17)", () => {
       // The link is part of the document the front writes: it decodes under the current spelling.
       const decoded = program.modules.map((m) => decodeTsirModule(program.schemaVersion, JSON.parse(JSON.stringify(m))))
       expect(decoded.flatMap((m) => m.functions).find((f) => f.name === "first__num")!.instanceOf).toEqual({ name: "first", default: true })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe("a plain default-exported function is marked `defaultExport` (tsir/0.12, T-P4-18)", () => {
+  it("`export default function f` carries `defaultExport: true` and stays `exported`; a named export, a non-exported function and an instance carry none", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tslean-default-export-"))
+    try {
+      writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./**/*.ts"] }))
+      writeFileSync(join(dir, "index.ts"), [
+        "export default function quadruple(n: number): number { return n * 4 }",
+        "export function named(n: number): number { return n }",
+        "function hidden(n: number): number { return n }",
+        "export const viaDefault = (n: number): number => quadruple(n) + named(n) + hidden(n)",
+        "",
+      ].join("\n"))
+      writeFileSync(join(dir, "generic.ts"), [
+        "export default function first<T>(a: T): T { return a }",
+        "export const use = (n: number): number => first(n)",
+        "",
+      ].join("\n"))
+      const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+      const functions = program.modules.flatMap((m) => m.functions)
+      const mark = Object.fromEntries(functions.map((f) => [f.name, { defaultExport: f.defaultExport ?? null, exported: f.exported }]))
+      expect(mark).toEqual({
+        quadruple: { defaultExport: true, exported: true },
+        named: { defaultExport: null, exported: true },
+        hidden: { defaultExport: null, exported: false },
+        viaDefault: { defaultExport: null, exported: true },
+        first__num: { defaultExport: null, exported: true },
+        use: { defaultExport: null, exported: true },
+      })
+      expect(functions.find((f) => f.name === "first__num")!.instanceOf).toEqual({ name: "first", default: true })
+      expect(functions.map((f) => [f.name, exportNameOf(f)])).toEqual(expect.arrayContaining([["quadruple", "default"], ["named", "named"], ["first__num", "default"]]))
+      // The mark is part of the document the front writes: it decodes under the current spelling.
+      const decoded = program.modules.map((m) => decodeTsirModule(program.schemaVersion, JSON.parse(JSON.stringify(m))))
+      expect(decoded.flatMap((m) => m.functions).find((f) => f.name === "quadruple")!.defaultExport).toBe(true)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

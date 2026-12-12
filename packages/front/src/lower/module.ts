@@ -1055,6 +1055,13 @@ function instanceOf(lowered: ReturnType<typeof lowerFunctionLike>, generic: stri
   return { ...lowered, function: { ...lowered.function, instanceOf: isDefault ? { name: generic, default: true } : { name: generic } } }
 }
 
+/** A plain function the module exports as its default export (`export default function f(..)`, `tsir/0.12`, T-P4-18): its
+ * module export is `default`, not `f`, so DRT and the oracle tests call it through `default` (`exportNameOf`). `exported`
+ * stays `true` (ownership reads it as "unknown callers"). An instance carries the fact as `instanceOf.default` instead. */
+function defaultExport(lowered: ReturnType<typeof lowerFunctionLike>, isDefault: boolean): ReturnType<typeof lowerFunctionLike> {
+  return !isDefault || "code" in lowered ? lowered : { ...lowered, function: { ...lowered.function, defaultExport: true } }
+}
+
 function lowerFunctionDeclaration(
   ctx: LowerContext,
   statement: Node,
@@ -1069,7 +1076,7 @@ function lowerFunctionDeclaration(
     )
   }
   const exported = isExported(statement)
-  const lowered = hoisted(lowerFunctionLike(ctx, statement, name, rel, undefined, exported))
+  const lowered = defaultExport(hoisted(lowerFunctionLike(ctx, statement, name, rel, undefined, exported)), isDefaultExport(statement))
   if ("code" in lowered) {
     // The refusal diagnostic surfaces in program.diagnostics: outcome codes
     // alone lose the attribution detail (T-P1-17's classification relies on

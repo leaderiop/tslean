@@ -3,7 +3,7 @@ id: T-P4-18
 title: "DRT and the oracle test call a plain default-exported function (`export default function f`) through the module's `default` export"
 phase: P4
 lane: drt
-status: claimed
+status: in-progress
 owner: wf49-impl-T-P4-18
 claimed_at: 2026-12-12T10:14:13Z
 size: S

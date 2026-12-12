@@ -7,16 +7,26 @@
  * producer fails loudly in an older consumer instead of being read with the
  * new parts dropped. */
 
+/** `tsir/0.12` = `tsir/0.11` with the default-export mark of a plain function: an optional `defaultExport: true` on a
+ * `TsirFunction` that is not an instance and that the module exports as its default export (`export default function
+ * f(..)`), whose module export is then `default`, not its name (EL-COMP-005 §2, §8.1; EL-COMP-009 §8; T-P4-18,
+ * CCR-EL-300). DRT and the oracle tests call it through `default`. A consumer of `tsir/0.11` refuses the new key (strict
+ * decode). A feature gate names this fixed spelling, never `SCHEMA_VERSION`. */
+export const TSIR_0_12 = "tsir/0.12" as const
+
+/** The spelling every producer writes. */
+export const SCHEMA_VERSION = TSIR_0_12
+
 /** `tsir/0.11` = `tsir/0.10` with the instance link: an optional `instanceOf` on a `TsirFunction` that is a monomorphized
  * instance (`f__<key>`) of a generic declaration, `{ name }` the generic's own source name and `default: true` when the
  * module exports the generic as its default export (EL-COMP-005 §2, §8.1; EL-COMP-009 §8; T-P4-17, CCR-EL-297). DRT
  * calls the generic's Node export with an instance's arguments, and the source-map round trip reads the generic's name in
  * an instance's span. A consumer of `tsir/0.10` refuses the new key (strict decode). A feature gate names this fixed
- * spelling, never `SCHEMA_VERSION`. */
+ * spelling, never `SCHEMA_VERSION`.
+ * Still accepted: a 0.11 document reads losslessly under `tsir/0.12` (no function in it carries `defaultExport`: the key is
+ * refused there, so a default-exported plain function in it reads as the function named `name` every 0.11 consumer took
+ * it for). No producer writes it any more. */
 export const TSIR_0_11 = "tsir/0.11" as const
-
-/** The spelling every producer writes. */
-export const SCHEMA_VERSION = TSIR_0_11
 
 /** `tsir/0.10` = `tsir/0.9` with type declaration spans: an optional `span` on every `TsirTypeDecl`, the source the
  * declaration comes from (the top-level statement of a named type, the first use site of a type the type mapper
@@ -105,7 +115,7 @@ export const TSIR_0_1 = "tsir/0.1" as const
 export const TSIR_0 = "tsir/0" as const
 
 /** Every version the decoders of this package understand, newest first. */
-export const ACCEPTED_SCHEMA_VERSIONS = [SCHEMA_VERSION, TSIR_0_10, TSIR_0_9, TSIR_0_8, TSIR_0_7, TSIR_0_6, TSIR_0_5, TSIR_0_4, TSIR_0_3, TSIR_0_2, TSIR_0_1, TSIR_0] as const
+export const ACCEPTED_SCHEMA_VERSIONS = [SCHEMA_VERSION, TSIR_0_11, TSIR_0_10, TSIR_0_9, TSIR_0_8, TSIR_0_7, TSIR_0_6, TSIR_0_5, TSIR_0_4, TSIR_0_3, TSIR_0_2, TSIR_0_1, TSIR_0] as const
 export type AcceptedSchemaVersion = (typeof ACCEPTED_SCHEMA_VERSIONS)[number]
 
 /** Whether `version` is `floor` or a later spelling (the accepted list is newest first): the one reading of "this document's
