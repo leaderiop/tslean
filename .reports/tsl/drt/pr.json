@@ -115,7 +115,7 @@
     },
     {
       "path": "apps/permission-support.ts",
-      "tsirHash": "32c62852cf8f827550a0fd173f09db66e98a764763efcf556b87e35f58abf056"
+      "tsirHash": "bed5207b9ab141e096bbbf5d42a11a4b53bdf50076dab1e93b7ac36ea348e591"
     },
     {
       "path": "apps/policy-field-options.ts",
@@ -208,10 +208,10 @@
   "timeoutMs": 5000,
   "verdict": "pass",
   "totals": {
-    "functions": 107,
-    "cases": 20803,
-    "agree": 18608,
-    "ok": 18422,
+    "functions": 108,
+    "cases": 21003,
+    "agree": 18808,
+    "ok": 18622,
     "throw": 186,
     "outOfModel": 2195,
     "outside": {
@@ -976,6 +976,19 @@
       "seed": 825624646,
       "cases": 200,
       "distinctInputs": 198,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/permission-support.ts#permissionKey__str_str",
+      "seed": 2094008477,
+      "cases": 200,
+      "distinctInputs": 169,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
