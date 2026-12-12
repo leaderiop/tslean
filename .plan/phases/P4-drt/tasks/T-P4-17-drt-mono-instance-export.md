@@ -1,6 +1,6 @@
 ---
 id: T-P4-17
-title: "DRT runs a monomorphized instance (`f__<key>`) through its generic's Node export, instead of a harness failure"
+title: "A monomorphized function instance (`f__<key>`) is run by DRT and the oracle test through its generic's Node export, and its source-map span is checked against the generic's name"
 phase: P4
 lane: drt
 status: todo
@@ -18,6 +18,9 @@ touches:
   - "packages/cli/src/pipeline/drt-corpus.ts"
   - "packages/drt/src/run.ts"
   - "packages/drt/test/run.test.ts"
+  - "packages/translate/src/sourcemap.ts"
+  - "packages/translate/test/mutation-names-sourcemap.test.ts"
+  - "packages/translate/test/oracle.test.ts"
   - "packages/cli/test/drt-gate.test.ts"
   - "packages/front/test/mono.test.ts"
   - "spec/components/005-tsir-v0.md"
@@ -33,18 +36,18 @@ adrs: [ADR-EL-014]
 evidence: []
 ---
 
-# T-P4-17 — DRT runs a monomorphized instance through its generic's Node export
+# T-P4-17 — A monomorphized function instance: DRT, the oracle test and the source-map verifier use its generic's name
 
 > **Status:** `todo` · **Size:** M · **Lane:** drt · **Priority:** normal
 > **Found by:** wf47-impl-T-P0-74 (2026-12-12). **Unblocks:** T-P0-74.
 
 ## Goal
 
-`ts-lean drt` runs an exported monomorphized instance (`v:<module>#f__<key>`, T-P0-19 / T-P6-35) by calling the generic `f` that the TypeScript module actually exports, with the instance's seeded arguments, and compares it with the instance's oracle entry, so the instance is TESTED like any other exported function. Today the Node runner looks up an export named `f__<key>`, which no module has, and every case is a harness failure (`node runner: export "permissionKey__str_str" is not a function`), which fails check-step 80.
+`ts-lean drt` runs an exported monomorphized instance (`v:<module>#f__<key>`, T-P0-19 / T-P6-35) by calling the generic `f` that the TypeScript module actually exports, with the instance's seeded arguments, and compares it with the instance's oracle entry, so the instance is TESTED like any other exported function; `packages/translate/test/oracle.test.ts` does the same; and the source-map verifier (`packages/translate/src/sourcemap.ts`, check-step 79) accepts an instance's span when it mentions the generic's name. Today the Node runner looks up an export named `f__<key>`, which no module has, so every case is a harness failure (`node runner: export "permissionKey__str_str" is not a function`, check-step 80); `oracle.test.ts` fails the same way; and check-step 79 reports `span text does not mention \`permissionKey__str_str\`` (the span is the generic's arrow function, which spells `permissionKey`).
 
 ## Why
 
-T-P0-74 maps template literal types to `str`, which makes `apps/permission-support.ts#permissionKey__str_str` the first corpus function that is a monomorphized instance and is extracted (until then only the type instance `Role__str` was). Measured on the T-P0-74 branch (`pnpm ts-lean drt --profile pr`, seed 1592606800): 108 functions, divergences 0, flaky 0, harness 200 — all 200 the 200 PR cases of `permissionKey__str_str`, each `export "permissionKey__str_str" is not a function`. The Lean side is fine (`ts-lean verify --gate` passes; the instance translates and builds). Type arguments are erased at runtime, so calling the generic with arguments of the instance's types is exactly the instance's semantics.
+T-P0-74 maps template literal types to `str`, which makes `apps/permission-support.ts#permissionKey__str_str` the first corpus function that is a monomorphized instance and is extracted (until then only the type instance `Role__str` was). Measured on the T-P0-74 branch (`pnpm ts-lean drt --profile pr`, seed 1592606800): 108 functions, divergences 0, flaky 0, harness 200 — all 200 the 200 PR cases of `permissionKey__str_str`, each `export "permissionKey__str_str" is not a function`. The Lean side is fine (`ts-lean verify --gate` passes; the instance translates and builds). On the same branch `npx vitest run packages/translate` fails only `oracle.test.ts` ("agrees with Node on every exported corpus function": every mismatch is `permissionKey__str_str`) and `sourcemap.test.ts` ("every module's map verifies": the span-text problem above), and `npx vitest run packages/cli` only `drt-gate.test.ts` pin freshness (the pin cannot be re-taken while the run fails). Type arguments are erased at runtime, so calling the generic with arguments of the instance's types is exactly the instance's semantics.
 
 The TSIR function has no link to its generic: `exported` is inherited from the generic's statement (and must stay `true`: ownership's R-UniqueParam reads `exported` as "unknown callers", `ownership/params.ts`), and the name `f__<key>` cannot be split reliably (a plain function may be called `a__b`).
 
@@ -57,15 +60,16 @@ The TSIR function has no link to its generic: `exported` is inherited from the g
 
 ## Instructions
 
-1. Carry the Node export name of an instance from the front end to the DRT run: for example an optional TSIR function field (the generic's own exported name, present only on an instance; a `tsir/0.x` spelling bump in `schema.ts`, EL-COMP-005), copied into the oracle entry and used as `exportName` by the runner. A plain function keeps `exportName = name`.
+1. Carry the source name of an instance's generic from the front end to its consumers (the DRT run, `oracle.test.ts`, the source-map verifier): for example an optional TSIR function field (the generic's own exported name, present only on an instance; a `tsir/0.x` spelling bump in `schema.ts`, EL-COMP-005), copied into the oracle entry and used as `exportName` by the runner. A plain function keeps `exportName = name`.
 2. If the generic is not exported under its own name (a re-export alias, a default export), say what the runner calls, or list the instance under `notRun` with that reason; never a harness failure.
-3. Tests: a DRT test whose corpus has an exported generic and an instance of it runs the instance's cases through the generic and agrees; a mutant that calls `fn.name` again turns it into harness failures.
+3. Tests: a DRT test whose corpus has an exported generic and an instance of it runs the instance's cases through the generic and agrees; a mutant that calls `fn.name` again turns it into harness failures. A source-map verifier test: an instance entry whose span mentions only the generic's name verifies; a plain function whose span does not mention its own name still fails.
 4. Regenerate TSIR goldens → Lean corpus → digest (R3) if the schema spelling changes, and the PR pin.
 
 ## Acceptance criteria
 
 - [ ] `pnpm ts-lean drt --profile pr` on a tree where `permissionKey__str_str` is extracted (T-P0-74's branch or `main` after it) → harness 0 for it, its cases agree
 - [ ] a test covers an instance run through its generic export, and its mutation (the instance name as the export) is killed
+- [ ] check-step 79 and `packages/translate/test/oracle.test.ts` pass on a tree where `permissionKey__str_str` is extracted; a verifier test covers an instance span
 - [ ] regenerated goldens → Lean corpus → digest (R3) and `.reports/tsl/drt/pr.json` in the same change, as needed
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
