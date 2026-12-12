@@ -75,6 +75,24 @@ describe("memoInTests in a mutant run: a value is reused only under the mutant i
     expect(await read()).toBe("v4")
     expect(runs.n).toBe(4)
   })
+
+  it("an older computation that fails after a newer one replaced it does not evict the newer one", async () => {
+    const ns = fake()
+    let fail!: (error: Error) => void
+    let n = 0
+    const read = memoInTests(() => {
+      n++
+      return n === 1 ? new Promise<string>((_, reject) => (fail = reject)) : Promise.resolve(`v${n}`)
+    }, () => ns)
+    ns.activeMutant = "1"
+    const older = read()
+    ns.activeMutant = "2"
+    expect(await read()).toBe("v2")
+    fail(new Error("mutant 1's computation failed"))
+    await expect(older).rejects.toThrow("mutant 1's computation failed")
+    expect(await read()).toBe("v2")
+    expect(n).toBe(2)
+  })
 })
 
 describe("memoInTests in the dry run: every reader covers what the computation reached", () => {
