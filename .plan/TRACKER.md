@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 61 |
+| `todo` | 62 |
 | `claimed` | 5 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 325 |
 | `dropped` | 6 |
-| **total** | **397** |
+| **total** | **398** |
 
-Sizes: S = 148, M = 196, L = 53 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 149, M = 196, L = 53 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -344,6 +344,7 @@ Sizes: S = 148, M = 196, L = 53 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P4-15](phases/P4-drt/tasks/T-P4-15-drt-aliased-and-function-inputs.md) | DRT generators: shared-reference inputs and function-typed inputs, as ADR-EL-014 promises (or amend the ADR) | drt | M |  | T-P4-09 |  | `done` | wf39-impl-T-P4-15 |
 | [T-P4-16](phases/P4-drt/tasks/T-P4-16-nightly-record.md) | Nightly record: runner heartbeat in the liveness check, then 7 consecutive green nights recorded | drt | M |  | T-P4-08, T-P2-100 |  | `todo` | — |
 | [T-P4-17](phases/P4-drt/tasks/T-P4-17-drt-mono-instance-export.md) | A monomorphized function instance (`f__<key>`) is run by DRT and the oracle test through its generic's Node export, and its source-map span is checked against the generic's name | drt | M |  | — |  | `claimed` | wf48-impl-T-P4-17 |
+| [T-P4-18](phases/P4-drt/tasks/T-P4-18-drt-default-export-function.md) | DRT and the oracle test call a plain default-exported function (`export default function f`) through the module's `default` export | drt | S |  | T-P4-17 |  | `todo` | — |
 | [T-P4-EXIT](phases/P4-drt/tasks/T-P4-EXIT-p4-exit.md) | P4 exit: DRT gates, ADR-EL-014 Accepted | drt | S |  | T-P4-06, T-P4-07, T-P4-09, T-P4-15, T-P2-EXIT, T-VAL-EXIT |  | `todo` | — |
 
 ## PS — SMT Analyzer (Z3): counterexamples and bounded checks
