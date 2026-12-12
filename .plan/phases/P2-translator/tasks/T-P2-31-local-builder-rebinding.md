@@ -39,6 +39,7 @@ touches:
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
   - "packages/cli/test/golden/corpus.report.digest.json"
+  - "packages/cli/test/verify.test.ts"
   - ".reports/tsl/verify/report.json"
   - ".reports/tsl/census/qadi.json"
 kpis: [TSL-S2, TSL-E3]

@@ -161,10 +161,22 @@ describe("ts-lean verify on the corpus (T-P2-10)", () => {
     const provenance = report.theorems.filter((t) => t.name.startsWith("TsLeanProofs.PermissionProvenance.") && t.about.length > 0)
     expect(provenance.length).toBeGreaterThan(0)
     for (const t of provenance) expect(t.assumptions).toContain("d:fixture.apps/permission-provenance.ts")
-    // T-P2-26: `Number.isInteger/isFinite/isNaN` are interpreted, so no corpus theorem carries an external hypothesis any
-    // more (NumberGuardErasure's `Specs` is deleted). How such a hypothesis is registered and carried into a theorem's
-    // assumptions stays covered by the `project-external-hypothesis` scenario (`pipeline.test.ts`).
-    expect(report.theorems.filter((t) => t.hypotheses.some((h) => h.kind === "external")).map((t) => t.name)).toEqual([])
+    // T-P2-26: `Number.isInteger/isFinite/isNaN` are interpreted, so no corpus theorem carries their external hypothesis
+    // any more (NumberGuardErasure's `Specs` is deleted). T-P2-31: `Map.prototype.get` is still an opaque external, and
+    // the groupByHead theorems that run a `get` take `MapGetSpec` (it is the model's `JsMap.get`); exactly those carry an
+    // external hypothesis, registered as `h:TsLeanProofs.GroupByHead.MapGetSpec`.
+    expect(report.theorems.filter((t) => t.hypotheses.some((h) => h.kind === "external")).map((t) => t.name).sort()).toEqual([
+      "TsLeanProofs.FieldPathProject.groupByHead_mem",
+      "TsLeanProofs.FieldPathProject.groupByHead_witness",
+      "TsLeanProofs.GroupByHead.groupByHead_eq",
+      "TsLeanProofs.GroupByHead.groupByHead_mem",
+      "TsLeanProofs.GroupByHead.groupByHead_witness",
+      "TsLeanProofs.GroupByHead.groupByHead_witness_empty_rest",
+    ])
+    for (const t of report.theorems.filter((t) => t.hypotheses.some((h) => h.kind === "external"))) {
+      expect(t.assumptions, t.name).toContain("h:TsLeanProofs.GroupByHead.MapGetSpec")
+    }
+    expect(report.assumptions.map((a) => a.id)).toContain("h:TsLeanProofs.GroupByHead.MapGetSpec")
     expect(report.assumptions.map((a) => a.id)).not.toContain("h:TsLeanProofs.NumberGuardErasure.Specs")
     // An input precondition is a premise of the statement, not an assumption.
     expect(report.assumptions.map((a) => a.id)).not.toContain("h:TsLeanProofs.PermissionKey.colonFree")
