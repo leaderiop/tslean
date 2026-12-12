@@ -3,9 +3,9 @@ id: T-P2-116
 title: "Fixed `v` binder in the emitted `match` arms shadows a mutable source local named `v`"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf47-impl-T-P2-116
+claimed_at: 2026-12-12T01:50:11Z
 size: S
 priority: normal
 depends_on: []
