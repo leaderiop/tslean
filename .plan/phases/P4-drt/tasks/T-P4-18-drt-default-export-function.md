@@ -3,7 +3,7 @@ id: T-P4-18
 title: "DRT and the oracle test call a plain default-exported function (`export default function f`) through the module's `default` export"
 phase: P4
 lane: drt
-status: review
+status: done
 owner: wf49-impl-T-P4-18
 claimed_at: 2026-12-12T10:14:13Z
 size: S
@@ -56,7 +56,7 @@ Found by wf48-impl-T-P4-17 (2026-12-12). The front end marks `export default fun
 
 - [x] a DRT test runs a plain `export default function f` through `default` and agrees; the mutation that calls `f` is killed
 - [x] regenerated artifacts (§8 R2, added with the §6.3 touches amendment): `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` (check-step 72) changes only the manifest's `schemaVersion`, `gen-corpus-lean.mjs --check` (check-steps 74, 77) byte-identical, and `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` (`packages/cli/test/verify.test.ts`) leaves the digest's claims part identical to `main`
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -86,3 +86,23 @@ Found by wf48-impl-T-P4-17 (2026-12-12). The front end marks `export default fun
 - DRT harness (`packages/drt/src/**`, `packages/cli/src/commands/drt.ts`) unchanged, so §9's DRT mutation sampling applies normally; not an acceptance line here.
 - Next: none. Out of scope stays: `export { f as g }` / `export default f` re-export of a non-exported declaration (notRun).
 
+
+### 2026-12-12T13:05Z · wf49-rev-T-P4-18 · review → done
+- Verdict: approved, `train: solo` (the diff touches `packages/tsir/src/schema.ts`: §7 exception (a), so §9 step 5 runs solo; full gate once by the reviewer, merged alone).
+- §9.1 diff vs Deliverables/Pitfalls/Out of scope: instruction 1 met by an optional `TsirFunction.defaultExport` key and a `tsir/0.12` step (one of the options the task names); no consumer re-reads the source (front sets it from `isDefaultExport`); `exported` unchanged (Pitfall); re-export aliases untouched (Out of scope). Every consumer that calls Node by export name already reads `OracleEntry.exportName` = `exportNameOf(fn)` (`drt-corpus.ts`, `run.ts`), so no runtime change was needed (checked by grep of `exportName` in packages/*/src). `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty; `git diff --stat main...HEAD` → 17 files, all inside the amended `touches`.
+- Deviations judged: (1) §6.3 touches amendment — justified: `tsir/0.12` is no longer an unknown spelling (version.test, sample), the oracle fixture is the native witness, and the regenerated artifacts change by the version spelling only (reproduced below); no active task lists them. (2) new key rather than generalising `instanceOf` — accepted: keeps `tsir/0.11` meaning, and the validator refuses the mark on an instance. (3) unknown-version probe moved to `tsir/0.13` — necessary. (4) disk: `df -h /home` → 57 GB free.
+- Rebased onto main 494fbc829 (main had moved by 3 plan-only commits). R4 on the rebased tree: `gen-tsir-goldens.mjs` → 52 written, no diff; `gen-corpus-lean.mjs` → 146 written, no diff; `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, verdict pass, 675/675 PROVEN, TSL-C3 212/320 (66.25 %), no diff vs the branch; digest claims part (`jq -S '{verdict, steps, summary, register, theorems}'`) byte-identical to main (only `report.sha256` differs, from the tsir/0.12 spelling in the report). No regeneration commit needed.
+- Acceptance re-run: `npx vitest run packages/drt/test/run.test.ts packages/front/test/mono.test.ts packages/tsir/test/version.test.ts packages/translate/test/oracle.test.ts` → 4 files, 231 passed; generators `--check`: goldens 52 byte-identical, corpus 146 byte-identical.
+- Reviewer mutations (independent of the implementer's list; each applied alone, targeted tests, reverted):
+  - R1 schema `defaultExport` accepts any Boolean → KILLED (version.test "`false`, a string and null fail the structural decode")
+  - R2 version gate `TSIR_0_12` → `TSIR_0_11` → KILLED (version.test "a tsir/0.11 document that carries one is refused")
+  - R3 `tsir/0.11` dropped from the accepted range → KILLED (22 version.test failures, incl. 0.11 lossless)
+  - R4 `decodeTsirModule` validates against `SCHEMA_VERSION` instead of the document's → KILLED (version.test, 4 "refused as a module")
+  - R5 `exportNameOf` ignores `instanceOf.default` → KILLED (oracle.test unit "monomorphized instance's entry")
+  - R6 front wrapper drops the `"code" in lowered` guard → survives vitest (front mono/extract), KILLED by `pnpm typecheck:packages` (TS2339 module.ts:1062); the guard is the type narrowing of the refusal union
+  - R7 (test) DRT fixture `export default function quadruple` → `export function quadruple` → KILLED (run.test "plain `export default function f`")
+  - R8 (test) DRT fixture also exports `quadruple` by name → KILLED (same test: the by-name call must be a harness failure)
+  - R9 (test) oracle fixture `export default function quadruple` → `export function quadruple` → KILLED (oracle.test native "is called through `default`")
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (stale-tracker warning only, by design on a branch); `check-registries && check-links && check-ccr` → exit 0 (296 registered, 296 cited); `packages/tsir/test/generate-sample.mjs` re-run → no diff.
+- Full gate (solo, once, detached, rebased tree): `pnpm check` → exit 0, `run-check: all steps passed`; vitest 473 files, 3 failed / 15742 passed, the 3 failures the KNOWN-FAILURE `tests/differential/evaluate-decision.differential.test.ts` (INV-QD-018) baseline; 80-drt-pr `drt: PASS (seed 1592606800)`, 116 functions. Load 3–17 during the run. baseline-only: yes.
+- DRT mutation sampling: not an acceptance command of this task (no `drt-mutation.mjs` line); not run.
