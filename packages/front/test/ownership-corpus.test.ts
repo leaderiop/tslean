@@ -79,7 +79,9 @@ const NEGATIVE: Readonly<Record<string, Fixture>> = {
   },
   "E313-local-builder-vanishes.ts": {
     rules: ["TSL-E313"],
-    refused: { groupByHead: { default: ["TSL-E313"], kept: ["TSL-E300"] } },
+    // `const view = groups` gives the map a second holder, so the write-back is not applied (spec 007 §4a): `e.push` stays
+    // and the ownership passes also see it (TSL-E307).
+    refused: { groupByHead: { default: ["TSL-E313"], kept: ["TSL-E300", "TSL-E307"] } },
   },
   "E314-interior-assignment.ts": { rules: ["TSL-E314"], refused: { aliasSees: { default: ["TSL-E314"], kept: ["TSL-E300"] } } },
 }

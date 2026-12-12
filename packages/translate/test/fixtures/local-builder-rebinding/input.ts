@@ -284,3 +284,49 @@ export const entryReadAfter = (k: string): number => {
   }
   return n
 }
+
+/** A second `get` of the entry kept in another local: it holds the stored array, which JavaScript's push updates in place
+ * and the rewrite's `set` of a new array would not (Node `[1, 2]`). */
+export const savedByGet = (k: string): number[] | undefined => {
+  const m = new Map<string, number[]>()
+  m.set(k, [1])
+  const saved = m.get(k)
+  const e = m.get(k)
+  if (e === undefined) m.set(k, [0])
+  else e.push(2)
+  return saved
+}
+
+/** The same second holder, read through a field after the push (Node `2`). */
+export const savedByGetLen = (k: string): number => {
+  const m = new Map<string, number[]>()
+  m.set(k, [1])
+  const saved = m.get(k)
+  const e = m.get(k)
+  if (e !== undefined) e.push(2)
+  return saved === undefined ? -1 : saved.length
+}
+
+/** An iteration of the map binds a stored array to another name (Node `[1, 2]`). */
+export const savedByIteration2 = (k: string): number[] => {
+  const m = new Map<string, number[]>()
+  m.set(k, [1])
+  let saved: number[] = []
+  for (const entry of m) saved = entry[1]
+  const e = m.get(k)
+  if (e === undefined) m.set(k, [0])
+  else e.push(2)
+  return saved
+}
+
+/** A callback handed the stored values may keep one: the caller's `keep` holds the stored array, which JavaScript's push
+ * updates in place and the rewrite's `set` of a new array would not. */
+export const savedByForEach = (k: string, keep: (v: number[]) => void): Map<string, number[]> => {
+  const m = new Map<string, number[]>()
+  m.set(k, [1])
+  m.forEach(keep)
+  const e = m.get(k)
+  if (e === undefined) m.set(k, [0])
+  else e.push(2)
+  return m
+}

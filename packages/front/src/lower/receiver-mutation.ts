@@ -537,8 +537,13 @@ function writeBackOf(s: TsirStmt, e: string): CallNode | undefined {
  *   is the key the get read);
  * - every value `set` into `m` is fresh storage, `m` is written only by `set`, `delete` and `clear`, and at least one
  *   `set` of `m` is in the source (the rewrite adds `set` calls: their external is registered by a source call node);
- * - `m`'s values are read only by such initialisers (`m.has`, `m.size`, writes and `return m` read no value), so the
- *   stored arrays have no other holder;
+ * - `m`'s values are read only by such initialisers, and each initialiser's local is itself used only as below (tested
+ *   against `undefined`, written back at least once): every `m.get` of the body is one, and `m` is otherwise only the receiver of a
+ *   call that hands out no value of it and takes no callback (`m.has`, `m.size`, its writes), or the whole operand of
+ *   `return m`. An iteration of `m` (`for (const entry of m)`, `[...m]`, `m.forEach(f)`,
+ *   `m.values()`), a `get` kept in another local (`const saved = m.get(k)`, returned or read later), or any other
+ *   occurrence of `m` rejects the map: each can give a stored array a second holder, which sees JavaScript's in-place
+ *   push but not the rewrite's new array;
  * - `e` is used only in tests against `undefined` and as the receiver of `e.push(…)` / `e.unshift(…)` statements, all in
  *   the function body, never in a lambda;
  * - after `e`'s declaration, on every path, at most one push of `e` runs and no statement that can write `m` (directly
@@ -573,12 +578,24 @@ export function desugarMapWriteBacks(body: readonly TsirStmt[], build: MapSetBui
     const cached = okMap.get(map)
     if (cached !== undefined) return cached
     let ok = maps.has(map) && !assigned.has(map)
-    const initialisers = new Set([...gets.values()].filter((g) => g!.map === map).map((g) => g!.call as TsirExpr))
+    // Only the `get`s whose local holds the entry for undefined tests and write-backs (`usesOk`): a `get` kept anywhere
+    // else is a second holder of the stored array.
+    const initialisers = new Set([...gets.values()].filter((g) => g!.map === map && usesOk(g!.e)).map((g) => g!.call as TsirExpr))
     let sets = 0
+    /** The occurrences of `m` that read no stored value: the receivers of its classified calls and `return m`. */
+    const allowed = new Set<TsirExpr>()
     walkStmts(body, {
+      stmt: (s) => {
+        if (s.k === "return" && s.value !== null && localOf(s.value) === map) allowed.add(s.value)
+      },
       expr: (e) => {
         if (!ok || (e.k !== "libCall" && e.k !== "extCall") || localOf(e.receiver) !== map) return
-        const call = builtinCallOf(e)!
+        allowed.add(e.receiver as TsirExpr)
+        const call = builtinCallOf(e)
+        if (call === undefined) {
+          ok = false
+          return
+        }
         const member = `${call.ref.owner}#${call.ref.member}`
         if (call.row.facts.writes !== null) {
           if (member === "Map#set") {
@@ -587,9 +604,14 @@ export function desugarMapWriteBacks(body: readonly TsirStmt[], build: MapSetBui
             sets += 1
           } else if (member !== "Map#delete" && member !== "Map#clear") ok = false
         } else if (member === "Map#get" || member === "ReadonlyMap#get") ok = initialisers.has(e)
-        else if (call.row.facts.result.k !== "value") ok = false
+        // A callback is handed the stored values (`m.forEach((v) => …)`): it may keep one.
+        else if (call.row.facts.result.k !== "value" || e.args.some((arg) => arg.k === "lambda" || arg.type.k === "fn")) ok = false
       },
     })
+    // Any other occurrence of `m` (iterated, spread, passed, bound to another name) can hand out a stored array.
+    if (ok) walkStmts(body, { expr: (e) => {
+      if (localOf(e) === map && !allowed.has(e)) ok = false
+    } })
     // The rewrite emits a `Map#set` external call: the source has one on this map, whose call node registers the
     // external (`collectExternals` reads the rewritten body and requires a source call node for every id it emits).
     if (sets === 0) ok = false
@@ -652,7 +674,10 @@ export function desugarMapWriteBacks(body: readonly TsirStmt[], build: MapSetBui
     return { written, pushed }
   }
   /** `e`'s uses: undefined tests, write-back statements; anything else rejects it. Lambdas are another frame. */
+  const usesOkCache = new Map<string, boolean>()
   const usesOk = (e: string): boolean => {
+    const cached = usesOkCache.get(e)
+    if (cached !== undefined) return cached
     let ok = true
     const pushes = new Set<TsirExpr>()
     const tests = new Set<TsirExpr>()
@@ -673,7 +698,9 @@ export function desugarMapWriteBacks(body: readonly TsirStmt[], build: MapSetBui
     walkStmts(body, { expr: (x) => {
       if (localOf(x) === e && !pushes.has(x) && !tests.has(x)) ok = false
     } })
-    return ok && pushes.size > 0
+    const result = ok && pushes.size > 0
+    usesOkCache.set(e, result)
+    return result
   }
   const rewrite = new Map<TsirExpr, TsirExpr>()
   const plan = (stmts: readonly TsirStmt[]): void => {

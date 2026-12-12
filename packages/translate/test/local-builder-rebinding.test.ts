@@ -21,7 +21,7 @@ const REL = `${DIR}/input.ts`
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
 const EXTRACTED = ["groupByHead", "groupByParity", "doubled", "reversed", "trimmed", "upTo", "countWords", "lastIndexByValue", "distinct", "distinctNums", "cleared"]
-const REFUSED_E313 = ["aliased", "captured", "keptResult", "onParameter", "stored", "spliced", "pushedInFinally", "liveIteration", "pushedTwice", "pushedAfterSet", "pushedShared", "handedToCallback", "pushedWithoutSet", "fromParameter", "readByClosure", "insideLambda", "viewThenPush", "keyReassigned", "pushedInLoop", "entryReadAfter"]
+const REFUSED_E313 = ["aliased", "captured", "keptResult", "onParameter", "stored", "spliced", "pushedInFinally", "liveIteration", "pushedTwice", "pushedAfterSet", "pushedShared", "handedToCallback", "pushedWithoutSet", "fromParameter", "readByClosure", "insideLambda", "viewThenPush", "keyReassigned", "pushedInLoop", "entryReadAfter", "savedByGet", "savedByGetLen", "savedByIteration2", "savedByForEach"]
 
 type Outcome = { readonly decl: string; readonly status: string; readonly codes?: readonly string[] }
 
