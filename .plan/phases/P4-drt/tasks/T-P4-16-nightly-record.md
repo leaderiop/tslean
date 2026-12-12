@@ -3,9 +3,9 @@ id: T-P4-16
 title: "Nightly record: runner heartbeat in the liveness check, then 7 consecutive green nights recorded"
 phase: P4
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf50-impl-T-P4-16
+claimed_at: 2026-12-12T10:39:38Z
 size: M
 priority: normal
 depends_on: [T-P4-08, T-P2-100]
