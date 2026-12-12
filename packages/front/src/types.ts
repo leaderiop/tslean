@@ -1667,9 +1667,13 @@ export function mapType(
     return typeDiagnostic(ctx, "TSL-E116", at, "`never` is unresolvable in v0")
   }
   if (facts.has("esSymbol")) return typeDiagnostic(ctx, "TSL-E102", at, "`symbol`")
-  if (facts.has("templateLiteral")) {
-    return typeDiagnostic(ctx, "TSL-E110", at, "template literal type")
-  }
+  // A template literal type (`${string}:${string}`, `id-${number}`) maps to `str` (T-P0-74): every value of it is a
+  // string primitive, whatever its holes, and the type is erased at runtime, so `str` holds every value the program can
+  // hold and the model computes on it as JavaScript does. The pattern is a refinement the model drops, as T-P6-21 drops
+  // a number literal union's: a claim proven over `str` holds on the pattern's strings, and a result loses only what a
+  // proof re-derives from the body. A union of it with another string-kind member never reaches here: `mapUnion`
+  // refuses it TSL-E103, so no string belongs to two members. A string-mapped type (`Uppercase<string>`) stays refused.
+  if (facts.has("templateLiteral")) return { k: "str" }
   if (facts.has("stringMapping")) {
     return typeDiagnostic(ctx, "TSL-E110", at, "string-mapped type")
   }
