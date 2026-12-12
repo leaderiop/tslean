@@ -3,7 +3,7 @@ id: T-P4-17
 title: "A monomorphized function instance (`f__<key>`) is run by DRT and the oracle test through its generic's Node export, and its source-map span is checked against the generic's name"
 phase: P4
 lane: drt
-status: claimed
+status: in-progress
 owner: wf48-impl-T-P4-17
 claimed_at: "2026-12-12T03:21:30Z"
 size: M
