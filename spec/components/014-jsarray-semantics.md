@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-014 |
-> | Revision | 1.11 |
+> | Revision | 1.12 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.12 (2026-12-12): CCR-EL-294 — T-P0-45 names the call form `Array.includes:unknown` in §6.3: `xs.includes(v)` over a list of values typed `unknown` (the carrier `TsLean.Unknown`, EL-COMP-008 `TSL-E101`) emits `TsLean.Unknown.includes`, SameValueZero over the carrier decided on primitives; a comparison the carrier cannot decide is a model failure. No other row changes. |
 > | Change History | 1.11 (2026-12-11): CCR-EL-292 — T-P2-53 gives `toSorted` its own translator rows (§6.3): `xs.toSorted()` and `xs.toSorted(cmp)` (ECMA-262 §23.1.3.34), on an `Array` or a `ReadonlyArray` receiver, are the call forms `Array.toSorted:default` (`sortDefaultStr` / `sortDefault`) and `Array.toSorted:cmp` (`TsLean.Array.toSorted`, receiver last), with the call-shape and element rules of `sort`, where they were the opaque external. `toSorted` writes no receiver, so it has no freshness condition (no TSL-E313: a parameter receiver extracts). The comparator-less rows of `sort` and `toSorted` now read the element type through the program's declarations: an alias of `string` or `number` declared in any module (the checker erases it) and a string-carried enum declaration (a string-literal union or a string `enum`, T-BLT-36) reach the string row, where a literal union or an enum was the opaque external. |
 > | Change History | 1.10 (2026-12-01): CCR-EL-262 — T-P6-25 (ADR-EL-006 amendment "Types are an input", clause (e), H-14) adds to §3 that the `a[i]` row holds whatever `noUncheckedIndexedAccess` says: when the flag is off, the checker's bare element type is not evidence, and an index read whose checker type omits `undefined` and whose use needs the element is refused at its site or lowered option-typed. Text only; T-P6-27 implements it. |
 > | Change History | 1.9 (2026-10-08): CCR-EL-224 — T-BLT-15 (C03.16; D-03) states the element-option rule of §3 and emits it. For an array whose elements are `W \| undefined`, `a[i]`, `a.at(i)` and `a.find(f)` read `Option W`, not `Option (Option W)`: an element `undefined` and an index out of range (or a `find` that misses) are the same JavaScript value, so the Lean read of an element, `Option (Option W)`, is joined (`Option.join`) at one point in the translator. Before this change the nested option was loud for a returned result, `?? d`, `x !== undefined` narrowing and a pair, but `const x = a[i]; x === undefined` and `a.at(i) === undefined` elaborated and were silently wrong for an element `undefined` (`isNone` of the outer option). The `Array.at` form is now selected over such an array (the T-BLT-14 refusal is lifted). An element `W \| null` stays outside the model (`null` is not the missing index) and an option of an option is refused TSL-E500. |
@@ -201,6 +202,7 @@ records it on the `libCall` as `form` (EL-COMP-005 §6.2). The `FormId`s of the 
 | `at` | `Array.at` |
 | `concat` | `Array.concat` |
 | `includes`, `indexOf` | `Array.includes:num`, `Array.indexOf:num` |
+| `includes` over values typed `unknown` | `Array.includes:unknown` (`TsLean.Unknown.includes`, EL-COMP-008 `TSL-E101`, T-P0-45) |
 | `sort` | `Array.sort:default` (`sort()`), `Array.sort:cmp` (`sort(cmp)`) |
 | `toSorted` | `Array.toSorted:default` (`toSorted()`), `Array.toSorted:cmp` (`toSorted(cmp)`) |
 | `Array.isArray` | `Array.isArray` (lowered to a `typeTest`, not a `libCall`) |

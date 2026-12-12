@@ -47,6 +47,9 @@ touches:
   - ".reports/tsl/verify/report.json"
   # §6.3 scope amendment (wf47-impl-T-P0-45, merge train wf47-train-1 finding): the new lower-panic fixture renames two budgeted tests.
   - "scripts/test-time-budgets.json"
+  # §6.3 (wf47-impl-T-P0-45): check-step 83 requires every new FormId to be named in EL-COMP-014 §6.3 / EL-COMP-015.
+  - "spec/components/014-jsarray-semantics.md"
+  - "spec/components/015-jscollections-semantics.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-005, ADR-EL-001]
 evidence: []

@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-015 |
-> | Revision | 1.4 |
+> | Revision | 1.5 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.5 (2026-12-12): CCR-EL-294 — T-P0-45 names the call forms of §5 over the carrier `TsLean.Unknown` (EL-COMP-008 `TSL-E101`): `Object.hasOwn(v, k)`, `Object.keys(v)` and `Object.values(v)` of a value typed `unknown` that the checker narrowed to an object are `Object.hasOwn:unknown`, `Object.keys:unknown` and `Object.values:unknown` (`TsLean.Unknown.hasOwn` / `keys` / `values`); the exact-record rows are unchanged. |
 > | Change History | 1.4 (2026-10-06): CCR-EL-211 — T-BLT-08 (C03.5, C03.11; D-03 §4; fulfils T-P2-59) models the constructor argument forms (§2, §3): `new Map(m)` is `Map.new:copy` (`JsMap.copy`), `new Map(entries)` over an array of `[K, V]` tuples is `Map.new:entries` (`JsMap.ofEntries`, `ofEntriesM` for number keys), `new Set(s)` is `Set.new:copy` (`JsSet.copy`); every other argument (a string, an iterator, a non-array iterable, a mismatched element type) is refused TSL-E205 with the argument's kind. |
 > | Change History | 1.3 (2026-10-05): CCR-EL-203 — T-BLT-06 (C03.6; D-03 §6) names the call forms of the `Map`, `Set` and `Math` rows (§2–§4): the selected form is recorded on the `libCall` (`libCall.form`, EL-COMP-005 revision 1.15 §6.2, `tsir/0.3`). No modelled shape changes. |
 > | Change History | 1.2 (2026-09-29): CCR-EL-150 — T-P2-22 adds the `Set.prototype.has` translator row (§3): `JsSet.has` for string and boolean elements, `JsSet.hasM` for numbers; other element types stay the opaque external. |
@@ -146,6 +147,19 @@ order is the model's key order: record field names are never integer-like, so
 ECMA-262's integer-key-first ordering never reorders them. Inherited
 properties, excess or missing properties, symbol keys, getters, and the
 `assign`/`freeze` family are refused (ADR-EL-012's exactness rule).
+
+The same three reads of a value typed `unknown` (the carrier `TsLean.Unknown`,
+EL-COMP-008 `TSL-E101`, T-P0-45) that the checker narrowed to an object are their
+own call forms (`FormId`, recorded on the `libCall` as `form`, EL-COMP-005 §6.2); the
+carrier keeps its keys in [[OwnPropertyKeys]] order (an array's own keys are its
+indices, and `hasOwn` also finds its `length`), and a value that is neither an object
+nor an array is a model failure:
+
+| Form | Source | Emission |
+| --- | --- | --- |
+| `Object.hasOwn:unknown` | `Object.hasOwn(v, k)`, `k` a string | `TsLean.Unknown.hasOwn v k` |
+| `Object.keys:unknown` | `Object.keys(v)` | `TsLean.Unknown.keys v` |
+| `Object.values:unknown` | `Object.values(v)` | `TsLean.Unknown.values v` |
 
 ## 6. Explicitly refused operations
 
