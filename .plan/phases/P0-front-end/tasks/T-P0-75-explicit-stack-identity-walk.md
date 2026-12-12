@@ -3,7 +3,7 @@ id: T-P0-75
 title: "An explicit-stack walk with an identity-keyed visited set (`while (stack.length > 0) { stack.pop() … }`) is refused TSL-E313: extract roleNames and flattenPermissions"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf54-impl-T-P0-75
 claimed_at: 2026-12-12T20:40:37Z
 size: L
@@ -109,3 +109,10 @@ The legacy pipeline extracted this exact idiom by a narrow recognizer (`iterativ
 - Step 5 (pre-merge gate, merge train §9.1): branch already on `main` 246f9c4e2 (rebase a no-op); R4: generators re-run as in step 2 with no change, claims justified above. `npx vitest run packages/front` 131 files, 8114 passed; `npx vitest run packages/cli` 31 files, 879 passed; check-steps as in step 2; cheap gates as in step 4. Load 9–36 over the session; no flake. Not a solo exception (no §7 (a)/(b) path, not an exit, priority normal): full `pnpm check` left to the train; "`pnpm check` exits 0" stays unticked for it. baseline-only: n/a (no full run).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-12T23:10Z · wf54-train-4 · review → in-progress (changes requested)
+- Merge train wf54-train-4 (§9.1), carried T-P0-75 alone, stack = f58d6d220 on `main` 246f9c4e2 (rebase a no-op). R4 on the stack top: `gen-tsir-goldens`, `gen-corpus-lean`, `pnpm ts-lean verify --gate --report … --digest …` (exit 0, verdict pass): no change.
+- full gate: train wf54-train-4, `pnpm check` exit 1. Only failing step: `83-builtin-ids` (every vitest suite and every other check-step ok; no baseline failure seen).
+- Changes requested:
+  - [ ] `check-builtin-ids` reports 5 findings in `packages/front/src/lower/visited-set.ts:81-85`: the literals `x:es/Array#prototype.pop`, `x:es/Array#prototype.push`, `x:es/Set#prototype.has`, `x:es/Set#prototype.add`, `lib:es/undefined#value` (id-literal: ids are parsed and spelled only by `packages/tsir/src/builtins/ref.ts`: `builtinRef`, `builtinRefOfOrigin`, `constructorOriginName`, `constructorModelId`, `canonicalModelId`). Spell them through that module, then add `83-builtin-ids` to the pre-review gate run.
+- Bisect: `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 83-builtin-ids` on `main` 246f9c4e2 → all steps passed; on f58d6d220 → FAILED (deterministic, not a flake; load 28.8).
