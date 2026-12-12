@@ -1130,7 +1130,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
       // A constructor no row models never needs the result type (the reason is fixed).
       // `JSON.parse(s)` (the JSON adapter, T-P5-09): its `any` result is typed at the call site, `unknown` where the context
       // takes an `unknown` value and `T` under the cast `JSON.parse(s) as T` (`adapters/json.ts`).
-      const typed = ref.placement === "constructor" && row.forms.length === 0 ? undefined : unknownValuesType(ref, args) ?? jsonParseCallType(ctx, node, ref, args.length) ?? typeAt(ctx, node)
+      const typed = ref.placement === "constructor" && row.forms.length === 0 ? undefined : unknownValuesType(ref, args) ?? jsonParseCallType(ctx, node, ref) ?? typeAt(ctx, node)
       // `selectForm` never sees a refused result type (T-BLT-24, C03.22): it decides before any form is tried.
       // A Map or Set constructor with an argument is refused TSL-E205 naming the argument's kind (C03.26:
       // `new Map(null)`, `new Map(setValue)`, `new Map<string | number, number>(m)`); one with nothing to name

@@ -305,10 +305,15 @@ describe("JSON.parse typed at its call site", () => {
     ["refusedParse", "TSL-E100"],
     ["refusedParseTyped", "TSL-E100"],
     ["refusedParseAssigned", "TSL-E100"],
-    // a reviver calls user code: no form
+    // a callee has no contextual type: the call is not typed, and calling its `any` result is refused by the call lowering
+    ["refusedParseCallee", "TSL-E213"],
+    // a reviver calls user code: no form (the reviver itself is typed, no `any` of its own)
     ["refusedParseReviver", "TSL-E100"],
     // `String(…)` takes `any`: the result stays `any`, and the global call has no form for it
     ["refusedParseAnyArgument", "TSL-E214"],
+    // a cast target the type mapper refuses has no decoder: the `any` stays
+    ["refusedParseCastSymbol", "TSL-E100"],
+    ["refusedParseCastSymbolField", "TSL-E100"],
     // a cast target with no decoder
     ["refusedParseCastMap", "TSL-E100"],
     ["refusedParseCastTuple", "TSL-E100"],

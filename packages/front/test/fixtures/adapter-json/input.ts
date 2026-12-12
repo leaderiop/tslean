@@ -106,13 +106,16 @@ export const refusedParseTyped = (s: string): Point => {
   const p: Point = JSON.parse(s)
   return p
 }
-export const refusedParseReviver = (s: string): unknown => JSON.parse(s, (_k, v) => v)
+export const refusedParseReviver = (s: string): unknown => JSON.parse(s, (_k: string, v: unknown): unknown => v)
+export const refusedParseCallee = (s: string): unknown => JSON.parse(s)(1)
 export const refusedParseAnyArgument = (s: string): string => String(JSON.parse(s))
 export const refusedParseAssigned = (s: string): unknown => {
   let v: unknown = null
   v = JSON.parse(s)
   return v
 }
+export const refusedParseCastSymbol = (s: string): unknown => JSON.parse(s) as symbol
+export const refusedParseCastSymbolField = (s: string): unknown => JSON.parse(s) as { readonly a: symbol }
 export const refusedParseCastMap = (s: string): Map<string, number> => JSON.parse(s) as Map<string, number>
 export const refusedParseCastTuple = (s: string): [number, string] => JSON.parse(s) as [number, string]
 export const refusedParseCastLiteral = (s: string): "low" => JSON.parse(s) as "low"

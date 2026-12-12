@@ -600,6 +600,11 @@ private def failsWith (t : JsString) (m : ModelError) : Bool :=
 #guard parses (JsString.ofString "0e99999999999") (.num (.int 0))
 -- JSON.parse("25e-1")
 #guard failsWith (JsString.ofString "25e-1") .nonIntegral -- Node: 2.5
+-- a lossy number inside an array or an object fails the model too (Node: [1, 1.5], {"a": 9007199254740992})
+#guard failsWith (JsString.ofString "[1, 1.5]") .nonIntegral
+#guard failsWith (JsString.ofString "{\"a\": 9007199254740993}") .unsafeNumber
+-- the first lossy number decides the failure
+#guard failsWith (JsString.ofString "[1.5, 1e400]") .nonIntegral
 -- JSON.parse("2500e-2")
 #guard parses (JsString.ofString "2500e-2") (.num (.int 25))
 -- JSON.parse("[1, 1.5, ]")
