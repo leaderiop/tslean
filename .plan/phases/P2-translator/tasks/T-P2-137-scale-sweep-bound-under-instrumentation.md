@@ -3,7 +3,7 @@ id: T-P2-137
 title: "The 10,000-interface scale-sweep test holds its linearity bound in front's instrumented mutation dry run"
 phase: P2
 lane: process
-status: review
+status: done
 owner: wf51-impl-T-P2-137
 claimed_at: "2026-12-12T11:19:36Z"
 size: S
@@ -42,7 +42,7 @@ It is the one test of front's 45 dry-run failures that does not read front's own
 - [x] the planted regression fails the new bound uninstrumented and instrumented (mutation → killing test)
 - [x] `npx vitest run packages/front/test/scale-sweep.test.ts` green, run 20 times (`-t` targeted, policy 2026-11-30)
 - [x] the test passes in one front instrumented dry run (`TSL_STRYKER_SKIP_FILE` may carry T-P2-120's 44 source-text names until T-P2-120 lands)
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -128,3 +128,8 @@ It is the one test of front's 45 dry-run failures that does not read front's own
 - baseline-only: n/a (no full run by the reviewer; the train's gate decides).
 - verdict: approved (train)
 - train: ready
+
+### 2026-12-12T13:33Z · wf51-train-1 · review → done
+- full gate: train wf51-train-1, pnpm check exit 0 on the stack top 53212ed0e (main 1d17fbe01 + T-P2-136 + T-P2-137), baseline-only: yes (only the 3 KNOWN-FAILURE evaluate-decision.differential tests; Tests 3 failed | 15767 passed; run-check: all steps passed; step 68: 12696 tests judged, 0 over budget). Load 5-17 (1-min) during the run.
+- main moved during the gate (1d17fbe01 → d5fe45056: 6 plan-only commits, task files of other tasks and both trackers); §9 step 3 rule: the stack was re-applied cleanly on d5fe45056 and `node scripts/check-plan.mjs` re-run on it (only input those commits affect).
+- Acceptance "`pnpm check` exits 0" ticked from this run. status: done.
