@@ -3,7 +3,7 @@ id: T-P2-100
 title: "Audit profile: replace the IGNORE_STATIC table with an iterate/audit profile table (Phases A, B, C at one commit, full scope)"
 phase: P2
 lane: process
-status: claimed
+status: in-progress
 owner: wf48-impl-T-P2-100
 claimed_at: 2026-12-12T03:21:30Z
 size: M
@@ -26,7 +26,7 @@ ccr: CCR-EL-296
 
 # T-P2-100 — Audit profile
 
-> **Status:** `todo` · **Size:** M · **Lane:** process · **Priority:** normal
+> **Status:** `in-progress` · **Size:** M · **Lane:** process · **Priority:** normal
 > **Decision:** owner-delegated agent panel, 2026-12-02 (wf_50afc3f3-c64), record [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) clause 8. **§7 exception (a):** the diff touches `scripts/**` and the stryker configs, so this is a solo merge with the implementer's one full check. Reserve a CCR in the claim commit (DoD row 45).
 
 ## Goal
