@@ -3,7 +3,7 @@ id: T-P0-74
 title: "Template literal types over string parameters (`PermissionKey` = `${string}:${string}`) are refused TSL-E110: decide and implement their mapping"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf47-impl-T-P0-74
 claimed_at: 2026-12-12T01:20:09Z
 size: M
@@ -55,7 +55,7 @@ T-P0-31's acceptance named the three `iterative-role-names` functions; its imple
 ## Acceptance criteria
 
 - [x] `permissionKey__str_str`, `apps/iterative-role-names.ts#flattenAll` no longer refused TSL-E110 (extracted, or refused with a code that names the remaining gap); the mapping decision is recorded with its soundness argument
-- [ ] regenerated TSIR goldens → Lean corpus → digest (R3), qadi census (check-step 71) and DRT pin (check-step 80) in the same change
+- [x] regenerated TSIR goldens → Lean corpus → digest (R3), qadi census (check-step 71) and DRT pin (check-step 80) in the same change
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -80,3 +80,15 @@ T-P0-31's acceptance named the three `iterative-role-names` functions; its imple
 - Implementer mutations (`types.ts`, against `template-literal-string-keys.test.ts` + `types.test.ts`): branch back to the TSL-E110 refusal → killed (5 tests); branch removed (fall-through) → killed (5); `str` → `num` → killed (5); string-mapped types also mapped to `str` → killed (1: `a string-mapped type stays TSL-E110`); E110 title reverted to "Template literal types …" → killed (1, the case-insensitive message check). No survivor.
 - `git diff --stat main...HEAD`: 24 files, all inside `touches`; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty.
 - Unblock: when T-P4-17 is done, rebase onto `main`, re-run R3 (goldens → Lean corpus → digest), `pnpm ts-lean drt --profile pr` to re-take `.reports/tsl/drt/pr.json`, check-steps 79/80 and `packages/translate`/`packages/cli` suites, then status review.
+
+### 2026-12-12T07:25Z · wf47-impl-T-P0-74 (continued by wf49-impl-T-P0-74) · blocked → in-progress → review
+- Unblocked: T-P4-17 is `done` on `main` (the `tsir/0.11` `instanceOf` link). Rebased onto `main` 4967bffa (73 commits). Conflicts: `spec/README.md` Change History (append-only: both rows kept, T-P4-17's 1.296 and T-P2-100's 1.295 untouched, this task's CCR-EL-295 row re-bumped to 1.297, Revision 1.297); `.reports/tsl/verify/report.json` and `packages/cli/test/golden/corpus.report.digest.json` (regenerated artifacts: took `main`'s copy, then regenerated below, never hand-edited). Status `in-progress` committed, then this entry sets `review`.
+- R3 after the rebase (TSIR goldens → Lean corpus → digest): `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` → 51 written, `apps__permission-support.tsir.json` gains `"instanceOf": {"name": "permissionKey"}` on `permissionKey__str_str`; `gen-corpus-lean.mjs` → 143 written, `PermissionSupport.sourcemap.json` gains `"instanceOf": "permissionKey"`; both `--check` byte-identical afterwards. `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, verdict pass, 675/675 PROVEN, TSL-C3 203/311 (65.27 %, was 202/311 on `main`). Digest claims part (`jq -S '{verdict, steps, summary, register, theorems}'`, `main` vs branch): only `summary` extracted/translated/built 298 → 299 and extractionRefused 65 → 64 (the instance `permissionKey__str_str`, now extracted); verdict, steps, register, theorems unchanged.
+- DRT pin (check-step 80) re-taken: `pnpm ts-lean drt --profile pr` → exit 0, `drt: PASS (seed 1592606800)`, 108 functions (was 107), 21003 cases, divergences 0, flaky 0, harness 0; `v:apps/permission-support.ts#permissionKey__str_str` 200 cases, 200 ok, outside `{}`; the outside totals (`fail:nonIntegral` 1572, `fail:unsafeNumber` 623) unchanged, so no outside rise to justify. Committed `.reports/tsl/drt/pr.json` only; the run also rewrote `.reports/tsl/drt/divergences.json` (`profile` nightly → pr, outside `touches`, the committed copy is the nightly one), restored with `git checkout --`.
+- Acceptance 2 [x]: the R3 chain, the qadi census (check-step 71 `71-census-freshness` exit 0 on the rebased tree, the census committed in the earlier regeneration commit needed no change) and the DRT pin, above.
+- Acceptance 3 [ ]: `pnpm check` deferred to §9 step 5 (no §7 (a)/(b) path in the diff).
+- Pre-review gate (rebased tree, whole suites, one at a time): `npx vitest run packages/front` → 128 files, 7928 passed; `npx vitest run packages/translate` → 168 files, 3150 passed (`oracle.test.ts` and `sourcemap.test.ts`, red before T-P4-17, now green); `npx vitest run packages/cli` → 31 files, 879 passed (`drt-gate.test.ts` pin freshness green after the re-pin). `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one at a time → exit 0 for 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 79-source-maps, 80-drt-pr. Load 2–31 (other waves running; no failure, no re-run needed).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0; `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (293 registered, 293 cited); `gen-tsir-goldens.mjs --check` → 51 byte-identical; `gen-corpus-lean.mjs --check` → 143 byte-identical; `node scripts/check-lean-axioms.mjs TsLeanCorpus` → clean; `npx vitest run tests/vitest-projects.test.ts` → 7 passed.
+- Implementer mutations: the list in the 03:10Z entry stands (the `types.ts` change is unchanged by the rebase); re-confirmed on the rebased tree: `templateLiteral` branch back to the TSL-E110 refusal → `template-literal-string-keys.test.ts` + `types.test.ts` 5 failed (killed); `stringMapping` also mapped to `str` → `template-literal-string-keys.test.ts` 1 failed (killed). Reverted, tree clean.
+- `git diff --name-only main...HEAD`: 25 files, all inside `touches`; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty.
+- Next: reviewer (§9). T-P5-09 waits on this task's DRT pin.
