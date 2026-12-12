@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest"
-import { extractCached } from "./support/extract-cache.ts"
+import { beforeEach, describe, expect, it } from "vitest"
+import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -15,12 +15,18 @@ const REL = `${DIR}/input.ts`
  * unsupported.
  *
  * The Node-vs-Lean rows of the extracted functions are in `packages/translate/test/loops.test.ts` (it spawns Lean). */
-describe("T-CHK-33 a negative integer case label", async () => {
-  const { outcomes, program } = await extractCached(`${DIR}/tsconfig.json`, repositoryRoot())
+describe("T-CHK-33 a negative integer case label", () => {
+  let outcomes!: Extraction["outcomes"], program!: Extraction["program"]
+  let names!: string[]
+  let REFUSED!: string[]
+  let EXTRACTED!: string[]
+  beforeEach(async () => {
+    ;({ outcomes, program } = await extractCached(`${DIR}/tsconfig.json`, repositoryRoot()))
+    names = outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`)).map((o) => o.decl.slice(`v:${REL}#`.length)).filter((n) => n !== "K")
+    REFUSED = names.filter((n) => n.startsWith("refused"))
+    EXTRACTED = names.filter((n) => !n.startsWith("refused"))
+  })
   const outcomeOf = (name: string) => outcomes.find((o) => o.decl === `v:${REL}#${name}`)
-  const names = outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`)).map((o) => o.decl.slice(`v:${REL}#`.length)).filter((n) => n !== "K")
-  const REFUSED = names.filter((n) => n.startsWith("refused"))
-  const EXTRACTED = names.filter((n) => !n.startsWith("refused"))
   const lines = async (): Promise<string[]> => (await import("node:fs")).readFileSync(`${repositoryRoot()}/${REL}`, "utf8").split("\n")
 
   /** The `case` labels of every `switch` in a function, in source order: one array of values per case. */

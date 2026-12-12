@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirFunction } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
+import { memoInTests, type Extraction } from "./support/extract-cache.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -11,8 +12,12 @@ const DIR = "packages/front/test/fixtures/callee-identity"
 /** Imported callees and identifiers resolve by symbol identity (T-P0-26). The
  * fixture has TWO modules exporting `f` (a.ts sorts first, b.ts last) and a
  * generic `pick` in one module with a plain `pick` in another. */
-describe("callee identity (T-P0-26)", async () => {
-  const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() })
+describe("callee identity (T-P0-26)", () => {
+  const load = memoInTests(() => extractProgram(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() }))
+  let program!: Extraction["program"], outcomes!: Extraction["outcomes"]
+  beforeEach(async () => {
+    ;({ program, outcomes } = await load())
+  })
   const fn = (file: string, name: string): TsirFunction => {
     const found = program.modules.find((m) => m.path.endsWith(`/${file}`))?.functions.find((f) => f.name === name)
     expect(found, `${file}#${name} was lowered`).toBeDefined()

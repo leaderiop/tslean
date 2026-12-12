@@ -1,10 +1,11 @@
 import { readdirSync } from "node:fs"
 import { join, resolve } from "node:path"
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import type { TsirTypeDecl } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
 import { withProject } from "../src/project.ts"
 import { SyntaxKind } from "../src/tsapi.ts"
+import { memoInTests, type Extraction } from "./support/extract-cache.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -135,11 +136,16 @@ function danglingRefs(
   return dangling
 }
 
-describe("record refusal (T-P0-28)", async () => {
+describe("record refusal (T-P0-28)", () => {
   const root = repositoryRoot()
   const rel = "packages/front/test/fixtures/record-refusal/input.ts"
-  const { program, outcomes } = await extractProgram("packages/front/test/fixtures/record-refusal/tsconfig.json", { repoRoot: root })
-  const module = program.modules.find((m) => m.path === rel)
+  const load = memoInTests(() => extractProgram("packages/front/test/fixtures/record-refusal/tsconfig.json", { repoRoot: root }))
+  let program!: Extraction["program"], outcomes!: Extraction["outcomes"]
+  let module!: Extraction["program"]["modules"][number] | undefined
+  beforeEach(async () => {
+    ;({ program, outcomes } = await load())
+    module = program.modules.find((m) => m.path === rel)
+  })
   const emitted = (name: string) => module?.types.find((t) => t.name === name)
   const outcome = (name: string, kind: "t" | "v" = "t") => outcomes.find((o) => o.decl === `${kind}:${rel}#${name}`)
 

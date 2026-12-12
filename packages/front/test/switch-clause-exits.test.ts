@@ -2,10 +2,10 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
-import { afterAll, describe, expect, it } from "vitest"
+import { afterAll, beforeEach, describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
 import { canFallOut, DEFAULT_STRIDE, generateSweep, RANDOM_COUNT, SEED, type Stmt } from "./fixtures/switch-clause-exits/sweep-generator.ts"
-import { extractCached } from "./support/extract-cache.ts"
+import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -30,12 +30,18 @@ type Fn = (...args: number[]) => number
  *     same Node oracle and by an outcome-set model of the grammar written without the TSIR.
  *
  * The Node-vs-Lean rows of the extracted shapes are in `packages/translate/test/switch-default-only.test.ts` (it spawns Lean). */
-describe("T-CHK-34 a switch clause whose every path leaves is not a fall-through", async () => {
-  const { outcomes, program } = await extractCached(`${DIR}/tsconfig.json`, repositoryRoot())
+describe("T-CHK-34 a switch clause whose every path leaves is not a fall-through", () => {
+  let outcomes!: Extraction["outcomes"], program!: Extraction["program"]
+  let names!: string[]
+  let REFUSED!: string[]
+  let EXTRACTED!: string[]
+  beforeEach(async () => {
+    ;({ outcomes, program } = await extractCached(`${DIR}/tsconfig.json`, repositoryRoot()))
+    names = outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "typeOnly").map((o) => o.decl.slice(`v:${REL}#`.length)).filter((n) => n !== "guard" && n !== "items")
+    REFUSED = names.filter((n) => n.startsWith("refused"))
+    EXTRACTED = names.filter((n) => !n.startsWith("refused"))
+  })
   const outcomeOf = (name: string) => outcomes.find((o) => o.decl === `v:${REL}#${name}`)
-  const names = outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "typeOnly").map((o) => o.decl.slice(`v:${REL}#`.length)).filter((n) => n !== "guard" && n !== "items")
-  const REFUSED = names.filter((n) => n.startsWith("refused"))
-  const EXTRACTED = names.filter((n) => !n.startsWith("refused"))
   const fixtureLines = (): string[] => readFileSync(`${repositoryRoot()}/${REL}`, "utf8").split("\n")
 
   it("the fixture holds the shapes the task names (a guard against an emptied fixture)", () => {

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest"
-import { extractCached } from "./support/extract-cache.ts"
+import { beforeEach, describe, expect, it } from "vitest"
+import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
 /** T-P0-37: a type that admits both `null` and `undefined` is refused (TSL-E123).
  * The option carries ONE absent value; `null === undefined` is false
@@ -39,10 +39,14 @@ const DEFAULTS = ["defaultParam", "nullDefault", "bothDefault", "callNullDefault
 
 const NESTED = ["nestU__opt(num,null)", "nestU__null", "nestN__opt(num,undef)", "nestN__undef", "callNestU", "callNestUNull", "callNestN", "voidNull", "voidNullRet"]
 
-describe("T | null | undefined is refused, never conflated (T-P0-37)", async () => {
-  const { program, outcomes } = await extractCached(TSCONFIG, repositoryRoot())
+describe("T | null | undefined is refused, never conflated (T-P0-37)", () => {
+  let program!: Extraction["program"], outcomes!: Extraction["outcomes"]
+  let module!: Extraction["program"]["modules"][number] | undefined
+  beforeEach(async () => {
+    ;({ program, outcomes } = await extractCached(TSCONFIG, repositoryRoot()))
+    module = program.modules.find((m) => m.path === REL)
+  })
   const outcome = (name: string) => outcomes.find((o) => o.decl === `v:${REL}#${name}`)
-  const module = program.modules.find((m) => m.path === REL)
 
   for (const [name, position] of BOTH) {
     it(`refuses ${name} (${position}) with TSL-E123`, () => {

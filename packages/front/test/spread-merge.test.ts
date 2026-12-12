@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import type { TsirExpr } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
+import { memoInTests, type Extraction } from "./support/extract-cache.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -18,9 +19,14 @@ interface Sources {
  * `reportOwnershipOnly` (the ownership passes refuse nothing): since T-P3-11
  * R-Exact is enforced and refuses every shape below whose spread of a
  * parameter is not in first position (the last `describe` pins that). */
-describe("spreadMerge lowering (T-P0-25)", async () => {
-  const { program, outcomes } = await extractProgram("packages/front/test/fixtures/expr/tsconfig.json", { repoRoot: repositoryRoot(), reportOwnershipOnly: true })
-  const module = program.modules.find((m) => m.path.endsWith("expr/input.ts"))
+describe("spreadMerge lowering (T-P0-25)", () => {
+  const load = memoInTests(() => extractProgram("packages/front/test/fixtures/expr/tsconfig.json", { repoRoot: repositoryRoot(), reportOwnershipOnly: true }))
+  let program!: Extraction["program"], outcomes!: Extraction["outcomes"]
+  let module!: Extraction["program"]["modules"][number] | undefined
+  beforeEach(async () => {
+    ;({ program, outcomes } = await load())
+    module = program.modules.find((m) => m.path.endsWith("expr/input.ts"))
+  })
   const body = (name: string): Sources => {
     const fn = module?.functions.find((f) => f.name === name)
     expect(fn, `${name} was lowered`).toBeDefined()
@@ -79,8 +85,12 @@ describe("spreadMerge lowering (T-P0-25)", async () => {
  * source, so each of these is refused with `TSL-E305` (spec 007 §6); the
  * first-position spreads (`literalSpread`, `{ ...s, ...{ a: 1 } }`) rely on
  * realm assumption 6 and are extracted. */
-describe("spreadMerge under enforced R-Exact (T-P3-11)", async () => {
-  const { outcomes, realmReliances } = await extractProgram("packages/front/test/fixtures/expr/tsconfig.json", { repoRoot: repositoryRoot() })
+describe("spreadMerge under enforced R-Exact (T-P3-11)", () => {
+  const load2 = memoInTests(() => extractProgram("packages/front/test/fixtures/expr/tsconfig.json", { repoRoot: repositoryRoot() }))
+  let outcomes!: Extraction["outcomes"], realmReliances!: Extraction["realmReliances"]
+  beforeEach(async () => {
+    ;({ outcomes, realmReliances } = await load2())
+  })
   const outcome = (name: string) => outcomes.find((o) => (o.decl as string).endsWith(`#${name}`))
 
   it.each(["twoSpreads", "propBeforeSpread", "optMerge", "propsAroundSpread", "condSpread", "effectfulBefore"])("%s is refused with TSL-E305", (name) => {

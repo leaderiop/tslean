@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs"
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule } from "@ts-lean/tsir"
 import { translate } from "../../translate/src/index.ts"
-import { extractCached } from "./support/extract-cache.ts"
+import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -21,12 +21,18 @@ const REL = `${DIR}/input.ts`
  * (`const run = h.run; return run(n)`) is unchanged: extracted, a `call` of the local, and translated; its Node-vs-Lean
  * rows are `packages/translate/test/record-fn-field-error-type.test.ts` (T-OUT-11). A method member (`m.run(n)` for
  * `{ run(n: number): number }`) and a namespace member are not fields and keep `TSL-E213`. */
-describe("T-CHK-42 a function-typed record field as a callee", async () => {
-  const { outcomes, program } = await extractCached(`${DIR}/tsconfig.json`, repositoryRoot())
+describe("T-CHK-42 a function-typed record field as a callee", () => {
+  let outcomes!: Extraction["outcomes"], program!: Extraction["program"]
+  let names!: string[]
+  let FIELD!: string[]
+  let LOCAL!: string[]
+  beforeEach(async () => {
+    ;({ outcomes, program } = await extractCached(`${DIR}/tsconfig.json`, repositoryRoot()))
+    names = outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`)).map((o) => o.decl.slice(`v:${REL}#`.length))
+    FIELD = names.filter((n) => n.startsWith("field"))
+    LOCAL = names.filter((n) => n.startsWith("local") || n.startsWith("use"))
+  })
   const outcomeOf = (name: string) => outcomes.find((o) => o.decl === `v:${REL}#${name}`)
-  const names = outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`)).map((o) => o.decl.slice(`v:${REL}#`.length))
-  const FIELD = names.filter((n) => n.startsWith("field"))
-  const LOCAL = names.filter((n) => n.startsWith("local") || n.startsWith("use"))
   const source = readFileSync(`${repositoryRoot()}/${REL}`, "utf8").split("\n")
   const mod = (): TsirModule => program.modules.find((m) => m.path === REL)!
 

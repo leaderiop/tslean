@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import type { TsirFunction } from "@ts-lean/tsir"
-import { extractCached } from "./support/extract-cache.ts"
+import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -12,9 +12,13 @@ const REL = "packages/front/test/fixtures/this-parameter-generic/input.ts"
  * signature omits it). The monomorphization planner paired the declaration's syntactic parameters (`this` included) with the
  * call's arguments and with the resolved signature, whose count is one less, so every inferred call (`genVoid(n)`) was refused
  * TSL-E122 ("the checker resolved no instantiation …") and its caller TSL-E217, while `genVoid<number>(n)` was extracted. */
-describe("T-P0-73 `this` parameters of generic declarations", async () => {
-  const { program, outcomes } = await extractCached("packages/front/test/fixtures/this-parameter-generic/tsconfig.json", repositoryRoot())
-  const module = program.modules.find((m) => m.path === REL)!
+describe("T-P0-73 `this` parameters of generic declarations", () => {
+  let program!: Extraction["program"], outcomes!: Extraction["outcomes"]
+  let module!: Extraction["program"]["modules"][number]
+  beforeEach(async () => {
+    ;({ program, outcomes } = await extractCached("packages/front/test/fixtures/this-parameter-generic/tsconfig.json", repositoryRoot()))
+    module = program.modules.find((m) => m.path === REL)!
+  })
   const fnOf = (name: string): TsirFunction | undefined => module.functions.find((f) => f.name === name)
   const status = (name: string) => outcomes.find((o) => o.decl === `v:${REL}#${name}`)
   const instancesOf = (base: string): string[] =>

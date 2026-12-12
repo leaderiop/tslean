@@ -1,14 +1,14 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import { FIELD_SHAPES, type TsirExpr, type TsirStmt } from "@ts-lean/tsir"
 import { catalogueRows } from "@ts-lean/tsir/builtins"
 import { WRITERS, writerOf, type Writer } from "./support/writers.ts"
 import { admittedInteriorAssignments, findInteriorAssignments, findReceiverMutations, refuseReceiverMutation } from "../src/lower/receiver-mutation.ts"
 import { localSourceName } from "../src/lower/context.ts"
 import { extractProgram } from "../src/extract.ts"
-import { extractCached } from "./support/extract-cache.ts"
+import { extractCached, memoInTests, type Extraction } from "./support/extract-cache.ts"
 import { exprPositions, lit, meta, stmtPositions } from "../../tsir/test/support/positions.ts"
 
 function repositoryRoot(): string {
@@ -22,8 +22,11 @@ const REL = "packages/front/test/fixtures/receiver-mutation/input.ts"
  * update, so `groups.set(k, v)` on a local builder emitted an opaque call whose
  * result was dropped, and the function could only return the empty map
  * (`fixtures/apps/group-by-head.ts`, found by the T-P2-11k proof port). */
-describe("T-P0-47 receiver mutation: the fixture", async () => {
-  const { program, outcomes } = await extractCached("packages/front/test/fixtures/receiver-mutation/tsconfig.json", repositoryRoot())
+describe("T-P0-47 receiver mutation: the fixture", () => {
+  let program!: Extraction["program"], outcomes!: Extraction["outcomes"]
+  beforeEach(async () => {
+    ;({ program, outcomes } = await extractCached("packages/front/test/fixtures/receiver-mutation/tsconfig.json", repositoryRoot()))
+  })
   const status = (name: string) => outcomes.find((o) => o.decl === `v:${REL}#${name}`)
   const source = readFileSync(resolve(repositoryRoot(), REL), "utf8").split("\n")
   const lineOf = (name: string) => source.findIndex((l) => l.startsWith(`export const ${name} `)) + 1
@@ -138,8 +141,11 @@ describe("T-P0-47 receiver mutation: the fixture", async () => {
   })
 })
 
-describe("T-P0-47 interior assignment (TSL-E314, reviewer finding)", async () => {
-  const { program, outcomes } = await extractCached("packages/front/test/fixtures/receiver-mutation/tsconfig.json", repositoryRoot())
+describe("T-P0-47 interior assignment (TSL-E314, reviewer finding)", () => {
+  let program!: Extraction["program"], outcomes!: Extraction["outcomes"]
+  beforeEach(async () => {
+    ;({ program, outcomes } = await extractCached("packages/front/test/fixtures/receiver-mutation/tsconfig.json", repositoryRoot()))
+  })
   const status = (name: string) => outcomes.find((o) => o.decl === `v:${REL}#${name}`)
 
   it("refuses every interior assignment, whatever the root (the aliased `let` shapes built and returned the stale value in Lean)", () => {
@@ -186,8 +192,12 @@ describe("T-P0-47 interior assignment (TSL-E314, reviewer finding)", async () =>
 
 /** T-P0-48: each condition of the re-admission on its own, by TSIR surgery on the lowered bodies (the extracted fixture
  * cannot separate them: a closure that reads `o` both captures it and reads it in another body). */
-describe("T-P0-48 admittedInteriorAssignments, one condition at a time", async () => {
-  const kept = await extractProgram("packages/front/test/fixtures/receiver-mutation/tsconfig.json", { repoRoot: repositoryRoot(), keepReceiverMutation: true, reportOwnershipOnly: true })
+describe("T-P0-48 admittedInteriorAssignments, one condition at a time", () => {
+  const load = memoInTests(() => extractProgram("packages/front/test/fixtures/receiver-mutation/tsconfig.json", { repoRoot: repositoryRoot(), keepReceiverMutation: true, reportOwnershipOnly: true }))
+  let kept!: Extraction
+  beforeEach(async () => {
+    kept = await load()
+  })
   const body = (name: string): TsirStmt[] => {
     const fn = kept.program.modules.flatMap((m) => m.functions).find((f) => f.id === `v:${REL}#${name}`)
     if (fn === undefined) throw new Error(`${name} not in the kept IR`)
@@ -284,9 +294,12 @@ describe("T-P0-48 admittedInteriorAssignments, one condition at a time", async (
   })
 })
 
-describe("T-P0-47 the corpus", async () => {
+describe("T-P0-47 the corpus", () => {
   const root = repositoryRoot()
-  const { program, outcomes } = await extractCached("tsconfig.json", resolve(root, "fixtures"))
+  let program!: Extraction["program"], outcomes!: Extraction["outcomes"]
+  beforeEach(async () => {
+    ;({ program, outcomes } = await extractCached("tsconfig.json", resolve(root, "fixtures")))
+  })
 
   it("refuses no corpus declaration with TSL-E313: the explicit stacks take their elements out (T-P0-79) and extract (T-P0-75); both copies of groupByHead extract (T-P2-31)", () => {
     // roleNames (T-P0-31) and flattenPermissions (T-P0-74) walk an explicit stack: `const current = stack.pop()` was the
@@ -549,8 +562,11 @@ describe("T-P0-47 the test-only opt-out", () => {
 /** T-SRC-04: the TSL-E313 check calls `isFreshStorage` (`value-sources.ts`). A logical expression of fresh operands was
  * refused only because the old fresh-temporary predicate did not list `logic`; each admission below fails on `main` and passes here.
  * Extracted as production does, no test flag. */
-describe("T-SRC-04 a mutation of fresh storage (TSL-E313)", async () => {
-  const { program, outcomes } = await extractCached("packages/front/test/fixtures/fresh-shapes/tsconfig.json", repositoryRoot())
+describe("T-SRC-04 a mutation of fresh storage (TSL-E313)", () => {
+  let program!: Extraction["program"], outcomes!: Extraction["outcomes"]
+  beforeEach(async () => {
+    ;({ program, outcomes } = await extractCached("packages/front/test/fixtures/fresh-shapes/tsconfig.json", repositoryRoot()))
+  })
   const outcome = (name: string) => outcomes.find((o) => o.decl === `v:packages/front/test/fixtures/fresh-shapes/input.ts#${name}`)
 
   it("admits (xs.slice() || [1]).push(2) (T-SRC-04; was TSL-E313)", () => {

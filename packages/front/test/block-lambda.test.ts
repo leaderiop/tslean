@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirFunction, TsirStmt } from "@ts-lean/tsir"
-import { extractCached } from "./support/extract-cache.ts"
+import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -13,9 +13,13 @@ const REL = "packages/front/test/fixtures/lambda/input.ts"
  * is never lowered as the one-argument form (identifiers included), and the
  * read-only array callbacks are the facade everywhere (T-P2-22 lifted the recursion gate). Each
  * test failed before the change: see the handoff entry of T-P0-30. */
-describe("T-P0-30 front-end", async () => {
-  const { program, outcomes } = await extractCached("packages/front/test/fixtures/lambda/tsconfig.json", repositoryRoot())
-  const module = program.modules.find((m) => m.path === REL)!
+describe("T-P0-30 front-end", () => {
+  let program!: Extraction["program"], outcomes!: Extraction["outcomes"]
+  let module!: Extraction["program"]["modules"][number]
+  beforeEach(async () => {
+    ;({ program, outcomes } = await extractCached("packages/front/test/fixtures/lambda/tsconfig.json", repositoryRoot()))
+    module = program.modules.find((m) => m.path === REL)!
+  })
   const fnOf = (name: string): TsirFunction | undefined => module.functions.find((f) => f.name === name)
   const status = (name: string) => outcomes.find((o) => o.decl === `v:${REL}#${name}`)
 

@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import type { TsirExpr } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
+import { memoInTests, type Extraction } from "./support/extract-cache.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -16,11 +17,16 @@ const DIR = "packages/front/test/fixtures/rest-params"
  * flag too, so the translator adapts a rest function against a fixed-arity slot at the flow site (`etaRestFunction`) and DRT spreads the sampled list.
  * Still refused by kind: a tuple rest (its members are separate arguments of their own types, T-P0-67), an object-literal method, an IIFE.
  * A default value is lowered since T-P6-31. */
-describe("array rest parameters are one flagged list parameter and calls pack their arguments (T-CHK-25)", async () => {
-  const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() })
+describe("array rest parameters are one flagged list parameter and calls pack their arguments (T-CHK-25)", () => {
+  const load = memoInTests(() => extractProgram(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() }))
+  let program!: Extraction["program"], outcomes!: Extraction["outcomes"]
+  let names!: string[]
+  beforeEach(async () => {
+    ;({ program, outcomes } = await load())
+    names = program.modules.flatMap((m) => m.functions.map((f) => f.name))
+  })
   const outcome = (name: string) => outcomes.find((o) => o.decl === `v:${DIR}/input.ts#${name}`)
   const fn = (name: string) => program.modules.flatMap((m) => m.functions).find((f) => f.name === name)
-  const names = program.modules.flatMap((m) => m.functions.map((f) => f.name))
   const callOf = (name: string): TsirExpr | undefined => {
     const ret = fn(name)?.body.find((s) => s.k === "return")
     return ret?.k === "return" ? (ret.value ?? undefined) : undefined

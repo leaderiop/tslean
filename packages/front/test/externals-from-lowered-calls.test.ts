@@ -1,11 +1,12 @@
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import { SCHEMA_VERSION, decodeTsirModule } from "@ts-lean/tsir"
 import type { TsirExpr, TsirModule, TsirProgram, TsirStmt } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
 import { extractProgram as lowerProgram } from "../src/lower/module.ts"
 import { assertWellScoped, scopeViolations } from "../src/tsir-scope.ts"
+import { memoInTests, type Extraction } from "./support/extract-cache.ts"
 
 // T-P0-57: every `extCall` of a module names an external that module declares
 // (`TsirModule.externals`), and the TSIR scope check (EL-COMP-005 §5.1)
@@ -75,9 +76,14 @@ describe("T-P0-57 the scope check: an extCall names an external its module decla
   })
 })
 
-describe("T-P0-57 the lowering declares the externals of the calls it emitted", async () => {
-  const { program: lowered, outcomes } = await extractProgram(`${FIXTURE}/tsconfig.json`, { repoRoot: repositoryRoot() })
-  const input = lowered.modules.find((m) => m.path === `${FIXTURE}/input.ts`)
+describe("T-P0-57 the lowering declares the externals of the calls it emitted", () => {
+  const load = memoInTests(() => extractProgram(`${FIXTURE}/tsconfig.json`, { repoRoot: repositoryRoot() }))
+  let lowered!: Extraction["program"], outcomes!: Extraction["outcomes"]
+  let input!: Extraction["program"]["modules"][number] | undefined
+  beforeEach(async () => {
+    ;({ program: lowered, outcomes } = await load())
+    input = lowered.modules.find((m) => m.path === `${FIXTURE}/input.ts`)
+  })
 
   it("lists the opaque external a modelled entry falls back to, and every other emitted one", () => {
     expect(input).toBeDefined()

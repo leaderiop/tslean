@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs"
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
 import { moduleInitRefusals, presentDeclarations } from "../src/lower/module-init.ts"
 import { CheckerPanicError, probeNativeReads } from "../src/tsapi.ts"
 import type { CheckerAdapter } from "../src/tsapi.ts"
 import { collectTypeDecls, createTypeMapContext } from "../src/types.ts"
 import { withProject } from "../src/project.ts"
+import { memoInTests } from "./support/extract-cache.ts"
 
 /** T-CHK-13. A contained checker panic in the type-declaration collection refuses ONE declaration (`TSL-E241`, or `TSL-E218`
  * for the infinite literal) and keeps every other declaration of every module (C09.37); a service port the checker cannot
@@ -52,6 +53,9 @@ async function extract(fault?: (stack: string, index: number) => boolean, fixtur
   }
 }
 
+/** The unfaulted extraction of the fixture, shared by the tests of the first two `describe`s (computed in the first test that reads it). */
+const unfaulted = memoInTests(() => extract())
+
 const inTypes = (stack: string): boolean => /\/src\/types\.ts:\d+/.test(stack.split("\n").slice(1).filter((l) => !l.includes("/src/tsapi.ts") && !l.includes("panic-survivors")).slice(0, 1).join(""))
 
 /** A declaration named in `names` (by `file#name` ids) whose outcome and lowered items equal the unfaulted run's. */
@@ -65,8 +69,11 @@ function untouched(base: Outcome, faulty: Outcome, except: readonly string[]): s
   return out
 }
 
-describe("a panic in the type collection refuses one declaration, not the project (T-CHK-13, C09.37)", async () => {
-  const base = await extract()
+describe("a panic in the type collection refuses one declaration, not the project (T-CHK-13, C09.37)", () => {
+  let base!: Outcome
+  beforeEach(async () => {
+    base = await unfaulted()
+  })
 
   it("the unfaulted fixture is what the cases below assume (control)", () => {
     expect(base.outcomes["a.ts#f"]).toBe("extracted:")
@@ -133,8 +140,11 @@ describe("a panic in the type collection refuses one declaration, not the projec
   })
 })
 
-describe("a service port the checker cannot read is refused alone (T-CHK-35 reviewer, serviceTable)", async () => {
-  const base = await extract()
+describe("a service port the checker cannot read is refused alone (T-CHK-35 reviewer, serviceTable)", () => {
+  let base!: Outcome
+  beforeEach(async () => {
+    base = await unfaulted()
+  })
 
   it("`Context.Service<1e999>`, `Context.Service<typeof K>` (K = 1e999) and the class form with a 1e999 shape are refused TSL-E218 and nothing else is", () => {
     expect(base.outcomes["ports.ts#InfiniteConst"]).toBe("refused:TSL-E218")
@@ -201,22 +211,41 @@ describe("only a contained checker panic is set aside; a defect of the lowering 
 })
 
 /** The trust analysis (`module-init.ts`, reviewer T-CHK-13): a contained panic widens its reading, a defect is thrown. */
-describe("the trust analysis reads a contained panic as the widest answer and throws a defect (T-CHK-13)", async () => {
+describe("the trust analysis reads a contained panic as the widest answer and throws a defect (T-CHK-13)", () => {
   const MODULE_STATEMENTS = "packages/front/test/fixtures/module-statements/tsconfig.json"
-  const extracted = await extractProgram(MODULE_STATEMENTS, { repoRoot: root })
-  // The declarations the unmodelled state refuses (TSL-E244 / TSL-E217) are the analysis's own output: feed it every declaration as extracted.
-  const outcomes = extracted.outcomes.map((o) => ({ decl: o.decl, status: (o.status === "refused" && !o.codes.some((c) => c === "TSL-E244" || c === "TSL-E217") ? "refused" : "extracted") as "refused" | "extracted", ...(o.span === undefined ? {} : { span: o.span }) }))
-  const lowered = new Set(extracted.program.modules.map((m) => m.path))
-  const present = new Set([...presentDeclarations(extracted.program), ...outcomes.filter((o) => o.status === "extracted").map((o) => o.decl)])
+  const load = memoInTests(async () => {
+    const extracted = await extractProgram(MODULE_STATEMENTS, { repoRoot: root })
+    // The declarations the unmodelled state refuses (TSL-E244 / TSL-E217) are the analysis's own output: feed it every declaration as extracted.
+    const outcomes = extracted.outcomes.map((o) => ({ decl: o.decl, status: (o.status === "refused" && !o.codes.some((c) => c === "TSL-E244" || c === "TSL-E217") ? "refused" : "extracted") as "refused" | "extracted", ...(o.span === undefined ? {} : { span: o.span }) }))
+    const lowered: ReadonlySet<string> = new Set(extracted.program.modules.map((m) => m.path))
+    const present: ReadonlySet<string> = new Set([...presentDeclarations(extracted.program), ...outcomes.filter((o) => o.status === "extracted").map((o) => o.decl)])
+    /** The lowered modules of the case: all of them, or two (`relevantModules` then follows the import edges). */
+    const SUBSET: ReadonlySet<string> = new Set([...lowered].filter((rel) => /\/(clean|victim)\.ts$/.test(rel)))
+    const bases = new Map<ReadonlySet<string>, readonly string[]>()
+    inProject((loaded) => {
+      for (const which of [lowered, SUBSET]) bases.set(which, analyse(loaded, which, undefined, -1, () => new Error("never"), { outcomes, present }).refusals)
+    })
+    return { outcomes, lowered, present, SUBSET, bases }
+  })
+  type Analysed = Awaited<ReturnType<typeof load>>
+  let outcomes!: Analysed["outcomes"], lowered!: Analysed["lowered"], present!: Analysed["present"], SUBSET!: Analysed["SUBSET"], bases!: Analysed["bases"]
+  beforeEach(async () => {
+    ;({ outcomes, lowered, present, SUBSET, bases } = await load())
+  })
 
   type Loaded = Parameters<Parameters<typeof withProject<void>>[1]>[0]
   /** One loaded project for a whole loop of faults (loading it is the cost). */
   const inProject = (use: (loaded: Loaded) => void): void => withProject({ repoRoot: root, tsconfig: MODULE_STATEMENTS }, use)
-  /** The lowered modules of the case: all of them, or two (`relevantModules` then follows the import edges). */
-  const SUBSET = new Set([...lowered].filter((rel) => /\/(clean|victim)\.ts$/.test(rel)))
 
   /** Run the analysis with the `n`-th (0-based) call of `method` throwing `error`; `n` -1 = no fault. Returns the refusals and whether it faulted. */
-  function analyse({ adapter, program, sourceFiles }: Loaded, which: ReadonlySet<string>, method: string | undefined, n: number, error: () => Error): { readonly refusals: readonly string[]; readonly faulted: boolean } {
+  function analyse(
+    { adapter, program, sourceFiles }: Loaded,
+    which: ReadonlySet<string>,
+    method: string | undefined,
+    n: number,
+    error: () => Error,
+    facts: { readonly outcomes: typeof outcomes; readonly present: ReadonlySet<string> } = { outcomes, present },
+  ): { readonly refusals: readonly string[]; readonly faulted: boolean } {
     let calls = 0
     let faulted = false
     const proxy = new Proxy(adapter, {
@@ -232,13 +261,9 @@ describe("the trust analysis reads a contained panic as the widest answer and th
         }
       },
     }) as CheckerAdapter
-    const refusals = moduleInitRefusals({ adapter: proxy, program, sourceFiles, repoRoot: root, lowered: which, outcomes }, present)
+    const refusals = moduleInitRefusals({ adapter: proxy, program, sourceFiles, repoRoot: root, lowered: which, outcomes: facts.outcomes }, facts.present)
     return { refusals: refusals.map((r) => `${r.decl}:${r.code}`).sort(), faulted }
   }
-  const bases = new Map<ReadonlySet<string>, readonly string[]>()
-  inProject((loaded) => {
-    for (const which of [lowered, SUBSET]) bases.set(which, analyse(loaded, which, undefined, -1, () => new Error("never")).refusals)
-  })
 
   it("control: the unfaulted analysis refuses something, over all modules and over two (the cases below compare against it)", () => {
     expect(bases.get(lowered)!.length).toBeGreaterThan(0)
@@ -248,9 +273,10 @@ describe("the trust analysis reads a contained panic as the widest answer and th
 
   // Every adapter query the analysis wraps in `certain` (the only reads that can raise a contained panic; the others are bare).
   const METHODS = ["symbolAt", "canonicalSymbol", "typesAt", "declarationsOf", "sourceFileOf", "primaryDeclaration", "shorthandValueSymbol", "literalValue", "callSignatures", "constructSignatures", "unionParts"]
-  for (const [label, which] of [["all modules", lowered], ["two modules", SUBSET]] as const) {
+  for (const [label, modules] of [["all modules", () => lowered], ["two modules", () => SUBSET]] as const) {
     for (const method of METHODS) {
       it(`${label}: a checker panic at any ${method} read never narrows the refusals and ends no analysis; a defect there is thrown`, () => {
+        const which = modules()
         const base = bases.get(which)!
         inProject((loaded) => {
           for (let n = 0; n < 400; n++) {
@@ -283,9 +309,13 @@ describe("the trust analysis reads a contained panic as the widest answer and th
   }
 })
 
-describe("a set-aside enum refuses its members as a refused enum does (T-CHK-47, C09.50)", async () => {
+describe("a set-aside enum refuses its members as a refused enum does (T-CHK-47, C09.50)", () => {
   const SURVIVORS = "packages/front/test/fixtures/panic-survivors/tsconfig.json"
-  const base = await extract(undefined, SURVIVORS)
+  const loadBase = memoInTests(() => extract(undefined, SURVIVORS))
+  let base!: Outcome
+  beforeEach(async () => {
+    base = await loadBase()
+  })
   // The pass-3 read of an enum member's initializer; found by its text, so the test follows the line when it moves.
   const types = readFileSync(`${root}/packages/front/src/types.ts`, "utf8").split("\n")
   const pass3 = types.findIndex((line) => line.includes("const initType = certain(() => ctx.adapter.typeAt(initializer))")) + 1

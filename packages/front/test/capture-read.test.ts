@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest"
-import { extractCached } from "./support/extract-cache.ts"
+import { beforeEach, describe, expect, it } from "vitest"
+import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -11,8 +11,11 @@ const REL = "packages/front/test/fixtures/capture-read/input.ts"
  * local when it runs; the model reads the value the local had at creation. The
  * two differ exactly when the local is assigned again while the lambda can
  * still be called, which is refused TSL-E302 instead of extracted. */
-describe("T-P0-34 R-Capture read half", async () => {
-  const { program, outcomes } = await extractCached("packages/front/test/fixtures/capture-read/tsconfig.json", repositoryRoot())
+describe("T-P0-34 R-Capture read half", () => {
+  let program!: Extraction["program"], outcomes!: Extraction["outcomes"]
+  beforeEach(async () => {
+    ;({ program, outcomes } = await extractCached("packages/front/test/fixtures/capture-read/tsconfig.json", repositoryRoot()))
+  })
   const status = (name: string) => outcomes.find((o) => o.decl === `v:${REL}#${name}`)
   const message = (name: string) => program.diagnostics.find((d) => d.code === "TSL-E302" && d.message.includes(`"${name}"`))?.message
 

@@ -1,7 +1,8 @@
 import { resolve } from "node:path"
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
+import { memoInTests, type Extraction } from "./support/extract-cache.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -17,10 +18,16 @@ const refTo = (name: string): TsirType => ({ k: "ref", decl: id(name) })
  * `Role__str`), its recursive field a `ref` to it. Every function below was
  * refused TSL-E118 on `main` 8c9ae983 (`recursive type Role<string> has no
  * non-generic declaration to refer to`). */
-describe("generic recursive interfaces map by named instantiation (T-P0-31)", async () => {
-  const { program, outcomes } = await extractProgram(TSCONFIG, { repoRoot: repositoryRoot() })
-  const module = program.modules.find((m) => m.path === REL)!
-  const decls = new Map<string, TsirTypeDecl>(module.types.map((d) => [d.id, d]))
+describe("generic recursive interfaces map by named instantiation (T-P0-31)", () => {
+  const load = memoInTests(() => extractProgram(TSCONFIG, { repoRoot: repositoryRoot() }))
+  let program!: Extraction["program"], outcomes!: Extraction["outcomes"]
+  let module!: Extraction["program"]["modules"][number]
+  let decls!: Map<string, TsirTypeDecl>
+  beforeEach(async () => {
+    ;({ program, outcomes } = await load())
+    module = program.modules.find((m) => m.path === REL)!
+    decls = new Map<string, TsirTypeDecl>(module.types.map((d) => [d.id, d]))
+  })
   const status = (name: string) => outcomes.find((o) => o.decl === `v:${REL}#${name}`)
   const fields = (name: string) => {
     const decl = decls.get(id(name))
@@ -156,9 +163,13 @@ describe("generic recursive interfaces map by named instantiation (T-P0-31)", as
  * the first submission `a.ts` declared its own `Chain__num`, so `passThrough`'s `mk(n)` (a `b.ts` `Chain__num`) was
  * emitted against `a.ts`'s and its Lean did not typecheck (`B.Record_Chain__num` expected `Record_Chain__num`), and
  * `useHead`/`roundtrip` were refused by the translator (TSL-E512). */
-describe("a recursive generic instantiation is declared only in the generic's module (T-P0-31)", async () => {
+describe("a recursive generic instantiation is declared only in the generic's module (T-P0-31)", () => {
   const DIR = "packages/front/test/fixtures/generic-recursive-interfaces/cross-module"
-  const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() })
+  const load2 = memoInTests(() => extractProgram(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() }))
+  let program!: Extraction["program"], outcomes!: Extraction["outcomes"]
+  beforeEach(async () => {
+    ;({ program, outcomes } = await load2())
+  })
   const moduleOf = (file: string) => program.modules.find((m) => m.path === `${DIR}/${file}`)!
   const status = (file: string, name: string) => outcomes.find((o) => o.decl === `v:${DIR}/${file}#${name}`)
   const home = `t:${DIR}/b.ts#Chain__num`

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import { SCHEMA_VERSION } from "@ts-lean/tsir"
 import type { TsirExpr, TsirFunction, TsirProgram, TsirStmt } from "@ts-lean/tsir"
 import { extractProgram } from "../src/lower/module.ts"
@@ -42,8 +42,11 @@ function lambdas(value: unknown, out: { captures: readonly string[]; params: rea
   return out
 }
 
-describe("T-P0-54 the lowering scope ends with the function", async () => {
-  const x = await extractCached(`${DIR}/tsconfig.json`, repositoryRoot())
+describe("T-P0-54 the lowering scope ends with the function", () => {
+  let x!: Extraction
+  beforeEach(async () => {
+    x = await extractCached(`${DIR}/tsconfig.json`, repositoryRoot())
+  })
 
   it("lists no capture of a name an earlier function bound: the lambda's own local, its own parameter", () => {
     // `first(n, role)` precedes both. The lambda of `later` binds its own `n`;
@@ -123,8 +126,11 @@ describe("T-P0-54 the lowering scope ends with the function", async () => {
  * emitted `return none`, which Lean accepts as `Option.none`. With the host's
  * `globalThis.none = 7`, JavaScript returns 7 and the model `undefined`
  * (`#eval` gave `some (Except.ok none)`). It must be refused, not extracted. */
-describe("T-P0-54 silent variant: an ambient value spelled like an earlier parameter of the same type", async () => {
-  const x = await extractCached(`${SILENT}/tsconfig.json`, repositoryRoot())
+describe("T-P0-54 silent variant: an ambient value spelled like an earlier parameter of the same type", () => {
+  let x!: Extraction
+  beforeEach(async () => {
+    x = await extractCached(`${SILENT}/tsconfig.json`, repositoryRoot())
+  })
 
   it("JavaScript reads the host's value", async () => {
     const host = globalThis as unknown as { none?: number }
@@ -266,9 +272,12 @@ describe("T-P0-58 every binding of a declaration has its own id", () => {
     await expect(run).rejects.toThrow(/ts-lean internal error: ill-scoped TSIR[\s\S]*bound twice in one declaration/)
   })
 
-  describe("the lowering: every shadowing shape of the Node-checked fixture", async () => {
+  describe("the lowering: every shadowing shape of the Node-checked fixture", () => {
     const FIXTURE = "packages/translate/test/fixtures/shadowing"
-    const x = await extractCached(`${FIXTURE}/tsconfig.json`, repositoryRoot())
+    let x!: Extraction
+    beforeEach(async () => {
+      x = await extractCached(`${FIXTURE}/tsconfig.json`, repositoryRoot())
+    })
     const fnOf = (name: string): TsirFunction => x.program.modules.find((m) => m.path === `${FIXTURE}/input.ts`)!.functions.find((f) => f.name === name)!
     const bindings = (value: unknown, out: string[] = []): string[] => {
       if (Array.isArray(value)) for (const item of value) bindings(item, out)

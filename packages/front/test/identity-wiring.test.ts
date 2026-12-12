@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest"
-import { extractCached } from "./support/extract-cache.ts"
+import { beforeEach, describe, expect, it } from "vitest"
+import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -13,8 +13,11 @@ const REL = "packages/front/test/fixtures/identity/input.ts"
  * of the spec's counterexamples. The comparison used to lower to `eq` whatever
  * the operand types; the recursive records of T-P0-29 then had no `BEq`
  * instance and the emitted Lean failed to elaborate. */
-describe("R-Identity at the lowering (T-P0-30)", async () => {
-  const { outcomes } = await extractCached("packages/front/test/fixtures/identity/tsconfig.json", repositoryRoot())
+describe("R-Identity at the lowering (T-P0-30)", () => {
+  let outcomes!: Extraction["outcomes"]
+  beforeEach(async () => {
+    ;({ outcomes } = await extractCached("packages/front/test/fixtures/identity/tsconfig.json", repositoryRoot()))
+  })
   const status = (name: string) => outcomes.find((o) => o.decl === `v:${REL}#${name}`)
 
   it.each(["sameRecord", "differentRecord", "sameRecursive", "sameArray", "optionalArrays", "optionalRecord", "someIdentity"])("%s is refused with TSL-E303", (name) => {

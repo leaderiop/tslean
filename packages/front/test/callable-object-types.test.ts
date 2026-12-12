@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs"
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
+import { memoInTests, type Extraction } from "./support/extract-cache.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -19,13 +20,19 @@ function lineOf(text: string): number {
 /** An object type that carries a call or construct signature is refused by kind, located, wherever it is mapped or its
  * declaration collected (T-CHK-29, C09.29): on `main` before the task each of these EXTRACTED, the named interface becoming a
  * `ref` to a record without the signature (an empty one for `CallSig` and `C2`). A plain function type still maps to `fn`. */
-describe("callable object types are refused by kind, never a record that drops the signature (T-CHK-29, C09.29)", async () => {
-  const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() })
+describe("callable object types are refused by kind, never a record that drops the signature (T-CHK-29, C09.29)", () => {
+  const load = memoInTests(() => extractProgram(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() }))
+  let program!: Extraction["program"], outcomes!: Extraction["outcomes"]
+  let fnNames!: string[]
+  let recordNames!: string[]
+  beforeEach(async () => {
+    ;({ program, outcomes } = await load())
+    fnNames = program.modules.flatMap((m) => m.functions.map((f) => f.name))
+    recordNames = program.modules.flatMap((m) => m.types.map((t) => t.name))
+  })
   const outcome = (name: string) => outcomes.find((o) => o.decl === `v:${DIR}/input.ts#${name}`)
   const outcomeOf = (name: string) => outcomes.find((o) => o.decl.endsWith(`/input.ts#${name}`))
-  const fnNames = program.modules.flatMap((m) => m.functions.map((f) => f.name))
   const fn = (name: string) => program.modules.flatMap((m) => m.functions).find((f) => f.name === name)
-  const recordNames = program.modules.flatMap((m) => m.types.map((t) => t.name))
   const located = (code: string, line: number) =>
     program.diagnostics.filter((d) => d.code === code && d.span.file.endsWith(`${DIR}/input.ts`) && d.span.line === line)
 

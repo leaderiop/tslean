@@ -1,8 +1,9 @@
 import { resolve } from "node:path"
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { declarationGroups, isRecursive } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
+import { memoInTests, type Extraction } from "./support/extract-cache.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -16,12 +17,20 @@ const id = (name: string): `t:${string}#${string}` => `t:${REL}#${name}`
  * (`ref`) and never re-expanded until the mapper depth bound. Each test below
  * failed on `main` 5accb44 (TSL-E118 for the self-recursive shapes, TSL-E103
  * for the interface/union group, and no declaration in `module.types`). */
-describe("recursive and mutually recursive named types (T-P0-29)", async () => {
-  const { program, outcomes } = await extractProgram("packages/front/test/fixtures/recursive/tsconfig.json", {
-    repoRoot: repositoryRoot(),
+describe("recursive and mutually recursive named types (T-P0-29)", () => {
+  const load = memoInTests(() =>
+    extractProgram("packages/front/test/fixtures/recursive/tsconfig.json", {
+      repoRoot: repositoryRoot(),
+    }),
+  )
+  let program!: Extraction["program"], outcomes!: Extraction["outcomes"]
+  let module!: Extraction["program"]["modules"][number]
+  let decls!: Map<string, TsirTypeDecl>
+  beforeEach(async () => {
+    ;({ program, outcomes } = await load())
+    module = program.modules.find((m) => m.path === REL)!
+    decls = new Map<string, TsirTypeDecl>(module.types.map((d) => [d.id, d]))
   })
-  const module = program.modules.find((m) => m.path === REL)!
-  const decls = new Map<string, TsirTypeDecl>(module.types.map((d) => [d.id, d]))
   const status = (name: string, kind: "v" | "t" = "v") => outcomes.find((o) => o.decl === `${kind}:${REL}#${name}`)
   const fields = (name: string) => {
     const decl = decls.get(id(name))

@@ -3,7 +3,7 @@ id: T-P2-121
 title: "Front's mutants stop being static: move the extractions front test files make while collected into their tests (T-P2-102 row 1)"
 phase: P2
 lane: front
-status: blocked
+status: in-progress
 owner: wf57-impl-T-P2-121
 claimed_at: 2026-12-12T17:53:51Z
 size: L
@@ -39,6 +39,11 @@ touches:
   - "packages/front/test/this-parameter-generic.test.ts"
   - "packages/front/test/this-parameter.test.ts"
   - "packages/front/test/support/extract-cache.ts"
+  - "packages/front/test/block-lambda.test.ts"
+  - "packages/front/test/capture-read.test.ts"
+  - "packages/front/test/generic-recursive-interfaces.test.ts"
+  - "packages/front/test/number-literal-unions.test.ts"
+  - "packages/front/test/memo-in-tests.test.ts"
 kpis: []
 adrs: []
 evidence: []

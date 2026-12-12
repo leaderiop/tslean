@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest"
-import { extractCached } from "./support/extract-cache.ts"
+import { beforeEach, describe, expect, it } from "vitest"
+import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
 /** T-BLT-24 (C03.22, C03.23, C03.26): a Map or Set constructor whose constructed type the mapper refuses never reaches
  * `selectForm`, an array of another element type is no `Set.new:array`, and every refusal names the argument's kind. */
@@ -10,8 +10,11 @@ function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
 }
 
-describe("constructor forms refuse by kind (T-BLT-24)", async () => {
-  const { program, outcomes } = await extractCached(TSCONFIG, repositoryRoot())
+describe("constructor forms refuse by kind (T-BLT-24)", () => {
+  let program!: Extraction["program"], outcomes!: Extraction["outcomes"]
+  beforeEach(async () => {
+    ;({ program, outcomes } = await extractCached(TSCONFIG, repositoryRoot()))
+  })
   const outcome = (name: string) => outcomes.find((o) => o.decl === `v:${FILE}#${name}`)
   const diagnostic = (name: string) => {
     const span = outcome(name)?.span

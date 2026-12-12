@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/extract.ts"
+import { memoInTests } from "./support/extract-cache.ts"
 
 /** T-P6-21: a union whose members are all number literal types (`1 | -1 | 0`, the inferred result of a comparator) maps
  * to the `number` model at every position (return, parameter, local, field, array element, option), instead of TSL-E103
@@ -18,7 +19,8 @@ function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
 }
 
-const extracted = (async () => {
+/** T-P2-121: extracted in the first test that reads it, not while the file is collected (`memoInTests`). */
+const extracted = memoInTests(async () => {
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() })
   const codes = new Map<string, readonly string[]>()
   for (const o of outcomes) {
@@ -29,7 +31,7 @@ const extracted = (async () => {
   /** The TSL-E103 messages reported in a file. */
   const e103 = (file: string): string[] => program.diagnostics.filter((d) => d.code === "TSL-E103" && d.span.file === file).map((d) => d.message)
   return { codes, e103, input: program.modules.find((m) => m.path === INPUT) as TsirModule }
-})()
+})
 
 const NUM: TsirType = { k: "num" }
 const fn = (mod: TsirModule, name: string) => {
@@ -55,7 +57,7 @@ const NO_ENUM_FORM = "The union is not discriminated: non-string literal union h
 
 describe("a union of number literal types maps to the number model (T-P6-21)", () => {
   it("an unannotated comparator returning 1/-1/0 extracts with a `number` result, and so do its callers", async () => {
-    const { codes, input } = await extracted
+    const { codes, input } = await extracted()
     for (const name of ["compareNumbers", "compareSegments", "descending", "isLess"]) expect(codes.get(name), name).toEqual([])
     expect(fn(input, "compareNumbers").result).toEqual(NUM)
     // The caller's inferred result is the same union (`r`, or the callee's result).
@@ -63,7 +65,7 @@ describe("a union of number literal types maps to the number model (T-P6-21)", (
   })
 
   it("every position maps to `number`: parameter, field, array element, option, local", async () => {
-    const { codes, input } = await extracted
+    const { codes, input } = await extracted()
     for (const name of ["signName", "isOne", "rankOf", "total", "rankOrZero", "pick", "zeroes"]) expect(codes.get(name), name).toEqual([])
     expect(fn(input, "signName").params[0]?.type).toEqual(NUM)
     expect(fn(input, "isOne").params[0]?.type).toEqual(NUM)
@@ -79,7 +81,7 @@ describe("a union of number literal types maps to the number model (T-P6-21)", (
   })
 
   it("`switch`, `===`, `!==` and unary minus on such a value lower as on a `number` (no enum, no tag test)", async () => {
-    const { input } = await extracted
+    const { input } = await extracted()
     const body = (name: string) => nodes(fn(input, name).body)
     // `switch (x) { case 0: … case -1: … }`: the scrutinee is a number and the cases are number literals.
     const sw = body("signName").find((n) => n.k === "switch")
@@ -99,7 +101,7 @@ describe("a union of number literal types maps to the number model (T-P6-21)", (
   })
 
   it("an all-number-literal union is one number model, and number literals mixed with another kind stay TSL-E103 with the existing detail", async () => {
-    const { codes, e103 } = await extracted
+    const { codes, e103 } = await extracted()
     expect(codes.get("mixedString")).toEqual(["TSL-E103"])
     expect(codes.get("mixedBoolean")).toEqual(["TSL-E103"])
     expect(codes.get("bigLiterals")).toEqual(["TSL-E103"])
@@ -108,7 +110,7 @@ describe("a union of number literal types maps to the number model (T-P6-21)", (
   })
 
   it("a union of numeric enum members follows the enum's rules, collected (TSL-E114) or ambient (TSL-E103)", async () => {
-    const { codes, e103 } = await extracted
+    const { codes, e103 } = await extracted()
     expect(codes.get("lowOrHigh")).toEqual(["TSL-E114"])
     // An ambient enum is never collected, so the refused-enum check does not know it: only the enum test keeps it out.
     expect(codes.get("remoteAOrB")).toEqual(["TSL-E103"])
@@ -118,7 +120,7 @@ describe("a union of number literal types maps to the number model (T-P6-21)", (
   })
 
   it("number literals mixed with an object member stay TSL-E117, and with a unique symbol TSL-E103 (every member, not some)", async () => {
-    const { codes, e103 } = await extracted
+    const { codes, e103 } = await extracted()
     // Were these the number model, `typeof x === "number" ? x : x.a` would translate to `if true then x else x.a`.
     expect(codes.get("mixObj")).toEqual(["TSL-E117"])
     expect(codes.get("mixOneObj")).toEqual(["TSL-E117"])

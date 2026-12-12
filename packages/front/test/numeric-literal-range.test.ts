@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import { CODES } from "../src/diagnostics.ts"
-import { extractCached } from "./support/extract-cache.ts"
+import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -27,18 +27,28 @@ const REL = `${DIR}/input.ts`
  * query about it panics on the literal (a key the checker reads, `Omit<I, 1e999>`, `{ [k in 1e999]: X }`, is extracted); a
  * declaration refused for an older cause keeps that cause alone (`older*` rows); a dependent refusal names the declaration that
  * carries the literal. */
-describe("a numeric literal past the double range is refused by name, not a checker panic (T-CHK-35), only where the checker cannot answer and no older cause decides (T-CHK-39)", async () => {
-  const { outcomes, program } = await extractCached(`${DIR}/tsconfig.json`, repositoryRoot())
+describe("a numeric literal past the double range is refused by name, not a checker panic (T-CHK-35), only where the checker cannot answer and no older cause decides (T-CHK-39)", () => {
+  let outcomes!: Extraction["outcomes"], program!: Extraction["program"]
+  let declared!: Extraction["outcomes"]
+  let names!: string[]
+  let REFUSED!: string[]
+  let DEPENDENT!: string[]
+  let OLDER!: string[]
+  let EXTRACTED!: string[]
+  let fileDiagnostics!: Extraction["program"]["diagnostics"]
+  beforeEach(async () => {
+    ;({ outcomes, program } = await extractCached(`${DIR}/tsconfig.json`, repositoryRoot()))
+    declared = outcomes.filter((o) => (o.decl.startsWith(`v:${REL}#`) || o.decl.startsWith(`t:${REL}#`)))
+    names = declared.map((o) => nameOf(o.decl))
+    REFUSED = names.filter((n) => /^[Rr]efused/.test(n))
+    DEPENDENT = names.filter((n) => /^[Dd]ependent/.test(n))
+    OLDER = names.filter((n) => /^[Oo]lder/.test(n))
+    EXTRACTED = names.filter((n) => !REFUSED.includes(n) && !DEPENDENT.includes(n) && !OLDER.includes(n))
+    fileDiagnostics = program.diagnostics.filter((d) => d.span.file === REL)
+  })
   const source = readFileSync(join(repositoryRoot(), REL), "utf8").split("\n")
-  const declared = outcomes.filter((o) => (o.decl.startsWith(`v:${REL}#`) || o.decl.startsWith(`t:${REL}#`)))
   const nameOf = (decl: string): string => decl.slice(decl.indexOf("#") + 1)
-  const names = declared.map((o) => nameOf(o.decl))
-  const REFUSED = names.filter((n) => /^[Rr]efused/.test(n))
-  const DEPENDENT = names.filter((n) => /^[Dd]ependent/.test(n))
-  const OLDER = names.filter((n) => /^[Oo]lder/.test(n))
-  const EXTRACTED = names.filter((n) => !REFUSED.includes(n) && !DEPENDENT.includes(n) && !OLDER.includes(n))
   const outcomeOf = (name: string) => declared.find((o) => nameOf(o.decl) === name)
-  const fileDiagnostics = program.diagnostics.filter((d) => d.span.file === REL)
 
   /** The line of a declaration, and the first non-finite numeric literal on it (position and text), by the regex the fixture's
    * spellings fit and `Number`, the reading JavaScript gives. */

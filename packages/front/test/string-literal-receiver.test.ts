@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest"
-import { extractCached } from "./support/extract-cache.ts"
+import { beforeEach, describe, expect, it } from "vitest"
+import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
 /** T-BLT-07: `String.prototype.split` on a receiver typed as a string LITERAL (`s: "a,b,c"`, or a `const` of literal
  * type) lowers to the `String.split` libCall, like a `string` receiver. It was the opaque external after T-BLT-03 (a
@@ -12,9 +12,13 @@ function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
 }
 
-describe("split on a string-literal-typed receiver (T-BLT-07)", async () => {
-  const { program, outcomes } = await extractCached(TSCONFIG, repositoryRoot())
-  const module = program.modules.find((m) => m.path === REL)
+describe("split on a string-literal-typed receiver (T-BLT-07)", () => {
+  let program!: Extraction["program"], outcomes!: Extraction["outcomes"]
+  let module!: Extraction["program"]["modules"][number] | undefined
+  beforeEach(async () => {
+    ;({ program, outcomes } = await extractCached(TSCONFIG, repositoryRoot()))
+    module = program.modules.find((m) => m.path === REL)
+  })
 
   const callsOf = (name: string): { readonly k: string; readonly model?: string; readonly form?: unknown; readonly receiver?: { readonly type: { readonly k: string } } }[] => {
     const found: never[] = []

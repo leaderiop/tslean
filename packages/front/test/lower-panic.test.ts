@@ -1,10 +1,11 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { afterAll, describe, expect, it } from "vitest"
+import { afterAll, beforeEach, describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
 import { extractProgram as extractKeepingEffects } from "../src/lower/module.ts"
 import { probeNativeReads } from "../src/tsapi.ts"
+import { memoInTests } from "./support/extract-cache.ts"
 
 /** A contained native checker panic must never turn a refusal, a recorded capture or
  * a lowered fragment into something else that is accepted (T-CHK-04). The adapter
@@ -447,32 +448,58 @@ const UNREACHED: Readonly<Record<string, string>> = {
   "src/types.ts|if (widenedProps.length > 0 || certain(() => ctx.adapter.indexInfos(widened)).length > 0) {": "same rescue pass as the line above (`indexInfos` of the widened view); unreached for the same reason, `certain` for the same reason",
 }
 
-const bases = new Map<string, Run>()
-const traces = new Map<string, Run>()
-const groups: { readonly target: Target; readonly query: string; readonly indices: string[] }[] = []
 /** `PANIC_FIXTURES=panic,expr` restricts a deep run (`PANIC_SAMPLES=100000`) to some fixtures. */
 const ONLY_FIXTURES = process.env.PANIC_FIXTURES?.split(",")
 const ONLY_QUERIES = process.env.PANIC_QUERIES?.split(";")
-for (const target of FIXTURES) {
-  if (ONLY_FIXTURES !== undefined && !ONLY_FIXTURES.includes(target.fixture) && !ONLY_FIXTURES.includes(nameOf(target))) continue
-  // The traced run is the unfaulted run: the probe only counts and records.
-  const traced = await run(target, undefined, true)
-  bases.set(nameOf(target), traced)
-  traces.set(nameOf(target), traced)
-  for (const [query, indices] of picks(traced.keys)) if (ONLY_QUERIES === undefined || ONLY_QUERIES.includes(query)) groups.push({ target, query, indices })
+/** The targets this run traces and sweeps. */
+const TARGETS = FIXTURES.filter((target) => ONLY_FIXTURES === undefined || ONLY_FIXTURES.includes(target.fixture) || ONLY_FIXTURES.includes(nameOf(target)))
+/** Whether the `panic` fixture (the base run the first cases read) is traced. */
+const PANIC_TRACED = TARGETS.some((target) => nameOf(target) === "panic")
+
+interface Group {
+  readonly target: Target
+  readonly query: string
+  readonly indices: string[]
 }
-if (process.env.PANIC_REACH_DUMP !== undefined) {
-  const reach: Record<string, string[]> = {}
-  for (const [name, trace] of traces) for (const key of new Set(trace.keys)) (reach[consumerOf(key)] ??= []).includes(name.split("[")[0]!) || reach[consumerOf(key)]!.push(name.split("[")[0]!)
-  writeFileSync(process.env.PANIC_REACH_DUMP, JSON.stringify(reach))
-}
-const base = bases.get("panic")!
+
+/** T-P2-121: the unfaulted, traced run of every target and the panic positions picked from it. It runs in the first test that
+ * reads it (the `beforeEach` below), not while the file is collected: extraction run outside a test makes every mutant it
+ * reaches static, and a static mutant runs the whole suite (`.reports/tsl/mutation-cost/README.md` row 1). */
+const traced = memoInTests(async () => {
+  const bases = new Map<string, Run>()
+  const traces = new Map<string, Run>()
+  const groups: Group[] = []
+  // A key is swept once per traced set (the first target that reaches it); a recomputation starts over.
+  swept.clear()
+  for (const target of TARGETS) {
+    // The traced run is the unfaulted run: the probe only counts and records.
+    const trace = await run(target, undefined, true)
+    bases.set(nameOf(target), trace)
+    traces.set(nameOf(target), trace)
+    for (const [query, indices] of picks(trace.keys)) if (ONLY_QUERIES === undefined || ONLY_QUERIES.includes(query)) groups.push({ target, query, indices })
+  }
+  if (process.env.PANIC_REACH_DUMP !== undefined) {
+    const reach: Record<string, string[]> = {}
+    for (const [name, trace] of traces) for (const key of new Set(trace.keys)) (reach[consumerOf(key)] ??= []).includes(name.split("[")[0]!) || reach[consumerOf(key)]!.push(name.split("[")[0]!)
+    writeFileSync(process.env.PANIC_REACH_DUMP, JSON.stringify(reach))
+  }
+  return { bases, traces, groups }
+})
+let bases!: ReadonlyMap<string, Run>
+let traces!: ReadonlyMap<string, Run>
+let groups!: readonly Group[]
+let base!: Run
+beforeEach(async () => {
+  ;({ bases, traces, groups } = await traced())
+  base = bases.get("panic")!
+}, 600_000)
 afterAll(() => {
   for (const dir of materialized.values()) rmSync(dir, { recursive: true, force: true })
+  materialized.clear()
 })
 
 describe("a contained checker panic never accepts what the lowering refuses (T-CHK-04)", () => {
-  it.skipIf(base === undefined)("the fixture is refused where it must be", () => {
+  it.skipIf(!PANIC_TRACED)("the fixture is refused where it must be", () => {
     const named = (name: string): string | undefined => Object.entries(base.outcomes).find(([decl]) => decl.includes(`/fixtures/panic/`) && decl.endsWith(`#${name}`))?.[1]
     expect(named("lateCapture")).toBe("refused:TSL-E302")
     expect(named("mergeOpt")).toBe("refused:TSL-E216")
@@ -503,7 +530,7 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     for (const name of ["fill", "mapSet", "fromString", "values", "unionParam"]) expect(named(name), name).toBe("refused:TSL-E305")
   })
 
-  it.skipIf(base === undefined)("tracing changes nothing: the unprobed run is the traced run", async () => {
+  it.skipIf(!PANIC_TRACED)("tracing changes nothing: the unprobed run is the traced run", async () => {
     const plain = await run({ fixture: "panic" }, undefined)
     expect(plain.outcomes).toEqual(base.outcomes)
     expect(plain.program).toBe(base.program)
@@ -546,22 +573,27 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     expect(all.filter((site) => reached.has(site.at) && UNREACHED[site.id] !== undefined).map((site) => site.at), "UNREACHED entries that are now reached").toEqual([])
   })
 
-  for (const { target, query, indices } of groups) {
+  // T-P2-121: one test per target, not one per (target, adapter query): the queries a target reaches are known only once it is
+  // traced, which now happens inside a test. Every panic position of every query is still faulted and judged, and each failure
+  // names its query (in the read's key) and its position.
+  for (const target of TARGETS) {
     it(
-      `${nameOf(target)}: ${query} (${indices.length} panic positions)`,
+      `${nameOf(target)}: every picked panic position of every adapter query`,
       async () => {
         const failures: string[] = []
         const base = bases.get(nameOf(target))!
         const traced = traces.get(nameOf(target))!
-        for (const pick of [...new Set(indices)].sort((a, b) => parseInt(a) - parseInt(b))) {
-          const at = parseInt(pick)
-          const faulty = await run(target, at, false, pick.endsWith("s"))
-          const where = `${traced.keys[at]} #${pick} (${ordinalOf(traced, at)})`
-          for (const v of entryFailures(base, faulty)) failures.push(`${where}: ${v}`)
+        for (const { query, indices } of groups.filter((group) => group.target === target)) {
+          for (const pick of [...new Set(indices)].sort((a, b) => parseInt(a) - parseInt(b))) {
+            const at = parseInt(pick)
+            const faulty = await run(target, at, false, pick.endsWith("s"))
+            const where = `${query} (${indices.length} panic positions): ${traced.keys[at]} #${pick} (${ordinalOf(traced, at)})`
+            for (const v of entryFailures(base, faulty)) failures.push(`${where}: ${v}`)
+          }
         }
         expect(failures).toEqual([])
       },
-      600_000,
+      3_600_000,
     )
   }
 })

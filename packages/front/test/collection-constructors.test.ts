@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest"
-import { extractCached } from "./support/extract-cache.ts"
+import { beforeEach, describe, expect, it } from "vitest"
+import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
 /** T-BLT-08 (fulfils T-P2-59): `new Map(m)`, `new Map(entries)` and `new Set(s)` lower to the `libCall` of their
  * constructor row with the form that names the argument (`Map.new:copy`, `Map.new:entries`, `Set.new:copy`); every other
@@ -15,9 +15,13 @@ function repositoryRoot(): string {
 
 type Call = { readonly k: string; readonly model?: string; readonly form?: unknown; readonly args?: readonly { readonly type: { readonly k: string } }[]; readonly type?: { readonly k: string } }
 
-describe("the constructor argument forms (T-BLT-08)", async () => {
-  const { program, outcomes } = await extractCached(TSCONFIG, repositoryRoot())
-  const okModule = program.modules.find((m) => m.path === OK)
+describe("the constructor argument forms (T-BLT-08)", () => {
+  let program!: Extraction["program"], outcomes!: Extraction["outcomes"]
+  let okModule!: Extraction["program"]["modules"][number] | undefined
+  beforeEach(async () => {
+    ;({ program, outcomes } = await extractCached(TSCONFIG, repositoryRoot()))
+    okModule = program.modules.find((m) => m.path === OK)
+  })
 
   const libCalls = (name: string): Call[] => {
     const found: Call[] = []

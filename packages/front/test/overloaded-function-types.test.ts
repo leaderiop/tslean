@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs"
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
+import { memoInTests, type Extraction } from "./support/extract-cache.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -20,14 +21,21 @@ function lineOf(text: string): number {
  * (T-CHK-30, C09.30): TSIR has one signature per function type, so mapping `callSignatures[0]` (the pre-T-CHK-29 `main`)
  * hid every later overload, a rest one included. Only the call-visible overload list is counted: the implementation signature
  * of an overloaded declaration is not a call signature of its type. */
-describe("overload sets are refused by kind, never the first signature alone (T-CHK-30, C09.30)", async () => {
-  const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() })
+describe("overload sets are refused by kind, never the first signature alone (T-CHK-30, C09.30)", () => {
+  const load = memoInTests(() => extractProgram(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() }))
+  let program!: Extraction["program"], outcomes!: Extraction["outcomes"]
+  let fns!: Extraction["program"]["modules"][number]["functions"][number][]
+  let fnNames!: string[]
+  let recordNames!: string[]
+  beforeEach(async () => {
+    ;({ program, outcomes } = await load())
+    fns = program.modules.flatMap((m) => m.functions)
+    fnNames = fns.map((f) => f.name)
+    recordNames = program.modules.flatMap((m) => m.types.map((t) => t.name))
+  })
   const outcome = (name: string) => outcomes.find((o) => o.decl === `v:${DIR}/input.ts#${name}`)
   const typeOutcome = (name: string) => outcomes.find((o) => o.decl === `t:${DIR}/input.ts#${name}`)
-  const fns = program.modules.flatMap((m) => m.functions)
-  const fnNames = fns.map((f) => f.name)
   const fn = (name: string) => fns.find((f) => f.name === name)
-  const recordNames = program.modules.flatMap((m) => m.types.map((t) => t.name))
   const located = (code: string, line: number) =>
     program.diagnostics.filter((d) => d.code === code && d.span.file.endsWith(`${DIR}/input.ts`) && d.span.line === line)
   /** The overload refusal, exactly as `callableObjectRefusal` words it: the label, then the count. */

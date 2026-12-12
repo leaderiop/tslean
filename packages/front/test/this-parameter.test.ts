@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import type { TsirFunction } from "@ts-lean/tsir"
-import { extractCached } from "./support/extract-cache.ts"
+import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -13,9 +13,13 @@ const REL = "packages/front/test/fixtures/this-parameter/input.ts"
  * params agree with the `fn` type; a body that reads `this` stays refused (the front end has no `this` model). Before
  * the change the lambda carried a third param `this` and the emitted `fun (this : Unit) (x : JsNum) (i : JsNum)` did
  * not elaborate. */
-describe("T-P0-66 `this` parameters of function expressions", async () => {
-  const { program, outcomes } = await extractCached("packages/front/test/fixtures/this-parameter/tsconfig.json", repositoryRoot())
-  const module = program.modules.find((m) => m.path === REL)!
+describe("T-P0-66 `this` parameters of function expressions", () => {
+  let program!: Extraction["program"], outcomes!: Extraction["outcomes"]
+  let module!: Extraction["program"]["modules"][number]
+  beforeEach(async () => {
+    ;({ program, outcomes } = await extractCached("packages/front/test/fixtures/this-parameter/tsconfig.json", repositoryRoot()))
+    module = program.modules.find((m) => m.path === REL)!
+  })
   const fnOf = (name: string): TsirFunction | undefined => module.functions.find((f) => f.name === name)
   const status = (name: string) => outcomes.find((o) => o.decl === `v:${REL}#${name}`)
 
