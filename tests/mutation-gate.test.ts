@@ -195,7 +195,8 @@ describe("the mutation gate (T-P2-16, DoD 45)", () => {
     // (a scanner that took either for a template delimiter would misread every template after it).
     const KILLS = [
       "// a comment with a ` backtick and a ${brace}",
-      "const quote = /[`'\"]/g",
+      "const quote = /[/`'\"]\\/`/g",
+      "const label = `lbl`",
       "const KILLS = [",
       '  { site: "src/a.ts|x()", read: 3, sticky: true, target: "panic" },',
       "  { site: 'src/b.ts|if (f(\"y\")) {', read: -2, sticky: false, target: \"panic-rest\" },",
@@ -217,15 +218,23 @@ describe("the mutation gate (T-P2-16, DoD 45)", () => {
         ["t ", " end"],
         ["w ", " y"],
       ])
-      expect([...literals.strings]).toEqual(
-        expect.arrayContaining(["src/a.ts|x()", 'src/b.ts|if (f("y")) {', "panic", "panic-rest", " recurring", "", "}`", "one", "two", "ner", "x"]),
+      // Exactly these: nothing from the comments or the regular expression.
+      expect(literals.strings).toEqual(
+        new Set(["lbl", "src/a.ts|x()", "panic", 'src/b.ts|if (f("y")) {', "panic-rest", "named kills", " recurring", "", "}`", "one", "two", "ner", "x"]),
       )
-      expect(literals.strings.has("src/a.ts|x() only")).toBe(false)
-      expect(literals.strings.has(" backtick and a ${brace}")).toBe(false)
       expect([...literals.numbers].sort()).toEqual(["-2", "2", "3"])
-      expect(sourceLiterals("f(0x10, 1_000, 2.50, 7n, a - 4, b-5)").numbers).toEqual(new Set(["16", "1000", "2.5", "7", "4", "5"]))
-      expect(sourceLiterals('x = "a\\u0062\\x63\\n\\\\"; y = `d\\`${e}\\${f}`').strings).toEqual(new Set(["abc\n\\"]))
+      expect(sourceLiterals("f(0x10, 1_000, 2.50, 7n, a - 4, b-5, .5)").numbers).toEqual(new Set(["16", "1000", "2.5", "7", "4", "5", "0.5"]))
+      // A sign belongs to the next token only.
+      expect(sourceLiterals("y = -a\n7").numbers).toEqual(new Set(["7"]))
+      // A `/` after `)` or `]` divides; after `return` it starts a regular expression.
+      expect(sourceLiterals('(a) / 2 + "q" / 1; x[0] / 3 + "r" / 1; return /"s"/').strings).toEqual(new Set(["q", "r"]))
+      // An unterminated quote ends at the end of its line.
+      expect(sourceLiterals("x = 'a\ny = \"b\"").strings).toEqual(new Set(["a", "b"]))
+      expect(sourceLiterals('x = "a\\u0062\\x63\\n\\\\\\u{64}\\\ne\\\r\nf"; y = `d\\`${e}\\${f}`').strings).toEqual(new Set(["abc\n\\def"]))
       expect(sourceLiterals('y = `d\\`${e}\\${f}`').templates).toEqual([["d`", "${f}"]])
+      // A malformed escape (not valid TypeScript) stands for its letter: the scan does not throw.
+      expect(sourceLiterals('"\\xZ1" "\\u{110000}" "\\u{61" "\\u12"').strings).toEqual(new Set(["xZ1", "u{110000}", "u{61", "u12"]))
+      expect(sourceLiterals('"\\u{61"').strings).toEqual(new Set(["u{61"]))
     })
 
     it("accepts the exact expanded name of a template-titled test, one substitution matching an empty string literal", () => {
@@ -249,6 +258,9 @@ describe("the mutation gate (T-P2-16, DoD 45)", () => {
         "named kills > src/a.ts|x() only",
         "group three > w x y",
         "group one > t inner end",
+        "grupo one > w x y",
+        "group one > w x z",
+        "group one > w y",
       ]
       expect(consistencyFailures(fixture(names))).toEqual(names.map((name) => undefinedName("front", name)))
     })

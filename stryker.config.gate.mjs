@@ -301,14 +301,192 @@ export function titleLiterals(title) {
   return [JSON.stringify(title), `'${escaped("'")}'`, `\`${escaped("`").replaceAll("${", "\\${")}\``]
 }
 
+/** The keywords after which a `/` starts a regular expression and a `-` is a sign, as after an operator. */
+const EXPRESSION_KEYWORDS = new Set(["return", "typeof", "case", "do", "else", "in", "of", "new", "delete", "void", "throw", "instanceof", "yield", "await"])
+
+/**
+ * The value of the escape sequence at `text[at]` (the character after the backslash), and the index after it. A
+ * malformed hex or unicode escape (not valid TypeScript) stands for its letter, so a scan never throws.
+ */
+const cookEscape = (text, at) => {
+  const c = text[at]
+  const simple = { n: "\n", t: "\t", r: "\r", b: "\b", f: "\f", v: "\v", 0: "\0" }
+  if (c in simple) return [simple[c], at + 1]
+  const hex = (digits, next) => (/^[0-9a-f]+$/i.test(digits) && Number.parseInt(digits, 16) <= 0x10ffff ? [String.fromCodePoint(Number.parseInt(digits, 16)), next] : [c, at + 1])
+  if (c === "x") return hex(text.slice(at + 1, at + 3), at + 3)
+  if (c === "u" && text[at + 1] === "{") {
+    const close = text.indexOf("}", at)
+    return hex(close === -1 ? "" : text.slice(at + 2, close), close + 1)
+  }
+  if (c === "u") return hex(text.slice(at + 1, at + 5), at + 5)
+  if (c === "\r" && text[at + 1] === "\n") return ["", at + 2]
+  if (c === "\n" || c === "\r") return ["", at + 1]
+  return [c, at + 1]
+}
+
+/**
+ * The literals of a TypeScript source text, read by one scan that skips comments and regular expression literals:
+ * - `strings`: the value of every string literal and of every template literal without substitutions;
+ * - `numbers`: every numeric literal as `String(value)` renders it (`0x10` is "16"), also with its sign after a unary
+ *   minus (`read: -2` gives "2" and "-2");
+ * - `templates`: every template literal with substitutions, as its cooked static parts in order (one more than its
+ *   substitutions; a template nested in a substitution comes before the one that holds it). A substitution is
+ *   scanned as code: its braces are counted and its strings, comments and nested templates are skipped whole, so a
+ *   `}` or a backtick inside them does not end it.
+ * A `/` starts a regular expression where an operand is expected (at the start, after punctuation other than `)`
+ * and `]`, or after a keyword such as `return`), as in JavaScript's own grammar; JSX is not read.
+ */
+export function sourceLiterals(text) {
+  const strings = new Set()
+  const numbers = new Set()
+  const templates = []
+  let at = 0
+  // Whether the last token ends an operand (a name, a literal, `)` or `]`): a `/` after it divides, a `-` subtracts.
+  let operand = false
+  // Whether the last token is a `-` that is a sign.
+  let sign = false
+  const quoted = (quote) => {
+    let value = ""
+    at += 1
+    while (at < text.length && text[at] !== quote && text[at] !== "\n") {
+      if (text[at] === "\\") {
+        const [cooked, next] = cookEscape(text, at + 1)
+        value += cooked
+        at = next
+      } else value += text[at++]
+    }
+    at += 1
+    return value
+  }
+  const template = () => {
+    const parts = [""]
+    at += 1
+    while (at < text.length && text[at] !== "`") {
+      if (text[at] === "\\") {
+        const [cooked, next] = cookEscape(text, at + 1)
+        parts[parts.length - 1] += cooked
+        at = next
+      } else if (text[at] === "$" && text[at + 1] === "{") {
+        at += 2
+        code(true)
+        parts.push("")
+      } else parts[parts.length - 1] += text[at++]
+    }
+    at += 1
+    if (parts.length === 1) strings.add(parts[0])
+    else templates.push(parts)
+  }
+  const regex = () => {
+    let inClass = false
+    at += 1
+    while (at < text.length && text[at] !== "\n" && (inClass || text[at] !== "/")) {
+      if (text[at] === "\\") at += 1
+      else if (text[at] === "[") inClass = true
+      else if (text[at] === "]") inClass = false
+      at += 1
+    }
+    at += 1
+    while (/[a-z]/i.test(text[at] ?? "")) at += 1
+  }
+  // Scans code up to the end of the text, or (inSubstitution) past the `}` that closes the substitution it starts in.
+  const code = (inSubstitution) => {
+    let depth = 0
+    while (at < text.length) {
+      const c = text[at]
+      const wasSign = sign
+      sign = false
+      if (/\s/.test(c)) {
+        sign = wasSign
+        at += 1
+      } else if (c === "/" && text[at + 1] === "/") {
+        sign = wasSign
+        while (at < text.length && text[at] !== "\n") at += 1
+      } else if (c === "/" && text[at + 1] === "*") {
+        sign = wasSign
+        const close = text.indexOf("*/", at + 2)
+        at = close === -1 ? text.length : close + 2
+      } else if (c === "/" && !operand) {
+        regex()
+        operand = true
+      } else if (c === '"' || c === "'") {
+        strings.add(quoted(c))
+        operand = true
+      } else if (c === "`") {
+        template()
+        operand = true
+      } else if (/[0-9]/.test(c) || (c === "." && /[0-9]/.test(text[at + 1] ?? ""))) {
+        const start = at
+        while (at < text.length && /[0-9A-Za-z_.]/.test(text[at])) at += 1
+        const token = text.slice(start, at).replaceAll("_", "").replace(/n$/, "")
+        const value = Number(token)
+        if (!Number.isNaN(value)) {
+          numbers.add(String(value))
+          if (wasSign) numbers.add(String(-value))
+        }
+        operand = true
+      } else if (/[A-Za-z_$\\\u0080-￿]/.test(c)) {
+        const start = at
+        while (at < text.length && /[\w$\\\u0080-￿]/.test(text[at])) at += 1
+        operand = !EXPRESSION_KEYWORDS.has(text.slice(start, at))
+      } else if (c === "}" && inSubstitution && depth === 0) {
+        at += 1
+        return
+      } else {
+        if (c === "{") depth += 1
+        if (c === "}") depth -= 1
+        sign = c === "-" && !operand
+        operand = c === ")" || c === "]"
+        at += 1
+      }
+    }
+  }
+  code(false)
+  return { strings, numbers, templates }
+}
+
+/**
+ * Whether a test name segment is the expansion of one of a file's template literals with substitutions (T-P2-136;
+ * `literals` is that file's sourceLiterals): the segment starts with the template's first static part, ends with its
+ * last, holds the others in order between them, and each substitution's share of it (possibly empty) is a value
+ * that a string or numeric literal of the same file spells. Several splits can fit; one whose shares are all literal
+ * values is enough.
+ * This is the form `it(`${kill.site}: read ${kill.read}${kill.sticky ? " recurring" : ""} in ${kill.target}`)` of a
+ * data-driven test takes (front's lower-panic.test.ts), whose expanded names no file holds as one literal.
+ * What it checks beyond the static parts: a renamed static part, a name truncated at either end (its first or last
+ * share is then a partial value), or an entry whose data row was deleted or changed (its value is no longer a literal
+ * of the file) is rejected. What it does not check: that the shares come from one data row or from the
+ * substituted expression at all (each is only some literal of the file), that a number is the one substituted, or
+ * that the template is a describe/it title. That is acceptable: the entry still names a test whose static title
+ * exists in the package and whose varying parts are still written in its file, so a rename of either is caught; a
+ * computed value (`${i + 1}`, a nested template) is refused and must be listed differently.
+ */
+export function templateDefines(literals, segment) {
+  const spelled = (value) => literals.strings.has(value) || literals.numbers.has(value)
+  return literals.templates.some((parts) => {
+    const last = parts.length - 1
+    const end = segment.length - parts[last].length
+    if (!segment.startsWith(parts[0]) || !segment.endsWith(parts[last]) || end < parts[0].length) return false
+    // Whether substitutions k.. fit segment[from, end), the static part k following substitution k (1-based).
+    const fits = (from, k) => {
+      if (k === last) return spelled(segment.slice(from, end))
+      for (let next = from; next + parts[k].length <= end; next += 1) {
+        if (segment.startsWith(parts[k], next) && spelled(segment.slice(from, next)) && fits(next + parts[k].length, k + 1)) return true
+      }
+      return false
+    }
+    return fits(parts[0].length, 1)
+  })
+}
+
 /**
  * Every reason the committed gate data is inconsistent (empty when it is consistent):
  * - the profile table (PROFILES unless a test passes another) is consistent (profileFailures): the iterate and audit
  *   profiles only, each with one entry per measured package;
  * - stryker.config.skip.json lists exactly the measured packages, each with an array of names;
  * - every skipped test name ("describe > … > test", the exact full name stryker.config.vitest.mjs leaves out) still
- *   names a test of that package: one of the package's test files (`*.test.ts`) contains every segment of the name
- *   as a whole string literal (titleLiterals). A renamed, truncated or deleted test or describe block would otherwise
+ *   names a test of that package: one of the package's test files (`*.test.ts`) defines every segment of the name,
+ *   either as a whole string literal (titleLiterals) or as the expansion of a template literal with substitutions of
+ *   that file (templateDefines, T-P2-136). A renamed, truncated or deleted test or describe block would otherwise
  *   leave an entry that silently skips nothing.
  *   What is not checked: that the segments nest in that order, or that the literal is a describe/it title.
  */
@@ -333,11 +511,17 @@ export function consistencyFailures(root, profiles = PROFILES) {
       failures.push(`stryker.config.skip.json: ${pkg} is not an array of test names`)
       continue
     }
-    const texts = testFilesOf(path.join(root, "packages", pkg, "test")).map((file) => readFileSync(file, "utf8"))
+    const files = testFilesOf(path.join(root, "packages", pkg, "test")).map((file) => {
+      const text = readFileSync(file, "utf8")
+      let literals
+      // Scanned once per file, and only when a segment is not a whole literal of it.
+      return { text, literals: () => (literals ??= sourceLiterals(text)) }
+    })
     for (const name of names) {
-      const segments = name.split(" > ").map(titleLiterals)
-      const defines = (text) => segments.every((spellings) => spellings.some((spelling) => text.includes(spelling)))
-      if (!texts.some(defines)) failures.push(`stryker.config.skip.json: ${pkg} skips "${name}", which no test of packages/${pkg}/test defines`)
+      const segments = name.split(" > ")
+      const defines = ({ text, literals }) =>
+        segments.every((segment) => titleLiterals(segment).some((spelling) => text.includes(spelling)) || templateDefines(literals(), segment))
+      if (!files.some(defines)) failures.push(`stryker.config.skip.json: ${pkg} skips "${name}", which no test of packages/${pkg}/test defines`)
     }
   }
   return failures
