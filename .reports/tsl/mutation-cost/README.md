@@ -212,3 +212,58 @@ and 5 translate files at 1 ms: one sample of loading `typescript/dist/api` at im
 | front dry run, `disableBail`, isolated | 7.9 → 6.9 | 904 s | 45 failing tests listed |
 | front plan, isolated, the 45 skipped | 7.2 → 5.8 | 952 s | 26,937 mutants |
 | front slice, `disableBail`, isolated, concurrency 1 | 6.2 → 12.0 | 824 s | 7 Killed, 11 Survived (exit 1: the slice score is under the break threshold) |
+
+## Dry-run coverage hand-over (T-P2-141)
+
+> **Measured at:** `main` `3cd05e1b` ("before", unpatched) and branch `tsl/T-P2-141-front-dry-run-coverage-transport`
+> `504bba46` ("after", the core patch; `src`, tests and configs identical to `3cd05e1b`), 2026-12-12, Stryker 10.1.1,
+> Node 26.13.0, whole-package front enumerations (`scripts/mutation-enumerate.mjs`'s options, reporter and output, with a
+> scratch reporter added that records each mutant's covering tests, test filter and hit limit as hashes). Patch and
+> re-run rule: [`patches/README.md`](../../../../patches/README.md).
+
+**The cost.** Stryker's test-runner child returned the dry run's result to the parent as one IPC message: one
+`JSON.stringify` of the whole result, which node's IPC channel then stringifies again. Measured on `main` with a
+temporary `process.send` hook in the child (no file under `node_modules` changed):
+
+| | `main` `3cd05e1b` |
+|---|---:|
+| dry-run tests / tests with per-test coverage | 7,850 / 5,706 |
+| per-test coverage entries (test, mutant) / static entries | 10,384,961 / 26,328 |
+| the result message, characters (two-byte: test names outside Latin-1) | 114,321,656 (about 229 MB) |
+| of it: `perTest` / `static` / `tests` | 109,448,058 / 295,829 / 4,577,661 |
+| the same message after node's IPC re-stringification | 135,330,666 |
+| V8's longest string (`buffer.constants.MAX_STRING_LENGTH`) | 536,870,888 |
+
+`main`'s message is 21 % of the longest string V8 can build (25 % after re-stringification). T-P2-121's branch, which adds
+about 5.0 million per-test entries, aborted in the stringifier's buffer (`Zone Allocation failed`) after a complete dry
+run, so the limit that binds first is the JSON stringifier's buffer, which V8 does not state as a number, not the string
+length. Any single string that grows with the coverage would stay at risk.
+
+**The fix.** The patched child writes the coverage to a temp file, one line per test, and the parent rebuilds the same
+object. The largest string is now one test's line: 198,716 characters on `main` (0.04 % of V8's longest string), and
+267,609 bytes on T-P2-121's code, whose whole spill file is 157,263,392 bytes over 6,103 lines.
+
+**Equivalence (Decision 13).** Before against after, whole-package front plan, 30,532 mutants by `mutantKey`:
+
+- plan kind (all `Run`), static flag (26,328 static) and test filter (4,204 filtered runs, compared as the sorted set
+  of test ids): **identical for every mutant**. The enumeration JSON is identical except `tests` (the covering-test
+  count) for static mutants.
+- covering tests and hit limit: different for 18,185 **static** mutants (one test more covers them in the after run:
+  5,707 tests with coverage against 5,706), identical for every non-static mutant. A static mutant runs every test
+  whatever its covering tests. These two fields are not stable between two unpatched runs either: a
+  second unpatched enumeration at `3cd05e1b` (from a fresh worktree) differs from the first in the covering tests of 34
+  mutants, the hit limit of 49 and even the static flag and test filter of 1 (26,327 static against 26,328), with a
+  different coverage hash (10,385,101 per-test entries against 10,384,961). Front's dry run itself varies from run to
+  run in which test first runs code shared between tests (memoised extractions, under `isolate: false`), so no two runs
+  agree exactly on these fields, with or without the patch. That the hand-over itself loses nothing is shown by
+  `tests/stryker-coverage-copy.test.ts`: the parent's object equals the runner's, key order included, for 1.6 million
+  entries and test names that JSON must escape (U+2028 included, which `readline` would have split). Why the after run
+  differs by one whole test (5,707 tests with coverage, adding coverage of about 18,000 static mutants) rather than by
+  the 34 mutants of the baseline pair is not established: the three runs started from different vitest results caches
+  (none, the before run's, and a failed first attempt's), and that cache orders the test files.
+
+**T-P2-121's code on top of the fix** (its two code commits cherry-picked onto `504bba46`, `cd187c80`/`89ed9be2`):
+`node scripts/mutation-enumerate.mjs --package front --json --timing` exits 0. 7,716 tests in 21 min 0 s; 30,532
+mutants, 15,558 static (15,472 hybrid, 86 only-static), against 26,328 static on `main`; summed covering-test time
+24,439,157 s (6,789 machine-h) against 36,318,224 s (10,088 machine-h) on `main`. The 1-minute load was 8 to 27 during
+the run.
