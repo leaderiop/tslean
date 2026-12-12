@@ -3,9 +3,9 @@ id: T-P2-114
 title: "Cold re-run of the names mutation area (T-P2-75) under D-15: strict full-denominator score ≥ 80 at the branch head"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf49-impl-T-P2-114
+claimed_at: 2026-12-12T07:05:17Z
 size: M
 priority: normal
 depends_on: [T-P2-75, T-P2-95, T-P2-100]
@@ -20,7 +20,7 @@ evidence: []
 
 # T-P2-114 — Cold re-run of the names mutation area (T-P2-75)
 
-> **Status:** `todo` · **Size:** M · **Lane:** translate · **Priority:** normal
+> **Status:** `claimed` · **Size:** M · **Lane:** translate · **Priority:** normal
 > Filed by T-P2-107 (audit of done mutation areas, D-15 "Areas"), instruction 3. Its table is `.reports/tsl/mutation-audit/README.md`.
 
 ## Goal
