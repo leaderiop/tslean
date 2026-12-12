@@ -183,3 +183,17 @@ train: ready
   - `pnpm check` exits 0: deferred to §9 step 5 (the next train's full gate; no §7 (a)/(b) exception).
 - Mutations: none new (no implementation change since the reviewer's step 3 probes above).
 - Status: `review`.
+
+### 2026-12-12T01:10Z · wf47-rev-T-P4-08 · review (approved (train), reboard)
+- Re-review after the train wf47-train-1 bounce (green prefix, no full gate of its own). `main` = merge base = b40824d7, so no rebase was needed. The only change since my approval at fa7483d3 is the implementer's handoff entry (`git diff --stat fa7483d3 HEAD` → the task file, +12 lines). No §7 (a)/(b) exception (`vitest.config.ts` gains only its `SPAWNING_TESTS` entry), not an exit task, priority normal → train, not solo.
+- Step 1: `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. The diff is unchanged and inside touches. The implementer's reboard deviation (header `review -> review`) is accepted: the train left the status at review. The DECISIONS-NEEDED H-10 log line is still the orchestrator's to amend (see the entry above). It does not block.
+- Step 2 (acceptance, re-run): `npx vitest run tests/nightly-workflow.test.ts tests/vitest-projects.test.ts` → 2 files, 25 passed. js-yaml load → jobs drt, ts-canary, lean-canary, mutation-liveness, record.
+- Step 3 (new independent probes on nightly.yml; each was applied, the test file run and the file restored; `git status` clean afterwards):
+  - lean-canary skip guard `exit 1` → `exit 0`: killed ("each canary step, run with a stub canary …")
+  - liveness PASS/FAIL message inverted: killed ("passes when the newest attestation … within the bound")
+  - liveness `process.exit(failed ? 1 : 0)` → `process.exit(0)`: killed ("fails on a ledger … past the bound")
+  - ts-canary guard pattern `": skipped ("` → `": SKIPPED ("`: killed ("each canary job runs its script and fails on a `skipped` result")
+- Step 4 and the pre-merge gate (load 1.1 to 2.5): `pnpm typecheck:packages` → exit 0. `node scripts/check-front-hygiene.mjs` → ok. `node scripts/check-plan.mjs` → exit 0, 651 tasks valid (1 warning: stale tracker, by design on a branch). `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint` → all steps passed. The diff has no `packages/<pkg>`, no input of check-steps 71-76 and no regenerated artifact, so there is nothing for R4 to do.
+- Full gate: not run here; the next train runs it (§9.1). baseline-only: n/a until then.
+- Verdict: approved (train). Status stays `review`.
+train: ready
