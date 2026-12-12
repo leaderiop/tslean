@@ -75,9 +75,9 @@
     "h:TsLeanProofs.GroupByHead.MapGetSpec": "external-hypothesis"
   },
   "report": {
-    "bytes": 1265176,
+    "bytes": 1267987,
     "format": "tsl-report/1",
-    "sha256": "a8025a6bae3b129c74e555e56a6c8810aa117da8b2dbc3b6733014fa067078c6"
+    "sha256": "a7541a3c0dbfeba23221b03bb65acdfb34cfdef51af7390e5e0835dc323c0d84"
   },
   "steps": {
     "audit": "pass",
@@ -92,8 +92,8 @@
     "declarationsWithProvenTheorems": 167,
     "extracted": 316,
     "extractionRefused": 61,
-    "proven": 697,
-    "theorems": 697,
+    "proven": 700,
+    "theorems": 700,
     "theoremsAboutNoDeclaration": 139,
     "theoremsWithExternalHypotheses": 6,
     "translated": 316,
@@ -337,7 +337,10 @@
     "TsLeanProofs.JsonPredicates.containsValue_num": "PROVEN",
     "TsLeanProofs.JsonPredicates.containsValue_obj": "PROVEN",
     "TsLeanProofs.JsonPredicates.containsValue_obj_identity_fails": "PROVEN",
+    "TsLeanProofs.JsonPredicates.containsValue_str_absent": "PROVEN",
+    "TsLeanProofs.JsonPredicates.containsValue_str_empty": "PROVEN",
     "TsLeanProofs.JsonPredicates.containsValue_str_iff": "PROVEN",
+    "TsLeanProofs.JsonPredicates.containsValue_str_low_surrogate": "PROVEN",
     "TsLeanProofs.JsonPredicates.containsValue_str_nonstr": "PROVEN",
     "TsLeanProofs.JsonPredicates.containsValue_str_str": "PROVEN",
     "TsLeanProofs.JsonPredicates.containsValue_undef": "PROVEN",

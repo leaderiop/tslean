@@ -13089,9 +13089,7 @@
       "kind": "function",
       "modelFault": "possible",
       "module": "apps/json-predicates.ts",
-      "opaques": [
-        "TsLeanCorpus.External.ext_es_String_prototype_includes_db58fa42"
-      ],
+      "opaques": [],
       "span": {
         "column": 30,
         "end": 2978,
@@ -13129,7 +13127,19 @@
           "status": "PROVEN"
         },
         {
+          "name": "TsLeanProofs.JsonPredicates.containsValue_str_absent",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.containsValue_str_empty",
+          "status": "PROVEN"
+        },
+        {
           "name": "TsLeanProofs.JsonPredicates.containsValue_str_iff",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.containsValue_str_low_surrogate",
           "status": "PROVEN"
         },
         {
@@ -19698,7 +19708,7 @@
       },
       {
         "path": "apps/json-predicates.ts",
-        "tsirHash": "d16c8b3b455d57d44d16369568028ff28486aaa297ad394a8f460cef0364f300"
+        "tsirHash": "bc34b06c9d968bbbdbb1c2139dcd8a3c7cc97690b6e3954c22e27fde8b537cb3"
       },
       {
         "path": "apps/label-lattice.ts",
@@ -19862,7 +19872,7 @@
       "step": "audit"
     },
     {
-      "detail": "697 theorems in TsLeanProofs, 697 PROVEN, 0 UNPROVEN; kernel replay of 1989 declarations ok",
+      "detail": "700 theorems in TsLeanProofs, 700 PROVEN, 0 UNPROVEN; kernel replay of 2004 declarations ok",
       "failures": [],
       "status": "pass",
       "step": "theorems"
@@ -19874,8 +19884,8 @@
     "declarationsWithProvenTheorems": 167,
     "extracted": 316,
     "extractionRefused": 61,
-    "proven": 697,
-    "theorems": 697,
+    "proven": 700,
+    "theorems": 700,
     "theoremsAboutNoDeclaration": 139,
     "theoremsWithExternalHypotheses": 6,
     "translated": 316,
@@ -27643,7 +27653,7 @@
       "kernelChecked": true,
       "line": 175,
       "name": "TsLeanProofs.JsonPredicates.containsValue_arr",
-      "statement": "∀ (xs : List TsLean.Unknown) (needle : TsLean.Unknown),\n  TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.arr xs) needle = TsLean.Unknown.includes xs needle",
+      "statement": "∀ {ε : Type} (xs : List TsLean.Unknown) (needle : TsLean.Unknown),\n  TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.arr xs) needle = TsLean.Unknown.includes xs needle",
       "status": "PROVEN"
     },
     {
@@ -27670,9 +27680,9 @@
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 199,
+      "line": 216,
       "name": "TsLeanProofs.JsonPredicates.containsValue_bool",
-      "statement": "∀ (b : Bool) (needle : TsLean.Unknown),\n  TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.bool b) needle = pure false",
+      "statement": "∀ {ε : Type} (b : Bool) (needle : TsLean.Unknown),\n  TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.bool b) needle = pure false",
       "status": "PROVEN"
     },
     {
@@ -27701,7 +27711,7 @@
       "kernelChecked": true,
       "line": 180,
       "name": "TsLeanProofs.JsonPredicates.containsValue_nan",
-      "statement": "TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.arr [TsLean.Unknown.num TsLean.JsNum.nan])\n    (TsLean.Unknown.num TsLean.JsNum.nan) =\n  pure true",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.arr [TsLean.Unknown.num TsLean.JsNum.nan])\n      (TsLean.Unknown.num TsLean.JsNum.nan) =\n    pure true",
       "status": "PROVEN"
     },
     {
@@ -27728,9 +27738,9 @@
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 196,
+      "line": 213,
       "name": "TsLeanProofs.JsonPredicates.containsValue_null",
-      "statement": "∀ (needle : TsLean.Unknown), TsLeanCorpus.Apps.JsonPredicates.containsValue TsLean.Unknown.null needle = pure false",
+      "statement": "∀ {ε : Type} (needle : TsLean.Unknown),\n  TsLeanCorpus.Apps.JsonPredicates.containsValue TsLean.Unknown.null needle = pure false",
       "status": "PROVEN"
     },
     {
@@ -27754,101 +27764,186 @@
         "model-fault"
       ],
       "externals": [],
-      "file": "proof/TsLeanProofs/JsonPredicates.lean",
-      "hypotheses": [],
-      "kernelChecked": true,
-      "line": 202,
-      "name": "TsLeanProofs.JsonPredicates.containsValue_num",
-      "statement": "∀ (n : TsLean.JsNum) (needle : TsLean.Unknown),\n  TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.num n) needle = pure false",
-      "status": "PROVEN"
-    },
-    {
-      "about": [
-        "v:apps/json-predicates.ts#containsValue"
-      ],
-      "assumptions": [
-        "a:realm.1",
-        "a:realm.2",
-        "a:realm.3",
-        "a:realm.4",
-        "a:realm.5",
-        "a:realm.6"
-      ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
-      "boundaries": [
-        "model-fault"
-      ],
-      "externals": [],
-      "file": "proof/TsLeanProofs/JsonPredicates.lean",
-      "hypotheses": [],
-      "kernelChecked": true,
-      "line": 205,
-      "name": "TsLeanProofs.JsonPredicates.containsValue_obj",
-      "statement": "∀ (fs : List (TsLean.JsString × TsLean.Unknown)) (needle : TsLean.Unknown),\n  TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.obj fs) needle = pure false",
-      "status": "PROVEN"
-    },
-    {
-      "about": [
-        "v:apps/json-predicates.ts#containsValue"
-      ],
-      "assumptions": [
-        "a:realm.1",
-        "a:realm.2",
-        "a:realm.3",
-        "a:realm.4",
-        "a:realm.5",
-        "a:realm.6"
-      ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
-      "boundaries": [
-        "model-fault"
-      ],
-      "externals": [],
-      "file": "proof/TsLeanProofs/JsonPredicates.lean",
-      "hypotheses": [],
-      "kernelChecked": true,
-      "line": 186,
-      "name": "TsLeanProofs.JsonPredicates.containsValue_obj_identity_fails",
-      "statement": "TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.arr [TsLean.Unknown.obj []]) (TsLean.Unknown.obj []) =\n  TsLean.failModel TsLean.ModelError.unsupported",
-      "status": "PROVEN"
-    },
-    {
-      "about": [
-        "v:apps/json-predicates.ts#containsValue"
-      ],
-      "assumptions": [
-        "a:realm.1",
-        "a:realm.2",
-        "a:realm.3",
-        "a:realm.4",
-        "a:realm.5",
-        "a:realm.6"
-      ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
-      "boundaries": [
-        "model-fault"
-      ],
-      "externals": [
-        "TsLeanCorpus.External.ext_es_String_prototype_includes_db58fa42"
-      ],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "hypotheses": [],
       "kernelChecked": true,
       "line": 220,
+      "name": "TsLeanProofs.JsonPredicates.containsValue_num",
+      "statement": "∀ {ε : Type} (n : TsLean.JsNum) (needle : TsLean.Unknown),\n  TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.num n) needle = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 224,
+      "name": "TsLeanProofs.JsonPredicates.containsValue_obj",
+      "statement": "∀ {ε : Type} (fs : List (TsLean.JsString × TsLean.Unknown)) (needle : TsLean.Unknown),\n  TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.obj fs) needle = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 187,
+      "name": "TsLeanProofs.JsonPredicates.containsValue_obj_identity_fails",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.arr [TsLean.Unknown.obj []]) (TsLean.Unknown.obj []) =\n    TsLean.failModel TsLean.ModelError.unsupported",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 208,
+      "name": "TsLeanProofs.JsonPredicates.containsValue_str_absent",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.str (TsLean.JsString.ofUnits #[97]))\n      (TsLean.Unknown.str (TsLean.JsString.ofUnits #[97, 98])) =\n    pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 204,
+      "name": "TsLeanProofs.JsonPredicates.containsValue_str_empty",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.str (TsLean.JsString.ofUnits #[]))\n      (TsLean.Unknown.str (TsLean.JsString.ofUnits #[])) =\n    pure true",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 239,
       "name": "TsLeanProofs.JsonPredicates.containsValue_str_iff",
-      "statement": "∀ (s : TsLean.JsString) (needle : TsLean.Unknown),\n  TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.str s) needle = pure true ↔\n    ∃ t, needle = TsLean.Unknown.str t ∧ TsLeanCorpus.External.ext_es_String_prototype_includes_db58fa42 s t = pure true",
+      "statement": "∀ {ε : Type} (s : TsLean.JsString) (needle : TsLean.Unknown),\n  TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.str s) needle = pure true ↔\n    ∃ t, needle = TsLean.Unknown.str t ∧ s.includes t none = pure true",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 198,
+      "name": "TsLeanProofs.JsonPredicates.containsValue_str_low_surrogate",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.str (TsLean.JsString.ofUnits #[55357, 56832]))\n      (TsLean.Unknown.str (TsLean.JsString.ofUnits #[56832])) =\n    pure true",
       "status": "PROVEN"
     },
     {
@@ -27884,40 +27979,9 @@
         }
       ],
       "kernelChecked": true,
-      "line": 212,
+      "line": 231,
       "name": "TsLeanProofs.JsonPredicates.containsValue_str_nonstr",
-      "statement": "∀ (s : TsLean.JsString) (needle : TsLean.Unknown),\n  (∀ (t : TsLean.JsString), needle ≠ TsLean.Unknown.str t) →\n    TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.str s) needle = pure false",
-      "status": "PROVEN"
-    },
-    {
-      "about": [
-        "v:apps/json-predicates.ts#containsValue"
-      ],
-      "assumptions": [
-        "a:realm.1",
-        "a:realm.2",
-        "a:realm.3",
-        "a:realm.4",
-        "a:realm.5",
-        "a:realm.6"
-      ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
-      "boundaries": [
-        "model-fault"
-      ],
-      "externals": [
-        "TsLeanCorpus.External.ext_es_String_prototype_includes_db58fa42"
-      ],
-      "file": "proof/TsLeanProofs/JsonPredicates.lean",
-      "hypotheses": [],
-      "kernelChecked": true,
-      "line": 191,
-      "name": "TsLeanProofs.JsonPredicates.containsValue_str_str",
-      "statement": "∀ (s n : TsLean.JsString),\n  TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.str s) (TsLean.Unknown.str n) =\n    TsLeanCorpus.External.ext_es_String_prototype_includes_db58fa42 s n",
+      "statement": "∀ {ε : Type} (s : TsLean.JsString) (needle : TsLean.Unknown),\n  (∀ (t : TsLean.JsString), needle ≠ TsLean.Unknown.str t) →\n    TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.str s) needle = pure false",
       "status": "PROVEN"
     },
     {
@@ -27944,9 +28008,38 @@
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 209,
+      "line": 192,
+      "name": "TsLeanProofs.JsonPredicates.containsValue_str_str",
+      "statement": "∀ {ε : Type} (s n : TsLean.JsString),\n  TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.str s) (TsLean.Unknown.str n) = s.includes n none",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 228,
       "name": "TsLeanProofs.JsonPredicates.containsValue_undef",
-      "statement": "∀ (needle : TsLean.Unknown), TsLeanCorpus.Apps.JsonPredicates.containsValue TsLean.Unknown.undef needle = pure false",
+      "statement": "∀ {ε : Type} (needle : TsLean.Unknown),\n  TsLeanCorpus.Apps.JsonPredicates.containsValue TsLean.Unknown.undef needle = pure false",
       "status": "PROVEN"
     },
     {
@@ -27975,7 +28068,7 @@
       "kernelChecked": true,
       "line": 183,
       "name": "TsLeanProofs.JsonPredicates.containsValue_zero",
-      "statement": "TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.arr [TsLean.Unknown.num (TsLean.JsNum.int 0)])\n    (TsLean.Unknown.num (TsLean.JsNum.int 0)) =\n  pure true",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.arr [TsLean.Unknown.num (TsLean.JsNum.int 0)])\n      (TsLean.Unknown.num (TsLean.JsNum.int 0)) =\n    pure true",
       "status": "PROVEN"
     },
     {
