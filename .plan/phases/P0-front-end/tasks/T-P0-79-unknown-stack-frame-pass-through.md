@@ -3,7 +3,7 @@ id: T-P0-79
 title: "Decide and implement the `unknown` pass-through in a stack frame: `iterative-json-depth-guard#exceedsJsonDepth` is extracted (or its refusal is recorded as final)"
 phase: P0
 lane: front
-status: blocked
+status: in-progress
 owner: wf52-impl-T-P0-79
 claimed_at: 2026-12-12T11:45:34Z
 size: M
