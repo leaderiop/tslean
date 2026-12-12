@@ -112,3 +112,26 @@ T-P2-102 (Finding 1a, `.reports/tsl/mutation-cost/raw/front-dry-run-failures.jso
   - the same entry's read number changed (`read 33` → `read 34`) → step 65 exit 0: **survives**, by T-P2-136's documented design (`templateDefines` checks each share is *some* literal of the file, "not that a number is the one substituted"; 34 is a numeric literal of lower-panic.test.ts). Not this task's code; noted for the reviewer, not a finding against this diff.
 - `git diff --stat main...HEAD`: `stryker.config.skip.json` and this task file only (inside `touches`).
 - Next: review. Front's committed config now passes its dry run with no skip file; the T-P2-101 runner, T-P2-94 enumerator and the front area tasks (after T-P2-121) can run front.
+
+### 2026-12-12T15:10Z · wf51-rev-T-P2-120 · review → review (approved (train))
+- Rebased onto `main` fbd2099b (clean; the only new commit is a plan commit for T-P2-31). Reviewed `git diff main...HEAD`: `stryker.config.skip.json` (+44 `front` names, trailing newline added) and this task file, inside `touches`. Tracker diff `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` is empty. Not a solo exception: the diff does not match §7 (a)/(b), this is not an exit task, priority is `normal`.
+- Acceptance, re-run by the reviewer on the rebased tree:
+  - classification: the 44 added names are set-equal to T-P2-102's `.reports/tsl/mutation-cost/raw/front-dry-run-failures.json` minus the scale-sweep test (0 added names outside it, no duplicates). I read the tests behind the judgement call. The 3 T-CHK-13 `panic-survivors` tests choose their fault and name the query from function names on the call stack (`/at (?:Object\.)?symbolAt /`, `collectTypeDeclsOnce`, `queryOfPanic`). Those names come from the instrumented text, which is the same for every mutant, so these tests cannot tell mutants apart in the sandbox. The control and the "recurring panic" test in the same block are not skipped, and they pass in the dry run below. Accepted.
+  - `env -u TSL_STRYKER_SKIP_FILE node scripts/mutation-enumerate.mjs --package front --json > .tmp/rev-front-plan.json` → **exit 0**, "Initial test run succeeded. Ran 7807 tests in 19 minutes and 5 seconds". It started at 15:34 local under the guard (1-min load 8.17, 2 Stryker/runner workers on the machine). The plan has `total` 29325, the same as the implementer's. `static` is 24840 against the implementer's 25197 (`hybrid` 24598 against 24955). Only the coverage-based static split differs; it is outside this task (T-P2-121 owns front's static cost) and is recorded here, not filed.
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 65-mutation` → exit 0.
+  - `npx vitest run tests/mutation-gate.test.ts` → exit 0, 100 passed.
+  - `pnpm check`: not run by the reviewer; the merge train runs it (§9.1).
+- Reviewer mutation probes (independent; each mutates the skip list, runs step 65, then restores the file). The live Stryker run used its own sandbox copy, which I checked was byte-identical to the committed file:
+  - suffix on a literal title (`… the committed tree passes` + `z`) → step 65 exit 1, killed
+  - template entry's describe prefix `(T-CHK-13)` → `(T-CHK-12)` → exit 1, killed
+  - template entry's fixture `in panic` → `in panix` → exit 1, killed
+  - template entry's `recurring` → `recurrinq` → exit 1, killed
+  - one `front` entry moved to `translate` → exit 1, killed
+  - a non-existent test name added to `front` → exit 1, killed
+  - (the implementer's surviving read-number probe is T-P2-136's documented limit; not a finding here)
+- Observation (non-blocking, not filed): the skipped test `a set-aside enum refuses its members … > the default path …` fails in the sandbox only because of its first line, `expect(pass3).toBeGreaterThan(0)`, which looks for the source line. Its other three assertions check unfaulted outcomes (`refused:TSL-E114`) and could kill mutants. Skipping the test is consistent with Instruction 2, because the test does read front's source text. The T-CHK-26 refused-enum E114 behaviour is also covered by the unskipped `types.test.ts`/`types-detached.test.ts`. Moving that one assertion into the faulted test, so the default path can come off the list, would change `panic-survivors.test.ts`, which is outside this task's touches. A front area task (T-P2-122..135) may pick it up.
+- Pre-review gate: `git diff --name-only main...HEAD` lists no `packages/<pkg>/` file, so no package suite runs. Step 65 (above) is the only check-step whose input changes.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 ("front hygiene: ok"); `node scripts/check-plan.mjs` → exit 0, 675 tasks valid (only a stale-tracker warning, which is expected on a branch). The diff changes no generator output and lists no regenerated artifact, so R4 has nothing to regenerate.
+- baseline-only: n/a (no full run here; the train runs it).
+- Verdict: approved (train)
+train: ready
