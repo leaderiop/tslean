@@ -3,7 +3,7 @@ id: T-P4-16
 title: "Nightly record: runner heartbeat in the liveness check, then 7 consecutive green nights recorded"
 phase: P4
 lane: drt
-status: claimed
+status: in-progress
 owner: wf50-impl-T-P4-16
 claimed_at: 2026-12-12T10:39:38Z
 size: M
