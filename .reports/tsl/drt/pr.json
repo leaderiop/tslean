@@ -55,7 +55,7 @@
     },
     {
       "path": "apps/iterative-role-names.ts",
-      "tsirHash": "631b3f0cc054bf924ac994899dc28b5d6d7142e0ba07c732280fa0071c8c8148"
+      "tsirHash": "d3ed1aa3f7d61809dee84f01f2ec149f1dd7afcc493b4dbc8e48353100e546a5"
     },
     {
       "path": "apps/json-depth-guard.ts",
@@ -212,10 +212,10 @@
   "timeoutMs": 5000,
   "verdict": "pass",
   "totals": {
-    "functions": 117,
-    "cases": 22604,
-    "agree": 20223,
-    "ok": 20037,
+    "functions": 120,
+    "cases": 23204,
+    "agree": 20823,
+    "ok": 20637,
     "throw": 186,
     "outOfModel": 2381,
     "outside": {
@@ -513,6 +513,45 @@
       "seed": 252850135,
       "cases": 200,
       "distinctInputs": 114,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/iterative-role-names.ts#flattenAll",
+      "seed": 494556155,
+      "cases": 200,
+      "distinctInputs": 150,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/iterative-role-names.ts#flattenPermissions",
+      "seed": 456799741,
+      "cases": 200,
+      "distinctInputs": 200,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/iterative-role-names.ts#roleNames",
+      "seed": 596800842,
+      "cases": 200,
+      "distinctInputs": 199,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
