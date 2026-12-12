@@ -3,7 +3,7 @@ id: T-P2-137
 title: "The 10,000-interface scale-sweep test holds its linearity bound in front's instrumented mutation dry run"
 phase: P2
 lane: process
-status: claimed
+status: in-progress
 owner: wf51-impl-T-P2-137
 claimed_at: "2026-12-12T11:19:36Z"
 size: S

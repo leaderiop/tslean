@@ -77,6 +77,12 @@ function loaderRefusal(r: Run): { readonly code: string; readonly span: SourceSp
 /** A budget for one case: generous (the full gate runs under load), but a hang or a cubic blow-up still fails. */
 const BUDGET_MS = 150_000
 
+/** The most the extraction time of the 10,000-literal case may grow from n/4 to n declarations. Measured by T-P2-137
+ * (its handoff has the table): linear 3.5 to 4.5 uninstrumented and 3.1 to 4.4 in front's Stryker sandbox; with
+ * `namedRecordOf` back to a walk of every declaration per literal 5.6 to 6.8 and 11.1; with a checkpoint that copies
+ * the mapper's tables 9.7 to 10.0 and 8.5. */
+const LINEAR_GROWTH_BOUND = 5
+
 // ---------------------------------------------------------------------------
 // SIZE
 // ---------------------------------------------------------------------------
@@ -123,16 +129,37 @@ describe("size: a wide module is a result (T-CHK-16)", () => {
 
   // Each object literal maps its type and checks its keys: the record of that shape, the record's slot names and the tag
   // fields of the unions it is a variant of are index lookups, not a walk of every declaration per literal.
-  it("10,000 interfaces, each with an object literal of its record, are extracted within 20 s", async () => {
+  //
+  // T-P2-137: the bound is a growth ratio measured in this process, n declarations against n/4. A wall-clock bound alone
+  // failed in front's instrumented mutation dry run (21.6 s against about 7 s uninstrumented), and it caught the
+  // regressions it guards only on a loaded machine. Instrumentation slows both runs alike, so the ratio holds there too.
+  // n is 10,000 so that each run takes seconds (a ratio of short timings is noise), and a warm-up run at n/16 keeps the
+  // JIT's and the checker's start-up cost out of the n/4 run. A load spike can only inflate one pair: when the first
+  // pair is over a bound, a second pair is measured and the fastest run at each size decides (a lowering that is not
+  // linear is over the bound in every pair). The absolute 20 s bound stays for the uninstrumented run; under Stryker
+  // (`globalThis.__stryker__`, which its vitest setup defines) only the ratio applies.
+  it("10,000 interfaces, each with an object literal of its record, are extracted in time linear in n (and within 20 s)", async () => {
     const n = 10_000
-    const source = range(n)
-      .map((i) => `export interface I${i} { readonly a${i}: number; readonly b: string }\nexport const v${i}: I${i} = { a${i}: ${i}, b: "s" }`)
-      .join("\n")
-    const r = await run(source)
+    const source = (size: number): string =>
+      range(size)
+        .map((i) => `export interface I${i} { readonly a${i}: number; readonly b: string }\nexport const v${i}: I${i} = { a${i}: ${i}, b: "s" }`)
+        .join("\n")
+    await run(source(n / 16))
+    const quarters = [(await run(source(n / 4))).ms]
+    const r = await run(source(n))
     expect(r.typeErrors).toEqual([])
     expect([...r.counts]).toEqual([["typeOnly", n], ["extracted", n]])
     expect(r.flows).toBe("ok")
-    expect(r.ms).toBeLessThan(20_000)
+    const fulls = [r.ms]
+    const instrumented = "__stryker__" in globalThis
+    if (r.ms / quarters[0]! >= LINEAR_GROWTH_BOUND || (!instrumented && r.ms >= 20_000)) {
+      quarters.push((await run(source(n / 4))).ms)
+      fulls.push((await run(source(n))).ms)
+    }
+    const full = Math.min(...fulls)
+    const quarter = Math.min(...quarters)
+    expect(full / quarter, `n/4: ${quarters.join(", ")} ms; n: ${fulls.join(", ")} ms`).toBeLessThan(LINEAR_GROWTH_BOUND)
+    if (!instrumented) expect(full).toBeLessThan(20_000)
   }, BUDGET_MS)
 
   it("a union of 5,000 members is extracted", async () => {
