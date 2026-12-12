@@ -179,24 +179,30 @@ export function dependenciesOf(packages, pkg) {
   return [...seen].sort()
 }
 
-const IMPORT_SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)["'](\.{1,2}\/[^"']+)["']/g
+const IMPORT_SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)["'](\.{1,2}\/[^"']+)["']/
 
 /**
  * The other packages whose `src` the files of `packages/<pkg>/` reach by a relative import at `commit` (static
- * specifiers only; a computed path is not seen, and the next attestation catches what it misses). Short names, sorted.
+ * specifiers only, one `git grep` over the commit's tree; a computed path is not seen, and the next attestation catches
+ * what it misses). Short names, sorted.
  */
 export function reachedPackages(root, commit, pkg) {
-  const files = git(root, ["ls-tree", "-r", "--name-only", commit, "--", `packages/${pkg}/`])
-    .split("\n")
-    .filter((file) => /\.(?:ts|mts|cts|tsx|mjs|js|cjs)$/.test(file))
+  const pattern = String.raw`(from|import|require)[[:space:]]*\(?[[:space:]]*["']\.\.?/[^"']+["']`
+  const sources = ["*.ts", "*.mts", "*.cts", "*.tsx", "*.mjs", "*.js", "*.cjs"].map((glob) => `packages/${pkg}/**/${glob}`)
+  // Exit status 1 is "no match".
+  const out = tryGit(root, ["grep", "-I", "-o", "-E", pattern, commit, "--", ...sources]) ?? ""
   const reached = new Set()
-  for (const file of files) {
-    const text = git(root, ["show", `${commit}:${file}`])
-    for (const match of text.matchAll(IMPORT_SPECIFIER)) {
-      const target = path.posix.normalize(path.posix.join(path.posix.dirname(file), match[1]))
-      const hit = /^packages\/([^/]+)\/src\//.exec(target)
-      if (hit !== null && hit[1] !== pkg) reached.add(hit[1])
-    }
+  for (const line of out.split("\n")) {
+    // `<commit>:<path>:<match>`
+    const rest = line.slice(commit.length + 1)
+    const colon = rest.indexOf(":")
+    if (colon === -1) continue
+    const file = rest.slice(0, colon)
+    const spec = IMPORT_SPECIFIER.exec(rest.slice(colon + 1))?.[1] ?? /["'](\.{1,2}\/[^"']+)["']/.exec(rest.slice(colon + 1))?.[1]
+    if (spec === undefined) continue
+    const target = path.posix.normalize(path.posix.join(path.posix.dirname(file), spec))
+    const hit = /^packages\/([^/]+)\/src\//.exec(target)
+    if (hit !== null && hit[1] !== pkg) reached.add(hit[1])
   }
   return [...reached].sort()
 }
