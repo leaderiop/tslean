@@ -138,7 +138,8 @@ describe("the element-callback forms (map, filter, find, some, every) and reduce
     for (const id of ["Array.flat", "Array.sort:default", "Map.new", "Set.new"] as const) expect(formById(id).args, id).toEqual({ min: 0, max: 0 })
     expect(formById("String.split").args).toEqual({ min: 0, max: 2 })
     expect(formById("Math.min").args).toEqual({ min: 0, max: Infinity })
-    expect(FORM_IDS.filter((id) => formById(id).throws !== undefined)).toEqual([])
+    // T-P5-09: the one form whose built-in throws a known error the program may catch (the `SyntaxError` of `JSON.parse`)
+    expect(FORM_IDS.filter((id) => formById(id).throws !== undefined)).toEqual(["JSON.parse"])
   })
 
   it("reduce: a function of two (or, :idx, three with a number index) parameters over an array or tuple", () => {

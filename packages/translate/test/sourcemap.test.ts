@@ -190,7 +190,7 @@ describe("positionOf", () => {
 // The whole-corpus round trip. The maps are built from the outcomes of the translated goldens and compared with the
 // committed ones; the second half of the account is an oracle that does not use the builder: the TSIR goldens and the
 // manifest.
-describe("corpus source maps (50 modules)", () => {
+describe("corpus source maps (51 modules)", () => {
   const golden = readTsirGoldens(GOLDEN)
   const modules = golden.modules.filter((m) => m.path.startsWith("apps/"))
   const corpus = translate(modules, { root: "TsLeanCorpus" })
@@ -201,7 +201,7 @@ describe("corpus source maps (50 modules)", () => {
     return { identity, leanText: readFileSync(join(REPO, "lean", identity.file), "utf8"), committed: readFileSync(join(REPO, "lean", identity.file.replace(/\.lean$/, ".sourcemap.json")), "utf8") }
   }
 
-  it("covers all 50 modules", () => expect(modules).toHaveLength(50))
+  it("covers all 51 modules", () => expect(modules).toHaveLength(51))
 
   it("every module's map verifies against the committed Lean text and the TS source", () => {
     const readSource = (f: string) => readFileSync(resolve(REPO, "fixtures", f), "utf8")
@@ -249,8 +249,8 @@ describe("corpus source maps (50 modules)", () => {
   // T-P0-74 (a template literal type maps to `str`): +1 function, the instance
   // `permissionKey__str_str` of apps/permission-support.ts (was TSL-E110), so 1
   // fewer front refusal.
-  it("totals: 129 functions (2 of them fixtures/apps/spec-claims.ts, T-CLAIM-10; 6 the async fixtures/apps/volume-quote.ts, T-P5-05; 13 the JSON fixtures/apps/json-keys.ts, T-P5-06 and T-P5-10; 11 the inspected `unknown` values of T-P0-45; 1 the instance permissionKey__str_str, T-P0-74), 6 constants, 164 types (all spanned, T-P0-27; 3 the anonymous records of json-keys.ts, T-P5-10; 1 the instantiation Role__str of apps/iterative-role-names.ts, T-P0-31; 9 the `typeof`-tag enums and `Record<string, unknown>` records of the T-P0-45 modules), 64 front refusals, no translator refusals", () => {
-    expect(summarize(modules.map((m) => built(m.path)))).toEqual({ functions: 129, constants: 6, types: 164, typesWithSpan: 164, typesWithoutSpan: 0, refusedFront: 64, refusedTranslator: 0 })
+  it("totals: 136 functions (2 of them fixtures/apps/spec-claims.ts, T-CLAIM-10; 6 the async fixtures/apps/volume-quote.ts, T-P5-05; 13 the JSON fixtures/apps/json-keys.ts, T-P5-06 and T-P5-10; 11 the inspected `unknown` values of T-P0-45; 1 the instance permissionKey__str_str, T-P0-74; 7 the `JSON.parse` fixtures/apps/json-parse.ts, T-P5-09), 7 constants (1 the sample texts of json-parse.ts), 168 types (all spanned, T-P0-27; 3 the anonymous records of json-keys.ts, T-P5-10; 1 the instantiation Role__str of apps/iterative-role-names.ts, T-P0-31; 9 the `typeof`-tag enums and `Record<string, unknown>` records of the T-P0-45 modules; 4 of json-parse.ts: `Settings`, the `{ score }` cast target, the `typeof`-tag enum and the empty record of an object narrowing), 64 front refusals, no translator refusals", () => {
+    expect(summarize(modules.map((m) => built(m.path)))).toEqual({ functions: 136, constants: 7, types: 168, typesWithSpan: 168, typesWithoutSpan: 0, refusedFront: 64, refusedTranslator: 0 })
   })
 })
 

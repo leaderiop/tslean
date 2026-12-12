@@ -1,0 +1,175 @@
+{
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.JsonParse.Enum_EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
+      "leanLine": 13,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 12,
+        "end": 1752,
+        "file": "apps/json-parse.ts",
+        "line": 46,
+        "start": 1740
+      },
+      "tsirId": "t:apps/json-parse.ts#EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.JsonParse.Record_RecordScoreᵤ002D34a24b1df08d",
+      "leanLine": 17,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 11,
+        "end": 3430,
+        "file": "apps/json-parse.ts",
+        "line": 106,
+        "start": 3424
+      },
+      "tsirId": "t:apps/json-parse.ts#RecordScore-34a24b1df08d"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.JsonParse.Record_Recordᵤ002D2d9b305be449",
+      "leanLine": 15,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 41,
+        "end": 2036,
+        "file": "apps/json-parse.ts",
+        "line": 56,
+        "start": 2031
+      },
+      "tsirId": "t:apps/json-parse.ts#Record-2d9b305be449"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.JsonParse.Record_Settings",
+      "leanLine": 11,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 1507,
+        "file": "apps/json-parse.ts",
+        "line": 36,
+        "start": 1397
+      },
+      "tsirId": "t:apps/json-parse.ts#Settings"
+    },
+    {
+      "kind": "constant",
+      "lean": "TsLeanCorpus.Apps.JsonParse.SAMPLE_TEXTS",
+      "leanLine": 44,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 1332,
+        "file": "apps/json-parse.ts",
+        "line": 9,
+        "start": 810
+      },
+      "tsirId": "v:apps/json-parse.ts#SAMPLE_TEXTS"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.JsonParse.entryCount",
+      "leanLine": 45,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 27,
+        "end": 2515,
+        "file": "apps/json-parse.ts",
+        "line": 63,
+        "start": 2254
+      },
+      "tsirId": "v:apps/json-parse.ts#entryCount"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.JsonParse.isObjectText",
+      "leanLine": 69,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 29,
+        "end": 2105,
+        "file": "apps/json-parse.ts",
+        "line": 53,
+        "start": 1910
+      },
+      "tsirId": "v:apps/json-parse.ts#isObjectText"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.JsonParse.retryCount",
+      "leanLine": 85,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 27,
+        "end": 1810,
+        "file": "apps/json-parse.ts",
+        "line": 43,
+        "start": 1649
+      },
+      "tsirId": "v:apps/json-parse.ts#retryCount"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.JsonParse.scoreOf",
+      "leanLine": 108,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 24,
+        "end": 3547,
+        "file": "apps/json-parse.ts",
+        "line": 104,
+        "start": 3378
+      },
+      "tsirId": "v:apps/json-parse.ts#scoreOf"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.JsonParse.settingsLabel",
+      "leanLine": 126,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 30,
+        "end": 3079,
+        "file": "apps/json-parse.ts",
+        "line": 85,
+        "start": 2885
+      },
+      "tsirId": "v:apps/json-parse.ts#settingsLabel"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.JsonParse.settingsRetries",
+      "leanLine": 143,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 32,
+        "end": 2790,
+        "file": "apps/json-parse.ts",
+        "line": 75,
+        "start": 2645
+      },
+      "tsirId": "v:apps/json-parse.ts#settingsRetries"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.JsonParse.tagCount",
+      "leanLine": 161,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 25,
+        "end": 3296,
+        "file": "apps/json-parse.ts",
+        "line": 95,
+        "start": 3171
+      },
+      "tsirId": "v:apps/json-parse.ts#tagCount"
+    }
+  ],
+  "module": "apps/json-parse.ts",
+  "refused": [],
+  "version": "tsl-map/1"
+}

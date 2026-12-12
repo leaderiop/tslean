@@ -1,0 +1,2603 @@
+{
+  "assumptions": [
+    {
+      "id": "a:cast.1",
+      "k": "cast",
+      "note": "`as` cast recorded for TSL-S4",
+      "span": {
+        "column": 22,
+        "end": 2730,
+        "file": "apps/json-parse.ts",
+        "line": 77,
+        "start": 2702
+      }
+    },
+    {
+      "id": "a:cast.2",
+      "k": "cast",
+      "note": "`as` cast recorded for TSL-S4",
+      "span": {
+        "column": 22,
+        "end": 2970,
+        "file": "apps/json-parse.ts",
+        "line": 87,
+        "start": 2942
+      }
+    },
+    {
+      "id": "a:cast.3",
+      "k": "cast",
+      "note": "`as` cast recorded for TSL-S4",
+      "span": {
+        "column": 13,
+        "end": 3256,
+        "file": "apps/json-parse.ts",
+        "line": 97,
+        "start": 3219
+      }
+    },
+    {
+      "id": "a:cast.4",
+      "k": "cast",
+      "note": "`as` cast recorded for TSL-S4",
+      "span": {
+        "column": 20,
+        "end": 3486,
+        "file": "apps/json-parse.ts",
+        "line": 106,
+        "start": 3433
+      }
+    },
+    {
+      "id": "a:trust-19",
+      "k": "any",
+      "note": "value is typed any — its behavior is unverified",
+      "span": {
+        "column": 28,
+        "end": 1728,
+        "file": "apps/json-parse.ts",
+        "line": 45,
+        "start": 1712
+      }
+    },
+    {
+      "id": "a:trust-20",
+      "k": "any",
+      "note": "value is typed any — its behavior is unverified",
+      "span": {
+        "column": 28,
+        "end": 1990,
+        "file": "apps/json-parse.ts",
+        "line": 55,
+        "start": 1974
+      }
+    },
+    {
+      "id": "a:trust-21",
+      "k": "any",
+      "note": "value is typed any — its behavior is unverified",
+      "span": {
+        "column": 28,
+        "end": 2333,
+        "file": "apps/json-parse.ts",
+        "line": 65,
+        "start": 2317
+      }
+    },
+    {
+      "id": "a:trust-22",
+      "k": "any",
+      "note": "value is typed any — its behavior is unverified",
+      "span": {
+        "column": 22,
+        "end": 2718,
+        "file": "apps/json-parse.ts",
+        "line": 77,
+        "start": 2702
+      }
+    },
+    {
+      "id": "a:trust-23",
+      "k": "any",
+      "note": "value is typed any — its behavior is unverified",
+      "span": {
+        "column": 22,
+        "end": 2958,
+        "file": "apps/json-parse.ts",
+        "line": 87,
+        "start": 2942
+      }
+    },
+    {
+      "id": "a:trust-24",
+      "k": "any",
+      "note": "value is typed any — its behavior is unverified",
+      "span": {
+        "column": 13,
+        "end": 3235,
+        "file": "apps/json-parse.ts",
+        "line": 97,
+        "start": 3219
+      }
+    },
+    {
+      "id": "a:trust-25",
+      "k": "any",
+      "note": "value is typed any — its behavior is unverified",
+      "span": {
+        "column": 20,
+        "end": 3449,
+        "file": "apps/json-parse.ts",
+        "line": 106,
+        "start": 3433
+      }
+    },
+    {
+      "id": "a:realm.1",
+      "k": "realm",
+      "note": "builtins unmodified",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/json-parse.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.2",
+      "k": "realm",
+      "note": "no Proxies",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/json-parse.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.3",
+      "k": "realm",
+      "note": "no accessors/`valueOf` on data types",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/json-parse.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.4",
+      "k": "realm",
+      "note": "no cross-`await` shared mutable state",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/json-parse.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.5",
+      "k": "realm",
+      "note": "bounded recursion depth (no `RangeError` stack overflow)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/json-parse.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.6",
+      "k": "realm",
+      "note": "declared properties are own, enumerable data properties",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/json-parse.ts",
+        "line": 1,
+        "start": 0
+      }
+    }
+  ],
+  "constants": [
+    {
+      "exported": true,
+      "id": "v:apps/json-parse.ts#SAMPLE_TEXTS",
+      "name": "SAMPLE_TEXTS",
+      "span": {
+        "column": 1,
+        "end": 1332,
+        "file": "apps/json-parse.ts",
+        "line": 9,
+        "start": 810
+      },
+      "type": {
+        "elem": {
+          "k": "str"
+        },
+        "k": "array",
+        "readonly": true
+      },
+      "value": {
+        "items": [
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 3,
+                "end": 864,
+                "file": "apps/json-parse.ts",
+                "line": 10,
+                "start": 861
+              },
+              "type": {
+                "k": "lit",
+                "value": "3"
+              },
+              "value": "3"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 3,
+                "end": 872,
+                "file": "apps/json-parse.ts",
+                "line": 11,
+                "start": 868
+              },
+              "type": {
+                "k": "lit",
+                "value": "-0"
+              },
+              "value": "-0"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 3,
+                "end": 881,
+                "file": "apps/json-parse.ts",
+                "line": 12,
+                "start": 876
+              },
+              "type": {
+                "k": "lit",
+                "value": "1e2"
+              },
+              "value": "1e2"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 3,
+                "end": 890,
+                "file": "apps/json-parse.ts",
+                "line": 13,
+                "start": 885
+              },
+              "type": {
+                "k": "lit",
+                "value": "2.5"
+              },
+              "value": "2.5"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 3,
+                "end": 912,
+                "file": "apps/json-parse.ts",
+                "line": 14,
+                "start": 894
+              },
+              "type": {
+                "k": "lit",
+                "value": "9007199254740993"
+              },
+              "value": "9007199254740993"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 3,
+                "end": 922,
+                "file": "apps/json-parse.ts",
+                "line": 15,
+                "start": 916
+              },
+              "type": {
+                "k": "lit",
+                "value": "null"
+              },
+              "value": "null"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 3,
+                "end": 932,
+                "file": "apps/json-parse.ts",
+                "line": 16,
+                "start": 926
+              },
+              "type": {
+                "k": "lit",
+                "value": "true"
+              },
+              "value": "true"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 3,
+                "end": 946,
+                "file": "apps/json-parse.ts",
+                "line": 17,
+                "start": 936
+              },
+              "type": {
+                "k": "lit",
+                "value": "\"text\""
+              },
+              "value": "\"text\""
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 3,
+                "end": 954,
+                "file": "apps/json-parse.ts",
+                "line": 18,
+                "start": 950
+              },
+              "type": {
+                "k": "lit",
+                "value": "[]"
+              },
+              "value": "[]"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 3,
+                "end": 967,
+                "file": "apps/json-parse.ts",
+                "line": 19,
+                "start": 958
+              },
+              "type": {
+                "k": "lit",
+                "value": "[1,2,3]"
+              },
+              "value": "[1,2,3]"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 3,
+                "end": 986,
+                "file": "apps/json-parse.ts",
+                "line": 20,
+                "start": 971
+              },
+              "type": {
+                "k": "lit",
+                "value": "[\"a\",\"b\"]"
+              },
+              "value": "[\"a\",\"b\"]"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 3,
+                "end": 1001,
+                "file": "apps/json-parse.ts",
+                "line": 21,
+                "start": 990
+              },
+              "type": {
+                "k": "lit",
+                "value": "[\"a\",1]"
+              },
+              "value": "[\"a\",1]"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 3,
+                "end": 1009,
+                "file": "apps/json-parse.ts",
+                "line": 22,
+                "start": 1005
+              },
+              "type": {
+                "k": "lit",
+                "value": "{}"
+              },
+              "value": "{}"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 3,
+                "end": 1046,
+                "file": "apps/json-parse.ts",
+                "line": 23,
+                "start": 1013
+              },
+              "type": {
+                "k": "lit",
+                "value": "{\"retries\":3,\"label\":\"x\"}"
+              },
+              "value": "{\"retries\":3,\"label\":\"x\"}"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 3,
+                "end": 1115,
+                "file": "apps/json-parse.ts",
+                "line": 24,
+                "start": 1050
+              },
+              "type": {
+                "k": "lit",
+                "value": "{\"label\":\"y\",\"retries\":1,\"verbose\":true,\"extra\":null}"
+              },
+              "value": "{\"label\":\"y\",\"retries\":1,\"verbose\":true,\"extra\":null}"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 3,
+                "end": 1156,
+                "file": "apps/json-parse.ts",
+                "line": 25,
+                "start": 1119
+              },
+              "type": {
+                "k": "lit",
+                "value": "{\"retries\":\"3\",\"label\":\"x\"}"
+              },
+              "value": "{\"retries\":\"3\",\"label\":\"x\"}"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 3,
+                "end": 1207,
+                "file": "apps/json-parse.ts",
+                "line": 26,
+                "start": 1160
+              },
+              "type": {
+                "k": "lit",
+                "value": "{\"retries\":1,\"label\":\"a\",\"retries\":2}"
+              },
+              "value": "{\"retries\":1,\"label\":\"a\",\"retries\":2}"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 3,
+                "end": 1238,
+                "file": "apps/json-parse.ts",
+                "line": 27,
+                "start": 1211
+              },
+              "type": {
+                "k": "lit",
+                "value": "{\"b\":1,\"a\":2,\"1\":0}"
+              },
+              "value": "{\"b\":1,\"a\":2,\"1\":0}"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 3,
+                "end": 1260,
+                "file": "apps/json-parse.ts",
+                "line": 28,
+                "start": 1242
+              },
+              "type": {
+                "k": "lit",
+                "value": "{\"score\":null}"
+              },
+              "value": "{\"score\":null}"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 3,
+                "end": 1279,
+                "file": "apps/json-parse.ts",
+                "line": 29,
+                "start": 1264
+              },
+              "type": {
+                "k": "lit",
+                "value": "{\"score\":7}"
+              },
+              "value": "{\"score\":7}"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 3,
+                "end": 1298,
+                "file": "apps/json-parse.ts",
+                "line": 30,
+                "start": 1283
+              },
+              "type": {
+                "k": "lit",
+                "value": " [ 1 , { } ] "
+              },
+              "value": " [ 1 , { } ] "
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 3,
+                "end": 1319,
+                "file": "apps/json-parse.ts",
+                "line": 31,
+                "start": 1302
+              },
+              "type": {
+                "k": "lit",
+                "value": "{\"retries\":3,"
+              },
+              "value": "{\"retries\":3,"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 3,
+                "end": 1329,
+                "file": "apps/json-parse.ts",
+                "line": 32,
+                "start": 1323
+              },
+              "type": {
+                "k": "lit",
+                "value": "[1,]"
+              },
+              "value": "[1,]"
+            }
+          }
+        ],
+        "k": "array",
+        "span": {
+          "column": 48,
+          "end": 1332,
+          "file": "apps/json-parse.ts",
+          "line": 9,
+          "start": 857
+        },
+        "type": {
+          "elem": {
+            "k": "str"
+          },
+          "k": "array",
+          "readonly": false
+        }
+      }
+    }
+  ],
+  "externals": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "body": [
+            {
+              "id": "l:value",
+              "init": {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:text",
+                    "span": {
+                      "column": 39,
+                      "end": 2332,
+                      "file": "apps/json-parse.ts",
+                      "line": 65,
+                      "start": 2328
+                    },
+                    "type": {
+                      "k": "str"
+                    }
+                  }
+                ],
+                "form": "JSON.parse",
+                "k": "libCall",
+                "model": "lib:es/JSON#parse",
+                "receiver": null,
+                "span": {
+                  "column": 28,
+                  "end": 2333,
+                  "file": "apps/json-parse.ts",
+                  "line": 65,
+                  "start": 2317
+                },
+                "type": {
+                  "k": "opaque",
+                  "origin": {
+                    "k": "lib",
+                    "name": "unknown"
+                  }
+                }
+              },
+              "k": "let",
+              "mutable": false,
+              "name": "value",
+              "type": {
+                "k": "opaque",
+                "origin": {
+                  "k": "lib",
+                  "name": "unknown"
+                }
+              }
+            },
+            {
+              "cond": {
+                "arg": {
+                  "k": "var",
+                  "ref": "l:value",
+                  "span": {
+                    "column": 23,
+                    "end": 2361,
+                    "file": "apps/json-parse.ts",
+                    "line": 66,
+                    "start": 2356
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                },
+                "k": "typeTest",
+                "op": "isArray",
+                "span": {
+                  "column": 9,
+                  "end": 2362,
+                  "file": "apps/json-parse.ts",
+                  "line": 66,
+                  "start": 2342
+                },
+                "type": {
+                  "k": "bool"
+                },
+                "value": null
+              },
+              "else": [],
+              "k": "if",
+              "then": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "field",
+                    "name": "length",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:value",
+                      "span": {
+                        "column": 38,
+                        "end": 2376,
+                        "file": "apps/json-parse.ts",
+                        "line": 66,
+                        "start": 2371
+                      },
+                      "type": {
+                        "elem": {
+                          "k": "opaque",
+                          "origin": {
+                            "k": "lib",
+                            "name": "unknown"
+                          }
+                        },
+                        "k": "array",
+                        "readonly": false
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 38,
+                      "end": 2383,
+                      "file": "apps/json-parse.ts",
+                      "line": 66,
+                      "start": 2371
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "cond": {
+                "k": "logic",
+                "l": {
+                  "arg": {
+                    "k": "var",
+                    "ref": "l:value",
+                    "span": {
+                      "column": 16,
+                      "end": 2404,
+                      "file": "apps/json-parse.ts",
+                      "line": 67,
+                      "start": 2399
+                    },
+                    "type": {
+                      "k": "opaque",
+                      "origin": {
+                        "k": "lib",
+                        "name": "unknown"
+                      }
+                    }
+                  },
+                  "k": "typeTest",
+                  "op": "typeof",
+                  "span": {
+                    "column": 26,
+                    "end": 2417,
+                    "file": "apps/json-parse.ts",
+                    "line": 67,
+                    "start": 2409
+                  },
+                  "type": {
+                    "k": "bool"
+                  },
+                  "value": "object"
+                },
+                "op": "and",
+                "r": {
+                  "k": "eq",
+                  "l": {
+                    "k": "var",
+                    "ref": "l:value",
+                    "span": {
+                      "column": 38,
+                      "end": 2426,
+                      "file": "apps/json-parse.ts",
+                      "line": 67,
+                      "start": 2421
+                    },
+                    "type": {
+                      "k": "opaque",
+                      "origin": {
+                        "k": "lib",
+                        "name": "unknown"
+                      }
+                    }
+                  },
+                  "negate": true,
+                  "r": {
+                    "k": "lit",
+                    "span": {
+                      "column": 48,
+                      "end": 2435,
+                      "file": "apps/json-parse.ts",
+                      "line": 67,
+                      "start": 2431
+                    },
+                    "type": {
+                      "k": "null"
+                    },
+                    "value": null
+                  },
+                  "span": {
+                    "column": 38,
+                    "end": 2435,
+                    "file": "apps/json-parse.ts",
+                    "line": 67,
+                    "start": 2421
+                  },
+                  "strict": true,
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "span": {
+                  "column": 9,
+                  "end": 2435,
+                  "file": "apps/json-parse.ts",
+                  "line": 67,
+                  "start": 2392
+                },
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "else": [],
+              "k": "if",
+              "then": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "field",
+                    "name": "length",
+                    "obj": {
+                      "args": [
+                        {
+                          "k": "var",
+                          "ref": "l:value",
+                          "span": {
+                            "column": 73,
+                            "end": 2461,
+                            "file": "apps/json-parse.ts",
+                            "line": 67,
+                            "start": 2456
+                          },
+                          "type": {
+                            "k": "opaque",
+                            "origin": {
+                              "k": "lib",
+                              "name": "unknown"
+                            }
+                          }
+                        }
+                      ],
+                      "form": "Object.keys:unknown",
+                      "k": "libCall",
+                      "model": "lib:es/ObjectConstructor#keys",
+                      "receiver": null,
+                      "span": {
+                        "column": 61,
+                        "end": 2462,
+                        "file": "apps/json-parse.ts",
+                        "line": 67,
+                        "start": 2444
+                      },
+                      "type": {
+                        "elem": {
+                          "k": "str"
+                        },
+                        "k": "array",
+                        "readonly": false
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 61,
+                      "end": 2469,
+                      "file": "apps/json-parse.ts",
+                      "line": 67,
+                      "start": 2444
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "k": "lit",
+                    "span": {
+                      "column": 13,
+                      "end": 2483,
+                      "file": "apps/json-parse.ts",
+                      "line": 68,
+                      "start": 2482
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": 1
+                    },
+                    "value": 1
+                  }
+                ],
+                "k": "num",
+                "op": "neg",
+                "span": {
+                  "column": 12,
+                  "end": 2483,
+                  "file": "apps/json-parse.ts",
+                  "line": 68,
+                  "start": 2481
+                },
+                "type": {
+                  "k": "lit",
+                  "value": -1
+                }
+              }
+            }
+          ],
+          "catchBinding": null,
+          "finalizer": null,
+          "handler": [
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "k": "lit",
+                    "span": {
+                      "column": 13,
+                      "end": 2509,
+                      "file": "apps/json-parse.ts",
+                      "line": 70,
+                      "start": 2508
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": 2
+                    },
+                    "value": 2
+                  }
+                ],
+                "k": "num",
+                "op": "neg",
+                "span": {
+                  "column": 12,
+                  "end": 2509,
+                  "file": "apps/json-parse.ts",
+                  "line": 70,
+                  "start": 2507
+                },
+                "type": {
+                  "k": "lit",
+                  "value": -2
+                }
+              }
+            }
+          ],
+          "k": "try"
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/JSON#parse",
+          "lib:es/ObjectConstructor#keys"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/json-parse.ts#entryCount",
+      "name": "entryCount",
+      "ownership": {
+        "borrowedLocals": [
+          "l:text"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:text",
+          "name": "text",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 27,
+        "end": 2515,
+        "file": "apps/json-parse.ts",
+        "line": 63,
+        "start": 2254
+      },
+      "specs": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "es/SyntaxError"
+        }
+      },
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "body": [
+            {
+              "id": "l:value",
+              "init": {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:text",
+                    "span": {
+                      "column": 39,
+                      "end": 1989,
+                      "file": "apps/json-parse.ts",
+                      "line": 55,
+                      "start": 1985
+                    },
+                    "type": {
+                      "k": "str"
+                    }
+                  }
+                ],
+                "form": "JSON.parse",
+                "k": "libCall",
+                "model": "lib:es/JSON#parse",
+                "receiver": null,
+                "span": {
+                  "column": 28,
+                  "end": 1990,
+                  "file": "apps/json-parse.ts",
+                  "line": 55,
+                  "start": 1974
+                },
+                "type": {
+                  "k": "opaque",
+                  "origin": {
+                    "k": "lib",
+                    "name": "unknown"
+                  }
+                }
+              },
+              "k": "let",
+              "mutable": false,
+              "name": "value",
+              "type": {
+                "k": "opaque",
+                "origin": {
+                  "k": "lib",
+                  "name": "unknown"
+                }
+              }
+            },
+            {
+              "k": "return",
+              "value": {
+                "k": "logic",
+                "l": {
+                  "k": "logic",
+                  "l": {
+                    "arg": {
+                      "k": "var",
+                      "ref": "l:value",
+                      "span": {
+                        "column": 19,
+                        "end": 2014,
+                        "file": "apps/json-parse.ts",
+                        "line": 56,
+                        "start": 2009
+                      },
+                      "type": {
+                        "k": "opaque",
+                        "origin": {
+                          "k": "lib",
+                          "name": "unknown"
+                        }
+                      }
+                    },
+                    "k": "typeTest",
+                    "op": "typeof",
+                    "span": {
+                      "column": 29,
+                      "end": 2027,
+                      "file": "apps/json-parse.ts",
+                      "line": 56,
+                      "start": 2019
+                    },
+                    "type": {
+                      "k": "bool"
+                    },
+                    "value": "object"
+                  },
+                  "op": "and",
+                  "r": {
+                    "k": "eq",
+                    "l": {
+                      "k": "var",
+                      "ref": "l:value",
+                      "span": {
+                        "column": 41,
+                        "end": 2036,
+                        "file": "apps/json-parse.ts",
+                        "line": 56,
+                        "start": 2031
+                      },
+                      "type": {
+                        "k": "opaque",
+                        "origin": {
+                          "k": "lib",
+                          "name": "unknown"
+                        }
+                      }
+                    },
+                    "negate": true,
+                    "r": {
+                      "k": "lit",
+                      "span": {
+                        "column": 51,
+                        "end": 2045,
+                        "file": "apps/json-parse.ts",
+                        "line": 56,
+                        "start": 2041
+                      },
+                      "type": {
+                        "k": "null"
+                      },
+                      "value": null
+                    },
+                    "span": {
+                      "column": 41,
+                      "end": 2045,
+                      "file": "apps/json-parse.ts",
+                      "line": 56,
+                      "start": 2031
+                    },
+                    "strict": true,
+                    "type": {
+                      "k": "bool"
+                    }
+                  },
+                  "span": {
+                    "column": 12,
+                    "end": 2045,
+                    "file": "apps/json-parse.ts",
+                    "line": 56,
+                    "start": 2002
+                  },
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "op": "and",
+                "r": {
+                  "arg": {
+                    "arg": {
+                      "k": "var",
+                      "ref": "l:value",
+                      "span": {
+                        "column": 74,
+                        "end": 2069,
+                        "file": "apps/json-parse.ts",
+                        "line": 56,
+                        "start": 2064
+                      },
+                      "type": {
+                        "k": "opaque",
+                        "origin": {
+                          "k": "lib",
+                          "name": "unknown"
+                        }
+                      }
+                    },
+                    "k": "typeTest",
+                    "op": "isArray",
+                    "span": {
+                      "column": 60,
+                      "end": 2070,
+                      "file": "apps/json-parse.ts",
+                      "line": 56,
+                      "start": 2050
+                    },
+                    "type": {
+                      "k": "bool"
+                    },
+                    "value": null
+                  },
+                  "k": "not",
+                  "span": {
+                    "column": 59,
+                    "end": 2070,
+                    "file": "apps/json-parse.ts",
+                    "line": 56,
+                    "start": 2049
+                  },
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "span": {
+                  "column": 12,
+                  "end": 2070,
+                  "file": "apps/json-parse.ts",
+                  "line": 56,
+                  "start": 2002
+                },
+                "type": {
+                  "k": "bool"
+                }
+              }
+            }
+          ],
+          "catchBinding": null,
+          "finalizer": null,
+          "handler": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 2099,
+                  "file": "apps/json-parse.ts",
+                  "line": 58,
+                  "start": 2094
+                },
+                "type": {
+                  "k": "lit",
+                  "value": false
+                },
+                "value": false
+              }
+            }
+          ],
+          "k": "try"
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/JSON#parse"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/json-parse.ts#isObjectText",
+      "name": "isObjectText",
+      "ownership": {
+        "borrowedLocals": [
+          "l:text"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:text",
+          "name": "text",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 29,
+        "end": 2105,
+        "file": "apps/json-parse.ts",
+        "line": 53,
+        "start": 1910
+      },
+      "specs": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "es/SyntaxError"
+        }
+      },
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "body": [
+            {
+              "id": "l:value",
+              "init": {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:text",
+                    "span": {
+                      "column": 39,
+                      "end": 1727,
+                      "file": "apps/json-parse.ts",
+                      "line": 45,
+                      "start": 1723
+                    },
+                    "type": {
+                      "k": "str"
+                    }
+                  }
+                ],
+                "form": "JSON.parse",
+                "k": "libCall",
+                "model": "lib:es/JSON#parse",
+                "receiver": null,
+                "span": {
+                  "column": 28,
+                  "end": 1728,
+                  "file": "apps/json-parse.ts",
+                  "line": 45,
+                  "start": 1712
+                },
+                "type": {
+                  "k": "opaque",
+                  "origin": {
+                    "k": "lib",
+                    "name": "unknown"
+                  }
+                }
+              },
+              "k": "let",
+              "mutable": false,
+              "name": "value",
+              "type": {
+                "k": "opaque",
+                "origin": {
+                  "k": "lib",
+                  "name": "unknown"
+                }
+              }
+            },
+            {
+              "k": "return",
+              "value": {
+                "else": {
+                  "args": [
+                    {
+                      "k": "lit",
+                      "span": {
+                        "column": 49,
+                        "end": 1778,
+                        "file": "apps/json-parse.ts",
+                        "line": 46,
+                        "start": 1777
+                      },
+                      "type": {
+                        "k": "lit",
+                        "value": 2
+                      },
+                      "value": 2
+                    }
+                  ],
+                  "k": "num",
+                  "op": "neg",
+                  "span": {
+                    "column": 48,
+                    "end": 1778,
+                    "file": "apps/json-parse.ts",
+                    "line": 46,
+                    "start": 1776
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": -2
+                  }
+                },
+                "k": "cond",
+                "span": {
+                  "column": 12,
+                  "end": 1778,
+                  "file": "apps/json-parse.ts",
+                  "line": 46,
+                  "start": 1740
+                },
+                "test": {
+                  "arg": {
+                    "k": "var",
+                    "ref": "l:value",
+                    "span": {
+                      "column": 19,
+                      "end": 1752,
+                      "file": "apps/json-parse.ts",
+                      "line": 46,
+                      "start": 1747
+                    },
+                    "type": {
+                      "k": "opaque",
+                      "origin": {
+                        "k": "lib",
+                        "name": "unknown"
+                      }
+                    }
+                  },
+                  "k": "typeTest",
+                  "op": "typeof",
+                  "span": {
+                    "column": 29,
+                    "end": 1765,
+                    "file": "apps/json-parse.ts",
+                    "line": 46,
+                    "start": 1757
+                  },
+                  "type": {
+                    "k": "bool"
+                  },
+                  "value": "number"
+                },
+                "then": {
+                  "k": "var",
+                  "ref": "l:value",
+                  "span": {
+                    "column": 40,
+                    "end": 1773,
+                    "file": "apps/json-parse.ts",
+                    "line": 46,
+                    "start": 1768
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            }
+          ],
+          "catchBinding": null,
+          "finalizer": null,
+          "handler": [
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "k": "lit",
+                    "span": {
+                      "column": 13,
+                      "end": 1804,
+                      "file": "apps/json-parse.ts",
+                      "line": 48,
+                      "start": 1803
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": 1
+                    },
+                    "value": 1
+                  }
+                ],
+                "k": "num",
+                "op": "neg",
+                "span": {
+                  "column": 12,
+                  "end": 1804,
+                  "file": "apps/json-parse.ts",
+                  "line": 48,
+                  "start": 1802
+                },
+                "type": {
+                  "k": "lit",
+                  "value": -1
+                }
+              }
+            }
+          ],
+          "k": "try"
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/JSON#parse"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/json-parse.ts#retryCount",
+      "name": "retryCount",
+      "ownership": {
+        "borrowedLocals": [
+          "l:text"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:text",
+          "name": "text",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 27,
+        "end": 1810,
+        "file": "apps/json-parse.ts",
+        "line": 43,
+        "start": 1649
+      },
+      "specs": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "es/SyntaxError"
+        }
+      },
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "body": [
+            {
+              "id": "l:parsed",
+              "init": {
+                "arg": {
+                  "args": [
+                    {
+                      "k": "var",
+                      "ref": "l:text",
+                      "span": {
+                        "column": 31,
+                        "end": 3448,
+                        "file": "apps/json-parse.ts",
+                        "line": 106,
+                        "start": 3444
+                      },
+                      "type": {
+                        "k": "str"
+                      }
+                    }
+                  ],
+                  "form": "JSON.parse",
+                  "k": "libCall",
+                  "model": "lib:es/JSON#parse",
+                  "receiver": null,
+                  "span": {
+                    "column": 20,
+                    "end": 3449,
+                    "file": "apps/json-parse.ts",
+                    "line": 106,
+                    "start": 3433
+                  },
+                  "type": {
+                    "decl": "t:apps/json-parse.ts#RecordScore-34a24b1df08d",
+                    "k": "ref"
+                  }
+                },
+                "assumption": "a:cast.4",
+                "k": "assumeCast",
+                "span": {
+                  "column": 20,
+                  "end": 3486,
+                  "file": "apps/json-parse.ts",
+                  "line": 106,
+                  "start": 3433
+                },
+                "to": {
+                  "decl": "t:apps/json-parse.ts#RecordScore-34a24b1df08d",
+                  "k": "ref"
+                },
+                "type": {
+                  "decl": "t:apps/json-parse.ts#RecordScore-34a24b1df08d",
+                  "k": "ref"
+                }
+              },
+              "k": "let",
+              "mutable": false,
+              "name": "parsed",
+              "type": {
+                "decl": "t:apps/json-parse.ts#RecordScore-34a24b1df08d",
+                "k": "ref"
+              }
+            },
+            {
+              "k": "return",
+              "value": {
+                "k": "logic",
+                "l": {
+                  "k": "field",
+                  "name": "score",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:parsed",
+                    "span": {
+                      "column": 12,
+                      "end": 3504,
+                      "file": "apps/json-parse.ts",
+                      "line": 107,
+                      "start": 3498
+                    },
+                    "type": {
+                      "decl": "t:apps/json-parse.ts#RecordScore-34a24b1df08d",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 12,
+                    "end": 3510,
+                    "file": "apps/json-parse.ts",
+                    "line": 107,
+                    "start": 3498
+                  },
+                  "type": {
+                    "k": "option",
+                    "none": "null",
+                    "some": {
+                      "k": "num"
+                    }
+                  }
+                },
+                "op": "nullish",
+                "r": {
+                  "k": "lit",
+                  "span": {
+                    "column": 28,
+                    "end": 3515,
+                    "file": "apps/json-parse.ts",
+                    "line": 107,
+                    "start": 3514
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": 0
+                  },
+                  "value": 0
+                },
+                "span": {
+                  "column": 12,
+                  "end": 3515,
+                  "file": "apps/json-parse.ts",
+                  "line": 107,
+                  "start": 3498
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            }
+          ],
+          "catchBinding": null,
+          "finalizer": null,
+          "handler": [
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "k": "lit",
+                    "span": {
+                      "column": 13,
+                      "end": 3541,
+                      "file": "apps/json-parse.ts",
+                      "line": 109,
+                      "start": 3540
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": 1
+                    },
+                    "value": 1
+                  }
+                ],
+                "k": "num",
+                "op": "neg",
+                "span": {
+                  "column": 12,
+                  "end": 3541,
+                  "file": "apps/json-parse.ts",
+                  "line": 109,
+                  "start": 3539
+                },
+                "type": {
+                  "k": "lit",
+                  "value": -1
+                }
+              }
+            }
+          ],
+          "k": "try"
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/JSON#parse"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/json-parse.ts#scoreOf",
+      "name": "scoreOf",
+      "ownership": {
+        "borrowedLocals": [
+          "l:text"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:text",
+          "name": "text",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 24,
+        "end": 3547,
+        "file": "apps/json-parse.ts",
+        "line": 104,
+        "start": 3378
+      },
+      "specs": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "es/SyntaxError"
+        }
+      },
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "body": [
+            {
+              "id": "l:settings",
+              "init": {
+                "arg": {
+                  "args": [
+                    {
+                      "k": "var",
+                      "ref": "l:text",
+                      "span": {
+                        "column": 33,
+                        "end": 2957,
+                        "file": "apps/json-parse.ts",
+                        "line": 87,
+                        "start": 2953
+                      },
+                      "type": {
+                        "k": "str"
+                      }
+                    }
+                  ],
+                  "form": "JSON.parse",
+                  "k": "libCall",
+                  "model": "lib:es/JSON#parse",
+                  "receiver": null,
+                  "span": {
+                    "column": 22,
+                    "end": 2958,
+                    "file": "apps/json-parse.ts",
+                    "line": 87,
+                    "start": 2942
+                  },
+                  "type": {
+                    "decl": "t:apps/json-parse.ts#Settings",
+                    "k": "ref"
+                  }
+                },
+                "assumption": "a:cast.2",
+                "k": "assumeCast",
+                "span": {
+                  "column": 22,
+                  "end": 2970,
+                  "file": "apps/json-parse.ts",
+                  "line": 87,
+                  "start": 2942
+                },
+                "to": {
+                  "decl": "t:apps/json-parse.ts#Settings",
+                  "k": "ref"
+                },
+                "type": {
+                  "decl": "t:apps/json-parse.ts#Settings",
+                  "k": "ref"
+                }
+              },
+              "k": "let",
+              "mutable": false,
+              "name": "settings",
+              "type": {
+                "decl": "t:apps/json-parse.ts#Settings",
+                "k": "ref"
+              }
+            },
+            {
+              "k": "return",
+              "value": {
+                "else": {
+                  "k": "field",
+                  "name": "label",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:settings",
+                    "span": {
+                      "column": 63,
+                      "end": 3041,
+                      "file": "apps/json-parse.ts",
+                      "line": 88,
+                      "start": 3033
+                    },
+                    "type": {
+                      "decl": "t:apps/json-parse.ts#Settings",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 63,
+                    "end": 3047,
+                    "file": "apps/json-parse.ts",
+                    "line": 88,
+                    "start": 3033
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                },
+                "k": "cond",
+                "span": {
+                  "column": 12,
+                  "end": 3047,
+                  "file": "apps/json-parse.ts",
+                  "line": 88,
+                  "start": 2982
+                },
+                "test": {
+                  "k": "eq",
+                  "l": {
+                    "k": "field",
+                    "name": "verbose",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:settings",
+                      "span": {
+                        "column": 12,
+                        "end": 2990,
+                        "file": "apps/json-parse.ts",
+                        "line": 88,
+                        "start": 2982
+                      },
+                      "type": {
+                        "decl": "t:apps/json-parse.ts#Settings",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 12,
+                      "end": 2998,
+                      "file": "apps/json-parse.ts",
+                      "line": 88,
+                      "start": 2982
+                    },
+                    "type": {
+                      "k": "option",
+                      "none": "undef",
+                      "some": {
+                        "k": "bool"
+                      }
+                    }
+                  },
+                  "negate": false,
+                  "r": {
+                    "k": "lit",
+                    "span": {
+                      "column": 33,
+                      "end": 3007,
+                      "file": "apps/json-parse.ts",
+                      "line": 88,
+                      "start": 3003
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": true
+                    },
+                    "value": true
+                  },
+                  "span": {
+                    "column": 12,
+                    "end": 3007,
+                    "file": "apps/json-parse.ts",
+                    "line": 88,
+                    "start": 2982
+                  },
+                  "strict": true,
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "then": {
+                  "k": "strConcat",
+                  "parts": [
+                    {
+                      "k": "field",
+                      "name": "label",
+                      "obj": {
+                        "k": "var",
+                        "ref": "l:settings",
+                        "span": {
+                          "column": 43,
+                          "end": 3021,
+                          "file": "apps/json-parse.ts",
+                          "line": 88,
+                          "start": 3013
+                        },
+                        "type": {
+                          "decl": "t:apps/json-parse.ts#Settings",
+                          "k": "ref"
+                        }
+                      },
+                      "optionalChain": false,
+                      "span": {
+                        "column": 43,
+                        "end": 3027,
+                        "file": "apps/json-parse.ts",
+                        "line": 88,
+                        "start": 3013
+                      },
+                      "type": {
+                        "k": "str"
+                      }
+                    },
+                    {
+                      "k": "lit",
+                      "span": {
+                        "column": 40,
+                        "end": 3030,
+                        "file": "apps/json-parse.ts",
+                        "line": 88,
+                        "start": 3010
+                      },
+                      "type": {
+                        "k": "str"
+                      },
+                      "value": "!"
+                    }
+                  ],
+                  "span": {
+                    "column": 40,
+                    "end": 3030,
+                    "file": "apps/json-parse.ts",
+                    "line": 88,
+                    "start": 3010
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                },
+                "type": {
+                  "k": "str"
+                }
+              }
+            }
+          ],
+          "catchBinding": null,
+          "finalizer": null,
+          "handler": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 3073,
+                  "file": "apps/json-parse.ts",
+                  "line": 90,
+                  "start": 3071
+                },
+                "type": {
+                  "k": "lit",
+                  "value": ""
+                },
+                "value": ""
+              }
+            }
+          ],
+          "k": "try"
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/JSON#parse"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/json-parse.ts#settingsLabel",
+      "name": "settingsLabel",
+      "ownership": {
+        "borrowedLocals": [
+          "l:text"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:text",
+          "name": "text",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 30,
+        "end": 3079,
+        "file": "apps/json-parse.ts",
+        "line": 85,
+        "start": 2885
+      },
+      "specs": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "es/SyntaxError"
+        }
+      },
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "body": [
+            {
+              "id": "l:settings",
+              "init": {
+                "arg": {
+                  "args": [
+                    {
+                      "k": "var",
+                      "ref": "l:text",
+                      "span": {
+                        "column": 33,
+                        "end": 2717,
+                        "file": "apps/json-parse.ts",
+                        "line": 77,
+                        "start": 2713
+                      },
+                      "type": {
+                        "k": "str"
+                      }
+                    }
+                  ],
+                  "form": "JSON.parse",
+                  "k": "libCall",
+                  "model": "lib:es/JSON#parse",
+                  "receiver": null,
+                  "span": {
+                    "column": 22,
+                    "end": 2718,
+                    "file": "apps/json-parse.ts",
+                    "line": 77,
+                    "start": 2702
+                  },
+                  "type": {
+                    "decl": "t:apps/json-parse.ts#Settings",
+                    "k": "ref"
+                  }
+                },
+                "assumption": "a:cast.1",
+                "k": "assumeCast",
+                "span": {
+                  "column": 22,
+                  "end": 2730,
+                  "file": "apps/json-parse.ts",
+                  "line": 77,
+                  "start": 2702
+                },
+                "to": {
+                  "decl": "t:apps/json-parse.ts#Settings",
+                  "k": "ref"
+                },
+                "type": {
+                  "decl": "t:apps/json-parse.ts#Settings",
+                  "k": "ref"
+                }
+              },
+              "k": "let",
+              "mutable": false,
+              "name": "settings",
+              "type": {
+                "decl": "t:apps/json-parse.ts#Settings",
+                "k": "ref"
+              }
+            },
+            {
+              "k": "return",
+              "value": {
+                "k": "field",
+                "name": "retries",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:settings",
+                  "span": {
+                    "column": 12,
+                    "end": 2750,
+                    "file": "apps/json-parse.ts",
+                    "line": 78,
+                    "start": 2742
+                  },
+                  "type": {
+                    "decl": "t:apps/json-parse.ts#Settings",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 12,
+                  "end": 2758,
+                  "file": "apps/json-parse.ts",
+                  "line": 78,
+                  "start": 2742
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            }
+          ],
+          "catchBinding": null,
+          "finalizer": null,
+          "handler": [
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "k": "lit",
+                    "span": {
+                      "column": 13,
+                      "end": 2784,
+                      "file": "apps/json-parse.ts",
+                      "line": 80,
+                      "start": 2783
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": 1
+                    },
+                    "value": 1
+                  }
+                ],
+                "k": "num",
+                "op": "neg",
+                "span": {
+                  "column": 12,
+                  "end": 2784,
+                  "file": "apps/json-parse.ts",
+                  "line": 80,
+                  "start": 2782
+                },
+                "type": {
+                  "k": "lit",
+                  "value": -1
+                }
+              }
+            }
+          ],
+          "k": "try"
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/JSON#parse"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/json-parse.ts#settingsRetries",
+      "name": "settingsRetries",
+      "ownership": {
+        "borrowedLocals": [
+          "l:text"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:text",
+          "name": "text",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 32,
+        "end": 2790,
+        "file": "apps/json-parse.ts",
+        "line": 75,
+        "start": 2645
+      },
+      "specs": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "es/SyntaxError"
+        }
+      },
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "body": [
+            {
+              "k": "return",
+              "value": {
+                "k": "field",
+                "name": "length",
+                "obj": {
+                  "arg": {
+                    "args": [
+                      {
+                        "k": "var",
+                        "ref": "l:text",
+                        "span": {
+                          "column": 24,
+                          "end": 3234,
+                          "file": "apps/json-parse.ts",
+                          "line": 97,
+                          "start": 3230
+                        },
+                        "type": {
+                          "k": "str"
+                        }
+                      }
+                    ],
+                    "form": "JSON.parse",
+                    "k": "libCall",
+                    "model": "lib:es/JSON#parse",
+                    "receiver": null,
+                    "span": {
+                      "column": 13,
+                      "end": 3235,
+                      "file": "apps/json-parse.ts",
+                      "line": 97,
+                      "start": 3219
+                    },
+                    "type": {
+                      "elem": {
+                        "k": "str"
+                      },
+                      "k": "array",
+                      "readonly": true
+                    }
+                  },
+                  "assumption": "a:cast.3",
+                  "k": "assumeCast",
+                  "span": {
+                    "column": 13,
+                    "end": 3256,
+                    "file": "apps/json-parse.ts",
+                    "line": 97,
+                    "start": 3219
+                  },
+                  "to": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 12,
+                  "end": 3264,
+                  "file": "apps/json-parse.ts",
+                  "line": 97,
+                  "start": 3218
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            }
+          ],
+          "catchBinding": null,
+          "finalizer": null,
+          "handler": [
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "k": "lit",
+                    "span": {
+                      "column": 13,
+                      "end": 3290,
+                      "file": "apps/json-parse.ts",
+                      "line": 99,
+                      "start": 3289
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": 1
+                    },
+                    "value": 1
+                  }
+                ],
+                "k": "num",
+                "op": "neg",
+                "span": {
+                  "column": 12,
+                  "end": 3290,
+                  "file": "apps/json-parse.ts",
+                  "line": 99,
+                  "start": 3288
+                },
+                "type": {
+                  "k": "lit",
+                  "value": -1
+                }
+              }
+            }
+          ],
+          "k": "try"
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/JSON#parse"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/json-parse.ts#tagCount",
+      "name": "tagCount",
+      "ownership": {
+        "borrowedLocals": [
+          "l:text"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:text",
+          "name": "text",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 25,
+        "end": 3296,
+        "file": "apps/json-parse.ts",
+        "line": 95,
+        "start": 3171
+      },
+      "specs": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "es/SyntaxError"
+        }
+      },
+      "typeParams": []
+    }
+  ],
+  "path": "apps/json-parse.ts",
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "retries",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        },
+        {
+          "name": "label",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "verbose",
+          "optional": true,
+          "type": {
+            "k": "bool"
+          }
+        }
+      ],
+      "id": "t:apps/json-parse.ts#Settings",
+      "k": "record",
+      "name": "Settings",
+      "span": {
+        "column": 1,
+        "end": 1507,
+        "file": "apps/json-parse.ts",
+        "line": 36,
+        "start": 1397
+      }
+    },
+    {
+      "id": "t:apps/json-parse.ts#EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
+      "k": "enum",
+      "members": [
+        "bigint",
+        "boolean",
+        "function",
+        "number",
+        "object",
+        "string",
+        "symbol",
+        "undefined"
+      ],
+      "name": "EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
+      "span": {
+        "column": 12,
+        "end": 1752,
+        "file": "apps/json-parse.ts",
+        "line": 46,
+        "start": 1740
+      }
+    },
+    {
+      "exact": true,
+      "fields": [],
+      "id": "t:apps/json-parse.ts#Record-2d9b305be449",
+      "k": "record",
+      "name": "Record-2d9b305be449",
+      "span": {
+        "column": 41,
+        "end": 2036,
+        "file": "apps/json-parse.ts",
+        "line": 56,
+        "start": 2031
+      }
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "score",
+          "optional": false,
+          "type": {
+            "k": "option",
+            "none": "null",
+            "some": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "id": "t:apps/json-parse.ts#RecordScore-34a24b1df08d",
+      "k": "record",
+      "name": "RecordScore-34a24b1df08d",
+      "span": {
+        "column": 11,
+        "end": 3430,
+        "file": "apps/json-parse.ts",
+        "line": 106,
+        "start": 3424
+      }
+    }
+  ]
+}
+

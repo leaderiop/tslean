@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-012 |
-> | Revision | 1.4 |
+> | Revision | 1.5 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.5 (2026-12-12): CCR-EL-299 — T-P5-09 §6 names the call form `JSON.parse` (the JSON adapter, EL-COMP-011 §12) and its string rows: the text is read as UTF-16 code units, a string's units from `0x20` up other than `"` and `\` stand for themselves (a lone surrogate too), `\u` plus four hex digits of either case is one unit, the short escapes are `\" \\ \/ \b \f \n \r \t`, and whitespace is tab, line feed, carriage return and space only (`TsLean.Json.parse`). No other row changes. |
 > | Change History | 1.4 (2026-11-30): CCR-EL-248 — T-P5-06 §6 names the call form `JSON.stringify` (the JSON adapter, EL-COMP-011 §12) and its string row: `QuoteJSONString` over code units, a lone surrogate escaped as lowercase `\uXXXX`, a surrogate pair copied (`TsLean.Json.quote`). No other row changes. |
 > | Change History | 1.3 (2026-10-08): CCR-EL-223 — T-BLT-14 (C03.15; D-03) gives `s.at(i)` its own translator row: the call form `String.at` (§6, a `FormId`), emitted as `TsLean.JsString.atIdx` (§4; fallible: a `frac` index fails `nonIntegral`), where the call was the opaque external. The bracket read `s[i]` stays `get`; the two are tested side by side on the same inputs. |
 > | Change History | 1.2 (2026-10-06): CCR-EL-218 — T-BLT-09 (C03.2; D-03) §6 names the call form of the `split` row, the `FormId` `String.split` (`libCall.form`, EL-COMP-005 §6.2), so that `scripts/check-builtin-ids.mjs` (check-step 83) can hold the catalogue's form list and this specification in agreement. Documentation only: no behaviour changes. |
@@ -130,6 +131,13 @@ A string serialized by the call form `JSON.stringify` (the JSON adapter, EL-COMP
 a lone surrogate and every other unit below `0x20` become `\u` plus four lowercase hex digits, and `\b \t \n \f \r \" \\`
 keep their short escapes (`TsLean.Json.quote`). The call form's other rows (numbers, booleans, `null`, arrays, tuples)
 are EL-COMP-011 §12's.
+
+A string read by the call form `JSON.parse` (the JSON adapter, EL-COMP-011 §12, T-P5-09) is read as its **code units**
+against the JSON text grammar: a unit from `0x20` up other than `"` and `\` stands for itself inside a string (a lone
+surrogate too), `\u` with four hexadecimal digits of either case is one code unit (`"\uD800"` is the lone surrogate), the
+short escapes are `\" \\ \/ \b \f \n \r \t`, and whitespace is tab, line feed, carriage return and space only
+(a leading no-break space is a `SyntaxError`). Its numbers, objects and thrown error are EL-COMP-011 §12's
+(`TsLean.Json.parse`).
 
 ## 7. `slice` and `substring`
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest"
 import type { TsirConst, TsirExpr, TsirType } from "@ts-lean/tsir"
-import { declResolver, jsonStringifyShape } from "@ts-lean/tsir/builtins"
-import { encoderOf, JSON_STRINGIFY_ROW } from "../src/adapters/json.ts"
+import { UNKNOWN_TYPE } from "@ts-lean/tsir"
+import { declResolver, jsonParseShape, jsonStringifyShape } from "@ts-lean/tsir/builtins"
+import { decoderOf, encoderOf, JSON_PARSE_NAMES, JSON_PARSE_ROW, JSON_STRINGIFY_ROW } from "../src/adapters/json.ts"
 import { FACADE } from "../src/facade.ts"
 import { runConstant, show } from "../src/model-run.ts"
 import { TranslatorRefusal } from "../src/refusal.ts"
@@ -129,5 +130,63 @@ describe("the encoder of a record built by an object literal", () => {
     expect(JSON_STRINGIFY_ROW.emit(bare)).toBeInstanceOf(TranslatorRefusal)
     const { lean: _lean, ...nameless } = call(object("x", "y"))
     expect(JSON_STRINGIFY_ROW.emit(nameless)).toBeInstanceOf(TranslatorRefusal)
+  })
+})
+
+/** T-P5-09: the `JSON.parse` row. The front end typed the call at its site: `unknown` (the parse into the carrier) or the
+ * target of the ASSUMED cast (the parse, then the target's decoder: a value that is no `T` is a model failure). The corpus
+ * module `fixtures/apps/json-parse.ts` runs both through real Lean and the DRT gate; `lean/TsLean/Lib/Json.lean`'s
+ * `#guard`s pin the parser to Node. */
+describe("the JSON.parse row", () => {
+  const POINT: TsirType = { k: "ref", decl: "t:a.ts#Point" }
+  const types = declResolver(
+    new Map([
+      ["t:a.ts#Point", { k: "record", id: "t:a.ts#Point", name: "Point", exact: true, fields: [{ name: "x", type: NUM, optional: false }, { name: "tags", type: arr(STR), optional: false }, { name: "note", type: STR, optional: true }] }],
+    ] as never),
+  )
+  const call = (resultType: TsirType) => ({ form: "JSON.parse" as const, receiver: null, args: ["s"], bareArgs: ["s"], receiverType: null, argTypes: [STR], resultType, types, lean: LEAN })
+  const decoderFor = (type: TsirType): string => {
+    const shape = jsonParseShape(type, types)
+    if (typeof shape === "string") throw new TranslatorRefusal("TSL-E500", shape)
+    return decoderOf(shape, LEAN)
+  }
+
+  it("is the facade's row, and every name it emits is listed", () => {
+    expect(FACADE["JSON.parse"]).toBe(JSON_PARSE_ROW)
+    expect(JSON_PARSE_ROW.names).toBe(JSON_PARSE_NAMES)
+    const emitted = [JSON_PARSE_ROW.emit(call(UNKNOWN_TYPE)), JSON_PARSE_ROW.emit(call(POINT)), JSON_PARSE_ROW.emit(call({ k: "option", some: arr(BOOL), none: "null" }))]
+    for (const e of emitted) {
+      if (e instanceof TranslatorRefusal) throw e
+      for (const name of [e.fn, ...e.args].join(" ").match(/TsLean\.Json\.[A-Za-z]+/g) ?? []) expect(JSON_PARSE_NAMES).toContain(name)
+    }
+  })
+
+  it("an `unknown` result is the parse into the carrier, fallible, the SyntaxError value first", () => {
+    expect(JSON_PARSE_ROW.emit(call(UNKNOWN_TYPE))).toEqual({ fn: "TsLean.Json.parse", monadic: true, args: ["TsLean.Json.syntaxError", "s"] })
+  })
+
+  it("a cast target is the parse and its decoder", () => {
+    expect(JSON_PARSE_ROW.emit(call(arr(NUM)))).toEqual({ fn: "TsLean.Json.parseAs", monadic: true, args: ["(TsLean.Json.dArray TsLean.Json.dNum)", "TsLean.Json.syntaxError", "s"] })
+  })
+
+  it("the decoder of each admitted target", () => {
+    expect(decoderFor(NUM)).toBe("TsLean.Json.dNum")
+    expect(decoderFor(STR)).toBe("TsLean.Json.dStr")
+    expect(decoderFor(BOOL)).toBe("TsLean.Json.dBool")
+    expect(decoderFor({ k: "null" })).toBe("TsLean.Json.dNil")
+    expect(decoderFor(opt(arr(STR), "null"))).toBe("(TsLean.Json.dNullable (TsLean.Json.dArray TsLean.Json.dStr))")
+    // a record: its declared fields in declaration order (an optional one through `dOptField`), the structure built from them
+    expect(decoderFor(POINT)).toBe(
+      "(TsLean.Json.dObject (fun fs_1 => (TsLean.Json.dField fs_1 \"x\" TsLean.Json.dNum).bind (fun v_1 => (TsLean.Json.dField fs_1 \"tags\" (TsLean.Json.dArray TsLean.Json.dStr)).bind (fun v_1 => (TsLean.Json.dOptField fs_1 \"note\" TsLean.Json.dStr).bind (fun v_1 => some ({ x := v_1, tags := v_1, note := v_1 } : Point))))))",
+    )
+  })
+
+  it("a target with no decoder is a translator refusal, never a guess", () => {
+    for (const type of [{ k: "map", key: STR, value: NUM }, { k: "tuple", elems: [NUM], readonly: false }, opt(NUM, "undef"), { k: "lit", value: 1 }, { k: "undef" }] as TsirType[]) {
+      expect(JSON_PARSE_ROW.emit(call(type)), JSON.stringify(type)).toBeInstanceOf(TranslatorRefusal)
+    }
+    // a record target needs its Lean names
+    expect(JSON_PARSE_ROW.emit({ ...call(POINT), lean: undefined })).toBeInstanceOf(TranslatorRefusal)
+    expect(JSON_PARSE_ROW.emit({ ...call(UNKNOWN_TYPE), args: [] })).toBeInstanceOf(TranslatorRefusal)
   })
 })

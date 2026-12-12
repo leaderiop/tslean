@@ -11,6 +11,7 @@ import TsLeanCorpus.Apps.IterativeJsonDepthGuard.Oracle
 import TsLeanCorpus.Apps.JsonDepthGuard.Oracle
 import TsLeanCorpus.Apps.JsonGetByPath.Oracle
 import TsLeanCorpus.Apps.JsonKeys.Oracle
+import TsLeanCorpus.Apps.JsonParse.Oracle
 import TsLeanCorpus.Apps.JsonPredicates.Oracle
 import TsLeanCorpus.Apps.LabelLattice.Oracle
 import TsLeanCorpus.Apps.LedgerService.Oracle
@@ -59,6 +60,7 @@ def table : List (String × TsLean.Oracle.Entry) :=
   ++ TsLeanCorpus.Oracle.Apps.JsonDepthGuard.table
   ++ TsLeanCorpus.Oracle.Apps.JsonGetByPath.table
   ++ TsLeanCorpus.Oracle.Apps.JsonKeys.table
+  ++ TsLeanCorpus.Oracle.Apps.JsonParse.table
   ++ TsLeanCorpus.Oracle.Apps.JsonPredicates.table
   ++ TsLeanCorpus.Oracle.Apps.LabelLattice.table
   ++ TsLeanCorpus.Oracle.Apps.LedgerService.table

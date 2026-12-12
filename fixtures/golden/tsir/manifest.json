@@ -21,6 +21,7 @@
     "apps/json-depth-guard.ts",
     "apps/json-get-by-path.ts",
     "apps/json-keys.ts",
+    "apps/json-parse.ts",
     "apps/json-predicates.ts",
     "apps/label-lattice.ts",
     "apps/ledger-service.ts",
@@ -1097,6 +1098,16 @@
         "start": 3468,
         "end": 3555,
         "line": 55,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/json-parse.ts#Settings",
+      "span": {
+        "file": "apps/json-parse.ts",
+        "start": 1397,
+        "end": 1507,
+        "line": 36,
         "column": 1
       }
     },

@@ -434,7 +434,7 @@ describe("ts-lean translate (T-P2-10)", () => {
   it("--check on the committed corpus exits 0; writing reproduces the same bytes", () => {
     const check = runCli(["translate", "--check"])
     expect(check.code, `${check.stdout}${check.stderr}`).toBe(0)
-    expect(check.stdout).toMatch(/translate: 50 modules, \d+ declarations translated, 0 refused by the translator/)
+    expect(check.stdout).toMatch(/translate: 51 modules, \d+ declarations translated, 0 refused by the translator/)
     const out = tempDir("tsl-translate-")
     expect(runCli(["translate", "--out", out]).code).toBe(0)
     for (const rel of ["TsLeanCorpus.lean", "TsLeanCorpus/Apps/NumberGuardErasure.lean", "TsLeanCorpus/Apps/NumberGuardErasure.sourcemap.json", "TsLeanCorpus/Oracle.lean"]) {

@@ -203,6 +203,12 @@ structure Shape_label_policyTag_24041c45 where
   policyTag : TsLean.JsString
   deriving Repr, BEq
 
+structure Shape_label_retries_verbose_8a4d838c where
+  label : TsLean.JsString
+  retries : TsLean.JsNum
+  verbose : (Option Bool)
+  deriving Repr, BEq
+
 structure Shape_label_score_b5bef1c6 where
   label : TsLean.JsString
   score : TsLean.JsNum
@@ -258,6 +264,10 @@ structure Shape_record_c8ea4b9f where
 
 structure Shape_role_78e75285 where
   role : TsLean.JsString
+  deriving Repr, BEq
+
+structure Shape_score_5378f8b1 where
+  score : (Option TsLean.JsNum)
   deriving Repr, BEq
 
 structure Shape_tag_807ba3e2 where

@@ -1,7 +1,7 @@
 {
   "assumptions": [
     {
-      "id": "a:trust-36",
+      "id": "a:trust-43",
       "k": "numberInput",
       "note": "basePrice: numeric inputs range over all JS numbers",
       "span": {
@@ -13,7 +13,7 @@
       }
     },
     {
-      "id": "a:trust-37",
+      "id": "a:trust-44",
       "k": "numberInput",
       "note": "bulkTotal: numeric inputs range over all JS numbers",
       "span": {
@@ -25,7 +25,7 @@
       }
     },
     {
-      "id": "a:trust-38",
+      "id": "a:trust-45",
       "k": "numberInput",
       "note": "handlingFee: numeric inputs range over all JS numbers",
       "span": {
@@ -37,7 +37,7 @@
       }
     },
     {
-      "id": "a:trust-39",
+      "id": "a:trust-46",
       "k": "numberInput",
       "note": "quote: numeric inputs range over all JS numbers",
       "span": {
@@ -49,7 +49,7 @@
       }
     },
     {
-      "id": "a:trust-40",
+      "id": "a:trust-47",
       "k": "numberInput",
       "note": "total: numeric inputs range over all JS numbers",
       "span": {
@@ -61,7 +61,7 @@
       }
     },
     {
-      "id": "a:trust-41",
+      "id": "a:trust-48",
       "k": "numberInput",
       "note": "totalOrZero: numeric inputs range over all JS numbers",
       "span": {

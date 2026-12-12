@@ -1,7 +1,7 @@
 {
   "assumptions": [
     {
-      "id": "a:trust-19",
+      "id": "a:trust-26",
       "k": "numberInput",
       "note": "applyCredit: numeric inputs range over all JS numbers",
       "span": {

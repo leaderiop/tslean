@@ -123,6 +123,7 @@ const SKIP = new Map([
   ["permission-support.ts", "no proof/Proof pairing wired yet (pre-existing gap, not in the prior check script either)"],
   ["spec-claims.ts", "T-CLAIM-10: a claim-level exhibit whose levels are its //@ specs (BOUNDED(N), and a REFUTED on purpose), judged by analyze and check step 90; a legacy proof pairing would prove a false ensures"],
   ["json-keys.ts", "T-P5-06: the JSON adapter's corpus example (TsLean.Json, `JSON.stringify` of numbers, strings, booleans, null, arrays and tuples); no legacy proof pairing: the TSIR pipeline verifies it (TSIR goldens, Lean corpus, the corpus report, the DRT gate)"],
+  ["json-parse.ts", "T-P5-09: the JSON adapter's `JSON.parse` corpus example (TsLean.Json.parse, a guarded `unknown` result and the ASSUMED cast `JSON.parse(s) as T`); no legacy proof pairing: the legacy pipeline refuses `any` and `unknown`, and the TSIR pipeline verifies it (TSIR goldens, Lean corpus, the corpus report, the DRT gate)"],
   ["volume-quote.ts", "T-P5-05: the async adapter's corpus example (EL-COMP-011 §11); the legacy pipeline refuses async functions (a deterministic refusal in check-step 14), so no legacy proof pairing can exist: the TSIR pipeline verifies it (TSIR goldens, Lean corpus, the corpus report, the DRT gate)"],
 ])
 

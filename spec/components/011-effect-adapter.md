@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-011 |
-> | Revision | 1.6 |
+> | Revision | 1.7 |
 > | Effective Date | 2026-09-28 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.7 (2026-12-12): CCR-EL-299 — T-P5-09 (H-14; EL-COMP-012 revision 1.5, EL-COMP-007 revision 1.20) replaces §12's refused `JSON.parse` boundary by the call form `JSON.parse` (one string argument, no reviver, thrown error `SyntaxError`), typed at the call site by the front end: the carrier `unknown` where the context takes an `unknown` value (a guarded result, every use a verified inspection, T-P0-45), or the target `T` of the ASSUMED cast `JSON.parse(s) as T` (the `assumeCast` with its located `cast` assumption), which the model decodes and fails where the parsed value is no `T` (`jsonParseShape` decides the decodable targets). Every other site keeps the `any` result and its `TSL-E100`. The parse (`TsLean.Json.parse`) reads UTF-16 code units against the ECMA-404 grammar, throws the `SyntaxError` on a text that is not JSON, decides a number by EL-COMP-006 (a safe integer exact; an unsafe integer `unsafeNumber`; a non-integral value `nonIntegral`, reported only for a text that is JSON throughout), and builds objects by `CreateDataProperty` in [[OwnPropertyKeys]] order. The decoded record keeps its declared fields only and is not exact. Corpus example `fixtures/apps/json-parse.ts` under the DRT gate. No diagnostic code is added. |
 > | Change History | 1.6 (2026-11-30): CCR-EL-254 — T-P5-10 extends §12 to records: `JSON.stringify(v)` of an exact record is the `JSON.stringify` form where the record's RUNTIME key order is known, i.e. the value is an object literal at every nesting level (an array of records: an array literal whose item literals list their keys in one order; a `null`/`undefined` value of a record type, or an empty array literal, is never serialized and takes the declaration order); its members serialize in spelling order, array index keys first in ascending numeric order (`OrdinaryOwnPropertyKeys`), an optional or `T \| undefined` field omitting its absent value, a `T \| null` one printing `null`. A record read from anywhere else (a parameter, a local, a field, a call result), an optional `T \| null` field, a key named twice and a union stay the opaque external. Aliases are followed and a string enum serializes as a string. The catalogue judgement reads the argument expressions (`FormCall.argExprs`) and the record fields (`TypeResolver.fields`); the facade row receives the resolver, the expressions and the Lean names (`FacadeCall.types`/`argExprs`/`lean`) and emits `TsLean.Json.object [TsLean.Json.member … | TsLean.Json.optMember …]`. Corpus: four record exports in `fixtures/apps/json-keys.ts` (DRT). |
 > | Change History | 1.5 (2026-11-30): CCR-EL-248 — T-P5-06 adds §12, the JSON adapter (ADR-EL-016): `JSON.stringify(v)` with one argument is the catalogue form `JSON.stringify` when `v`'s type is built from numbers, strings, booleans, their literals, `null`, arrays, tuples and `T | null` (and, as an element, `undefined` / `T | undefined`), after R-Exact; it is emitted as `TsLean.Json.stringify <encoder> v` (`lean/TsLean/Lib/Json.lean`: EL-COMP-006 §5 numbers, ES2019 well-formed `QuoteJSONString` with lone surrogates as lowercase `\uXXXX`, `null` for an `undefined` element). Records stay the opaque external (their JSON follows a runtime key order the model does not carry), as do a replacer, an indent, a top-level value that may be `undefined`, `bigint`, `Map`/`Set` and named types. `JSON.parse` stays a refused boundary (`TSL-E100`/`TSL-E101`); the guarded-`unknown` and the ASSUMED-cast forms are follow-up work. No diagnostic code is added. Corpus: `fixtures/apps/json-keys.ts` (DRT). |
 > | Change History | 1.4 (2026-11-30): CCR-EL-247 — T-CHK-28 (C09.28; D-09) brings §10's `R` row in line with T-CHK-11: the synthesized services record is named `Services<Keys>-<12 hex>` (the row gave the bare name without the digest). The digest is the first 12 hex digits of the SHA-256 of the record's structural key (port key, mapped operations type, optionality, exactness), so two ports under one key with different shapes get two records and the id never depends on traversal order (`packages/front/src/adapters/effect.ts#servicesRecord`, through `registerAnonymousRecord`). Documentation only: no behaviour, code or diagnostic changes. |
@@ -493,7 +494,7 @@ initializer calls an async function is refused by the front end (`TSL-E406`:
 the promise is not awaited), and the translator keeps its own guard
 (`TSL-E502`, "it calls …, which is asynchronous").
 
-## 12. JSON (`JSON.stringify` modelled, `JSON.parse` a refused boundary)
+## 12. JSON (`JSON.stringify` modelled, `JSON.parse` a guarded or cast boundary)
 
 The JSON adapter (T-P5-06) is the third library adapter of ADR-EL-016. Its
 library is the ES `JSON` object, keyed on the resolved origin of the ES
@@ -575,10 +576,64 @@ record as `object [m₁, …, mₙ]` with one `member key e get` or
 `optMember key e get` per key in the runtime order, `get` the field's
 projection).
 
-**`JSON.parse`.** Its result is typed `any`, which v0 refuses (`TSL-E100`); a
-value annotated `unknown` is refused too (`TSL-E101`). The boundary therefore
-stays refused: a `JSON.parse` result narrowed by verified guards needs an
-`unknown` TSIR type and its Lean carrier, and a cast `JSON.parse(s) as T`
-(ASSUMED) needs a cast-typed external; both are follow-up work (the T-P5-06
-handoff), and no `JSON.parse` call is ever modelled silently. A reviver is out
-of scope.
+**`JSON.parse` (T-P5-09).** `JSON.parse(s)` (ECMA-262 §25.5.1) with one argument whose
+static type is a string (a string, a string literal, a string enum: `ToString` is the
+value itself) is the catalogue form `JSON.parse` (`forms.ts`, row `JSON#parse`), with the
+thrown error `SyntaxError`. A reviver (a second argument) calls user code: no form. The
+library types the result `any` (refused, `TSL-E100`, ADR-EL-006 clause (d)), so the front
+end (`packages/front/src/adapters/json.ts`) types it **at the call site**, and only at two
+kinds of site; every other site keeps the `any` and its refusal (`const v = JSON.parse(s)`,
+`const p: Point = JSON.parse(s)`, an assignment, an argument of an `any` parameter such as
+`String(JSON.parse(s))`):
+
+- **a guarded result**: the context takes an `unknown` value as it is (the initialiser of a
+  local declared `unknown`, a `return` from a function whose result is `unknown`, an argument
+  of a parameter typed `unknown`, an arrow body returning `unknown`; parentheses are looked
+  through). The result is the one `unknown` construct (T-P0-45, H-14), the carrier
+  `TsLean.Unknown`, and every use of it must be a verified inspection (`typeof`,
+  `Array.isArray`, `=== null` / `=== undefined`, the own-key reads, a narrowed read; any other
+  use is `TSL-E101`, EL-COMP-008). A parsed value is `TsLean.Unknown` restricted by
+  `TsLean.Json.isJson`: no `undef`, no `other`, finite numbers, unique keys at every depth;
+  `lean/TsLean/Lib/Json.lean` defines no JSON value type of its own;
+- **the ASSUMED cast `JSON.parse(s) as T`** (or `<T>JSON.parse(s)`): the call's result is
+  typed `T`, and the cast is the `assumeCast` the lowering records with its located `cast`
+  assumption (`a:cast.N`, TSL-S4). TypeScript does not check the cast; the model does: it
+  decodes the parsed value at `T` and a value that is no `T` is a model failure (the ASSUMED
+  fact violated), never a made-up `T`. The decodable targets are the catalogue judgement
+  `jsonParseShape`: `number`, `string`, `boolean`, `null`, `T | null`, arrays and records
+  (aliases followed) of them, an optional field or a `T | undefined` field taking an absent
+  key. A literal or an enum target (a value test the decoder does not make), a tuple, a
+  union, a `Map` or `Set`, `undefined`, a recursive record, an optional `T | null` field, a
+  field always `undefined` and a key with a lone surrogate have no decoder: the call keeps its
+  `any` (`TSL-E100`). The decoded record holds the declared fields only and drops every other
+  key of the JSON object: the cast value is **not exact** (EL-COMP-007 §6: a cast is no exact
+  origin), so a reflective read of it stays refused (`TSL-E305`); it is a fresh value that no
+  program value aliases (EL-COMP-007 §6, R8).
+
+**Semantics of the parse** (`TsLean.Json.parse`, each row checked against Node by the
+module's `#guard`s and the DRT gate on `fixtures/apps/json-parse.ts`): the text is read as
+UTF-16 code units against the JSON text grammar (ECMA-404, EL-COMP-012 §6): whitespace is
+tab, line feed, carriage return and space only; a string's units from `0x20` up other than
+`"` and `\` stand for themselves (a lone surrogate too), the escapes are
+`\" \\ \/ \b \f \n \r \t` and `\u` with four hexadecimal digits of either case; a number is
+`-? (0 | [1-9][0-9]*) (.[0-9]+)? ([eE][+-]?[0-9]+)?`. A text that is not a JSON text throws
+the `SyntaxError` (the `thrown` channel; under the opaque thrown type the value
+`TsLean.Json.syntaxError`), which the program may catch (a known thrown type: the catch
+policy of `TSL-E239` admits it); the DRT keeps a JavaScript `Error` apart from every model
+value, so an uncaught one is a divergence, never a pass. A number's value is decided by the
+number rows of EL-COMP-006, never by its mathematical value alone: a token whose exact value
+is a safe integer is that `int` (both zeros are `int 0`); an exact integer beyond the safe
+range fails `unsafeNumber` (`JSON.parse("9007199254740993")` is `9007199254740992`, and
+`1e400` is `Infinity`: the digits are not the model's); a non-integral exact value fails
+`nonIntegral` (its rounding is not modelled; `1.50e1` is the integer 15). Such a failure is
+reported only for a text that is JSON throughout (a later syntax error still throws). An
+object's members are own data properties made by `CreateDataProperty`: a repeated key keeps
+its first position and takes its last value, and the keys are in [[OwnPropertyKeys]] order
+(array indices ascending, then the other keys in creation order; `__proto__` is an ordinary
+own key here), the order `Unknown.obj` holds. The translator emits
+`TsLean.Json.parse TsLean.Json.syntaxError s` for a guarded result and
+`TsLean.Json.parseAs <decoder> TsLean.Json.syntaxError s` for a cast, the decoder spelled
+from `T` (`dNum`, `dStr`, `dBool`, `dNil`, `dNullable d`, `dArray d`, and `dObject` over one
+`dField` / `dOptField` per declared field in declaration order; an absent optional key that
+`Object.prototype` holds reads a prototype member in JavaScript, not `undefined`, and is not
+decoded); both are fallible. A reviver stays out of scope.
