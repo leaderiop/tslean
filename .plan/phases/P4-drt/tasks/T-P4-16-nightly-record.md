@@ -3,7 +3,7 @@ id: T-P4-16
 title: "Nightly record: runner heartbeat in the liveness check, then 7 consecutive green nights recorded"
 phase: P4
 lane: drt
-status: review
+status: done
 owner: wf50-impl-T-P4-16
 claimed_at: 2026-12-12T10:39:38Z
 size: M
@@ -62,7 +62,7 @@ T-P4-08 deviation 3: the T-P2-101 runner posts no heartbeat, and the liveness ch
 
 - [x] heartbeat tests: `npx vitest run tests/mutation-runner.test.ts tests/nightly-workflow.test.ts` → exit 0, including a fixture ledger whose newest attestation is older than the bound but confirmed by a fresh heartbeat (passes) and one whose heartbeat confirms a different input hash (fails)
 - [x] ~~7 consecutive green runs recorded in `.reports/tsl/nightly/README.md`, each row with its run link (T-P4-08's acceptance line, moved here)~~ moved to [T-P4-19](T-P4-19-nightly-seven-green-nights.md) (filed 2026-12-12 in plan commit 0c6ffc44 on the orchestrator's decision to split this task; T-P7-01 now also depends on T-P4-19). Ticked as moved, **not met**: no night is recorded here.
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1): wf51-rev-T-P4-16, solo (§7 exception (a)), exit 0, baseline-only: yes
 
 ## Pitfalls
 
@@ -128,3 +128,27 @@ T-P4-08 deviation 3: the T-P2-101 runner posts no heartbeat, and the liveness ch
 - `git diff --stat main...HEAD`: `.github/workflows/nightly.yml`, `.reports/tsl/nightly/README.md`, `scripts/mutation-runner.mjs`, `tests/mutation-runner.test.ts`, `tests/nightly-workflow.test.ts` (all in touches) and this task file; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty.
 - Note for the orchestrator (unchanged from T-P4-08's): the DECISIONS-NEEDED H-10 resolution log (2026-12-03) still says the 7 nights are recorded by T-P4-08; the record is now T-P4-19's. I did not edit DECISIONS-NEEDED.
 - Open: none for this task. Next: T-P4-19 once T-P4-16 is merged, front and translate are attested on `origin`, and H-16 is answered.
+
+### 2026-12-12 · wf51-rev-T-P4-16 · review → done (approved, solo: §7 exception (a))
+- Verdict: **approved**. `train: solo` (the diff touches `scripts/mutation-runner.mjs`, §7 exception (a), so §9.1 does not apply: the reviewer runs the full gate once and merges alone).
+- §9 step 1: diff read against Deliverables, Pitfalls and Out of scope. Files: `.github/workflows/nightly.yml`, `.reports/tsl/nightly/README.md`, `scripts/mutation-runner.mjs`, `tests/mutation-runner.test.ts`, `tests/nightly-workflow.test.ts` (all in touches) and this task file; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Pitfall 1 holds (a package with no attestation is MISSING whatever its heartbeat); Pitfall 2 holds (the only bound is `STALE_DAYS`, used for both the attestation and the heartbeat). Every other ledger reader (`latestAttestations`, `attestedAt`, `mutation-policy.mjs`, check-step 66) is scoped to `attestations/`, so `heartbeat/<pkg>.json` cannot disturb them. Deviations judged: (1) liveness moved from the YAML heredoc into `liveness()`: accepted, one owner for the writer and reader of the heartbeat format, and the heredoc imports only `liveness` + `appendFileSync` (pinned by test); (2) stricter real-date parsing: accepted, tested; (3) the heartbeat must confirm the **newest** attestation's input hash: accepted, it is the Deliverables' literal reading (consequence: after an exact revert of a package's inputs to an older attested hash, liveness stays red until a new attestation; rare, and fails safe). Plan-side deviations (T-P4-19's extra depends_on on T-P2-136/T-P2-137, `human_gate: H-16`, title kept) are reasonable and recorded in plan commit 0c6ffc44.
+- §9 step 2 (acceptance, own run): `npx vitest run tests/mutation-runner.test.ts tests/nightly-workflow.test.ts` → 2 files, 68 passed. The 7-night line is struck and moved to T-P4-19 (not met here; checked T-P4-19 on `main` carries it).
+- §9 step 3 (independent mutations, each applied alone, both test files run, file restored; 11/11 killed):
+  - P1 heartbeat format check removed (package check kept) → `refuses a heartbeat with no readable date, of another package or format, or that is not JSON`
+  - P3 same-day dedupe `&&` → `||` → `at most one per package, day and input hash …`
+  - P5 `continue` after the fresh-attestation ok line removed → `passes when the newest attestation of tsir, front and translate is within the bound` (+5)
+  - P6 CLI exit `&& r.heartbeatError === undefined` → `||` → `a heartbeat that cannot be posted … fails the CLI run`
+  - P7 `commitToLedger` default `wanted` → `() => false` → `a package skipped at an attested input hash posts heartbeat/<pkg>.json …` (+6)
+  - P9 heartbeat bound `STALE_DAYS` → `STALE_DAYS * 2` → `the heartbeat's bound is inclusive too …`
+  - P10 heartbeat date fixed instead of `now()` → `at most one per package, day and input hash …` (+2)
+  - P11 STALE line without `failed = true` → `fails on a ledger whose newest attestation of one package is past the bound …` (+8)
+  - P12 liveness compares the heartbeat against the attestation dir instead of its input hash → `passes when a fresh heartbeat confirms …` (+6)
+  - T1 (test mutation) the passing heartbeat fixture confirms another hash → `passes when a fresh heartbeat confirms …` fails (the test is not vacuous)
+  - Probe at the public interface: `liveness(<repo>)` on the real local ledger → `tsir: ok … da5c014bbfb4 of 2026-12-11`, `front: MISSING`, `translate: MISSING`, FAIL; with `now` 2026-12-30 → `tsir: STALE … 19 days old (> 7); no heartbeat`. Read-only, as documented.
+- §9 step 4 (cheap gates, tree 805d3a99a): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0, 675 tasks valid (stale-tracker warning, by design); `npx vitest run tests/mutation-runner.test.ts tests/nightly-workflow.test.ts tests/mutation-gate.test.ts` → 3 files, 165 passed. No generator output can change.
+- §9 step 5: R4 n/a (no regenerated artifact listed). Full gate once: `pnpm check` (detached, worktree, HEAD 805d3a99a on `main` 0c6ffc447) → exit 0, `run-check: all steps passed`; vitest 472 files passed / 1 failed, 15749 tests passed, 3 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests only. **baseline-only: yes.** Load 11.4 at start, about 21 at peak.
+- `main` moved during the gate (0c6ffc447 → 859030a95: T-P4-18's merge in packages/front, tsir, translate, drt plus plan-only commits; none touches this task's files, and this task touches no package). Rebased (clean, 6 commits); the code diff (scripts, tests, .github, .reports) is byte-identical before and after. Re-ran what the new commits can affect, on the rebased tree: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0, 675 tasks valid (3 active-touch-overlap warnings among T-P0-79/T-P2-110/T-P2-137/T-P2-64, not this task's, + stale tracker); `npx vitest run` on this task's 3 test files + T-P4-18's `packages/drt/test/run.test.ts packages/front/test/mono.test.ts packages/translate/test/oracle.test.ts packages/tsir/test/version.test.ts` → 7 files, 396 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 72-tsir-goldens` → all steps passed.
+- Notes for the orchestrator (non-blocking, not this task's files):
+  - The heartbeat reaches CI only when `mutation-ledger` is pushed: with a quiet `main`, the ledger then changes once a day per package (heartbeats), not only "with every new attestation" as the record page's precondition and T-P4-19's Instruction 1 and Pitfall 2 say. T-P4-19 (which owns the record page next) should push, or ask for a push of, the ledger after each heartbeat too, or the nights turn red after `STALE_DAYS` despite a live runner.
+  - As the implementer reported: the DECISIONS-NEEDED H-10 resolution log (2026-12-03) still says T-P4-08 records the 7 nights; the record is T-P4-19's.
+  - Nit: the implementer's previous entry is stamped 12:25Z but follows a 12:45Z entry (a clock slip in the log; content checked independently).
