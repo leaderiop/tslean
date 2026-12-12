@@ -26,6 +26,9 @@ end TsLeanCorpus.Apps.PermissionSupport.Codec
 
 namespace TsLeanCorpus.Apps.PermissionSupport
 -- generated from apps/permission-support.ts — do not edit
+def permissionKey__str_str {ε : Type} (self : TsLeanCorpus.Apps.PermissionSupport.Record_RecordActionResourceᵤ002Dde241a875725) : TsLean.JsResult ε TsLean.JsString :=
+  do
+    return (TsLean.JsString.append (TsLean.JsString.append self.resource (TsLean.JsString.ofUtf16 ":")) self.action)
 end TsLeanCorpus.Apps.PermissionSupport
 
 namespace TsLeanCorpus.Apps.PermissionSupport

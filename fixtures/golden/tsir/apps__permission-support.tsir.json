@@ -75,7 +75,144 @@
   ],
   "constants": [],
   "externals": [],
-  "functions": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "strConcat",
+            "parts": [
+              {
+                "k": "field",
+                "name": "resource",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:self",
+                  "span": {
+                    "column": 44,
+                    "end": 1020,
+                    "file": "apps/permission-support.ts",
+                    "line": 26,
+                    "start": 1016
+                  },
+                  "type": {
+                    "decl": "t:apps/permission-support.ts#RecordActionResource-de241a875725",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 44,
+                  "end": 1029,
+                  "file": "apps/permission-support.ts",
+                  "line": 26,
+                  "start": 1016
+                },
+                "type": {
+                  "k": "str"
+                }
+              },
+              {
+                "k": "lit",
+                "span": {
+                  "column": 41,
+                  "end": 1046,
+                  "file": "apps/permission-support.ts",
+                  "line": 26,
+                  "start": 1013
+                },
+                "type": {
+                  "k": "str"
+                },
+                "value": ":"
+              },
+              {
+                "k": "field",
+                "name": "action",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:self",
+                  "span": {
+                    "column": 61,
+                    "end": 1037,
+                    "file": "apps/permission-support.ts",
+                    "line": 26,
+                    "start": 1033
+                  },
+                  "type": {
+                    "decl": "t:apps/permission-support.ts#RecordActionResource-de241a875725",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 61,
+                  "end": 1044,
+                  "file": "apps/permission-support.ts",
+                  "line": 26,
+                  "start": 1033
+                },
+                "type": {
+                  "k": "str"
+                }
+              }
+            ],
+            "span": {
+              "column": 41,
+              "end": 1046,
+              "file": "apps/permission-support.ts",
+              "line": 26,
+              "start": 1013
+            },
+            "type": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/permission-support.ts#permissionKey__str_str",
+      "name": "permissionKey__str_str",
+      "ownership": {
+        "borrowedLocals": [
+          "l:self"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:self",
+          "name": "self",
+          "type": {
+            "decl": "t:apps/permission-support.ts#RecordActionResource-de241a875725",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 30,
+        "end": 1046,
+        "file": "apps/permission-support.ts",
+        "line": 24,
+        "start": 881
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
   "path": "apps/permission-support.ts",
   "types": [
     {

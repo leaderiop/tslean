@@ -3115,17 +3115,11 @@
       "source": "PortSpan.ts",
       "declared": 10,
       "extracted": 0,
-      "typeOnly": 3,
-      "refused": 7,
+      "typeOnly": 4,
+      "refused": 6,
       "advisory": 0,
       "loc": 141,
       "refusals": [
-        {
-          "decl": "t:packages/core/src/PortSpan.ts#SpanKey",
-          "codes": [
-            "TSL-E110"
-          ]
-        },
         {
           "decl": "t:packages/core/src/PortSpan.ts#SpanType",
           "codes": [
@@ -3925,8 +3919,8 @@
       "source": "Role.ts",
       "declared": 9,
       "extracted": 0,
-      "typeOnly": 1,
-      "refused": 8,
+      "typeOnly": 2,
+      "refused": 7,
       "advisory": 0,
       "loc": 365,
       "refusals": [
@@ -3945,25 +3939,19 @@
         {
           "decl": "v:packages/core/src/Role.ts#flattenPermissions",
           "codes": [
-            "TSL-E110"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/Role.ts#PermissionGrant",
-          "codes": [
-            "TSL-E110"
+            "TSL-E213"
           ]
         },
         {
           "decl": "v:packages/core/src/Role.ts#permissionProvenance",
           "codes": [
-            "TSL-E116"
+            "TSL-E230"
           ]
         },
         {
           "decl": "v:packages/core/src/Role.ts#flattenAll",
           "codes": [
-            "TSL-E110"
+            "TSL-E313"
           ]
         },
         {
@@ -4808,8 +4796,8 @@
     "modules": 73,
     "declaredTotal": 986,
     "extractedTotal": 65,
-    "typeOnlyTotal": 255,
-    "refusedTotal": 666,
+    "typeOnlyTotal": 257,
+    "refusedTotal": 664,
     "advisoryTotal": 0,
     "panicTotal": 0,
     "extractionRate": 0.0659,
@@ -4832,7 +4820,7 @@
       },
       {
         "code": "TSL-E213",
-        "count": 68
+        "count": 69
       },
       {
         "code": "TSL-E106",
@@ -4847,11 +4835,11 @@
         "count": 14
       },
       {
-        "code": "TSL-E214",
-        "count": 12
+        "code": "TSL-E230",
+        "count": 13
       },
       {
-        "code": "TSL-E230",
+        "code": "TSL-E214",
         "count": 12
       },
       {
@@ -4871,16 +4859,16 @@
         "count": 8
       },
       {
-        "code": "TSL-E116",
-        "count": 7
-      },
-      {
         "code": "TSL-E313",
-        "count": 7
+        "count": 8
       },
       {
         "code": "TSL-E403",
         "count": 7
+      },
+      {
+        "code": "TSL-E116",
+        "count": 6
       },
       {
         "code": "TSL-E244",
@@ -4888,10 +4876,6 @@
       },
       {
         "code": "TSL-E107",
-        "count": 4
-      },
-      {
-        "code": "TSL-E110",
         "count": 4
       },
       {
@@ -5424,7 +5408,6 @@
         "newExtracted": 0,
         "newRefusedCodes": [
           "TSL-E107",
-          "TSL-E110",
           "TSL-E122"
         ]
       },
@@ -5549,9 +5532,9 @@
         "legacyExtracted": 6,
         "newExtracted": 0,
         "newRefusedCodes": [
-          "TSL-E110",
-          "TSL-E116",
           "TSL-E122",
+          "TSL-E213",
+          "TSL-E230",
           "TSL-E251",
           "TSL-E313"
         ]

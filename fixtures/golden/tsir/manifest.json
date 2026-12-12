@@ -215,7 +215,7 @@
     {
       "decl": "v:apps/iterative-role-names.ts#flattenPermissions",
       "codes": [
-        "TSL-E110"
+        "TSL-E313"
       ],
       "span": {
         "file": "apps/iterative-role-names.ts",
@@ -228,7 +228,7 @@
     {
       "decl": "v:apps/iterative-role-names.ts#flattenAll",
       "codes": [
-        "TSL-E110"
+        "TSL-E313"
       ],
       "span": {
         "file": "apps/iterative-role-names.ts",
@@ -508,19 +508,6 @@
         "start": 629,
         "end": 795,
         "line": 15,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/permission-support.ts#permissionKey__str_str",
-      "codes": [
-        "TSL-E110"
-      ],
-      "span": {
-        "file": "apps/permission-support.ts",
-        "start": 852,
-        "end": 1047,
-        "line": 24,
         "column": 1
       }
     },
@@ -2136,23 +2123,23 @@
       }
     },
     {
-      "code": "TSL-E110",
+      "code": "TSL-E313",
       "span": {
         "file": "apps/iterative-role-names.ts",
-        "start": 5074,
-        "end": 5098,
-        "line": 89,
-        "column": 16
+        "start": 5219,
+        "end": 5230,
+        "line": 94,
+        "column": 21
       }
     },
     {
-      "code": "TSL-E110",
+      "code": "TSL-E313",
       "span": {
         "file": "apps/iterative-role-names.ts",
-        "start": 5654,
-        "end": 5678,
-        "line": 107,
-        "column": 16
+        "start": 5744,
+        "end": 5755,
+        "line": 108,
+        "column": 65
       }
     },
     {
@@ -2362,26 +2349,6 @@
         "start": 629,
         "end": 795,
         "line": 15,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E110",
-      "span": {
-        "file": "apps/permission-support.ts",
-        "start": 976,
-        "end": 1009,
-        "line": 26,
-        "column": 4
-      }
-    },
-    {
-      "code": "TSL-E110",
-      "span": {
-        "file": "apps/permission-support.ts",
-        "start": 498,
-        "end": 627,
-        "line": 10,
         "column": 1
       }
     },
