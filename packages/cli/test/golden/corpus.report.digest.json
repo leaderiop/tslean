@@ -59,13 +59,12 @@
     "a:trust-8": "any",
     "a:trust-9": "numberInput",
     "b:model-fault": "model-boundary",
-    "d:fixture.apps/permission-provenance.ts": "fixture-deviation",
-    "h:TsLeanProofs.JsonPredicates.ExtIncludesIsFacade": "external-hypothesis"
+    "d:fixture.apps/permission-provenance.ts": "fixture-deviation"
   },
   "report": {
-    "bytes": 1225683,
+    "bytes": 1224716,
     "format": "tsl-report/1",
-    "sha256": "becb6a776fc7dce8d4dffea6b46afc0ab3985491b8fb0e5ec54c74d55b937b38"
+    "sha256": "1958540911d3a635c89281cc0f089c3e4f1a5f016d8b9da8ca948686f4ea6f26"
   },
   "steps": {
     "audit": "pass",
@@ -83,7 +82,7 @@
     "proven": 675,
     "theorems": 675,
     "theoremsAboutNoDeclaration": 127,
-    "theoremsWithExternalHypotheses": 1,
+    "theoremsWithExternalHypotheses": 0,
     "translated": 298,
     "translationRefused": 0,
     "unproven": 0

@@ -20,8 +20,8 @@ the corpus over the `unknown` carrier `TsLean.Unknown`.
   the test holds the extractor is `some`, so the failure branch is never taken (each statement shows it by computation).
 * `value.includes(needle)` on the array branch is the facade `Unknown.includes` (SameValueZero, ECMA-262 §23.1.3.16);
   on the string branch it is the opaque external `ext_es_String_prototype_includes_db58fa42` (no facade row yet:
-  T-P0-78). The theorems about that branch state the reduction TO the external, without any hypothesis; only
-  `containsValue_str_iff` assumes the named hypothesis `ExtIncludesIsFacade` (the external is `JsString.includes s t none`).
+  T-P0-78). The theorems about that branch state the reduction TO the external; no theorem assumes anything about it
+  (no hypothesis anywhere in this module).
 * `containsValue` is emitted at the fault type `TslValue` (the external fixes it); the other three are fault-polymorphic.
 * No axiom, no `sorry`, no `native_decide`; equalities are `rfl` (definitional computation) or `simp` over the facade.
 
@@ -217,26 +217,21 @@ theorem containsValue_str_nonstr (s : JsString) (needle : Unknown) (h : ∀ t, n
   | other t => cases t <;> rfl
   | _ => rfl
 
-/-- The named hypothesis of this module (the only one): the `String.prototype.includes` external is the facade's UTF-16
-code-unit search from position 0 (ECMA-262 §22.1.3.8). It stands until T-P0-78 gives the method a facade row; it is a
-statement about an opaque constant, so it is assumed by name where used and never proved or axiomatised here. -/
-def ExtIncludesIsFacade : Prop :=
-  ∀ s t : JsString,
-    (TsLeanCorpus.External.ext_es_String_prototype_includes_db58fa42 s t : JsResult TslValue Bool) =
-      JsString.includes s t none
-
-/-- Legacy `containsValue_str_iff`: a string contains a needle exactly when the needle is a string it includes. -/
-theorem containsValue_str_iff (hInc : ExtIncludesIsFacade) (s : JsString) (needle : Unknown) :
+/-- Legacy `containsValue_str_iff`, restated without any hypothesis: a string contains a needle exactly when the needle
+is a string and the `String.prototype.includes` external answers `true`. Identifying the external with the facade's
+UTF-16 search (`JsString.includes s t none`) waits for its facade row (T-P0-78); until then no theorem assumes it. -/
+theorem containsValue_str_iff (s : JsString) (needle : Unknown) :
     containsValue (.str s) needle = pure true ↔
-      ∃ t, needle = .str t ∧ (JsString.includes s t none : JsResult TslValue Bool) = pure true := by
+      ∃ t, needle = .str t ∧
+        (TsLeanCorpus.External.ext_es_String_prototype_includes_db58fa42 s t : JsResult TslValue Bool) = pure true := by
   constructor
   · intro h
     cases needle with
-    | str t => exact ⟨t, rfl, by rw [← hInc, ← containsValue_str_str]; exact h⟩
+    | str t => exact ⟨t, rfl, by rw [← containsValue_str_str]; exact h⟩
     | _ =>
       rw [containsValue_str_nonstr s _ (fun t ht => by cases ht)] at h
       simp at h
   · rintro ⟨t, rfl, ht⟩
-    rw [containsValue_str_str, hInc]; exact ht
+    rw [containsValue_str_str]; exact ht
 
 end TsLeanProofs.JsonPredicates
