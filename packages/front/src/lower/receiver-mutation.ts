@@ -325,12 +325,15 @@ function rebindableStatement(s: TsirStmt): { readonly call: CallNode; readonly l
 }
 
 /** A call that only READS its receiver and hands out nothing that shares the receiver's own slots: a value
- * (`xs.includes(v)`, `m.has(k)`), a fresh copy (`xs.slice()`, `xs.map(f)`) or an element (`m.get(k)`, `xs.find(p)`).
+ * (`xs.includes(v)`, `m.has(k)`), a fresh copy (`xs.slice()`, `xs.concat(ys)`) or an element (`m.get(k)`, `xs.find(p)`).
  * A live view (`m.values()`), a call returning its operand (`valueOf`) and a call the catalogue cannot classify
- * (`opaque`) are not reads: their result may be the receiver itself. */
+ * (`opaque`) are not reads: their result may be the receiver itself. Nor is a call given a function (`xs.map(f)`,
+ * `xs.forEach(f)`): the callback receives the receiver as its third argument and may keep it. */
 function isReceiverRead(expr: TsirExpr): boolean {
   const call = builtinCallOf(expr)
   if (call === undefined || call.row.facts.writes !== null || call.row.facts.indirect) return false
+  // A callback is handed the receiver itself (`xs.map((x, i, arr) => arr)` holds `xs` in its result): not a read.
+  if ((expr as CallNode).args.some((arg) => arg.k === "lambda" || arg.type.k === "fn")) return false
   const result = call.row.facts.result.k
   return result === "fresh" || result === "value" || result === "part"
 }

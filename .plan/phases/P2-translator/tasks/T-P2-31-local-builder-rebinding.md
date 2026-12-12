@@ -17,6 +17,8 @@ touches:
   - "packages/translate/test/expr.test.ts"
   - "packages/translate/test/stmt.test.ts"
   - "packages/translate/test/loops.test.ts"
+  - "packages/translate/test/fresh-shapes.test.ts"
+  - "packages/translate/test/sourcemap.test.ts"
   - "packages/front/src/lower/receiver-mutation.ts"
   - "packages/front/test/receiver-mutation.test.ts"
   - "fixtures/golden/tsir/**"

@@ -204,3 +204,11 @@ export const pushedShared = (): number => {
   if (e !== undefined) e.push("x")
   return shared.length
 }
+
+/** A callback is handed the builder (`map`'s third argument) and keeps it: `keep[0]` IS `out`, and sees the push. */
+export const handedToCallback = (): number => {
+  const out: number[] = [1]
+  const keep = out.map((_x, _i, arr) => arr)
+  out.push(2)
+  return keep[0]!.length
+}

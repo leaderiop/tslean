@@ -25,9 +25,10 @@ const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN
  *     externals; the probe defines each on the `JsMap` / `JsSet` model (their real behaviour, as
  *     `collection-constructors.test.ts` does), so the translated STRUCTURE (`||`, `&&`, `?:`, the mutation of the
  *     fresh receiver, the read of the result) is what the guard checks.
- * (2) Node-vs-claim. A mutation of a LOCAL or a PARAMETER (the TSL-E300 / TSL-E301 admissions) is still
+ * (2) Node-vs-claim. A mutation of a PARAMETER or of a reassigned LOCAL (the TSL-E300 / TSL-E301 admissions) is still
  *     refused at lowering by TSL-E313 / TSL-E314 in production (the Lean value semantics has no in-place update,
- *     T-P0-47), so no Lean exists to disagree with Node: each such shape is asserted refused with no emission,
+ *     T-P0-47), so no Lean exists to disagree with Node: each such shape is asserted refused with no emission (a
+ *     push on an owned, non-escaping local is a rebinding since T-P2-31, and its Lean is `#guard`ed against Node),
  *     and the ownership claim itself is checked against Node on the front fixture: an admitted shape leaves
  *     every other name untouched, and the aliases a refused control would corrupt are visible in Node.
  *
@@ -158,17 +159,46 @@ describe("T-SRC-04 admitted shapes agree with Node", () => {
     }
   })
 
-  it("every local and parameter admission is still refused at lowering in production: no Lean is emitted for it", async () => {
+  it("every reassigned-local and parameter admission is still refused at lowering in production: no Lean is emitted for it", async () => {
     const { outcomes } = await extractTypeValid(`${FRONT_DIR}/tsconfig.json`, { repoRoot: REPO })
     const outcome = (name: string) => outcomes.find((o) => o.decl === `v:${FRONT_DIR}/input.ts#${name}`)
     const refusedBy = new Map<string, readonly string[]>([
-      ...["condFresh", "sliceFresh", "castFresh", "logicFresh", "concatFresh", "mapFresh", "sortFresh", "reassignFresh", "literalFresh"].map((n) => [n, ["TSL-E313"]] as const),
+      // T-P2-31: an assigned local is not an owned local builder (the other `*Fresh` locals are: see the next test).
+      ["reassignFresh", ["TSL-E313"]],
       // The caller of a parameter-mutating callee: the callee is refused (TSL-E313 / TSL-E314), so the caller is too (TSL-E217).
       ...["ctorArg", "condArg", "castArg", "logicArg", "sortArg", "setArg", "literalArg"].map((n) => [n, ["TSL-E217"]] as const),
     ])
     for (const [name, codes] of refusedBy) expect(outcome(name), name).toMatchObject({ status: "refused", codes })
     // The TSL-E313 admissions DO extract (this is where the widening reaches the Lean).
     for (const name of ["logicTemp", "logicTempSorted", "logicAndTempSorted", "condTemp", "castTemp"]) expect(outcome(name), name).toMatchObject({ status: "extracted" })
+  })
+
+  it("T-P2-31: the fresh local builders extract (a push on an owned, non-escaping local is a rebinding) and agree with Node", { timeout: 600000 }, async () => {
+    const { program, outcomes } = await extractTypeValid(`${FRONT_DIR}/tsconfig.json`, { repoRoot: REPO })
+    const builders = ["condFresh", "sliceFresh", "castFresh", "logicFresh", "concatFresh", "mapFresh", "sortFresh", "literalFresh"]
+    for (const name of builders) expect(outcomes.find((o) => o.decl === `v:${FRONT_DIR}/input.ts#${name}`), name).toMatchObject({ status: "extracted", codes: [] })
+    const mod = program.modules.find((m) => m.path === `${FRONT_DIR}/input.ts`) as TsirModule
+    const text = moduleText(mod).join("\n")
+    // A function that throws nothing is generic in its error type (`{ε : Type}`), the others have a fixed one.
+    const call = (name: string): string => (text.includes(`def ${name} {ε : Type}`) ? `${name} (ε := Empty)` : name)
+    const rows: string[] = [ok(call("castFresh"), nums(shapes.castFresh())), ok(call("sortFresh"), nums(shapes.sortFresh())), ok(call("literalFresh"), nums(shapes.literalFresh()))]
+    for (const c of [true, false]) rows.push(ok(`${call("condFresh")} ${bool(c)}`, nums(shapes.condFresh(c))))
+    for (const xs of NUM_ROWS) {
+      rows.push(ok(`${call("sliceFresh")} ${nums(xs)}`, nums(shapes.sliceFresh([...xs]))))
+      rows.push(ok(`${call("logicFresh")} ${nums(xs)}`, nums(shapes.logicFresh([...xs]))))
+      rows.push(ok(`${call("mapFresh")} ${nums(xs)}`, nums(shapes.mapFresh([...xs]))))
+      rows.push(ok(`${call("concatFresh")} ${nums(xs)} ${nums([4, 5])}`, nums(shapes.concatFresh([...xs], [4, 5]))))
+    }
+    // The front fixture is not in the corpus: its other declarations' externals are declared here (opaque; no row calls them).
+    const header = HEADER([mod])
+    const own = collectExternalSignatures([mod]).filter((sig) => !header.includes(` ${sig.name} `)).map((sig) => sig.decl)
+    const prelude = `${header}\nnamespace TsLeanCorpus.External\n${own.join("\n")}\nend TsLeanCorpus.External\n${text}\nopen ${namespacePrefix(mod.path)}`
+    const result = await lean(`${prelude}\n${rows.join("\n")}\n`)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+    // control: a dropped push would return the slice alone
+    const wrong = ok(`${call("sliceFresh")} ${nums([3])}`, nums([3]))
+    expect((await lean(`${prelude}\n${wrong}\n`)).status).not.toBe(0)
   })
 })
 
