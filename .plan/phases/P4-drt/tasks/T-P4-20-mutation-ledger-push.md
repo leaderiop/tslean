@@ -3,7 +3,7 @@ id: T-P4-20
 title: "Mutation runner pushes mutation-ledger to origin after every run, so heartbeats and attestations reach the nightly liveness check"
 phase: P4
 lane: drt
-status: in-progress
+status: review
 owner: wf56-impl-T-P4-20
 claimed_at: 2026-12-12T16:25:59Z
 size: S
@@ -20,7 +20,7 @@ evidence: []
 
 # T-P4-20 — Mutation runner pushes `mutation-ledger` to `origin` after every run
 
-> **Status:** `todo` · **Size:** S · **Lane:** drt · **Priority:** normal
+> **Status:** `review` · **Size:** S · **Lane:** drt · **Priority:** normal
 > **Depends on:** [T-P4-16](T-P4-16-nightly-record.md) (the heartbeat) · **Unblocks:** [T-P4-19](T-P4-19-nightly-seven-green-nights.md) (7 consecutive green nights)
 
 ## Goal
@@ -56,8 +56,8 @@ The push belongs in the runner, not in a recurring manual step: the runner is th
 
 ## Acceptance criteria
 
-- [ ] push tests: `npx vitest run tests/mutation-runner.test.ts tests/nightly-workflow.test.ts` → exit 0, including the bare-remote tests listed in Deliverables
-- [ ] implementer mutations (§7): drop the push call; push with `--force`; push on a busy run; ignore a push failure in the exit status: each killed by a named test
+- [x] push tests: `npx vitest run tests/mutation-runner.test.ts tests/nightly-workflow.test.ts` → exit 0, including the bare-remote tests listed in Deliverables
+- [x] implementer mutations (§7): drop the push call; push with `--force`; push on a busy run; ignore a push failure in the exit status: each killed by a named test
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5; the diff touches `scripts/**`: §7 exception (a), solo)
 
 ## Pitfalls
@@ -77,3 +77,28 @@ The push belongs in the runner, not in a recurring manual step: the runner is th
 
 ### 2026-12-12 · wf55-impl-T-P4-19 · created
 - Filed (PROTOCOL §6 step 5) from the orchestrator's finding on T-P4-19 (T-P4-16 reviewer note: heartbeats reach CI only if `mutation-ledger` is pushed after each heartbeat, not only after each new attestation). The fix needs `scripts/mutation-runner.mjs`, outside T-P4-19's touches, so it is filed here; T-P4-19 depends_on += T-P4-20 (on T-P4-19's branch).
+
+### 2026-12-12T17:10Z · wf56-impl-T-P4-20 · in-progress → review
+- Claimed fresh (plan commit dc73fb832 on `main`, under the §5 lock; `--check-trackers` exit 0); branch `tsl/T-P4-20-mutation-ledger-push`, worktree `../tsl-T-P4-20`.
+- Did: `scripts/mutation-runner.mjs`: `pushLedger(repo, remote, env)` (`git push --porcelain <remote> refs/heads/mutation-ledger:refs/heads/mutation-ledger`, the exported `LEDGER_PUSH_REFSPEC`, no `--force`, no `+`; `GIT_TERMINAL_PROMPT=0`; `GIT_SSH_COMMAND` defaults to `ssh -o BatchMode=yes` when the environment sets neither `GIT_SSH_COMMAND` nor `GIT_SSH`; returns `<old>..<new>`, `(none)..<new>` for a new remote branch, `up to date`, or null when the repository has no ledger; throws with the rejected ref's summary or git's first error line); `DEFAULT_STAGES.push`; `runOnce` calls it in the `try` after the package loop (so the `finally` still removes the worktree and releases the lock), reads `TSL_LEDGER_PUSH` / `TSL_LEDGER_REMOTE` (default `origin`) from `options.env` (default `process.env`), logs `ledger push: …` / `ledger push: disabled` / `ledger push failed: …` / `ledger push: no mutation-ledger branch to push`, and returns `push` or `pushError`; a busy run returns before the push; `main` exits 1 on `pushError`. Header: the run gains step 5 (the push), step 2 says "no fetch; the only network operation is the ledger push of step 5", and the install notes cover push access (`GIT_SSH_COMMAND` or `SSH_AUTH_SOCK` in `~/.config/tsl-mutation-runner.env`) and the check (`journalctl --user -u tsl-mutation-runner | grep 'ledger push'`).
+- Tests (`tests/mutation-runner.test.ts`, still in `SPAWNING_TESTS`, no vitest.config change): every fixture repository gets a local bare repository as `origin` (no network), and runs get an environment without `TSL_LEDGER_*`. New describe "the ledger push (T-P4-20)": attesting run → remote ledger equals local (new branch); heartbeat run → equal; a second run with nothing new → `up to date`; a failed package (stale filing request) → pushed, request readable on the remote; the remote holds only `refs/heads/mutation-ledger` after every end-to-end run; a diverged remote ledger → `ledger push failed`, `pushError`, CLI exit 1, remote ref unchanged; `TSL_LEDGER_PUSH=0` → `disabled`, nothing pushed; `TSL_LEDGER_REMOTE` names the remote, an unreachable one throws; no prompting (a fake `ssh` on PATH records `GIT_TERMINAL_PROMPT=0` and `-o BatchMode=yes`, and a caller's own `GIT_SSH_COMMAND` is kept); the push stage runs once after the package loop and a throwing stage becomes `pushError` with the worktree removed and the lock released. Changed: the busy test also asserts nothing was pushed to a real bare remote and no `ledger push` line; the pin test asserts `push: null` with no ledger; the CLI exit test covers `pushError` → 1. `untouchable` now also ignores `refs/remotes/origin/mutation-ledger`, which the push updates (the only other ref the runner changes).
+- Acceptance:
+  - `npx vitest run tests/mutation-runner.test.ts tests/nightly-workflow.test.ts` → exit 0, 2 files, 78 passed
+  - implementer mutations (§7), each applied alone to `scripts/mutation-runner.mjs`, `npx vitest run tests/mutation-runner.test.ts`, all 16 killed:
+    - drop the push call → "a run that attests leaves the remote's mutation-ledger equal…", "a run that posts a heartbeat…", "a second run with nothing new logs up to date", "a failed package still pushes…", "the remote never receives main…", "a remote mutation-ledger that diverged…", "TSL_LEDGER_REMOTE names the remote…", "the push stage is called once…"
+    - push with `--force` → "a remote mutation-ledger that diverged is not overwritten…"
+    - push with a `+` refspec → "a remote mutation-ledger that diverged is not overwritten…"
+    - push on a busy run → "a busy lock makes a run do nothing: no worktree, no ledger push"
+    - ignore a push failure in the exit status → "run exits 1 when a package failed, the ledger push failed or the run threw…"
+    - ignore `TSL_LEDGER_PUSH=0` → "TSL_LEDGER_PUSH=0 pushes nothing (logged as disabled)"
+    - ignore `TSL_LEDGER_REMOTE` → "TSL_LEDGER_REMOTE names the remote…", "a remote mutation-ledger that diverged…", "the push stage is called once…"
+    - drop the no-ledger guard → "pins refs/heads/main while HEAD is on another branch…"
+    - drop `GIT_TERMINAL_PROMPT=0`; drop the BatchMode default; BatchMode overriding the caller's ssh → "the push never prompts…"
+    - drop the up-to-date branch → "a second run with nothing new logs up to date", "a failed package still pushes…"
+    - drop the new-branch branch → "a run that attests…", "TSL_LEDGER_REMOTE names the remote…"
+    - drop the fast-forward branch → "a run that attests…", "a run that posts a heartbeat…", "a failed package still pushes…"
+    - drop the rejected-ref reason → "a remote mutation-ledger that diverged…"
+    - push failure escapes runOnce → "a remote mutation-ledger that diverged…", "the push stage is called once…"
+  - `pnpm check` exits 0: deferred to §9 step 5 (reviewer, solo). Implementer's single §7 exception (a) run (the diff touches `scripts/**`): `pnpm check` in the worktree → exit 0, "run-check: all steps passed"; vitest 3 failed | 15777 passed, the 3 failures are the known `evaluate-decision.differential` baseline; baseline-only: yes (load 8-12 during the run).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 ("front hygiene: ok"); `node scripts/check-plan.mjs` → exit 0 (679 tasks valid; stale-tracker warning expected on a branch); `npx vitest run tests/mutation-gate.test.ts` (imports `requestDir` from the runner) → exit 0, 100 passed. No package under `packages/` and no check-step input changed (no check-step reads `scripts/mutation-runner.mjs`), so no package suite or check-step module applies to the pre-review gate. `git diff --stat main...HEAD`: only the two touches and this task file.
+- Open: none. Next (Instructions 5, the orchestrator, H-10): after the merge, check the next timer run's journal for `ledger push:`; if the user service lacks SSH access, add `GIT_SSH_COMMAND`/`SSH_AUTH_SOCK` to `~/.config/tsl-mutation-runner.env` or push by hand once, and record it in T-P4-19's handoff. The live runner was neither stopped nor touched; tests never used the real state directory or the real remote.
