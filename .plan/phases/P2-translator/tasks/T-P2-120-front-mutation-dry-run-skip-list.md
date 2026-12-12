@@ -3,7 +3,7 @@ id: T-P2-120
 title: "Front's mutation run completes its dry run on the committed config: classify the 45 failing tests, list the source-text ones in stryker.config.skip.json"
 phase: P2
 lane: process
-status: blocked
+status: in-progress
 owner: wf50-impl-T-P2-120
 claimed_at: "2026-12-12T10:39:31Z"
 size: S
