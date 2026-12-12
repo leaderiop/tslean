@@ -3,7 +3,7 @@ id: T-P2-31
 title: "Accept local builders: emit `push`/`unshift`/`pop`/`shift`/`splice`, `Map#set/delete/clear`, `Set#add/delete/clear` on an owned, non-escaping local as a rebinding, narrowing TSL-E313, and re-port the groupByHead theorems"
 phase: P2
 lane: translate
-status: review
+status: in-progress
 owner: wf54-impl-T-P2-31
 claimed_at: 2026-12-12T13:07:32Z
 size: M
@@ -100,3 +100,32 @@ T-P0-47 refuses every declaration that calls a receiver-mutating built-in on any
 - Deviations: (1) the translator does not read T-P3-02's `fn.ownership` classification: `escapingLocals` lists `groups` (its interior escapes through the `get` read), so the admission is the front end's own syntactic one (`admittedLocalBuilders`), shared by the lowering and the translator (`localBuilderRebindings` recomputes it on the TSIR; the two member tables are pinned equal by a test), and the ownership passes still run on the rewritten body; (2) `splice` is not rebound (no Lean model of its clamping; adding one is a `lean/TsLean` change outside this task) and stays TSL-E313, so the title's `splice` is not delivered; (3) the map write-back is a front-end TSIR rewrite (the passes then see the `set` it is), not a translator emission, and is limited to the shapes listed in spec 007 §4a; (4) `Map.prototype.get` stays an opaque external: the proofs take the named hypothesis `MapGetSpec` (satisfiable, `mapGetSpec_satisfiable`) and the `#guard`s implement it by `JsMap.get` in the probe; `groupByHead_nil`/`drops_empty` need none. A follow-up that interprets `Map#get` (as T-P2-26 did for `Number.is*`) would delete the hypothesis; (5) builders declared in a lambda or generator block are not admitted (stay TSL-E313; `insideLambda`); (6) a CCR (CCR-EL-302) was reserved after the claim, in a plan commit on `main` under the lock, because the Deliverables require the spec 007 §4a / spec 008 narrowing and `ccr` was `null`; (7) `touches` amended (§6.3; §3.4 checked against the claimed tasks T-P2-64, T-P2-120: no overlap; T-P0-79 is blocked): `packages/front/src/lower/module.ts`, `packages/front/test/{ownership-corpus,ownership-integration,value-sources}.test.ts`, `fixtures/ownership/{negative/E313-local-builder-vanishes,negative/E300-mutate-after-escape,positive/r-escape-rebuild,positive/r-receivermutation-fresh}.ts`, `spec/components/007-ownership-tier1.md`, `spec/components/008-tsl-diagnostics.md`, `spec/README.md`, `packages/cli/test/golden/corpus.report.digest.json`, `packages/cli/test/verify.test.ts`, `.reports/tsl/verify/report.json`, `.reports/tsl/census/qadi.json`, `packages/translate/test/{fresh-shapes,sourcemap}.test.ts`; `vitest.config.ts` SPAWNING_TESTS membership only (no entry, `tests/vitest-projects.test.ts` exit 0).
 - Open: no task filed. Candidates: interpret `Map#get` (drop `MapGetSpec`); `splice` model; builders in lambda bodies.
 - Next: reviewer: rebase onto `main` and regenerate (goldens → corpus → digest → DRT pin → qadi census) if `main` moved any of them; T-P0-79 (blocked on this task) can be unblocked; T-P2-28 continues from `field-path-project#groupByHead`.
+
+### 2026-12-12T15:10Z · wf54-rev-T-P2-31 · review → in-progress (changes requested)
+- Reviewed: branch head c8c97be74 on base `main` fbd2099bd (main has not moved). §9 step 1: tracker diff empty; diff inside `touches` (vitest.config.ts is a `SPAWNING_TESTS` membership-only hunk); `node scripts/check-plan.mjs` exit 0 (675 valid, tracker-stale warning only). Step 2 (partial, stopped at the bounce): `npx vitest run packages/translate/test/local-builder-rebinding.test.ts` exit 0, 7/7. Step 3: throwaway probes at the public interface (`extractTypeValid` + `translate` on an ad-hoc module, gitignored `.tmp/probe/input.ts` in the worktree) found a silent wrong translation, so steps 4-5 were not run.
+- Findings (blocking first):
+  - [ ] **Soundness: the map write-back is applied while another name holds the stored array.** `desugarMapWriteBacks` rewrites `e.push(r)` as `m.set(k, [...e, r])`, which replaces the entry by a NEW array; JavaScript mutates the stored array, which every other holder sees. `mapOk`'s "values read only by such initialisers" counts EVERY `const x = m.get(k)` as an initialiser, including those whose local fails `usesOk` (returned, read later, assigned elsewhere), and it ignores the bare-`m` iteration `for (const entry of m)` (which `admittedLocalBuilders` admits as a read), so the stored array can have another holder. Probes, all `extracted` and emitted, each diverging from Node:
+    ```ts
+    export const savedByGet = (k: string): number[] | undefined => {
+      const m = new Map<string, number[]>(); m.set(k, [1])
+      const saved = m.get(k); const e = m.get(k)
+      if (e === undefined) m.set(k, [0]); else e.push(2)
+      return saved }                      // Node [1, 2]; emitted Lean (get = JsMap.get) some [1]
+    export const savedByGetLen = (k: string): number => {
+      const m = new Map<string, number[]>(); m.set(k, [1])
+      const saved = m.get(k); const e = m.get(k)
+      if (e !== undefined) e.push(2)
+      return saved === undefined ? -1 : saved.length }   // Node 2; Lean 1
+    export const savedByIteration2 = (k: string): number[] => {
+      const m = new Map<string, number[]>(); m.set(k, [1])
+      let saved: number[] = []
+      for (const entry of m) saved = entry[1]
+      const e = m.get(k)
+      if (e === undefined) m.set(k, [0]); else e.push(2)
+      return saved }                      // Node [1, 2]; Lean [1] (no external involved: `saved := entry.2`)
+    ```
+    Fix: admit the write-back only when NO value of `m` can reach another name: every `m.get` of the body must be the initialiser of a local that itself passes `usesOk` (tested against `undefined` / written back only), and any iteration of `m` (`for…of m`, `forEach`, `entries`/`values`, spread) and any other value-returning read rejects the map (or prove the holder dead at the push, which is harder). Add these three as `REFUSED_E313` fixtures (each must stay TSL-E313) and the mutation of the new guard → killing test. Fix spec 007 §4a's sentence "(so no other name holds a stored array)", which is false as written: fresh `set` values alone do not guarantee it; state the get/iteration condition.
+  - [ ] Re-check the regenerated artifacts after the fix (TSIR goldens → Lean corpus → digest → DRT pin → qadi census): `groupByHead` (both copies) and qadi's `FieldLattice.ts#mergeUnion` / `FieldPath.ts#groupByHead` must still extract, or the handoff must say why not.
+  - [ ] (non-blocking, §6 step 5) The handoff lists three open candidates (interpret `Map#get` to drop `MapGetSpec`; a `splice` model; builders in lambda bodies) and the title's `splice` is not delivered, but no follow-up is filed: file them (plan commit on `main` under the lock), or state in the task file that they are out of scope, so the title's `splice` and the 6 external-hypothesis theorems have an owner.
+- Mutations: none run (bounced at the probe stage; the next review runs §9 steps 1-4 on the new diff, the finding-specific probes above, then the pre-merge gate).
+- baseline-only: n/a (no full or pre-merge gate run).
