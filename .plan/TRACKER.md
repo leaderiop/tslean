@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 73 |
-| `claimed` | 4 |
+| `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 331 |
+| `done` | 333 |
 | `dropped` | 6 |
 | **total** | **414** |
 
@@ -125,7 +125,7 @@ Sizes: S = 150, M = 196, L = 68 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P0-71](phases/P0-front-end/tasks/T-P0-71-this-parameter-declarations.md) | A function declaration's (and a method's) `this` parameter is lowered as a real parameter: drop it, as T-P0-66 does for function expressions | front | S |  | T-P0-66 |  | `done` | wf23-impl-T-P0-71 |
 | [T-P0-72](phases/P0-front-end/tasks/T-P0-72-lib-anonymous-param-model.md) | `ts-lean extract` crashes (uncaught SchemaError on `lib:__type`) when an admitted `Object.keys` takes a declared record: the `{}` parameter of the lib signature maps to an invalid library model id | front | S |  | — |  | `done` | wf30-impl-T-P0-72 |
 | [T-P0-73](phases/P0-front-end/tasks/T-P0-73-this-parameter-generic.md) | A generic declaration with a `this` parameter is refused (TSL-E122) at an inferred call: skip the `this` parameter when pairing formals with the resolved signature | front | S |  | T-P0-71 |  | `done` | wf31-impl-T-P0-73 |
-| [T-P0-74](phases/P0-front-end/tasks/T-P0-74-template-literal-string-keys.md) | Template literal types over string parameters (`PermissionKey` = `${string}:${string}`) are refused TSL-E110: decide and implement their mapping | front | M |  | T-P0-31 |  | `claimed` | wf47-impl-T-P0-74 |
+| [T-P0-74](phases/P0-front-end/tasks/T-P0-74-template-literal-string-keys.md) | Template literal types over string parameters (`PermissionKey` = `${string}:${string}`) are refused TSL-E110: decide and implement their mapping | front | M |  | T-P0-31, T-P4-17 |  | `done` | wf47-impl-T-P0-74 |
 | [T-P0-75](phases/P0-front-end/tasks/T-P0-75-explicit-stack-identity-walk.md) | An explicit-stack walk with an identity-keyed visited set (`while (stack.length > 0) { stack.pop() … }`) is refused TSL-E313: extract roleNames and flattenPermissions | front | L |  | T-P0-31, T-P0-74 |  | `todo` | — |
 | [T-P0-76](phases/P0-front-end/tasks/T-P0-76-unknown-constructor-match-narrowing.md) | Narrowed reads of the `unknown` carrier are a match on its constructor, not `(asX v).getDM failModel` | translate | M |  | T-P0-45 |  | `todo` | — |
 | [T-P0-77](phases/P0-front-end/tasks/T-P0-77-in-over-unknown-carrier.md) | `k in v` over the `unknown` carrier is an inspection (`TsLean.Unknown.hasProperty`), not TSL-E201 | front | M |  | T-P0-45 |  | `todo` | — |
@@ -292,7 +292,7 @@ Sizes: S = 150, M = 196, L = 68 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-111](phases/P2-translator/tasks/T-P2-111-mutation-audit-tsir-cold.md) | Cold re-run of the tsir package mutation area (T-P2-63) under D-15: strict full-denominator score ≥ 80 at the branch head | process | S |  | T-P2-63, T-P2-95 |  | `done` | wf41-impl-T-P2-111 |
 | [T-P2-112](phases/P2-translator/tasks/T-P2-112-mutation-audit-type-decls-cold.md) | Cold re-run of the type-decls.ts mutation area (T-P2-65) under D-15: strict full-denominator score ≥ 80 at the branch head | translate | S |  | T-P2-65, T-P2-95 |  | `done` | wf40-impl-T-P2-112 |
 | [T-P2-113](phases/P2-translator/tasks/T-P2-113-mutation-audit-model-run-cold.md) | Cold re-run of the model-run.ts mutation area (T-P2-71) under D-15: strict full-denominator score ≥ 80 at the branch head | translate | S |  | T-P2-71, T-P2-95 |  | `done` | wf40-impl-T-P2-113 |
-| [T-P2-114](phases/P2-translator/tasks/T-P2-114-mutation-audit-names-cold.md) | Cold re-run of the names mutation area (T-P2-75) under D-15: strict full-denominator score ≥ 80 at the branch head | translate | M |  | T-P2-75, T-P2-95, T-P2-100 |  | `claimed` | wf49-impl-T-P2-114 |
+| [T-P2-114](phases/P2-translator/tasks/T-P2-114-mutation-audit-names-cold.md) | Cold re-run of the names mutation area (T-P2-75) under D-15: strict full-denominator score ≥ 80 at the branch head | translate | M |  | T-P2-75, T-P2-95, T-P2-100 |  | `done` | wf49-impl-T-P2-114 |
 | [T-P2-115](phases/P2-translator/tasks/T-P2-115-mutation-audit-emit-cold.md) | Cold re-run of the emit mutation area (T-P2-76) under D-15: strict full-denominator score ≥ 80 at the branch head | translate | M |  | T-P2-76, T-P2-95 |  | `done` | wf40-impl-T-P2-115 |
 | [T-P2-116](phases/P2-translator/tasks/T-P2-116-match-binder-shadows-local.md) | Fixed `v` binder in the emitted `match` arms shadows a mutable source local named `v` | translate | S |  | — |  | `done` | wf47-impl-T-P2-116 |
 | [T-P2-117](phases/P2-translator/tasks/T-P2-117-option-truthiness-if-condition.md) | A truthiness test over an option fails to elaborate as an `if` condition after a `some`-reassignment (Bool not coerced to Prop) | translate | S |  | T-P2-116 |  | `done` | wf48-impl-T-P2-117 |
