@@ -3,7 +3,7 @@ id: T-P4-08
 title: "Nightly CI: DRT nightly profile, canaries, 7-day record"
 phase: P4
 lane: drt
-status: review
+status: done
 owner: wf47-impl-T-P4-08
 claimed_at: 2026-12-11T22:41:51Z
 size: M
@@ -56,7 +56,7 @@ The cutover checklist needs 7 nightly DRT runs (ARCHITECTURE §5), and R-1/R-2 n
 - [x] the YAML parses
 - [x] the mutation job is a runner liveness check only (cite the job lines; it fails on a fixture ledger whose newest attestation is past the bound)
 - [x] ~~after H-10: 7 consecutive green runs recorded~~ moved to [T-P4-16](T-P4-16-nightly-record.md) (filed 2026-12-12 in plan commit b40824d7 from review finding F3; T-P7-01 now depends on T-P4-16). Here: the record job's green rule is tested (green only when all four jobs succeed)
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied (full gate: train wf47-train-2)
 
 ## Pitfalls
 
@@ -197,3 +197,9 @@ train: ready
 - Full gate: not run here; the next train runs it (§9.1). baseline-only: n/a until then.
 - Verdict: approved (train). Status stays `review`.
 train: ready
+
+### 2026-12-12T02:50Z · wf47-train-2 · review → done (merge train wf47-train-2)
+- Train wf47-train-2 (§9.1), carrying T-P4-08 alone. Boarded at e0f6272e (handoff ended with `train: ready`). Stacked by cherry-pick onto `main` f3374d5a, clean; rebased onto `main` 1a3be9bf (T-P0-74 claim, plan-only) before the gate. R4: no regenerated artifact listed, nothing to regenerate.
+- full gate: train wf47-train-2, `pnpm check` exit 0 (`run-check: all steps passed`) on stack top 4c0cd373 (base `main` 1a3be9bf); vitest 15601 passed, 3 failed = the 3 KNOWN-FAILURE evaluate-decision.differential tests only (baseline-only). Load 1.7 at start, up to about 12 during the run.
+- Main moved during the gate (§9.1 step 6): 3f9df017, f930e4b2, 8d72b543, plan-only (T-P0-74 CCR reservation, T-P4-17 filing, `.plan/phases/P4-drt/README.md`, trackers); no package or touched file in common. Rebased the stack onto 8d72b543 (clean) and re-ran what they can affect: `node scripts/check-plan.mjs` → exit 0, 652 tasks valid (1 warning: stale tracker, by design off `main`); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint` → all steps passed.
+- Ticks the "`pnpm check` exits 0" acceptance line. Status: `done`.
