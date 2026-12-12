@@ -20,6 +20,7 @@ touches:
   - "packages/translate/test/**"
   - "lean/TsLean/String.lean"
   - "lean/TsLean/Tests/**"
+  - "proof/TsLeanProofs/JsonPredicates.lean"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
   - "packages/cli/test/golden/corpus.report.digest.json"
@@ -60,3 +61,7 @@ ccr: CCR-EL-303
 ### 2026-12-12T00:00Z · wf54-impl-T-P0-78 · claimed (scope amendment, PROTOCOL §6.3, plan commit on main)
 - `touches` += `packages/tsir/src/builtins/forms.ts` (a new call form needs a `FormId` in `FORM_IDS` and its `accepts` rule there; the area file alone only names the form), `packages/tsir/test/builtins-forms.test.ts`, `packages/tsir/test/mutation-forms.test.ts` (the form's accept/reject tests), `spec/components/012-jsstring-semantics.md` and `spec/README.md` (check-step 83 `form-id` requires every `FormId` to be named in EL-COMP-012 §6, so the spec changes and a CCR is needed: `CCR-EL-303` reserved here, §8).
 - Overlap check (§3.4): no claimed/in-progress/review/blocked task lists any of these paths; `spec/README.md` Change History is append-only.
+
+### 2026-12-12T19:10Z · wf54-impl-T-P0-78 · claimed (scope amendment 2, PROTOCOL §6.3, plan commit on main)
+- `touches` += `proof/TsLeanProofs/JsonPredicates.lean`. Reason: `containsValue_str_str` / `containsValue_str_iff` (T-P0-45) state the string branch through the opaque external `ext_es_String_prototype_includes_db58fa42`, which the regenerated corpus no longer has (the call is now `TsLean.JsString.includes value needle none`); `containsValue_str_iff`'s docstring names this task as the one that identifies the external with the facade. The theorems are restated over `JsString.includes`, so none leaves PROVEN (R3).
+- Overlap check (§3.4): no claimed/in-progress/review/blocked task lists the path.
