@@ -3,7 +3,7 @@ id: T-P4-21
 title: "Bound the runner's mutation-ledger push in time and test its GIT_SSH BatchMode default"
 phase: P4
 lane: drt
-status: review
+status: done
 owner: wf57-impl-T-P4-21
 claimed_at: 2026-12-12T17:53:44Z
 size: S
@@ -46,7 +46,7 @@ T-P4-20's reviewer (wave 56, 2026-12-12) left three non-blocking findings:
 ## Acceptance criteria
 - [x] A hanging push ends within the configured bound and the run exits 1 with the lock released — `npx vitest run tests/mutation-runner.test.ts` → passes, including the new hang test
 - [x] Planting a removal of the `GIT_SSH` BatchMode clause makes a test fail (reviewer mutation)
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 - A timeout set only on `execFileSync` kills git but may leave the ssh child; use a kill signal that reaches the process group, or rely on ssh's own keep-alive options as well.
@@ -76,3 +76,13 @@ T-P4-20's reviewer (wave 56, 2026-12-12) left three non-blocking findings:
 - Deviations: 1. The deliverable names an `execFileSync` `timeout` plus `killSignal`; the code uses `spawnSync` with the same `timeout`/`killSignal` plus `detached` and an explicit group kill, because `execFileSync` exposes no pid to kill the ssh child that the Pitfalls warn about (accepted, within the Pitfalls). 2. The orchestration prompt framed this as a change request; the task was a fresh `todo`, claimed normally (plan(claim) 1b7220ef0).
 - Open: none.
 - Next: reviewer: §9 solo (§7 exception (a), scripts/**). Never stop or restart the live `tsl-mutation-runner` unit; the new default takes effect at its next hourly run after merge.
+
+### 2026-12-12T21:40Z · wf57-rev-T-P4-21 · review → done
+- Verdict: approved. `train: solo` (§7 exception (a): the diff touches `scripts/**`, so §9 step 5 solo: full gate once, then merge).
+- Step 1 (diff): only `scripts/mutation-runner.mjs`, `tests/mutation-runner.test.ts` and this task file changed (all in touches); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Ref, refspec (`LEDGER_PUSH_REFSPEC`), `--porcelain`, no force: unchanged. Header documents the bound, `TSL_LEDGER_PUSH_TIMEOUT` and that the default `GIT_SSH_COMMAND` overrides `core.sshCommand` (finding 3). Deviation 1 (`spawnSync` + `detached` + group kill instead of `execFileSync`): accepted; `execFileSync` returns no pid, and the Pitfalls ask for a kill that reaches the process group; reviewer mutations R1/R2 below show the group kill is load-bearing. Deviation 2 (fresh claim): matches main's history (1b7220ef0).
+- Step 2 (acceptance, own run): `npx vitest run tests/mutation-runner.test.ts` → exit 0, 55 passed (16.7 s, load 13.46); no `sleep 120` left afterwards. GIT_SSH clause removal → killed (R6 below), so acceptance line 2 holds.
+- Step 3 (reviewer mutations, independent, whole file each): R1 drop `process.kill(-pid)` → killed (hang test); R2 `detached: false` → killed (hang test); R3 `killSignal` SIGTERM → survived, equivalent on reachable inputs (git dies on SIGTERM too and the group is SIGKILLed after; the SIGKILL rationale is a stuck-write case no test can reach); R4 `ETIMEDOUT` branch never taken → killed (hang test message); R5 `seconds < 0` → killed (pushTimeoutMs test); R6 drop the `GIT_SSH` clause → killed (own-GIT_SSH test); R7 drop `ConnectTimeout=30` → killed (keep-alive test); R8 `""` no longer the default → killed (pushTimeoutMs test); R9 drop `|| result.status !== 0` → killed (diverged-remote and unreachable-remote tests); R10 drop `timeout` → killed (hang test, 240 s); test mutation T1 fake ssh exits instead of hanging → killed (hang test). Survivors: R3 (equivalent, above).
+- Step 4 (cheap gates): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0 (680 tasks valid; stale-tracker warning only, expected on a branch). No generator input touched; no package touched.
+- Step 5: rebased onto main 62f5779fa (new commit: a plan claim only); R4: no regenerated artifact listed, nothing to regenerate. Full gate in the worktree, detached: `pnpm check` → exit 0, `run-check: all steps passed`; vitest 15793 tests, 3 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests, 15790 passed; the hang test passed inside it (1242 ms) while the load peaked at about 41 (other agents). baseline-only: yes.
+- Non-blocking note (not a bounce): `pushTimeoutMs` accepts a positive value under 0.0005 s (e.g. `TSL_LEDGER_PUSH_TIMEOUT=0.0001`) and rounds it to 0 ms, which `spawnSync` reads as "no timeout"; only an absurd operator value reaches it. A follow-up may refuse values that round to 0.
+- Open: none. Next: merge from the primary checkout; the live unit picks the change up at its next hourly run (not stopped or restarted).
