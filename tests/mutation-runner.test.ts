@@ -27,6 +27,9 @@ import {
   attestPackage,
   postHeartbeat,
   pushLedger,
+  pushTimeoutMs,
+  LEDGER_PUSH_TIMEOUT_S,
+  LEDGER_SSH_OPTIONS,
   concurrencyFor,
   filingRequests,
   isStrykerProcess,
@@ -486,6 +489,90 @@ describe("the ledger push (T-P4-20): every run that held the lock pushes mutatio
       expect(calls[0]).toMatch(/^0 -o BatchMode=yes .*git@example\.invalid/)
       expect(calls[1]).toMatch(/^own 0 .*git@example\.invalid/)
       expect(calls[1]).not.toContain("BatchMode")
+    } finally {
+      rmSync(bin, { recursive: true, force: true })
+    }
+  })
+
+  it("an own GIT_SSH (GIT_SSH_COMMAND unset) replaces the batch-mode default too: git runs it, never the default ssh", () => {
+    // Kills the GIT_SSH half of the default's condition: were GIT_SSH ignored, the default GIT_SSH_COMMAND would win
+    // over it (git prefers GIT_SSH_COMMAND) and the PATH ssh would run with BatchMode.
+    const bin = mkdtempSync(path.join(tmpdir(), "tsl-runner-ssh-"))
+    try {
+      const record = path.join(bin, "calls")
+      writeFileSync(path.join(bin, "ssh"), `#!/bin/sh\necho "default $*" >> "${record}"\nexit 255\n`, { mode: 0o755 })
+      writeFileSync(path.join(bin, "own-ssh"), `#!/bin/sh\necho "own $GIT_TERMINAL_PROMPT $*" >> "${record}"\nexit 255\n`, { mode: 0o755 })
+      const { GIT_SSH_COMMAND: _command, GIT_SSH: _ssh, ...base } = RUN_ENV
+      const env = { ...base, PATH: `${bin}:${process.env.PATH}`, GIT_SSH: path.join(bin, "own-ssh") }
+      expect(() => pushLedger(root, "ssh://git@example.invalid/x.git", env)).toThrow(/^git push ssh:\/\/git@example\.invalid\/x\.git: /)
+      const calls = readFileSync(record, "utf8").trim().split("\n").filter((line) => line.includes("x.git"))
+      expect(calls).toHaveLength(1)
+      expect(calls[0]).toMatch(/^own 0 .*git@example\.invalid/)
+      expect(calls[0]).not.toContain("BatchMode")
+    } finally {
+      rmSync(bin, { recursive: true, force: true })
+    }
+  })
+
+  it("the default ssh command carries ssh's own connect and keep-alive bounds", () => {
+    const bin = mkdtempSync(path.join(tmpdir(), "tsl-runner-ssh-"))
+    try {
+      const record = path.join(bin, "calls")
+      writeFileSync(path.join(bin, "ssh"), `#!/bin/sh\necho "$*" >> "${record}"\nexit 255\n`, { mode: 0o755 })
+      const { GIT_SSH_COMMAND: _command, GIT_SSH: _ssh, ...base } = RUN_ENV
+      expect(() => pushLedger(root, "ssh://git@example.invalid/x.git", { ...base, PATH: `${bin}:${process.env.PATH}` })).toThrow()
+      const call = readFileSync(record, "utf8").trim().split("\n").find((line) => line.includes("x.git"))
+      expect(LEDGER_SSH_OPTIONS).toEqual(["BatchMode=yes", "ConnectTimeout=30", "ServerAliveInterval=15", "ServerAliveCountMax=4"])
+      expect(call).toMatch(/^-o BatchMode=yes -o ConnectTimeout=30 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 .*git@example\.invalid/)
+    } finally {
+      rmSync(bin, { recursive: true, force: true })
+    }
+  })
+
+  it("the push's time bound: TSL_LEDGER_PUSH_TIMEOUT seconds, default 300; any other value is refused", () => {
+    expect(LEDGER_PUSH_TIMEOUT_S).toBe(300)
+    expect(pushTimeoutMs({})).toBe(300_000)
+    expect(pushTimeoutMs({ TSL_LEDGER_PUSH_TIMEOUT: "" })).toBe(300_000)
+    expect(pushTimeoutMs({ TSL_LEDGER_PUSH_TIMEOUT: "2" })).toBe(2000)
+    expect(pushTimeoutMs({ TSL_LEDGER_PUSH_TIMEOUT: "0.5" })).toBe(500)
+    for (const bad of ["0", "-1", "abc", "1e3", "0x10", "."]) expect(() => pushTimeoutMs({ TSL_LEDGER_PUSH_TIMEOUT: bad })).toThrow(/^TSL_LEDGER_PUSH_TIMEOUT must be a positive number of seconds/)
+  })
+
+  it("a push that hangs is cut off within the bound, its ssh killed with it; the run exits 1 with the lock and the worktree released", async () => {
+    // A fake ssh that records its pid and sleeps far past the bound while holding git's stderr: no network.
+    const bin = mkdtempSync(path.join(tmpdir(), "tsl-runner-ssh-"))
+    try {
+      const pids = path.join(bin, "pids")
+      writeFileSync(path.join(bin, "hang-ssh"), `#!/bin/sh\necho $$ >> "${pids}"\nexec sleep 120\n`, { mode: 0o755 })
+      const env = { ...RUN_ENV, GIT_SSH_COMMAND: path.join(bin, "hang-ssh"), TSL_LEDGER_REMOTE: "ssh://git@example.invalid/x.git", TSL_LEDGER_PUSH_TIMEOUT: "1" }
+      const lines: string[] = []
+      const started = Date.now()
+      const outcome = await runOnce({ repo: root, stateDir, packages: ["demo"], stages: stages({ cold: () => Promise.reject(new Error("boom")) }), slot: quiet, log: (line: string) => lines.push(line), now: day("2026-02-16"), env })
+      const elapsed = Date.now() - started
+      expect(outcome.push).toBeUndefined()
+      expect(outcome.pushError).toBe("git push ssh://git@example.invalid/x.git: timed out after 1 s (TSL_LEDGER_PUSH_TIMEOUT)")
+      expect(lines.filter((line) => line.includes("ledger push"))).toEqual([expect.stringContaining(`ledger push failed: ${outcome.pushError}`)])
+      // The whole run (a failing cold stage, the push, the worktree removal) ends well before the fake ssh's 120 s.
+      expect(elapsed).toBeLessThan(30_000)
+      // Every ssh git started is gone: the bound killed git's process group, not git alone.
+      const sshPids = readFileSync(pids, "utf8").trim().split("\n").map(Number)
+      expect(sshPids.length).toBeGreaterThanOrEqual(1)
+      for (const pid of sshPids) expect(() => process.kill(pid, 0)).toThrow(/ESRCH/)
+      expect(readdirSync(path.join(stateDir, "worktrees"))).toEqual([])
+      expect(lockHolder(stateDir)).toBeNull()
+      const io = { stdout: { write: () => true }, stderr: { write: () => true } }
+      const dir = mkdtempSync(path.join(tmpdir(), "tsl-runner-cli-"))
+      const saved = process.env.TMPDIR
+      try {
+        expect(await main(["run", "--state-dir", dir, "--repo", root], io as Json, async () => outcome)).toBe(1)
+      } finally {
+        if (saved === undefined) delete process.env.TMPDIR
+        else process.env.TMPDIR = saved
+        rmSync(dir, { recursive: true, force: true })
+      }
+      // An invalid bound is a push failure too, never a silent default.
+      const invalid = await runOnce({ repo: root, stateDir, packages: ["demo"], stages: stages({ cold: () => Promise.reject(new Error("boom")) }), slot: quiet, log: () => {}, now: day("2026-02-16"), env: { ...env, TSL_LEDGER_PUSH_TIMEOUT: "soon" } })
+      expect(invalid.pushError).toBe('TSL_LEDGER_PUSH_TIMEOUT must be a positive number of seconds, not "soon"')
     } finally {
       rmSync(bin, { recursive: true, force: true })
     }

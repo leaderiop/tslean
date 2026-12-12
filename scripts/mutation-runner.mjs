@@ -27,9 +27,14 @@
 //      the package loop whether the packages were attested, skipped with a heartbeat or failed; a busy run pushes
 //      nothing. <remote> is $TSL_LEDGER_REMOTE, default origin; TSL_LEDGER_PUSH=0 disables the step (`ledger push:
 //      disabled`, for an operator who pushes by hand). It never prompts (GIT_TERMINAL_PROMPT=0, and GIT_SSH_COMMAND
-//      defaults to `ssh -o BatchMode=yes` when neither GIT_SSH_COMMAND nor GIT_SSH is set), so a missing credential
-//      fails fast. A failed push (`ledger push failed: …`, e.g. a remote ledger that diverged) makes `run` exit 1 and is
-//      retried by the next run, because every run pushes;
+//      defaults to `ssh -o BatchMode=yes` plus ssh's own connect and keep-alive bounds, LEDGER_SSH_OPTIONS, when
+//      neither GIT_SSH_COMMAND nor GIT_SSH is set), so a missing credential fails fast. It is bounded in time (T-P4-21):
+//      git runs in a process group of its own, and a push still running after $TSL_LEDGER_PUSH_TIMEOUT seconds (default
+//      LEDGER_PUSH_TIMEOUT_S, 300) is killed with that whole group, ssh included, and reported as `ledger push failed:
+//      … timed out …`, so a stalled connection never holds the runner lock or the oneshot unit (TimeoutStartSec=infinity)
+//      for ever. A failed push (`ledger push failed: …`, e.g. a remote ledger that diverged, or the time bound) makes
+//      `run` exit 1, still releases the lock and removes the worktree, and is retried by the next run, because every run
+//      pushes;
 //   6. removes the worktree (also on failure; a worktree a killed run left behind is removed at the next start).
 //
 // Heartbeat (T-P4-16): a package skipped because the ledger already attests main's input hash posts a heartbeat,
@@ -50,7 +55,10 @@
 //   systemctl --user daemon-reload && systemctl --user enable --now tsl-mutation-runner.timer
 // Push access (step 5): the user service pushes mutation-ledger to origin without a prompt, so it needs an SSH key it
 //   can use with no passphrase prompt: add GIT_SSH_COMMAND (e.g. `ssh -i ~/.ssh/<key> -o BatchMode=yes`) or
-//   SSH_AUTH_SOCK (a running agent's socket) to ~/.config/tsl-mutation-runner.env. Check it after a run:
+//   SSH_AUTH_SOCK (a running agent's socket) to ~/.config/tsl-mutation-runner.env. The runner's GIT_SSH_COMMAND default
+//   overrides any `core.sshCommand` of the repository's git config, so configure ssh in that env file, not in git config;
+//   an own GIT_SSH_COMMAND or GIT_SSH replaces the default whole (keep `-o BatchMode=yes` in it; the push's time bound
+//   still applies). TSL_LEDGER_PUSH_TIMEOUT=<seconds> in the same file changes the push's time bound. Check it after a run:
 //   journalctl --user -u tsl-mutation-runner | grep 'ledger push'   (`ledger push: <old>..<new>` or `up to date`;
 //   `ledger push failed: …` means no access or a diverged remote ledger: the run exits 1 until it is fixed).
 // Start now:   systemctl --user start tsl-mutation-runner.service   (or by hand: nice -n 19 ionice -c3 node scripts/mutation-runner.mjs run)
@@ -68,7 +76,7 @@
 // re-confirmation run) it waits until the 1-minute load is at most 24 and fewer than 3 Stryker runs are on the machine
 // (strykerRunning: runs, not the shells that wrap them or the workers they start). Every Phase B and C run is a Stryker
 // run of its own under that cap.
-import { execFileSync } from "node:child_process"
+import { execFileSync, spawnSync } from "node:child_process"
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { homedir, loadavg, tmpdir } from "node:os"
 import path from "node:path"
@@ -531,26 +539,61 @@ export function staleRequest(root, pkg, commit, reason, now) {
 /** The refspec of the ledger push: the ledger branch only, onto itself, fast-forward only (no `+`). */
 export const LEDGER_PUSH_REFSPEC = `${LEDGER_REF}:${LEDGER_REF}`
 
+/** The default time bound of the ledger push, in seconds (TSL_LEDGER_PUSH_TIMEOUT overrides it). */
+export const LEDGER_PUSH_TIMEOUT_S = 300
+
+/**
+ * ssh's own bounds in the default GIT_SSH_COMMAND: no prompt, a connection that is not up within 30 s fails, and an
+ * established one whose server stops answering is dropped after 4 unanswered keep-alives 15 s apart (about a minute).
+ */
+export const LEDGER_SSH_OPTIONS = ["BatchMode=yes", "ConnectTimeout=30", "ServerAliveInterval=15", "ServerAliveCountMax=4"]
+
+/**
+ * The push's time bound in milliseconds: TSL_LEDGER_PUSH_TIMEOUT (seconds, a positive number) of `env`, else
+ * LEDGER_PUSH_TIMEOUT_S. Throws on any other value: a typo must not silently fall back to the default.
+ */
+export function pushTimeoutMs(env = process.env) {
+  const raw = env.TSL_LEDGER_PUSH_TIMEOUT
+  if (raw === undefined || raw === "") return LEDGER_PUSH_TIMEOUT_S * 1000
+  const seconds = Number(raw)
+  if (!/^\s*[0-9.]+\s*$/.test(raw) || !Number.isFinite(seconds) || seconds <= 0) throw new Error(`TSL_LEDGER_PUSH_TIMEOUT must be a positive number of seconds, not ${JSON.stringify(raw)}`)
+  return Math.round(seconds * 1000)
+}
+
 /**
  * Pushes the local ledger of `repo` to `remote` (a remote name or URL): `git push --porcelain <remote>
  * LEDGER_PUSH_REFSPEC`, never forced, never another ref, never prompting (GIT_TERMINAL_PROMPT=0; GIT_SSH_COMMAND
- * defaults to `ssh -o BatchMode=yes` when `env` sets neither GIT_SSH_COMMAND nor GIT_SSH). Returns `<old>..<new>`
- * (`(none)..<new>` when the remote had no ledger), `up to date`, or null when `repo` has no ledger to push. Throws with
- * git's reason (the rejected ref's summary, else the first line of its error) when the push is refused or fails.
+ * defaults to `ssh` with LEDGER_SSH_OPTIONS when `env` sets neither GIT_SSH_COMMAND nor GIT_SSH), and bounded in time
+ * (pushTimeoutMs): git runs as the leader of a new process group, and when the bound passes git is killed and so is
+ * the rest of its group (ssh and anything ssh started), so the call returns within the bound even when the ssh
+ * program holds git's pipes. Returns `<old>..<new>` (`(none)..<new>` when the remote had no ledger), `up to date`, or
+ * null when `repo` has no ledger to push. Throws with git's reason (the rejected ref's summary, else the first line of
+ * its error) when the push is refused or fails, and with `timed out after <n> s` when the bound passed.
  */
 export function pushLedger(repo, remote, env = process.env) {
   const local = ledgerHead(repo)
   if (local === null) return null
+  const timeout = pushTimeoutMs(env)
   const pushEnv = { ...env, GIT_TERMINAL_PROMPT: "0" }
-  if (env.GIT_SSH_COMMAND === undefined && env.GIT_SSH === undefined) pushEnv.GIT_SSH_COMMAND = "ssh -o BatchMode=yes"
-  let stdout
-  try {
-    stdout = execFileSync("git", ["push", "--porcelain", remote, LEDGER_PUSH_REFSPEC], { cwd: repo, encoding: "utf8", env: pushEnv, stdio: ["ignore", "pipe", "pipe"] })
-  } catch (error) {
-    const rejected = /^!\t[^\t]*\t(.*)$/m.exec(String(error.stdout ?? ""))
-    const reason = rejected !== null ? `${LEDGER_REF} ${rejected[1]}` : (String(error.stderr ?? "").split("\n").find((line) => line.trim() !== "") ?? String(error.message).split("\n")[0])
+  if (env.GIT_SSH_COMMAND === undefined && env.GIT_SSH === undefined) pushEnv.GIT_SSH_COMMAND = ["ssh", ...LEDGER_SSH_OPTIONS.flatMap((option) => ["-o", option])].join(" ")
+  // detached: git leads a new process group (setsid), so the group can be killed whole; SIGKILL, because a git or ssh
+  // stuck in a write may never act on SIGTERM.
+  const result = spawnSync("git", ["push", "--porcelain", remote, LEDGER_PUSH_REFSPEC], { cwd: repo, encoding: "utf8", env: pushEnv, stdio: ["ignore", "pipe", "pipe"], detached: true, timeout, killSignal: "SIGKILL", maxBuffer: 16 * 1024 * 1024 })
+  if (result.error?.code === "ETIMEDOUT") {
+    // spawnSync killed git only; its ssh child is still in the group.
+    try {
+      process.kill(-result.pid, "SIGKILL")
+    } catch {
+      // ESRCH: the group is already gone.
+    }
+    throw new Error(`git push ${remote}: timed out after ${timeout / 1000} s (TSL_LEDGER_PUSH_TIMEOUT)`)
+  }
+  if (result.error !== undefined || result.status !== 0) {
+    const rejected = /^!\t[^\t]*\t(.*)$/m.exec(String(result.stdout ?? ""))
+    const reason = rejected !== null ? `${LEDGER_REF} ${rejected[1]}` : (String(result.stderr ?? "").split("\n").find((line) => line.trim() !== "") ?? String(result.error?.message ?? `exit ${result.status ?? result.signal}`).split("\n")[0])
     throw new Error(`git push ${remote}: ${reason.trim()}`)
   }
+  const stdout = result.stdout
   const line = /^(.)\t[^\t]*\t(.*)$/m.exec(stdout)
   if (line === null) throw new Error(`git push ${remote}: no status line for ${LEDGER_REF}`)
   const [, flag, summary] = line
@@ -657,7 +700,7 @@ export async function attestPackage({ root, pkg, commit, stages = DEFAULT_STAGES
 /**
  * One run of the runner (see the header). `options`: `repo` (default this checkout), `stateDir`, `packages`, `ref`
  * (the ref to pin, default refs/heads/main), `stages`, `slot` (waitForSlot options), `log`, `now`, `env` (where
- * TSL_LEDGER_PUSH and TSL_LEDGER_REMOTE are read, default process.env).
+ * TSL_LEDGER_PUSH, TSL_LEDGER_REMOTE and TSL_LEDGER_PUSH_TIMEOUT are read, default process.env).
  * Returns `{ commit, results, push }` (push: the ledger push's summary, `disabled`, or null when there was no ledger to
  * push) or `{ commit, results, pushError }` when the push failed, or `{ busy: true }` when another run holds the lock.
  */
