@@ -8,8 +8,9 @@
  *     `mutation-ledger` branch and never runs Stryker or step 65's `TSL_MUTATION` modes;
  *   - the liveness step's own script, extracted from the YAML and run as bash against fixture ledgers, fails on a
  *     ledger whose newest attestation of tsir, front or translate is past the staleness bound (STALE_DAYS of
- *     scripts/mutation-runner.mjs until T-P2-108 binds one), on a package with no attestation and on a missing ledger
- *     branch, and passes on a fresh ledger;
+ *     scripts/mutation-runner.mjs until T-P2-108 binds one) unless a heartbeat of the runner within the bound confirms
+ *     that attestation's input hash (T-P4-16), on a package with no attestation (a heartbeat alone is never liveness),
+ *     on an unreadable date and on a missing ledger branch, and passes on a fresh ledger;
  *   - the record step's own script, run as bash with each job result, prints a **green** row only when all four jobs
  *     succeed (the rule the 7-consecutive-green-nights record counts).
  */
@@ -20,7 +21,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import yaml from "js-yaml"
 import { afterEach, describe, expect, it } from "vitest"
-import { STALE_DAYS } from "../scripts/mutation-runner.mjs"
+import { HEARTBEAT_FORMAT, STALE_DAYS } from "../scripts/mutation-runner.mjs"
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const WORKFLOW = path.join(REPO, ".github/workflows/nightly.yml")
@@ -103,24 +104,11 @@ describe("nightly.yml: the mutation job is a runner liveness check only (D-15)",
     expect(job.steps.filter((step) => step.id === "liveness")).toHaveLength(1)
   })
 
-  it("the liveness script imports only read-only ledger helpers, the bound and the package list", () => {
+  it("the liveness script imports only the runner's read-only liveness check (scripts/mutation-runner.mjs)", () => {
     const run = workflow().jobs["mutation-liveness"].steps.find((step) => step.id === "liveness")?.run ?? ""
     const imported = [...run.matchAll(/^\s*import \{([^}]*)\} from "([^"]+)"/gm)].flatMap(([, names, from]) => names.split(",").map((name) => `${from}#${name.trim()}`)).sort()
-    expect(imported).toEqual(
-      [
-        "node:child_process#execFileSync",
-        "node:fs#appendFileSync",
-        "./scripts/mutation-ledger.mjs#LEDGER_BRANCH",
-        "./scripts/mutation-ledger.mjs#LEDGER_REF",
-        "./scripts/mutation-ledger.mjs#latestAttestations",
-        "./scripts/mutation-ledger.mjs#ledgerHead",
-        "./scripts/mutation-runner.mjs#STALE_DAYS",
-        "./scripts/mutation-runner.mjs#ageInDays",
-        "./stryker.config.gate.mjs#PACKAGES",
-      ].sort(),
-    )
-    // The one process it starts reads a manifest blob.
-    expect([...run.matchAll(/execFileSync\("git", \["([a-z-]+)"/g)].map(([, sub]) => sub)).toEqual(["show"])
+    expect(imported).toEqual(["./scripts/mutation-runner.mjs#liveness", "node:fs#appendFileSync"].sort())
+    expect(run).not.toMatch(/execFileSync|spawn/)
   })
 })
 
@@ -140,10 +128,14 @@ afterEach(() => {
 
 /**
  * A fixture repository whose `mutation-ledger` branch holds one commit per attestation, in the given order (the last is
- * the newest), each adding attestations/<pkg>/<commit>/<hash>/manifest.json with the given date. `ledger: false` makes
- * a repository with no ledger branch.
+ * the newest), each adding attestations/<pkg>/<commit>/<hash>/manifest.json with the given date (the i-th attestation,
+ * from 0, has the input hash hashOf(i)), then one commit with the given heartbeats (heartbeat/<pkg>.json: a value is
+ * written as the runner's heartbeat of that package, a string as the file's raw text). `ledger: false` makes a
+ * repository with no ledger branch.
  */
-function fixtureLedger(attestations: Array<{ pkg: string; date: string }>, { ledger = true } = {}): string {
+const hashOf = (index: number): string => (index + 1).toString(16).padStart(64, "b")
+type Heartbeat = { format?: string; package?: string; date?: string; inputHash?: string; commit?: string; attestation?: string }
+function fixtureLedger(attestations: Array<{ pkg: string; date: string }>, { ledger = true, heartbeats = {} as Record<string, Heartbeat | string> } = {}): string {
   const dir = mkdtempSync(path.join(process.env.TMPDIR ?? tmpdir(), "tsl-nightly-ledger-"))
   temps.push(dir)
   git(dir, ["init", "-q", "-b", ledger ? "mutation-ledger" : "main"])
@@ -159,6 +151,15 @@ function fixtureLedger(attestations: Array<{ pkg: string; date: string }>, { led
     git(dir, ["add", "attestations"])
     git(dir, ["commit", "-q", "-m", `attest ${pkg}`])
   })
+  if (Object.keys(heartbeats).length > 0) {
+    mkdirSync(path.join(dir, "heartbeat"), { recursive: true })
+    for (const [pkg, heartbeat] of Object.entries(heartbeats)) {
+      const value = typeof heartbeat === "string" ? heartbeat : `${JSON.stringify({ format: HEARTBEAT_FORMAT, package: pkg, commit: "c".repeat(40), attestation: `attestations/${pkg}/x/${heartbeat.inputHash}`, ...heartbeat })}\n`
+      writeFileSync(path.join(dir, "heartbeat", `${pkg}.json`), value)
+    }
+    git(dir, ["add", "heartbeat"])
+    git(dir, ["commit", "-q", "-m", "heartbeat"])
+  }
   return dir
 }
 
@@ -224,12 +225,86 @@ describe("nightly.yml: the liveness step against fixture ledgers", () => {
     expect(out).toMatch(/translate: UNREADABLE/)
   })
 
+  it("fails on a day the month does not have (2026-02-30), never rolling it over to March", () => {
+    const { status, out } = liveness(fixtureLedger([...fresh().slice(0, 2), { pkg: "translate", date: "2026-02-30" }]))
+    expect(out).toMatch(/translate: UNREADABLE/)
+    expect(status).toBe(1)
+  })
+
+  it("reads the ledger only: every ref is unchanged after a run", () => {
+    const dir = fixtureLedger([...fresh().slice(0, 2), { pkg: "translate", date: daysAgo(STALE_DAYS + 3) }], { heartbeats: { translate: { date: daysAgo(0), inputHash: hashOf(2) } } })
+    const refs = git(dir, ["for-each-ref", "--format=%(refname) %(objectname)"])
+    expect(liveness(dir).status).toBe(0)
+    expect(git(dir, ["for-each-ref", "--format=%(refname) %(objectname)"])).toBe(refs)
+    expect(git(dir, ["status", "--porcelain"])).toBe("")
+  })
+
   it("fails on a well-formed but impossible date (2026-13-45), never reading it as NaN days old", () => {
     const { status, out } = liveness(fixtureLedger([...fresh().slice(0, 2), { pkg: "translate", date: "2026-13-45" }]))
     expect(out).toMatch(/translate: UNREADABLE: the manifest of [0-9a-f]{12} has no YYYY-MM-DD date/)
     expect(out).not.toMatch(/NaN/)
     expect(out).toMatch(/liveness: FAIL/)
     expect(status).toBe(1)
+  })
+})
+
+describe("nightly.yml: the liveness step accepts the runner's heartbeat (T-P4-16)", () => {
+  // translate's newest attestation (the third, input hash hashOf(2)) is past the bound: only a heartbeat can save it.
+  const stale = (days = STALE_DAYS + 20) => [...fresh().slice(0, 2), { pkg: "translate", date: daysAgo(days) }]
+
+  it("passes when a fresh heartbeat confirms the stale newest attestation's input hash, and says so", () => {
+    const { status, out } = liveness(fixtureLedger(stale(), { heartbeats: { translate: { date: daysAgo(1), inputHash: hashOf(2) } } }))
+    expect(out).toMatch(new RegExp(`translate: ok: newest attestation [0-9a-f]{12} of ${daysAgo(STALE_DAYS + 20)} is ${STALE_DAYS + 20} days old \\(> ${STALE_DAYS}\\), confirmed by the heartbeat of ${daysAgo(1)} \\(1 days old, <= ${STALE_DAYS}\\)`))
+    expect(out).toMatch(/liveness: PASS/)
+    expect(status).toBe(0)
+  })
+
+  it("fails when the heartbeat confirms a different input hash (an older attestation's), and names both hashes", () => {
+    const old = { pkg: "translate", date: daysAgo(STALE_DAYS + 40) }
+    const { status, out } = liveness(fixtureLedger([old, ...stale()], { heartbeats: { translate: { date: daysAgo(0), inputHash: hashOf(0) } } }))
+    expect(out).toMatch(new RegExp(`translate: STALE: .*; the heartbeat confirms input hash ${hashOf(0).slice(0, 12)}, not ${hashOf(3).slice(0, 12)}`))
+    expect(out).toMatch(/liveness: FAIL/)
+    expect(status).toBe(1)
+  })
+
+  it("the heartbeat's bound is inclusive too: STALE_DAYS old confirms, STALE_DAYS + 1 does not", () => {
+    expect(liveness(fixtureLedger(stale(), { heartbeats: { translate: { date: daysAgo(STALE_DAYS), inputHash: hashOf(2) } } })).status).toBe(0)
+    const { status, out } = liveness(fixtureLedger(stale(), { heartbeats: { translate: { date: daysAgo(STALE_DAYS + 1), inputHash: hashOf(2) } } }))
+    expect(out).toMatch(new RegExp(`translate: STALE: .*; the heartbeat of ${daysAgo(STALE_DAYS + 1)} is ${STALE_DAYS + 1} days old`))
+    expect(status).toBe(1)
+  })
+
+  it("a stale attestation with no heartbeat still fails, and says there is none", () => {
+    const { status, out } = liveness(fixtureLedger(stale(), { heartbeats: { front: { date: daysAgo(0), inputHash: hashOf(1) } } }))
+    expect(out).toMatch(/translate: STALE: .*; no heartbeat$/m)
+    expect(status).toBe(1)
+  })
+
+  it("a heartbeat alone is never liveness: a package with no attestation fails", () => {
+    const { status, out } = liveness(fixtureLedger(fresh().slice(0, 2), { heartbeats: { translate: { date: daysAgo(0), inputHash: hashOf(2) } } }))
+    expect(out).toMatch(/translate: MISSING/)
+    expect(status).toBe(1)
+  })
+
+  it("a fresh heartbeat does not rescue an attestation whose date is unreadable", () => {
+    const { status, out } = liveness(fixtureLedger([...fresh().slice(0, 2), { pkg: "translate", date: "yesterday" }], { heartbeats: { translate: { date: daysAgo(0), inputHash: hashOf(2) } } }))
+    expect(out).toMatch(/translate: UNREADABLE/)
+    expect(status).toBe(1)
+  })
+
+  it("refuses a heartbeat with no readable date, of another package or format, or that is not JSON", () => {
+    const cases: Array<[Heartbeat | string, RegExp]> = [
+      [{ date: "2026-13-45", inputHash: hashOf(2) }, /the heartbeat has no YYYY-MM-DD date/],
+      [{ inputHash: hashOf(2) }, /the heartbeat has no YYYY-MM-DD date/],
+      [{ date: daysAgo(0), inputHash: hashOf(2), package: "front" }, /is not a tsl-mutation-heartbeat\/1 heartbeat of translate/],
+      [{ date: daysAgo(0), inputHash: hashOf(2), format: "tsl-mutation-heartbeat/0" }, /is not a tsl-mutation-heartbeat\/1 heartbeat of translate/],
+      ["{ not json", /the heartbeat is not JSON/],
+    ]
+    for (const [heartbeat, why] of cases) {
+      const { status, out } = liveness(fixtureLedger(stale(), { heartbeats: { translate: heartbeat } }))
+      expect(out, JSON.stringify(heartbeat)).toMatch(why)
+      expect(status, JSON.stringify(heartbeat)).toBe(1)
+    }
   })
 })
 

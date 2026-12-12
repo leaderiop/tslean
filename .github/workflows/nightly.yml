@@ -7,7 +7,8 @@
 #   lean-canary       scripts/lean-canary.sh against the newest Lean release candidate (RISKS R-1, T-P1-11);
 #   mutation-liveness a liveness check of the T-P2-101 mutation runner ONLY (D-15, re-scoped 2026-12-02): it reads the
 #                     `mutation-ledger` branch and fails when the newest attestation of tsir, front or translate is older
-#                     than the staleness bound, or the branch is absent. It never runs Stryker, and its result is never
+#                     than the staleness bound and no heartbeat of the runner within the bound confirms its input hash
+#                     (T-P4-16), or the branch is absent. It never runs Stryker, and its result is never
 #                     cited as a mutation score (scores come only from attestations, verified by check-step 66);
 #   record            always runs last and prints the night's row for .reports/tsl/nightly/README.md.
 # A canary or liveness `skipped`/absent result is a failure here: CI has network, so a skip means the job did not
@@ -144,55 +145,18 @@ jobs:
       - name: Fetch the mutation-ledger branch
         run: |
           git fetch --no-tags origin +refs/heads/mutation-ledger:refs/heads/mutation-ledger || echo "mutation-ledger: not on origin"
-      # Reads only manifest dates; verification of the evidence is check-step 66's, enforcement T-P2-108's. The bound is
-      # STALE_DAYS of scripts/mutation-runner.mjs (D-15 decision 12's 7-day target) until T-P2-108 binds one.
-      - name: Runner liveness (newest attestation of tsir, front and translate within the bound)
+      # Reads only manifest dates and heartbeats; verification of the evidence is check-step 66's, enforcement T-P2-108's.
+      # The bound is STALE_DAYS of scripts/mutation-runner.mjs (D-15 decision 12's 7-day target) until T-P2-108 binds one.
+      # A package passes when its newest attestation is within the bound, or when the runner's heartbeat (T-P4-16) within
+      # the bound confirms that attestation's input hash (a live runner on unchanged inputs attests nothing new).
+      - name: Runner liveness (newest attestation of tsir, front and translate, or a heartbeat confirming it, within the bound)
         id: liveness
         run: |
           node --input-type=module <<'EOF'
-          import { execFileSync } from "node:child_process"
           import { appendFileSync } from "node:fs"
-          import { LEDGER_BRANCH, LEDGER_REF, latestAttestations, ledgerHead } from "./scripts/mutation-ledger.mjs"
-          import { STALE_DAYS, ageInDays } from "./scripts/mutation-runner.mjs"
-          import { PACKAGES } from "./stryker.config.gate.mjs"
+          import { liveness } from "./scripts/mutation-runner.mjs"
           const root = process.env.TSL_LEDGER_ROOT || process.cwd()
-          const now = new Date()
-          const lines = []
-          let failed = false
-          if (ledgerHead(root) === null) {
-            lines.push(`liveness: FAIL: no ${LEDGER_BRANCH} branch: the mutation runner has posted nothing`)
-            failed = true
-          } else {
-            const latest = latestAttestations(root)
-            for (const pkg of PACKAGES) {
-              const entry = latest.get(pkg)
-              if (entry === undefined) {
-                lines.push(`${pkg}: MISSING: no attestation on ${LEDGER_BRANCH}`)
-                failed = true
-                continue
-              }
-              const commit = entry.dir.split("/")[2].slice(0, 12)
-              let date
-              try {
-                date = JSON.parse(execFileSync("git", ["show", `${LEDGER_REF}:${entry.dir}/manifest.json`], { cwd: root, encoding: "utf8" })).date
-              } catch (error) {
-                date = undefined
-              }
-              if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) {
-                lines.push(`${pkg}: UNREADABLE: the manifest of ${commit} has no YYYY-MM-DD date`)
-                failed = true
-                continue
-              }
-              const age = ageInDays(date, now)
-              if (age > STALE_DAYS) {
-                lines.push(`${pkg}: STALE: newest attestation ${commit} of ${date} is ${age} days old (> ${STALE_DAYS})`)
-                failed = true
-              } else {
-                lines.push(`${pkg}: ok: newest attestation ${commit} of ${date} is ${age} days old (<= ${STALE_DAYS})`)
-              }
-            }
-            lines.push(failed ? "liveness: FAIL: the mutation runner is not keeping its attestations fresh" : "liveness: PASS")
-          }
+          const { lines, failed } = liveness(root, { now: new Date() })
           for (const line of lines) console.log(line)
           if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Mutation runner liveness\n\n${lines.map((line) => `- ${line}`).join("\n")}\n`)
           process.exit(failed ? 1 : 0)

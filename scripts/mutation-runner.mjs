@@ -22,6 +22,13 @@
 //      plan commit; the runner never edits `main`, a task file or a tracker;
 //   5. removes the worktree (also on failure; a worktree a killed run left behind is removed at the next start).
 //
+// Heartbeat (T-P4-16): a package skipped because the ledger already attests main's input hash posts a heartbeat,
+// `heartbeat/<pkg>.json` on the ledger (the date, main's commit, the input hash and the attestation it confirms), at
+// most once per package, day and input hash. The nightly liveness check (`liveness`, read by .github/workflows/nightly.yml)
+// accepts a package whose newest attestation is older than STALE_DAYS when a heartbeat within the bound confirms that
+// attestation's input hash: a live runner whose main inputs have not changed attests nothing new, and is still live.
+// A heartbeat alone is never liveness: a package with no attestation fails.
+//
 // Incremental reuse (D-15 decision 7, T-P2-97) is limited to what the T-P2-96 verifier accepts: an identical input hash
 // (the package is already attested: skipped). A seed from an earlier commit is not a run of the evidence at C, so the
 // verifier's `kind` clause refuses it (seedFrom must name earlier runs of the same evidence); any other change runs cold.
@@ -322,23 +329,145 @@ export function undetectedOf(merged, reconfirmation) {
 export function appendRequest(root, dir, request, files = {}) {
   const parent = ledgerHead(root)
   if (parent === null) throw new Error(`no ${LEDGER_BRANCH} branch to append a filing request to`)
+  const entries = Object.fromEntries(Object.entries({ "request.json": request, ...files }).map(([name, value]) => [`${dir}/${name}`, value]))
+  return commitToLedger(root, parent, entries, `filing request: ${request.package} ${request.kind} at ${request.commit.slice(0, 12)}\n\n${request.reason}`, (env) => git(root, ["ls-files", "--", `${dir}/request.json`], { env }) === "")
+}
+
+/**
+ * One ledger commit on top of `parent` writing `entries` (ledger path => JSON value, added or replaced), through git
+ * plumbing on a private index and a compare-and-swap ref update. `wanted(env)`, asked with the parent's tree in the
+ * private index, may refuse the commit (returns null). Never touches HEAD, the index, the working tree or `main`.
+ */
+function commitToLedger(root, parent, entries, message, wanted = () => true) {
   const scratch = mkdtempSync(path.join(tmpdir(), "tsl-runner-index-"))
   const env = { GIT_INDEX_FILE: path.join(scratch, "index") }
   try {
     git(root, ["read-tree", parent], { env })
-    if (git(root, ["ls-files", "--", `${dir}/request.json`], { env }) !== "") return null
-    const entries = { "request.json": request, ...files }
-    for (const [name, value] of Object.entries(entries)) {
+    if (!wanted(env)) return null
+    for (const [file, value] of Object.entries(entries)) {
       const blob = git(root, ["hash-object", "-w", "--stdin"], { input: canonicalJson(value) })
-      git(root, ["update-index", "--add", "--cacheinfo", `100644,${blob},${dir}/${name}`], { env })
+      git(root, ["update-index", "--add", "--cacheinfo", `100644,${blob},${file}`], { env })
     }
     const tree = git(root, ["write-tree"], { env })
-    const commit = git(root, ["commit-tree", tree, "-p", parent, "-m", `filing request: ${request.package} ${request.kind} at ${request.commit.slice(0, 12)}\n\n${request.reason}`])
+    const commit = git(root, ["commit-tree", tree, "-p", parent, "-m", message])
     casUpdateRef(root, LEDGER_REF, commit, parent)
     return commit
   } finally {
     rmSync(scratch, { recursive: true, force: true })
   }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The heartbeat and the nightly liveness check (T-P4-16).
+
+/** The format tag of a heartbeat on the ledger. */
+export const HEARTBEAT_FORMAT = "tsl-mutation-heartbeat/1"
+
+/** The ledger path of a package's heartbeat (one file per package, replaced by each new heartbeat). */
+export const heartbeatPath = (pkg) => `heartbeat/${pkg}.json`
+
+/** The heartbeat of `pkg` on the ledger, or null when it has none. Throws on a heartbeat that is not JSON. */
+export function readHeartbeat(root, pkg) {
+  let text
+  try {
+    text = git(root, ["show", `${LEDGER_REF}:${heartbeatPath(pkg)}`])
+  } catch {
+    return null
+  }
+  return JSON.parse(text)
+}
+
+/**
+ * Posts the heartbeat of a package skipped at main's commit `commit` because `attestation` already attests its input
+ * hash `inputHash`: one ledger commit replacing `heartbeat/<pkg>.json`. Returns the ledger commit, or null when the
+ * ledger's heartbeat of `pkg` already confirms `inputHash` on `date` (at most one heartbeat per package, day and hash).
+ */
+export function postHeartbeat(root, { pkg, commit, inputHash: hash, attestation, date }) {
+  const parent = ledgerHead(root)
+  if (parent === null) throw new Error(`no ${LEDGER_BRANCH} branch to post a heartbeat to`)
+  let previous = null
+  try {
+    previous = readHeartbeat(root, pkg)
+  } catch {
+    // an unreadable heartbeat is replaced
+  }
+  if (previous?.date === date && previous?.inputHash === hash) return null
+  const heartbeat = { format: HEARTBEAT_FORMAT, package: pkg, date, commit, inputHash: hash, attestation }
+  return commitToLedger(root, parent, { [heartbeatPath(pkg)]: heartbeat }, `heartbeat: ${pkg} at ${commit.slice(0, 12)} (${date})\n\nmain's inputs are attested at input hash ${hash} (${attestation}).`)
+}
+
+/** Whether `date` is a real YYYY-MM-DD date. */
+const isDate = (date) => typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(`${date}T00:00:00Z`)) && new Date(`${date}T00:00:00Z`).toISOString().startsWith(date)
+
+/**
+ * Why the heartbeat of `pkg` does not confirm its newest attestation (input hash `hash`) within STALE_DAYS of `now`, or
+ * null when it does (then `confirmed` describes it).
+ */
+function heartbeatVerdict(root, pkg, hash, now) {
+  let heartbeat
+  try {
+    heartbeat = readHeartbeat(root, pkg)
+  } catch {
+    return { refusal: "the heartbeat is not JSON" }
+  }
+  if (heartbeat === null) return { refusal: "no heartbeat" }
+  if (heartbeat?.format !== HEARTBEAT_FORMAT || heartbeat.package !== pkg) return { refusal: `the heartbeat is not a ${HEARTBEAT_FORMAT} heartbeat of ${pkg}` }
+  if (heartbeat.inputHash !== hash) return { refusal: `the heartbeat confirms input hash ${String(heartbeat.inputHash).slice(0, 12)}, not ${hash.slice(0, 12)}` }
+  if (!isDate(heartbeat.date)) return { refusal: "the heartbeat has no YYYY-MM-DD date" }
+  const age = ageInDays(heartbeat.date, now)
+  if (age > STALE_DAYS) return { refusal: `the heartbeat of ${heartbeat.date} is ${age} days old` }
+  return { confirmed: `confirmed by the heartbeat of ${heartbeat.date} (${age} days old, <= ${STALE_DAYS}) at main ${String(heartbeat.commit).slice(0, 12)}` }
+}
+
+/**
+ * The nightly liveness check of the runner (D-15, T-P4-08, T-P4-16): for each package, the newest attestation on the
+ * ledger at `root` is at most STALE_DAYS old, or a heartbeat within the bound confirms its input hash. Fails on a
+ * missing ledger, a package with no attestation and a manifest with no readable date. Reads the ledger only (git log,
+ * ls-tree and show); never runs Stryker. Returns `{ lines, failed }`.
+ */
+export function liveness(root, { now = new Date(), packages = PACKAGES } = {}) {
+  const lines = []
+  if (ledgerHead(root) === null) {
+    lines.push(`liveness: FAIL: no ${LEDGER_BRANCH} branch: the mutation runner has posted nothing`)
+    return { lines, failed: true }
+  }
+  let failed = false
+  const latest = latestAttestations(root)
+  for (const pkg of packages) {
+    const entry = latest.get(pkg)
+    if (entry === undefined) {
+      lines.push(`${pkg}: MISSING: no attestation on ${LEDGER_BRANCH}`)
+      failed = true
+      continue
+    }
+    const [, , commit, hash] = entry.dir.split("/")
+    let date
+    try {
+      date = JSON.parse(git(root, ["show", `${LEDGER_REF}:${entry.dir}/manifest.json`])).date
+    } catch {
+      date = undefined
+    }
+    if (!isDate(date)) {
+      lines.push(`${pkg}: UNREADABLE: the manifest of ${commit.slice(0, 12)} has no YYYY-MM-DD date`)
+      failed = true
+      continue
+    }
+    const age = ageInDays(date, now)
+    const newest = `newest attestation ${commit.slice(0, 12)} of ${date} is ${age} days old`
+    if (age <= STALE_DAYS) {
+      lines.push(`${pkg}: ok: ${newest} (<= ${STALE_DAYS})`)
+      continue
+    }
+    const { confirmed, refusal } = heartbeatVerdict(root, pkg, hash, now)
+    if (confirmed !== undefined) {
+      lines.push(`${pkg}: ok: ${newest} (> ${STALE_DAYS}), ${confirmed}`)
+    } else {
+      lines.push(`${pkg}: STALE: ${newest} (> ${STALE_DAYS}); ${refusal}`)
+      failed = true
+    }
+  }
+  lines.push(failed ? "liveness: FAIL: the mutation runner is not keeping its attestations fresh" : "liveness: PASS")
+  return { lines, failed }
 }
 
 /** The filing requests on the ledger: `[{ dir, request }]`, oldest first. */
@@ -396,6 +525,7 @@ export const DEFAULT_STAGES = {
   cold: (options) => coldRun(options),
   seeded: (seed, targets, options) => seededRerun(seed, targets, options),
   attest: (evidence, options) => attestEvidence(evidence, options),
+  heartbeat: (root, heartbeat) => postHeartbeat(root, heartbeat),
 }
 
 /**
@@ -408,7 +538,16 @@ export async function attestPackage({ root, pkg, commit, stages = DEFAULT_STAGES
   const versions = currentVersions(root)
   const hash = inputHash(root, commit, pkg, versions)
   const already = attestedAt(root, pkg, hash)
-  if (already.length > 0) return { package: pkg, outcome: "skipped", reason: `already attested at input hash ${hash.slice(0, 12)} (${already[0]})` }
+  if (already.length > 0) {
+    const result = { package: pkg, outcome: "skipped", reason: `already attested at input hash ${hash.slice(0, 12)} (${already[0]})` }
+    // The heartbeat (T-P4-16): the runner is alive and main's inputs are attested, though nothing new was attested.
+    try {
+      result.heartbeat = await stages.heartbeat(root, { pkg, commit, inputHash: hash, attestation: already[0], date: now().toISOString().slice(0, 10) })
+    } catch (error) {
+      result.heartbeatError = String(error?.message ?? error).split("\n")[0]
+    }
+    return result
+  }
   /** Waits for a slot (PROTOCOL §14) and returns the concurrency of the load that admitted the stage. */
   const admit = async () => {
     const samples = await waitForSlot({ ...slot, log })
@@ -496,7 +635,7 @@ export async function runOnce(options = {}) {
     const results = []
     for (const pkg of packages) {
       const result = await attestPackage({ root: worktree, pkg, commit, stages, slot: options.slot, log, now: options.now })
-      log(`${pkg}: ${result.outcome}${result.verdict ? ` ${result.verdict} (strict ${formatScore(result.strict)} %) ${result.dir}` : ""}${result.reason ? `: ${result.reason}` : ""}${result.error ? `: ${result.error}` : ""}${result.request ? `; filing request ${result.request}` : ""}`)
+      log(`${pkg}: ${result.outcome}${result.verdict ? ` ${result.verdict} (strict ${formatScore(result.strict)} %) ${result.dir}` : ""}${result.reason ? `: ${result.reason}` : ""}${result.error ? `: ${result.error}` : ""}${result.request ? `; filing request ${result.request}` : ""}${result.heartbeat ? `; heartbeat ${result.heartbeat.slice(0, 12)}` : ""}${result.heartbeatError ? `; heartbeat failed: ${result.heartbeatError}` : ""}`)
       results.push(result)
     }
     return { commit, results }
@@ -551,9 +690,9 @@ export function parseArgs(argv) {
 }
 
 /**
- * The CLI. Exit status (systemd and the operator read it): 2 for a bad command line; for `run`, 1 when a package failed
- * (or the run threw), 0 when another run holds the lock or every package was attested or skipped. `run` is the one-run
- * function (default runOnce; a test passes its own).
+ * The CLI. Exit status (systemd and the operator read it): 2 for a bad command line; for `run`, 1 when a package failed,
+ * a heartbeat could not be posted or the run threw, 0 when another run holds the lock or every package was attested or
+ * skipped. `run` is the one-run function (default runOnce; a test passes its own).
  */
 export async function main(argv, io = { stdout: process.stdout, stderr: process.stderr }, run = runOnce) {
   let args
@@ -574,7 +713,7 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
     mkdirSync(tmp, { recursive: true })
     process.env.TMPDIR = tmp
     const outcome = await run({ repo: args.repo, stateDir, packages: args.packages })
-    return outcome.busy || outcome.results.every((r) => r.outcome !== "failed") ? 0 : 1
+    return outcome.busy || outcome.results.every((r) => r.outcome !== "failed" && r.heartbeatError === undefined) ? 0 : 1
   } catch (error) {
     io.stderr.write(`mutation-runner: ${error.message}\n`)
     return 1

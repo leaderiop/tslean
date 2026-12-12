@@ -17,18 +17,22 @@ import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import {
   DEFAULT_STAGES,
+  HEARTBEAT_FORMAT,
   REQUEST_FORMAT,
   STALE_DAYS,
   ageInDays,
   attestPackage,
+  postHeartbeat,
   concurrencyFor,
   filingRequests,
   isStrykerProcess,
+  liveness,
   lockHolder,
   main,
   parseArgs,
   parseUnit,
   processTable,
+  readHeartbeat,
   requestDir,
   runOnce,
   staleRequest,
@@ -144,9 +148,20 @@ beforeAll(async () => {
   before.green = untouchable(root)
   outcomes.green = await runner(day("2026-01-01"))
   after.green = untouchable(root)
+  outcomes.greenLedger = git(root, "rev-parse", LEDGER_REF)
   const coldBefore = calls.cold
+  before.again = untouchable(root)
   outcomes.again = await runner(day("2026-01-01"))
   outcomes.againCold = calls.cold - coldBefore
+  // The heartbeat (T-P4-16): a second skip the same day posts none, a skip the next day posts a new one.
+  outcomes.sameDayLedger = git(root, "rev-parse", LEDGER_REF)
+  outcomes.sameDay = await runner(day("2026-01-01"))
+  outcomes.sameDayLedgerAfter = git(root, "rev-parse", LEDGER_REF)
+  outcomes.nextDay = await runner(day("2026-01-02"))
+  after.again = untouchable(root)
+  // C1's attestation (2026-01-01) is past the bound on 2026-01-09; the heartbeat of 2026-01-02 is not, until 2026-01-10.
+  outcomes.liveHeartbeat = liveness(root, { now: day("2026-01-09")(), packages: ["demo"] })
+  outcomes.deadHeartbeat = liveness(root, { now: day("2026-01-10")(), packages: ["demo"] })
 
   // C2: most tests removed, so most mutants survive: a red attestation and its filing request.
   writeFileSync(path.join(root, TEST_FILE), 'import { expect, it } from "vitest"\nimport { clamp } from "../src/calc.ts"\n\nit("raises a value below the range", () => expect(clamp(-5, 0, 10)).toBe(0))\n')
@@ -167,6 +182,10 @@ beforeAll(async () => {
   git(root, "worktree", "add", "--detach", path.join(stateDir, "worktrees", "left-by-a-killed-run"), C1)
   outcomes.killed = await runner(day("2026-02-16"), boom)
   after.killed = untouchable(root)
+  // C2's red attestation (2026-01-02) is now the newest; the heartbeat still confirms C1's input hash.
+  outcomes.otherHash = liveness(root, { now: day("2026-02-16")(), packages: ["demo"] })
+  // A skip at C2 the day the heartbeat of C1's input hash was posted: another input hash, so a new heartbeat.
+  outcomes.c2SameDay = await attestPackage({ root, pkg: "demo", commit: C2, stages: stages(), slot: quiet, now: day("2026-01-02") })
 }, 300_000)
 
 afterAll(() => {
@@ -214,6 +233,106 @@ describe("one run attests the pinned main into the ledger and writes nothing els
     expect(outcomes.killed.results).toEqual([expect.objectContaining({ outcome: "failed", error: "Stryker failed (boom)" })])
     expect(after.killed.worktrees.split("\n").filter((line: string) => line.startsWith("worktree "))).toEqual([`worktree ${root}`])
     expect(readdirSync(path.join(stateDir, "worktrees"))).toEqual([])
+  })
+})
+
+describe("the heartbeat (T-P4-16): a skipped package posts one, and the liveness check accepts it", () => {
+  const greenDir = () => outcomes.green.results[0].dir as string
+
+  it("a package skipped at an attested input hash posts heartbeat/<pkg>.json confirming that attestation", () => {
+    const [result] = outcomes.again.results
+    expect(result).toMatchObject({ package: "demo", outcome: "skipped", heartbeat: expect.stringMatching(/^[0-9a-f]{40}$/) })
+    expect(result.heartbeatError).toBeUndefined()
+    const heartbeat = JSON.parse(git(root, "show", `${result.heartbeat}:heartbeat/demo.json`))
+    expect(heartbeat).toEqual({ format: HEARTBEAT_FORMAT, package: "demo", date: "2026-01-01", commit: C1, inputHash: greenDir().split("/")[3], attestation: greenDir() })
+    expect(git(root, "log", "-1", "--format=%s", result.heartbeat)).toBe(`heartbeat: demo at ${C1.slice(0, 12)} (2026-01-01)`)
+    expect(logs.some((line) => line.endsWith(`demo: skipped: ${result.reason}; heartbeat ${result.heartbeat.slice(0, 12)}`))).toBe(true)
+  })
+
+  it("on the ledger only, appended on top of the attestation, changing nothing else", () => {
+    const [result] = outcomes.again.results
+    expect(git(root, "rev-parse", `${result.heartbeat}^`)).toBe(outcomes.greenLedger)
+    expect(git(root, "log", "-1", "--format=%s", `${result.heartbeat}^`)).toMatch(/^attest demo/)
+    expect(after.again).toEqual(before.again)
+  })
+
+  it("at most one per package, day and input hash: a second skip the same day posts none, the next day posts again", () => {
+    expect(outcomes.sameDay.results).toEqual([expect.objectContaining({ outcome: "skipped", heartbeat: null })])
+    expect(outcomes.sameDayLedgerAfter).toBe(outcomes.sameDayLedger)
+    const [next] = outcomes.nextDay.results
+    expect(next.heartbeat).toMatch(/^[0-9a-f]{40}$/)
+    expect(git(root, "rev-parse", `${next.heartbeat}^`)).toBe(outcomes.sameDayLedger)
+    expect(JSON.parse(git(root, "show", `${next.heartbeat}:heartbeat/demo.json`))).toMatchObject({ date: "2026-01-02", commit: C1, inputHash: greenDir().split("/")[3] })
+  })
+
+  it("the same day, a skip at another input hash posts a new heartbeat for that hash", () => {
+    const newest = latestAttestations(root).get("demo").dir
+    expect(outcomes.c2SameDay).toMatchObject({ outcome: "skipped", heartbeat: expect.stringMatching(/^[0-9a-f]{40}$/) })
+    expect(JSON.parse(git(root, "show", `${outcomes.c2SameDay.heartbeat}:heartbeat/demo.json`))).toMatchObject({ date: "2026-01-02", commit: C2, inputHash: newest.split("/")[3], attestation: newest })
+  })
+
+  it("replaces a heartbeat that is not JSON; refuses to post where there is no ledger", () => {
+    const repo = mkdtempSync(path.join(tmpdir(), "tsl-runner-heartbeat-"))
+    try {
+      git(repo, "init", "-q", "-b", "mutation-ledger")
+      git(repo, "config", "user.name", "t")
+      git(repo, "config", "user.email", "t@t")
+      mkdirSync(path.join(repo, "heartbeat"))
+      writeFileSync(path.join(repo, "heartbeat/demo.json"), "{ not json")
+      git(repo, "add", "-A")
+      git(repo, "commit", "-q", "-m", "created")
+      expect(() => readHeartbeat(repo, "demo")).toThrow()
+      const posted = postHeartbeat(repo, { pkg: "demo", commit: "c".repeat(40), inputHash: "d".repeat(64), attestation: "a/demo/c/d", date: "2026-05-05" })
+      expect(posted).toBe(git(repo, "rev-parse", LEDGER_REF))
+      expect(readHeartbeat(repo, "demo")).toEqual({ format: HEARTBEAT_FORMAT, package: "demo", date: "2026-05-05", commit: "c".repeat(40), inputHash: "d".repeat(64), attestation: "a/demo/c/d" })
+      git(repo, "branch", "-q", "-m", "mutation-ledger", "other")
+      expect(() => postHeartbeat(repo, { pkg: "demo", commit: "c".repeat(40), inputHash: "d".repeat(64), attestation: "x", date: "2026-05-06" })).toThrow(/no mutation-ledger branch to post a heartbeat to/)
+    } finally {
+      rmSync(repo, { recursive: true, force: true })
+    }
+  })
+
+  it("liveness accepts a stale newest attestation while the runner's heartbeat confirms its input hash within the bound", () => {
+    expect(outcomes.liveHeartbeat.failed).toBe(false)
+    expect(outcomes.liveHeartbeat.lines).toEqual([`demo: ok: newest attestation ${C1.slice(0, 12)} of 2026-01-01 is 8 days old (> ${STALE_DAYS}), confirmed by the heartbeat of 2026-01-02 (7 days old, <= ${STALE_DAYS}) at main ${C1.slice(0, 12)}`, "liveness: PASS"])
+    expect(outcomes.deadHeartbeat.failed).toBe(true)
+    expect(outcomes.deadHeartbeat.lines[0]).toBe(`demo: STALE: newest attestation ${C1.slice(0, 12)} of 2026-01-01 is 9 days old (> ${STALE_DAYS}); the heartbeat of 2026-01-02 is 8 days old`)
+  })
+
+  it("liveness refuses a heartbeat that confirms an older attestation's input hash, not the newest one's", () => {
+    const newest = latestAttestations(root).get("demo").dir.split("/")[3]
+    expect(outcomes.otherHash.failed).toBe(true)
+    expect(outcomes.otherHash.lines[0]).toMatch(new RegExp(`^demo: STALE: newest attestation ${C2.slice(0, 12)} of 2026-01-02 is 45 days old \\(> ${STALE_DAYS}\\); the heartbeat confirms input hash ${greenDir().split("/")[3].slice(0, 12)}, not ${newest.slice(0, 12)}$`))
+  })
+
+  it("liveness fails on a repository with no ledger and on a package with no attestation", () => {
+    const empty = mkdtempSync(path.join(tmpdir(), "tsl-runner-noledger-"))
+    try {
+      git(empty, "init", "-q", "-b", "main")
+      expect(liveness(empty, { packages: ["demo"] })).toEqual({ failed: true, lines: ["liveness: FAIL: no mutation-ledger branch: the mutation runner has posted nothing"] })
+      expect(readHeartbeat(empty, "demo")).toBeNull()
+    } finally {
+      rmSync(empty, { recursive: true, force: true })
+    }
+    expect(liveness(root, { now: day("2026-01-03")(), packages: ["never"] })).toEqual({ failed: true, lines: ["never: MISSING: no attestation on mutation-ledger", "liveness: FAIL: the mutation runner is not keeping its attestations fresh"] })
+    expect(readHeartbeat(root, "never")).toBeNull()
+  })
+
+  it("a heartbeat that cannot be posted leaves the package skipped, records the error, and fails the CLI run", async () => {
+    const result = await attestPackage({ root, pkg: "demo", commit: C1, stages: stages({ heartbeat: () => { throw new Error("cannot lock ref\ndetail") } }), slot: quiet, now: day("2026-03-01") })
+    expect(result).toEqual({ package: "demo", outcome: "skipped", reason: expect.stringMatching(/^already attested at input hash/), heartbeatError: "cannot lock ref" })
+    const io = { stdout: { write: () => true }, stderr: { write: () => true } }
+    const dir = mkdtempSync(path.join(tmpdir(), "tsl-runner-cli-"))
+    const saved = process.env.TMPDIR
+    try {
+      const cli = (results: Json[]) => main(["run", "--state-dir", dir, "--repo", root], io as Json, async () => ({ commit: "c", results }))
+      expect(await cli([{ package: "tsir", outcome: "skipped", heartbeat: null }, { package: "front", outcome: "skipped", heartbeatError: "x" }])).toBe(1)
+      expect(await cli([{ package: "tsir", outcome: "skipped", heartbeat: null }, { package: "front", outcome: "skipped", heartbeat: "abc" }])).toBe(0)
+    } finally {
+      if (saved === undefined) delete process.env.TMPDIR
+      else process.env.TMPDIR = saved
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 
