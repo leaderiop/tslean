@@ -3,9 +3,9 @@ id: T-P0-78
 title: "`String.prototype.includes` has a facade row (UTF-16 code-unit search), so `containsValue`'s string branch runs in Lean"
 phase: P0
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf54-impl-T-P0-78
+claimed_at: 2026-12-12T19:05:01Z
 size: S
 priority: normal
 depends_on: [T-P0-45]
