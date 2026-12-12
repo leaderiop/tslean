@@ -3,9 +3,9 @@ id: T-P2-100
 title: "Audit profile: replace the IGNORE_STATIC table with an iterate/audit profile table (Phases A, B, C at one commit, full scope)"
 phase: P2
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf48-impl-T-P2-100
+claimed_at: 2026-12-12T03:21:30Z
 size: M
 priority: normal
 depends_on: [T-P2-99]
@@ -21,7 +21,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-296
 ---
 
 # T-P2-100 — Audit profile
