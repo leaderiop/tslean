@@ -3,7 +3,7 @@ id: T-P5-09
 title: "JSON.parse boundary: a guarded unknown result and the ASSUMED cast"
 phase: P5
 lane: adapters
-status: review
+status: done
 owner: wf48-impl-T-P5-09
 claimed_at: 2026-12-12T05:49:50Z
 size: L
@@ -77,7 +77,7 @@ The JSON half of T-P5-06's Goal that T-P5-06 could not deliver inside its touche
 ## Acceptance criteria
 
 - [x] a guarded `JSON.parse` result and a cast are extracted, translated, built and DRT-green on a corpus example (`fixtures/apps/json-parse.ts`: `pnpm -s ts-lean drt --profile pr --only v:apps/json-parse.ts` exit 0, 8 functions, 1401 cases, agree 1357, outside 44, divergences 0; the PR pin re-taken after T-P0-74, `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 80-drt-pr` exit 0, see the 2026-12-12T09:40Z handoff)
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied (reviewer wf49-rev-T-P5-09, §9 step 5 solo full gate, 2026-12-12T10:12Z: exit 0, baseline-only)
 
 ## Pitfalls
 
@@ -152,3 +152,77 @@ The JSON half of T-P5-06's Goal that T-P5-06 could not deliver inside its touche
 - Deviations: as in the 08:40Z entry (1, 3, 4); 2 (overlap with T-P0-74) is resolved: T-P0-74 merged first and this branch re-pinned on top. §7 exception (a) applies to the review (solo full gate, §9 step 5).
 - Open: none. / Next: review.
 - Addendum (09:55Z): with `status: review` (and the branch's 08:40Z touches amendment adding `packages/tsir/test/fixtures/mutation-catalogue/catalogue.golden.json`), `node scripts/check-plan.mjs` failed D-01 V10 (T-BLT-EXIT touches `packages/tsir/test/fixtures/mutation-catalogue/**` and did not wait on T-P5-09). Fixed by the plan commit on `main` f1d3f761 `plan(edge): T-BLT-EXIT waits on in-flight T-P5-09 … [wf48-impl-T-P5-09]` under the §5 lock (same shape as 1da043c6 for T-P0-45; `--check-trackers` exit 0), then the branch was rebased onto it (plan-only commit: no code, generator or test input changed, so the runs above stand). After the rebase `node scripts/check-plan.mjs` exit 0, 672 tasks valid (warnings: trackers stale on a branch, by design).
+
+### 2026-12-12T10:12Z · wf49-rev-T-P5-09 (reviewer) · review → done (approved, solo)
+- Verdict: **approved**. `train: solo`: §7 exception (a) applies (the diff touches `scripts/check-assumptions.mjs`, `scripts/run-check.mjs`), so the reviewer ran the full gate once and merges alone (§9 step 5).
+- Step 1 (diff vs Deliverables / Out of scope / Pitfalls, §7):
+  - Deliverables are read as H-14 re-scoped them (2026-12-01 amendment): no new TSIR kind; the `unknown` carrier and guards are T-P0-45's; this task adds the form, the cast decoder and the corpus example. Accepted.
+  - Reviver and `JSON.stringify` are out of scope: a reviver call is no form (`args max 1`), pinned by `refusedParseReviver`.
+  - Pitfall 1 (unsafe numbers): `numberValue` fails `unsafeNumber` / `nonIntegral`, with Node-derived `#guard`s. `-0` folds to `int 0`, as EL-COMP-006 §2 states.
+  - Pitfall 2 (cast not exact): `exact.ts` treats an `assumeCast` as a non-exact leaf. Probe: a cast record passed to `JSON.stringify` / `Object.keys` through a parameter is refused `TSL-E305`.
+  - Tracker diff vs `main`: empty. Diff inside touches: yes (`git diff --stat main...HEAD`, 44 files, all listed).
+- Deviations judged:
+  1. Plan commit f1d3f761 (V10 edge). Checked: it adds only `T-P5-09` to T-BLT-EXIT's `depends_on`, plus `.tasks/TRACKER.md`. `check-plan` exits 0 on the branch. Accepted.
+  2. Touches amendment (§6.3) for `report.json`, `pr.json` and `sourcemap.test.ts`. Accepted: their previous owner T-P0-74 is done.
+  3. The DRT generates JSON texts rather than only `T` values. Accepted: text that is not `T` becomes an `outside:fail:unsupported` model failure, never a divergence; reproduced below.
+  4. `TsLean.Json.Value` is superseded by H-14. Accepted.
+- Step 2 (acceptance, re-run by the reviewer):
+  - `pnpm -s ts-lean drt --profile pr --only v:apps/json-parse.ts --out .tmp/rev-drt` exit 0: 8 functions, 1401 cases, agree 1357, outside 44 `{nonIntegral 6, unsafeNumber 4, unsupported 34}`, divergences 0, flaky 0, harness 0.
+  - `pnpm check`: see step 5.
+- Step 3 (independent probes):
+  - Throwaway extract probes (scratch project outside the repo) behave as specified:
+    - Refused: `const xs: unknown[] = JSON.parse(t)` and `g(JSON.parse(t))` with `g: (readonly unknown[]) => …` keep `any` (`TSL-E100`). `(v as S)` on a parsed `unknown`, `(JSON.parse(t) as unknown) as S` and `JSON.parse(t as unknown as string)` are `TSL-E101`. `JSON.parse(t)!` is `TSL-E100`. The ternary context is `TSL-E100`. The array-of-unknown contexts are refused.
+    - Extracted: the `unknown | number` context and `JSON.parse(t) as S as S` (sound).
+  - Mutations (each restored, `git diff` clean):
+    - Front `adapters/json.ts`:
+      - drop the `ReturnStatement` slot → killed (`parseBlockReturned`)
+      - drop the `CallExpression` slot → killed (`parseArgument`)
+      - contextual `unknown` test forced true → killed (`refusedParseAnyArgument`)
+      - a mapper-refused cast target passed on as a type → survived. **Equivalent**: `jsonParseShape`'s `isTypeShaped` rejects it in `selectForm`, so the `any` stays (`TSL-E100`) as before.
+    - Catalogue `forms.ts`:
+      - string-argument check removed → killed
+      - `undefined` target admitted → killed (front + translate)
+      - recursion check removed → killed
+      - nested-null check removed → killed
+      - enum check removed → survived. Equivalent on every TS-sourced input: a probe shows a string enum target, or a record field of one, still keeps `any` (`TSL-E100`).
+      - parse-side "field both null and undefined" check removed → survived. Equivalent: the mapper refuses the record itself (`TSL-E123`; probe on `a?: number | null | undefined` and `a: number | null | undefined`).
+      - **lone-surrogate key check removed → survived, not equivalent.** A record key `"\ud800"` is then extracted, and `leanStringLiteral` throws a ts-lean internal error at translation. This is a crash, not a wrong translation. Nit, not blocking; it is the same survivor the T-P5-10 reviewer recorded for the stringify side.
+    - Translator `adapters/json.ts`:
+      - `dOptField`/`dField` swapped → killed
+      - record-without-names refusal removed → killed
+      - `unknown` branch disabled → killed
+      - fields decoded in reversed order → killed
+    - Lint `check-assumptions.mjs`:
+      - `any` no longer covers → killed
+      - `any` covers every kind → killed (`assumption-lint.test.ts`)
+    - Lean `Json.lean` (`lake env lean`):
+      - safe bound `≤` → `<` → killed
+      - control-character check removed → killed
+      - `dOptField` prototype-key check removed → killed
+      - `\/` escape removed → killed
+      - `p > width` → `p > width + 1` → survived. Equivalent: `mant % 10^p ≠ 0` then gives `nonIntegral` anyway.
+      - **`0x0B` admitted as JSON whitespace → survived.** No `#guard` pins a non-JSON whitespace (Node throws on `"\v1"`). Nit, not blocking.
+  - Survivors not equivalent: 2 nits (the lone-surrogate key refusal and a whitespace `#guard`). No wrong translation was found.
+  - Doc nit: the `#guard` comment `-- Node: null` for `JSON.parse("1E400")` is wrong, Node gives `Infinity`. The model's `unsafeNumber` is right.
+- Step 4 (cheap gates), all exit 0:
+  - `pnpm -s typecheck:packages`
+  - `node scripts/check-front-hygiene.mjs`
+  - `node scripts/check-plan.mjs`: 672 tasks valid; warnings only for the trackers, stale on a branch by design
+  - `check-registries && check-links && check-ccr`: 295 registered, 295 cited
+  - `node scripts/check-builtin-ids.mjs`
+  - `check-lean-axioms TsLean` and `TsLeanCorpus`: clean
+- Step 5 (solo):
+  - Branch already on `main` f1d3f761, so no rebase was needed.
+  - R4:
+    - `gen-tsir-goldens.mjs`: 52 written, no change
+    - `gen-corpus-lean.mjs`: 146 written, no change
+    - `pnpm -s ts-lean verify --gate --report … --digest …`: exit 0, verdict pass, no change; TSL-C3 212/320 (66.25 %, H-15 holds)
+  - Digest claims part vs `main` (`jq '{verdict, steps, summary, register, theorems}'`): exactly the handoff's list.
+    - `+a:cast.1..4`, `a:trust-19..25` → `any`, `+a:trust-42..48`. No id removed.
+    - summary 363→375 declarations; 299→311 extracted, translated and built.
+    - verdict, steps and theorems unchanged.
+  - Full gate: `pnpm check`, detached in the worktree, load 1.4–5.2 → **exit 0**, `run-check: all steps passed`.
+    - vitest 473 files: 15731 passed, 3 failed, the 3 KNOWN-FAILURE `evaluate-decision.differential` tests only.
+- baseline-only: yes.
+- Flakes: none.
+- train: solo
