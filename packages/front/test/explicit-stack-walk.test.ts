@@ -190,7 +190,7 @@ describe("findVisitedSetWalk (synthetic TSIR)", () => {
     ["a guard on a set that is no local of the body", (b) => void ((cond(step(b, 2)) as { receiver: { ref: string } }).receiver.ref = "l:other")],
     ["a `let seen`", (b) => void (letOf(b, "seen").mutable = true)],
     ["a set of strings", (b) => void (letOf(b, "seen").type = { k: "set", elem: { k: "str" } })],
-    ["a seen that is no set", (b) => void (letOf(b, "seen").type = { k: "array", elem: letOf(b, "stack").type.k === "array" ? (letOf(b, "stack").type as { elem: never }).elem : { k: "num" }, readonly: false })],
+    ["a seen that is no set (a list of records)", (b) => void (letOf(b, "seen").type = { k: "array", elem: { k: "ref", decl: "t:x#Node" }, readonly: false } as never)],
     ["a seen with no initialiser", (b) => void (letOf(b, "seen").init = null)],
     ["a seen built by a call", (b) => void (letOf(b, "seen").init = varOf("l:self"))],
     ["a seen built by another form", (b) => void ((letOf(b, "seen").init as { form: string }).form = "Map.new")],
