@@ -164,6 +164,13 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   // `s.at(i)` (ECMA-262 §22.1.3.2): the same index rule over UTF-16 code units; one unit, as a one-unit string, or
   // `none`. The only row that reaches `atIdx` (the bracket read `s[i]` is `JsString.get`, T-BLT-13).
   "String.at": { ...receiverFirst("TsLean.JsString.atIdx") },
+  // `s.includes(t, position?)` (ECMA-262 §22.1.3.8, T-P0-78): a search over UTF-16 code units from the position clamped to
+  // `[0, len]`; `"".includes("")` is `true`. Fallible: a `frac` position fails `nonIntegral` (an absent one is `none`).
+  "String.includes": {
+    names: ["TsLean.JsString.includes"],
+    // includes (s t : JsString) (fromIdx : Option JsNum)
+    emit: (call) => ({ fn: "TsLean.JsString.includes", monadic: true, args: [...recv(call), call.args[0]!, call.args[1] === undefined ? "none" : `(some ${call.args[1]})`] }),
+  },
   // `max`/`min` take the argument LIST (variadic in JS).
   "Math.max": { names: ["TsLean.Math.max"], emit: (call) => ({ fn: "TsLean.Math.max", monadic: true, args: [`[${call.bareArgs.join(", ")}]`] }) },
   "Math.min": { names: ["TsLean.Math.min"], emit: (call) => ({ fn: "TsLean.Math.min", monadic: true, args: [`[${call.bareArgs.join(", ")}]`] }) },

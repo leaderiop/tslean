@@ -35,6 +35,7 @@ export const FORM_IDS = [
   "Array.isArray",
   "String.split",
   "String.at",
+  "String.includes",
   "Math.max",
   "Math.min",
   "Math.floor",
@@ -123,6 +124,8 @@ function unknownObjectForm(id: FormId, args: number, name: string): CallForm {
 }
 
 const isNumType = (type: TsirType): boolean => type.k === "num" || (type.k === "lit" && typeof type.value === "number")
+/** A string or a string-literal type (no alias followed: the receivers of the `String` forms read the same way). */
+const isStrType = (type: TsirType): boolean => type.k === "str" || (type.k === "lit" && typeof type.value === "string")
 
 /** The primitive kind a conversion form reads its argument as (T-P6-18): `num` for a number or number literal, `str` for
  * a type whose Lean carrier is `TsLean.JsString` with nothing around it (`stringCarried`: a string, a string literal, a
@@ -766,6 +769,20 @@ const FORMS: Record<FormId, CallForm> = {
     accepts: (call) => {
       if (call.receiver === null || !(call.receiver.k === "str" || (call.receiver.k === "lit" && typeof call.receiver.value === "string"))) return "the receiver is not a string value"
       return call.args[0] !== undefined && isNumType(call.args[0]) ? undefined : "an `at` index that is not a plain number"
+    },
+  },
+  // `s.includes(t)` / `s.includes(t, position)` (ECMA-262 §22.1.3.8, T-P0-78): a search over UTF-16 code units
+  // (`TsLean.JsString.includes`; `"".includes("")` is `true`), over a string value (a string-literal-typed receiver
+  // included). The needle must be a string: `ToString` of another value, and the `TypeError` a RegExp needle throws,
+  // are not modelled. The position is a plain number (ToIntegerOrInfinity, clamped to `[0, len]`; a `frac` fails the
+  // model `nonIntegral`).
+  "String.includes": {
+    id: "String.includes",
+    args: { min: 1, max: 2 },
+    accepts: (call) => {
+      if (call.receiver === null || !isStrType(call.receiver)) return "the receiver is not a string value"
+      if (call.args[0] === undefined || !isStrType(call.args[0])) return "an `includes` needle that is not a string"
+      return call.args[1] === undefined || isNumType(call.args[1]) ? undefined : "an `includes` position that is not a plain number"
     },
   },
   "Math.max": { id: "Math.max", args: { min: 0, max: Infinity }, accepts: (call) => (call.args.every(isNumType) ? undefined : "a `Math.max` argument that is not a plain number") },

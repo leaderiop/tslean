@@ -181,6 +181,12 @@ describe("per-form emission (no Lean)", () => {
     expect(emit(call("Array.slice", { receiver: R, args: ["(b)", "(e)"] }))).toEqual({ fn: "TsLean.Array.slice", monadic: true, args: [R, "(b)", "(e)"] })
   })
 
+  it("String.includes (T-P0-78) is fallible with the receiver and needle first; the position is an option, `none` when absent", () => {
+    expect(emit(call("String.includes", { receiver: R, args: ["(t)"], receiverType: STR }))).toEqual({ fn: "TsLean.JsString.includes", monadic: true, args: [R, "(t)", "none"] })
+    expect(emit(call("String.includes", { receiver: R, args: ["(t)", "(p)"], receiverType: STR }))).toEqual({ fn: "TsLean.JsString.includes", monadic: true, args: [R, "(t)", "(some (p))"] })
+    expect(FORM_IDS.filter((form) => FACADE[form].names.includes("TsLean.JsString.includes"))).toEqual(["String.includes"])
+  })
+
   it("includes and indexOf lead with their equality function", () => {
     expect(emit(call("Array.includes:num", { receiver: R, args: ["(x)"] }))).toEqual({ fn: "TsLean.Array.includesM", monadic: true, args: ["TsLean.Array.sameValueZeroNumM", R, "(x)"] })
     expect(emit(call("Array.indexOf:num", { receiver: R, args: ["(x)"] }))).toEqual({ fn: "TsLean.Array.indexOfM", monadic: true, args: ["TsLean.Array.strictNumM", R, "(x)"] })

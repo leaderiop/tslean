@@ -84,6 +84,17 @@ describe("builtins/forms — spec 014 §6.3 / 015 §2-4 call shapes", () => {
     expect(rowOf("lib:es/ReadonlyArray#prototype.at").facts.result).toEqual({ k: "part", operand: "receiver" })
   })
 
+  it("String.includes (T-P0-78): the row is modelled, so the call is a libCall of its one form, never the opaque external", () => {
+    const row = rowOf("lib:es/String#prototype.includes")
+    expect(row.forms.map((f) => f.id)).toEqual(["String.includes"])
+    expect(row.spec).toBe("ECMA-262 §22.1.3.8")
+    expect(selectForm(row, { receiver: str, args: [str], result: { k: "bool" } }, identity)).toEqual({ k: "form", form: expect.objectContaining({ id: "String.includes" }) })
+    expect(selectForm(row, { receiver: str, args: [num], result: { k: "bool" } }, identity).k).toBe("unmodelled")
+    const call: Extract<TsirExpr, { readonly k: "libCall" }> = { k: "libCall", model: "lib:es/String#prototype.includes", form: "String.includes", receiver: null, args: [], type: { k: "bool" } } as never
+    expect(libCallThrows(call)).toBeNull()
+    expect(row.facts.throws).toEqual({ k: "never" })
+  })
+
   it("Array.concat is modelled only for exactly one array argument of the same element type", () => {
     const row = rowOf("lib:es/Array#prototype.concat")
     expect(selectForm(row, { receiver: numArray, args: [numArray], result: numArray }, identity).k).toBe("form")

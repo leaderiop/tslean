@@ -266,6 +266,26 @@ describe("the string, Math and Set.has forms (T-P2-63)", () => {
     expect(formById("String.at").accepts(recv(str, []), identity)).toBe("an `at` index that is not a plain number")
   })
 
+  it("includes (T-P0-78): a string needle over a string value, with an optional plain-number position", () => {
+    const includes = (receiver: TsirType | null, args: readonly TsirType[]) => outcome("lib:es/String#prototype.includes", recv(receiver, args, bool))
+    expect(includes(str, [str])).toBe("String.includes")
+    expect(includes(lit("ab"), [lit("b")])).toBe("String.includes")
+    expect(includes(str, [str, num])).toBe("String.includes")
+    expect(includes(str, [lit(""), lit(1)])).toBe("String.includes")
+    expect(includes(null, [str])).toBe("refused: the receiver is not a string value")
+    expect(includes(lit(1), [str])).toBe("refused: the receiver is not a string value")
+    expect(includes(arr(str), [str])).toBe("refused: the receiver is not a string value")
+    // `ToString` of a non-string needle (and the `TypeError` of a RegExp one) are not modelled
+    expect(includes(str, [num])).toBe("refused: an `includes` needle that is not a string")
+    expect(includes(str, [lit(1)])).toBe("refused: an `includes` needle that is not a string")
+    expect(includes(str, [opaque])).toBe("refused: an `includes` needle that is not a string")
+    expect(includes(str, [str, str])).toBe("refused: an `includes` position that is not a plain number")
+    expect(includes(str, [str, opt(num)])).toBe("refused: an `includes` position that is not a plain number")
+    expect(includes(str, [])).toBe("refused: String.includes expects 1-2 argument(s)")
+    expect(includes(str, [str, num, num])).toBe("refused: String.includes expects 1-2 argument(s)")
+    expect(formById("String.includes").accepts(recv(str, []), identity)).toBe("an `includes` needle that is not a string")
+  })
+
   it("every Math form names itself when an argument is not a plain number", () => {
     for (const member of ["floor", "ceil", "trunc", "round", "abs", "sign"]) {
       expect(outcome(`lib:es/Math#${member}`, recv(null, [lit(1.5)]))).toBe(`Math.${member}`)

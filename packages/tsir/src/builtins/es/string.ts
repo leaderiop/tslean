@@ -5,6 +5,8 @@ import { classified, THROWS_ALWAYS, VALUE_OF_OPERAND } from "./members.ts"
 const rows: RowSeed[] = [
   { owner: "String", member: "split", placement: "instance", facts: {}, forms: ["String.split"], spec: "ECMA-262 §22.1.3.22" },
   { owner: "String", member: "at", placement: "instance", facts: {}, forms: ["String.at"], spec: "ECMA-262 §22.1.3.2" },
+  // T-P0-78: a search over UTF-16 code units, `TsLean.JsString.includes` (EL-COMP-012 §6, §8).
+  { owner: "String", member: "includes", placement: "instance", facts: {}, forms: ["String.includes"], spec: "ECMA-262 §22.1.3.8" },
 ]
 
 registerArea(

@@ -192,4 +192,44 @@ theorem pow_neg_exp_fails :
   tsl_vcgen
   tsl_finish
 
+-- JsString.includes, the `String.includes` call form (T-P0-78, ECMA-262 §22.1.3.8): a search over UTF-16
+-- code units. Each expected value is Node's `s.includes(t, p)`, shown in the comment above the guard; the half of a
+-- surrogate pair and a lone surrogate are units like any other, and the empty needle is found at every clamped position.
+-- Node: "\u{1F600}".includes("\ude00") === true
+#guard (JsString.includes (JsString.ofUnits #[0xD83D, 0xDE00]) (JsString.ofUnits #[0xDE00]) none : JsResult Unit Bool).run = some (.ok true)
+-- Node: "\u{1F600}".includes("\ud83d") === true
+#guard (JsString.includes (JsString.ofUnits #[0xD83D, 0xDE00]) (JsString.ofUnits #[0xD83D]) none : JsResult Unit Bool).run = some (.ok true)
+-- Node: "\u{1F600}".includes("\u{1F600}") === true
+#guard (JsString.includes (JsString.ofUnits #[0xD83D, 0xDE00]) (JsString.ofUnits #[0xD83D, 0xDE00]) none : JsResult Unit Bool).run = some (.ok true)
+-- Node: "a\u{1F600}b".includes("\ud83db") === false
+#guard (JsString.includes (JsString.ofUnits #[0x61, 0xD83D, 0xDE00, 0x62]) (JsString.ofUnits #[0xD83D, 0x62]) none : JsResult Unit Bool).run = some (.ok false)
+-- Node: "a\u{1F600}b".includes("\ude00b") === true
+#guard (JsString.includes (JsString.ofUnits #[0x61, 0xD83D, 0xDE00, 0x62]) (JsString.ofUnits #[0xDE00, 0x62]) none : JsResult Unit Bool).run = some (.ok true)
+-- Node: "a\ud800b".includes("\ud800") === true
+#guard (JsString.includes (JsString.ofUnits #[0x61, 0xD800, 0x62]) (JsString.ofUnits #[0xD800]) none : JsResult Unit Bool).run = some (.ok true)
+-- Node: "\ud800".includes("\u{10000}") === false
+#guard (JsString.includes (JsString.ofUnits #[0xD800]) (JsString.ofUnits #[0xD800, 0xDC00]) none : JsResult Unit Bool).run = some (.ok false)
+-- Node: "".includes("") === true
+#guard (JsString.includes (JsString.ofUnits #[]) (JsString.ofUnits #[]) none : JsResult Unit Bool).run = some (.ok true)
+-- Node: "ab".includes("") === true
+#guard (JsString.includes (JsString.ofUnits #[0x61, 0x62]) (JsString.ofUnits #[]) none : JsResult Unit Bool).run = some (.ok true)
+-- Node: "".includes("a") === false
+#guard (JsString.includes (JsString.ofUnits #[]) (JsString.ofUnits #[0x61]) none : JsResult Unit Bool).run = some (.ok false)
+-- Node: "\u{1F600}\u{1F600}".includes("\ude00\ud83d") === true
+#guard (JsString.includes (JsString.ofUnits #[0xD83D, 0xDE00, 0xD83D, 0xDE00]) (JsString.ofUnits #[0xDE00, 0xD83D]) none : JsResult Unit Bool).run = some (.ok true)
+-- Node: "\u{1F600}".includes("\ude00", 1) === true
+#guard (JsString.includes (JsString.ofUnits #[0xD83D, 0xDE00]) (JsString.ofUnits #[0xDE00]) (some (.int 1)) : JsResult Unit Bool).run = some (.ok true)
+-- Node: "\u{1F600}".includes("\ude00", 2) === false
+#guard (JsString.includes (JsString.ofUnits #[0xD83D, 0xDE00]) (JsString.ofUnits #[0xDE00]) (some (.int 2)) : JsResult Unit Bool).run = some (.ok false)
+-- Node: "ab".includes("", 5) === true
+#guard (JsString.includes (JsString.ofUnits #[0x61, 0x62]) (JsString.ofUnits #[]) (some (.int 5)) : JsResult Unit Bool).run = some (.ok true)
+-- Node: "ab".includes("a", -3) === true
+#guard (JsString.includes (JsString.ofUnits #[0x61, 0x62]) (JsString.ofUnits #[0x61]) (some (.int (-3))) : JsResult Unit Bool).run = some (.ok true)
+-- Node: "\u{1F600}\u{1F600}".includes("\ud83d", 1) === true
+#guard (JsString.includes (JsString.ofUnits #[0xD83D, 0xDE00, 0xD83D, 0xDE00]) (JsString.ofUnits #[0xD83D]) (some (.int 1)) : JsResult Unit Bool).run = some (.ok true)
+-- Node: "ab".includes("b", NaN) === true
+#guard (JsString.includes (JsString.ofUnits #[0x61, 0x62]) (JsString.ofUnits #[0x62]) (some .nan) : JsResult Unit Bool).run = some (.ok true)
+-- Node truncates a fractional position ("ab".includes("b", 1.5) === true); the model erased it and fails nonIntegral.
+#guard (JsString.includes (JsString.ofUnits #[0x61, 0x62]) (JsString.ofUnits #[0x62]) (some .frac) : JsResult Unit Bool).run = some (.error (.model .nonIntegral))
+
 end TsLean.Tests.Facade

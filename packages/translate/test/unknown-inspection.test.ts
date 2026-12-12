@@ -14,8 +14,9 @@ import { leanNum, leanStr, leanUnknown, shownUnknown } from "../../drt/test/unkn
  * instance: `object`; a function; a symbol; a bigint): `isPlainObject` agrees with JavaScript on all of them, a class
  * instance and `null` included. A row marked `orModelFailure` is one whose answer needs what the carrier erases (the
  * identity of two objects, under R-Identity): Lean may only fail the model there, never answer otherwise than Node.
- * `containsValue`'s string branch calls the opaque external `String.prototype.includes`, which Lean cannot run: no row
- * reaches it. */
+ * `containsValue`'s string branch is the call form `String.includes` (T-P0-78, `TsLean.JsString.includes`, a search over
+ * UTF-16 code units): its rows pair strings with astral characters, both halves of a surrogate pair, lone surrogates and
+ * the empty needle. */
 
 const REL = "packages/front/test/fixtures/unknown-inspection/input.ts"
 const TSCONFIG = "packages/front/test/fixtures/unknown-inspection/tsconfig.json"
@@ -83,6 +84,10 @@ const VALUES: readonly unknown[] = [
  * modelled). */
 const opaqueObject = (v: unknown): boolean => typeof v === "object" && v !== null && !Array.isArray(v) && Object.getPrototypeOf(v) !== Object.prototype
 
+/** The strings `containsValue`'s string branch is run on (T-P0-78): empty, ASCII, an astral character, its high and low
+ * surrogate halves alone, a lone surrogate inside ASCII, and a string that holds the astral character between ASCII. */
+const CONTAINS_STRINGS: readonly string[] = ["", "a", "ab", "b", "\u{1F600}", "\uD83D", "\uDE00", "a\u{1F600}b", "a\uD800b", "\uD800"]
+
 interface Row {
   readonly fn: string
   readonly args: readonly unknown[]
@@ -136,6 +141,9 @@ const ROWS: readonly Row[] = [
   { fn: "containsValue", args: [[1], 0.25] },
   { fn: "containsValue", args: [[0.25, 1], 1] },
   ...[5, null, {}, "ab"].map((v) => ({ fn: "containsValue", args: [v, 3] })),
+  // The string branch (T-P0-78): every pair, so `"".includes("")`, a needle that is half of a surrogate pair
+  // (`"😀".includes("\uDE00")` is `true` over code units), a lone surrogate, and a string against a non-string needle.
+  ...CONTAINS_STRINGS.flatMap((v) => [...CONTAINS_STRINGS, 1, null].map((n) => ({ fn: "containsValue", args: [v, n] }))),
   ...[
     [{ a: { b: 1 } }, "a.b"], [{ a: { b: 1 } }, "a.c"], [{ a: { b: 1 } }, "a"], [{ a: 1 }, ""], [[1], "0"], [{ toString: 1 }, "toString"],
     [{}, "toString"], [{ a: null }, "a.b"], [{ a: [1] }, "a.0"], [null, "a"], ["ab", "length"],
@@ -191,6 +199,9 @@ describe("inspected `unknown` values agree with Node in the real Lean compiler (
     expect(emitted).toContain("TsLean.Unknown.typeOf value")
     expect(emitted).toContain("(TsLean.Unknown.asArr value).getDM")
     expect(emitted).toContain("TsLean.Unknown.getProp current part")
+    // `containsValue`'s string branch is the facade search, never the opaque external (T-P0-78).
+    expect(emitted).toContain("TsLean.JsString.includes value_kind_")
+    expect(emitted).not.toContain("ext_es_String_prototype_includes")
     // Reads narrowed to `null` / `undefined` / a literal string are extracted from the carrier, never assumed.
     expect(emitted).toContain("(TsLean.Unknown.asNull v).getDM")
     expect(emitted).toContain("(TsLean.Unknown.asUndef v).getDM")
