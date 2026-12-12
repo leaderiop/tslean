@@ -3,9 +3,9 @@ id: T-P2-117
 title: "A truthiness test over an option fails to elaborate as an `if` condition after a `some`-reassignment (Bool not coerced to Prop)"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf48-impl-T-P2-117
+claimed_at: "2026-12-12T03:21:22Z"
 size: S
 priority: normal
 depends_on: [T-P2-116]
