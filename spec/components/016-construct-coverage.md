@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-016 |
-> | Revision | 1.10 |
+> | Revision | 1.11 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.11 (2026-12-12): CCR-EL-295 — T-P0-74 (EL-COMP-008 revision 1.72) changes the `TemplateLiteralType` row from refused `TSL-E110` to modelled: a template literal type maps to `str` at every position (its values are string primitives and the type is erased at runtime; the pattern is a dropped refinement); a union of it with another string-kind member stays `TSL-E103`. A string-mapped type (`Uppercase<string>`) stays `TSL-E110`. |
 > | Change History | 1.10 (2026-12-11): CCR-EL-294 — T-P0-45 (H-14) adds the `UnknownKeyword` row: a value typed `unknown` is the carrier `opaque lib unknown` (`TsLean.Unknown`), modelled where every use inspects it (EL-COMP-008 `TSL-E101`); a record field, a module constant or a caught value typed `unknown`, and every other use, stay `TSL-E101`. The `CallExpression` row names the `Object.hasOwn` / `keys` / `values` and `Array#includes` forms over the carrier. |
 > | Change History | 1.9 (2026-11-30): CCR-EL-256 — T-CHK-EXIT (D-09; the CHK exit amendment of 2026-10-05) states the tuple limits in the `TupleType` row. A tuple is a product, not a list: an array method or external on a tuple receiver (`map`, `filter`, `flatMap`) is `TSL-E500` and a mutating one (`reverse`, `sort`) is the front's `TSL-E313`; a tuple widened member by member into another tuple type (`[number, Circle]` into `[number, Shape]`) or into an array type is `TSL-E512`, since no tuple-to-tuple conversion exists. Measured on `main` with throwaway probes through `extractTypeValid` and `translate`; EL-COMP-008 revision 1.34 already lists both refusals. No behaviour, key or code changes. |
 > | Change History | 1.8 (2026-11-29): CCR-EL-245 — T-FLOW-24 (C01.18): the `AsExpression` row states the semantics of a union-arm cast. `s as Circle` with `s` a tagged union and `Circle` one of its arms is a projection with the total semantics of `x!`: the arm's record where the value is that variant, a model failure (`ModelError.unsupported`) where it is another, the cast's recorded `cast` assumption (ASSUMED) being violated. Node continues with the other variant's value there (`.r` of a `Square` reads `undefined`); the divergence is the documented class "assumed cast violated", never a proven claim. A union cast to another union stays refused (`TSL-E512`). |
@@ -150,7 +151,7 @@ per type).
 | `MappedType` | refused (TSL-E106) | TSL-E106 — unresolved mapped types |
 | `LiteralType` | modelled | `lit` |
 | `UnknownKeyword` | modelled (inspected only) or refused (TSL-E101) | the carrier `opaque` `lib` `unknown` (Lean `TsLean.Unknown`, T-P0-45): admitted where every use inspects it (`typeof`, `Array.isArray`, `=== null` / `=== undefined`, `Object.hasOwn` / `keys` / `values`, a read at the narrowed kind, `includes`); a record field, a module constant, a caught value and every other use are TSL-E101 |
-| `TemplateLiteralType` | refused (TSL-E110) | TSL-E110 — template literal types |
+| `TemplateLiteralType` | modelled | `str` (T-P0-74): every value is a string primitive and the type is erased at runtime, so the pattern is a refinement the model drops, at every position; a union of it with another string-kind member is TSL-E103; a string-mapped type (`Uppercase<string>`) is TSL-E110 |
 | `ImportType` | refused (TSL-E214) | TSL-E214 — import types |
 | `JSDocAllType` | n/a | JSDoc syntax only |
 | `JSDocNullableType` | n/a | JSDoc syntax only |

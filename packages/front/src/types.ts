@@ -645,7 +645,7 @@ const TYPE_CODES = {
     hint: "Recursion must go through a named interface, array or option.",
   },
   "TSL-E110": {
-    title: "Template literal types are outside the verified subset",
+    title: "String-mapped types are outside the verified subset",
     hint: "Use `string` or a string-literal union instead.",
   },
   "TSL-E111": {

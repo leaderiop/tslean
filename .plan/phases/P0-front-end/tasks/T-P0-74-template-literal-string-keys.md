@@ -20,6 +20,10 @@ touches:
   - ".reports/tsl/verify/report.json"
   - ".reports/tsl/census/qadi.json"
   - ".reports/tsl/drt/pr.json"
+  - "packages/front/test/types.test.ts"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/016-construct-coverage.md"
+  - "spec/README.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-005]
 evidence: []
