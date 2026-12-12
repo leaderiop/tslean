@@ -21,6 +21,12 @@ touches:
   - "spec/components/005-tsir-v0.md"
   - "spec/components/009-drt-encoding.md"
   - "spec/README.md"
+  - "packages/tsir/test/version.test.ts"
+  - "packages/tsir/test/sample.tsir.json"
+  - "packages/translate/test/fixtures/oracle/input.ts"
+  - "fixtures/golden/tsir/**"
+  - ".reports/tsl/verify/report.json"
+  - "packages/cli/test/golden/corpus.report.digest.json"
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
 evidence: []
@@ -49,6 +55,7 @@ Found by wf48-impl-T-P4-17 (2026-12-12). The front end marks `export default fun
 ## Acceptance criteria
 
 - [ ] a DRT test runs a plain `export default function f` through `default` and agrees; the mutation that calls `f` is killed
+- [ ] regenerated artifacts (§8 R2, added with the §6.3 touches amendment): `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` (check-step 72) changes only the manifest's `schemaVersion`, `gen-corpus-lean.mjs --check` (check-steps 74, 77) byte-identical, and `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` (`packages/cli/test/verify.test.ts`) leaves the digest's claims part identical to `main`
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
