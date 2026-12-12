@@ -153,3 +153,21 @@ Both declarations extract; the emitted Lean fails to elaborate (`Probe.lean:73:1
 - Flakes: none (load 1.8-5.4).
 - Deviations: none new (files inside `touches`).
 - Next: reviewer: re-review the two test changes and the two mutants; §9 step 5 full run.
+
+### 2026-12-12T03:40Z · wf47-rev-T-P2-116 · review → review (approved (train))
+- Re-review of 14635782 (round diff 8fa354b6..14635782: test fixture `nullish-binder/input.ts` and `nullish-binder.test.ts` only, plus this file; source identical to 5ad8b3ac, already reviewed). Whole diff main...HEAD: tracker diff empty; every file inside `touches` (+ the `SPAWNING_TESTS` membership hunk, §8). Both required findings addressed; the optional `typeofTerm` `| some u =>` note accepted (body only reads the binder, not the Goal's `some v`, renumbering tests outside touches).
+- Rebase: main 82d37814 is HEAD's base (no move), nothing to rebase. R4: the task lists no regenerated artifact; `gen-corpus-lean --check` byte-identical.
+- Acceptance re-run (reviewer, clean branch, load 2-5):
+  - `npx vitest run packages/translate/test/nullish-binder.test.ts` → exit 0, 4/4 (real Lean)
+  - `rg -n '\| some v =>' packages/translate/src` → no output (exit 1)
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, "142 corpus files byte-identical"
+  - `pnpm check` exits 0: left to the merge train (§9.1), not run by the reviewer
+- Reviewer mutations (each alone, reverted, against nullish-binder.test.ts):
+  - expr.ts `landedTest` `inOption` `inner(payload)` → `inner("v")` → killed: "every probe elaborates and agrees with Node…" (Lean guard failures `optOrNum (some (JsNum.int 0))`, `optOrNum (some JsNum.nan)`), 1 failed / 3 passed
+  - convert.ts `spreadReadAt` `at(payload)` → `at("v")` (both arms) → killed: same test (guard failure on `optSpread … n := some (JsNum.int 7)`), 1 failed / 3 passed
+  - earlier round (8fa354b6): truthiness, stringPart and the `??` binder mutants killed. Survivors: none.
+- Pre-merge gate (= pre-review gate + cheap gates) on 14635782: `npx vitest run packages/translate` exit 0, 167 files, 3143 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 74-corpus-lean` all steps passed; `--step 75-lake-corpus` all steps passed; `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` "front hygiene: ok"; `node scripts/check-plan.mjs` exit 0 (652 tasks valid, stale-tracker warning by design on a branch); `npx vitest run tests/vitest-projects.test.ts packages/translate/test/nullish-binder.test.ts` 11 passed.
+- Baseline-only: n/a (no full run; the train runs it).
+- Flakes: none.
+- Verdict: approved (train)
+- train: ready
