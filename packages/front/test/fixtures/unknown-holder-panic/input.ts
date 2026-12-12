@@ -1,0 +1,36 @@
+// T-P0-79, for the contained-panic sweep (`lower-panic.test.ts`): one explicit stack of holder records (one instantiation
+// of each list update, so a declaration a panic refuses changes no other declaration's externals) and holders that stay
+// refused.
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+
+export const exceedsDepth = (root: unknown, maxDepth: number): boolean => {
+  const stack: Array<{ readonly value: unknown; readonly depth: number }> = [{ value: root, depth: 0 }]
+  while (stack.length > 0) {
+    const frame = stack.pop()
+    if (frame === undefined) break
+    if (frame.depth > maxDepth) return true
+    if (Array.isArray(frame.value)) {
+      for (const item of frame.value) stack.push({ value: item, depth: frame.depth + 1 })
+    } else if (isPlainObject(frame.value)) {
+      for (const key of Object.keys(frame.value)) stack.push({ value: frame.value[key], depth: frame.depth + 1 })
+      for (const v of Object.values(frame.value)) if (v === null) return true
+    }
+  }
+  return false
+}
+
+export const holderParam = (f: { readonly value: unknown }): boolean => f.value === null
+
+export const holderIterated = (v: unknown): number => {
+  const frames: Array<{ readonly value: unknown }> = [{ value: v }]
+  let n = 0
+  for (const f of frames) if (f.value === null) n = n + 1
+  return n
+}
+
+export const holderTruthy = (v: unknown): number => {
+  const f: { readonly value: unknown } = { value: v }
+  return f.value ? 1 : 0
+}

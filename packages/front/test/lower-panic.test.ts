@@ -108,10 +108,10 @@ const FIXTURES: readonly Target[] = [
   // T-P0-45: inspected `unknown` values (typeof, Array.isArray, nil tests, Object.hasOwn/keys/values, callbacks over
   // their elements, the refused passthroughs), so a lost read never admits an uninspected use.
   { fixture: "unknown-inspection" },
-  // T-P0-79: holder records (an anonymous record's `unknown` slot) kept in local lists and read back into inspections, a
-  // `for…of` over a narrowed `unknown` field, the taking `pop`/`shift`, and the holders that leave the function, so a lost
-  // read never admits a stored `unknown` value.
-  { fixture: "unknown-holder-records" },
+  // T-P0-79: an explicit stack of holder records (an anonymous record's `unknown` slot) read back into inspections, a
+  // `for…of` over a narrowed `unknown` field and over `Object.values` of it, the taking `pop`, and holders that stay
+  // refused, so a lost read never admits a stored `unknown` value.
+  { fixture: "unknown-holder-panic" },
   // T-P5-09: `JSON.parse` typed at its call site (the guarded `unknown` sites, the ASSUMED cast targets and their refusals), so a
   // lost read of the cast's type or of the call's parent never types the call where the `any` must stay refused.
   { fixture: "adapter-json" },
