@@ -412,7 +412,7 @@ describe("oracle generation (T-P4-02)", () => {
     expect(text).toContain('.error "no oracle for v:apps/probe.ts#takesNull')
   })
 
-  it("a monomorphized instance's entry names its generic's Node export (`instanceOf`, tsir/0.11, T-P4-17); a plain function and a constant their own name", () => {
+  it("a monomorphized instance's entry names its generic's Node export (`instanceOf`, tsir/0.11, T-P4-17); a default-exported plain function `default` (`defaultExport`, tsir/0.12, T-P4-18); a plain function and a constant their own name", () => {
     const path = "apps/probe.ts"
     const span = { file: path, start: 0, end: 1, line: 1, column: 1 }
     const f = (name: string, extra: Record<string, unknown> = {}) => ({
@@ -423,14 +423,14 @@ describe("oracle generation (T-P4-02)", () => {
     const mod = {
       path, types: [], externals: [], assumptions: [],
       constants: [{ id: `v:${path}#answer`, name: "answer", exported: true, type: { k: "num" }, value: { k: "lit", value: 42, type: { k: "num" }, span }, span }],
-      functions: [f("idOf__num", { instanceOf: { name: "idOf" } }), f("pick__num", { instanceOf: { name: "pick", default: true } }), f("a__b")],
+      functions: [f("idOf__num", { instanceOf: { name: "idOf" } }), f("pick__num", { instanceOf: { name: "pick", default: true } }), f("a__b"), f("quadruple", { defaultExport: true })],
     } as unknown as TsirModule
     const translation = translate([mod], { root: DEFAULT_LEAN_ROOT })
     const exportNames = Object.fromEntries(translation.oracle.map((e) => [e.name, e.exportName]))
-    expect(exportNames).toEqual({ idOf__num: "idOf", pick__num: "default", a__b: "a__b", answer: "answer" })
+    expect(exportNames).toEqual({ idOf__num: "idOf", pick__num: "default", a__b: "a__b", quadruple: "default", answer: "answer" })
     // The declaration outcome carries the generic's name for the source map (its span is the generic's node).
     const generic = (name: string) => translation.declarations.get(`v:${path}#${name}`)?.instanceOf
-    expect([generic("idOf__num"), generic("pick__num"), generic("a__b"), generic("answer")]).toEqual(["idOf", "pick", undefined, undefined])
+    expect([generic("idOf__num"), generic("pick__num"), generic("a__b"), generic("quadruple"), generic("answer")]).toEqual(["idOf", "pick", undefined, undefined, undefined])
   })
 })
 
@@ -754,6 +754,29 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
     console.log(`T-P0-52 oracle verdicts: ${JSON.stringify([...verdicts].sort())}`)
     expect(verdicts.get("agree")).toBeGreaterThan(100)
   }, 300000)
+
+  it("a plain `export default function f` is called through `default` and agrees with the native oracle (tsir/0.12, T-P4-18)", async () => {
+    oracle.close()
+    oracle = new Oracle(join(dir, ".lake/build/bin/probe"), [], dir)
+    const entry = table.find((e) => e.key === key("quadruple"))!
+    expect(entry).toMatchObject({ name: "quadruple", exportName: "default", kind: "function", exported: true, refused: null })
+    expect(typeof exports["default"]).toBe("function")
+    expect("quadruple" in exports).toBe(false)
+    for (const arg of [{ int: "0" }, { int: "3" }, { int: "-7" }, { int: "1000000" }, { negZero: true }, "NaN", "+Inf"]) {
+      const viaWorker = await compare("quadruple", [arg])
+      expect(viaWorker.verdict, `quadruple(${JSON.stringify(arg)}): ${JSON.stringify(viaWorker)}`).toBe("agree")
+      expect((await compareInProcess("quadruple", [arg])).verdict).toBe("agree")
+    }
+    expect(await compare("quadruple", [{ int: "3" }])).toMatchObject({ lean: { k: "ok", v: { int: "12" } }, node: { k: "ok", v: { int: "12" } } })
+    // Called by its own name (what `exportName` was before T-P4-18), Node has no such export: a runner error, never a value.
+    const runner = openTsRunner(join(REPO, FIXTURE), { timeoutMs: 3000, isolation: "per-call" })
+    try {
+      const [byName] = await runner.run([{ exportName: entry.name, kind: "function", async: false, args: [3] }])
+      expect(byName).toMatchObject({ k: "runner", message: 'export "quadruple" is not a function' })
+    } finally {
+      runner.close()
+    }
+  }, 120000)
 
   // Last of the file, so the windows of the watched processes (a Node-divergent request that outlived the first
   // budget) have mostly elapsed while the tests above ran: the oracle answering one of them is a disagreement.

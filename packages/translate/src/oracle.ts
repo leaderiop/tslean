@@ -46,7 +46,9 @@ export interface OracleEntry {
   readonly name: string
   /** The module export a caller outside the module (Node, in DRT) calls it by: the generic's for a monomorphized
    * instance (`TsirFunction.instanceOf`, `tsir/0.11`, T-P4-17: the instance `f__<key>` is not exported, its generic `f`
-   * is, and type arguments are erased), else `name` (`exportNameOf`). */
+   * is, and type arguments are erased), `default` for a plain function the module exports as its default export
+   * (`TsirFunction.defaultExport`, `tsir/0.12`, T-P4-18: `export default function f` exports no `f`), else `name`
+   * (`exportNameOf`). */
   readonly exportName: string
   readonly kind: "function" | "constant"
   readonly exported: boolean

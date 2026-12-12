@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { FORM_REFUSALS, typeTable, valueCodec } from "@ts-lean/tsir"
+import { FORM_REFUSALS, exportNameOf, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import type { LeanAnswer, NodeCapture } from "../src/compare.ts"
 import { OUTSIDE_PIN_EXEMPT, captureNode, classifyCase, makeCase, mergeReports, outsideDrift, placeFaults, runDrt, signatureOf } from "../src/run.ts"
@@ -55,6 +55,11 @@ export const echoAt = <T>(x: T): T => x
 export default function pickFirst<T>(a: T, b: T): T { return a }
 `
 
+/** A second module (one default export per module): a plain function the module exports as its default export (T-P4-18). */
+const DEFAULT_FIXTURE = `
+export default function quadruple(n: number): number { return n * 4 }
+`
+
 /** A hand-written model of the fixture speaking the oracle protocol. */
 const FAKE_ORACLE = `
 const zero = { int: "0" }
@@ -88,6 +93,12 @@ const models = {
   // Monomorphized instances (T-P4-17): the oracle knows them by their instance ids; Node has only their generics.
   echoAt__str: ([s]) => ({ ok: s }),
   pickFirst__num: ([a]) => ({ ok: a }),
+  // A plain default-exported function (T-P4-18): the oracle knows it by its own id; Node has only \`default\`.
+  quadruple: ([v]) => {
+    const n = num(v)
+    if (n === null || !Number.isSafeInteger(n) || !Number.isSafeInteger(n * 4)) return { fail: "nonIntegral" }
+    return { ok: Object.is(n * 4, -0) ? { negZero: true } : { int: String(n * 4) } }
+  },
 }
 // Backward-mode models (T-RUN-06): the answer carries the post-state of each mutated parameter. A non-integer input
 // is outside the model (the fake only knows integers).
@@ -141,6 +152,7 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
     fixtureDir = mkdtempSync(join(tmpdir(), "tsl-drt-fixture-"))
     modulePath = join(fixtureDir, "fx.ts")
     writeFileSync(modulePath, FIXTURE)
+    writeFileSync(join(fixtureDir, "fx-default.ts"), DEFAULT_FIXTURE)
     writeFileSync(join(fixtureDir, "fake-oracle.mjs"), FAKE_ORACLE)
     oracle = { command: ENV.execPath, args: [join(fixtureDir, "fake-oracle.mjs")], cwd: fixtureDir }
   })
@@ -344,6 +356,24 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
     const byName = await run([fn("echoAt__str", [STR], STR)], 5)
     expect(byName.totals.harness).toBe(5)
     expect(byName.harness[0]!.detail).toContain('node runner: export "echoAt__str" is not a function')
+  }, 120000)
+
+  it("a plain `export default function f` runs through `default` (`exportNameOf` of its TSIR, tsir/0.12) and agrees (T-P4-18)", async () => {
+    // The DRT function as the pipeline builds it: its export name is the TSIR function's (`corpusFunctions` copies the
+    // oracle entry's `exportName`, which is `exportNameOf(fn)`).
+    const tsir = { name: "quadruple", defaultExport: true } as const
+    const quadruple = (exportName?: string) => fn("quadruple", [NUM], NUM, { key: "v:fx-default.ts#quadruple", module: "fx-default.ts", modulePath: join(fixtureDir, "fx-default.ts"), ...(exportName === undefined ? {} : { exportName }) })
+    expect(exportNameOf(tsir)).toBe("default")
+    const report = await run([quadruple(exportNameOf(tsir))], 30)
+    expect(report.harness).toEqual([])
+    expect(report.divergences).toEqual([])
+    expect(report.notRun).toEqual([])
+    expect(report.verdict).toBe("pass")
+    expect(report.functions.find((f) => f.key === "v:fx-default.ts#quadruple")!.ok).toBeGreaterThan(0)
+    // Called by its own name (the pre-T-P4-18 export name), every case is a harness failure: the module exports no `quadruple`.
+    const byName = await run([quadruple(exportNameOf({ name: "quadruple" }))], 5)
+    expect(byName.totals.harness).toBe(5)
+    expect(byName.harness[0]!.detail).toContain('node runner: export "quadruple" is not a function')
   }, 120000)
 
   it("a module that does not load, and a missing export, are harness failures", async () => {
