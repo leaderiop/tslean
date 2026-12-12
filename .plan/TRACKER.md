@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 63 |
-| `claimed` | 1 |
+| `todo` | 62 |
+| `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -125,7 +125,7 @@ Sizes: S = 147, M = 193, L = 53 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P0-71](phases/P0-front-end/tasks/T-P0-71-this-parameter-declarations.md) | A function declaration's (and a method's) `this` parameter is lowered as a real parameter: drop it, as T-P0-66 does for function expressions | front | S |  | T-P0-66 |  | `done` | wf23-impl-T-P0-71 |
 | [T-P0-72](phases/P0-front-end/tasks/T-P0-72-lib-anonymous-param-model.md) | `ts-lean extract` crashes (uncaught SchemaError on `lib:__type`) when an admitted `Object.keys` takes a declared record: the `{}` parameter of the lib signature maps to an invalid library model id | front | S |  | — |  | `done` | wf30-impl-T-P0-72 |
 | [T-P0-73](phases/P0-front-end/tasks/T-P0-73-this-parameter-generic.md) | A generic declaration with a `this` parameter is refused (TSL-E122) at an inferred call: skip the `this` parameter when pairing formals with the resolved signature | front | S |  | T-P0-71 |  | `done` | wf31-impl-T-P0-73 |
-| [T-P0-74](phases/P0-front-end/tasks/T-P0-74-template-literal-string-keys.md) | Template literal types over string parameters (`PermissionKey` = `${string}:${string}`) are refused TSL-E110: decide and implement their mapping | front | M |  | T-P0-31 |  | `todo` | — |
+| [T-P0-74](phases/P0-front-end/tasks/T-P0-74-template-literal-string-keys.md) | Template literal types over string parameters (`PermissionKey` = `${string}:${string}`) are refused TSL-E110: decide and implement their mapping | front | M |  | T-P0-31 |  | `claimed` | wf47-impl-T-P0-74 |
 | [T-P0-75](phases/P0-front-end/tasks/T-P0-75-explicit-stack-identity-walk.md) | An explicit-stack walk with an identity-keyed visited set (`while (stack.length > 0) { stack.pop() … }`) is refused TSL-E313: extract roleNames and flattenPermissions | front | L |  | T-P0-31, T-P0-74 |  | `todo` | — |
 | [T-P0-76](phases/P0-front-end/tasks/T-P0-76-unknown-constructor-match-narrowing.md) | Narrowed reads of the `unknown` carrier are a match on its constructor, not `(asX v).getDM failModel` | translate | M |  | T-P0-45 |  | `todo` | — |
 | [T-P0-77](phases/P0-front-end/tasks/T-P0-77-in-over-unknown-carrier.md) | `k in v` over the `unknown` carrier is an inspection (`TsLean.Unknown.hasProperty`), not TSL-E201 | front | M |  | T-P0-45 |  | `todo` | — |
