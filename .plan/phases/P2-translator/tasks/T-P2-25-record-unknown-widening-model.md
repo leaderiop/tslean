@@ -3,9 +3,9 @@ id: T-P2-25
 title: "Open records over unknown (Readonly<Record<string, unknown>>): model them or record the permanent refusal, then port RecordUnknownWidening"
 phase: P2
 lane: translate
-status: claimed
-owner: wf53-impl-T-P2-25
-claimed_at: "2026-12-12T13:00:55Z"
+status: todo
+owner: null
+claimed_at: null
 size: M
 priority: normal
 depends_on: [T-P2-11l]
@@ -60,3 +60,7 @@ ccr: null
 
 ### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
 - touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/record-unknown-widening-model.test.ts`, `packages/front/test/fixtures/record-unknown-widening-model/**`, `packages/front/test/types.test.ts`
+
+### 2026-12-12T13:01Z · wf53-impl-T-P2-25 · claimed → todo (claim released, PROTOCOL §3.4 / §11.1)
+- Released right after claiming: not eligible under §3 rule 4. T-P0-79 (owner wf52-impl-T-P0-79, `claimed` on main since 2026-12-12T11:45Z, branch `tsl/T-P0-79-unknown-stack-frame` marked blocked on T-P2-31 with no code diff yet) lists `packages/front/src/**` and `packages/translate/src/**`, which contain this task's `packages/front/src/types.ts` and `packages/translate/src/**` (check-plan warned "active touch overlap: T-P0-79 and T-P2-25" at the claim). No work was started; no branch or worktree exists.
+- Unblocking condition: T-P0-79 leaves claimed/in-progress/review (done, released, or its touches narrowed by a §6.3 plan amendment so they no longer contain `packages/front/src/types.ts` and the translator files this task changes).
