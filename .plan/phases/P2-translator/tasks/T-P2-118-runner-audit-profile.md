@@ -3,7 +3,7 @@ id: T-P2-118
 title: "Runner attests an ignoreStatic package (translate) through the audit profile's Phases A, B and C"
 phase: P2
 lane: process
-status: claimed
+status: in-progress
 owner: wf49-impl-T-P2-118
 claimed_at: "2026-12-12T07:02:58Z"
 size: S
