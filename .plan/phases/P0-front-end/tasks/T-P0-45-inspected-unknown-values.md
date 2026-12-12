@@ -3,8 +3,8 @@ id: T-P0-45
 title: "Values typed `unknown` that are only inspected (typeof / Array.isArray / hasOwn / keys / values) map to a JSON-like carrier and are emitted"
 phase: P0
 lane: front
-status: in-progress
-owner: wf46-impl-T-P0-45
+status: review
+owner: wf47-impl-T-P0-45
 claimed_at: 2026-12-11T18:57:37Z
 size: L
 priority: normal
@@ -712,3 +712,21 @@ train: ready
 - Also seen in the same step (not a failure on its own): `symbolAt (51 panic positions)` took 23192 ms in the suite against an allowed 20020 ms (default 10010 ms × margin 2, load1 3.77); alone 16252 ms (and 16239 ms in the bisect run), within budget, so the excess was load (§11.10). It is the tightest test of the three suites (2.32 of budget): consider whether the renamed entry needs an explicit budget.
 - [ ] Update `scripts/test-time-budgets.json` for the two renamed tests (rename the ids to the new panic counts; regenerate by the T-P2-104 tool if it has one, rather than by hand), adding the file to `touches` by §6.3 if it is not there, and re-run check-step 68 (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 68-test-time-budget`) → ok.
 - Then back to review; the reviewer re-runs steps 1-4 for the new diff and the pre-merge gate, and the branch re-boards a train.
+
+### 2026-12-12T01:55Z · wf47-impl-T-P0-45 · in-progress → review (merge-train fix, wf47-train-1)
+- Did:
+  - [x] Train finding (check-step 68): renamed the two stale budget ids in `scripts/test-time-budgets.json` to the current titles, `panic: symbolAt (51 panic positions)` and `panic: typeOfSymbol (23 panic positions)` (commit c73ff066). No regeneration tool exists for the file (T-P2-104 re-derives each `ms` from the figures and only judges); the `derivation.heaviestTest` keys stay the profiled `(49 …)`/`(21 …)` figures ids, so `ms` re-derives unchanged (20261, 10010). A `$comment` line records the rename. No explicit budget raised (the step forbids it; the tightest of the two ran at 1.15 of budget, well inside the margin 2).
+  - [x] Found by my full run (not in the train's report): check-step 83 `builtin-ids` failed, 4 findings: the four new `FormId`s `Array.includes:unknown`, `Object.hasOwn:unknown`, `Object.keys:unknown`, `Object.values:unknown` were named in none of EL-COMP-014 §6.3 / 015 / 012 §6 / 006 §4. Fixed (commit 6590bf4a): a `FormId` row for `Array.includes:unknown` in EL-COMP-014 §6.3 (revision 1.12) and a `Form` table of the three `Object.*:unknown` forms in EL-COMP-015 §5 (revision 1.5), each with a Change History entry citing CCR-EL-294; the CCR-EL-294 entry in `spec/README.md` names the two new revisions.
+  - §6.3 touches amendment: `scripts/test-time-budgets.json`, `spec/components/014-jsarray-semantics.md`, `spec/components/015-jscollections-semantics.md` (no active `claimed`/`in-progress`/`review` task lists them or a covering glob; checked in the primary checkout).
+- §7 exception (a) applies (the diff now touches `scripts/**`): the implementer full run.
+  - Run 1 (on c73ff066): `pnpm check` → exit 1, one failed step `83-builtin-ids` (above); `68-test-time-budget` ok (12611 judged, 0 over budget). The vitest phase did not run (the gate stops before it).
+  - Run 2 (on 6590bf4a, confirming the fix of run 1's failure): `pnpm check` → exit 0, `run-check: all steps passed`; `83-builtin-ids` ok; `68-test-time-budget: 12611 tests judged, 0 over budget: OK`; vitest ratchet: 15586 tests, 0 unexpected failures, 3 known failures (the `evaluate-decision.differential` baseline). baseline-only: yes. Load 1.7 to 4.
+- Gates:
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 68-test-time-budget` → exit 0 (front 7652 tests, translate 3012; tightest `symbolAt (51 …)` 1.15, `typeOfSymbol (23 …)` 1.08 of budget; load1 3–4).
+  - `node scripts/check-builtin-ids.mjs` → ok; `npx vitest run tests/spec-gate.test.ts tests/check-builtin-ids.test.ts` → 35 passed; `npx vitest run tests/test-time-budget.test.ts` → 20 passed.
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (290 registered, 290 cited).
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 651 valid (2 warnings: trackers stale on a branch, by design).
+- Mutations (the fixes are data, not guards): the old budget ids → step 68 fails `budget for a test that did not run` (the train's red run, reproduced by its bisect); without the spec rows → step 83 fails with the 4 findings (my run 1). Both killed.
+- Acceptance "`pnpm check` exits 0": my run 2 is exit 0 (exception (a)); the reviewer's §9 step 5 / the train's gate still ticks it.
+- Process note for the orchestrator: the train's entry reports only step 68 red; step 83 was red on this branch too (the four `FormId`s were introduced in c1236dc9). Either the train's summary missed it or the gate stopped earlier; worth a look at how the train reads the step summary.
+- Open: none. Reviewer: steps 1–4 on the new diff (c73ff066, 6590bf4a) and the pre-merge gate; then re-board a train.
