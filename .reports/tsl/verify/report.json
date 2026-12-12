@@ -11372,7 +11372,20 @@
         "line": 45,
         "start": 2460
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.isPlainObject_arr",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.isPlainObject_iff",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.isPlainObject_obj",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.IterativeJsonDepthGuard.isPlainObject",
@@ -11517,7 +11530,48 @@
         "line": 56,
         "start": 3339
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_arr_empty",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_arr_empty_nan",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_arr_empty_nat",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_arr_empty_neg",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_eq",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_mono",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_nested_zero",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_obj_empty",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_obj_empty_neg",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_other_fails",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepth",
@@ -11556,7 +11610,60 @@
         "line": 47,
         "start": 2920
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepthRec_leaf_bool",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepthRec_leaf_null",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepthRec_leaf_num",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepthRec_leaf_str",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepthRec_leaf_undef",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepthRec_mono",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_eq",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonDepthGuard.rec_arr",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonDepthGuard.rec_leaf",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonDepthGuard.rec_mono_core",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonDepthGuard.rec_obj",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonDepthGuard.rec_other_object",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonDepthGuard.rec_posInf_never_true",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec",
@@ -11593,7 +11700,32 @@
         "line": 52,
         "start": 2764
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.JsonGetByPath.getByPath_array_segment",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonGetByPath.getByPath_empty",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonGetByPath.getByPath_other_object_fails",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonGetByPath.getByPath_split",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonGetByPath.getByPath_two_levels",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonGetByPath.getByPath_undefined_value_is_miss",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.JsonGetByPath.getByPath",
@@ -11631,7 +11763,60 @@
         "line": 39,
         "start": 2301
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.JsonGetByPath.getByPathAt_arr",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonGetByPath.getByPathAt_base",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonGetByPath.getByPathAt_base_nat",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonGetByPath.getByPathAt_nan_index_fails",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonGetByPath.getByPathAt_no_prototype",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonGetByPath.getByPathAt_not_plain",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonGetByPath.getByPathAt_null",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonGetByPath.getByPathAt_obj_found_one_level",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonGetByPath.getByPathAt_obj_hit",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonGetByPath.getByPathAt_obj_miss",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonGetByPath.getByPathAt_obj_step",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonGetByPath.getByPathAt_of_ge",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonGetByPath.getByPath_split",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.JsonGetByPath.getByPathAt",
@@ -11665,7 +11850,12 @@
         "line": 36,
         "start": 2155
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.JsonGetByPath.getByPathAt_not_plain",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.JsonGetByPath.isPlainObject",
@@ -12161,7 +12351,56 @@
         "line": 49,
         "start": 2760
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.JsonPredicates.containsValue_arr",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.containsValue_bool",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.containsValue_nan",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.containsValue_null",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.containsValue_num",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.containsValue_obj",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.containsValue_obj_identity_fails",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.containsValue_str_iff",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.containsValue_str_nonstr",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.containsValue_str_str",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.containsValue_undef",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.containsValue_zero",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.JsonPredicates.containsValue",
@@ -12195,7 +12434,32 @@
         "line": 41,
         "start": 2455
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.JsonPredicates.isObject_arr_true",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.isObject_function",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.isObject_iff",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.isObject_null",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.isObject_obj",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.isObject_str",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.JsonPredicates.isObject",
@@ -12229,7 +12493,40 @@
         "line": 38,
         "start": 2305
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.JsonPredicates.isPlainObject_arr",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.isPlainObject_date_like",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.isPlainObject_eq",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.isPlainObject_iff",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.isPlainObject_null",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.isPlainObject_obj",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.isPlainObject_str",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.isPlainObject_undef",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.JsonPredicates.isPlainObject",
@@ -12263,7 +12560,44 @@
         "line": 43,
         "start": 2562
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.JsonPredicates.lengthOf_arr",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.lengthOf_astral",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.lengthOf_bool",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.lengthOf_none_iff",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.lengthOf_null",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.lengthOf_num",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.lengthOf_obj",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.lengthOf_str",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.JsonPredicates.lengthOf_undef",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.JsonPredicates.lengthOf",
@@ -18776,7 +19110,7 @@
       "step": "audit"
     },
     {
-      "detail": "583 theorems in TsLeanProofs, 583 PROVEN, 0 UNPROVEN; kernel replay of 1706 declarations ok",
+      "detail": "675 theorems in TsLeanProofs, 675 PROVEN, 0 UNPROVEN; kernel replay of 1943 declarations ok",
       "failures": [],
       "status": "pass",
       "step": "theorems"
@@ -18785,12 +19119,12 @@
   "summary": {
     "built": 298,
     "declarations": 363,
-    "declarationsWithProvenTheorems": 155,
+    "declarationsWithProvenTheorems": 165,
     "extracted": 298,
     "extractionRefused": 65,
-    "proven": 583,
-    "theorems": 583,
-    "theoremsAboutNoDeclaration": 113,
+    "proven": 675,
+    "theorems": 675,
+    "theoremsAboutNoDeclaration": 127,
     "theoremsWithExternalHypotheses": 0,
     "translated": 298,
     "translationRefused": 0,
@@ -23848,6 +24182,3099 @@
       "line": 64,
       "name": "TsLeanProofs.InlineObjectParam.stampLabel_some_ne_none",
       "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.InlineObjectParam.stampLabel (some { label := TsLean.JsString.ofUtf16 \"x\" }) ≠\n    TsLeanCorpus.Apps.InlineObjectParam.stampLabel none",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-1",
+        "a:trust-2",
+        "a:trust-3",
+        "a:trust-4"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 31,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.isPlainObject_arr",
+      "statement": "∀ {ε : Type} (xs : List TsLean.Unknown),\n  TsLeanCorpus.Apps.IterativeJsonDepthGuard.isPlainObject (TsLean.Unknown.arr xs) = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-1",
+        "a:trust-2",
+        "a:trust-3",
+        "a:trust-4"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 39,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.isPlainObject_iff",
+      "statement": "∀ {ε : Type} (v : TsLean.Unknown),\n  TsLeanCorpus.Apps.IterativeJsonDepthGuard.isPlainObject v = pure true ↔\n    (∃ fs, v = TsLean.Unknown.obj fs) ∨ v = TsLean.Unknown.other TsLean.UnknownTag.object",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-1",
+        "a:trust-2",
+        "a:trust-3",
+        "a:trust-4"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 35,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.isPlainObject_obj",
+      "statement": "∀ {ε : Type} (fs : List (TsLean.JsString × TsLean.Unknown)),\n  TsLeanCorpus.Apps.IterativeJsonDepthGuard.isPlainObject (TsLean.Unknown.obj fs) = pure true",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "hd",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "d ≠ TsLean.JsNum.frac"
+        },
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "d.add (TsLean.JsNum.int 1) = pure d'"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 70,
+      "name": "TsLeanProofs.JsonDepthGuard.add_one_ne_frac",
+      "statement": "∀ {ε : Type} (d d' : TsLean.JsNum),\n  d ≠ TsLean.JsNum.frac → d.add (TsLean.JsNum.int 1) = pure d' → d' ≠ TsLean.JsNum.frac",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-10",
+        "a:trust-5",
+        "a:trust-6",
+        "a:trust-7",
+        "a:trust-8"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 139,
+      "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepthRec_leaf_bool",
+      "statement": "∀ {ε : Type} (b : Bool) (m d : TsLean.JsNum),\n  TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec (TsLean.Unknown.bool b) m d = d.gt m",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-10",
+        "a:trust-5",
+        "a:trust-6",
+        "a:trust-7",
+        "a:trust-8"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 134,
+      "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepthRec_leaf_null",
+      "statement": "∀ {ε : Type} (m d : TsLean.JsNum), TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec TsLean.Unknown.null m d = d.gt m",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-10",
+        "a:trust-5",
+        "a:trust-6",
+        "a:trust-7",
+        "a:trust-8"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 144,
+      "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepthRec_leaf_num",
+      "statement": "∀ {ε : Type} (n m d : TsLean.JsNum),\n  TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec (TsLean.Unknown.num n) m d = d.gt m",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-10",
+        "a:trust-5",
+        "a:trust-6",
+        "a:trust-7",
+        "a:trust-8"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 149,
+      "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepthRec_leaf_str",
+      "statement": "∀ {ε : Type} (s : TsLean.JsString) (m d : TsLean.JsNum),\n  TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec (TsLean.Unknown.str s) m d = d.gt m",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-10",
+        "a:trust-5",
+        "a:trust-6",
+        "a:trust-7",
+        "a:trust-8"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 154,
+      "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepthRec_leaf_undef",
+      "statement": "∀ {ε : Type} (m d : TsLean.JsNum),\n  TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec TsLean.Unknown.undef m d = d.gt m",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-10",
+        "a:trust-5",
+        "a:trust-6",
+        "a:trust-7",
+        "a:trust-8"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "hle",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "m1.le m2 = pure true"
+        },
+        {
+          "binder": "h2",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec v m2 d = pure true"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 363,
+      "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepthRec_mono",
+      "statement": "∀ {ε : Type} (v : TsLean.Unknown) (m1 m2 d : TsLean.JsNum),\n  m1.le m2 = pure true →\n    TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec v m2 d = pure true →\n      TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec v m1 d = pure true",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-depth-guard.ts#exceedsJsonDepth"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-10",
+        "a:trust-5",
+        "a:trust-6",
+        "a:trust-7",
+        "a:trust-8",
+        "a:trust-9"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "(TsLean.JsNum.int 0).gt m = pure false"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 166,
+      "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_arr_empty",
+      "statement": "∀ {ε : Type} (m : TsLean.JsNum),\n  (TsLean.JsNum.int 0).gt m = pure false →\n    TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepth (TsLean.Unknown.arr []) m = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-depth-guard.ts#exceedsJsonDepth"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-10",
+        "a:trust-5",
+        "a:trust-6",
+        "a:trust-7",
+        "a:trust-8",
+        "a:trust-9"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 193,
+      "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_arr_empty_nan",
+      "statement": "∀ {ε : Type}, TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepth (TsLean.Unknown.arr []) TsLean.JsNum.nan = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-depth-guard.ts#exceedsJsonDepth"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-10",
+        "a:trust-5",
+        "a:trust-6",
+        "a:trust-7",
+        "a:trust-8",
+        "a:trust-9"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 178,
+      "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_arr_empty_nat",
+      "statement": "∀ {ε : Type} (k : Nat),\n  TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepth (TsLean.Unknown.arr []) (TsLean.JsNum.int ↑k) = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-depth-guard.ts#exceedsJsonDepth"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-10",
+        "a:trust-5",
+        "a:trust-6",
+        "a:trust-7",
+        "a:trust-8",
+        "a:trust-9"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 183,
+      "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_arr_empty_neg",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepth (TsLean.Unknown.arr []) (TsLean.JsNum.int (-1)) = pure true",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-depth-guard.ts#exceedsJsonDepth",
+        "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-10",
+        "a:trust-5",
+        "a:trust-6",
+        "a:trust-7",
+        "a:trust-8",
+        "a:trust-9"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 161,
+      "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_eq",
+      "statement": "∀ {ε : Type} (root : TsLean.Unknown) (m : TsLean.JsNum),\n  TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepth root m =\n    TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec root m (TsLean.JsNum.int 0)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-depth-guard.ts#exceedsJsonDepth"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-10",
+        "a:trust-5",
+        "a:trust-6",
+        "a:trust-7",
+        "a:trust-8",
+        "a:trust-9"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "hle",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "m1.le m2 = pure true"
+        },
+        {
+          "binder": "h2",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepth root m2 = pure true"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 391,
+      "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_mono",
+      "statement": "∀ {ε : Type} (root : TsLean.Unknown) (m1 m2 : TsLean.JsNum),\n  m1.le m2 = pure true →\n    TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepth root m2 = pure true →\n      TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepth root m1 = pure true",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-depth-guard.ts#exceedsJsonDepth"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-10",
+        "a:trust-5",
+        "a:trust-6",
+        "a:trust-7",
+        "a:trust-8",
+        "a:trust-9"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 205,
+      "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_nested_zero",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepth (TsLean.Unknown.arr [TsLean.Unknown.arr []]) (TsLean.JsNum.int 0) =\n    pure true",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-depth-guard.ts#exceedsJsonDepth"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-10",
+        "a:trust-5",
+        "a:trust-6",
+        "a:trust-7",
+        "a:trust-8",
+        "a:trust-9"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "(TsLean.JsNum.int 0).gt m = pure false"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 172,
+      "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_obj_empty",
+      "statement": "∀ {ε : Type} (m : TsLean.JsNum),\n  (TsLean.JsNum.int 0).gt m = pure false →\n    TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepth (TsLean.Unknown.obj []) m = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-depth-guard.ts#exceedsJsonDepth"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-10",
+        "a:trust-5",
+        "a:trust-6",
+        "a:trust-7",
+        "a:trust-8",
+        "a:trust-9"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 188,
+      "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_obj_empty_neg",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepth (TsLean.Unknown.obj []) (TsLean.JsNum.int (-1)) = pure true",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-depth-guard.ts#exceedsJsonDepth"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-10",
+        "a:trust-5",
+        "a:trust-6",
+        "a:trust-7",
+        "a:trust-8",
+        "a:trust-9"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "(TsLean.JsNum.int 0).gt m = pure false"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 198,
+      "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_other_fails",
+      "statement": "∀ {ε : Type} (m : TsLean.JsNum),\n  (TsLean.JsNum.int 0).gt m = pure false →\n    TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepth (TsLean.Unknown.other TsLean.UnknownTag.object) m =\n      TsLean.failModel TsLean.ModelError.unsupported",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 49,
+      "name": "TsLeanProofs.JsonDepthGuard.failModel_ne_pure",
+      "statement": "∀ {ε α : Type} (e : TsLean.ModelError) (a : α), TsLean.failModel e ≠ pure a",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLean.JsNum.frac.le m = pure true"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 82,
+      "name": "TsLeanProofs.JsonDepthGuard.frac_le_true",
+      "statement": "∀ {ε : Type} (m : TsLean.JsNum), TsLean.JsNum.frac.le m = pure true → m = TsLean.JsNum.posInf",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "m.le TsLean.JsNum.negInf = pure true"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 87,
+      "name": "TsLeanProofs.JsonDepthGuard.le_negInf_true",
+      "statement": "∀ {ε : Type} (m : TsLean.JsNum), m.le TsLean.JsNum.negInf = pure true → m = TsLean.JsNum.negInf",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "h1",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "a.le b = pure true"
+        },
+        {
+          "binder": "h2",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "b.lt c = pure true"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 53,
+      "name": "TsLeanProofs.JsonDepthGuard.lt_of_le_lt",
+      "statement": "∀ {ε : Type} (a b c : TsLean.JsNum), a.le b = pure true → b.lt c = pure true → a.lt c = pure true",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "ha",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "a ≠ TsLean.JsNum.frac"
+        },
+        {
+          "binder": "hb",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "b ≠ TsLean.JsNum.frac"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 65,
+      "name": "TsLeanProofs.JsonDepthGuard.lt_ok",
+      "statement": "∀ {ε : Type} (a b : TsLean.JsNum), a ≠ TsLean.JsNum.frac → b ≠ TsLean.JsNum.frac → ∃ x, a.lt b = pure x",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-10",
+        "a:trust-5",
+        "a:trust-6",
+        "a:trust-7",
+        "a:trust-8"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 98,
+      "name": "TsLeanProofs.JsonDepthGuard.rec_arr",
+      "statement": "∀ {ε : Type} (xs : List TsLean.Unknown) (m d : TsLean.JsNum),\n  TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec (TsLean.Unknown.arr xs) m d = do\n    let g ← d.gt m\n    if g = true then pure true else TsLean.Array.someM (TsLeanProofs.JsonDepthGuard.child m d) xs",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-10",
+        "a:trust-5",
+        "a:trust-6",
+        "a:trust-7",
+        "a:trust-8"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "hv",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "(∀ (xs : List TsLean.Unknown), v ≠ TsLean.Unknown.arr xs) ∧\n  (∀ (fs : List (TsLean.JsString × TsLean.Unknown)), v ≠ TsLean.Unknown.obj fs) ∧\n    v ≠ TsLean.Unknown.other TsLean.UnknownTag.object"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 113,
+      "name": "TsLeanProofs.JsonDepthGuard.rec_leaf",
+      "statement": "∀ {ε : Type} (v : TsLean.Unknown) (m d : TsLean.JsNum),\n  (∀ (xs : List TsLean.Unknown), v ≠ TsLean.Unknown.arr xs) ∧\n      (∀ (fs : List (TsLean.JsString × TsLean.Unknown)), v ≠ TsLean.Unknown.obj fs) ∧\n        v ≠ TsLean.Unknown.other TsLean.UnknownTag.object →\n    TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec v m d = d.gt m",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-10",
+        "a:trust-5",
+        "a:trust-6",
+        "a:trust-7",
+        "a:trust-8"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "hm1",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "m1 ≠ TsLean.JsNum.frac"
+        },
+        {
+          "binder": "hle",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "m1.le m2 = pure true"
+        },
+        {
+          "binder": "a",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "d ≠ TsLean.JsNum.frac"
+        },
+        {
+          "binder": "a",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec v m2 d = pure b"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 298,
+      "name": "TsLeanProofs.JsonDepthGuard.rec_mono_core",
+      "statement": "∀ {ε : Type} (m1 m2 : TsLean.JsNum),\n  m1 ≠ TsLean.JsNum.frac →\n    m1.le m2 = pure true →\n      ∀ (v : TsLean.Unknown) (d : TsLean.JsNum),\n        d ≠ TsLean.JsNum.frac →\n          ∀ (b : Bool),\n            TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec v m2 d = pure b →\n              ∃ b', TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec v m1 d = pure b' ∧ (b = true → b' = true)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-10",
+        "a:trust-5",
+        "a:trust-6",
+        "a:trust-7",
+        "a:trust-8"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 103,
+      "name": "TsLeanProofs.JsonDepthGuard.rec_obj",
+      "statement": "∀ {ε : Type} (fs : List (TsLean.JsString × TsLean.Unknown)) (m d : TsLean.JsNum),\n  TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec (TsLean.Unknown.obj fs) m d = do\n    let g ← d.gt m\n    if g = true then pure true\n      else TsLean.Array.someM (TsLeanProofs.JsonDepthGuard.child m d) (List.map (fun x => x.snd) fs)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-10",
+        "a:trust-5",
+        "a:trust-6",
+        "a:trust-7",
+        "a:trust-8"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 108,
+      "name": "TsLeanProofs.JsonDepthGuard.rec_other_object",
+      "statement": "∀ {ε : Type} (m d : TsLean.JsNum),\n  TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec (TsLean.Unknown.other TsLean.UnknownTag.object) m d = do\n    let g ← d.gt m\n    if g = true then pure true else TsLean.failModel TsLean.ModelError.unsupported",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-10",
+        "a:trust-5",
+        "a:trust-6",
+        "a:trust-7",
+        "a:trust-8"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 274,
+      "name": "TsLeanProofs.JsonDepthGuard.rec_posInf_never_true",
+      "statement": "∀ {ε : Type} (v : TsLean.Unknown) (d : TsLean.JsNum),\n  TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec v TsLean.JsNum.posInf d ≠ pure true",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "c ∈ xs"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 227,
+      "name": "TsLeanProofs.JsonDepthGuard.sizeOf_arr_mem",
+      "statement": "∀ {c : TsLean.Unknown} {xs : List TsLean.Unknown}, c ∈ xs → sizeOf c < sizeOf (TsLean.Unknown.arr xs)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "c ∈ List.map (fun x => x.snd) fs"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 231,
+      "name": "TsLeanProofs.JsonDepthGuard.sizeOf_obj_mem",
+      "statement": "∀ {c : TsLean.Unknown} {fs : List (TsLean.JsString × TsLean.Unknown)},\n  c ∈ List.map (fun x => x.snd) fs → sizeOf c < sizeOf (TsLean.Unknown.obj fs)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "hpt",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "∀ (c : α), c ∈ xs → ∀ (b : Bool), f2 c = pure b → ∃ b', f1 c = pure b' ∧ (b = true → b' = true)"
+        },
+        {
+          "binder": "a",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLean.Array.someM f2 xs = pure b"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 238,
+      "name": "TsLeanProofs.JsonDepthGuard.someM_mono",
+      "statement": "∀ {ε α : Type} (f1 f2 : α → TsLean.JsResult ε Bool) (xs : List α),\n  (∀ (c : α), c ∈ xs → ∀ (b : Bool), f2 c = pure b → ∃ b', f1 c = pure b' ∧ (b = true → b' = true)) →\n    ∀ (b : Bool), TsLean.Array.someM f2 xs = pure b → ∃ b', TsLean.Array.someM f1 xs = pure b' ∧ (b = true → b' = true)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "hpt",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "∀ (c : α), c ∈ xs → f c ≠ pure true"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 259,
+      "name": "TsLeanProofs.JsonDepthGuard.someM_never_true",
+      "statement": "∀ {ε α : Type} (f : α → TsLean.JsResult ε Bool) (xs : List α),\n  (∀ (c : α), c ∈ xs → f c ≠ pure true) → TsLean.Array.someM f xs ≠ pure true",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "step",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "∀ (v : TsLean.Unknown), (∀ (w : TsLean.Unknown), sizeOf w < sizeOf v → P w) → P v"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 216,
+      "name": "TsLeanProofs.JsonDepthGuard.unknown_size_ind",
+      "statement": "∀ (P : TsLean.Unknown → Prop),\n  (∀ (v : TsLean.Unknown), (∀ (w : TsLean.Unknown), sizeOf w < sizeOf v → P w) → P v) → ∀ (v : TsLean.Unknown), P v",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonGetByPath.lean",
+      "hypotheses": [
+        {
+          "binder": "hnd",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "(List.map (fun x => x.fst) fs).Nodup"
+        },
+        {
+          "binder": "hmem",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "(k, v) ∈ fs"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 129,
+      "name": "TsLeanProofs.JsonGetByPath.find_key_of_nodup",
+      "statement": "∀ (fs : List (TsLean.JsString × TsLean.Unknown)) (k : TsLean.JsString) (v : TsLean.Unknown),\n  (List.map (fun x => x.fst) fs).Nodup → (k, v) ∈ fs → List.find? (fun p => decide (p.fst = k)) fs = some (k, v)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-get-by-path.ts#getByPathAt"
+      ],
+      "assumptions": [
+        "a:nonNull.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-11"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonGetByPath.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "i.ge (TsLean.Array.length parts) = pure false"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 112,
+      "name": "TsLeanProofs.JsonGetByPath.getByPathAt_arr",
+      "statement": "∀ {ε : Type} (xs : List TsLean.Unknown) (parts : List TsLean.JsString) (i : TsLean.JsNum),\n  i.ge (TsLean.Array.length parts) = pure false →\n    TsLeanCorpus.Apps.JsonGetByPath.getByPathAt (TsLean.Unknown.arr xs) parts i = pure TsLean.Unknown.undef",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-get-by-path.ts#getByPathAt"
+      ],
+      "assumptions": [
+        "a:nonNull.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-11"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonGetByPath.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "i.ge (TsLean.Array.length parts) = pure true"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 86,
+      "name": "TsLeanProofs.JsonGetByPath.getByPathAt_base",
+      "statement": "∀ {ε : Type} (current : TsLean.Unknown) (parts : List TsLean.JsString) (i : TsLean.JsNum),\n  i.ge (TsLean.Array.length parts) = pure true →\n    TsLeanCorpus.Apps.JsonGetByPath.getByPathAt current parts i = pure current",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-get-by-path.ts#getByPathAt"
+      ],
+      "assumptions": [
+        "a:nonNull.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-11"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonGetByPath.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "parts.length ≤ k"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 93,
+      "name": "TsLeanProofs.JsonGetByPath.getByPathAt_base_nat",
+      "statement": "∀ {ε : Type} (current : TsLean.Unknown) (parts : List TsLean.JsString) (k : Nat),\n  parts.length ≤ k → TsLeanCorpus.Apps.JsonGetByPath.getByPathAt current parts (TsLean.JsNum.int ↑k) = pure current",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-get-by-path.ts#getByPathAt"
+      ],
+      "assumptions": [
+        "a:nonNull.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-11"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonGetByPath.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 229,
+      "name": "TsLeanProofs.JsonGetByPath.getByPathAt_nan_index_fails",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.JsonGetByPath.getByPathAt (TsLean.Unknown.obj []) [TsLean.JsString.ofString \"a\"] TsLean.JsNum.nan =\n    TsLean.failModel TsLean.ModelError.unsupported",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-get-by-path.ts#getByPathAt"
+      ],
+      "assumptions": [
+        "a:nonNull.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-11"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonGetByPath.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 193,
+      "name": "TsLeanProofs.JsonGetByPath.getByPathAt_no_prototype",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.JsonGetByPath.getByPathAt (TsLean.Unknown.obj []) [TsLean.JsString.ofString \"toString\"]\n      (TsLean.JsNum.int 0) =\n    pure TsLean.Unknown.undef",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-get-by-path.ts#getByPathAt",
+        "v:apps/json-get-by-path.ts#isPlainObject"
+      ],
+      "assumptions": [
+        "a:nonNull.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-11"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonGetByPath.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "i.ge (TsLean.Array.length parts) = pure false"
+        },
+        {
+          "binder": "hp",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLeanCorpus.Apps.JsonGetByPath.isPlainObject current = pure false"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 54,
+      "name": "TsLeanProofs.JsonGetByPath.getByPathAt_not_plain",
+      "statement": "∀ {ε : Type} (current : TsLean.Unknown) (parts : List TsLean.JsString) (i : TsLean.JsNum),\n  i.ge (TsLean.Array.length parts) = pure false →\n    TsLeanCorpus.Apps.JsonGetByPath.isPlainObject current = pure false →\n      TsLeanCorpus.Apps.JsonGetByPath.getByPathAt current parts i = pure TsLean.Unknown.undef",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-get-by-path.ts#getByPathAt"
+      ],
+      "assumptions": [
+        "a:nonNull.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-11"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonGetByPath.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "i.ge (TsLean.Array.length parts) = pure false"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 106,
+      "name": "TsLeanProofs.JsonGetByPath.getByPathAt_null",
+      "statement": "∀ {ε : Type} (parts : List TsLean.JsString) (i : TsLean.JsNum),\n  i.ge (TsLean.Array.length parts) = pure false →\n    TsLeanCorpus.Apps.JsonGetByPath.getByPathAt TsLean.Unknown.null parts i = pure TsLean.Unknown.undef",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-get-by-path.ts#getByPathAt"
+      ],
+      "assumptions": [
+        "a:nonNull.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-11"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonGetByPath.lean",
+      "hypotheses": [
+        {
+          "binder": "hnd",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "(List.map (fun x => x.fst) fs).Nodup"
+        },
+        {
+          "binder": "hmem",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "(part, v) ∈ fs"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 163,
+      "name": "TsLeanProofs.JsonGetByPath.getByPathAt_obj_found_one_level",
+      "statement": "∀ {ε : Type} (fs : List (TsLean.JsString × TsLean.Unknown)) (part : TsLean.JsString) (v : TsLean.Unknown),\n  (List.map (fun x => x.fst) fs).Nodup →\n    (part, v) ∈ fs →\n      TsLeanCorpus.Apps.JsonGetByPath.getByPathAt (TsLean.Unknown.obj fs) [part] (TsLean.JsNum.int 0) = pure v",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-get-by-path.ts#getByPathAt"
+      ],
+      "assumptions": [
+        "a:nonNull.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-11"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonGetByPath.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "i.ge (TsLean.Array.length parts) = pure false"
+        },
+        {
+          "binder": "hi",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLean.Array.getIndex parts i = some part"
+        },
+        {
+          "binder": "hnd",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "(List.map (fun x => x.fst) fs).Nodup"
+        },
+        {
+          "binder": "hmem",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "(part, v) ∈ fs"
+        },
+        {
+          "binder": "hj",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "i.add (TsLean.JsNum.int 1) = pure j"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 146,
+      "name": "TsLeanProofs.JsonGetByPath.getByPathAt_obj_hit",
+      "statement": "∀ {ε : Type} (fs : List (TsLean.JsString × TsLean.Unknown)) (parts : List TsLean.JsString) (i j : TsLean.JsNum)\n  (part : TsLean.JsString) (v : TsLean.Unknown),\n  i.ge (TsLean.Array.length parts) = pure false →\n    TsLean.Array.getIndex parts i = some part →\n      (List.map (fun x => x.fst) fs).Nodup →\n        (part, v) ∈ fs →\n          i.add (TsLean.JsNum.int 1) = pure j →\n            TsLeanCorpus.Apps.JsonGetByPath.getByPathAt (TsLean.Unknown.obj fs) parts i =\n              TsLeanCorpus.Apps.JsonGetByPath.getByPathAt v parts j",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-get-by-path.ts#getByPathAt"
+      ],
+      "assumptions": [
+        "a:nonNull.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-11"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonGetByPath.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "i.ge (TsLean.Array.length parts) = pure false"
+        },
+        {
+          "binder": "hi",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLean.Array.getIndex parts i = some part"
+        },
+        {
+          "binder": "hmiss",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "(fs.any fun p => decide (p.fst = part)) = false"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 119,
+      "name": "TsLeanProofs.JsonGetByPath.getByPathAt_obj_miss",
+      "statement": "∀ {ε : Type} (fs : List (TsLean.JsString × TsLean.Unknown)) (parts : List TsLean.JsString) (i : TsLean.JsNum)\n  (part : TsLean.JsString),\n  i.ge (TsLean.Array.length parts) = pure false →\n    TsLean.Array.getIndex parts i = some part →\n      (fs.any fun p => decide (p.fst = part)) = false →\n        TsLeanCorpus.Apps.JsonGetByPath.getByPathAt (TsLean.Unknown.obj fs) parts i = pure TsLean.Unknown.undef",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-get-by-path.ts#getByPathAt"
+      ],
+      "assumptions": [
+        "a:nonNull.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-11"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonGetByPath.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "i.ge (TsLean.Array.length parts) = pure false"
+        },
+        {
+          "binder": "hi",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLean.Array.getIndex parts i = some part"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 63,
+      "name": "TsLeanProofs.JsonGetByPath.getByPathAt_obj_step",
+      "statement": "∀ {ε : Type} (fs : List (TsLean.JsString × TsLean.Unknown)) (parts : List TsLean.JsString) (i : TsLean.JsNum)\n  (part : TsLean.JsString),\n  i.ge (TsLean.Array.length parts) = pure false →\n    TsLean.Array.getIndex parts i = some part →\n      TsLeanCorpus.Apps.JsonGetByPath.getByPathAt (TsLean.Unknown.obj fs) parts i =\n        if (fs.any fun p => decide (p.fst = part)) = true then do\n          let prop ← (TsLean.Unknown.obj fs).getProp part\n          let next ← i.add (TsLean.JsNum.int 1)\n          TsLeanCorpus.Apps.JsonGetByPath.getByPathAt prop parts next\n        else pure TsLean.Unknown.undef",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-get-by-path.ts#getByPathAt"
+      ],
+      "assumptions": [
+        "a:nonNull.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-11"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonGetByPath.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "i.ge (TsLean.Array.length parts) = pure true"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 48,
+      "name": "TsLeanProofs.JsonGetByPath.getByPathAt_of_ge",
+      "statement": "∀ {ε : Type} (current : TsLean.Unknown) (parts : List TsLean.JsString) (i : TsLean.JsNum),\n  i.ge (TsLean.Array.length parts) = pure true →\n    TsLeanCorpus.Apps.JsonGetByPath.getByPathAt current parts i = pure current",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-get-by-path.ts#getByPath"
+      ],
+      "assumptions": [
+        "a:nonNull.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-11"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonGetByPath.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 199,
+      "name": "TsLeanProofs.JsonGetByPath.getByPath_array_segment",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.JsonGetByPath.getByPath\n      (TsLean.Unknown.obj\n        [(TsLean.JsString.ofString \"a\", TsLean.Unknown.arr [TsLean.Unknown.num (TsLean.JsNum.int 7)])])\n      (TsLean.JsString.ofString \"a.0\") =\n    pure TsLean.Unknown.undef",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-get-by-path.ts#getByPath"
+      ],
+      "assumptions": [
+        "a:nonNull.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-11"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonGetByPath.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 101,
+      "name": "TsLeanProofs.JsonGetByPath.getByPath_empty",
+      "statement": "∀ {ε : Type} (input : TsLean.Unknown),\n  TsLeanCorpus.Apps.JsonGetByPath.getByPath input (TsLean.JsString.ofUtf16 \"\") = pure input",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-get-by-path.ts#getByPath"
+      ],
+      "assumptions": [
+        "a:nonNull.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-11"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonGetByPath.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 221,
+      "name": "TsLeanProofs.JsonGetByPath.getByPath_other_object_fails",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.JsonGetByPath.getByPath (TsLean.Unknown.other TsLean.UnknownTag.object)\n      (TsLean.JsString.ofString \"a\") =\n    TsLean.failModel TsLean.ModelError.unsupported",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-get-by-path.ts#getByPath",
+        "v:apps/json-get-by-path.ts#getByPathAt"
+      ],
+      "assumptions": [
+        "a:nonNull.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-11"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonGetByPath.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "(path == TsLean.JsString.ofUtf16 \"\") = false"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 173,
+      "name": "TsLeanProofs.JsonGetByPath.getByPath_split",
+      "statement": "∀ {ε : Type} (input : TsLean.Unknown) (path : TsLean.JsString),\n  (path == TsLean.JsString.ofUtf16 \"\") = false →\n    TsLeanCorpus.Apps.JsonGetByPath.getByPath input path = do\n      let parts ← path.split (some (TsLean.JsString.ofUtf16 \".\")) none\n      TsLeanCorpus.Apps.JsonGetByPath.getByPathAt input parts (TsLean.JsNum.int 0)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-get-by-path.ts#getByPath"
+      ],
+      "assumptions": [
+        "a:nonNull.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-11"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonGetByPath.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 209,
+      "name": "TsLeanProofs.JsonGetByPath.getByPath_two_levels",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.JsonGetByPath.getByPath\n      (TsLean.Unknown.obj\n        [(TsLean.JsString.ofString \"a\",\n            TsLean.Unknown.obj [(TsLean.JsString.ofString \"b\", TsLean.Unknown.num (TsLean.JsNum.int 1))])])\n      (TsLean.JsString.ofString \"a.b\") =\n    pure (TsLean.Unknown.num (TsLean.JsNum.int 1))",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-get-by-path.ts#getByPath"
+      ],
+      "assumptions": [
+        "a:nonNull.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-11"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonGetByPath.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 182,
+      "name": "TsLeanProofs.JsonGetByPath.getByPath_undefined_value_is_miss",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.JsonGetByPath.getByPath (TsLean.Unknown.obj [(TsLean.JsString.ofString \"a\", TsLean.Unknown.undef)])\n      (TsLean.JsString.ofString \"a\") =\n    TsLeanCorpus.Apps.JsonGetByPath.getByPath (TsLean.Unknown.obj []) (TsLean.JsString.ofString \"a\")",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 175,
+      "name": "TsLeanProofs.JsonPredicates.containsValue_arr",
+      "statement": "∀ (xs : List TsLean.Unknown) (needle : TsLean.Unknown),\n  TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.arr xs) needle = TsLean.Unknown.includes xs needle",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 199,
+      "name": "TsLeanProofs.JsonPredicates.containsValue_bool",
+      "statement": "∀ (b : Bool) (needle : TsLean.Unknown),\n  TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.bool b) needle = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 180,
+      "name": "TsLeanProofs.JsonPredicates.containsValue_nan",
+      "statement": "TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.arr [TsLean.Unknown.num TsLean.JsNum.nan])\n    (TsLean.Unknown.num TsLean.JsNum.nan) =\n  pure true",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 196,
+      "name": "TsLeanProofs.JsonPredicates.containsValue_null",
+      "statement": "∀ (needle : TsLean.Unknown), TsLeanCorpus.Apps.JsonPredicates.containsValue TsLean.Unknown.null needle = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 202,
+      "name": "TsLeanProofs.JsonPredicates.containsValue_num",
+      "statement": "∀ (n : TsLean.JsNum) (needle : TsLean.Unknown),\n  TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.num n) needle = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 205,
+      "name": "TsLeanProofs.JsonPredicates.containsValue_obj",
+      "statement": "∀ (fs : List (TsLean.JsString × TsLean.Unknown)) (needle : TsLean.Unknown),\n  TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.obj fs) needle = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 186,
+      "name": "TsLeanProofs.JsonPredicates.containsValue_obj_identity_fails",
+      "statement": "TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.arr [TsLean.Unknown.obj []]) (TsLean.Unknown.obj []) =\n  TsLean.failModel TsLean.ModelError.unsupported",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [
+        "TsLeanCorpus.External.ext_es_String_prototype_includes_db58fa42"
+      ],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 220,
+      "name": "TsLeanProofs.JsonPredicates.containsValue_str_iff",
+      "statement": "∀ (s : TsLean.JsString) (needle : TsLean.Unknown),\n  TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.str s) needle = pure true ↔\n    ∃ t, needle = TsLean.Unknown.str t ∧ TsLeanCorpus.External.ext_es_String_prototype_includes_db58fa42 s t = pure true",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "∀ (t : TsLean.JsString), needle ≠ TsLean.Unknown.str t"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 212,
+      "name": "TsLeanProofs.JsonPredicates.containsValue_str_nonstr",
+      "statement": "∀ (s : TsLean.JsString) (needle : TsLean.Unknown),\n  (∀ (t : TsLean.JsString), needle ≠ TsLean.Unknown.str t) →\n    TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.str s) needle = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [
+        "TsLeanCorpus.External.ext_es_String_prototype_includes_db58fa42"
+      ],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 191,
+      "name": "TsLeanProofs.JsonPredicates.containsValue_str_str",
+      "statement": "∀ (s n : TsLean.JsString),\n  TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.str s) (TsLean.Unknown.str n) =\n    TsLeanCorpus.External.ext_es_String_prototype_includes_db58fa42 s n",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 209,
+      "name": "TsLeanProofs.JsonPredicates.containsValue_undef",
+      "statement": "∀ (needle : TsLean.Unknown), TsLeanCorpus.Apps.JsonPredicates.containsValue TsLean.Unknown.undef needle = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 183,
+      "name": "TsLeanProofs.JsonPredicates.containsValue_zero",
+      "statement": "TsLeanCorpus.Apps.JsonPredicates.containsValue (TsLean.Unknown.arr [TsLean.Unknown.num (TsLean.JsNum.int 0)])\n    (TsLean.Unknown.num (TsLean.JsNum.int 0)) =\n  pure true",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#isObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 116,
+      "name": "TsLeanProofs.JsonPredicates.isObject_arr_true",
+      "statement": "∀ {ε : Type} (xs : List TsLean.Unknown), TsLeanCorpus.Apps.JsonPredicates.isObject (TsLean.Unknown.arr xs) = pure true",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#isObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 120,
+      "name": "TsLeanProofs.JsonPredicates.isObject_function",
+      "statement": "∀ {ε : Type}, TsLeanCorpus.Apps.JsonPredicates.isObject (TsLean.Unknown.other TsLean.UnknownTag.function) = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#isObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 123,
+      "name": "TsLeanProofs.JsonPredicates.isObject_iff",
+      "statement": "∀ {ε : Type} (v : TsLean.Unknown),\n  TsLeanCorpus.Apps.JsonPredicates.isObject v = pure true ↔\n    (∃ xs, v = TsLean.Unknown.arr xs) ∨\n      (∃ fs, v = TsLean.Unknown.obj fs) ∨ v = TsLean.Unknown.other TsLean.UnknownTag.object",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#isObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 110,
+      "name": "TsLeanProofs.JsonPredicates.isObject_null",
+      "statement": "∀ {ε : Type}, TsLeanCorpus.Apps.JsonPredicates.isObject TsLean.Unknown.null = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#isObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 106,
+      "name": "TsLeanProofs.JsonPredicates.isObject_obj",
+      "statement": "∀ {ε : Type} (fs : List (TsLean.JsString × TsLean.Unknown)),\n  TsLeanCorpus.Apps.JsonPredicates.isObject (TsLean.Unknown.obj fs) = pure true",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#isObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 113,
+      "name": "TsLeanProofs.JsonPredicates.isObject_str",
+      "statement": "∀ {ε : Type} (s : TsLean.JsString), TsLeanCorpus.Apps.JsonPredicates.isObject (TsLean.Unknown.str s) = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#isPlainObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 79,
+      "name": "TsLeanProofs.JsonPredicates.isPlainObject_arr",
+      "statement": "∀ {ε : Type} (xs : List TsLean.Unknown),\n  TsLeanCorpus.Apps.JsonPredicates.isPlainObject (TsLean.Unknown.arr xs) = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#isPlainObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 90,
+      "name": "TsLeanProofs.JsonPredicates.isPlainObject_date_like",
+      "statement": "∀ {ε : Type}, TsLeanCorpus.Apps.JsonPredicates.isPlainObject (TsLean.Unknown.other TsLean.UnknownTag.object) = pure true",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#isPlainObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 66,
+      "name": "TsLeanProofs.JsonPredicates.isPlainObject_eq",
+      "statement": "∀ {ε : Type} (v : TsLean.Unknown),\n  TsLeanCorpus.Apps.JsonPredicates.isPlainObject v =\n    pure (decide (v.typeTag = TsLean.JsTypeof.object) && !v.isNull && !v.isArray)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#isPlainObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 95,
+      "name": "TsLeanProofs.JsonPredicates.isPlainObject_iff",
+      "statement": "∀ {ε : Type} (v : TsLean.Unknown),\n  TsLeanCorpus.Apps.JsonPredicates.isPlainObject v = pure true ↔\n    (∃ fs, v = TsLean.Unknown.obj fs) ∨ v = TsLean.Unknown.other TsLean.UnknownTag.object",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#isPlainObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 76,
+      "name": "TsLeanProofs.JsonPredicates.isPlainObject_null",
+      "statement": "∀ {ε : Type}, TsLeanCorpus.Apps.JsonPredicates.isPlainObject TsLean.Unknown.null = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#isPlainObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 72,
+      "name": "TsLeanProofs.JsonPredicates.isPlainObject_obj",
+      "statement": "∀ {ε : Type} (fs : List (TsLean.JsString × TsLean.Unknown)),\n  TsLeanCorpus.Apps.JsonPredicates.isPlainObject (TsLean.Unknown.obj fs) = pure true",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#isPlainObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 83,
+      "name": "TsLeanProofs.JsonPredicates.isPlainObject_str",
+      "statement": "∀ {ε : Type} (s : TsLean.JsString), TsLeanCorpus.Apps.JsonPredicates.isPlainObject (TsLean.Unknown.str s) = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#isPlainObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 87,
+      "name": "TsLeanProofs.JsonPredicates.isPlainObject_undef",
+      "statement": "∀ {ε : Type}, TsLeanCorpus.Apps.JsonPredicates.isPlainObject TsLean.Unknown.undef = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#lengthOf"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 136,
+      "name": "TsLeanProofs.JsonPredicates.lengthOf_arr",
+      "statement": "∀ {ε : Type} (xs : List TsLean.Unknown),\n  TsLeanCorpus.Apps.JsonPredicates.lengthOf (TsLean.Unknown.arr xs) = pure (some (TsLean.JsNum.int ↑xs.length))",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#lengthOf"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 144,
+      "name": "TsLeanProofs.JsonPredicates.lengthOf_astral",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.JsonPredicates.lengthOf (TsLean.Unknown.str (TsLean.JsString.ofString \"😀\")) =\n    pure (some (TsLean.JsNum.int 2))",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#lengthOf"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 151,
+      "name": "TsLeanProofs.JsonPredicates.lengthOf_bool",
+      "statement": "∀ {ε : Type} (b : Bool), TsLeanCorpus.Apps.JsonPredicates.lengthOf (TsLean.Unknown.bool b) = pure none",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#lengthOf"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 164,
+      "name": "TsLeanProofs.JsonPredicates.lengthOf_none_iff",
+      "statement": "∀ {ε : Type} (v : TsLean.Unknown),\n  TsLeanCorpus.Apps.JsonPredicates.lengthOf v = pure none ↔\n    (¬∃ xs, v = TsLean.Unknown.arr xs) ∧ ¬∃ s, v = TsLean.Unknown.str s",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#lengthOf"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 148,
+      "name": "TsLeanProofs.JsonPredicates.lengthOf_null",
+      "statement": "∀ {ε : Type}, TsLeanCorpus.Apps.JsonPredicates.lengthOf TsLean.Unknown.null = pure none",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#lengthOf"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 154,
+      "name": "TsLeanProofs.JsonPredicates.lengthOf_num",
+      "statement": "∀ {ε : Type} (n : TsLean.JsNum), TsLeanCorpus.Apps.JsonPredicates.lengthOf (TsLean.Unknown.num n) = pure none",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#lengthOf"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 157,
+      "name": "TsLeanProofs.JsonPredicates.lengthOf_obj",
+      "statement": "∀ {ε : Type} (fs : List (TsLean.JsString × TsLean.Unknown)),\n  TsLeanCorpus.Apps.JsonPredicates.lengthOf (TsLean.Unknown.obj fs) = pure none",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#lengthOf"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 140,
+      "name": "TsLeanProofs.JsonPredicates.lengthOf_str",
+      "statement": "∀ {ε : Type} (s : TsLean.JsString),\n  TsLeanCorpus.Apps.JsonPredicates.lengthOf (TsLean.Unknown.str s) = pure (some (TsLean.JsNum.int ↑s.units.size))",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/json-predicates.ts#lengthOf"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 161,
+      "name": "TsLeanProofs.JsonPredicates.lengthOf_undef",
+      "statement": "∀ {ε : Type}, TsLeanCorpus.Apps.JsonPredicates.lengthOf TsLean.Unknown.undef = pure none",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 50,
+      "name": "TsLeanProofs.JsonPredicates.typeOf_eq_object",
+      "statement": "∀ (v : TsLean.Unknown), (v.typeOf == TsLean.JsString.ofUtf16 \"object\") = decide (v.typeTag = TsLean.JsTypeof.object)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/JsonPredicates.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 57,
+      "name": "TsLeanProofs.JsonPredicates.typeOf_eq_string",
+      "statement": "∀ (v : TsLean.Unknown), (v.typeOf == TsLean.JsString.ofUtf16 \"string\") = decide (v.typeTag = TsLean.JsTypeof.string)",
       "status": "PROVEN"
     },
     {
