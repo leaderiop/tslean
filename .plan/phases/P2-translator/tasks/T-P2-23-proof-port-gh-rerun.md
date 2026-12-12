@@ -3,7 +3,7 @@ id: T-P2-23
 title: "Proof port G/H re-run: JsonPredicates, JsonGetByPath, JsonDepthGuard, IterativeJsonDepthGuard over the emitted corpus"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf48-impl-T-P2-23
 claimed_at: 2026-12-12T03:21:50Z
 size: L
@@ -43,7 +43,7 @@ satisfiable hypotheses for any remaining `ext_*`, coarse shape types, `partial_f
 - [x] every legacy theorem listed in the report with status proved / restated / blocked (reason), refused declarations listed with codes
 - [x] (amended by the reviewer wf48-rev-T-P2-23, T-P2-11g/11h precedent: blocked is not obsolete) `IterativeJsonDepthGuard`: the 2 `isPlainObject` theorems proved over the emitted module; the 5 loop theorems listed BLOCKED in the report with the refused declaration `v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth` (TSL-E101, manifest span line 49, frame type 51:5) and a per-theorem plan, and NOT proved over a recursive resynthesis. The original criterion ("proved over the actual loop, T-P1-10 pattern, NOT over a recursive resynthesis") moved unchanged to [T-P2-119](T-P2-119-proof-port-iterative-json-depth-guard-loop.md) (depends on T-P0-79, which admits or finally refuses the stored-`unknown` stack frame), and T-P2-EXIT depends on T-P2-119 (`d4391174`), so the theorems cannot drop out of the P2 exit.
 - [x] (added, §8 R1/R2, §6.3 touches amendment) the corpus digest is regenerated with `pnpm ts-lean verify --gate --report <scratch> --digest packages/cli/test/golden/corpus.report.digest.json`; its gate `packages/cli/test/verify.test.ts` passes; claims-part changes justified (R3)
-- [ ] `pnpm check` exits 0 — deferred to §9 step 5 (reviewer / merge train)
+- [x] `pnpm check` exits 0 — deferred to §9 step 5 (reviewer / merge train)
 
 ## Handoff log
 
@@ -111,3 +111,7 @@ satisfiable hypotheses for any remaining `ext_*`, coarse shape types, `partial_f
 - `pnpm check` exits 0: not run by the reviewer (merge train, §9.1); ticked by the train's full gate. baseline-only: n/a until the train run.
 - Verdict: approved (train). Not a solo exception (no §7 (a)/(b) path, not an exit task, priority normal).
 train: ready
+
+### 2026-12-12T04:26Z · wf48-train-1 · review → done
+- full gate: train wf48-train-1, `pnpm check` exit 0 ("run-check: all steps passed") on stack top afb46e09 (main d4391174 + T-P2-117 + T-P2-23), load 7-15; only failures the 3 baseline KNOWN-FAILURE evaluate-decision.differential tests (baseline-only); R4 on the stack top: gen-tsir-goldens 51 and gen-corpus-lean 142 rewritten byte-identical, `pnpm ts-lean verify --gate` verdict pass 675/675 PROVEN, digest byte-identical (no regeneration commit). main moved during the gate by 16497ed8 (plan-only: T-P4-18 task file + .plan/TRACKER.md); §9.1 step 6: the stack rebased onto it cleanly (tree differs from the gated top only by that commit), `node scripts/check-plan.mjs` exit 0 (656 tasks valid, warnings only).
+- Merged into main by the merge train wf48-train-1 (§9.1), --ff-only, stack order T-P2-117 → T-P2-23.
