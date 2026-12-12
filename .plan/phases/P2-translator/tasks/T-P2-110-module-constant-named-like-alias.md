@@ -3,7 +3,7 @@ id: T-P2-110
 title: "A module-level constant named like a type alias (`export type T = { … }` beside `export const T = 3`) is refused TSL-E305: its value flows into the alias's record"
 phase: P2
 lane: front
-status: in-progress
+status: review
 owner: wf53-impl-T-P2-110
 claimed_at: 2026-12-12T11:52:28Z
 size: S
@@ -56,8 +56,8 @@ export const useT = (n: number): number => n + T
 
 ## Acceptance criteria
 
-- [ ] the probe is extracted and agrees with Node in real Lean — `pnpm vitest run packages/front/test/constant-alias-name.test.ts`
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `scripts/gen-corpus-lean.mjs --check` → 0
+- [x] the probe is extracted and agrees with Node in real Lean — `pnpm vitest run packages/front/test/constant-alias-name.test.ts packages/translate/test/constant-alias-name.test.ts` (the Lean half lives in translate, as T-P2-78's did)
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `scripts/gen-corpus-lean.mjs --check` → 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -74,3 +74,21 @@ export const useT = (n: number): number => n + T
 
 ### 2026-12-03 · wf37-impl-T-P2-78 · created
 - Probe: `.tmp/probe2/input.ts` in the T-P2-78 worktree (scratch); same refusal with and without the T-P2-78 change.
+
+### 2026-12-12T12:07Z · wf53-impl-T-P2-110 · in-progress → review
+- Cause located: the constant's declared type is mapped at its declaration's name (an `Identifier` under the `VariableDeclaration`), and `mapType`'s alias lookup used that node's text `T` as a key, so the number `3` took the alias's record `RecordQ-…` (TSL-E305 in `ownership/exact.ts`, readers TSL-E217). Evidence: (1) at the filing commit `0d6d5fb2` (main before T-P2-78 merged) the probe is refused `T` TSL-E305 / `useT` TSL-E212; (2) at T-P2-78's final branch commit `7c0628532` and on today's `main` it is extracted (`T` typed `lit 3`, `useT` extracted); (3) putting `SyntaxKind.VariableDeclaration` back into `ALIAS_NAMING_DECLARATIONS` (the intermediate T-P2-78 variant, its handoff line "keeping it types a local `const T = n * 2` … as the record") reproduces the filed refusals exactly (`T` TSL-E305, `useT` TSL-E217). So the "with or without this change" note was taken against that intermediate variant. T-P2-78's merged `namesAType` gate (a type reference, or the name of an alias or interface declaration, never a variable's name) already fixes this path.
+- Deviation (for the reviewer): **no change to `packages/front/src/types.ts`**. The Deliverable "fix the path" was delivered by T-P2-78 before this claim. This task adds the regression tests that pin it, which the plan did not yet have (T-P2-78's fixture has parameters and locals named `T` but no module constant). The Goal holds. One more note: the Goal says "a `num` constant", but the checker's value-meaning type of `const T = 3` is the literal type `3`, so the TSIR type is `{k:"lit",value:3}`. That is the same as any other module constant (`const K = 3` without an alias maps identically), and it matches the Deliverable "a value's type comes from the checker's value-meaning type". The test asserts `lit 3`.
+- Scope (§6.3): `packages/translate/test/constant-alias-name.test.ts` added to touches, plus one membership-only `SPAWNING_TESTS` line in `vitest.config.ts` (§8). Reason: T-P2-78's train wf37-train-5 finding, under which front keeps no Lean-probe file (`tests/stryker-lean-skip.test.ts`), so the Lean agreement half goes to translate. Overlap note: check-plan reports an active-touch overlap with T-P0-79 (claimed, `packages/front/src/**`, `packages/front/test/**`, `packages/translate/test/**` globs). This branch changes no source file, and its 4 new paths are new files no other task creates. The only shared file is the `SPAWNING_TESTS` array (append-only, §8).
+- Did: fixture `packages/front/test/fixtures/constant-alias-name/` (the probe `type T`/`const T = 3`/`useT`; constant-before-alias `U`; interface `I` beside `const I = "i"`; `mkT`/`readT`/`roundT` that use the alias `T` beside the constant). Front test (3 tests, no process): every value extracted with no diagnostic; constants typed `lit 3`/`lit 2`/`lit "i"`; type references to `T` still map to the record `RecordQ-8e0b4fc0473a` (the same id `type T` gets without the constant), and interface `I` keeps `t:…#I`. Translate test (1 test, `spawning` project, not skipped): 18 Node-vs-Lean `#guard` rows in the real Lean compiler (`T`, `U`, `I` directly; `useT`/`useU`/`roundT` on −2, 0, 1, 5; `useI` on "", "a", "i").
+- Acceptance:
+  - `npx vitest run packages/front/test/constant-alias-name.test.ts packages/translate/test/constant-alias-name.test.ts tests/vitest-projects.test.ts tests/stryker-lean-skip.test.ts` → 4 files, 28 passed (verbose: the Lean test ran in `|spawning|`)
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → 0 (52 goldens byte-identical); `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 0 (146 corpus files byte-identical)
+  - `pnpm check` exits 0 → deferred to §9 step 5 / merge train (§7: no exception (a)/(b); the `vitest.config.ts` hunk is membership-only)
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0 (675 valid; warnings: the stale trackers, by design on a branch, and the active overlaps listed above).
+- Pre-review gate (load 13 to 20): `npx vitest run packages/front` → 129 files, 7967 passed; `npx vitest run packages/translate tests/vitest-projects.test.ts tests/stryker-lean-skip.test.ts` → 172 files, 3186 passed. Check-steps, one module at a time: 12-fixture-types, 13-idiom-freeze, 72-tsir-goldens, 74-corpus-lean, 84-translate-imports, 85-extract-callers → each 0. Not run: 71-census-freshness, 71-tsir-determinism, 73-assumptions, 75, 76, 88, because no source, refusal code, census, TSIR or Lean input changes (test files and one fixture only).
+- Implementer mutations (no guard was added; these mutate the guard this task pins):
+  - `VariableDeclaration` added back to `ALIAS_NAMING_DECLARATIONS` (`types.ts`) → killed: all 3 front tests and the translate Lean test (4 failed)
+  - `namesAType` gate removed (`if (referenceName !== "")`) → killed: all 3 front tests
+  - test sanity: each numeric `#guard`'s expected value +1 → the Lean test fails (Lean judges the rows)
+- Diff: `git diff --stat main...HEAD` → the task file, the two tests, the fixture (input.ts, tsconfig.json), and one `vitest.config.ts` line (membership-only); no tracker change.
+- Open: none.
