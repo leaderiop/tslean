@@ -3,7 +3,7 @@ id: T-P2-116
 title: "Fixed `v` binder in the emitted `match` arms shadows a mutable source local named `v`"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf47-impl-T-P2-116
 claimed_at: 2026-12-12T01:50:11Z
 size: S
@@ -82,7 +82,7 @@ Both declarations extract; the emitted Lean fails to elaborate (`Probe.lean:73:1
 - [x] the repro elaborates and its `#guard` rows agree with a fresh Node run — `npx vitest run packages/translate/test/nullish-binder.test.ts` → exit 0
 - [x] `rg -n '\| some v =>' packages/translate/src` prints nothing
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exits 0 (or the corpus change is justified)
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1) — train wf47-train-4, exit 0, baseline-only
 
 ## Pitfalls
 - A binder inside a pure term (`(match t with | some v => … )`) must still be fresh: the arm's body may mention a source `v`.
@@ -217,3 +217,12 @@ Both declarations extract; the emitted Lean fails to elaborate (`Probe.lean:73:1
 - Flakes: none.
 - Verdict: approved (train)
 - train: ready
+
+### 2026-12-12T03:19Z · wf47-train-4 · review → done (merge train)
+- Train wf47-train-4 (§9.1), carrying T-P2-116 alone; board written to `.git/tsl-train` under the §5 lock with head 65616efe.
+- Stack: detached worktree `../tsl-train-wf47-4` at main 82d37814; the branch is already based on main 82d37814, so the stack top is 65616efe itself (a cherry-pick onto main gave a tree-identical result). R4: the task lists no §8 regenerated artifact; nothing regenerated.
+- full gate: train wf47-train-4, `pnpm check` on 65616efe → exit 0, "run-check: all steps passed" (95 steps); vitest 3 failed | 15605 passed (15608), the 3 failures being the KNOWN-FAILURE `evaluate-decision.differential` tests; baseline-only: yes. Load 2.8-4.9 during the run.
+- Main did not move during the gate (82d37814 before and after).
+- Acceptance: `pnpm check` exits 0 ticked from this run.
+- Flakes: none.
+- Status: done; merged by the train with `git merge --ff-only` from the primary checkout.
