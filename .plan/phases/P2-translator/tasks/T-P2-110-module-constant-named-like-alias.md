@@ -3,7 +3,7 @@ id: T-P2-110
 title: "A module-level constant named like a type alias (`export type T = { … }` beside `export const T = 3`) is refused TSL-E305: its value flows into the alias's record"
 phase: P2
 lane: front
-status: claimed
+status: in-progress
 owner: wf53-impl-T-P2-110
 claimed_at: 2026-12-12T11:52:28Z
 size: S
