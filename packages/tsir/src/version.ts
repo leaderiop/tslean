@@ -9,7 +9,7 @@
 
 /** `tsir/0.11` = `tsir/0.10` with the instance link: an optional `instanceOf` on a `TsirFunction` that is a monomorphized
  * instance (`f__<key>`) of a generic declaration, `{ name }` the generic's own source name and `default: true` when the
- * module exports the generic as its default export (EL-COMP-005 §2, §8.1; EL-COMP-009 §8; T-P4-17, CCR-EL-296). DRT
+ * module exports the generic as its default export (EL-COMP-005 §2, §8.1; EL-COMP-009 §8; T-P4-17, CCR-EL-297). DRT
  * calls the generic's Node export with an instance's arguments, and the source-map round trip reads the generic's name in
  * an instance's span. A consumer of `tsir/0.10` refuses the new key (strict decode). A feature gate names this fixed
  * spelling, never `SCHEMA_VERSION`. */

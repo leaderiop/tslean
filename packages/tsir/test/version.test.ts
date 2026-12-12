@@ -28,7 +28,7 @@ import type { AcceptedSchemaVersion } from "../src/index.ts"
 import type { TsirProgram } from "../src/index.ts"
 
 /* EL-COMP-005 §8 (CCR-EL-161, T-P0-59; CCR-EL-163, T-P0-58; CCR-EL-203, T-BLT-06): producers
- * write `tsir/0.11` (CCR-EL-296, T-P4-17: the instance link `instanceOf`; before it `tsir/0.10`, CCR-EL-293, T-P0-27: the type declaration span; `tsir/0.9`, CCR-EL-285, T-P3-17: the external contract; `tsir/0.8`, CCR-EL-277, T-P6-14: boolean variant tags; `tsir/0.7`, CCR-EL-276, T-P6-08: the declaration
+ * write `tsir/0.11` (CCR-EL-297, T-P4-17: the instance link `instanceOf`; before it `tsir/0.10`, CCR-EL-293, T-P0-27: the type declaration span; `tsir/0.9`, CCR-EL-285, T-P3-17: the external contract; `tsir/0.8`, CCR-EL-277, T-P6-14: boolean variant tags; `tsir/0.7`, CCR-EL-276, T-P6-08: the declaration
  * kind `typeofUnion`; `tsir/0.6`, CCR-EL-239, T-CHK-25: the rest flag; `tsir/0.5`, CCR-EL-230, T-OUT-16:
  * `TsirFunction.hoisted`; and `tsir/0.4`, CCR-EL-235, T-P3-13: the assumption kind `exact`); decoders accept exactly
  * `tsir/0.11`, `tsir/0.10`, `tsir/0.9`, `tsir/0.8`, `tsir/0.7`, `tsir/0.6`, `tsir/0.5`, `tsir/0.4`, `tsir/0.3`, `tsir/0.2`, `tsir/0.1` and `tsir/0`, and refuse
@@ -566,7 +566,7 @@ describe("the type declaration span belongs to tsir/0.10 (T-P0-27, CCR-EL-293)",
   })
 })
 
-describe("the instance link belongs to tsir/0.11 (T-P4-17, CCR-EL-296)", () => {
+describe("the instance link belongs to tsir/0.11 (T-P4-17, CCR-EL-297)", () => {
   type Fn = Record<string, unknown>
   const fnOf = (doc: Record<string, unknown>, name: string): Fn => (doc["modules"] as Array<{ functions: Fn[] }>)[0]!.functions.find((f) => f["name"] === name)!
 

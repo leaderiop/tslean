@@ -391,7 +391,7 @@ function validateHoisted(modules: ReadonlyArray<TsirModule>, version: AcceptedSc
   }
 }
 
-/** `tsir/0.11` adds the instance link (T-P4-17, CCR-EL-296): a document declaring `tsir/0.10` or older that carries one is
+/** `tsir/0.11` adds the instance link (T-P4-17, CCR-EL-297): a document declaring `tsir/0.10` or older that carries one is
  * refused, and in every version the link is well formed: the generic's name is an identifier, and the instance's own
  * name is that name, `__`, and a non-empty key (the front's instance naming, `mono.ts`; checked, never used to derive
  * the generic's name). */
