@@ -3,7 +3,7 @@ id: T-P2-117
 title: "A truthiness test over an option fails to elaborate as an `if` condition after a `some`-reassignment (Bool not coerced to Prop)"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf48-impl-T-P2-117
 claimed_at: "2026-12-12T03:21:22Z"
 size: S
@@ -67,8 +67,8 @@ Node: `(3, true)` → `[3]`, `(0, true)` → `[5]`, `(3, false)` → `[7]`. The 
 - `packages/translate/test/option-truthiness-if.test.ts`: the repro above and the `??=`/`||=` form, compiled by the real Lean with Node-checked `#guard` rows (present, absent, 0, NaN)
 
 ## Acceptance criteria
-- [ ] the repro elaborates and its `#guard` rows agree with a fresh Node run — `npx vitest run packages/translate/test/option-truthiness-if.test.ts` → exit 0
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exits 0 (or every corpus change is justified)
+- [x] the repro elaborates and its `#guard` rows agree with a fresh Node run — `npx vitest run packages/translate/test/option-truthiness-if.test.ts` → exit 0
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exits 0 (or every corpus change is justified)
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -79,3 +79,25 @@ Node: `(3, true)` → `[3]`, `(0, true)` → `[5]`, `(3, false)` → `[7]`. The 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-12T04:10Z · wf48-impl-T-P2-117 · in-progress → review
+- Did: an option's truthiness test is now `(_root_.Option.any (fun present_N => <payload test>) <term>)` (`packages/translate/src/expr.ts`, new `optionTest`, used by `truthiness`'s `option` case and `landedTest`'s `inOption`), instead of `(match <term> with | some present_N => <payload test> | none => false)`. New `packages/translate/test/option-truthiness-if.test.ts` + fixture `packages/translate/test/fixtures/option-truthiness-if/`: the task's repro (`reassignedOr`), the T-P0-61 form `q ??= 7; q ||= 5` (`assignOr`), the same `||` without the reassignment (`plainOr`), and the other sites the same test reaches after the same reassignment: an `if` statement (`reassignedIf`), a pure `? :` (`reassignedTernary`), a `? :` with a fallible arm (`reassignedTernaryM`) and `!q` (`reassignedNot`). Real Lean, 28 `#guard` rows from a fresh Node run (present, `0`, `NaN`, absent for each), a text test of each site, and a control guard Lean must reject. Red on the branch base (commit 92a90b30: `Probe.lean:54:18: error: Application type mismatch … has type Bool but is expected to have type Prop`), green after 0140f9d3. Test classified in `vitest.config.ts` `SPAWNING_TESTS` (membership-only, §8).
+- Deviation 1 (the fix's form; keeps the Goal): the Deliverables propose making the `if` condition explicit (`if (<test>) = true then` or `((<test> : Bool))`). Evidence that neither works: I tried both in the real Lean on the emitted repro (and on the ascription, the whole probe). Both fail: `typeclass instance problem is stuck … Decidable ((match or_l_1 with …) = true)`. Ascribing the discriminant (`match (or_l : Option TsLean.JsNum) with`), the motive (`match (motive := Option TsLean.JsNum → Bool) …`) or the reassigned value (`q := ((some …) : Option TsLean.JsNum)`) also fails. A matrix of variants isolated the trigger: an `if` condition that is a `match` with a `match` nested in its `some` arm, after the option was reassigned with a constructor value (`q := some …`; `q := if present then some x else none` elaborates). The `nullish` class is not involved: `q := some (int 7)` fails the same way. Elaborating forms: a flat `match`, a single-level `match` (a number's truthiness over a reassigned local, the `typeofUnion` truthiness with nested arms), `Option.any (fun p => …) q`. So the fix is at the test term's source: an application whose `Bool` type comes from its head, with no nested `match` for Lean to postpone. It reaches every position at once (`stmt.ts` `if`/ladder/loop tests through `testDoc`, the pure `leanIf`, `conditionalBinding`, `!`), so `stmt.ts` and `print.ts` (outside touches) did not need an edit. I also confirmed that the statement `if`, the pure ternary and the monadic ternary failed on the base after the same reassignment (scratch probe, not committed); the new test now covers them.
+- Deviation 2 (§6.3 scope amendment): `touches` gains the probe fixture `packages/translate/test/fixtures/option-truthiness-if/**` (the real-Lean test needs a front-end-extracted source, as T-P2-116's did); five tests that pinned the old `match` text (`nullish-binder`, `truthiness`, `mutation-expr-s03/s06/s07`), rewritten mechanically by a paren-balanced transform (old form → `Option.any`, nothing else; `nullish-binder`'s fresh-binder test also accepts the `Option.any` binder and now forbids `fun v =>`); and `lean/TsLean/Examples/EmittedLoops.lean` (pinned by check-step 53, regenerated with `node --experimental-strip-types scripts/gen-loop-examples.mjs`: 5 lines, the `||` tests of `optOrAssign`, `optKeyOrAssign`, `optComputedKeyAssign`; no fresh name moved; no proof in `EmittedLoopProofs.lean`/`proof/` names these defs). No claimed/in-progress/review task touches any of these paths (checked on main at amendment time). The Lean corpus is byte-identical (it contains no option truthiness test), so the digest and the regenerated artifacts are unchanged.
+- Acceptance:
+  - `npx vitest run packages/translate/test/option-truthiness-if.test.ts` → exit 0, 4/4 passed (real Lean ran; 28 Node-checked guards).
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, "142 corpus files byte-identical" (no corpus change).
+  - `pnpm check` exits 0 → deferred to §9 step 5 / the merge train (§9.1). No §7 exception: the diff touches no `scripts/**`, `package.json`, lockfile, `lakefile.toml`, `lean-toolchain`, `schema.ts`; the `vitest.config.ts` change is membership-only.
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` exit 0 (652 tasks valid, 1 warning: stale tracker, by design on a branch); `gen-corpus-lean --check` exit 0; `gen-tsir-goldens --check` exit 0 ("51 goldens byte-identical"); `gen-loop-examples --check` exit 0; `npx vitest run tests/vitest-projects.test.ts packages/translate/test/option-truthiness-if.test.ts` exit 0 (11 passed). Determinism: re-running `gen-loop-examples.mjs` leaves the tree clean.
+- Pre-review gate: `npx vitest run packages/translate` → exit 0, 168 files, 3147 tests passed (load 8.4). Check-steps, one module at a time (`node --input-type=module -e '…m.run()…' ./scripts/check-steps/<NN>.mjs`, sequential, load 6.3-7.7): 50-lake-tslean, 51-lake-tslean-tests, 52-lake-tslean-examples (incl. `check-lean-axioms` TsLean.Examples: clean), 53-loop-examples, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 77-regeneration, 78-lean-determinism, 79-source-maps, 80-lake-oracle, 81-lean-scenarios, 80-drt-pr: all exit 0. 71-census-freshness, 72/73 are not affected (no refusal code, no extraction outcome, no TSIR change; goldens `--check` byte-identical).
+- Implementer mutations (each applied to `expr.ts` alone, 6 affected test files run, then restored), all killed:
+  - M1 `optionTest` back to the nested `match` (both sites) → option-truthiness-if "every probe elaborates…" (real Lean: Application type mismatch) + its text test, truthiness, mutation-expr-s03/s06/s07 (12 failed).
+  - M2 only `truthiness`'s option case back to the nested `match` → option-truthiness-if "every probe elaborates…" (real Lean: `Probe.lean:105:17`/`112:21` Application type mismatch, the `if` statement and ternary probes) + text tests (7 failed).
+  - M3 only `landedTest`'s `inOption` back to the nested `match` → option-truthiness-if "every probe elaborates…" (real Lean: Application type mismatch, the `||` probes) + mutation-expr-s03/s07, truthiness (8 failed).
+  - M4 `Option.any` → `Option.all` (an absent option truthy) → option-truthiness-if, nullish-binder and truthiness real-Lean guards + text tests (15 failed).
+  - Survivors: none.
+- `git diff --stat main...HEAD`: 12 files, all inside the amended `touches` plus the `SPAWNING_TESTS` membership hunk; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` prints nothing.
+- baseline-only: n/a (no full run by the implementer, §7).
+- Reviewer notes: (1) `lean/TsLean/Examples/EmittedLoops.lean` is an existing file under `lean/TsLean/**`, so under §9 the DRT-mutation sampling exception applies if a DRT mutation run is an acceptance command (it is not one here). (2) the emitted text of every construct other than an option's truthiness test is unchanged; the corpus is byte-identical.
+- Open: none.
+
