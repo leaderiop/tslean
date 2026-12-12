@@ -3,7 +3,7 @@ id: T-P0-75
 title: "An explicit-stack walk with an identity-keyed visited set (`while (stack.length > 0) { stack.pop() … }`) is refused TSL-E313: extract roleNames and flattenPermissions"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf54-impl-T-P0-75
 claimed_at: 2026-12-12T20:40:37Z
 size: L
@@ -140,3 +140,10 @@ train: ready
 - Step 5 (pre-merge gate, merge train §9.1): branch on `main` 246f9c4e2 (rebase a no-op). R4: TSIR goldens and Lean corpus byte-identical (`--check` above), so the digest is unchanged (cli `verify.test.ts` green below). `npx vitest run packages/front` 131 files, 8117 passed; `npx vitest run packages/cli` 31 files, 879 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` one at a time: 83-builtin-ids, 71-tsir-determinism, 72-tsir-goldens, 71-census-freshness, 73-assumptions, 74-corpus-lean all passed. Load 31–52 over the session; no flake. Not a solo exception (no §7 (a)/(b) path, not an exit, priority normal): full `pnpm check` left to the train; "`pnpm check` exits 0" stays unticked for it. baseline-only: n/a (no full run).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-13T00:50Z · wf54-train-5 · review → in-progress (changes requested)
+- Merge train wf54-train-5 (§9.1), carried T-P0-75 alone, stack = a9d272db7 on `main` 246f9c4e2 (rebase a no-op). R4 on the stack top: `gen-tsir-goldens` (52), `gen-corpus-lean` (148), `pnpm ts-lean verify --gate --report … --digest …` (exit 0, verdict pass, TSL-C3 218/320 = 68.13 %): no change.
+- full gate: train wf54-train-5, `pnpm check` exit 1. Only failing step: `vitest` (ratchet: 15954 tests, 1 unexpected failure, 3 known failures = the evaluate-decision.differential baseline). Every other check-step ok (83-builtin-ids now passes).
+- Changes requested:
+  - [ ] `packages/translate/test/sourcemap.test.ts` > "corpus source maps (51 modules) > totals: 139 functions …" fails: `expected { functions: 142, …, refusedFront: 58 } to deeply equal { functions: 139, …, refusedFront: 61 }` (line ~254). The three newly extracted walks (roleNames, flattenPermissions, flattenAll) raise the corpus source-map totals; update the pinned totals to 142 functions / 58 front refusals with a T-P0-75 comment and test-name clause, as earlier tasks did (T-P0-74, T-P0-32). The file is outside `touches`: amend touches per §6.3 (`packages/translate/test/sourcemap.test.ts`) and add `npx vitest run packages/translate` to the pre-review gate (the translate package reads the corpus the task changes).
+- Bisect: `npx vitest run packages/translate/test/sourcemap.test.ts` on the stack a9d272db7 → 1 failed / 23 passed (deterministic, rerun alone, load 5.8); on `main` 246f9c4e2 → 24 passed. Not a flake.
