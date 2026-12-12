@@ -16,6 +16,7 @@ touches:
   - "proof/TsLeanProofs/JsonDepthGuard.lean"
   - "proof/TsLeanProofs/IterativeJsonDepthGuard.lean"
   - ".plan/reports/P2-proof-port/T-P2-23.md"
+  - "packages/cli/test/golden/corpus.report.digest.json"
 kpis: [TSL-E3, TSL-S2]
 adrs: [ADR-EL-011]
 evidence: [EV-04, EV-11]
