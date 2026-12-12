@@ -15,6 +15,8 @@ touches:
   - "scripts/mutation-policy.mjs"
   - "tests/mutation-gate.test.ts"
   - "tests/fixtures/mutation-policy/**"
+  - "spec/process/definitions-of-done.md"
+  - "spec/README.md"
 kpis: []
 adrs: []
 evidence: []
