@@ -176,6 +176,10 @@ describe("findVisitedSetWalk (synthetic TSIR)", () => {
     ["an undefined test against null", (b) => void ((cond(step(b, 1)) as { r: { model: string } }).r.model = "lib:es/null#value")],
     ["an undefined test against a literal", (b) => void ((cond(step(b, 1)) as { r: unknown }).r = strLit("x"))],
     ["an undefined test that is no comparison", (b) => void ((step(b, 1) as { cond: unknown }).cond = varOf("l:current"))],
+    ["an undefined test `current && undefined`", (b) => {
+      const test = cond(step(b, 1)) as { l: unknown; r: unknown }
+      ;(step(b, 1) as { cond: unknown }).cond = { k: "logic", op: "and", l: test.l, r: test.r, type: { k: "bool" } }
+    }],
     ["no guard", (b) => void loopOf(b).body.splice(2, 1)],
     ["a guard with an else", (b) => void (step(b, 2) as { else: unknown[] }).else.push({ k: "break", label: null })],
     ["a guard `!seen.has`", (b) => void ((step(b, 2) as { cond: unknown }).cond = { k: "not", arg: cond(step(b, 2)) })],
@@ -186,7 +190,7 @@ describe("findVisitedSetWalk (synthetic TSIR)", () => {
     ["a guard on a set that is no local of the body", (b) => void ((cond(step(b, 2)) as { receiver: { ref: string } }).receiver.ref = "l:other")],
     ["a `let seen`", (b) => void (letOf(b, "seen").mutable = true)],
     ["a set of strings", (b) => void (letOf(b, "seen").type = { k: "set", elem: { k: "str" } })],
-    ["a seen that is no set", (b) => void (letOf(b, "seen").type = { k: "array", elem: { k: "str" }, readonly: false })],
+    ["a seen that is no set", (b) => void (letOf(b, "seen").type = { k: "array", elem: letOf(b, "stack").type.k === "array" ? (letOf(b, "stack").type as { elem: never }).elem : { k: "num" }, readonly: false })],
     ["a seen with no initialiser", (b) => void (letOf(b, "seen").init = null)],
     ["a seen built by a call", (b) => void (letOf(b, "seen").init = varOf("l:self"))],
     ["a seen built by another form", (b) => void ((letOf(b, "seen").init as { form: string }).form = "Map.new")],
@@ -196,6 +200,25 @@ describe("findVisitedSetWalk (synthetic TSIR)", () => {
     ["a mark of another value", (b) => void ((expr(step(b, 3)) as { args: { ref: string }[] }).args[0]!.ref = "l:self")],
     ["a mark into another set", (b) => void ((expr(step(b, 3)) as { receiver: { ref: string } }).receiver.ref = "l:out")],
     ["a mark that deletes", (b) => void ((expr(step(b, 3)) as { ext: string }).ext = "x:es/Set#prototype.delete")],
+    // The occurrence counts must not be what rejects these: each has one more read of the local to make up for it.
+    ["a pop of another local, the stack read once more", (b) => {
+      ;(step(b, 0) as { init: { receiver: { ref: string } } }).init.receiver.ref = "l:out"
+      b.splice(b.length - 1, 0, { k: "expr", expr: varOf("l:stack") } as Mutable<TsirStmt>)
+    }],
+    ["a mark into another set, seen read once more", (b) => {
+      ;(expr(step(b, 3)) as { receiver: { ref: string } }).receiver.ref = "l:out"
+      b.splice(b.length - 1, 0, { k: "expr", expr: varOf("l:seen") } as Mutable<TsirStmt>)
+    }],
+    ["a push into another local, the stack read once more", (b) => {
+      ;(((step(b, 5) as { body: Mutable<TsirStmt>[] }).body[0] as { expr: { receiver: { ref: string } } }).expr.receiver.ref = "l:out")
+      b.splice(b.length - 1, 0, { k: "expr", expr: varOf("l:stack") } as Mutable<TsirStmt>)
+    }],
+    ["a visit loop over the result set, adding its elements back", (b) => {
+      const add = expr(step(b, 4)) as { args: unknown[] }
+      const loop = step(b, 5) as { iterable: unknown; body: unknown[] }
+      loop.iterable = varOf("l:out")
+      loop.body = [{ k: "expr", expr: { ...add, args: [varOf("l:n")] } }]
+    }],
     ["a third read of seen", (b) => void b.splice(b.length - 1, 0, { k: "expr", expr: varOf("l:seen") } as Mutable<TsirStmt>)],
     ["a fourth read of the stack", (b) => void b.splice(b.length - 1, 0, { k: "expr", expr: varOf("l:stack") } as Mutable<TsirStmt>)],
     ["a visit that is a `continue`", (b) => void loopOf(b).body.push({ k: "continue", label: null } as Mutable<TsirStmt>)],

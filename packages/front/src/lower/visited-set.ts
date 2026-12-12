@@ -126,7 +126,8 @@ function matchLoop(before: readonly TsirStmt[], loop: Loop, text: string, params
   // and the visit's pushes only (its `let` is one more).
   if (occurrences(text, seen) !== 3) return undefined
   const outputs = new Set<string>()
-  for (const [id, s] of lets) if (id !== seen && id !== stack && !s.mutable && s.type.k === "set" && isPrimitiveElement(s.type.elem)) outputs.add(id)
+  // (`seen` holds records and `stack` is an array: neither is one.)
+  for (const [id, s] of lets) if (!s.mutable && s.type.k === "set" && isPrimitiveElement(s.type.elem)) outputs.add(id)
   const pushes = { n: 0 }
   const scope: Scope = { current, stack, outputs, params, subValues: new Set(), readable: new Set([current]) }
   if (!visit.every((s) => visitStmt(s, scope, pushes))) return undefined
@@ -139,7 +140,7 @@ interface Scope {
   readonly stack: string
   readonly outputs: ReadonlySet<string>
   readonly params: ReadonlySet<string>
-  /** The visit's `for…of` bindings that hold a strict sub-value of `current`. */
+  /** The visit's `for…of` bindings that hold a strict sub-value of `current` (never `current` itself). */
   readonly subValues: ReadonlySet<string>
   /** The locals a visit expression may read: `current` and the visit's `for…of` bindings. */
   readonly readable: ReadonlySet<string>
@@ -177,7 +178,7 @@ function visitStmt(s: TsirStmt, scope: Scope, pushes: { n: number }): boolean {
 function isSubValue(e: TsirExpr, scope: Scope): boolean {
   if (e.k === "field") return !e.optionalChain && (isSubValue(e.obj, scope) || localOf(e.obj) === scope.current)
   const local = localOf(e)
-  return local !== undefined && local !== scope.current && scope.subValues.has(local)
+  return local !== undefined && scope.subValues.has(local)
 }
 
 /** Reads no local but `current`, the visit's bindings and the parameters (no state the walk changes), and yields no
