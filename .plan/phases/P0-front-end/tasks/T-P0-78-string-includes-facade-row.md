@@ -12,6 +12,9 @@ depends_on: [T-P0-45]
 human_gate: null
 touches:
   - "packages/tsir/src/builtins/es/string.ts"
+  - "packages/tsir/src/builtins/forms.ts"
+  - "packages/tsir/test/builtins-forms.test.ts"
+  - "packages/tsir/test/mutation-forms.test.ts"
   - "packages/tsir/test/fixtures/mutation-catalogue/catalogue.golden.json"
   - "packages/translate/src/**"
   - "packages/translate/test/**"
@@ -22,10 +25,12 @@ touches:
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/verify/report.json"
   - ".reports/tsl/drt/pr.json"
+  - "spec/components/012-jsstring-semantics.md"
+  - "spec/README.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-005]
 evidence: []
-ccr: null
+ccr: CCR-EL-303
 ---
 
 # T-P0-78 — `String.prototype.includes` facade row
@@ -51,3 +56,7 @@ ccr: null
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-12T00:00Z · wf54-impl-T-P0-78 · claimed (scope amendment, PROTOCOL §6.3, plan commit on main)
+- `touches` += `packages/tsir/src/builtins/forms.ts` (a new call form needs a `FormId` in `FORM_IDS` and its `accepts` rule there; the area file alone only names the form), `packages/tsir/test/builtins-forms.test.ts`, `packages/tsir/test/mutation-forms.test.ts` (the form's accept/reject tests), `spec/components/012-jsstring-semantics.md` and `spec/README.md` (check-step 83 `form-id` requires every `FormId` to be named in EL-COMP-012 §6, so the spec changes and a CCR is needed: `CCR-EL-303` reserved here, §8).
+- Overlap check (§3.4): no claimed/in-progress/review/blocked task lists any of these paths; `spec/README.md` Change History is append-only.
