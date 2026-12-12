@@ -1,8 +1,9 @@
 /**
  * T-P2-16 (DoD 45): the mutation gate's pure rules, from stryker.config.gate.mjs, and (T-P2-70) the step
  * scripts/check-steps/65-mutation.mjs run with a fake Stryker run, and (T-P2-100) the audit profile's table, phases
- * and verifier with fake runs. It starts no Stryker run; one test runs `git rev-parse HEAD`, and the file is in
- * SPAWNING_TESTS (rule (d) of tests/vitest-projects.test.ts is static).
+ * and verifier with fake runs, and (T-P2-108) the main-line policy of check-step 67 over throwaway git repositories
+ * with a hand-built `mutation-ledger` branch. It starts no Stryker run; it runs git, and the file is in SPAWNING_TESTS
+ * (rule (d) of tests/vitest-projects.test.ts is static).
  */
 import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
@@ -32,6 +33,22 @@ import { canonicalJson, mutantKey } from "../scripts/mutation-enumerate.mjs"
 import { REGISTER_PATH } from "../scripts/mutation-equivalents.mjs"
 import { enumerations, run as runStep, scoreLines, strykerEnv } from "../scripts/check-steps/65-mutation.mjs"
 import { EVIDENCE_FORMAT, auditRuns, auditTargets, manifestOf, mergeReports, reconfirmTimeouts, resultPhases, verify, workerEnv } from "../scripts/mutation-ledger.mjs"
+import { LEDGER_REF, inputHash } from "../scripts/mutation-ledger.mjs"
+import { requestDir } from "../scripts/mutation-runner.mjs"
+import {
+  EXIT_PACKAGES,
+  PR_EVIDENCE_FORMAT,
+  PROJECTION_PATH,
+  STALENESS_TARGET_DAYS,
+  evaluate,
+  readBound,
+  redRequestDir,
+  reliedTestFiles,
+  stalenessBound,
+  taskOfBranch,
+  taskOfSubject,
+} from "../scripts/mutation-policy.mjs"
+import { run as runPolicyStep } from "../scripts/check-steps/67-mutation-policy.mjs"
 
 const roots: string[] = []
 afterEach(() => {
@@ -930,5 +947,380 @@ describe("the audit profile: iterate and audit, Phases A, B and C (T-P2-100, D-1
       const evidence = evidenceOf([phaseA(), forged, { ...phaseC(), report: reportOf(replace(phaseAMutants(), 3, mutant(3, "Killed", { static: true })), { ignoreStatic: false, incremental: true }) }])
       expect(profileFailuresOf(evidence)).toEqual([`profile: 1 merged mutant(s) are still Ignored for the ignoreStatic reason (an audit excludes nothing): ${keyOf(2)}`])
     })
+  })
+})
+
+describe("the main-line mutation policy, check-step 67 (T-P2-108, D-15 decisions 11 and 12)", () => {
+  const POLICY_GIT_ENV = { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" }
+  const pgit = (root: string, args: string[], input?: string, env: Record<string, string> = {}): string =>
+    execFileSync("git", args, { cwd: root, encoding: "utf8", input, env: { ...POLICY_GIT_ENV, ...env } }).trim()
+  const VERSIONS = { node: "v-test", stryker: "0.0.0-test" }
+  const REAL_PROJECTION = readFileSync(path.resolve(import.meta.dirname, "..", PROJECTION_PATH), "utf8")
+  const FIXTURES = path.resolve(import.meta.dirname, "fixtures/mutation-policy")
+  const fixtureProjection = (name: string): unknown => JSON.parse(readFileSync(path.join(FIXTURES, name), "utf8"))
+  const RELIED_TEST = "packages/tsir/test/a.test.ts"
+  const NOW = new Date("2026-12-12T12:00:00Z")
+
+  type Entry = { manifest: any; result: any; integrity: string[] }
+  type PolicyRepo = { root: string; ledger: Map<string, Entry> }
+
+  const write = (root: string, files: Record<string, string>): void => {
+    for (const [file, text] of Object.entries(files)) {
+      mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
+      writeFileSync(path.join(root, file), text)
+    }
+  }
+  const commit = (root: string, message: string, files: Record<string, string> = {}): string => {
+    write(root, files)
+    pgit(root, ["add", "-A"])
+    pgit(root, ["commit", "-q", "--allow-empty", "-m", message])
+    return pgit(root, ["rev-parse", "HEAD"])
+  }
+
+  /** A throwaway repository shaped like this one: tsir, front (depends on tsir), translate (tests import front's src), smt. */
+  const policyRepo = (extra: Record<string, string> = {}): PolicyRepo => {
+    const root = mkdtempSync(path.join(tmpdir(), "mutation-policy-"))
+    roots.push(root)
+    const pkg = (name: string, deps: string[] = []) => JSON.stringify({ name: `@ts-lean/${name}`, dependencies: Object.fromEntries(deps.map((d) => [`@ts-lean/${d}`, "workspace:*"])) })
+    write(root, {
+      "packages/tsir/package.json": pkg("tsir"),
+      "packages/tsir/src/a.ts": "export const a = 1\n",
+      [RELIED_TEST]: 'it("kills", () => {})\n',
+      "packages/tsir/test/other.test.ts": 'it("relies on nothing", () => {})\n',
+      "packages/front/package.json": pkg("front", ["tsir"]),
+      "packages/front/src/f.ts": "export const f = 1\n",
+      "packages/front/test/f.test.ts": 'it("f", () => {})\n',
+      "packages/translate/package.json": pkg("translate", ["tsir"]),
+      "packages/translate/src/t.ts": "export const t = 1\n",
+      "packages/translate/test/t.test.ts": 'import { f } from "../../front/src/f.ts"\nit("t", () => f)\n',
+      "packages/smt/package.json": pkg("smt", ["tsir"]),
+      "packages/smt/src/s.ts": "export const s = 1\n",
+      "docs/notes.md": "notes\n",
+      [PROJECTION_PATH]: REAL_PROJECTION,
+      ...extra,
+    })
+    pgit(root, ["init", "-q", "-b", "main"])
+    pgit(root, ["config", "user.name", "t"])
+    pgit(root, ["config", "user.email", "t@t"])
+    commit(root, "fixture")
+    return { root, ledger: new Map() }
+  }
+
+  /** Appends a manifest to the repository's `mutation-ledger` (git plumbing, like publish) and records its verified result. */
+  const attest = (repo: PolicyRepo, pkg: string, at: string, result: any, manifest: Record<string, unknown> = {}, hash = inputHash(repo.root, at, pkg, VERSIONS)): string => {
+    const dir = `attestations/${pkg}/${at}/${hash}`
+    const full = { format: "tsl-mutation-attestation/1", package: pkg, commit: at, date: "2026-12-11", profile: "audit", inputHash: hash, ...manifest }
+    const scratch = mkdtempSync(path.join(tmpdir(), "mutation-policy-index-"))
+    roots.push(scratch)
+    const env = { GIT_INDEX_FILE: path.join(scratch, "index") }
+    let parent: string | null = null
+    try {
+      parent = pgit(repo.root, ["rev-parse", "--verify", "--quiet", LEDGER_REF])
+    } catch {
+      parent = null
+    }
+    if (parent !== null) pgit(repo.root, ["read-tree", parent], undefined, env)
+    const blob = pgit(repo.root, ["hash-object", "-w", "--stdin"], JSON.stringify(full))
+    pgit(repo.root, ["update-index", "--add", "--cacheinfo", `100644,${blob},${dir}/manifest.json`], undefined, env)
+    const tree = pgit(repo.root, ["write-tree"], undefined, env)
+    const next = pgit(repo.root, ["commit-tree", tree, ...(parent === null ? [] : ["-p", parent]), "-m", `attest ${pkg}`])
+    pgit(repo.root, ["update-ref", LEDGER_REF, next])
+    repo.ledger.set(dir, { manifest: full, result, integrity: [] })
+    return dir
+  }
+
+  const merged = { files: { "packages/tsir/src/a.ts": { mutants: [{ killedBy: [`${RELIED_TEST}@1:1\nkills`] }] } }, testFiles: { [RELIED_TEST]: { tests: [] } } }
+  const red = { verdict: "red", score: { strict: 70 }, merged }
+  const green = { verdict: "green", score: { strict: 85 }, merged }
+
+  const policy = (repo: PolicyRepo, options: Record<string, unknown> = {}) =>
+    evaluate(repo.root, { versions: VERSIONS, now: NOW, read: (dir: string) => repo.ledger.get(dir) ?? { manifest: null, result: null, integrity: [`${dir} unknown`] }, ...options })
+
+  /** A task file at `.plan/phases/P2-translator/tasks/<id>-x.md` with a body and a handoff log. */
+  const taskFile = (id: string, body: string, handoff = ""): Record<string, string> => ({
+    [`.plan/phases/P2-translator/tasks/${id}-x.md`]: `---\nid: ${id}\nstatus: todo\n---\n\n# ${id}\n\n${body}\n\n## Handoff log\n\n${handoff}\n`,
+  })
+
+  /** tsir red at the fixture commit, its remediation T-P2-900 filed on main citing the request, then a branch. */
+  const redTsir = (handoff = "", branch = "tsl/T-P2-901-other"): PolicyRepo & { requestDir: string } => {
+    const repo = policyRepo()
+    const at = pgit(repo.root, ["rev-parse", "HEAD"])
+    const hash = inputHash(repo.root, at, "tsir", VERSIONS)
+    attest(repo, "tsir", at, red, {}, hash)
+    const dir = redRequestDir("tsir", at, hash)
+    commit(repo.root, "plan(tasks): file the tsir remediation", taskFile("T-P2-900", `Remediates the red filing request \`${dir}\`.`, handoff))
+    pgit(repo.root, ["checkout", "-q", "-b", branch])
+    return { ...repo, requestDir: dir }
+  }
+
+  const prEvidence = (repo: PolicyRepo, extra: Record<string, unknown> = {}) => ({
+    format: PR_EVIDENCE_FORMAT,
+    package: "tsir",
+    head: pgit(repo.root, ["rev-parse", "HEAD"]),
+    cold: true,
+    selected: ["k1"],
+    newSurvivors: [],
+    ...extra,
+  })
+
+  describe("(b) the staleness bound is set from the projection, or escalated to H-16", () => {
+    it("binds no bound on the committed projection, which does not fit 7 days, and prints its figures and H-16", () => {
+      const bound = readBound(path.resolve(import.meta.dirname, ".."))
+      expect(bound.bound).toBeNull()
+      expect(bound.fits).toBe(false)
+      expect(bound.reason).toContain("51.72 to 113.13 wall-days central at load 20 to 70 (4961.9 machine-h), low bracket from 23.28")
+      const result = policy(policyRepo())
+      expect(result.status).toBe(0)
+      expect(result.lines[0]).toMatch(/^mutation policy: staleness: no bound is bound: the audit cycle does not fit 7 days: .*escalated to owner gate H-16 .*frozen-input exit procedure/)
+    })
+
+    it("binds exactly the 7-day target when every load fits, and none when one load is over: never a looser number", () => {
+      expect(STALENESS_TARGET_DAYS).toBe(7)
+      expect(stalenessBound(fixtureProjection("projection-fits.json"))).toMatchObject({ bound: 7, fits: true })
+      expect(stalenessBound(fixtureProjection("projection-one-load-over.json"))).toMatchObject({ bound: null, fits: false })
+      // The bound is the target itself, not the projected figure.
+      expect(stalenessBound(fixtureProjection("projection-fits.json"), 10)).toMatchObject({ bound: 10, fits: true })
+      expect(() => stalenessBound({ cycle: { central: { wallDaysAtLoad: {} } } })).toThrow(/no central audit-cycle wall-days/)
+      expect(() => stalenessBound({ cycle: { central: { wallDaysAtLoad: { "20": "3" } } } })).toThrow(/no central audit-cycle wall-days/)
+    })
+
+    it("fails the step when the projection is missing (the bound is never set without it)", () => {
+      const repo = policyRepo()
+      rmSync(path.join(repo.root, PROJECTION_PATH))
+      const result = policy(repo)
+      expect(result.status).toBe(1)
+      expect(result.errors[0]).toContain(`${PROJECTION_PATH} is missing or does not parse`)
+    })
+
+    it("with a bound, an attestation older than it gets a re-attestation filing request; without one it does not", () => {
+      const repo = policyRepo()
+      const at = pgit(repo.root, ["rev-parse", "HEAD"])
+      attest(repo, "tsir", at, green, { date: "2026-12-01" })
+      const bound = stalenessBound(fixtureProjection("projection-fits.json"))
+      const stale = policy(repo, { bound })
+      expect(stale.status).toBe(0)
+      expect(stale.lines).toContain(`mutation policy: filing request: re-attest tsir at ${at.slice(0, 12)} (input hash ${inputHash(repo.root, at, "tsir", VERSIONS).slice(0, 12)}): the latest attestation (${at.slice(0, 12)} (2026-12-01)) is 11 days old (> 7)`)
+      expect(stale.lines.find((line) => line.startsWith("mutation policy: tsir: "))).toContain("older than 7 days")
+      const unbound = policy(repo)
+      expect(unbound.lines.filter((line) => line.includes("filing request"))).toEqual([])
+      // Seven days old is not older than the bound.
+      expect(policy(repo, { bound, now: new Date("2026-12-08T23:00:00Z") }).lines.filter((line) => line.includes("filing request"))).toEqual([])
+    })
+
+    it("marks every dependent's attestation stale when a workspace dependency's src changes", () => {
+      const repo = policyRepo()
+      const at = pgit(repo.root, ["rev-parse", "HEAD"])
+      for (const pkg of ["front", "translate"]) attest(repo, pkg, at, green)
+      expect(policy(repo).lines.filter((line) => line.includes("fresh"))).toHaveLength(2)
+      commit(repo.root, "T-P2-950: change tsir", { "packages/tsir/src/a.ts": "export const a = 2\n" })
+      const lines = policy(repo).lines
+      for (const pkg of ["front", "translate"]) {
+        expect(lines.find((line) => line.startsWith(`mutation policy: ${pkg}: `))).toContain("stale by input since")
+        expect(lines.find((line) => line.startsWith(`mutation policy: ${pkg}: `))).toContain("workspace dependency tsir src")
+      }
+    })
+  })
+
+  describe("(a) a red package admits only its remediation, or a clean cold PR-mode run", () => {
+    it("red-admit: the remediation task (it cites the red filing request) may touch the package", () => {
+      const repo = redTsir("", "tsl/T-P2-900-fix")
+      const [, , , at, hash] = repo.requestDir.split("/")
+      // The runner's red filing request lives where the policy looks for its citation.
+      expect(repo.requestDir).toBe(requestDir("tsir", "red", at, hash))
+      commit(repo.root, "T-P2-900: kill the survivors", { "packages/tsir/src/a.ts": "export const a = 3\n", [RELIED_TEST]: 'it("kills harder", () => {})\n' })
+      const result = policy(repo)
+      expect(result.errors).toEqual([])
+      expect(result.status).toBe(0)
+      expect(result.lines).toContain("mutation policy: tsir is red; the merge's tasks touching it (T-P2-900) are its remediation (T-P2-900) or named in its handoff")
+      // Only a new attestation restores green.
+      expect(result.lines).toContain("mutation policy: tsir stays red until a new attestation")
+    })
+
+    it("red-admit: a task the remediation's handoff log names as part of it; a mention outside the handoff does not count", () => {
+      const named = redTsir("### 2026-12-12 · orchestrator\n- T-P2-901 is part of this remediation.")
+      commit(named.root, "T-P2-901: part of the fix", { "packages/tsir/src/a.ts": "export const a = 4\n" })
+      expect(policy(named).status).toBe(0)
+
+      const body = policyRepo()
+      const at = pgit(body.root, ["rev-parse", "HEAD"])
+      const hash = inputHash(body.root, at, "tsir", VERSIONS)
+      attest(body, "tsir", at, red, {}, hash)
+      commit(body.root, "plan(tasks): remediation", taskFile("T-P2-900", `Remediates \`${redRequestDir("tsir", at, hash)}\`; see also T-P2-901.`, "- T-P2-9011 and T-P2-90 only."))
+      commit(body.root, "plan(tasks): other", taskFile("T-P2-901", "other"))
+      pgit(body.root, ["checkout", "-q", "-b", "tsl/T-P2-901-other"])
+      commit(body.root, "T-P2-901: not named in the handoff", { "packages/tsir/src/a.ts": "export const a = 5\n" })
+      const result = policy(body)
+      expect(result.status).toBe(1)
+      expect(result.errors).toEqual([
+        "mutation policy: tsir is red: the merge is not admitted for T-P2-901: not the remediation (T-P2-900) nor named in its handoff; no cold PR-mode result (TSL_MUTATION_PR_EVIDENCE)",
+      ])
+    })
+
+    it("red-reject: another task touching the red package, with no PR-mode result, or no remediation filed", () => {
+      const repo = redTsir()
+      commit(repo.root, "T-P2-901: unrelated change", { "packages/tsir/src/a.ts": "export const a = 6\n" })
+      const result = policy(repo)
+      expect(result.status).toBe(1)
+      expect(result.errors[0]).toMatch(/^mutation policy: tsir is red: the merge is not admitted for T-P2-901: not the remediation \(T-P2-900\)/)
+
+      const unfiled = policyRepo()
+      attest(unfiled, "tsir", pgit(unfiled.root, ["rev-parse", "HEAD"]), red)
+      pgit(unfiled.root, ["checkout", "-q", "-b", "tsl/T-P2-901-other"])
+      commit(unfiled.root, "T-P2-901: change", { "packages/tsir/test/other.test.ts": 'it("changed", () => {})\n' })
+      expect(policy(unfiled).errors[0]).toContain("no remediation task cites the red filing request")
+    })
+
+    it("red-admit by a cold PR-mode run with zero new survivors; red-reject when it shows one, is not cold, is at another head, or a relied test changes", () => {
+      const repo = redTsir()
+      commit(repo.root, "T-P2-901: harmless change", { "packages/tsir/src/a.ts": "export const a = 7\n", "packages/tsir/test/other.test.ts": 'it("more", () => {})\n' })
+      const ok = policy(repo, { prEvidence: prEvidence(repo) })
+      expect(ok.errors).toEqual([])
+      expect(ok.lines).toContain("mutation policy: tsir is red; T-P2-901 admitted by a cold PR-mode run with zero new survivors that removes or modifies no killedBy-relied test")
+      expect(policy(repo, { prEvidence: prEvidence(repo, { newSurvivors: ["packages/tsir/src/a.ts:1:1-1:2 X"] }) }).errors[0]).toContain("the PR-mode run shows 1 new survivor(s)")
+      expect(policy(repo, { prEvidence: prEvidence(repo, { cold: false }) }).errors[0]).toContain("the PR-mode run was not cold")
+      expect(policy(repo, { prEvidence: prEvidence(repo, { head: "0".repeat(40) }) }).errors[0]).toContain("the PR-mode result is at 000000000000, not HEAD")
+      expect(policy(repo, { prEvidence: prEvidence(repo, { package: "front" }) }).errors[0]).toContain('the PR-mode result is of package "front", not tsir')
+      expect(policy(repo, { prEvidence: prEvidence(repo, { format: "x" }) }).errors[0]).toContain(`not a ${PR_EVIDENCE_FORMAT} record`)
+      expect(policy(repo, { prEvidence: prEvidence(repo, { newSurvivors: undefined }) }).errors[0]).toContain("lists no newSurvivors")
+
+      // Modifying (or removing) a test file the latest attestation's killedBy relies on is never admitted by PR mode.
+      commit(repo.root, "T-P2-901: touch a relied test", { [RELIED_TEST]: 'it("kills", () => { /* edited */ })\n' })
+      expect(policy(repo, { prEvidence: prEvidence(repo) }).errors[0]).toContain(`it removes or modifies killedBy-relied test file(s): ${RELIED_TEST}`)
+      rmSync(path.join(repo.root, RELIED_TEST))
+      commit(repo.root, "T-P2-901: remove a relied test")
+      expect(policy(repo, { prEvidence: prEvidence(repo) }).errors[0]).toContain(`killedBy-relied test file(s): ${RELIED_TEST}`)
+      expect(reliedTestFiles(merged)).toEqual([RELIED_TEST])
+    })
+
+    it("judges each task of the range: unattributed commits on a detached stack touching the package are not admitted", () => {
+      const repo = redTsir()
+      commit(repo.root, "T-P2-900: the fix", { "packages/tsir/src/a.ts": "export const a = 8\n" })
+      commit(repo.root, "no task id here", { "packages/tsir/src/a.ts": "export const a = 9\n" })
+      pgit(repo.root, ["checkout", "-q", "--detach"])
+      const result = policy(repo)
+      expect(result.errors).toEqual([
+        "mutation policy: tsir is red: the merge is not admitted for unattributed commits: not the remediation (T-P2-900) nor named in its handoff; no cold PR-mode result (TSL_MUTATION_PR_EVIDENCE)",
+      ])
+    })
+
+    it("a merge that does not touch the red package passes; a dependency's src, a reached package's src and shared mutation config do touch it", () => {
+      const repo = policyRepo()
+      const at = pgit(repo.root, ["rev-parse", "HEAD"])
+      for (const pkg of ["front", "translate"]) attest(repo, pkg, at, { ...red, merged: { files: {}, testFiles: {} } })
+      pgit(repo.root, ["checkout", "-q", "-b", "tsl/T-P2-901-other"])
+      commit(repo.root, "T-P2-901: smt and docs only", { "packages/smt/src/s.ts": "export const s = 2\n", "docs/notes.md": "more\n" })
+      const clean = policy(repo)
+      expect(clean.status).toBe(0)
+      expect(clean.lines).toContain("mutation policy: front is red; the merge does not touch it")
+      expect(clean.lines).toContain("mutation policy: translate is red; the merge does not touch it")
+
+      commit(repo.root, "T-P2-901: tsir src", { "packages/tsir/src/a.ts": "export const a = 10\n" })
+      expect(policy(repo).errors.map((line) => line.split(":")[1].trim())).toEqual(["front is red", "translate is red"])
+
+      const reached = policyRepo()
+      attest(reached, "translate", pgit(reached.root, ["rev-parse", "HEAD"]), { ...red, merged: { files: {}, testFiles: {} } })
+      pgit(reached.root, ["checkout", "-q", "-b", "tsl/T-P2-901-other"])
+      commit(reached.root, "T-P2-901: front src", { "packages/front/src/f.ts": "export const f = 2\n" })
+      expect(policy(reached).errors[0]).toContain("translate is red: the merge is not admitted for T-P2-901")
+
+      const config = policyRepo()
+      attest(config, "front", pgit(config.root, ["rev-parse", "HEAD"]), { ...red, merged: { files: {}, testFiles: {} } })
+      pgit(config.root, ["checkout", "-q", "-b", "tsl/T-P2-901-other"])
+      commit(config.root, "T-P2-901: the skip list", { "stryker.config.skip.json": "{}\n" })
+      expect(policy(config).errors[0]).toContain("front is red: the merge is not admitted for T-P2-901")
+
+      // A test file outside the package that the latest attestation's run used touches it too.
+      const rooted = policyRepo({ "tests/front-root.test.ts": 'it("r", () => {})\n' })
+      attest(rooted, "front", pgit(rooted.root, ["rev-parse", "HEAD"]), { ...red, merged: { files: {}, testFiles: { "tests/front-root.test.ts": { tests: [] } } } })
+      pgit(rooted.root, ["checkout", "-q", "-b", "tsl/T-P2-901-other"])
+      commit(rooted.root, "T-P2-901: a root test", { "tests/front-root.test.ts": 'it("r2", () => {})\n' })
+      expect(policy(rooted).errors[0]).toContain("front is red: the merge is not admitted for T-P2-901")
+    })
+
+    it("a green latest attestation enforces no admission rule", () => {
+      const repo = policyRepo()
+      attest(repo, "tsir", pgit(repo.root, ["rev-parse", "HEAD"]), green)
+      pgit(repo.root, ["checkout", "-q", "-b", "tsl/T-P2-901-other"])
+      commit(repo.root, "T-P2-901: change tsir", { "packages/tsir/src/a.ts": "export const a = 11\n", [RELIED_TEST]: "" })
+      expect(policy(repo).status).toBe(0)
+    })
+  })
+
+  describe("(c) phase exits and releases need green audit attestations at the exit commit's input hash", () => {
+    const attestAll = (repo: PolicyRepo, at: string, overrides: Record<string, any> = {}) => {
+      for (const pkg of EXIT_PACKAGES) attest(repo, pkg, at, overrides[pkg]?.result ?? green, overrides[pkg]?.manifest ?? {})
+    }
+
+    it("exit-hash: T-P2-EXIT passes when tsir, front and translate are attested at its input hash, plan-only commits included", () => {
+      const repo = policyRepo()
+      const at = pgit(repo.root, ["rev-parse", "HEAD"])
+      attestAll(repo, at)
+      pgit(repo.root, ["checkout", "-q", "-b", "tsl/T-P2-EXIT-p2-exit"])
+      // Plan-only commits after the attested commit leave the input hash equal (the frozen-input procedure).
+      commit(repo.root, "T-P2-EXIT: exit report", { ".plan/phases/P2-translator/reports/P2-exit.md": "report\n", "docs/notes.md": "exit\n" })
+      const result = policy(repo)
+      expect(result.errors).toEqual([])
+      for (const pkg of EXIT_PACKAGES) expect(result.lines.some((line) => line.startsWith(`mutation policy: T-P2-EXIT: ${pkg} attested at the exit's input hash`))).toBe(true)
+    })
+
+    it("exit-hash: an input change after the attestation, a red or non-audit attestation, or a missing package fails the exit with a re-attestation request", () => {
+      const repo = policyRepo()
+      const at = pgit(repo.root, ["rev-parse", "HEAD"])
+      attestAll(repo, at, { front: { result: red }, translate: { manifest: { profile: "iterate" } } })
+      pgit(repo.root, ["checkout", "-q", "-b", "tsl/T-P3-EXIT-p3-exit"])
+      const result = policy(repo)
+      expect(result.status).toBe(1)
+      expect(result.errors).toEqual([
+        expect.stringMatching(/^mutation policy: T-P3-EXIT: front has no green audit attestation at the exit's input hash [0-9a-f]{12} \(attestations\/front\/[0-9a-f]{40}\/[0-9a-f]{64}: red \(strict 70\.00 %\)\)$/),
+        expect.stringMatching(/^mutation policy: T-P3-EXIT: translate has no green audit attestation .*: profile iterate, not audit\)$/),
+      ])
+      expect(result.lines.filter((line) => line.includes("filing request: re-attest"))).toHaveLength(2)
+
+      commit(repo.root, "T-P3-EXIT: a source change", { "packages/smt/src/s.ts": "export const s = 3\n" })
+      const moved = policy(repo)
+      expect(moved.errors).toHaveLength(3)
+      expect(moved.errors[0]).toMatch(/^mutation policy: T-P3-EXIT: tsir has no green audit attestation at the exit's input hash [0-9a-f]{12}$/)
+    })
+
+    it("exit-hash: a broken ledger entry or, with a bound, a stale attestation does not carry an exit", () => {
+      const repo = policyRepo()
+      const at = pgit(repo.root, ["rev-parse", "HEAD"])
+      attestAll(repo, at, { tsir: { manifest: { date: "2026-11-01" } } })
+      pgit(repo.root, ["checkout", "-q", "-b", "tsl/T-P2-EXIT-p2-exit"])
+      expect(policy(repo).status).toBe(0)
+      const bound = stalenessBound(fixtureProjection("projection-fits.json"))
+      expect(policy(repo, { bound }).errors).toEqual([expect.stringMatching(/T-P2-EXIT: tsir has no green audit attestation .*: older than 7 days\)$/)])
+      const frontDir = [...repo.ledger.keys()].find((dir) => dir.startsWith("attestations/front/"))!
+      repo.ledger.set(frontDir, { ...repo.ledger.get(frontDir)!, integrity: ["broken"] })
+      expect(policy(repo).errors).toEqual([expect.stringMatching(/T-P2-EXIT: front has no green audit attestation .*: broken ledger entry\)$/)])
+    })
+
+    it("a release (TSL_MUTATION_RELEASE=1) and an exit commit on a detached stack are exits; T-P1-EXIT and epic exits are not", () => {
+      const repo = policyRepo()
+      expect(policy(repo, { release: true }).errors).toHaveLength(3)
+      pgit(repo.root, ["checkout", "-q", "-b", "tsl/T-P1-EXIT-p1-exit"])
+      commit(repo.root, "T-P1-EXIT: report", { "docs/notes.md": "p1\n" })
+      commit(repo.root, "T-FLOW-EXIT: report", { "docs/notes.md": "flow\n" })
+      expect(policy(repo).status).toBe(0)
+      commit(repo.root, "T-PS-EXIT: report", { "docs/notes.md": "ps\n" })
+      pgit(repo.root, ["checkout", "-q", "--detach"])
+      expect(policy(repo).errors.map((line) => line.split(":")[1].trim())).toEqual(["T-PS-EXIT", "T-PS-EXIT", "T-PS-EXIT"])
+    })
+  })
+
+  it("reads task ids from branches and commit subjects", () => {
+    expect(taskOfBranch("tsl/T-P2-108-mutation-mainline-policy")).toBe("T-P2-108")
+    expect(taskOfBranch("tsl/T-P2-EXIT-p2-exit")).toBe("T-P2-EXIT")
+    expect(taskOfBranch("tsl/T-P0-04a-x")).toBe("T-P0-04a")
+    expect(taskOfBranch("tsl/T-FLOW-03-x")).toBe("T-FLOW-03")
+    expect(taskOfBranch("main")).toBeNull()
+    expect(taskOfSubject("T-P2-108-F2: slice")).toBe("T-P2-108-F2")
+    expect(taskOfSubject("plan(claim): T-P2-108 x")).toBeNull()
+  })
+
+  it("the step fails on an unreadable TSL_MUTATION_PR_EVIDENCE", () => {
+    const errors: string[] = []
+    expect(runPolicyStep({ root: policyRepo().root, env: { TSL_MUTATION_PR_EVIDENCE: "/nonexistent/pr.json" }, log: () => {}, error: (line: string) => errors.push(line) })).toBe(1)
+    expect(errors[0]).toContain("TSL_MUTATION_PR_EVIDENCE /nonexistent/pr.json does not read as JSON")
   })
 })

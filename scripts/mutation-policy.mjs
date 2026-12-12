@@ -294,20 +294,19 @@ export function taskFiles(root, commit) {
     .filter((task) => task.id !== null)
 }
 
-const namesTask = (text, id) => new RegExp(`(?<![\\w-])${id.replace(/[-]/g, "\\-")}(?![\\w-])`).test(text)
+/** Every task id a text names (whole ids: `T-P2-10` is not named by `T-P2-108`). */
+export const namedTasks = (text) => new Set([...text.matchAll(/(?<![\w-])T-[A-Z][A-Z0-9]*-(?:EXIT|\d+[a-z]?)(?:-F\d+)?(?![\w-])/g)].map((match) => match[0]))
 
 /**
- * The remediation of a red package: the tasks whose file cites `requestDir`, and for each the task ids its handoff
- * log (the text after `## Handoff log`) names. Returns `{ remediation: [ids], admitted: Set of ids }`.
+ * The remediation of a red package: the tasks whose file cites `requestDir`, and the task ids their handoff logs (the
+ * text after `## Handoff log`) name as part of it. Returns `{ remediation: [ids], admitted: Set of ids }`.
  */
 export function remediationOf(tasks, requestDir) {
   const remediation = tasks.filter((task) => task.text.includes(requestDir))
   const admitted = new Set(remediation.map((task) => task.id))
   for (const task of remediation) {
     const at = task.text.indexOf("## Handoff log")
-    if (at === -1) continue
-    const handoff = task.text.slice(at)
-    for (const other of tasks) if (other.id !== task.id && namesTask(handoff, other.id)) admitted.add(other.id)
+    if (at !== -1) for (const id of namedTasks(task.text.slice(at))) admitted.add(id)
   }
   return { remediation: remediation.map((task) => task.id).sort(), admitted }
 }
