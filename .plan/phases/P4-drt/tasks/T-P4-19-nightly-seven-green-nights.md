@@ -3,7 +3,7 @@ id: T-P4-19
 title: "Nightly record: 7 consecutive green nights recorded in the record page"
 phase: P4
 lane: drt
-status: claimed
+status: blocked
 owner: wf55-impl-T-P4-19
 claimed_at: 2026-12-12T15:37:24Z
 size: M
@@ -69,3 +69,7 @@ A night is green only when `mutation-liveness` passes for `tsir`, `front` and `t
 
 ### 2026-12-12 · wf50-impl-T-P4-16 · created
 - Filed (PROTOCOL §6 step 5) on the orchestrator's decision on T-P4-16's review: T-P4-16 is split; its heartbeat goes to review now and its 7-night record line moves here. T-P7-01 depends_on += T-P4-19; the P4 README lists it.
+
+### 2026-12-12 orchestrator: status mirrored to blocked on main
+
+- Status claimed → blocked (owner kept); the branch is blocked (ff653a65f). Unblocking condition: T-P4-20 done, front and translate attested and pushed, then 7 consecutive green nights.
