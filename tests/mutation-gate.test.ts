@@ -899,6 +899,12 @@ describe("the audit profile: iterate and audit, Phases A, B and C (T-P2-100, D-1
       ])
       const coldB = { ...phaseB(), kind: "cold", report: { ...phaseB().report, config: { ...phaseB().report.config, incremental: false } } }
       expect(profileFailuresOf(evidenceOf([phaseA(), coldB, { ...phaseC() }]))).toEqual(["profile: the Phase B run phase-B must be a full-scope seeded run (the seeded primitive)"])
+      // A seeded Phase B over an exact recorded shard (the scope clause accepts it: the shard equals the real mutate) is
+      // still not an audit's Phase B: D-15 decision 8 runs Phases B and C at full scope.
+      const shardB = { ...phaseB(), scope: [FILE], report: { ...phaseB().report, config: { ...phaseB().report.config, mutate: [FILE] } } }
+      const shardEvidence = evidenceOf([phaseA(), shardB, { ...phaseC() }])
+      expect(verifyOf(shardEvidence).failures.filter((failure: string) => failure.startsWith("scope: "))).toEqual([])
+      expect(profileFailuresOf(shardEvidence)).toEqual(["profile: the Phase B run phase-B must be a full-scope seeded run (the seeded primitive)"])
       const swapped = evidenceOf([phaseA(), { ...phaseC(), seedFrom: ["phase-A"] }, { ...phaseB(), seedFrom: ["phase-A", "phase-C"] }])
       expect(profileFailuresOf(swapped)).toContain("profile: the runs are not in audit order (Phase A, then B, then C, then the re-confirmation): A, C, B")
       const twice = evidenceOf([phaseA(), phaseB(), { ...phaseB(), id: "phase-B2", seedFrom: ["phase-A", "phase-B"] }, { ...phaseC(), seedFrom: ["phase-A", "phase-B", "phase-B2"] }])
