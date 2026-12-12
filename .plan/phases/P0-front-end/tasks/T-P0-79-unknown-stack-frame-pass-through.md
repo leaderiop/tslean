@@ -3,7 +3,7 @@ id: T-P0-79
 title: "Decide and implement the `unknown` pass-through in a stack frame: `iterative-json-depth-guard#exceedsJsonDepth` is extracted (or its refusal is recorded as final)"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf52-impl-T-P0-79
 claimed_at: 2026-12-12T11:45:34Z
 size: M
@@ -61,11 +61,11 @@ loop itself.
 
 ## Acceptance criteria
 
-- [ ] `v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth` leaves `refused` in `fixtures/golden/tsir/manifest.json` and is emitted
+- [x] `v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth` leaves `refused` in `fixtures/golden/tsir/manifest.json` and is emitted
   in `lean/TsLeanCorpus/Apps/IterativeJsonDepthGuard.lean`; `lake build TsLeanCorpus` exits 0 — OR the handoff records why it
   stays refused and the proof follow-up is dropped with that reason
-- [ ] a stored `unknown` that is NOT only re-inspected stays `TSL-E101` (the existing `stored`/`Holder` rows still fail), with a test
-- [ ] regenerated TSIR goldens → Lean corpus → digest (R3), claims-part changes justified in the handoff
+- [x] a stored `unknown` that is NOT only re-inspected stays `TSL-E101` (the existing `stored`/`Holder` rows still fail), with a test
+- [x] regenerated TSIR goldens → Lean corpus → digest (R3), claims-part changes justified in the handoff
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -110,3 +110,57 @@ loop itself.
 
 ### 2026-12-12T14:00Z · wf52-impl-T-P0-79 (resumed by wf54-impl-T-P0-79) · blocked → in-progress
 - T-P2-31 is `done` on `main` (990f78472). Rebased the branch onto `main` 990f78472 (task-file conflicts only, both handoff entries kept). Unblocked; resuming the "Next" list (a)–(e).
+
+### 2026-12-12T16:40Z · wf52-impl-T-P0-79 (resumed by wf54-impl-T-P0-79) · in-progress → review
+- Did (commits 80a92a456, 1987b3853, 2934ab3e7 on top of af16c5ff2):
+  - (a) HOLDER records. A new module, `packages/front/src/unknown-holders.ts` (`holdsUnknown`), is `mentionsUnknown` that follows refs. `types.ts#mapPropertyField` maps a required field typed exactly `unknown` of an ANONYMOUS record (not an interface, an alias, an instance or a data class) to the carrier. An optional field, an interface or alias field, and a record holding a holder stay TSL-E101.
+  - `lower/unknown-uses.ts` admits a holder only while it stays in the function's locals: an object literal; a local of the holder, of option(holder) or of a list of holders; `push`/`unshift`/`pop`/`shift`; an element read; `.length`; field reads. A `for…of` over a list of `unknown` is admitted. Everything else is refused, naming the use. `module.ts` checks module constants with `typeHoldsUnknown`.
+  - (b) `expr.ts`: a property read of a carrier field is read at `unknownReadType`. `yieldsUnknownElements` and `Object.values` cover a carrier field.
+  - (c) An unannotated `for…of` binding over such an iterable is the carrier (`unknownForOfBindingOf`).
+  - (d) Translator: `shapes.ts#derivable` accepts the carrier. `codec.ts` refuses a codec for a record holding it (CodecRefused). `expr.ts` narrows a carrier field read with the `unknown` extractor.
+  - Taking call (needed and not in T-P2-31): `const x = b.pop()/shift()` on an owned local builder. Front: `receiver-mutation.ts` `TAKING_MEMBERS`/`takingInitialiser`. Translator: `builders.ts` `TAKEN_ELEMENTS`, emitted as `let x := List.getLast? b` / `List.head? b`, then the rebinding.
+  - (e) Spec: CCR-EL-301 in 008 rev 1.74 (E101 and E313 rows), 007 rev 1.22 (§4a *The taking call*) and README rev 1.302. R3 regenerated: TSIR goldens, Lean corpus, verify digest and report, qadi census, DRT pin.
+- Acceptance: 1 ticked: `exceedsJsonDepth` is `extracted` in `manifest.json`, emitted to `TsLeanCorpus/Apps/IterativeJsonDepthGuard.lean`, and `lake build` is ok (check-step 75). 2 ticked: the negative rows are in `packages/front/test/unknown-holder-records.test.ts` (21 refused rows: E101/E303/E313); the existing `stored`/`Holder`/`Tagged` rows in `unknown-inspection.test.ts` still pass. 3 ticked: see the claims diff below. 4: `pnpm check` exits 0: deferred to §9 step 5.
+- Claims diff (digest vs `main`):
+  - summary: extracted/translated/built 313→316, declarations 375→377, extractionRefused 62→61.
+  - register: a:trust ids renumbered, plus a new a:trust-49 (numberInput); no id removed.
+  - theorems and verdict unchanged (697/697 PROVEN).
+  - qadi census: `DecodeDepthGuard.ts#exceedsJsonDepth` is extracted (67→68), E313 5→4, E304 +1.
+  - DRT pin: tsirHash changes only, plus a notRun entry for `exceedsJsonDepth` (no oracle: the carrier has no codec). check-step 80: 117 held, 0 rises, 0 stale.
+- Pre-review gate (TMPDIR=$PWD/.tmp, load 6–22):
+  - `npx vitest run packages/front` → 7997 passed, 6 failed:
+    - 5 were lower-panic UNREACHED rows over `unknown-holder-records`. That fixture instantiates `Array#push` twice, so a panic in one declaration changes the shared external's params. Fixed by sweeping the new one-stack fixture `unknown-holder-panic` instead. Re-run `npx vitest run packages/front/test/lower-panic.test.ts` → 311 passed.
+    - 1 was scale-sweep "10,000 interfaces…" (68 s under load 22, a load flake). Re-run alone → passed.
+  - `npx vitest run packages/translate` → 3174 passed, 1 failed: the sourcemap totals. Updated in 2934ab3e7 (139 functions, 170 types, 61 refusals). Re-run → 24 passed.
+  - `npx vitest run packages/cli` → 879 passed.
+  - `npx vitest run tests/vitest-projects.test.ts` → 7 passed.
+  - Check-steps, one at a time (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step …`): 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 77-regeneration, 79-source-maps and 80-drt-pr all exit 0.
+- Cheap gates:
+  - `pnpm typecheck:packages` 0
+  - `node scripts/check-front-hygiene.mjs` ok
+  - `node scripts/check-plan.mjs` 0 (warnings: stale trackers, not edited on a branch; a touch overlap with T-P2-64 on `packages/front/test/**`, but the files are disjoint: no `mutation-*` file touched)
+  - `gen-tsir-goldens --check` 52 identical; `gen-corpus-lean --check` 147 identical
+  - `check-lean-axioms` TsLean, TsLeanCorpus and TsLeanProofs clean
+  - spec `check-registries`, `check-links` and `check-ccr` OK
+  - `git diff --stat main...HEAD` is within touches, plus `vitest.config.ts` (a SPAWNING_TESTS membership-only change)
+- Implementer mutations (35, script `.tmp/mut/run.py`):
+  - Killed by `unknown-holder-records.test.ts`: types optional/alias/nested/detached (M1, M2, M4, M5); uses params, option local, holder local, field read, `length`, element read (M10, by firstIsNull), call argument, list update, update member, literal slot, spread, list literal, forOf, holder definition (M16), expression statement (M17, by valuesAfterDrop, added); module const (M18); expr carrier read, for-of binding, property elements (M19–M21); taking initialiser (M24).
+  - M23 (any taking member) killed by `local-builder-rebinding.test.ts`.
+  - Translator M25–M30 killed by `unknown-holder-loop.test.ts`: pop↔head, rebinding before read, codec, derivable, field narrowing, taking let not registered.
+  - M15b (forOf over any list) killed by holderIterated, added. M13b became moot: the slot rule was simplified, since a holder's other fields hold no `unknown`.
+  - Survived:
+    - M3 (interface not excluded): an interface's field is refused at the declaration anyway (holderInterface stays E101 at 105:1), so the guard is redundant.
+    - M22 (any unannotated for-of binding is the carrier): equivalent on the suite. Only a binding with no declared type reaches it, and every other for-of binding has one.
+- Regenerated artifacts:
+  - fixtures/golden/tsir: 13 goldens plus the manifest.
+  - lean/TsLeanCorpus: IterativeJsonDepthGuard(+Oracle, sourcemap), IterativeRoleNames.sourcemap, SchemaUnionWidening, Shapes.
+  - `packages/cli/test/golden/corpus.report.digest.json`, `.reports/tsl/verify/report.json`, `.reports/tsl/census/qadi.json`, `.reports/tsl/drt/pr.json`.
+- Flakes: scale-sweep "10,000 interfaces" (load). Baseline-only: none seen.
+- Deviations:
+  1. The taking `pop`/`shift` was implemented here (front, translator and spec 007 §4a), because T-P2-31 admits only the statement form and `const frame = stack.pop()` stayed E313.
+  2. As a result, `iterative-role-names.ts` roleNames and flattenPermissions move from E313 to E304 (an identity-keyed `Set<Role>`). T-P0-75's premise changes: its pop part is delivered here. The planner should re-plan T-P0-75 and make it depend on T-P0-79.
+  3. A stray holder decl (`Record_tagValue-…`) appears in the schema-union-widening golden and corpus, and its E101 span moved from 39:55 to 39:42. It is the same refusal, now at the result.
+  4. Test expectations updated: externals-params (NO_PARAMETER pop/shift), value-sources census, ownership-integration, receiver-mutation corpus rows, translate sourcemap totals, and lower-panic FIXTURES (new `unknown-holder-panic`).
+  5. Touches amended (§6.3): `spec/components/007-ownership-tier1.md` (the taking call is an EL-COMP-007 §4a rule), and `.reports/tsl/verify/report.json`, `.reports/tsl/census/qadi.json`, `.reports/tsl/drt/pr.json` (R3 outputs of the new extraction).
+  6. `spec/components/016-construct-coverage.md` (outside touches): its UnknownKeyword row still says a record field typed `unknown` is E101. It needs a follow-up line naming the holder exception.
+- Next: reviewer §9; full `pnpm check` at §9 step 5 or in the merge train.
