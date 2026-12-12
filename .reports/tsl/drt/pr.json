@@ -75,7 +75,7 @@
     },
     {
       "path": "apps/json-predicates.ts",
-      "tsirHash": "d16c8b3b455d57d44d16369568028ff28486aaa297ad394a8f460cef0364f300"
+      "tsirHash": "bc34b06c9d968bbbdbb1c2139dcd8a3c7cc97690b6e3954c22e27fde8b537cb3"
     },
     {
       "path": "apps/label-lattice.ts",
