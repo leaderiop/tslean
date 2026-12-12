@@ -3,7 +3,7 @@ id: T-FLOW-EXIT
 title: "Close FLOW: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: FLOW
 lane: process
-status: claimed
+status: in-progress
 owner: wf55-impl-T-FLOW-EXIT
 claimed_at: 2026-12-12T15:37:18Z
 size: S
