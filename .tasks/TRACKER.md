@@ -37,7 +37,6 @@ Sizes: S = 155, M = 80, L = 23 · remaining effort ≈ 9.5 agent-days (S = ½, M
 
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
-| T-P0-45 | `claimed` | wf46-impl-T-P0-45 | T-TRK-15, T-BLT-22, T-BLT-EXIT |
 | T-P5-03b | `todo` | — | T-BLT-22 |
 
 ## 4. Fulfils ledger
