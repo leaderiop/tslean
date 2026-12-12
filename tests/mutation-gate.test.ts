@@ -26,6 +26,7 @@ import {
   mutatedByPackage,
   profileFailures,
   reportPath,
+  sourceLiterals,
   staticIgnored,
   titleLiterals,
 } from "../stryker.config.gate.mjs"
@@ -187,6 +188,70 @@ describe("the mutation gate (T-P2-16, DoD 45)", () => {
       { "packages/tsir/test/helpers.ts": 'describe("d", () => { it("kept") })', "packages/tsir/test/notes.test.md": '"d" "kept"' },
     )
     expect(consistencyFailures(root)).toEqual([undefinedName("tsir", "d > kept")])
+  })
+
+  describe("a title written as a template literal with substitutions (T-P2-136)", () => {
+    // The shape of lower-panic.test.ts's NAMED_KILLS loop, after a comment and a regex literal that each hold a backtick
+    // (a scanner that took either for a template delimiter would misread every template after it).
+    const KILLS = [
+      "// a comment with a ` backtick and a ${brace}",
+      "const quote = /[`'\"]/g",
+      "const KILLS = [",
+      '  { site: "src/a.ts|x()", read: 3, sticky: true, target: "panic" },',
+      "  { site: 'src/b.ts|if (f(\"y\")) {', read: -2, sticky: false, target: \"panic-rest\" },",
+      "]",
+      'describe("named kills", () => {',
+      '  for (const kill of KILLS) it(`${kill.site}: read ${kill.read}${kill.sticky ? " recurring" : ""} in ${kill.target}`, () => {})',
+      "})",
+      'describe(`group ${({ k: "}`" }).k ? "one" : "two"}`, () => { it(`t ${`in${"ner"}`} end`, () => {}); it(`w ${"x"} y`, () => {}) })',
+      "/* it(`${kill.site} only`) */",
+    ].join("\n")
+    const fixture = (names: string[]): string => fixtureRoot({ tsir: [], front: names, translate: [] }, { front: KILLS })
+
+    it("reads string, number and template literals with brace depth and nested strings, outside comments and regexes", () => {
+      const literals = sourceLiterals(KILLS)
+      expect(literals.templates).toEqual([
+        ["", ": read ", "", " in ", ""],
+        ["group ", ""],
+        ["in", ""],
+        ["t ", " end"],
+        ["w ", " y"],
+      ])
+      expect([...literals.strings]).toEqual(
+        expect.arrayContaining(["src/a.ts|x()", 'src/b.ts|if (f("y")) {', "panic", "panic-rest", " recurring", "", "}`", "one", "two", "ner", "x"]),
+      )
+      expect(literals.strings.has("src/a.ts|x() only")).toBe(false)
+      expect(literals.strings.has(" backtick and a ${brace}")).toBe(false)
+      expect([...literals.numbers].sort()).toEqual(["-2", "2", "3"])
+      expect(sourceLiterals("f(0x10, 1_000, 2.50, 7n, a - 4, b-5)").numbers).toEqual(new Set(["16", "1000", "2.5", "7", "4", "5"]))
+      expect(sourceLiterals('x = "a\\u0062\\x63\\n\\\\"; y = `d\\`${e}\\${f}`').strings).toEqual(new Set(["abc\n\\"]))
+      expect(sourceLiterals('y = `d\\`${e}\\${f}`').templates).toEqual([["d`", "${f}"]])
+    })
+
+    it("accepts the exact expanded name of a template-titled test, one substitution matching an empty string literal", () => {
+      const names = [
+        "named kills > src/a.ts|x(): read 3 recurring in panic",
+        'named kills > src/b.ts|if (f("y")) {: read -2 in panic-rest',
+        "group one > w x y",
+      ]
+      expect(consistencyFailures(fixture(names))).toEqual([])
+    })
+
+    it("rejects a renamed static part, a name truncated at either end, a renamed describe and a value no literal of the file spells", () => {
+      const names = [
+        "named kills > src/a.ts|x(): reads 3 recurring in panic",
+        "named kills > src/a.ts|x(): read 3 recurring in pan",
+        "named kills > a.ts|x(): read 3 recurring in panic",
+        "old kills > src/a.ts|x(): read 3 recurring in panic",
+        "named kills > src/c.ts|z(): read 3 recurring in panic",
+        "named kills > src/a.ts|x(): read 7 recurring in panic",
+        "named kills > src/a.ts|x(): read 3 sometimes in panic",
+        "named kills > src/a.ts|x() only",
+        "group three > w x y",
+        "group one > t inner end",
+      ]
+      expect(consistencyFailures(fixture(names))).toEqual(names.map((name) => undefinedName("front", name)))
+    })
   })
 })
 

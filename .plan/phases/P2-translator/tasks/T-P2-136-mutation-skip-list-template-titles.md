@@ -3,7 +3,7 @@ id: T-P2-136
 title: "Step 65's skip-list consistency check accepts the exact names of tests whose title is a template literal with substitutions"
 phase: P2
 lane: process
-status: claimed
+status: in-progress
 owner: wf51-impl-T-P2-136
 claimed_at: "2026-12-12T11:19:39Z"
 size: S
@@ -20,7 +20,7 @@ evidence: []
 
 # T-P2-136 — The skip-list consistency check accepts template-titled tests
 
-> **Status:** `claimed` · **Size:** S · **Lane:** process · **Priority:** normal
+> **Status:** `in-progress` · **Size:** S · **Lane:** process · **Priority:** normal
 > **Decision:** [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) clauses 2 and 5 (the dry run must be green), Decision 13 (never drop a test that can tell mutants apart). Filed by wf50-impl-T-P2-120 (PROTOCOL §6 step 5 and §10) from T-P2-120's dry run (2026-12-12).
 
 ## Goal
