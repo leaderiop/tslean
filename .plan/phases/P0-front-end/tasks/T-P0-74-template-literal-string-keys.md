@@ -23,7 +23,7 @@ touches:
 kpis: [TSL-S2]
 adrs: [ADR-EL-005]
 evidence: []
-ccr: null
+ccr: CCR-EL-295
 ---
 
 # T-P0-74 — Template literal string keys (TSL-E110)
