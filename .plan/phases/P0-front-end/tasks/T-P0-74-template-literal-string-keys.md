@@ -3,7 +3,7 @@ id: T-P0-74
 title: "Template literal types over string parameters (`PermissionKey` = `${string}:${string}`) are refused TSL-E110: decide and implement their mapping"
 phase: P0
 lane: front
-status: review
+status: done
 owner: wf47-impl-T-P0-74
 claimed_at: 2026-12-12T01:20:09Z
 size: M
@@ -36,7 +36,7 @@ ccr: CCR-EL-295
 
 # T-P0-74 — Template literal string keys (TSL-E110)
 
-> **Status:** `todo` · **Size:** M · **Lane:** front · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** front · **Priority:** normal
 > **Found by:** wf43-impl-T-P0-31 (2026-12-11), after T-P0-31 made `Role<string>` a declaration.
 
 ## Goal
@@ -56,7 +56,7 @@ T-P0-31's acceptance named the three `iterative-role-names` functions; its imple
 
 - [x] `permissionKey__str_str`, `apps/iterative-role-names.ts#flattenAll` no longer refused TSL-E110 (extracted, or refused with a code that names the remaining gap); the mapping decision is recorded with its soundness argument
 - [x] regenerated TSIR goldens → Lean corpus → digest (R3), qadi census (check-step 71) and DRT pin (check-step 80) in the same change
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (merge train wf49-train-1, §9.1: exit 0, baseline-only)
 
 ## Pitfalls
 
@@ -113,3 +113,10 @@ T-P0-31's acceptance named the three `iterative-role-names` functions; its imple
 - baseline-only: n/a (no full gate run by the reviewer; the train's run decides).
 - full gate: pending (merge train §9.1)
 train: ready
+
+### 2026-12-12T09:05Z · wf49-train-1 · review → done (merge train §9.1)
+- Train wf49-train-1 carried, in order: T-P0-74, T-P2-114 (boarded under the §5 lock in `.git/tsl-train`).
+- Stack: rebased onto `main` 232d62a8 (T-P2-108 and T-P2-118 merged since the reviewer's rebase). One conflict, in the append-only Change History cell of `spec/README.md` (§8): T-P2-108's CCR-EL-298 entry took revision 1.297 on `main`; both entries kept in merge order, this task's CCR-EL-295 entry renumbered to **1.298** and the Revision bumped to 1.298 (no other conflict; `check-ccr` is part of the gate below).
+- R4 on the top of the stack (29e1486f): `gen-tsir-goldens.mjs` (51), `gen-corpus-lean.mjs` (143), `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, verdict pass, 675/675 PROVEN, TSL-C3 203/311 (65.27 %); every artifact byte-identical, no regeneration commit.
+- full gate: train wf49-train-1, `pnpm check` on the stack top 29e1486f (main 232d62a8 + T-P0-74 + T-P2-114) → exit 0, `run-check: all steps passed`; vitest 3 failed | 15689 passed, the 3 failures the known baseline KNOWN-FAILURE `evaluate-decision.differential` tests (../qadi effect version), so baseline-only; load 5.9–7.4.
+- Acceptance 3 ticked from that run. Status done.
