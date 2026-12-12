@@ -3,9 +3,9 @@ id: T-P2-108
 title: "Main-line mutation enforcement over the ledger: red-package admission rule, staleness bound, attested phase exits and releases"
 phase: P2
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf48-impl-T-P2-108
+claimed_at: 2026-12-12T04:51:09Z
 size: L
 priority: normal
 depends_on: [T-P2-96, T-P2-99, T-P2-101, T-P2-102]
