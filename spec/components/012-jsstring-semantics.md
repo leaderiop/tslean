@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-012 |
-> | Revision | 1.5 |
+> | Revision | 1.6 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.6 (2026-12-12): CCR-EL-303 — T-P0-78 (ADR-EL-005) gives `s.includes(t)` and `s.includes(t, position)` their own translator row: the call form `String.includes` (§6, a `FormId`), emitted as `TsLean.JsString.includes` (§8: a search over UTF-16 code units, the position clamped to `[0, len]`, an empty needle always found, a `frac` position fails `nonIntegral`), where the call was the opaque external. A needle that is not a string, a position that is not a plain number and a receiver that is not a string value stay the opaque external. The §8 row is unchanged. |
 > | Change History | 1.5 (2026-12-12): CCR-EL-299 — T-P5-09 §6 names the call form `JSON.parse` (the JSON adapter, EL-COMP-011 §12) and its string rows: the text is read as UTF-16 code units, a string's units from `0x20` up other than `"` and `\` stand for themselves (a lone surrogate too), `\u` plus four hex digits of either case is one unit, the short escapes are `\" \\ \/ \b \f \n \r \t`, and whitespace is tab, line feed, carriage return and space only (`TsLean.Json.parse`). No other row changes. |
 > | Change History | 1.4 (2026-11-30): CCR-EL-248 — T-P5-06 §6 names the call form `JSON.stringify` (the JSON adapter, EL-COMP-011 §12) and its string row: `QuoteJSONString` over code units, a lone surrogate escaped as lowercase `\uXXXX`, a surrogate pair copied (`TsLean.Json.quote`). No other row changes. |
 > | Change History | 1.3 (2026-10-08): CCR-EL-223 — T-BLT-14 (C03.15; D-03) gives `s.at(i)` its own translator row: the call form `String.at` (§6, a `FormId`), emitted as `TsLean.JsString.atIdx` (§4; fallible: a `frac` index fails `nonIntegral`), where the call was the opaque external. The bracket read `s[i]` stays `get`; the two are tested side by side on the same inputs. |
@@ -125,6 +126,13 @@ argument of type `number` over a string value. It emits `atIdx`, the only functi
 `s.at(i)`; the bracket read `s[i]` is `get`, never `atIdx` (a negative index is `undefined` for `s[i]` and counts from
 the end for `s.at(i)`). A receiver that is not a string value and an index that is not a plain number stay the opaque
 external.
+
+The translator row of `includes` (§8) is the call form `String.includes`, recorded the same way: a string needle (a
+string or string-literal type) and an optional position of type `number`, over a string value. It emits `includes`, a
+search over UTF-16 code units, so a surrogate half matches inside a pair (`"😀".includes("\uDE00")` is `true`) and an
+empty needle is found at every clamped position (`"".includes("")` is `true`). A needle of another type (JavaScript
+converts it with `ToString`, and a RegExp needle throws a `TypeError`), a position that is not a plain number and a
+receiver that is not a string value stay the opaque external.
 
 A string serialized by the call form `JSON.stringify` (the JSON adapter, EL-COMP-011 §12) is quoted by
 `QuoteJSONString` (ECMA-262 §25.5.2.3, well-formed since ES2019) over its **code units**: a surrogate pair is copied,
