@@ -12,9 +12,11 @@
 import { execFileSync } from "node:child_process"
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
+import { gunzipSync } from "node:zlib"
 import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import {
+  DEFAULT_STAGES,
   REQUEST_FORMAT,
   STALE_DAYS,
   ageInDays,
@@ -37,7 +39,7 @@ import {
   undetectedOf,
   waitForSlot,
 } from "../scripts/mutation-runner.mjs"
-import { LEDGER_REF, auditRuns, coldRun, latestAttestations, readAttestation, reportKeys, seededRerun } from "../scripts/mutation-ledger.mjs"
+import { LEDGER_REF, auditTargets, coldRun, latestAttestations, readAttestation, reportKeys, seededRerun } from "../scripts/mutation-ledger.mjs"
 import { STATIC_REASON } from "../stryker.config.gate.mjs"
 import { run as runStep } from "../scripts/check-steps/66-mutation-attestation.mjs"
 
@@ -113,13 +115,13 @@ const enumerationOf = (files: Record<string, string[]>) => (pkg: string) => ({
 })
 
 /**
- * The runner's stages for the fixture: linked node_modules, the enumeration from `keys`, the real audit (auditRuns over
- * the real cold and seeded runs, counted) and the real attest.
+ * The runner's stages for the fixture: linked node_modules, the enumeration from `keys`, the real audit stage
+ * (DEFAULT_STAGES: auditRuns over the real cold and seeded runs, counted here) and the real attest.
  */
 const stages = (extra: Json = {}) => ({
+  ...DEFAULT_STAGES,
   install: (dir: string) => symlinkSync(path.join(REPO, "node_modules"), path.join(dir, "node_modules")),
   enumerate: (pkg: string) => enumerationOf({ "packages/demo/src/calc.ts": keys })(pkg),
-  audit: (options: Json) => auditRuns(options),
   cold: (options: Json) => {
     calls.cold++
     return coldRun(options)
@@ -212,6 +214,102 @@ describe("one run attests the pinned main into the ledger and writes nothing els
     expect(outcomes.killed.results).toEqual([expect.objectContaining({ outcome: "failed", error: "Stryker failed (boom)" })])
     expect(after.killed.worktrees.split("\n").filter((line: string) => line.startsWith("worktree "))).toEqual([`worktree ${root}`])
     expect(readdirSync(path.join(stateDir, "worktrees"))).toEqual([])
+  })
+})
+
+describe("an ignoreStatic package (translate's Phase A) is attested through the audit profile's Phases A, B and C", () => {
+  // The fixture's Stryker config sets ignoreStatic in Phase A only, as the profile table does for translate
+  // (ignoreStaticOf: TSL_STRYKER_PHASE, default A). limits.ts adds an only-static mutant (`+ 1` in LIMIT's initialiser,
+  // run at module load and by no test) and hybrid ones (scale's body: run at load for LIMIT and by a test).
+  const FIXTURE_FILES = {
+    "stryker.config.mjs": readFileSync(path.join(FIXTURE, "stryker.config.mjs"), "utf8").replace(
+      "  coverageAnalysis:",
+      '  ignoreStatic: (process.env.TSL_STRYKER_PHASE || "A") === "A",\n  coverageAnalysis:',
+    ),
+    "packages/demo/src/limits.ts": "export function scale(value: number): number {\n  return value * 2\n}\n\nexport const LIMIT = scale(5) + 1\n",
+    "packages/demo/test/limits.spec.ts": 'import { expect, it } from "vitest"\nimport { LIMIT, scale } from "../src/limits.ts"\n\nit("scales", () => expect(scale(3)).toBe(6))\nit("limits", () => expect(LIMIT).toBe(11))\n',
+  }
+  let staticRoot: string
+  let staticState: string
+  let allKeys: string[]
+  let outcome: Json
+  let evidence: Json
+  let attestation: Json
+  const ran = { cold: 0, seeded: 0 }
+
+  beforeAll(async () => {
+    staticRoot = fixtureRepo(FIXTURE_FILES)
+    staticState = mkdtempSync(path.join(tmpdir(), "tsl-runner-static-"))
+    // The enumeration stand-in: every key of a full-activation run at the same source (Phase B's setting).
+    allKeys = reportKeys((await coldRun({ root: staticRoot, id: "keys", env: { TSL_STRYKER_PHASE: "B" } })).report).sort()
+    const [cold, seeded] = [calls.cold, calls.seeded]
+    outcome = await runOnce({
+      repo: staticRoot,
+      stateDir: staticState,
+      packages: ["demo"],
+      stages: stages({ enumerate: (pkg: string) => ({ format: "tsl-mutation-plan/1", package: pkg, files: { all: { mutants: allKeys.map((key) => ({ key })) } } }) }),
+      slot: quiet,
+      log: () => {},
+      now: day("2026-03-01"),
+    })
+    Object.assign(ran, { cold: calls.cold - cold, seeded: calls.seeded - seeded })
+    const dir = outcome.results[0]?.dir
+    if (dir !== undefined) {
+      attestation = readAttestation(staticRoot, dir)
+      evidence = JSON.parse(gunzipSync(execFileSync("git", ["show", `${LEDGER_REF}:${dir}/evidence.json.gz`], { cwd: staticRoot, env: GIT_ENV })).toString("utf8"))
+    }
+  }, 300_000)
+
+  afterAll(() => {
+    if (staticRoot !== undefined) rmSync(staticRoot, { recursive: true, force: true })
+    if (staticState !== undefined) rmSync(staticState, { recursive: true, force: true })
+  })
+
+  it("attests it (green), not skips it: one Phase A cold run and two seeded runs, B and C", () => {
+    expect(outcome.results).toEqual([expect.objectContaining({ package: "demo", outcome: "attested", verdict: "green" })])
+    expect(ran).toEqual({ cold: 1, seeded: 2 })
+    expect(attestation.integrity).toEqual([])
+    expect(attestation.result.verdict).toBe("green")
+  })
+
+  it("the evidence carries the phase runs in order, each recording its phase; only Phase A set ignoreStatic", () => {
+    expect(evidence.profile).toBe("audit")
+    expect(evidence.runs.map((run: Json) => [run.id, run.phase, run.kind, run.report.config.ignoreStatic])).toEqual([
+      ["phase-A", "A", "cold", true],
+      ["phase-B", "B", "seeded", false],
+      ["phase-C", "C", "seeded", false],
+    ])
+    // Phase B re-measures exactly Phase A's only-static mutants, Phase C its hybrid Killed or Timeout ones (auditTargets).
+    const targets = auditTargets(evidence.runs[0].report)
+    expect(targets.B).toEqual([expect.stringContaining('ArithmeticOperator "scale(5) - 1"')])
+    expect(targets.C.length).toBeGreaterThan(0)
+    expect(targets.C.every((key: string) => key.startsWith("packages/demo/src/limits.ts:"))).toBe(true)
+    expect([evidence.runs[1].targets, evidence.runs[2].targets]).toEqual([targets.B, targets.C])
+  })
+
+  it("its manifest records the phases of the runs and of the results; nothing stays Ignored for ignoreStatic", () => {
+    const { manifest } = attestation
+    expect(manifest.provenance).toEqual([
+      { id: "phase-A", kind: "cold" },
+      expect.objectContaining({ id: "phase-B", kind: "seeded", seedFrom: ["phase-A"], targets: evidence.runs[1].targets.length }),
+      expect.objectContaining({ id: "phase-C", kind: "seeded", seedFrom: ["phase-A", "phase-B"], targets: evidence.runs[2].targets.length }),
+    ])
+    expect(manifest.phases.runs).toEqual([
+      { id: "phase-A", phase: "A" },
+      { id: "phase-B", phase: "B" },
+      { id: "phase-C", phase: "C" },
+    ])
+    expect(manifest.phases.keys.B).toEqual(expect.arrayContaining(evidence.runs[1].targets))
+    expect(manifest.phases.keys.C).toEqual(expect.arrayContaining(evidence.runs[2].targets))
+    expect(Object.values(manifest.phases.results).reduce((a: number, b: Json) => a + b, 0)).toBe(allKeys.length)
+    const merged = Object.values(attestation.result.merged.files).flatMap((slot: Json) => slot.mutants)
+    expect(merged.filter((m: Json) => m.statusReason === STATIC_REASON)).toEqual([])
+  })
+
+  it("check-step 66 verifies the attestation", () => {
+    const out: string[] = []
+    expect(runStep({ root: staticRoot, log: (line: string) => out.push(line), error: (line: string) => out.push(line) })).toBe(0)
+    expect(out.find((line) => line.startsWith("mutation attestation: demo:"))).toMatch(/^mutation attestation: demo: >= 80 attested at /)
   })
 })
 
