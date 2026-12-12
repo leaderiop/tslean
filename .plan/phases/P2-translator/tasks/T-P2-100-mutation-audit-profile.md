@@ -3,7 +3,7 @@ id: T-P2-100
 title: "Audit profile: replace the IGNORE_STATIC table with an iterate/audit profile table (Phases A, B, C at one commit, full scope)"
 phase: P2
 lane: process
-status: in-progress
+status: review
 owner: wf48-impl-T-P2-100
 claimed_at: 2026-12-12T03:21:30Z
 size: M
@@ -26,7 +26,7 @@ ccr: CCR-EL-296
 
 # T-P2-100 — Audit profile
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** process · **Priority:** normal
+> **Status:** `review` · **Size:** M · **Lane:** process · **Priority:** normal
 > **Decision:** owner-delegated agent panel, 2026-12-02 (wf_50afc3f3-c64), record [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) clause 8. **§7 exception (a):** the diff touches `scripts/**` and the stryker configs, so this is a solo merge with the implementer's one full check. Reserve a CCR in the claim commit (DoD row 45).
 
 ## Goal
@@ -55,9 +55,9 @@ D-15: `ignoreStatic` drops 573 only-static translate mutants and is not conserva
 
 ## Acceptance criteria
 
-- [ ] tests in `tests/mutation-gate.test.ts` cover the profile table, the three phases' merge, and the verifier's rejection of an `iterate` report — `npx vitest run tests/mutation-gate.test.ts`
-- [ ] `consistencyFailures` covers the profile table (test: a missing or unknown profile fails)
-- [ ] DoD row 45 says "nothing excluded" with a CCR; `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
+- [x] tests in `tests/mutation-gate.test.ts` cover the profile table, the three phases' merge, and the verifier's rejection of an `iterate` report — `npx vitest run tests/mutation-gate.test.ts`
+- [x] `consistencyFailures` covers the profile table (test: a missing or unknown profile fails)
+- [x] DoD row 45 says "nothing excluded" with a CCR; `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
 - [ ] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's)
 
 ## Out of scope
@@ -70,3 +70,33 @@ D-15: `ignoreStatic` drops 573 only-static translate mutants and is not conserva
 
 ### 2026-12-02 · orchestrator · created
 - Filed from the owner-delegated agent panel's decision, 2026-12-02 (wf_50afc3f3-c64), plan change "NEW T-P2-100"; record D-15.
+
+### 2026-12-12T04:07Z · wf48-impl-T-P2-100 · in-progress → review
+- Did:
+  - `stryker.config.gate.mjs`: `IGNORE_STATIC` and `ignoreStaticFailures` replaced by `PROFILES = { iterate, audit }` (each `{ attestation, phases, packages: { tsir, front, translate: { ignoreStatic } } }`; `packages.<pkg>.ignoreStatic` is Phase A's setting, `translate: true` keeps T-P2-70's behaviour as `iterate`), `DEFAULT_PROFILE` (`iterate`), `PROFILE_SHAPES`, `RECONFIRM_PHASE`, `profileFailures` (unknown or missing profile, wrong phases or attestation flag, missing/unknown/malformed package entry, audit Phase A ≠ iterate run) and `ignoreStaticOf(pkg, { profile, phase })` (Phase A = table; B, C and `reconfirm` = false; throws on an unknown profile, unmeasured package, a phase the profile lacks, `reconfirm` outside the attestation profile). `consistencyFailures(root, profiles = PROFILES)` reports `profileFailures` with the skip-list failures.
+  - `stryker.config.mjs`: `ignoreStatic: ignoreStaticOf(pkg, { profile: TSL_STRYKER_PROFILE || "iterate", phase: TSL_STRYKER_PHASE || "A" })`; an unknown profile fails the config.
+  - `scripts/check-steps/65-mutation.mjs`: `strykerEnv` pins `TSL_STRYKER_PROFILE=iterate`, `TSL_STRYKER_PHASE=A` (step 65's runs are iterate, early warning); the only-static count reads `ignoreStaticOf`.
+  - `scripts/mutation-ledger.mjs`: `auditTargets(report)` (B = Ignored with `STATIC_REASON`; C = `static: true` and Killed/Timeout; survivors stay survivors), `auditRuns(options)` (Phase A = cold run with `TSL_STRYKER_PROFILE=audit, TSL_STRYKER_PHASE=A`; when it set `ignoreStatic`, Phase B and Phase C each one `seededRerun` at full scope seeded from the merge of every earlier run, env phase B/C so `ignoreStatic` is off; empty phases not run; the phase is stamped on each returned run), `phaseOf`, `resultPhases` (the phase of every run and every result: a seeded run produces only its `executed` keys; the manifest gets `phases`), and `auditFailures` in verify's existing `profile` clause (no new clause, `VERIFY_CLAUSES` unchanged): phases known and in order A → B → C → reconfirm, B and C at most once, only a run recorded `phase: "A"` may set `ignoreStatic` (the old message otherwise), Phase A runs agree on it, B/C present iff their target set is non-empty and Phase A set `ignoreStatic`, each a full-scope seeded run seeded from every earlier run with targets exactly `auditTargets(Phase A)`, and no merged mutant still Ignored for the `ignoreStatic` reason. `reconfirmTimeouts` runs its re-run as the `reconfirm` stage (`TSL_STRYKER_PROFILE=audit`, `TSL_STRYKER_PHASE=reconfirm`, so full activation) and stamps that phase; its run function is injectable (`options.seeded`) like `auditRuns`'. `workerEnv` drops the caller's `TSL_STRYKER_PROFILE`/`TSL_STRYKER_PHASE` (only the run's `extra` sets them). `verify` takes an optional `inputHash` function (tests inject one; the CLI and step 66 use the real one).
+  - Spec (CCR-EL-296): DoD row 45 says "nothing excluded" (profiles, phases, verifier and consistency check), the planned-gates row likewise; EL-PROC-02 revision 1.116 and EL-00 revision 1.295 Change History entries.
+  - `tests/mutation-gate.test.ts`: the T-P2-70 IGNORE_STATIC tests become profile-table tests; new describe "the audit profile" (21 tests): the table and `profileFailures` (every failure kind), the consistency check, `ignoreStaticOf`, `stryker.config.mjs` under each profile/phase (and the unknown-profile failure), `workerEnv`, `auditTargets`, a green A+B+C audit merged by key (5/6 detected, 0 Ignored), a Phase C reversal and a Phase B survivor, `resultPhases`/manifest, `auditRuns` with fake runs (env, targets, seeds with B's result in C's seed, phases stamped), the re-confirmation stage, and the verifier's rejections (iterate profile, unphased `ignoreStatic` run, missing B/C, wrong targets/seed/kind/order, twice, mixed A, B/C after a full-activation A, unknown/misplaced phase, forged still-Ignored merge). The file now runs one `git rev-parse HEAD` (header updated; it was already in `SPAWNING_TESTS`).
+- Acceptance:
+  - `npx vitest run tests/mutation-gate.test.ts` → exit 0, 64 passed (profile table, three phases' merge, verifier rejects an iterate report)
+  - consistencyFailures covers the profile table: tests "rejects an unknown profile, a missing one…", "rejects a missing, unknown or malformed package entry…", "the consistency check (step 65, every pnpm check) reports a bad profile table…" → pass
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (261 links; 291 registered, 291 cited)
+  - `pnpm check` exits 0 → reviewer's line, deferred to §9 step 5. Implementer's one full run under §7 exception (a) (`scripts/**`): `pnpm check` in the worktree → exit 0, "run-check: all steps passed", vitest 3 failed | 15624 passed, the 3 failures are the KNOWN-FAILURE `evaluate-decision.differential` tests (baseline-only: yes).
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` exit 0; no generator output changes (no regenerated artifact touched).
+- Pre-review gate: no `packages/<pkg>/` in the diff. Affected root vitest files: `npx vitest run tests/mutation-ledger.test.ts tests/mutation-timeouts.test.ts tests/mutation-runner.test.ts tests/mutation-enumerate.test.ts tests/mutation-equivalents.test.ts tests/mutation-incremental.test.ts tests/nightly-workflow.test.ts tests/mutation-gate.test.ts tests/vitest-projects.test.ts tests/check-plan.test.ts` → exit 0, 441 passed. Check-steps whose input changed, one module at a time: `65-mutation` exit 0 ("consistent for tsir, front, translate"); `66-mutation-attestation` exit 0 (re-verifies the existing tsir attestation at da5c014bbfb4 with the new verifier: ">= 80 attested … 85.49 %", so phase-less legacy evidence still verifies).
+- Tree: b0b4be45a197f2f4a4bce6c8e008ce76560369db at 3bf75780 (handoff commit follows); base main 59503ad5.
+- Baseline-only: yes (implementer's full run).
+- Probes (implementer mutations, each a single replace, `npx vitest run tests/mutation-gate.test.ts`): 52 run, 52 killed, 0 survivors. profileFailures: unknown profile / missing profile / phases / attestation / packages-not-object / extra entry / missing entry / non-boolean / audit≠iterate drift / not-a-table → the four `profile table` rejection tests; `ignoreStaticOf`: `hasOwn` dropped ("toString"), unmeasured package, reconfirm outside audit, reconfirm returns table, phase membership, B/C keep ignoreStatic → the two `ignoreStaticOf` tests; config ignores phase env / profile env → "stryker.config.mjs takes ignoreStatic from …"; step 65 env not pinned → "runs Stryker with its break threshold at 0…"; static print guard inverted → "prints both scores…"; auditTargets reason / static / Timeout → "auditTargets: …"; phaseOf recorded phase → green audit test; phaseOf reconfirm default, resultPhases seeded counts all, manifest phases dropped → manifest test; unknown phase, misplaced reconfirm, mixed A, B/C after full A → "rejects Phases B or C after a Phase A that measured everything…"; ignoreStatic allowed anywhere / allowed by phaseOf, missing phase, still-Ignored check, auditFailures not called → "rejects an ignoreStatic run not recorded as Phase A…"; order, twice, kind/scope, seedFrom, targets → "rejects Phase B or C runs whose targets…"; expected targets without statics (first a survivor; killed after adding the full-activation-A acceptance), auditRuns early return, empty phase run → "auditRuns: a Phase A without ignoreStatic…"; auditRuns env, seed from A only (first a survivor; killed after the seed statuses were asserted), phase not stamped (A; B/C) → "auditRuns: Phase A cold, then B and C…"; workerEnv keeps shell profile → "the ledger's worker takes the profile…"; reconfirm env not audit, reconfirm phase not stamped → "the timeout re-confirmation after Phase C…"; verify ignores the inputHash option → green audit test. A third survivor (coldRun dropping its `phase` option) was removed by design: the callers (`auditRuns`, `reconfirmTimeouts`) now stamp the phase on whatever the run function returns, so `coldRun`/`seededRerun` are unchanged.
+- Regenerated artifacts: unchanged (none listed).
+- Flakes: none.
+- Evidence: none new (T-P2-99's pilot `.reports/tsl/mutation-pilot/` is the cost basis); commits 24d645ac, 3bf75780.
+- Deviations:
+  1. The audit run is the API `auditRuns` in `scripts/mutation-ledger.mjs`; the runner (`scripts/mutation-runner.mjs`, T-P2-101, outside touches) still skips an `ignoreStatic` package. Filed T-P2-118 (plan commit on main, "plan(tasks): file T-P2-118 …"), and T-P2-69 now depends on it. Accepted as follow-up.
+  2. `verify` gained an optional `inputHash` injection and `reconfirmTimeouts` an optional `seeded` injection, for in-process tests only (same power as the existing `readSource` option). Reviewer to judge.
+  3. Phase-less runs: a run with no `phase` and no `ignoreStatic` is Phase A (or the re-confirmation run named by `evidence.reconfirmation`), so the runner's existing single-run tsir evidence and the existing ledger/timeouts fixtures verify unchanged; a run that sets `ignoreStatic` must be recorded `phase: "A"`.
+  4. The audit's per-package entries duplicate the iterate ones (Phase A is the iterate run); `profileFailures` rejects any drift between them.
+- Open: T-P2-118 (runner wiring). Translate audit cost per T-P2-99: Phase B ≈ 68 machine-h, Phase C ≈ 306 machine-h central (H-16 context, unchanged).
+- Next: reviewer runs the solo §9 step 5 full gate (§7 exception (a)); spec/README.md Change History is append-only (CCR-EL-296 prepended at revision 1.295; T-P4-17 also edits it — keep both on rebase and re-bump).
+
