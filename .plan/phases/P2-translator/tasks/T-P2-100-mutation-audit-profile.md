@@ -3,7 +3,7 @@ id: T-P2-100
 title: "Audit profile: replace the IGNORE_STATIC table with an iterate/audit profile table (Phases A, B, C at one commit, full scope)"
 phase: P2
 lane: process
-status: review
+status: done
 owner: wf48-impl-T-P2-100
 claimed_at: 2026-12-12T03:21:30Z
 size: M
@@ -26,7 +26,7 @@ ccr: CCR-EL-296
 
 # T-P2-100 — Audit profile
 
-> **Status:** `review` · **Size:** M · **Lane:** process · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** process · **Priority:** normal
 > **Decision:** owner-delegated agent panel, 2026-12-02 (wf_50afc3f3-c64), record [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) clause 8. **§7 exception (a):** the diff touches `scripts/**` and the stryker configs, so this is a solo merge with the implementer's one full check. Reserve a CCR in the claim commit (DoD row 45).
 
 ## Goal
@@ -58,7 +58,7 @@ D-15: `ignoreStatic` drops 573 only-static translate mutants and is not conserva
 - [x] tests in `tests/mutation-gate.test.ts` cover the profile table, the three phases' merge, and the verifier's rejection of an `iterate` report — `npx vitest run tests/mutation-gate.test.ts`
 - [x] `consistencyFailures` covers the profile table (test: a missing or unknown profile fails)
 - [x] DoD row 45 says "nothing excluded" with a CCR; `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
-- [ ] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's)
+- [x] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's)
 
 ## Out of scope
 
@@ -128,3 +128,19 @@ D-15: `ignoreStatic` drops 573 only-static translate mutants and is not conserva
 - Regenerated artifacts: unchanged. Flakes: none. Baseline-only: n/a (no new full run).
 - Deviations: none new.
 - Next: reviewer repeats §9 steps 1–4 on the new diff, then the solo §9 step 5 full gate.
+
+### 2026-12-12T06:05Z · wf48-rev-T-P2-100 · review → done (approved, solo)
+- Reviewed: the change since the 04:17Z request (one assertion block in `tests/mutation-gate.test.ts`, test "rejects Phase B or C runs whose targets, seeds, kind or order are not the audit's"; no source change), §9 steps 1-4 repeated on the new diff. Tracker diff vs main empty; diff inside touches (7 touches + the task file). Finding of 04:17Z resolved:
+  - [x] shard-scoped seeded Phase B refused with exactly `profile: the Phase B run phase-B must be a full-scope seeded run (the seeded primitive)`, and the scope clause raises nothing for it.
+- Acceptance re-run (rebased tree):
+  - `npx vitest run tests/mutation-gate.test.ts tests/mutation-ledger.test.ts tests/mutation-timeouts.test.ts` → exit 0, 119 passed
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (261 links; 291 registered, 291 cited)
+  - `pnpm check` → exit 0, "run-check: all steps passed"; vitest 1 file failed | 469 passed, 3 failed | 15624 passed, the 3 failures the KNOWN-FAILURE `evaluate-decision.differential` tests. Baseline-only: yes. Run once (solo, §7 exception (a): `scripts/**` and the stryker configs) on the tree rebased onto d4391174.
+- Finding mutation: `auditFailures` `run.kind !== "seeded" || run.scope !== "full"` → `run.kind !== "seeded"` → 1 failed | 118 passed, killed by "rejects Phase B or C runs whose targets, seeds, kind or order are not the audit's". File restored.
+- Reviewer probes of the new test: shardB without `scope: [FILE]` (full scope over a one-file mutate) → the scope-clause assertion fails (the shard really is an exact recorded one); shardB `mutate: [FILE, "x.ts"]` (inexact shard) → the scope-clause assertion fails. Both killed: the test pins the guard, not the scope clause.
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` "front hygiene: ok"; `node scripts/check-plan.mjs` exit 0.
+- Pre-merge gate: `npx vitest run tests/mutation-{ledger,timeouts,runner,enumerate,equivalents,incremental,gate}.test.ts tests/nightly-workflow.test.ts tests/vitest-projects.test.ts tests/check-plan.test.ts` → 10 files, 441 passed; check-steps `65-mutation` exit 0 ("consistent for tsir, front, translate"), `66-mutation-attestation` exit 0 (tsir 85.49 % at da5c014bbfb4 still verifies).
+- Main moved during the full run (d4391174 → 923e080e: train wf48-train-1, T-P2-117 in packages/translate, T-P2-23 in proof/ and the digest, a SPAWNING_TESTS entry). None touches this task's files; rebased again and re-ran what they can affect here: typecheck exit 0, the 10 root vitest files above 441 passed (incl. `tests/vitest-projects.test.ts`), check-steps 65 and 66 exit 0, check-plan exit 0, front hygiene ok. Load 7.6.
+- R4: no regenerated artifact listed; none changed. Flakes: none. Deviations: as judged at 04:17Z (all accepted); none new.
+- train: solo (§7 exception (a)).
+
