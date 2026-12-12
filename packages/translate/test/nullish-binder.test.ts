@@ -13,7 +13,8 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
  * cannot be shadowed`); in a pure term, an arm whose body mentioned a source `v` would have read the binder instead.
  *
  * One probe per emission site a source reaches: `a ?? b` with a fallible right operand (`expr.ts` `case "logic"`), the
- * truthiness of an option (`truthiness`), a value-returning `||` over an option left operand (`landedTest`), a template
+ * truthiness of an option (`truthiness`; `o || p` landed at an option also tests `o` there), a value-returning `||` over
+ * an option left operand landed at a non-optional result (`landedTest`'s `inOption`: `o || 5`), a template
  * literal over an option (`stringPart`) and a spread of an optional key over an earlier source (`convert.ts`
  * `spreadReadAt`). Each is extracted by the front-end, translated, and run in the real Lean compiler against a fresh
  * Node run of the same TypeScript. */
@@ -47,6 +48,7 @@ const PROBES: Readonly<Record<string, Probe>> = {
   plainNullish: { args: ([x]) => num(x as number), ok: (n) => `decide (v = ${num(n as number)})`, fixedError: true },
   optTruthy: { args: ([o]) => optNum(o as number | undefined), ok: (n) => `decide (v = ${num(n as number)})` },
   optOr: { args: ([o, p]) => `${optNum(o as number | undefined)} ${optNum(p as number | undefined)}`, ok: (n) => `decide (v = ${optNum(n as number | undefined)})` },
+  optOrNum: { args: ([o]) => optNum(o as number | undefined), ok: (n) => `decide (v = ${num(n as number)})` },
   optTemplate: { args: ([o]) => optNum(o as number | undefined), ok: (s) => `decide (v = ${str(s as string)})` },
   optSpread: {
     args: ([a, o]) => `${opt(a as { n?: number; k: number })} ${opt(o as { n?: number; k: number })}`,
@@ -72,11 +74,17 @@ const ROWS: readonly { readonly fn: keyof typeof PROBES & string; readonly args:
   { fn: "optOr", args: [0, 9] },
   { fn: "optOr", args: [undefined, 9] },
   { fn: "optOr", args: [undefined, undefined] },
+  // `o || 5` at `number`: the payload of `o` when truthy, else `5` (`0` and `NaN` are falsy).
+  { fn: "optOrNum", args: [4] },
+  { fn: "optOrNum", args: [0] },
+  { fn: "optOrNum", args: [Number.NaN] },
+  { fn: "optOrNum", args: [undefined] },
   // `${o}!`: `undefined` stringifies as "undefined".
   { fn: "optTemplate", args: [7] },
   { fn: "optTemplate", args: [undefined] },
   // `{ ...a, ...o, k: v }`: `o.n` when present, else `a.n`.
-  { fn: "optSpread", args: [{ n: 1, k: 0 }, { n: 2, k: 0 }] },
+  // `o.n` is 7, not the final source `v` (2): a payload read as the local `v` gives a different record.
+  { fn: "optSpread", args: [{ n: 1, k: 0 }, { n: 7, k: 0 }] },
   { fn: "optSpread", args: [{ n: 1, k: 0 }, { k: 0 }] },
   { fn: "optSpread", args: [{ k: 0 }, { k: 0 }] },
 ]

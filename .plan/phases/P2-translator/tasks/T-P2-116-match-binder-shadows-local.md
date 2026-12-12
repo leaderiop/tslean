@@ -3,7 +3,7 @@ id: T-P2-116
 title: "Fixed `v` binder in the emitted `match` arms shadows a mutable source local named `v`"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf47-impl-T-P2-116
 claimed_at: 2026-12-12T01:50:11Z
 size: S
@@ -132,3 +132,24 @@ Both declarations extract; the emitted Lean fails to elaborate (`Probe.lean:73:1
   - [ ] Optional, no action required for approval: `typeofTerm` (expr.ts ~1847) still emits a fixed `| some u =>` in a pure term; its body only reads the binder (`Sum_X.tsTypeof u` or a constant), so it cannot capture and Lean accepts it over a `let mut u`. Outside the Goal's literal `some v`; note it in the handoff, or make it fresh if you consider it the same class.
 - Baseline-only: n/a (no full run).
 - Next: implementer fixes the two test gaps; re-review repeats §9 steps 1-4 for the new diff plus these mutants.
+
+### 2026-12-12T02:25Z · wf47-impl-T-P2-116 · in-progress → review (changes addressed)
+- Did (test-only; no source change since 5ad8b3ac):
+  - Finding 1 (landedTest not reached): new probe `optOrNum` in `packages/translate/test/fixtures/nullish-binder/input.ts` (`let v = 1; const r = o || 5; v = v + 1; return r + v`, `o: number | undefined` landed at `number`), with `#guard` rows 4, 0, NaN, undefined in `nullish-binder.test.ts`. Correction of my first handoff: `optOr` (`o || p` landed at an option) does NOT reach `landedTest`'s `inOption`; it tests `o` through `truthiness`. The fixture and test doc comments now say so; `optOrNum` is the `inOption` probe.
+  - Finding 2 (optSpread data): the present row is now `{ n: 1, k: 0 }, { n: 7, k: 0 }` (7 ≠ the final source `v`, 2), so a payload read as the local `v` gives a different record.
+  - Finding 3 (optional, `typeofTerm`'s fixed `| some u =>`, expr.ts ~1847): left as is, noted here. Its body only reads the binder (`Sum_X.tsTypeof u` or a constant `JsString`), so it cannot capture a source name, and Lean accepts it in a pure term over a `let mut u`; it is not the Goal's `some v`, and making it fresh would move the fresh-name counter pinned by `mutation-expr-s05/s08` and `truthiness` tests outside the task's scope ("Any other naming change"). A follow-up may make it fresh if wanted.
+- Mutations (each applied alone, then reverted; run against `npx vitest run packages/translate/test/nullish-binder.test.ts`):
+  - expr.ts `landedTest` `inOption`: `inner(payload)` → `inner("v")` → killed: "every probe elaborates and agrees with Node in the real Lean compiler" (failing guards `optOrNum (some (JsNum.int 0))` and `optOrNum (some JsNum.nan)`), 1 failed / 3 passed.
+  - convert.ts `spreadReadAt`: `at(payload)` → `at("v")` → killed: same test (failing guard `optSpread … { n := some (JsNum.int 7) }`), 1 failed / 3 passed.
+- Acceptance:
+  - `npx vitest run packages/translate/test/nullish-binder.test.ts` → exit 0, 4/4 (20 `#guard` rows, real Lean).
+  - `rg -n '\| some v =>' packages/translate/src` → no output (unchanged; no source edit).
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, "142 corpus files byte-identical".
+  - `pnpm check` exits 0: deferred to §9 step 5.
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` "front hygiene: ok"; `node scripts/check-plan.mjs` exit 0 (652 tasks valid, 1 warning: stale tracker, by design on a branch); `npx vitest run tests/vitest-projects.test.ts packages/translate/test/nullish-binder.test.ts` 11 passed.
+- Pre-review gate: `npx vitest run packages/translate` exit 0, 167 files, 3143 tests passed. Check-steps 71-76: no input changed by this round (test fixture and test only; the fixture is not part of the Lean corpus or the TSIR goldens); 74/75 were green on 5ad8b3ac with the same source.
+- Tree: 8fa354b6 before this commit; base main 82d37814.
+- Baseline-only: n/a (no full run by the implementer).
+- Flakes: none (load 1.8-5.4).
+- Deviations: none new (files inside `touches`).
+- Next: reviewer: re-review the two test changes and the two mutants; §9 step 5 full run.

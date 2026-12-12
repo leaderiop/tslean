@@ -21,12 +21,21 @@ export const optTruthy = (o: number | undefined): number => {
   return r + v
 }
 
-// A value-returning `||` over an option left operand landed at an option (`o || p`).
+// A value-returning `||` over an option left operand landed at an option (`o || p`): `o` is tested by `truthiness`.
 export const optOr = (o: number | undefined, p: number | undefined): number | undefined => {
   let v = 1
   const r = o || p
   v = v + 1
   return r === undefined ? v : r + v
+}
+
+// A value-returning `||` over an option left operand landed at a non-optional result (`o || 5`): the left operand's
+// payload is tested in a `match` (`landedTest`'s `inOption`).
+export const optOrNum = (o: number | undefined): number => {
+  let v = 1
+  const r = o || 5
+  v = v + 1
+  return r + v
 }
 
 // A template literal over an option (`String` of `undefined` is "undefined").
