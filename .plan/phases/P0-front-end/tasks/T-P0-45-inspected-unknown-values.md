@@ -3,7 +3,7 @@ id: T-P0-45
 title: "Values typed `unknown` that are only inspected (typeof / Array.isArray / hasOwn / keys / values) map to a JSON-like carrier and are emitted"
 phase: P0
 lane: front
-status: review
+status: done
 owner: wf47-impl-T-P0-45
 claimed_at: 2026-12-11T18:57:37Z
 size: L
@@ -112,7 +112,7 @@ they can be proved about. Today all 11 are `refused` with TSL-E101 in `fixtures/
 - [x] a negative test per new refusal (an `unknown` that is used non-inspectingly), a positive test per accepted inspection, `#guard`s against Node for the facade predicates
 - [x] DRT against Node (H-14): narrowing round-trips (`typeof`, `Array.isArray`, `=== null`/`=== undefined`, `in`) over generated `TsLean.Unknown` values, and one case per `other` typeof tag (`object`, `function`, `symbol`, `bigint`) — the test file named in the handoff → exit 0
 - [x] spec rows (008 diagnostics, 016 coverage) and one CCR-EL row
-- [ ] `pnpm check` exits 0
+- [x] `pnpm check` exits 0
 - [x] `.reports/tsl/drt/pr.json` re-pinned in this change, after the other generators it runs (TSIR goldens → Lean corpus → digest) (EL-COMP-009 §8.6, T-P4-14): `pnpm ts-lean drt --profile pr --out .tmp/drt-repin`, copy only `pr.json`; check-step 80 (`node -e 'import("./scripts/check-steps/80-drt-pr.mjs").then(async m=>process.exit(await m.run()))'`) → exit 0 with `0 stale module(s)`, and `pnpm vitest run packages/cli/test/drt-gate.test.ts` ("the committed pin is fresh") → exit 0; every rise and every changed per-declaration count of the re-pin is justified in the handoff
 
 ## Pitfalls
@@ -730,3 +730,17 @@ train: ready
 - Acceptance "`pnpm check` exits 0": my run 2 is exit 0 (exception (a)); the reviewer's §9 step 5 / the train's gate still ticks it.
 - Process note for the orchestrator: the train's entry reports only step 68 red; step 83 was red on this branch too (the four `FormId`s were introduced in c1236dc9). Either the train's summary missed it or the gate stopped earlier; worth a look at how the train reads the step summary.
 - Open: none. Reviewer: steps 1–4 on the new diff (c73ff066, 6590bf4a) and the pre-merge gate; then re-board a train.
+
+### 2026-12-12T02:40Z · wf47-rev-T-P0-45 · review → done (approved, solo, round 6)
+- Reviewed: the merge-train fix commits `c73ff066` (budget ids) and `6590bf4a` (step-83 spec rows), plus the handoff `cf969520`, on top of the round-5 approved diff. The branch is based on `main` `b40824d7` (no rebase needed). Solo exception: the diff now touches `scripts/**` (§7 exception (a)), so §9 step 5 runs the full gate once here and merges (train: solo).
+- §9 step 1: `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty; the three new paths are in the §6.3 touches amendment. `scripts/test-time-budgets.json` has no generator (only check-step 68 and `tests/test-time-budget.test.ts` read it), so the hand rename of the two ids is the right fix; `ms` and `derivation` are unchanged and re-derive (step 68 ok). The spec text in 014 §6.3 and 015 §5 agrees with `lean/TsLean/Value.lean` (`ownFields`, `keys`, `values`, `hasOwn` including an array's `length`, model failure off an object or array).
+- Deviations judged: (1) implementer full runs under §7 exception (a): allowed. (2) Fixing step 83, which the train's entry did not report: reproduced independently, below; accepted (the earlier round-5 pre-merge gate did not include step 83 either).
+- Reviewer mutations (independent):
+  - 014 §6.3 reverted to `c742f275` → `node scripts/check-builtin-ids.mjs`: 1 finding (`Array.includes:unknown` named in no spec) → killed.
+  - 015 §5 reverted to `c742f275` → 3 findings (`Object.hasOwn/keys/values:unknown`) → killed.
+  - Budget ids: the old `(49)`/`(21)` ids are the train's red step 68 (its bisect); with the new ids step 68 is ok in my full run (12611 judged, 0 over budget).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `check-front-hygiene` → ok; `check-plan.mjs` → 651 valid (2 warnings, trackers stale on a branch); `gen-tsir-goldens.mjs --check` → 51 byte-identical; `gen-corpus-lean.mjs --check` → 142 byte-identical; spec checks (`check-registries && check-links && check-ccr`) → exit 0 (290/290); `npx vitest run tests/spec-gate.test.ts tests/check-builtin-ids.test.ts tests/test-time-budget.test.ts tests/vitest-projects.test.ts` → 62 passed.
+- R4: goldens and Lean corpus fresh (above); digest and censuses checked by the full gate (steps 71, 88, cli `verify.test.ts`); nothing to regenerate.
+- Full gate (§9 step 5, once, on `cf969520` = `main` `b40824d7` + branch): `pnpm check` → exit 0, `run-check: all steps passed`; `68-test-time-budget` ok; `83-builtin-ids` ok; vitest ratchet 15586 tests, 0 unexpected, 3 known failures (`evaluate-decision.differential`). baseline-only: yes. Load 1 to 5.5.
+- Verdict: approved; acceptance "`pnpm check` exits 0" ticked from this run. Status done.
+train: solo
