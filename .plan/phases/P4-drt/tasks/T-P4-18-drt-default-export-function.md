@@ -3,9 +3,9 @@ id: T-P4-18
 title: "DRT and the oracle test call a plain default-exported function (`export default function f`) through the module's `default` export"
 phase: P4
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf49-impl-T-P4-18
+claimed_at: 2026-12-12T10:14:13Z
 size: S
 priority: normal
 depends_on: [T-P4-17]
@@ -24,6 +24,7 @@ touches:
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
 evidence: []
+ccr: CCR-EL-300
 ---
 
 # T-P4-18 — A plain default-exported function is called through `default`
