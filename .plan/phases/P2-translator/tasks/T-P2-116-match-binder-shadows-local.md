@@ -200,3 +200,20 @@ Both declarations extract; the emitted Lean fails to elaborate (`Probe.lean:73:1
 - Flakes: none.
 - Tree: 46c8cdb1 before this commit; base main 82d37814.
 - Next: merge train: full gate (`pnpm check`) on the stack.
+
+### 2026-12-12T03:58Z · wf47-rev-T-P2-116 · review → review (approved (train))
+- Re-review of b2a94569 (round diff 46c8cdb1..b2a94569: `lean/TsLean/Examples/EmittedLoops.lean` and this file; translator source and tests identical to 14635782, already reviewed). Whole diff main...HEAD: tracker diff empty; every file inside `touches` (+ the `SPAWNING_TESTS` membership hunk, §8). Deviation (§6.3 amendment adding `EmittedLoops.lean`) accepted: it is a checked-in translator emission pinned by check-step 53, outside the §8 regenerated class, and its change is the direct effect of the fresh binder the Goal mandates; `node scripts/check-plan.mjs` reports no active overlap. `EmittedLoopProofs.lean` unchanged and re-elaborates.
+- EmittedLoops.lean diff audit (reviewer script, each `-`/`+` line pair with every `_<digits>` normalised): 240/240 lines, 0 non-rename lines; 7 lines change the binder `some v` → `some present_<n>` (2 `nullishAssign` `??` arms and 5 `truthiness` arms of `or_l_*`; the implementer's handoff names only the two `nullishAssign` arms, a harmless understatement), the rest are fresh-name renumbering.
+- Rebase: main 82d37814 is HEAD's base (no move), nothing to rebase. R4: the task lists no §8 regenerated artifact; `gen-corpus-lean --check` byte-identical.
+- Acceptance re-run (reviewer, load 2.5-4.4):
+  - `npx vitest run packages/translate/test/nullish-binder.test.ts` → exit 0 (in the package run below and with `tests/vitest-projects.test.ts`: 2 files, 11 passed)
+  - `rg -n '\| some v =>' packages/translate/src` → no output (exit 1)
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, "142 corpus files byte-identical"
+  - `pnpm check` exits 0: left to the merge train (§9.1), not run by the reviewer
+- Generator: `node --experimental-strip-types scripts/gen-loop-examples.mjs --check` → exit 0; two further regenerations leave the file byte-identical (determinism).
+- Reviewer probe: main's `EmittedLoops.lean` restored over this branch's translator → `gen-loop-examples --check` exit 1 (the train's failure reproduces), restored → exit 0. No new guard or branch in this round, so no new mutations; earlier-round mutants (all five sites) killed, survivors none.
+- Pre-merge gate on b2a94569: `npx vitest run packages/translate` exit 0, 167 files, 3143 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` 52-lake-tslean-examples, 53-loop-examples, 74-corpus-lean, 75-lake-corpus → each "all steps passed"; `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` "front hygiene: ok"; `node scripts/check-plan.mjs` exit 0 (652 tasks valid, stale-tracker warning by design on a branch); `node scripts/check-lean-axioms.mjs TsLean` clean.
+- Baseline-only: n/a (no full run; the train runs it).
+- Flakes: none.
+- Verdict: approved (train)
+- train: ready
