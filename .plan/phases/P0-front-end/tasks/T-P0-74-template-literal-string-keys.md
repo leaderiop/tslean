@@ -24,6 +24,7 @@ touches:
   - "packages/front/test/call-flows.test.ts"
   - "packages/front/test/corpus-accounting.test.ts"
   - "packages/front/test/receiver-mutation.test.ts"
+  - "packages/translate/test/sourcemap.test.ts"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/016-construct-coverage.md"
   - "spec/README.md"
