@@ -108,6 +108,9 @@ const FIXTURES: readonly Target[] = [
   // T-P0-45: inspected `unknown` values (typeof, Array.isArray, nil tests, Object.hasOwn/keys/values, callbacks over
   // their elements, the refused passthroughs), so a lost read never admits an uninspected use.
   { fixture: "unknown-inspection" },
+  // T-P5-09: `JSON.parse` typed at its call site (the guarded `unknown` sites, the ASSUMED cast targets and their refusals), so a
+  // lost read of the cast's type or of the call's parent never types the call where the `any` must stay refused.
+  { fixture: "adapter-json" },
 ]
 const nameOf = (target: Target): string => `${target.fixture}${target.package === undefined ? "" : `/${target.package}`}${target.only === undefined ? "" : `[${target.only.split("/").pop()}]`}`
 const tsconfigOf = (fixture: string): string => `packages/front/test/fixtures/${fixture}/tsconfig.json`

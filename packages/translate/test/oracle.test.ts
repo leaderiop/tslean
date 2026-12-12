@@ -208,6 +208,9 @@ type Outcome =
   | { readonly k: "error"; readonly message: string }
   | { readonly k: "timeout" }
   | { readonly k: "nodeStack" }
+  /** Node returned a value that is not of the declared result type: only an ASSUMED fact Node violated can do that (the
+   * cast `JSON.parse(s) as T` of a text that is no `T`, T-P5-09), so it agrees with nothing but a model failure. */
+  | { readonly k: "nodeIllTyped"; readonly reason: string }
 
 function leanOutcome(line: string | null): Outcome {
   if (line === null) return { k: "timeout" }
@@ -239,7 +242,8 @@ async function nodeOutcome(exports: Record<string, unknown>, entry: OracleEntry,
     const thrownType = entry.throws !== null && entry.throws !== "opaque" ? entry.throws : null
     return { k: "throw", v: toJson(thrownType === null ? codec.encodeUntyped(error) : codec.encode(error, thrownType)) }
   }
-  return { k: "ok", v: toJson(codec.encode(value, entry.result)) }
+  const encoded = codec.encodeAt(value, entry.result)
+  return encoded.ok ? { k: "ok", v: toJson(encoded.value) } : { k: "nodeIllTyped", reason: `${encoded.path}: ${encoded.reason}` }
 }
 
 /** The comparison's equivalences (EL-COMP-009 §2, §7.4): `-0` is `int 0` in
