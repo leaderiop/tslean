@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 73 |
-| `claimed` | 5 |
+| `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 330 |
+| `done` | 331 |
 | `dropped` | 6 |
 | **total** | **414** |
 
@@ -296,7 +296,7 @@ Sizes: S = 150, M = 196, L = 68 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-115](phases/P2-translator/tasks/T-P2-115-mutation-audit-emit-cold.md) | Cold re-run of the emit mutation area (T-P2-76) under D-15: strict full-denominator score ≥ 80 at the branch head | translate | M |  | T-P2-76, T-P2-95 |  | `done` | wf40-impl-T-P2-115 |
 | [T-P2-116](phases/P2-translator/tasks/T-P2-116-match-binder-shadows-local.md) | Fixed `v` binder in the emitted `match` arms shadows a mutable source local named `v` | translate | S |  | — |  | `done` | wf47-impl-T-P2-116 |
 | [T-P2-117](phases/P2-translator/tasks/T-P2-117-option-truthiness-if-condition.md) | A truthiness test over an option fails to elaborate as an `if` condition after a `some`-reassignment (Bool not coerced to Prop) | translate | S |  | T-P2-116 |  | `done` | wf48-impl-T-P2-117 |
-| [T-P2-118](phases/P2-translator/tasks/T-P2-118-runner-audit-profile.md) | Runner attests an ignoreStatic package (translate) through the audit profile's Phases A, B and C | process | S |  | T-P2-100 |  | `claimed` | wf49-impl-T-P2-118 |
+| [T-P2-118](phases/P2-translator/tasks/T-P2-118-runner-audit-profile.md) | Runner attests an ignoreStatic package (translate) through the audit profile's Phases A, B and C | process | S |  | T-P2-100 |  | `done` | wf49-impl-T-P2-118 |
 | [T-P2-119](phases/P2-translator/tasks/T-P2-119-proof-port-iterative-json-depth-guard-loop.md) | Proof port: the 5 IterativeJsonDepthGuard loop theorems over the emitted loop (T-P1-10 pattern) | translate | M |  | T-P2-23, T-P0-79 |  | `todo` | — |
 | [T-P2-120](phases/P2-translator/tasks/T-P2-120-front-mutation-dry-run-skip-list.md) | Front's mutation run completes its dry run on the committed config: classify the 45 failing tests, list the source-text ones in stryker.config.skip.json | process | S |  | T-P2-103 |  | `todo` | — |
 | [T-P2-121](phases/P2-translator/tasks/T-P2-121-front-static-mutants-collection-extraction.md) | Front's mutants stop being static: move the extractions front test files make while collected into their tests (T-P2-102 row 1) | front | L |  | T-P2-120 | H-16 | `todo` | — |
