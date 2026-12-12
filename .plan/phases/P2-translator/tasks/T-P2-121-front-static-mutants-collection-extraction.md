@@ -3,13 +3,13 @@ id: T-P2-121
 title: "Front's mutants stop being static: move the extractions front test files make while collected into their tests (T-P2-102 row 1)"
 phase: P2
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf57-impl-T-P2-121
+claimed_at: 2026-12-12T17:53:51Z
 size: L
 priority: normal
 depends_on: [T-P2-120]
-human_gate: H-16
+human_gate: null
 touches:
   - "packages/front/test/callable-object-types.test.ts"
   - "packages/front/test/callee-identity.test.ts"
