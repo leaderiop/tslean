@@ -38,9 +38,11 @@ import { requestDir } from "../scripts/mutation-runner.mjs"
 import {
   EXIT_PACKAGES,
   PR_EVIDENCE_FORMAT,
+  attestationHistory,
   PROJECTION_PATH,
   STALENESS_TARGET_DAYS,
   evaluate,
+  namedTasks,
   readBound,
   redRequestDir,
   reliedTestFiles,
@@ -1133,7 +1135,7 @@ describe("the main-line mutation policy, check-step 67 (T-P2-108, D-15 decisions
       expect(result.status).toBe(0)
       expect(result.lines).toContain("mutation policy: tsir is red; the merge's tasks touching it (T-P2-900) are its remediation (T-P2-900) or named in its handoff")
       // Only a new attestation restores green.
-      expect(result.lines).toContain("mutation policy: tsir stays red until a new attestation")
+      expect(result.lines).toContain("mutation policy: tsir stays red until a new green attestation")
     })
 
     it("red-admit: a task the remediation's handoff log names as part of it; a mention outside the handoff does not count", () => {
@@ -1167,7 +1169,7 @@ describe("the main-line mutation policy, check-step 67 (T-P2-108, D-15 decisions
       attest(unfiled, "tsir", pgit(unfiled.root, ["rev-parse", "HEAD"]), red)
       pgit(unfiled.root, ["checkout", "-q", "-b", "tsl/T-P2-901-other"])
       commit(unfiled.root, "T-P2-901: change", { "packages/tsir/test/other.test.ts": 'it("changed", () => {})\n' })
-      expect(policy(unfiled).errors[0]).toContain("no remediation task cites the red filing request")
+      expect(policy(unfiled).errors[0]).toContain("no remediation task cites a red filing request of the current red streak")
     })
 
     it("red-admit by a cold PR-mode run with zero new survivors; red-reject when it shows one, is not cold, is at another head, or a relied test changes", () => {
@@ -1244,6 +1246,95 @@ describe("the main-line mutation policy, check-step 67 (T-P2-108, D-15 decisions
       commit(repo.root, "T-P2-901: change tsir", { "packages/tsir/src/a.ts": "export const a = 11\n", [RELIED_TEST]: "" })
       expect(policy(repo).status).toBe(0)
     })
+
+    it("red-admit: the remediation stays admitted when main moves and the runner re-attests the still-red package (a new red request)", () => {
+      const repo = policyRepo()
+      const c1 = pgit(repo.root, ["rev-parse", "HEAD"])
+      const h1 = inputHash(repo.root, c1, "tsir", VERSIONS)
+      const d1 = attest(repo, "tsir", c1, red, {}, h1)
+      attest(repo, "front", c1, green)
+      const r1 = redRequestDir("tsir", c1, h1)
+      commit(repo.root, "plan(tasks): file the tsir remediation", taskFile("T-P2-900", `Remediates the red filing request \`${r1}\`.`))
+      // An unrelated merge into main changes tsir's input hash; the runner re-attests tsir, still red: request R2.
+      const c2 = commit(repo.root, "T-P2-901: smt only", { "packages/smt/src/s.ts": "export const s = 20\n" })
+      const h2 = inputHash(repo.root, c2, "tsir", VERSIONS)
+      expect(h2).not.toBe(h1)
+      const d2 = attest(repo, "tsir", c2, red, {}, h2)
+      expect(redRequestDir("tsir", c2, h2)).not.toBe(r1)
+      // The package's attestations, newest first, and only its own (front's green one is not in tsir's streak).
+      expect(attestationHistory(repo.root, "tsir")).toEqual([d2, d1])
+      pgit(repo.root, ["checkout", "-q", "-b", "tsl/T-P2-900-fix"])
+      commit(repo.root, "T-P2-900: kill the survivors", { "packages/tsir/src/a.ts": "export const a = 21\n" })
+      const result = policy(repo)
+      expect(result.errors).toEqual([])
+      expect(result.status).toBe(0)
+      expect(result.lines).toContain("mutation policy: tsir is red; the merge's tasks touching it (T-P2-900) are its remediation (T-P2-900) or named in its handoff")
+    })
+
+    it("red-reject: a red request from before an intervening green attestation (an earlier red streak) admits nothing", () => {
+      const repo = policyRepo()
+      const c1 = pgit(repo.root, ["rev-parse", "HEAD"])
+      const h1 = inputHash(repo.root, c1, "tsir", VERSIONS)
+      attest(repo, "tsir", c1, red, {}, h1)
+      commit(repo.root, "plan(tasks): file the tsir remediation", taskFile("T-P2-900", `Remediates \`${redRequestDir("tsir", c1, h1)}\`.`))
+      attest(repo, "tsir", commit(repo.root, "T-P2-901: smt", { "packages/smt/src/s.ts": "export const s = 30\n" }), green)
+      attest(repo, "tsir", commit(repo.root, "T-P2-902: smt", { "packages/smt/src/s.ts": "export const s = 31\n" }), red)
+      pgit(repo.root, ["checkout", "-q", "-b", "tsl/T-P2-900-fix"])
+      commit(repo.root, "T-P2-900: kill the survivors", { "packages/tsir/src/a.ts": "export const a = 32\n" })
+      const result = policy(repo)
+      expect(result.status).toBe(1)
+      expect(result.errors).toEqual([
+        "mutation policy: tsir is red: the merge is not admitted for T-P2-900: no remediation task cites a red filing request of the current red streak; no cold PR-mode result (TSL_MUTATION_PR_EVIDENCE)",
+      ])
+    })
+
+    it("a refused latest attestation enforces nothing on its own, and does not end a red streak behind it", () => {
+      const refused = { verdict: "refused", failures: ["format"] }
+      const alone = policyRepo()
+      attest(alone, "tsir", pgit(alone.root, ["rev-parse", "HEAD"]), refused)
+      pgit(alone.root, ["checkout", "-q", "-b", "tsl/T-P2-901-other"])
+      commit(alone.root, "T-P2-901: change tsir", { "packages/tsir/src/a.ts": "export const a = 40\n" })
+      const free = policy(alone)
+      expect(free.status).toBe(0)
+      expect(free.lines).toContain("mutation policy: tsir: no red attestation since the last green one; no admission rule to enforce")
+
+      const behind = policyRepo()
+      const c1 = pgit(behind.root, ["rev-parse", "HEAD"])
+      attest(behind, "tsir", c1, red)
+      attest(behind, "tsir", commit(behind.root, "T-P2-902: smt", { "packages/smt/src/s.ts": "export const s = 41\n" }), refused)
+      pgit(behind.root, ["checkout", "-q", "-b", "tsl/T-P2-901-other"])
+      commit(behind.root, "T-P2-901: change tsir", { "packages/tsir/src/a.ts": "export const a = 42\n" })
+      const held = policy(behind)
+      expect(held.status).toBe(1)
+      expect(held.lines).toContain(`mutation policy: tsir: the latest re-verified verdict is red at ${c1.slice(0, 12)} (2026-12-11); a refused attestation does not end a red streak`)
+      expect(held.errors[0]).toMatch(/^mutation policy: tsir is red: the merge is not admitted for T-P2-901: no remediation task cites/)
+    })
+
+    it("red-admit: a commit without a task id on the remediation's branch is the branch's task", () => {
+      const repo = redTsir("", "tsl/T-P2-900-fix")
+      commit(repo.root, "kill the survivors", { "packages/tsir/src/a.ts": "export const a = 50\n" })
+      const result = policy(repo)
+      expect(result.errors).toEqual([])
+      expect(result.lines).toContain("mutation policy: tsir is red; the merge's tasks touching it (T-P2-900) are its remediation (T-P2-900) or named in its handoff")
+    })
+
+    it("red-reject: a handoff naming XT-P2-901 does not name T-P2-901", () => {
+      expect([...namedTasks("XT-P2-901, -T-P2-903, T-P2-902; T-P2-9041")]).toEqual(["T-P2-902", "T-P2-9041"])
+      const repo = redTsir("- XT-P2-901 is part of this remediation.")
+      commit(repo.root, "T-P2-901: not named", { "packages/tsir/src/a.ts": "export const a = 51\n" })
+      expect(policy(repo).errors[0]).toContain("the merge is not admitted for T-P2-901: not the remediation (T-P2-900) nor named in its handoff")
+    })
+
+    it("red-reject: renaming a killedBy-relied test file is removing it (renames are read as a deletion and an addition)", () => {
+      const repo = redTsir()
+      // Two renames in one commit: with rename detection on, the three-field R entries would misalign the parse.
+      pgit(repo.root, ["mv", "packages/tsir/src/a.ts", "packages/tsir/src/a2.ts"])
+      pgit(repo.root, ["mv", RELIED_TEST, "packages/tsir/test/b.test.ts"])
+      commit(repo.root, "T-P2-901: rename")
+      const result = policy(repo, { prEvidence: prEvidence(repo) })
+      expect(result.status).toBe(1)
+      expect(result.errors[0]).toContain(`it removes or modifies killedBy-relied test file(s): ${RELIED_TEST}`)
+    })
   })
 
   describe("(c) phase exits and releases need green audit attestations at the exit commit's input hash", () => {
@@ -1316,6 +1407,19 @@ describe("the main-line mutation policy, check-step 67 (T-P2-108, D-15 decisions
     expect(taskOfBranch("main")).toBeNull()
     expect(taskOfSubject("T-P2-108-F2: slice")).toBe("T-P2-108-F2")
     expect(taskOfSubject("plan(claim): T-P2-108 x")).toBeNull()
+  })
+
+  it("the step reads a release from TSL_MUTATION_RELEASE=1 only", () => {
+    const root = policyRepo().root
+    const errors: string[] = []
+    const step = (env: Record<string, string>) => runPolicyStep({ root, env, versions: VERSIONS, now: NOW, log: () => {}, error: (line: string) => errors.push(line) })
+    expect(step({ TSL_MUTATION_RELEASE: "1" })).toBe(1)
+    expect(errors).toHaveLength(3)
+    for (const [i, pkg] of EXIT_PACKAGES.entries()) expect(errors[i]).toMatch(new RegExp(`^mutation policy: release: ${pkg} has no green audit attestation`))
+    errors.length = 0
+    expect(step({})).toBe(0)
+    expect(step({ TSL_MUTATION_RELEASE: "0" })).toBe(0)
+    expect(errors).toEqual([])
   })
 
   it("the step fails on an unreadable TSL_MUTATION_PR_EVIDENCE", () => {

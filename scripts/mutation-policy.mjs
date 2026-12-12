@@ -7,11 +7,20 @@
 //     touch it, either
 //       - the task is the package's remediation task: a task file that cites the red filing request's ledger directory
 //         (`filing-requests/<pkg>/red/<commit>/<input hash>`, the runner's requestDir; the orchestrator writes it into the
-//         task it files from the request), or a task that remediation task's handoff log names as part of it; or
+//         task it files from the request) of ANY attestation in the package's current red streak, or a task that such a
+//         remediation task's handoff log names as part of it; or
 //       - a cold PR-mode run (T-P2-66) at HEAD, given as TSL_MUTATION_PR_EVIDENCE (PR_EVIDENCE_FORMAT below), shows zero
 //         new survivors among the selected mutants of the package, AND the merge neither removes nor modifies a test
-//         file holding a test the latest attestation's `killedBy` relies on.
-//     Only a new attestation restores green: an admitted merge leaves the package red.
+//         file holding a test the latest red attestation's `killedBy` relies on.
+//     The red streak (redStreak) is the package's re-verified red attestations after its last green one, in ledger
+//     order. Any merge into `main` changes the input hash (it covers every tracked file outside the plan and docs), so
+//     the runner (T-P2-101) re-attests a still-red package and files a new red request per attestation; the remediation
+//     task filed from the first request must stay admitted through that churn, or its own merge deadlocks. A request
+//     from before an intervening green attestation belongs to an earlier streak and admits nothing. A refused or broken
+//     attestation carries no score claim: it neither extends nor ends a streak, so a refused latest attestation after a
+//     red one keeps the package red for admission, and a refused one with no red streak behind it enforces nothing
+//     (check-step 66 reports it).
+//     Only a new green attestation restores green: an admitted merge leaves the package red.
 //     "Touches the package" (touchedPackage): a changed file under `packages/<pkg>/`, under the `src` of a workspace
 //     dependency of the package (package.json `workspace:` dependencies, transitively), under the `src` of a package its
 //     own files reach by a relative import (translate's tests import `../../front/src/…`), a test file of the latest
@@ -304,11 +313,12 @@ export function taskFiles(root, commit) {
 export const namedTasks = (text) => new Set([...text.matchAll(/(?<![\w-])T-[A-Z][A-Z0-9]*-(?:EXIT|\d+[a-z]?)(?:-F\d+)?(?![\w-])/g)].map((match) => match[0]))
 
 /**
- * The remediation of a red package: the tasks whose file cites `requestDir`, and the task ids their handoff logs (the
- * text after `## Handoff log`) name as part of it. Returns `{ remediation: [ids], admitted: Set of ids }`.
+ * The remediation of a red package: the tasks whose file cites one of `requestDirs` (the red filing requests of the
+ * package's current red streak), and the task ids their handoff logs (the text after
+ * `## Handoff log`) name as part of it. Returns `{ remediation: [ids], admitted: Set of ids }`.
  */
-export function remediationOf(tasks, requestDir) {
-  const remediation = tasks.filter((task) => task.text.includes(requestDir))
+export function remediationOf(tasks, requestDirs) {
+  const remediation = tasks.filter((task) => requestDirs.some((dir) => task.text.includes(dir)))
   const admitted = new Set(remediation.map((task) => task.id))
   for (const task of remediation) {
     const at = task.text.indexOf("## Handoff log")
@@ -355,7 +365,7 @@ export function admission({ pkg, touching, admitted, remediation, relied, change
     return { admitted: true, lines }
   }
   const why = []
-  why.push(remediation.length === 0 ? "no remediation task cites the red filing request" : `not the remediation (${remediation.join(", ")}) nor named in its handoff`)
+  why.push(remediation.length === 0 ? "no remediation task cites a red filing request of the current red streak" : `not the remediation (${remediation.join(", ")}) nor named in its handoff`)
   if (prProblem !== null) why.push(prProblem)
   if (reliedChanged.length > 0) why.push(`it removes or modifies killedBy-relied test file(s): ${reliedChanged.slice(0, 3).join(", ")}${reliedChanged.length > 3 ? ", …" : ""}`)
   lines.push(`${pkg} is red: the merge is not admitted for ${who}: ${why.join("; ")}`)
@@ -391,6 +401,33 @@ export function attestationsAt(root, pkg, hash) {
     .filter((line) => line.endsWith(`/${hash}/manifest.json`))
     .map((line) => path.posix.dirname(line))
     .sort()
+}
+
+/** The attestation directories of `pkg` on the ledger, newest first (ledger order, as latestAttestations reads it). */
+export function attestationHistory(root, pkg) {
+  if (ledgerHead(root) === null) return []
+  const log = git(root, ["log", "--format=", "--name-only", "--diff-filter=A", LEDGER_REF, "--", `attestations/${pkg}/`])
+  // The pathspec limits the log to `pkg`'s attestations; the pattern keeps their manifests (one per attestation).
+  return log
+    .split("\n")
+    .filter((line) => /^attestations\/[^/]+\/[0-9a-f]{40}\/[0-9a-f]{64}\/manifest\.json$/.test(line))
+    .map((line) => path.posix.dirname(line))
+}
+
+/**
+ * The current red streak of a package from its `history` (newest first): the re-verified red attestations after its
+ * last green one, newest first, as `[{ dir, manifest, result }]`. A refused or broken attestation neither extends nor
+ * ends it (it carries no score claim); the first green one ends it.
+ */
+export function redStreak(history, read) {
+  const streak = []
+  for (const dir of history) {
+    const { manifest, result, integrity } = read(dir)
+    if (integrity.length > 0 || result === null) continue
+    if (result.verdict === "green") break
+    if (result.verdict === "red") streak.push({ dir, manifest, result })
+  }
+  return streak
 }
 
 /** One re-attestation filing request line (printed; the orchestrator files it under PROTOCOL §5). */
@@ -472,10 +509,21 @@ export function evaluate(root, options = {}) {
     }
     const verdict = result.verdict === "refused" ? `refused at ${at}` : `${result.verdict} at ${at}, strict ${formatScore(result.score.strict)} %`
     lines.push(`mutation policy: ${pkg}: ${verdict}${stale.length > 0 ? `; ${stale.join("; ")}` : "; fresh"}`)
-    if (result.verdict !== "red" || base === null) continue
+    if (result.verdict === "green" || base === null) continue
 
-    // (a) The red package's admission rule.
-    const testFiles = Object.keys(result.merged?.testFiles ?? {})
+    // (a) The red package's admission rule. A refused latest attestation keeps a red streak behind it (redStreak).
+    let streak = null
+    let enforcing = result.verdict === "red" ? { manifest, result } : null
+    if (enforcing === null) {
+      streak = redStreak(attestationHistory(root, pkg), read)
+      if (streak.length === 0) {
+        lines.push(`mutation policy: ${pkg}: no red attestation since the last green one; no admission rule to enforce`)
+        continue
+      }
+      enforcing = streak[0]
+      lines.push(`mutation policy: ${pkg}: the latest re-verified verdict is red at ${enforcing.manifest.commit.slice(0, 12)} (${enforcing.manifest.date}); a ${result.verdict} attestation does not end a red streak`)
+    }
+    const testFiles = Object.keys(enforcing.result.merged?.testFiles ?? {})
     const touching = new Map()
     for (const [task, files] of byTask) {
       const hit = [...files].filter((file) => touchedPackage(file, pkg, deps, testFiles))
@@ -485,19 +533,21 @@ export function evaluate(root, options = {}) {
       lines.push(`mutation policy: ${pkg} is red; the merge does not touch it`)
       continue
     }
+    streak ??= redStreak(attestationHistory(root, pkg), read)
     taskList ??= taskFiles(root, head)
-    const { remediation, admitted } = remediationOf(taskList, redRequestDir(pkg, manifest.commit, manifest.inputHash))
+    const requests = streak.map((red) => redRequestDir(pkg, red.manifest.commit, red.manifest.inputHash))
+    const { remediation, admitted } = remediationOf(taskList, requests)
     const decision = admission({
       pkg,
       touching,
       admitted,
       remediation,
-      relied: reliedTestFiles(result.merged),
+      relied: reliedTestFiles(enforcing.result.merged),
       changed,
       prProblem: prEvidenceProblem(options.prEvidence, pkg, head),
     })
     for (const line of decision.lines) (decision.admitted ? lines : errors).push(`mutation policy: ${line}`)
-    if (decision.admitted) lines.push(`mutation policy: ${pkg} stays red until a new attestation`)
+    if (decision.admitted) lines.push(`mutation policy: ${pkg} stays red until a new green attestation`)
   }
 
   // (c) Exits and releases.
