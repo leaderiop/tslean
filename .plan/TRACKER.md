@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 57 |
+| `todo` | 73 |
 | `claimed` | 6 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 329 |
 | `dropped` | 6 |
-| **total** | **398** |
+| **total** | **414** |
 
-Sizes: S = 149, M = 196, L = 53 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 150, M = 196, L = 68 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -242,7 +242,7 @@ Sizes: S = 149, M = 196, L = 53 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-61](phases/P2-translator/tasks/T-P2-61-carried-try-followups.md) | Carried `try` follow-ups: ADR-EL-010 and the E505 title state the narrowed refusal; carry a `Loop.run` loop inside a carrying `try` | translate | M |  | T-P2-33 |  | `done` | wf23-impl-T-P2-61 |
 | [T-P2-62](phases/P2-translator/tasks/T-P2-62-schema-nested-record-identity.md) | A Schema.Union alias mapped by declaration text gives a nested Struct/TaggedStruct field a record that the checker path does not reuse: functions that narrow the alias get a second same-shape union and fail in Lean | front | S |  | T-P2-52 |  | `done` | wf30-impl-T-P2-62 |
 | [T-P2-63](phases/P2-translator/tasks/T-P2-63-stryker-score-tsir.md) | Raise the Stryker mutation score of @ts-lean/tsir to ≥ 80 (DoD merge-gate 45) | process | L |  | T-P2-16 |  | `done` | wf26-impl-T-P2-63 |
-| [T-P2-64](phases/P2-translator/tasks/T-P2-64-stryker-score-front.md) | Raise the Stryker mutation score of @ts-lean/front to ≥ 80: census, per-file areas, audit attestation (DoD merge-gate 45) | front | L |  | T-P2-16, T-P2-94, T-P2-96, T-P2-100, T-P2-101, T-P2-102, T-P2-109 |  | `claimed` | wf49-impl-T-P2-64 |
+| [T-P2-64](phases/P2-translator/tasks/T-P2-64-stryker-score-front.md) | Raise the Stryker mutation score of @ts-lean/front to ≥ 80: census, per-file areas, audit attestation (DoD merge-gate 45) | front | L |  | T-P2-16, T-P2-94, T-P2-96, T-P2-100, T-P2-101, T-P2-102, T-P2-109, T-P2-120, T-P2-121, T-P2-122, T-P2-123, T-P2-124, T-P2-125, T-P2-126, T-P2-127, T-P2-128, T-P2-129, T-P2-130, T-P2-131, T-P2-132, T-P2-133, T-P2-134, T-P2-135 |  | `claimed` | wf49-impl-T-P2-64 |
 | [T-P2-65](phases/P2-translator/tasks/T-P2-65-stryker-score-translate.md) | First file of the translate Stryker raise: type-decls.ts ≥ 80 and the package measurement | translate | S |  | T-P2-16 |  | `done` | wf30-impl-T-P2-65 |
 | [T-P2-66](phases/P2-translator/tasks/T-P2-66-stryker-pr-gate-ci.md) | Step 65 PR mode as a diff-scoped early warning in CI: enumerator overlap selection plus killedBy-relied tests, run through the seeded primitive (TSL_MUTATION=pr, DoD merge-gate 45) | process | M |  | T-P2-16, T-P2-63, T-P2-64, T-P2-65, T-P2-94, T-P2-96, T-P2-97 |  | `todo` | — |
 | [T-P2-67](phases/P2-translator/tasks/T-P2-67-dod-row-47-el-comp-006.md) | DoD merge-gate 47 names EL-COMP-006 §4 as the fourth specification source of the built-in id gate | process | S |  | T-P2-26, T-P2-16, T-TRK-40 |  | `done` | wf29-impl-T-P2-67 |
@@ -298,6 +298,22 @@ Sizes: S = 149, M = 196, L = 53 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-117](phases/P2-translator/tasks/T-P2-117-option-truthiness-if-condition.md) | A truthiness test over an option fails to elaborate as an `if` condition after a `some`-reassignment (Bool not coerced to Prop) | translate | S |  | T-P2-116 |  | `done` | wf48-impl-T-P2-117 |
 | [T-P2-118](phases/P2-translator/tasks/T-P2-118-runner-audit-profile.md) | Runner attests an ignoreStatic package (translate) through the audit profile's Phases A, B and C | process | S |  | T-P2-100 |  | `claimed` | wf49-impl-T-P2-118 |
 | [T-P2-119](phases/P2-translator/tasks/T-P2-119-proof-port-iterative-json-depth-guard-loop.md) | Proof port: the 5 IterativeJsonDepthGuard loop theorems over the emitted loop (T-P1-10 pattern) | translate | M |  | T-P2-23, T-P0-79 |  | `todo` | — |
+| [T-P2-120](phases/P2-translator/tasks/T-P2-120-front-mutation-dry-run-skip-list.md) | Front's mutation run completes its dry run on the committed config: classify the 45 failing tests, list the source-text ones in stryker.config.skip.json | process | S |  | T-P2-103 |  | `todo` | — |
+| [T-P2-121](phases/P2-translator/tasks/T-P2-121-front-static-mutants-collection-extraction.md) | Front's mutants stop being static: move the extractions front test files make while collected into their tests (T-P2-102 row 1) | front | L |  | T-P2-120 | H-16 | `todo` | — |
+| [T-P2-122](phases/P2-translator/tasks/T-P2-122-front-mutation-area-types.md) | Front mutation area types: types.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 1 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `todo` | — |
+| [T-P2-123](phases/P2-translator/tasks/T-P2-123-front-mutation-area-expr.md) | Front mutation area expr: lower/expr.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 2 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `todo` | — |
+| [T-P2-124](phases/P2-translator/tasks/T-P2-124-front-mutation-area-module-init.md) | Front mutation area module-init: lower/module-init.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 3 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `todo` | — |
+| [T-P2-125](phases/P2-translator/tasks/T-P2-125-front-mutation-area-module-lower.md) | Front mutation area module-lower: lower/module.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 4 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `todo` | — |
+| [T-P2-126](phases/P2-translator/tasks/T-P2-126-front-mutation-area-adapters-effect.md) | Front mutation area adapters-effect: 3 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 5 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `todo` | — |
+| [T-P2-127](phases/P2-translator/tasks/T-P2-127-front-mutation-area-mono-tsapi.md) | Front mutation area mono-tsapi: 2 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 6 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `todo` | — |
+| [T-P2-128](phases/P2-translator/tasks/T-P2-128-front-mutation-area-stmt.md) | Front mutation area stmt: 3 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 7 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `todo` | — |
+| [T-P2-129](phases/P2-translator/tasks/T-P2-129-front-mutation-area-project-misc.md) | Front mutation area project-misc: 11 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 8 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `todo` | — |
+| [T-P2-130](phases/P2-translator/tasks/T-P2-130-front-mutation-area-ownership-exact.md) | Front mutation area ownership-exact: ownership/exact.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 9 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `todo` | — |
+| [T-P2-131](phases/P2-translator/tasks/T-P2-131-front-mutation-area-call-flows.md) | Front mutation area call-flows: lower/call-flows.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 10 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `todo` | — |
+| [T-P2-132](phases/P2-translator/tasks/T-P2-132-front-mutation-area-specs-effects.md) | Front mutation area specs-effects: 3 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 11 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `todo` | — |
+| [T-P2-133](phases/P2-translator/tasks/T-P2-133-front-mutation-area-ownership-params.md) | Front mutation area ownership-params: 6 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 12 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `todo` | — |
+| [T-P2-134](phases/P2-translator/tasks/T-P2-134-front-mutation-area-lower-uses.md) | Front mutation area lower-uses: 4 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 13 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `todo` | — |
+| [T-P2-135](phases/P2-translator/tasks/T-P2-135-front-mutation-area-ownership-local.md) | Front mutation area ownership-local: ownership/local.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 14 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `todo` | — |
 | [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32, T-P2-50, T-P2-56, T-BUG-04, T-P2-61, T-P2-63, T-P2-64, T-P2-65, T-P2-68, T-P2-69, T-P2-70, T-P2-71, T-P2-72, T-P2-73, T-P2-74, T-P2-75, T-P2-76, T-P2-83, T-P2-84, T-P2-85, T-P2-86, T-P2-87, T-P2-88, T-P2-89, T-P2-90, T-P2-91, T-P2-92, T-P2-100, T-P2-107, T-P2-108, T-P2-119 |  | `todo` | — |
 
 ## P3 — Tier-1 ownership, identity and exactness
