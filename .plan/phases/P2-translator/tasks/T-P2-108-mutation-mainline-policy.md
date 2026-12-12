@@ -3,7 +3,7 @@ id: T-P2-108
 title: "Main-line mutation enforcement over the ledger: red-package admission rule, staleness bound, attested phase exits and releases"
 phase: P2
 lane: process
-status: review
+status: done
 owner: wf48-impl-T-P2-108
 claimed_at: 2026-12-12T04:51:09Z
 size: L
@@ -52,7 +52,7 @@ D-15 keeps the ≥ 80 claim true on `main` without deadlocking remediation: whil
 - [x] tests in `tests/mutation-gate.test.ts` for the red-admit, red-reject, stale and exit-hash cases — `npx vitest run tests/mutation-gate.test.ts`
 - [x] the handoff records the projection figures behind the chosen bound (or the H-16 escalation, with the figures that show it does not fit)
 - [x] `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 67-mutation-policy` exits 0 on the branch
-- [ ] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's)
+- [x] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's)
 
 ## Out of scope
 
@@ -205,3 +205,13 @@ D-15 keeps the ≥ 80 claim true on `main` without deadlocking remediation: whil
 - Implementer mutations: Q4 `redStreak` `if (result.verdict === "green") break` → `if (result.verdict === "green" && streak.length > 0) break` → KILLED by "a refused latest attestation enforces nothing on its own, and does not end a red streak behind it" (1 failed, 96 passed; file restored, `git diff scripts/` empty).
 - Regenerated artifacts: none. Flakes: none. Load 7.9–8.9. Trackers: `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` empty. Diff inside touches (same 9 files). `git merge-tree --write-tree main HEAD` clean (main 2a6891ab adds only the T-P2-114 claim).
 - Open: none. Next: reviewer: §9 steps 1–4 for the new diff, the Q4 mutation, then (§7 exception (a), solo) rebase onto main and the full gate once.
+
+### 2026-12-12T08:07Z (UTC per `date -u`) · wf49-rev-T-P2-108 · review → done (approved, solo)
+- Train: solo (§7 exception (a): the diff touches `scripts/**`; §9 step 5 solo exception). Reviewed §9 steps 1–5 at 21dc1d0c, rebased onto main 2a6891ab (9e5c95da) for the full gate, then onto badb5b2d (plan-only filing of T-P2-120..135) for the merge.
+- Step 1: round-5 diff (993c0b51..21dc1d0c) is one sub-case added to "a refused latest attestation enforces nothing on its own, and does not end a red streak behind it" in `tests/mutation-gate.test.ts` plus this task file; no implementation change. It is exactly the round-4 finding 1 test (red C1, green C2, refused C3, `T-P2-901` editing `packages/tsir/src/a.ts` → errors `[]`, status 0, the "no red attestation since the last green one" line). Whole diff inside touches (same 9 files); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. No deviation claimed this round.
+- Step 2: `npx vitest run tests/mutation-gate.test.ts` → 1 file, 97 passed. `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 67-mutation-policy` → exit 0 (no bound, H-16 escalation printed; not an exit). Projection/H-16 acceptance unchanged (re-read in rounds 1–4).
+- Step 3 (independent probes, single in-place replacements, `npx vitest run tests/mutation-gate.test.ts -t "main-line mutation policy"`, restored, `git status` clean; 4 run, 3 killed): Q4 `redStreak` green `break` → `green && streak.length > 0` KILLED (1 failed); green `break` → `continue` KILLED (2 failed); test mutation: the new sub-case's C2 attestation `green` → `red` KILLED (1 failed). Survivor, equivalent: green `break` → `verdict !== "red" && verdict !== "refused"` (verdicts are only green/red/refused).
+- Step 4 cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` "front hygiene: ok"; `node scripts/check-plan.mjs` exit 0 (warnings: two V9 overlaps incl. T-P2-108/T-P5-09 on `spec/README.md`, an append-only cell; stale tracker on the branch); `check-registries` 0, `check-links` "261 active links OK", `check-ccr` "293 registered, 293 cited, coverage OK", `check-dod-table` "47 merge-gate rows and 35 check-step modules agree".
+- Step 5: R4: no regenerated artifact listed or changed. Full gate once, detached, at 9e5c95da (base 2a6891ab), started at load 23.5 after waiting for ≤ 24: `pnpm check` → exit 0, "run-check: all steps passed" (96 steps, 2637.5 s); vitest 1 file failed | 470 passed, 3 failed | 15676 passed, the 3 failures the KNOWN-FAILURE `evaluate-decision.differential` tests. baseline-only: yes. Ticks the "`pnpm check` exits 0" line.
+- Main moved after the run by badb5b2d (plan-only: 16 new `.plan` task files, T-P2-64's task file, `.plan/TRACKER.md`; no code, spec or test). Per §9 step 3 re-ran what it can affect on the rebased tree: `node scripts/check-plan.mjs` → "672 tasks valid (3 warning(s))"; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 67-mutation-policy 10-plan-lint` → all ok (step 67 reads task files at HEAD); `npx vitest run tests/check-plan.test.ts tests/mutation-gate.test.ts` → 2 files, 286 passed.
+- Verdict: approved (solo). status: done. Flakes: none. Load 15.8–30.4 (waited at the guard).
