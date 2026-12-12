@@ -3,7 +3,7 @@ id: T-P4-21
 title: "Bound the runner's mutation-ledger push in time and test its GIT_SSH BatchMode default"
 phase: P4
 lane: drt
-status: claimed
+status: review
 owner: wf57-impl-T-P4-21
 claimed_at: 2026-12-12T17:53:44Z
 size: S
@@ -44,8 +44,8 @@ T-P4-20's reviewer (wave 56, 2026-12-12) left three non-blocking findings:
 3. Never stop or restart the live `tsl-mutation-runner` unit; it runs this script from the primary checkout.
 
 ## Acceptance criteria
-- [ ] A hanging push ends within the configured bound and the run exits 1 with the lock released — `npx vitest run tests/mutation-runner.test.ts` → passes, including the new hang test
-- [ ] Planting a removal of the `GIT_SSH` BatchMode clause makes a test fail (reviewer mutation)
+- [x] A hanging push ends within the configured bound and the run exits 1 with the lock released — `npx vitest run tests/mutation-runner.test.ts` → passes, including the new hang test
+- [x] Planting a removal of the `GIT_SSH` BatchMode clause makes a test fail (reviewer mutation)
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -57,3 +57,22 @@ T-P4-20's reviewer (wave 56, 2026-12-12) left three non-blocking findings:
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-12T19:50Z · wf57-impl-T-P4-21 · claimed → in-progress → review
+- Did: `scripts/mutation-runner.mjs`: `pushLedger` runs `git push` through `spawnSync` with `detached: true` (git leads a new process group), `timeout` = `pushTimeoutMs(env)` and `killSignal: "SIGKILL"`; on `ETIMEDOUT` it also kills the rest of the group (`process.kill(-pid, "SIGKILL")`: the ssh child, which `spawnSync` alone leaves running) and throws `git push <remote>: timed out after <n> s (TSL_LEDGER_PUSH_TIMEOUT)`, which `runOnce` reports as `ledger push failed: …` (exit 1) with the lock and worktree released by the existing `finally`. New exports `LEDGER_PUSH_TIMEOUT_S` (300), `LEDGER_SSH_OPTIONS` (`BatchMode=yes`, `ConnectTimeout=30`, `ServerAliveInterval=15`, `ServerAliveCountMax=4`, now the default `GIT_SSH_COMMAND`), `pushTimeoutMs` (`TSL_LEDGER_PUSH_TIMEOUT` seconds, positive decimal; any other value is refused as a push failure, never a silent default). Ref, refspec, fast-forward-only and never-force rules unchanged. Header: step 5 documents the bound and `TSL_LEDGER_PUSH_TIMEOUT`; the push-access paragraph now says the default `GIT_SSH_COMMAND` overrides `core.sshCommand`, so ssh is configured in `~/.config/tsl-mutation-runner.env` (finding 3), and that an own `GIT_SSH_COMMAND`/`GIT_SSH` replaces the default whole while the time bound still applies.
+  `tests/mutation-runner.test.ts` (+4 tests): own `GIT_SSH` with `GIT_SSH_COMMAND` unset runs, never the default ssh (finding 2, survivor (a)); the default ssh argv carries the keep-alive options; `pushTimeoutMs` default/valid/refused values; a hanging push (fake `GIT_SSH_COMMAND` that records its pid and `exec sleep 120` holding git's stderr, `TSL_LEDGER_PUSH_TIMEOUT=1`, `ssh://…example.invalid` remote, no network) ends with `pushError` `… timed out after 1 s …`, the run under 30 s, every recorded ssh pid dead (ESRCH), worktrees empty, `lockHolder` null, `main` → 1, and an invalid bound (`soon`) is a push failure. Nothing touches `~/.local/state/tsl-mutation-runner`, the live unit or the real `mutation-ledger` remote.
+- Acceptance:
+  - `npx vitest run tests/mutation-runner.test.ts` → exit 0, 55 passed (51 before + 4 new), 14.1 s; hang test alone 3× → 1 passed each, no `sleep 120` left behind
+  - GIT_SSH clause removal (`env.GIT_SSH_COMMAND === undefined && env.GIT_SSH === undefined` → `env.GIT_SSH_COMMAND === undefined`) → 1 failed: "an own GIT_SSH (GIT_SSH_COMMAND unset) replaces the batch-mode default too" (reviewer re-checks)
+  - `pnpm check` exits 0: deferred to §9 step 5 (see the implementer full run below)
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 (`front hygiene: ok`); `node scripts/check-plan.mjs` → exit 0 (680 tasks valid). No generator output can change (no generator input touched). No package touched, so no package suite; check-step 68 budgets cover only tsir/front/translate (ran ok in the full run).
+- Full run (§7 exception (a): the diff touches `scripts/**`; one run): `pnpm check` in the worktree → exit 1; 95 of 96 steps ok; vitest 15793 tests: the 3 KNOWN-FAILURE `evaluate-decision.differential` tests plus 1 ratchet UNEXPECTED FAILURE `tests/mutation-ledger.test.ts > wiring > stryker.config.mjs mutates exactly fullMutateScope(pkg) unless TSL_STRYKER_MUTATE narrows it` (`the iterate profile has no phase "B"`, i.e. a `TSL_STRYKER_PHASE=B` seen by the config at that moment). Re-run alone per §11.10: `-t "mutates exactly fullMutateScope"` → 1 passed; the whole file `npx vitest run tests/mutation-ledger.test.ts` → 36 passed; load 9.76 13.67 15.53 (full run peaked ~19). Neither that file nor `stryker.config*.mjs`/`scripts/mutation-ledger.mjs` is in this diff, and the new tests never set `process.env.TSL_STRYKER_*`. Log: worktree `.tmp/full-check.log` (gitignored).
+- Tree: base 1b7220ef0 (claim commit on main).
+- Baseline-only: no (one load flake that passes alone, above; otherwise baseline-only).
+- Probes (implementer mutations, each → killing test): M1 drop the `GIT_SSH` clause → own-GIT_SSH test; M2 drop the group kill → hang test (ssh pid alive); M3 drop `detached` → hang test; M4 drop `timeout` → hang test; M5 drop the bound's validation → `pushTimeoutMs` test and hang test (`soon`); M5b drop the numeric regex (`1e3`/`0x10` accepted) → `pushTimeoutMs` test; M6 default ssh options reduced to BatchMode → keep-alive test; M7 timeout branch disabled (`if (false)`) → hang test (message); M8 empty string not the default → `pushTimeoutMs` test; M9 non-zero exit no longer an error (`|| result.status !== 0` removed) → the T-P4-20 diverged-remote and unreachable-remote tests. Survivors: none.
+- Regenerated artifacts: unchanged.
+- Flakes: `tests/mutation-ledger.test.ts` wiring test, above (passed alone, load 9.76).
+- Evidence: this entry; branch tsl/T-P4-21-ledger-push-bounded.
+- Deviations: 1. The deliverable names an `execFileSync` `timeout` plus `killSignal`; the code uses `spawnSync` with the same `timeout`/`killSignal` plus `detached` and an explicit group kill, because `execFileSync` exposes no pid to kill the ssh child that the Pitfalls warn about (accepted, within the Pitfalls). 2. The orchestration prompt framed this as a change request; the task was a fresh `todo`, claimed normally (plan(claim) 1b7220ef0).
+- Open: none.
+- Next: reviewer: §9 solo (§7 exception (a), scripts/**). Never stop or restart the live `tsl-mutation-runner` unit; the new default takes effect at its next hourly run after merge.
