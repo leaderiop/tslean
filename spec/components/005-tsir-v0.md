@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.29 |
+> | Revision | 1.30 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.30 (2026-12-12): CCR-EL-300 — T-P4-18 (TSL-S3, ADR-EL-014) marks a plain default-exported function and moves the spelling to `tsir/0.12` (§2, §8.1, §8.2). Found by T-P4-17: the front end marks `export default function f(..)` `exported` with the name `f`, the oracle entry's export name was then `f`, and the module exports only `default`, so every DRT case of such a function would be a harness failure (`export "f" is not a function`); T-P4-17 fixed it for instances only (`instanceOf.default`). `TsirFunction` gains an optional `defaultExport: true`, written by the front end on a plain function whose statement is `export default function`; `exported` is unchanged (ownership reads it as "unknown callers"). Refused on a `tsir/0.11` (or older) document; in every version only on an `exported` function that is not an instance (an instance's mark is `instanceOf.default`). A `tsir/0.11` document reads losslessly (no function in it carries the mark). The goldens differ from their `tsir/0.11` form only by the manifest's `schemaVersion` (no corpus function is default-exported); EL-COMP-009 revision 1.17 states what Node calls. |
 > | Change History | 1.29 (2026-12-12): CCR-EL-297 — T-P4-17 (TSL-S3, ADR-EL-014) links a monomorphized instance to its generic and moves the spelling to `tsir/0.11` (§2, §8.1, §8.2). An instance `f__<key>` (T-P0-19) had no link to the generic `f` it was lowered from: the module exports `f`, never `f__<key>`, so DRT and the oracle test looked up an export named after the instance and every case was a harness failure (`export "permissionKey__str_str" is not a function`, measured on the T-P0-74 branch, the first corpus function that is an instance), and the source-map round trip looked for `f__<key>` in a span that is `f`'s node. The name cannot be split at `__` (a plain function may be named `a__b`), and `exported` must stay the generic statement's (ownership reads it as "unknown callers"). `TsirFunction` gains an optional `instanceOf: { name, default? }`, written by the front end on every instance: the generic's source name and, for a default-exported generic, `default: true`. Refused on a `tsir/0.10` (or older) document; in every version the name is an identifier and the instance is named `<name>__<key>`. A `tsir/0.10` document reads losslessly (no function in it carries a link). The goldens differ from their `tsir/0.10` form only by the manifest's `schemaVersion`; EL-COMP-009 revision 1.16 and EL-COMP-004 revision 1.5 state the consumers. |
 > | Change History | 1.28 (2026-12-11): CCR-EL-293 — T-P0-27 gives every type declaration a source span and moves the spelling to `tsir/0.10` (§2, §3, §8.1, §8.2). TSIR type declarations carried none, so a Lean declaration made from a type the type mapper synthesizes (an inline object type, a string-literal union, a variant record, a generic instantiation: 86 of the corpus's 155 types) could not be traced to TypeScript (the EL-COMP-004 source maps reported them `ts: null`), and the named ones were located only through the golden manifest's statement spans. Each `TsirTypeDecl` kind gains an optional `span`: a named type's top-level statement (an interface, enum or class declaration, or the alias of a named union), and for a synthesized type the earliest site in source order at which the front end maps a type to it (the smaller start, then the smaller end), a site where it re-uses the registered declaration included, so the order the mapper meets its sites in never decides it; the site is the node being mapped there, a type node for a written type and otherwise the node whose type is mapped (a name, an expression, a statement); its file is the declaring module's. Optional, not required, because a span is a location and never part of a declaration's meaning (two declarations that differ by their spans alone are one type), a `tsir/0.9` document has none, and hand-built declarations (translator, DRT and SMT tests) need none; the front end writes it on every declaration it emits, and the corpus source-map gate requires it on every type. A consumer of `tsir/0.9` refuses the key (strict decode); a `tsir/0.9` (or older) document reads losslessly, and the decoder refuses a span on a document that declares `tsir/0.9` or older, a span outside the declaring module's file and an empty one in every version. The goldens differ from their `tsir/0.9` form by the spans and the manifest's `schemaVersion`. |
 > | Change History | 1.27 (2026-12-11): CCR-EL-288 — T-P0-62 (TSL-C1) states in §6 how `a ** b` lowers: it has no numeric operation and is the `Math.pow` libCall (`model: lib:es/Math#pow`, `form: Math.pow`, no receiver, the operands as the two arguments), the very node `Math.pow(a, b)` lowers to, so both run `JsNum.pow` (EL-COMP-006 §3) and the SMT encoder reports both as an unsupported library call. Operands that are not both numbers (BigInt exponentiation) are refused `TSL-E212`. It lowered to `floorDiv` until T-P0-52 (`2 ** 3` was 0) and was refused `TSL-E214` since. No key, node or kind is added, so the spelling is unchanged (§8). |
@@ -124,7 +125,11 @@ generic's export (`default` for a default-exported generic, else `name`) with th
 (`exportNameOf`; DRT, EL-COMP-009 §8); the instance's `span` is the generic's node, which spells `name` (the source
 map round trip, EL-COMP-004). The instance keeps its generic statement's `exported`, which ownership reads as "unknown
 callers" (EL-COMP-007). In every version the name is an identifier and the instance's own name is `name`, `__` and a
-non-empty key. A constant has a value expression. An external
+non-empty key. From `tsir/0.12`, a function that is not an instance and whose statement is `export default function
+f(..)` carries `defaultExport: true` (T-P4-18), absent otherwise (never `false`): the module exports it as `default`,
+never as `f`, so a caller outside the module calls it through `default` (`exportNameOf`; DRT, EL-COMP-009 §8). It keeps
+`exported: true`. In every version the mark sits only on an `exported` function that is not an instance (a
+default-exported generic's instances carry `instanceOf.default` instead). A constant has a value expression. An external
 has a stable origin and signature. `externals` lists exactly the external ids
 the module's kept declarations call (`extCall`), each with its origin and
 checker-resolved signature. Every data field and collection is readonly.
@@ -606,6 +611,7 @@ drifting fails the merge gate.
 | | The `spreadMerge` expression and its source list (`props`, `spread`, `when`), where the front-end used to refuse (`TSL-E214`). | CCR-EL-142 |
 | | `TsirFunction.ownership` filled (EL-COMP-007 §2) where it was always `null`, the five `realm` assumptions on every module, and `mutatesParams` narrowed to a write below the parameter. | CCR-EL-152 |
 | `tsir/0.2` | One `LocalId` per binding (§5.1): the first binding of a name in a declaration is `l:<name>`, a later one `l:<name>#<k>` (`k ≥ 2`); a declaration binds no id twice. No key, node or kind is new; the spelling of the ids of later bindings is, and a `tsir/0.1` consumer that parsed the text after the last `#` of an id would misread it, so the spelling changes. The ownership facts and `mutatesParams` of a function name bindings, so a parameter and a block-level binding of its name are no longer one entry. | CCR-EL-163 |
+| `tsir/0.12` | The default-export mark (§2): an optional `defaultExport: true` on a function that is not an instance and whose statement is `export default function f(..)`; the module exports it as `default`, never as `f`. Refused on a `tsir/0.11` (or older) document; a mark on a function that is not `exported`, or on an instance, is refused in every version. DRT and the oracle tests call such a function through `default` (EL-COMP-009 §8). The goldens differ from their `tsir/0.11` form only by the manifest's `schemaVersion` (no corpus function is default-exported). | CCR-EL-300 |
 | `tsir/0.11` | The instance link (§2): an optional `instanceOf: { name, default? }` on a function that is a monomorphized instance, the generic's source name and whether the module exports the generic as its default export. Refused on a `tsir/0.10` (or older) document; a link whose name is no identifier, or whose instance is not named `<name>__<key>`, is refused in every version. DRT and the oracle tests call the generic's export with an instance's arguments, and the source-map round trip reads the generic's name in an instance's span (EL-COMP-009 §8, EL-COMP-004). The goldens differ from their `tsir/0.10` form only by the manifest's `schemaVersion` (no corpus function is an instance yet). | CCR-EL-297 |
 | `tsir/0.10` | The type declaration span (§2, §3): an optional `span` on every `TsirTypeDecl` kind, the statement of a named type or the earliest site of a synthesized one, in the declaring module's file. Refused on a `tsir/0.9` (or older) document; a span outside its module's file, or empty, is refused in every version. The EL-COMP-004 source maps read it (`spanSource: "tsir"` for every entry). The goldens differ from their `tsir/0.9` form by the spans and the manifest's `schemaVersion`. | CCR-EL-293 |
 | `tsir/0.9` | The external contract (§2): an optional `contract: { modifies, captures }` on `TsirExternal`, each a list of argument places (`"receiver"` or an argument index) in place order without repeats; absent means uncontracted. Refused on a `tsir/0.8` (or older) document; a contract out of its spelling is refused in every version. R-External reads it (EL-COMP-007 §9). The goldens differ from their `tsir/0.8` form only by the manifest's `schemaVersion`. | CCR-EL-285 |
@@ -636,15 +642,15 @@ recorded it with the existing kind `cast`; CCR-EL-235 gives it the kind `exact`,
 
 ### 8.2 Accepted range
 
-Producers write `tsir/0.11`. Every decoder of `@ts-lean/tsir` (`decodeTsirProgram`,
+Producers write `tsir/0.12`. Every decoder of `@ts-lean/tsir` (`decodeTsirProgram`,
 `decodeTsirModule`), and through them the translator (its tests read the corpus goldens with `readTsirGoldens`), the corpus
 generator (which also writes the corpus source maps and DRT oracles) and the source-map
-gate, accepts exactly `tsir/0.11`, `tsir/0.10`, `tsir/0.9`, `tsir/0.8`, `tsir/0.7`, `tsir/0.6`, `tsir/0.5`, `tsir/0.4`, `tsir/0.3`, `tsir/0.2`, `tsir/0.1` and `tsir/0`. The versions are spelled in one place,
+gate, accepts exactly `tsir/0.12`, `tsir/0.11`, `tsir/0.10`, `tsir/0.9`, `tsir/0.8`, `tsir/0.7`, `tsir/0.6`, `tsir/0.5`, `tsir/0.4`, `tsir/0.3`, `tsir/0.2`, `tsir/0.1` and `tsir/0`. The versions are spelled in one place,
 `packages/tsir/src/version.ts` (`SCHEMA_VERSION`, `ACCEPTED_SCHEMA_VERSIONS`), and every
 other producer or consumer names them through it.
 
 - **Unknown versions are refused.** A document whose `schemaVersion` is outside the range
-  (including a later minor such as `tsir/0.12`, and a missing one) is refused before its
+  (including a later minor such as `tsir/0.13`, and a missing one) is refused before its
   shape is decoded, with a message naming the accepted range.
 - **Unknown keys are refused.** A key the schema does not declare, at any depth, is a
   decode error, never dropped (the codec runs with `onExcessProperty: "error"`; the open
@@ -673,6 +679,11 @@ other producer or consumer names them through it.
   A `tsir/0.1` document the front-end wrote for a bare block that shadows an outer local
   states the spliced scope (the block's binding visible to the rest of the list): that
   loss happened in its producer, and the reading keeps what the document states.
+- **Reading `tsir/0.11` as `tsir/0.12` is lossless.** The schema differs by one optional key on `TsirFunction` (§2). A
+  `tsir/0.11` document never carries `defaultExport` (no producer wrote one), so it decodes to the same value, keeps its
+  `schemaVersion` and re-encodes to the same bytes, and a default-exported plain function in it reads as the function
+  every `tsir/0.11` consumer took it for (called by its own name). The decoder refuses the key in a document that
+  declares `tsir/0.11` or older.
 - **Reading `tsir/0.10` as `tsir/0.11` is lossless.** The schema differs by one optional key on `TsirFunction` (§2). A
   `tsir/0.10` document never carries `instanceOf` (no producer wrote one), so it decodes to the same value, keeps its
   `schemaVersion` and re-encodes to the same bytes, and every function in it, an instance included, reads as the plain

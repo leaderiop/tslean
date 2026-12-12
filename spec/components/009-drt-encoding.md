@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.16 |
+> | Revision | 1.17 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.17 (2026-12-12): CCR-EL-300 — T-P4-18 (EL-COMP-005 revision 1.30, `tsir/0.12`; ADR-EL-014, TSL-S3): §8 states that Node calls a plain function declared `export default function f(..)` (a TSIR function with `defaultExport`) through the module's `default` export, its oracle entry's `exportName`. The runner looked up an export named `f`, which such a module does not have, so every case would have been a harness failure. No input, count or verdict of the PR profile changes (no corpus function is default-exported). |
 > | Change History | 1.16 (2026-12-12): CCR-EL-297 — T-P4-17 (EL-COMP-005 revision 1.29, `tsir/0.11`; ADR-EL-014, TSL-S3): §8 states what Node calls for a monomorphized instance `f__<key>` (a TSIR function with `instanceOf`): the module's export of its generic (`f`, or `default` for a default-exported generic) with the instance's arguments, compared with the instance's oracle entry; type arguments are erased at run time, so that call is the instance. The runner looked up an export named `f__<key>`, which no module has, and every case was a harness failure. The oracle entry carries the export name (`exportName`); a plain function and a constant keep their own name. No input, count or verdict of the PR profile changes (no corpus function is an instance yet). |
 > | Change History | 1.15 (2026-12-03): CCR-EL-284 — T-P4-15 (ADR-EL-014 amended by the same CCR, TSL-S3): §8.7 states that the inputs are trees (no case holds two references to one object; a tie copies a structure, never shares it) and why no shared reference is drawn (under EL-COMP-007 a runnable declaration cannot observe argument aliasing within its contract), and that a declaration with a function-typed parameter is not run (a function value has no form, §7.3) and is listed under `notRun`; §8.6 names the two blind spots every report now states ("argument aliasing: …", "function-typed parameters: …"); §5 says the envelope is not a generator shape. The uncalled array-aliasing generator (`heapShapedFor`) is deleted. No input, count or verdict of the PR profile changes: `.reports/tsl/drt/pr.json` is regenerated and differs in `blindSpots` only. |
 > | Change History | 1.14 (2026-12-02): CCR-EL-277 — T-P6-14 (EL-COMP-005 revision 1.25, `tsir/0.8`): a union discriminated by a boolean literal property (`success: true \| false`) is encoded like any discriminated union, as `{variant: [name, v]}` (§1 is unchanged: the `{variant}` payload's first element is a string): the name is the variant's tag as a string (`"true"`, `"false"`), and the Node side reads the variant from the boolean in the value's tag field and decodes back to the boolean, not to the string. A string-tagged union is unchanged, and so is the discriminant's property name, which never appears in `{variant}`. §7.3: the structural encoding of a thrown union value puts the boolean back in the tag field (`TsLean.Oracle.encTaggedWith`; `encTagged` is its string-tag case). |
@@ -351,7 +352,9 @@ entry (§7.3) or no generator is listed as not run, with the reason; it is
 never counted.
 
 Node calls a declaration through the module export named by its oracle entry's
-`exportName`: its own name, except for a monomorphized instance `f__<key>`
+`exportName`: its own name, except for a plain function declared `export default
+function f(..)` (a TSIR function with `defaultExport`, `tsir/0.12`, EL-COMP-005 §2),
+which the module exports only as `default`, so Node calls `default`; and except for a monomorphized instance `f__<key>`
 (a TSIR function with `instanceOf`, `tsir/0.11`, EL-COMP-005 §2), which the
 module never exports: Node calls the export of its generic, `f`, or `default`
 when the module exports the generic as its default export, with the
