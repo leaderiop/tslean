@@ -3,7 +3,7 @@ id: T-P0-78
 title: "`String.prototype.includes` has a facade row (UTF-16 code-unit search), so `containsValue`'s string branch runs in Lean"
 phase: P0
 lane: translate
-status: review
+status: done
 owner: wf54-impl-T-P0-78
 claimed_at: 2026-12-12T19:05:01Z
 size: S
@@ -52,7 +52,7 @@ ccr: CCR-EL-303
 - [x] `#guard`s against Node for the facade (lone surrogates, astral characters, the empty needle) and a translate test that runs `containsValue` on two strings in Node and in Lean
 - [x] the catalogue golden pins the new row; regenerated TSIR goldens → Lean corpus → digest (R3) and DRT pin, changes justified
 - [x] `node scripts/check-lean-axioms.mjs TsLean` exits 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Handoff log
 
@@ -90,3 +90,8 @@ ccr: CCR-EL-303
 - `pnpm check` exits 0: left to the merge train's full gate (§9.1 step 4). baseline-only: n/a (no full gate run by the reviewer).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-12T20:45Z · wf54-train-3 · review → done (merge train §9.1)
+- Train wf54-train-3 carried T-P0-78 alone (stack = branch head 39cd5665d on `main` 3cd05e1bf; no rebase needed). R4 on the stack top: `gen-tsir-goldens.mjs` (52), `gen-corpus-lean.mjs` (147), `pnpm ts-lean verify --gate --report … --digest …` → verdict pass, TSL-C3 67.19 %: all byte-identical, no regeneration commit.
+- full gate: train wf54-train-3, `pnpm check` exit 0 ("run-check: all steps passed", 96 steps; vitest 3 failed | 15844 passed, the 3 failures being the KNOWN-FAILURE `evaluate-decision.differential` baseline only). Load 19-32 during the run.
+- `main` did not move during the gate.
