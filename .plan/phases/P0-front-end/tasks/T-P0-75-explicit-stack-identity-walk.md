@@ -3,7 +3,7 @@ id: T-P0-75
 title: "An explicit-stack walk with an identity-keyed visited set (`while (stack.length > 0) { stack.pop() … }`) is refused TSL-E313: extract roleNames and flattenPermissions"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf54-impl-T-P0-75
 claimed_at: 2026-12-12T20:40:37Z
 size: L
@@ -18,6 +18,7 @@ touches:
   - "packages/front/test/receiver-mutation.test.ts"
   - "packages/front/test/ownership-integration.test.ts"
   - "packages/front/test/value-sources.test.ts"
+  - "packages/translate/test/sourcemap.test.ts"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
   - "packages/cli/test/golden/corpus.report.digest.json"
@@ -145,5 +146,16 @@ train: ready
 - Merge train wf54-train-5 (§9.1), carried T-P0-75 alone, stack = a9d272db7 on `main` 246f9c4e2 (rebase a no-op). R4 on the stack top: `gen-tsir-goldens` (52), `gen-corpus-lean` (148), `pnpm ts-lean verify --gate --report … --digest …` (exit 0, verdict pass, TSL-C3 218/320 = 68.13 %): no change.
 - full gate: train wf54-train-5, `pnpm check` exit 1. Only failing step: `vitest` (ratchet: 15954 tests, 1 unexpected failure, 3 known failures = the evaluate-decision.differential baseline). Every other check-step ok (83-builtin-ids now passes).
 - Changes requested:
-  - [ ] `packages/translate/test/sourcemap.test.ts` > "corpus source maps (51 modules) > totals: 139 functions …" fails: `expected { functions: 142, …, refusedFront: 58 } to deeply equal { functions: 139, …, refusedFront: 61 }` (line ~254). The three newly extracted walks (roleNames, flattenPermissions, flattenAll) raise the corpus source-map totals; update the pinned totals to 142 functions / 58 front refusals with a T-P0-75 comment and test-name clause, as earlier tasks did (T-P0-74, T-P0-32). The file is outside `touches`: amend touches per §6.3 (`packages/translate/test/sourcemap.test.ts`) and add `npx vitest run packages/translate` to the pre-review gate (the translate package reads the corpus the task changes).
+  - [x] `packages/translate/test/sourcemap.test.ts` > "corpus source maps (51 modules) > totals: 139 functions …" fails: `expected { functions: 142, …, refusedFront: 58 } to deeply equal { functions: 139, …, refusedFront: 61 }` (line ~254). The three newly extracted walks (roleNames, flattenPermissions, flattenAll) raise the corpus source-map totals; update the pinned totals to 142 functions / 58 front refusals with a T-P0-75 comment and test-name clause, as earlier tasks did (T-P0-74, T-P0-32). The file is outside `touches`: amend touches per §6.3 (`packages/translate/test/sourcemap.test.ts`) and add `npx vitest run packages/translate` to the pre-review gate (the translate package reads the corpus the task changes).
 - Bisect: `npx vitest run packages/translate/test/sourcemap.test.ts` on the stack a9d272db7 → 1 failed / 23 passed (deterministic, rerun alone, load 5.8); on `main` 246f9c4e2 → 24 passed. Not a flake.
+
+### 2026-12-13T01:30Z · wf54-impl-T-P0-75 · in-progress → review
+- Finding (train wf54-train-5, `packages/translate/test/sourcemap.test.ts` totals): fixed. Pinned totals now `functions: 142`, `refusedFront: 58` (was 139 / 61); a `T-P0-75` comment (+3 functions roleNames, flattenPermissions, flattenAll of apps/iterative-role-names.ts, were TSL-E304, TSL-E304, TSL-E217 in the `main` manifest; 3 fewer front refusals) and a test-name clause, in the style of T-P0-74 / T-P0-32. Constants and types unchanged (7, 170).
+- Touches (§6.3 amendment): += `packages/translate/test/sourcemap.test.ts`. Reason: the corpus source-map census pins the extraction totals this task changes. No claimed, in-progress or in-review task lists that file or `packages/translate/**` (grep over `.plan/phases` and `.tasks/epics` on `main`).
+- Commands and results (worktree, `TMPDIR=$PWD/.tmp`, load 5.0):
+  - `npx vitest run packages/translate` → 173 files, 3180 passed (added to the pre-review gate per the train).
+  - `npx vitest run packages/translate/test/sourcemap.test.ts` → 24 passed.
+  - `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` 0 (stale-tracker warning only, by design on a branch).
+  - No source, TSIR, Lean corpus or digest change in this fix (test-only), so the generator `--check` results and the front/cli suites of the previous entry stand.
+- Mutation: totals reverted to `functions: 139` → killed by "corpus source maps (51 modules) > totals: 142 functions …" (1 failed / 23 passed); restored → 24 passed.
+- "`pnpm check` exits 0": deferred to §9 step 5 (the train).
