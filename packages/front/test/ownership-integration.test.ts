@@ -238,15 +238,12 @@ describe("TSIR carries the ownership facts and the realm assumptions", () => {
 })
 
 describe("corpus census of the wired passes (fixtures/apps)", () => {
-  it("no fixtures/apps declaration is refused by an ownership pass but the two identity-keyed role walks; exactly two rely on realm assumption 6", async () => {
+  it("no fixtures/apps declaration is refused by an ownership pass; exactly two rely on realm assumption 6", async () => {
     const result = await extractProgram("tsconfig.json", { repoRoot: resolve(repositoryRoot(), "fixtures") })
     const ownershipCodes = new Set(["TSL-E300", "TSL-E301", "TSL-E304", "TSL-E305", "TSL-E306", "TSL-E307"])
-    // The explicit stacks of iterative-role-names: since their `const current = stack.pop()` is a taking call of an owned
-    // local builder (T-P0-79), the first refusal is the `Set<Role>` keyed by object identity (R-Identity, TSL-E304; T-P0-75).
-    expect(result.outcomes.filter((o) => o.codes.some((c) => ownershipCodes.has(String(c)))).map((o) => [o.decl, o.codes])).toEqual([
-      ["v:apps/iterative-role-names.ts#flattenPermissions", ["TSL-E304"]],
-      ["v:apps/iterative-role-names.ts#roleNames", ["TSL-E304"]],
-    ])
+    // The explicit stacks of iterative-role-names were the last two (TSL-E304, their `Set<Role>` keyed by object
+    // identity) until T-P0-75: the lowering drops the visited set of a last-in-first-out walk (spec 007 §5a).
+    expect(result.outcomes.filter((o) => o.codes.some((c) => ownershipCodes.has(String(c)))).map((o) => [o.decl, o.codes])).toEqual([])
     // R-Exact is enforced and finds nothing (T-P3-08 found these two, H-12).
     expect(result.exactnessFindings).toEqual([])
     // The owner's decision (H-12 option b): the two spreads stay extracted,

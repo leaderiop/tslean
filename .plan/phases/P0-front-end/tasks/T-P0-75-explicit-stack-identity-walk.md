@@ -16,6 +16,8 @@ touches:
   - "packages/front/test/explicit-stack-walk.test.ts"
   - "packages/front/test/fixtures/explicit-stack-walk/**"
   - "packages/front/test/receiver-mutation.test.ts"
+  - "packages/front/test/ownership-integration.test.ts"
+  - "packages/front/test/value-sources.test.ts"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
   - "packages/cli/test/golden/corpus.report.digest.json"

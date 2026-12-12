@@ -515,7 +515,8 @@ describe("every receiver-mutating call of every extracted corpus declaration is 
     // The sort of a spread copy in visible-fields, a facade call since T-P2-29 (`TsLean.Array.sortDefaultStr`), the
     // updates of the owned local `Map` builder of both copies of groupByHead (T-P2-31: each `existing.push(rest)` is the
     // second `set`, its write-back), and the explicit stack of exceedsJsonDepth (T-P0-79: `const frame = stack.pop()`
-    // takes the element out, the two `stack.push(…)` statements put frames in).
+    // takes the element out, the two `stack.push(…)` statements put frames in), and the explicit stacks of roleNames and
+    // flattenPermissions with their result sets, and flattenAll's (T-P0-75: their visited sets are dropped, spec 007 §5a).
     expect(census.sort()).toEqual([
       "v:apps/field-path-project.ts#groupByHead x:es/Map#prototype.set builder",
       "v:apps/field-path-project.ts#groupByHead x:es/Map#prototype.set builder",
@@ -524,6 +525,13 @@ describe("every receiver-mutating call of every extracted corpus declaration is 
       "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth x:es/Array#prototype.pop builder",
       "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth x:es/Array#prototype.push builder",
       "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth x:es/Array#prototype.push builder",
+      "v:apps/iterative-role-names.ts#flattenAll x:es/Set#prototype.add builder",
+      "v:apps/iterative-role-names.ts#flattenPermissions x:es/Array#prototype.pop builder",
+      "v:apps/iterative-role-names.ts#flattenPermissions x:es/Array#prototype.push builder",
+      "v:apps/iterative-role-names.ts#flattenPermissions x:es/Set#prototype.add builder",
+      "v:apps/iterative-role-names.ts#roleNames x:es/Array#prototype.pop builder",
+      "v:apps/iterative-role-names.ts#roleNames x:es/Array#prototype.push builder",
+      "v:apps/iterative-role-names.ts#roleNames x:es/Set#prototype.add builder",
       "v:apps/visible-fields.ts#unionFields lib:es/Array#prototype.sort fresh",
     ])
   })

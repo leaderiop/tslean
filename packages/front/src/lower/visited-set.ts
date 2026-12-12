@@ -24,7 +24,7 @@ import type { TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
  * is refused wherever it occurs. In this one shape the set changes nothing the function returns, so the lowering drops
  * it (the `let`, the `has` guard and the `add`) before the passes run, and the rest of the walk is extracted as written.
  * The argument, for a finite acyclic argument graph (every value the model has: a cyclic graph has no value, so no claim
- * and no DRT input covers it, spec 007 §5a):
+ * and no DRT input reaches it, spec 007 §5a):
  *
  *  1. Without the set, the walk observes no identity, so it computes on the graph what it computes on the graph's
  *     unfolding (a tree), which is the model's value. It terminates there: every pushed value is an element of a field
