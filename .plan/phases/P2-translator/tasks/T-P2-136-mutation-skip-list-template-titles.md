@@ -84,3 +84,26 @@ T-P2-120 must list 27 per-entry tests of `named kills: the wraps the sampled swe
 - Open: none. T-P2-120 (blocked on this task) can re-run step 65 with its skip list once this merges.
 - Next: reviewer: the literal path (`titleLiterals`, `text.includes`) is unchanged, and `rejects a truncated title` / `rejects a renamed describe block` are untouched and green.
 
+
+### 2026-12-12T12:40Z · wf51-rev-T-P2-136 · review (approved (train))
+- Step 1 (diff): 3 files, all inside `touches` (+ own task file); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` empty. Literal path (`titleLiterals` + `text.includes`) unchanged; "rejects a truncated title" / "rejects a renamed describe block" untouched and green; skip mechanism (`stryker.setup.vitest.mjs`) untouched. No §7 exception (a)/(b) (no `scripts/**`, `package.json`, lockfile, `vitest.config.*`): merge train applies.
+- Deviations judged:
+  1. Empty shares allowed but every share must be a literal value of the file: reproduced the need (front's `${kill.read}${kill.sticky ? " recurring" : ""}` gives adjacent substitutions, the second empty for non-sticky rows, e.g. "...: read 33 in panic"); accepted. Residual weakness, documented in the doc comment and accepted: a share is only "some literal of the file", so a name truncated where the dropped tail is itself a literal (or "" when the file holds `""`) is accepted (probe: `it(\`w ${"v"}\`)` accepts "w "). Instruction 2's rule had no value check at all, so this is no weaker on any name with non-empty shares.
+  2. Computed substitutions refused: fail-loud direction (step 65 fails), acceptable.
+  3. Rejection test passing on main: correct by design (regression guard).
+- Acceptance (re-run by the reviewer, from the branch):
+  - new tests fail on main: branch tests against `git show main:stryker.config.gate.mjs` → `-t T-P2-136` 2 failed | 1 passed (scanner + acceptance fail; the rejection guard passes); branch → all green.
+  - T-P2-120 skip list (own throwaway root: copies of `packages/{tsir,front,translate}/test` + `git show tsl/T-P2-120-front-dry-run-skip-list:stryker.config.skip.json`, 1/46/2 names): branch gate → 0 failures; main's gate → 27 failures (the NAMED_KILLS names). Re-run after rebase: 0.
+  - `npx vitest run tests/mutation-gate.test.ts` → 100 passed.
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 65-mutation` → exit 0 (before and after rebase).
+  - `pnpm check` exits 0: left to the merge train (§9.1).
+- Reviewer probes (independent, one at a time, `npx vitest run tests/mutation-gate.test.ts tests/mutation-enumerate.test.ts`): 18 run. Killed (13): literal-or-template `||`→`&&`; `templates.some`→`every`; next static search starting at `next` instead of after the static part; keywords never expression-starting; substitution depth ignored; numbers not spelled; strings not spelled; templates pushed outer-first; quote not stopping at newline; literal path removed; first-static `startsWith` removed; regex char class ignored; block comments not skipped. Survivors (5):
+  - `next + parts[k].length <= end` → `<` and `end < parts[0].length` → `<=`: boundary cases where the last share is empty (probe: `it(\`a ${k.x} b${k.t ? " t" : ""}\`)` with name "a X b" is accepted on the branch, would be rejected under the mutant). Not equivalent, but both fail loud (step 65 rejects a real name, never a silent skip) and no current skip entry ends in an empty share; non-blocking, a boundary test would be nice-to-have.
+  - regex flags not skipped: equivalent (the flag letters are then read as an identifier, which also sets `operand`; no flag string is an expression keyword).
+  - fixture comment line / regex line deleted from the KILLS test input: removing adversarial input cannot fail a test; the scanner behaviour they guard is covered by the comment/regex probes above (killed).
+- Cheap gates (rebased tree, base 1281d1f48): `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` "front hygiene: ok"; `node scripts/check-plan.mjs` exit 0, "675 tasks valid" (1 warning: stale .plan/TRACKER.md, expected on a branch).
+- Pre-merge gate (rebased tree): no `packages/*` touched; every test importing the gate or the mutation scripts: `npx vitest run tests/mutation-{enumerate,equivalents,gate,incremental,ledger,runner,timeouts}.test.ts tests/nightly-workflow.test.ts tests/vitest-projects.test.ts` → 9 files, 291 passed; check-steps whose input changes: `65-mutation` exit 0; `66-mutation-attestation` (imports the gate) exit 0.
+- R4: no regenerated artifact listed or changed.
+- Load: 13-16 (1-min) throughout. Flakes: none.
+- Verdict: approved (train)
+- train: ready
