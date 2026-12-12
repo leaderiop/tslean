@@ -3,7 +3,7 @@ id: T-P2-108
 title: "Main-line mutation enforcement over the ledger: red-package admission rule, staleness bound, attested phase exits and releases"
 phase: P2
 lane: process
-status: in-progress
+status: review
 owner: wf48-impl-T-P2-108
 claimed_at: 2026-12-12T04:51:09Z
 size: L
@@ -192,3 +192,16 @@ D-15 keeps the ≥ 80 claim true on `main` without deadlocking remediation: whil
   - [ ] **1 (Q4, a stated rule unpinned): a green attestation ends the streak even when no red has been collected yet, i.e. a refused latest attestation after a green one does not revive an older red.** Every existing test that reaches a green inside `redStreak` has a red latest (so the streak is non-empty when the green is met), and the refused-latest tests have no green behind them; so making the green `break` conditional on a non-empty streak survives the whole suite. Under that mutant a refused re-attestation of a package that was green would re-impose an old red rule and refuse unrelated merges into a green package, the over-blocking D-15 decision 11 rejects. Add a test: tsir `red` at C1, `green` at C2 (an smt commit), `{ verdict: "refused", failures: ["format"] }` at C3 (an smt commit), branch `tsl/T-P2-901-other` with `T-P2-901: change tsir` editing `packages/tsir/src/a.ts` → `errors` `[]`, `status` 0, and `lines` contains "mutation policy: tsir: no red attestation since the last green one; no admission rule to enforce". It may be folded into "a refused latest attestation enforces nothing on its own…" as a third repo. Record the Q4 mutation as killed by it.
 - Next review: steps 1–4 for the new diff, the Q4 mutation, then (§7 exception (a), solo) rebase onto main and the full gate once.
 - Verdict: changes requested. baseline-only: n/a (no full check run). status: in-progress.
+
+### 2026-12-12T07:12Z (UTC per `date -u`) · wf48-impl-T-P2-108 (continued by wf49-impl-T-P2-108) · in-progress → review
+- Did (round-4 finding of wf49-rev-T-P2-108; test only in `tests/mutation-gate.test.ts`, no implementation change):
+  - **1 (Q4):** a third repo in the test "a refused latest attestation enforces nothing on its own, and does not end a red streak behind it": tsir `red` at C1, `green` at C2 (smt commit), `{ verdict: "refused", failures: ["format"] }` at C3 (smt commit), branch `tsl/T-P2-901-other` with `T-P2-901: change tsir` editing `packages/tsir/src/a.ts` → `errors` `[]`, `status` 0, and the line "mutation policy: tsir: no red attestation since the last green one; no admission rule to enforce".
+- Acceptance:
+  - `npx vitest run tests/mutation-gate.test.ts` → 1 file, 97 passed
+  - `node --input-type=module -e '…' ./scripts/check-steps/67-mutation-policy.mjs` → exit 0 (no bound, H-16 printed; front, translate not attested; not an exit)
+  - projection figures: unchanged (no bound, H-16)
+  - `pnpm check` exits 0 → deferred to §9 step 5 (reviewer's solo full run; implementer §7 exception (a) budget spent, see the earlier entry).
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 ("656 tasks valid (3 warning(s))", incl. the main-side stale `.plan/TRACKER.md` warning, not editable on a branch). No package touched; no spec change this round.
+- Implementer mutations: Q4 `redStreak` `if (result.verdict === "green") break` → `if (result.verdict === "green" && streak.length > 0) break` → KILLED by "a refused latest attestation enforces nothing on its own, and does not end a red streak behind it" (1 failed, 96 passed; file restored, `git diff scripts/` empty).
+- Regenerated artifacts: none. Flakes: none. Load 7.9–8.9. Trackers: `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` empty. Diff inside touches (same 9 files). `git merge-tree --write-tree main HEAD` clean (main 2a6891ab adds only the T-P2-114 claim).
+- Open: none. Next: reviewer: §9 steps 1–4 for the new diff, the Q4 mutation, then (§7 exception (a), solo) rebase onto main and the full gate once.

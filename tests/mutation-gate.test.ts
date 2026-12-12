@@ -1308,6 +1308,19 @@ describe("the main-line mutation policy, check-step 67 (T-P2-108, D-15 decisions
       expect(held.status).toBe(1)
       expect(held.lines).toContain(`mutation policy: tsir: the latest re-verified verdict is red at ${c1.slice(0, 12)} (2026-12-11); a refused attestation does not end a red streak`)
       expect(held.errors[0]).toMatch(/^mutation policy: tsir is red: the merge is not admitted for T-P2-901: no remediation task cites/)
+
+      // A green attestation ends the streak even when no red has been collected after it: a refused re-attestation
+      // after a green one must not bring back the older red rule (D-15 decision 11 rejects that over-blocking).
+      const afterGreen = policyRepo()
+      attest(afterGreen, "tsir", pgit(afterGreen.root, ["rev-parse", "HEAD"]), red)
+      attest(afterGreen, "tsir", commit(afterGreen.root, "T-P2-902: smt", { "packages/smt/src/s.ts": "export const s = 49\n" }), green)
+      attest(afterGreen, "tsir", commit(afterGreen.root, "T-P2-903: smt", { "packages/smt/src/s.ts": "export const s = 50\n" }), refused)
+      pgit(afterGreen.root, ["checkout", "-q", "-b", "tsl/T-P2-901-other"])
+      commit(afterGreen.root, "T-P2-901: change tsir", { "packages/tsir/src/a.ts": "export const a = 51\n" })
+      const ended = policy(afterGreen)
+      expect(ended.errors).toEqual([])
+      expect(ended.status).toBe(0)
+      expect(ended.lines).toContain("mutation policy: tsir: no red attestation since the last green one; no admission rule to enforce")
     })
 
     it("red-reject: under a refused latest attestation after a red one, the PR-mode route still refuses a change to a killedBy-relied test", () => {
