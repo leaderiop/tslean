@@ -3,9 +3,9 @@ id: T-P0-76
 title: "Narrowed reads of the `unknown` carrier are a match on its constructor, not `(asX v).getDM failModel`"
 phase: P0
 lane: translate
-status: claimed
-owner: wf53-impl-T-P0-76
-claimed_at: 2026-12-12T11:52:26Z
+status: todo
+owner: null
+claimed_at: null
 size: M
 priority: normal
 depends_on: [T-P0-45]
@@ -45,3 +45,8 @@ The H-14 plan amendment of T-P0-45 (2026-12-01) says narrowing by `typeof`, `Arr
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-12T11:52Z · wf53-impl-T-P0-76 · claimed → todo (claim released)
+- Released: §3 rule 4. T-P0-79 (claimed by wf52-impl-T-P0-79 at 2026-12-12T11:45:34Z, before this claim) lists `packages/translate/src/**`, `packages/translate/test/**`, `lean/TsLeanCorpus/**` and the digest, which overlap every touch of this task (`node scripts/check-plan.mjs` warning: active touch overlap T-P0-76 / T-P0-79). The narrowing code (`packages/translate/src/expr.ts`) is the same area T-P0-79 changes for the stored-`unknown` read.
+- No code changed, no branch or worktree created.
+- Next: claimable once T-P0-79 is done (or a plan commit adds `depends_on: [T-P0-79]` to order them).
