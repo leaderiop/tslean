@@ -11854,31 +11854,35 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "t:apps/iterative-role-names.ts#Permission",
+        "t:apps/iterative-role-names.ts#Role__str",
+        "t:apps/permission-support.ts#RecordActionResource-de241a875725",
+        "v:apps/iterative-role-names.ts#flattenPermissions",
+        "v:apps/permission-support.ts#permissionKey__str_str"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E217"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/iterative-role-names.ts#flattenAll",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/iterative-role-names.ts",
       "opaques": [],
       "span": {
-        "column": 1,
-        "end": 5774,
+        "column": 27,
+        "end": 5773,
         "file": "apps/iterative-role-names.ts",
         "line": 106,
-        "start": 5551
+        "start": 5577
       },
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.IterativeRoleNames.flattenAll",
+        "status": "translated"
       }
     },
     {
@@ -11890,31 +11894,34 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "t:apps/iterative-role-names.ts#Permission",
+        "t:apps/iterative-role-names.ts#Role__str",
+        "t:apps/permission-support.ts#RecordActionResource-de241a875725",
+        "v:apps/permission-support.ts#permissionKey__str_str"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E304"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/iterative-role-names.ts#flattenPermissions",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/iterative-role-names.ts",
       "opaques": [],
       "span": {
-        "column": 1,
-        "end": 5487,
+        "column": 35,
+        "end": 5486,
         "file": "apps/iterative-role-names.ts",
         "line": 88,
-        "start": 4979
+        "start": 5013
       },
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.IterativeRoleNames.flattenPermissions",
+        "status": "translated"
       }
     },
     {
@@ -11926,31 +11933,33 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "t:apps/iterative-role-names.ts#Permission",
+        "t:apps/iterative-role-names.ts#Role__str",
+        "v:apps/iterative-role-names.ts#flattenPermissions"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E304"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/iterative-role-names.ts#roleNames",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/iterative-role-names.ts",
       "opaques": [],
       "span": {
-        "column": 1,
-        "end": 6884,
+        "column": 26,
+        "end": 6883,
         "file": "apps/iterative-role-names.ts",
         "line": 125,
-        "start": 6437
+        "start": 6462
       },
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.IterativeRoleNames.roleNames",
+        "status": "translated"
       }
     },
     {
@@ -19688,7 +19697,7 @@
       },
       {
         "path": "apps/iterative-role-names.ts",
-        "tsirHash": "631b3f0cc054bf924ac994899dc28b5d6d7142e0ba07c732280fa0071c8c8148"
+        "tsirHash": "d3ed1aa3f7d61809dee84f01f2ec149f1dd7afcc493b4dbc8e48353100e546a5"
       },
       {
         "path": "apps/json-depth-guard.ts",
@@ -19848,13 +19857,13 @@
   },
   "steps": [
     {
-      "detail": "fixtures/tsconfig.json: 51 modules in fixtures/apps, 320 declaration outcomes (61 refused); committed goldens identical",
+      "detail": "fixtures/tsconfig.json: 51 modules in fixtures/apps, 320 declaration outcomes (58 refused); committed goldens identical",
       "failures": [],
       "status": "pass",
       "step": "extract"
     },
     {
-      "detail": "51 modules (TSIR tsir/0.12, strict decoder), 316 declarations translated, 0 refused by the translator; committed Lean corpus identical",
+      "detail": "51 modules (TSIR tsir/0.12, strict decoder), 319 declarations translated, 0 refused by the translator; committed Lean corpus identical",
       "failures": [],
       "status": "pass",
       "step": "translate"
@@ -19879,16 +19888,16 @@
     }
   ],
   "summary": {
-    "built": 316,
+    "built": 319,
     "declarations": 377,
     "declarationsWithProvenTheorems": 167,
-    "extracted": 316,
-    "extractionRefused": 61,
+    "extracted": 319,
+    "extractionRefused": 58,
     "proven": 700,
     "theorems": 700,
     "theoremsAboutNoDeclaration": 139,
     "theoremsWithExternalHypotheses": 6,
-    "translated": 316,
+    "translated": 319,
     "translationRefused": 0,
     "unproven": 0
   },
