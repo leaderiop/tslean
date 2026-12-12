@@ -117,6 +117,13 @@ describe("a holder record that leaves the function, or another stored `unknown`,
     ["popAliased", "TSL-E313", 101, "`Array#pop` mutates its receiver, the local `stack`"],
     ["holderInterface", "TSL-E101", 105, "interface Slot is refused, field value"],
     ["holderIterated", "TSL-E101", 117, "an `unknown` value used as a `for…of` iterable"],
+    ["tupleParam", "TSL-E101", 122, "the parameter `t` holds an `unknown` value inside a tuple type"],
+    ["fnParam", "TSL-E101", 124, "the parameter `g` holds an `unknown` value inside a fn type"],
+    ["fnResult", "TSL-E101", 126, "the result holds an `unknown` value inside a fn type"],
+    ["holderOptionParam", "TSL-E101", 128, "the parameter `f` holds an `unknown` value inside a option type"],
+    ["holderSetParam", "TSL-E101", 130, "the parameter `s` holds an `unknown` value inside a set type"],
+    ["holderLib", "TSL-E101", 135, "the parameter `h` holds an `unknown` value inside a lib type"],
+    ["unknownListPush", "TSL-E101", 141, "an `unknown` value used as the receiver of the external `x:es/Array#prototype.push`"],
   ])("%s is refused %s at line %i", async (name, code, line, message) => {
     const result = await extracted()
     expect(outcomeOf(result, "refused.ts", name)).toEqual({ status: "refused", codes: [code] })

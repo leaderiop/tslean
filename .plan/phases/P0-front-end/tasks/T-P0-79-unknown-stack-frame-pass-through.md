@@ -3,8 +3,8 @@ id: T-P0-79
 title: "Decide and implement the `unknown` pass-through in a stack frame: `iterative-json-depth-guard#exceedsJsonDepth` is extracted (or its refusal is recorded as final)"
 phase: P0
 lane: front
-status: in-progress
-owner: wf52-impl-T-P0-79
+status: review
+owner: wf54-impl-T-P0-79
 claimed_at: 2026-12-12T11:45:34Z
 size: M
 priority: normal
@@ -25,6 +25,7 @@ touches:
   - ".reports/tsl/verify/report.json"
   - ".reports/tsl/census/qadi.json"
   - ".reports/tsl/drt/pr.json"
+  - "spec/components/016-construct-coverage.md"
 kpis: [TSL-E3, TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-005]
 evidence: []
@@ -186,3 +187,34 @@ loop itself.
   - [ ] F5. Deviation 6: `spec/components/016-construct-coverage.md`'s UnknownKeyword row now contradicts 008 rev 1.74. Either amend touches (§6.3; 016 is not in any other active task's touches as far as this review saw) and update the row citing CCR-EL-301, or file the follow-up task by the §6 step 5 snippet (a plan commit on `main`); "needs a follow-up" in the handoff alone is not filing. Same for deviation 2 (T-P0-75 re-plan / depends_on T-P0-79): file or record it for the orchestrator explicitly.
 - Not run (bounce, §9 order): rebase, R4, pre-merge gate; whole-package vitest suites (implementer's log not relied on). Next review: steps 1–4 on the new diff, the finding-specific mutations (R11, R16, R27, R28), then the pre-merge gate.
 - baseline-only: n/a (no full gate run). Load 8–11 throughout.
+
+### 2026-12-12T19:20Z · wf54-impl-T-P0-79 · in-progress → review (review fix F1–F5)
+- Did (test, fixture and spec changes only; no source change):
+  - F1/F3: `packages/front/test/fixtures/unknown-holder-records/refused.ts` gains six boundary rows, each refused TSL-E101 at the declaration with its located message, pinned in `unknown-holder-records.test.ts`: `tupleParam` (tuple, 122), `fnParam` (fn parameter, 124), `fnResult` (fn result, 126), `holderOptionParam` (option, 128), `holderSetParam` (`ReadonlySet`, 130), `holderLib` (a member-less generic interface `Handle<T>`, mapped as `lib:ts/Handle#type` with its argument, 135; `Handle` itself is TSL-E122 at 133, untested).
+  - F2: `unknownListPush` (141): `push` on a local `unknown[]` stays TSL-E101 "the receiver of the external `x:es/Array#prototype.push`". The T-P0-45 policy refuses a stored `unknown` (an element of a list it is put into), so the refusal is the intended behaviour, not a spec change.
+  - F4: `packages/translate/test/unknown-holder-loop.test.ts` gains a `derivable` table: the carrier → true, another opaque (`lib Date`) → false, a holder record → true, a record with a non-carrier opaque field → false. (The existing row `[{ k: "opaque" }, false]` in `mutation-emit-shapes.test.ts` already kills R16 too; the reviewer's run did not include that file.)
+  - F5 (deviation 6): touches amended (§6.3) with `spec/components/016-construct-coverage.md` (no other active task lists it; checked the touches of every claimed/in-progress/review/blocked task on `main`). Its `UnknownKeyword` row names the holder exception; revision 1.12 with a CCR-EL-301 Change History entry; `spec/README.md`'s CCR-EL-301 entry now also names EL-COMP-016 revision 1.12.
+  - F5 (deviation 2): filed on `main` as plan commit 7a86e15af (`plan(tasks): T-P0-75 depends on T-P0-79 …`, under the §5 lock, both trackers regenerated, `--check-trackers` 0): T-P0-75 `depends_on` += T-P0-79 and a handoff note stating that its pop/push part is delivered here (roleNames / flattenPermissions move E313 → E304) and that its Goal and acceptance need the planner's rewrite once T-P0-79 is done.
+- Mutations (script in the agent's scratch dir; each applied to the source, the named test file run, restored; `git status` clean of src afterwards):
+  - R27 `holdsUnknown` `case "tuple"` → false → killed by `unknown-holder-records.test.ts` "tupleParam is refused TSL-E101 at line 122".
+  - R28 `case "fn"` → false → killed by fnParam (124) and fnResult (126). Split: fn params only dropped → killed by fnParam; fn result only dropped → killed by fnResult.
+  - `case "array"` → false → killed by holderSpread (58), holderListReturned (62), holderIterated (117).
+  - `case "set"` → false → killed by holderSetParam (130; it turns TSL-E304).
+  - `case "option"` → false → killed by holderOptionParam (128).
+  - `case "lib"` → false → killed by holderLib (135).
+  - R11 `holderListUpdate` without `isHolderList(receiver.type, w)` → killed by unknownListPush (141).
+  - R16 `shapes.ts#derivable` `case "opaque"` → true → killed by unknown-holder-loop.test.ts "another opaque type → false" and "a record with a non-carrier opaque field → false".
+  - Equivalent on every reachable input (survive, with the reason):
+    - `case "alias"` (decl alias) → false: the front end never declares a `TsirTypeDecl` of kind `alias` (`rg 'k: "alias"' packages/front/src` finds only readers), and `holdsUnknown` is only called over front-end declarations; an aliased object type (`type Box = { value: unknown }`) is refused by the type mapper at its field (holderAlias, 41).
+    - `case "union"` (decl union) → false: a union variant record with an `unknown` field is refused by the type mapper at the member (probe `{ k: "a"; value: unknown } | { k: "b" }` param: "union … is refused, member a, field value", TSL-E101), so no union declaration whose variant holds the carrier exists.
+    - `case "map"` key half → value only: a record map key is refused TSL-E113 by the type mapper first (probe `ReadonlyMap<{ value: unknown }, number>` param and `new Map<{ value: unknown }, number>()` local: both TSL-E113); the value half is killed by holderInMap (17, R26).
+- Pre-review gate (TMPDIR=$PWD/.tmp, load 5–14):
+  - `npx vitest run packages/front` → exit 0, 130 files, 8010 passed.
+  - `npx vitest run packages/translate` → exit 0, 172 files, 3179 passed.
+  - Check-steps: none whose input changes (test fixtures under `packages/*/test`, the two derivable rows and spec prose: no refusal code, extraction outcome, TSIR, translator output or Lean input of the corpus changes); `gen-tsir-goldens --check` → 52 byte-identical.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (warnings: stale trackers on the branch, the known T-P2-64 `packages/front/test/**` glob overlap with disjoint files); `spec/scripts/check-registries.mjs`, `check-links.mjs` → 0; `check-ccr.mjs` → 298 registered, 298 cited, OK.
+- Acceptance: unchanged from the previous entry (1–3 ticked; 4 "`pnpm check` exits 0" deferred to §9 step 5 / the merge train).
+- Tree: branch still based on `main` 990f78472 (main has since moved by unrelated commits plus 7a86e15af, which touches only T-P0-75 and the trackers); not rebased, the reviewer rebases at §9 step 5. No tracker edited on the branch.
+- baseline-only: n/a (no full gate). Flakes: none.
+- Findings: [x] F1 [x] F2 [x] F3 [x] F4 [x] F5.
+

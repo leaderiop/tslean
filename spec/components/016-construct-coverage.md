@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-016 |
-> | Revision | 1.11 |
+> | Revision | 1.12 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.12 (2026-12-12): CCR-EL-301 — T-P0-79 (EL-COMP-008 revision 1.74, EL-COMP-007 revision 1.22) updates the `UnknownKeyword` row: a required field typed exactly `unknown` of an ANONYMOUS record type (a holder record, the explicit stack's frame `{ readonly value: unknown; readonly depth: number }`) maps to the carrier and is admitted while the record stays in the function's locals; a record field typed `unknown` of an interface or an alias, an optional one, a record holding a holder record, and a holder that leaves the function (a parameter, a result, a module constant, a call argument, inside a tuple, a function type, an option, a map, a set or a library type at the boundary) stay `TSL-E101`. |
 > | Change History | 1.11 (2026-12-12): CCR-EL-295 — T-P0-74 (EL-COMP-008 revision 1.72) changes the `TemplateLiteralType` row from refused `TSL-E110` to modelled: a template literal type maps to `str` at every position (its values are string primitives and the type is erased at runtime; the pattern is a dropped refinement); a union of it with another string-kind member stays `TSL-E103`. A string-mapped type (`Uppercase<string>`) stays `TSL-E110`. |
 > | Change History | 1.10 (2026-12-11): CCR-EL-294 — T-P0-45 (H-14) adds the `UnknownKeyword` row: a value typed `unknown` is the carrier `opaque lib unknown` (`TsLean.Unknown`), modelled where every use inspects it (EL-COMP-008 `TSL-E101`); a record field, a module constant or a caught value typed `unknown`, and every other use, stay `TSL-E101`. The `CallExpression` row names the `Object.hasOwn` / `keys` / `values` and `Array#includes` forms over the carrier. |
 > | Change History | 1.9 (2026-11-30): CCR-EL-256 — T-CHK-EXIT (D-09; the CHK exit amendment of 2026-10-05) states the tuple limits in the `TupleType` row. A tuple is a product, not a list: an array method or external on a tuple receiver (`map`, `filter`, `flatMap`) is `TSL-E500` and a mutating one (`reverse`, `sort`) is the front's `TSL-E313`; a tuple widened member by member into another tuple type (`[number, Circle]` into `[number, Shape]`) or into an array type is `TSL-E512`, since no tuple-to-tuple conversion exists. Measured on `main` with throwaway probes through `extractTypeValid` and `translate`; EL-COMP-008 revision 1.34 already lists both refusals. No behaviour, key or code changes. |
@@ -150,7 +151,7 @@ per type).
 | `IndexedAccessType` | refused (TSL-E116) | TSL-E116 — unresolved indexed access |
 | `MappedType` | refused (TSL-E106) | TSL-E106 — unresolved mapped types |
 | `LiteralType` | modelled | `lit` |
-| `UnknownKeyword` | modelled (inspected only) or refused (TSL-E101) | the carrier `opaque` `lib` `unknown` (Lean `TsLean.Unknown`, T-P0-45): admitted where every use inspects it (`typeof`, `Array.isArray`, `=== null` / `=== undefined`, `Object.hasOwn` / `keys` / `values`, a read at the narrowed kind, `includes`); a record field, a module constant, a caught value and every other use are TSL-E101 |
+| `UnknownKeyword` | modelled (inspected only) or refused (TSL-E101) | the carrier `opaque` `lib` `unknown` (Lean `TsLean.Unknown`, T-P0-45): admitted where every use inspects it (`typeof`, `Array.isArray`, `=== null` / `=== undefined`, `Object.hasOwn` / `keys` / `values`, a read at the narrowed kind, `includes`); a holder record (a required field typed exactly `unknown` of an anonymous record type, T-P0-79) is admitted while it stays in the function's locals (EL-COMP-008 `TSL-E101`); a record field typed `unknown` of an interface or an alias or optional, a holder that leaves the function, a module constant, a caught value and every other use are TSL-E101 |
 | `TemplateLiteralType` | modelled | `str` (T-P0-74): every value is a string primitive and the type is erased at runtime, so the pattern is a refinement the model drops, at every position; a union of it with another string-kind member is TSL-E103; a string-mapped type (`Uppercase<string>`) is TSL-E110 |
 | `ImportType` | refused (TSL-E214) | TSL-E214 — import types |
 | `JSDocAllType` | n/a | JSDoc syntax only |

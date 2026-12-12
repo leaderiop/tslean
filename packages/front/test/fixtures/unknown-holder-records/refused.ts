@@ -117,3 +117,27 @@ export const holderIterated = (v: unknown): number => {
   for (const f of frames) if (f.value === null) n = n + 1
   return n
 }
+
+// A holder record inside another type at the boundary (reviewer findings F1, F3: each branch of `holdsUnknown`).
+export const tupleParam = (t: [{ readonly value: unknown }, number]): number => t[1]
+
+export const fnParam = (g: (fr: { readonly value: unknown }) => number): number => (g === undefined ? 0 : 1)
+
+export const fnResult = (n: number): ((fr: number) => { readonly value: unknown }) => (fr) => ({ value: fr + n })
+
+export const holderOptionParam = (f: { readonly value: unknown } | undefined): boolean => f === undefined
+
+export const holderSetParam = (s: ReadonlySet<{ readonly value: unknown }>): number => s.size
+
+// A member-less generic interface maps as a library type (`lib:ts/Handle#type`) with its arguments.
+interface Handle<T> {}
+
+export const holderLib = (h: Handle<{ readonly value: unknown }>): number => (h === undefined ? 0 : 1)
+
+// The holder-list rule admits `push` on a list of HOLDER records only: on a local `unknown[]` it is a stored `unknown`
+// (reviewer finding F2).
+export const unknownListPush = (): unknown[] => {
+  const xs: unknown[] = []
+  xs.push(1)
+  return xs
+}

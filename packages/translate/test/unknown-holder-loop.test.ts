@@ -1,11 +1,13 @@
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
-import type { TsirModule } from "@ts-lean/tsir"
+import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { TAKING_MEMBERS } from "../../front/src/lower/receiver-mutation.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { REBINDINGS, TAKEN_ELEMENTS } from "../src/builders.ts"
+import { derivable } from "../src/shapes.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P0-79: an explicit stack of holder records (`{ readonly value: unknown; readonly depth: number }`) walked by a
@@ -127,5 +129,20 @@ describe("explicit stacks of holder records and taking calls (T-P0-79)", () => {
     expect(members(TAKING_MEMBERS)).toEqual(members(TAKEN_ELEMENTS))
     expect(members(TAKEN_ELEMENTS)).toEqual(["Array.pop", "Array.shift"])
     for (const m of members(TAKEN_ELEMENTS)) expect(members(REBINDINGS)).toContain(m)
+  })
+})
+
+describe("only the `unknown` carrier among opaque types lets a record derive `Repr, BEq` (T-P0-79, reviewer finding F4)", () => {
+  const OTHER_OPAQUE = { k: "opaque", origin: { k: "lib", name: "Date" } } as TsirType
+  const recordOf = (name: string, field: TsirType): TsirTypeDecl =>
+    ({ k: "record", id: `t:p.ts#${name}`, name, fields: [{ name: "value", type: field, optional: false }, { name: "depth", type: { k: "num" }, optional: false }], exact: true }) as unknown as TsirTypeDecl
+  const decls = new Map<string, TsirTypeDecl>([recordOf("Holder", UNKNOWN_TYPE), recordOf("Stamped", OTHER_OPAQUE)].map((d) => [d.id as string, d]))
+  it.each([
+    ["the carrier", UNKNOWN_TYPE, true],
+    ["another opaque type", OTHER_OPAQUE, false],
+    ["a holder record (a carrier field)", { k: "ref", decl: "t:p.ts#Holder" } as TsirType, true],
+    ["a record with a non-carrier opaque field", { k: "ref", decl: "t:p.ts#Stamped" } as TsirType, false],
+  ] as const)("%s → %s", (_what, type, ok) => {
+    expect(derivable(type, decls)).toBe(ok)
   })
 })
