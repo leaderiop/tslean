@@ -150,7 +150,7 @@ describe("`a ?? b` over a non-option `a` is `a`: the right operand is dead (T-FL
       "def optL {ε : Type} (o : (Option TsLean.JsNum)) (xs : (List TsLean.JsNum)) (i : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=",
       "  do",
       "    let nullish_N ← match o with",
-      "      | some v => pure v",
+      "      | some present_N => pure present_N",
       "      | none => do",
       "        let nonNull_N ← (TsLean.Array.getIndex xs i).getDM (TsLean.failModel TsLean.ModelError.unsupported)",
       "        -- assumeCast a:nonNull.N",

@@ -101,7 +101,7 @@ describe("spreadMerge: one value per slot, later source wins", () => {
 
   it("an optional spread key refines the value decided before it, in source order", () => {
     expect(term(merge(ref("R"), props(prop("a", num(1))), spread(v("ma", ref("MaybeA"))), spread(v("maybe", ref("Maybe")))))).toBe(
-      `(let spread_1 := ma; let spread_2 := maybe; ${R(`(match spread_1.a with | some v => v | none => ${N(1)})`, "spread_2.k")})`,
+      `(let spread_1 := ma; let spread_2 := maybe; ${R(`(match spread_1.a with | some present_3 => present_3 | none => ${N(1)})`, "spread_2.k")})`,
     )
   })
 
@@ -217,11 +217,11 @@ describe("truthiness: ECMA-262 ToBoolean per type", () => {
   })
 
   it("an option is falsy when absent, else as its payload", () => {
-    expect(negation(OPT_NUM)).toBe(`(!(match x with | some v => ${NUM_TRUTH("v")} | none => false))`)
+    expect(negation(OPT_NUM)).toBe(`(!(match x with | some present_1 => ${NUM_TRUTH("present_1")} | none => false))`)
   })
 
   it.each([false, true])("an option of the boolean literal %s is falsy when absent, else its payload itself", (value) => {
-    expect(negation({ k: "option", some: { k: "lit", value }, none: "undef" } as TsirType)).toBe("(!(match x with | some v => v | none => false))")
+    expect(negation({ k: "option", some: { k: "lit", value }, none: "undef" } as TsirType)).toBe("(!(match x with | some present_1 => present_1 | none => false))")
   })
 
   it("an option whose absent value is both `null` and `undefined` has no ToBoolean: refused TSL-E500", () => {

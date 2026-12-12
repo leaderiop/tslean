@@ -147,19 +147,19 @@ const ROWS: readonly Row[] = [
 
 /** T-BLT-32 controls: the declarations with the option on the LEFT, as `main` @ 47a5e119 emitted them (recorded before
  * the change; fresh-name suffixes read as `_N`, since the module-wide counter moves when other declarations stop being
- * refused). */
+ * refused), with the option arm's binder a fresh `present_N` since T-P2-116 (it was a fixed `v`). */
 const CONTROLS_ON_MAIN = `def optAndBool {ε : Type} (p : (Option Bool)) (c : Bool) : TsLean.JsResult ε (Option Bool) :=
   do
     let and_l_N := p
-    return (if (match and_l_N with | some v => v | none => false) then (some c) else and_l_N)
+    return (if (match and_l_N with | some present_N => present_N | none => false) then (some c) else and_l_N)
 def optAndOpt {ε : Type} (p : (Option Bool)) (q : (Option Bool)) : TsLean.JsResult ε (Option Bool) :=
   do
     let and_l_N := p
-    return (if (match and_l_N with | some v => v | none => false) then q else and_l_N)
+    return (if (match and_l_N with | some present_N => present_N | none => false) then q else and_l_N)
 def optOrBool {ε : Type} (p : (Option Bool)) (c : Bool) : TsLean.JsResult ε Bool :=
   do
     let or_l_N := p
-    let or_N ← if (match or_l_N with | some v => v | none => false) then do
+    let or_N ← if (match or_l_N with | some present_N => present_N | none => false) then do
         or_l_N.getDM (TsLean.failModel TsLean.ModelError.unsupported)
       else do
         pure c
@@ -167,7 +167,7 @@ def optOrBool {ε : Type} (p : (Option Bool)) (c : Bool) : TsLean.JsResult ε Bo
 def optOrOpt {ε : Type} (p : (Option Bool)) (q : (Option Bool)) : TsLean.JsResult ε (Option Bool) :=
   do
     let or_l_N := p
-    return (if (match or_l_N with | some v => v | none => false) then or_l_N else q)`
+    return (if (match or_l_N with | some present_N => present_N | none => false) then or_l_N else q)`
 
 /** The text of the named top-level `def`s of an emitted module, in module order. */
 function declText(lines: readonly string[], names: readonly string[]): string {

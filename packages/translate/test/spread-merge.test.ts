@@ -90,7 +90,8 @@ describe("spreadMerge emission (T-P0-25, CCR-EL-142)", () => {
   it("emits a per-key fold over the sources, in source order", () => {
     const text = emit(merge(spread(full(1, 10)), spread(maybe(7))))
     // Full.k is required: the later optional source overrides only when `some`.
-    expect(text).toContain("k := (match spread_2.k with | some v => some v | none => (some spread_1.k))")
+    // The payload's binder is a fresh name of the supply (T-P2-116).
+    expect(text).toMatch(/k := \(match spread_2\.k with \| some (present_\d+) => some \1 \| none => \(some spread_1\.k\)\)/)
     expect(text).toContain("a := spread_1.a")
     // Every type and declaration reference is qualified by its module (T-P2-55).
     expect(text).toMatch(/^\(let spread_1 := .*; let spread_2 := .*; \(\{ .* \} : TsLeanCorpus\.Input\.Record_R\)\)$/)

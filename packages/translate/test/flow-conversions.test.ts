@@ -603,7 +603,7 @@ describe("castTo, spreadReadAt and the thrown equivalence (T-FLOW-20)", () => {
     const { mod } = await extracted(RULES_DIR)
     const exports = (await import(pathToFileURL(join(REPO, RULES_REL)).href)) as Record<string, Fn>
     const { emitted, compile } = isolate(mod, "spreadOptRefine")
-    expect(declOf(emitted, "spreadOptRefine")).toMatch(/n := \(match spread_\d+\.n with \| some v => some v \| none => spread_\d+\.n\)/)
+    expect(declOf(emitted, "spreadOptRefine")).toMatch(/n := \(match spread_\d+\.n with \| some (present_\d+) => some \1 \| none => spread_\d+\.n\)/)
     const guards: string[] = []
     for (const [a, o] of [[{ n: 1 }, {}], [{ n: 1 }, { n: 9 }], [{}, { n: 0 }], [{}, {}]] as const) {
       const v = (exports.spreadOptRefine as Fn)(a, o) as { n?: number }
@@ -623,8 +623,9 @@ describe("castTo, spreadReadAt and the thrown equivalence (T-FLOW-20)", () => {
 
   // T-FLOW-26 (C01.20): the payload of an OPTIONAL source key converts at the slot by the same catalogue, under the
   // `match`'s `some v` arm. Before it, `some v => v` / `some v => some v` (and, with nothing earlier, the raw read) left a
-  // `NotedRule` payload where a `Rule` is expected, and Lean rejected the module (`Type mismatch`).
-  const REBUILT = String.raw`\(let x := v; \(\{ condition := x\.condition, effect := x\.effect \} : \S+\.Record_Rule\)\)`
+  // `NotedRule` payload where a `Rule` is expected, and Lean rejected the module (`Type mismatch`). The binder is a fresh
+  // `present_<n>` of the declaration's supply since T-P2-116 (it was a fixed `v`).
+  const REBUILT = String.raw`\(let x := present_\d+; \(\{ condition := x\.condition, effect := x\.effect \} : \S+\.Record_Rule\)\)`
   type R = { condition: string; effect: string }
   type N = { condition: string; effect: string; note?: string }
   const optNoted = (v: N | undefined): string => (v === undefined ? "none" : `(some ${notedTerm(v)})`)
@@ -641,7 +642,7 @@ describe("castTo, spreadReadAt and the thrown equivalence (T-FLOW-20)", () => {
     const exports = (await import(pathToFileURL(join(REPO, RULES_REL)).href)) as Record<string, Fn>
     const { emitted, compile } = isolate(mod, "spreadOptRebuild")
     const text = declOf(emitted, "spreadOptRebuild")
-    expect(text).toMatch(new RegExp(String.raw`rule := \(match spread_\d+\.rule with \| some v => ${REBUILT} \| none => spread_\d+\.rule\)`))
+    expect(text).toMatch(new RegExp(String.raw`rule := \(match spread_\d+\.rule with \| some present_\d+ => ${REBUILT} \| none => spread_\d+\.rule\)`))
     expect(text).toMatch(/\(\{ rule := \(some x\.rule\), k := x\.k \} : \S+\.Record_Holder\)/)
     const guards: string[] = []
     for (const o of OPT_NOTED) {
@@ -656,7 +657,7 @@ describe("castTo, spreadReadAt and the thrown equivalence (T-FLOW-20)", () => {
     const { mod } = await extracted(RULES_DIR)
     const exports = (await import(pathToFileURL(join(REPO, RULES_REL)).href)) as Record<string, Fn>
     const { emitted, compile } = isolate(mod, "spreadOptRebuildReq")
-    expect(declOf(emitted, "spreadOptRebuildReq")).toMatch(new RegExp(String.raw`rule := \(match spread_\d+\.rule with \| some v => ${REBUILT} \| none => spread_\d+\.rule\)`))
+    expect(declOf(emitted, "spreadOptRebuildReq")).toMatch(new RegExp(String.raw`rule := \(match spread_\d+\.rule with \| some present_\d+ => ${REBUILT} \| none => spread_\d+\.rule\)`))
     const guards: string[] = []
     for (const o of OPT_NOTED) {
       const v = (exports.spreadOptRebuildReq as Fn)({ rule: BASE, k: 1 }, holder(o, 2)) as { rule: N; k: number }
@@ -669,7 +670,7 @@ describe("castTo, spreadReadAt and the thrown equivalence (T-FLOW-20)", () => {
     const { mod } = await extracted(RULES_DIR)
     const exports = (await import(pathToFileURL(join(REPO, RULES_REL)).href)) as Record<string, Fn>
     const { emitted, compile } = isolate(mod, "spreadOptRebuildOpt")
-    expect(declOf(emitted, "spreadOptRebuildOpt")).toMatch(new RegExp(String.raw`rule := \(match spread_\d+\.rule with \| some v => some ${REBUILT} \| none => spread_\d+\.rule\)`))
+    expect(declOf(emitted, "spreadOptRebuildOpt")).toMatch(new RegExp(String.raw`rule := \(match spread_\d+\.rule with \| some present_\d+ => some ${REBUILT} \| none => spread_\d+\.rule\)`))
     const guards: string[] = []
     for (const o of OPT_NOTED) {
       for (const r of OPT_RULE) {
@@ -684,7 +685,7 @@ describe("castTo, spreadReadAt and the thrown equivalence (T-FLOW-20)", () => {
     const { mod } = await extracted(RULES_DIR)
     const exports = (await import(pathToFileURL(join(REPO, RULES_REL)).href)) as Record<string, Fn>
     const { emitted, compile } = isolate(mod, "spreadOptFirst")
-    expect(declOf(emitted, "spreadOptFirst")).toMatch(new RegExp(String.raw`rule := \(match spread_\d+\.rule with \| some v => some v \| none => \(match spread_\d+\.rule with \| some v => some ${REBUILT} \| none => none\)\)`))
+    expect(declOf(emitted, "spreadOptFirst")).toMatch(new RegExp(String.raw`rule := \(match spread_\d+\.rule with \| some (present_\d+) => some \1 \| none => \(match spread_\d+\.rule with \| some present_\d+ => some ${REBUILT} \| none => none\)\)`))
     const guards: string[] = []
     for (const a of OPT_NOTED) {
       for (const r of OPT_RULE) {
@@ -699,7 +700,7 @@ describe("castTo, spreadReadAt and the thrown equivalence (T-FLOW-20)", () => {
     const { mod } = await extracted(RULES_DIR)
     const exports = (await import(pathToFileURL(join(REPO, RULES_REL)).href)) as Record<string, Fn>
     const { emitted, compile } = isolate(mod, "spreadOptWhen")
-    expect(declOf(emitted, "spreadOptWhen")).toMatch(new RegExp(String.raw`if c then \(let spread_\d+ := a; let spread_\d+ := o; \(\{ rule := \(match spread_\d+\.rule with \| some v => some ${REBUILT} \| none => spread_\d+\.rule\)`))
+    expect(declOf(emitted, "spreadOptWhen")).toMatch(new RegExp(String.raw`if c then \(let spread_\d+ := a; let spread_\d+ := o; \(\{ rule := \(match spread_\d+\.rule with \| some present_\d+ => some ${REBUILT} \| none => spread_\d+\.rule\)`))
     const guards: string[] = []
     for (const c of [true, false]) {
       for (const o of OPT_NOTED) {
@@ -714,8 +715,8 @@ describe("castTo, spreadReadAt and the thrown equivalence (T-FLOW-20)", () => {
     const { mod } = await extracted(RULES_DIR)
     const exports = (await import(pathToFileURL(join(REPO, RULES_REL)).href)) as Record<string, Fn>
     const { emitted, compile } = isolate(mod, "spreadOptSame")
-    expect(declOf(emitted, "spreadOptSame")).toMatch(/rule := \(match spread_\d+\.rule with \| some v => v \| none => spread_\d+\.rule\)/)
-    expect(declOf(isolate(mod, "spreadOptRefine").emitted, "spreadOptRefine")).toMatch(/n := \(match spread_\d+\.n with \| some v => some v \| none => spread_\d+\.n\)/)
+    expect(declOf(emitted, "spreadOptSame")).toMatch(/rule := \(match spread_\d+\.rule with \| some (present_\d+) => \1 \| none => spread_\d+\.rule\)/)
+    expect(declOf(isolate(mod, "spreadOptRefine").emitted, "spreadOptRefine")).toMatch(/n := \(match spread_\d+\.n with \| some (present_\d+) => some \1 \| none => spread_\d+\.n\)/)
     const guards: string[] = []
     for (const r of OPT_RULE) {
       const v = (exports.spreadOptSame as Fn)({ rule: BASE, k: 1 }, holder(r, 2)) as { rule: R; k: number }

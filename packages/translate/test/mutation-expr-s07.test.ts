@@ -121,11 +121,11 @@ describe("long chains are flat (T-OUT-23)", () => {
     const value = chain("or", [logic("or", v("ob", OPT_BOOL), v("b1", BOOL), BOOL), ...many("b", 9, BOOL).slice(2)], BOOL)
     expect(lines(value)).toEqual([
       "let or_l_1 := ob",
-      "let or_2 ← if (match or_l_1 with | some v => v | none => false) then do",
+      "let or_3 ← if (match or_l_1 with | some present_2 => present_2 | none => false) then do",
       `    or_l_1.getDM ${FAIL}`,
       "  else do",
       "    pure b1",
-      "return (_root_.List.or [or_2, b2, b3, b4, b5, b6, b7, b8])",
+      "return (_root_.List.or [or_3, b2, b3, b4, b5, b6, b7, b8])",
     ])
   })
 
@@ -271,14 +271,14 @@ describe("`a || b` / `a && b` over values that are not booleans", () => {
   })
 
   it("an optional `a` of `a || b` at a non-optional result is unwrapped when truthy (present), else `b`", () => {
-    const test = `(match or_l_1 with | some v => ${TRUTHY_NUM("v")} | none => false)`
+    const test = `(match or_l_1 with | some present_2 => ${TRUTHY_NUM("present_2")} | none => false)`
     expect(lines(logic("or", v("o", OPT_NUM), v("n", NUM), NUM))).toEqual([
       "let or_l_1 := o",
-      `let or_2 ← if ${test} then do`,
+      `let or_3 ← if ${test} then do`,
       `    or_l_1.getDM ${FAIL}`,
       "  else do",
       "    pure n",
-      "return or_2",
+      "return or_3",
     ])
   })
 
@@ -304,12 +304,12 @@ describe("`a || b` / `a && b` over values that are not booleans", () => {
     const arms = `| .string v => (!v.units.isEmpty) | .number v => ${TRUTHY_NUM("v")} | .boolean v => v`
     expect(lines(logic("or", v("o", OPT_NUM), call("mkStr", STR), ref("Prim")))).toEqual([
       "let or_l_2 := (_root_.Option.map (fun x => (TsLeanCorpus.Input.Sum_Prim.number x)) o)",
-      `let or_3 ← if (match or_l_2 with | some v => (match v with ${arms}) | none => false) then do`,
+      `let or_4 ← if (match or_l_2 with | some present_3 => (match present_3 with ${arms}) | none => false) then do`,
       `    or_l_2.getDM ${FAIL}`,
       "  else do",
       "    let mkStr_1 ← TsLeanCorpus.Input.mkStr",
       "    pure (TsLeanCorpus.Input.Sum_Prim.string mkStr_1)",
-      "return or_3",
+      "return or_4",
     ])
   })
 
@@ -358,10 +358,10 @@ describe("a string concatenation part is its ToString", () => {
 
   it("an option is its payload's string when present, else its own absent value's name", () => {
     expect(lines(concat(v("s", STR), v("on", opt(NUM, "null")), v("ob", OPT_BOOL)))).toEqual([
-      `let str_1 ← (match on with | some v => TsLean.JsNum.toJsString v | none => pure "null")`,
-      `return (TsLean.JsString.append (TsLean.JsString.append s (TsLean.JsString.ofUtf16 str_1)) (match ob with | some v => (if v then ${JS("true")} else ${JS("false")}) | none => ${JS("undefined")}))`,
+      `let str_2 ← (match on with | some present_1 => TsLean.JsNum.toJsString present_1 | none => pure "null")`,
+      `return (TsLean.JsString.append (TsLean.JsString.append s (TsLean.JsString.ofUtf16 str_2)) (match ob with | some present_3 => (if present_3 then ${JS("true")} else ${JS("false")}) | none => ${JS("undefined")}))`,
     ])
-    expect(lines(concat(v("s", STR), v("o", OPT_NUM)))[0]).toBe(`let str_1 ← (match o with | some v => TsLean.JsNum.toJsString v | none => pure "undefined")`)
+    expect(lines(concat(v("s", STR), v("o", OPT_NUM)))[0]).toBe(`let str_2 ← (match o with | some present_1 => TsLean.JsNum.toJsString present_1 | none => pure "undefined")`)
   })
 
   it("an alias of a string and an enum are the string itself; a bigint is its decimal digits", () => {

@@ -114,7 +114,13 @@ const owners = (type: TsirType): readonly string[] => {
 type Site = "foreignCodecOwners" | "stringPart" | "derivable" | "leanKey" | "restMarks" | "mentionsFunction"
 const SITES: Readonly<Record<Site, (t: TsirType) => unknown>> = {
   foreignCodecOwners: owners,
-  stringPart: (t) => stringPart("v", t, scope) ?? null,
+  // The option arm's binder is a fresh `present_<n>` of the shared scope's supply (T-P2-116): its number is normalised.
+  stringPart: (t) => {
+    const part = stringPart("v", t, scope)
+    if (part === undefined) return null
+    const fresh = (term: string): string => term.replace(/\bpresent_\d+\b/g, "present_N")
+    return part.pure !== undefined ? { pure: fresh(part.pure) } : { monadic: fresh(part.monadic) }
+  },
   derivable: (t) => derivable(t, decls),
   leanKey: (t) => leanKey(t, scope) ?? null,
   restMarks: (t) => restMarks(t, scope),
@@ -209,7 +215,7 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     null, // alias of a local record
     null, // alias of a foreign record
     null, // alias of an array of records
-    {"pure": "(match v with | some v => v | none => (TsLean.JsString.ofUtf16 \"undefined\"))"}, // alias of an option
+    {"pure": "(match v with | some present_N => present_N | none => (TsLean.JsString.ofUtf16 \"undefined\"))"}, // alias of an option
     null, // alias of an array of functions
     null, // recursive through a chain and an array
     null, // recursive through a chain and a function

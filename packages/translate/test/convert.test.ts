@@ -361,15 +361,17 @@ describe("the conversion catalogue (convert.ts#conversion)", () => {
     // An optional field's type is held either bare or as the `option` itself (`fieldValueType` accepts both): each row reads both.
     const optional = (name: string, type: TsirType) => [{ name, type, optional: true }, { name, type: option(type), optional: true }] as const
     const required = (name: string, type: TsirType) => ({ name, type, optional: false })
-    const REBUILD = "(let x := v; ({ a := x.a } : TsLeanCorpus.Input.Record_Src))"
+    // T-P2-116: the binder is a fresh `present_<n>` of the declaration's supply; its number is normalised.
+    const fresh = (t: string): string => t.replace(/\bpresent_\d+\b/g, "present_N")
+    const REBUILD = "(let x := present_N; ({ a := x.a } : TsLeanCorpus.Input.Record_Src))"
 
-    it("the same type is the payload itself: `some v => v` at a required slot, `some v => some v` at an optional one, the read with nothing earlier", () => {
+    it("the same type is the payload itself: `some present_N => present_N` at a required slot, `some present_N => some present_N` at an optional one, the read with nothing earlier", () => {
       const s = scope()
       for (const src of optional("n", NUM)) {
-        expect(spreadReadAt("o.n", src, required("n", NUM), s, "a.n")).toBe("(match o.n with | some v => v | none => a.n)")
+        expect(fresh(spreadReadAt("o.n", src, required("n", NUM), s, "a.n"))).toBe("(match o.n with | some present_N => present_N | none => a.n)")
         for (const slot of optional("n", NUM)) {
-          expect(spreadReadAt("o.n", src, slot, s, "a.n")).toBe("(match o.n with | some v => some v | none => a.n)")
-          expect(spreadReadAt("o.n", src, slot, s)).toBe("o.n")
+          expect(fresh(spreadReadAt("o.n", src, slot, s, "a.n"))).toBe("(match o.n with | some present_N => some present_N | none => a.n)")
+          expect(fresh(spreadReadAt("o.n", src, slot, s))).toBe("o.n")
         }
       }
     })
@@ -377,16 +379,16 @@ describe("the conversion catalogue (convert.ts#conversion)", () => {
     it("a payload of another record declaration is rebuilt at the slot: under `some` at an optional slot, and `none => none` with nothing earlier", () => {
       const s = scope()
       for (const src of optional("inner", R("Dst"))) {
-        expect(spreadReadAt("o.inner", src, required("inner", R("Src")), s, "a.inner")).toBe(`(match o.inner with | some v => ${REBUILD} | none => a.inner)`)
+        expect(fresh(spreadReadAt("o.inner", src, required("inner", R("Src")), s, "a.inner"))).toBe(`(match o.inner with | some present_N => ${REBUILD} | none => a.inner)`)
         for (const slot of optional("inner", R("Src"))) {
-          expect(spreadReadAt("o.inner", src, slot, s, "a.inner")).toBe(`(match o.inner with | some v => some ${REBUILD} | none => a.inner)`)
-          expect(spreadReadAt("o.inner", src, slot, s)).toBe(`(match o.inner with | some v => some ${REBUILD} | none => none)`)
+          expect(fresh(spreadReadAt("o.inner", src, slot, s, "a.inner"))).toBe(`(match o.inner with | some present_N => some ${REBUILD} | none => a.inner)`)
+          expect(fresh(spreadReadAt("o.inner", src, slot, s))).toBe(`(match o.inner with | some present_N => some ${REBUILD} | none => none)`)
         }
       }
     })
 
     it("a required slot whose type is an option takes the payload under `some`", () => {
-      for (const src of optional("n", NUM)) expect(spreadReadAt("o.n", src, required("n", option(NUM)), scope(), "a.n")).toBe("(match o.n with | some v => (some v) | none => a.n)")
+      for (const src of optional("n", NUM)) expect(fresh(spreadReadAt("o.n", src, required("n", option(NUM)), scope(), "a.n"))).toBe("(match o.n with | some present_N => (some present_N) | none => a.n)")
     })
 
     it("a payload rebuilt with a field filled by none is refused, as for a required source: the spread's key set is checked at the spread", () => {
