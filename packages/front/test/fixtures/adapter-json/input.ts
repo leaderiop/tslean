@@ -59,8 +59,72 @@ export const okNarrowedAlias = (): string => {
 export const refusedParamRecord = (p: Point): string => JSON.stringify(p)
 export const refusedMap = (): string => JSON.stringify(new Map<string, number>())
 export const refusedParamArray = (xs: readonly number[]): string => JSON.stringify(xs)
-export const refusedParse = (s: string): number => {
+
+// T-P5-09: `JSON.parse(s)`. Its `any` result is typed at the call site: `unknown` where the context takes an `unknown`
+// value (each `parse*` export: a verified guard inspects it), the target of the ASSUMED cast `JSON.parse(s) as T` (each
+// `cast*` export). Every other position keeps the `any` result (`TSL-E100`).
+export interface Tagged {
+  readonly name: string
+  readonly tags: readonly string[]
+  readonly score: number | null
+  readonly note?: string
+  readonly maybe: boolean | undefined
+  readonly inner: Point
+}
+export interface Nested {
+  readonly next: Nested | null
+}
+const isUnknownNumber = (v: unknown): boolean => typeof v === "number"
+
+export const parseGuarded = (s: string): number => {
   const v: unknown = JSON.parse(s)
   return typeof v === "number" ? v : 0
 }
-export const refusedParseCast = (s: string): Point => JSON.parse(s) as Point
+export const parseReturned = (s: string): unknown => JSON.parse(s)
+export const parseBlockReturned = (s: string): unknown => {
+  return JSON.parse(s)
+}
+export const parseArgument = (s: string): boolean => isUnknownNumber(JSON.parse(s))
+export const parseParenthesized = (s: string): boolean => {
+  const v: unknown = (JSON.parse(s))
+  return v === null
+}
+export const castPoint = (s: string): Point => JSON.parse(s) as Point
+export const castTagged = (s: string): Tagged => JSON.parse(s) as Tagged
+export const castNumbers = (s: string): readonly number[] => JSON.parse(s) as readonly number[]
+export const castNullable = (s: string): string | null => JSON.parse(s) as string | null
+export const castBool = (s: string): boolean => JSON.parse(s) as boolean
+export const castNull = (s: string): null => JSON.parse(s) as null
+export const castAngle = (s: string): number => <number>JSON.parse(s)
+export const castParenthesized = (s: string): number => (JSON.parse(s)) as number
+
+export const refusedParse = (s: string): number => {
+  const v = JSON.parse(s)
+  return v
+}
+export const refusedParseTyped = (s: string): Point => {
+  const p: Point = JSON.parse(s)
+  return p
+}
+export const refusedParseReviver = (s: string): unknown => JSON.parse(s, (_k, v) => v)
+export const refusedParseAnyArgument = (s: string): string => String(JSON.parse(s))
+export const refusedParseAssigned = (s: string): unknown => {
+  let v: unknown = null
+  v = JSON.parse(s)
+  return v
+}
+export const refusedParseCastMap = (s: string): Map<string, number> => JSON.parse(s) as Map<string, number>
+export const refusedParseCastTuple = (s: string): [number, string] => JSON.parse(s) as [number, string]
+export const refusedParseCastLiteral = (s: string): "low" => JSON.parse(s) as "low"
+export const refusedParseCastEnum = (s: string): Label => JSON.parse(s) as Label
+export const refusedParseCastUnion = (s: string): number | string => JSON.parse(s) as number | string
+export const refusedParseCastUndefined = (s: string): number | undefined => JSON.parse(s) as number | undefined
+export const refusedParseCastRecursive = (s: string): Nested => JSON.parse(s) as Nested
+export const refusedParseCastUnknown = (s: string): number => {
+  const v: unknown = JSON.parse(s)
+  return v as number
+}
+export const refusedParseFieldRead = (s: string): unknown => {
+  const v: unknown = JSON.parse(s)
+  return (v as { readonly x: unknown }).x
+}

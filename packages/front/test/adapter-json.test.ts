@@ -1,17 +1,19 @@
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirFunction, TsirType } from "@ts-lean/tsir"
 import { walkStmts } from "@ts-lean/tsir"
-import { builtinRow, builtinRefOfOrigin, declResolver, jsonStringifyRejection, jsonStringifyShape } from "@ts-lean/tsir/builtins"
-import type { JsonShape, JsonWitness } from "@ts-lean/tsir/builtins"
+import { UNKNOWN_TYPE } from "@ts-lean/tsir"
+import { builtinRow, builtinRefOfOrigin, declResolver, formById, jsonParseShape, jsonStringifyRejection, jsonStringifyShape } from "@ts-lean/tsir/builtins"
+import type { JsonParseShape, JsonShape, JsonWitness } from "@ts-lean/tsir/builtins"
 import { extractProgram, type ExtractResult } from "../src/extract.ts"
 
 /** T-P5-06 (ADR-EL-016): the JSON adapter. `JSON.stringify(v)` of a value built from numbers, strings, booleans, `null`,
  * arrays and tuples (and, as an element, `undefined`) is the catalogue's `JSON.stringify` form, which the translator
  * emits as `TsLean.Json.stringify <encoder> v` (`lean/TsLean/Lib/Json.lean`). Every other shape (a record, whose JSON
  * follows a runtime key order the model does not carry; a replacer or indent; a top-level value that may be `undefined`)
- * stays the opaque external, and a value that is not exact is refused first (T-P3-04, `TSL-E305`). `JSON.parse` stays a
- * refused boundary: its result is `any` (`TSL-E100`), even where it lands in an `unknown` local (T-P0-45). Tested at
- * `extractProgram`. */
+ * stays the opaque external, and a value that is not exact is refused first (T-P3-04, `TSL-E305`). `JSON.parse` (T-P5-09)
+ * is the catalogue's `JSON.parse` form where its call site types the `any` result: `unknown` where the context takes an
+ * `unknown` value (verified guards inspect it, T-P0-45), the target of the ASSUMED cast `JSON.parse(s) as T` (decoded by
+ * the model). Everywhere else its result stays `any` (`TSL-E100`). Tested at `extractProgram`. */
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -76,13 +78,15 @@ describe("JSON.stringify of a modelled value is the JSON.stringify form", () => 
     expect(call.type).toEqual(STR)
   })
 
-  it("the catalogue row of JSON.stringify carries the form, and JSON.parse none", () => {
+  it("the catalogue rows of JSON.stringify and JSON.parse carry their forms; only the parse throws (a SyntaxError)", () => {
     const stringify = builtinRefOfOrigin({ k: "lib", name: "es/JSON#stringify" })
     const parse = builtinRefOfOrigin({ k: "lib", name: "es/JSON#parse" })
     expect(stringify).toBeDefined()
     expect(parse).toBeDefined()
     expect(builtinRow(stringify!).forms.map((f) => f.id)).toEqual(["JSON.stringify"])
-    expect(builtinRow(parse!).forms).toEqual([])
+    expect(builtinRow(parse!).forms.map((f) => f.id)).toEqual(["JSON.parse"])
+    expect(formById("JSON.stringify").throws).toBeUndefined()
+    expect(formById("JSON.parse").throws).toBe("SyntaxError")
   })
 })
 
@@ -121,10 +125,7 @@ describe("the exactness rule and the JSON.parse boundary refuse first", () => {
     ["refusedParamRecord", "TSL-E305"],
     ["refusedParamArray", "TSL-E305"],
     ["refusedMap", "TSL-E305"],
-    // `JSON.parse` returns `any` (ADR-EL-006): the `unknown` local is inspected (T-P0-45), its `any` initializer is not.
-    ["refusedParse", "TSL-E100"],
     ["refusedRecordFieldLocal", "TSL-E305"],
-    ["refusedParseCast", "TSL-E100"],
   ])("%s is refused %s", async (name, code) => {
     const result = await extracted()
     expect(outcomeOf(result, name)).toEqual({ status: "refused", codes: [code] })
@@ -228,5 +229,154 @@ describe("JSON.stringify of a record built by an object literal", () => {
     const nullable: TsirType = { k: "option", some: PT, none: "null" }
     expect(shape(nullable, { k: "lit", value: null, type: { k: "null" }, span })).toEqual([["x", "keep", "num"], ["y", "keep", "num"]])
     expect(shape(nullable, "unknown")).toMatch(/key ORDER/)
+  })
+})
+
+/** T-P5-09: the `JSON.parse` boundary. */
+describe("JSON.parse typed at its call site", () => {
+  /** The `JSON.parse` calls of a function: the libCall form, or the opaque external. */
+  function parseCalls(f: TsirFunction): TsirExpr[] {
+    const out: TsirExpr[] = []
+    walkStmts(f.body, {
+      expr: (e) => {
+        if ((e.k === "libCall" && e.model === "lib:es/JSON#parse") || (e.k === "extCall" && e.ext === "x:es/JSON#parse")) out.push(e)
+      },
+    })
+    return out
+  }
+  /** The cast nodes (`assumeCast`) of a function whose operand is a `JSON.parse` call. */
+  function parseCasts(f: TsirFunction): Extract<TsirExpr, { readonly k: "assumeCast" }>[] {
+    const out: Extract<TsirExpr, { readonly k: "assumeCast" }>[] = []
+    walkStmts(f.body, { expr: (e) => (e.k === "assumeCast" && e.arg.k === "libCall" && e.arg.model === "lib:es/JSON#parse" ? out.push(e) : undefined) })
+    return out
+  }
+  const SYNTAX_ERROR: TsirType = { k: "opaque", origin: { k: "lib", name: "es/SyntaxError" } }
+
+  it.each(["parseGuarded", "parseReturned", "parseBlockReturned", "parseArgument", "parseParenthesized"])(
+    "%s: a result taken as `unknown` is the form, typed `unknown`, and the function throws a SyntaxError",
+    async (name) => {
+      const result = await extracted()
+      expect(outcomeOf(result, name)).toEqual({ status: "extracted", codes: [] })
+      const f = fn(result, name)
+      const calls = parseCalls(f)
+      expect(calls).toHaveLength(1)
+      const call = calls[0]!
+      if (call.k !== "libCall") throw new Error(`${name}: not the form`)
+      expect(call.form).toBe("JSON.parse")
+      expect(call.type).toEqual(UNKNOWN_TYPE)
+      expect(call.args.map((a) => a.type)).toEqual([STR])
+      expect(f.throws).toEqual(SYNTAX_ERROR)
+      expect(parseCasts(f)).toEqual([])
+    },
+  )
+
+  const CAST_TARGETS: Readonly<Record<string, TsirType>> = {
+    castPoint: { k: "ref", decl: "t:packages/front/test/fixtures/adapter-json/input.ts#Point" },
+    castTagged: { k: "ref", decl: "t:packages/front/test/fixtures/adapter-json/input.ts#Tagged" },
+    castNumbers: { k: "array", elem: NUM, readonly: true },
+    castNullable: { k: "option", some: STR, none: "null" },
+    castBool: { k: "bool" },
+    castNull: { k: "null" },
+    castAngle: NUM,
+    castParenthesized: NUM,
+  }
+
+  it.each(Object.keys(CAST_TARGETS))("%s: the cast is an assumeCast over the form typed at the target, with a located `cast` assumption", async (name) => {
+    const result = await extracted()
+    expect(outcomeOf(result, name)).toEqual({ status: "extracted", codes: [] })
+    const f = fn(result, name)
+    const casts = parseCasts(f)
+    expect(casts).toHaveLength(1)
+    const cast = casts[0]!
+    const target = CAST_TARGETS[name]!
+    expect(cast.to).toEqual(target)
+    expect(cast.arg.type).toEqual(target)
+    if (cast.arg.k !== "libCall") throw new Error("unreachable")
+    expect(cast.arg.form).toBe("JSON.parse")
+    const module = result.program.modules.find((m) => m.functions.includes(f))!
+    const assumption = module.assumptions.find((a) => a.id === cast.assumption)
+    expect(assumption?.k).toBe("cast")
+    expect(assumption?.span.line).toBe(cast.span.line)
+    expect(f.throws).toEqual(SYNTAX_ERROR)
+  })
+
+  it.each([
+    // the result stays `any` where the position does not take an `unknown` value or a cast
+    ["refusedParse", "TSL-E100"],
+    ["refusedParseTyped", "TSL-E100"],
+    ["refusedParseAssigned", "TSL-E100"],
+    // a reviver calls user code: no form
+    ["refusedParseReviver", "TSL-E100"],
+    // `String(…)` takes `any`: the result stays `any`, and the global call has no form for it
+    ["refusedParseAnyArgument", "TSL-E214"],
+    // a cast target with no decoder
+    ["refusedParseCastMap", "TSL-E100"],
+    ["refusedParseCastTuple", "TSL-E100"],
+    ["refusedParseCastLiteral", "TSL-E100"],
+    ["refusedParseCastEnum", "TSL-E100"],
+    ["refusedParseCastUnion", "TSL-E100"],
+    ["refusedParseCastUndefined", "TSL-E100"],
+    ["refusedParseCastRecursive", "TSL-E100"],
+    // an `unknown` result is inspected only: a later cast or an unnarrowed read is no inspection
+    ["refusedParseCastUnknown", "TSL-E101"],
+    ["refusedParseFieldRead", "TSL-E101"],
+  ])("%s is refused %s", async (name, code) => {
+    const result = await extracted()
+    expect(outcomeOf(result, name)).toEqual({ status: "refused", codes: [code] })
+  })
+
+  it("the cast targets that have a decoder, shape by shape", () => {
+    const point = { k: "ref", decl: "t:a.ts#Point" } as const
+    const types = declResolver(
+      new Map([
+        ["t:a.ts#Point", { k: "record", id: "t:a.ts#Point", name: "Point", exact: true, fields: [{ name: "x", type: NUM, optional: false }, { name: "y", type: { k: "option", some: STR, none: "undef" }, optional: false }, { name: "z", type: { k: "bool" }, optional: true }] }],
+        ["t:a.ts#Loop", { k: "record", id: "t:a.ts#Loop", name: "Loop", exact: true, fields: [{ name: "next", type: { k: "option", some: { k: "ref", decl: "t:a.ts#Loop" }, none: "null" }, optional: false }] }],
+        ["t:a.ts#Both", { k: "record", id: "t:a.ts#Both", name: "Both", exact: true, fields: [{ name: "a", type: { k: "option", some: NUM, none: "null" }, optional: true }] }],
+        ["t:a.ts#Never", { k: "record", id: "t:a.ts#Never", name: "Never", exact: true, fields: [{ name: "u", type: { k: "undef" }, optional: false }] }],
+      ] as never),
+    )
+    const shape = (t: TsirType): JsonParseShape | string => jsonParseShape(t, types)
+    expect(shape(NUM)).toEqual({ k: "num" })
+    expect(shape({ k: "null" })).toEqual({ k: "nil" })
+    expect(shape({ k: "option", some: { k: "array", elem: STR, readonly: false }, none: "null" })).toEqual({ k: "nullable", some: { k: "array", elem: { k: "str" } } })
+    expect(shape(point)).toEqual({
+      k: "object",
+      record: point,
+      fields: [
+        { key: "x", value: { k: "num" }, optional: false },
+        { key: "y", value: { k: "str" }, optional: true },
+        { key: "z", value: { k: "bool" }, optional: true },
+      ],
+    })
+    const rejected: TsirType[] = [
+      { k: "undef" },
+      { k: "option", some: NUM, none: "undef" },
+      { k: "option", some: { k: "option", some: NUM, none: "null" }, none: "null" },
+      { k: "lit", value: 1 },
+      { k: "tuple", elems: [NUM], readonly: false },
+      { k: "map", key: STR, value: NUM },
+      { k: "set", elem: NUM },
+      { k: "bigint" },
+      UNKNOWN_TYPE,
+      { k: "ref", decl: "t:a.ts#Loop" },
+      { k: "ref", decl: "t:a.ts#Both" },
+      { k: "ref", decl: "t:a.ts#Never" },
+      { k: "ref", decl: "t:a.ts#Missing" },
+    ]
+    for (const type of rejected) expect(shape(type), JSON.stringify(type)).toBeTypeOf("string")
+  })
+
+  it("the form's judgement: one string argument, a result `unknown` or a decodable target", () => {
+    const form = formById("JSON.parse")
+    const types = { resolve: (t: TsirType) => t }
+    const call = (args: readonly TsirType[], result: TsirType, receiver: TsirType | null = null) => form.accepts({ receiver, args, result }, types)
+    expect(call([STR], UNKNOWN_TYPE)).toBeUndefined()
+    expect(call([{ k: "lit", value: "1" }], NUM)).toBeUndefined()
+    expect(call([STR], { k: "array", elem: STR, readonly: true })).toBeUndefined()
+    expect(call([NUM], UNKNOWN_TYPE)).toBeTypeOf("string")
+    expect(call([{ k: "option", some: STR, none: "null" }], UNKNOWN_TYPE)).toBeTypeOf("string")
+    expect(call([STR], { k: "map", key: STR, value: NUM })).toBeTypeOf("string")
+    expect(call([STR], UNKNOWN_TYPE, STR)).toBeTypeOf("string")
+    expect(form.args).toEqual({ min: 1, max: 1 })
   })
 })

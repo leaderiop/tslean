@@ -30,6 +30,7 @@ import { lowerOpaqueCall } from "./call-flows.ts"
 import { exactLiteralText, staticPropertyKey } from "./literal-text.ts"
 import { lowerEffectCall, lowerTagReference, lowerYieldStar, refuseDataClassMember, refuseEffectMember } from "../adapters/effect.ts"
 import { realmOperationRefusal } from "../ownership/realm.ts"
+import { jsonParseCallType } from "../adapters/json.ts"
 import { asyncLambdaRefusal, awaitedCallType, awaitedContextualType, crossAwaitStateRefusal, lowerAwait, schedulingRefusal } from "../adapters/async.ts"
 import { bindLocal, findEmbeddedDiagnostic, flagEvidence, freshAssumption, localOf, localSourceName, moduleDeclId, refuseDefaultParameter, refuseExpr, refuseOtherRestParameter, refuseTupleRestCall, refuseTupleRestParameter, resolveModuleDecl, withLocalScope, type LowerContext } from "./context.ts"
 import { refuseUnknownUse, unknownUseReason } from "./unknown-uses.ts"
@@ -1127,7 +1128,9 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
       // The form is selected ONCE, here, from the row and the lowered types (D-03 §3 "Decide once").
       const row = builtinRow(ref)
       // A constructor no row models never needs the result type (the reason is fixed).
-      const typed = ref.placement === "constructor" && row.forms.length === 0 ? undefined : unknownValuesType(ref, args) ?? typeAt(ctx, node)
+      // `JSON.parse(s)` (the JSON adapter, T-P5-09): its `any` result is typed at the call site, `unknown` where the context
+      // takes an `unknown` value and `T` under the cast `JSON.parse(s) as T` (`adapters/json.ts`).
+      const typed = ref.placement === "constructor" && row.forms.length === 0 ? undefined : unknownValuesType(ref, args) ?? jsonParseCallType(ctx, node, ref, args.length) ?? typeAt(ctx, node)
       // `selectForm` never sees a refused result type (T-BLT-24, C03.22): it decides before any form is tried.
       // A Map or Set constructor with an argument is refused TSL-E205 naming the argument's kind (C03.26:
       // `new Map(null)`, `new Map(setValue)`, `new Map<string | number, number>(m)`); one with nothing to name

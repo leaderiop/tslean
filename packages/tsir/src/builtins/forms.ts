@@ -55,6 +55,7 @@ export const FORM_IDS = [
   "Set.new:array",
   "Set.new:copy",
   "JSON.stringify",
+  "JSON.parse",
   "Object.hasOwn:unknown",
   "Object.keys:unknown",
   "Object.values:unknown",
@@ -570,6 +571,90 @@ export function jsonStringifyRejection(type: TsirType, element: boolean, witness
   return typeof shape === "string" ? shape : undefined
 }
 
+/** The value `JSON.parse(s) as T` decodes the parsed JSON value into, as a tree over `T` (T-P5-09, `TsLean.Json`): the
+ * translator spells one `TsLean.Json` decoder per node. `object` lists the record's DECLARED fields (the JSON object's
+ * other keys are dropped: the cast value is not exact, EL-COMP-007 §6), each `optional` when an absent key is the
+ * field's absent value. */
+export type JsonParseShape =
+  | { readonly k: "num" | "str" | "bool" | "nil" }
+  | { readonly k: "nullable"; readonly some: JsonParseShape }
+  | { readonly k: "array"; readonly elem: JsonParseShape }
+  | { readonly k: "object"; readonly record: TsirType; readonly fields: readonly JsonParseField[] }
+
+/** One declared field of a decoded record: its key, its value's shape, and whether an absent key is admitted (`k?: T`
+ * or `k: T | undefined`: the Lean value is `none`). */
+export interface JsonParseField {
+  readonly key: string
+  readonly value: JsonParseShape
+  readonly optional: boolean
+}
+
+/** The decoder shape of the target `T` of a cast `JSON.parse(s) as T` (T-P5-09), or why it is not modelled (a string).
+ * A parsed JSON value is `null`, a boolean, a finite number, a string, an array or a plain object (H-14: `isJson`), so
+ * modelled targets are built from exactly those: `number`, `string`, `boolean`, `null`, `T | null`, arrays (readonly or
+ * not) and records (aliases followed) whose fields are such values, an optional field or a `T | undefined` one taking an
+ * absent key. Not modelled: a literal or an enum (a value test the decoder does not make), a tuple, a union, a `Map` or
+ * `Set` (no JSON value is one), `undefined` (no JSON value is), a recursive record, a field that may be both `null` and
+ * absent, a field always `undefined`, a key with a lone surrogate. */
+export function jsonParseShape(type: TsirType, types: TypeResolver, seen: ReadonlySet<string> = new Set()): JsonParseShape | string {
+  if (!isTypeShaped(type)) return "a target whose type has no TSIR mapping"
+  if (types.enumerates?.(type) === true) return "an enum target (a value test the decoder does not make)"
+  const resolved = types.resolve(type)
+  switch (resolved.k) {
+    case "num":
+    case "str":
+    case "bool":
+      return { k: resolved.k }
+    case "null":
+      return { k: "nil" }
+    case "option": {
+      if (resolved.none !== "null") return "a target that may be `undefined` (no JSON value is `undefined`)"
+      const some = jsonParseShape(resolved.some, types, seen)
+      if (typeof some === "string") return some
+      if (some.k === "nullable" || some.k === "nil") return "a nested `null` option"
+      return { k: "nullable", some }
+    }
+    case "array": {
+      const elem = jsonParseShape(resolved.elem, types, seen)
+      return typeof elem === "string" ? elem : { k: "array", elem }
+    }
+    case "ref": {
+      const fields = types.fields?.(resolved)
+      if (fields === undefined) return "a named target that is not a record (a union, or a type the model does not resolve)"
+      if (seen.has(resolved.decl)) return "a recursive record target"
+      const inner = new Set([...seen, resolved.decl])
+      const decoded: JsonParseField[] = []
+      for (const field of fields) {
+        if (hasLoneSurrogate(field.name)) return `a record key with a lone surrogate (${JSON.stringify(field.name)})`
+        const slot = types.resolve(field.type)
+        if (slot.k === "undef" || slot.k === "void") return `a field ${JSON.stringify(field.name)} that is always \`undefined\``
+        if (slot.k === "option" && slot.none === "both") return `a field ${JSON.stringify(field.name)} that may be both \`null\` and \`undefined\``
+        // An optional field is one `Option` (an alias of an option is read once more): an optional `T | null` would be one
+        // `Option` for an absent key and for `null`, and an optional alias of an option two (as `JSON.stringify`'s rule).
+        if (field.optional && slot.k === "option" && !(slot.none === "undef" && field.type.k === "option")) {
+          return `an optional field ${JSON.stringify(field.name)} whose type is a nullable or aliased option`
+        }
+        const optional = field.optional || (slot.k === "option" && slot.none === "undef")
+        const payload = slot.k === "option" && slot.none === "undef" ? slot.some : field.type
+        const shape = jsonParseShape(payload, types, inner)
+        if (typeof shape === "string") return shape
+        decoded.push({ key: field.name, value: shape, optional })
+      }
+      return { k: "object", record: resolved, fields: decoded }
+    }
+    default:
+      return `a \`${resolved.k}\` target (only numbers, strings, booleans, null, arrays and records of them are modelled)`
+  }
+}
+
+/** The result type of the `JSON.parse` form: the carrier `unknown` (a guarded result), or the target of a cast whose
+ * decoder shape is modelled (`jsonParseShape`). */
+function jsonParseResultRejection(result: TsirType, types: TypeResolver): string | undefined {
+  if (isUnknownType(result)) return undefined
+  const shape = jsonParseShape(result, types)
+  return typeof shape === "string" ? `a \`JSON.parse\` cast to ${shape}` : undefined
+}
+
 const FORMS: Record<FormId, CallForm> = {
   "Array.map": elementCallbackForm("Array.map", "map", false, false),
   "Array.map:idx": elementCallbackForm("Array.map:idx", "map", true, false),
@@ -785,6 +870,21 @@ const FORMS: Record<FormId, CallForm> = {
     id: "JSON.stringify",
     args: { min: 1, max: 1 },
     accepts: (call, types) => (call.args[0] === undefined ? "no value to serialize" : jsonStringifyRejection(call.args[0], false, call.argExprs?.[0] ?? "unknown", types)),
+  },
+  // `JSON.parse(s)` (ECMA-262 §25.5.1, T-P5-09): one string argument, no reviver (a reviver calls user code: the call stays
+  // the opaque external). Its result is chosen per call site by the front end: the carrier `unknown`, narrowed by
+  // verified guards, or the target `T` of the ASSUMED cast `JSON.parse(s) as T`, decoded (`jsonParseShape`). A text that
+  // is not JSON throws a `SyntaxError`.
+  "JSON.parse": {
+    id: "JSON.parse",
+    args: { min: 1, max: 1 },
+    throws: "SyntaxError",
+    accepts: (call, types) => {
+      if (call.receiver !== null) return "`JSON.parse` is a static call"
+      const text = call.args[0]
+      if (text === undefined || conversionKind(text, types) !== "str") return "a `JSON.parse` argument that is not a string (`ToString` of another value runs its own conversion)"
+      return jsonParseResultRejection(call.result, types)
+    },
   },
 }
 

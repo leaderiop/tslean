@@ -4,7 +4,9 @@ import { classified, GROUP_BY_CALLBACK, VALUE_OF_OPERAND } from "./members.ts"
 
 // `Object`, `Reflect`, `JSON`, `Function`: no member of these owners has a
 // translator facade row but `JSON.stringify` (T-P5-06, the `JSON.stringify`
-// form: one argument whose type `jsonStringifyRejection` admits). Every
+// form: one argument whose type `jsonStringifyRejection` admits) and
+// `JSON.parse` (T-P5-09, the `JSON.parse` form: one string argument, the
+// result `unknown` or a cast target `jsonParseShape` admits). Every
 // fact that matters — the mutating `Object`/`Reflect` statics, the reflective
 // reads (`Object.keys`/`hasOwn`/…, `Reflect.get`/`has`/…, `JSON.stringify`),
 // the realm-refused operations (`Object.defineProperty`, `Reflect.get`, …),
@@ -15,6 +17,7 @@ import { classified, GROUP_BY_CALLBACK, VALUE_OF_OPERAND } from "./members.ts"
 // here, so adding one to the lib fails `builtins-lib.test.ts` until classified.
 const rows: RowSeed[] = [
   { owner: "JSON", member: "stringify", placement: "static", facts: {}, forms: ["JSON.stringify"], spec: "ECMA-262 §25.5.2 JSON.stringify" },
+  { owner: "JSON", member: "parse", placement: "static", facts: {}, forms: ["JSON.parse"], spec: "ECMA-262 §25.5.1 JSON.parse" },
   // T-P0-45: the own-key reads of an `unknown` value narrowed to an object (the carrier's `obj` payload). Non-throwing reads,
   // as the rest of their group below.
   { owner: "Object", member: "hasOwn", placement: "static", facts: { throws: { k: "never" } }, forms: ["Object.hasOwn:unknown"], spec: "ECMA-262 §20.1.2.13 Object.hasOwn" },
@@ -54,7 +57,6 @@ registerArea(
       names: "apply construct defineProperty deleteProperty get getOwnPropertyDescriptor getPrototypeOf has isExtensible ownKeys preventExtensions setPrototypeOf",
     },
     { owner: "Reflect", placement: "static", spec: "ECMA-262 §28.1.12 Reflect.set (stores the value, index 2)", names: "set", facts: { valueArgs: [{ arg: 2, rest: false, into: "value" }] } },
-    { owner: "JSON", placement: "static", spec: "ECMA-262 §25.5 The JSON Object", names: "parse" },
     { owner: "Function", placement: "instance", spec: "ECMA-262 §20.2.3 Properties of the Function Prototype Object", names: "apply bind call toString" },
     { owner: "Function", placement: "instance", spec: "ECMA-262 §20.2.4 Properties of Function Instances", names: "length name prototype" },
     { owner: "Function", placement: "instance", spec: "ECMA-262 §10.2.4 AddRestrictedFunctionProperties (Function.prototype.caller / arguments)", names: "arguments caller" },
