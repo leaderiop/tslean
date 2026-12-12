@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/types.ts"
   - "packages/front/test/constant-alias-name.test.ts"
   - "packages/front/test/fixtures/constant-alias-name/**"
+  - "packages/translate/test/constant-alias-name.test.ts"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
