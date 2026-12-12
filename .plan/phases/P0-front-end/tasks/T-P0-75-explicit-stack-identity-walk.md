@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: L
 priority: normal
-depends_on: [T-P0-31, T-P0-74]
+depends_on: [T-P0-31, T-P0-74, T-P0-79]
 human_gate: null
 touches:
   - "packages/front/src/lower/**"
@@ -55,3 +55,8 @@ The legacy pipeline extracted this exact idiom by a narrow recognizer (`iterativ
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-12T19:00Z · wf54-impl-T-P0-79 · todo → todo (re-plan note; depends_on += T-P0-79)
+- T-P0-79 (branch `tsl/T-P0-79-unknown-stack-frame`, in review) implements the TAKING call of an owned local builder (`const x = b.pop()` / `b.shift()`, front `receiver-mutation.ts` `TAKING_MEMBERS`, translator `builders.ts` `TAKEN_ELEMENTS`, EL-COMP-007 §4a, CCR-EL-301), which T-P2-31 did not admit (statement form only).
+- Measured on that branch: `apps/iterative-role-names.ts#roleNames` and `#flattenPermissions` move from TSL-E313 (`Array#pop` on the local `stack`) to TSL-E304 (the identity-keyed `seen = new Set<Role>()`). This task's pop/push part is therefore delivered by T-P0-79; what remains is the identity-keyed visited set (TSL-E304) and its soundness argument.
+- Edge added: `depends_on` += T-P0-79 (same code paths, `packages/front/src/lower/**`). The planner should rewrite the Goal and acceptance once T-P0-79 is `done` (title and E313 wording are stale after it).
