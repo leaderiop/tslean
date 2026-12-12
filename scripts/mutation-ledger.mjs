@@ -9,10 +9,12 @@
 //
 // Evidence (`tsl-mutation-evidence/1`) is what an attestation of one package at one commit C is made from:
 //
-//   { format, package, commit, profile, versions: { stryker, node }, inputHash, concurrency, sampledLoad,
+//   { format, package, commit, profile: "audit" | "iterate", versions: { stryker, node }, inputHash, concurrency, sampledLoad,
 //     enumeration,                    the T-P2-94 plan at C (scripts/mutation-enumerate.mjs --json)
 //     equivalents?,                   mutant keys the producer claims equivalent: each must apply in the committed register
 //     runs: [ { id, kind: "cold" | "seeded", scope: "full" | ["<file>" | "<file>:<l1>-<l2>", …], dryRun: "green",
+//               phase?: "A" | "B" | "C" | "reconfirm",   the audit phase (T-P2-100); unset = Phase A (or the
+//                                     re-confirmation run), and only a run recorded as Phase A may set ignoreStatic
 //               report,               the run's full mutation-testing-report-schema report (Stryker's `json` reporter)
 //               seedFrom?, targets?, executed? } ] },       seeded runs only, see seededRerun
 //     reconfirmation? }               the timeout re-confirmation stage's record (T-P2-98, see reconfirmTimeouts)
@@ -22,6 +24,13 @@
 // full scope, with timeoutFactor x2, once the 1-minute load is at most LOAD_LIMIT. The re-run is the evidence's last
 // run; verify refuses evidence with an R that no such run re-ran (clause `timeouts`) and judges each mutant of R from
 // the re-run's own report: a repeat timeout or a kill by a non-flaky test is detected, anything else undetected.
+//
+// The audit profile (D-15 decision 8, T-P2-100; PROFILES in stryker.config.gate.mjs): auditRuns makes Phase A (the
+// iterate run, a cold full-scope run), then, when Phase A set `ignoreStatic`, Phase B (exactly its only-static mutants)
+// and Phase C (every hybrid mutant it reported Killed or Timeout), each one seeded re-run at full scope with
+// `ignoreStatic` off, all at one commit and merged by key. verify accepts only the audit profile, and a run that set
+// `ignoreStatic` only as an audit's recorded Phase A whose Phases B and C are present and target exactly those sets
+// (auditTargets). The manifest records the phase of every result (resultPhases).
 //
 // The runs merge in order, by mutant key (mergeReports); a later run's result replaces an earlier one. A run whose
 // scope is a recorded shard contributes only the mutants that scope includes (the rest are dropped before the merge):
@@ -41,7 +50,7 @@ import { loadavg, tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { gunzipSync, gzipSync } from "node:zlib"
-import { BREAK, HIT_LIMIT_REASON, formatScore, fullDenominatorScore, fullMutateScope } from "../stryker.config.gate.mjs"
+import { BREAK, HIT_LIMIT_REASON, RECONFIRM_PHASE, STATIC_REASON, formatScore, fullDenominatorScore, fullMutateScope } from "../stryker.config.gate.mjs"
 import { FORMAT as PLAN_FORMAT, canonicalJson, mutantKey } from "./mutation-enumerate.mjs"
 import { REGISTER_PATH, applicableEntries, entryKey, validateRegister } from "./mutation-equivalents.mjs"
 
@@ -377,6 +386,103 @@ export function baseTimeoutFactor(runs) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// The audit profile (D-15 decision 8, T-P2-100), the pure part.
+
+/** The phases of an audit's runs, in the order the runs must come (the re-confirmation stage last). */
+export const AUDIT_PHASES = Object.freeze(["A", "B", "C", RECONFIRM_PHASE])
+
+/**
+ * The target sets of an audit's Phases B and C, from the merged report of its Phase A (an `ignoreStatic` run), each
+ * sorted: `B` = every only-static mutant (Ignored with STATIC_REASON), `C` = every hybrid mutant (static, so covered at
+ * load, and run with runtime activation because tests also cover it) that Phase A reported Killed or Timeout. Phase A
+ * survivors stay survivors: they are in neither set.
+ */
+export function auditTargets(report) {
+  const B = []
+  const C = []
+  for (const [key, { mutant }] of normalizeReport(report).mutants) {
+    if (mutant.status === "Ignored" && mutant.statusReason === STATIC_REASON) B.push(key)
+    else if (mutant.static === true && (mutant.status === "Killed" || mutant.status === "Timeout")) C.push(key)
+  }
+  return { B: sorted(B), C: sorted(C) }
+}
+
+/** The phase of a run: its recorded phase, else the re-confirmation stage for the re-confirmation run, else Phase A. */
+export function phaseOf(run, evidence) {
+  if (run?.phase !== undefined) return run.phase
+  return isObject(evidence?.reconfirmation) && evidence.reconfirmation.run === run?.id ? RECONFIRM_PHASE : "A"
+}
+
+/**
+ * The phase of every result of the merged evidence (the manifest's record): a cold run produces every mutant of its
+ * scope, a seeded run only the mutants it executed (the rest are its seed's results, from an earlier phase). Returns
+ * `{ runs: [{ id, phase }], results: { <phase>: count }, keys: { <phase>: [keys] } }`, `keys` listing every phase but
+ * A (every other result is Phase A's).
+ */
+export function resultPhases(evidence) {
+  const last = new Map()
+  for (const run of evidence.runs) {
+    const phase = phaseOf(run, evidence)
+    const include = includeOf(run)
+    const own = normalizeReport(run.report).mutants
+    const fresh = run.kind === "seeded" ? (run.executed ?? []).filter((key) => own.has(key)) : [...own.keys()]
+    for (const key of fresh) if (include === undefined || include(own.get(key).file, own.get(key).mutant)) last.set(key, phase)
+  }
+  const results = {}
+  const keys = {}
+  for (const key of sorted(last.keys())) {
+    const phase = last.get(key)
+    results[phase] = (results[phase] ?? 0) + 1
+    if (phase !== "A") (keys[phase] ??= []).push(key)
+  }
+  return { runs: evidence.runs.map((run) => ({ id: run.id, phase: phaseOf(run, evidence) })), results, keys }
+}
+
+/**
+ * The audit part of verify's `profile` clause: every run's phase is known and the runs come in phase order (A, then at
+ * most one B, at most one C, then the re-confirmation run); only a run recorded as Phase A sets `ignoreStatic`, and
+ * Phase A's runs agree on it. When Phase A set it, Phase B (Phase C) is one full-scope seeded run, seeded from every
+ * earlier run in order, whose targets are exactly auditTargets(Phase A).B (.C), and it may be absent only when that set
+ * is empty; when Phase A did not set it, there is no Phase B or C run. Finally no merged mutant is still Ignored for
+ * the `ignoreStatic` reason (nothing excluded).
+ */
+function auditFailures(evidence, includes, merged, fail) {
+  const runs = evidence.runs
+  const phases = runs.map((run) => phaseOf(run, evidence))
+  for (const [index, run] of runs.entries()) {
+    const phase = phases[index]
+    if (!AUDIT_PHASES.includes(phase)) fail("profile", `run ${run.id} records phase ${JSON.stringify(phase)}, not one of ${AUDIT_PHASES.join(", ")}`)
+    else if (phase === RECONFIRM_PHASE && !(isObject(evidence.reconfirmation) && evidence.reconfirmation.run === run.id)) fail("profile", `run ${run.id} records the ${RECONFIRM_PHASE} stage but is not the re-confirmation run`)
+    if (run.report.config.ignoreStatic === true && run.phase !== "A") fail("profile", `run ${run.id} set ignoreStatic (the iterate profile), which no attestation accepts`)
+  }
+  const order = phases.map((phase) => AUDIT_PHASES.indexOf(phase))
+  if (order.some((rank, index) => index > 0 && rank < order[index - 1])) fail("profile", `the runs are not in audit order (Phase A, then B, then C, then the re-confirmation): ${phases.join(", ")}`)
+  for (const phase of ["B", "C"]) if (phases.filter((p) => p === phase).length > 1) fail("profile", `Phase ${phase} has ${phases.filter((p) => p === phase).length} runs; an audit runs it once`)
+  const phaseA = runs.filter((_, index) => phases[index] === "A")
+  const statics = phaseA.filter((run) => run.report.config.ignoreStatic === true)
+  if (statics.length > 0 && statics.length < phaseA.length) fail("profile", `Phase A mixes runs that set ignoreStatic (${statics.map((run) => run.id).join(", ")}) with runs that did not`)
+  const expected = statics.length > 0 ? auditTargets(mergeReports(phaseA.map((run) => ({ report: run.report, include: includes.get(run.id) })))) : { B: [], C: [] }
+  const what = { B: "only-static mutant(s)", C: "hybrid mutant(s) Phase A reported Killed or Timeout" }
+  for (const phase of ["B", "C"]) {
+    const index = phases.indexOf(phase)
+    if (index === -1) {
+      if (expected[phase].length > 0) fail("profile", `Phase ${phase} is missing: ${expected[phase].length} ${what[phase]} of the ignoreStatic Phase A are not re-measured with full activation: ${few(expected[phase])}`)
+      continue
+    }
+    const run = runs[index]
+    if (statics.length === 0) {
+      fail("profile", `run ${run.id} is a Phase ${phase} run, but no Phase A run set ignoreStatic, so Phase A already measured every mutant with full activation`)
+      continue
+    }
+    if (run.kind !== "seeded" || run.scope !== "full") fail("profile", `the Phase ${phase} run ${run.id} must be a full-scope seeded run (the seeded primitive)`)
+    if (!sameList(run.seedFrom, runs.slice(0, index).map((r) => r.id))) fail("profile", `the Phase ${phase} run ${run.id} must be seeded from every earlier run, in order`)
+    if (!sameList(sorted(run.targets ?? []), expected[phase])) fail("profile", `the Phase ${phase} run ${run.id} targets ${(run.targets ?? []).length} mutant(s), not the ${expected[phase].length} ${what[phase]} of Phase A`)
+  }
+  const ignored = [...normalizeReport(merged).mutants].filter(([, { mutant }]) => mutant.status === "Ignored" && mutant.statusReason === STATIC_REASON).map(([key]) => key)
+  if (ignored.length > 0) fail("profile", `${ignored.length} merged mutant(s) are still Ignored for the ignoreStatic reason (an audit excludes nothing): ${few(sorted(ignored))}`)
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // The verifier.
 
 /** The keys of a T-P2-94 enumeration, or an error message. */
@@ -427,8 +533,9 @@ function registerAt(readSource, commit) {
  * seeded run is incremental and names its seed runs, its target set R and the mutants it executed (kind); every run's
  * dry run was green (dry-run); every mutant of R was executed, and every other mutant of a seeded run is byte-identical
  * to its seed (the merge of its `seedFrom` runs minus R) or recorded as executed (superset); the merged key set equals
- * the T-P2-94 enumeration at C (enumeration); the profile is `audit` and no run set `ignoreStatic` (profile, until
- * T-P2-100 defines the audit phases); the Stryker version is the one every report names (versions); the input hash is
+ * the T-P2-94 enumeration at C (enumeration); the profile is `audit`, a run set `ignoreStatic` only as the recorded
+ * Phase A of an audit whose Phases B and C re-measure exactly auditTargets of it, and no merged mutant is still
+ * Ignored for that reason (profile, T-P2-100: auditFailures); the Stryker version is the one every report names (versions); the input hash is
  * the one recomputed at C (input-hash); every claimed equivalent applies in the committed register at C, and only
  * register entries adjust the score (equivalents). Timeouts (T-P2-98): R = every time-based Timeout and every mutant
  * killed only by known-flaky tests in the merge of the runs before the re-confirmation run is empty, or the evidence's
@@ -439,13 +546,15 @@ function registerAt(readSource, commit) {
  * `result.reconfirmation` holds the judgement (null when R is empty and no re-confirmation ran).
  *
  * `options`: `root` (the repository, default the current directory), `readSource` ((commit, file) => text | null),
- * `fullScope` (pkg => the full mutate scope; default fullMutateScope), `flakyTests` (default FLAKY_TESTS).
+ * `fullScope` (pkg => the full mutate scope; default fullMutateScope), `flakyTests` (default FLAKY_TESTS), `inputHash`
+ * ((root, commit, pkg, versions) => hash; default inputHash).
  */
 export function verify(evidence, commit, options = {}) {
   const root = options.root ?? process.cwd()
   const readSource = options.readSource ?? gitSource(root)
   const fullScope = options.fullScope ?? fullMutateScope
   const flaky = options.flakyTests ?? FLAKY_TESTS
+  const hashInputs = options.inputHash ?? inputHash
   const failures = []
   const fail = (clause, message) => failures.push(`${clause}: ${message}`)
   const refused = () => ({ verdict: "refused", failures, score: null, merged: null, reconfirmation: null })
@@ -577,9 +686,9 @@ export function verify(evidence, commit, options = {}) {
     if (extra.length > 0) fail("enumeration", `${extra.length} merged mutant(s) are not in the enumeration at ${commit}: ${few(extra)}`)
   }
 
-  // profile
+  // profile: the audit profile, Phases A to C (T-P2-100)
   if (evidence.profile !== "audit") fail("profile", `profile ${JSON.stringify(evidence.profile)} is recorded, and only an audit profile is an attestation`)
-  for (const run of evidence.runs) if (run.report.config.ignoreStatic === true) fail("profile", `run ${run.id} set ignoreStatic (the iterate profile), which no attestation accepts`)
+  auditFailures(evidence, includes, merged, fail)
 
   // versions
   const versions = evidence.versions
@@ -590,7 +699,7 @@ export function verify(evidence, commit, options = {}) {
   if (failures.every((failure) => !failure.startsWith("versions: "))) {
     let expected
     try {
-      expected = inputHash(root, commit, pkg, versions)
+      expected = hashInputs(root, commit, pkg, versions)
     } catch (error) {
       fail("input-hash", `cannot hash the inputs at ${commit} (${error.message.split("\n")[0]})`)
     }
@@ -717,9 +826,15 @@ export function seededOptions(base, configFile, seedFile, pluginPath, timeoutFac
   return options
 }
 
-/** The worker environment: the caller's, with any mutate narrowing and incremental switch removed. */
+/**
+ * The worker environment: the caller's, with any mutate narrowing and incremental switch removed. The profile and
+ * phase (TSL_STRYKER_PROFILE, TSL_STRYKER_PHASE) come only from `extra`, never from the caller's shell.
+ */
 export function workerEnv(base, extra = {}) {
-  const env = { ...base, ...extra }
+  const env = { ...base }
+  delete env.TSL_STRYKER_PROFILE
+  delete env.TSL_STRYKER_PHASE
+  Object.assign(env, extra)
   delete env.TSL_STRYKER_MUTATE
   delete env.TSL_STRYKER_INCREMENTAL
   return env
@@ -750,11 +865,13 @@ const dryRunOf = (status) => (status === "complete" ? "green" : `not green (${st
 
 /**
  * A cold (non-incremental) full-scope Stryker run at the commit checked out in `root`, as an evidence run
- * `{ id, kind: "cold", scope: "full", dryRun, report, sampledLoad }`. `options` as for seededRerun.
+ * `{ id, kind: "cold", scope: "full", dryRun, report, sampledLoad }` (plus `phase` when `options.phase` is given).
+ * `options` as for seededRerun.
  */
 export async function coldRun(options = {}) {
   const raw = await runWorker("cold", options.root ?? ROOT, options.configFile ?? "stryker.config.mjs", undefined, options.env)
-  return { id: options.id ?? "cold", kind: "cold", scope: "full", dryRun: dryRunOf(raw.dryRun), report: raw.report, sampledLoad: raw.sampledLoad }
+  const run = { id: options.id ?? "cold", kind: "cold", scope: "full", dryRun: dryRunOf(raw.dryRun), report: raw.report, sampledLoad: raw.sampledLoad }
+  return options.phase === undefined ? run : { ...run, phase: options.phase }
 }
 
 /**
@@ -765,7 +882,8 @@ export async function coldRun(options = {}) {
  * the new dry run, and `executed` records every mutant whose result is fresh. It never claims to re-test exactly R.
  *
  * `options`: `root`, `configFile` (default stryker.config.mjs), `env` (extra environment, e.g. TSL_STRYKER_PACKAGE),
- * `id`, `seedFrom` (the ids of the runs the seed merges), `timeoutFactor` (Stryker's, when not the config's).
+ * `id`, `seedFrom` (the ids of the runs the seed merges), `timeoutFactor` (Stryker's, when not the config's), `phase`
+ * (the audit phase the run records, T-P2-100).
  */
 export async function seededRerun(seed, targets, options = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), "tsl-ledger-seed-"))
@@ -775,6 +893,7 @@ export async function seededRerun(seed, targets, options = {}) {
     writeFileSync(seedFile, JSON.stringify(seeded))
     const raw = await runWorker("seeded", options.root ?? ROOT, options.configFile ?? "stryker.config.mjs", seedFile, options.env, options.timeoutFactor)
     return {
+      ...(options.phase === undefined ? {} : { phase: options.phase }),
       id: options.id ?? "seeded",
       kind: "seeded",
       scope: "full",
@@ -807,6 +926,40 @@ async function worker(mode, configFile, seedFile, out, timeoutFactor) {
   await new Stryker(options).runMutationTest()
   if (recorded.plans === undefined || recorded.report === undefined) throw new Error("Stryker announced no plan or no report (the ledger reporter did not run)")
   writeFileSync(out, JSON.stringify(recorded))
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The audit run (D-15 decision 8, T-P2-100).
+
+/**
+ * The runs of an audit of one package at the commit checked out in `root`, all at full scope (D-15 decision 8):
+ * - Phase A (id `phase-A`): the iterate run, a cold run with TSL_STRYKER_PROFILE=audit and TSL_STRYKER_PHASE=A, so
+ *   `ignoreStatic` is the profile table's Phase A setting for the package;
+ * - when Phase A set `ignoreStatic`: Phase B (`phase-B`), the seeded primitive over Phase A minus R = exactly its
+ *   only-static mutants, and Phase C (`phase-C`), the seeded primitive over Phases A and B minus R = every hybrid
+ *   mutant Phase A reported Killed or Timeout (auditTargets of Phase A), each with TSL_STRYKER_PHASE=B or C, so
+ *   `ignoreStatic` is off: every test runs, with static activation and a full reload. A phase whose R is empty is
+ *   not run. Phase A survivors stay survivors.
+ * Returns the runs, each recording its phase, in the order the verifier requires; the caller adds the enumeration,
+ * versions and input hash, and `attest` re-confirms the timeouts after Phase C.
+ *
+ * `options`: `root`, `configFile`, `env` (extra environment, e.g. TSL_STRYKER_PACKAGE), `cold` and `seeded` (the run
+ * functions, default coldRun and seededRerun; tests pass fakes).
+ */
+export async function auditRuns(options = {}) {
+  const cold = options.cold ?? coldRun
+  const seeded = options.seeded ?? seededRerun
+  const common = { root: options.root, configFile: options.configFile }
+  const envOf = (phase) => ({ ...options.env, TSL_STRYKER_PROFILE: "audit", TSL_STRYKER_PHASE: phase })
+  const runs = [await cold({ ...common, id: "phase-A", phase: "A", env: envOf("A") })]
+  if (runs[0].report?.config?.ignoreStatic !== true) return runs
+  const targets = auditTargets(runs[0].report)
+  for (const phase of ["B", "C"]) {
+    if (targets[phase].length === 0) continue
+    const seed = mergeReports(runs.map((run) => ({ report: run.report, include: includeOf(run) })))
+    runs.push(await seeded(seed, targets[phase], { ...common, id: `phase-${phase}`, phase, seedFrom: runs.map((run) => run.id), env: envOf(phase) }))
+  }
+  return runs
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -855,7 +1008,9 @@ export async function reconfirmTimeouts(evidence, options = {}) {
   const run = await seededRerun(merged, targets, {
     root,
     configFile: options.configFile,
-    env: options.env,
+    // The re-confirmation is an attestation stage with full activation (no ignoreStatic), whatever Phase A set.
+    env: { ...options.env, TSL_STRYKER_PROFILE: "audit", TSL_STRYKER_PHASE: RECONFIRM_PHASE },
+    phase: RECONFIRM_PHASE,
     id: RECONFIRM_RUN,
     seedFrom: runs.map((r) => r.id),
     timeoutFactor: base.factor * TIMEOUT_FACTOR_MULTIPLIER,
@@ -896,7 +1051,8 @@ export function ledgerHead(root) {
 /**
  * The manifest of an accepted attestation (D-15 decision 6): commit, input hash, versions, concurrency, sampled load,
  * per-run mutate scope, the provenance chain, status counts, the timeout split, the timeout re-confirmation (the
- * re-run, its load samples, its factor and each mutant's outcome and why; null when none ran), both scores and the
+ * re-run, its load samples, its factor and each mutant's outcome and why; null when none ran), the audit phase of every
+ * run and every result (resultPhases, T-P2-100), both scores and the
  * sha256 of the gzipped report and evidence.
  */
 export function manifestOf(evidence, result, blobs, date) {
@@ -920,6 +1076,7 @@ export function manifestOf(evidence, result, blobs, date) {
     timeouts: result.score.timeouts,
     kills: result.score.kills,
     reconfirmation: result.reconfirmation ?? null,
+    phases: resultPhases(evidence),
     reportSha256: blobs.reportSha256,
     evidenceSha256: blobs.evidenceSha256,
   }

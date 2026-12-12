@@ -9,16 +9,19 @@ import path from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import {
   BREAK,
+  DEFAULT_PROFILE,
   HIT_LIMIT_REASON,
-  IGNORE_STATIC,
   MODES,
   PACKAGES,
+  PROFILES,
+  RECONFIRM_PHASE,
   STATIC_REASON,
   consistencyFailures,
   formatScore,
   fullDenominatorScore,
-  ignoreStaticFailures,
+  ignoreStaticOf,
   mutatedByPackage,
+  profileFailures,
   reportPath,
   staticIgnored,
   titleLiterals,
@@ -26,6 +29,7 @@ import {
 import { canonicalJson, mutantKey } from "../scripts/mutation-enumerate.mjs"
 import { REGISTER_PATH } from "../scripts/mutation-equivalents.mjs"
 import { enumerations, run as runStep, scoreLines, strykerEnv } from "../scripts/check-steps/65-mutation.mjs"
+import { EVIDENCE_FORMAT, auditRuns, auditTargets, manifestOf, mergeReports, resultPhases, verify, workerEnv } from "../scripts/mutation-ledger.mjs"
 
 const roots: string[] = []
 afterEach(() => {
@@ -203,8 +207,10 @@ describe("incremental runs go through the exactness wrapper (T-P2-97, D-15 decis
 })
 
 describe("translate's score leaves static mutants out and counts them (T-P2-70)", () => {
-  it("only translate runs with ignoreStatic, read from the one IGNORE_STATIC table", async () => {
-    expect(IGNORE_STATIC).toEqual(["translate"])
+  it("only translate's iterate run sets ignoreStatic, read from the one profile table", async () => {
+    vi.stubEnv("TSL_STRYKER_PROFILE", undefined)
+    vi.stubEnv("TSL_STRYKER_PHASE", undefined)
+    expect(DEFAULT_PROFILE).toBe("iterate")
     for (const pkg of PACKAGES) {
       const config = await strykerConfigFor(pkg)
       expect([pkg, config.ignoreStatic]).toEqual([pkg, pkg === "translate"])
@@ -212,29 +218,6 @@ describe("translate's score leaves static mutants out and counts them (T-P2-70)"
       expect(config.coverageAnalysis).toBe("perTest")
       expect(config.jsonReporter).toEqual({ fileName: reportPath(pkg) })
     }
-  })
-
-  it("rejects an IGNORE_STATIC entry that is not a measured package, or is listed twice", () => {
-    expect(ignoreStaticFailures(["translate"])).toEqual([])
-    expect(ignoreStaticFailures([])).toEqual([])
-    expect(ignoreStaticFailures(["smt", "translate", "translate"])).toEqual([
-      'IGNORE_STATIC lists "smt", which is not a measured package (tsir, front, translate)',
-      'IGNORE_STATIC lists "translate" twice',
-    ])
-    expect(ignoreStaticFailures("translate")).toEqual(["IGNORE_STATIC is not an array of package names"])
-  })
-
-  it("the consistency check reports an inconsistent IGNORE_STATIC table with the skip list's failures", () => {
-    const consistent = fixtureRoot({ tsir: [], front: [], translate: [] })
-    expect(consistencyFailures(consistent)).toEqual([])
-    expect(consistencyFailures(consistent, ["translator"])).toEqual([
-      'IGNORE_STATIC lists "translator", which is not a measured package (tsir, front, translate)',
-    ])
-    expect(consistencyFailures(fixtureRoot(undefined), ["x"])).toEqual([
-      'IGNORE_STATIC lists "x", which is not a measured package (tsir, front, translate)',
-      "stryker.config.skip.json is missing",
-    ])
-    expect(consistencyFailures(fixtureRoot("{"), ["x"])[1]).toMatch(/^stryker\.config\.skip\.json does not parse: /)
   })
 
   it("counts the mutants a report marks Ignored for the ignoreStatic reason, and no other", () => {
@@ -397,10 +380,12 @@ describe("translate's score leaves static mutants out and counts them (T-P2-70)"
     })
 
     it("runs Stryker with its break threshold at 0, so only the step's strict score breaks", () => {
-      expect(strykerEnv("front", undefined, { TSL_STRYKER_MUTATE: "stale", KEEP: "1" })).toEqual({ KEEP: "1", TSL_STRYKER_PACKAGE: "front", TSL_STRYKER_BREAK: "0" })
+      const iterate = { TSL_STRYKER_PROFILE: "iterate", TSL_STRYKER_PHASE: "A" }
+      expect(strykerEnv("front", undefined, { TSL_STRYKER_MUTATE: "stale", KEEP: "1", TSL_STRYKER_PROFILE: "audit", TSL_STRYKER_PHASE: "B" })).toEqual({ KEEP: "1", TSL_STRYKER_PACKAGE: "front", TSL_STRYKER_BREAK: "0", ...iterate })
       expect(strykerEnv("tsir", ["packages/tsir/src/a.ts", "packages/tsir/src/b.ts"], {})).toEqual({
         TSL_STRYKER_PACKAGE: "tsir",
         TSL_STRYKER_BREAK: "0",
+        ...iterate,
         TSL_STRYKER_MUTATE: "packages/tsir/src/a.ts,packages/tsir/src/b.ts",
       })
     })
@@ -612,5 +597,311 @@ describe("the strict full-denominator score (T-P2-95, D-15 decisions 8-10)", () 
   it("HIT_LIMIT_REASON is the reason prefix the installed Stryker gives (an upgrade that rewords it fails here)", () => {
     const helpers = path.join(realpathSync(path.join("node_modules", "@stryker-mutator", "core")), "..", "api", "dist", "src", "test-runner", "run-result-helpers.js")
     expect(readFileSync(helpers, "utf8")).toContain(`reason: \`${HIT_LIMIT_REASON} (`)
+  })
+})
+
+describe("the audit profile: iterate and audit, Phases A, B and C (T-P2-100, D-15 decision 8)", () => {
+  type Json = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
+  const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
+  const table = (): Json => clone(PROFILES)
+
+  describe("the profile table", () => {
+    it("has the iterate and audit profiles, one entry per measured package, Phase A shared (T-P2-70's behaviour is iterate)", () => {
+      expect(Object.keys(PROFILES)).toEqual(["iterate", "audit"])
+      expect(PROFILES.iterate).toEqual({ attestation: false, phases: ["A"], packages: { tsir: { ignoreStatic: false }, front: { ignoreStatic: false }, translate: { ignoreStatic: true } } })
+      expect(PROFILES.audit).toEqual({ attestation: true, phases: ["A", "B", "C"], packages: PROFILES.iterate.packages })
+      expect(profileFailures(PROFILES)).toEqual([])
+      expect(Object.isFrozen(PROFILES) && Object.isFrozen(PROFILES.audit.packages.translate)).toBe(true)
+    })
+
+    it("rejects an unknown profile, a missing one, and a table that is not one", () => {
+      expect(profileFailures({ ...table(), fast: table().iterate })).toEqual(['PROFILES has an unknown profile "fast" (known: iterate, audit)'])
+      const { audit: _audit, ...withoutAudit } = table()
+      expect(profileFailures(withoutAudit)).toEqual(['PROFILES has no "audit" profile'])
+      expect(profileFailures(["iterate"])).toEqual(["PROFILES is not a table of profiles"])
+      expect(profileFailures(null)).toEqual(["PROFILES is not a table of profiles"])
+    })
+
+    it("rejects a missing, unknown or malformed package entry in any profile", () => {
+      const missing = table()
+      delete missing.audit.packages.front
+      expect(profileFailures(missing)).toEqual(['PROFILES.audit has no entry for the measured package "front"'])
+      const extra = table()
+      extra.iterate.packages.smt = { ignoreStatic: false }
+      expect(profileFailures(extra)).toEqual(['PROFILES.iterate has an entry for "smt", which is not a measured package (tsir, front, translate)'])
+      const malformed = table()
+      malformed.iterate.packages.tsir = { ignoreStatic: "no" }
+      expect(profileFailures(malformed)).toEqual(["PROFILES.iterate.packages.tsir.ignoreStatic is not a boolean"])
+      const noPackages = table()
+      noPackages.audit.packages = ["tsir"]
+      expect(profileFailures(noPackages)).toEqual(["PROFILES.audit.packages is not a table of packages"])
+    })
+
+    it("rejects a profile whose phases or attestation flag differ, and an audit Phase A that is not the iterate run", () => {
+      const phases = table()
+      phases.audit.phases = ["A", "B"]
+      phases.iterate.attestation = true
+      expect(profileFailures(phases)).toEqual(["PROFILES.iterate.attestation is true, not false", 'PROFILES.audit.phases is ["A","B"], not ["A","B","C"]'])
+      const drift = table()
+      drift.audit.packages.translate.ignoreStatic = false
+      expect(profileFailures(drift)).toEqual(['PROFILES.audit Phase A of "translate" sets ignoreStatic false, not the iterate run\'s true'])
+    })
+
+    it("the consistency check (step 65, every pnpm check) reports a bad profile table with the skip list's failures", () => {
+      const consistent = fixtureRoot({ tsir: [], front: [], translate: [] })
+      expect(consistencyFailures(consistent)).toEqual([])
+      const missing = table()
+      delete missing.iterate.packages.translate
+      expect(consistencyFailures(consistent, missing)).toEqual(['PROFILES.iterate has no entry for the measured package "translate"'])
+      expect(consistencyFailures(fixtureRoot(undefined), { ...table(), nightly: {} })).toEqual(['PROFILES has an unknown profile "nightly" (known: iterate, audit)', "stryker.config.skip.json is missing"])
+    })
+
+    it("ignoreStaticOf: Phase A reads the table, Phases B and C and the re-confirmation run with full activation", () => {
+      for (const pkg of PACKAGES) {
+        expect([pkg, ignoreStaticOf(pkg)]).toEqual([pkg, pkg === "translate"])
+        expect([pkg, ignoreStaticOf(pkg, { profile: "audit", phase: "A" })]).toEqual([pkg, pkg === "translate"])
+        for (const phase of ["B", "C", RECONFIRM_PHASE]) expect([pkg, phase, ignoreStaticOf(pkg, { profile: "audit", phase })]).toEqual([pkg, phase, false])
+      }
+    })
+
+    it("ignoreStaticOf rejects an unknown profile or package, a phase the profile lacks, and re-confirmation outside the audit", () => {
+      expect(() => ignoreStaticOf("translate", { profile: "fast" })).toThrow('unknown mutation profile "fast" (known: iterate, audit)')
+      expect(() => ignoreStaticOf("translate", { profile: "toString" })).toThrow(/unknown mutation profile "toString"/)
+      expect(() => ignoreStaticOf("smt")).toThrow('the iterate profile has no entry for package "smt"')
+      expect(() => ignoreStaticOf("translate", { phase: "B" })).toThrow('the iterate profile has no phase "B" (its phases: A)')
+      expect(() => ignoreStaticOf("translate", { profile: "audit", phase: "D" })).toThrow('the audit profile has no phase "D" (its phases: A, B, C)')
+      expect(() => ignoreStaticOf("translate", { phase: RECONFIRM_PHASE })).toThrow(/the iterate profile has no reconfirm stage/)
+    })
+
+    it("stryker.config.mjs takes ignoreStatic from TSL_STRYKER_PROFILE and TSL_STRYKER_PHASE, and fails on an unknown profile", async () => {
+      vi.stubEnv("TSL_STRYKER_PROFILE", "audit")
+      for (const [phase, expected] of [["A", true], ["B", false], ["C", false], [RECONFIRM_PHASE, false]] as const) {
+        vi.stubEnv("TSL_STRYKER_PHASE", phase)
+        expect([phase, (await strykerConfigFor("translate")).ignoreStatic]).toEqual([phase, expected])
+      }
+      vi.stubEnv("TSL_STRYKER_PHASE", "B")
+      expect((await strykerConfigFor("tsir")).ignoreStatic).toBe(false)
+      vi.stubEnv("TSL_STRYKER_PROFILE", "fast")
+      await expect(strykerConfigFor("translate")).rejects.toThrow(/unknown mutation profile "fast"/)
+      vi.stubEnv("TSL_STRYKER_PROFILE", "iterate")
+      await expect(strykerConfigFor("translate")).rejects.toThrow(/the iterate profile has no phase "B"/)
+    })
+
+    it("the ledger's worker takes the profile and phase only from the run, never from the caller's shell", () => {
+      expect(workerEnv({ K: "1", TSL_STRYKER_PROFILE: "audit", TSL_STRYKER_PHASE: "B" })).toEqual({ K: "1" })
+      expect(workerEnv({ TSL_STRYKER_PHASE: "B" }, { TSL_STRYKER_PROFILE: "audit", TSL_STRYKER_PHASE: "C" })).toEqual({ TSL_STRYKER_PROFILE: "audit", TSL_STRYKER_PHASE: "C" })
+    })
+  })
+
+  // A synthetic package `demo` at commit C: one source file, one test file, and reports shaped like Stryker's.
+  const C = "c".repeat(40)
+  const FILE = "packages/demo/src/a.ts"
+  const TEST_FILE = "packages/demo/test/a.test.ts"
+  const SOURCE = "export const a = 1\n".repeat(10)
+  const TEST_SOURCE = 'it("t", () => {})\n'
+  const FULL = ["packages/demo/src/**/*.ts"]
+  const VERSIONS = { stryker: "10.1.1", node: "v26.13.0" }
+  const readSource = (commit: string, file: string): string | null => (commit !== C ? null : file === FILE ? SOURCE : file === TEST_FILE ? TEST_SOURCE : null)
+  const verifyOptions = { readSource, fullScope: () => FULL, inputHash: () => "h".repeat(64) }
+
+  /** A report mutant on line `line`; `static` marks it static (covered at module load). */
+  const mutant = (line: number, status: string, extra: Json = {}): Json => ({
+    id: `m${line}`,
+    mutatorName: "BooleanLiteral",
+    replacement: "true",
+    location: { start: { line, column: 1 }, end: { line, column: 5 } },
+    status,
+    ...(status === "Killed" ? { killedBy: ["t1"] } : {}),
+    coveredBy: ["t1"],
+    ...extra,
+  })
+  const keyOf = (line: number): string => `${FILE}:${line}:1-${line}:5 BooleanLiteral "true"`
+  const reportOf = (mutants: Json[], config: Json): Json => ({
+    schemaVersion: "2",
+    thresholds: { high: 80, low: 60 },
+    framework: { name: "StrykerJS", version: VERSIONS.stryker },
+    config: { mutate: FULL, incremental: false, ...config },
+    files: { [FILE]: { language: "typescript", source: SOURCE, mutants } },
+    testFiles: { [TEST_FILE]: { source: TEST_SOURCE, tests: [{ id: "t1", name: "t", location: { start: { line: 1, column: 1 } } }] } },
+  })
+  const replace = (mutants: Json[], line: number, next: Json): Json[] => mutants.map((m) => (m.id === `m${line}` ? next : m))
+
+  // Phase A of translate's audit (ignoreStatic on): line 1 runtime-only Killed, line 2 only-static (Ignored), line 3
+  // hybrid Killed, line 4 hybrid Survived (stays a survivor), line 5 hybrid Timeout (Hit limit), line 6 runtime-only Killed.
+  const phaseAMutants = (): Json[] => [
+    mutant(1, "Killed", { static: false }),
+    mutant(2, "Ignored", { static: true, statusReason: STATIC_REASON, coveredBy: [] }),
+    mutant(3, "Killed", { static: true }),
+    mutant(4, "Survived", { static: true }),
+    mutant(5, "Timeout", { static: true, statusReason: `${HIT_LIMIT_REASON} (101/100)` }),
+    mutant(6, "Killed", { static: false }),
+  ]
+  const phaseA = (): Json => ({ id: "phase-A", phase: "A", kind: "cold", scope: "full", dryRun: "green", report: reportOf(phaseAMutants(), { ignoreStatic: true }) })
+  /** Phase B: the seeded primitive re-ran the only-static mutant (line 2) with full activation; the rest is the seed. */
+  const phaseB = (status = "Killed"): Json => ({
+    id: "phase-B",
+    phase: "B",
+    kind: "seeded",
+    scope: "full",
+    dryRun: "green",
+    seedFrom: ["phase-A"],
+    targets: [keyOf(2)],
+    executed: [keyOf(2)],
+    report: reportOf(replace(phaseAMutants(), 2, mutant(2, status, { static: true, coveredBy: [] })), { ignoreStatic: false, incremental: true }),
+  })
+  /** Phase C: the hybrids Phase A reported Killed or Timeout (lines 3 and 5) re-run with full activation. */
+  const phaseC = (line3 = "Killed"): Json => ({
+    id: "phase-C",
+    phase: "C",
+    kind: "seeded",
+    scope: "full",
+    dryRun: "green",
+    seedFrom: ["phase-A", "phase-B"],
+    targets: [keyOf(3), keyOf(5)],
+    executed: [keyOf(3), keyOf(5)],
+    report: reportOf(replace(replace(phaseAMutants(), 2, mutant(2, "Killed", { static: true, coveredBy: [] })), 3, mutant(3, line3, { static: true })), { ignoreStatic: false, incremental: true }),
+  })
+  const evidenceOf = (runs: Json[], extra: Json = {}): Json => ({
+    format: EVIDENCE_FORMAT,
+    package: "demo",
+    commit: C,
+    profile: "audit",
+    versions: VERSIONS,
+    inputHash: "h".repeat(64),
+    enumeration: { format: "tsl-mutation-plan/1", package: "demo", files: { [FILE]: { mutants: [1, 2, 3, 4, 5, 6].map((line) => ({ key: keyOf(line) })) } } },
+    runs,
+    ...extra,
+  })
+  const audit = (): Json => evidenceOf([phaseA(), phaseB(), phaseC()])
+  const verifyOf = (evidence: Json) => verify(evidence, C, verifyOptions)
+  const profileFailuresOf = (evidence: Json): string[] => verifyOf(evidence).failures.filter((failure: string) => failure.startsWith("profile: "))
+
+  describe("the three phases and their merge", () => {
+    it("auditTargets: Phase B = the only-static mutants, Phase C = the hybrids Phase A detected; survivors stay survivors", () => {
+      expect(auditTargets(phaseA().report)).toEqual({ B: [keyOf(2)], C: [keyOf(3), keyOf(5)] })
+      const userIgnored = reportOf([mutant(1, "Ignored", { static: true, statusReason: "Ignored by user comment" }), mutant(2, "NoCoverage", { static: true })], { ignoreStatic: true })
+      expect(auditTargets(userIgnored)).toEqual({ B: [], C: [] })
+    })
+
+    it("an audit of A, B and C verifies green, merged by key: B measures the only-static mutant, C re-confirms the hybrids", () => {
+      const result = verifyOf(audit())
+      expect(result.failures).toEqual([])
+      expect(result.verdict).toBe("green")
+      const statuses = Object.fromEntries(result.merged.files[FILE].mutants.map((m: Json) => [m.id, m.status]))
+      expect(statuses).toEqual({ [keyOf(1)]: "Killed", [keyOf(2)]: "Killed", [keyOf(3)]: "Killed", [keyOf(4)]: "Survived", [keyOf(5)]: "Timeout", [keyOf(6)]: "Killed" })
+      // 5 detected of 6: nothing excluded (Phase A alone would have counted the only-static mutant undetected).
+      expect([result.score.counts.detected, result.score.counts.total, result.score.counts.ignored]).toEqual([5, 6, 0])
+    })
+
+    it("a Phase C reversal replaces Phase A's kill, and a Phase B survivor counts undetected", () => {
+      const reversed = verifyOf(evidenceOf([phaseA(), phaseB(), phaseC("Survived")]))
+      expect(reversed.failures).toEqual([])
+      expect([reversed.score.counts.detected, reversed.score.counts.survived, reversed.verdict]).toEqual([4, 2, "red"])
+      const survivorB = verifyOf(evidenceOf([phaseA(), phaseB("Survived"), { ...phaseC(), report: reportOf(replace(phaseAMutants(), 2, mutant(2, "Survived", { static: true, coveredBy: [] })), { ignoreStatic: false, incremental: true }) }]))
+      expect(survivorB.failures).toEqual([])
+      expect(survivorB.score.counts.detected).toBe(4)
+    })
+
+    it("the manifest records the phase of every run and every result (a seeded run produces only what it executed)", () => {
+      const evidence = audit()
+      expect(resultPhases(evidence)).toEqual({
+        runs: [{ id: "phase-A", phase: "A" }, { id: "phase-B", phase: "B" }, { id: "phase-C", phase: "C" }],
+        results: { A: 3, B: 1, C: 2 },
+        keys: { B: [keyOf(2)], C: [keyOf(3), keyOf(5)] },
+      })
+      const manifest = manifestOf(evidence, verifyOf(evidence), { reportSha256: "r", evidenceSha256: "e" }, "2026-12-12")
+      expect(manifest.phases).toEqual(resultPhases(evidence))
+      // A run with no recorded phase is Phase A, and the re-confirmation run is its own stage.
+      const legacy = evidenceOf([{ ...phaseA(), phase: undefined }, { ...phaseB(), phase: undefined, id: "r" }], { reconfirmation: { run: "r" } })
+      expect(resultPhases(legacy).runs).toEqual([{ id: "phase-A", phase: "A" }, { id: "r", phase: RECONFIRM_PHASE }])
+      expect(resultPhases(legacy).results).toEqual({ A: 5, [RECONFIRM_PHASE]: 1 })
+    })
+
+    it("auditRuns: Phase A cold, then B and C through the seeded primitive at full scope, ignoreStatic off, each seeded from every earlier run", async () => {
+      const calls: Json[] = []
+      const cold = async (options: Json) => (calls.push({ run: "cold", ...options }), { ...phaseA(), id: options.id, phase: options.phase })
+      const seeded = async (seed: Json, targets: string[], options: Json) => {
+        calls.push({ run: "seeded", seed: mergeReports([seed]).files[FILE].mutants.map((m: Json) => m.id), targets, ...options })
+        return options.phase === "B" ? phaseB() : phaseC()
+      }
+      const runs = await auditRuns({ root: "/r", configFile: "c.mjs", env: { TSL_STRYKER_PACKAGE: "translate" }, cold, seeded })
+      expect(runs.map((run: Json) => [run.id, run.phase])).toEqual([["phase-A", "A"], ["phase-B", "B"], ["phase-C", "C"]])
+      const env = (phase: string) => ({ TSL_STRYKER_PACKAGE: "translate", TSL_STRYKER_PROFILE: "audit", TSL_STRYKER_PHASE: phase })
+      expect(calls).toEqual([
+        { run: "cold", root: "/r", configFile: "c.mjs", id: "phase-A", phase: "A", env: env("A") },
+        { run: "seeded", seed: [1, 2, 3, 4, 5, 6].map(keyOf), targets: [keyOf(2)], root: "/r", configFile: "c.mjs", id: "phase-B", phase: "B", seedFrom: ["phase-A"], env: env("B") },
+        { run: "seeded", seed: [1, 2, 3, 4, 5, 6].map(keyOf), targets: [keyOf(3), keyOf(5)], root: "/r", configFile: "c.mjs", id: "phase-C", phase: "C", seedFrom: ["phase-A", "phase-B"], env: env("C") },
+      ])
+      // The seed of Phase C carries Phase B's result for the only-static mutant.
+      expect(verifyOf(evidenceOf(runs)).verdict).toBe("green")
+    })
+
+    it("auditRuns: a Phase A without ignoreStatic (tsir, front) is the whole audit; an empty phase is not run", async () => {
+      const seededCalls: string[] = []
+      const seeded = async (_seed: Json, _targets: string[], options: Json) => (seededCalls.push(options.phase), phaseC())
+      const full = { ...phaseA(), report: reportOf([mutant(1, "Killed", { static: true })], { ignoreStatic: false }) }
+      expect((await auditRuns({ cold: async () => full, seeded })).length).toBe(1)
+      const noStatic = { ...phaseA(), report: reportOf([mutant(3, "Killed", { static: true })], { ignoreStatic: true }) }
+      expect((await auditRuns({ cold: async () => noStatic, seeded })).length).toBe(2)
+      expect(seededCalls).toEqual(["C"])
+    })
+  })
+
+  describe("the verifier accepts only the audit profile", () => {
+    it("rejects an iterate report as an attestation, whatever its phases", () => {
+      expect(profileFailuresOf(evidenceOf([phaseA(), phaseB(), phaseC()], { profile: "iterate" }))).toEqual(['profile: profile "iterate" is recorded, and only an audit profile is an attestation'])
+      expect(verifyOf(evidenceOf([phaseA(), phaseB(), phaseC()], { profile: "iterate" })).verdict).toBe("refused")
+    })
+
+    it("rejects an ignoreStatic run not recorded as Phase A, and an ignoreStatic Phase A without its Phases B and C", () => {
+      expect(profileFailuresOf(evidenceOf([{ ...phaseA(), phase: undefined }]))).toEqual([
+        "profile: run phase-A set ignoreStatic (the iterate profile), which no attestation accepts",
+        `profile: Phase B is missing: 1 only-static mutant(s) of the ignoreStatic Phase A are not re-measured with full activation: ${keyOf(2)}`,
+        `profile: Phase C is missing: 2 hybrid mutant(s) Phase A reported Killed or Timeout of the ignoreStatic Phase A are not re-measured with full activation: ${keyOf(3)}; ${keyOf(5)}`,
+        `profile: 1 merged mutant(s) are still Ignored for the ignoreStatic reason (an audit excludes nothing): ${keyOf(2)}`,
+      ])
+      const noC = profileFailuresOf(evidenceOf([phaseA(), phaseB()]))
+      expect(noC).toEqual([`profile: Phase C is missing: 2 hybrid mutant(s) Phase A reported Killed or Timeout of the ignoreStatic Phase A are not re-measured with full activation: ${keyOf(3)}; ${keyOf(5)}`])
+      const staticB = phaseB()
+      staticB.report.config.ignoreStatic = true
+      expect(profileFailuresOf(evidenceOf([phaseA(), staticB, phaseC()]))).toEqual(["profile: run phase-B set ignoreStatic (the iterate profile), which no attestation accepts"])
+    })
+
+    it("rejects Phase B or C runs whose targets, seeds, kind or order are not the audit's", () => {
+      const wrongTargets = { ...phaseC(), targets: [keyOf(3)], executed: [keyOf(3), keyOf(5)] }
+      expect(profileFailuresOf(evidenceOf([phaseA(), phaseB(), wrongTargets]))).toEqual(["profile: the Phase C run phase-C targets 1 mutant(s), not the 2 hybrid mutant(s) Phase A reported Killed or Timeout of Phase A"])
+      const survivorToo = { ...phaseC(), targets: [keyOf(3), keyOf(4), keyOf(5)], executed: [keyOf(3), keyOf(4), keyOf(5)] }
+      expect(profileFailuresOf(evidenceOf([phaseA(), phaseB(), survivorToo]))).toEqual(["profile: the Phase C run phase-C targets 3 mutant(s), not the 2 hybrid mutant(s) Phase A reported Killed or Timeout of Phase A"])
+      const seededFromA = { ...phaseC(), seedFrom: ["phase-A"], report: reportOf(phaseAMutants(), { ignoreStatic: false, incremental: true }) }
+      // Seeded from Phase A alone, Phase C carries Phase A's Ignored result for the only-static mutant back over Phase B's.
+      expect(profileFailuresOf(evidenceOf([phaseA(), phaseB(), seededFromA]))).toEqual([
+        "profile: the Phase C run phase-C must be seeded from every earlier run, in order",
+        `profile: 1 merged mutant(s) are still Ignored for the ignoreStatic reason (an audit excludes nothing): ${keyOf(2)}`,
+      ])
+      const coldB = { ...phaseB(), kind: "cold", report: { ...phaseB().report, config: { ...phaseB().report.config, incremental: false } } }
+      expect(profileFailuresOf(evidenceOf([phaseA(), coldB, { ...phaseC() }]))).toEqual(["profile: the Phase B run phase-B must be a full-scope seeded run (the seeded primitive)"])
+      const swapped = evidenceOf([phaseA(), { ...phaseC(), seedFrom: ["phase-A"] }, { ...phaseB(), seedFrom: ["phase-A", "phase-C"] }])
+      expect(profileFailuresOf(swapped)).toContain("profile: the runs are not in audit order (Phase A, then B, then C, then the re-confirmation): A, C, B")
+      const twice = evidenceOf([phaseA(), phaseB(), { ...phaseB(), id: "phase-B2", seedFrom: ["phase-A", "phase-B"] }, { ...phaseC(), seedFrom: ["phase-A", "phase-B", "phase-B2"] }])
+      expect(profileFailuresOf(twice)).toContain("profile: Phase B has 2 runs; an audit runs it once")
+    })
+
+    it("rejects Phases B or C after a Phase A that measured everything, a mixed Phase A, and an unknown or misplaced phase", () => {
+      const fullA = { ...phaseA(), report: reportOf(phaseAMutants().map((m) => (m.status === "Ignored" ? mutant(2, "Killed", { static: true }) : m)), { ignoreStatic: false }) }
+      expect(profileFailuresOf(evidenceOf([fullA, { ...phaseC(), seedFrom: ["phase-A"] }]))).toEqual(["profile: run phase-C is a Phase C run, but no Phase A run set ignoreStatic, so Phase A already measured every mutant with full activation"])
+      const fill = { ...phaseA(), id: "fill", report: reportOf(phaseAMutants(), { ignoreStatic: false }) }
+      expect(profileFailuresOf(evidenceOf([phaseA(), fill, { ...phaseB(), seedFrom: ["phase-A", "fill"] }, { ...phaseC(), seedFrom: ["phase-A", "fill", "phase-B"] }]))).toContain(
+        "profile: Phase A mixes runs that set ignoreStatic (phase-A) with runs that did not",
+      )
+      expect(profileFailuresOf(evidenceOf([phaseA(), { ...phaseB(), phase: "D" }, phaseC()]))).toContain('profile: run phase-B records phase "D", not one of A, B, C, reconfirm')
+      expect(profileFailuresOf(evidenceOf([phaseA(), phaseB(), { ...phaseC(), phase: RECONFIRM_PHASE }]))).toContain("profile: run phase-C records the reconfirm stage but is not the re-confirmation run")
+    })
+
+    it("rejects a merge that still holds an only-static mutant Ignored, even when Phase B claims to have run it", () => {
+      const forged = phaseB()
+      forged.report = reportOf(phaseAMutants(), { ignoreStatic: false, incremental: true })
+      const evidence = evidenceOf([phaseA(), forged, { ...phaseC(), report: reportOf(replace(phaseAMutants(), 3, mutant(3, "Killed", { static: true })), { ignoreStatic: false, incremental: true }) }])
+      expect(profileFailuresOf(evidence)).toEqual([`profile: 1 merged mutant(s) are still Ignored for the ignoreStatic reason (an audit excludes nothing): ${keyOf(2)}`])
+    })
   })
 })

@@ -35,20 +35,23 @@
 // Stryker reads the seed, which keeps it, prunes the test files changed outside a test body from it, or deletes it
 // (cold), by the sidecar's commit and input hash, and prints its decision. Unset, every run here is cold.
 //
-// T-P2-70: the packages of IGNORE_STATIC (translate) run with Stryker's `ignoreStatic`; after each such run this step
-// also prints how many only-static mutants the run left out (reported as Ignored, undetected in the strict score).
+// T-P2-70, T-P2-100: every run here is the iterate profile's (PROFILES in stryker.config.gate.mjs, D-15 decision 8):
+// an early warning, never an attestation. strykerEnv pins TSL_STRYKER_PROFILE=iterate and TSL_STRYKER_PHASE=A. The
+// packages whose iterate run sets Stryker's `ignoreStatic` (translate) print, after each run, how many only-static
+// mutants the run left out (reported as Ignored, undetected in the strict score); the audit profile's Phase B, run by
+// scripts/mutation-ledger.mjs, measures them.
 
 import { execFileSync, spawnSync } from "node:child_process"
 import { existsSync, readFileSync, rmSync } from "node:fs"
 import path from "node:path"
 import {
   BREAK,
-  IGNORE_STATIC,
   MODES,
   PACKAGES,
   consistencyFailures,
   formatScore,
   fullDenominatorScore,
+  ignoreStaticOf,
   mutatedByPackage,
   reportPath,
   staticIgnored,
@@ -60,10 +63,11 @@ export const title = "mutation gate (stryker, DoD 45)"
 
 /**
  * The environment of one Stryker run of a package (all its sources when `files` is undefined). Stryker's own break
- * threshold is 0, so it never fails on its standard score: the step breaks on the strict score (T-P2-95).
+ * threshold is 0, so it never fails on its standard score: the step breaks on the strict score (T-P2-95). The run is
+ * the iterate profile's (Phase A), whatever the caller's environment says (T-P2-100).
  */
 export function strykerEnv(pkg, files, base = process.env) {
-  const env = { ...base, TSL_STRYKER_PACKAGE: pkg, TSL_STRYKER_BREAK: "0" }
+  const env = { ...base, TSL_STRYKER_PACKAGE: pkg, TSL_STRYKER_BREAK: "0", TSL_STRYKER_PROFILE: "iterate", TSL_STRYKER_PHASE: "A" }
   if (files === undefined) delete env.TSL_STRYKER_MUTATE
   else env.TSL_STRYKER_MUTATE = files.join(",")
   return env
@@ -162,7 +166,7 @@ export function run({ root = process.cwd(), runStryker = stryker } = {}) {
       console.error(`mutation gate: ${share}`)
       status = 1
     }
-    if (IGNORE_STATIC.includes(pkg)) {
+    if (ignoreStaticOf(pkg, { profile: "iterate", phase: "A" })) {
       console.log(`mutation gate: ${pkg} left out ${staticIgnored(parsed)} only-static mutant(s) (ignoreStatic, reported as Ignored; undetected in the strict score)`)
     }
     if (score.strict !== null && score.strict < BREAK) {

@@ -8,7 +8,10 @@
 //
 // TSL_STRYKER_MUTATE (optional, comma-separated globs or files) narrows `mutate` to a subset, which is how the
 // PR-scoped incremental run (scripts/check-steps/65-mutation.mjs) mutates only the files a branch changed.
-// Translate runs with Stryker's `ignoreStatic` (IGNORE_STATIC in stryker.config.gate.mjs, T-P2-70); tsir and front do not.
+// TSL_STRYKER_PROFILE (iterate | audit, default iterate) and TSL_STRYKER_PHASE (A | B | C | reconfirm, default A) pick
+// Stryker's `ignoreStatic` from the profile table (PROFILES in stryker.config.gate.mjs, T-P2-100, D-15 decision 8):
+// Phase A (the iterate run) sets it for translate, not for tsir and front; Phases B and C of the audit and its timeout
+// re-confirmation never set it. An unknown profile, or a phase the profile does not have, fails the config.
 // Reports and the sandbox go under .reports/tmp/ (gitignored); nothing here writes a tracked file.
 //
 // TSL_STRYKER_INCREMENTAL=1 turns Stryker's incremental mode on, always through the exactness wrapper
@@ -19,7 +22,7 @@
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { incrementalOption, incrementalPath } from "./scripts/mutation-incremental.mjs"
-import { BREAK, IGNORE_STATIC, PACKAGES, reportPath } from "./stryker.config.gate.mjs"
+import { BREAK, DEFAULT_PROFILE, PACKAGES, ignoreStaticOf, reportPath } from "./stryker.config.gate.mjs"
 
 const pkg = process.env.TSL_STRYKER_PACKAGE ?? ""
 if (!PACKAGES.includes(pkg)) {
@@ -39,9 +42,10 @@ export default {
   vitest: { configFile: "stryker.config.vitest.mjs" },
   mutate: narrowed.length > 0 ? narrowed : [`packages/${pkg}/src/**/*.ts`, `!packages/${pkg}/src/**/*.d.ts`],
   coverageAnalysis: "perTest",
-  // T-P2-70: translate leaves only-static mutants out of the run and the score (stryker.config.gate.mjs says why); its
-  // score cites the Ignored count step 65 prints. Requires perTest coverage (above).
-  ignoreStatic: IGNORE_STATIC.includes(pkg),
+  // The profile table (stryker.config.gate.mjs says why): the iterate run of translate leaves only-static mutants out
+  // (reported Ignored, undetected in the strict score); the audit's Phases B and C measure them. Requires perTest
+  // coverage (above).
+  ignoreStatic: ignoreStaticOf(pkg, { profile: process.env.TSL_STRYKER_PROFILE || DEFAULT_PROFILE, phase: process.env.TSL_STRYKER_PHASE || "A" }),
   // Vitest strips types without checking them, so Stryker's `// @ts-nocheck` insertion is not needed; left on, it
   // rewrites the TypeScript fixtures the front-end tests parse (packages/*/test/fixtures/**) and fails the dry run.
   disableTypeChecks: false,

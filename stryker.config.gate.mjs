@@ -23,15 +23,105 @@ export const fullMutateScope = (pkg) => [`packages/${pkg}/src/**/*.ts`, `!packag
 export const BREAK = 80
 
 /**
- * The packages whose run sets Stryker's `ignoreStatic` (T-P2-70). A static mutant (code that runs at module load, so
- * per-test coverage cannot narrow it) otherwise runs every test of the package: in translate, 994 tests at about
- * 5.5 min per mutant (T-P2-68). Under `ignoreStatic`, Stryker leaves a mutant that is only static out of the run and the
- * score and reports it as Ignored, and runs a static mutant that tests also cover against those tests only (translate,
- * T-P2-70: 7,204 static mutants, 573 only static). So Stryker's standard translate score excludes the only-static
- * mutants; the strict full-denominator score counts them undetected (D-15 decision 8), and step 65 prints how many a
- * run left out (staticIgnored). stryker.config.mjs reads this table; tsir and front measure every mutant.
+ * The mutation profiles (D-15 decision 8, T-P2-100), one entry per measured package in each.
+ *
+ * - `iterate` (T-P2-70's behaviour): one run per package; translate sets Stryker's `ignoreStatic`. A static mutant (code
+ *   that runs at module load, so per-test coverage cannot narrow it) otherwise runs every test of the package: in
+ *   translate, 994 tests at about 5.5 min per mutant (T-P2-68). Under `ignoreStatic`, Stryker leaves a mutant that is
+ *   only static out of the run and reports it as Ignored (STATIC_REASON), and runs a hybrid mutant (static, and covered
+ *   by tests at runtime) against its covering tests only, with runtime activation, which builds load-time state with the
+ *   original code and can give a false kill. So the iterate profile is for work units only (step 65's runs, slices,
+ *   areas): its strict full-denominator score counts the only-static mutants undetected, and no attestation accepts it.
+ * - `audit`: the only profile the verifier of scripts/mutation-ledger.mjs accepts. Phase A is the iterate run; when it
+ *   set `ignoreStatic`, Phase B re-runs exactly the only-static mutants and Phase C every hybrid mutant Phase A
+ *   reported Killed or Timeout, both with `ignoreStatic` off (every test, static activation, a full reload), through
+ *   the seeded primitive, at full scope, at the same commit, merged by key (auditRuns, auditTargets). Phase A survivors
+ *   stay survivors. Nothing is excluded from the score. When Phase A did not set `ignoreStatic` (tsir, front) it
+ *   measured every mutant with full activation, and Phases B and C are empty.
+ *
+ * `packages.<pkg>.ignoreStatic` is Phase A's (the iterate run's) setting; it is the same in both profiles
+ * (profileFailures checks it). stryker.config.mjs reads this table through ignoreStaticOf.
  */
-export const IGNORE_STATIC = ["translate"]
+export const PROFILES = Object.freeze({
+  iterate: Object.freeze({
+    attestation: false,
+    phases: Object.freeze(["A"]),
+    packages: Object.freeze({ tsir: Object.freeze({ ignoreStatic: false }), front: Object.freeze({ ignoreStatic: false }), translate: Object.freeze({ ignoreStatic: true }) }),
+  }),
+  audit: Object.freeze({
+    attestation: true,
+    phases: Object.freeze(["A", "B", "C"]),
+    packages: Object.freeze({ tsir: Object.freeze({ ignoreStatic: false }), front: Object.freeze({ ignoreStatic: false }), translate: Object.freeze({ ignoreStatic: true }) }),
+  }),
+})
+
+/** The profile a run uses when TSL_STRYKER_PROFILE is unset: work units iterate. */
+export const DEFAULT_PROFILE = "iterate"
+
+/** What each profile must be: its phases and whether it is an attestation. A profile outside this table is unknown. */
+export const PROFILE_SHAPES = Object.freeze({ iterate: Object.freeze({ attestation: false, phases: ["A"] }), audit: Object.freeze({ attestation: true, phases: ["A", "B", "C"] }) })
+
+/**
+ * The stage of an audit that re-confirms timeouts and flaky-only kills (D-15 decision 9, T-P2-98) after Phases A to C;
+ * like Phases B and C, it runs with full activation (`ignoreStatic` off). Only an attestation profile has it.
+ */
+export const RECONFIRM_PHASE = "reconfirm"
+
+/**
+ * Every reason a profile table is inconsistent (empty when it is consistent): exactly the profiles of PROFILE_SHAPES
+ * (an unknown profile is rejected), each with its phases and attestation flag, each with one entry per measured package
+ * and no other, each entry's `ignoreStatic` a boolean, and the audit's Phase A setting equal to the iterate run's.
+ */
+export function profileFailures(profiles) {
+  if (profiles === null || typeof profiles !== "object" || Array.isArray(profiles)) return ["PROFILES is not a table of profiles"]
+  const failures = []
+  const known = Object.keys(PROFILE_SHAPES)
+  for (const name of Object.keys(profiles)) if (!known.includes(name)) failures.push(`PROFILES has an unknown profile "${name}" (known: ${known.join(", ")})`)
+  for (const [name, shape] of Object.entries(PROFILE_SHAPES)) {
+    const profile = profiles[name]
+    if (profile === undefined) {
+      failures.push(`PROFILES has no "${name}" profile`)
+      continue
+    }
+    if (!Array.isArray(profile?.phases) || profile.phases.join(",") !== shape.phases.join(",")) failures.push(`PROFILES.${name}.phases is ${JSON.stringify(profile?.phases)}, not ${JSON.stringify(shape.phases)}`)
+    if (profile?.attestation !== shape.attestation) failures.push(`PROFILES.${name}.attestation is ${JSON.stringify(profile?.attestation)}, not ${shape.attestation}`)
+    const packages = profile?.packages
+    if (packages === null || typeof packages !== "object" || Array.isArray(packages)) {
+      failures.push(`PROFILES.${name}.packages is not a table of packages`)
+      continue
+    }
+    for (const pkg of Object.keys(packages)) if (!PACKAGES.includes(pkg)) failures.push(`PROFILES.${name} has an entry for "${pkg}", which is not a measured package (${PACKAGES.join(", ")})`)
+    for (const pkg of PACKAGES) {
+      if (packages[pkg] === undefined) failures.push(`PROFILES.${name} has no entry for the measured package "${pkg}"`)
+      else if (typeof packages[pkg]?.ignoreStatic !== "boolean") failures.push(`PROFILES.${name}.packages.${pkg}.ignoreStatic is not a boolean`)
+    }
+  }
+  const iterate = profiles.iterate?.packages
+  const audit = profiles.audit?.packages
+  for (const pkg of PACKAGES) {
+    const phaseA = audit?.[pkg]?.ignoreStatic
+    const run = iterate?.[pkg]?.ignoreStatic
+    if (typeof phaseA === "boolean" && typeof run === "boolean" && phaseA !== run) failures.push(`PROFILES.audit Phase A of "${pkg}" sets ignoreStatic ${phaseA}, not the iterate run's ${run}`)
+  }
+  return failures
+}
+
+/**
+ * Stryker's `ignoreStatic` for one run of `pkg` in `profile` at `phase`: Phase A's table setting; false in Phases B and
+ * C and in the re-confirmation stage (full activation). Throws on an unknown profile, an unmeasured package, a phase
+ * the profile does not have, or the re-confirmation stage outside an attestation profile.
+ */
+export function ignoreStaticOf(pkg, { profile = DEFAULT_PROFILE, phase = "A" } = {}, profiles = PROFILES) {
+  const entry = Object.hasOwn(profiles, profile) ? profiles[profile] : undefined
+  if (entry === undefined) throw new Error(`unknown mutation profile "${profile}" (known: ${Object.keys(profiles).join(", ")})`)
+  if (!PACKAGES.includes(pkg) || entry.packages?.[pkg] === undefined) throw new Error(`the ${profile} profile has no entry for package "${pkg}"`)
+  if (phase === RECONFIRM_PHASE) {
+    if (entry.attestation !== true) throw new Error(`the ${profile} profile has no ${RECONFIRM_PHASE} stage (only an attestation profile re-confirms timeouts)`)
+    return false
+  }
+  if (!entry.phases.includes(phase)) throw new Error(`the ${profile} profile has no phase "${phase}" (its phases: ${entry.phases.join(", ")})`)
+  return phase === "A" ? entry.packages[pkg].ignoreStatic === true : false
+}
 
 /** The JSON report of a package's run: stryker.config.mjs writes it, step 65 reads its Ignored count. */
 export const reportPath = (pkg) => `.reports/tmp/stryker/${pkg}/mutation.json`
@@ -176,17 +266,6 @@ export function fullDenominatorScore(report, { enumerated, confirmedTimeouts = [
 /** A score as printed and cited: two decimals, or `n/a` for a null score (an empty denominator). */
 export const formatScore = (score) => (score === null ? "n/a" : score.toFixed(2))
 
-/** Every reason an `ignoreStatic` table is inconsistent: each entry is a measured package, listed once. */
-export function ignoreStaticFailures(table) {
-  const failures = []
-  if (!Array.isArray(table)) return ["IGNORE_STATIC is not an array of package names"]
-  for (const [index, pkg] of table.entries()) {
-    if (!PACKAGES.includes(pkg)) failures.push(`IGNORE_STATIC lists "${pkg}", which is not a measured package (${PACKAGES.join(", ")})`)
-    else if (table.indexOf(pkg) !== index) failures.push(`IGNORE_STATIC lists "${pkg}" twice`)
-  }
-  return failures
-}
-
 /** The modes of TSL_MUTATION: unset = consistency only; `pr` = the files a branch changed; `nightly` = every package. */
 export const MODES = ["", "pr", "nightly"]
 
@@ -224,8 +303,8 @@ export function titleLiterals(title) {
 
 /**
  * Every reason the committed gate data is inconsistent (empty when it is consistent):
- * - the `ignoreStatic` table (IGNORE_STATIC unless a test passes another) names measured packages only, once each
- *   (ignoreStaticFailures);
+ * - the profile table (PROFILES unless a test passes another) is consistent (profileFailures): the iterate and audit
+ *   profiles only, each with one entry per measured package;
  * - stryker.config.skip.json lists exactly the measured packages, each with an array of names;
  * - every skipped test name ("describe > … > test", the exact full name stryker.config.vitest.mjs leaves out) still
  *   names a test of that package: one of the package's test files (`*.test.ts`) contains every segment of the name
@@ -233,8 +312,8 @@ export function titleLiterals(title) {
  *   leave an entry that silently skips nothing.
  *   What is not checked: that the segments nest in that order, or that the literal is a describe/it title.
  */
-export function consistencyFailures(root, ignoreStatic = IGNORE_STATIC) {
-  const failures = ignoreStaticFailures(ignoreStatic)
+export function consistencyFailures(root, profiles = PROFILES) {
+  const failures = profileFailures(profiles)
   const skipFile = path.join(root, "stryker.config.skip.json")
   if (!existsSync(skipFile)) return [...failures, "stryker.config.skip.json is missing"]
   let skip
