@@ -288,25 +288,27 @@ describe("T-P0-47 the corpus", async () => {
   const root = repositoryRoot()
   const { program, outcomes } = await extractCached("tsconfig.json", resolve(root, "fixtures"))
 
-  it("refuses no corpus declaration with TSL-E313: the explicit stacks take their elements out (T-P0-79); both copies of groupByHead extract (T-P2-31)", () => {
+  it("refuses no corpus declaration with TSL-E313: the explicit stacks take their elements out (T-P0-79) and extract (T-P0-75); both copies of groupByHead extract (T-P2-31)", () => {
     // roleNames (T-P0-31) and flattenPermissions (T-P0-74) walk an explicit stack: `const current = stack.pop()` was the
     // refusal until T-P0-79 made a `pop()` whose result initialises a local the taking call of an owned local builder (the
-    // element is read, then the builder rebound). Their first refusal is now the `Set<Role>` keyed by object identity
-    // (TSL-E304, R-Identity; T-P0-75). exceedsJsonDepth's stack of frames extracts. T-P2-31: both copies of groupByHead
-    // are owned local Map builders, and flattenAll's `keys.add(k)` an owned local Set builder; flattenAll calls
-    // flattenPermissions, so it is TSL-E217.
+    // element is read, then the builder rebound). Their `Set<Role>` keyed by object identity (TSL-E304, R-Identity) was
+    // the next refusal until T-P0-75: the visited set of a last-in-first-out walk changes nothing the walk returns on an
+    // acyclic graph, and the lowering drops it (`lower/visited-set.ts`, spec 007 §5a). exceedsJsonDepth's stack of
+    // frames extracts. T-P2-31: both copies of groupByHead are owned local Map builders, and flattenAll's `keys.add(k)` an
+    // owned local Set builder; flattenAll calls flattenPermissions, so it extracts with it.
     expect(outcomes.filter((o) => o.codes.includes("TSL-E313")).map((o) => o.decl)).toEqual([])
     expect(program.diagnostics.filter((d) => d.code === "TSL-E313")).toEqual([])
-    for (const decl of ["v:apps/iterative-role-names.ts#flattenPermissions", "v:apps/iterative-role-names.ts#roleNames"]) {
-      expect(outcomes.find((o) => o.decl === decl), decl).toMatchObject({ status: "refused", codes: ["TSL-E304"] })
-    }
-    for (const decl of ["v:apps/field-path-project.ts#groupByHead", "v:apps/group-by-head.ts#groupByHead", "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"]) {
+    for (const decl of [
+      "v:apps/field-path-project.ts#groupByHead",
+      "v:apps/group-by-head.ts#groupByHead",
+      "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
+      "v:apps/iterative-role-names.ts#flattenPermissions",
+      "v:apps/iterative-role-names.ts#flattenAll",
+      "v:apps/iterative-role-names.ts#roleNames",
+    ]) {
       expect(outcomes.find((o) => o.decl === decl), decl).toMatchObject({ status: "extracted", codes: [] })
     }
-    expect(outcomes.find((o) => o.decl === "v:apps/iterative-role-names.ts#flattenAll")).toMatchObject({ status: "refused", codes: ["TSL-E217"] })
-    const identity = program.diagnostics.filter((d) => d.code === "TSL-E304" && d.span.file === "apps/iterative-role-names.ts")
-    expect(identity).toHaveLength(2)
-    for (const d of identity) expect(d.message).toMatch(/a Set of .*Role__str compares elements by reference/)
+    expect(program.diagnostics.filter((d) => d.code === "TSL-E304" && d.span.file === "apps/iterative-role-names.ts")).toEqual([])
   })
 
   it("finds no receiver mutation left in any extracted declaration (the census of fresh storage is in value-sources.test.ts)", () => {
