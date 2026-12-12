@@ -3,12 +3,12 @@ id: T-P2-120
 title: "Front's mutation run completes its dry run on the committed config: classify the 45 failing tests, list the source-text ones in stryker.config.skip.json"
 phase: P2
 lane: process
-status: in-progress
+status: blocked
 owner: wf50-impl-T-P2-120
 claimed_at: "2026-12-12T10:39:31Z"
 size: S
 priority: normal
-depends_on: [T-P2-103]
+depends_on: [T-P2-103, T-P2-136, T-P2-137]
 human_gate: null
 touches:
   - "stryker.config.skip.json"
@@ -64,3 +64,34 @@ T-P2-102 (Finding 1a, `.reports/tsl/mutation-cost/raw/front-dry-run-failures.jso
 
 ### 2026-12-12 · wf49-impl-T-P2-64 · created
 - Filed from T-P2-64's census: front's committed mutation run cannot pass its dry run without the 45 names of T-P2-102's skip file. Every front area task (T-P2-122..135) and the front attestation depend on this.
+
+### 2026-12-12T12:25Z · wf50-impl-T-P2-120 · in-progress → blocked
+- Did: step 1 (re-derived the list at the head) and step 2 (classified all 45). One front dry run of the committed config with `disableBail` and no `TSL_STRYKER_SKIP_FILE` (`TSL_PROFILE_OUT=.tmp/prof1 TSL_PROFILE_PLAN_ONLY=1 TSL_PROFILE_DISABLE_BAIL=1 TSL_PROFILE_DRYRUN_MINUTES=150 TSL_STRYKER_PACKAGE=front npx stryker run .reports/tsl/mutation-cost/method/stryker-profile.config.mjs`, base `main` 05cc9af3, 11:40 to 11:57 UTC, 1-min load 7 to 16, 1 other Stryker run on the machine): exit 1, "One or more tests failed in the initial test run", **45 failing names, set-equal to** `.reports/tsl/mutation-cost/raw/front-dry-run-failures.json` (no name only old, none only new). 44 are source-text tests and are now in `stryker.config.skip.json` under `front` (46 names with the 2 already there; commit 8be3f07e). One is not, and is filed (T-P2-137).
+- Classification (the failure message is the dry run's own):
+
+  | Names (file) | Count | Why it fails in the sandbox | Source text |
+  |---|---:|---|---|
+  | `named kills: the wraps the sampled sweep does not pick (T-CHK-13) > every entry names a wrap that still exists, once, in a fixture that reaches it` (lower-panic.test.ts) | 1 | scans front's src for the `certain(…)` wraps (`sites()`): "src/types.ts\|return certain(() => ctx.adapter.typeArguments(type)): the wrap moved, changed or was removed" | yes |
+  | `named kills: … (T-CHK-13) > <site>: read <n> [recurring] in <fixture>` (lower-panic.test.ts) | 27 | each finds its wrap by its normalized line of front's src before injecting the fault: "the line moved or changed: update the entry: expected undefined to be defined" (every one of the 27) | yes |
+  | `the 17 reached survivors of the bounded sweep each have a fixture or a proof (T-CHK-13) > every entry names wraps that still exist in the swept files` (lower-panic.test.ts) | 1 | listed-site register checked against src text: "call-flows.ts:91: … expected false to be true" | yes |
+  | `every certain wrap of src/mono.ts is killed by name or argued (T-CHK-14) > each wrap is in exactly one of NAMED_KILLS and MONO_EQUIVALENT, …` | 1 | wraps of mono.ts counted in its text: "expected [ …(25) ] to deeply equal [ …(26) ]" | yes |
+  | `every certain wrap of the relation's record walk is killed by name or argued (T-CHK-40) > …` | 1 | "src/lower/call-flows.ts\|const facts = …: the line moved, changed or was removed" | yes |
+  | `every census survivor of the four files is killed by name or argued (T-CHK-47) > …` | 1 | "call-flows.ts:168: the line moved, changed or was removed" | yes |
+  | `front hygiene: the rule tables and the self-test > the committed tree passes` (front-hygiene.test.ts) | 1 | runs the hygiene scan over the src text: 46 findings, all in the instrumented helpers | yes |
+  | `the raw checker types are not exported by tsapi.ts > …` (front-hygiene.test.ts) | 6 | each compiles a planted file against `packages/front/src/tsapi.ts` with strict tsc; the instrumented text has ~1,007 type errors ("TS2630: Cannot assign to 'stryNS_9fa48' because it is a function", TS7006, TS2554 …) | yes (tsapi.ts's text is the compiler's input) |
+  | `a set-aside enum refuses its members as a refused enum does (T-CHK-47, C09.50) > …` (panic-survivors.test.ts) | 2 | `readFileSync(src/types.ts)` finds the pass-3 read line by its text, then selects the fault by `types.ts:<line>:` on the stack: "expected 0 to be greater than 0" (the line is not found) | yes |
+  | `a panic in the type collection refuses one declaration, not the project (T-CHK-13, C09.37) > the reproduction … / the retry sets aside … / a type alias that is set aside …` (panic-survivors.test.ts) | 3 | the fault selector reads function names off the call stack (`at (?:Object\.)?symbolAt `, `collectTypeDeclsOnce`) and `CheckerPanicError` names the query from the stack (`queryOfPanic`, tsapi.ts:325). The instrumenter puts each adapter arrow in a conditional (sandbox tsapi.ts: `symbolAt: stryMutAct_9fa48("23845") ? () => undefined : (stryCov_9fa48("23845"), …)`), so V8 no longer infers the name `symbolAt`: 0 faults ("expected [] to have a length of 1"), the wrong refusal ("expected 'typeOnly:' to be 'refused:TSL-E241'") or the generic query name ("expected 'The lowering failed on this declarati…' to contain 'the checker panicked on `symbolAt`'") | yes, indirectly: the names V8 infers from the instrumented text, identical for every mutant of the file. **Judgement call for the reviewer.** The control and "a recurring panic at one read site …" of the same block pass in the sandbox and stay. |
+  | `size: a wide module is a result (T-CHK-16) > 10,000 interfaces, each with an object literal of its record, are extracted within 20 s` (scale-sweep.test.ts) | 1 | wall-clock bound: "expected 21592 to be less than 20000"; uninstrumented, alone, at load 8.2: passes in 7.95 s file time (`npx vitest run packages/front/test/scale-sweep.test.ts -t "10,000 interfaces, each with an object literal"`) | **no**: not skipped; filed as **T-P2-137** |
+
+- Plan is wrong (§10), in two places, so this task is **blocked** with `depends_on: [T-P2-103, T-P2-136, T-P2-137]`:
+  1. The Goal's green dry run needs the scale-sweep test fixed, which is outside `touches` and is a design question (a bound that holds instrumented without weakening it). Filed **T-P2-137** (plan commit 494fbc82), as Instruction 2 says.
+  2. Acceptance 3 (step 65) cannot pass with the names the Goal requires: 27 of the 44 come from a template-literal title (`` `${kill.site}: read ${kill.read}…` ``), which `consistencyFailures` cannot find as a whole literal. Evidence: with this branch's list, step 65 exits 1 with exactly 27 "which no test of packages/front/test defines" lines; `npx vitest run tests/mutation-gate.test.ts` → 1 failed ("the committed skip list is consistent with the repository's tests") | 96 passed. Filed **T-P2-136** (same plan commit). I did not widen the skip mechanism to describe-level entries: that would skip tests added later without review (D-15 Decision 13).
+- Acceptance (current state):
+  - [x] classification table above; every added name is source text (the 3 T-CHK-13 stack-name ones by the argument in the table)
+  - [ ] enumerate with the skip file unset: not run; needs T-P2-137 (the dry run above shows the 45th failure)
+  - [ ] step 65: exits 1 (27 template names), needs T-P2-136
+  - [ ] `tests/mutation-gate.test.ts`: 1 failed, same cause, needs T-P2-136
+  - [ ] `pnpm check`: deferred to §9 step 5
+- Cheap gates: `node scripts/check-plan.mjs` → 674 tasks valid (tracker-stale warning only, by design on a branch). No source, script or package change, so no typecheck, hygiene or package-suite change is in the diff. Implementer mutations: none (the diff is data; its test is the dry run: without the 44 names it fails on exactly these 44 plus the scale test).
+- `git diff --stat main...HEAD`: `stryker.config.skip.json` and this task file only.
+- Next (whoever resumes): after T-P2-136 and T-P2-137 are done, rebase, run `node scripts/mutation-enumerate.mjs --package front --json > .tmp/front-plan.json` with `TSL_STRYKER_SKIP_FILE` unset (Instruction 3), step 65 and the mutation-gate test, tick, review.
