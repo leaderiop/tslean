@@ -3,7 +3,7 @@ id: T-P0-79
 title: "Decide and implement the `unknown` pass-through in a stack frame: `iterative-json-depth-guard#exceedsJsonDepth` is extracted (or its refusal is recorded as final)"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf52-impl-T-P0-79
 claimed_at: 2026-12-12T11:45:34Z
 size: M
@@ -164,3 +164,25 @@ loop itself.
   5. Touches amended (§6.3): `spec/components/007-ownership-tier1.md` (the taking call is an EL-COMP-007 §4a rule), and `.reports/tsl/verify/report.json`, `.reports/tsl/census/qadi.json`, `.reports/tsl/drt/pr.json` (R3 outputs of the new extraction).
   6. `spec/components/016-construct-coverage.md` (outside touches): its UnknownKeyword row still says a record field typed `unknown` is E101. It needs a follow-up line naming the holder exception.
 - Next: reviewer §9; full `pnpm check` at §9 step 5 or in the merge train.
+
+### 2026-12-12T17:48Z · wf54-rev-T-P0-79 (reviewer) · review → in-progress (changes requested)
+- Tree reviewed: branch head a7e775bca, based on `main` 990f78472 (main has not moved; no rebase needed). Tracker diff vs main: empty. `git diff --stat main...HEAD` inside touches (+ the SPAWNING_TESTS-only hunk).
+- Re-run, independently (TMPDIR=$PWD/.tmp, load 8–11):
+  - Acceptance 1: `manifest.json` no longer lists `v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth` as refused (main: TSL-E101); `lean/TsLeanCorpus/Apps/IterativeJsonDepthGuard.lean` emits it as a `TsLean.Loop.run` loop (not a recursive resynthesis), `let frame := (_root_.List.getLast? stack)` then `stack := (_root_.List.dropLast stack)`; `lake build TsLeanCorpus` → "Build completed successfully (76 jobs)", exit 0.
+  - Acceptance 2/3: `npx vitest run` of unknown-holder-records, front+translate unknown-inspection, unknown-holder-loop, receiver-mutation, local-builder-rebinding, tests/vitest-projects → 7 files, 190 passed. `gen-tsir-goldens --check` 52 identical; `gen-corpus-lean --check` 147 identical.
+  - Cheap gates: `pnpm typecheck:packages` 0; `check-front-hygiene` ok; `check-plan` 0; spec check-registries/links/ccr 0; `check-lean-axioms TsLeanCorpus` clean.
+- Throwaway probes at `extractProgram` / translate+Lean (`.tmp/rprobe`, gitignored): holder converted to `unknown` (`const u: unknown = fr; return u`, `return fr` at an `unknown` result) is extracted by the front end and refused loudly by the translator (TSL-E512, "an opaque type has no conversion"); same as `main` for any record → `unknown` (pre-existing, not this task's). Holder via alias-array param, union member, tuple param, fn param/result, `| null` local, class field, `f?.value`, `Array.prototype.pop.call`, nested record: all refused.
+- Reviewer mutations (22 run; independent of the implementer's list): killed R2 (for…of always admitted), R22 (detached mapper without refs), R26 (holdsUnknown map branch), R30 (translator carrier-field narrowing off). Equivalent on reachable inputs (the type mapper or another check refuses first; probed): R4 (holderOf `every`), R6 (taking call `indirect`), R10 (carrierField under `?.`), R17/R17b (for…of binding annotation / `for await`), R18/R18b (unknownSlot instance / dataClass), R20 (option `none`), R21 (holder slot optional), R23 (caught holds→mentions), R24/R25 (holdsUnknown alias/union, no change on probes), R29 (taken read with args). Survivors that change behaviour, with no killing test:
+  - R27: `unknown-holders.ts` `case "tuple"` → `return false`: `export const tupleParam = (t: [{ readonly value: unknown }, number]): number => t[1]` goes from refused TSL-E101 to **extracted** (a holder crossing the parameter boundary inside a tuple).
+  - R28: `unknown-holders.ts` `case "fn"` → `return false`: `export const fnParam = (g: (fr: { readonly value: unknown }) => number): number => 1` goes from refused TSL-E101 to **extracted** (a holder in a callback's parameter type at the boundary).
+  - R11: `unknown-uses.ts#holderListUpdate` without `isHolderList(receiver.type, w)`: `(v: unknown): unknown[] => { const xs: unknown[] = []; xs.push(1); return xs }` goes from refused TSL-E101 (receiver of the external `push`) to **extracted**.
+  - R16 (nit): `shapes.ts#derivable` `case "opaque"` → `return true` survives the translate tests above and `gen-corpus-lean --check` (147 identical): nothing pins that a non-carrier opaque field keeps a record from deriving `Repr, BEq`.
+- Verdict: changes requested. PROTOCOL §7 (implementer mutations: each new guard/branch/refusal needs a killing test or an equivalence argument) is not met for the new `holdsUnknown` module and `holderListUpdate`; these are the refusals that keep a holder from leaving the function (the E101 row's "every other use … stays refused" claim), so a silent regression there would admit a stored `unknown` at a boundary.
+- Findings (checklist):
+  - [ ] F1. Add refused rows to `packages/front/test/unknown-holder-records.test.ts` (fixture `refused.ts`) that kill R27 and R28: a parameter (or result) whose TUPLE type holds a holder record, and one whose FUNCTION type's parameter or result holds a holder record; each `TSL-E101` with its located message. Re-run the two mutations and record `mutation → killing test`.
+  - [ ] F2. Kill R11: a row pinning that a `push`/`unshift` on a local `unknown[]` (not a holder list) is not admitted by the holder-list rule (e.g. the `unknownListPush` shape above stays TSL-E101 "the receiver of the external `x:es/Array#prototype.push`"), or argue equivalence in the handoff if the T-P0-45 policy actually wants it admitted (then it is a spec change, not a silent one).
+  - [ ] F3. Give the remaining `holdsUnknown` branches (alias, union, option, set/array, lib args) either a killing row or a one-line equivalence argument each in the handoff (R24/R25 showed no change on the reviewer's probes).
+  - [ ] F4 (nit). Pin R16: a translate test that a record with a non-carrier opaque field is not `deriving Repr, BEq` (or justify as loud-only: a wrong derive fails `lake build`).
+  - [ ] F5. Deviation 6: `spec/components/016-construct-coverage.md`'s UnknownKeyword row now contradicts 008 rev 1.74. Either amend touches (§6.3; 016 is not in any other active task's touches as far as this review saw) and update the row citing CCR-EL-301, or file the follow-up task by the §6 step 5 snippet (a plan commit on `main`); "needs a follow-up" in the handoff alone is not filing. Same for deviation 2 (T-P0-75 re-plan / depends_on T-P0-79): file or record it for the orchestrator explicitly.
+- Not run (bounce, §9 order): rebase, R4, pre-merge gate; whole-package vitest suites (implementer's log not relied on). Next review: steps 1–4 on the new diff, the finding-specific mutations (R11, R16, R27, R28), then the pre-merge gate.
+- baseline-only: n/a (no full gate run). Load 8–11 throughout.
