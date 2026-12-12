@@ -1046,6 +1046,15 @@ function hoisted(lowered: ReturnType<typeof lowerFunctionLike>): ReturnType<type
   return "code" in lowered ? lowered : { ...lowered, function: { ...lowered.function, hoisted: true } }
 }
 
+/** A monomorphized instance links to its generic (`tsir/0.11`, T-P4-17): `generic` is the generic declaration's own source
+ * name, and `isDefault` says the module exports it as its default export. DRT and the oracle tests call the generic's
+ * Node export with the instance's arguments (type arguments are erased), and the source-map round trip finds the
+ * generic's name in the instance's span (the generic's node). The instance keeps its generic statement's `exported`. */
+function instanceOf(lowered: ReturnType<typeof lowerFunctionLike>, generic: string, isDefault: boolean): ReturnType<typeof lowerFunctionLike> {
+  if ("code" in lowered) return lowered
+  return { ...lowered, function: { ...lowered.function, instanceOf: isDefault ? { name: generic, default: true } : { name: generic } } }
+}
+
 function lowerFunctionDeclaration(
   ctx: LowerContext,
   statement: Node,
@@ -1056,7 +1065,7 @@ function lowerFunctionDeclaration(
   const name = declarationName(statement) ?? "<anonymous>"
   if (hasTypeParameters(statement)) {
     return lowerGenericInstances(ctx, statement, name, rel, functions, externals, (node, instanceName, bindings) =>
-      hoisted(lowerFunctionLike(ctx, node, instanceName, rel, undefined, isExported(statement), bindings)),
+      instanceOf(hoisted(lowerFunctionLike(ctx, node, instanceName, rel, undefined, isExported(statement), bindings)), name, isDefaultExport(statement)),
     )
   }
   const exported = isExported(statement)
@@ -1319,6 +1328,11 @@ function isExported(node: Node): boolean {
   return node.getText().trimStart().startsWith("export")
 }
 
+/** `export default function f(..)`: the module exports the declaration as `default`, not under its name. */
+function isDefaultExport(node: Node): boolean {
+  return /^export\s+default\b/.test(node.getText().trimStart())
+}
+
 // --- module constants -------------------------------------------------------
 
 
@@ -1481,7 +1495,7 @@ function lowerConstDeclarator(
     const generic = (initializer as unknown as { typeParameters?: readonly Node[] }).typeParameters
     if ((generic?.length ?? 0) > 0) {
       return lowerGenericInstances(ctx, initializer, name, rel, functions, externals, (node, instanceName, bindings) =>
-        lowerFunctionLike(ctx, node, instanceName, rel, undefined, isExported(statement), bindings),
+        instanceOf(lowerFunctionLike(ctx, node, instanceName, rel, undefined, isExported(statement), bindings), name, false),
       )
     }
     const lowered = lowerFunctionLike(ctx, initializer, name, rel, undefined, isExported(statement))

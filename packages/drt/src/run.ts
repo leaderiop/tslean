@@ -46,6 +46,10 @@ export interface DrtFunction {
   readonly key: string
   readonly module: string
   readonly name: string
+  /** The module export Node calls (the oracle entry's `exportName`): a monomorphized instance `f__<key>` is run through its
+   * generic's export (`f`, or `default`; `tsir/0.11`, T-P4-17): the module exports no `f__<key>`, and type arguments are
+   * erased, so the generic called with the instance's arguments is the instance. Absent: `name`. */
+  readonly exportName?: string
   readonly kind: "function" | "constant"
   readonly exported: boolean
   readonly params: readonly TsirType[]
@@ -459,7 +463,7 @@ export function makeCase(fn: DrtFunction, raw: readonly unknown[], index: number
  * distinct spellings (EL-COMP-009 §3). */
 export function nodeCall(fn: DrtFunction, c: DrtCase, codec: ValueCodec): TsCall {
   return {
-    exportName: fn.name,
+    exportName: fn.exportName ?? fn.name,
     kind: fn.kind,
     async: fn.async,
     ...(fn.rest === true ? { rest: true } : {}),

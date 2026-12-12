@@ -51,6 +51,8 @@ export function bumpUndeclaredSecond(a: P, b: P): number { a.a = a.a + 1; b.a = 
 export function pureButPosted(n: number): number { return n }
 let calls = 0
 export function counter(n: number): number { calls += 1; return calls }
+export const echoAt = <T>(x: T): T => x
+export default function pickFirst<T>(a: T, b: T): T { return a }
 `
 
 /** A hand-written model of the fixture speaking the oracle protocol. */
@@ -83,6 +85,9 @@ const models = {
   nanString: () => ({ ok: { utf16: [78, 97, 78] } }),
   throwNanString: () => ({ throw: { utf16: [78, 97, 78] } }),
   throwNan: () => ({ throw: "NaN" }),
+  // Monomorphized instances (T-P4-17): the oracle knows them by their instance ids; Node has only their generics.
+  echoAt__str: ([s]) => ({ ok: s }),
+  pickFirst__num: ([a]) => ({ ok: a }),
 }
 // Backward-mode models (T-RUN-06): the answer carries the post-state of each mutated parameter. A non-integer input
 // is outside the model (the fake only knows integers).
@@ -319,6 +324,26 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
     expect(shared.divergences[0]?.kind).toBe("ok/ok")
     const isolated = await run([fn("counter", [NUM], NUM, { mutatesCaptures: true })], 5)
     expect(isolated.verdict).toBe("pass")
+  }, 120000)
+
+  it("a monomorphized instance runs through its generic's Node export (`exportName`: the generic's name, or `default`) and agrees (T-P4-17)", async () => {
+    const STR: TsirType = { k: "str" }
+    const report = await run([
+      fn("echoAt__str", [STR], STR, { exportName: "echoAt" }),
+      fn("pickFirst__num", [NUM, NUM], NUM, { exportName: "default" }),
+    ], 30)
+    expect(report.harness).toEqual([])
+    expect(report.divergences).toEqual([])
+    expect(report.notRun).toEqual([])
+    expect(report.verdict).toBe("pass")
+    const byKey = new Map(report.functions.map((f) => [f.key, f]))
+    expect(byKey.get("v:fx.ts#echoAt__str")!.ok).toBe(30)
+    expect(byKey.get("v:fx.ts#pickFirst__num")!.ok).toBeGreaterThan(0)
+    // The instance's own name is no export of the module: called by it, every case is a harness failure (the T-P0-74
+    // measurement, `export "permissionKey__str_str" is not a function`).
+    const byName = await run([fn("echoAt__str", [STR], STR)], 5)
+    expect(byName.totals.harness).toBe(5)
+    expect(byName.harness[0]!.detail).toContain('node runner: export "echoAt__str" is not a function')
   }, 120000)
 
   it("a module that does not load, and a missing export, are harness failures", async () => {

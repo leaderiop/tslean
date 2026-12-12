@@ -32,6 +32,7 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
       key: e.key,
       module: e.module,
       name: e.name,
+      exportName: e.exportName,
       kind: e.kind,
       exported: e.exported,
       params: e.params,

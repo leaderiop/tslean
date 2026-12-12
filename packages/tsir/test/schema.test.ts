@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   DeclId,
+  SCHEMA_VERSION,
   TypeId,
   TsirProgram,
   contentHash,
@@ -110,7 +111,7 @@ describe("TSIR v0 schema", () => {
     it("refuses a missing form, a null form on an ES model, a foreign FormId and a form of another row", () => {
       const missing = doc03()
       delete libCallOf(missing)["form"]
-      expect(() => decodeTsirProgram(missing)).toThrow(/libCall lib:es\/Math#floor at src\/sample\.ts:1: tsir\/0\.10 requires `form`/)
+      expect(() => decodeTsirProgram(missing)).toThrow(new RegExp(`libCall lib:es/Math#floor at src/sample\\.ts:1: ${SCHEMA_VERSION.replace(/[./]/g, "\\$&")} requires \`form\``))
       const nulled = doc03()
       libCallOf(nulled)["form"] = null
       expect(() => decodeTsirProgram(nulled)).toThrow(/libCall lib:es\/Math#floor .*needs a call form of its catalogue row/)

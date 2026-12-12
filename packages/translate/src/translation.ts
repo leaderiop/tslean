@@ -67,6 +67,9 @@ interface OutcomeBase {
   /** The declaration's own TSIR span, UTF-16 offsets, as the TSIR declares it (source maps read it here): always for a
    * function or constant; for a type, its `TsirTypeDecl.span` (`tsir/0.10`, T-P0-27), absent when the TSIR has none. */
   readonly span?: SourceSpan
+  /** A monomorphized instance's generic's source name (`TsirFunction.instanceOf.name`, `tsir/0.11`, T-P4-17): its span is
+   * the generic's node, which spells this name, never the instance's. Absent on every other declaration. */
+  readonly instanceOf?: string
 }
 
 export type DeclarationOutcome =
@@ -290,7 +293,7 @@ export function translate(modules: readonly TsirModule[], options: TranslateOpti
     const recursive = new Map(emission.order.flatMap((group) => group.members.map((id) => [id, group.recursive] as const)))
     for (const fn of module.functions) {
       const id = fn.id as string
-      const base: OutcomeBase = { id, module: module.path, kind: "function", leanLine: funBase + functions.sites.get(id)! + 1, span: fn.span }
+      const base: OutcomeBase = { id, module: module.path, kind: "function", leanLine: funBase + functions.sites.get(id)! + 1, span: fn.span, ...(fn.instanceOf === undefined ? {} : { instanceOf: fn.instanceOf.name }) }
       const refusal = linked.refusal(id)
       if (refusal !== undefined) {
         declarations.set(id, { ...base, status: "refused", code: refusal.code, detail: refusal.detail, ...(refusal.because === undefined ? {} : { because: refusal.because }) })

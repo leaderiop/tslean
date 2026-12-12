@@ -1,5 +1,9 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
+import { decodeTsirModule } from "@ts-lean/tsir"
 import type { TsirProgram } from "@ts-lean/tsir"
 
 function repositoryRoot(): string {
@@ -88,6 +92,42 @@ describe("generic monomorphization (T-P0-19)", () => {
     // guard instead of emitting instances.
     expect(e122.length).toBeGreaterThanOrEqual(2)
     expect(e122.every((d) => d.message.includes("Box") || d.message.includes("recur"))).toBe(true)
+  })
+})
+
+describe("an instance links to its generic (tsir/0.11, T-P4-17)", () => {
+  const SOURCE = [
+    "export const echoAt = <T>(x: T): T => x",
+    "export function pick<T>(a: T, b: T): T { return a }",
+    "export default function first<T>(a: T): T { return a }",
+    "function hidden<T>(x: T): T { return x }",
+    "export const a__b = (n: number): number => n",
+    "export const use = (n: number, s: string): number => echoAt(s).length + pick(n, 1) + first(n) + hidden(n) + a__b(n)",
+    "",
+  ].join("\n")
+
+  it("each instance names its generic's source name, `default` for a default-exported generic, and keeps its generic's `exported`; a plain function has no link, whatever its name", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tslean-mono-link-"))
+    try {
+      writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./**/*.ts"] }))
+      writeFileSync(join(dir, "index.ts"), SOURCE)
+      const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+      const functions = program.modules.flatMap((m) => m.functions)
+      const link = Object.fromEntries(functions.map((f) => [f.name, { instanceOf: f.instanceOf ?? null, exported: f.exported }]))
+      expect(link).toEqual({
+        echoAt__str: { instanceOf: { name: "echoAt" }, exported: true },
+        pick__num: { instanceOf: { name: "pick" }, exported: true },
+        first__num: { instanceOf: { name: "first", default: true }, exported: true },
+        hidden__num: { instanceOf: { name: "hidden" }, exported: false },
+        a__b: { instanceOf: null, exported: true },
+        use: { instanceOf: null, exported: true },
+      })
+      // The link is part of the document the front writes: it decodes under the current spelling.
+      const decoded = program.modules.map((m) => decodeTsirModule(program.schemaVersion, JSON.parse(JSON.stringify(m))))
+      expect(decoded.flatMap((m) => m.functions).find((f) => f.name === "first__num")!.instanceOf).toEqual({ name: "first", default: true })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 

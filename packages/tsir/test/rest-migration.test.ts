@@ -23,7 +23,9 @@ const goldenNames = modulesIn(GOLDEN_DIR)
 /** A golden module without its type declaration spans (`tsir/0.10`, T-P0-27): every older spelling this file reads it
  * under refuses them, and they are a location, never part of what a migration compares (`version.test.ts` covers them). */
 const withoutTypeSpans = (module: unknown): unknown => ({ ...(module as Json), types: ((module as Json)["types"] as Json[]).map(({ span: _span, ...decl }) => decl) })
-const goldens = new Map(goldenNames.map((name) => [name, withoutTypeSpans(readJson(new URL(name, GOLDEN_DIR)))] as const))
+/** A golden module without its instance links (`tsir/0.11`, T-P4-17): refused under every older spelling, like the spans. */
+const withoutInstanceLinks = (module: unknown): unknown => ({ ...(module as Json), functions: ((module as Json)["functions"] as Json[]).map(({ instanceOf: _link, ...fn }) => fn) })
+const goldens = new Map(goldenNames.map((name) => [name, withoutInstanceLinks(withoutTypeSpans(readJson(new URL(name, GOLDEN_DIR))))] as const))
 const allTypes = [...goldens.values()].flatMap((module) => (module as { readonly types: never[] }).types)
 
 const span = { file: "src/sample.ts", start: 0, end: 1, line: 1, column: 1 }

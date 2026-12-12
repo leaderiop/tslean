@@ -226,7 +226,8 @@ function contextOf(modules: readonly TsirModule[]): ValueCodec {
 /** Node's outcome. `awaited`: the function is `async` (its TSIR `effects.async`, T-P5-05): it rejects instead of
  * throwing, so its promise is awaited and the rejection is its throw (EL-COMP-011 §11). */
 async function nodeOutcome(exports: Record<string, unknown>, entry: OracleEntry, args: readonly TslValue[], codec: ValueCodec, awaited = false): Promise<Outcome> {
-  const target = exports[entry.name]
+  // A monomorphized instance runs through its generic's export (T-P4-17): the module exports no `f__<key>`.
+  const target = exports[entry.exportName]
   let value: unknown
   try {
     const result = entry.kind === "constant"
@@ -405,6 +406,27 @@ describe("oracle generation (T-P4-02)", () => {
     expect(reasons.fine).toBeNull()
     const text = translate([mod], { root: DEFAULT_LEAN_ROOT }).files[`${DEFAULT_LEAN_ROOT}/Apps/Probe/Oracle.lean`]!
     expect(text).toContain('.error "no oracle for v:apps/probe.ts#takesNull')
+  })
+
+  it("a monomorphized instance's entry names its generic's Node export (`instanceOf`, tsir/0.11, T-P4-17); a plain function and a constant their own name", () => {
+    const path = "apps/probe.ts"
+    const span = { file: path, start: 0, end: 1, line: 1, column: 1 }
+    const f = (name: string, extra: Record<string, unknown> = {}) => ({
+      id: `v:${path}#${name}`, name, exported: true, typeParams: [], params: [{ id: "l:x", name: "x", type: { k: "num" } }], result: { k: "num" }, throws: null,
+      effects: { throws: false, mutatesParams: [], mutatesCaptures: false, async: false, libEffects: [] }, ownership: null,
+      body: [{ k: "return", value: { k: "var", ref: "l:x", type: { k: "num" }, span } }], span, specs: null, ...extra,
+    })
+    const mod = {
+      path, types: [], externals: [], assumptions: [],
+      constants: [{ id: `v:${path}#answer`, name: "answer", exported: true, type: { k: "num" }, value: { k: "lit", value: 42, type: { k: "num" }, span }, span }],
+      functions: [f("idOf__num", { instanceOf: { name: "idOf" } }), f("pick__num", { instanceOf: { name: "pick", default: true } }), f("a__b")],
+    } as unknown as TsirModule
+    const translation = translate([mod], { root: DEFAULT_LEAN_ROOT })
+    const exportNames = Object.fromEntries(translation.oracle.map((e) => [e.name, e.exportName]))
+    expect(exportNames).toEqual({ idOf__num: "idOf", pick__num: "default", a__b: "a__b", answer: "answer" })
+    // The declaration outcome carries the generic's name for the source map (its span is the generic's node).
+    const generic = (name: string) => translation.declarations.get(`v:${path}#${name}`)?.instanceOf
+    expect([generic("idOf__num"), generic("pick__num"), generic("a__b"), generic("answer")]).toEqual(["idOf", "pick", undefined, undefined])
   })
 })
 
@@ -594,7 +616,7 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
     const runner = openTsRunner(join(REPO, FIXTURE), { timeoutMs: 3000, isolation: "per-call" })
     let node: Outcome
     try {
-      const [outcome] = await runner.run([{ exportName: entry.name, kind: "function", async: false, args: values.map((v, i) => codec.decode(v, entry.params[i]!)) }])
+      const [outcome] = await runner.run([{ exportName: entry.exportName, kind: "function", async: false, args: values.map((v, i) => codec.decode(v, entry.params[i]!)) }])
       node = viaRunner(outcome!, entry)
     } finally {
       runner.close()

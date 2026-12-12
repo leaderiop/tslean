@@ -145,6 +145,20 @@ describe("verifySourceMap: entry problems", () => {
     }
   })
 
+  it("a monomorphized instance's span (its generic's node) is checked against its generic's name, `instanceOf` (T-P4-17)", () => {
+    // `f__num` is an instance of `f`: its span is `f`'s declaration, which never spells `f__num`.
+    const instance: SourceMapEntry = { ...fEntry, tsirId: "v:m.ts#f__num", instanceOf: "f" }
+    expect(verify(map([instance]))).toEqual([])
+    // Without the link the instance name is looked for, and is not there (check-step 79 on the T-P0-74 branch).
+    const { instanceOf: _dropped, ...unlinked } = instance
+    expect(verify(map([unlinked]))).toEqual(["R.M.f: span text does not mention `f__num`"])
+    // The link names the generic to look for: a generic the span does not mention fails, whole word only.
+    expect(verify(map([{ ...instance, instanceOf: "g" }]))).toEqual(["R.M.f: span text does not mention `g`"])
+    expect(verify(map([{ ...instance, instanceOf: "fu" }]))).toEqual(["R.M.f: span text does not mention `fu`"])
+    // A plain function whose span does not mention its own name still fails.
+    expect(verify(map([{ ...fEntry, tsirId: "v:m.ts#h" }]))).toEqual(["R.M.f: span text does not mention `h`"])
+  })
+
   it("an arrow function's span: the name before it on the span's first line counts, a name on an earlier line does not", () => {
     expect(verify(map([gEntry]))).toEqual([])
     const split = "const g =\n  (y) => y\n"
@@ -357,6 +371,14 @@ describe("buildSourceMap", () => {
     // Sorted whatever the insertion order.
     const reversed = translation([emitted("v:m.ts#m", "function", "R.M.m", 5, G), emitted("v:m.ts#a", "constant", "R.M.a", 2, K), emitted("v:m.ts#z", "function", "R.M.z", 9, F)])
     expect(buildSourceMap(reversed, MOD, NO_FRONT).entries.map((e) => e.lean)).toEqual(["R.M.a", "R.M.m", "R.M.z"])
+  })
+
+  it("an instance's entry carries its outcome's generic name (`instanceOf`, T-P4-17); any other entry has no such key", () => {
+    const t = translation([{ ...emitted("v:m.ts#f__num", "function", "R.M.f__num", 3, F), instanceOf: "f" }, emitted("v:m.ts#a__b", "function", "R.M.a__b", 5, G)])
+    expect(buildSourceMap(t, MOD, NO_FRONT).entries).toEqual([
+      { lean: "R.M.a__b", kind: "function", tsirId: "v:m.ts#a__b", leanLine: 5, ts: G, spanSource: "tsir" },
+      { lean: "R.M.f__num", kind: "function", tsirId: "v:m.ts#f__num", leanLine: 3, ts: F, spanSource: "tsir", instanceOf: "f" },
+    ])
   })
 
   it("a type takes its outcome's TSIR span (T-P0-27), or null when its TSIR has none: no internal error", () => {

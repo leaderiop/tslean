@@ -18,6 +18,7 @@ touches:
   - "packages/tsir/test/generate-sample.mjs"
   - "packages/tsir/test/form-migration.test.ts"
   - "packages/tsir/test/rest-migration.test.ts"
+  - "packages/tsir/test/schema.test.ts"
   - "packages/translate/src/translation.ts"
   - "spec/components/004-source-maps.md"
   - "packages/front/src/mono.ts"

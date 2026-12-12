@@ -1,5 +1,5 @@
 {
-  "contentHash": "496c6cb86cf6574e748e2412e601aafc27c41e9a57f04a7dab781f9b873fcb01",
+  "contentHash": "be96aaba950f8ae5fbef408648e9cc05ac2d36b9e0b14939c5d617e7d48e71dc",
   "dependencies": {
     "effect": "4.0.0-rc.117"
   },
@@ -1655,6 +1655,63 @@
             "k": "str"
           },
           "typeParams": []
+        },
+        {
+          "body": [
+            {
+              "k": "return",
+              "value": {
+                "k": "var",
+                "ref": "l:value",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            }
+          ],
+          "effects": {
+            "async": false,
+            "libEffects": [],
+            "mutatesCaptures": false,
+            "mutatesParams": [],
+            "throws": false
+          },
+          "exported": true,
+          "id": "v:src/sample.ts#pick__num",
+          "instanceOf": {
+            "name": "pick"
+          },
+          "name": "pick__num",
+          "ownership": null,
+          "params": [
+            {
+              "id": "l:value",
+              "name": "value",
+              "type": {
+                "k": "num"
+              }
+            }
+          ],
+          "result": {
+            "k": "num"
+          },
+          "span": {
+            "column": 1,
+            "end": 1,
+            "file": "src/sample.ts",
+            "line": 1,
+            "start": 0
+          },
+          "specs": null,
+          "throws": null,
+          "typeParams": []
         }
       ],
       "path": "src/sample.ts",
@@ -1968,5 +2025,5 @@
     "tsconfig": "tsconfig.json",
     "typescriptVersion": "7.0.2"
   },
-  "schemaVersion": "tsir/0.10"
+  "schemaVersion": "tsir/0.11"
 }

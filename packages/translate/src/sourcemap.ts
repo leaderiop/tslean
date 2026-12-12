@@ -38,6 +38,9 @@ export interface SourceMapEntry {
   readonly leanLine: number
   readonly ts: SourceSpan | null
   readonly spanSource: SpanSource | null
+  /** A monomorphized instance's generic's source name (`tsir/0.11`, T-P4-17): its span is the generic's node, so the round
+   * trip looks for this name in it, not the instance's `f__<key>`. Absent on every other entry. */
+  readonly instanceOf?: string
 }
 
 export interface RefusedEntry {
@@ -96,7 +99,7 @@ export function buildSourceMap(t: Translation, module: string, front: FrontFacts
     }
     if (seen.has(outcome.lean)) bug(`source map: two declarations map to the Lean name \`${outcome.lean}\``)
     seen.add(outcome.lean)
-    entries.push({ lean: outcome.lean, kind: outcome.kind, tsirId: outcome.id, leanLine: outcome.leanLine, ts, spanSource: ts === null ? null : "tsir" })
+    entries.push({ lean: outcome.lean, kind: outcome.kind, tsirId: outcome.id, leanLine: outcome.leanLine, ts, spanSource: ts === null ? null : "tsir", ...(outcome.instanceOf === undefined ? {} : { instanceOf: outcome.instanceOf }) })
   }
   entries.sort((a, b) => (a.lean < b.lean ? -1 : a.lean > b.lean ? 1 : 0))
   for (const f of front.refused) {
@@ -203,7 +206,8 @@ export interface RoundTripEnv {
  *  - every entry's Lean declaration exists at `leanLine` (and only once);
  *  - every span lies inside its source file, its line/column agree with the
  *    UTF-16 offsets, and its text names the declaration's TS identifier (a type
- *    the source does not declare by name is synthesized, and is exempt);
+ *    the source does not declare by name is synthesized, and is exempt; a
+ *    monomorphized instance's identifier is its generic's, `instanceOf`);
  *  - forward and reverse lookups agree for every spanned entry;
  *  - every translator refusal's Lean line holds its code;
  *  - every refused entry has a code, and a span unless it is a translator
@@ -241,7 +245,8 @@ export function verifySourceMap(map: ModuleSourceMap, env: RoundTripEnv): string
     if (at.line !== ts.line || at.column !== ts.column) {
       problems.push(`${entry.lean}: span says ${ts.line}:${ts.column} but offset ${ts.start} is ${at.line}:${at.column}`)
     }
-    const tsName = idName(entry.tsirId).replace(/<.*$/, "")
+    // A monomorphized instance's span is its generic's node: it spells the generic's name (`instanceOf`, T-P4-17).
+    const tsName = entry.instanceOf ?? idName(entry.tsirId).replace(/<.*$/, "")
     // A function bound as `const f = (..) => ..` has the ARROW's span (TSIR
     // records the function node), so the identifier sits before the span on
     // its first line: accept the span's text extended back to that line start.

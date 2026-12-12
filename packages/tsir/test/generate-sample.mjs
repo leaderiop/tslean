@@ -95,6 +95,12 @@ const unhashed = {
       effects: { throws: true, mutatesParams: ["l:input"], mutatesCaptures: false, async: false, libEffects: ["pkg:effect/Effect#gen"] },
       ownership: { ownedLocals: ["l:x"], borrowedLocals: ["l:input"], escapingLocals: [] }, body, span,
       specs: { requires: [lit(true)], ensures: [lit(true)] }, hoisted: true,
+    }, {
+      // tsir/0.11 (T-P4-17): a monomorphized instance links to its generic.
+      id: "v:src/sample.ts#pick__num", name: "pick__num", exported: true, typeParams: [],
+      params: [{ id: "l:value", name: "value", type: num }], result: num, throws: null,
+      effects: { throws: false, mutatesParams: [], mutatesCaptures: false, async: false, libEffects: [] },
+      ownership: null, body: [{ k: "return", value: variable("l:value") }], span, specs: null, instanceOf: { name: "pick" },
     }],
     constants: [{ id: "v:src/sample.ts#answer", name: "answer", exported: true, type: num, value: lit(42), span }],
     externals: [

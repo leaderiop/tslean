@@ -5,7 +5,7 @@ import { errorTypeOf } from "./funs.ts"
 import { backwardModeOf } from "./backward-mode.ts"
 import { indexProgram, referencedTypes } from "./program.ts"
 import type { Linked, ProgramIndex } from "./program.ts"
-import { idModule, mentionsUnknown, typeTable } from "@ts-lean/tsir"
+import { exportNameOf, idModule, mentionsUnknown, typeTable } from "@ts-lean/tsir"
 import { leanNames } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
 import { docCommentText, leanStringLiteral } from "./print.ts"
@@ -44,6 +44,10 @@ export interface OracleEntry {
   readonly key: string
   readonly module: string
   readonly name: string
+  /** The module export a caller outside the module (Node, in DRT) calls it by: the generic's for a monomorphized
+   * instance (`TsirFunction.instanceOf`, `tsir/0.11`, T-P4-17: the instance `f__<key>` is not exported, its generic `f`
+   * is, and type arguments are erased), else `name` (`exportNameOf`). */
+  readonly exportName: string
   readonly kind: "function" | "constant"
   readonly exported: boolean
   /** Parameter types (empty for a constant). */
@@ -147,7 +151,7 @@ function renderEntries(mod: TsirModule, ctx: OracleCtx, view: OracleView): reado
     ]
     if (item.kind === "constant") {
       const c = item.c
-      const base: OracleEntry = { key: item.id, module: mod.path, name: c.name, kind: "constant", exported: c.exported, params: [], result: c.type, throws: null, post: [], reachesExternal: false, refused: null }
+      const base: OracleEntry = { key: item.id, module: mod.path, name: c.name, exportName: c.name, kind: "constant", exported: c.exported, params: [], result: c.type, throws: null, post: [], reachesExternal: false, refused: null }
       try {
         translatorRefused(item.id)
         const r = codecOf(c.type, ctx)
@@ -169,7 +173,7 @@ function renderEntries(mod: TsirModule, ctx: OracleCtx, view: OracleView): reado
     const fn = item.fn
     const thrown = thrownOf(fn, view)
     const base: OracleEntry = {
-      key: item.id, module: mod.path, name: fn.name, kind: "function", exported: fn.exported,
+      key: item.id, module: mod.path, name: fn.name, exportName: exportNameOf(fn), kind: "function", exported: fn.exported,
       params: fn.params.map((p) => p.type), result: fn.result, throws: thrown, post: [], reachesExternal: view.index.reachesExternal(fn.id as string), refused: null,
     }
     try {
