@@ -3,7 +3,7 @@ id: T-P0-79
 title: "Decide and implement the `unknown` pass-through in a stack frame: `iterative-json-depth-guard#exceedsJsonDepth` is extracted (or its refusal is recorded as final)"
 phase: P0
 lane: front
-status: blocked
+status: in-progress
 owner: wf52-impl-T-P0-79
 claimed_at: 2026-12-12T11:45:34Z
 size: M
@@ -103,3 +103,6 @@ loop itself.
 - Did: no code change. Checked the blocker on `main` 015981660: `.plan/phases/P2-translator/tasks/T-P2-31-local-builder-rebinding.md` is `status: todo`, `owner: null` (no branch or worktree for it). Not rebased: `main` has not moved since the claim (branch base = 015981660).
 - Acceptance: none ticked (unchanged from the previous entry).
 - Next: unchanged (previous entry's "Next" list (a)–(e), to run once T-P2-31 is `done` on `main`).
+
+### 2026-12-12T14:00Z · wf52-impl-T-P0-79 (resumed by wf54-impl-T-P0-79) · blocked → in-progress
+- T-P2-31 is `done` on `main` (990f78472). Rebased the branch onto `main` 990f78472 (task-file conflicts only, both handoff entries kept). Unblocked; resuming the "Next" list (a)–(e).
