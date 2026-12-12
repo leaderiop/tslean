@@ -25,6 +25,18 @@ touches:
   - "proof/TsLeanProofs/FieldPathProject.lean"
   - ".plan/reports/P2-proof-port/T-P2-31.md"
   - ".reports/tsl/drt/pr.json"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/test/ownership-corpus.test.ts"
+  - "fixtures/ownership/negative/E313-local-builder-vanishes.ts"
+  - "fixtures/ownership/negative/E300-mutate-after-escape.ts"
+  - "fixtures/ownership/positive/r-escape-rebuild.ts"
+  - "fixtures/ownership/positive/r-receivermutation-fresh.ts"
+  - "spec/components/007-ownership-tier1.md"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/verify/report.json"
+  - ".reports/tsl/census/qadi.json"
 kpis: [TSL-S2, TSL-E3]
 adrs: [ADR-EL-012]
 evidence: []

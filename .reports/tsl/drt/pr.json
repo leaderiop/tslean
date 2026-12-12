@@ -31,7 +31,7 @@
     },
     {
       "path": "apps/field-path-project.ts",
-      "tsirHash": "31b60760c3dd33c9c6823057b17082c902b26156ce5a080066361687e00d1dd3"
+      "tsirHash": "d5e78c6af9ba9d5fa9e9a048f5f403b63453a20f30baf5cabeed79d9deb2de0e"
     },
     {
       "path": "apps/field-path-shape.ts",
@@ -39,7 +39,7 @@
     },
     {
       "path": "apps/group-by-head.ts",
-      "tsirHash": "a5cc5635205cdc47adcb5cc86a063d88e6fbae970adc9f721c68ac9f4c33507a"
+      "tsirHash": "fea79f439d49c01a995736ce3ae3e16ee4cd4c8749b40650c22a844902869122"
     },
     {
       "path": "apps/identity-schema.ts",
@@ -212,16 +212,17 @@
   "timeoutMs": 5000,
   "verdict": "pass",
   "totals": {
-    "functions": 116,
-    "cases": 22404,
-    "agree": 20165,
-    "ok": 19979,
+    "functions": 117,
+    "cases": 22604,
+    "agree": 20223,
+    "ok": 20037,
     "throw": 186,
-    "outOfModel": 2239,
+    "outOfModel": 2381,
     "outside": {
       "fail:nonIntegral": 1578,
       "fail:unsafeNumber": 627,
-      "fail:unsupported": 34
+      "fail:unsupported": 34,
+      "none:external": 142
     },
     "divergences": 0,
     "flaky": 0,
@@ -476,6 +477,21 @@
       "outOfModel": 0,
       "outside": {},
       "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/group-by-head.ts#groupByHead",
+      "seed": 1185968817,
+      "cases": 200,
+      "distinctInputs": 145,
+      "ok": 58,
+      "throw": 0,
+      "outOfModel": 142,
+      "outside": {
+        "none:external": 142
+      },
+      "outOfModelRatio": 0.71,
       "divergences": 0,
       "harness": 0
     },
@@ -1871,6 +1887,10 @@
       "reason": "not exported: Node cannot call it (reached through the exported functions)"
     },
     {
+      "key": "v:apps/field-path-project.ts#groupByHead",
+      "reason": "not exported: Node cannot call it (reached through the exported functions)"
+    },
+    {
       "key": "v:apps/field-path-project.ts#isPlainObject",
       "reason": "not exported: Node cannot call it (reached through the exported functions)"
     },
@@ -1967,7 +1987,9 @@
       "reason": "not exported: Node cannot call it (reached through the exported functions)"
     }
   ],
-  "warnings": [],
+  "warnings": [
+    "v:apps/group-by-head.ts#groupByHead: 71 % of the cases are outside the model (none:external 142): add preconditions or SMT inputs (T-PS-05)"
+  ],
   "blindSpots": [
     "record field order: both encoders emit declaration order (EL-COMP-009 §4), so a JavaScript object whose own-key order differs from the declaration is not detected",
     "post-state is compared only for the parameters the effect summary declares mutated (the oracle answers okPost / throwPost for a backward-mode declaration, EL-COMP-009 §7.2, ADR-EL-012); any other argument mutation is a shape divergence",

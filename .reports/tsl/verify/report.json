@@ -1483,6 +1483,20 @@
         "line": 1
       },
       "statement": "the fixture deviates from its origin (fixtures/README.md provenance row, human gate H-11): theorems about it are about the fixture as changed"
+    },
+    {
+      "decls": [],
+      "id": "h:TsLeanProofs.GroupByHead.MapGetSpec",
+      "kind": "external-hypothesis",
+      "level": "ASSUMED",
+      "modules": [],
+      "scope": "theorem",
+      "source": {
+        "column": 1,
+        "file": "proof/TsLeanProofs/GroupByHead.lean",
+        "line": 53
+      },
+      "statement": "a hypothesis on opaque external(s) ext_es_Map_prototype_get_f5d10786: TsLeanProofs.GroupByHead.MapGetSpec"
     }
   ],
   "declarations": [
@@ -11006,31 +11020,48 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
+      "build": "built",
       "deps": [],
       "extraction": {
-        "codes": [
-          "TSL-E313"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/field-path-project.ts#groupByHead",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/field-path-project.ts",
-      "opaques": [],
+      "opaques": [
+        "TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786"
+      ],
       "span": {
-        "column": 1,
-        "end": 4485,
+        "column": 21,
+        "end": 4484,
         "file": "apps/field-path-project.ts",
         "line": 68,
-        "start": 4008
+        "start": 4028
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.FieldPathProject.groupByHead_drops_empty",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.FieldPathProject.groupByHead_eq_app",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.FieldPathProject.groupByHead_mem",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.FieldPathProject.groupByHead_witness",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.FieldPathProject.groupByHead",
+        "status": "translated"
       }
     },
     {
@@ -11494,31 +11525,60 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
+      "build": "built",
       "deps": [],
       "extraction": {
-        "codes": [
-          "TSL-E313"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/group-by-head.ts#groupByHead",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/group-by-head.ts",
-      "opaques": [],
+      "opaques": [
+        "TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786"
+      ],
       "span": {
-        "column": 1,
-        "end": 2251,
+        "column": 28,
+        "end": 2250,
         "file": "apps/group-by-head.ts",
         "line": 27,
-        "start": 1472
+        "start": 1499
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.FieldPathProject.groupByHead_eq_app",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.GroupByHead.groupByHead_drops_empty",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.GroupByHead.groupByHead_eq",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.GroupByHead.groupByHead_mem",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.GroupByHead.groupByHead_nil",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.GroupByHead.groupByHead_witness",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.GroupByHead.groupByHead_witness_empty_rest",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.GroupByHead.groupByHead",
+        "status": "translated"
       }
     },
     {
@@ -11727,7 +11787,7 @@
       "deps": [],
       "extraction": {
         "codes": [
-          "TSL-E313"
+          "TSL-E217"
         ],
         "status": "refused"
       },
@@ -19523,7 +19583,7 @@
       },
       {
         "path": "apps/field-path-project.ts",
-        "tsirHash": "31b60760c3dd33c9c6823057b17082c902b26156ce5a080066361687e00d1dd3"
+        "tsirHash": "d5e78c6af9ba9d5fa9e9a048f5f403b63453a20f30baf5cabeed79d9deb2de0e"
       },
       {
         "path": "apps/field-path-shape.ts",
@@ -19531,7 +19591,7 @@
       },
       {
         "path": "apps/group-by-head.ts",
-        "tsirHash": "a5cc5635205cdc47adcb5cc86a063d88e6fbae970adc9f721c68ac9f4c33507a"
+        "tsirHash": "fea79f439d49c01a995736ce3ae3e16ee4cd4c8749b40650c22a844902869122"
       },
       {
         "path": "apps/identity-schema.ts",
@@ -19707,13 +19767,13 @@
   },
   "steps": [
     {
-      "detail": "fixtures/tsconfig.json: 51 modules in fixtures/apps, 320 declaration outcomes (64 refused); committed goldens identical",
+      "detail": "fixtures/tsconfig.json: 51 modules in fixtures/apps, 320 declaration outcomes (62 refused); committed goldens identical",
       "failures": [],
       "status": "pass",
       "step": "extract"
     },
     {
-      "detail": "51 modules (TSIR tsir/0.12, strict decoder), 311 declarations translated, 0 refused by the translator; committed Lean corpus identical",
+      "detail": "51 modules (TSIR tsir/0.12, strict decoder), 313 declarations translated, 0 refused by the translator; committed Lean corpus identical",
       "failures": [],
       "status": "pass",
       "step": "translate"
@@ -19731,23 +19791,23 @@
       "step": "audit"
     },
     {
-      "detail": "675 theorems in TsLeanProofs, 675 PROVEN, 0 UNPROVEN; kernel replay of 1943 declarations ok",
+      "detail": "697 theorems in TsLeanProofs, 697 PROVEN, 0 UNPROVEN; kernel replay of 1989 declarations ok",
       "failures": [],
       "status": "pass",
       "step": "theorems"
     }
   ],
   "summary": {
-    "built": 311,
+    "built": 313,
     "declarations": 375,
-    "declarationsWithProvenTheorems": 165,
-    "extracted": 311,
-    "extractionRefused": 64,
-    "proven": 675,
-    "theorems": 675,
-    "theoremsAboutNoDeclaration": 127,
-    "theoremsWithExternalHypotheses": 0,
-    "translated": 311,
+    "declarationsWithProvenTheorems": 167,
+    "extracted": 313,
+    "extractionRefused": 62,
+    "proven": 697,
+    "theorems": 697,
+    "theoremsAboutNoDeclaration": 139,
+    "theoremsWithExternalHypotheses": 6,
+    "translated": 313,
     "translationRefused": 0,
     "unproven": 0
   },
@@ -23244,7 +23304,7 @@
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 64,
+      "line": 72,
       "name": "TsLeanProofs.FieldPathProject.empty_ne_starstar",
       "statement": "(TsLean.JsString.ofUtf16 \"\" == TsLean.JsString.ofUtf16 \"**\") = false",
       "status": "PROVEN"
@@ -23261,7 +23321,7 @@
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 48,
+      "line": 56,
       "name": "TsLeanProofs.FieldPathProject.getIndex_zero",
       "statement": "∀ {α : Type} (xs : List α), TsLean.Array.getIndex xs (TsLean.JsNum.int 0) = xs[0]?",
       "status": "PROVEN"
@@ -23290,7 +23350,7 @@
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 135,
+      "line": 143,
       "name": "TsLeanProofs.FieldPathProject.grantsWhole_append",
       "statement": "∀ {ε : Type} (a b : List (List TsLean.JsString)),\n  TsLeanCorpus.Apps.FieldPathProject.grantsWhole (a ++ b) =\n    pure\n      (a.any TsLeanProofs.FieldPathProject.isEmptyTail || a.any TsLeanProofs.FieldPathProject.isStarStarTail ||\n        (b.any TsLeanProofs.FieldPathProject.isEmptyTail || b.any TsLeanProofs.FieldPathProject.isStarStarTail))",
       "status": "PROVEN"
@@ -23319,7 +23379,7 @@
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 82,
+      "line": 90,
       "name": "TsLeanProofs.FieldPathProject.grantsWhole_eq",
       "statement": "∀ {ε : Type} (tails : List (List TsLean.JsString)),\n  TsLeanCorpus.Apps.FieldPathProject.grantsWhole tails =\n    pure (tails.any TsLeanProofs.FieldPathProject.isEmptyTail || tails.any TsLeanProofs.FieldPathProject.isStarStarTail)",
       "status": "PROVEN"
@@ -23348,7 +23408,7 @@
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 127,
+      "line": 135,
       "name": "TsLeanProofs.FieldPathProject.grantsWhole_false_example",
       "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.FieldPathProject.grantsWhole\n      [[TsLean.JsString.ofUtf16 \"a\", TsLean.JsString.ofUtf16 \"**\"], [TsLean.JsString.ofUtf16 \"*\"]] =\n    pure false",
       "status": "PROVEN"
@@ -23377,7 +23437,7 @@
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 107,
+      "line": 115,
       "name": "TsLeanProofs.FieldPathProject.grantsWhole_nil",
       "statement": "∀ {ε : Type}, TsLeanCorpus.Apps.FieldPathProject.grantsWhole [] = pure false",
       "status": "PROVEN"
@@ -23415,7 +23475,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 111,
+      "line": 119,
       "name": "TsLeanProofs.FieldPathProject.grantsWhole_of_empty_tail",
       "statement": "∀ {ε : Type} (tails : List (List TsLean.JsString)),\n  [] ∈ tails → TsLeanCorpus.Apps.FieldPathProject.grantsWhole tails = pure true",
       "status": "PROVEN"
@@ -23453,9 +23513,159 @@
         }
       ],
       "kernelChecked": true,
-      "line": 119,
+      "line": 127,
       "name": "TsLeanProofs.FieldPathProject.grantsWhole_of_starstar",
       "statement": "∀ {ε : Type} (tails : List (List TsLean.JsString)),\n  [TsLean.JsString.ofUtf16 \"**\"] ∈ tails → TsLeanCorpus.Apps.FieldPathProject.grantsWhole tails = pure true",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/field-path-project.ts#groupByHead"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/FieldPathProject.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 163,
+      "name": "TsLeanProofs.FieldPathProject.groupByHead_drops_empty",
+      "statement": "∀ (rest : List (List TsLean.JsString)),\n  TsLeanCorpus.Apps.FieldPathProject.groupByHead ([] :: rest) = TsLeanCorpus.Apps.FieldPathProject.groupByHead rest",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/field-path-project.ts#groupByHead",
+        "v:apps/group-by-head.ts#groupByHead"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/FieldPathProject.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 154,
+      "name": "TsLeanProofs.FieldPathProject.groupByHead_eq_app",
+      "statement": "TsLeanCorpus.Apps.FieldPathProject.groupByHead = TsLeanCorpus.Apps.GroupByHead.groupByHead",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/field-path-project.ts#groupByHead"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "h:TsLeanProofs.GroupByHead.MapGetSpec"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [
+        "TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786"
+      ],
+      "file": "proof/TsLeanProofs/FieldPathProject.lean",
+      "hypotheses": [
+        {
+          "binder": "hget",
+          "constant": "TsLeanProofs.GroupByHead.MapGetSpec",
+          "externals": [
+            "TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786"
+          ],
+          "kind": "external",
+          "register": "h:TsLeanProofs.GroupByHead.MapGetSpec",
+          "type": "TsLeanProofs.GroupByHead.MapGetSpec"
+        },
+        {
+          "binder": "hin",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "h :: t ∈ tails"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 157,
+      "name": "TsLeanProofs.FieldPathProject.groupByHead_mem",
+      "statement": "TsLeanProofs.GroupByHead.MapGetSpec →\n  ∀ (tails : List (List TsLean.JsString)) (h : TsLean.JsString) (t : List TsLean.JsString),\n    h :: t ∈ tails →\n      ∃ m vs,\n        TsLeanCorpus.Apps.FieldPathProject.groupByHead tails = pure m ∧ m.get (TsLean.JsKey.str h) = some vs ∧ t ∈ vs",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/field-path-project.ts#groupByHead"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "h:TsLeanProofs.GroupByHead.MapGetSpec"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [
+        "TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786"
+      ],
+      "file": "proof/TsLeanProofs/FieldPathProject.lean",
+      "hypotheses": [
+        {
+          "binder": "hget",
+          "constant": "TsLeanProofs.GroupByHead.MapGetSpec",
+          "externals": [
+            "TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786"
+          ],
+          "kind": "external",
+          "register": "h:TsLeanProofs.GroupByHead.MapGetSpec",
+          "type": "TsLeanProofs.GroupByHead.MapGetSpec"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 168,
+      "name": "TsLeanProofs.FieldPathProject.groupByHead_witness",
+      "statement": "TsLeanProofs.GroupByHead.MapGetSpec →\n  TsLeanCorpus.Apps.FieldPathProject.groupByHead\n      [[TsLean.JsString.ofUtf16 \"a\", TsLean.JsString.ofUtf16 \"x\"],\n        [TsLean.JsString.ofUtf16 \"b\", TsLean.JsString.ofUtf16 \"y\"],\n        [TsLean.JsString.ofUtf16 \"a\", TsLean.JsString.ofUtf16 \"z\"]] =\n    pure\n      {\n        entries :=\n          [(TsLean.JsKey.str (TsLean.JsString.ofUtf16 \"a\"),\n              [[TsLean.JsString.ofUtf16 \"x\"], [TsLean.JsString.ofUtf16 \"z\"]]),\n            (TsLean.JsKey.str (TsLean.JsString.ofUtf16 \"b\"), [[TsLean.JsString.ofUtf16 \"y\"]])] }",
       "status": "PROVEN"
     },
     {
@@ -23479,7 +23689,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 70,
+      "line": 78,
       "name": "TsLeanProofs.FieldPathProject.someM_pure",
       "statement": "∀ {ε α : Type} (p : α → TsLean.JsResult ε Bool) (q : α → Bool),\n  (∀ (x : α), p x = pure (q x)) → ∀ (xs : List α), TsLean.Array.someM p xs = pure (xs.any q)",
       "status": "PROVEN"
@@ -23497,7 +23707,7 @@
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 67,
+      "line": 75,
       "name": "TsLeanProofs.FieldPathProject.star_ne_starstar",
       "statement": "(TsLean.JsString.ofUtf16 \"*\" == TsLean.JsString.ofUtf16 \"**\") = false",
       "status": "PROVEN"
@@ -24603,6 +24813,520 @@
       "line": 220,
       "name": "TsLeanProofs.FieldPathShape.strictEq_posInf",
       "statement": "∀ {ε : Type} (r : TsLean.JsNum), r.strictEq TsLean.JsNum.posInf = pure (decide (r = TsLean.JsNum.posInf))",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/GroupByHead.lean",
+      "hypotheses": [
+        {
+          "binder": "a",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "h :: t ∈ tails"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 188,
+      "name": "TsLeanProofs.GroupByHead.foldl_step_mem",
+      "statement": "∀ (tails : List (List TsLean.JsString)) (m : TsLeanProofs.GroupByHead.Groups) (h : TsLean.JsString)\n  (t : List TsLean.JsString),\n  h :: t ∈ tails →\n    ∃ vs, TsLean.JsMap.get (List.foldl TsLeanProofs.GroupByHead.step m tails) (TsLean.JsKey.str h) = some vs ∧ t ∈ vs",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/GroupByHead.lean",
+      "hypotheses": [
+        {
+          "binder": "a",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLean.JsMap.get m (TsLean.JsKey.str k) = some vs"
+        },
+        {
+          "binder": "a",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "x ∈ vs"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 178,
+      "name": "TsLeanProofs.GroupByHead.foldl_step_mono",
+      "statement": "∀ (tails : List (List TsLean.JsString)) (m : TsLeanProofs.GroupByHead.Groups) (k : TsLean.JsString)\n  (vs : List (List TsLean.JsString)),\n  TsLean.JsMap.get m (TsLean.JsKey.str k) = some vs →\n    ∀ (x : List TsLean.JsString),\n      x ∈ vs →\n        ∃ vs',\n          TsLean.JsMap.get (List.foldl TsLeanProofs.GroupByHead.step m tails) (TsLean.JsKey.str k) = some vs' ∧ x ∈ vs'",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/GroupByHead.lean",
+      "hypotheses": [
+        {
+          "binder": "hf",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "∀ (tail : List TsLean.JsString) (m : TsLeanProofs.GroupByHead.Groups),\n  f tail m = pure (ForInStep.yield (TsLeanProofs.GroupByHead.step m tail))"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 86,
+      "name": "TsLeanProofs.GroupByHead.forIn_step",
+      "statement": "∀ {ε : Type}\n  (f :\n    List TsLean.JsString →\n      TsLeanProofs.GroupByHead.Groups → TsLean.JsResult ε (ForInStep TsLeanProofs.GroupByHead.Groups)),\n  (∀ (tail : List TsLean.JsString) (m : TsLeanProofs.GroupByHead.Groups),\n      f tail m = pure (ForInStep.yield (TsLeanProofs.GroupByHead.step m tail))) →\n    ∀ (tails : List (List TsLean.JsString)) (m : TsLeanProofs.GroupByHead.Groups),\n      forIn tails m f = pure (List.foldl TsLeanProofs.GroupByHead.step m tails)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/GroupByHead.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 82,
+      "name": "TsLeanProofs.GroupByHead.getIndex_zero_cons",
+      "statement": "∀ (h : TsLean.JsString) (t : List TsLean.JsString), TsLean.Array.getIndex (h :: t) (TsLean.JsNum.int 0) = some h",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/GroupByHead.lean",
+      "hypotheses": [
+        {
+          "binder": "hab",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "a ≠ b"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 135,
+      "name": "TsLeanProofs.GroupByHead.get_set_ne",
+      "statement": "∀ {α : Type} (m : TsLean.JsMap α) (a b : TsLean.JsString),\n  a ≠ b → ∀ (v : α), (m.set (TsLean.JsKey.str a) v).get (TsLean.JsKey.str b) = m.get (TsLean.JsKey.str b)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/GroupByHead.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 115,
+      "name": "TsLeanProofs.GroupByHead.get_set_self",
+      "statement": "∀ {α : Type} (m : TsLean.JsMap α) (b : TsLean.JsString) (v : α),\n  (m.set (TsLean.JsKey.str b) v).get (TsLean.JsKey.str b) = some v",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/group-by-head.ts#groupByHead"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/GroupByHead.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 209,
+      "name": "TsLeanProofs.GroupByHead.groupByHead_drops_empty",
+      "statement": "∀ (rest : List (List TsLean.JsString)),\n  TsLeanCorpus.Apps.GroupByHead.groupByHead ([] :: rest) = TsLeanCorpus.Apps.GroupByHead.groupByHead rest",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/group-by-head.ts#groupByHead"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "h:TsLeanProofs.GroupByHead.MapGetSpec"
+      ],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [
+        "TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786"
+      ],
+      "file": "proof/TsLeanProofs/GroupByHead.lean",
+      "hypotheses": [
+        {
+          "binder": "hget",
+          "constant": "TsLeanProofs.GroupByHead.MapGetSpec",
+          "externals": [
+            "TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786"
+          ],
+          "kind": "external",
+          "register": "h:TsLeanProofs.GroupByHead.MapGetSpec",
+          "type": "TsLeanProofs.GroupByHead.MapGetSpec"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 94,
+      "name": "TsLeanProofs.GroupByHead.groupByHead_eq",
+      "statement": "TsLeanProofs.GroupByHead.MapGetSpec →\n  ∀ (tails : List (List TsLean.JsString)),\n    TsLeanCorpus.Apps.GroupByHead.groupByHead tails = pure (TsLeanProofs.GroupByHead.model tails)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/group-by-head.ts#groupByHead"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "h:TsLeanProofs.GroupByHead.MapGetSpec"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [
+        "TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786"
+      ],
+      "file": "proof/TsLeanProofs/GroupByHead.lean",
+      "hypotheses": [
+        {
+          "binder": "hget",
+          "constant": "TsLeanProofs.GroupByHead.MapGetSpec",
+          "externals": [
+            "TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786"
+          ],
+          "kind": "external",
+          "register": "h:TsLeanProofs.GroupByHead.MapGetSpec",
+          "type": "TsLeanProofs.GroupByHead.MapGetSpec"
+        },
+        {
+          "binder": "hin",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "h :: t ∈ tails"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 215,
+      "name": "TsLeanProofs.GroupByHead.groupByHead_mem",
+      "statement": "TsLeanProofs.GroupByHead.MapGetSpec →\n  ∀ (tails : List (List TsLean.JsString)) (h : TsLean.JsString) (t : List TsLean.JsString),\n    h :: t ∈ tails →\n      ∃ m vs, TsLeanCorpus.Apps.GroupByHead.groupByHead tails = pure m ∧ m.get (TsLean.JsKey.str h) = some vs ∧ t ∈ vs",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/group-by-head.ts#groupByHead"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/GroupByHead.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 206,
+      "name": "TsLeanProofs.GroupByHead.groupByHead_nil",
+      "statement": "TsLeanCorpus.Apps.GroupByHead.groupByHead [] = pure TsLean.JsMap.empty",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/group-by-head.ts#groupByHead"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "h:TsLeanProofs.GroupByHead.MapGetSpec"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [
+        "TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786"
+      ],
+      "file": "proof/TsLeanProofs/GroupByHead.lean",
+      "hypotheses": [
+        {
+          "binder": "hget",
+          "constant": "TsLeanProofs.GroupByHead.MapGetSpec",
+          "externals": [
+            "TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786"
+          ],
+          "kind": "external",
+          "register": "h:TsLeanProofs.GroupByHead.MapGetSpec",
+          "type": "TsLeanProofs.GroupByHead.MapGetSpec"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 225,
+      "name": "TsLeanProofs.GroupByHead.groupByHead_witness",
+      "statement": "TsLeanProofs.GroupByHead.MapGetSpec →\n  TsLeanCorpus.Apps.GroupByHead.groupByHead\n      [[TsLeanProofs.GroupByHead.sx \"a\", TsLeanProofs.GroupByHead.sx \"x\"],\n        [TsLeanProofs.GroupByHead.sx \"b\", TsLeanProofs.GroupByHead.sx \"y\"],\n        [TsLeanProofs.GroupByHead.sx \"a\", TsLeanProofs.GroupByHead.sx \"z\"]] =\n    pure\n      {\n        entries :=\n          [(TsLean.JsKey.str (TsLeanProofs.GroupByHead.sx \"a\"),\n              [[TsLeanProofs.GroupByHead.sx \"x\"], [TsLeanProofs.GroupByHead.sx \"z\"]]),\n            (TsLean.JsKey.str (TsLeanProofs.GroupByHead.sx \"b\"), [[TsLeanProofs.GroupByHead.sx \"y\"]])] }",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/group-by-head.ts#groupByHead"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "h:TsLeanProofs.GroupByHead.MapGetSpec"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [
+        "TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786"
+      ],
+      "file": "proof/TsLeanProofs/GroupByHead.lean",
+      "hypotheses": [
+        {
+          "binder": "hget",
+          "constant": "TsLeanProofs.GroupByHead.MapGetSpec",
+          "externals": [
+            "TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786"
+          ],
+          "kind": "external",
+          "register": "h:TsLeanProofs.GroupByHead.MapGetSpec",
+          "type": "TsLeanProofs.GroupByHead.MapGetSpec"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 234,
+      "name": "TsLeanProofs.GroupByHead.groupByHead_witness_empty_rest",
+      "statement": "TsLeanProofs.GroupByHead.MapGetSpec →\n  TsLeanCorpus.Apps.GroupByHead.groupByHead\n      [[TsLeanProofs.GroupByHead.sx \"a\"], [], [TsLeanProofs.GroupByHead.sx \"a\", TsLeanProofs.GroupByHead.sx \"q\"]] =\n    pure { entries := [(TsLean.JsKey.str (TsLeanProofs.GroupByHead.sx \"a\"), [[], [TsLeanProofs.GroupByHead.sx \"q\"]])] }",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/GroupByHead.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 58,
+      "name": "TsLeanProofs.GroupByHead.mapGetSpec_satisfiable",
+      "statement": "∃ g,\n  ∀ {ε : Type} (m : TsLeanProofs.GroupByHead.Groups) (k : TsLean.JsString),\n    g m k = pure (TsLean.JsMap.get m (TsLean.JsKey.str k))",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/GroupByHead.lean",
+      "hypotheses": [
+        {
+          "binder": "hk",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLean.JsMap.get m (TsLean.JsKey.str k) = some vs"
+        },
+        {
+          "binder": "hx",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "x ∈ vs"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 165,
+      "name": "TsLeanProofs.GroupByHead.mem_step_mono",
+      "statement": "∀ (m : TsLeanProofs.GroupByHead.Groups) (tail : List TsLean.JsString) (k : TsLean.JsString)\n  (vs : List (List TsLean.JsString)),\n  TsLean.JsMap.get m (TsLean.JsKey.str k) = some vs →\n    ∀ (x : List TsLean.JsString),\n      x ∈ vs → ∃ vs', TsLean.JsMap.get (TsLeanProofs.GroupByHead.step m tail) (TsLean.JsKey.str k) = some vs' ∧ x ∈ vs'",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/GroupByHead.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 157,
+      "name": "TsLeanProofs.GroupByHead.mem_step_self",
+      "statement": "∀ (m : TsLeanProofs.GroupByHead.Groups) (h : TsLean.JsString) (t : List TsLean.JsString),\n  ∃ vs, TsLean.JsMap.get (TsLeanProofs.GroupByHead.step m (h :: t)) (TsLean.JsKey.str h) = some vs ∧ t ∈ vs",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/GroupByHead.lean",
+      "hypotheses": [
+        {
+          "binder": "hin",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "h :: t ∈ tails"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 201,
+      "name": "TsLeanProofs.GroupByHead.model_mem",
+      "statement": "∀ (tails : List (List TsLean.JsString)) (h : TsLean.JsString) (t : List TsLean.JsString),\n  h :: t ∈ tails → ∃ vs, TsLean.JsMap.get (TsLeanProofs.GroupByHead.model tails) (TsLean.JsKey.str h) = some vs ∧ t ∈ vs",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/GroupByHead.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 76,
+      "name": "TsLeanProofs.GroupByHead.slice_one",
+      "statement": "∀ {ε : Type} (h : TsLean.JsString) (t : List TsLean.JsString),\n  TsLean.Array.slice (h :: t) (TsLean.JsNum.int 1) (TsLean.Array.length (h :: t)) = pure t",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/GroupByHead.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 109,
+      "name": "TsLeanProofs.GroupByHead.svz_str",
+      "statement": "∀ (k : TsLean.JsKey) (b : TsLean.JsString), k.sameValueZero (TsLean.JsKey.str b) = true ↔ k = TsLean.JsKey.str b",
       "status": "PROVEN"
     },
     {

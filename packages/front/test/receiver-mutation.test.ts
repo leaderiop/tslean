@@ -35,23 +35,33 @@ describe("T-P0-47 receiver mutation: the fixture", async () => {
     return program.diagnostics.find((d) => d.code === "TSL-E313" && d.span.line >= start && d.span.line <= end)?.message ?? ""
   }
 
-  it("refuses every mutating member on a LOCAL receiver (failing before T-P0-47: all extracted)", () => {
-    for (const name of [
-      "localPush", "localUnshift", "localPop", "localShift", "localSplice", "localSort", "localReverse", "localFill",
-      "localCopyWithin", "localMapSet", "localMapDelete", "localMapClear", "localSetAdd", "localSetDelete", "localSetClear",
-      "localAssign", "localPushLength", "localSortResult",
-    ]) {
+  it("refuses every mutating member on a LOCAL receiver that is not an owned local builder (failing before T-P0-47: all extracted)", () => {
+    // T-P2-31: `splice`, `sort`, `reverse`, `fill`, `copyWithin` and `Object.assign` have no rebinding, and a kept result
+    // (`const n = out.push(1)`, `const sorted = tmp.sort()`) is not a statement update.
+    for (const name of ["localSplice", "localSort", "localReverse", "localFill", "localCopyWithin", "localAssign", "localPushLength", "localSortResult"]) {
       expect(status(name), name).toMatchObject({ status: "refused", codes: ["TSL-E313"] })
       expect(message(name), name).toContain("the local `")
     }
   })
 
-  it("refuses the group-by-head shape: a Map builder filled in a loop and returned", () => {
-    expect(status("groupBuilder")).toMatchObject({ status: "refused", codes: ["TSL-E313"] })
-    const text = message("groupBuilder")
-    expect(text).toContain("`Map#set`")
-    expect(text).toContain("the local `groups`")
-    expect(text).toContain("and 1 more")
+  it("admits the owned local builders (T-P2-31): a push/unshift/pop/shift, Map#set/delete/clear or Set#add/delete/clear statement on a fresh local", () => {
+    for (const name of [
+      "localPush", "localUnshift", "localPop", "localShift", "localMapSet", "localMapDelete", "localMapClear", "localSetAdd", "localSetDelete", "localSetClear",
+    ]) {
+      expect(status(name), name).toMatchObject({ status: "extracted", codes: [] })
+      expect(message(name), name).toBe("")
+    }
+  })
+
+  it("admits the group-by-head shape (T-P2-31): a Map builder filled in a loop, its entry written back, and returned", () => {
+    expect(status("groupBuilder")).toMatchObject({ status: "extracted", codes: [] })
+    expect(message("groupBuilder")).toBe("")
+    // The write-back `existing.push(rest)` is lowered to the update of the map it writes through: no `push` is left, and
+    // the second `Map#set` stores the array rebuilt from the one the `get` read.
+    const fn = program.modules.flatMap((m) => m.functions).find((f) => f.id === `v:${REL}#groupBuilder`)
+    const text = JSON.stringify(fn?.body)
+    expect(text).not.toContain("x:es/Array#prototype.push")
+    expect(text.match(/"x:es\/Map#prototype\.set"/g)?.length).toBe(2)
   })
 
   it("refuses every mutating member on a PARAMETER receiver, whatever the result is used for", () => {
@@ -278,25 +288,23 @@ describe("T-P0-47 the corpus", async () => {
   const root = repositoryRoot()
   const { program, outcomes } = await extractCached("tsconfig.json", resolve(root, "fixtures"))
 
-  it("refuses both copies of groupByHead and the explicit stacks and key set of iterative-role-names with TSL-E313 and nothing else", () => {
+  it("refuses the explicit stacks of iterative-role-names with TSL-E313 and nothing else; both copies of groupByHead extract (T-P2-31)", () => {
     const refused = outcomes.filter((o) => o.codes.includes("TSL-E313")).map((o) => o.decl).sort()
     // roleNames (T-P0-31): its `Role` parameter maps by named instantiation, so the body is lowered and its `stack.pop()`
-    // is the refusal (it was TSL-E118 at the parameter before). flattenPermissions and flattenAll (T-P0-74): their
-    // `ReadonlySet<PermissionKey>` result maps (a template literal type is `str`), so their bodies are lowered too, and
-    // `stack.pop()` and `keys.add(k)` are the refusals (they were TSL-E110 at the result type before).
-    expect(refused).toEqual([
-      "v:apps/field-path-project.ts#groupByHead",
-      "v:apps/group-by-head.ts#groupByHead",
-      "v:apps/iterative-role-names.ts#flattenAll",
-      "v:apps/iterative-role-names.ts#flattenPermissions",
-      "v:apps/iterative-role-names.ts#roleNames",
-    ])
+    // is the refusal (it was TSL-E118 at the parameter before). flattenPermissions (T-P0-74): its
+    // `ReadonlySet<PermissionKey>` result maps (a template literal type is `str`), so its body is lowered too, and
+    // `stack.pop()` is the refusal (it was TSL-E110 at the result type before): the stack is not an owned local builder,
+    // its `pop()` result is kept. T-P2-31: both copies of groupByHead are owned local Map builders, and flattenAll's
+    // `keys.add(k)` an owned local Set builder; flattenAll calls flattenPermissions, so it is TSL-E217.
+    expect(refused).toEqual(["v:apps/iterative-role-names.ts#flattenPermissions", "v:apps/iterative-role-names.ts#roleNames"])
     for (const decl of refused) expect(outcomes.find((o) => o.decl === decl)?.status).toBe("refused")
+    for (const decl of ["v:apps/field-path-project.ts#groupByHead", "v:apps/group-by-head.ts#groupByHead"]) {
+      expect(outcomes.find((o) => o.decl === decl), decl).toMatchObject({ status: "extracted", codes: [] })
+    }
+    expect(outcomes.find((o) => o.decl === "v:apps/iterative-role-names.ts#flattenAll")).toMatchObject({ status: "refused", codes: ["TSL-E217"] })
     const diagnostics = program.diagnostics.filter((d) => d.code === "TSL-E313")
-    expect(diagnostics.length).toBeGreaterThanOrEqual(3)
-    const groups = diagnostics.filter((d) => d.span.file !== "apps/iterative-role-names.ts")
-    expect(groups.length).toBeGreaterThanOrEqual(2)
-    for (const d of groups) expect(d.message).toContain("`Map#set` mutates its receiver, the local `groups`")
+    expect(diagnostics.length).toBeGreaterThanOrEqual(2)
+    expect(diagnostics.filter((d) => d.span.file !== "apps/iterative-role-names.ts")).toEqual([])
     const stack = diagnostics.filter((d) => d.span.file === "apps/iterative-role-names.ts")
     expect(stack.length).toBeGreaterThanOrEqual(1)
     for (const d of stack) expect(d.message).toMatch(/`Array#pop` mutates its receiver, the local `stack`|`Set#add` mutates its receiver, the local `keys`/)
@@ -511,8 +519,9 @@ describe("T-P0-47 the test-only opt-out", () => {
     expect(status("groupBuilder")).toBe("extracted")
     expect(status("pushedLength")).toBe("extracted")
     // and it is the only difference: the default is to refuse
+    expect(status("localSort")).toBe("extracted")
     const refused = await extractProgram("packages/front/test/fixtures/receiver-mutation/tsconfig.json", { repoRoot: repositoryRoot() })
-    expect(refused.outcomes.find((o) => o.decl === `v:${REL}#localPush`)?.status).toBe("refused")
+    expect(refused.outcomes.find((o) => o.decl === `v:${REL}#localSort`)?.status).toBe("refused")
   })
 
   it("is set by no production source: not the CLI, not a generator, not a script", () => {
@@ -626,7 +635,7 @@ describe("T-OUT-09 a numbered local is named by its source name", () => {
       writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./**/*.ts"] }))
       writeFileSync(
         join(dir, "index.ts"),
-        "export function shadowPush(): number {\n  const x: number[] = []\n  {\n    const x: number[] = [1]\n    x.push(2)\n  }\n  return x.length\n}\n",
+        "export function shadowPush(): number {\n  const x: number[] = []\n  {\n    const x: number[] = [1]\n    const y = x\n    x.push(2)\n    return y.length\n  }\n}\n",
       )
       const { program, outcomes } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
       expect(outcomes.find((o) => o.decl === "v:index.ts#shadowPush")).toMatchObject({ status: "refused", codes: ["TSL-E313"] })

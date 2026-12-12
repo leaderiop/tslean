@@ -1309,9 +1309,9 @@
     {
       "source": "FieldLattice.ts",
       "declared": 15,
-      "extracted": 2,
+      "extracted": 3,
       "typeOnly": 3,
-      "refused": 10,
+      "refused": 9,
       "advisory": 0,
       "loc": 402,
       "refusals": [
@@ -1337,12 +1337,6 @@
           "decl": "v:packages/core/src/FieldLattice.ts#mergeIntersection",
           "codes": [
             "TSL-E217"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/FieldLattice.ts#mergeUnion",
-          "codes": [
-            "TSL-E313"
           ]
         },
         {
@@ -1380,9 +1374,9 @@
     {
       "source": "FieldPath.ts",
       "declared": 17,
-      "extracted": 8,
+      "extracted": 9,
       "typeOnly": 2,
-      "refused": 7,
+      "refused": 6,
       "advisory": 0,
       "loc": 377,
       "refusals": [
@@ -1390,12 +1384,6 @@
           "decl": "v:packages/core/src/FieldPath.ts#OMIT",
           "codes": [
             "TSL-E213"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/FieldPath.ts#groupByHead",
-          "codes": [
-            "TSL-E313"
           ]
         },
         {
@@ -3951,7 +3939,7 @@
         {
           "decl": "v:packages/core/src/Role.ts#flattenAll",
           "codes": [
-            "TSL-E313"
+            "TSL-E217"
           ]
         },
         {
@@ -4795,12 +4783,12 @@
   "summary": {
     "modules": 73,
     "declaredTotal": 986,
-    "extractedTotal": 65,
+    "extractedTotal": 67,
     "typeOnlyTotal": 257,
-    "refusedTotal": 664,
+    "refusedTotal": 662,
     "advisoryTotal": 0,
     "panicTotal": 0,
-    "extractionRate": 0.0659,
+    "extractionRate": 0.068,
     "codeRanking": [
       {
         "code": "TSL-E108",
@@ -4848,7 +4836,7 @@
       },
       {
         "code": "TSL-E217",
-        "count": 10
+        "count": 11
       },
       {
         "code": "TSL-E103",
@@ -4856,10 +4844,6 @@
       },
       {
         "code": "TSL-E305",
-        "count": 8
-      },
-      {
-        "code": "TSL-E313",
         "count": 8
       },
       {
@@ -4872,6 +4856,10 @@
       },
       {
         "code": "TSL-E244",
+        "count": 5
+      },
+      {
+        "code": "TSL-E313",
         "count": 5
       },
       {
@@ -5164,26 +5152,24 @@
       {
         "source": "FieldLattice.ts",
         "legacyExtracted": 5,
-        "newExtracted": 2,
+        "newExtracted": 3,
         "newRefusedCodes": [
           "TSL-E116",
           "TSL-E213",
           "TSL-E214",
           "TSL-E217",
           "TSL-E303",
-          "TSL-E313",
           "TSL-E401"
         ]
       },
       {
         "source": "FieldPath.ts",
         "legacyExtracted": 11,
-        "newExtracted": 8,
+        "newExtracted": 9,
         "newRefusedCodes": [
           "TSL-E106",
           "TSL-E213",
-          "TSL-E214",
-          "TSL-E313"
+          "TSL-E214"
         ]
       },
       {
@@ -5534,6 +5520,7 @@
         "newRefusedCodes": [
           "TSL-E122",
           "TSL-E213",
+          "TSL-E217",
           "TSL-E230",
           "TSL-E251",
           "TSL-E313"

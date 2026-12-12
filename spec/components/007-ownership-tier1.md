@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.20 |
+> | Revision | 1.21 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.21 (2026-12-12): CCR-EL-302 — T-P2-31 narrows `TSL-E313` (§4a, *The owned local builder*): a receiver-mutating call statement (`push`, `unshift`, `pop`, `shift`, `Map#set`/`delete`/`clear`, `Set#add`/`delete`/`clear`) on a local of the function's own body, initialised with fresh storage, never assigned, and otherwise only read (field/element reads, value-returning built-in receivers, spread items, a `for…of` it does not update, `return`), is admitted and emitted as a rebinding of the local; the get-then-push idiom over such a `Map` builder (`const e = m.get(k); … e.push(v)`) is lowered to `m.set(k, [...e, v])` under the stated path conditions. `fixtures/apps/group-by-head.ts#groupByHead` and its copy in `field-path-project.ts` extract. Every other operand, `splice` and the other writers stay `TSL-E313`. No new diagnostic code. |
 > | Change History | 1.20 (2026-12-12): CCR-EL-299 — T-P5-09 (H-14, plan amendment 2026-12-01) states, after the rule table of §6, why the vacuous relation of R6 and R8 for a value passed at an `unknown` position stays sound once a declared record can be recovered from `unknown`: the one admitted recovery, the ASSUMED cast `JSON.parse(s) as T` (EL-COMP-011 §12), holds no program value (its operand is the parse of a string, so the record is a fresh value the parse builds, aliased by nothing a call received), and the model decodes it at `T` (a JSON array or primitive never lands at a declared record: a model failure); it is not exact. A cast of any other `unknown` value and a type predicate `x is DeclaredRecord` on one stay refused (`TSL-E101`). No rule and no diagnostic code changes. |
 > | Change History | 1.19 (2026-12-11): CCR-EL-290 — T-P6-24: §6 *The exact origins* adds an exact module constant: a module-level `const` initialised by an object literal (no spread, no `__proto__` member, at its own type, nested values exact for the deep reading) that no code of the program writes. A helper returning one has an exact result, a spread over one needs no realm assumption 6. §6 *Listed reflection* lowers `Object.keys`/`values`/`entries` of one to the list they return, in OrdinaryOwnPropertyKeys order, on the final program. |
 > | Change History | 1.18 (2026-12-03): CCR-EL-285 — T-P3-17 gives R-External (§9) the contract its precondition names: the TSIR external record carries an optional `contract` (`modifies`, `captures`: argument places, `"receiver"` or an argument index; EL-COMP-005 §2, `tsir/0.9`), copied from the external's library registry entry. A contracted external is judged place by place: an operand at a place its contract neither modifies nor captures is accepted whatever it is (`peek(b)` with `peek: { modifies: [], captures: [] }` and `b` a parameter record is extracted, `TSL-E309` uncontracted); a `captures` place is refused unless the operand is uniquely owned, as before; a `modifies` place too, `TSL-E309` naming the declared write, because the translator does not carry an external's write back to the call site (an external is an opaque Lean constant: there is no post-state to settle as a backward callee's, §13). An uncontracted external, a `libCall` of a `pkg:` model and the other two shapes are judged as before. §13's R-External row no longer says that no external carries a contract. Behaviour change: an acceptance widening only where a registry contract exists (none in the corpus). |
@@ -203,6 +204,34 @@ in extraction since T-P3-08 (§13), so the narrowing (T-P2-31 for the receiver-m
 T-P0-48 for interior assignment) only has to add the emission: with the lowering refusals off,
 the passes already refuse every `TSL-E313`/`TSL-E314` probe of T-P0-47 except the owned,
 unescaped local builders and the indirect invocations (`f.call(xs, …)`, T-P3-10).
+
+**The owned local builder (T-P2-31).** A receiver-mutating call whose operand is a bare local is
+admitted, and emitted as a rebinding of that local (`out.push(x)` is `out := out ++ [x]`,
+`groups.set(k, v)` is `groups := JsMap.set groups k v`; the local is `let mut`, carried by a loop's
+or a `try`'s state like any assigned local), when all of these hold:
+
+- the call is a statement (its result is not used) and its member is one of `Array#push`,
+  `unshift`, `pop`, `shift`, `Map#set`, `delete`, `clear`, `Set#add`, `delete`, `clear` (the
+  members whose update the value model has: `splice`, `sort`, `reverse`, `fill`, `copyWithin` and
+  every other writer stay `TSL-E313`);
+- the local is declared in the function's own body (not in a lambda or a generator block), by a
+  `let`/`const` initialised with fresh storage (§1), and is never assigned;
+- every other occurrence of the local only READS it without holding it: a field or element read
+  (`out.length`, `out[0]`), the receiver of a built-in that returns a value, a fresh copy or a part
+  (`m.get(k)`, `m.has(k)`, `xs.slice()`), an array spread item (`[...out]`), the iterable of a
+  `for…of` whose body does not update it (JavaScript's iteration is live, §7), and `return out`,
+  which moves it out. A bare use as a value (`const alias = out`, `f(out)`, `[out]`), a capture by
+  a lambda, and an update inside a `finally` (which runs after `return out` handed the value to
+  the caller) keep the call `TSL-E313`.
+
+*The write-back of a map entry.* `const e = m.get(k); … e.push(v)` writes the array STORED in
+`m`. It is admitted, and lowered to the update of the map, `m.set(k, [...e, v])` (`[v, ...e]`
+for `unshift`), when `m` is such a builder, initialised by `new Map()` with every value it is
+given by `set` fresh storage (so no other name holds a stored array), `k` is a primitive local or
+parameter that is never assigned, `e` is only tested against `undefined` and written back, and on
+every path from the `get` at most one write-back is reached and no write of `m` precedes it (a
+write-back inside a loop, a `switch` or a `try` is not admitted). Every other shape keeps
+`TSL-E313`.
 
 **R-InteriorAssignment.** An assignment whose target is not a whole local (`o.f = v`,
 `xs[i] = v`, `xs.length = n`, `o.f += v`, nested places included) is refused: `TSL-E314`.

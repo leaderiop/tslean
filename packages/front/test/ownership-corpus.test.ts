@@ -41,7 +41,7 @@ interface Fixture {
 const E217 = ["TSL-E217"]
 
 const NEGATIVE: Readonly<Record<string, Fixture>> = {
-  "E300-mutate-after-escape.ts": { rules: ["TSL-E300"], refused: { storeThenZero: { default: ["TSL-E313"], kept: ["TSL-E300"] } } },
+  "E300-mutate-after-escape.ts": { rules: ["TSL-E300"], refused: { storeThenZero: { default: ["TSL-E314"], kept: ["TSL-E300"] } } },
   "E301-mutate-shared-param.ts": {
     rules: ["TSL-E301"],
     refused: { touch: { default: ["TSL-E314"], kept: ["TSL-E301"] }, aliasObserves: { default: E217 } },
@@ -79,7 +79,7 @@ const NEGATIVE: Readonly<Record<string, Fixture>> = {
   },
   "E313-local-builder-vanishes.ts": {
     rules: ["TSL-E313"],
-    refused: { groupByHead: { default: ["TSL-E313"], kept: ["TSL-E300", "TSL-E307"] } },
+    refused: { groupByHead: { default: ["TSL-E313"], kept: ["TSL-E300"] } },
   },
   "E314-interior-assignment.ts": { rules: ["TSL-E314"], refused: { aliasSees: { default: ["TSL-E314"], kept: ["TSL-E300"] } } },
 }
@@ -87,7 +87,7 @@ const NEGATIVE: Readonly<Record<string, Fixture>> = {
 /** Safe variants: every declaration extracted with no codes in both modes, except the ones the
  * ownership pass accepts while the lowering still refuses the write (listed, exact). */
 const POSITIVE: Readonly<Record<string, Fixture>> = {
-  "r-escape-rebuild.ts": { rules: ["TSL-E300"], refused: { localBuilder: { default: ["TSL-E313"], kept: [] } } },
+  "r-escape-rebuild.ts": { rules: ["TSL-E300"], refused: {} },
   "r-uniqueparam-fresh-or-borrowed.ts": {
     rules: ["TSL-E301"],
     refused: { touch: { default: ["TSL-E314"], kept: [] }, freshArgument: { default: E217, kept: [] } },

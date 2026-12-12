@@ -11,8 +11,8 @@ export const storeThenZero = (): ReadonlyArray<Config> => {
   return [o, zeroed]
 }
 
-/** Accepted by the pass (an owned, unescaped local builder); the lowering still refuses the push
- * (TSL-E313) until the update is emitted. */
+/** Accepted by the pass (an owned, unescaped local builder) and, since T-P2-31, by the lowering: the
+ * push is emitted as a rebinding of `out` (spec 007 §4a). */
 export const localBuilder = (): ReadonlyArray<number> => {
   const out: number[] = []
   out.push(1)
