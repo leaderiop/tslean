@@ -3,9 +3,9 @@ id: T-P5-09
 title: "JSON.parse boundary: a guarded unknown result and the ASSUMED cast"
 phase: P5
 lane: adapters
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf48-impl-T-P5-09
+claimed_at: 2026-12-12T05:49:50Z
 size: L
 priority: normal
 depends_on: [T-P5-06, T-P0-45]
@@ -26,6 +26,7 @@ touches:
 kpis: [TSL-C1]
 adrs: [ADR-EL-016, ADR-EL-001]
 evidence: []
+ccr: CCR-EL-299
 ---
 
 # T-P5-09 — JSON.parse boundary: a guarded unknown result and the ASSUMED cast
