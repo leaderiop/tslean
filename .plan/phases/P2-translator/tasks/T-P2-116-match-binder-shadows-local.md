@@ -3,7 +3,7 @@ id: T-P2-116
 title: "Fixed `v` binder in the emitted `match` arms shadows a mutable source local named `v`"
 phase: P2
 lane: translate
-status: review
+status: in-progress
 owner: wf47-impl-T-P2-116
 claimed_at: 2026-12-12T01:50:11Z
 size: S
@@ -111,3 +111,24 @@ Both declarations extract; the emitted Lean fails to elaborate (`Probe.lean:73:1
   1. §6.3 scope amendment: `touches` gains the probe fixture `packages/translate/test/fixtures/nullish-binder/**` (the real-Lean test needs a front-end-extracted source) and nine tests that pinned the old `some v` text or the fresh-name counter after it (`alias-lens`, `convert`, `flow-conversions`, `mutation-expr-s03/s06/s07`, `nullish-non-option-left`, `spread-merge`, `truthiness`). The module's fresh supply is one counter (`LeanNames.moduleFresh`), so a fresh binder also moves the numbers of names handed out after it in the same module (`or_2` → `or_3`, `str_1` → `str_2` in those unit tests); instruction 2's "byte-identical otherwise" holds for the arm text and for every module that reaches none of these sites (the whole Lean corpus). No active task touches any of these paths (checked against claimed/in-progress/review tasks at amendment time: only T-P0-74, disjoint). Keeps the Goal and the decision; for the reviewer.
 - Open: finding for the record, no task filed: in the real-Lean probe only the do-level `match` (the `??` site) failed to elaborate; the pure-term `(match … with | some v => …)` sites elaborated with a fixed `v` over a `let mut v`, and their bodies only ever read the binder, so before the fix they were latent rather than loud; they are fresh now per the Goal. The union-arm binders `| .<tag> v =>` (`truthiness` of a union, `landedTest`'s `asHeld`, `typeof-unions.ts`) are not `some v` arms and stay out of scope ("Any other naming change"). T-P2-117 depends on this task (same `truthiness` site).
 - Next: reviewer: §9 step 5 full run; the nullish-binder test spawns Lean (spawning project).
+
+### 2026-12-12T03:15Z · wf47-rev-T-P2-116 · review → in-progress (changes requested)
+- Reviewed: diff main...5ad8b3ac (base 82d37814). Tracker diff empty. Files inside `touches` (+ SPAWNING_TESTS membership hunk, §8). The five source edits are correct: each fixed `some v` binder is `ctx.names.fresh("present")` / `scope.names.fresh("present")` and its arm body uses the same name; the supply's `reservingFresh` keeps it off source names. Deviation 1 (§6.3 amendment, nine pinned tests, counter shift `or_2` → `or_3`) accepted: the shift is the unavoidable effect of the declaration supply the Goal mandates, and the Lean corpus is byte-identical.
+- Acceptance re-run (clean branch, load 1-5):
+  - `npx vitest run packages/translate/test/nullish-binder.test.ts` → exit 0, 4/4
+  - `rg -n '\| some v =>' packages/translate/src` → no output (exit 1)
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 142 byte-identical
+  - `pnpm check`: not run (not approving)
+- Cheap gates / pre-review gate: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` exit 0 (stale-tracker warning, by design); `npx vitest run tests/vitest-projects.test.ts packages/translate/test/nullish-binder.test.ts` 11 passed; `npx vitest run packages/translate` 167 files, 3143 passed.
+- Reviewer mutations (each site: binder fresh, arm BODY built on a fixed `"v"`, i.e. the capture the Pitfall names), against nullish-binder.test.ts alone:
+  - truthiness `truthiness("v", …)` → killed (real-Lean guards)
+  - stringPart `stringPart("v", …)` → killed (real-Lean guards)
+  - nullish site binder `"v"` → killed (2 tests)
+  - landedTest inOption `inner("v")` → SURVIVED (killed only by text tests in the whole suite: mutation-expr-s03/s07, 10 failures)
+  - spreadReadAt `at("v")` → SURVIVED (killed only by text tests: convert/flow-conversions/…, 20 failures)
+- Findings (changes requested):
+  - [ ] **The real-Lean probe does not reach `landedTest`'s `inOption`** (Deliverable: "one per other site that a source can reach"). `optOr` (`o || p`, landed at an option) falls back to `truthiness`: the emitted `optOr` body is `(match or_l_1 with | some present_2 => (match present_2 with | TsLean.JsNum.int 0 => false …) …)` and the `inner("v")` mutant leaves it unchanged. The site is source-reachable: `o || n` with `o: number | undefined`, `n: number` landed at `number` (the shape of mutation-expr-s07 "an optional `a` of `a || b` at a non-optional result…"). Add a probe such as `export const optOrNum = (o: number | undefined): number => { let v = 1; const r = o || 5; v = v + 1; return r + v }` with rows for 4, 0, NaN and undefined, and correct the handoff's claim that `optOr` covers `landedTest`. Confirm with the `inner("v")` mutant that the new probe's guards kill it.
+  - [ ] **`optSpread`'s guards cannot tell the payload from the source `v`**: after `v = v + 1` the local is 2, and the only present-`o.n` row is `{ n: 2 }`, so the `at("v")` capture mutant computes the same record and survives. Use a present value different from the final `v` (e.g. `{ n: 7, k: 0 }`) and confirm the `at("v")` mutant is killed by nullish-binder.test.ts.
+  - [ ] Optional, no action required for approval: `typeofTerm` (expr.ts ~1847) still emits a fixed `| some u =>` in a pure term; its body only reads the binder (`Sum_X.tsTypeof u` or a constant), so it cannot capture and Lean accepts it over a `let mut u`. Outside the Goal's literal `some v`; note it in the handoff, or make it fresh if you consider it the same class.
+- Baseline-only: n/a (no full run).
+- Next: implementer fixes the two test gaps; re-review repeats §9 steps 1-4 for the new diff plus these mutants.
