@@ -3,9 +3,9 @@ id: T-P0-79
 title: "Decide and implement the `unknown` pass-through in a stack frame: `iterative-json-depth-guard#exceedsJsonDepth` is extracted (or its refusal is recorded as final)"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf52-impl-T-P0-79
+claimed_at: 2026-12-12T11:45:34Z
 size: M
 priority: normal
 depends_on: [T-P0-45]
@@ -24,7 +24,7 @@ touches:
 kpis: [TSL-E3, TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-005]
 evidence: []
-ccr: null
+ccr: CCR-EL-301
 ---
 
 # T-P0-79 — `unknown` stored in a stack frame (iterative depth guard)
