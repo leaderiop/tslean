@@ -212,3 +212,11 @@ export const handedToCallback = (): number => {
   out.push(2)
   return keep[0]!.length
 }
+
+/** The source never `set`s the map: the write-back is not rewritten (no `Map#set` call node registers its external). */
+export const pushedWithoutSet = (k: string): Map<string, string[]> => {
+  const m = new Map<string, string[]>()
+  const e = m.get(k)
+  if (e !== undefined) e.push("x")
+  return m
+}
