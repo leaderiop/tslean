@@ -3,7 +3,7 @@ id: T-P4-16
 title: "Nightly record: runner heartbeat in the liveness check, then 7 consecutive green nights recorded"
 phase: P4
 lane: drt
-status: blocked
+status: in-progress
 owner: wf50-impl-T-P4-16
 claimed_at: 2026-12-12T10:39:38Z
 size: M
@@ -56,10 +56,12 @@ T-P4-08 deviation 3: the T-P2-101 runner posts no heartbeat, and the liveness ch
 3. Each night, copy the `record` job's row into the record page on this task's branch (commit `T-P4-16: record night <date>`). A red night resets the count; record it, with its cause, and keep going.
 4. When 7 consecutive green rows exist, move to review.
 
+> **Split 2026-12-12 (orchestrator decision):** Instructions 2 to 4 and the 7-night acceptance line moved to [T-P4-19](T-P4-19-nightly-seven-green-nights.md). This task delivers the heartbeat (Instruction 1) and goes to review with it.
+
 ## Acceptance criteria
 
 - [x] heartbeat tests: `npx vitest run tests/mutation-runner.test.ts tests/nightly-workflow.test.ts` → exit 0, including a fixture ledger whose newest attestation is older than the bound but confirmed by a fresh heartbeat (passes) and one whose heartbeat confirms a different input hash (fails)
-- [ ] 7 consecutive green runs recorded in `.reports/tsl/nightly/README.md`, each row with its run link (T-P4-08's acceptance line, moved here)
+- [x] ~~7 consecutive green runs recorded in `.reports/tsl/nightly/README.md`, each row with its run link (T-P4-08's acceptance line, moved here)~~ moved to [T-P4-19](T-P4-19-nightly-seven-green-nights.md) (filed 2026-12-12 in plan commit 0c6ffc44 on the orchestrator's decision to split this task; T-P7-01 now also depends on T-P4-19). Ticked as moved, **not met**: no night is recorded here.
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls

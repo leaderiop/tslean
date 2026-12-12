@@ -1,4 +1,4 @@
-# Nightly CI record (T-P4-08; the record is T-P4-16's)
+# Nightly CI record (T-P4-08; the record is T-P4-19's)
 
 The record of the scheduled workflow [`.github/workflows/nightly.yml`](../../../.github/workflows/nightly.yml): one row per night. The cutover checklist ([ARCHITECTURE §5](../../../.plan/ARCHITECTURE.md), T-P7-01) needs **7 consecutive green nights**.
 
@@ -16,14 +16,14 @@ A night is **green** when all four jobs succeed (the `record` job's verdict colu
 
 ## Preconditions (before the first green night can be recorded)
 
-- `main` is pushed and the workflow enabled (H-10: resolved 2026-12-03, the orchestrator pushes and enables it).
+- `main` is pushed and the workflow enabled (H-10: resolved 2026-12-03, the orchestrator pushes and enables it). Done 2026-12-12: the orchestrator pushed `main` and `mutation-ledger` to `origin`, and the scheduled workflow is active on GitHub.
 - `mutation-ledger` is pushed to `origin` with every new attestation: the runner writes only to the local branch (T-P2-101), and the CI job reads `origin`.
-- The runner has attested `front` and `translate`. On 2026-12-12 the local ledger holds only `tsir` (da5c014bbfb4, 2026-12-11), and the runner's systemd timer is not active; T-P2-100's audit profile (done) makes translate attestable. Until the runner runs again and attests both, `mutation-liveness` is red (`front: MISSING`, `translate: MISSING`) and no night is green.
-- The runner posts a heartbeat the liveness step accepts (T-P4-16, done on this task's branch): a live runner whose `main` inputs have not changed for more than `STALE_DAYS` attests nothing new, but its daily heartbeat keeps the night green.
+- The runner has attested `front` and `translate`. On 2026-12-12 the local ledger holds only `tsir` (da5c014bbfb4, 2026-12-11), and the runner's systemd timer is not installed (it stays so until H-16 is answered); T-P2-100's audit profile (done) makes translate attestable. Until the runner runs again and attests both, `mutation-liveness` is red (`front: MISSING`, `translate: MISSING`) and no night is green.
+- The runner posts a heartbeat the liveness step accepts (T-P4-16): a live runner whose `main` inputs have not changed for more than `STALE_DAYS` attests nothing new, but its daily heartbeat keeps the night green.
 
 ## Recording a night
 
-After each scheduled run, copy the row the `record` job printed (`gh run view <run id> --log --job <record job id>`, or the run summary) to the end of the table below, oldest first, as a commit on T-P4-16's task branch (`T-P4-16: record night <date>`; it is task work, not a plan commit on `main`), merged when 7 consecutive green nights are recorded. Do not edit or remove a recorded row; a red night resets the consecutive count.
+After each scheduled run, copy the row the `record` job printed (`gh run view <run id> --log --job <record job id>`, or the run summary) to the end of the table below, oldest first, as a commit on T-P4-19's task branch (`T-P4-19: record night <date>`; it is task work, not a plan commit on `main`), merged when 7 consecutive green nights are recorded. Do not edit or remove a recorded row; a red night resets the consecutive count.
 
 ## Record
 
