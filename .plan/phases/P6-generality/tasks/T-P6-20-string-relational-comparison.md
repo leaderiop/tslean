@@ -3,9 +3,9 @@ id: T-P6-20
 title: "Relational comparison (`<`, `<=`, `>`, `>=`) on two strings (UTF-16 code-unit order) and on `string | number` operands (the ECMA-262 IsLessThan algorithm)"
 phase: P6
 lane: front
-status: claimed
-owner: wf53-impl-T-P6-20
-claimed_at: 2026-12-12T13:02:26Z
+status: todo
+owner: null
+claimed_at: null
 size: M
 priority: normal
 depends_on: [T-P6-02, T-P6-08, T-P6-18]
@@ -30,7 +30,7 @@ touches:
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-004, ADR-EL-008, ADR-EL-009]
 evidence: []
-ccr: CCR-EL-302
+ccr: null
 ---
 
 # T-P6-20 — Relational comparison on two strings and on `string | number` operands
@@ -101,3 +101,7 @@ Evidence (scratch copy of compare-versions under `.tmp/`, `ts-lean extract --jso
 
 ### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
 - touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/string-relational-comparison.test.ts`, `packages/front/test/fixtures/string-relational-comparison/**`, `packages/front/test/lower-expr.test.ts`; `packages/translate/test/**` → `packages/translate/test/string-relational-comparison.test.ts`, `packages/translate/test/fixtures/string-relational-comparison/**`
+
+### 2026-12-12T13:02Z · wf53-impl-T-P6-20 · claimed → todo (claim released, PROTOCOL §3.4 / §11.1)
+- Released right after claiming: not eligible under §3 rule 4. T-P0-79 (owner wf52-impl-T-P0-79, `claimed` on main since 2026-12-12T11:45Z) lists `packages/front/src/**`, `packages/front/test/**`, `packages/translate/src/**`, `packages/translate/test/**`, `spec/components/008-tsl-diagnostics.md` and `fixtures/golden/tsir/**`, which contain this task's `packages/front/src/lower/expr.ts`, `packages/translate/src/**` and its front/translate test paths (check-plan warned "active touch overlap: T-P0-79 and T-P6-20" at the claim; same situation as the T-P2-25 release in a05cfec6f). The CCR-EL-302 reservation is released with the claim. No work was started; no branch or worktree exists.
+- Unblocking condition: T-P0-79 leaves claimed/in-progress/review (done, released, or its touches narrowed by a §6.3 plan amendment so they no longer contain `packages/front/src/lower/expr.ts`, `packages/translate/src/**` and the front/translate test paths above).
