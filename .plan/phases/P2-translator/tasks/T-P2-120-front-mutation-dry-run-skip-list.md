@@ -3,7 +3,7 @@ id: T-P2-120
 title: "Front's mutation run completes its dry run on the committed config: classify the 45 failing tests, list the source-text ones in stryker.config.skip.json"
 phase: P2
 lane: process
-status: in-progress
+status: review
 owner: wf50-impl-T-P2-120
 claimed_at: "2026-12-12T10:39:31Z"
 size: S
@@ -43,10 +43,10 @@ T-P2-102 (Finding 1a, `.reports/tsl/mutation-cost/raw/front-dry-run-failures.jso
 
 ## Acceptance criteria
 
-- [ ] the classification table (name, reason, source-text yes/no) is in the handoff, and every name added to `stryker.config.skip.json` is a source-text test
-- [ ] `node scripts/mutation-enumerate.mjs --package front --json > .tmp/front-plan.json` exits 0 with `TSL_STRYKER_SKIP_FILE` unset (the dry run is green)
-- [ ] `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 65-mutation` exits 0 (every skipped name still exists)
-- [ ] `npx vitest run tests/mutation-gate.test.ts` green
+- [x] the classification table (name, reason, source-text yes/no) is in the handoff, and every name added to `stryker.config.skip.json` is a source-text test
+- [x] `node scripts/mutation-enumerate.mjs --package front --json > .tmp/front-plan.json` exits 0 with `TSL_STRYKER_SKIP_FILE` unset (the dry run is green)
+- [x] `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 65-mutation` exits 0 (every skipped name still exists)
+- [x] `npx vitest run tests/mutation-gate.test.ts` green
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -95,3 +95,20 @@ T-P2-102 (Finding 1a, `.reports/tsl/mutation-cost/raw/front-dry-run-failures.jso
 - Cheap gates: `node scripts/check-plan.mjs` → 674 tasks valid (tracker-stale warning only, by design on a branch). No source, script or package change, so no typecheck, hygiene or package-suite change is in the diff. Implementer mutations: none (the diff is data; its test is the dry run: without the 44 names it fails on exactly these 44 plus the scale test).
 - `git diff --stat main...HEAD`: `stryker.config.skip.json` and this task file only.
 - Next (whoever resumes): after T-P2-136 and T-P2-137 are done, rebase, run `node scripts/mutation-enumerate.mjs --package front --json > .tmp/front-plan.json` with `TSL_STRYKER_SKIP_FILE` unset (Instruction 3), step 65 and the mutation-gate test, tick, review.
+
+### 2026-12-12T14:40Z · wf50-impl-T-P2-120 (resumed by wf51-impl-T-P2-120) · blocked → in-progress → review
+- Did: T-P2-136 and T-P2-137 are `done` on `main` (bdf2ebc7). Rebased onto `main` bdf2ebc7 (clean, no conflict), unblocked (305c7c89), ran Instruction 3 and the remaining acceptance. Owner and `claimed_at` unchanged (continuation, not a new claim). No change to `stryker.config.skip.json` since 8be3f07e (now e242db88 after the rebase): the 44 source-text names stand; the scale-sweep test is not in the list (fixed by T-P2-137).
+- Acceptance:
+  - [x] classification table: in the previous entry; every added name is source text (the 3 T-CHK-13 stack-name entries by the argument there; reviewer's judgement call stands).
+  - [x] `node scripts/mutation-enumerate.mjs --package front --json > .tmp/front-plan.json` with `TSL_STRYKER_SKIP_FILE` unset (`env -u`): **exit 0**. "Initial test run succeeded. Ran 7807 tests in 24 minutes and 25 seconds"; plan counts `{"hybrid":24955,"onlyStatic":242,"static":25197,"total":29325}` over 41 files. Run 14:08:20 to 14:32:55 UTC, started under the §14 guard (1-min load 23.86, 1 other Stryker run); load during the run 39 → 9.
+    - A first attempt (13:34 to 14:04 UTC) exited 1 with "Initial test run timed out!" (`dryRunTimeoutMinutes: 30`) and no failing test: the machine's 1-min load rose to 88 during it (other agents' work). Not a test failure; the retry above was started only once load ≤ 24 and fewer than 3 runs (the guard loop logged load 24.65, 33.78, 29.38, then 23.86). Recorded per §11.10. Note for the reviewer: the green dry run took 24 min 25 s against a 30-min Stryker dry-run timeout, so a run under heavy load can time out; that is the config's margin, not in this task's scope.
+  - [x] `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 65-mutation` → exit 0, "mutation gate: consistent for tsir, front, translate" (the 27 template-titled names now pass via T-P2-136's `templateDefines`).
+  - [x] `npx vitest run tests/mutation-gate.test.ts` → exit 0, 100 passed.
+  - [ ] `pnpm check`: deferred to §9 step 5 (or the §9.1 train).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 ("front hygiene: ok"); `node scripts/check-plan.mjs` → exit 0, 675 tasks valid (tracker-stale warning only, by design on a branch). No generator output can change (the diff is the skip list and this file).
+- Pre-review gate: no `packages/<pkg>/` file in `git diff --name-only main...HEAD`, so no package suite; the only check-step whose input changes is 65 (above).
+- Implementer mutations (the diff is data; its main test is the dry run above, which without the 44 names fails on exactly those, previous entry):
+  - one skip entry's static part renamed (`typeArguments(type)` → `typeArgumentz(type)` in the `src/types.ts|…: read 33 in panic` entry) → step 65 exit 1 (1 "which no test of packages/front/test defines" line) and `tests/mutation-gate.test.ts -t "the committed skip list is consistent"` 1 failed. Killed. Restored.
+  - the same entry's read number changed (`read 33` → `read 34`) → step 65 exit 0: **survives**, by T-P2-136's documented design (`templateDefines` checks each share is *some* literal of the file, "not that a number is the one substituted"; 34 is a numeric literal of lower-panic.test.ts). Not this task's code; noted for the reviewer, not a finding against this diff.
+- `git diff --stat main...HEAD`: `stryker.config.skip.json` and this task file only (inside `touches`).
+- Next: review. Front's committed config now passes its dry run with no skip file; the T-P2-101 runner, T-P2-94 enumerator and the front area tasks (after T-P2-121) can run front.
