@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 69 |
-| `claimed` | 7 |
+| `claimed` | 6 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 335 |
+| `done` | 336 |
 | `dropped` | 6 |
 | **total** | **417** |
 
@@ -360,7 +360,7 @@ Sizes: S = 152, M = 197, L = 68 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P4-13](phases/P4-drt/tasks/T-P4-13-outside-drift-gate.md) | DRT: detect translation defects that only turn answers into model failures (outside-only mutants) | drt | M |  | T-P4-07 |  | `done` | wf9-impl-T-P4-13 |
 | [T-P4-14](phases/P4-drt/tasks/T-P4-14-outside-pin-freshness.md) | DRT: the outside pin stays fresh (a declaration unpinned because its module's TSIR changed fails the gate) | drt | S |  | T-P4-13 |  | `done` | wf10-impl-T-P4-14 |
 | [T-P4-15](phases/P4-drt/tasks/T-P4-15-drt-aliased-and-function-inputs.md) | DRT generators: shared-reference inputs and function-typed inputs, as ADR-EL-014 promises (or amend the ADR) | drt | M |  | T-P4-09 |  | `done` | wf39-impl-T-P4-15 |
-| [T-P4-16](phases/P4-drt/tasks/T-P4-16-nightly-record.md) | Nightly record: runner heartbeat in the liveness check, then 7 consecutive green nights recorded | drt | M |  | T-P4-08, T-P2-100 |  | `claimed` | wf50-impl-T-P4-16 |
+| [T-P4-16](phases/P4-drt/tasks/T-P4-16-nightly-record.md) | Nightly record: runner heartbeat in the liveness check, then 7 consecutive green nights recorded | drt | M |  | T-P4-08, T-P2-100 |  | `done` | wf50-impl-T-P4-16 |
 | [T-P4-17](phases/P4-drt/tasks/T-P4-17-drt-mono-instance-export.md) | A monomorphized function instance (`f__<key>`) is run by DRT and the oracle test through its generic's Node export, and its source-map span is checked against the generic's name | drt | M |  | — |  | `done` | wf48-impl-T-P4-17 |
 | [T-P4-18](phases/P4-drt/tasks/T-P4-18-drt-default-export-function.md) | DRT and the oracle test call a plain default-exported function (`export default function f`) through the module's `default` export | drt | S |  | T-P4-17 |  | `done` | wf49-impl-T-P4-18 |
 | [T-P4-19](phases/P4-drt/tasks/T-P4-19-nightly-seven-green-nights.md) | Nightly record: 7 consecutive green nights recorded in the record page | drt | M |  | T-P4-16, T-P2-100, T-P2-120, T-P2-136, T-P2-137 | H-16 | `todo` | — |
