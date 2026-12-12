@@ -854,49 +854,49 @@ def nullishAssign (x : TsLean.JsNum) : TsLean.JsResult TsLeanCorpus.Packages.Tra
     let gt_164 ← TsLean.JsNum.gt x (TsLean.JsNum.int 0)
     let mut got := (if gt_164 then (some x) else none)
     let nullish_166 ← match got with
-      | some v => pure v
+      | some present_167 => pure present_167
       | none => do
         let failNum_165 ← TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.failNum
         pure failNum_165
     got := (some nullish_166)
-    let gt_167 ← TsLean.JsNum.gt x (TsLean.JsNum.int 1)
-    let mut u := (if gt_167 then (some (TsLean.JsNum.int 1)) else none)
-    let nullish_169 ← match u with
-      | some v => pure v
+    let gt_168 ← TsLean.JsNum.gt x (TsLean.JsNum.int 1)
+    let mut u := (if gt_168 then (some (TsLean.JsNum.int 1)) else none)
+    let nullish_170 ← match u with
+      | some present_171 => pure present_171
       | none => do
-        let mul_168 ← TsLean.JsNum.mul x (TsLean.JsNum.int 2)
-        pure mul_168
-    let upd' := nullish_169
+        let mul_169 ← TsLean.JsNum.mul x (TsLean.JsNum.int 2)
+        pure mul_169
+    let upd' := nullish_170
     u := (some upd')
     let w := upd'
-    let got_some_170 ← got.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-    let u_some_171 ← u.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-    return (TsLean.List.ofArray [got_some_170, w, u_some_171])
+    let got_some_172 ← got.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    let u_some_173 ← u.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    return (TsLean.List.ofArray [got_some_172, w, u_some_173])
 def numOr {ε : Type} (x : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
     let mut n := x
-    let or_l_172 := n
-    let upd' := (if (match or_l_172 with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true) then or_l_172 else (TsLean.JsNum.int 5))
+    let or_l_174 := n
+    let upd' := (if (match or_l_174 with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true) then or_l_174 else (TsLean.JsNum.int 5))
     n := upd'
     let m := upd'
-    let add_173 ← TsLean.JsNum.add n m
-    return add_173
+    let add_175 ← TsLean.JsNum.add n m
+    return add_175
 def optComputedKeyAssign {ε : Type} (x : TsLean.JsNum) (present : Bool) : TsLean.JsResult ε (List TsLean.JsNum) :=
   do
     let mut o := (if present then (let x := ({ «⟪D800⟫» := x } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_RecordᵤD800ᵤ002Dccde9d5c30a8); ({ «⟪D800⟫» := (some x.«⟪D800⟫») } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_SurrogateN)) else ({ «⟪D800⟫» := none } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_SurrogateN))
     o := { o with «⟪D800⟫» := (some (TsLean.Logic.nullish o.«⟪D800⟫» (fun () => (TsLean.JsNum.int 7)))) }
     let mut p := (if present then (let x := ({ «⟪D800⟫» := x } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_RecordᵤD800ᵤ002Dccde9d5c30a8); ({ «⟪D800⟫» := (some x.«⟪D800⟫») } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_SurrogateN)) else ({ «⟪D800⟫» := none } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_SurrogateN))
-    let or_l_174 := p.«⟪D800⟫»
-    let or_175 ← if (match or_l_174 with | some v => (match v with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true) | none => false) then do
-        or_l_174.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    let or_l_176 := p.«⟪D800⟫»
+    let or_178 ← if (match or_l_176 with | some present_177 => (match present_177 with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true) | none => false) then do
+        or_l_176.getDM (TsLean.failModel TsLean.ModelError.unsupported)
       else do
         pure (TsLean.JsNum.int 5)
-    let upd' := or_175
+    let upd' := or_178
     p := { p with «⟪D800⟫» := (some upd') }
     let w := upd'
-    let __some_176 ← o.«⟪D800⟫».getDM (TsLean.failModel TsLean.ModelError.unsupported)
-    let __some_177 ← p.«⟪D800⟫».getDM (TsLean.failModel TsLean.ModelError.unsupported)
-    return (TsLean.List.ofArray [__some_176, w, __some_177])
+    let __some_179 ← o.«⟪D800⟫».getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    let __some_180 ← p.«⟪D800⟫».getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    return (TsLean.List.ofArray [__some_179, w, __some_180])
 def optKeyNullishAssign {ε : Type} (x : TsLean.JsNum) (present : Bool) : TsLean.JsResult ε (List TsLean.JsNum) :=
   do
     let k := (TsLean.JsString.ofUtf16 "n")
@@ -906,31 +906,31 @@ def optKeyNullishAssign {ε : Type} (x : TsLean.JsNum) (present : Bool) : TsLean
     let upd' := (TsLean.Logic.nullish p.n (fun () => (TsLean.JsNum.int 9)))
     p := { p with n := (some upd') }
     let w := upd'
-    let n_some_178 ← o.n.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-    let n_some_179 ← p.n.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-    return (TsLean.List.ofArray [n_some_178, w, n_some_179])
+    let n_some_181 ← o.n.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    let n_some_182 ← p.n.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    return (TsLean.List.ofArray [n_some_181, w, n_some_182])
 def optKeyOrAssign {ε : Type} (x : TsLean.JsNum) (present : Bool) : TsLean.JsResult ε (List TsLean.JsNum) :=
   do
     let k := (TsLean.JsString.ofUtf16 "n")
     let mut o := (if present then (let x := ({ n := x } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Counter); ({ n := (some x.n) } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_OptN)) else ({ n := none } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_OptN))
-    let or_l_180 := o.n
-    let or_181 ← if (match or_l_180 with | some v => (match v with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true) | none => false) then do
-        or_l_180.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    let or_l_183 := o.n
+    let or_185 ← if (match or_l_183 with | some present_184 => (match present_184 with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true) | none => false) then do
+        or_l_183.getDM (TsLean.failModel TsLean.ModelError.unsupported)
       else do
         pure (TsLean.JsNum.int 7)
-    o := { o with n := (some or_181) }
+    o := { o with n := (some or_185) }
     let mut p := (if present then (let x := ({ n := x } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Counter); ({ n := (some x.n) } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_OptN)) else ({ n := none } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_OptN))
-    let or_l_182 := p.n
-    let or_183 ← if (match or_l_182 with | some v => (match v with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true) | none => false) then do
-        or_l_182.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    let or_l_186 := p.n
+    let or_188 ← if (match or_l_186 with | some present_187 => (match present_187 with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true) | none => false) then do
+        or_l_186.getDM (TsLean.failModel TsLean.ModelError.unsupported)
       else do
         pure (TsLean.JsNum.int 5)
-    let upd' := or_183
+    let upd' := or_188
     p := { p with n := (some upd') }
     let w := upd'
-    let n_some_184 ← o.n.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-    let n_some_185 ← p.n.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-    return (TsLean.List.ofArray [n_some_184, w, n_some_185])
+    let n_some_189 ← o.n.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    let n_some_190 ← p.n.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    return (TsLean.List.ofArray [n_some_189, w, n_some_190])
 def optNullishAssign {ε : Type} (x : TsLean.JsNum) (present : Bool) : TsLean.JsResult ε (List TsLean.JsNum) :=
   do
     let mut o := ({ n := none } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_OptN)
@@ -943,247 +943,247 @@ def optNullishAssign {ε : Type} (x : TsLean.JsNum) (present : Bool) : TsLean.Js
     let upd' := (TsLean.Logic.nullish p.n (fun () => (TsLean.JsNum.int 9)))
     p := { p with n := (some upd') }
     let w := upd'
-    let n_some_186 ← o.n.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-    let n_some_187 ← p.n.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-    return (TsLean.List.ofArray [n_some_186, w, n_some_187])
+    let n_some_191 ← o.n.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    let n_some_192 ← p.n.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    return (TsLean.List.ofArray [n_some_191, w, n_some_192])
 def optOrAssign {ε : Type} (x : TsLean.JsNum) (present : Bool) : TsLean.JsResult ε (List TsLean.JsNum) :=
   do
     let mut o := ({ n := none } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_OptN)
     if present then
       o := { o with n := (some x) }
-    let or_l_188 := o.n
-    let or_189 ← if (match or_l_188 with | some v => (match v with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true) | none => false) then do
-        or_l_188.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    let or_l_193 := o.n
+    let or_195 ← if (match or_l_193 with | some present_194 => (match present_194 with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true) | none => false) then do
+        or_l_193.getDM (TsLean.failModel TsLean.ModelError.unsupported)
       else do
         pure (TsLean.JsNum.int 7)
-    o := { o with n := (some or_189) }
+    o := { o with n := (some or_195) }
     let mut p := ({ n := none } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_OptN)
     if present then
       p := { p with n := (some x) }
-    let or_l_190 := p.n
-    let or_191 ← if (match or_l_190 with | some v => (match v with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true) | none => false) then do
-        or_l_190.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    let or_l_196 := p.n
+    let or_198 ← if (match or_l_196 with | some present_197 => (match present_197 with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true) | none => false) then do
+        or_l_196.getDM (TsLean.failModel TsLean.ModelError.unsupported)
       else do
         pure (TsLean.JsNum.int 5)
-    let upd' := or_191
+    let upd' := or_198
     p := { p with n := (some upd') }
     let w := upd'
-    let n_some_192 ← o.n.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-    let n_some_193 ← p.n.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-    return (TsLean.List.ofArray [n_some_192, w, n_some_193])
+    let n_some_199 ← o.n.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    let n_some_200 ← p.n.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    return (TsLean.List.ofArray [n_some_199, w, n_some_200])
 def orShort (p : Bool) : TsLean.JsResult TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Zero Bool :=
   do
     let mut a := p
-    let or_195 ← if a then do
+    let or_202 ← if a then do
         pure true
       else do
-        let failBool_194 ← TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.failBool
-        pure failBool_194
-    a := or_195
+        let failBool_201 ← TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.failBool
+        pure failBool_201
+    a := or_202
     let mut b := (!p)
-    let and_197 ← if b then do
-        let failBool_196 ← TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.failBool
-        pure failBool_196
+    let and_204 ← if b then do
+        let failBool_203 ← TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.failBool
+        pure failBool_203
       else do
         pure false
-    b := and_197
+    b := and_204
     return (a && (!b))
 def postPre {ε : Type} (x : TsLean.JsNum) : TsLean.JsResult ε (List TsLean.JsNum) :=
   do
     let mut k := x
     let upd' := k
-    let add_198 ← TsLean.JsNum.add upd' (TsLean.JsNum.int 1)
-    k := add_198
+    let add_205 ← TsLean.JsNum.add upd' (TsLean.JsNum.int 1)
+    k := add_205
     let a := upd'
-    let add_199 ← TsLean.JsNum.add k (TsLean.JsNum.int 1)
-    let «upd'#2» := add_199
+    let add_206 ← TsLean.JsNum.add k (TsLean.JsNum.int 1)
+    let «upd'#2» := add_206
     k := «upd'#2»
     let b := «upd'#2»
     let «upd'#3» := k
-    let sub_200 ← TsLean.JsNum.sub («upd'#3») (TsLean.JsNum.int 1)
-    k := sub_200
+    let sub_207 ← TsLean.JsNum.sub («upd'#3») (TsLean.JsNum.int 1)
+    k := sub_207
     let c := «upd'#3»
-    let sub_201 ← TsLean.JsNum.sub k (TsLean.JsNum.int 1)
-    let «upd'#4» := sub_201
+    let sub_208 ← TsLean.JsNum.sub k (TsLean.JsNum.int 1)
+    let «upd'#4» := sub_208
     k := «upd'#4»
     let d := «upd'#4»
     return (TsLean.List.ofArray [a, b, c, d, k])
 def pow2 {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
     let mut s := (TsLean.JsNum.int 1)
-    let loop_202_s0 ← (do
+    let loop_209_s0 ← (do
         let mut i := (TsLean.JsNum.int 0)
         pure (s, i)
       )
-    let (_, loop_202_st) ← TsLean.Loop.run (ε := ε) (ρ := TsLean.JsNum) (fun (loop_202 : type_of% loop_202_s0) => do
-        let mut s := loop_202.1
-        let mut i := loop_202.2
-        let lt_203 ← TsLean.JsNum.lt i n
-        if !lt_203 then
+    let (_, loop_209_st) ← TsLean.Loop.run (ε := ε) (ρ := TsLean.JsNum) (fun (loop_209 : type_of% loop_209_s0) => do
+        let mut s := loop_209.1
+        let mut i := loop_209.2
+        let lt_210 ← TsLean.JsNum.lt i n
+        if !lt_210 then
           return (TsLean.Loop.Step.done .normal (s, i))
-        let pow2_204 ← TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.pow2 i
-        let add_205 ← TsLean.JsNum.add s pow2_204
-        s := add_205
-        let add_206 ← TsLean.JsNum.add i (TsLean.JsNum.int 1)
-        i := add_206
+        let pow2_211 ← TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.pow2 i
+        let add_212 ← TsLean.JsNum.add s pow2_211
+        s := add_212
+        let add_213 ← TsLean.JsNum.add i (TsLean.JsNum.int 1)
+        i := add_213
         pure (TsLean.Loop.Step.next (s, i))
-      ) loop_202_s0
-    s := loop_202_st.1
+      ) loop_209_s0
+    s := loop_209_st.1
     return s
 partial_fixpoint
 def rebind {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε (List TsLean.JsNum) :=
   do
     let mut xs := (TsLean.List.ofArray [] : (List TsLean.JsNum))
-    let loop_207_s0 ← (do
+    let loop_214_s0 ← (do
         let mut i := (TsLean.JsNum.int 0)
         pure (xs, i)
       )
-    let (_, loop_207_st) ← TsLean.Loop.run (ε := ε) (ρ := (List TsLean.JsNum)) (fun (loop_207 : type_of% loop_207_s0) => do
-        let mut xs := loop_207.1
-        let mut i := loop_207.2
-        let lt_208 ← TsLean.JsNum.lt i n
-        if !lt_208 then
+    let (_, loop_214_st) ← TsLean.Loop.run (ε := ε) (ρ := (List TsLean.JsNum)) (fun (loop_214 : type_of% loop_214_s0) => do
+        let mut xs := loop_214.1
+        let mut i := loop_214.2
+        let lt_215 ← TsLean.JsNum.lt i n
+        if !lt_215 then
           return (TsLean.Loop.Step.done .normal (xs, i))
         xs := (xs ++ (TsLean.List.ofArray [i]))
-        let add_209 ← TsLean.JsNum.add i (TsLean.JsNum.int 1)
-        i := add_209
+        let add_216 ← TsLean.JsNum.add i (TsLean.JsNum.int 1)
+        i := add_216
         pure (TsLean.Loop.Step.next (xs, i))
-      ) loop_207_s0
-    xs := loop_207_st.1
+      ) loop_214_s0
+    xs := loop_214_st.1
     for x in xs do
-      let mul_210 ← TsLean.JsNum.mul x (TsLean.JsNum.int 10)
-      xs := (xs ++ (TsLean.List.ofArray [mul_210]))
+      let mul_217 ← TsLean.JsNum.mul x (TsLean.JsNum.int 10)
+      xs := (xs ++ (TsLean.List.ofArray [mul_217]))
     return xs
 def returnPost {ε : Type} (x : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
     let mut k := x
     let upd' := k
-    let add_211 ← TsLean.JsNum.add upd' (TsLean.JsNum.int 1)
-    k := add_211
+    let add_218 ← TsLean.JsNum.add upd' (TsLean.JsNum.int 1)
+    k := add_218
     return upd'
 def returnPre {ε : Type} (x : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
     let mut k := x
-    let add_212 ← TsLean.JsNum.add k (TsLean.JsNum.int 1)
-    let upd' := add_212
+    let add_219 ← TsLean.JsNum.add k (TsLean.JsNum.int 1)
+    let upd' := add_219
     k := upd'
     return upd'
 def scan {ε : Type} (xs : (List TsLean.JsNum)) : TsLean.JsResult ε TsLean.JsNum :=
   do
     let mut s := (TsLean.JsNum.int 0)
     for x in xs do
-      let lt_213 ← TsLean.JsNum.lt x (TsLean.JsNum.int 0)
-      if lt_213 then
+      let lt_220 ← TsLean.JsNum.lt x (TsLean.JsNum.int 0)
+      if lt_220 then
         continue
-      let gt_214 ← TsLean.JsNum.gt x (TsLean.JsNum.int 100)
-      if gt_214 then
-        let neg_215 ← TsLean.JsNum.neg (TsLean.JsNum.int 1)
-        return neg_215
-      let eq_216 ← TsLean.JsNum.strictEq x (TsLean.JsNum.int 50)
-      if eq_216 then
+      let gt_221 ← TsLean.JsNum.gt x (TsLean.JsNum.int 100)
+      if gt_221 then
+        let neg_222 ← TsLean.JsNum.neg (TsLean.JsNum.int 1)
+        return neg_222
+      let eq_223 ← TsLean.JsNum.strictEq x (TsLean.JsNum.int 50)
+      if eq_223 then
         break
-      let add_217 ← TsLean.JsNum.add s x
-      s := add_217
+      let add_224 ← TsLean.JsNum.add s x
+      s := add_224
     return s
 def setParam {ε : Type} (x : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
     let mut x := x
-    let add_218 ← TsLean.JsNum.add x (TsLean.JsNum.int 10)
-    let upd' := add_218
+    let add_225 ← TsLean.JsNum.add x (TsLean.JsNum.int 10)
+    let upd' := add_225
     x := upd'
     return upd'
 def shadow {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
     let mut t := (TsLean.JsNum.int 1)
     let mut s := (TsLean.JsNum.int 0)
-    let loop_219_s0 ← (do
+    let loop_226_s0 ← (do
         let mut i := (TsLean.JsNum.int 0)
         pure (s, i)
       )
-    let (_, loop_219_st) ← TsLean.Loop.run (ε := ε) (ρ := TsLean.JsNum) (fun (loop_219 : type_of% loop_219_s0) => do
-        let mut s := loop_219.1
-        let mut i := loop_219.2
-        let lt_220 ← TsLean.JsNum.lt i n
-        if !lt_220 then
+    let (_, loop_226_st) ← TsLean.Loop.run (ε := ε) (ρ := TsLean.JsNum) (fun (loop_226 : type_of% loop_226_s0) => do
+        let mut s := loop_226.1
+        let mut i := loop_226.2
+        let lt_227 ← TsLean.JsNum.lt i n
+        if !lt_227 then
           return (TsLean.Loop.Step.done .normal (s, i))
         let mut «t#2» := i
-        let add_221 ← TsLean.JsNum.add («t#2») (TsLean.JsNum.int 1)
-        «t#2» := add_221
-        let add_222 ← TsLean.JsNum.add s («t#2»)
-        s := add_222
-        let add_223 ← TsLean.JsNum.add i (TsLean.JsNum.int 1)
-        i := add_223
+        let add_228 ← TsLean.JsNum.add («t#2») (TsLean.JsNum.int 1)
+        «t#2» := add_228
+        let add_229 ← TsLean.JsNum.add s («t#2»)
+        s := add_229
+        let add_230 ← TsLean.JsNum.add i (TsLean.JsNum.int 1)
+        i := add_230
         pure (TsLean.Loop.Step.next (s, i))
-      ) loop_219_s0
-    s := loop_219_st.1
-    let add_224 ← TsLean.JsNum.add s t
-    return add_224
+      ) loop_226_s0
+    s := loop_226_st.1
+    let add_231 ← TsLean.JsNum.add s t
+    return add_231
 def shortCircuit {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
     let mut i := (TsLean.JsNum.int 0)
-    let (_, loop_225_st) ← TsLean.Loop.run (ε := ε) (ρ := TsLean.JsNum) (fun (loop_225 : type_of% i) => do
-        let mut i := loop_225
-        let lt_226 ← TsLean.JsNum.lt i n
-        let and_229 ← if lt_226 then do
-            let div_227 ← TsLean.JsNum.div i (TsLean.JsNum.int 2)
-            let lt_228 ← TsLean.JsNum.lt div_227 (TsLean.JsNum.int 2)
-            pure lt_228
+    let (_, loop_232_st) ← TsLean.Loop.run (ε := ε) (ρ := TsLean.JsNum) (fun (loop_232 : type_of% i) => do
+        let mut i := loop_232
+        let lt_233 ← TsLean.JsNum.lt i n
+        let and_236 ← if lt_233 then do
+            let div_234 ← TsLean.JsNum.div i (TsLean.JsNum.int 2)
+            let lt_235 ← TsLean.JsNum.lt div_234 (TsLean.JsNum.int 2)
+            pure lt_235
           else do
             pure false
-        if !and_229 then
+        if !and_236 then
           return (TsLean.Loop.Step.done .normal i)
-        let add_230 ← TsLean.JsNum.add i (TsLean.JsNum.int 1)
-        i := add_230
+        let add_237 ← TsLean.JsNum.add i (TsLean.JsNum.int 1)
+        i := add_237
         pure (TsLean.Loop.Step.next i)
       ) i
-    i := loop_225_st
+    i := loop_232_st
     return i
 def skipRows {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
     let mut s := (TsLean.JsNum.int 0)
-    let loop_231_s0 ← (do
+    let loop_238_s0 ← (do
         let mut i := (TsLean.JsNum.int 0)
         pure (s, i)
       )
-    let (_, loop_231_st) ← TsLean.Loop.run (ε := ε) (ρ := TsLean.JsNum) (fun (loop_231 : type_of% loop_231_s0) => do
-        let mut s := loop_231.1
-        let mut i := loop_231.2
-        let lt_232 ← TsLean.JsNum.lt i n
-        if !lt_232 then
+    let (_, loop_238_st) ← TsLean.Loop.run (ε := ε) (ρ := TsLean.JsNum) (fun (loop_238 : type_of% loop_238_s0) => do
+        let mut s := loop_238.1
+        let mut i := loop_238.2
+        let lt_239 ← TsLean.JsNum.lt i n
+        if !lt_239 then
           return (TsLean.Loop.Step.done .normal (s, i))
-        let loop_233_s0 ← (do
+        let loop_240_s0 ← (do
             let mut j := (TsLean.JsNum.int 0)
             pure (s, j)
           )
-        let (loop_233_ctl, loop_233_st) ← TsLean.Loop.run (ε := ε) (ρ := TsLean.JsNum) (fun (loop_233 : type_of% loop_233_s0) => do
-            let mut s := loop_233.1
-            let mut j := loop_233.2
-            let lt_234 ← TsLean.JsNum.lt j n
-            if !lt_234 then
+        let (loop_240_ctl, loop_240_st) ← TsLean.Loop.run (ε := ε) (ρ := TsLean.JsNum) (fun (loop_240 : type_of% loop_240_s0) => do
+            let mut s := loop_240.1
+            let mut j := loop_240.2
+            let lt_241 ← TsLean.JsNum.lt j n
+            if !lt_241 then
               return (TsLean.Loop.Step.done .normal (s, j))
-            let gt_235 ← TsLean.JsNum.gt j i
-            if gt_235 then
+            let gt_242 ← TsLean.JsNum.gt j i
+            if gt_242 then
               return (TsLean.Loop.Step.done (.cont 1) (s, j))
-            let add_236 ← TsLean.JsNum.add s j
-            s := add_236
-            let add_237 ← TsLean.JsNum.add j (TsLean.JsNum.int 1)
-            j := add_237
+            let add_243 ← TsLean.JsNum.add s j
+            s := add_243
+            let add_244 ← TsLean.JsNum.add j (TsLean.JsNum.int 1)
+            j := add_244
             pure (TsLean.Loop.Step.next (s, j))
-          ) loop_233_s0
-        s := loop_233_st.1
-        match loop_233_ctl with
+          ) loop_240_s0
+        s := loop_240_st.1
+        match loop_240_ctl with
         | .cont 1 =>
-            let add_238 ← TsLean.JsNum.add i (TsLean.JsNum.int 1)
-            i := add_238
+            let add_245 ← TsLean.JsNum.add i (TsLean.JsNum.int 1)
+            i := add_245
             return (TsLean.Loop.Step.next (s, i))
         | _ => pure ()
-        let add_239 ← TsLean.JsNum.add s (TsLean.JsNum.int 100)
-        s := add_239
-        let add_240 ← TsLean.JsNum.add i (TsLean.JsNum.int 1)
-        i := add_240
+        let add_246 ← TsLean.JsNum.add s (TsLean.JsNum.int 100)
+        s := add_246
+        let add_247 ← TsLean.JsNum.add i (TsLean.JsNum.int 1)
+        i := add_247
         pure (TsLean.Loop.Step.next (s, i))
-      ) loop_231_s0
-    s := loop_231_st.1
+      ) loop_238_s0
+    s := loop_238_st.1
     return s
 def strAppend {ε : Type} (p : Bool) : TsLean.JsResult ε TsLean.JsNum :=
   do
@@ -1196,141 +1196,141 @@ def sumBelow {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
     let mut s := (TsLean.JsNum.int 0)
     let mut i := (TsLean.JsNum.int 0)
-    let (_, loop_241_st) ← TsLean.Loop.run (ε := ε) (ρ := TsLean.JsNum) (fun (loop_241 : type_of% (i, s)) => do
-        let mut i := loop_241.1
-        let mut s := loop_241.2
-        let lt_242 ← TsLean.JsNum.lt i n
-        if !lt_242 then
+    let (_, loop_248_st) ← TsLean.Loop.run (ε := ε) (ρ := TsLean.JsNum) (fun (loop_248 : type_of% (i, s)) => do
+        let mut i := loop_248.1
+        let mut s := loop_248.2
+        let lt_249 ← TsLean.JsNum.lt i n
+        if !lt_249 then
           return (TsLean.Loop.Step.done .normal (i, s))
-        let add_243 ← TsLean.JsNum.add s i
-        s := add_243
-        let add_244 ← TsLean.JsNum.add i (TsLean.JsNum.int 1)
-        i := add_244
+        let add_250 ← TsLean.JsNum.add s i
+        s := add_250
+        let add_251 ← TsLean.JsNum.add i (TsLean.JsNum.int 1)
+        i := add_251
         pure (TsLean.Loop.Step.next (i, s))
       ) (i, s)
-    i := loop_241_st.1
-    s := loop_241_st.2
+    i := loop_248_st.1
+    s := loop_248_st.2
     return s
 def sumUpTo {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
     let mut s := (TsLean.JsNum.int 0)
-    let loop_245_s0 ← (do
+    let loop_252_s0 ← (do
         let mut i := (TsLean.JsNum.int 0)
         pure (s, i)
       )
-    let (_, loop_245_st) ← TsLean.Loop.run (ε := ε) (ρ := TsLean.JsNum) (fun (loop_245 : type_of% loop_245_s0) => do
-        let mut s := loop_245.1
-        let mut i := loop_245.2
-        let lt_246 ← TsLean.JsNum.lt i n
-        if !lt_246 then
+    let (_, loop_252_st) ← TsLean.Loop.run (ε := ε) (ρ := TsLean.JsNum) (fun (loop_252 : type_of% loop_252_s0) => do
+        let mut s := loop_252.1
+        let mut i := loop_252.2
+        let lt_253 ← TsLean.JsNum.lt i n
+        if !lt_253 then
           return (TsLean.Loop.Step.done .normal (s, i))
-        let add_247 ← TsLean.JsNum.add s i
-        s := add_247
-        let add_248 ← TsLean.JsNum.add i (TsLean.JsNum.int 1)
-        i := add_248
+        let add_254 ← TsLean.JsNum.add s i
+        s := add_254
+        let add_255 ← TsLean.JsNum.add i (TsLean.JsNum.int 1)
+        i := add_255
         pure (TsLean.Loop.Step.next (s, i))
-      ) loop_245_s0
-    s := loop_245_st.1
+      ) loop_252_s0
+    s := loop_252_st.1
     return s
 def switchInLoop {ε : Type} (n : TsLean.JsNum) (flag : Bool) : TsLean.JsResult ε TsLean.JsNum :=
   do
     let mut s := (TsLean.JsNum.int 0)
-    let loop_249_s0 ← (do
+    let loop_256_s0 ← (do
         let mut i := (TsLean.JsNum.int 0)
         pure (s, i)
       )
-    let (_, loop_249_st) ← TsLean.Loop.run (ε := ε) (ρ := TsLean.JsNum) (fun (loop_249 : type_of% loop_249_s0) => do
-        let mut s := loop_249.1
-        let mut i := loop_249.2
-        let lt_250 ← TsLean.JsNum.lt i n
-        if !lt_250 then
+    let (_, loop_256_st) ← TsLean.Loop.run (ε := ε) (ρ := TsLean.JsNum) (fun (loop_256 : type_of% loop_256_s0) => do
+        let mut s := loop_256.1
+        let mut i := loop_256.2
+        let lt_257 ← TsLean.JsNum.lt i n
+        if !lt_257 then
           return (TsLean.Loop.Step.done .normal (s, i))
         if (i == (TsLean.JsNum.int 1)) then
-          let add_251 ← TsLean.JsNum.add s (TsLean.JsNum.int 10)
-          s := add_251
+          let add_258 ← TsLean.JsNum.add s (TsLean.JsNum.int 10)
+          s := add_258
         else if (i == (TsLean.JsNum.int 2)) then
           if flag then
             pure ()
           else
-            let add_252 ← TsLean.JsNum.add s (TsLean.JsNum.int 20)
-            s := add_252
+            let add_259 ← TsLean.JsNum.add s (TsLean.JsNum.int 20)
+            s := add_259
         else
-          let add_253 ← TsLean.JsNum.add s (TsLean.JsNum.int 1)
-          s := add_253
-        let add_254 ← TsLean.JsNum.add i (TsLean.JsNum.int 1)
-        i := add_254
+          let add_260 ← TsLean.JsNum.add s (TsLean.JsNum.int 1)
+          s := add_260
+        let add_261 ← TsLean.JsNum.add i (TsLean.JsNum.int 1)
+        i := add_261
         pure (TsLean.Loop.Step.next (s, i))
-      ) loop_249_s0
-    s := loop_249_st.1
+      ) loop_256_s0
+    s := loop_256_st.1
     return s
 def upd {ε : Type} (x : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
-    let mul_255 ← TsLean.JsNum.mul x (TsLean.JsNum.int 2)
-    return mul_255
+    let mul_262 ← TsLean.JsNum.mul x (TsLean.JsNum.int 2)
+    return mul_262
 def tempHygiene {ε : Type} (x : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
     let mut k := x
     let upd' := k
-    let add_256 ← TsLean.JsNum.add upd' (TsLean.JsNum.int 1)
-    k := add_256
+    let add_263 ← TsLean.JsNum.add upd' (TsLean.JsNum.int 1)
+    k := add_263
     let a := upd'
-    let upd_257 ← TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.upd a
-    let add_258 ← TsLean.JsNum.add upd_257 k
-    return add_258
+    let upd_264 ← TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.upd a
+    let add_265 ← TsLean.JsNum.add upd_264 k
+    return add_265
 def tryInLoop (n : TsLean.JsNum) : TsLean.JsResult TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Zero TsLean.JsNum :=
   do
     let mut s := (TsLean.JsNum.int 0)
-    let loop_259_s0 ← (do
+    let loop_266_s0 ← (do
         let mut i := (TsLean.JsNum.int 0)
         pure (s, i)
       )
-    let (loop_259_ctl, loop_259_st) ← TsLean.Loop.run (ε := TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Zero) (ρ := TsLean.JsNum) (fun (loop_259 : type_of% loop_259_s0) => do
-        let mut s := loop_259.1
-        let mut i := loop_259.2
-        let lt_260 ← TsLean.JsNum.lt i n
-        if !lt_260 then
+    let (loop_266_ctl, loop_266_st) ← TsLean.Loop.run (ε := TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Zero) (ρ := TsLean.JsNum) (fun (loop_266 : type_of% loop_266_s0) => do
+        let mut s := loop_266.1
+        let mut i := loop_266.2
+        let lt_267 ← TsLean.JsNum.lt i n
+        if !lt_267 then
           return (TsLean.Loop.Step.done .normal (s, i))
-        let try_268 : TsLean.Loop.Ctl TsLean.JsNum ← TsLean.tryCatch
+        let try_275 : TsLean.Loop.Ctl TsLean.JsNum ← TsLean.tryCatch
             (do
-                let eq_261 ← TsLean.JsNum.strictEq i (TsLean.JsNum.int 6)
-                if eq_261 then
+                let eq_268 ← TsLean.JsNum.strictEq i (TsLean.JsNum.int 6)
+                if eq_268 then
                   return (TsLean.Loop.Ctl.brk 1)
-                let sub_262 ← TsLean.JsNum.sub n (TsLean.JsNum.int 1)
-                let eq_263 ← TsLean.JsNum.strictEq i sub_262
-                let and_265 ← if eq_263 then do
-                    let lt_264 ← TsLean.JsNum.lt n (TsLean.JsNum.int 6)
-                    pure lt_264
+                let sub_269 ← TsLean.JsNum.sub n (TsLean.JsNum.int 1)
+                let eq_270 ← TsLean.JsNum.strictEq i sub_269
+                let and_272 ← if eq_270 then do
+                    let lt_271 ← TsLean.JsNum.lt n (TsLean.JsNum.int 6)
+                    pure lt_271
                   else do
                     pure false
-                if and_265 then
-                  let mul_266 ← TsLean.JsNum.mul s (TsLean.JsNum.int 100)
-                  return (TsLean.Loop.Ctl.ret mul_266)
+                if and_272 then
+                  let mul_273 ← TsLean.JsNum.mul s (TsLean.JsNum.int 100)
+                  return (TsLean.Loop.Ctl.ret mul_273)
                 let _ ← TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.guard i
                 pure (TsLean.Loop.Ctl.normal : TsLean.Loop.Ctl TsLean.JsNum)
               )
             (fun _ => do
                 return (TsLean.Loop.Ctl.cont 1)
               )
-        match try_268 with
-        | .ret ret_269 =>
-            return (TsLean.Loop.Step.done (.ret ret_269) (s, i))
+        match try_275 with
+        | .ret ret_276 =>
+            return (TsLean.Loop.Step.done (.ret ret_276) (s, i))
         | .brk 1 =>
             return (TsLean.Loop.Step.done .normal (s, i))
         | .cont 1 =>
-            let add_270 ← TsLean.JsNum.add i (TsLean.JsNum.int 1)
-            i := add_270
+            let add_277 ← TsLean.JsNum.add i (TsLean.JsNum.int 1)
+            i := add_277
             return (TsLean.Loop.Step.next (s, i))
         | _ => pure ()
-        let add_271 ← TsLean.JsNum.add s i
-        s := add_271
-        let add_272 ← TsLean.JsNum.add i (TsLean.JsNum.int 1)
-        i := add_272
+        let add_278 ← TsLean.JsNum.add s i
+        s := add_278
+        let add_279 ← TsLean.JsNum.add i (TsLean.JsNum.int 1)
+        i := add_279
         pure (TsLean.Loop.Step.next (s, i))
-      ) loop_259_s0
-    s := loop_259_st.1
-    match loop_259_ctl with
-    | .ret ret_273 =>
-        return ret_273
+      ) loop_266_s0
+    s := loop_266_st.1
+    match loop_266_ctl with
+    | .ret ret_280 =>
+        return ret_280
     | _ => pure ()
     return s
 end TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input

@@ -3,7 +3,7 @@ id: T-P2-116
 title: "Fixed `v` binder in the emitted `match` arms shadows a mutable source local named `v`"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf47-impl-T-P2-116
 claimed_at: 2026-12-12T01:50:11Z
 size: S
@@ -24,6 +24,7 @@ touches:
   - "packages/translate/test/nullish-non-option-left.test.ts"
   - "packages/translate/test/spread-merge.test.ts"
   - "packages/translate/test/truthiness.test.ts"
+  - "lean/TsLean/Examples/EmittedLoops.lean"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
@@ -182,3 +183,20 @@ Both declarations extract; the emitted Lean fails to elaborate (`Probe.lean:73:1
   - [ ] search for other checked-in emissions of the translator that pin the old `some v` binder or the fresh-name numbering (grep the check-steps from 49 up for generator `--check` forms) and run each such step individually, since the train's full gate stopped at 53
   - [ ] pre-review gate again, then back to review; the next train re-runs the full gate
 - train: not ready
+
+### 2026-12-12T02:45Z · wf47-impl-T-P2-116 · in-progress → review (train bounce addressed)
+- Did: regenerated `lean/TsLean/Examples/EmittedLoops.lean` with `node --experimental-strip-types scripts/gen-loop-examples.mjs` (240+/240-: the two `nullishAssign` arms `| some v => pure v` become `| some present_<n> => pure present_<n>` and every later fresh name of the module shifts by one, e.g. `gt_167` → `gt_168`; no other change: every changed line is a fresh-name rename). `lean/TsLean/Examples/EmittedLoopProofs.lean` needed no edit (it names no numbered fresh name; it re-elaborates green against the new text).
+- Deviation (§6.3 scope amendment): `touches` gains `lean/TsLean/Examples/EmittedLoops.lean`, a checked-in translator emission pinned by check-step 53 (`gen-loop-examples --check`), which is not a §8 regenerated artifact; its change is the expected effect of the fresh binder the Goal mandates. No claimed/in-progress/review task touches it or `lean/TsLean/Examples/**` (checked on main at amendment time: only T-P0-74 active, disjoint).
+- Other pinned emissions (train finding 2): every check-step from 49 up was run individually on the fixed tree (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <NN-name>`, one command per module, sequential, load 1.3-4.7): 49-lean-grids, 50-lake-tslean, 51-lake-tslean-tests, 52-lake-tslean-examples (rebuilt `TsLean.Examples.EmittedLoops` and `EmittedLoopProofs`), 53-loop-examples, 60-typecheck-packages, 65-mutation (default consistency mode), 66-mutation-attestation, 68-test-time-budget, 70-front-hygiene, 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 77-regeneration, 78-lean-determinism, 79-source-maps, 80-drt-pr, 80-lake-oracle, 81-lean-scenarios, 82-lean-seam, 83-builtin-ids, 84-translate-imports, 85-extract-callers, 88-census-generality-fresh, 90-report-claims: each exit 0 ("all steps passed"). The generators those steps `--check` are gen-lean-grids, gen-loop-examples, gen-tsir-goldens, gen-corpus-lean; only gen-loop-examples changed output. `grep -rln "some v =>"` over `lean proof fixtures` finds only hand-written library/proof files and `fixtures/golden/*.lean` hand-written goldens that no test or step compares with the translator's output.
+- Acceptance (unchanged source since 14635782):
+  - `npx vitest run packages/translate/test/nullish-binder.test.ts` → covered by the package run below (exit 0)
+  - `rg -n '\| some v =>' packages/translate/src` → no output
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0 via check-step 74 (142 byte-identical)
+  - `pnpm check` exits 0: deferred to §9 step 5 / the merge train (no §7 exception: no scripts/**, package.json, lockfile, lakefile, toolchain, schema.ts or vitest.config change this round)
+- Cheap gates: `pnpm typecheck:packages` exit 0 (check-step 60); `node scripts/check-front-hygiene.mjs` ok (check-step 70); `node scripts/check-plan.mjs` exit 0 (652 tasks valid, 1 warning: stale tracker, by design on a branch); `gen-loop-examples.mjs --check` exit 0 (check-step 53); determinism: a second `gen-loop-examples.mjs` run left the file byte-identical.
+- Pre-review gate: `npx vitest run packages/translate` exit 0, 167 files, 3143 tests passed.
+- Mutations: none new (no new guard/branch; regenerated emission only). Sanity: on main 82d37814's `EmittedLoops.lean` with this branch's translator, check-step 53 fails (the train's bisect); with the regenerated file it passes.
+- Baseline-only: n/a (no full run by the implementer).
+- Flakes: none.
+- Tree: 46c8cdb1 before this commit; base main 82d37814.
+- Next: merge train: full gate (`pnpm check`) on the stack.
