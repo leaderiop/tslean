@@ -8,6 +8,9 @@
  * install (node_modules linked), the enumeration (the fixture is not a measured package, so T-P2-94's enumerator
  * refuses it: the keys of a cold run at the same source) and the load sampler are the test's. In SPAWNING_TESTS: it
  * starts git, node and Stryker workers.
+ *
+ * The ledger push (T-P4-20): every fixture repository has a local bare repository as its `origin` (no network), and
+ * the runs are given an environment with no TSL_LEDGER_* variable, so they push to that origin.
  */
 import { execFileSync } from "node:child_process"
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
@@ -23,6 +26,7 @@ import {
   ageInDays,
   attestPackage,
   postHeartbeat,
+  pushLedger,
   concurrencyFor,
   filingRequests,
   isStrykerProcess,
@@ -53,11 +57,31 @@ const TEST_FILE = "packages/demo/test/calc.spec.ts"
 const TASK_FILE = ".plan/phases/P9-demo/tasks/T-P9-01-demo.md"
 const TRACKERS = [".plan/TRACKER.md", ".tasks/TRACKER.md"]
 const GIT_ENV = { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" }
+/** The runs' environment: this process's, without any TSL_LEDGER_* setting of the caller's shell (push to origin). */
+const RUN_ENV = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("TSL_LEDGER_")))
 
 type Json = any
 const git = (root: string, ...args: string[]): string => execFileSync("git", args, { cwd: root, encoding: "utf8", env: GIT_ENV }).trim()
 
-/** The fixture copied into a throwaway git repository; `files` (path => text) are written over it before the commit. */
+/** A throwaway bare repository: a remote reached by its local path, no network. */
+const bareRepos: string[] = []
+function bareRepo(): string {
+  const dir = mkdtempSync(path.join(tmpdir(), "tsl-runner-remote-"))
+  git(dir, "init", "-q", "--bare")
+  bareRepos.push(dir)
+  return dir
+}
+
+/** The `origin` of each fixture repository (a bare repository). */
+const origins = new Map<string, string>()
+
+/** The refs of a remote, `<refname> <sha>` per line. */
+const remoteRefs = (remote: string): string[] => git(remote, "for-each-ref", "--format=%(refname) %(objectname)").split("\n").filter((line) => line !== "")
+
+/**
+ * The fixture copied into a throwaway git repository, with a bare repository as its `origin`; `files` (path => text)
+ * are written over it before the commit.
+ */
 function fixtureRepo(files: Record<string, string> = {}): string {
   const root = mkdtempSync(path.join(tmpdir(), "tsl-runner-test-"))
   cpSync(FIXTURE, root, { recursive: true })
@@ -76,6 +100,9 @@ function fixtureRepo(files: Record<string, string> = {}): string {
   git(root, "config", "user.email", "t@t")
   git(root, "add", "-A")
   git(root, "commit", "-q", "-m", "fixture")
+  const origin = bareRepo()
+  git(root, "remote", "add", "origin", origin)
+  origins.set(root, origin)
   return root
 }
 
@@ -85,10 +112,13 @@ const commitAll = (root: string, message: string): string => {
   return git(root, "rev-parse", "HEAD")
 }
 
-/** What a runner must never change: every ref but the ledger, HEAD, the index and working tree, the plan files. */
+/**
+ * What a runner must never change: every ref but the ledger (and its remote-tracking ref, which the ledger push
+ * updates), HEAD, the index and working tree, the plan files.
+ */
 function untouchable(root: string): Json {
   return {
-    refs: git(root, "for-each-ref", "--format=%(refname) %(objectname)").split("\n").filter((line) => !line.startsWith(`${LEDGER_REF} `)),
+    refs: git(root, "for-each-ref", "--format=%(refname) %(objectname)").split("\n").filter((line) => !line.startsWith(`${LEDGER_REF} `) && !line.startsWith("refs/remotes/origin/mutation-ledger ")),
     head: git(root, "symbolic-ref", "HEAD"),
     status: git(root, "status", "--porcelain"),
     worktrees: git(root, "worktree", "list", "--porcelain"),
@@ -137,7 +167,13 @@ const stages = (extra: Json = {}) => ({
   ...extra,
 })
 
-const runner = (now: () => Date, extra: Json = {}) => runOnce({ repo: root, stateDir, packages: ["demo"], stages: stages(extra), slot: quiet, log: (line: string) => logs.push(line), now })
+const runner = (now: () => Date, extra: Json = {}, env: Json = RUN_ENV) => runOnce({ repo: root, stateDir, packages: ["demo"], stages: stages(extra), slot: quiet, log: (line: string) => logs.push(line), now, env })
+
+/** The ledger pushes of the end-to-end runs: per run, the local ledger and the remote's refs after it. */
+const pushed: Record<string, { local: string; remote: string[] }> = {}
+const recordPush = (name: string) => {
+  pushed[name] = { local: git(root, "rev-parse", LEDGER_REF), remote: remoteRefs(origins.get(root) as string) }
+}
 
 beforeAll(async () => {
   root = fixtureRepo()
@@ -147,17 +183,21 @@ beforeAll(async () => {
 
   before.green = untouchable(root)
   outcomes.green = await runner(day("2026-01-01"))
+  recordPush("green")
   after.green = untouchable(root)
   outcomes.greenLedger = git(root, "rev-parse", LEDGER_REF)
   const coldBefore = calls.cold
   before.again = untouchable(root)
   outcomes.again = await runner(day("2026-01-01"))
+  recordPush("again")
   outcomes.againCold = calls.cold - coldBefore
   // The heartbeat (T-P4-16): a second skip the same day posts none, a skip the next day posts a new one.
   outcomes.sameDayLedger = git(root, "rev-parse", LEDGER_REF)
   outcomes.sameDay = await runner(day("2026-01-01"))
+  recordPush("sameDay")
   outcomes.sameDayLedgerAfter = git(root, "rev-parse", LEDGER_REF)
   outcomes.nextDay = await runner(day("2026-01-02"))
+  recordPush("nextDay")
   after.again = untouchable(root)
   // C1's attestation (2026-01-01) is past the bound on 2026-01-09; the heartbeat of 2026-01-02 is not, until 2026-01-10.
   outcomes.liveHeartbeat = liveness(root, { now: day("2026-01-09")(), packages: ["demo"] })
@@ -168,6 +208,7 @@ beforeAll(async () => {
   C2 = commitAll(root, "fewer tests")
   before.red = untouchable(root)
   outcomes.red = await runner(day("2026-01-02"))
+  recordPush("red")
   after.red = untouchable(root)
 
   // C3: a run that cannot attest, first while C2's attestation is fresh, then twice after it went stale.
@@ -175,12 +216,16 @@ beforeAll(async () => {
   C3 = commitAll(root, "a new source file")
   const boom = { cold: () => Promise.reject(new Error("Stryker failed (boom)")) }
   outcomes.freshFail = await runner(day("2026-01-05"), boom)
+  recordPush("freshFail")
   outcomes.staleFail = await runner(day("2026-02-15"), boom)
+  recordPush("staleFail")
   outcomes.staleAgain = await runner(day("2026-02-16"), boom)
+  recordPush("staleAgain")
 
   // A worktree a killed run left behind is removed at the next start.
   git(root, "worktree", "add", "--detach", path.join(stateDir, "worktrees", "left-by-a-killed-run"), C1)
   outcomes.killed = await runner(day("2026-02-16"), boom)
+  recordPush("killed")
   after.killed = untouchable(root)
   // C2's red attestation (2026-01-02) is now the newest; the heartbeat still confirms C1's input hash.
   outcomes.otherHash = liveness(root, { now: day("2026-02-16")(), packages: ["demo"] })
@@ -191,6 +236,7 @@ beforeAll(async () => {
 afterAll(() => {
   if (root !== undefined) rmSync(root, { recursive: true, force: true })
   if (stateDir !== undefined) rmSync(stateDir, { recursive: true, force: true })
+  for (const dir of bareRepos) rmSync(dir, { recursive: true, force: true })
 })
 
 describe("one run attests the pinned main into the ledger and writes nothing else", () => {
@@ -336,6 +382,137 @@ describe("the heartbeat (T-P4-16): a skipped package posts one, and the liveness
   })
 })
 
+describe("the ledger push (T-P4-20): every run that held the lock pushes mutation-ledger to origin, fast-forward only", () => {
+  const ledgerOnly = (name: string) => [`${LEDGER_REF} ${pushed[name].local}`]
+
+  it("a run that attests leaves the remote's mutation-ledger equal to the local one (a new remote branch)", () => {
+    expect(outcomes.green.push).toBe(`(none)..${pushed.green.local.slice(0, 12)}`)
+    expect(outcomes.green.pushError).toBeUndefined()
+    expect(pushed.green.remote).toEqual(ledgerOnly("green"))
+    expect(pushed.red.remote).toEqual(ledgerOnly("red"))
+    expect(outcomes.red.push).toMatch(/^[0-9a-f]{7,}\.\.[0-9a-f]{7,}$/)
+    expect(logs.some((line) => line.endsWith(`ledger push: ${outcomes.red.push}`))).toBe(true)
+  })
+
+  it("a run that posts a heartbeat leaves the remote's mutation-ledger equal to the local one", () => {
+    expect(outcomes.again.results[0].heartbeat).toBe(pushed.again.local)
+    expect(outcomes.again.push).toMatch(/^[0-9a-f]{7,}\.\.[0-9a-f]{7,}$/)
+    expect(pushed.again.remote).toEqual(ledgerOnly("again"))
+    expect(pushed.nextDay.remote).toEqual(ledgerOnly("nextDay"))
+  })
+
+  it("a second run with nothing new logs up to date", () => {
+    expect(outcomes.sameDay.push).toBe("up to date")
+    expect(pushed.sameDay).toEqual(pushed.again)
+    expect(outcomes.staleAgain.push).toBe("up to date")
+    expect(logs.filter((line) => line.endsWith("ledger push: up to date")).length).toBeGreaterThanOrEqual(2)
+  })
+
+  it("a failed package still pushes what the run wrote (a filing request)", () => {
+    expect(outcomes.staleFail.results[0]).toMatchObject({ outcome: "failed", request: expect.any(String) })
+    expect(outcomes.staleFail.push).toMatch(/^[0-9a-f]{7,}\.\.[0-9a-f]{7,}$/)
+    expect(pushed.staleFail.remote).toEqual(ledgerOnly("staleFail"))
+    const request = JSON.parse(git(origins.get(root) as string, "show", `${LEDGER_REF}:${outcomes.staleFail.results[0].request}/request.json`))
+    expect(request).toMatchObject({ kind: "stale", package: "demo", commit: C3 })
+    expect(outcomes.freshFail.push).toBe("up to date")
+  })
+
+  it("the remote never receives main or any ref but mutation-ledger", () => {
+    for (const name of Object.keys(pushed)) expect(pushed[name].remote).toEqual(ledgerOnly(name))
+    expect(Object.keys(pushed)).toEqual(["green", "again", "sameDay", "nextDay", "red", "freshFail", "staleFail", "staleAgain", "killed"])
+  })
+
+  it("a remote mutation-ledger that diverged is not overwritten: the run fails with ledger push failed and the remote ref is unchanged", async () => {
+    const remote = bareRepo()
+    git(root, "push", "-q", remote, `${LEDGER_REF}:${LEDGER_REF}`)
+    // A commit on the remote ledger that the local one lacks.
+    const tree = git(remote, "rev-parse", `${LEDGER_REF}^{tree}`)
+    const foreign = execFileSync("git", ["commit-tree", tree, "-p", LEDGER_REF, "-m", "written elsewhere"], { cwd: remote, encoding: "utf8", env: { ...GIT_ENV, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } }).trim()
+    git(remote, "update-ref", LEDGER_REF, foreign)
+    const lines: string[] = []
+    const outcome = await runOnce({ repo: root, stateDir, packages: ["demo"], stages: stages({ cold: () => Promise.reject(new Error("boom")) }), slot: quiet, log: (line: string) => lines.push(line), now: day("2026-02-16"), env: { ...RUN_ENV, TSL_LEDGER_REMOTE: remote } })
+    expect(outcome.push).toBeUndefined()
+    expect(outcome.pushError).toMatch(/^git push .*: refs\/heads\/mutation-ledger \[rejected\]/)
+    expect(lines.filter((line) => line.includes("ledger push"))).toEqual([expect.stringContaining(`ledger push failed: ${outcome.pushError}`)])
+    expect(remoteRefs(remote)).toEqual([`${LEDGER_REF} ${foreign}`])
+    // The CLI exit status of such a run.
+    const io = { stdout: { write: () => true }, stderr: { write: () => true } }
+    const dir = mkdtempSync(path.join(tmpdir(), "tsl-runner-cli-"))
+    const saved = process.env.TMPDIR
+    try {
+      expect(await main(["run", "--state-dir", dir, "--repo", root], io as Json, async () => outcome)).toBe(1)
+    } finally {
+      if (saved === undefined) delete process.env.TMPDIR
+      else process.env.TMPDIR = saved
+      rmSync(dir, { recursive: true, force: true })
+    }
+    // pushLedger itself: refused, never forced.
+    expect(() => pushLedger(root, remote, RUN_ENV)).toThrow(/\[rejected\]/)
+    expect(remoteRefs(remote)).toEqual([`${LEDGER_REF} ${foreign}`])
+  })
+
+  it("TSL_LEDGER_PUSH=0 pushes nothing (logged as disabled)", async () => {
+    const remote = bareRepo()
+    const lines: string[] = []
+    const outcome = await runOnce({ repo: root, stateDir, packages: ["demo"], stages: stages({ cold: () => Promise.reject(new Error("boom")) }), slot: quiet, log: (line: string) => lines.push(line), now: day("2026-02-16"), env: { ...RUN_ENV, TSL_LEDGER_PUSH: "0", TSL_LEDGER_REMOTE: remote } })
+    expect(outcome.push).toBe("disabled")
+    expect(lines.filter((line) => line.includes("ledger push"))).toEqual([expect.stringMatching(/ledger push: disabled$/)])
+    expect(remoteRefs(remote)).toEqual([])
+  })
+
+  it("TSL_LEDGER_REMOTE names the remote; an unreachable one fails without prompting", async () => {
+    const remote = bareRepo()
+    const outcome = await runOnce({ repo: root, stateDir, packages: ["demo"], stages: stages({ cold: () => Promise.reject(new Error("boom")) }), slot: quiet, log: () => {}, now: day("2026-02-16"), env: { ...RUN_ENV, TSL_LEDGER_REMOTE: remote } })
+    expect(outcome.push).toBe(`(none)..${git(root, "rev-parse", LEDGER_REF).slice(0, 12)}`)
+    expect(remoteRefs(remote)).toEqual([`${LEDGER_REF} ${git(root, "rev-parse", LEDGER_REF)}`])
+    const gone = path.join(tmpdir(), "tsl-runner-no-such-remote", "x.git")
+    expect(() => pushLedger(root, gone, RUN_ENV)).toThrow(/^git push .*does not appear to be a git repository/)
+  })
+
+  it("the push never prompts: GIT_TERMINAL_PROMPT=0, and ssh in batch mode unless the environment names its own ssh", () => {
+    // A fake ssh first on PATH records its argv and the prompt setting and fails: no network.
+    const bin = mkdtempSync(path.join(tmpdir(), "tsl-runner-ssh-"))
+    try {
+      const record = path.join(bin, "calls")
+      writeFileSync(path.join(bin, "ssh"), `#!/bin/sh\necho "$GIT_TERMINAL_PROMPT $*" >> "${record}"\nexit 255\n`, { mode: 0o755 })
+      writeFileSync(path.join(bin, "own-ssh"), `#!/bin/sh\necho "own $GIT_TERMINAL_PROMPT $*" >> "${record}"\nexit 255\n`, { mode: 0o755 })
+      const { GIT_SSH_COMMAND: _command, GIT_SSH: _ssh, ...base } = RUN_ENV
+      const env = { ...base, PATH: `${bin}:${process.env.PATH}`, GIT_TERMINAL_PROMPT: "1" }
+      expect(() => pushLedger(root, "ssh://git@example.invalid/x.git", env)).toThrow(/^git push ssh:\/\/git@example\.invalid\/x\.git: /)
+      expect(() => pushLedger(root, "ssh://git@example.invalid/x.git", { ...env, GIT_SSH_COMMAND: path.join(bin, "own-ssh") })).toThrow()
+      // git may first probe the ssh variant (`ssh -G <host>`); the connection attempts are the ones that name the repository.
+      const calls = readFileSync(record, "utf8").trim().split("\n").filter((line) => line.includes("x.git"))
+      expect(calls).toHaveLength(2)
+      expect(calls[0]).toMatch(/^0 -o BatchMode=yes .*git@example\.invalid/)
+      expect(calls[1]).toMatch(/^own 0 .*git@example\.invalid/)
+      expect(calls[1]).not.toContain("BatchMode")
+    } finally {
+      rmSync(bin, { recursive: true, force: true })
+    }
+  })
+
+  it("the push stage is called once, after the package loop, with the repository, the remote and the environment", async () => {
+    const order: string[] = []
+    const env = { ...RUN_ENV, TSL_LEDGER_REMOTE: "elsewhere" }
+    const outcome = await runOnce({
+      repo: root,
+      stateDir,
+      packages: ["demo"],
+      stages: stages({ cold: () => (order.push("cold"), Promise.reject(new Error("boom"))), push: (repo: string, remote: string, seen: Json) => (order.push(`push ${repo === root} ${remote} ${seen === env}`), "a..b") }),
+      slot: quiet,
+      log: () => {},
+      now: day("2026-02-16"),
+      env,
+    })
+    expect(order).toEqual(["cold", "push true elsewhere true"])
+    expect(outcome.push).toBe("a..b")
+    const thrown = await runOnce({ repo: root, stateDir, packages: ["demo"], stages: stages({ cold: () => Promise.reject(new Error("boom")), push: () => { throw new Error("no access\ndetail") } }), slot: quiet, log: () => {}, now: day("2026-02-16"), env: RUN_ENV })
+    expect(thrown.pushError).toBe("no access")
+    expect(readdirSync(path.join(stateDir, "worktrees"))).toEqual([])
+    expect(lockHolder(stateDir)).toBeNull()
+  })
+})
+
 describe("an ignoreStatic package (translate's Phase A) is attested through the audit profile's Phases A, B and C", () => {
   // The fixture's Stryker config sets ignoreStatic in Phase A only, as the profile table does for translate
   // (ignoreStaticOf: TSL_STRYKER_PHASE, default A). limits.ts adds an only-static mutant (`+ 1` in LIMIT's initialiser,
@@ -370,6 +547,7 @@ describe("an ignoreStatic package (translate's Phase A) is attested through the 
       slot: quiet,
       log: () => {},
       now: day("2026-03-01"),
+      env: RUN_ENV,
     })
     Object.assign(ran, { cold: calls.cold - cold, seeded: calls.seeded - seeded })
     const dir = outcome.results[0]?.dir
@@ -644,12 +822,16 @@ describe("the runner lock, the state directory, the CLI", () => {
     }
   })
 
-  it("a busy lock makes a run do nothing", async () => {
+  it("a busy lock makes a run do nothing: no worktree, no ledger push", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "tsl-runner-busy-"))
     try {
       const release = takeLock(dir)
-      expect(await runOnce({ repo: root, stateDir: dir, packages: ["demo"], stages: stages(), slot: quiet, log: () => {} })).toEqual({ busy: true })
+      const remote = bareRepo()
+      const lines: string[] = []
+      expect(await runOnce({ repo: root, stateDir: dir, packages: ["demo"], stages: stages(), slot: quiet, log: (line: string) => lines.push(line), env: { ...RUN_ENV, TSL_LEDGER_REMOTE: remote } })).toEqual({ busy: true })
       expect(existsSync(path.join(dir, "worktrees"))).toBe(false)
+      expect(remoteRefs(remote)).toEqual([])
+      expect(lines.filter((line) => line.includes("ledger push"))).toEqual([])
       release?.()
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -665,9 +847,15 @@ describe("the runner lock, the state directory, the CLI", () => {
       writeFileSync(path.join(repo, "packages/demo/src/other.ts"), "export const two = 2\n")
       const otherSha = commitAll(repo, "on another branch")
       const pinned: string[] = []
-      const outcome = await runOnce({ repo, stateDir: state, packages: ["demo"], stages: stages({ audit: async (options: Json) => (pinned.push(git(options.root, "rev-parse", "HEAD")), Promise.reject(new Error("probe only"))) }), slot: quiet, log: () => {} })
+      const lines: string[] = []
+      const outcome = await runOnce({ repo, stateDir: state, packages: ["demo"], stages: stages({ audit: async (options: Json) => (pinned.push(git(options.root, "rev-parse", "HEAD")), Promise.reject(new Error("probe only"))) }), slot: quiet, log: (line: string) => lines.push(line), env: RUN_ENV })
       expect(otherSha).not.toBe(mainSha)
       expect(outcome.commit).toBe(mainSha)
+      // No ledger was ever written: the push has nothing to push, and that is not a failure (no other ref is pushed).
+      expect(outcome.push).toBeNull()
+      expect(outcome.pushError).toBeUndefined()
+      expect(lines.filter((line) => line.includes("ledger push"))).toEqual([expect.stringMatching(/ledger push: no mutation-ledger branch to push$/)])
+      expect(remoteRefs(origins.get(repo) as string)).toEqual([])
       expect(pinned).toEqual([mainSha])
       expect(git(repo, "symbolic-ref", "HEAD")).toBe("refs/heads/other")
       expect(git(repo, "rev-parse", "refs/heads/other")).toBe(otherSha)
@@ -679,7 +867,7 @@ describe("the runner lock, the state directory, the CLI", () => {
     }
   })
 
-  it("run exits 1 when a package failed or the run threw, 0 when busy or every package was attested or skipped", async () => {
+  it("run exits 1 when a package failed, the ledger push failed or the run threw, 0 when busy or every package was attested or skipped", async () => {
     const err: string[] = []
     const io = { stdout: { write: () => true }, stderr: { write: (text: string) => err.push(text) } }
     const dir = mkdtempSync(path.join(tmpdir(), "tsl-runner-cli-"))
@@ -692,9 +880,12 @@ describe("the runner lock, the state directory, the CLI", () => {
       expect(await cli(returning({ commit: "c", results: [{ package: "tsir", outcome: "failed", error: "x" }] }))).toBe(1)
       expect(await cli(returning({ commit: "c", results: [{ package: "tsir", outcome: "attested" }, { package: "front", outcome: "skipped" }] }))).toBe(0)
       expect(await cli(returning({ busy: true }))).toBe(0)
+      // The ledger push (T-P4-20): a failed push fails the run even when every package was attested or skipped.
+      expect(await cli(returning({ commit: "c", results: [{ package: "tsir", outcome: "attested" }], pushError: "git push origin: refs/heads/mutation-ledger [rejected] (fetch first)" }))).toBe(1)
+      expect(await cli(returning({ commit: "c", results: [{ package: "tsir", outcome: "attested" }], push: "up to date" }))).toBe(0)
       expect(await cli(async () => { throw new Error("no refs/heads/main") })).toBe(1)
       expect(err.join("")).toBe("mutation-runner: no refs/heads/main\n")
-      expect(seen).toHaveLength(4)
+      expect(seen).toHaveLength(6)
       expect(seen[0]).toEqual({ repo: root, stateDir: dir, packages: ["tsir", "front"] })
     } finally {
       if (saved === undefined) delete process.env.TMPDIR

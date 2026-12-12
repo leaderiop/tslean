@@ -5,8 +5,9 @@
 // One run (`run`):
 //   1. takes the runner lock <state>/runner.lock (one run at a time; a lock whose pid is dead is stale and replaced);
 //      it never takes `.git/tsl-main.lock` and never switches, edits or commits in the primary checkout;
-//   2. pins C = refs/heads/main of the local repository (no fetch, no network) and adds a detached worktree at C in
-//      <state>/worktrees/<C> (`git worktree add --detach`), then `pnpm install --offline --frozen-lockfile` there;
+//   2. pins C = refs/heads/main of the local repository (no fetch; the only network operation is the ledger push of
+//      step 5) and adds a detached worktree at C in <state>/worktrees/<C> (`git worktree add --detach`), then
+//      `pnpm install --offline --frozen-lockfile` there;
 //   3. for each package (default tsir, front, translate, in that order): computes the T-P2-96 input hash at C; skips
 //      the package when the ledger already holds an attestation at that input hash; otherwise, each Stryker stage after
 //      the load back-off (waitForSlot): the T-P2-94 enumeration at C, then the audit profile (D-15 decision 8, T-P2-100:
@@ -20,7 +21,16 @@
 //      survivors file to the ledger; a package that could not be attested while its latest attestation is older than
 //      STALE_DAYS appends a stale request (once per stale attestation). The orchestrator turns a request into a §5-locked
 //      plan commit; the runner never edits `main`, a task file or a tracker;
-//   5. removes the worktree (also on failure; a worktree a killed run left behind is removed at the next start).
+//   5. pushes the ledger (T-P4-20): `git push <remote> refs/heads/mutation-ledger:refs/heads/mutation-ledger` from the
+//      repository, fast-forward only (never --force, never a `+` refspec, never another ref), so the nightly liveness
+//      check, which reads origin's ledger, sees each attestation, heartbeat and filing request of the run. It runs after
+//      the package loop whether the packages were attested, skipped with a heartbeat or failed; a busy run pushes
+//      nothing. <remote> is $TSL_LEDGER_REMOTE, default origin; TSL_LEDGER_PUSH=0 disables the step (`ledger push:
+//      disabled`, for an operator who pushes by hand). It never prompts (GIT_TERMINAL_PROMPT=0, and GIT_SSH_COMMAND
+//      defaults to `ssh -o BatchMode=yes` when neither GIT_SSH_COMMAND nor GIT_SSH is set), so a missing credential
+//      fails fast. A failed push (`ledger push failed: …`, e.g. a remote ledger that diverged) makes `run` exit 1 and is
+//      retried by the next run, because every run pushes;
+//   6. removes the worktree (also on failure; a worktree a killed run left behind is removed at the next start).
 //
 // Heartbeat (T-P4-16): a package skipped because the ledger already attests main's input hash posts a heartbeat,
 // `heartbeat/<pkg>.json` on the ledger (the date, main's commit, the input hash and the attestation it confirms), at
@@ -38,6 +48,11 @@
 //   mkdir -p ~/.config/systemd/user
 //   ln -sf "$PWD"/scripts/mutation-runner/tsl-mutation-runner.{service,timer} ~/.config/systemd/user/
 //   systemctl --user daemon-reload && systemctl --user enable --now tsl-mutation-runner.timer
+// Push access (step 5): the user service pushes mutation-ledger to origin without a prompt, so it needs an SSH key it
+//   can use with no passphrase prompt: add GIT_SSH_COMMAND (e.g. `ssh -i ~/.ssh/<key> -o BatchMode=yes`) or
+//   SSH_AUTH_SOCK (a running agent's socket) to ~/.config/tsl-mutation-runner.env. Check it after a run:
+//   journalctl --user -u tsl-mutation-runner | grep 'ledger push'   (`ledger push: <old>..<new>` or `up to date`;
+//   `ledger push failed: …` means no access or a diverged remote ledger: the run exits 1 until it is fixed).
 // Start now:   systemctl --user start tsl-mutation-runner.service   (or by hand: nice -n 19 ionice -c3 node scripts/mutation-runner.mjs run)
 // Stop:        systemctl --user stop tsl-mutation-runner.service    (kills its Stryker workers; disable the timer to stop for good:
 //              systemctl --user disable --now tsl-mutation-runner.timer); by hand: kill the pid in <state>/runner.lock/owner
@@ -511,6 +526,41 @@ export function staleRequest(root, pkg, commit, reason, now) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// The ledger push (T-P4-20).
+
+/** The refspec of the ledger push: the ledger branch only, onto itself, fast-forward only (no `+`). */
+export const LEDGER_PUSH_REFSPEC = `${LEDGER_REF}:${LEDGER_REF}`
+
+/**
+ * Pushes the local ledger of `repo` to `remote` (a remote name or URL): `git push --porcelain <remote>
+ * LEDGER_PUSH_REFSPEC`, never forced, never another ref, never prompting (GIT_TERMINAL_PROMPT=0; GIT_SSH_COMMAND
+ * defaults to `ssh -o BatchMode=yes` when `env` sets neither GIT_SSH_COMMAND nor GIT_SSH). Returns `<old>..<new>`
+ * (`(none)..<new>` when the remote had no ledger), `up to date`, or null when `repo` has no ledger to push. Throws with
+ * git's reason (the rejected ref's summary, else the first line of its error) when the push is refused or fails.
+ */
+export function pushLedger(repo, remote, env = process.env) {
+  const local = ledgerHead(repo)
+  if (local === null) return null
+  const pushEnv = { ...env, GIT_TERMINAL_PROMPT: "0" }
+  if (env.GIT_SSH_COMMAND === undefined && env.GIT_SSH === undefined) pushEnv.GIT_SSH_COMMAND = "ssh -o BatchMode=yes"
+  let stdout
+  try {
+    stdout = execFileSync("git", ["push", "--porcelain", remote, LEDGER_PUSH_REFSPEC], { cwd: repo, encoding: "utf8", env: pushEnv, stdio: ["ignore", "pipe", "pipe"] })
+  } catch (error) {
+    const rejected = /^!\t[^\t]*\t(.*)$/m.exec(String(error.stdout ?? ""))
+    const reason = rejected !== null ? `${LEDGER_REF} ${rejected[1]}` : (String(error.stderr ?? "").split("\n").find((line) => line.trim() !== "") ?? String(error.message).split("\n")[0])
+    throw new Error(`git push ${remote}: ${reason.trim()}`)
+  }
+  const line = /^(.)\t[^\t]*\t(.*)$/m.exec(stdout)
+  if (line === null) throw new Error(`git push ${remote}: no status line for ${LEDGER_REF}`)
+  const [, flag, summary] = line
+  if (flag === "=") return "up to date"
+  if (flag === "*") return `(none)..${local.slice(0, 12)}`
+  if (flag === " ") return summary.trim()
+  throw new Error(`git push ${remote}: unexpected status ${JSON.stringify(flag)} (${summary.trim()})`)
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // One package, one run.
 
 /**
@@ -526,6 +576,7 @@ export const DEFAULT_STAGES = {
   seeded: (seed, targets, options) => seededRerun(seed, targets, options),
   attest: (evidence, options) => attestEvidence(evidence, options),
   heartbeat: (root, heartbeat) => postHeartbeat(root, heartbeat),
+  push: (repo, remote, env) => pushLedger(repo, remote, env),
 }
 
 /**
@@ -605,8 +656,10 @@ export async function attestPackage({ root, pkg, commit, stages = DEFAULT_STAGES
 
 /**
  * One run of the runner (see the header). `options`: `repo` (default this checkout), `stateDir`, `packages`, `ref`
- * (the ref to pin, default refs/heads/main), `stages`, `slot` (waitForSlot options), `log`, `now`.
- * Returns `{ commit, results }`, or `{ busy: true }` when another run holds the lock.
+ * (the ref to pin, default refs/heads/main), `stages`, `slot` (waitForSlot options), `log`, `now`, `env` (where
+ * TSL_LEDGER_PUSH and TSL_LEDGER_REMOTE are read, default process.env).
+ * Returns `{ commit, results, push }` (push: the ledger push's summary, `disabled`, or null when there was no ledger to
+ * push) or `{ commit, results, pushError }` when the push failed, or `{ busy: true }` when another run holds the lock.
  */
 export async function runOnce(options = {}) {
   const repo = options.repo ?? ROOT
@@ -638,7 +691,23 @@ export async function runOnce(options = {}) {
       log(`${pkg}: ${result.outcome}${result.verdict ? ` ${result.verdict} (strict ${formatScore(result.strict)} %) ${result.dir}` : ""}${result.reason ? `: ${result.reason}` : ""}${result.error ? `: ${result.error}` : ""}${result.request ? `; filing request ${result.request}` : ""}${result.heartbeat ? `; heartbeat ${result.heartbeat.slice(0, 12)}` : ""}${result.heartbeatError ? `; heartbeat failed: ${result.heartbeatError}` : ""}`)
       results.push(result)
     }
-    return { commit, results }
+    // The ledger push (T-P4-20): every run that held the lock, whatever its packages' outcomes; a failure is retried
+    // by the next run.
+    const outcome = { commit, results }
+    const env = options.env ?? process.env
+    if (env.TSL_LEDGER_PUSH === "0") {
+      outcome.push = "disabled"
+      log("ledger push: disabled")
+    } else {
+      try {
+        outcome.push = await stages.push(repo, env.TSL_LEDGER_REMOTE || "origin", env)
+        log(outcome.push === null ? `ledger push: no ${LEDGER_BRANCH} branch to push` : `ledger push: ${outcome.push}`)
+      } catch (error) {
+        outcome.pushError = String(error?.message ?? error).split("\n")[0]
+        log(`ledger push failed: ${outcome.pushError}`)
+      }
+    }
+    return outcome
   } finally {
     if (worktree !== undefined) removeWorktree(repo, worktree)
     release()
@@ -691,8 +760,8 @@ export function parseArgs(argv) {
 
 /**
  * The CLI. Exit status (systemd and the operator read it): 2 for a bad command line; for `run`, 1 when a package failed,
- * a heartbeat could not be posted or the run threw, 0 when another run holds the lock or every package was attested or
- * skipped. `run` is the one-run function (default runOnce; a test passes its own).
+ * a heartbeat could not be posted, the ledger push failed or the run threw, 0 when another run holds the lock or every
+ * package was attested or skipped and the ledger push did not fail. `run` is the one-run function (default runOnce; a test passes its own).
  */
 export async function main(argv, io = { stdout: process.stdout, stderr: process.stderr }, run = runOnce) {
   let args
@@ -713,7 +782,8 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
     mkdirSync(tmp, { recursive: true })
     process.env.TMPDIR = tmp
     const outcome = await run({ repo: args.repo, stateDir, packages: args.packages })
-    return outcome.busy || outcome.results.every((r) => r.outcome !== "failed" && r.heartbeatError === undefined) ? 0 : 1
+    if (outcome.busy) return 0
+    return outcome.pushError === undefined && outcome.results.every((r) => r.outcome !== "failed" && r.heartbeatError === undefined) ? 0 : 1
   } catch (error) {
     io.stderr.write(`mutation-runner: ${error.message}\n`)
     return 1
