@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 58 |
+| `todo` | 59 |
 | `claimed` | 5 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 325 |
 | `dropped` | 6 |
-| **total** | **394** |
+| **total** | **395** |
 
-Sizes: S = 147, M = 194, L = 53 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 148, M = 194, L = 53 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -246,7 +246,7 @@ Sizes: S = 147, M = 194, L = 53 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-66](phases/P2-translator/tasks/T-P2-66-stryker-pr-gate-ci.md) | Step 65 PR mode as a diff-scoped early warning in CI: enumerator overlap selection plus killedBy-relied tests, run through the seeded primitive (TSL_MUTATION=pr, DoD merge-gate 45) | process | M |  | T-P2-16, T-P2-63, T-P2-64, T-P2-65, T-P2-94, T-P2-96, T-P2-97 |  | `todo` | — |
 | [T-P2-67](phases/P2-translator/tasks/T-P2-67-dod-row-47-el-comp-006.md) | DoD merge-gate 47 names EL-COMP-006 §4 as the fourth specification source of the built-in id gate | process | S |  | T-P2-26, T-P2-16, T-TRK-40 |  | `done` | wf29-impl-T-P2-67 |
 | [T-P2-68](phases/P2-translator/tasks/T-P2-68-stryker-lean-probe-skip.md) | Mutation runs keep the translate tests that compile with Lean, with the Lean step skipped | process | S |  | T-P2-16 |  | `done` | wf30-impl-T-P2-68 |
-| [T-P2-69](phases/P2-translator/tasks/T-P2-69-stryker-translate-close.md) | @ts-lean/translate reaches a Stryker mutation score ≥ 80, attested by the runner at the landing commit (DoD merge-gate 45) | translate | M |  | T-P2-65, T-P2-68, T-P2-70, T-P2-71, T-P2-72, T-P2-73, T-P2-74, T-P2-75, T-P2-76, T-P2-83, T-P2-84, T-P2-85, T-P2-86, T-P2-87, T-P2-88, T-P2-89, T-P2-90, T-P2-91, T-P2-92, T-P2-96, T-P2-97, T-P2-98, T-P2-99, T-P2-100, T-P2-101, T-P2-109, T-P2-111, T-P2-112, T-P2-113, T-P2-114, T-P2-115 |  | `todo` | — |
+| [T-P2-69](phases/P2-translator/tasks/T-P2-69-stryker-translate-close.md) | @ts-lean/translate reaches a Stryker mutation score ≥ 80, attested by the runner at the landing commit (DoD merge-gate 45) | translate | M |  | T-P2-65, T-P2-68, T-P2-70, T-P2-71, T-P2-72, T-P2-73, T-P2-74, T-P2-75, T-P2-76, T-P2-83, T-P2-84, T-P2-85, T-P2-86, T-P2-87, T-P2-88, T-P2-89, T-P2-90, T-P2-91, T-P2-92, T-P2-96, T-P2-97, T-P2-98, T-P2-99, T-P2-100, T-P2-101, T-P2-109, T-P2-111, T-P2-112, T-P2-113, T-P2-114, T-P2-115, T-P2-118 |  | `todo` | — |
 | [T-P2-70](phases/P2-translator/tasks/T-P2-70-stryker-translate-ignore-static.md) | The translate mutation gate ignores static mutants (each one runs the whole suite) and reports how many it left out | process | S |  | T-P2-68 |  | `done` | wf33-impl-T-P2-70 |
 | [T-P2-71](phases/P2-translator/tasks/T-P2-71-stryker-translate-model-run.md) | Translate Stryker raise, area model-run: model-run.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `done` | wf35-impl-T-P2-71 |
 | [T-P2-72](phases/P2-translator/tasks/T-P2-72-stryker-translate-expr.md) | Translate Stryker, area expr: land the first in-process test file and the slice plan (re-scoped) | translate | S |  | T-P2-70 |  | `done` | wf35-impl-T-P2-72 |
@@ -295,6 +295,7 @@ Sizes: S = 147, M = 194, L = 53 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-115](phases/P2-translator/tasks/T-P2-115-mutation-audit-emit-cold.md) | Cold re-run of the emit mutation area (T-P2-76) under D-15: strict full-denominator score ≥ 80 at the branch head | translate | M |  | T-P2-76, T-P2-95 |  | `done` | wf40-impl-T-P2-115 |
 | [T-P2-116](phases/P2-translator/tasks/T-P2-116-match-binder-shadows-local.md) | Fixed `v` binder in the emitted `match` arms shadows a mutable source local named `v` | translate | S |  | — |  | `done` | wf47-impl-T-P2-116 |
 | [T-P2-117](phases/P2-translator/tasks/T-P2-117-option-truthiness-if-condition.md) | A truthiness test over an option fails to elaborate as an `if` condition after a `some`-reassignment (Bool not coerced to Prop) | translate | S |  | T-P2-116 |  | `claimed` | wf48-impl-T-P2-117 |
+| [T-P2-118](phases/P2-translator/tasks/T-P2-118-runner-audit-profile.md) | Runner attests an ignoreStatic package (translate) through the audit profile's Phases A, B and C | process | S |  | T-P2-100 |  | `todo` | — |
 | [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32, T-P2-50, T-P2-56, T-BUG-04, T-P2-61, T-P2-63, T-P2-64, T-P2-65, T-P2-68, T-P2-69, T-P2-70, T-P2-71, T-P2-72, T-P2-73, T-P2-74, T-P2-75, T-P2-76, T-P2-83, T-P2-84, T-P2-85, T-P2-86, T-P2-87, T-P2-88, T-P2-89, T-P2-90, T-P2-91, T-P2-92, T-P2-100, T-P2-107, T-P2-108 |  | `todo` | — |
 
 ## P3 — Tier-1 ownership, identity and exactness
