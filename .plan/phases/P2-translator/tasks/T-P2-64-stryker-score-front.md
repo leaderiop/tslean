@@ -3,9 +3,9 @@ id: T-P2-64
 title: "Raise the Stryker mutation score of @ts-lean/front to ≥ 80: census, per-file areas, audit attestation (DoD merge-gate 45)"
 phase: P2
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf49-impl-T-P2-64
+claimed_at: 2026-12-12T07:03:08Z
 size: L
 priority: normal
 depends_on: [T-P2-16, T-P2-94, T-P2-96, T-P2-100, T-P2-101, T-P2-102, T-P2-109]

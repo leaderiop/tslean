@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 59 |
-| `claimed` | 4 |
+| `todo` | 58 |
+| `claimed` | 5 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -242,7 +242,7 @@ Sizes: S = 149, M = 196, L = 53 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-61](phases/P2-translator/tasks/T-P2-61-carried-try-followups.md) | Carried `try` follow-ups: ADR-EL-010 and the E505 title state the narrowed refusal; carry a `Loop.run` loop inside a carrying `try` | translate | M |  | T-P2-33 |  | `done` | wf23-impl-T-P2-61 |
 | [T-P2-62](phases/P2-translator/tasks/T-P2-62-schema-nested-record-identity.md) | A Schema.Union alias mapped by declaration text gives a nested Struct/TaggedStruct field a record that the checker path does not reuse: functions that narrow the alias get a second same-shape union and fail in Lean | front | S |  | T-P2-52 |  | `done` | wf30-impl-T-P2-62 |
 | [T-P2-63](phases/P2-translator/tasks/T-P2-63-stryker-score-tsir.md) | Raise the Stryker mutation score of @ts-lean/tsir to ≥ 80 (DoD merge-gate 45) | process | L |  | T-P2-16 |  | `done` | wf26-impl-T-P2-63 |
-| [T-P2-64](phases/P2-translator/tasks/T-P2-64-stryker-score-front.md) | Raise the Stryker mutation score of @ts-lean/front to ≥ 80: census, per-file areas, audit attestation (DoD merge-gate 45) | front | L |  | T-P2-16, T-P2-94, T-P2-96, T-P2-100, T-P2-101, T-P2-102, T-P2-109 |  | `todo` | — |
+| [T-P2-64](phases/P2-translator/tasks/T-P2-64-stryker-score-front.md) | Raise the Stryker mutation score of @ts-lean/front to ≥ 80: census, per-file areas, audit attestation (DoD merge-gate 45) | front | L |  | T-P2-16, T-P2-94, T-P2-96, T-P2-100, T-P2-101, T-P2-102, T-P2-109 |  | `claimed` | wf49-impl-T-P2-64 |
 | [T-P2-65](phases/P2-translator/tasks/T-P2-65-stryker-score-translate.md) | First file of the translate Stryker raise: type-decls.ts ≥ 80 and the package measurement | translate | S |  | T-P2-16 |  | `done` | wf30-impl-T-P2-65 |
 | [T-P2-66](phases/P2-translator/tasks/T-P2-66-stryker-pr-gate-ci.md) | Step 65 PR mode as a diff-scoped early warning in CI: enumerator overlap selection plus killedBy-relied tests, run through the seeded primitive (TSL_MUTATION=pr, DoD merge-gate 45) | process | M |  | T-P2-16, T-P2-63, T-P2-64, T-P2-65, T-P2-94, T-P2-96, T-P2-97 |  | `todo` | — |
 | [T-P2-67](phases/P2-translator/tasks/T-P2-67-dod-row-47-el-comp-006.md) | DoD merge-gate 47 names EL-COMP-006 §4 as the fourth specification source of the built-in id gate | process | S |  | T-P2-26, T-P2-16, T-TRK-40 |  | `done` | wf29-impl-T-P2-67 |
