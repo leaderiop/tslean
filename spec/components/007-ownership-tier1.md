@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.22 |
+> | Revision | 1.23 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.23 (2026-12-12): CCR-EL-304 — T-P0-75 narrows `TSL-E304` (§5a, *The visited set of an explicit-stack walk*): in a last-in-first-out walk `while (stack.length > 0) { const current = stack.pop(); if (current === undefined) continue; if (seen.has(current)) continue; seen.add(current); <visit> }` whose visit only adds string or boolean values computed from `current` to result sets and pushes strict sub-values of `current`, the identity-keyed `seen` changes nothing the function returns on an acyclic argument graph, so the lowering drops it (`packages/front/src/lower/visited-set.ts`). `iterative-role-names.ts#roleNames`, `#flattenPermissions` and `#flattenAll` extract. A cyclic argument graph is outside the contract (the model has no cyclic value; the introduction's statement that an admitted declaration cannot observe argument aliasing gains this one bounded exception). Every other `Map` key or `Set` element of a non-primitive type stays `TSL-E304`. No new code. |
 > | Change History | 1.22 (2026-12-12): CCR-EL-301 — T-P0-79 narrows `TSL-E313` (§4a, *The taking call*): a `pop()` or `shift()` on an owned local builder whose result is the whole initialiser of a `let`/`const` (`const frame = stack.pop()`) is admitted like the statement form, and emitted as the element read (`List.getLast?` / `List.head?` of the builder's value, an option) followed by the rebinding. `fixtures/apps/iterative-json-depth-guard.ts#exceedsJsonDepth` extracts; the explicit stacks of `iterative-role-names.ts` now stop at their identity-keyed `Set<Role>` (`TSL-E304`, §5). Every other use of the result of a writer stays `TSL-E313`. No new diagnostic code. |
 > | Change History | 1.21 (2026-12-12): CCR-EL-302 — T-P2-31 narrows `TSL-E313` (§4a, *The owned local builder*): a receiver-mutating call statement (`push`, `unshift`, `pop`, `shift`, `Map#set`/`delete`/`clear`, `Set#add`/`delete`/`clear`) on a local of the function's own body, initialised with fresh storage, never assigned, and otherwise only read (field/element reads, value-returning built-in receivers, spread items, a `for…of` it does not update, `return`), is admitted and emitted as a rebinding of the local; the get-then-push idiom over such a `Map` builder (`const e = m.get(k); … e.push(v)`) is lowered to `m.set(k, [...e, v])` under the stated path and holder conditions (no other `get` local, iteration or callback can hold a stored array). `fixtures/apps/group-by-head.ts#groupByHead` and its copy in `field-path-project.ts` extract. Every other operand, `splice` and the other writers stay `TSL-E313`. No new diagnostic code. |
 > | Change History | 1.20 (2026-12-12): CCR-EL-299 — T-P5-09 (H-14, plan amendment 2026-12-01) states, after the rule table of §6, why the vacuous relation of R6 and R8 for a value passed at an `unknown` position stays sound once a declared record can be recovered from `unknown`: the one admitted recovery, the ASSUMED cast `JSON.parse(s) as T` (EL-COMP-011 §12), holds no program value (its operand is the parse of a string, so the record is a fresh value the parse builds, aliased by nothing a call received), and the model decodes it at `T` (a JSON array or primitive never lands at a declared record: a model failure); it is not exact. A cast of any other `unknown` value and a type predicate `x is DeclaredRecord` on one stay refused (`TSL-E101`). No rule and no diagnostic code changes. |
@@ -306,6 +307,46 @@ and structurally in the model before any membership test runs.
 > const c = { n: 2 }; const d = c;
 > c === d // JS: true (same reference); copy-per-mutation model: false
 > ```
+
+
+### 5a. The visited set of an explicit-stack walk (T-P0-75, CCR-EL-304)
+
+One identity-keyed `Set` is admitted, because it decides nothing the function returns: the
+visited set of a last-in-first-out walk over an argument graph (qadi's `Role.ts#roleNames` and
+`#flattenPermissions`, `fixtures/apps/iterative-role-names.ts`). The lowering recognizes the
+shape exactly and DROPS the set (its `let`, the `has` guard and the `add`) before the passes
+run; the rest of the walk is extracted as written (`packages/front/src/lower/visited-set.ts`).
+The shape, on the function body's top-level statements:
+
+- `const seen = new Set<T>()`, `T` not primitive, read only by the guard and the mark below;
+- `const stack = <array>`, read only by the loop's test, its `pop` and the visit's pushes;
+- an unlabelled `while (stack.length > 0)` after both, whose body is exactly
+  `const current = stack.pop(); if (current === undefined) continue; if (seen.has(current)) continue; seen.add(current);`
+  followed by the **visit**;
+- the visit has three statement forms only: `out.add(e)`, with `out` a `const` `Set` of `string`
+  or `boolean` elements (or literals of them) declared before the loop; `stack.push(x)`, with `x`
+  a STRICT sub-value of `current` (a chain of non-optional field reads from `current`, or a
+  `for…of` binding whose iterable is one); and `for (const b of e) <visit>`. Every `e` reads no
+  local but `current`, the visit's bindings and the parameters (calls are admitted).
+
+*Why the result is unchanged*, on a finite acyclic graph: (1) without the set the walk observes
+no identity, so it computes on the graph what it computes on its unfolding, a tree, which is the
+model's value, and it terminates there because every pushed value is strictly smaller; (2) with
+the set, a node reached again is skipped. A visit is a function of the node alone and its effects
+are idempotent (`add` of a present string or boolean is a no-op in JavaScript and in
+`TsLean.JsSet`; a number element is excluded, since the model's comparison of two fractional
+numbers fails). Because the stack is last-in-first-out and the graph acyclic, when a node is
+popped again every node reachable from it has already been visited, so the walk without the set
+is the walk with it plus redundant sub-walks, each re-adding present elements and leaving the
+stack as it found it: the result sets hold the same elements in the same insertion order, and a
+call that throws in a redundant visit threw at that node's first visit, earlier.
+
+*Limit.* A **cyclic** argument graph has no value in the model, so no claim and no DRT input
+(trees, EL-COMP-009 §8.7) covers it: JavaScript terminates on one through the set, and the model
+has no counterpart. This is the one place where an admitted declaration can observe argument
+aliasing, and it is bounded to termination on inputs outside the contract. A queue (`shift`), a
+counter, a list result, a number result, an early exit, a read of the set or the stack elsewhere,
+a seeded set, or any other statement keeps the set, which stays `TSL-E304`.
 
 ## 6. Exactness
 
@@ -799,6 +840,7 @@ assumed by Tier-1 consumers.
 | R-Exact | `packages/front/src/ownership/exact.ts` | `TSL-E305` | yes (T-P3-11); a first-position spread admitted under realm assumption 6 is a reliance, not a finding (§6) |
 | R-External | `packages/front/src/ownership/external.ts` | `TSL-E309` | yes (T-P3-10); a contracted external judged place by place (T-P3-17, §9) |
 | R-Identity (`===`), R-Capture | the lowering (T-P0-30, T-P0-34) | `TSL-E303`, `TSL-E302` | yes (not repeated) |
+| R-Identity, the visited set of a walk (§5a) | the lowering, `packages/front/src/lower/visited-set.ts` (T-P0-75) | none: the set is dropped | yes (the shape is recognized exactly; anything else reaches `TSL-E304`) |
 
 A finding refuses its declaration: the function or constant leaves its module (with the
 externals only it used), its outcome becomes `refused` with every code found for it, a located

@@ -22,6 +22,8 @@ touches:
   - ".reports/tsl/verify/report.json"
   - ".reports/tsl/census/qadi.json"
   - ".reports/tsl/drt/pr.json"
+  - "spec/components/007-ownership-tier1.md"
+  - "spec/README.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-005]
 evidence: []
