@@ -3,9 +3,9 @@ id: T-P4-17
 title: "A monomorphized function instance (`f__<key>`) is run by DRT and the oracle test through its generic's Node export, and its source-map span is checked against the generic's name"
 phase: P4
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf48-impl-T-P4-17
+claimed_at: "2026-12-12T03:21:30Z"
 size: M
 priority: normal
 depends_on: []
@@ -34,6 +34,7 @@ touches:
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
 evidence: []
+ccr: CCR-EL-297
 ---
 
 # T-P4-17 — A monomorphized function instance: DRT, the oracle test and the source-map verifier use its generic's name
