@@ -81,6 +81,6 @@ describe("a template literal type maps to `str` (T-P0-74)", () => {
     const { codes, messages } = await extracted
     expect(codes.get("shout")).toEqual(["TSL-E110"])
     expect(messages("TSL-E110").every((m) => m.includes("string-mapped type"))).toBe(true)
-    expect(messages("TSL-E110").some((m) => m.includes("template literal"))).toBe(false)
+    expect(messages("TSL-E110").some((m) => m.toLowerCase().includes("template literal"))).toBe(false)
   })
 })
