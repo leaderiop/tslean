@@ -151,15 +151,15 @@ const ROWS: readonly Row[] = [
 const CONTROLS_ON_MAIN = `def optAndBool {ε : Type} (p : (Option Bool)) (c : Bool) : TsLean.JsResult ε (Option Bool) :=
   do
     let and_l_N := p
-    return (if (match and_l_N with | some present_N => present_N | none => false) then (some c) else and_l_N)
+    return (if (_root_.Option.any (fun present_N => present_N) and_l_N) then (some c) else and_l_N)
 def optAndOpt {ε : Type} (p : (Option Bool)) (q : (Option Bool)) : TsLean.JsResult ε (Option Bool) :=
   do
     let and_l_N := p
-    return (if (match and_l_N with | some present_N => present_N | none => false) then q else and_l_N)
+    return (if (_root_.Option.any (fun present_N => present_N) and_l_N) then q else and_l_N)
 def optOrBool {ε : Type} (p : (Option Bool)) (c : Bool) : TsLean.JsResult ε Bool :=
   do
     let or_l_N := p
-    let or_N ← if (match or_l_N with | some present_N => present_N | none => false) then do
+    let or_N ← if (_root_.Option.any (fun present_N => present_N) or_l_N) then do
         or_l_N.getDM (TsLean.failModel TsLean.ModelError.unsupported)
       else do
         pure c
@@ -167,7 +167,7 @@ def optOrBool {ε : Type} (p : (Option Bool)) (c : Bool) : TsLean.JsResult ε Bo
 def optOrOpt {ε : Type} (p : (Option Bool)) (q : (Option Bool)) : TsLean.JsResult ε (Option Bool) :=
   do
     let or_l_N := p
-    return (if (match or_l_N with | some present_N => present_N | none => false) then or_l_N else q)`
+    return (if (_root_.Option.any (fun present_N => present_N) or_l_N) then or_l_N else q)`
 
 /** The text of the named top-level `def`s of an emitted module, in module order. */
 function declText(lines: readonly string[], names: readonly string[]): string {

@@ -168,16 +168,16 @@ describe("logical operators over values", () => {
 
   it("over a boolean and a non-boolean operand are value operators, not Lean's && / ||", () => {
     expect(body(logic("and", v("o", opt(NUM)), v("p", opt(NUM)), opt(NUM)))).toBe(
-      `let and_l_1 := o\nreturn (if (match and_l_1 with | some present_2 => ${TRUTHY_NUM("present_2")} | none => false) then p else and_l_1)`,
+      `let and_l_1 := o\nreturn (if (_root_.Option.any (fun present_2 => ${TRUTHY_NUM("present_2")}) and_l_1) then p else and_l_1)`,
     )
   })
 
   it("bind a boolean left operand at the option of an optional result (its flow site)", () => {
     expect(body(logic("or", v("a", BOOL), v("q", opt(BOOL)), opt(BOOL)))).toBe(
-      "let or_l_1 := (some a)\nreturn (if (match or_l_1 with | some present_2 => present_2 | none => false) then or_l_1 else q)",
+      "let or_l_1 := (some a)\nreturn (if (_root_.Option.any (fun present_2 => present_2) or_l_1) then or_l_1 else q)",
     )
     expect(body(logic("and", v("a", BOOL), v("q", opt(BOOL)), opt(BOOL)))).toBe(
-      "let and_l_1 := (some a)\nreturn (if (match and_l_1 with | some present_2 => present_2 | none => false) then q else and_l_1)",
+      "let and_l_1 := (some a)\nreturn (if (_root_.Option.any (fun present_2 => present_2) and_l_1) then q else and_l_1)",
     )
   })
 
@@ -185,7 +185,7 @@ describe("logical operators over values", () => {
     expect(body(logic("or", v("o", opt(NUM)), v("n", NUM), NUM))).toBe(
       [
         "let or_l_1 := o",
-        `let or_3 ← if (match or_l_1 with | some present_2 => ${TRUTHY_NUM("present_2")} | none => false) then do`,
+        `let or_3 ← if (_root_.Option.any (fun present_2 => ${TRUTHY_NUM("present_2")}) or_l_1) then do`,
         `    or_l_1.getDM ${FAIL}`,
         "  else do",
         "    pure n",

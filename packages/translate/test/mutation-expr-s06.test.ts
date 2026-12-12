@@ -217,11 +217,11 @@ describe("truthiness: ECMA-262 ToBoolean per type", () => {
   })
 
   it("an option is falsy when absent, else as its payload", () => {
-    expect(negation(OPT_NUM)).toBe(`(!(match x with | some present_1 => ${NUM_TRUTH("present_1")} | none => false))`)
+    expect(negation(OPT_NUM)).toBe(`(!(_root_.Option.any (fun present_1 => ${NUM_TRUTH("present_1")}) x))`)
   })
 
   it.each([false, true])("an option of the boolean literal %s is falsy when absent, else its payload itself", (value) => {
-    expect(negation({ k: "option", some: { k: "lit", value }, none: "undef" } as TsirType)).toBe("(!(match x with | some present_1 => present_1 | none => false))")
+    expect(negation({ k: "option", some: { k: "lit", value }, none: "undef" } as TsirType)).toBe("(!(_root_.Option.any (fun present_1 => present_1) x))")
   })
 
   it("an option whose absent value is both `null` and `undefined` has no ToBoolean: refused TSL-E500", () => {

@@ -7,16 +7,18 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
-/** T-P2-117: the truthiness test of an option is a `Bool` term (`match o with | some p => … | none => false`). As the
- * condition of an emitted `if`, Lean has to coerce it to a `Prop` (`= true`), and it did not insert that coercion when
- * the same mutable had just been reassigned with a `some (TsLean.Logic.nullish …)` value: `a || 5` at `number` over an
- * optional `a` (a fallible `getDM`, so the monadic `let or_N ← if <test> then do … else do …`) failed to elaborate
- * (`has type Bool but is expected to have type Prop`). Every `if` condition the translator emits for a `Bool` test is
- * now explicit (`if (<test>) = true then`), so it never depends on the elaborator's coercion.
+/** T-P2-117: the truthiness of an option was a `match` whose `some` arm held the payload's test, itself a `match` for a
+ * number (`match o with | some p => (match p with | .int 0 => false | .nan => false | _ => true) | none => false`). As
+ * the condition of an emitted `if`, after the same mutable had been reassigned (`q := some …`), Lean rejected it
+ * (`has type Bool but is expected to have type Prop`): `q || 5` at `number` over an optional `q` (a fallible `getDM`,
+ * so the monadic `let or_N ← if <test> then do … else do …`), and also an `if (q)` statement and `q ? a : b`. The
+ * option's test is now `_root_.Option.any (fun p => <payload test>) o` (`expr.ts` `optionTest`), an application whose
+ * `Bool` type comes from its head, with no `match` nested in a `match` arm.
  *
- * The probes are the task's repro (`reassignedOr`), the T-P0-61 form `q ??= 7; q ||= 5` (`assignOr`), and the same `||`
- * without the reassignment (`plainOr`). Each is extracted by the front-end, translated, and run in the real Lean
- * compiler against a fresh Node run of the same TypeScript, at a present, an absent, a `0` and a `NaN` operand. */
+ * The probes are the task's repro (`reassignedOr`), the T-P0-61 form `q ??= 7; q ||= 5` (`assignOr`), the same `||`
+ * without the reassignment (`plainOr`, which elaborated before), an `if` statement, a pure and a monadic `? :`, and
+ * `!q`. Each is extracted by the front-end, translated, and run in the real Lean compiler against a fresh Node run of
+ * the same TypeScript, at a present, an absent, a `0` and a `NaN` operand. */
 
 const DIR = "packages/translate/test/fixtures/option-truthiness-if"
 const REL = `${DIR}/input.ts`
@@ -31,8 +33,27 @@ function num(v: number): string {
   return `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
 }
 const nums = (vs: readonly number[]): string => `[${vs.map(num).join(", ")}]`
+const bools = (vs: readonly boolean[]): string => `[${vs.join(", ")}]`
 
-const PROBES = ["reassignedOr", "assignOr", "plainOr"] as const
+interface Probe {
+  /** The Lean arguments after `(x, present)`. */
+  readonly extra: string
+  /** The JavaScript arguments after `(x, present)`. */
+  readonly extraJs: readonly unknown[]
+  /** The Lean list literal of Node's value. */
+  readonly list: (node: unknown) => string
+}
+
+const numList: Probe = { extra: "", extraJs: [], list: (v) => nums(v as number[]) }
+const PROBES: Readonly<Record<string, Probe>> = {
+  reassignedOr: numList,
+  assignOr: numList,
+  plainOr: numList,
+  reassignedIf: numList,
+  reassignedTernary: numList,
+  reassignedTernaryM: { extra: ` ${nums([9])}`, extraJs: [[9]], list: (v) => nums(v as number[]) },
+  reassignedNot: { extra: "", extraJs: [], list: (v) => bools(v as boolean[]) },
+}
 
 /** Every probe at `(x, present)`: present and truthy, present `0`, present `NaN`, absent. */
 const ARGS: readonly (readonly [number, boolean])[] = [
@@ -43,10 +64,11 @@ const ARGS: readonly (readonly [number, boolean])[] = [
 ]
 
 function guardFor(fn: string, args: readonly [number, boolean], f: Fn): string {
-  const call = `(${fn} (ε := Empty) ${num(args[0])} ${args[1]})`
+  const probe = PROBES[fn] as Probe
+  const call = `(${fn} (ε := Empty) ${num(args[0])} ${args[1]}${probe.extra})`
   const shown = `${Number.isNaN(args[0]) ? "NaN" : args[0]}, ${args[1]}`
-  const value = f(...args) as number[]
-  return `-- ${fn}(${shown}) — Node: ${JSON.stringify(value)}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${nums(value)}) | _ => false)`
+  const value = f(...args, ...probe.extraJs)
+  return `-- ${fn}(${shown}) — Node: ${JSON.stringify(value)}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${probe.list(value)}) | _ => false)`
 }
 
 async function extracted(): Promise<{ readonly mod: TsirModule; readonly outcomes: readonly { readonly decl: string; readonly status: string }[] }> {
@@ -69,25 +91,31 @@ describe("an option's truthiness test is a well-typed `if` condition after a `so
   it("every probe is extracted and emitted", async () => {
     const { mod, outcomes } = await extracted()
     const translation = translate([mod])
-    for (const name of PROBES) {
+    for (const name of Object.keys(PROBES)) {
       expect({ name, extraction: outcomes.find((o) => o.decl === id(name))?.status, translation: translation.declarations.get(id(name))?.status }).toEqual({ name, extraction: "extracted", translation: "emitted" })
     }
   })
 
-  it("each probe's `||` emits a monadic `if` whose condition is the option's test, compared with `true`", async () => {
+  it("each probe's option test is `_root_.Option.any` over the payload's test, never a `match` nested in a `some` arm", async () => {
     const { mod } = await extracted()
     const emitted = moduleText(mod).join("\n")
-    for (const name of PROBES) {
-      expect(body(emitted, name), name).toMatch(/← if \(\(match or_l_\d+ with \| some present_\d+ => .* \| none => false\)\) = true then do/)
+    const test = (term: string): string => `\\(_root_\\.Option\\.any \\(fun present_\\d+ => \\(match present_\\d+ with \\| TsLean\\.JsNum\\.int 0 => false \\| TsLean\\.JsNum\\.nan => false \\| _ => true\\)\\) ${term}\\)`
+    for (const name of ["reassignedOr", "assignOr", "plainOr"]) {
+      expect(body(emitted, name), name).toMatch(new RegExp(`let or_\\d+ ← if ${test("or_l_\\d+")} then do`))
     }
-    // The repro's reassignment is the `some`-wrapped nullish value that made Lean drop the coercion.
-    expect(body(emitted, "reassignedOr")).toContain("TsLean.Logic.nullish")
+    expect(body(emitted, "reassignedIf")).toMatch(new RegExp(`\\n\\s+if ${test("q")} then\\n`))
+    expect(body(emitted, "reassignedTernary")).toMatch(new RegExp(`:= \\(if ${test("q")} then \\(TsLean\\.JsNum\\.int 1\\) else`))
+    expect(body(emitted, "reassignedTernaryM")).toMatch(new RegExp(`let cond_\\d+ ← if ${test("q")} then do`))
+    expect(body(emitted, "reassignedNot")).toMatch(new RegExp(`\\(!${test("q")}\\)`))
+    // The repro's reassignment (the `some`-wrapped nullish value), and no option test left as a nested `match`.
+    expect(body(emitted, "reassignedOr")).toContain("q := (some (TsLean.Logic.nullish q")
+    expect(emitted).not.toMatch(/\| some present_\d+ =>/)
   })
 
   it("every probe elaborates and agrees with Node in the real Lean compiler", { timeout: 900000 }, async () => {
     const { mod } = await extracted()
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
-    const guards = PROBES.flatMap((fn) => ARGS.map((args) => guardFor(fn, args, exports[fn] as Fn)))
+    const guards = Object.keys(PROBES).flatMap((fn) => ARGS.map((args) => guardFor(fn, args, exports[fn] as Fn)))
     const result = await lean(program(mod, guards))
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)

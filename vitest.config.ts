@@ -125,6 +125,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/number-literal-unions.test.ts",
   "packages/translate/test/opaque-entries.test.ts",
   "packages/translate/test/option-eq.test.ts",
+  "packages/translate/test/option-truthiness-if.test.ts",
   "packages/translate/test/optional-chain-calls.test.ts",
   "packages/translate/test/optional-chain-tag.test.ts",
   "packages/translate/test/optional-length.test.ts",

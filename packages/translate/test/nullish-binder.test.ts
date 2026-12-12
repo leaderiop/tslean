@@ -130,11 +130,12 @@ describe("every `match … | some <binder>` arm binds a fresh name: a source loc
     }
   })
 
-  it("no emitted arm binds `some v`; each probe's arm binds a fresh `present_<n>`", async () => {
+  it("no emitted arm binds `some v`; each probe's arm (or, for a truthiness test, its `Option.any` binder, T-P2-117) binds a fresh `present_<n>`", async () => {
     const { mod } = await extracted()
     const emitted = moduleText(mod).join("\n")
     expect(emitted).not.toMatch(/\|\s*some v\b/)
-    for (const name of Object.keys(PROBES)) expect(body(emitted, name), name).toMatch(/\| some present_\d+ =>/)
+    expect(emitted).not.toMatch(/\bfun v =>/)
+    for (const name of Object.keys(PROBES)) expect(body(emitted, name), name).toMatch(/\| some present_\d+ =>|_root_\.Option\.any \(fun present_\d+ =>/)
   })
 
   it("every probe elaborates and agrees with Node in the real Lean compiler", { timeout: 900000 }, async () => {

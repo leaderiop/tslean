@@ -1285,7 +1285,7 @@ export function truthiness(term: string, type: TsirType, ctx: DeclarationScope, 
       // A fresh binder (T-P2-116): a fixed `v` would capture a source `v` the arm's body mentions.
       const payload = ctx.names.fresh("present")
       const some = truthiness(payload, type.some, ctx, aliases)
-      return some === undefined ? undefined : `(match ${term} with | some ${payload} => ${some} | none => false)`
+      return some === undefined ? undefined : optionTest(term, payload, some)
     }
     case "ref": {
       const decl = declsOf(ctx).get(type.decl)
@@ -1309,6 +1309,15 @@ export function truthiness(term: string, type: TsirType, ctx: DeclarationScope, 
     default:
       return undefined
   }
+}
+
+/** The truthiness of the option `term`: `false` when it is absent, else `some` (the test of its payload, bound to the
+ * fresh `payload`, T-P2-116). It is `_root_.Option.any`, an application whose `Bool` type comes from its head, never a
+ * `match` (T-P2-117): a payload test that is a `match` itself (a number's) nested in the `some` arm of an outer `match`
+ * was rejected by Lean as an `if` condition after a reassignment of the option (`q := some …` in a `do` block): the
+ * `match` came back a `Bool` where the `if` expects a `Prop`, with no coercion inserted (`Application type mismatch`). */
+function optionTest(term: string, payload: string, some: string): string {
+  return `(_root_.Option.any (fun ${payload} => ${some}) ${term})`
 }
 
 /** A tested value (`if`, `? :`, a loop test, `!`) as a Lean `Bool`: itself
@@ -1530,7 +1539,7 @@ function landedTest(expr: Extract<TsirExpr, { readonly k: "logic" }>, landed: Ts
   const inOption = (inner: (term: string) => string | undefined) => (term: string): string | undefined => {
     const payload = ctx.names.fresh("present")
     const some = inner(payload)
-    return some === undefined ? undefined : `(match ${term} with | some ${payload} => ${some} | none => false)`
+    return some === undefined ? undefined : optionTest(term, payload, some)
   }
   // The value `own` (of TSIR type `ownType`) held as `carrier`: itself, or the variant of its `typeof` tag of a union.
   const asHeld = (ownType: TsirType, carrier: TsirType): ((term: string) => string | undefined) | undefined => {

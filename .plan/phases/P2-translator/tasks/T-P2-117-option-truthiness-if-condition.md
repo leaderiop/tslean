@@ -13,6 +13,13 @@ human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/test/option-truthiness-if.test.ts"
+  - "packages/translate/test/fixtures/option-truthiness-if/**"
+  - "packages/translate/test/nullish-binder.test.ts"
+  - "packages/translate/test/truthiness.test.ts"
+  - "packages/translate/test/mutation-expr-s03.test.ts"
+  - "packages/translate/test/mutation-expr-s06.test.ts"
+  - "packages/translate/test/mutation-expr-s07.test.ts"
+  - "lean/TsLean/Examples/EmittedLoops.lean"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
