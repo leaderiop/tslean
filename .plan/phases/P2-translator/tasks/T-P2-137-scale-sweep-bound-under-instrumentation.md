@@ -3,7 +3,7 @@ id: T-P2-137
 title: "The 10,000-interface scale-sweep test holds its linearity bound in front's instrumented mutation dry run"
 phase: P2
 lane: process
-status: in-progress
+status: review
 owner: wf51-impl-T-P2-137
 claimed_at: "2026-12-12T11:19:36Z"
 size: S
@@ -38,10 +38,10 @@ It is the one test of front's 45 dry-run failures that does not read front's own
 
 ## Acceptance criteria
 
-- [ ] the measurement table (setting, n, ms) is in the handoff, including the planted regression
-- [ ] the planted regression fails the new bound uninstrumented and instrumented (mutation → killing test)
-- [ ] `npx vitest run packages/front/test/scale-sweep.test.ts` green, run 20 times (`-t` targeted, policy 2026-11-30)
-- [ ] the test passes in one front instrumented dry run (`TSL_STRYKER_SKIP_FILE` may carry T-P2-120's 44 source-text names until T-P2-120 lands)
+- [x] the measurement table (setting, n, ms) is in the handoff, including the planted regression
+- [x] the planted regression fails the new bound uninstrumented and instrumented (mutation → killing test)
+- [x] `npx vitest run packages/front/test/scale-sweep.test.ts` green, run 20 times (`-t` targeted, policy 2026-11-30)
+- [x] the test passes in one front instrumented dry run (`TSL_STRYKER_SKIP_FILE` may carry T-P2-120's 44 source-text names until T-P2-120 lands)
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -59,3 +59,52 @@ It is the one test of front's 45 dry-run failures that does not read front's own
 
 ### 2026-12-12 · wf50-impl-T-P2-120 · created
 - Filed from T-P2-120's dry run: the only non-source-text failure of front's 45. T-P2-120 depends on this task.
+
+### 2026-12-12T13:25Z · wf51-impl-T-P2-137 · in-progress → review
+- Did: `packages/front/test/scale-sweep.test.ts`, the 10,000-literal case only. The bound is now a growth ratio measured in the same process: a warm-up run at n/16 (625), then n/4 (2,500), then n (10,000). `full / quarter < LINEAR_GROWTH_BOUND` (5) applies in every setting. The absolute `< 20 s` bound applies only when `globalThis.__stryker__` is undefined, i.e. outside Stryker; that global is defined by `@stryker-mutator/vitest-runner`'s setup (`globalThis[inject("globalNamespace")]`, namespace `__stryker__` = `INSTRUMENTER_CONSTANTS.NAMESPACE`). If the first pair is over either bound, a second pair is measured and the minimum time at each size decides (this only resists load spikes: a non-linear lowering is over the bound in every pair). The count, type-error and flow assertions are unchanged and run on the first n run. The test title changed from "... are extracted within 20 s" to "... are extracted in time linear in n (and within 20 s)". It is in no skip list or budget file; `scripts/test-time-budgets.json` has no entry for it, so the default applies. T-P2-120's failure list names the old title, so its rebase must follow the new one. The test is not added to `stryker.config.skip.json` (Pitfall, D-15 Decision 13).
+- Why n = 10,000 and n/4: at n/4 a run takes 1.7 to 2.8 s uninstrumented and 3.2 to 5.8 s instrumented, at n 6.6 to 11 s and 12 to 18 s. Every timing is seconds long, so the ratio is not dominated by timer or GC noise. A smaller denominator (n/8, n/16) puts the tsc project load (about 0.25 s, constant) and start-up costs into the denominator. The warm-up keeps JIT and checker start-up out of the n/4 run. Growing n to 20,000 doubles the cost and was already superlinear when linear (6.6 → 15.1 s from 10k to 20k, GC), so it does not separate better per second spent. Bound 5: linear min-of-pair ratios were 3.1 to 4.5 (worst 4.54, a single run at load 11) and the guarded regressions were 5.6 to 11.1. 5 is close to the geometric mean of 4 and 6.5.
+- Planted regressions (all reverted; `git status` clean after each):
+  - R1 = "revert the index lookup it names": `namedRecordOf` (`packages/front/src/types.ts`) put back to its pre-T-CHK-45 body, `new Set(caches(ctx).ids.values())` plus a walk of every declaration per mapped object literal.
+  - R2 = "a checkpoint that copies the mapper's tables": `checkpoint()` copies `decls`, `ids`, `aliases` and the four sets again.
+  - R0 = the `plainObject` tag-field walk of every declaration. It costs about 0.6 s at 10k, inside noise, and also survived the old 20 s test (T-CHK-45 handoff). It is not a target.
+  - R3 = a linear 1.6 ms busy-wait per literal, used to probe the absolute bound.
+- Measurement table (ms; `bench` = a throwaway `extractProgram` script, deleted; `vitest` = the test itself; `sandbox` = Stryker `--dryRunOnly`, front instrumented, perTest coverage):
+
+  | setting | code | n=625 | n=2,500 | n=10,000 | ratio n / (n/4) | load1 |
+  |---|---|---|---|---|---|---|
+  | bench, uninstrumented | main | 608–631 | 1,681–1,765 | 6,605–6,721 | 3.7–4.0 | 3–8 |
+  | bench, uninstrumented | R1 | 707 | 2,107 | 13,672 | 6.5 | 8.5 |
+  | bench, uninstrumented | R2 | 748 | 3,653 | 30,329 | 8.3 | 8.5 |
+  | bench, uninstrumented | R0 | – | 1,724–1,735 | 6,573–6,618 | 3.8 | 4 |
+  | vitest, uninstrumented (7 runs) | branch | – | 1,829–4,459 | 6,692–14,225 | 3.5–4.5 after the retry (one spike 7.0 → retry 4.28) | 11–17 |
+  | vitest, uninstrumented (3 runs) | R1 | – | 2,422–3,247 (pairs) | 15,142–17,930 | 6.25, 6.83, 5.59 → FAIL | 16 |
+  | vitest, uninstrumented (2 runs) | R2 | – | 3,324–4,276 | 33,255–38,459 | 10.0, 9.7 → FAIL | 16 |
+  | vitest, uninstrumented | R3 | – | – | 24,195 | under 5 | 15 |
+  | full front dry run (4 workers) | branch | – | 5,841 | 18,053 | 3.09 | 13 |
+  | sandbox, this test only (4 runs) | branch | – | 3,180–3,465 | 12,289–13,922 | 4.38, 3.67, 3.93, 3.79 | 16–18 |
+  | sandbox, this test only | R1 | – | 6,014 / 5,568 | 61,620 / 69,552 | 11.07 → FAIL | 13 |
+  | sandbox, this test only | R2 | – | 7,004 / 4,818 | 49,145 / 41,085 | 8.53 → FAIL | 16 |
+
+  The "this test only" sandbox runs used two temporary, uncommitted configs (`stryker.t137tmp.config.mjs` = the committed config with `vitest.configFile` pointing at `configOf("front")` narrowed to `scale-sweep.test.ts` and this test's title; deleted). Timings were captured with a temporary `T137_LOG` append line in the test, which was removed before the commit.
+- Acceptance:
+  - [x] measurement table: above (setting, n, ms, including R1 and R2).
+  - [x] the planted regression fails uninstrumented and instrumented:
+    - R1 → the test FAILS uninstrumented (3/3 runs: 6.25, 6.83, 5.59 ≥ 5) and instrumented (11.07). The old test passed R1 uninstrumented at load 13 to 16: R1's n run took 15 to 18 s, under 20 s.
+    - R2 → the test FAILS uninstrumented (10.0, 9.7) and instrumented (8.53).
+  - [x] `npx vitest run packages/front/test/scale-sweep.test.ts -t "10,000 interfaces, each"` × 20, `xargs -P8` → 20/20 exit 0 (load 12.05 before, 16.69 after).
+  - [x] one front instrumented dry run: `TSL_STRYKER_PACKAGE=front TSL_STRYKER_SKIP_FILE=.tmp/skip-front.json npx stryker run stryker.config.mjs --dryRunOnly --disableBail` → exit 0, "Initial test run succeeded. Ran 7803 tests in 19 minutes and 21 seconds"; this test 5,841 / 18,053 ms, ratio 3.09. The skip file is the `front` array of T-P2-120's `.tmp/skip-try.json`, copied read-only: 46 names, not 44, and none of them is this test.
+  - [ ] `pnpm check` exits 0: deferred to §9 step 5 (no §7 exception (a)/(b): the diff touches only a test file).
+- Implementer mutations (test code; each reverted):
+  - ratio assertion removed, with R1 planted → test PASSES. The ratio is what kills R1; the old absolute bound alone did not.
+  - `LINEAR_GROWTH_BOUND` 5 → 7, with R1 planted → PASSES. The bound value matters.
+  - absolute-bound guard inverted (`if (instrumented)`), with R3 planted → PASSES. With the real guard R3 FAILS ("expected 24195 to be less than 20000"). The uninstrumented absolute bound is live.
+  - the retry branch has no killing mutation, by design. It only adds measurements and keeps the minimum, and every regression above is over the bound in both pairs (R1/R2 failure messages list both pairs). Removing it changes only load-flake resistance (the spike run above: 7.0 → 4.28).
+- Gates:
+  - `pnpm typecheck:packages` → exit 0
+  - `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`
+  - `node scripts/check-plan.mjs` → exit 0, 674 tasks valid (stale-tracker warning only, by design on a branch)
+  - `npx vitest run packages/front` → 128 files, 7963 passed, exit 0 (load about 17)
+  - check-step 68 (the time budget, whose measured durations this diff changes) → exit 0, "12683 tests judged, 0 over budget: OK". The new test is the second tightest at 1.43 of its default budget (10,010 ms × margin 2), so reviewers should watch it under heavy load.
+  - No generator output can change (a test-only diff), so no generator `--check` was run.
+  - `git diff --stat main...HEAD` → only the task file and `packages/front/test/scale-sweep.test.ts` (inside touches); no tracker edits.
+- Open: the full gate is the reviewer's (§9 step 5 or the train). T-P2-120 can drop this test from its failure list after rebasing.
