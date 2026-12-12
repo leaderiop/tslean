@@ -3,9 +3,9 @@ id: T-P0-75
 title: "An explicit-stack walk with an identity-keyed visited set (`while (stack.length > 0) { stack.pop() … }`) is refused TSL-E313: extract roleNames and flattenPermissions"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf54-impl-T-P0-75
+claimed_at: 2026-12-12T20:40:37Z
 size: L
 priority: normal
 depends_on: [T-P0-31, T-P0-74, T-P0-79]
@@ -25,7 +25,7 @@ touches:
 kpis: [TSL-S2]
 adrs: [ADR-EL-005]
 evidence: []
-ccr: null
+ccr: CCR-EL-304
 ---
 
 # T-P0-75 — Explicit-stack walks (TSL-E313)
