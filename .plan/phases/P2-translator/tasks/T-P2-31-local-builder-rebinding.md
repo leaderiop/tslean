@@ -3,7 +3,7 @@ id: T-P2-31
 title: "Accept local builders: emit `push`/`unshift`/`pop`/`shift`/`splice`, `Map#set/delete/clear`, `Set#add/delete/clear` on an owned, non-escaping local as a rebinding, narrowing TSL-E313, and re-port the groupByHead theorems"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: wf54-impl-T-P2-31
 claimed_at: 2026-12-12T13:07:32Z
 size: M

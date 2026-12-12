@@ -19,6 +19,8 @@ import { assignedOuterLocals } from "./loops.ts"
 import { backwardCallee, postTerm, thrownErrName, writeBacksOf } from "./backward-mode.ts"
 import { FACADE, facadeMonadic, setKey } from "./facade.ts"
 import type { FacadeEmission } from "./facade.ts"
+import { localWriteOf, REBINDINGS } from "./builders.ts"
+import type { Rebinding } from "./builders.ts"
 import { builtinConstant, builtinRef, declResolver, memberResultOf } from "@ts-lean/tsir/builtins"
 import type { ObjectSource, Place, TsirExpr, TsirStmt, TsirTag, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { TypeResolver } from "@ts-lean/tsir/builtins"
@@ -831,6 +833,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       return { bindings: [...bindings, ...calleeBindings, bound.binding], doc: ident(bound.name) }
     }
     case "libCall": {
+      refuseDroppedLocalWrite(expr, ctx)
       // The form is the front end's recorded decision (`libCall.form`); the translator only looks its row up. `null`
       // is a `pkg:` adapter model, or an ES call no form accepts: no facade row.
       const types = declResolver(declsOf(ctx))
@@ -913,6 +916,9 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       return { bindings: [...allBindings, bound.binding], doc: flattenOption(ident(bound.name), elementOption) }
     }
     case "extCall": {
+      const rebinding = ctx.rebindings.get(expr)
+      if (rebinding !== undefined) return emitRebinding(expr, rebinding, ctx)
+      refuseDroppedLocalWrite(expr, ctx)
       // The receiver of a member call is the external's first argument and is
       // evaluated first (JS order): `xs.find(f)` is `ext_…find_<hash> xs f`.
       const types = declResolver(declsOf(ctx))
@@ -2187,6 +2193,34 @@ function emitArgs(
     argDocs.push(emitted.doc)
   })
   return { bindings, argDocs }
+}
+
+/** A local builder's update (T-P2-31, `builders.ts`): the local's updated value, which the rebinding statement
+ * (`rebindStatements`) assigns to it. The receiver is the local's current value; the arguments are evaluated first, in
+ * order, each converted at its flow site (an element, a key, a value of the receiver's type: the catalogue's value
+ * flows); a fallible update (a numeric key) is bound with `←`. */
+function emitRebinding(expr: Extract<TsirExpr, { readonly k: "extCall" }>, rebinding: Rebinding, ctx: DeclarationScope): Emission {
+  const row = REBINDINGS[rebinding.member]
+  if (row === undefined || expr.receiver === undefined) return refuse("TSL-E500", `the update \`${rebinding.member}\` of a local builder has no emission`)
+  const receiver = emitExpr(expr.receiver, ctx)
+  const { bindings, argDocs } = emitArgs(expr.args, ctx, "library")
+  const type = declResolver(declsOf(ctx)).resolve(expr.receiver.type)
+  const emitted = row({ receiver: arg(receiver.doc), args: argDocs.map(arg), bareArgs: argDocs.map((d) => render(d)), type, leanType: tyOf(type, ctx) })
+  const applied = emitted.args.length === 0 ? emitted.fn : `(${[emitted.fn, ...emitted.args].join(" ")})`
+  const all = [...receiver.bindings, ...bindings]
+  if (!emitted.monadic) return { bindings: all, doc: raw(applied) }
+  const bound = bindMonadic(emitted.fn.split(".").pop() ?? "update", applied.slice(1, -1), ctx)
+  return { bindings: [...all, bound.binding], doc: ident(bound.name) }
+}
+
+/** A receiver-mutating call on a bare local that is not a rebinding has no emission (T-P2-31): emitted as a library
+ * call, its result is the only thing kept and the update of the local vanishes (the silent drop `TSL-E313` exists for).
+ * The front end refuses every such call (`TSL-E313`); this is the translator's own line against a program that
+ * carries one anyway (a hand-built TSIR, another producer). */
+function refuseDroppedLocalWrite(expr: TsirExpr, ctx: DeclarationScope): void {
+  const write = localWriteOf(expr)
+  if (write === undefined) return
+  refuse("TSL-E500", `\`${write.member}\` updates the local \`${ctx.lean.local(write.local) || write.local}\` in place, and is not the update of a local builder this function owns (T-P2-31): its emission would drop the update`)
 }
 
 /** Emit one expression as a complete `do` block body (bindings + value). */

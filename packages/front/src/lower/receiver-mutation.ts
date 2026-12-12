@@ -1,4 +1,5 @@
-import { exprParts, placeExprs, stmtParts, walkExpr, walkStmts, type Diagnostic, type Place, type TsirExpr, type TsirStmt } from "@ts-lean/tsir"
+import { exprParts, isPrimitiveType, placeExprs, stmtParts, walkExpr, walkStmts, type Diagnostic, type Place, type TsirExpr, type TsirStmt } from "@ts-lean/tsir"
+import { builtinCallOf } from "@ts-lean/tsir/builtins"
 import { CODES } from "../diagnostics.ts"
 import { freshnessWitness, isFreshStorage, writeCallOf, type WriteCall } from "../value-sources.ts"
 import { localSourceName } from "./context.ts"
@@ -54,9 +55,12 @@ export function findReceiverMutations(
   params: ReadonlySet<string> = new Set(),
 ): ReceiverMutation[] {
   const found: ReceiverMutation[] = []
+  const builders = Array.isArray(root) ? admittedLocalBuilders(root as readonly TsirStmt[]) : new Set<TsirExpr>()
   const visit = (expr: TsirExpr): void => {
     const write = writeCallOf(expr)
     if (write === undefined) return
+    // An owned, non-escaping local builder (T-P2-31): the translator rebinds the local.
+    if (builders.has(expr)) return
     const { operand } = write
     // An indirect invocation is refused whatever it is called on: the invoked function is not in the IR.
     if (write.indirect !== true && operand !== null && isFreshStorage(operand)) return
@@ -294,4 +298,414 @@ export function refuseInPlaceMutation(
   params: ReadonlySet<string> = new Set(),
 ): Diagnostic | undefined {
   return refuseReceiverMutation(root, params) ?? refuseInteriorAssignment(root)
+}
+
+// --- local builders (T-P2-31) ------------------------------------------------------
+
+/** The receiver-mutating members a local builder may be updated by (T-P2-31), keyed `Owner#member` by the catalogue's
+ * canonical owner. The translator emits each as a functional update of the local it rebinds
+ * (`packages/translate/src/builders.ts`, `REBINDINGS`; `local-builder-rebinding.test.ts` pins that the two tables
+ * agree). `splice` is not here: the Lean library has no model of its relative-index clamping, so it stays `TSL-E313`;
+ * neither are the sorts and the slot writers (`sort`, `reverse`, `fill`, `copyWithin`), which keep their refusal. */
+export const REBINDABLE_MEMBERS: ReadonlySet<string> = new Set(["Array#push", "Array#unshift", "Array#pop", "Array#shift", "Map#set", "Map#delete", "Map#clear", "Set#add", "Set#delete", "Set#clear"])
+
+type CallNode = Extract<TsirExpr, { readonly k: "extCall" | "libCall" }>
+
+const localOf = (expr: TsirExpr | null | undefined): string | undefined =>
+  expr !== null && expr !== undefined && expr.k === "var" && String(expr.ref).startsWith("l:") ? String(expr.ref) : undefined
+
+/** A rebindable write call in statement position, and the local it writes: `out.push(x);`, `m.set(k, v);`. */
+function rebindableStatement(s: TsirStmt): { readonly call: CallNode; readonly local: string } | undefined {
+  if (s.k !== "expr") return undefined
+  const write = writeCallOf(s.expr)
+  if (write === undefined || write.indirect === true || write.target !== "receiver") return undefined
+  const local = localOf(write.operand)
+  if (local === undefined || !REBINDABLE_MEMBERS.has(`${write.ref.owner}#${write.ref.member}`)) return undefined
+  return { call: s.expr as CallNode, local }
+}
+
+/** A call that only READS its receiver and hands out nothing that shares the receiver's own slots: a value
+ * (`xs.includes(v)`, `m.has(k)`), a fresh copy (`xs.slice()`, `xs.map(f)`) or an element (`m.get(k)`, `xs.find(p)`).
+ * A live view (`m.values()`), a call returning its operand (`valueOf`) and a call the catalogue cannot classify
+ * (`opaque`) are not reads: their result may be the receiver itself. */
+function isReceiverRead(expr: TsirExpr): boolean {
+  const call = builtinCallOf(expr)
+  if (call === undefined || call.row.facts.writes !== null || call.row.facts.indirect) return false
+  const result = call.row.facts.result.k
+  return result === "fresh" || result === "value" || result === "part"
+}
+
+/** The receiver-mutating calls of `body` that need no refusal (T-P2-31, spec 007 §2/§3/§4a): the update of an OWNED,
+ * NON-ESCAPING local builder, which the translator emits as a rebinding (`out := out ++ [x]`,
+ * `groups := JsMap.set groups k v`). A call is admitted when it is a STATEMENT (its result is discarded) of a member of
+ * {@link REBINDABLE_MEMBERS} whose receiver is a bare local `x` that is
+ *
+ * - declared in the function body itself (not in a lambda or a `genBlock`) by a `let` or `const` whose initialiser is
+ *   fresh storage (`isFreshStorage`: `[]`, `new Map()`, `[...xs]`, `xs.slice()`): the function allocated it and owns it;
+ * - never assigned, as a whole or in a place below it;
+ * - used only in that body (no lambda captures it, no occurrence lies in another lambda or a `genBlock`);
+ * - otherwise used only as the receiver of another such statement (not inside a `finally` block, which runs after a
+ *   `return x` has handed the value out), as the receiver of a call that only reads it ({@link isReceiverRead}), as the
+ *   base of a field or index read (`x.length`, `x[i]`), as a spread item of an array literal (`[...x]`, a copy), as the
+ *   iterable of a `for…of` whose body does not update it, and as the whole operand of `return x` (a move).
+ *
+ * Every other occurrence (a bare `x` bound to another name, passed, stored, compared or captured; a write call whose
+ * result is kept; a member outside the table) can make a second name hold the value, or is an update the emission does
+ * not carry: the local is not admitted and all its calls stay `TSL-E313`. Then no other name, element, closure or
+ * callee can observe `x`'s own slots, and the rebinding IS the JavaScript update. The ownership passes (spec 007 §13)
+ * still run on the declaration (R-Escape, R-LiveIteration), and `desugarMapWriteBacks` has already turned the
+ * get-then-push idiom into a `set` of the map. */
+export function admittedLocalBuilders(body: readonly TsirStmt[]): ReadonlySet<TsirExpr> {
+  type Frame = object
+  const root: Frame = {}
+  const declared = new Map<string, Frame>()
+  const occurrences: { readonly local: string; readonly frame: Frame }[] = []
+  const candidates: { readonly call: TsirExpr; readonly local: string; readonly frame: Frame }[] = []
+  const iterated: { readonly local: string; readonly body: readonly TsirStmt[] }[] = []
+  const bad = new Set<string>()
+  const placeRoot = (place: Place): string => (place.k === "local" ? String(place.local) : placeRoot(place.base))
+  const visitStmts = (stmts: readonly TsirStmt[], frame: Frame, inFinally: boolean): void => {
+    for (const s of stmts) visitStmt(s, frame, inFinally)
+  }
+  const visitStmt = (s: TsirStmt, frame: Frame, inFinally: boolean): void => {
+    const rebind = rebindableStatement(s)
+    if (rebind !== undefined) {
+      if (inFinally) bad.add(rebind.local)
+      candidates.push({ call: rebind.call, local: rebind.local, frame })
+      for (const arg of rebind.call.args) visitExpr(arg, frame)
+      return
+    }
+    switch (s.k) {
+      case "let":
+        if (s.init !== null && isFreshStorage(s.init)) declared.set(String(s.id), frame)
+        if (s.init !== null) visitExpr(s.init, frame)
+        return
+      case "assign":
+        bad.add(placeRoot(s.target))
+        for (const e of placeExprs(s.target)) visitExpr(e, frame)
+        visitExpr(s.value, frame)
+        return
+      case "return": {
+        const returned = localOf(s.value)
+        if (returned !== undefined) {
+          occurrences.push({ local: returned, frame })
+          return
+        }
+        break
+      }
+      case "forOf": {
+        const over = localOf(s.iterable)
+        if (over !== undefined) {
+          occurrences.push({ local: over, frame })
+          iterated.push({ local: over, body: s.body })
+          visitStmts(s.body, frame, inFinally)
+          return
+        }
+        break
+      }
+      case "try":
+        visitStmts(s.body, frame, inFinally)
+        if (s.handler !== null) visitStmts(s.handler, frame, inFinally)
+        if (s.finalizer !== null) visitStmts(s.finalizer, frame, true)
+        return
+      case "genBlock":
+        visitStmts(s.body, {}, inFinally)
+        return
+      default:
+        break
+    }
+    for (const part of stmtParts(s)) {
+      if (Array.isArray(part)) visitStmts(part as readonly TsirStmt[], frame, inFinally)
+      else visitExpr(part as TsirExpr, frame)
+    }
+  }
+  const visitExpr = (e: TsirExpr, frame: Frame): void => {
+    const bare = localOf(e)
+    if (bare !== undefined) {
+      bad.add(bare)
+      return
+    }
+    if (e.k === "field" || e.k === "index") {
+      const base = localOf(e.k === "field" ? e.obj : e.arr)
+      if (base !== undefined) {
+        occurrences.push({ local: base, frame })
+        if (e.k === "index") visitExpr(e.index, frame)
+        return
+      }
+    }
+    if (e.k === "libCall" || e.k === "extCall") {
+      const receiver = localOf(e.receiver)
+      if (receiver !== undefined) {
+        if (isReceiverRead(e)) occurrences.push({ local: receiver, frame })
+        else bad.add(receiver)
+        for (const arg of e.args) visitExpr(arg, frame)
+        return
+      }
+    }
+    if (e.k === "array") {
+      for (const item of e.items) {
+        const copied = item.k === "spread" ? localOf(item.value) : undefined
+        if (copied !== undefined) occurrences.push({ local: copied, frame })
+        else visitExpr(item.value, frame)
+      }
+      return
+    }
+    if (e.k === "lambda") {
+      for (const captured of e.captures) bad.add(String(captured))
+      const body: Frame = {}
+      if (Array.isArray(e.body)) visitStmts(e.body as readonly TsirStmt[], body, false)
+      else visitExpr(e.body as TsirExpr, body)
+      return
+    }
+    for (const part of exprParts(e)) {
+      if (Array.isArray(part)) visitStmts(part as readonly TsirStmt[], {}, false)
+      else visitExpr(part as TsirExpr, frame)
+    }
+  }
+  visitStmts(body, root, false)
+  for (const { local, frame } of [...occurrences, ...candidates]) {
+    if (declared.get(local) !== frame) bad.add(local)
+  }
+  // A `for…of` over the builder whose body updates it: JavaScript's iteration is live, the emitted one a snapshot.
+  for (const { local, body: loop } of iterated) {
+    if (candidates.some((c) => c.local === local && containsNode(loop, c.call))) bad.add(local)
+  }
+  return new Set(candidates.filter((c) => declared.get(c.local) === root && !bad.has(c.local)).map((c) => c.call))
+}
+
+/** Whether `node` occurs in the statements `stmts` (lambda bodies included). */
+function containsNode(stmts: readonly TsirStmt[], node: TsirExpr): boolean {
+  let found = false
+  walkStmts(stmts, { expr: (e) => {
+    if (e === node) found = true
+  } })
+  return found
+}
+
+// --- the get-then-push idiom (T-P2-31) ------------------------------------------------
+
+const isUndefinedValue = (expr: TsirExpr): boolean => expr.k === "libConst" && String(expr.model) === "lib:es/undefined#value"
+
+/** The `Map#get` initialiser of a write-back local: `const e = m.get(k)` over a local map `m` and a key `k` that is a
+ * local or a parameter of a primitive type. */
+function mapGetOf(s: TsirStmt): { readonly e: string; readonly map: string; readonly key: string; readonly call: CallNode } | undefined {
+  if (s.k !== "let" || s.mutable || s.init === null) return undefined
+  const call = builtinCallOf(s.init)
+  if (call === undefined || (call.ref.owner !== "Map" && call.ref.owner !== "ReadonlyMap") || call.ref.member !== "get" || call.ref.placement !== "instance") return undefined
+  const init = s.init as CallNode
+  const map = localOf(init.receiver)
+  const keyExpr = init.args[0]
+  const key = localOf(keyExpr)
+  if (map === undefined || key === undefined || init.args.length !== 1 || !isPrimitiveType(keyExpr!.type)) return undefined
+  return { e: String(s.id), map, key, call: init }
+}
+
+/** The write-back statements of `e`: `e.push(…)`/`e.unshift(…)` as statements. */
+function writeBackOf(s: TsirStmt, e: string): CallNode | undefined {
+  if (s.k !== "expr") return undefined
+  const write = writeCallOf(s.expr)
+  if (write === undefined || write.indirect === true || write.target !== "receiver" || localOf(write.operand) !== e) return undefined
+  return write.ref.owner === "Array" && (write.ref.member === "push" || write.ref.member === "unshift") ? (s.expr as CallNode) : undefined
+}
+
+/** The get-then-push idiom over a local map builder (T-P2-31), rewritten as an update of the MAP:
+ *
+ * ```ts
+ * const e = groups.get(h); if (e === undefined) groups.set(h, [r]); else e.push(r)
+ * // becomes
+ * const e = groups.get(h); if (e === undefined) groups.set(h, [r]); else groups.set(h, [...e, r])
+ * ```
+ *
+ * `e.push(r)` writes the array STORED in the map: the update must reach the map, which a rebinding of `e` alone would
+ * not do. The rewrite is the same program, observably, exactly when no other name can hold that array and the entry at
+ * `h` is still that array when the push runs; it is applied only then, for each local `e`:
+ *
+ * - `e` is `const e = m.get(k)`, `m` a local initialised by `new Map()` (empty: every value it holds was `set` by the
+ *   function) and `k` a local or parameter of a primitive type that is never assigned (the key the push writes back to
+ *   is the key the get read);
+ * - every value `set` into `m` is fresh storage, and `m` is written only by `set`, `delete` and `clear`;
+ * - `m`'s values are read only by such initialisers (`m.has`, `m.size`, writes and `return m` read no value), so the
+ *   stored arrays have no other holder;
+ * - `e` is used only in tests against `undefined` and as the receiver of `e.push(…)` / `e.unshift(…)` statements, all in
+ *   the function body, never in a lambda;
+ * - after `e`'s declaration, on every path, at most one push of `e` runs and no statement that can write `m` (directly
+ *   or through another such local) precedes it: the rebuilt entry starts from `e`, the value the get read. A second
+ *   push, a push after a write of `m`, or a push in a loop, `switch` or `try` (which may run it twice, or after such a
+ *   write) rejects the local; a branch of an `if` runs alone.
+ *
+ * The array that replaces the entry is `[...e, r]` (`[r, ...e]` for `unshift`), set under the same key: the entry keeps
+ * its position (Map insertion order). Any local the conditions reject is left as it is, and its push stays `TSL-E313`.
+ * Statements in lambda bodies are not rewritten. Pure: returns new statements, the input is not changed. */
+export function desugarMapWriteBacks(body: readonly TsirStmt[]): readonly TsirStmt[] {
+  // The facts the conditions read, over the whole body.
+  const maps = new Set<string>()
+  const assigned = new Set<string>()
+  const gets = new Map<string, ReturnType<typeof mapGetOf>>()
+  walkStmts(body, {
+    stmt: (s) => {
+      if (s.k === "let" && s.init !== null && s.init.k === "libCall" && s.init.form === "Map.new" && s.init.args.length === 0) maps.add(String(s.id))
+      if (s.k === "assign") {
+        let place = s.target
+        while (place.k !== "local") place = place.base
+        assigned.add(String(place.local))
+      }
+      const get = mapGetOf(s)
+      if (get !== undefined) gets.set(get.e, get)
+    },
+  })
+  const okMap = new Map<string, boolean>()
+  const mapOk = (map: string): boolean => {
+    const cached = okMap.get(map)
+    if (cached !== undefined) return cached
+    let ok = maps.has(map) && !assigned.has(map)
+    const initialisers = new Set([...gets.values()].filter((g) => g!.map === map).map((g) => g!.call as TsirExpr))
+    walkStmts(body, {
+      expr: (e) => {
+        if (!ok || (e.k !== "libCall" && e.k !== "extCall") || localOf(e.receiver) !== map) return
+        const call = builtinCallOf(e)!
+        const member = `${call.ref.owner}#${call.ref.member}`
+        if (call.row.facts.writes !== null) {
+          if (member === "Map#set") ok = isFreshStorage(e.args[1]!)
+          else if (member !== "Map#delete" && member !== "Map#clear") ok = false
+        } else if (member === "Map#get" || member === "ReadonlyMap#get") ok = initialisers.has(e)
+        else if (call.row.facts.result.k !== "value") ok = false
+      },
+    })
+    okMap.set(map, ok)
+    return ok
+  }
+  /** Every statement that may write `map`: a write call on it, or a write-back of another local of the same map. */
+  const writesMap = (node: TsirStmt | TsirExpr, map: string, self: string): boolean => {
+    let found = false
+    const visitor = {
+      expr: (e: TsirExpr) => {
+        const write = writeCallOf(e)
+        if (write === undefined) return
+        const target = localOf(write.operand)
+        if (target === map) found = true
+        else if (target !== undefined && target !== self && gets.get(target)?.map === map) found = true
+      },
+    }
+    if (isStmt(node)) walkStmts([node as TsirStmt], visitor)
+    else walkExpr(node as TsirExpr, visitor)
+    return found
+  }
+  const holdsWriteBack = (s: TsirStmt, e: string): boolean => {
+    let found = false
+    walkStmts([s], { stmt: (inner) => {
+      if (writeBackOf(inner, e) !== undefined) found = true
+    } })
+    return found
+  }
+  /** The statements after `e`'s declaration in its block, from the state `at`: on every path, at most one write-back
+   * runs, and no write of the map precedes it. `undefined` when some path breaks that. The write-back rebuilds the
+   * entry from `e`, which still holds the value the get read: a second write-back, or one after a write of the map
+   * (which may have replaced or removed the entry), would lose an update JavaScript keeps. */
+  type Region = { readonly written: boolean; readonly pushed: boolean }
+  const region = (stmts: readonly TsirStmt[], e: string, map: string, at: Region): Region | undefined => {
+    let { written, pushed } = at
+    for (const s of stmts) {
+      if (!holdsWriteBack(s, e)) {
+        if (writesMap(s, map, e)) written = true
+        continue
+      }
+      if (written || pushed) return undefined
+      const call = writeBackOf(s, e)
+      if (call !== undefined) {
+        if (call.args.some((arg) => writesMap(arg, map, e))) return undefined
+        pushed = true
+        continue
+      }
+      if (s.k === "if" && !writesMap(s.cond, map, e)) {
+        const then = region(s.then, e, map, { written, pushed })
+        const otherwise = region(s.else, e, map, { written, pushed })
+        if (then === undefined || otherwise === undefined) return undefined
+        written = then.written || otherwise.written
+        pushed = then.pushed || otherwise.pushed
+        continue
+      }
+      // A loop, a `switch`, a `try`: a write-back in it may run twice, or after a write of the map in it.
+      return undefined
+    }
+    return { written, pushed }
+  }
+  /** `e`'s uses: undefined tests, write-back statements; anything else rejects it. Lambdas are another frame. */
+  const usesOk = (e: string): boolean => {
+    let ok = true
+    const pushes = new Set<TsirExpr>()
+    const tests = new Set<TsirExpr>()
+    // A lambda that names `e` captures it, which rejects it: a write-back in a lambda is never admitted.
+    const visit = (stmts: readonly TsirStmt[]): void => {
+      walkStmts(stmts, {
+        stmt: (s) => {
+          const call = writeBackOf(s, e)
+          if (call !== undefined) pushes.add(call.receiver as TsirExpr)
+        },
+        expr: (x) => {
+          if (x.k === "eq" && ((localOf(x.l) === e && isUndefinedValue(x.r)) || (localOf(x.r) === e && isUndefinedValue(x.l)))) tests.add(localOf(x.l) === e ? x.l : x.r)
+          if (x.k === "lambda" && x.captures.some((c) => String(c) === e)) ok = false
+        },
+      })
+    }
+    visit(body)
+    walkStmts(body, { expr: (x) => {
+      if (localOf(x) === e && !pushes.has(x) && !tests.has(x)) ok = false
+    } })
+    return ok && pushes.size > 0
+  }
+  const rewrite = new Map<TsirExpr, TsirExpr>()
+  const plan = (stmts: readonly TsirStmt[]): void => {
+    stmts.forEach((s, i) => {
+      const get = mapGetOf(s)
+      if (get !== undefined && mapOk(get.map) && !assigned.has(get.key) && usesOk(get.e) && region(stmts.slice(i + 1), get.e, get.map, { written: false, pushed: false }) !== undefined) {
+        walkStmts(stmts.slice(i + 1), { stmt: (inner) => {
+          const call = writeBackOf(inner, get.e)
+          if (call !== undefined) rewrite.set(call, mapSetOf(get.call, call))
+        } })
+      }
+      for (const part of stmtParts(s)) if (Array.isArray(part)) plan(part as readonly TsirStmt[])
+    })
+  }
+  plan(body)
+  if (rewrite.size === 0) return body
+  const mapStmts = (stmts: readonly TsirStmt[]): TsirStmt[] => stmts.map(mapStmt)
+  const mapStmt = (s: TsirStmt): TsirStmt => {
+    switch (s.k) {
+      case "expr": {
+        const replaced = rewrite.get(s.expr)
+        return replaced === undefined ? s : { ...s, expr: replaced }
+      }
+      case "if":
+        return { ...s, then: mapStmts(s.then), else: mapStmts(s.else) }
+      case "switch":
+        return { ...s, cases: s.cases.map((c) => ({ ...c, body: mapStmts(c.body) })), default: s.default === null ? null : mapStmts(s.default) }
+      case "forOf":
+        return { ...s, body: mapStmts(s.body) }
+      case "loop":
+        return { ...s, init: mapStmts(s.init), update: mapStmts(s.update), body: mapStmts(s.body) }
+      case "try":
+        return { ...s, body: mapStmts(s.body), handler: s.handler === null ? null : mapStmts(s.handler), finalizer: s.finalizer === null ? null : mapStmts(s.finalizer) }
+      case "genBlock":
+        return { ...s, body: mapStmts(s.body) }
+      default:
+        return s
+    }
+  }
+  return mapStmts(body)
+}
+
+const STMT_KINDS: ReadonlySet<string> = new Set(["let", "assign", "expr", "if", "switch", "forOf", "loop", "break", "continue", "return", "throw", "try", "genBlock"])
+const isStmt = (node: TsirStmt | TsirExpr): boolean => STMT_KINDS.has(node.k)
+
+/** `m.set(k, [...e, …args])` (`[…args, ...e]` for `unshift`) for the write-back `e.push(…args)` of `const e = m.get(k)`,
+ * located at the push. */
+function mapSetOf(get: CallNode, push: CallNode): TsirExpr {
+  const clone = <T>(value: T): T => structuredClone(value)
+  const receiver = push.receiver as TsirExpr
+  const spread = { k: "spread" as const, value: clone(receiver) }
+  const items = push.args.map((arg) => ({ k: "item" as const, value: arg }))
+  const unshift = builtinCallOf(push)?.ref.member === "unshift"
+  const array = { k: "array", items: unshift ? [...items, spread] : [spread, ...items], type: clone(receiver.type), span: push.span } as unknown as TsirExpr
+  const map = get.receiver as TsirExpr
+  return { k: "extCall", ext: "x:es/Map#prototype.set", receiver: clone(map), args: [clone(get.args[0]!), array], type: clone(map.type), span: push.span } as unknown as TsirExpr
 }

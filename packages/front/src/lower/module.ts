@@ -34,7 +34,7 @@ import { assertWellScoped } from "../tsir-scope.ts"
 import { lowerExpr } from "./expr.ts"
 import { staticPropertyKey } from "./literal-text.ts"
 import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessage } from "../literal-range.ts"
-import { refuseInPlaceMutation } from "./receiver-mutation.ts"
+import { desugarMapWriteBacks, refuseInPlaceMutation } from "./receiver-mutation.ts"
 import { isAmbientStatement, isInstantiatedNamespace, moduleInitRefusals, presentDeclarations } from "./module-init.ts"
 import { paramMutationFacts } from "../effects.ts"
 import { LAYER_TYPE, dataClassOf, effectComputationUse, serviceTable } from "../adapters/effect.ts"
@@ -1277,8 +1277,11 @@ function lowerFunctionLikeBound(
   const before = ctx.diagnostics.length
   const body = view.body
   // The async frame: `await` is admitted inside it, and a function that awaits is checked for shared state (T-P5-05).
-  const statements = withAsyncFrame(ctx, node, () => lowerFunctionBody(ctx, body))
-  if (isDiagnostic(statements)) return statements
+  const lowered = withAsyncFrame(ctx, node, () => lowerFunctionBody(ctx, body))
+  if (isDiagnostic(lowered)) return lowered
+  // The get-then-push idiom over a local map builder is an update of the map (T-P2-31): rewritten before the
+  // receiver-mutation check and every pass, which then see the `set` it is. The externals stay the source's.
+  const statements = desugarMapWriteBacks(lowered)
   // A receiver-mutating built-in on a non-temporary vanishes from the value
   // semantics (T-P0-47): refuse before the body is emitted as a different program.
   const mutation = ctx.keepReceiverMutation ? undefined : refuseInPlaceMutation(statements, new Set<string>(paramIds))
@@ -1308,7 +1311,7 @@ function lowerFunctionLikeBound(
     const use = effectComputationUse([statements, params, result])
     if (use !== undefined) return refuseExpr(ctx, "TSL-E400", node, `${name} ${use}`)
   }
-  const externals = collectExternals(ctx, node, [params, statements, result])
+  const externals = collectExternals(ctx, node, [params, lowered, result])
   if ("code" in externals) return externals
   const effects = effectSummary(statements, paramIds, isAsyncFunction(node))
   return {

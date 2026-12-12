@@ -15,6 +15,7 @@ import { refuse } from "./refusal.ts"
 import { backwardModeOf, postTerm, refuseLateWriteLambdas, writeBacksOf } from "./backward-mode.ts"
 import { isNilType, isOptionType } from "./types.ts"
 import { checkConstant } from "./model-run.ts"
+import { rebindStatements } from "./builders.ts"
 
 /** Declaration emission (T-P2-06, ADR-EL-007/010): ONE function or module constant at a time.
  *
@@ -112,7 +113,8 @@ export function emitFunction(source: TsirFunction, recursive: boolean, program: 
     lines.push("  pure ()")
   } else {
     lines.push("  do")
-    const body = emitStmts(fn.body, scope)
+    // A local builder's update is an assignment of the local (T-P2-31): loops and `try` carry it like any other.
+    const body = emitStmts(rebindStatements(fn.body, scope.rebindings), scope)
     const copies = [...new Set([...mutatedNames, ...reassigned])].map((n) => `let mut ${mangleIdent(n)} := ${mangleIdent(n)}`)
     const all = [...copies, ...body.lines, ...closing()]
     // T-OUT-21: a block Lean's `do` elaborator cannot reach the end of is refused here, at the function, not left to fail

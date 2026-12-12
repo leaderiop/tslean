@@ -2,6 +2,7 @@ import type { TsirConst, TsirExpr, TsirFunction, TsirModule, TsirType, TsirTypeD
 import type { TypeDecls } from "./types.ts"
 import type { TranslatorCode } from "./refusal.ts"
 import { libraryArgTypes } from "./library-args.ts"
+import { localBuilderRebindings } from "./builders.ts"
 import { idModule, idName, typeTable, valueCodec } from "@ts-lean/tsir"
 
 /** The program reference graph (T-REF-01, D-05 Decision 3).
@@ -364,6 +365,10 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
     for (const node of m.functions) declarations.set(node.id, { kind: "function", id: node.id, module: m.path, node })
   }
   const moduleOf = new Map(sorted.map((m) => [m.path as string, m] as const))
+  // A local builder's update is emitted as a rebinding, never as the external it names (T-P2-31, `builders.ts`): it is no
+  // external edge and no external use.
+  const rebound = new Set<object>()
+  for (const m of sorted) for (const fn of m.functions) for (const call of localBuilderRebindings(fn).keys()) rebound.add(call)
 
   // Raw references, own id included (a self edge is recursion); memoised.
   const rawMemo = new Map<string, readonly Reference[]>()
@@ -374,8 +379,8 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
     const seen = new Set<string>()
     const out: Reference[] = []
     if (decl !== undefined) {
-      walkIds(decl.kind === "type" ? typeParts(decl.node) : emittedParts(decl.node), decl.module, (target, edge) => {
-        if (edge === undefined) return
+      walkIds(decl.kind === "type" ? typeParts(decl.node) : emittedParts(decl.node), decl.module, (target, edge, node) => {
+        if (edge === undefined || (edge === "external" && rebound.has(node))) return
         const key = `${edge}\u0000${target}`
         if (seen.has(key)) return
         seen.add(key)
@@ -478,7 +483,7 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
     if (m !== undefined) {
       // Functions first, then constants; the whole node (specs included), not only the emitted parts.
       walkIds([m.functions, m.constants], m.path, (_id, edge, node) => {
-        if (edge !== "external") return
+        if (edge !== "external" || rebound.has(node)) return
         // The program's declaration table, as the emitter's `extCall` reads it: both declare the same calling type (T-FLOW-31).
         const args = libraryArgTypes(node as unknown as Extract<TsirExpr, { readonly k: "extCall" }>, table)
         const receiver = node.receiver as { readonly type: TsirType } | undefined

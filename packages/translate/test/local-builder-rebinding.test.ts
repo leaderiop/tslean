@@ -1,0 +1,176 @@
+import { join } from "node:path"
+import { pathToFileURL } from "node:url"
+import { describe, expect, it } from "vitest"
+import type { TsirModule } from "@ts-lean/tsir"
+import { extractTypeValid } from "../../front/src/extract.ts"
+import { REBINDABLE_MEMBERS } from "../../front/src/lower/receiver-mutation.ts"
+import { REBINDING_NAMES, REBINDINGS } from "../src/builders.ts"
+import { collectExternalSignatures } from "../src/externals.ts"
+import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
+import { translate } from "../src/translation.ts"
+import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+
+/** T-P2-31: a receiver-mutating built-in on an OWNED, NON-ESCAPING local builder is emitted as a rebinding of the
+ * local (`out := TsLean.Array.concat out [x]`, `groups := TsLean.JsMap.set groups k v`), so the declaration extracts
+ * and means what the TypeScript means; every other receiver stays `TSL-E313`. The get-then-push idiom
+ * (`const e = m.get(k); … e.push(r)`) writes the array stored in the map, and reaches the map
+ * (`groups := JsMap.set groups k (e ++ [r])`). The expected values are what Node computes, by running the fixture. */
+
+const DIR = "packages/translate/test/fixtures/local-builder-rebinding"
+const REL = `${DIR}/input.ts`
+const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
+
+const EXTRACTED = ["groupByHead", "groupByParity", "doubled", "reversed", "trimmed", "upTo", "countWords", "lastIndexByValue", "distinct", "distinctNums", "cleared"]
+const REFUSED_E313 = ["aliased", "captured", "keptResult", "onParameter", "stored", "spliced", "pushedInFinally", "liveIteration", "pushedTwice", "pushedAfterSet", "pushedShared"]
+
+type Outcome = { readonly decl: string; readonly status: string; readonly codes?: readonly string[] }
+
+async function fixture(keepReceiverMutation = false): Promise<{ mod: TsirModule; outcomes: readonly Outcome[] }> {
+  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO, ...(keepReceiverMutation ? { keepReceiverMutation } : {}) })
+  return { mod: program.modules.find((m) => m.path === REL) as TsirModule, outcomes }
+}
+
+type Fn = (...args: unknown[]) => unknown
+const node = async (): Promise<Record<string, Fn>> => (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
+
+const s = (x: string): string => `(s ${JSON.stringify(x)})`
+const n = (k: number): string => `(n (${Object.is(k, -0) ? 0 : k}))`
+const strs = (xs: readonly string[]): string => `[${xs.map(s).join(", ")}]`
+const nums = (xs: readonly number[]): string => `[${xs.map(n).join(", ")}]`
+const strMap = <V>(m: ReadonlyMap<string, V>, value: (v: V) => string): string => `(⟨[${[...m].map(([k, v]) => `(sk ${JSON.stringify(k)}, ${value(v)})`).join(", ")}]⟩ : JsMap _)`
+const numMap = <V>(m: ReadonlyMap<number, V>, value: (v: V) => string): string => `(⟨[${[...m].map(([k, v]) => `(JsKey.num ${n(k)}, ${value(v)})`).join(", ")}]⟩ : JsMap _)`
+const ok = (call: string, expected: string): string => `#guard (match (${call}).run with | some (.ok v) => v == ${expected} | _ => false)`
+
+/** The fixture's `Map#get` externals implemented on the `JsMap` model, the library's own behaviour (`get` is `JsMap.get`,
+ * `getM` over number keys): the get the get-then-push idiom reads stays an external of the corpus. */
+function externalModels(mod: TsirModule): readonly string[] {
+  return collectExternalSignatures([mod]).map((sig) => {
+    if (!sig.name.startsWith("ext_es_Map_prototype_get_")) throw new Error(`unexpected external ${sig.name}`)
+    const body = sig.decl.includes("(p1 : TsLean.JsNum)") ? "p0.getM (.num p1)" : "pure (p0.get (.str p1))"
+    return `${sig.decl.replace(/^opaque /, "def ")} := ${body}`
+  })
+}
+
+function program(mod: TsirModule, guards: readonly string[]): string {
+  const header = HEADER([mod]).split("\n").filter((l) => !l.startsWith("opaque ") && !l.startsWith("/-- `x:")).join("\n")
+  return [
+    header,
+    "namespace TsLeanCorpus.External",
+    ...externalModels(mod),
+    "end TsLeanCorpus.External",
+    moduleText(mod).join("\n"),
+    `open ${namespacePrefix(REL)}`,
+    "def s (x : String) : JsString := JsString.ofUtf16 x",
+    "def n (k : Int) : JsNum := JsNum.int k",
+    "def sk (x : String) : JsKey := JsKey.str (s x)",
+    ...guards,
+  ].join("\n")
+}
+
+describe("local builders are rebindings (T-P2-31)", () => {
+  it("the owned, non-escaping builders extract; every other receiver stays TSL-E313", async () => {
+    const { outcomes } = await fixture()
+    const mine = new Map(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`)).map((o) => [o.decl.slice(`v:${REL}#`.length), o]))
+    expect(EXTRACTED.filter((name) => mine.get(name)?.status !== "extracted")).toEqual([])
+    for (const name of REFUSED_E313) expect([name, mine.get(name)?.status, mine.get(name)?.codes]).toEqual([name, "refused", ["TSL-E313"]])
+    expect(mine.size).toBe(EXTRACTED.length + REFUSED_E313.length)
+  })
+
+  it("each update is a rebinding of a `let mut` local, never a library call whose result is dropped", async () => {
+    const { mod } = await fixture()
+    const body = moduleText(mod).join("\n")
+    expect(body).toContain("let mut out := (TsLean.List.ofArray [] : (List TsLean.JsNum))")
+    expect(body).toContain("out := (TsLean.Array.concat out (TsLean.List.ofArray [mul_")
+    expect(body).toContain("out := (TsLean.Array.concat (TsLean.List.ofArray [x]) out)")
+    expect(body).toContain("out := (_root_.List.dropLast out)")
+    expect(body).toContain("out := (_root_.List.tail out)")
+    expect(body).toMatch(/groups := \(TsLean\.JsMap\.set groups \(TsLean\.JsKey\.str head_some_\d+\) \(TsLean\.List\.ofArray \[rest\]\)\)/)
+    // The get-then-push idiom: the push reaches the map, as a `set` of the array rebuilt from the one the get read.
+    expect(body).toMatch(/groups := \(TsLean\.JsMap\.set groups \(TsLean\.JsKey\.str head_some_\d+\) \(existing_some_\d+ \+\+ \(TsLean\.List\.ofArray \[rest\]\)\)\)/)
+    expect(body).toMatch(/← TsLean\.JsMap\.setM groups \(TsLean\.JsKey\.num key\) \(\(TsLean\.List\.ofArray \[x\]\) \+\+ seen_some_\d+\)/)
+    expect(body).toMatch(/← TsLean\.JsMap\.deleteM «at» \(TsLean\.JsKey\.num \(TsLean\.JsNum\.int 0\)\)/)
+    expect(body).toContain("counts := (TsLean.JsMap.delete counts (TsLean.JsKey.str drop))")
+    expect(body).toContain("seen := (TsLean.JsSet.add seen (TsLean.JsKey.str x))")
+    expect(body).toMatch(/← TsLean\.JsSet\.addM seen \(TsLean\.JsKey\.num x\)/)
+    expect(body).toContain("seen := (TsLean.JsSet.delete seen (TsLean.JsKey.str drop))")
+    expect(body).toContain("m := (TsLean.JsMap.empty : (TsLean.JsMap TsLean.JsNum))")
+    expect(body).toContain("s := TsLean.JsSet.empty")
+    // A `while` loop carries the builder in its state.
+    expect(body).toContain("let mut out := loop_")
+    // No update is emitted as the external it names, and none is declared for it.
+    expect(body).not.toMatch(/ext_es_(Array|Map|Set)_prototype_(push|unshift|pop|shift|set|delete|clear|add)_/)
+    expect(collectExternalSignatures([mod]).map((sig) => sig.id)).toEqual(["x:es/Map#prototype.get", "x:es/Map#prototype.get", "x:es/Map#prototype.get"])
+  })
+
+  it("the front end's rebindable members are exactly the translator's rebinding rows", () => {
+    expect([...REBINDABLE_MEMBERS].sort()).toEqual(Object.keys(REBINDINGS).sort())
+  })
+
+  it("type-checks with the real compiler and evaluates to the Node results", { timeout: 600000 }, async () => {
+    const { mod } = await fixture()
+    const js = await node()
+    const guards: string[] = []
+    const tails: readonly (readonly string[])[][] = [
+      [["a", "x"], ["b", "y"], ["a", "z"]],
+      [],
+      [[]],
+      [["a"], [], ["a", "q"]],
+      [["a", "x", "y"], ["b"], ["a"], ["c", "d"]],
+    ]
+    const tailsTerm = (ts: readonly (readonly string[])[]): string => `[${ts.map(strs).join(", ")}]`
+    for (const ts of tails) {
+      const grouped = js.groupByHead!(ts) as ReadonlyMap<string, readonly (readonly string[])[]>
+      guards.push(ok(`groupByHead ${tailsTerm(ts)}`, strMap(grouped, (v) => tailsTerm(v))))
+    }
+    // The task's witness, pinned to Node's value.
+    expect([...(js.groupByHead!([["a", "x"], ["b", "y"], ["a", "z"]]) as Map<string, string[][]>)]).toEqual([["a", [["x"], ["z"]]], ["b", [["y"]]]])
+    for (const xs of [[], [1, 2, 3, 4, 5], [-1, -2, 0, 7]]) {
+      guards.push(ok(`groupByParity ${nums(xs)}`, numMap(js.groupByParity!(xs) as Map<number, number[]>, nums)))
+      guards.push(ok(`doubled ${nums(xs)}`, nums(js.doubled!(xs) as number[])))
+      guards.push(ok(`trimmed ${nums(xs)}`, nums(js.trimmed!(xs) as number[])))
+      guards.push(ok(`lastIndexByValue ${nums(xs)}`, numMap(js.lastIndexByValue!(xs) as Map<number, number>, n)))
+      guards.push(ok(`distinctNums ${nums(xs)}`, n(js.distinctNums!(xs) as number)))
+    }
+    guards.push(ok(`lastIndexByValue ${nums([3, 0, 3, 5])}`, numMap(js.lastIndexByValue!([3, 0, 3, 5]) as Map<number, number>, n)))
+    for (const k of [0, 1, 4]) guards.push(ok(`upTo ${n(k)}`, nums(js.upTo!(k) as number[])))
+    for (const ws of [[], ["a", "b", "a", "c"], ["x", "x"]]) {
+      guards.push(ok(`reversed ${strs(ws)}`, strs(js.reversed!(ws) as string[])))
+      guards.push(ok(`cleared ${strs(ws)}`, n(js.cleared!(ws) as number)))
+      for (const drop of ["a", "zz"]) {
+        guards.push(ok(`countWords ${strs(ws)} ${s(drop)}`, n(js.countWords!(ws, drop) as number)))
+        guards.push(ok(`distinct ${strs(ws)} ${s(drop)}`, strs(js.distinct!(ws, drop) as string[])))
+      }
+    }
+    // Node's values for the shapes the guards pin: insertion order kept on overwrite, unshift reverses, pop/shift trim.
+    expect([...(js.groupByParity!([1, 2, 3, 4, 5]) as Map<number, number[]>)]).toEqual([[1, [5, 3, 1]], [0, [4, 2]]])
+    expect(js.trimmed!([1, 2, 3])).toEqual([2, 1, -1])
+    expect([...(js.lastIndexByValue!([3, 0, 3, 5]) as Map<number, number>)]).toEqual([[3, 2], [5, 3]])
+    const result = await lean(program(mod, guards))
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+    expect(guards.length).toBeGreaterThan(40)
+  })
+
+  it("control: a guard that contradicts Node fails (a dropped push would leave the first group with one tail)", { timeout: 600000 }, async () => {
+    const { mod } = await fixture()
+    const dropped = ok(`groupByHead [[(s "a"), (s "x")], [(s "b"), (s "y")], [(s "a"), (s "z")]]`, `(⟨[(sk "a", [[(s "x")]]), (sk "b", [[(s "y")]])]⟩ : JsMap _)`)
+    const result = await lean(program(mod, [dropped]))
+    expect(result.status).not.toBe(0)
+  })
+
+  it("every Lean name a rebinding row emits exists", { timeout: 600000 }, async () => {
+    const result = await lean(["import TsLean", ...REBINDING_NAMES.map((name) => `#check @${name}`)].join("\n"), { name: "RebindingNames" })
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+  })
+
+  it("a receiver-mutating call on a local the front end did not admit is refused by the translator, never dropped", async () => {
+    // The lowering's TSL-E313 off (test-only): `keptResult` keeps its `out.push(1)` whose result is used, and reaches the
+    // translator, which has no rebinding for it.
+    const { mod, outcomes } = await fixture(true)
+    expect(outcomes.find((o) => o.decl === `v:${REL}#keptResult`)?.status).toBe("extracted")
+    const outcome = translate([mod]).declarations.get(`v:${REL}#keptResult`)
+    expect(outcome?.status).toBe("refused")
+    expect(outcome?.status === "refused" ? [outcome.code, outcome.detail] : []).toEqual(["TSL-E500", expect.stringContaining("`Array#push` updates the local `out` in place")])
+  })
+})

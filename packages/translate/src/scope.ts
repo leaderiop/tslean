@@ -1,10 +1,12 @@
 import { constantFlows, functionFlows } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS } from "@ts-lean/tsir/builtins"
-import type { DeclFlows, ProgramFlowContext, TsirConst, TsirFunction, TsirType } from "@ts-lean/tsir"
+import type { DeclFlows, ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirType } from "@ts-lean/tsir"
 import type { DeclarationNames, LeanNames } from "./lean-names.ts"
 import type { ProgramIndex } from "./program.ts"
 import { backwardModeOf, callsOf, placeRootId, writeBacksOf } from "./backward-mode.ts"
 import type { BackwardState } from "./backward-mode.ts"
+import { localBuilderRebindings } from "./builders.ts"
+import type { Rebinding } from "./builders.ts"
 import { leanType } from "./types.ts"
 
 /** Everything the emission of ONE declaration (a function or a module constant) reads (D-05 Decision 6).
@@ -28,9 +30,13 @@ export interface DeclarationScope {
   /** `null` in forward mode. In backward mode (T-OUT-03, `backward-mode.ts`) the declaration returns its mutated
    * parameters with the result and on the throw channel, and `errName` is the paired error type `(E × P)`. */
   readonly backward: BackwardState | null
-  /** The ids of the locals a call of a backward function writes back to anywhere in the declaration: Lean needs them
-   * `let mut` even when the TSIR `let` is `mutable: false` (that describes JavaScript's binding, not the object). */
+  /** The ids of the locals a call of a backward function writes back to anywhere in the declaration, and of the local
+   * builders a rebinding updates (T-P2-31, `builders.ts`): Lean needs them `let mut` even when the TSIR `let` is
+   * `mutable: false` (that describes JavaScript's binding, not the object). */
   readonly writtenBack: ReadonlySet<string>
+  /** The receiver-mutating statements of the declaration that are rebindings of a local builder, keyed by the call
+   * (T-P2-31, `builders.ts#localBuilderRebindings`): `emitExpr` emits such a call as the local's updated value. */
+  readonly rebindings: ReadonlyMap<TsirExpr, Rebinding>
   /** The declared thrown type when `errName` is the Lean name of a declared record or union: a thrown value is
    * coerced to it. `null` when the error type is `ε` or the opaque `TsLean.TslValue`. */
   readonly thrownType: TsirType | null
@@ -101,12 +107,14 @@ export function declarationScope(names: DeclarationNames, program: ProgramIndex,
   if (!("params" in source)) {
     const constant = source as TsirConst
     const errName = program.fixedError(constant.id as string) ? "TsLean.TslValue" : "ε"
-    return { program, lean, names, errName, backward: null, writtenBack: new Set(), thrownType: null, resultType: { k: "void" }, locals: new Map(), flows: constantFlows(constant, flowContext, BUILTIN_FLOW_FACTS) }
+    return { program, lean, names, errName, backward: null, writtenBack: new Set(), rebindings: new Map(), thrownType: null, resultType: { k: "void" }, locals: new Map(), flows: constantFlows(constant, flowContext, BUILTIN_FLOW_FACTS) }
   }
   const fn = source as TsirFunction
   const mode = backwardModeOf(fn)
   const mutated = mode.k === "backward" ? mode.mutated : []
+  const rebindings = localBuilderRebindings(fn)
   const writtenBack = writtenBackOf(fn, program)
+  for (const rebinding of rebindings.values()) writtenBack.add(rebinding.local)
   const kind = errorTypeOf(fn, program.fixedError(fn.id as string), program.meetsFunctionField(fn.id as string))
   const errorType = errorTypeText(kind, program, lean)
   // Backward mode: the throw channel carries the parameters' post-state, `E × P`, and the result is `R × P`.
@@ -122,6 +130,7 @@ export function declarationScope(names: DeclarationNames, program: ProgramIndex,
     errName: backward === null ? (errorType ?? "ε") : `(${errorType ?? "ε"} × ${postType})`,
     backward,
     writtenBack,
+    rebindings,
     thrownType: typeof kind === "object" ? kind.declared : null,
     resultType: fn.result,
     locals: new Map(),
