@@ -3,7 +3,7 @@ id: T-P2-117
 title: "A truthiness test over an option fails to elaborate as an `if` condition after a `some`-reassignment (Bool not coerced to Prop)"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf48-impl-T-P2-117
 claimed_at: "2026-12-12T03:21:22Z"
 size: S
@@ -69,7 +69,7 @@ Node: `(3, true)` → `[3]`, `(0, true)` → `[5]`, `(3, false)` → `[7]`. The 
 ## Acceptance criteria
 - [x] the repro elaborates and its `#guard` rows agree with a fresh Node run — `npx vitest run packages/translate/test/option-truthiness-if.test.ts` → exit 0
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exits 0 (or every corpus change is justified)
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 - Keep the emitted text of every other construct byte-identical; the corpus is a regenerated artifact (§8).
@@ -117,3 +117,7 @@ Node: `(3, true)` → `[3]`, `(0, true)` → `[5]`, `(3, false)` → `[7]`. The 
 - DRT mutation: not an acceptance command of this task (the `lean/TsLean/**` exception does not apply).
 - baseline-only: n/a (no full run; the train's full gate decides).
 train: ready
+
+### 2026-12-12T04:26Z · wf48-train-1 · review → done
+- full gate: train wf48-train-1, `pnpm check` exit 0 ("run-check: all steps passed") on stack top afb46e09 (main d4391174 + T-P2-117 + T-P2-23), load 7-15; only failures the 3 baseline KNOWN-FAILURE evaluate-decision.differential tests (baseline-only); R4 on the stack top: gen-tsir-goldens 51 and gen-corpus-lean 142 rewritten byte-identical, `pnpm ts-lean verify --gate` verdict pass 675/675 PROVEN, digest byte-identical (no regeneration commit). main moved during the gate by 16497ed8 (plan-only: T-P4-18 task file + .plan/TRACKER.md); §9.1 step 6: the stack rebased onto it cleanly (tree differs from the gated top only by that commit), `node scripts/check-plan.mjs` exit 0 (656 tasks valid, warnings only).
+- Merged into main by the merge train wf48-train-1 (§9.1), --ff-only, stack order T-P2-117 → T-P2-23.
