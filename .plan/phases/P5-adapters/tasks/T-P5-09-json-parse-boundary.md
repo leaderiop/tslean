@@ -3,7 +3,7 @@ id: T-P5-09
 title: "JSON.parse boundary: a guarded unknown result and the ASSUMED cast"
 phase: P5
 lane: adapters
-status: blocked
+status: review
 owner: wf48-impl-T-P5-09
 claimed_at: 2026-12-12T05:49:50Z
 size: L
@@ -76,7 +76,7 @@ The JSON half of T-P5-06's Goal that T-P5-06 could not deliver inside its touche
 
 ## Acceptance criteria
 
-- [x] a guarded `JSON.parse` result and a cast are extracted, translated, built and DRT-green on a corpus example (`fixtures/apps/json-parse.ts`: `pnpm -s ts-lean drt --profile pr --only v:apps/json-parse.ts` exit 0, 8 functions, 1401 cases, agree 1357, outside 44, divergences 0; the PR gate as a whole waits on the re-pin, see the handoff)
+- [x] a guarded `JSON.parse` result and a cast are extracted, translated, built and DRT-green on a corpus example (`fixtures/apps/json-parse.ts`: `pnpm -s ts-lean drt --profile pr --only v:apps/json-parse.ts` exit 0, 8 functions, 1401 cases, agree 1357, outside 44, divergences 0; the PR pin re-taken after T-P0-74, `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 80-drt-pr` exit 0, see the 2026-12-12T09:40Z handoff)
 - [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
@@ -133,3 +133,21 @@ The JSON half of T-P5-06's Goal that T-P5-06 could not deliver inside its touche
 - Open: the unblocking work (below). Risk: the `a:trust-N` renumbering touches 7 unrelated goldens on every corpus module added before them; a rebase onto T-P0-74 regenerates them (R4).
 - Next (unblocking condition: T-P0-74 is merged to `main`, or released): rebase onto `main`; regenerate TSIR goldens → Lean corpus → digest (R4) and redo `sourcemap.test.ts` totals by adding T-P0-74's changes to this task's 7 functions / 1 constant / 4 types; add `.reports/tsl/drt/pr.json`, `.reports/tsl/verify/report.json` and `packages/translate/test/sourcemap.test.ts` to touches (§6.3); re-pin with `pnpm -s ts-lean drt --profile pr --out .tmp/drt-pr` and commit the new `.reports/tsl/drt/pr.json` (the rise: `apps/json-parse.ts` outside 44 `{nonIntegral 6, unsafeNumber 4, unsupported 34}`, by design: lossy numbers and casts of texts that are no `T`; the 7 renumbered modules' counts unchanged); then `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 80-drt-pr` and `npx vitest run packages/cli/test/drt-gate.test.ts`, set `status: review`. §7 exception (a) applies to the review (solo full gate).
 
+### 2026-12-12T09:40Z · wf48-impl-T-P5-09 (continued by wf49-impl-T-P5-09) · blocked → review (unblocked: T-P0-74 done on `main`, 17075fca)
+- Did:
+  - Rebased onto `main` 17075fca (T-P0-74, T-P2-114 and 46 other commits). Conflicts: `spec/README.md` (kept both entries; this task's CCR-EL-299 entry renumbered 1.297 → 1.299 and the Revision bumped to 1.299, above T-P0-74's 1.298), `packages/translate/test/sourcemap.test.ts` (totals = T-P0-74's 129/6/164/64 plus this task's 7 functions, 1 constant, 4 types: 136 functions, 7 constants, 168 types, 64 front refusals), `.reports/tsl/verify/report.json` and the digest (taken from `main`, then regenerated).
+  - R4 in order: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` (52 goldens, no change after the rebase) → `node --experimental-strip-types scripts/gen-corpus-lean.mjs` (146 files, no change) → `pnpm -s ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` exit 0, verdict pass (commit 9a12eda9).
+  - Re-pin: `pnpm -s ts-lean drt --profile pr --out .tmp/drt-pr` exit 0 (PASS, 116 functions, 22404 cases, divergences 0, flaky 0, harness 0), `.tmp/drt-pr/pr.json` copied to `.reports/tsl/drt/pr.json` (commit 5193c474). Rise justified: only `apps/json-parse.ts` is new in outside counts, 44 `{nonIntegral 6, unsafeNumber 4, unsupported 34}` (lossy numbers in parsed texts, and casts of texts that are no `T`, by design); every other declaration's `outside` is identical to `main`'s pin (jq diff of `{key, outside}` per declaration: only json-parse rows); 7 modules changed TSIR hash only (the `a:trust-N` renumbering).
+  - Touches amended (§6.3), as the 08:40Z entry planned: + `.reports/tsl/verify/report.json`, `.reports/tsl/drt/pr.json`, `packages/translate/test/sourcemap.test.ts` (T-P0-74, their previous owner, is done; no active task lists them: `node scripts/check-plan.mjs` exit 0 with no V9 warning).
+- Acceptance:
+  - corpus example: `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 80-drt-pr` exit 0; `npx vitest run packages/cli/test/drt-gate.test.ts packages/translate/test/sourcemap.test.ts packages/cli/test/verify.test.ts` 3 files, 106 passed
+  - cheap gates: `pnpm -s typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (1 warning: tracker stale on a branch, by design); `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0 (295 registered, 295 cited); `node scripts/check-builtin-ids.mjs` exit 0; `node scripts/check-lean-axioms.mjs TsLean` and `TsLeanCorpus` exit 0; `gen-tsir-goldens.mjs --check` 52 byte-identical; `gen-corpus-lean.mjs --check` 146 byte-identical
+  - pre-review gate and §7 exception (a) (the diff touches `scripts/**`): implementer full `pnpm check` (second and last run, confirming the fix of the first run's only failure, 80-drt-pr), detached in the worktree: exit 0, `run-check: all steps passed` (96 steps); vitest 472 files passed, 1 failed: 15731 passed, 3 failed, the 3 KNOWN-FAILURE `evaluate-decision.differential` tests only. This covers the whole vitest suites of front, translate, tsir, cli and tests/, and every check-step (50–52, 71–88 incl. 80-drt-pr).
+  - `pnpm check` exits 0 (acceptance line): deferred to §9 step 5 (the implementer run above exited 0; the line stays the reviewer's).
+- Tree: base `main` 17075fca; HEAD 5193c474 before this entry.
+- Baseline-only: yes (only the 3 known `evaluate-decision.differential` tests failed).
+- Claims-part diff vs `main` (digest, R3): `summary` declarations 363 → 375, extracted/translated/built 299 → 311; `register` + `a:cast.1..4` (cast), `a:trust-19..25` `numberInput` → `any` (the 7 `JSON.parse` results), + `a:trust-42..48` `numberInput` (the shifted ids): no register id removed; verdict and steps unchanged; theorems unchanged (675 PROVEN). TSL-C3 212/320 (66.25 %, H-15 gate ≥ 60 % holds).
+- Probes: no new guard, branch or refusal in this continuation (rebase, regeneration, re-pin, test totals); the 08:40Z mutation list stands (no survivors).
+- Flakes: none (load 3–22 during the runs).
+- Deviations: as in the 08:40Z entry (1, 3, 4); 2 (overlap with T-P0-74) is resolved: T-P0-74 merged first and this branch re-pinned on top. §7 exception (a) applies to the review (solo full gate, §9 step 5).
+- Open: none. / Next: review.
