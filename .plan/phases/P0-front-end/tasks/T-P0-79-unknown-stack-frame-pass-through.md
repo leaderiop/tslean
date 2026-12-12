@@ -3,7 +3,7 @@ id: T-P0-79
 title: "Decide and implement the `unknown` pass-through in a stack frame: `iterative-json-depth-guard#exceedsJsonDepth` is extracted (or its refusal is recorded as final)"
 phase: P0
 lane: front
-status: review
+status: done
 owner: wf54-impl-T-P0-79
 claimed_at: 2026-12-12T11:45:34Z
 size: M
@@ -67,7 +67,7 @@ loop itself.
   stays refused and the proof follow-up is dropped with that reason
 - [x] a stored `unknown` that is NOT only re-inspected stays `TSL-E101` (the existing `stored`/`Holder` rows still fail), with a test
 - [x] regenerated TSIR goldens → Lean corpus → digest (R3), claims-part changes justified in the handoff
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -243,3 +243,9 @@ loop itself.
 - Flakes: none. baseline-only: n/a (no full gate; the train runs it).
 - Verdict: approved (train).
 train: ready
+
+### 2026-12-12T20:25Z · wf54-train-2 (merge train §9.1) · review → done
+- Train wf54-train-2 (boarded alone: T-P0-79 at 8c28e2909, already on `main` 62f5779fa; stack worktree `../tsl-train-wf54-2`, detached). Stack applied cleanly (fast-forward, no rebase needed).
+- R4 on the stack top: `gen-tsir-goldens.mjs` → 52 written, `gen-corpus-lean.mjs` → 147 written, `pnpm ts-lean verify --gate --report … --digest …` → exit 0, verdict pass, TSL-C3 215/320 (67.19 %); `git status` clean, no regeneration commit.
+- full gate: train wf54-train-2, `pnpm check` exit 0 ("run-check: all steps passed"; vitest 1 failed | 477 passed files, the only failures the 3 known KNOWN-FAILURE `evaluate-decision.differential` tests). baseline-only: yes. Load 10–30 during the run. Flakes: none.
+- Acceptance 4 ticked from this run. Status done.
