@@ -103,7 +103,10 @@ describe("local builders are rebindings (T-P2-31)", () => {
   })
 
   it("the front end's rebindable members are exactly the translator's rebinding rows", () => {
-    expect([...REBINDABLE_MEMBERS].sort()).toEqual(Object.keys(REBINDINGS).sort())
+    const members = (table: { readonly [owner: string]: Iterable<string> | object }): string[] =>
+      Object.entries(table).flatMap(([owner, ms]) => (Array.isArray(ms) ? ms : Object.keys(ms)).map((m) => `${owner}.${m}`)).sort()
+    expect(members(REBINDABLE_MEMBERS)).toEqual(members(REBINDINGS))
+    expect(members(REBINDINGS)).toHaveLength(10)
   })
 
   it("type-checks with the real compiler and evaluates to the Node results", { timeout: 600000 }, async () => {

@@ -47,8 +47,8 @@ const keyed = (pure: string, fallible: string, valueArgs: number): RebindingRow 
   return { fn: numeric ? fallible : pure, monadic: numeric, args: [call.receiver, `(${key} ${call.args[0]})`, ...call.args.slice(1, 1 + valueArgs)] }
 }
 
-/** The update term of each rebindable member, keyed `Owner#member` by the catalogue's canonical owner (the same keys as
- * the front end's `REBINDABLE_MEMBERS`; `local-builder-rebinding.test.ts` pins that the two agree). Each is the
+/** The update term of each rebindable member, by the catalogue's canonical owner and member (the same table as the
+ * front end's `REBINDABLE_MEMBERS`; `local-builder-rebinding.test.ts` pins that the two agree). Each is the
  * ECMA-262 effect of the member on its receiver, as a function of the receiver's value:
  *
  * - `push(…items)` appends the items in order (§23.1.3.23), `unshift(…items)` prepends them in order (§23.1.3.37);
@@ -56,17 +56,29 @@ const keyed = (pure: string, fallible: string, valueArgs: number): RebindingRow 
  * - `Map#set(k, v)` / `delete(k)` / `clear()` (§24.1.3) and `Set#add(v)` / `delete(v)` / `clear()` (§24.2.4) are the
  *   `JsMap` / `JsSet` functional updates (`lean/TsLean/Map.lean`, `Set.lean`): an existing key keeps its position, a new
  *   one is appended, so insertion order is JavaScript's. */
-export const REBINDINGS: { readonly [member: string]: RebindingRow } = {
-  "Array#push": (call) => ({ fn: "TsLean.Array.concat", monadic: false, args: [call.receiver, listOf(call.bareArgs)] }),
-  "Array#unshift": (call) => ({ fn: "TsLean.Array.concat", monadic: false, args: [listOf(call.bareArgs), call.receiver] }),
-  "Array#pop": (call) => ({ fn: "_root_.List.dropLast", monadic: false, args: [call.receiver] }),
-  "Array#shift": (call) => ({ fn: "_root_.List.tail", monadic: false, args: [call.receiver] }),
-  "Map#set": keyed("TsLean.JsMap.set", "TsLean.JsMap.setM", 1),
-  "Map#delete": keyed("TsLean.JsMap.delete", "TsLean.JsMap.deleteM", 0),
-  "Map#clear": (call) => ({ fn: `(TsLean.JsMap.empty : ${call.leanType})`, monadic: false, args: [] }),
-  "Set#add": keyed("TsLean.JsSet.add", "TsLean.JsSet.addM", 0),
-  "Set#delete": keyed("TsLean.JsSet.delete", "TsLean.JsSet.deleteM", 0),
-  "Set#clear": () => ({ fn: "TsLean.JsSet.empty", monadic: false, args: [] }),
+export const REBINDINGS: { readonly [owner: string]: { readonly [member: string]: RebindingRow } } = {
+  Array: {
+    push: (call) => ({ fn: "TsLean.Array.concat", monadic: false, args: [call.receiver, listOf(call.bareArgs)] }),
+    unshift: (call) => ({ fn: "TsLean.Array.concat", monadic: false, args: [listOf(call.bareArgs), call.receiver] }),
+    pop: (call) => ({ fn: "_root_.List.dropLast", monadic: false, args: [call.receiver] }),
+    shift: (call) => ({ fn: "_root_.List.tail", monadic: false, args: [call.receiver] }),
+  },
+  Map: {
+    set: keyed("TsLean.JsMap.set", "TsLean.JsMap.setM", 1),
+    delete: keyed("TsLean.JsMap.delete", "TsLean.JsMap.deleteM", 0),
+    clear: (call) => ({ fn: `(TsLean.JsMap.empty : ${call.leanType})`, monadic: false, args: [] }),
+  },
+  Set: {
+    add: keyed("TsLean.JsSet.add", "TsLean.JsSet.addM", 0),
+    delete: keyed("TsLean.JsSet.delete", "TsLean.JsSet.deleteM", 0),
+    clear: () => ({ fn: "TsLean.JsSet.empty", monadic: false, args: [] }),
+  },
+}
+
+/** The row of `owner`'s `member`, own properties only (a member named like an `Object.prototype` property is no row). */
+export function rebindingRow(owner: string, member: string): RebindingRow | undefined {
+  const rows = Object.hasOwn(REBINDINGS, owner) ? REBINDINGS[owner] : undefined
+  return rows !== undefined && Object.hasOwn(rows, member) ? rows[member] : undefined
 }
 
 /** Every Lean name a row may emit (`local-builder-rebinding.test.ts` elaborates each one in real Lean). */
@@ -90,13 +102,14 @@ export const REBINDING_NAMES: readonly string[] = [
   "TsLean.JsKey.bool",
 ]
 
-/** A rebinding: the local the call updates and the member's row key. */
+/** A rebinding: the local the call updates, and the member (canonical owner and name) whose row emits it. */
 export interface Rebinding {
   readonly local: string
+  readonly owner: string
   readonly member: string
 }
 
-/** The local a receiver-mutating call writes when its receiver is a bare local (`l:`), with the member's row key;
+/** The local a receiver-mutating call writes when its receiver is a bare local (`l:`), with its owner and member;
  * `undefined` for any other call (a fresh or non-local receiver, a static writer, an indirect invocation). */
 export function localWriteOf(expr: TsirExpr): Rebinding | undefined {
   const call = builtinCallOf(expr)
@@ -104,7 +117,7 @@ export function localWriteOf(expr: TsirExpr): Rebinding | undefined {
   if (call === undefined || writes === null || writes === undefined || writes.operand !== "receiver" || call.row.facts.indirect) return undefined
   const receiver = call.written
   if (receiver === null || receiver === undefined || receiver.k !== "var" || !String(receiver.ref).startsWith("l:")) return undefined
-  return { local: String(receiver.ref), member: `${call.ref.owner}#${call.ref.member}` }
+  return { local: String(receiver.ref), owner: call.ref.owner, member: call.ref.member }
 }
 
 /** The statement-kind children of a statement the function body runs in its own frame: every block but a `genBlock`'s
@@ -139,7 +152,7 @@ export function localBuilderRebindings(fn: Pick<TsirFunction, "body">): Readonly
       if (s.k === "let") declared.add(String(s.id))
       if (s.k === "expr") {
         const write = localWriteOf(s.expr)
-        if (write !== undefined && REBINDINGS[write.member] !== undefined) found.set(s.expr, write)
+        if (write !== undefined && rebindingRow(write.owner, write.member) !== undefined) found.set(s.expr, write)
       }
       for (const block of frameBlocks(s)) visit(block)
     }

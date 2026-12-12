@@ -19,7 +19,7 @@ import { assignedOuterLocals } from "./loops.ts"
 import { backwardCallee, postTerm, thrownErrName, writeBacksOf } from "./backward-mode.ts"
 import { FACADE, facadeMonadic, setKey } from "./facade.ts"
 import type { FacadeEmission } from "./facade.ts"
-import { localWriteOf, REBINDINGS } from "./builders.ts"
+import { localWriteOf, rebindingRow } from "./builders.ts"
 import type { Rebinding } from "./builders.ts"
 import { builtinConstant, builtinRef, declResolver, memberResultOf } from "@ts-lean/tsir/builtins"
 import type { ObjectSource, Place, TsirExpr, TsirStmt, TsirTag, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
@@ -2200,8 +2200,8 @@ function emitArgs(
  * order, each converted at its flow site (an element, a key, a value of the receiver's type: the catalogue's value
  * flows); a fallible update (a numeric key) is bound with `←`. */
 function emitRebinding(expr: Extract<TsirExpr, { readonly k: "extCall" }>, rebinding: Rebinding, ctx: DeclarationScope): Emission {
-  const row = REBINDINGS[rebinding.member]
-  if (row === undefined || expr.receiver === undefined) return refuse("TSL-E500", `the update \`${rebinding.member}\` of a local builder has no emission`)
+  const row = rebindingRow(rebinding.owner, rebinding.member)
+  if (row === undefined || expr.receiver === undefined) return refuse("TSL-E500", `the update \`${rebinding.owner}#${rebinding.member}\` of a local builder has no emission`)
   const receiver = emitExpr(expr.receiver, ctx)
   const { bindings, argDocs } = emitArgs(expr.args, ctx, "library")
   const type = declResolver(declsOf(ctx)).resolve(expr.receiver.type)
@@ -2220,7 +2220,7 @@ function emitRebinding(expr: Extract<TsirExpr, { readonly k: "extCall" }>, rebin
 function refuseDroppedLocalWrite(expr: TsirExpr, ctx: DeclarationScope): void {
   const write = localWriteOf(expr)
   if (write === undefined) return
-  refuse("TSL-E500", `\`${write.member}\` updates the local \`${ctx.lean.local(write.local) || write.local}\` in place, and is not the update of a local builder this function owns (T-P2-31): its emission would drop the update`)
+  refuse("TSL-E500", `\`${write.owner}#${write.member}\` updates the local \`${ctx.lean.local(write.local) || write.local}\` in place, and is not the update of a local builder this function owns (T-P2-31): its emission would drop the update`)
 }
 
 /** Emit one expression as a complete `do` block body (bindings + value). */

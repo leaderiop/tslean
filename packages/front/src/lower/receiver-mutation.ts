@@ -1,5 +1,5 @@
 import { exprParts, isPrimitiveType, placeExprs, stmtParts, walkExpr, walkStmts, type Diagnostic, type Place, type TsirExpr, type TsirStmt } from "@ts-lean/tsir"
-import { builtinCallOf } from "@ts-lean/tsir/builtins"
+import { builtinCallOf, builtinRef } from "@ts-lean/tsir/builtins"
 import { CODES } from "../diagnostics.ts"
 import { freshnessWitness, isFreshStorage, writeCallOf, type WriteCall } from "../value-sources.ts"
 import { localSourceName } from "./context.ts"
@@ -302,12 +302,17 @@ export function refuseInPlaceMutation(
 
 // --- local builders (T-P2-31) ------------------------------------------------------
 
-/** The receiver-mutating members a local builder may be updated by (T-P2-31), keyed `Owner#member` by the catalogue's
- * canonical owner. The translator emits each as a functional update of the local it rebinds
+/** The receiver-mutating members a local builder may be updated by (T-P2-31), by the catalogue's canonical owner. The translator emits each as a functional update of the local it rebinds
  * (`packages/translate/src/builders.ts`, `REBINDINGS`; `local-builder-rebinding.test.ts` pins that the two tables
  * agree). `splice` is not here: the Lean library has no model of its relative-index clamping, so it stays `TSL-E313`;
  * neither are the sorts and the slot writers (`sort`, `reverse`, `fill`, `copyWithin`), which keep their refusal. */
-export const REBINDABLE_MEMBERS: ReadonlySet<string> = new Set(["Array#push", "Array#unshift", "Array#pop", "Array#shift", "Map#set", "Map#delete", "Map#clear", "Set#add", "Set#delete", "Set#clear"])
+export const REBINDABLE_MEMBERS: { readonly [owner: string]: readonly string[] } = {
+  Array: ["push", "unshift", "pop", "shift"],
+  Map: ["set", "delete", "clear"],
+  Set: ["add", "delete", "clear"],
+}
+
+const isRebindable = (owner: string, member: string): boolean => Object.hasOwn(REBINDABLE_MEMBERS, owner) && REBINDABLE_MEMBERS[owner]!.includes(member)
 
 type CallNode = Extract<TsirExpr, { readonly k: "extCall" | "libCall" }>
 
@@ -320,7 +325,7 @@ function rebindableStatement(s: TsirStmt): { readonly call: CallNode; readonly l
   const write = writeCallOf(s.expr)
   if (write === undefined || write.indirect === true || write.target !== "receiver") return undefined
   const local = localOf(write.operand)
-  if (local === undefined || !REBINDABLE_MEMBERS.has(`${write.ref.owner}#${write.ref.member}`)) return undefined
+  if (local === undefined || !isRebindable(write.ref.owner, write.ref.member)) return undefined
   return { call: s.expr as CallNode, local }
 }
 
@@ -488,7 +493,10 @@ function containsNode(stmts: readonly TsirStmt[], node: TsirExpr): boolean {
 
 // --- the get-then-push idiom (T-P2-31) ------------------------------------------------
 
-const isUndefinedValue = (expr: TsirExpr): boolean => expr.k === "libConst" && String(expr.model) === "lib:es/undefined#value"
+const isUndefinedValue = (expr: TsirExpr): boolean => {
+  const ref = expr.k === "libConst" ? builtinRef(String(expr.model)) : undefined
+  return ref !== undefined && ref.owner === "undefined" && ref.member === "value" && ref.placement === "value"
+}
 
 /** The `Map#get` initialiser of a write-back local: `const e = m.get(k)` over a local map `m` and a key `k` that is a
  * local or a parameter of a primitive type. */
@@ -559,6 +567,8 @@ export function desugarMapWriteBacks(body: readonly TsirStmt[], build: MapSetBui
     },
   })
   const okMap = new Map<string, boolean>()
+  /** A source `set` call of each map: the rewrite calls the same external. */
+  const setCalls = new Map<string, Extract<TsirExpr, { readonly k: "extCall" }>>()
   const mapOk = (map: string): boolean => {
     const cached = okMap.get(map)
     if (cached !== undefined) return cached
@@ -573,6 +583,7 @@ export function desugarMapWriteBacks(body: readonly TsirStmt[], build: MapSetBui
         if (call.row.facts.writes !== null) {
           if (member === "Map#set") {
             ok = e.k === "extCall" && isFreshStorage(e.args[1]!)
+            if (e.k === "extCall") setCalls.set(map, e)
             sets += 1
           } else if (member !== "Map#delete" && member !== "Map#clear") ok = false
         } else if (member === "Map#get" || member === "ReadonlyMap#get") ok = initialisers.has(e)
@@ -671,7 +682,7 @@ export function desugarMapWriteBacks(body: readonly TsirStmt[], build: MapSetBui
       if (get !== undefined && mapOk(get.map) && !assigned.has(get.key) && usesOk(get.e) && region(stmts.slice(i + 1), get.e, get.map, { written: false, pushed: false }) !== undefined) {
         walkStmts(stmts.slice(i + 1), { stmt: (inner) => {
           const call = writeBackOf(inner, get.e)
-          if (call !== undefined) rewrite.set(call, mapSetOf(get.call, call, build))
+          if (call !== undefined) rewrite.set(call, mapSetOf(get.call, call, setCalls.get(get.map)!, build))
         } })
       }
       for (const part of stmtParts(s)) if (Array.isArray(part)) plan(part as readonly TsirStmt[])
@@ -713,8 +724,8 @@ const isStmt = (node: TsirStmt | TsirExpr): boolean => STMT_KINDS.has(node.k)
 export type MapSetBuilder = (fields: Omit<Extract<TsirExpr, { k: "extCall" }>, "k" | "span">, span: TsirExpr["span"]) => TsirExpr
 
 /** `m.set(k, [...e, …args])` (`[…args, ...e]` for `unshift`) for the write-back `e.push(…args)` of `const e = m.get(k)`,
- * located at the push. */
-function mapSetOf(get: CallNode, push: CallNode, build: MapSetBuilder): TsirExpr {
+ * located at the push: the external of a source `set` call of the same map (`set`), whose node registers it. */
+function mapSetOf(get: CallNode, push: CallNode, set: Extract<TsirExpr, { readonly k: "extCall" }>, build: MapSetBuilder): TsirExpr {
   const clone = <T>(value: T): T => structuredClone(value)
   const receiver = push.receiver as TsirExpr
   const spread = { k: "spread" as const, value: clone(receiver) }
@@ -722,5 +733,5 @@ function mapSetOf(get: CallNode, push: CallNode, build: MapSetBuilder): TsirExpr
   const unshift = builtinCallOf(push)?.ref.member === "unshift"
   const array = { k: "array", items: unshift ? [...items, spread] : [spread, ...items], type: clone(receiver.type), span: push.span } as unknown as TsirExpr
   const map = get.receiver as TsirExpr
-  return build({ ext: "x:es/Map#prototype.set" as never, receiver: clone(map), args: [clone(get.args[0]!), array], type: clone(map.type) }, push.span)
+  return build({ ext: set.ext, receiver: clone(map), args: [clone(get.args[0]!), array], type: clone(set.type) }, push.span)
 }
