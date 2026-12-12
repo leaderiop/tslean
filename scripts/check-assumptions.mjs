@@ -119,12 +119,22 @@ export function lintProgram(program, scan) {
     for (const occ of scan(mod.path)) {
       if (!inExtracted(occ)) continue
       const keys = recorded.get(occ.file)
-      if (keys === undefined || !keys.has(`${occ.line}|${occ.kind}`)) {
+      if (keys === undefined || !coveringKinds(occ).some((k) => keys.has(`${occ.line}|${k}`))) {
         violations.push(occ)
       }
     }
   }
   return violations
+}
+
+/** The assumption kinds that cover one occurrence at its line: its own kind, and for a `JSON.parse` call also `any`.
+ * Since T-P5-09 `JSON.parse` is the catalogue form `JSON.parse` (EL-COMP-011 §12), a modelled parse and no unmodelled
+ * external: its trust point is the `any` result the library declares, which the front end records at the call
+ * (`k: "any"`, `trust.ts`) whatever the call site makes of it (the inspected `unknown`, or the cast whose own `cast`
+ * assumption the scan matches separately). An extracted call with neither an `external` nor an `any` assumption at its
+ * line still fails the gate. */
+function coveringKinds(occ) {
+  return occ.kind === "external" && occ.detail === "JSON.parse call" ? ["external", "any"] : [occ.kind]
 }
 
 /** Extract the fixtures corpus, then independently re-parse it and check that

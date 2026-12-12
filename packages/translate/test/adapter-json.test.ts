@@ -186,7 +186,8 @@ describe("the JSON.parse row", () => {
       expect(JSON_PARSE_ROW.emit(call(type)), JSON.stringify(type)).toBeInstanceOf(TranslatorRefusal)
     }
     // a record target needs its Lean names
-    expect(JSON_PARSE_ROW.emit({ ...call(POINT), lean: undefined })).toBeInstanceOf(TranslatorRefusal)
+    const { lean: _lean, ...withoutLean } = call(POINT)
+    expect(JSON_PARSE_ROW.emit(withoutLean)).toBeInstanceOf(TranslatorRefusal)
     expect(JSON_PARSE_ROW.emit({ ...call(UNKNOWN_TYPE), args: [] })).toBeInstanceOf(TranslatorRefusal)
   })
 })

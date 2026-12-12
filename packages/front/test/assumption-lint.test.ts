@@ -96,6 +96,20 @@ describe("assumption-completeness lint", () => {
     expect(violations).toHaveLength(0)
   })
 
+  it("a JSON.parse call is covered by an `external` or an `any` assumption at its line, nothing else (T-P5-09)", () => {
+    const program = (assumptions: readonly { readonly k: string; readonly span: { readonly file: string; readonly line: number } }[]) => ({
+      modules: [{ path: "a.ts", types: [], functions: [{ span: { start: 0, end: 200 } }], constants: [], externals: [], assumptions }],
+    })
+    const scan = (): AssumptionOccurrence[] => [{ file: "a.ts", line: 3, kind: "external", detail: "JSON.parse call", pos: 40 }]
+    expect(lintProgram(program([{ k: "any", span: { file: "a.ts", line: 3 } }]), scan)).toHaveLength(0)
+    expect(lintProgram(program([{ k: "external", span: { file: "a.ts", line: 3 } }]), scan)).toHaveLength(0)
+    expect(lintProgram(program([{ k: "cast", span: { file: "a.ts", line: 3 } }]), scan)).toHaveLength(1)
+    expect(lintProgram(program([{ k: "any", span: { file: "a.ts", line: 4 } }]), scan)).toHaveLength(1)
+    expect(lintProgram(program([]), scan)).toHaveLength(1)
+    // only the JSON.parse call: another external occurrence is not covered by an `any`
+    expect(lintProgram(program([{ k: "any", span: { file: "a.ts", line: 3 } }]), () => [{ file: "a.ts", line: 3, kind: "external", detail: "other call", pos: 40 }])).toHaveLength(1)
+  })
+
   it("matches assumptions at (file, line, kind) granularity", () => {
     const program = {
       modules: [{
