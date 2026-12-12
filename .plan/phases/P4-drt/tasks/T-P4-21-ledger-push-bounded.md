@@ -3,9 +3,9 @@ id: T-P4-21
 title: "Bound the runner's mutation-ledger push in time and test its GIT_SSH BatchMode default"
 phase: P4
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf57-impl-T-P4-21
+claimed_at: 2026-12-12T17:53:44Z
 size: S
 priority: normal
 depends_on: [T-P4-20]
