@@ -37,5 +37,4 @@ namespace TsLeanCorpus.Apps.GroupByHead
 -- extern signatures for apps/group-by-head.ts (T-P2-07 regeneration)
 -- extern x:es/Map#prototype.get
 -- extern x:es/Map#prototype.set
--- extern x:es/Array#prototype.push
 end TsLeanCorpus.Apps.GroupByHead

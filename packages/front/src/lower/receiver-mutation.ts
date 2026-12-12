@@ -523,7 +523,8 @@ function writeBackOf(s: TsirStmt, e: string): CallNode | undefined {
  * - `e` is `const e = m.get(k)`, `m` a local initialised by `new Map()` (empty: every value it holds was `set` by the
  *   function) and `k` a local or parameter of a primitive type that is never assigned (the key the push writes back to
  *   is the key the get read);
- * - every value `set` into `m` is fresh storage, and `m` is written only by `set`, `delete` and `clear`;
+ * - every value `set` into `m` is fresh storage, `m` is written only by `set`, `delete` and `clear`, and at least one
+ *   `set` of `m` is in the source (the rewrite adds `set` calls: their external is registered by a source call node);
  * - `m`'s values are read only by such initialisers (`m.has`, `m.size`, writes and `return m` read no value), so the
  *   stored arrays have no other holder;
  * - `e` is used only in tests against `undefined` and as the receiver of `e.push(…)` / `e.unshift(…)` statements, all in
@@ -536,7 +537,7 @@ function writeBackOf(s: TsirStmt, e: string): CallNode | undefined {
  * The array that replaces the entry is `[...e, r]` (`[r, ...e]` for `unshift`), set under the same key: the entry keeps
  * its position (Map insertion order). Any local the conditions reject is left as it is, and its push stays `TSL-E313`.
  * Statements in lambda bodies are not rewritten. Pure: returns new statements, the input is not changed. */
-export function desugarMapWriteBacks(body: readonly TsirStmt[]): readonly TsirStmt[] {
+export function desugarMapWriteBacks(body: readonly TsirStmt[], build: MapSetBuilder): readonly TsirStmt[] {
   // The facts the conditions read, over the whole body.
   const maps = new Set<string>()
   const assigned = new Set<string>()
@@ -559,18 +560,24 @@ export function desugarMapWriteBacks(body: readonly TsirStmt[]): readonly TsirSt
     if (cached !== undefined) return cached
     let ok = maps.has(map) && !assigned.has(map)
     const initialisers = new Set([...gets.values()].filter((g) => g!.map === map).map((g) => g!.call as TsirExpr))
+    let sets = 0
     walkStmts(body, {
       expr: (e) => {
         if (!ok || (e.k !== "libCall" && e.k !== "extCall") || localOf(e.receiver) !== map) return
         const call = builtinCallOf(e)!
         const member = `${call.ref.owner}#${call.ref.member}`
         if (call.row.facts.writes !== null) {
-          if (member === "Map#set") ok = isFreshStorage(e.args[1]!)
-          else if (member !== "Map#delete" && member !== "Map#clear") ok = false
+          if (member === "Map#set") {
+            ok = e.k === "extCall" && isFreshStorage(e.args[1]!)
+            sets += 1
+          } else if (member !== "Map#delete" && member !== "Map#clear") ok = false
         } else if (member === "Map#get" || member === "ReadonlyMap#get") ok = initialisers.has(e)
         else if (call.row.facts.result.k !== "value") ok = false
       },
     })
+    // The rewrite emits a `Map#set` external call: the source has one on this map, whose call node registers the
+    // external (`collectExternals` reads the rewritten body and requires a source call node for every id it emits).
+    if (sets === 0) ok = false
     okMap.set(map, ok)
     return ok
   }
@@ -660,7 +667,7 @@ export function desugarMapWriteBacks(body: readonly TsirStmt[]): readonly TsirSt
       if (get !== undefined && mapOk(get.map) && !assigned.has(get.key) && usesOk(get.e) && region(stmts.slice(i + 1), get.e, get.map, { written: false, pushed: false }) !== undefined) {
         walkStmts(stmts.slice(i + 1), { stmt: (inner) => {
           const call = writeBackOf(inner, get.e)
-          if (call !== undefined) rewrite.set(call, mapSetOf(get.call, call))
+          if (call !== undefined) rewrite.set(call, mapSetOf(get.call, call, build))
         } })
       }
       for (const part of stmtParts(s)) if (Array.isArray(part)) plan(part as readonly TsirStmt[])
@@ -697,9 +704,13 @@ export function desugarMapWriteBacks(body: readonly TsirStmt[]): readonly TsirSt
 const STMT_KINDS: ReadonlySet<string> = new Set(["let", "assign", "expr", "if", "switch", "forOf", "loop", "break", "continue", "return", "throw", "try", "genBlock"])
 const isStmt = (node: TsirStmt | TsirExpr): boolean => STMT_KINDS.has(node.k)
 
+/** Builds the synthesized `Map#set` call node of a write-back: `lowerOpaqueCall` (`call-flows.ts`, the only constructor of
+ * opaque call nodes, T-FLOW-08) with a `synthesized` site. The caller gives it its node fields and the span to carry. */
+export type MapSetBuilder = (fields: Omit<Extract<TsirExpr, { k: "extCall" }>, "k" | "span">, span: TsirExpr["span"]) => TsirExpr
+
 /** `m.set(k, [...e, …args])` (`[…args, ...e]` for `unshift`) for the write-back `e.push(…args)` of `const e = m.get(k)`,
  * located at the push. */
-function mapSetOf(get: CallNode, push: CallNode): TsirExpr {
+function mapSetOf(get: CallNode, push: CallNode, build: MapSetBuilder): TsirExpr {
   const clone = <T>(value: T): T => structuredClone(value)
   const receiver = push.receiver as TsirExpr
   const spread = { k: "spread" as const, value: clone(receiver) }
@@ -707,5 +718,5 @@ function mapSetOf(get: CallNode, push: CallNode): TsirExpr {
   const unshift = builtinCallOf(push)?.ref.member === "unshift"
   const array = { k: "array", items: unshift ? [...items, spread] : [spread, ...items], type: clone(receiver.type), span: push.span } as unknown as TsirExpr
   const map = get.receiver as TsirExpr
-  return { k: "extCall", ext: "x:es/Map#prototype.set", receiver: clone(map), args: [clone(get.args[0]!), array], type: clone(map.type), span: push.span } as unknown as TsirExpr
+  return build({ ext: "x:es/Map#prototype.set" as never, receiver: clone(map), args: [clone(get.args[0]!), array], type: clone(map.type) }, push.span)
 }

@@ -116,8 +116,6 @@ describe("with the lowering's TSL-E313/E314 off, the passes are the net (T-P0-47
   const keptResult = (): Promise<ExtractResult> => (kept ??= extractProgram(RM, { repoRoot: repositoryRoot(), keepReceiverMutation: true }))
 
   it.each([
-    // the qadi group builder: the array read out of the map is written (another name holds it)
-    ["groupBuilder", "TSL-E300"],
     ["paramPush", "TSL-E301"],
     // T-P0-44: a write through a for-of binding over a parameter is the
     // parameter's interior (pending, not TSL-E300): the parameter passes refuse
@@ -136,7 +134,9 @@ describe("with the lowering's TSL-E313/E314 off, the passes are the net (T-P0-47
     expect(found?.codes.map(String)).toContain(code)
   })
 
-  it.each(["localPush", "localMapSet", "tempSpreadSort", "readSlice"])("control: the owned, unescaped %s is not refused by the passes", async (name) => {
+  // groupBuilder, the qadi group builder: its `existing.push(rest)` wrote the array read out of the map (TSL-E300 before
+  // T-P2-31); the lowering now rewrites it as the `set` of the map it writes through, which the passes accept.
+  it.each(["localPush", "localMapSet", "tempSpreadSort", "readSlice", "groupBuilder"])("control: the owned, unescaped %s is not refused by the passes", async (name) => {
     const result = await keptResult()
     expect(result.outcomes.find((o) => o.decl.endsWith(`#${name}`))?.status).toBe("extracted")
   })

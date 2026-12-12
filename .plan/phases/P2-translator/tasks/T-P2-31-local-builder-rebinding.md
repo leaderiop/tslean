@@ -27,6 +27,8 @@ touches:
   - ".reports/tsl/drt/pr.json"
   - "packages/front/src/lower/module.ts"
   - "packages/front/test/ownership-corpus.test.ts"
+  - "packages/front/test/ownership-integration.test.ts"
+  - "packages/front/test/value-sources.test.ts"
   - "fixtures/ownership/negative/E313-local-builder-vanishes.ts"
   - "fixtures/ownership/negative/E300-mutate-after-escape.ts"
   - "fixtures/ownership/positive/r-escape-rebuild.ts"

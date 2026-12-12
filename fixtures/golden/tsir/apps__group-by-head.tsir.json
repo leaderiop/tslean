@@ -143,30 +143,6 @@
         }
       },
       "throws": null
-    },
-    {
-      "id": "x:es/Array#prototype.push",
-      "origin": {
-        "k": "lib",
-        "name": "es/Array#prototype.push"
-      },
-      "params": [
-        {
-          "elem": {
-            "elem": {
-              "k": "str"
-            },
-            "k": "array",
-            "readonly": true
-          },
-          "k": "array",
-          "readonly": false
-        }
-      ],
-      "result": {
-        "k": "num"
-      },
-      "throws": null
     }
   ],
   "functions": [

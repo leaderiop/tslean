@@ -6,6 +6,7 @@ import { freshnessWitness, identitySources, isFreshStorage, isUniquelyOwned, val
 import { exprPositions, lit, local, meta, span } from "../../tsir/test/support/positions.ts"
 import { extractCached } from "./support/extract-cache.ts"
 import { paramMutationFacts } from "../src/effects.ts"
+import { admittedLocalBuilders } from "../src/lower/receiver-mutation.ts"
 
 // Synthetic TSIR. `local`, `lit` and `meta` come from the shared position helpers
 // (T-FLOW-01); every reference-carrying node here has a non-primitive type.
@@ -490,18 +491,19 @@ describe("the position sweep: a fresh literal and a shared local in every positi
 
 // --- the corpus census (moved from receiver-mutation.test.ts) ---------------------------------------------
 
-describe("every receiver-mutating call of every extracted corpus declaration is on fresh storage", () => {
-  it("accounts for each call of the fixtures corpus (T-P0-47): the same walk the lowering uses leaves none", async () => {
+describe("every receiver-mutating call of every extracted corpus declaration is on fresh storage or an owned local builder", () => {
+  it("accounts for each call of the fixtures corpus (T-P0-47, T-P2-31): the same walk the lowering uses leaves none", async () => {
     const { program } = await extractCached("tsconfig.json", resolve(decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, "")), "fixtures"))
     const census: string[] = []
     const inspect = (decl: string, body: readonly TsirStmt[] | TsirExpr): void => {
+      const builders = Array.isArray(body) ? admittedLocalBuilders(body as readonly TsirStmt[]) : new Set<TsirExpr>()
       const visit = (e: TsirExpr): void => {
         if (e.k !== "extCall" && e.k !== "libCall") return
         const id = e.k === "extCall" ? e.ext : e.model
         const written = builtinCallOf(e)
         if (written === undefined || written.row.facts.writes === null) return
         const operand = written.row.facts.writes.operand === "receiver" ? e.receiver : e.args[0]
-        census.push(`${decl} ${id} ${operand === undefined || operand === null ? "none" : isFreshStorage(operand) ? "fresh" : "SHARED"}`)
+        census.push(`${decl} ${id} ${operand === undefined || operand === null ? "none" : isFreshStorage(operand) ? "fresh" : builders.has(e) ? "builder" : "SHARED"}`)
       }
       if (Array.isArray(body)) walkStmts(body as readonly TsirStmt[], { expr: visit })
       else visit(body as TsirExpr)
@@ -509,10 +511,17 @@ describe("every receiver-mutating call of every extracted corpus declaration is 
     for (const module of program.modules) {
       for (const fn of module.functions) inspect(fn.id, fn.body)
     }
-    expect(census.filter((line) => !line.endsWith(" fresh"))).toEqual([])
-    // The one mutating call the corpus keeps: the sort of a spread copy in visible-fields,
-    // a facade call since T-P2-29 (`TsLean.Array.sortDefaultStr`).
-    expect(census).toEqual(["v:apps/visible-fields.ts#unionFields lib:es/Array#prototype.sort fresh"])
+    expect(census.filter((line) => !line.endsWith(" fresh") && !line.endsWith(" builder"))).toEqual([])
+    // The sort of a spread copy in visible-fields, a facade call since T-P2-29 (`TsLean.Array.sortDefaultStr`), and the
+    // updates of the owned local `Map` builder of both copies of groupByHead (T-P2-31: each `existing.push(rest)` is the
+    // second `set`, its write-back).
+    expect(census.sort()).toEqual([
+      "v:apps/field-path-project.ts#groupByHead x:es/Map#prototype.set builder",
+      "v:apps/field-path-project.ts#groupByHead x:es/Map#prototype.set builder",
+      "v:apps/group-by-head.ts#groupByHead x:es/Map#prototype.set builder",
+      "v:apps/group-by-head.ts#groupByHead x:es/Map#prototype.set builder",
+      "v:apps/visible-fields.ts#unionFields lib:es/Array#prototype.sort fresh",
+    ])
   })
 })
 

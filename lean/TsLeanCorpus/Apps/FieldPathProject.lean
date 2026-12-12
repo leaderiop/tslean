@@ -68,5 +68,4 @@ namespace TsLeanCorpus.Apps.FieldPathProject
 -- extern signatures for apps/field-path-project.ts (T-P2-07 regeneration)
 -- extern x:es/Map#prototype.get
 -- extern x:es/Map#prototype.set
--- extern x:es/Array#prototype.push
 end TsLeanCorpus.Apps.FieldPathProject
