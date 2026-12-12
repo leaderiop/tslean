@@ -3,7 +3,7 @@ id: T-P2-136
 title: "Step 65's skip-list consistency check accepts the exact names of tests whose title is a template literal with substitutions"
 phase: P2
 lane: process
-status: in-progress
+status: review
 owner: wf51-impl-T-P2-136
 claimed_at: "2026-12-12T11:19:39Z"
 size: S
@@ -20,7 +20,7 @@ evidence: []
 
 # T-P2-136 — The skip-list consistency check accepts template-titled tests
 
-> **Status:** `in-progress` · **Size:** S · **Lane:** process · **Priority:** normal
+> **Status:** `review` · **Size:** S · **Lane:** process · **Priority:** normal
 > **Decision:** [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) clauses 2 and 5 (the dry run must be green), Decision 13 (never drop a test that can tell mutants apart). Filed by wf50-impl-T-P2-120 (PROTOCOL §6 step 5 and §10) from T-P2-120's dry run (2026-12-12).
 
 ## Goal
@@ -40,10 +40,10 @@ T-P2-120 must list 27 per-entry tests of `named kills: the wraps the sampled swe
 
 ## Acceptance criteria
 
-- [ ] the new tests fail on `main` and pass on the branch
-- [ ] with T-P2-120's skip list (`git show tsl/T-P2-120-front-dry-run-skip-list:stryker.config.skip.json`), `consistencyFailures` returns `[]` (show it with a throwaway root)
-- [ ] `npx vitest run tests/mutation-gate.test.ts` green
-- [ ] `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 65-mutation` exits 0
+- [x] the new tests fail on `main` and pass on the branch
+- [x] with T-P2-120's skip list (`git show tsl/T-P2-120-front-dry-run-skip-list:stryker.config.skip.json`), `consistencyFailures` returns `[]` (show it with a throwaway root)
+- [x] `npx vitest run tests/mutation-gate.test.ts` green
+- [x] `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 65-mutation` exits 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -61,3 +61,26 @@ T-P2-120 must list 27 per-entry tests of `named kills: the wraps the sampled swe
 
 ### 2026-12-12 · wf50-impl-T-P2-120 · created
 - Filed from T-P2-120's dry run: 27 of the 44 source-text names T-P2-120 must skip are template-titled and fail step 65's consistency check. T-P2-120 depends on this task.
+
+### 2026-12-12T11:45Z · wf51-impl-T-P2-136 · in-progress → review
+- Did: `stryker.config.gate.mjs`: new `sourceLiterals(text)` (one hand-written scan of a test file that skips line/block comments and regex literals, reads string literals, numeric literals (with a unary sign) and template literals; a `${…}` substitution is scanned as code with brace depth, so strings, comments and nested templates inside it are skipped whole) and `templateDefines(literals, segment)` (the segment is the template's static parts in order, anchored at both ends, and each substitution's share is a value some string or numeric literal of the same file spells; the split search tries every fitting split). `consistencyFailures` keeps the `titleLiterals` path unchanged and falls back to the template path per segment, per file (segments must still all be defined by one file), scanning a file lazily and at most once. Doc comments state what is and is not checked. `tests/mutation-gate.test.ts`: a nested describe "a title written as a template literal with substitutions (T-P2-136)" with 3 tests (scanner unit test; acceptance of expanded names; 13 rejections).
+- Acceptance:
+  - new tests fail on main, pass on the branch: branch test file against `git show main:stryker.config.gate.mjs` → `npx vitest run tests/mutation-gate.test.ts -t T-P2-136` 2 failed | 1 passed (the scanner test and the acceptance test fail; the rejection test is a regression guard that holds on main by design: main rejects every template-titled name); on the branch 3 passed.
+  - T-P2-120's skip list (throwaway root: copies of `packages/{tsir,front,translate}/test` + `git show tsl/T-P2-120-front-dry-run-skip-list:stryker.config.skip.json`; script `.tmp/accept.mjs` calling `consistencyFailures(root)`): branch → `[]` (110-149 ms); main's gate on the same root → 27 failures (the 27 NAMED_KILLS names).
+  - `npx vitest run tests/mutation-gate.test.ts` exit 0, 100 passed.
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 65-mutation` exit 0 ("run-check: all steps passed").
+  - `pnpm check` exits 0: deferred to §9 step 5 (no §7 exception (a)/(b): the diff touches no scripts/**, package.json, lockfile, vitest.config.*).
+  - Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` "front hygiene: ok"; `node scripts/check-plan.mjs` "674 tasks valid" (1 warning: stale .plan/TRACKER.md, expected on a branch); no generator output can change. Affected vitest files (every test importing the gate or the mutation scripts): `npx vitest run tests/mutation-{enumerate,equivalents,gate,incremental,ledger,runner,timeouts}.test.ts tests/nightly-workflow.test.ts` exit 0, 8 files, 284 passed. Pre-review gate: no package under packages/ touched; the only check-step whose input changes is 65-mutation (above).
+  - Sanity: `sourceLiterals` over all 642 git-tracked `packages/*/{src,test}/**/*.ts` and `tests/*.ts` files: 113 ms, 1825 templates, no throw; the multi-line templates it reports are genuine (CLI usage text, Lean sources).
+- Tree: see the branch head; base 4269f3d5c (main after the claim).
+- Baseline-only: n/a (no full run by the implementer, §7).
+- Probes (implementer mutations, each applied alone, `npx vitest run tests/mutation-gate.test.ts -t "the mutation gate"`): 36 mutations, all killed. template path removed → accepts…; spelled always true → rejects…; numeric values not spelled → accepts…; first-static `startsWith` check removed → rejects… ("grupo one"); last-static `endsWith` check removed → rejects… ("w x z"); `end < parts[0].length` guard removed → rejects… ("w y"); last share unchecked → rejects…; middle share unchecked → rejects…; middle static part unchecked → rejects…; line comment / block comment / regex not skipped, regex class `[...]` ignored, regex escape ignored, `)`/`]` not an operand, keywords counted as operands, sign never / on every `-` / surviving the next token, brace depth not counted, substitution ending at any `}`, string escapes / template escapes not cooked, no-substitution template not a string, `\x` / `\u` / `\u{}` not decoded, malformed-escape hex check / max code point / unclosed `\u{` removed, `\`+CRLF / `\`+LF continuation not empty, `_` kept, `n` suffix kept, `.5` not scanned, unterminated quote not stopping at the newline → each killed by "reads string, number and template literals …" (the `\u{}` decode removal also by "the committed skip list is consistent", it throws on a real test file).
+- Regenerated artifacts: unchanged (none can change).
+- Flakes: none.
+- Evidence: commits on tsl/T-P2-136-template-title-skip-names.
+- Deviations:
+  1. Instruction 2 says "each substitution matching at least one character". That rule rejects T-P2-120's entries such as "…: read 1 in panic-survivors": the title `${kill.site}: read ${kill.read}${kill.sticky ? " recurring" : ""} in ${kill.target}` has two adjacent substitutions with no static part between them, and for a non-sticky entry the second is empty, so "1" cannot be split into two non-empty shares. Instead, per instruction 4 (a stronger check of the same cost), each share may be any length, including empty, but must be a value that a string or numeric literal of the same file spells (an empty share needs a `""`-style literal in the file, as the ternary provides). This is strictly stronger than the ≥1-character rule on everything except empty shares: it also rejects a name truncated at either end where the static end part is empty (the first or last share is then a partial value), and a data-driven entry whose row was deleted or changed (its value is no longer a literal of the file), which the plain rule could not see. Cost: one linear scan per test file, only for files where a segment is not a whole literal, memoised.
+  2. A title whose substitution is computed (`${i + 1}`, a nested template, `.toUpperCase()`) is refused by this check; the doc comment says so. No current skip entry needs it.
+- Open: none. T-P2-120 (blocked on this task) can re-run step 65 with its skip list once this merges.
+- Next: reviewer: the literal path (`titleLiterals`, `text.includes`) is unchanged, and `rejects a truncated title` / `rejects a renamed describe block` are untouched and green.
+
