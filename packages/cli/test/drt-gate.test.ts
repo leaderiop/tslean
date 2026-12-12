@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process"
 import { lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
+import { pathToFileURL } from "node:url"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { argsFromJson, classify, compareValues, makeCase, mergeReports, openDifferentialProbe, runDrt } from "@ts-lean/drt"
 import type { DrtFunction, DrtOptions, DrtReport } from "@ts-lean/drt"
@@ -140,6 +141,23 @@ async function rerunMinimal(report: DrtReport, fn: DrtFunction, oracle: DrtOptio
     probe.close()
   }
 }
+
+describe("corpusFunctions: a monomorphized instance runs through its generic's export (T-P4-17)", () => {
+  it("the instance's `exportName` is its generic's, which the real module exports as a function; a plain function keeps its own name", async () => {
+    const only = scopeModules.find((m) => m.path === "apps/field-path-shape.ts")!
+    const generic = only.functions.find((f) => f.exported)!
+    // The instance `f__num` as the front end writes it (`tsir/0.11`): the module exports `f`, never `f__num`.
+    const instance = { ...generic, id: `${generic.id}__num` as typeof generic.id, name: `${generic.name}__num`, instanceOf: { name: generic.name } }
+    const { functions } = corpusFunctions([{ ...only, functions: [...only.functions, instance] }], join(REPO, CORPUS.sourceRoot))
+    const by = (key: string) => functions.find((f) => f.key === key)!
+    expect(by(instance.id).exportName).toBe(generic.name)
+    expect(by(instance.id).name).toBe(instance.name)
+    expect(by(generic.id).exportName).toBe(generic.name)
+    const exports = (await import(pathToFileURL(by(instance.id).modulePath).href)) as Record<string, unknown>
+    expect(typeof exports[by(instance.id).exportName!]).toBe("function")
+    expect(exports[instance.name]).toBeUndefined()
+  })
+})
 
 describe("the real oracle behind a mutating proxy (T-P4-05)", () => {
   it("the unmutated proxy passes: agreement, no divergence", async () => {

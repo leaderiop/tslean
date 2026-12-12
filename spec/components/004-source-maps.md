@@ -5,11 +5,11 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-COMP-004 |
-> | Revision       | 1.4 |
+> | Revision       | 1.5 |
 > | Effective Date | 2026-09-23 |
 > | Status         | Planning — non-normative (component record) |
 > | Author         | Effect Lean Engineering |
-> | Change History | 1.4 (2026-12-11): a type entry takes its span from its TSIR declaration (`tsir/0.10`, EL-COMP-005 §2): `spanSource` is `tsir` for every entry, a synthesized type (an inline object type, a literal union, a variant record, an instantiation) is spanned at the earliest site the front end synthesized it at, the manifest's `typeSpans` no longer reach the maps, the round trip exempts a synthesized type from the identifier check and requires every type entry to carry its TSIR span (CCR-EL-293, T-P0-27). 1.3 (2026-10-04): the translator writes each module file and records every declaration's Lean line; `tsl-map/1` maps are built from the translator's per-declaration outcomes, not from the Lean text; a translator refusal row carries the outcome's code, detail and line (CCR-EL-194). 1.2 (2026-09-29): a translator refusal is a registered `TSL-E5NN` line in place of the declaration; refused functions are reported like refused constants (CCR-EL-159). 1.1 (2026-09-29): ts-lean section — `tsl-map/1` per-module Lean declaration to TS span maps (CCR-EL-143). 1.0 (2026-09-23): Initial record — el-map/0 side-tables + proofSpan in el-check/0 (CCR-EL-019). |
+> | Change History | 1.5 (2026-12-12): a monomorphized instance's entry carries `instanceOf`, its generic's source name (`tsir/0.11`, EL-COMP-005 §2), and the round trip looks for that name in the instance's span, which is the generic's node and never spells the instance's `f__<key>` (CCR-EL-296, T-P4-17). 1.4 (2026-12-11): a type entry takes its span from its TSIR declaration (`tsir/0.10`, EL-COMP-005 §2): `spanSource` is `tsir` for every entry, a synthesized type (an inline object type, a literal union, a variant record, an instantiation) is spanned at the earliest site the front end synthesized it at, the manifest's `typeSpans` no longer reach the maps, the round trip exempts a synthesized type from the identifier check and requires every type entry to carry its TSIR span (CCR-EL-293, T-P0-27). 1.3 (2026-10-04): the translator writes each module file and records every declaration's Lean line; `tsl-map/1` maps are built from the translator's per-declaration outcomes, not from the Lean text; a translator refusal row carries the outcome's code, detail and line (CCR-EL-194). 1.2 (2026-09-29): a translator refusal is a registered `TSL-E5NN` line in place of the declaration; refused functions are reported like refused constants (CCR-EL-159). 1.1 (2026-09-29): ts-lean section — `tsl-map/1` per-module Lean declaration to TS span maps (CCR-EL-143). 1.0 (2026-09-23): Initial record — el-map/0 side-tables + proofSpan in el-check/0 (CCR-EL-019). |
 
 Two traceability artifacts, both gate-checked (DoD 14):
 
@@ -77,6 +77,11 @@ file).
   A type whose TSIR has no span (a document of an older spelling) has
   `spanSource: null` and `ts: null`, counted by `summarize`, never hidden; the
   corpus has none.
+- **Instances** (`instanceOf`, CCR-EL-296): the entry of a monomorphized instance
+  (`f__<key>`, a TSIR function with `instanceOf`, `tsir/0.11`, EL-COMP-005 §2)
+  carries `instanceOf`, its generic's source name (`f`), taken from its
+  translator outcome; no other entry has the key. The instance's span is the
+  generic's node, so the identifier the round trip looks for in it is `f`.
 - **Refused declarations are reported, never absent.** `refused` lists every
   declaration that did not reach Lean: `reporter: "front"` rows come from the
   front end's census outcomes (the golden manifest's `refused` rows, whose
@@ -98,7 +103,8 @@ file).
   each span lies inside its source file with line/column agreeing with the
   UTF-16 offsets and names the declaration's identifier (a type the source does
   not declare by its name is synthesized, and its site never spells that name:
-  it is exempt from this one check), and forward
+  it is exempt from this one check; an instance's identifier is its generic's,
+  `instanceOf`), and forward
   (`leanToTs`) and reverse (`tsToLean`, innermost span containing an offset)
   lookups agree; an oracle built from the TSIR goldens and the manifest proves
   every TSIR function, constant and type is an entry (or a reported refusal)
