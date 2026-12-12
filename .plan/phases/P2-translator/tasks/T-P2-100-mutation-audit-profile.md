@@ -3,7 +3,7 @@ id: T-P2-100
 title: "Audit profile: replace the IGNORE_STATIC table with an iterate/audit profile table (Phases A, B, C at one commit, full scope)"
 phase: P2
 lane: process
-status: review
+status: in-progress
 owner: wf48-impl-T-P2-100
 claimed_at: 2026-12-12T03:21:30Z
 size: M
@@ -26,7 +26,7 @@ ccr: CCR-EL-296
 
 # T-P2-100 — Audit profile
 
-> **Status:** `review` · **Size:** M · **Lane:** process · **Priority:** normal
+> **Status:** `in-progress` · **Size:** M · **Lane:** process · **Priority:** normal
 > **Decision:** owner-delegated agent panel, 2026-12-02 (wf_50afc3f3-c64), record [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) clause 8. **§7 exception (a):** the diff touches `scripts/**` and the stryker configs, so this is a solo merge with the implementer's one full check. Reserve a CCR in the claim commit (DoD row 45).
 
 ## Goal
@@ -100,3 +100,19 @@ D-15: `ignoreStatic` drops 573 only-static translate mutants and is not conserva
 - Open: T-P2-118 (runner wiring). Translate audit cost per T-P2-99: Phase B ≈ 68 machine-h, Phase C ≈ 306 machine-h central (H-16 context, unchanged).
 - Next: reviewer runs the solo §9 step 5 full gate (§7 exception (a)); spec/README.md Change History is append-only (CCR-EL-296 prepended at revision 1.295; T-P4-17 also edits it — keep both on rebase and re-bump).
 
+
+### 2026-12-12T04:17Z · wf48-rev-T-P2-100 · review → in-progress (changes requested)
+- Reviewed: branch head c4835651 against main d4391174 (diff vs Deliverables, Out of scope, D-15 decision 8, §7). Tracker diff empty; diff inside touches (7 touches + the task file); no leftover `IGNORE_STATIC`/`ignoreStaticFailures` reference in scripts, tests, packages or the stryker configs.
+- Acceptance re-run from the worktree:
+  - `npx vitest run tests/mutation-gate.test.ts` → exit 0, 64 passed
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (261 links; 291 registered, 291 cited)
+  - `pnpm check` → not run (the review bounces before §9 step 5)
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` "front hygiene: ok"; `node scripts/check-plan.mjs` exit 0 (652 tasks valid, stale-tracker warnings only).
+- Pre-review gate: the 10 root mutation/plan vitest files (`tests/mutation-{ledger,timeouts,runner,enumerate,equivalents,incremental,gate}.test.ts`, `tests/nightly-workflow.test.ts`, `tests/vitest-projects.test.ts`, `tests/check-plan.test.ts`) → 441 passed; check-steps `65-mutation` exit 0, `66-mutation-attestation` exit 0 (tsir 85.49 % at da5c014bbfb4 still verifies). Load 12.5.
+- Reviewer mutations (independent; each one replace, `npx vitest run tests/mutation-gate.test.ts tests/mutation-ledger.test.ts tests/mutation-timeouts.test.ts`): 24 run, 23 killed, **1 survivor**. Killed: C without `static`, C without Timeout, still-Ignored check off, seedFrom check off, order off-by-one, mixed-A check off, auditRuns seed from Phase A only, reconfirm env phase A, resultPhases seeded counts all keys, phaseOf no reconfirm default, ignoreStatic allowed in B, B/C twice allowed, misplaced reconfirm allowed, workerEnv keeps shell phase, ignoreStaticOf C keeps table, audit≠iterate drift unchecked, unknown profile accepted, step 65 phase not pinned, auditRuns no early return, targets check off, B/C after full-activation A allowed, manifest phases dropped, reconfirm outside attestation allowed. Test-fixture mutations (Phase A line 5 Timeout→Survived; Phase B report ignoreStatic true; Phase C targets + a survivor) → 9, 7, 8 tests fail.
+- **Survivor:** `scripts/mutation-ledger.mjs` `auditFailures`, `if (run.kind !== "seeded" || run.scope !== "full")` → `if (run.kind !== "seeded")`: all tests pass. Not equivalent: a throwaway probe (a Phase B with `scope: [FILE]` and `config.mutate: [FILE]`, a recorded exact shard the `scope` clause accepts) verifies with no failure under the mutation and is refused only by this guard. D-15 decision 8 requires B and C "at full scope", so the guard is load-bearing and untested; the handoff's "kind/scope → killed" line covered the kind half only.
+- Findings (changes requested):
+  - [ ] Add a test in `tests/mutation-gate.test.ts` ("rejects Phase B or C runs whose targets, seeds, kind or order…" or its own) that a shard-scoped seeded Phase B (or C) run, e.g. `{ ...phaseB(), scope: [FILE], report: { ...phaseB().report, config: { ...phaseB().report.config, mutate: [FILE] } } }`, is refused with exactly `profile: the Phase B run phase-B must be a full-scope seeded run (the seeded primitive)`, and record the mutation `run.scope !== "full"` dropped → that test in the handoff.
+- Deviations judged: 1 (runner wiring as T-P2-118, filed on main 7df08595, T-P2-69 depends on it) accepted: the runner is out of scope (T-P2-101) and outside touches. 2 (`inputHash`, `seeded` injection) accepted: test seams of the same power as `readSource`, defaults unchanged. 3 (phase-less run = Phase A or the named re-confirmation run; `ignoreStatic` requires a recorded `phase: "A"`) accepted: step 66 re-verifies the existing tsir attestation. 4 (audit packages duplicate iterate, drift rejected) accepted, killed by a mutation above. 5 (spec/README.md append-only cell shared with T-P4-17) noted for the rebase.
+- Baseline-only: n/a (no full run). Flakes: none.
+- Next: implementer adds the test and the mutation line, sets review; the next review repeats §9 steps 1–4 on the new diff, the finding's mutation, then the solo §9 step 5 (§7 exception (a): `scripts/**`).
