@@ -3,7 +3,7 @@ id: T-P2-120
 title: "Front's mutation run completes its dry run on the committed config: classify the 45 failing tests, list the source-text ones in stryker.config.skip.json"
 phase: P2
 lane: process
-status: review
+status: done
 owner: wf50-impl-T-P2-120
 claimed_at: "2026-12-12T10:39:31Z"
 size: S
@@ -47,7 +47,7 @@ T-P2-102 (Finding 1a, `.reports/tsl/mutation-cost/raw/front-dry-run-failures.jso
 - [x] `node scripts/mutation-enumerate.mjs --package front --json > .tmp/front-plan.json` exits 0 with `TSL_STRYKER_SKIP_FILE` unset (the dry run is green)
 - [x] `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 65-mutation` exits 0 (every skipped name still exists)
 - [x] `npx vitest run tests/mutation-gate.test.ts` green
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -135,3 +135,8 @@ T-P2-102 (Finding 1a, `.reports/tsl/mutation-cost/raw/front-dry-run-failures.jso
 - baseline-only: n/a (no full run here; the train runs it).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-12T16:35Z · wf51-train-2 · review → done
+- full gate: train wf51-train-2, pnpm check exit 0 ("run-check: all steps passed"), baseline-only: vitest 3 failed | 15767 passed (15770), the 3 failures being the KNOWN-FAILURE `tests/differential/evaluate-decision.differential.test.ts` INV-QD-018 tests. Run 14:54 to ~16:30 UTC on the detached stack worktree `../tsl-train-wf51-2` at dfcb7a7d (main fbd2099b + this branch; the only carried task), started at 1-min load 11.60.
+- R4: nothing to regenerate (no regenerated artifact listed; the diff is `stryker.config.skip.json` and this file).
+- main did not move during the gate (fbd2099b before and after).
