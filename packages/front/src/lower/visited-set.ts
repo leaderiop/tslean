@@ -1,4 +1,5 @@
 import type { TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
+import { builtinRef } from "@ts-lean/tsir/builtins"
 
 /** The visited set of an explicit-stack walk (T-P0-75, spec 007 §5a).
  *
@@ -78,11 +79,24 @@ export interface VisitedSetWalk {
   readonly mark: TsirStmt
 }
 
-const POP = "x:es/Array#prototype.pop"
-const PUSH = "x:es/Array#prototype.push"
-const SET_HAS = "x:es/Set#prototype.has"
-const SET_ADD = "x:es/Set#prototype.add"
-const UNDEFINED = "lib:es/undefined#value"
+/** A built-in member, matched through the catalogue's id parser (`builtinRef`, the only parser of ES ids, D-03 §2):
+ * the spelled owner, the member and its placement, so `ReadonlyArray`'s or a static member never matches. */
+interface Member {
+  readonly owner: string
+  readonly member: string
+  readonly placement: "instance" | "value"
+}
+
+const POP: Member = { owner: "Array", member: "pop", placement: "instance" }
+const PUSH: Member = { owner: "Array", member: "push", placement: "instance" }
+const SET_HAS: Member = { owner: "Set", member: "has", placement: "instance" }
+const SET_ADD: Member = { owner: "Set", member: "add", placement: "instance" }
+const UNDEFINED: Member = { owner: "undefined", member: "value", placement: "value" }
+
+function names(id: string, m: Member): boolean {
+  const ref = builtinRef(id)
+  return ref !== undefined && ref.spelledOwner === m.owner && ref.member === m.member && ref.placement === m.placement
+}
 
 /** The first walk of the shape above in the top-level statements `body`, or `undefined`. Exported for the tests. */
 export function findVisitedSetWalk(body: readonly TsirStmt[], params: ReadonlySet<string>): VisitedSetWalk | undefined {
@@ -110,11 +124,11 @@ function matchLoop(before: readonly TsirStmt[], loop: Loop, text: string, params
   // `if (current === undefined) continue`
   if (undef === undefined || !isContinueIf(undef) || undef.k !== "if") return undefined
   const test = undef.cond
-  if (test.k !== "eq" || test.negate || localOf(test.l) !== current || test.r.k !== "libConst" || test.r.model !== UNDEFINED) return undefined
+  if (test.k !== "eq" || test.negate || localOf(test.l) !== current || test.r.k !== "libConst" || !names(String(test.r.model), UNDEFINED)) return undefined
   // `if (seen.has(current)) continue`
   if (guard === undefined || guard.k !== "if" || !isContinueIf(guard)) return undefined
   const has = guard.cond
-  if (has.k !== "extCall" || has.ext !== SET_HAS || has.args.length !== 1 || localOf(has.args[0]) !== current) return undefined
+  if (has.k !== "extCall" || !names(String(has.ext), SET_HAS) || has.args.length !== 1 || localOf(has.args[0]) !== current) return undefined
   const seen = localOf(has.receiver)
   if (seen === undefined) return undefined
   const seenLet = lets.get(seen)
@@ -152,8 +166,8 @@ function visitStmt(s: TsirStmt, scope: Scope, pushes: { n: number }): boolean {
     if (call.k !== "extCall" || call.args.length !== 1) return false
     const receiver = localOf(call.receiver)
     if (receiver === undefined) return false
-    if (call.ext === SET_ADD && scope.outputs.has(receiver)) return pure(call.args[0]!, scope)
-    if (call.ext === PUSH && receiver === scope.stack && isSubValue(call.args[0]!, scope)) {
+    if (names(String(call.ext), SET_ADD) && scope.outputs.has(receiver)) return pure(call.args[0]!, scope)
+    if (names(String(call.ext), PUSH) && receiver === scope.stack && isSubValue(call.args[0]!, scope)) {
       pushes.n++
       return true
     }
@@ -202,8 +216,8 @@ function lengthPositive(cond: TsirExpr | null): string | undefined {
   return localOf(length.obj)
 }
 
-function isCall(e: TsirExpr, ext: string, receiver: string, arity: number): boolean {
-  return e.k === "extCall" && e.ext === ext && localOf(e.receiver) === receiver && e.args.length === arity
+function isCall(e: TsirExpr, ext: Member, receiver: string, arity: number): boolean {
+  return e.k === "extCall" && names(String(e.ext), ext) && localOf(e.receiver) === receiver && e.args.length === arity
 }
 
 /** `if (…) continue` with no `else`. */

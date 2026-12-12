@@ -3,7 +3,7 @@ id: T-P0-75
 title: "An explicit-stack walk with an identity-keyed visited set (`while (stack.length > 0) { stack.pop() … }`) is refused TSL-E313: extract roleNames and flattenPermissions"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf54-impl-T-P0-75
 claimed_at: 2026-12-12T20:40:37Z
 size: L
@@ -114,5 +114,19 @@ train: ready
 - Merge train wf54-train-4 (§9.1), carried T-P0-75 alone, stack = f58d6d220 on `main` 246f9c4e2 (rebase a no-op). R4 on the stack top: `gen-tsir-goldens`, `gen-corpus-lean`, `pnpm ts-lean verify --gate --report … --digest …` (exit 0, verdict pass): no change.
 - full gate: train wf54-train-4, `pnpm check` exit 1. Only failing step: `83-builtin-ids` (every vitest suite and every other check-step ok; no baseline failure seen).
 - Changes requested:
-  - [ ] `check-builtin-ids` reports 5 findings in `packages/front/src/lower/visited-set.ts:81-85`: the literals `x:es/Array#prototype.pop`, `x:es/Array#prototype.push`, `x:es/Set#prototype.has`, `x:es/Set#prototype.add`, `lib:es/undefined#value` (id-literal: ids are parsed and spelled only by `packages/tsir/src/builtins/ref.ts`: `builtinRef`, `builtinRefOfOrigin`, `constructorOriginName`, `constructorModelId`, `canonicalModelId`). Spell them through that module, then add `83-builtin-ids` to the pre-review gate run.
+  - [x] `check-builtin-ids` reports 5 findings in `packages/front/src/lower/visited-set.ts:81-85`: the literals `x:es/Array#prototype.pop`, `x:es/Array#prototype.push`, `x:es/Set#prototype.has`, `x:es/Set#prototype.add`, `lib:es/undefined#value` (id-literal: ids are parsed and spelled only by `packages/tsir/src/builtins/ref.ts`: `builtinRef`, `builtinRefOfOrigin`, `constructorOriginName`, `constructorModelId`, `canonicalModelId`). Spell them through that module, then add `83-builtin-ids` to the pre-review gate run.
 - Bisect: `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 83-builtin-ids` on `main` 246f9c4e2 → all steps passed; on f58d6d220 → FAILED (deterministic, not a flake; load 28.8).
+
+### 2026-12-12T23:40Z · wf54-impl-T-P0-75 · in-progress → review
+- Finding (train wf54-train-4, `83-builtin-ids`, 5 id-literals in `packages/front/src/lower/visited-set.ts:81-85`): fixed. The five id string constants are gone; `POP`, `PUSH`, `SET_HAS`, `SET_ADD`, `UNDEFINED` are now `{ owner, member, placement }` records matched by a local `names(id, m)` that parses the id with `builtinRef` from `@ts-lean/tsir/builtins` (the only parser, D-03 §2; the same import `lower/receiver-mutation.ts` uses) and compares `spelledOwner`, `member` and `placement`. Equivalent to the old exact string comparison on every reachable input: the `x:`/`lib:` prefix is fixed by the schema types (`ExternalId` = `x:…` for `extCall.ext`, `LibModelId` = `lib:…`/`pkg:…` for `libConst.model`, and `builtinRef` rejects `pkg:`), and spelled owner + member + placement determine the rest of the id.
+- Commands and results (worktree, `TMPDIR=$PWD/.tmp`):
+  - `node --input-type=module -e '…m.run()…' ./scripts/check-steps/83-builtin-ids.mjs` → `check-builtin-ids: ok`, exit 0; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 83-builtin-ids` → all steps passed.
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 72-tsir-goldens` → passed; `--step 71-tsir-determinism` → passed (TSIR byte-identical, so the Lean corpus, digest and censuses are unchanged).
+  - `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` 0 (stale-tracker warning only, by design on a branch).
+  - `npx vitest run packages/front/test/explicit-stack-walk.test.ts` 107 passed; `npx vitest run packages/front` 131 files, 8117 passed; `npx vitest run packages/cli` 31 files, 879 passed.
+- Implementer mutations of `names` (each applied alone, `explicit-stack-walk.test.ts`):
+  - `names` always true → killed by "finds no walk with a `shift`", "… an undefined test against null", "… a guard on `includes`", queueWalk;
+  - member comparison removed → killed by "… a `shift`", "… a mark that deletes", "… a delete from the result", queueWalk;
+  - spelled-owner comparison removed → survived at first; new rows "finds no walk with an undefined test against NaN" (`lib:es/NaN#value`) and "… a guard on `Map.has`" (`x:es/Map#prototype.has`) kill it;
+  - placement comparison removed → survived at first; new row "finds no walk with a static `Array.pop`" (`x:es/Array#pop`) kills it.
+- Touches: unchanged (`packages/front/src/lower/**`, `packages/front/test/explicit-stack-walk.test.ts`). "`pnpm check` exits 0": deferred to §9 step 5 (the train). Load 22–50 during the runs; no flake.

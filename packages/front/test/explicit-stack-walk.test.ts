@@ -163,6 +163,7 @@ describe("findVisitedSetWalk (synthetic TSIR)", () => {
     ["a `let current`", (b) => void ((step(b, 0) as { mutable: boolean }).mutable = true)],
     ["a take with no initialiser", (b) => void ((step(b, 0) as { init: unknown }).init = null)],
     ["a `shift`", (b) => void ((step(b, 0) as { init: { ext: string } }).init.ext = "x:es/Array#prototype.shift")],
+    ["a static `Array.pop`", (b) => void ((step(b, 0) as { init: { ext: string } }).init.ext = "x:es/Array#pop")],
     ["a pop of another local", (b) => void ((step(b, 0) as { init: { receiver: { ref: string } } }).init.receiver.ref = "l:out")],
     ["a pop with an argument", (b) => void (step(b, 0) as { init: { args: unknown[] } }).init.args.push(strLit("x"))],
     ["the take is no `let`", (b) => void (loopOf(b).body[0] = { k: "expr", expr: (step(b, 0) as { init: Mutable<TsirExpr> }).init } as Mutable<TsirStmt>)],
@@ -174,6 +175,7 @@ describe("findVisitedSetWalk (synthetic TSIR)", () => {
     ["a `!==` undefined test", (b) => void ((cond(step(b, 1)) as { negate: boolean }).negate = true)],
     ["an undefined test of another local", (b) => void ((cond(step(b, 1)) as { l: { ref: string } }).l.ref = "l:self")],
     ["an undefined test against null", (b) => void ((cond(step(b, 1)) as { r: { model: string } }).r.model = "lib:es/null#value")],
+    ["an undefined test against NaN", (b) => void ((cond(step(b, 1)) as { r: { model: string } }).r.model = "lib:es/NaN#value")],
     ["an undefined test against a literal", (b) => void ((cond(step(b, 1)) as { r: unknown }).r = strLit("x"))],
     ["an undefined test that is no comparison", (b) => void ((step(b, 1) as { cond: unknown }).cond = varOf("l:current"))],
     ["an undefined test `current && undefined`", (b) => {
@@ -184,6 +186,7 @@ describe("findVisitedSetWalk (synthetic TSIR)", () => {
     ["a guard with an else", (b) => void (step(b, 2) as { else: unknown[] }).else.push({ k: "break", label: null })],
     ["a guard `!seen.has`", (b) => void ((step(b, 2) as { cond: unknown }).cond = { k: "not", arg: cond(step(b, 2)) })],
     ["a guard on `includes`", (b) => void ((cond(step(b, 2)) as { ext: string }).ext = "x:es/Array#prototype.includes")],
+    ["a guard on `Map.has`", (b) => void ((cond(step(b, 2)) as { ext: string }).ext = "x:es/Map#prototype.has")],
     ["a guard of another value", (b) => void ((cond(step(b, 2)) as { args: { ref: string }[] }).args[0]!.ref = "l:self")],
     ["a guard with two arguments", (b) => void (cond(step(b, 2)) as { args: unknown[] }).args.push(strLit("x"))],
     ["a guard on a non-local", (b) => void ((cond(step(b, 2)) as { receiver: { ref: string } }).receiver.ref = "v:elsewhere#seen")],
