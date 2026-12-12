@@ -43,7 +43,9 @@ describe("corpus accounting (T-P0-24)", () => {
           expect(outcome.codes.length, `${id} refused without a code`).toBeGreaterThan(0)
           for (const code of outcome.codes) expect(errorCodes.has(code), `${id}: ${code} is not a program diagnostic`).toBe(true)
         } else if (outcome?.status === "extracted") {
-          expect(lowered.has(id), `${id} is extracted but absent from its module`).toBe(true)
+          // The outcome's own id: the declaration's, or its instance's (T-P0-74: `permissionKey` is extracted as
+          // `permissionKey__str_str`, the first extracted function instance of the corpus).
+          expect(lowered.has(outcome.decl), `${outcome.decl} is extracted but absent from its module`).toBe(true)
         }
       }
     }

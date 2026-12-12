@@ -593,8 +593,10 @@ describe("review round 1 of T-FLOW-11", () => {
       })
     })
 
+    // A template literal type maps to `str` (T-P0-74), so its parameter is related as a mapped scalar (R1); a
+    // string-mapped type is still refused by the mapper and holds no record (R8).
     it.each([
-      ["templateParam", "R8"],
+      ["templateParam", "R1"],
       ["mappingParam", "R8"],
     ] as const)("%s: a template-literal or string-mapping parameter holds no record and is related by %s", async (name, rule) => {
       await callFlowsFixture(({ ctx, callOf, relationOf }) => {
