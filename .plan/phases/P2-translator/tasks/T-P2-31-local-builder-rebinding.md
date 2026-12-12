@@ -28,7 +28,7 @@ touches:
 kpis: [TSL-S2, TSL-E3]
 adrs: [ADR-EL-012]
 evidence: []
-ccr: null
+ccr: CCR-EL-302
 ---
 
 # T-P2-31 — Thread local builder mutation as a rebinding
