@@ -366,7 +366,8 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
   }
   const moduleOf = new Map(sorted.map((m) => [m.path as string, m] as const))
   // A local builder's update is emitted as a rebinding, never as the external it names (T-P2-31, `builders.ts`): it is no
-  // external edge and no external use.
+  // external use (no Lean `opaque` is declared for it). It stays an external edge: the front end's thrown-type analysis
+  // already gives the call's function a thrown type, so the error-type reach it feeds is unchanged.
   const rebound = new Set<object>()
   for (const m of sorted) for (const fn of m.functions) for (const call of localBuilderRebindings(fn).keys()) rebound.add(call)
 
@@ -379,8 +380,8 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
     const seen = new Set<string>()
     const out: Reference[] = []
     if (decl !== undefined) {
-      walkIds(decl.kind === "type" ? typeParts(decl.node) : emittedParts(decl.node), decl.module, (target, edge, node) => {
-        if (edge === undefined || (edge === "external" && rebound.has(node))) return
+      walkIds(decl.kind === "type" ? typeParts(decl.node) : emittedParts(decl.node), decl.module, (target, edge) => {
+        if (edge === undefined) return
         const key = `${edge}\u0000${target}`
         if (seen.has(key)) return
         seen.add(key)

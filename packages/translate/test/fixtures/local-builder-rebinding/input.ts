@@ -174,10 +174,10 @@ export const liveIteration = (): number[] => {
 }
 
 /** Two write-backs of one entry: the second must see the first. */
-export const pushedTwice = (): Map<string, string[]> => {
+export const pushedTwice = (k: string): Map<string, string[]> => {
   const m = new Map<string, string[]>()
-  m.set("a", [])
-  const e = m.get("a")
+  m.set(k, [])
+  const e = m.get(k)
   if (e !== undefined) {
     e.push("x")
     e.push("y")
@@ -186,21 +186,21 @@ export const pushedTwice = (): Map<string, string[]> => {
 }
 
 /** The entry is replaced between the get and the push: JavaScript's push reaches the old array, not the map. */
-export const pushedAfterSet = (): Map<string, string[]> => {
+export const pushedAfterSet = (k: string): Map<string, string[]> => {
   const m = new Map<string, string[]>()
-  m.set("a", ["old"])
-  const e = m.get("a")
-  m.set("a", [])
+  m.set(k, ["old"])
+  const e = m.get(k)
+  m.set(k, [])
   if (e !== undefined) e.push("x")
   return m
 }
 
 /** The stored array has another holder, which sees the push. */
-export const pushedShared = (): number => {
+export const pushedShared = (k: string): number => {
   const shared: string[] = []
   const m = new Map<string, string[]>()
-  m.set("a", shared)
-  const e = m.get("a")
+  m.set(k, shared)
+  const e = m.get(k)
   if (e !== undefined) e.push("x")
   return shared.length
 }
@@ -219,4 +219,68 @@ export const pushedWithoutSet = (k: string): Map<string, string[]> => {
   const e = m.get(k)
   if (e !== undefined) e.push("x")
   return m
+}
+
+/** The local is initialised with a value the caller holds (not fresh storage): the caller sees the push. */
+export const fromParameter = (xs: number[]): number[] => {
+  const out = xs
+  out.push(1)
+  return out
+}
+
+/** A closure reads the builder after the push: it holds the array, not a snapshot. */
+export const readByClosure = (): number => {
+  const out: number[] = []
+  const size = (): number => out.length
+  out.push(1)
+  return size()
+}
+
+/** A builder declared in a lambda body is not admitted (the rebinding is emitted for a function body's own locals). */
+export const insideLambda = (xs: readonly number[]): number[][] =>
+  xs.map((x) => {
+    const out: number[] = []
+    out.push(x)
+    return out
+  })
+
+/** A live view of the builder (`values()`) sees the later push. */
+export const viewThenPush = (): number[] => {
+  const out: number[] = [1]
+  const view = out.values()
+  out.push(2)
+  return [...view]
+}
+
+/** The key is reassigned between the get and the write-back: the push writes the array stored under the OLD key. */
+export const keyReassigned = (): Map<string, string[]> => {
+  const m = new Map<string, string[]>()
+  m.set("a", [])
+  let k = "a"
+  const e = m.get(k)
+  k = "b"
+  if (e !== undefined) e.push(k)
+  return m
+}
+
+/** A write-back in a loop runs several times: each rebuilt entry would start from the array the get read. */
+export const pushedInLoop = (k: string, xs: readonly string[]): Map<string, string[]> => {
+  const m = new Map<string, string[]>()
+  m.set(k, [])
+  const e = m.get(k)
+  if (e !== undefined) for (const x of xs) e.push(x)
+  return m
+}
+
+/** The entry is read after its write-back: it IS the stored array, and sees the push. */
+export const entryReadAfter = (k: string): number => {
+  const m = new Map<string, string[]>()
+  m.set(k, [])
+  const e = m.get(k)
+  let n = 0
+  if (e !== undefined) {
+    e.push("x")
+    n = e.length
+  }
+  return n
 }

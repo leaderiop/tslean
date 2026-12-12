@@ -454,7 +454,8 @@ export function admittedLocalBuilders(body: readonly TsirStmt[]): ReadonlySet<Ts
       return
     }
     if (e.k === "lambda") {
-      for (const captured of e.captures) bad.add(String(captured))
+      // A lambda body is its own frame: every occurrence of a capture in it (a bare use, a read, an update) is outside
+      // the local's frame, which rejects the local below.
       const body: Frame = {}
       if (Array.isArray(e.body)) visitStmts(e.body as readonly TsirStmt[], body, false)
       else visitExpr(e.body as TsirExpr, body)
