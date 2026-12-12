@@ -3,7 +3,7 @@ id: T-P2-141
 title: "Front's mutation dry run hands its per-test coverage to Stryker within V8's JSON limit (T-P2-121 blocker)"
 phase: P2
 lane: front
-status: claimed
+status: in-progress
 owner: wf58-impl-T-P2-141
 claimed_at: 2026-12-12T19:40:07Z
 size: M

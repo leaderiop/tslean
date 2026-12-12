@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import path from "node:path"
-import { fileURLToPath } from "node:url"
+import { fileURLToPath, pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 
 /**
@@ -171,5 +171,114 @@ describe("the vitest runner's per-file coverage copy (T-P2-103)", () => {
       { name: "/b.test.ts", load: [], tests: { two: [] } },
     ]
     expect(sharedWorker(files, { mode: "mutant", mutantActivation: "static" }).active.map(([, mutant]) => mutant)).toEqual(["7", "7", "7", "7"])
+  })
+})
+
+/**
+ * T-P2-141 (D-15 Decision 13): @stryker-mutator/core 10.1.1 returned the dry run's result from the test-runner child as
+ * one IPC message, `JSON.stringify`ed whole (`child-process-proxy-worker.js` `serialize`). Front's per-test coverage grew
+ * past what V8 can stringify into one string, and the child aborted ("Zone Allocation failed") after a complete dry run.
+ * The pnpm patch on core writes the coverage to a temp file, one line per test, and the parent rebuilds it. These tests
+ * load the installed worker and proxy classes with stand-ins for the test runner and the child process: no process starts.
+ */
+const CORE = "@stryker-mutator/core"
+const coreDir = path.dirname(createRequire(path.join(ROOT, "package.json")).resolve(`${CORE}/package.json`))
+const coreModule = async (file: string) => import(pathToFileURL(path.join(coreDir, "dist/src/test-runner", file)).href)
+
+type DryRunResult = { status: string; tests?: unknown[]; mutantCoverage?: unknown; errorMessage?: string }
+
+/** The worker in the child, with a test runner that returns `result`; then the IPC hop (serialize/deserialize as
+ * child-process-proxy-worker.js does); then the proxy in the parent. Returns the message and the parent's result. */
+async function overIpc(result: DryRunResult) {
+  const { ChildProcessTestRunnerWorker } = await coreModule("child-process-test-runner-worker.js")
+  const { ChildProcessTestRunnerProxy } = await coreModule("child-process-test-runner-proxy.js")
+  const runner = { dryRun: async () => structuredClone(result), mutantRun: async () => ({}), capabilities: () => ({}) }
+  const worker = new ChildProcessTestRunnerWorker({ testRunner: "stand-in" }, { create: () => runner })
+  const message = JSON.stringify(await worker.dryRun({ coverageAnalysis: "perTest" }))
+  const proxy = Object.create(ChildProcessTestRunnerProxy.prototype) as { worker: unknown; dryRun: (options: unknown) => Promise<DryRunResult> }
+  proxy.worker = { proxy: { dryRun: async () => JSON.parse(message) } }
+  return { message, parsed: JSON.parse(message) as DryRunResult, received: await proxy.dryRun({ coverageAnalysis: "perTest" }) }
+}
+
+const TESTS = [{ id: "a.test.ts#one", name: "one", status: "success", timeSpentMs: 1 }]
+
+/** `tests` tests covering `mutants` mutants each (ids offset per test), test names with characters JSON must escape. */
+function coverage(tests: number, mutants: number) {
+  const perTest: Record<string, Record<string, number>> = {}
+  for (let t = 0; t < tests; t++) {
+    const hits: Record<string, number> = {}
+    for (let m = 0; m < mutants; m++) hits[String(t + m)] = 1 + ((t * 31 + m) % 7)
+    perTest[`packages/front/test/x${t}.test.ts#λ case ${t} "quoted"\n\u2028 ${"é".repeat(t % 3)}`] = hits
+  }
+  perTest["packages/front/test/empty.test.ts#reaches nothing"] = {}
+  return { static: { "0": 3, "17": 1 }, perTest }
+}
+
+describe("the dry run's coverage hand-over from the test-runner child (T-P2-141)", () => {
+  it("is patched by a pnpm patch pinned to the installed core version (a Stryker bump re-checks it)", () => {
+    const version = manifest.devDependencies[CORE]
+    expect(version, "core is pinned exactly").toMatch(/^\d+\.\d+\.\d+$/)
+    const patches = manifest.pnpm?.patchedDependencies ?? {}
+    const key = `${CORE}@${version}`
+    expect(
+      Object.keys(patches).filter((name) => name.startsWith(`${CORE}@`)),
+      "the patch is registered for the installed version; after a bump, port it (patches/README.md) or drop it if upstream fixed the hand-over",
+    ).toEqual([key])
+    const patch = readFileSync(path.join(ROOT, patches[key]!), "utf8")
+    for (const file of ["child-process-test-runner-worker.js", "child-process-test-runner-proxy.js", "dry-run-coverage-file.js"]) {
+      expect(patch).toContain(`dist/src/test-runner/${file}`)
+    }
+    expect(JSON.parse(readFileSync(path.join(coreDir, "package.json"), "utf8")).version).toBe(version)
+  })
+
+  it("the parent receives the coverage the runner returned, equal and in the same key order, and the file is removed", async () => {
+    // 300 tests x 3,000 mutants: about 10 MB of lines, more than one write chunk of the spill.
+    const mutantCoverage = coverage(300, 3_000)
+    const result = { status: "complete", tests: TESTS, mutantCoverage }
+    const { parsed, received } = await overIpc(result)
+    const marker = parsed.mutantCoverage as { spilledTo: string }
+    expect(Object.keys(marker)).toEqual(["spilledTo"])
+    expect(existsSync(marker.spilledTo), "the parent deletes the file it read").toBe(false)
+    expect(existsSync(path.dirname(marker.spilledTo)), "and its directory").toBe(false)
+    expect(received).toEqual(result)
+    expect(JSON.stringify(received), "same key order as the runner's object").toBe(JSON.stringify(result))
+  })
+
+  it("the IPC message does not grow with the coverage", async () => {
+    const small = await overIpc({ status: "complete", tests: TESTS, mutantCoverage: coverage(2, 10) })
+    const large = await overIpc({ status: "complete", tests: TESTS, mutantCoverage: coverage(400, 2_000) })
+    expect(large.received.mutantCoverage).toEqual(coverage(400, 2_000))
+    const spillPath = (m: DryRunResult) => (m.mutantCoverage as { spilledTo: string }).spilledTo
+    expect(large.message.length - spillPath(large.parsed).length).toBe(small.message.length - spillPath(small.parsed).length)
+    expect(large.message.length).toBeLessThan(1_000)
+  })
+
+  it("a dry run without coverage, or one that did not complete, crosses as before", async () => {
+    const noCoverage = { status: "complete", tests: TESTS }
+    expect((await overIpc(noCoverage)).received).toEqual(noCoverage)
+    const errored = { status: "error", errorMessage: "boom" }
+    expect((await overIpc(errored)).received).toEqual(errored)
+    const timedOut = { status: "timeout", mutantCoverage: coverage(1, 1) }
+    const { parsed, received } = await overIpc(timedOut)
+    expect(parsed, "only a complete run's coverage is spilled").toEqual(timedOut)
+    expect(received).toEqual(timedOut)
+  })
+
+  it("the parent passes a coverage object that is not a spill marker through unchanged", async () => {
+    const { readSpilledMutantCoverage } = await coreModule("dry-run-coverage-file.js")
+    const plain = coverage(1, 3)
+    expect(await readSpilledMutantCoverage(plain)).toBe(plain)
+  })
+
+  it("a truncated coverage file fails the dry run (never a silently smaller coverage) and is still removed", async () => {
+    const { spillMutantCoverage, readSpilledMutantCoverage } = await coreModule("dry-run-coverage-file.js")
+    const marker = spillMutantCoverage(coverage(3, 4)) as { spilledTo: string }
+    const lines = readFileSync(marker.spilledTo, "utf8").split("\n")
+    writeFileSync(marker.spilledTo, `${lines.slice(0, 3).join("\n")}\n`)
+    await expect(readSpilledMutantCoverage(marker)).rejects.toThrow(/incomplete: 2 of 4 tests/)
+    expect(existsSync(path.dirname(marker.spilledTo))).toBe(false)
+    const empty = spillMutantCoverage(coverage(0, 0)) as { spilledTo: string }
+    writeFileSync(empty.spilledTo, "")
+    await expect(readSpilledMutantCoverage(empty)).rejects.toThrow(/incomplete: 0 of \? tests/)
   })
 })

@@ -1,0 +1,134 @@
+diff --git a/dist/src/test-runner/child-process-test-runner-proxy.js b/dist/src/test-runner/child-process-test-runner-proxy.js
+index f528fb9f0636d2d24b236d84d93b03c97e9fee2a..feaf92c6ca80784125e759c5f4f8fc34a070e63f 100644
+--- a/dist/src/test-runner/child-process-test-runner-proxy.js
++++ b/dist/src/test-runner/child-process-test-runner-proxy.js
+@@ -1,8 +1,10 @@
+ import { URL } from 'url';
++import { DryRunStatus } from '@stryker-mutator/api/test-runner';
+ import { ExpirableTask } from '@stryker-mutator/util';
+ import { ChildProcessCrashedError } from '../child-proxy/child-process-crashed-error.js';
+ import { ChildProcessProxy } from '../child-proxy/child-process-proxy.js';
+ import { ChildProcessTestRunnerWorker } from './child-process-test-runner-worker.js';
++import { readSpilledMutantCoverage } from './dry-run-coverage-file.js';
+ const MAX_WAIT_FOR_DISPOSE = 2000;
+ /**
+  * Runs the given test runner in a child process and forwards reports about test results
+@@ -20,8 +22,13 @@ export class ChildProcessTestRunnerProxy {
+     init() {
+         return this.worker.proxy.init();
+     }
+-    dryRun(options) {
+-        return this.worker.proxy.dryRun(options);
++    async dryRun(options) {
++        const result = await this.worker.proxy.dryRun(options);
++        // The worker hands a complete run's coverage over in a file (dry-run-coverage-file.js).
++        if (result.status === DryRunStatus.Complete && result.mutantCoverage) {
++            result.mutantCoverage = await readSpilledMutantCoverage(result.mutantCoverage);
++        }
++        return result;
+     }
+     mutantRun(options) {
+         return this.worker.proxy.mutantRun(options);
+diff --git a/dist/src/test-runner/child-process-test-runner-worker.js b/dist/src/test-runner/child-process-test-runner-worker.js
+index 1aa79c3e0acd3b732e2063c0c589f771423660d0..9a0a98dd78661817f408b0057f9318f148acae94 100644
+--- a/dist/src/test-runner/child-process-test-runner-worker.js
++++ b/dist/src/test-runner/child-process-test-runner-worker.js
+@@ -2,6 +2,7 @@ import { commonTokens, PluginKind, tokens } from '@stryker-mutator/api/plugin';
+ import { DryRunStatus, MutantRunStatus, } from '@stryker-mutator/api/test-runner';
+ import { errorToString } from '@stryker-mutator/util';
+ import { coreTokens } from '../di/index.js';
++import { spillMutantCoverage } from './dry-run-coverage-file.js';
+ export class ChildProcessTestRunnerWorker {
+     underlyingTestRunner;
+     static inject = tokens(commonTokens.options, coreTokens.pluginCreator);
+@@ -32,6 +33,11 @@ export class ChildProcessTestRunnerWorker {
+         if (dryRunResult.status === DryRunStatus.Error) {
+             dryRunResult.errorMessage = errorToString(dryRunResult.errorMessage);
+         }
++        if (dryRunResult.status === DryRunStatus.Complete && dryRunResult.mutantCoverage) {
++            // The coverage goes to the parent through a file, never inside the IPC message: the message is one
++            // JSON string, and a large per-test coverage outgrows V8's string and JSON buffer limits.
++            dryRunResult.mutantCoverage = spillMutantCoverage(dryRunResult.mutantCoverage);
++        }
+         return dryRunResult;
+     }
+     async mutantRun(options) {
+diff --git a/dist/src/test-runner/dry-run-coverage-file.js b/dist/src/test-runner/dry-run-coverage-file.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..c35470678be3c02c9123aed636d88389af9814ca
+--- /dev/null
++++ b/dist/src/test-runner/dry-run-coverage-file.js
+@@ -0,0 +1,73 @@
++import fs from 'fs';
++import os from 'os';
++import path from 'path';
++/**
++ * The dry run's mutant coverage travels from the test-runner child to the parent in a file, not in the IPC message.
++ * The child proxy sends a call result as one JSON string (`serialize`, then node's IPC channel stringifies it again), and
++ * a per-test coverage of millions of (test, mutant) entries outgrows V8's limits on one string and on the JSON
++ * stringifier's buffer: the child aborts with "Zone Allocation failed - process out of memory" after a complete dry run.
++ * The file holds one line per test, so no single string grows with the coverage: line 1 is
++ * `{"static": {...}, "perTest": <number of tests>}`, then one `[testId, {mutantId: hits}]` line per test, in the
++ * coverage's own order. The parent rebuilds the same object and deletes the file.
++ */
++const WRITE_CHUNK = 8 * 1024 * 1024;
++/** Child side: writes `coverage` to a new temp file and returns the marker that replaces it in the IPC result. */
++export function spillMutantCoverage(coverage) {
++    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stryker-dry-run-coverage-'));
++    const file = path.join(dir, 'coverage.ndjson');
++    const perTest = Object.entries(coverage.perTest ?? {});
++    const fd = fs.openSync(file, 'w');
++    try {
++        let chunk = `${JSON.stringify({ static: coverage.static ?? {}, perTest: perTest.length })}\n`;
++        for (const entry of perTest) {
++            chunk += `${JSON.stringify(entry)}\n`;
++            if (chunk.length >= WRITE_CHUNK) {
++                fs.writeSync(fd, chunk);
++                chunk = '';
++            }
++        }
++        fs.writeSync(fd, chunk);
++    }
++    finally {
++        fs.closeSync(fd);
++    }
++    return { spilledTo: file };
++}
++/** Parent side: the coverage a spilled marker names (the file and its directory are removed); any other value as is. */
++export async function readSpilledMutantCoverage(coverage) {
++    if (typeof coverage.spilledTo !== 'string') {
++        return coverage;
++    }
++    try {
++        let header;
++        const perTest = {};
++        let count = 0;
++        const take = (line) => {
++            if (header === undefined) {
++                header = JSON.parse(line);
++                return;
++            }
++            const [testId, hits] = JSON.parse(line);
++            perTest[testId] = hits;
++            count++;
++        };
++        // Split on '\n' only: readline also ends a line at U+2028 and U+2029, which JSON.stringify leaves unescaped
++        // inside a test name.
++        let rest = '';
++        for await (const chunk of fs.createReadStream(coverage.spilledTo, { encoding: 'utf8' })) {
++            const lines = (rest + chunk).split('\n');
++            rest = lines.pop();
++            lines.forEach(take);
++        }
++        if (rest !== '') {
++            take(rest);
++        }
++        if (header === undefined || count !== header.perTest) {
++            throw new Error(`Stryker's dry-run coverage file ${coverage.spilledTo} is incomplete: ${count} of ${header?.perTest ?? '?'} tests`);
++        }
++        return { static: header.static, perTest };
++    }
++    finally {
++        fs.rmSync(path.dirname(coverage.spilledTo), { recursive: true, force: true });
++    }
++}

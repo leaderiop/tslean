@@ -52,3 +52,41 @@ here when it is filed.
 > They must be reset in place because instrumented modules capture the coverage object in `stryCov_9fa48`.
 > A second problem has the same cause. In a mutant run with runtime activation, `ns.activeMutant` set in `beforeAll` is
 > never cleared, so it stays active while later files are collected. Clearing it in `afterAll` fixes that.
+
+## `@stryker-mutator__core@10.1.1.patch` (T-P2-141, D-15 clause 13)
+
+**What it changes.** How a dry run's mutant coverage gets from the test-runner child process to Stryker's parent
+process. Unpatched, the child returns the whole dry-run result as one IPC message: `child-process-proxy-worker.js`
+`serialize`s it with one `JSON.stringify`, and node's IPC channel stringifies that string again. A per-test coverage of
+millions of (test, mutant) entries outgrows V8's limits on one string (536,870,888 characters in Node 26) and on the JSON
+stringifier's buffer. The child then aborts with `FATAL ERROR: Zone Allocation failed - process out of memory` after a
+complete dry run (T-P2-121's branch: 7,632 front tests passed, then the abort, twice).
+
+After the patch, three files of `dist/src/test-runner/` differ:
+
+- `dry-run-coverage-file.js` (new): `spillMutantCoverage` writes the coverage to a new temp file under `os.tmpdir()`,
+  one JSON line per test (line 1: the static coverage and the number of tests), and returns `{ spilledTo: <file> }`.
+  `readSpilledMutantCoverage` rebuilds the same object (same keys, same order), checks the test count, and removes the
+  file and its directory;
+- `child-process-test-runner-worker.js` (child side): a complete dry run's coverage is spilled before the result is
+  returned to the IPC layer;
+- `child-process-test-runner-proxy.js` (parent side): a complete dry run's spilled coverage is read back before any
+  other part of Stryker sees the result.
+
+No string grows with the coverage any more: the longest is one test's line. The parent gets the same object as before,
+so no mutant's plan (kind, static flag, covering tests, test filter, hit limit) can change; the comparison that showed it
+is in [`.reports/tsl/mutation-cost/README.md`](../.reports/tsl/mutation-cost/README.md) ("Dry-run coverage hand-over").
+Mutant runs are unchanged (their results are small).
+
+**Rule on every Stryker bump.** `tests/stryker-coverage-copy.test.ts` fails while the registered patch names a version
+other than the installed core. If the new core no longer sends the coverage inside the IPC result, delete the patch and
+its registration; otherwise port it, and re-run that comparison before merging the bump.
+
+**Upstream.** Not filed (an action on a public repository, left to the owner). Ready text:
+
+> **core: dry run with large per-test coverage crashes the test-runner child in `JSON.stringify`**
+>
+> The child process proxy sends the dry-run result as one JSON string. With `coverageAnalysis: "perTest"` and a large
+> suite (millions of test/mutant pairs) the child aborts with "Zone Allocation failed - process out of memory" in
+> `JsonStringify` after the dry run completes. Proposed fix: hand the coverage over out of band (a temp file with one
+> line per test, read back by `ChildProcessTestRunnerProxy`), or send it in several messages.
