@@ -3899,9 +3899,9 @@
     {
       "source": "Role.ts",
       "declared": 9,
-      "extracted": 0,
+      "extracted": 1,
       "typeOnly": 2,
-      "refused": 7,
+      "refused": 6,
       "advisory": 0,
       "loc": 365,
       "refusals": [
@@ -3933,12 +3933,6 @@
           "decl": "v:packages/core/src/Role.ts#flattenAll",
           "codes": [
             "TSL-E217"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Role.ts#roleNames",
-          "codes": [
-            "TSL-E304"
           ]
         },
         {
@@ -4776,12 +4770,12 @@
   "summary": {
     "modules": 73,
     "declaredTotal": 986,
-    "extractedTotal": 68,
+    "extractedTotal": 69,
     "typeOnlyTotal": 257,
-    "refusedTotal": 661,
+    "refusedTotal": 660,
     "advisoryTotal": 0,
     "panicTotal": 0,
-    "extractionRate": 0.069,
+    "extractionRate": 0.07,
     "codeRanking": [
       {
         "code": "TSL-E108",
@@ -4897,10 +4891,6 @@
       },
       {
         "code": "TSL-E212",
-        "count": 1
-      },
-      {
-        "code": "TSL-E304",
         "count": 1
       },
       {
@@ -5511,14 +5501,13 @@
       {
         "source": "Role.ts",
         "legacyExtracted": 6,
-        "newExtracted": 0,
+        "newExtracted": 1,
         "newRefusedCodes": [
           "TSL-E122",
           "TSL-E213",
           "TSL-E217",
           "TSL-E230",
-          "TSL-E251",
-          "TSL-E304"
+          "TSL-E251"
         ]
       },
       {
