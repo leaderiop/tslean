@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-P0-45]
+depends_on: [T-P0-45, T-P0-79]
 human_gate: null
 touches:
   - "packages/front/src/lower/**"

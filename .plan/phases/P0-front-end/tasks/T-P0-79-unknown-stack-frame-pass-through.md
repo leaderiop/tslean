@@ -3,7 +3,7 @@ id: T-P0-79
 title: "Decide and implement the `unknown` pass-through in a stack frame: `iterative-json-depth-guard#exceedsJsonDepth` is extracted (or its refusal is recorded as final)"
 phase: P0
 lane: front
-status: claimed
+status: blocked
 owner: wf52-impl-T-P0-79
 claimed_at: 2026-12-12T11:45:34Z
 size: M
@@ -77,3 +77,9 @@ loop itself.
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-12 orchestrator: status mirrored to blocked on main
+
+- Status claimed → blocked (owner wf52-impl-T-P0-79 kept). The branch has been blocked since its handoff on T-P2-31; main still said `claimed`, so §3 rule 4 kept T-P2-31 (its blocker) from being claimed: a deadlock (wave 53).
+- Unblocking condition unchanged: T-P2-31 done on main.
+- T-P0-46, T-P0-76 and T-P0-77 now depend on T-P0-79 (same `unknown` code paths; see their wave 53 reports).
