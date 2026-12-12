@@ -3,7 +3,7 @@ id: T-P5-09
 title: "JSON.parse boundary: a guarded unknown result and the ASSUMED cast"
 phase: P5
 lane: adapters
-status: claimed
+status: in-progress
 owner: wf48-impl-T-P5-09
 claimed_at: 2026-12-12T05:49:50Z
 size: L
