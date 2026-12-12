@@ -45,6 +45,8 @@ touches:
   - ".reports/tsl/census/generality/**"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/verify/report.json"
+  # §6.3 scope amendment (wf47-impl-T-P0-45, merge train wf47-train-1 finding): the new lower-panic fixture renames two budgeted tests.
+  - "scripts/test-time-budgets.json"
 kpis: [TSL-S2]
 adrs: [ADR-EL-005, ADR-EL-001]
 evidence: []

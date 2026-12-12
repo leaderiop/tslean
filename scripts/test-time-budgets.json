@@ -7,6 +7,7 @@
     "The step re-derives every budget from the committed figures and fails on a mismatch.",
     "T-P2-102 measured instrumented (Stryker dry-run) net time; the step measures the same tests uninstrumented, in the committed mutation-run config, so a test well over its budget has grown.",
     "The lower-panic ids are the uninstrumented spellings of T-P2-102's ids, whose generated titles carry Stryker's `stryMutAct_9fa48.` prefix.",
+    "T-P0-45 added the unknown-inspection fixture to lower-panic's FIXTURES, which renamed two of those tests (symbolAt 49 -> 51 and typeOfSymbol 21 -> 23 panic positions); their ids follow the current titles, and their derivations still name the profiled (49) and (21) figures, which are unchanged.",
     "`default` is the 15th-heaviest front test: every front test without an entry is under it. It applies to every test without an entry in all three packages, because T-P2-102 gives no per-test bound for the other translate tests (their Run-plan counts are not in the profile) and did not profile tsir.",
     "`margin` 2 covers the measured gap between the profile and the committed suites: on main b70b7071 (load 20 to 35) the largest ratio of a measured duration to its budget was 1.83 (lower-panic symbolAt), then 1.77 (alias-chains lens parity).",
     "Above `loadReference` (the PROTOCOL section 14 load guard, 24) the allowance grows with the 1-minute load: allowed = ms x margin x max(1, load1 / loadReference)."
@@ -73,7 +74,7 @@
       }
     },
     {
-      "id": "packages/front/test/lower-panic.test.ts > a contained checker panic never accepts what the lowering refuses (T-CHK-04) > panic: symbolAt (49 panic positions)",
+      "id": "packages/front/test/lower-panic.test.ts > a contained checker panic never accepts what the lowering refuses (T-CHK-04) > panic: symbolAt (51 panic positions)",
       "ms": 20261,
       "derivation": {
         "figures": ".reports/tsl/mutation-cost/figures-front.json",
@@ -172,7 +173,7 @@
       }
     },
     {
-      "id": "packages/front/test/lower-panic.test.ts > a contained checker panic never accepts what the lowering refuses (T-CHK-04) > panic: typeOfSymbol (21 panic positions)",
+      "id": "packages/front/test/lower-panic.test.ts > a contained checker panic never accepts what the lowering refuses (T-CHK-04) > panic: typeOfSymbol (23 panic positions)",
       "ms": 10010,
       "derivation": {
         "figures": ".reports/tsl/mutation-cost/figures-front.json",
