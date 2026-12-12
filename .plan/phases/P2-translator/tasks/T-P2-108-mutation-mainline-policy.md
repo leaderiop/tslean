@@ -3,7 +3,7 @@ id: T-P2-108
 title: "Main-line mutation enforcement over the ledger: red-package admission rule, staleness bound, attested phase exits and releases"
 phase: P2
 lane: process
-status: in-progress
+status: review
 owner: wf48-impl-T-P2-108
 claimed_at: 2026-12-12T04:51:09Z
 size: L
@@ -135,3 +135,21 @@ D-15 keeps the ≥ 80 claim true on `main` without deadlocking remediation: whil
   - [ ] **4 (minor; R3, R5): pin that a refused latest attestation takes the relied tests and the touching test files from the NEWEST red of the streak.** E.g. two reds with different `merged` (the newer one relying on a different test file, ideally one outside `packages/tsir/` so `touchedPackage` depends on `testFiles`), then refused; or justify equivalence in the handoff.
 - Note (non-blocking, pre-existing design, not a finding): `taskFiles(root, head)` reads task files at HEAD, so a branch could add a red request dir to its own task file and be admitted as the remediation. The §9 diff review is the guard against that. Reading the remediation's citation at the base would close it, but the handoff-named route needs HEAD. Consider stating it in the module header.
 - Verdict: changes requested. baseline-only: n/a (no full check run). status: in-progress.
+
+### 2026-12-12T05:50Z (UTC per `date -u`) · wf48-impl-T-P2-108 · in-progress → review
+- Did (round-2 findings of wf48-rev-T-P2-108; tests only in `tests/mutation-gate.test.ts`, plus a module-header comment in `scripts/mutation-policy.mjs`; base still e226a44a = main):
+  - **1 (R4):** test "red-reject: under a refused latest attestation after a red one, the PR-mode route still refuses a change to a killedBy-relied test" (red C1 relying on RELIED_TEST, refused C2 at an smt commit, branch `tsl/T-P2-901-other` editing RELIED_TEST, clean cold `prEvidence` → status 1, `errors[0]` contains `killedBy-relied test file(s): packages/tsir/test/a.test.ts`).
+  - **2 (R7):** test "red-admit: a remediation filed from a later red request of the streak (not the first) is admitted" (red C1, smt commit C2, red C2 at h2, T-P2-900 cites only `redRequestDir("tsir", C2, h2)`, branch `tsl/T-P2-900-fix` touching tsir → status 0, remediation line).
+  - **3 (R1):** test "red-admit: a broken attestation inside the red streak neither extends nor ends it" (red C1 cited by T-P2-900, red C2 with ledger integrity `["broken"]`, red C3, branch `tsl/T-P2-900-fix` → status 0).
+  - **4 (R3, R5):** test "under a refused latest attestation, the relied tests and the touching test files come from the NEWEST red of the streak": red C1 (relies on RELIED_TEST), red C2 whose merged relies on and lists `tests/tsir-root.test.ts` (outside `packages/tsir/`, so it touches tsir only through `testFiles`), refused C3; editing `tests/tsir-root.test.ts` with a clean PR result → status 1, relied-test refusal; in a second repo, editing the oldest red's RELIED_TEST with a clean PR result → status 0 (the newest red's relied set governs, as the header states).
+  - Note (reviewer, non-blocking): stated in the module header that task files are read at HEAD, so a branch citing a red request in its own task file would self-admit; the §9 diff review guards that, not the rule. Also stated that the relied tests and touching test files come from the newest red of the streak.
+- Acceptance:
+  - `npx vitest run tests/mutation-gate.test.ts` → 1 file, 93 passed (`-t "main-line mutation policy"` → 29 passed, 64 skipped)
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 67-mutation-policy` → exit 0, "run-check: all steps passed"
+  - projection figures: unchanged (07:10Z entry; no bound, H-16)
+  - `pnpm check` exits 0 → deferred to §9 step 5 (the reviewer's solo full run; the implementer's §7 exception (a) budget of 2 full runs is spent, second green at 173c07ac, baseline-only: yes).
+- Pre-review gate: `npx vitest run tests/mutation-{gate,ledger,runner,incremental,timeouts,enumerate,equivalents}.test.ts tests/vitest-projects.test.ts tests/check-plan.test.ts` → 9 files, 452 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 65-mutation 66-mutation-attestation 67-mutation-policy 11-dod-table` → "run-check: all steps passed". No package touched. Load 2.5–5.2.
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` "front hygiene: ok"; `node scripts/check-plan.mjs` exit 0. No spec/ change this round.
+- Implementer mutations (the reviewer's survivors, each a single in-place replacement in `scripts/mutation-policy.mjs`, `npx vitest run tests/mutation-gate.test.ts -t "main-line mutation policy"`, restored; 5 run, 5 killed): R1 `redStreak` broken `continue` → `break` → "a broken attestation inside the red streak…"; R3 `enforcing = streak[0]` → `streak[streak.length - 1]` → "…come from the NEWEST red of the streak"; R4 `reliedTestFiles(enforcing.result.merged)` → `reliedTestFiles(result.merged)` → "under a refused latest attestation after a red one, the PR-mode route still refuses…" and the NEWEST-red test; R5 `testFiles` from `result.merged` → the NEWEST-red test; R7 `streak.map(` → `streak.slice(-1).map(` → "a remediation filed from a later red request…". R10 stays the accepted equivalent.
+- Regenerated artifacts: none. Flakes: none. Trackers: `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` empty. Diff inside touches (same 9 files).
+- Open: none. Next: reviewer: §9 steps 1–4 and the solo full gate (§7 exception (a)).

@@ -1310,6 +1310,73 @@ describe("the main-line mutation policy, check-step 67 (T-P2-108, D-15 decisions
       expect(held.errors[0]).toMatch(/^mutation policy: tsir is red: the merge is not admitted for T-P2-901: no remediation task cites/)
     })
 
+    it("red-reject: under a refused latest attestation after a red one, the PR-mode route still refuses a change to a killedBy-relied test", () => {
+      const repo = policyRepo()
+      attest(repo, "tsir", pgit(repo.root, ["rev-parse", "HEAD"]), red)
+      attest(repo, "tsir", commit(repo.root, "T-P2-902: smt", { "packages/smt/src/s.ts": "export const s = 43\n" }), { verdict: "refused", failures: ["format"] })
+      pgit(repo.root, ["checkout", "-q", "-b", "tsl/T-P2-901-other"])
+      commit(repo.root, "T-P2-901: touch a relied test", { [RELIED_TEST]: 'it("kills", () => { /* edited */ })\n' })
+      const result = policy(repo, { prEvidence: prEvidence(repo) })
+      expect(result.status).toBe(1)
+      expect(result.errors[0]).toContain(`killedBy-relied test file(s): ${RELIED_TEST}`)
+    })
+
+    it("red-admit: a remediation filed from a later red request of the streak (not the first) is admitted", () => {
+      const repo = policyRepo()
+      attest(repo, "tsir", pgit(repo.root, ["rev-parse", "HEAD"]), red)
+      const c2 = commit(repo.root, "T-P2-901: smt only", { "packages/smt/src/s.ts": "export const s = 44\n" })
+      const h2 = inputHash(repo.root, c2, "tsir", VERSIONS)
+      attest(repo, "tsir", c2, red, {}, h2)
+      commit(repo.root, "plan(tasks): file the tsir remediation", taskFile("T-P2-900", `Remediates the red filing request \`${redRequestDir("tsir", c2, h2)}\`.`))
+      pgit(repo.root, ["checkout", "-q", "-b", "tsl/T-P2-900-fix"])
+      commit(repo.root, "T-P2-900: kill the survivors", { "packages/tsir/src/a.ts": "export const a = 45\n" })
+      const result = policy(repo)
+      expect(result.errors).toEqual([])
+      expect(result.status).toBe(0)
+      expect(result.lines).toContain("mutation policy: tsir is red; the merge's tasks touching it (T-P2-900) are its remediation (T-P2-900) or named in its handoff")
+    })
+
+    it("red-admit: a broken attestation inside the red streak neither extends nor ends it (the first request still admits)", () => {
+      const repo = policyRepo()
+      const c1 = pgit(repo.root, ["rev-parse", "HEAD"])
+      const h1 = inputHash(repo.root, c1, "tsir", VERSIONS)
+      attest(repo, "tsir", c1, red, {}, h1)
+      commit(repo.root, "plan(tasks): file the tsir remediation", taskFile("T-P2-900", `Remediates the red filing request \`${redRequestDir("tsir", c1, h1)}\`.`))
+      const d2 = attest(repo, "tsir", commit(repo.root, "T-P2-901: smt", { "packages/smt/src/s.ts": "export const s = 46\n" }), red)
+      repo.ledger.get(d2)!.integrity = ["broken"]
+      attest(repo, "tsir", commit(repo.root, "T-P2-902: smt", { "packages/smt/src/s.ts": "export const s = 47\n" }), red)
+      pgit(repo.root, ["checkout", "-q", "-b", "tsl/T-P2-900-fix"])
+      commit(repo.root, "T-P2-900: kill the survivors", { "packages/tsir/src/a.ts": "export const a = 48\n" })
+      const result = policy(repo)
+      expect(result.errors).toEqual([])
+      expect(result.status).toBe(0)
+    })
+
+    it("under a refused latest attestation, the relied tests and the touching test files come from the NEWEST red of the streak", () => {
+      const ROOT_TEST = "tests/tsir-root.test.ts"
+      const newer = { files: { "packages/tsir/src/a.ts": { mutants: [{ killedBy: [`${ROOT_TEST}@1:1\nkills`] }] } }, testFiles: { [ROOT_TEST]: { tests: [] } } }
+      const refusedAfterTwoReds = (): PolicyRepo => {
+        const repo = policyRepo({ [ROOT_TEST]: 'it("root", () => {})\n' })
+        attest(repo, "tsir", pgit(repo.root, ["rev-parse", "HEAD"]), red)
+        attest(repo, "tsir", commit(repo.root, "T-P2-902: smt", { "packages/smt/src/s.ts": "export const s = 49\n" }), { ...red, merged: newer })
+        attest(repo, "tsir", commit(repo.root, "T-P2-903: smt", { "packages/smt/src/s.ts": "export const s = 50\n" }), { verdict: "refused", failures: ["format"] })
+        pgit(repo.root, ["checkout", "-q", "-b", "tsl/T-P2-901-other"])
+        return repo
+      }
+      // A root-level test file touches tsir only through the newest red's testFiles, and the newest red relies on it.
+      const repo = refusedAfterTwoReds()
+      commit(repo.root, "T-P2-901: touch the newest red's relied test", { [ROOT_TEST]: 'it("root", () => { /* edited */ })\n' })
+      const result = policy(repo, { prEvidence: prEvidence(repo) })
+      expect(result.status).toBe(1)
+      expect(result.errors[0]).toContain(`killedBy-relied test file(s): ${ROOT_TEST}`)
+      // The oldest red's relied test is not the newest red's: a clean cold PR-mode run admits a change to it.
+      const other = refusedAfterTwoReds()
+      commit(other.root, "T-P2-901: touch the oldest red's relied test", { [RELIED_TEST]: 'it("kills", () => { /* edited */ })\n' })
+      const admitted = policy(other, { prEvidence: prEvidence(other) })
+      expect(admitted.errors).toEqual([])
+      expect(admitted.status).toBe(0)
+    })
+
     it("red-admit: a commit without a task id on the remediation's branch is the branch's task", () => {
       const repo = redTsir("", "tsl/T-P2-900-fix")
       commit(repo.root, "kill the survivors", { "packages/tsir/src/a.ts": "export const a = 50\n" })

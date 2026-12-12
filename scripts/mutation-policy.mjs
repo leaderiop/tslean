@@ -21,6 +21,11 @@
 //     red one keeps the package red for admission, and a refused one with no red streak behind it enforces nothing
 //     (check-step 66 reports it).
 //     Only a new green attestation restores green: an admitted merge leaves the package red.
+//     The relied tests and the touching test files come from the newest red attestation of the streak (the latest one
+//     itself when it is red), the newest score claim.
+//     Task files are read at HEAD (taskFiles), because the handoff-named route needs the remediation's handoff as the
+//     merge leaves it. So a branch could cite a red request in its own task file and admit itself as the remediation;
+//     the mechanical rule does not guard that, the reviewer's diff review of the task file (PROTOCOL §9) does.
 //     "Touches the package" (touchedPackage): a changed file under `packages/<pkg>/`, under the `src` of a workspace
 //     dependency of the package (package.json `workspace:` dependencies, transitively), under the `src` of a package its
 //     own files reach by a relative import (translate's tests import `../../front/src/…`), a test file of the latest
