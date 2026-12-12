@@ -3,7 +3,7 @@ id: T-P2-23
 title: "Proof port G/H re-run: JsonPredicates, JsonGetByPath, JsonDepthGuard, IterativeJsonDepthGuard over the emitted corpus"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: wf48-impl-T-P2-23
 claimed_at: 2026-12-12T03:21:50Z
 size: L
