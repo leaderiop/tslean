@@ -3,7 +3,7 @@ id: T-P0-45
 title: "Values typed `unknown` that are only inspected (typeof / Array.isArray / hasOwn / keys / values) map to a JSON-like carrier and are emitted"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf46-impl-T-P0-45
 claimed_at: 2026-12-11T18:57:37Z
 size: L
@@ -695,3 +695,15 @@ they can be proved about. Today all 11 are `refused` with TSL-E101 in `fixtures/
 - baseline-only: n/a here (the full gate is the train's). Flakes: none; load 3–10.
 - Verdict: approved (train). Findings F9 and F10 closed.
 train: ready
+
+### 2026-12-12T00:05Z · wf47-train-1 · review → in-progress (changes requested: merge train wf47-train-1)
+- Train wf47-train-1 (PROTOCOL §9.1) stacked T-P4-08 (fa7483d3) then this branch (c742f275, cherry-picked cleanly; stack top a0bf8c9e) on `main` b40824d7. R4 on the top: `gen-tsir-goldens.mjs` and `gen-corpus-lean.mjs` → no change.
+- Full gate on the stack top: `pnpm check` → exit 1, one failed step: `68-test-time-budget` (`test-time-budget: 12611 tests judged, 0 over budget: FAILED`). Every other step ok. Load 1.4 to 4 during the run.
+- The failure: `budget for a test that did not run`, twice:
+  - `packages/front/test/lower-panic.test.ts > a contained checker panic never accepts what the lowering refuses (T-CHK-04) > panic: symbolAt (49 panic positions)`
+  - `... > panic: typeOfSymbol (21 panic positions)`
+  This branch adds the `unknown-inspection` fixture to `lower-panic.test.ts`'s `FIXTURES`, so those two test names become `symbolAt (51 panic positions)` and `typeOfSymbol (23 panic positions)`; `scripts/test-time-budgets.json` (lines 76 and 175) still keys the old names, so check-step 68 fails.
+- Bisect (targeted, `npx vitest run packages/front/test/lower-panic.test.ts -t 'panic: (symbolAt|typeOfSymbol) \('`): on the T-P4-08 prefix fa7483d3 the names are `(49 …)`/`(21 …)` (match the budgets: green); on the stack top a0bf8c9e they are `(51 …)`/`(23 …)` (red). Not reproducible on `main` alone. Culprit: this task.
+- Also seen in the same step (not a failure on its own): `symbolAt (51 panic positions)` took 23192 ms in the suite against an allowed 20020 ms (default 10010 ms × margin 2, load1 3.77); alone 16252 ms (and 16239 ms in the bisect run), within budget, so the excess was load (§11.10). It is the tightest test of the three suites (2.32 of budget): consider whether the renamed entry needs an explicit budget.
+- [ ] Update `scripts/test-time-budgets.json` for the two renamed tests (rename the ids to the new panic counts; regenerate by the T-P2-104 tool if it has one, rather than by hand), adding the file to `touches` by §6.3 if it is not there, and re-run check-step 68 (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 68-test-time-budget`) → ok.
+- Then back to review; the reviewer re-runs steps 1-4 for the new diff and the pre-merge gate, and the branch re-boards a train.
