@@ -3,7 +3,7 @@ id: T-P2-110
 title: "A module-level constant named like a type alias (`export type T = { … }` beside `export const T = 3`) is refused TSL-E305: its value flows into the alias's record"
 phase: P2
 lane: front
-status: review
+status: done
 owner: wf53-impl-T-P2-110
 claimed_at: 2026-12-12T11:52:28Z
 size: S
@@ -58,7 +58,7 @@ export const useT = (n: number): number => n + T
 
 - [x] the probe is extracted and agrees with Node in real Lean — `pnpm vitest run packages/front/test/constant-alias-name.test.ts packages/translate/test/constant-alias-name.test.ts` (the Lean half lives in translate, as T-P2-78's did)
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `scripts/gen-corpus-lean.mjs --check` → 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -111,3 +111,8 @@ export const useT = (n: number): number => n + T
 - baseline-only: n/a (no full gate run by the reviewer; the train runs it).
 - Verdict: approved (train)
 - train: ready
+
+### 2026-12-12T13:55Z · wf53-train-1 · review → done
+- Train wf53-train-1 (§9.1): carried T-P2-110 alone, at branch head d1452beb3 on `main` e7c8506df (already based on it; the stack applied cleanly). No regenerated artifact listed, so R4 was a no-op.
+- full gate: train wf53-train-1, `pnpm check` on the stack top d1452beb3 (detached worktree, load 8 to 17) → exit 0, `run-check: all steps passed`; vitest 3 failed | 15764 passed, the 3 failures being the known `evaluate-decision.differential` KNOWN-FAILURE baseline. baseline-only: yes.
+- `main` did not move during the gate. Ticked the `pnpm check exits 0` line; status done.
