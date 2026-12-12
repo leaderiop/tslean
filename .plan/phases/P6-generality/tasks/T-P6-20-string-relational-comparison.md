@@ -3,9 +3,9 @@ id: T-P6-20
 title: "Relational comparison (`<`, `<=`, `>`, `>=`) on two strings (UTF-16 code-unit order) and on `string | number` operands (the ECMA-262 IsLessThan algorithm)"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf53-impl-T-P6-20
+claimed_at: 2026-12-12T13:02:26Z
 size: M
 priority: normal
 depends_on: [T-P6-02, T-P6-08, T-P6-18]
@@ -30,7 +30,7 @@ touches:
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-004, ADR-EL-008, ADR-EL-009]
 evidence: []
-ccr: null
+ccr: CCR-EL-302
 ---
 
 # T-P6-20 — Relational comparison on two strings and on `string | number` operands
