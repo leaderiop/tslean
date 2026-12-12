@@ -96,10 +96,10 @@ describe("a module's oracle file", () => {
   it("the table answers each entry's key, kind, types, thrown type and refusal", () => {
     const t = translate(program())
     expect(t.oracle).toEqual([
-      { key: "v:p.ts#bad", module: "p.ts", name: "bad", kind: "function", exported: true, params: [{ k: "bigint" }], result: NUM, throws: null, post: [], reachesExternal: false, refused: "`bigint` has no tsl-value/0 encoding (EL-COMP-009 §1)" },
-      { key: "v:p.ts#c", module: "p.ts", name: "c", kind: "constant", exported: false, params: [], result: NUM, throws: null, post: [], reachesExternal: false, refused: null },
-      { key: "v:p.ts#f", module: "p.ts", name: "f", kind: "function", exported: true, params: [NUM, ref("q.ts", "R")], result: STR, throws: null, post: [], reachesExternal: false, refused: null },
-      { key: "v:p.ts#t", module: "p.ts", name: "t", kind: "function", exported: true, params: [], result: NUM, throws: "opaque", post: [], reachesExternal: false, refused: null },
+      { key: "v:p.ts#bad", module: "p.ts", name: "bad", exportName: "bad", kind: "function", exported: true, params: [{ k: "bigint" }], result: NUM, throws: null, post: [], reachesExternal: false, refused: "`bigint` has no tsl-value/0 encoding (EL-COMP-009 §1)" },
+      { key: "v:p.ts#c", module: "p.ts", name: "c", exportName: "c", kind: "constant", exported: false, params: [], result: NUM, throws: null, post: [], reachesExternal: false, refused: null },
+      { key: "v:p.ts#f", module: "p.ts", name: "f", exportName: "f", kind: "function", exported: true, params: [NUM, ref("q.ts", "R")], result: STR, throws: null, post: [], reachesExternal: false, refused: null },
+      { key: "v:p.ts#t", module: "p.ts", name: "t", exportName: "t", kind: "function", exported: true, params: [], result: NUM, throws: "opaque", post: [], reachesExternal: false, refused: null },
     ])
   })
   it("a declared record throw is encoded at the record, and its owner imported", () => {

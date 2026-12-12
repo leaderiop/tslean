@@ -30,6 +30,7 @@ touches:
   - "packages/translate/src/sourcemap.ts"
   - "packages/translate/test/mutation-names-sourcemap.test.ts"
   - "packages/translate/test/oracle.test.ts"
+  - "packages/translate/test/mutation-emit-oracle.test.ts"
   - "packages/cli/test/drt-gate.test.ts"
   - "packages/front/test/mono.test.ts"
   - "spec/components/005-tsir-v0.md"
