@@ -37,7 +37,8 @@ import {
   undetectedOf,
   waitForSlot,
 } from "../scripts/mutation-runner.mjs"
-import { LEDGER_REF, coldRun, latestAttestations, readAttestation, reportKeys } from "../scripts/mutation-ledger.mjs"
+import { LEDGER_REF, auditRuns, coldRun, latestAttestations, readAttestation, reportKeys, seededRerun } from "../scripts/mutation-ledger.mjs"
+import { STATIC_REASON } from "../stryker.config.gate.mjs"
 import { run as runStep } from "../scripts/check-steps/66-mutation-attestation.mjs"
 
 const REPO = path.resolve(import.meta.dirname, "..")
@@ -50,9 +51,14 @@ const GIT_ENV = { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "
 type Json = any
 const git = (root: string, ...args: string[]): string => execFileSync("git", args, { cwd: root, encoding: "utf8", env: GIT_ENV }).trim()
 
-function fixtureRepo(): string {
+/** The fixture copied into a throwaway git repository; `files` (path => text) are written over it before the commit. */
+function fixtureRepo(files: Record<string, string> = {}): string {
   const root = mkdtempSync(path.join(tmpdir(), "tsl-runner-test-"))
   cpSync(FIXTURE, root, { recursive: true })
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
+    writeFileSync(path.join(root, file), text)
+  }
   symlinkSync(path.join(REPO, "node_modules"), path.join(root, "node_modules"))
   writeFileSync(path.join(root, ".gitignore"), "node_modules\n.reports/\n")
   for (const file of [TASK_FILE, ...TRACKERS]) {
@@ -97,15 +103,30 @@ const logs: string[] = []
 const before: Json = {}
 const after: Json = {}
 const outcomes: Json = {}
-const calls = { cold: 0, ignoresStatic: [] as string[] }
+const calls = { cold: 0, seeded: 0 }
 
-/** The runner's stages for the fixture: linked node_modules, the enumeration from `keys`, the real cold run and attest. */
+/** The enumeration stage of a fixture: the plan of `files` (path => mutant keys). */
+const enumerationOf = (files: Record<string, string[]>) => (pkg: string) => ({
+  format: "tsl-mutation-plan/1",
+  package: pkg,
+  files: Object.fromEntries(Object.entries(files).map(([file, list]) => [file, { mutants: list.map((key) => ({ key })) }])),
+})
+
+/**
+ * The runner's stages for the fixture: linked node_modules, the enumeration from `keys`, the real audit (auditRuns over
+ * the real cold and seeded runs, counted) and the real attest.
+ */
 const stages = (extra: Json = {}) => ({
   install: (dir: string) => symlinkSync(path.join(REPO, "node_modules"), path.join(dir, "node_modules")),
-  enumerate: (pkg: string) => ({ format: "tsl-mutation-plan/1", package: pkg, files: { "packages/demo/src/calc.ts": { mutants: keys.map((key) => ({ key })) } } }),
+  enumerate: (pkg: string) => enumerationOf({ "packages/demo/src/calc.ts": keys })(pkg),
+  audit: (options: Json) => auditRuns(options),
   cold: (options: Json) => {
     calls.cold++
     return coldRun(options)
+  },
+  seeded: (seed: Json, targets: string[], options: Json) => {
+    calls.seeded++
+    return seededRerun(seed, targets, options)
   },
   ...extra,
 })
@@ -140,13 +161,10 @@ beforeAll(async () => {
   outcomes.staleFail = await runner(day("2026-02-15"), boom)
   outcomes.staleAgain = await runner(day("2026-02-16"), boom)
 
-  // A worktree a killed run left behind is removed at the next start; an ignoreStatic package is skipped before any
-  // Stryker stage.
+  // A worktree a killed run left behind is removed at the next start.
   git(root, "worktree", "add", "--detach", path.join(stateDir, "worktrees", "left-by-a-killed-run"), C1)
-  const coldBeforeStatic = calls.cold
-  outcomes.static = await runner(day("2026-02-16"), { ignoresStatic: async (_: string, pkg: string) => (calls.ignoresStatic.push(pkg), true) })
-  outcomes.staticCold = calls.cold - coldBeforeStatic
-  after.static = untouchable(root)
+  outcomes.killed = await runner(day("2026-02-16"), boom)
+  after.killed = untouchable(root)
 }, 300_000)
 
 afterAll(() => {
@@ -164,7 +182,9 @@ describe("one run attests the pinned main into the ledger and writes nothing els
     expect(integrity).toEqual([])
     expect(result.verdict).toBe("green")
     expect(manifest.profile).toBe("audit")
-    expect(manifest.provenance).toEqual([{ id: "cold", kind: "cold" }])
+    // A package whose Phase A does not set ignoreStatic: Phase A, a cold run, is the whole audit.
+    expect(manifest.provenance).toEqual([{ id: "phase-A", kind: "cold" }])
+    expect(manifest.phases).toEqual({ runs: [{ id: "phase-A", phase: "A" }], results: { A: keys.length }, keys: {} })
     expect(manifest.date).toBe("2026-01-01")
   })
 
@@ -189,14 +209,9 @@ describe("one run attests the pinned main into the ledger and writes nothing els
 
   it("removes a worktree a killed run left behind", () => {
     expect(logs.filter((line) => line.includes("removed a worktree a killed run left"))).toEqual([expect.stringContaining("left-by-a-killed-run")])
-    expect(after.static.worktrees.split("\n").filter((line: string) => line.startsWith("worktree "))).toEqual([`worktree ${root}`])
+    expect(outcomes.killed.results).toEqual([expect.objectContaining({ outcome: "failed", error: "Stryker failed (boom)" })])
+    expect(after.killed.worktrees.split("\n").filter((line: string) => line.startsWith("worktree "))).toEqual([`worktree ${root}`])
     expect(readdirSync(path.join(stateDir, "worktrees"))).toEqual([])
-  })
-
-  it("skips an ignoreStatic (iterate-profile) package before any Stryker stage", () => {
-    expect(calls.ignoresStatic).toEqual(["demo"])
-    expect(outcomes.static.results).toEqual([expect.objectContaining({ outcome: "skipped", reason: expect.stringMatching(/ignoreStatic/) })])
-    expect(outcomes.staticCold).toBe(0)
   })
 })
 
@@ -244,7 +259,7 @@ describe("filing requests", () => {
   })
 
   it("a package that was never attested files no stale request when its run fails", async () => {
-    const result = await attestPackage({ root, pkg: "never", commit: C3, stages: stages({ ignoresStatic: async () => false, cold: () => Promise.reject(new Error("no run")) }), slot: quiet, now: day("2027-01-01") })
+    const result = await attestPackage({ root, pkg: "never", commit: C3, stages: stages({ cold: () => Promise.reject(new Error("no run")) }), slot: quiet, now: day("2027-01-01") })
     expect(result).toEqual({ package: "never", outcome: "failed", error: "no run" })
   })
 
@@ -297,30 +312,56 @@ describe("load back-off (PROTOCOL §14)", () => {
     expect(isStrykerProcess([])).toBe(false)
   })
 
-  it("attestPackage waits for a slot before the enumeration and again before the cold run, and runs cold and attest at the admitting load's concurrency", async () => {
-    // First wait: load 30 (sleep), load 21 with 3 Stryker runs (sleep), load 21 with 0 runs (admits the enumeration).
-    // Second wait: load 26 (sleep), load 15 (admits the cold run at concurrencyFor(15) = 3, not the first wait's 1).
-    const loads = [30, 21, 21, 26, 15]
-    const running = [3, 0, 0]
+  it("attestPackage waits for a slot before the enumeration, before each audit phase run (A, B, C) and before attest, each at its own admitting load's concurrency", async () => {
+    // Enumeration: load 30 (sleep), load 21 with 3 Stryker runs (sleep), load 21 with 0 runs (admits it).
+    // Phase A: load 26 (sleep), load 15 (admits the cold run at concurrencyFor(15) = 3, not the enumeration's 1).
+    // Phase B: load 21 with 3 Stryker runs (sleep), load 12 (concurrency 4). Phase C: load 25 (sleep), load 18 (2).
+    // Attest (the re-confirmation run is a Stryker run too): load 20 (1).
+    const loads = [30, 21, 21, 26, 15, 21, 12, 25, 18, 20]
+    const running = [3, 0, 0, 3, 0, 0, 0]
     const events: string[] = []
     const slot = { sampleLoad: () => loads.shift() as number, countRunning: () => running.shift() as number, sleep: async () => void events.push("sleep") }
+    const envOf = (options: Json) => `${options.env.TSL_STRYKER_PACKAGE} ${options.env.TSL_STRYKER_PHASE} ${options.env.TSL_STRYKER_CONCURRENCY}`
     const result = await attestPackage({
       root,
       pkg: "never",
       commit: C3,
       slot,
       stages: {
-        ignoresStatic: async () => false,
         enumerate: async () => (events.push("enumerate"), { format: "tsl-mutation-plan/1", package: "never", files: {} }),
-        cold: async (options: Json) => (events.push(`cold ${options.env.TSL_STRYKER_PACKAGE} ${options.env.TSL_STRYKER_CONCURRENCY}`), { id: "cold" }),
-        attest: async (evidence: Json, options: Json) => (events.push(`attest ${evidence.runs.length} ${options.env.TSL_STRYKER_CONCURRENCY}`), { manifest: { verdict: "green", score: { strict: 100, standard: 100 } }, dir: "attestations/never/x" }),
+        // The fake audit: Phase A, then B and C, through the run functions the runner hands it (auditRuns's contract).
+        audit: async (options: Json) => {
+          events.push(`audit ${options.root === root} ${options.env.TSL_STRYKER_PACKAGE}`)
+          const runs = [{ ...(await options.cold({ id: "phase-A", env: { ...options.env, TSL_STRYKER_PHASE: "A" } })), phase: "A" }]
+          for (const phase of ["B", "C"]) runs.push({ ...(await options.seeded({ seed: phase }, [`${phase}1`], { id: `phase-${phase}`, seedFrom: runs.map((run) => run.id), env: { ...options.env, TSL_STRYKER_PHASE: phase } })), phase })
+          return runs
+        },
+        cold: async (options: Json) => (events.push(`cold ${options.id} ${envOf(options)}`), { id: options.id, kind: "cold" }),
+        seeded: async (seed: Json, targets: string[], options: Json) => (events.push(`seeded ${options.id} ${seed.seed} ${targets} ${options.seedFrom} ${envOf(options)}`), { id: options.id, kind: "seeded" }),
+        attest: async (evidence: Json, options: Json) => (
+          events.push(`attest ${evidence.profile} ${evidence.runs.map((run: Json) => `${run.id}:${run.phase}`)} ${options.env.TSL_STRYKER_PACKAGE} ${options.env.TSL_STRYKER_CONCURRENCY}`),
+          { manifest: { verdict: "green", score: { strict: 100, standard: 100 } }, dir: "attestations/never/x" }
+        ),
       } as Json,
       now: day("2026-03-01"),
     })
     expect(result).toEqual({ package: "never", outcome: "attested", verdict: "green", dir: "attestations/never/x", strict: 100 })
-    expect(events).toEqual(["sleep", "sleep", "enumerate", "sleep", "cold never 3", "attest 1 3"])
+    expect(events).toEqual([
+      "sleep",
+      "sleep",
+      "enumerate",
+      "audit true never",
+      "sleep",
+      "cold phase-A never A 3",
+      "sleep",
+      "seeded phase-B B B1 phase-A never B 4",
+      "sleep",
+      "seeded phase-C C C1 phase-A,phase-B never C 2",
+      "attest audit phase-A:A,phase-B:B,phase-C:C never 1",
+    ])
     expect(loads).toEqual([])
-    expect([concurrencyFor(21), concurrencyFor(15)]).toEqual([1, 3])
+    expect(running).toEqual([])
+    expect([21, 15, 12, 18, 20].map((load) => concurrencyFor(load))).toEqual([1, 3, 4, 2, 1])
   })
 
   it("processTable reads the real /proc: this process, its parent and its argv", () => {
@@ -407,7 +448,7 @@ describe("the runner lock, the state directory, the CLI", () => {
       writeFileSync(path.join(repo, "packages/demo/src/other.ts"), "export const two = 2\n")
       const otherSha = commitAll(repo, "on another branch")
       const pinned: string[] = []
-      const outcome = await runOnce({ repo, stateDir: state, packages: ["demo"], stages: stages({ ignoresStatic: async (dir: string) => (pinned.push(git(dir, "rev-parse", "HEAD")), true) }), slot: quiet, log: () => {} })
+      const outcome = await runOnce({ repo, stateDir: state, packages: ["demo"], stages: stages({ audit: async (options: Json) => (pinned.push(git(options.root, "rev-parse", "HEAD")), Promise.reject(new Error("probe only"))) }), slot: quiet, log: () => {} })
       expect(otherSha).not.toBe(mainSha)
       expect(outcome.commit).toBe(mainSha)
       expect(pinned).toEqual([mainSha])

@@ -8,11 +8,14 @@
 //   2. pins C = refs/heads/main of the local repository (no fetch, no network) and adds a detached worktree at C in
 //      <state>/worktrees/<C> (`git worktree add --detach`), then `pnpm install --offline --frozen-lockfile` there;
 //   3. for each package (default tsir, front, translate, in that order): computes the T-P2-96 input hash at C; skips
-//      the package when the ledger already holds an attestation at that input hash; skips it when its Stryker config
-//      sets `ignoreStatic` (translate until T-P2-100's audit profile exists: the verifier refuses the iterate profile);
-//      otherwise, each Stryker stage after the load back-off (waitForSlot): the T-P2-94 enumeration at C, one cold
-//      full-scope non-incremental run at a load-aware concurrency, then `attest` (scripts/mutation-ledger.mjs: the
-//      T-P2-98 timeout re-confirmation through the seeded primitive, then verify and publish to `mutation-ledger`);
+//      the package when the ledger already holds an attestation at that input hash; otherwise, each Stryker stage after
+//      the load back-off (waitForSlot): the T-P2-94 enumeration at C, then the audit profile (D-15 decision 8, T-P2-100:
+//      auditRuns, TSL_STRYKER_PROFILE=audit): Phase A, a cold full-scope non-incremental run, and, when Phase A set
+//      `ignoreStatic` (translate), Phase B (its only-static mutants) and Phase C (its hybrid Killed or Timeout mutants),
+//      each a seeded full-scope re-run with `ignoreStatic` off; every phase run waits for its own slot and runs at the
+//      concurrency of the load that admitted it. Then, after one more wait, `attest` (scripts/mutation-ledger.mjs: the
+//      T-P2-98 timeout re-confirmation through the seeded primitive, then verify and publish to `mutation-ledger`). No
+//      package is skipped for `ignoreStatic`: the evidence carries every phase run, each recording its phase;
 //   4. files requests: a red attestation (strict full-denominator score < 80) appends a filing request with its
 //      survivors file to the ledger; a package that could not be attested while its latest attestation is older than
 //      STALE_DAYS appends a stale request (once per stale attestation). The orchestrator turns a request into a §5-locked
@@ -39,13 +42,15 @@
 //
 // PROTOCOL §14: a run counts as one of the agent slots while it holds the runner lock, and its Stryker workers
 // (`mutation-ledger.mjs --worker`, `mutation-enumerate.mjs --worker`) count against the machine-wide cap of 3 runs.
-// Before each Stryker stage it waits until the 1-minute load is at most 24 and fewer than 3 Stryker runs are on the
-// machine (strykerRunning: runs, not the shells that wrap them or the workers they start).
+// Before each Stryker stage (the enumeration, each audit phase run A, B and C, and the attest stage with its
+// re-confirmation run) it waits until the 1-minute load is at most 24 and fewer than 3 Stryker runs are on the machine
+// (strykerRunning: runs, not the shells that wrap them or the workers they start). Every Phase B and C run is a Stryker
+// run of its own under that cap.
 import { execFileSync } from "node:child_process"
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { homedir, loadavg, tmpdir } from "node:os"
 import path from "node:path"
-import { fileURLToPath, pathToFileURL } from "node:url"
+import { fileURLToPath } from "node:url"
 import { canonicalJson, enumerate as enumeratePackage } from "./mutation-enumerate.mjs"
 import { currentVersions } from "./mutation-incremental.mjs"
 import {
@@ -54,6 +59,7 @@ import {
   LEDGER_REF,
   LOAD_LIMIT,
   attest as attestEvidence,
+  auditRuns,
   casUpdateRef,
   coldRun,
   inputHash,
@@ -61,6 +67,7 @@ import {
   latestAttestations,
   ledgerHead,
   readAttestation,
+  seededRerun,
 } from "./mutation-ledger.mjs"
 import { BREAK, HIT_LIMIT_REASON, PACKAGES, formatScore } from "../stryker.config.gate.mjs"
 
@@ -377,43 +384,56 @@ export function staleRequest(root, pkg, commit, reason, now) {
 // ---------------------------------------------------------------------------------------------------------------
 // One package, one run.
 
-/** The real stages; a test passes its own for any of them. */
+/**
+ * The real stages; a test passes its own for any of them. `audit` makes the runs of the audit profile (auditRuns) from
+ * the run functions it is given (`options.cold`, `options.seeded`), which attestPackage builds from `cold` and `seeded`
+ * behind a slot wait each.
+ */
 export const DEFAULT_STAGES = {
   install: pnpmInstall,
   enumerate: (pkg, options) => enumeratePackage(pkg, options),
+  audit: (options) => auditRuns(options),
   cold: (options) => coldRun(options),
+  seeded: (seed, targets, options) => seededRerun(seed, targets, options),
   attest: (evidence, options) => attestEvidence(evidence, options),
-  ignoresStatic: async (root, pkg) => {
-    const env = { ...process.env, TSL_STRYKER_PACKAGE: pkg }
-    const out = execFileSync(process.execPath, ["--input-type=module", "-e", `const c = (await import(${JSON.stringify(pathToFileURL(path.join(root, "stryker.config.mjs")).href)})).default; process.stdout.write(String(c.ignoreStatic === true))`], { cwd: root, env, encoding: "utf8" })
-    return out.trim() === "true"
-  },
 }
 
 /**
- * Attests one package in the worktree `root` checked out at `commit`. Returns `{ package, outcome, … }` where outcome is
- * `attested` (with `verdict`, `dir`, `strict`, and `request` when red), `skipped` (with `reason`) or `failed` (with
- * `error`, and `request` when the latest attestation is stale).
+ * Attests one package in the worktree `root` checked out at `commit` under the audit profile (Phases A to C, see the
+ * header). Returns `{ package, outcome, … }` where outcome is `attested` (with `verdict`, `dir`, `strict`, and
+ * `request` when red), `skipped` (with `reason`) or `failed` (with `error`, and `request` when the latest attestation
+ * is stale).
  */
 export async function attestPackage({ root, pkg, commit, stages = DEFAULT_STAGES, slot = {}, log = () => {}, now = () => new Date() }) {
   const versions = currentVersions(root)
   const hash = inputHash(root, commit, pkg, versions)
   const already = attestedAt(root, pkg, hash)
   if (already.length > 0) return { package: pkg, outcome: "skipped", reason: `already attested at input hash ${hash.slice(0, 12)} (${already[0]})` }
+  /** Waits for a slot (PROTOCOL §14) and returns the concurrency of the load that admitted the stage. */
+  const admit = async () => {
+    const samples = await waitForSlot({ ...slot, log })
+    return concurrencyFor(samples[samples.length - 1].load)
+  }
+  /** The run options with the package and the concurrency of the stage's own admission (never an earlier one). */
+  const admitted = async (what, options) => {
+    const concurrency = await admit()
+    log(`${pkg}: ${what} at concurrency ${concurrency}`)
+    return { ...options, env: { ...options?.env, TSL_STRYKER_PACKAGE: pkg, TSL_STRYKER_CONCURRENCY: String(concurrency) } }
+  }
   try {
-    if (await stages.ignoresStatic(root, pkg)) {
-      return { package: pkg, outcome: "skipped", reason: "its Stryker config sets ignoreStatic (the iterate profile), which no attestation accepts until the audit profile (T-P2-100) exists" }
-    }
-    await waitForSlot({ ...slot, log })
+    await admit()
     log(`${pkg}: enumerating at ${commit.slice(0, 12)}`)
     const enumeration = await stages.enumerate(pkg, { root })
-    const samples = await waitForSlot({ ...slot, log })
-    const concurrency = concurrencyFor(samples[samples.length - 1].load)
-    log(`${pkg}: cold full-scope run at concurrency ${concurrency}`)
-    const run = await stages.cold({ root, id: "cold", env: { TSL_STRYKER_PACKAGE: pkg, TSL_STRYKER_CONCURRENCY: String(concurrency) } })
-    const evidence = { format: EVIDENCE_FORMAT, package: pkg, commit, profile: "audit", versions, inputHash: hash, enumeration, runs: [run] }
+    const runs = await stages.audit({
+      root,
+      env: { TSL_STRYKER_PACKAGE: pkg },
+      cold: async (options) => stages.cold(await admitted(`${options?.id ?? "cold"}: cold full-scope run`, options)),
+      seeded: async (seed, targets, options) => stages.seeded(seed, targets, await admitted(`${options?.id ?? "seeded"}: seeded full-scope re-run of ${targets.length} mutant(s)`, options)),
+    })
+    const evidence = { format: EVIDENCE_FORMAT, package: pkg, commit, profile: "audit", versions, inputHash: hash, enumeration, runs }
+    const { env } = await admitted("attest", {})
     log(`${pkg}: timeout re-confirmation, verify and publish`)
-    const published = await stages.attest(evidence, { root, env: { TSL_STRYKER_PACKAGE: pkg, TSL_STRYKER_CONCURRENCY: String(concurrency) }, sampleLoad: slot.sampleLoad, sleep: slot.sleep, date: now().toISOString().slice(0, 10) })
+    const published = await stages.attest(evidence, { root, env, sampleLoad: slot.sampleLoad, sleep: slot.sleep, date: now().toISOString().slice(0, 10) })
     const { manifest, dir } = published
     const result = { package: pkg, outcome: "attested", verdict: manifest.verdict, dir, strict: manifest.score.strict }
     if (manifest.verdict === "red") {
