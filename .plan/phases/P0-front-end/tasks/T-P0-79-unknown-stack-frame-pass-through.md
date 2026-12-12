@@ -218,3 +218,28 @@ loop itself.
 - baseline-only: n/a (no full gate). Flakes: none.
 - Findings: [x] F1 [x] F2 [x] F3 [x] F4 [x] F5.
 
+
+### 2026-12-12T20:10Z · wf54-rev-T-P0-79 (reviewer) · review → review (approved (train))
+- Re-review of the F1–F5 fix (commit ca51a9e4a, rebased as 414f965ea). Rebased the branch onto `main` 62f5779fa (clean, no conflict; main's new commits touch only plan files, `scripts/mutation-runner.mjs` and `tests/mutation-runner.test.ts`, none an input of this task). Tracker diff vs main: empty. `git diff --stat main...HEAD` inside touches (016 added by the §6.3 amendment; `vitest.config.ts` hunk is SPAWNING_TESTS membership only).
+- §9 step 1, deviations judged: 1 (016 touch amendment) accepted: the UnknownKeyword row now agrees with 008 rev 1.74, CCR-EL-301 cited in 016's Change History and README. 2 (plan commit 7a86e15af) verified on `main`: T-P0-75 `depends_on` includes T-P0-79, re-plan note present. 3, 4 accepted.
+- Acceptance re-run (TMPDIR=$PWD/.tmp, load 8–21):
+  - 1: `git show main:fixtures/golden/tsir/manifest.json | grep -c exceedsJsonDepth` → 1; on the branch → 0 (no longer refused); `def exceedsJsonDepth (root : TsLean.Unknown) …` in `lean/TsLeanCorpus/Apps/IterativeJsonDepthGuard.lean`; `lake build TsLeanCorpus` → "Build completed successfully (76 jobs)", exit 0.
+  - 2: `npx vitest run packages/front/test/unknown-holder-records.test.ts packages/translate/test/unknown-holder-loop.test.ts packages/translate/test/mutation-emit-shapes.test.ts` → 3 files, 99 passed.
+  - 3 / reviewer duty R4 (after rebase): `gen-tsir-goldens.mjs` → 52 written, `gen-corpus-lean.mjs` → 147 written, `pnpm ts-lean verify --gate --report … --digest …` → exit 0, verdict pass, 697/697 PROVEN; `git status` clean afterwards (no regeneration commit needed). Claims part vs `main`: summary built/extracted/translated 313→316, declarations 375→377, extractionRefused 62→61; register: a:trust ids renumbered (19/26/5/9) and a:trust-49 added, no id removed; theorems and verdict unchanged. Matches the implementer's justification.
+  - 4: "`pnpm check` exits 0" left to the merge train (§9.1).
+- §9 step 3, finding-specific and independent mutations (script in the reviewer's private scratch dir; each applied, the three files above run, source restored; `git status` clean):
+  - R27 tuple → killed (tupleParam); R28 fn → killed (fnParam, fnResult); R28a params only → killed (fnParam); R28b result only → killed (fnResult); set → killed (holderSetParam); array → killed (holderSpread, holderListReturned, holderIterated); option → killed (holderOptionParam); lib → killed (holderLib); map value → killed (holderInMap); record fields → false → killed (25 rows); R11 `holderListUpdate` without `isHolderList` → killed (unknownListPush); R16 `derivable` opaque → true → killed (unknown-holder-loop "another opaque type", "a record with a non-carrier opaque field", and mutation-emit-shapes).
+  - R38 ref cycle → true: survives the three files, killed by `packages/front/test/recursive-types.test.ts` (5 rows: a self-recursive interface would be refused E101).
+  - Equivalent survivors: R31 fn `throws` branch → false (the type mapper builds every `fn` type with `throws: null`, `types.ts` l. 2964; `throws` is set only on declared functions, `throws.ts`); R37 map key half dropped (a map key must be primitive, TSL-E113 at `types.ts` l. 1580/2412/2435, so a key never holds a holder; a bare `unknown` key is caught by `mentionsUnknown` before the switch). The implementer's alias/union equivalence arguments stand as recorded.
+- Pre-merge gate on the rebased tree (load 8–21):
+  - `npx vitest run packages/front` → exit 0, 130 files, 8010 passed.
+  - `npx vitest run packages/translate` → exit 0, 172 files, 3179 passed.
+  - `npx vitest run packages/cli` → exit 0, 31 files, 879 passed.
+  - `npx vitest run tests/vitest-projects.test.ts` → exit 0, 7 passed.
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one at a time: 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 77-regeneration, 79-source-maps, 80-drt-pr (0 divergences), 80-lake-oracle → each exit 0.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0 (warnings: stale trackers on the branch; active touch overlaps T-P0-79 `packages/front/test/**` with T-P2-64 (disjoint files) and with T-P2-121, see Open); `gen-tsir-goldens --check` 52 identical; `gen-corpus-lean --check` 147 identical; spec `check-registries`, `check-links` → 0, `check-ccr` 298/298 OK; `check-lean-axioms TsLeanCorpus` clean.
+- Findings F1–F5: all resolved and verified.
+- Open (for the orchestrator): T-P2-121 (claimed after this task) lists `packages/front/test/lower-panic.test.ts` and `receiver-mutation.test.ts`, which this branch changes (+4 and 20+/17−); whichever lands second rebases over the other.
+- Flakes: none. baseline-only: n/a (no full gate; the train runs it).
+- Verdict: approved (train).
+train: ready
