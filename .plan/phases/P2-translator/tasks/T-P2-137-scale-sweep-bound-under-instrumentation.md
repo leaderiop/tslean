@@ -108,3 +108,23 @@ It is the one test of front's 45 dry-run failures that does not read front's own
   - No generator output can change (a test-only diff), so no generator `--check` was run.
   - `git diff --stat main...HEAD` → only the task file and `packages/front/test/scale-sweep.test.ts` (inside touches); no tracker edits.
 - Open: the full gate is the reviewer's (§9 step 5 or the train). T-P2-120 can drop this test from its failure list after rebasing.
+
+### 2026-12-12T14:30Z · wf51-rev-T-P2-137 · review (approved (train))
+- Branch rebased onto `main` e7c8506df (clean, no conflict; main's front change `src/lower/module.ts` is outside this diff). All runs below are on the rebased tree.
+- §9.1 checks: diff = the task file + `packages/front/test/scale-sweep.test.ts` only (inside touches); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Not added to `stryker.config.skip.json` (Pitfall respected). Count, type-error and flow assertions unchanged. `globalThis.__stryker__` confirmed as the detection: `@stryker-mutator/vitest-runner` `dist/src/stryker-setup.js` does `globalThis[inject('globalNamespace')] ||= {}` and the api's `INSTRUMENTER_CONSTANTS.NAMESPACE` is `__stryker__`; no config overrides it. Deviations judged: the title change is honest (the 20 s bound is no longer unconditional); T-P2-120's failure list must follow the new title on its rebase (its own task).
+- Acceptance re-run:
+  - [x] planted regression fails uninstrumented (reviewer's own plants, reverted, `git status` clean after each): R1 (`namedRecordOf` back to `new Set(ids.values())` + a walk of `decls.values()`) → FAIL 3/3, ratios 5.83, 5.95, 5.98 (n run 13.5–14.6 s, i.e. under the old 20 s bound: the old test would have passed), load 11–15. R2 (`checkpoint()` also copies `decls` and `ids`) → FAIL, ratio 9.67 (n 32.8 s), load 10. Instrumented: not re-planted (one Stryker dry run per plant); the implementer's sandbox ratios 11.07 / 8.53 stand.
+  - [x] `npx vitest run packages/front/test/scale-sweep.test.ts -t "10,000 interfaces, each"` × 50, `xargs -P8` → 50/50 exit 0 (load 10.4 before, 20.8 after). Reviewer sampled 50 (policy 2026-11-30).
+  - [x] one front instrumented dry run: `TSL_STRYKER_PACKAGE=front TSL_STRYKER_SKIP_FILE=$PWD/.tmp/skip-front.json npx stryker run stryker.config.mjs --dryRunOnly --disableBail` → exit 0, "Initial test run succeeded. Ran 7804 tests in 18 minutes and 13 seconds" (load 8–13). The skip file needs an absolute path (a relative one is resolved in the sandbox: ENOENT). 46 names, none of them this test.
+  - [ ] `pnpm check` exits 0: the merge train's full gate (§9.1).
+- Reviewer probes (independent of the implementer's list):
+  - test mutation: warm-up run (`n/16`) removed, with R1 planted → still FAILS (6.06): the retry supplies a warm n/4 run. The warm-up is robustness only, no detection role; not a defect.
+  - observation (no change requested): R1's uninstrumented ratio (5.6–6.8 implementer, 5.8–6.0 reviewer) sits 15–35 % over the bound 5, and the linear worst case is 4.54; a load spike that inflates only the first n/4 run can hide R1 in one run. The old test caught R1 only on a loaded machine, so this is strictly stronger; record it if the bound is ever revisited.
+- Pre-merge gate (rebased tree):
+  - `npx vitest run packages/front` → 128 files, 7964 passed, exit 0 (load 10–14).
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 68-test-time-budget` → exit 0, "12692 tests judged, 0 over budget: OK"; this test is now the tightest at **1.50** of its budget (margin 2, load 14). Watch it in the train's gate under heavy load (an excess is re-run alone once by the step).
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0, 675 tasks valid (stale-tracker warning only, by design on a branch). No generator output can change (test-only diff); no regenerated artifact listed, so R4 is a no-op.
+- Not a solo exception (test-only diff, priority normal, not an exit task): full gate deferred to the merge train.
+- baseline-only: n/a (no full run by the reviewer; the train's gate decides).
+- verdict: approved (train)
+- train: ready
