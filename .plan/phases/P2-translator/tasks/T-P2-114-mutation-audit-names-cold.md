@@ -55,7 +55,7 @@ D-15 accepts an area only on a cold run at its own head whose sources match the 
 
 - [x] the final **cold, non-incremental** run at the branch head reaches a strict full-denominator score ≥ 80 over the enumerated mutants; cite the head commit, the command, the standard and the strict score, the Killed/Survived/NoCoverage/Ignored/RuntimeError/Timeout (Hit-limit vs time-based) counts, the report path and sha256
 - [x] every report source and test file is byte-equal to `git show <head>:<path>`, and the mutant set equals the enumeration at the head (cite both results)
-- [ ] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
+- [x] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
 - [x] `npx vitest run packages/translate` green
 - [x] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
@@ -100,3 +100,22 @@ D-15 accepts an area only on a cold run at its own head whose sources match the 
 - Regenerated artifacts: none. Flakes: none. Baseline-only: n/a (no full run).
 - Remaining undetected (65): T-P2-75's handoff analysis still applies (all in its list); none is registered, none adjusts the score.
 - Next: reviewer §9 (train). Re-running: Phase A ≈ 40 min, Phase B ≈ 22 min at concurrency 8, or confirm the sources equal the head's (the handoff commit changes only this file).
+
+### 2026-12-12T08:35Z · wf49-rev-T-P2-114 · review → review (approved (train))
+- Verdict: **approved (train)**. §9 steps 1–4 and the step 5 pre-merge gate, on the tree rebased onto main e321fb78 (rebased head 64c2a61c; main's new commits touch no `packages/translate` file and no Stryker config).
+- Step 1 (diff): 3 files (task file, `mutation-names-audit-tokens.test.ts`, its fixture), all inside `touches`; `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` → 0 lines; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. The test is in-process, spawns nothing, asserts a model (the toolchain table), not mutant text.
+- Step 2 (acceptance, re-checked, not re-run: the acceptance allows "confirming its sources equal the head's"):
+  - Cold run commit **da8689c5**; report sha256s reproduce (Phase A `0b05eb9f…ef17`, Phase B `78f6c4ca…876e`).
+  - Sources: my own script compared every `files`/`testFiles` source of both reports with `git show <commit>:<path>`: 167/167 equal for A and for B at da8689c5, and again 167/167 at the rebased head 64c2a61c.
+  - Enumeration: my own `node scripts/mutation-enumerate.mjs --package translate --mutate <the six files> --json` at the rebased head → exit 0, **1580 keys, equal** to the implementer's enumeration and to Phase A's key set; all 280 only-static (Phase B) targets present in the B report, 0 missing.
+  - Scores recomputed independently with `fullDenominatorScore` and `mergeReports` (scripts/mutation-ledger.mjs), register `.plan/mutation-equivalents.json` 0 entries: Phase A alone standard 95.69, strict 78.23 (K 1231, S 48, NC 8, T 13 = 5 hit-limit + 8 time-based, I 280, RE 0). Merged A+B (B for its 280 targets, or B everywhere: same result) **standard 96.39, strict 95.89** (1515/1580; K 1510, S 49, NC 8, T 13 (5 · 8 unconfirmed), I 0, missing 0, extra 0). Matches the implementer.
+  - `npx vitest run packages/translate` → 169 files, 3154 passed (load 16.9/24.4/20.9).
+  - Fixture provenance: an independent re-dump (`lake env lean` of the `gen-lean-tokens.mjs` `dump()` program, lean 4.34.0) → 504 tokens, sorted, **byte-identical** to `lean-token-table.json`; `node scripts/gen-lean-tokens.mjs --check` → committed table matches the toolchain.
+- Deviations judged:
+  1. Test written before the first run: accepted. Phase A (iterate) at the final head is 78.23 < 80 regardless (it ignores the 280 only-static mutants), so instruction 4's condition holds at the measured head, and the final evidence is one cold A+B at one head.
+  2. Narrowed audit profile, Phase C not run: accepted, with the residual stated. The task's acceptance formula (instruction 3, D-15 Decision 1 for work units) counts Ignored-static, missing, unregistered-equivalent and unconfirmed time-based Timeouts as undetected; it does not require Phase C, and the goal says this is progress evidence; the claim comes from the T-P2-69 attestation, which runs Phase C. Measured residual: `auditTargets(A).C` = 825 hybrid Killed/Timeout mutants; 136 were re-run under full activation by Phase B's ranges and all 136 stayed Killed; 689 are not re-confirmed. Failing 80 would need more than 251 of those 689 (36 %) to reverse; T-P2-99's pilot measured 1 reversal in 137 (0.7 %), and this area shows 0 in 136. Note for T-P2-69: the area's hybrid kills are not Phase C-confirmed.
+- Step 3 (independent probes, test file alone each time, source restored, `git status` clean after): drop `LEAN_IDENT_TOKENS.has(name)` in `isPlainLeanIdent` → 2 failed; escape every name longer than 4 → 1 failed; delete `"where"` from lean-tokens.ts → 2 failed; delete `"at"` → 2 failed; add a near-miss `"thenx"` → 1 failed (exact-membership test); `mangleIdent` drops the opening `«` → 2 failed; drop the `name === "_"` test → survives, equivalent (`"_"` is in `LEAN_IDENT_TOKENS`, the same equivalence as the implementer's B survivor). Test-side: the length/sort/membership asserts pin the fixture (a dropped token fails test 1).
+- Step 4 / pre-merge gate (rebased tree): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0, 672 tasks valid (warnings: stale tracker, by design on a branch; T-P0-74/T-P5-09 overlap, not this task); `npx vitest run tests/vitest-projects.test.ts tests/test-tree-purity.test.ts` → 39 passed; check-step `67-mutation-policy` (new on main) → exit 0. No generator or other check-step input changes (tests and a test fixture only). No regenerated artifacts listed: R4 nothing to regenerate.
+- `pnpm check` exits 0: not run by the reviewer (no §7 exception (a)/(b), not an exit, train named): left to the merge train (§9.1). baseline-only: n/a (no full run).
+- Flakes: none. Mutations: 7 probes, 6 killed, 1 equivalent survivor.
+train: ready
