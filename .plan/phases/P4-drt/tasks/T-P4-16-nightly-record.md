@@ -3,7 +3,7 @@ id: T-P4-16
 title: "Nightly record: runner heartbeat in the liveness check, then 7 consecutive green nights recorded"
 phase: P4
 lane: drt
-status: in-progress
+status: review
 owner: wf50-impl-T-P4-16
 claimed_at: 2026-12-12T10:39:38Z
 size: M
@@ -111,3 +111,20 @@ T-P4-08 deviation 3: the T-P2-101 runner posts no heartbeat, and the liveness ch
   2. The runner must attest `front` and `translate` and keep running: on 2026-12-12 the local ledger holds only `tsir` (da5c014bbfb4, 2026-12-11), `liveness` on the primary checkout reports `front: MISSING`, `translate: MISSING`, and `systemctl --user is-active tsl-mutation-runner.timer` → `inactive` (the T-P2-101 timer is not installed or not enabled). Until both are attested every night is red.
   3. 7 nights of calendar time after 1 and 2.
 - **Plan finding for the orchestrator** (§10, recommendation): the heartbeat only works once it is on `main` (the systemd runner runs `main`'s `scripts/mutation-runner.mjs`, and CI runs `main`'s `nightly.yml`), but this task merges only after 7 green nights, so on quiet inputs (> 7 days unchanged) the nights it needs can be red for want of its own code. Recommended: review and merge this branch's heartbeat now, moving the 7-night record line to a follow-up task (as T-P4-08 did for this one), or let the reviewer merge the heartbeat commits ahead of the record by a plan decision. Until then this task stays `blocked`; the nightly rows go on this branch per Instruction 3 once nights run.
+
+### 2026-12-12T12:25Z · wf50-impl-T-P4-16 · blocked → in-progress → review
+- Orchestrator decision (taking this task's §10 recommendation, as T-P4-08 did): split the task. The heartbeat (Instruction 1) goes to review now; the 7-night record moves to a follow-up. The orchestrator pushed `main` and `mutation-ledger` to `origin` on 2026-12-12 and the scheduled `nightly` workflow is active on GitHub; the runner's systemd timer stays uninstalled until H-16 is answered. Continuation by the same owner (wf50-impl-T-P4-16; owner and claimed_at unchanged, no re-claim).
+- Did:
+  - Filed **T-P4-19** "Nightly record: 7 consecutive green nights recorded in the record page" (plan commit 0c6ffc44 on `main`, under the §5 lock with a trap release, §6 step 5): `depends_on: [T-P4-16, T-P2-100, T-P2-120, T-P2-136, T-P2-137]` (the heartbeat; translate attestable; front's mutation run past its dry run: T-P2-120 and the two tasks filed from its dry run), `human_gate: H-16` (the runner timer stays uninstalled until it is answered), touches the record page only. T-P7-01 depends_on += T-P4-19; the P4 README lists it and notes the split. `node scripts/check-plan.mjs --write` → 675 tasks valid; `--check-trackers` → exit 0; lock released (absent afterwards).
+  - This task: the 7-night acceptance line is struck and ticked as **moved to T-P4-19, not met**; an Instructions note says Instructions 2 to 4 moved. The record page now says the record is T-P4-19's (nights are committed on T-P4-19's branch as `T-P4-19: record night <date>`), that the push and the enabling were done on 2026-12-12, and that the runner timer stays uninstalled until H-16.
+  - Rebased onto `main` 0c6ffc44 (clean, 4 commits). The code diff (scripts/, tests/, .github/) is byte-identical before and after the rebase (`diff <(git diff 74a6f245f 71c841029 -- scripts tests .github) <(git diff 0c6ffc447 HEAD -- scripts tests .github)` → empty), and no commit on `main` since 74a6f245f touches those files.
+- Acceptance:
+  - [x] heartbeat tests: `npx vitest run tests/mutation-runner.test.ts tests/nightly-workflow.test.ts` → exit 0, 2 files, 68 passed (re-run on the rebased tree).
+  - [x] 7 consecutive green nights: moved to T-P4-19 (not met here).
+  - [ ] `pnpm check` exits 0: deferred to §9 step 5 (the diff touches `scripts/**`, §7 exception (a): the implementer's one run, base 74a6f245f, exit 0, baseline-only: yes, is in the previous entry; the code is unchanged since).
+- Cheap gates (rebased tree, load 3.57): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0, 675 tasks valid (1 warning: stale tracker on the branch, by design); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint` → ok; no generator output can change. Affected vitest files: `npx vitest run tests/mutation-runner.test.ts tests/nightly-workflow.test.ts tests/mutation-gate.test.ts` → 3 files, 165 passed.
+- Pre-review gate: no `packages/<pkg>` in `git diff --name-only main...HEAD`; no check-step reads the changed code (unchanged from the previous entry).
+- Implementer mutations: this round adds no guard, branch, refusal or fallback (plan and record-page text only); the 23 mutations of the previous entry, all killed, stand for the unchanged code.
+- `git diff --stat main...HEAD`: `.github/workflows/nightly.yml`, `.reports/tsl/nightly/README.md`, `scripts/mutation-runner.mjs`, `tests/mutation-runner.test.ts`, `tests/nightly-workflow.test.ts` (all in touches) and this task file; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty.
+- Note for the orchestrator (unchanged from T-P4-08's): the DECISIONS-NEEDED H-10 resolution log (2026-12-03) still says the 7 nights are recorded by T-P4-08; the record is now T-P4-19's. I did not edit DECISIONS-NEEDED.
+- Open: none for this task. Next: T-P4-19 once T-P4-16 is merged, front and translate are attested on `origin`, and H-16 is answered.
