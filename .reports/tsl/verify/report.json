@@ -11405,7 +11405,7 @@
       "deps": [],
       "extraction": {
         "codes": [
-          "TSL-E110"
+          "TSL-E313"
         ],
         "status": "refused"
       },
@@ -11441,7 +11441,7 @@
       "deps": [],
       "extraction": {
         "codes": [
-          "TSL-E110"
+          "TSL-E313"
         ],
         "status": "refused"
       },
@@ -14527,31 +14527,31 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "t:apps/permission-support.ts#RecordActionResource-de241a875725"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E110"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/permission-support.ts#permissionKey__str_str",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/permission-support.ts",
       "opaques": [],
       "span": {
-        "column": 1,
-        "end": 1047,
+        "column": 30,
+        "end": 1046,
         "file": "apps/permission-support.ts",
         "line": 24,
-        "start": 852
+        "start": 881
       },
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.PermissionSupport.permissionKey__str_str",
+        "status": "translated"
       }
     },
     {
@@ -18990,7 +18990,7 @@
       },
       {
         "path": "apps/permission-support.ts",
-        "tsirHash": "32c62852cf8f827550a0fd173f09db66e98a764763efcf556b87e35f58abf056"
+        "tsirHash": "bed5207b9ab141e096bbbf5d42a11a4b53bdf50076dab1e93b7ac36ea348e591"
       },
       {
         "path": "apps/policy-field-options.ts",
@@ -19086,13 +19086,13 @@
   },
   "steps": [
     {
-      "detail": "fixtures/tsconfig.json: 50 modules in fixtures/apps, 311 declaration outcomes (65 refused); committed goldens identical",
+      "detail": "fixtures/tsconfig.json: 50 modules in fixtures/apps, 311 declaration outcomes (64 refused); committed goldens identical",
       "failures": [],
       "status": "pass",
       "step": "extract"
     },
     {
-      "detail": "50 modules (TSIR tsir/0.11, strict decoder), 298 declarations translated, 0 refused by the translator; committed Lean corpus identical",
+      "detail": "50 modules (TSIR tsir/0.11, strict decoder), 299 declarations translated, 0 refused by the translator; committed Lean corpus identical",
       "failures": [],
       "status": "pass",
       "step": "translate"
@@ -19117,16 +19117,16 @@
     }
   ],
   "summary": {
-    "built": 298,
+    "built": 299,
     "declarations": 363,
     "declarationsWithProvenTheorems": 165,
-    "extracted": 298,
-    "extractionRefused": 65,
+    "extracted": 299,
+    "extractionRefused": 64,
     "proven": 675,
     "theorems": 675,
     "theoremsAboutNoDeclaration": 127,
     "theoremsWithExternalHypotheses": 0,
-    "translated": 298,
+    "translated": 299,
     "translationRefused": 0,
     "unproven": 0
   },

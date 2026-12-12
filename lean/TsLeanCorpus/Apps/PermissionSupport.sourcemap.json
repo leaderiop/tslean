@@ -15,6 +15,7 @@
       "tsirId": "t:apps/permission-support.ts#RecordActionResource-de241a875725"
     },
     {
+      "instanceOf": "permissionKey",
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PermissionSupport.permissionKey__str_str",
       "leanLine": 29,

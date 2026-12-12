@@ -180,6 +180,9 @@
       },
       "exported": true,
       "id": "v:apps/permission-support.ts#permissionKey__str_str",
+      "instanceOf": {
+        "name": "permissionKey"
+      },
       "name": "permissionKey__str_str",
       "ownership": {
         "borrowedLocals": [
