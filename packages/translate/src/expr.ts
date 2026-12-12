@@ -653,13 +653,15 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         if (r.bindings.length === 0) {
           return { bindings: l.bindings, doc: paren(app(ident("TsLean.Logic.nullish"), paren(l.doc), lambda([], r.doc))) }
         }
-        // The right operand is fallible: run it only in the `none` arm.
+        // The right operand is fallible: run it only in the `none` arm. The payload's binder is fresh (T-P2-116): a
+        // fixed `v` shadowed a source `let mut v`, which Lean rejects.
         const bound = bindMonadic("nullish", "", ctx)
+        const payload = ctx.names.fresh("present")
         return {
           bindings: [
             ...l.bindings,
             `${bound.binding}match ${render(l.doc)} with`,
-            "  | some v => pure v",
+            `  | some ${payload} => pure ${payload}`,
             "  | none => do",
             ...indentBlock([...r.bindings, `pure ${arg(r.doc)}`], 4),
           ],
@@ -1280,8 +1282,10 @@ export function truthiness(term: string, type: TsirType, ctx: DeclarationScope, 
       return "true"
     case "option": {
       if (type.none === "both") return undefined
-      const some = truthiness("v", type.some, ctx, aliases)
-      return some === undefined ? undefined : `(match ${term} with | some v => ${some} | none => false)`
+      // A fresh binder (T-P2-116): a fixed `v` would capture a source `v` the arm's body mentions.
+      const payload = ctx.names.fresh("present")
+      const some = truthiness(payload, type.some, ctx, aliases)
+      return some === undefined ? undefined : `(match ${term} with | some ${payload} => ${some} | none => false)`
     }
     case "ref": {
       const decl = declsOf(ctx).get(type.decl)
@@ -1524,8 +1528,9 @@ function landedTest(expr: Extract<TsirExpr, { readonly k: "logic" }>, landed: Ts
   const resolve = (t: TsirType): TsirType => declResolver(decls).resolve(t)
   // `null` and `undefined` are both `none` (an option of both has no Lean carrier: the front-end refuses it, TSL-E123).
   const inOption = (inner: (term: string) => string | undefined) => (term: string): string | undefined => {
-    const some = inner("v")
-    return some === undefined ? undefined : `(match ${term} with | some v => ${some} | none => false)`
+    const payload = ctx.names.fresh("present")
+    const some = inner(payload)
+    return some === undefined ? undefined : `(match ${term} with | some ${payload} => ${some} | none => false)`
   }
   // The value `own` (of TSIR type `ownType`) held as `carrier`: itself, or the variant of its `typeof` tag of a union.
   const asHeld = (ownType: TsirType, carrier: TsirType): ((term: string) => string | undefined) | undefined => {
@@ -1585,11 +1590,13 @@ export function stringPart(term: string, type: TsirType, ctx: DeclarationScope, 
     case "option": {
       if (type.none === "both") return undefined
       const absent = type.none === "null" ? "null" : "undefined"
-      const some = stringPart("v", type.some, ctx, entered)
+      // A fresh binder (T-P2-116), never a fixed `v` that could capture a source `v`.
+      const payload = ctx.names.fresh("present")
+      const some = stringPart(payload, type.some, ctx, entered)
       if (some === undefined) return undefined
       const present = some.monadic !== undefined ? some.monadic : `pure (${some.pure}).toString`
-      if (some.monadic === undefined) return { pure: `(match ${term} with | some v => ${some.pure} | none => ${str(absent)})` }
-      return { monadic: `(match ${term} with | some v => ${present} | none => pure ${leanStringLiteral(absent)})` }
+      if (some.monadic === undefined) return { pure: `(match ${term} with | some ${payload} => ${some.pure} | none => ${str(absent)})` }
+      return { monadic: `(match ${term} with | some ${payload} => ${present} | none => pure ${leanStringLiteral(absent)})` }
     }
     case "ref": {
       // Through the declaration lens (T-VAL-08). An alias-only cycle, an unknown id, a record or a union has no string

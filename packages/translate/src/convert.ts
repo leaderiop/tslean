@@ -669,7 +669,8 @@ export function keptIndexConversion(kept: Emission, element: TsirType, declared:
 /** A field of a spread source, read (`spread.f`) into the merged record's slot: the one value of a merge that is not an
  * expression of the TSIR (so it has no flow site), converted by the same catalogue. A REQUIRED key's read is the value:
  * it lands in an optional slot as `some …`. An OPTIONAL key's read is an option whose payload converts under the
- * `match`'s `some v` arm (`some v => <v at the slot>`, under `some` for an optional slot), and whose `none` keeps
+ * `match`'s `some p` arm (`some p => <p at the slot>`, under `some` for an optional slot; `p` a fresh name of the
+ * declaration's supply, T-P2-116, so it never captures a source local), and whose `none` keeps
  * `earlier`, the value the sources before it decided (`none` when there is none, T-FLOW-26). A read that would rebuild a
  * record with a field filled by `none` is refused, because the spread's key set is checked at the spread, not at the
  * field, and nothing observes the excess key there. */
@@ -694,5 +695,6 @@ export function spreadReadAt(read: string, source: { readonly name: string; read
   }
   // Nothing earlier and nothing to convert: the source's option is the slot's value.
   if (earlier === undefined && c.k === "identity") return read
-  return `(match ${read} with | some v => ${slot.optional ? `some ${at("v")}` : at("v")} | none => ${earlier ?? "none"})`
+  const payload = scope.names.fresh("present")
+  return `(match ${read} with | some ${payload} => ${slot.optional ? `some ${at(payload)}` : at(payload)} | none => ${earlier ?? "none"})`
 }
