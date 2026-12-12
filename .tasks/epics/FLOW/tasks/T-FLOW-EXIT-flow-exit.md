@@ -3,9 +3,9 @@ id: T-FLOW-EXIT
 title: "Close FLOW: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: FLOW
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf55-impl-T-FLOW-EXIT
+claimed_at: 2026-12-12T15:37:18Z
 size: S
 priority: normal
 depends_on: [T-FLOW-01, T-FLOW-02, T-FLOW-03, T-FLOW-04, T-FLOW-05, T-FLOW-06, T-FLOW-07, T-FLOW-08, T-FLOW-09, T-FLOW-10, T-FLOW-11, T-FLOW-12, T-FLOW-13, T-FLOW-14, T-FLOW-15, T-FLOW-16, T-FLOW-17, T-FLOW-18, T-FLOW-19, T-FLOW-20, T-FLOW-21, T-FLOW-22, T-FLOW-23, T-FLOW-24, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-FLOW-28, T-FLOW-29, T-FLOW-30, T-FLOW-31, T-FLOW-32, T-FLOW-33, T-FLOW-34, T-FLOW-35, T-FLOW-36, T-FLOW-37]
