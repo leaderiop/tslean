@@ -3,7 +3,7 @@ id: T-P0-74
 title: "Template literal types over string parameters (`PermissionKey` = `${string}:${string}`) are refused TSL-E110: decide and implement their mapping"
 phase: P0
 lane: front
-status: blocked
+status: in-progress
 owner: wf47-impl-T-P0-74
 claimed_at: 2026-12-12T01:20:09Z
 size: M
