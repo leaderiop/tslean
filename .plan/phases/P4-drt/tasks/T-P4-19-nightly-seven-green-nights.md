@@ -3,9 +3,9 @@ id: T-P4-19
 title: "Nightly record: 7 consecutive green nights recorded in the record page"
 phase: P4
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf55-impl-T-P4-19
+claimed_at: 2026-12-12T15:37:24Z
 size: M
 priority: normal
 depends_on: [T-P4-16, T-P2-100, T-P2-120, T-P2-136, T-P2-137]
