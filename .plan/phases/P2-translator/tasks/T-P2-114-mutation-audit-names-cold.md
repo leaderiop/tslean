@@ -3,7 +3,7 @@ id: T-P2-114
 title: "Cold re-run of the names mutation area (T-P2-75) under D-15: strict full-denominator score ≥ 80 at the branch head"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf49-impl-T-P2-114
 claimed_at: 2026-12-12T07:05:17Z
 size: M
@@ -20,7 +20,7 @@ evidence: []
 
 # T-P2-114 — Cold re-run of the names mutation area (T-P2-75)
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** translate · **Priority:** normal
+> **Status:** `review` · **Size:** M · **Lane:** translate · **Priority:** normal
 > Filed by T-P2-107 (audit of done mutation areas, D-15 "Areas"), instruction 3. Its table is `.reports/tsl/mutation-audit/README.md`.
 
 ## Goal
@@ -53,11 +53,11 @@ D-15 accepts an area only on a cold run at its own head whose sources match the 
 
 ## Acceptance criteria
 
-- [ ] the final **cold, non-incremental** run at the branch head reaches a strict full-denominator score ≥ 80 over the enumerated mutants; cite the head commit, the command, the standard and the strict score, the Killed/Survived/NoCoverage/Ignored/RuntimeError/Timeout (Hit-limit vs time-based) counts, the report path and sha256
-- [ ] every report source and test file is byte-equal to `git show <head>:<path>`, and the mutant set equals the enumeration at the head (cite both results)
+- [x] the final **cold, non-incremental** run at the branch head reaches a strict full-denominator score ≥ 80 over the enumerated mutants; cite the head commit, the command, the standard and the strict score, the Killed/Survived/NoCoverage/Ignored/RuntimeError/Timeout (Hit-limit vs time-based) counts, the report path and sha256
+- [x] every report source and test file is byte-equal to `git show <head>:<path>`, and the mutant set equals the enumeration at the head (cite both results)
 - [ ] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
-- [ ] `npx vitest run packages/translate` green
-- [ ] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
+- [x] `npx vitest run packages/translate` green
+- [x] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -77,3 +77,26 @@ D-15 accepts an area only on a cold run at its own head whose sources match the 
 
 ### 2026-12-03 · wf38-impl-T-P2-107 · created
 - Filed by T-P2-107 instruction 3 (PROTOCOL §6 step 5): T-P2-75's area is below 80, unverifiable (see Why and `.reports/tsl/mutation-audit/README.md`).
+
+### 2026-12-12T08:25Z · wf49-impl-T-P2-114 · in-progress → review
+- Did: one new in-process test file and its fixture, inside `touches`, no `src/` or Stryker-config change, no process spawned:
+  - `packages/translate/test/fixtures/mutation-names-audit/lean-token-table.json`: the pinned toolchain's **whole** token table (504 tokens, `Lean.Parser.getTokenTable … findPrefix ""`, sorted by UTF-16 units), dumped from lean 4.34.0 in exactly the environment of `scripts/gen-lean-tokens.mjs` `dump()` (corpus header, `open TsLean`). Its identifier-spelled subset equals the 223 strings of `lean-tokens.ts` (checked). It is a model independent of `src/lean-tokens.ts`.
+  - `packages/translate/test/mutation-names-audit-tokens.test.ts` (4 tests): the table is whole (504, sorted, unique, keywords and symbols); every token needs escaping and is spelled `«…»` (names.ts `isPlainLeanIdent`: a token of the toolchain is never a plain identifier); an identifier-spelled token is quoted as itself; exact membership (one character off → plain).
+- Deviation (instruction order, for the reviewer): the test was written **before** the first run, not after it (instruction 4). Evidence that the area could not pass without it: T-P2-99's committed pilot (`.reports/tsl/mutation-pilot/README.md`, Phase B of `lean-tokens.ts`) measured 215 of its 224 only-static mutants surviving the whole in-process suite, because every existing test iterates the imported (mutated) `LEAN_IDENT_TOKENS`; with T-P2-75's counts that put the audit-profile strict score at or below the 80 line. Writing the kill first spent one cold A+B cycle instead of two on the shared machine (§14). The final run below is still a single cold measurement at one head, as D-15 Decision 1 requires.
+- Profile (task Pitfall "use the audit profile narrowed to the area if T-P2-100 provides it"): T-P2-100's `auditRuns` is full-package only, but its profile table is selected by `TSL_STRYKER_PROFILE`/`TSL_STRYKER_PHASE` in `stryker.config.mjs`, which composes with `TSL_STRYKER_MUTATE`. I used that: **Phase A** = the instruction-1 run under `audit`/`A` (same `ignoreStatic` as iterate); **Phase B** = a cold narrowed run under `audit`/`B` (`ignoreStatic` off, full reload) whose mutate scope covers every Phase A only-static mutant (`lean-tokens.ts` whole, plus line ranges around the 56 others). Both cold, non-incremental (no `TSL_STRYKER_INCREMENTAL`, no `incremental.json` in the fresh worktree), at the same head. Not run: Phase C (hybrid re-confirmation): `.reports/tsl/mutation-audit/README.md` assigns it to the package attestation (T-P2-69), not to an area audit; B's ranges did re-run 177 non-target mutants with full activation and none of their Phase A detections reversed (merge rule below). I did not stop under §10: the narrowed A+B measures everything the Pitfall names, and the merge is conservative. Reviewer to judge.
+- Acceptance:
+  - Head of both runs: **da8689c5b96d55f333b792229932ea7d30711935** (branch head before this handoff commit, which changes only this task file; no report source or test file).
+  - Phase A command: `TSL_STRYKER_PROFILE=audit TSL_STRYKER_PHASE=A TSL_STRYKER_CONCURRENCY=8 TSL_STRYKER_PACKAGE=translate TSL_STRYKER_MUTATE=packages/translate/src/sourcemap.ts,packages/translate/src/names.ts,packages/translate/src/lean-names.ts,packages/translate/src/scoped-names.ts,packages/translate/src/lean-tokens.ts,packages/translate/src/leandoc.ts npx stryker run stryker.config.mjs` → exit 0, 40 min 12 s, load 1-min 11–50. 1580 mutants: Killed 1231, Survived 48, NoCoverage 8, Timeout 13 (Hit limit 5: lean-names 278:61, 278:66, 294:47; names 55:7; scoped-names 93:38 · time-based 8: lean-names 459:9, 461:7; names 34:7, 34:16, 36:7; scoped-names 83:69, 92:9; sourcemap 178:50), Ignored 280 (all `Static mutant (and "ignoreStatic" was enabled)`: lean-tokens 224, lean-names 37, leandoc 12, names 5, scoped-names 1, sourcemap 1), RuntimeError 0. Standard 95.69, strict 78.23. Report `.tmp/phaseA-report.json` in `../tsl-T-P2-114`, sha256 `0b05eb9fd230f59715177c0949f49e9f20cd368be336d6b8b7c7dc3bd83eef17`.
+  - Phase B command: `TSL_STRYKER_PROFILE=audit TSL_STRYKER_PHASE=B TSL_STRYKER_CONCURRENCY=8 TSL_STRYKER_PACKAGE=translate TSL_STRYKER_MUTATE=packages/translate/src/lean-tokens.ts,packages/translate/src/lean-names.ts:67-77,packages/translate/src/lean-names.ts:146-167,packages/translate/src/names.ts:20-26,packages/translate/src/scoped-names.ts:153-153,packages/translate/src/sourcemap.ts:81-81,packages/translate/src/leandoc.ts:109-120 npx stryker run stryker.config.mjs` → exit 0, 21 min 55 s, load 17–27. 457 mutants: Killed 456, Survived 1 (`lean-tokens.ts:12:3 "_"` → `""`: equivalent, `isPlainLeanIdent` tests `name === "_"` first; unregistered, so counted undetected), Ignored 0. All 280 Phase A only-static mutants present (0 missing). 222 of the `lean-tokens.ts` kills are by the new test. Report `.tmp/phaseB-report.json`, sha256 `78f6c4ca8b7a67f977e575235e9f47165de0a48446f4003a5cdd881ea57f876e`.
+  - Merge (A, then B by mutant key): the 280 targets take B's result; a non-target in B's ranges keeps A's result unless A detected it and B did not (then B's, undetected: 0 such). `fullDenominatorScore(merged, { enumerated })`, register empty (`.plan/mutation-equivalents.json` has 0 entries), no timeout confirmed: **standard 96.39, strict 95.89** (detected 1510 Killed + 5 Hit limit = 1515 / 1580). Counts: Killed 1510, Survived 49, NoCoverage 8, Ignored 0, RuntimeError 0, CompileError 0, Timeout 13 (Hit limit 5, time-based 8 unconfirmed = undetected), missing 0, extra 0. Even with the time-based 8 as undetected, ≥ 80 by 251 mutants. Script: my scratch `score-T-P2-114.mjs` (`mergeReports`-equivalent by `mutantKey`, `fullDenominatorScore` from `stryker.config.gate.mjs`).
+  - Sources: Phase A 167 of 167 (6 `files` + 161 `testFiles`) and Phase B 167 of 167 byte-equal to `git show da8689c5:<path>`; 0 differ.
+  - Enumeration: `node scripts/mutation-enumerate.mjs --package translate --mutate <the six files> --json` at da8689c5 → exit 0, 1580 keys (`.tmp/enumeration.json`, sha256 `77d64bc92cf66b6103b17690173189d33a76a900ecbbe50a09f3f51077a6d4f0`); Phase A's key set **equals** it; B's 457 keys are all in it.
+  - `npx vitest run packages/translate` → exit 0, 169 files, 3154 passed (load 8.4).
+  - `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` → 0 lines.
+  - `pnpm check` exits 0 → deferred to §9 step 5 / the merge train (tests only, no §7 exception).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0, 656 tasks valid (warnings: a stale tracker, by design on a branch; the T-P0-74/T-P5-09 overlap, not mine); `npx vitest run tests/vitest-projects.test.ts tests/test-tree-purity.test.ts` → 39 passed (the new file spawns nothing, so no `SPAWNING_TESTS` entry). No generator or check-step input changes (tests only).
+- Implementer mutations: the diff adds no guard, branch or fallback (a test and a fixture). The kills were checked by hand (each applied alone to `lean-tokens.ts`, `npx vitest run packages/translate/test/mutation-names-audit-tokens.test.ts`, restored): `"then"` → `""` killed (2 failed); `"Prop"` → `""` killed; `"assert!"` → `""` killed; `new Set([...])` → `new Set([])` killed; `"_"` → `""` survives (equivalent, above). `git diff packages/translate/src` empty after.
+- Diff: `git diff --stat main...HEAD` → 3 files (the task file, the test, the fixture), all inside `touches`; trackers untouched.
+- Regenerated artifacts: none. Flakes: none. Baseline-only: n/a (no full run).
+- Remaining undetected (65): T-P2-75's handoff analysis still applies (all in its list); none is registered, none adjusts the score.
+- Next: reviewer §9 (train). Re-running: Phase A ≈ 40 min, Phase B ≈ 22 min at concurrency 8, or confirm the sources equal the head's (the handoff commit changes only this file).
