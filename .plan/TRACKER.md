@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 72 |
-| `claimed` | 4 |
+| `todo` | 71 |
+| `claimed` | 5 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -315,7 +315,7 @@ Sizes: S = 152, M = 196, L = 68 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-134](phases/P2-translator/tasks/T-P2-134-front-mutation-area-lower-uses.md) | Front mutation area lower-uses: 4 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 13 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `todo` | — |
 | [T-P2-135](phases/P2-translator/tasks/T-P2-135-front-mutation-area-ownership-local.md) | Front mutation area ownership-local: ownership/local.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 14 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `todo` | — |
 | [T-P2-136](phases/P2-translator/tasks/T-P2-136-mutation-skip-list-template-titles.md) | Step 65's skip-list consistency check accepts the exact names of tests whose title is a template literal with substitutions | process | S |  | — |  | `todo` | — |
-| [T-P2-137](phases/P2-translator/tasks/T-P2-137-scale-sweep-bound-under-instrumentation.md) | The 10,000-interface scale-sweep test holds its linearity bound in front's instrumented mutation dry run | process | S |  | — |  | `todo` | — |
+| [T-P2-137](phases/P2-translator/tasks/T-P2-137-scale-sweep-bound-under-instrumentation.md) | The 10,000-interface scale-sweep test holds its linearity bound in front's instrumented mutation dry run | process | S |  | — |  | `claimed` | wf51-impl-T-P2-137 |
 | [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32, T-P2-50, T-P2-56, T-BUG-04, T-P2-61, T-P2-63, T-P2-64, T-P2-65, T-P2-68, T-P2-69, T-P2-70, T-P2-71, T-P2-72, T-P2-73, T-P2-74, T-P2-75, T-P2-76, T-P2-83, T-P2-84, T-P2-85, T-P2-86, T-P2-87, T-P2-88, T-P2-89, T-P2-90, T-P2-91, T-P2-92, T-P2-100, T-P2-107, T-P2-108, T-P2-119 |  | `todo` | — |
 
 ## P3 — Tier-1 ownership, identity and exactness
