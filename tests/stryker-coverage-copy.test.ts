@@ -232,12 +232,13 @@ describe("the dry run's coverage hand-over from the test-runner child (T-P2-141)
   })
 
   it("the parent receives the coverage the runner returned, equal and in the same key order, and the file is removed", async () => {
-    // 300 tests x 3,000 mutants: about 10 MB of lines, more than one write chunk of the spill.
-    const mutantCoverage = coverage(300, 3_000)
+    // 400 tests x 4,000 mutants: about 15 MB of lines, more than one 8 MB write chunk of the spill.
+    const mutantCoverage = coverage(400, 4_000)
     const result = { status: "complete", tests: TESTS, mutantCoverage }
     const { parsed, received } = await overIpc(result)
     const marker = parsed.mutantCoverage as { spilledTo: string }
     expect(Object.keys(marker)).toEqual(["spilledTo"])
+    expect(JSON.stringify(mutantCoverage).length, "the coverage is larger than one write chunk").toBeGreaterThan(8 * 1024 * 1024)
     expect(existsSync(marker.spilledTo), "the parent deletes the file it read").toBe(false)
     expect(existsSync(path.dirname(marker.spilledTo)), "and its directory").toBe(false)
     expect(received).toEqual(result)
@@ -268,6 +269,14 @@ describe("the dry run's coverage hand-over from the test-runner child (T-P2-141)
     const { readSpilledMutantCoverage } = await coreModule("dry-run-coverage-file.js")
     const plain = coverage(1, 3)
     expect(await readSpilledMutantCoverage(plain)).toBe(plain)
+  })
+
+  it("a coverage file whose last line lacks its newline still reads completely", async () => {
+    const { spillMutantCoverage, readSpilledMutantCoverage } = await coreModule("dry-run-coverage-file.js")
+    const written = coverage(3, 4)
+    const marker = spillMutantCoverage(written) as { spilledTo: string }
+    writeFileSync(marker.spilledTo, readFileSync(marker.spilledTo, "utf8").replace(/\n$/, ""))
+    expect(await readSpilledMutantCoverage(marker)).toEqual(written)
   })
 
   it("a truncated coverage file fails the dry run (never a silently smaller coverage) and is still removed", async () => {
