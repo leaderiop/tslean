@@ -41,7 +41,7 @@ satisfiable hypotheses for any remaining `ext_*`, coarse shape types, `partial_f
 
 - [x] `~/.elan/bin/lake build TsLeanProofs` and `node scripts/check-lean-axioms.mjs TsLeanProofs` exit 0
 - [x] every legacy theorem listed in the report with status proved / restated / blocked (reason), refused declarations listed with codes
-- [ ] `IterativeJsonDepthGuard` is proved over the actual loop (T-P1-10 pattern: termination measure + invariant), NOT over a recursive resynthesis — **not met: the loop is still refused TSL-E101** (stored `unknown` in the stack frame); not faked by a resynthesis either. Carried by T-P0-79 (admit or finally refuse the frame) and T-P2-119 (the 5 loop theorems), both filed on `main` (`d4391174`), T-P2-EXIT depends on T-P2-119. Reviewer: amend this line per the T-P2-11g/11h precedent, or bounce.
+- [x] (amended by the reviewer wf48-rev-T-P2-23, T-P2-11g/11h precedent: blocked is not obsolete) `IterativeJsonDepthGuard`: the 2 `isPlainObject` theorems proved over the emitted module; the 5 loop theorems listed BLOCKED in the report with the refused declaration `v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth` (TSL-E101, manifest span line 49, frame type 51:5) and a per-theorem plan, and NOT proved over a recursive resynthesis. The original criterion ("proved over the actual loop, T-P1-10 pattern, NOT over a recursive resynthesis") moved unchanged to [T-P2-119](T-P2-119-proof-port-iterative-json-depth-guard-loop.md) (depends on T-P0-79, which admits or finally refuses the stored-`unknown` stack frame), and T-P2-EXIT depends on T-P2-119 (`d4391174`), so the theorems cannot drop out of the P2 exit.
 - [x] (added, §8 R1/R2, §6.3 touches amendment) the corpus digest is regenerated with `pnpm ts-lean verify --gate --report <scratch> --digest packages/cli/test/golden/corpus.report.digest.json`; its gate `packages/cli/test/verify.test.ts` passes; claims-part changes justified (R3)
 - [ ] `pnpm check` exits 0 — deferred to §9 step 5 (reviewer / merge train)
 
@@ -84,3 +84,30 @@ satisfiable hypotheses for any remaining `ext_*`, coarse shape types, `partial_f
   - The external-hypothesis draft itself was "killed" by `verify.test.ts:167` (deviation 3). Survivors: none.
 - Open: T-P0-79, T-P2-119 (the 5 loop theorems); T-P0-78 would let `containsValue_str_*` be restated over `JsString.includes`.
 
+
+### 2026-12-12T05:15Z · wf48-rev-T-P2-23 · review → review (approved (train))
+- Reviewed from a clean checkout of the branch, then rebased onto `main` `d4391174` (3 plan-only commits; clean). Diff: 7 files, all inside touches; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty.
+- Deviations judged against reproduced evidence:
+  - (1) Accepted with the acceptance line amended (above). Reproduced: `fixtures/golden/tsir/manifest.json` lists `v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth` with `TSL-E101`; the emitted `lean/TsLeanCorpus/Apps/IterativeJsonDepthGuard.lean` has only `isPlainObject`. T-P2-119 (`depends_on: [T-P2-23, T-P0-79]`) carries the 5 theorems "over THE LOOP, never over a recursive resynthesis"; T-P2-EXIT `depends_on` contains T-P2-119 (checked on `main`).
+  - (2) Accepted: the digest is a D-11 regenerated artifact (§8 R1); `.reports/tsl/verify/report.json` is untouched. The check-plan touch-overlap warning with T-P4-17 on the digest is the regenerated-artifact exemption.
+  - (3) Accepted: no hypothesis; `containsValue_str_str`/`_iff` state the reduction to `ext_es_String_prototype_includes_db58fa42`, which the `verify.test.ts` pin (0 theorems under external hypotheses) requires; T-P0-78 exists for the facade row.
+  - (4), (5) Accepted as recorded (G2 on the walk; T-P0-76 heads-up).
+- Acceptance (re-run by the reviewer):
+  - `lake build TsLeanProofs` → Build completed successfully (89 jobs); `node scripts/check-lean-axioms.mjs TsLeanProofs` → 87 source files, 7187 declarations, clean; `#print axioms` on `exceedsJsonDepthRec_mono`, `containsValue_str_iff`, `getByPathAt_no_prototype` → `propext, Classical.choice, Quot.sound` only.
+  - Report: 45 rows (24 + 6 + 8 + 7), 40 proved/restated, 5 BLOCKED with code; refused declaration listed.
+  - R4 on the rebased tree: `gen-tsir-goldens.mjs --check` → 51 goldens byte-identical; `gen-corpus-lean.mjs --check` → 142 corpus files byte-identical; `pnpm ts-lean verify --gate --report .tmp/rev-verify-report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, verdict pass, 675/675 PROVEN, 0 under external hypotheses; digest byte-identical to the branch (no regeneration commit). Claims part vs `main`: verdict, steps, register unchanged; summary proven/theorems 583 → 675, theoremsAboutNoDeclaration 113 → 127, declarationsWithProvenTheorems 155 → 165; theorems: 0 removed, 92 added, all PROVEN (JsonPredicates 37, JsonGetByPath 19, JsonDepthGuard 33, IterativeJsonDepthGuard 3), as the implementer justified.
+- Reviewer probes (independent of the implementer's list; each applied to the emitted corpus module, `lake build TsLeanProofs.<M>`, restored):
+  - `containsValue` final `return false` → `return true` → killed (`JsonPredicates.lean:196`, `containsValue_null` …).
+  - `isObject` drops `!isNull` → killed (`JsonPredicates.lean:110`, `isObject_null`; `:127` `isObject_iff`).
+  - `lengthOf` string branch returns `some 0` → killed (`JsonPredicates.lean:140` `lengthOf_str`, `:144` `lengthOf_astral`).
+  - `getByPathAt` step `i + 1` → `i + 2` → killed (`JsonGetByPath.lean:82`).
+  - `getByPath` empty path returns `undefined` → killed (`JsonGetByPath.lean:103` `getByPath_empty`).
+  - `exceedsJsonDepthRec` array child depth `+ 1` → `+ 0` → killed (`JsonDepthGuard.lean:101`).
+  - `exceedsJsonDepthRec` final `return false` → `return true` → killed (`JsonDepthGuard.lean:128` `rec_leaf`).
+  - Iterative `isPlainObject` drops `!isNull` → killed (`IterativeJsonDepthGuard.lean:47` `isPlainObject_iff`).
+  - Survivors: none. Interface probe (throwaway file, `lake env lean`): `exceedsJsonDepth_mono` instantiated non-vacuously (budget -1 vs 0 on `[[]]`, premises discharged by `rfl` and `exceedsJsonDepth_nested_zero`); the reversed budget pair is rejected; `getByPathAt_obj_found_one_level`'s `Nodup` premise is satisfiable (`decide`).
+- Pre-merge gate (rebased tree): `npx vitest run packages/cli` → 31 files, 878 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 76-lake-proofs` → all steps passed; `--step 73-assumptions` → all steps passed.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 655 tasks valid, exit 0 (stale-tracker and regenerated-artifact overlap warnings only).
+- `pnpm check` exits 0: not run by the reviewer (merge train, §9.1); ticked by the train's full gate. baseline-only: n/a until the train run.
+- Verdict: approved (train). Not a solo exception (no §7 (a)/(b) path, not an exit task, priority normal).
+train: ready
