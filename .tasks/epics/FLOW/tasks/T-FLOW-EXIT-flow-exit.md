@@ -3,7 +3,7 @@ id: T-FLOW-EXIT
 title: "Close FLOW: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: FLOW
 lane: process
-status: review
+status: done
 owner: wf55-impl-T-FLOW-EXIT
 claimed_at: 2026-12-12T15:37:18Z
 size: S
@@ -110,7 +110,7 @@ None.
 - [x] Deletion check — the three commands of Instruction 6 → no match / exit 0
 - [x] Test replacement — every listed new test exists and passes; the listed old tests are gone
 - [x] Glossary — `rg -n "^\| \*\*(Flow site|Field role|Opaque site|Conversion point|Library flow facts)\*\*" .plan/GLOSSARY.md` → 5 rows
-- [ ] `pnpm check` exits 0
+- [x] `pnpm check` exits 0
 - [x] `node .tasks/tracker.mjs` exits 0
 
 ## Pitfalls
@@ -157,3 +157,30 @@ None.
   3. Acceptance line 1 reads "FLOW 100 %", but `main` shows 99 % while this task is open; the line is ticked on the 37/38 + C01.* closed evidence.
 - Open: none filed. Every FLOW handoff "Open"/"not filed" item was traced: each is filed and `done`, re-probed and closed, or judged informational. Report §7 gives each row with its reason.
 - Next: the reviewer runs §9 solo (epic exit): re-runs the acceptance commands, runs one full `pnpm check`, ticks that line, merges, and re-runs `node .tasks/tracker.mjs` on the merge result (FLOW 100 %). T-P3-EXIT waits on this task.
+
+### 2026-12-12T17:40Z · wf55-rev-T-FLOW-EXIT · review → done
+- Verdict: **approved**, `train: solo` (epic exit, PROTOCOL §9 step 5 solo exception). Reviewed `48a40d37c`, rebased onto `main` `c27e8c3e5` (plan-only commits; clean rebase) → `143383572`.
+- §9.1 diff: `.plan/GLOSSARY.md` (+5 rows, alphabetical), `.tasks/reports/FLOW-exit.md` (new), this task file; inside `touches`. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. No code changed (Pitfall respected).
+- Acceptance re-run (worktree, `TMPDIR=$PWD/.tmp`):
+  - FLOW done: 37/37 T-FLOW-NN `status: done`; T-P2-57 `done`; `.tasks/TRACKER.md` on `main` FLOW 37/38 (99 %, the open row is this task); C01.* 30 rows, 0 not closed.
+  - Test replacement + behaviour: `npx vitest run` of the 12 listed files + `ownership-exact.test.ts` → 13 files, 2400 passed (= 1831 + 569). The 3 old files are absent.
+  - Enumeration totality: `flows.test.ts` + `flows-roles.test.ts` → 1103 passed; 1041 in "the per-field sweep" (JSON reporter count); the test asserts `sweptFlowCases.length === flowEntryCount × HOSTS.length`.
+  - `gen-tsir-goldens --check` exit 0 (52 byte-identical); `gen-corpus-lean --check` exit 0 (146 byte-identical); `drt --profile pr` exit 0, PASS seed 1592606800, 22404 cases, `divergences.json` divergences [] harness [].
+  - Deletion check: rg 1 hits re-classified independently and agree with report §4 (history comments; `R2_BANNED_OUTSIDE` guard list; the non-exported `libraryCallFlowRefusal` at `call-flows.ts:941`, used only at `:1008` inside `lowerOpaqueCall`; a test-local wrapper in `call-flows.test.ts` over `lowerOpaqueCall`; prose). Deviation 4 accepted: the instruction allows named history comments and the private helper. rg 2 exit 1 (no match); `test ! -e …` exit 0.
+  - Glossary rg → 5 rows (23, 37, 38, 49, 51); the `Flow site` and `Library flow facts` rows checked against `FlowSite` (`flows.ts:307`) and `BUILTIN_FLOW_FACTS` (`flow-facts.ts:154`).
+  - `pnpm check` exits 0: ticked from the run below.
+  - `node .tasks/tracker.mjs`: re-run on the merge result (merge snippet).
+- Reviewer mutations/probes (independent of the implementer's), each reverted, `git status` clean after:
+  - R1 optional field `revProbe?: TsirExpr` on stmt `return` (`schema.ts:213`) → `tsc` exit 1, only `flows.ts(91,5)` TS2741 (role table alone rejects it). KILLED.
+  - R2 new expr kind `revProbeKind` → `tsc` exit 1, `flows.ts(96,3)` TS2741 `KindRoles<TsirExpr>` (plus specs/value-sources exhaustiveness). KILLED.
+  - R3 `return.value` reclassified `flow("result")` → `operand` → `flows.test.ts` + `flow-conversions.test.ts` 34 failed. KILLED.
+  - R4 `libraryCallFlowRefusal` exported → `opaque-call-guard.test.ts` "is private to lower/call-flows.ts" failed. KILLED.
+  - R5 a second `conversion(` caller appended to `translate/src/stmt.ts` → `conversion-point-guard.test.ts` R1/R2/R3 failed. KILLED.
+  - Survivors: none.
+- Deviations judged: (1) mutations in the task worktree instead of a scratch one: acceptable, code identical to `main`, tree clean (I reproduced the same pattern). (2) extra mutation (b'): useful, reproduced in kind by R1. (3) FLOW 99 % pre-merge: accepted, the only open row is this task; 100 % checked on the merge result. (4) rg 1 hits: accepted per the classification above.
+- Residual risks (report §7): agree no task is needed. The `??` non-option path (T-FLOW-25 Open) keeps the pre-T-FLOW-25 `match` path, unchanged behaviour, DRT 0 divergences; the opaque-property write is unreachable today (refused earlier). Informational.
+- Cheap gates (rebased tree): `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0; `node scripts/check-plan.mjs` 0 (679 valid, 2 warnings: trackers stale by design).
+- R4 (regenerated artifacts): the task lists none; goldens/corpus `--check` byte-identical.
+- Full gate: `pnpm check` on `143383572`, detached, exit 0, "run-check: all steps passed"; vitest 475 files, 3 failed | 15767 passed, the 3 failures are the KNOWN-FAILURE `evaluate-decision.differential` tests. **baseline-only: yes.** Load 1-min 11 to 16.
+- Flakes: none.
+
