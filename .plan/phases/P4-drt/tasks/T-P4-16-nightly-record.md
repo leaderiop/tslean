@@ -3,7 +3,7 @@ id: T-P4-16
 title: "Nightly record: runner heartbeat in the liveness check, then 7 consecutive green nights recorded"
 phase: P4
 lane: drt
-status: in-progress
+status: blocked
 owner: wf50-impl-T-P4-16
 claimed_at: 2026-12-12T10:39:38Z
 size: M
@@ -58,7 +58,7 @@ T-P4-08 deviation 3: the T-P2-101 runner posts no heartbeat, and the liveness ch
 
 ## Acceptance criteria
 
-- [ ] heartbeat tests: `npx vitest run tests/mutation-runner.test.ts tests/nightly-workflow.test.ts` → exit 0, including a fixture ledger whose newest attestation is older than the bound but confirmed by a fresh heartbeat (passes) and one whose heartbeat confirms a different input hash (fails)
+- [x] heartbeat tests: `npx vitest run tests/mutation-runner.test.ts tests/nightly-workflow.test.ts` → exit 0, including a fixture ledger whose newest attestation is older than the bound but confirmed by a fresh heartbeat (passes) and one whose heartbeat confirms a different input hash (fails)
 - [ ] 7 consecutive green runs recorded in `.reports/tsl/nightly/README.md`, each row with its run link (T-P4-08's acceptance line, moved here)
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
@@ -77,3 +77,35 @@ T-P4-08 deviation 3: the T-P2-101 runner posts no heartbeat, and the liveness ch
 
 ### 2026-12-12 · wf47-impl-T-P4-08 · created
 - Filed (PROTOCOL §6 step 5) from the T-P4-08 review findings F3 (the 7-night record cannot be met before the merge) and F4 (recording a night is not a §11.9 plan-commit kind; the runner heartbeat of T-P4-08 deviation 3). T-P7-01 depends_on += T-P4-16. Note for the orchestrator: the DECISIONS-NEEDED H-10 resolution log (2026-12-03) says "the 7 consecutive green nights are still recorded by T-P4-08"; this filing moves that record to T-P4-16, T-P4-08's follow-up. The push and enabling stay the orchestrator's, as resolved.
+
+### 2026-12-12T12:45Z · wf50-impl-T-P4-16 · in-progress → blocked
+- Did (Instruction 1, the heartbeat): `scripts/mutation-runner.mjs`: a package skipped because the ledger already attests `main`'s input hash posts `heartbeat/<pkg>.json` on `mutation-ledger` (`{ format: "tsl-mutation-heartbeat/1", package, date, commit (main's), inputHash, attestation }`), through the same plumbing as the filing requests (private index, `commit-tree`, compare-and-swap `update-ref`; `appendRequest` now shares that code as `commitToLedger`), at most once per package, day and input hash (hourly timer: one commit a day per package). It is a stage (`DEFAULT_STAGES.heartbeat`); a heartbeat that cannot be posted leaves the package `skipped` with `heartbeatError`, is logged, and makes `run` exit 1. New `liveness(root, { now, packages })` holds the check: per package MISSING (no attestation; a heartbeat alone never passes), UNREADABLE (manifest date not a real YYYY-MM-DD; a heartbeat does not rescue it), `ok` when the newest attestation is <= `STALE_DAYS` old, else `ok … confirmed by the heartbeat of <date>` when a heartbeat <= `STALE_DAYS` old of that package and format confirms the newest attestation's input hash (the hash in its ledger path), else STALE with the reason (no heartbeat / confirms input hash X, not Y / heartbeat N days old / no date / not JSON / wrong package or format). Missing ledger still fails. `nightly.yml`'s liveness step now calls `liveness` (one source for the reader and the writer of the heartbeat format); the bound is still `STALE_DAYS` only. The record page names the heartbeat and the 2026-12-12 preconditions.
+- Deviations for the reviewer: (1) the liveness logic moved from the YAML heredoc into `liveness()` of `scripts/mutation-runner.mjs`; the nightly test that pinned the heredoc's imports now pins `liveness` + `appendFileSync` and no process start in the heredoc, and a new test shows the step leaves every ref and the work tree unchanged. (2) Date parsing is slightly stricter than T-P4-08's: a day the month does not have (2026-02-30) is UNREADABLE instead of rolling over to March (new test). (3) The heartbeat must confirm the **newest** attestation's input hash, as the Deliverables say; if `main` reverts to an older, attested input hash, the heartbeat confirms that older hash and liveness stays red until a new attestation (a deliberate reading of "confirming that attestation's input hash"; the Pitfall's looser reading would accept any attested hash).
+- Acceptance:
+  - [x] heartbeat tests: `npx vitest run tests/mutation-runner.test.ts tests/nightly-workflow.test.ts` → exit 0, 68 passed (39 + 29), including `passes when a fresh heartbeat confirms the stale newest attestation's input hash` and `fails when the heartbeat confirms a different input hash` (fixture ledgers through the YAML step), and on the runner's own end-to-end ledger: a skip posts the heartbeat, a same-day skip posts none, a skip at another hash the same day posts one, `liveness` accepts C1's 8-day-old attestation with a 7-day-old heartbeat and refuses C2's newest attestation with C1's heartbeat.
+  - [ ] 7 consecutive green nights: not started; blocked (below).
+  - [ ] `pnpm check` exits 0: the reviewer's (§9 step 5). Implementer's §7 exception (a) run (scripts/**): `pnpm check` (detached, worktree, base 74a6f245f) → exit 0, `run-check: all steps passed`; vitest 15749 passed, 3 failed = the 3 KNOWN-FAILURE evaluate-decision.differential tests only; baseline-only: yes. Load 6 at start, about 11 at peak.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0, 672 tasks valid (1 warning: stale tracker on the branch, by design); no generator output can change (no packages/, TSIR, Lean or corpus input). Affected vitest files: `npx vitest run tests/mutation-runner.test.ts tests/nightly-workflow.test.ts tests/mutation-gate.test.ts` → 3 files, 165 passed. Pre-review gate: no `packages/<pkg>` touched; no check-step reads the changed code (step 66/67 read `mutation-ledger.mjs`/`mutation-policy.mjs`, unchanged; `mutation-gate.test.ts` imports only `requestDir`, unchanged).
+- Implementer mutations (each applied alone, the file restored after; all 23 killed):
+  - M1 heartbeat acceptance removed → `passes when a fresh heartbeat confirms …`
+  - M2 input-hash comparison removed → `fails when the heartbeat confirms a different input hash …`
+  - M3 heartbeat age check removed, M4 its `>` → `>=` → `the heartbeat's bound is inclusive too …`
+  - M5 format/package check removed, M5b package check only → `refuses a heartbeat with no readable date, of another package or format, or that is not JSON`
+  - M6 heartbeat date check removed, M8 unparsable heartbeat treated as confirming → same test
+  - M7 real-date round-trip removed → `fails on a day the month does not have (2026-02-30) …`
+  - M9 same-day skip removed → `at most one per package, day and input hash …`; M10 skip ignores the hash → `the same day, a skip at another input hash posts a new heartbeat …`
+  - M11 no heartbeat on skip → `a package skipped at an attested input hash posts heartbeat/<pkg>.json …`
+  - M12 heartbeat error rethrown, M13 CLI ignores `heartbeatError` → `a heartbeat that cannot be posted leaves the package skipped …`
+  - M14 MISSING branch removed → `a heartbeat alone is never liveness …`, `fails on a package that has no attestation at all`
+  - M15 heartbeat rescues an unreadable manifest date → `a fresh heartbeat does not rescue an attestation whose date is unreadable`
+  - M16 unreadable previous heartbeat not replaced, M17 post without a ledger not refused → `replaces a heartbeat that is not JSON; refuses to post where there is no ledger`
+  - M18 absent heartbeat throws → `a stale attestation with no heartbeat still fails, and says there is none`
+  - M19 missing-ledger branch removed → `fails when the ledger branch does not exist`; M20 attestation bound `<=` → `<` → `the bound is inclusive …`
+  - M21 YAML `process.exit(0)`, M22 STALE not failing → `fails on a ledger whose newest attestation of one package is past the bound …`
+  - M23 `commitToLedger` ignores the already-filed check (the `appendRequest` refactor) → `a run that cannot attest files one stale request per stale attestation`
+- `git diff --stat main...HEAD`: `.github/workflows/nightly.yml`, `.reports/tsl/nightly/README.md`, `scripts/mutation-runner.mjs`, `tests/mutation-runner.test.ts`, `tests/nightly-workflow.test.ts` (all in touches) and this task file; no tracker on the branch.
+- **Blocked** (§10), unblocking conditions, all outside an agent's remit:
+  1. Instruction 2, for the orchestrator (H-10, resolved: the orchestrator does it): push `main` (`origin/main` is 64+ commits behind) and `mutation-ledger` (not on `origin`) and enable the scheduled `nightly` workflow.
+  2. The runner must attest `front` and `translate` and keep running: on 2026-12-12 the local ledger holds only `tsir` (da5c014bbfb4, 2026-12-11), `liveness` on the primary checkout reports `front: MISSING`, `translate: MISSING`, and `systemctl --user is-active tsl-mutation-runner.timer` → `inactive` (the T-P2-101 timer is not installed or not enabled). Until both are attested every night is red.
+  3. 7 nights of calendar time after 1 and 2.
+- **Plan finding for the orchestrator** (§10, recommendation): the heartbeat only works once it is on `main` (the systemd runner runs `main`'s `scripts/mutation-runner.mjs`, and CI runs `main`'s `nightly.yml`), but this task merges only after 7 green nights, so on quiet inputs (> 7 days unchanged) the nights it needs can be red for want of its own code. Recommended: review and merge this branch's heartbeat now, moving the 7-night record line to a follow-up task (as T-P4-08 did for this one), or let the reviewer merge the heartbeat commits ahead of the record by a plan decision. Until then this task stays `blocked`; the nightly rows go on this branch per Instruction 3 once nights run.
