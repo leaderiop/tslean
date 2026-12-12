@@ -3,7 +3,7 @@ id: T-P2-136
 title: "Step 65's skip-list consistency check accepts the exact names of tests whose title is a template literal with substitutions"
 phase: P2
 lane: process
-status: review
+status: done
 owner: wf51-impl-T-P2-136
 claimed_at: "2026-12-12T11:19:39Z"
 size: S
@@ -44,7 +44,7 @@ T-P2-120 must list 27 per-entry tests of `named kills: the wraps the sampled swe
 - [x] with T-P2-120's skip list (`git show tsl/T-P2-120-front-dry-run-skip-list:stryker.config.skip.json`), `consistencyFailures` returns `[]` (show it with a throwaway root)
 - [x] `npx vitest run tests/mutation-gate.test.ts` green
 - [x] `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 65-mutation` exits 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -107,3 +107,8 @@ T-P2-120 must list 27 per-entry tests of `named kills: the wraps the sampled swe
 - Load: 13-16 (1-min) throughout. Flakes: none.
 - Verdict: approved (train)
 - train: ready
+
+### 2026-12-12T13:33Z · wf51-train-1 · review → done
+- full gate: train wf51-train-1, pnpm check exit 0 on the stack top 53212ed0e (main 1d17fbe01 + T-P2-136 + T-P2-137), baseline-only: yes (only the 3 KNOWN-FAILURE evaluate-decision.differential tests; Tests 3 failed | 15767 passed; run-check: all steps passed; step 68: 12696 tests judged, 0 over budget). Load 5-17 (1-min) during the run.
+- main moved during the gate (1d17fbe01 → d5fe45056: 6 plan-only commits, task files of other tasks and both trackers); §9 step 3 rule: the stack was re-applied cleanly on d5fe45056 and `node scripts/check-plan.mjs` re-run on it (only input those commits affect).
+- Acceptance "`pnpm check` exits 0" ticked from this run. status: done.
