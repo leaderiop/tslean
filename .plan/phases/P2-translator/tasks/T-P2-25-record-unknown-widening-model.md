@@ -3,9 +3,9 @@ id: T-P2-25
 title: "Open records over unknown (Readonly<Record<string, unknown>>): model them or record the permanent refusal, then port RecordUnknownWidening"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf53-impl-T-P2-25
+claimed_at: "2026-12-12T13:00:55Z"
 size: M
 priority: normal
 depends_on: [T-P2-11l]

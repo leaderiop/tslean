@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 69 |
-| `claimed` | 5 |
+| `todo` | 68 |
+| `claimed` | 6 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -203,7 +203,7 @@ Sizes: S = 152, M = 197, L = 68 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-22](phases/P2-translator/tasks/T-P2-22-rebase-proofs-array-facade.md) | Re-base the merged proofs on the monadic Array facade and interpret read-only array callbacks everywhere | translate | M |  | T-P0-29, T-P2-21 |  | `done` | omp-proof-22 |
 | [T-P2-23](phases/P2-translator/tasks/T-P2-23-proof-port-gh-rerun.md) | Proof port G/H re-run: JsonPredicates, JsonGetByPath, JsonDepthGuard, IterativeJsonDepthGuard over the emitted corpus | translate | L |  | T-P2-11g, T-P2-11h, T-P0-45 |  | `done` | wf48-impl-T-P2-23 |
 | [T-P2-24](phases/P2-translator/tasks/T-P2-24-proof-port-iterative-role-names.md) | Proof port follow-up: IterativeRoleNames (flattenPermissions, flattenAll, roleNames) once extracted | translate | M |  | T-P2-11k, T-P0-31, T-P0-74, T-P0-75 |  | `todo` | — |
-| [T-P2-25](phases/P2-translator/tasks/T-P2-25-record-unknown-widening-model.md) | Open records over unknown (Readonly<Record<string, unknown>>): model them or record the permanent refusal, then port RecordUnknownWidening | translate | M |  | T-P2-11l |  | `todo` | — |
+| [T-P2-25](phases/P2-translator/tasks/T-P2-25-record-unknown-widening-model.md) | Open records over unknown (Readonly<Record<string, unknown>>): model them or record the permanent refusal, then port RecordUnknownWidening | translate | M |  | T-P2-11l |  | `claimed` | wf53-impl-T-P2-25 |
 | [T-P2-26](phases/P2-translator/tasks/T-P2-26-number-predicates-interpreted.md) | Interpret Number.isInteger/isFinite/isNaN through the library instead of opaque externals, and drop the NumberGuardErasure hypotheses | translate | S |  | T-P2-11l, T-P2-22 |  | `done` | wf19-impl-T-P2-26 |
 | [T-P2-27](phases/P2-translator/tasks/T-P2-27-proof-port-permission-provenance.md) | Proof port follow-up: PermissionProvenance (visit, permissionProvenance) once H-11 is resolved | translate | M |  | T-P2-11m, T-P0-32 |  | `done` | omp-front-32 |
 | [T-P2-28](phases/P2-translator/tasks/T-P2-28-proof-port-field-path-project.md) | Proof port follow-up: FieldPathProject project / projectRec once open records over unknown are extracted | translate | M |  | T-P2-11m, T-P2-25, T-P2-31 |  | `todo` | — |
