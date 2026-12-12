@@ -3,9 +3,9 @@ id: T-P4-20
 title: "Mutation runner pushes mutation-ledger to origin after every run, so heartbeats and attestations reach the nightly liveness check"
 phase: P4
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf56-impl-T-P4-20
+claimed_at: 2026-12-12T16:25:59Z
 size: S
 priority: normal
 depends_on: [T-P4-16]
