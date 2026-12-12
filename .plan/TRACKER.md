@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 72 |
-| `claimed` | 2 |
+| `todo` | 71 |
+| `claimed` | 3 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -298,7 +298,7 @@ Sizes: S = 150, M = 196, L = 68 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-117](phases/P2-translator/tasks/T-P2-117-option-truthiness-if-condition.md) | A truthiness test over an option fails to elaborate as an `if` condition after a `some`-reassignment (Bool not coerced to Prop) | translate | S |  | T-P2-116 |  | `done` | wf48-impl-T-P2-117 |
 | [T-P2-118](phases/P2-translator/tasks/T-P2-118-runner-audit-profile.md) | Runner attests an ignoreStatic package (translate) through the audit profile's Phases A, B and C | process | S |  | T-P2-100 |  | `done` | wf49-impl-T-P2-118 |
 | [T-P2-119](phases/P2-translator/tasks/T-P2-119-proof-port-iterative-json-depth-guard-loop.md) | Proof port: the 5 IterativeJsonDepthGuard loop theorems over the emitted loop (T-P1-10 pattern) | translate | M |  | T-P2-23, T-P0-79 |  | `todo` | — |
-| [T-P2-120](phases/P2-translator/tasks/T-P2-120-front-mutation-dry-run-skip-list.md) | Front's mutation run completes its dry run on the committed config: classify the 45 failing tests, list the source-text ones in stryker.config.skip.json | process | S |  | T-P2-103 |  | `todo` | — |
+| [T-P2-120](phases/P2-translator/tasks/T-P2-120-front-mutation-dry-run-skip-list.md) | Front's mutation run completes its dry run on the committed config: classify the 45 failing tests, list the source-text ones in stryker.config.skip.json | process | S |  | T-P2-103 |  | `claimed` | wf50-impl-T-P2-120 |
 | [T-P2-121](phases/P2-translator/tasks/T-P2-121-front-static-mutants-collection-extraction.md) | Front's mutants stop being static: move the extractions front test files make while collected into their tests (T-P2-102 row 1) | front | L |  | T-P2-120 | H-16 | `todo` | — |
 | [T-P2-122](phases/P2-translator/tasks/T-P2-122-front-mutation-area-types.md) | Front mutation area types: types.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 1 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `todo` | — |
 | [T-P2-123](phases/P2-translator/tasks/T-P2-123-front-mutation-area-expr.md) | Front mutation area expr: lower/expr.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 2 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `todo` | — |
