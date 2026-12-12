@@ -3,7 +3,7 @@ id: T-P2-114
 title: "Cold re-run of the names mutation area (T-P2-75) under D-15: strict full-denominator score ≥ 80 at the branch head"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf49-impl-T-P2-114
 claimed_at: 2026-12-12T07:05:17Z
 size: M
@@ -20,7 +20,7 @@ evidence: []
 
 # T-P2-114 — Cold re-run of the names mutation area (T-P2-75)
 
-> **Status:** `review` · **Size:** M · **Lane:** translate · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** translate · **Priority:** normal
 > Filed by T-P2-107 (audit of done mutation areas, D-15 "Areas"), instruction 3. Its table is `.reports/tsl/mutation-audit/README.md`.
 
 ## Goal
@@ -58,7 +58,7 @@ D-15 accepts an area only on a cold run at its own head whose sources match the 
 - [x] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
 - [x] `npx vitest run packages/translate` green
 - [x] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (merge train wf49-train-1, §9.1: exit 0, baseline-only)
 
 ## Pitfalls
 
@@ -119,3 +119,9 @@ D-15 accepts an area only on a cold run at its own head whose sources match the 
 - `pnpm check` exits 0: not run by the reviewer (no §7 exception (a)/(b), not an exit, train named): left to the merge train (§9.1). baseline-only: n/a (no full run).
 - Flakes: none. Mutations: 7 probes, 6 killed, 1 equivalent survivor.
 train: ready
+
+### 2026-12-12T09:05Z · wf49-train-1 · review → done (merge train §9.1)
+- Train wf49-train-1 carried, in order: T-P0-74, T-P2-114. This branch rebased onto T-P0-74 (itself rebased onto `main` 232d62a8) without conflict.
+- No regenerated artifact listed; R4 on the stack top (TSIR goldens, Lean corpus, digest) reproduced byte-identical.
+- full gate: train wf49-train-1, `pnpm check` on the stack top 29e1486f (main 232d62a8 + T-P0-74 + T-P2-114) → exit 0, `run-check: all steps passed`; vitest 3 failed | 15689 passed, the 3 failures the known baseline KNOWN-FAILURE `evaluate-decision.differential` tests, so baseline-only; load 5.9–7.4.
+- `pnpm check` acceptance ticked from that run. Status done.
