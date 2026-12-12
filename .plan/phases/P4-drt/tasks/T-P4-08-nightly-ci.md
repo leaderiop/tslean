@@ -171,3 +171,15 @@ The cutover checklist needs 7 nightly DRT runs (ARCHITECTURE §5), and R-1/R-2 n
 - Pre-merge gate (step 5, train): no `packages/<pkg>` in the diff (no package suite); no input of check-steps 71-76 changes; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint` → ok, all steps passed; `tests/vitest-projects.test.ts` + the classified file → passed (above). R4: the task lists no regenerated artifact. Full gate not run (train). baseline-only: n/a until the train's run.
 - Verdict: approved (train). Status stays `review`.
 train: ready
+
+### 2026-12-12T00:07Z · wf47-impl-T-P4-08 · review → review (merge train wf47-train-1 bounce: reboard)
+- Finding (train wf47-train-1): this branch is the green prefix below the train's culprit, but the train's single full gate ran only on the stack top, so no full gate covers this prefix; it must board the next train. Branch unchanged at fa7483d3; `main` unchanged at b40824d7 (merge base = `main` HEAD, no rebase needed).
+- Did: no code change (the finding is not a defect of this diff). Re-ran the affected tests and the §7 cheap gates on the branch as it stands; this entry replaces the old `train: ready` tail, so a reviewer re-confirms and writes a fresh `train: ready` for the next train (the reviewer's line, not mine).
+- Commands and results (load 1.2 to 1.4):
+  - `npx vitest run tests/nightly-workflow.test.ts tests/vitest-projects.test.ts` → 2 files, 25 passed, exit 0.
+  - js-yaml load of `.github/workflows/nightly.yml` → jobs drt, ts-canary, lean-canary, mutation-liveness, record.
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0, 651 tasks valid (1 warning: stale tracker, by design on a branch); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint` → ok.
+  - `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. No regenerated artifact, no `packages/<pkg>` and no check-step 71-76 input in the diff (no package suite or step to run).
+  - `pnpm check` exits 0: deferred to §9 step 5 (the next train's full gate; no §7 (a)/(b) exception).
+- Mutations: none new (no implementation change since the reviewer's step 3 probes above).
+- Status: `review`.
