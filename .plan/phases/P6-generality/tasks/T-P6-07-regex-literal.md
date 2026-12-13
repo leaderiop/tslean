@@ -3,7 +3,7 @@ id: T-P6-07
 title: "Regular-expression literals: a RegExp value and its `test`/`exec` (and the string methods that take one) through the built-in catalogue"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf54-impl-T-P6-07
 claimed_at: 2026-12-13T13:24:15Z
 size: L
@@ -100,11 +100,11 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 
 ## Acceptance criteria
 
-- [ ] the 25 census declarations no longer carry TSL-E208 for the literal (they may carry other codes; listed in the handoff)
-- [ ] DRT rows for each member agree with Node — `pnpm ts-lean drt …` (or the vitest DRT test added) → exit 0
-- [ ] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the group's declaration count before and after, per library, and every other group that moved
+- [x] the 25 census declarations no longer carry TSL-E208 for the literal (they may carry other codes; listed in the handoff)
+- [x] DRT rows for each member agree with Node — `pnpm ts-lean drt …` (or the vitest DRT test added) → exit 0
+- [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the group's declaration count before and after, per library, and every other group that moved
 - [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
 
@@ -130,3 +130,53 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 ### 2026-12-13T13:50Z · wf54-impl-T-P6-07 · claimed (scope amendment, PROTOCOL §6.3, plan commit on main)
 - `touches` += `packages/tsir/src/builtins/forms.ts` (the new call forms need `FormId`s and `accepts` rules), `packages/tsir/src/builtins/catalogue.ts` (a form selected only where the member's `lastIndex` write is unobservable must not read as a receiver write), `packages/tsir/src/builtins/regex.ts` (new: the one pattern parser the front end refuses with and the translator compiles from) and `packages/tsir/src/builtins/index.ts` (its export), `packages/tsir/src/builtins/es/string.ts` (the `String#replace`/`#split` rows gain the RegExp forms), `packages/tsir/test/regex.test.ts`, `builtins-forms.test.ts`, `mutation-forms.test.ts` (parser and form tests), `packages/front/src/types.ts` (the type mapper maps `RegExp` to the regex value type; it refused it `TSL-E104`), `packages/translate/test/facade.test.ts` and `opaque-entries.test.ts` (rows and opaque-table pins), `lean/TsLean.lean` (append-only import of the new `TsLean.Regex` module), `spec/components/012-jsstring-semantics.md` and `spec/README.md` (check-step 83 `form-id` requires every `FormId` to be named in EL-COMP-012 §6; `CCR-EL-308` reserved at the claim).
 - Overlap check (§3.4): no claimed/in-progress/review/blocked task lists any of these paths; `spec/README.md` Change History and the `lean/TsLean.lean` import block are append-only.
+
+### 2026-12-13T16:40Z · wf54-impl-T-P6-07 · in-progress → review
+- Did: model (b), a real engine, decided with evidence. `lean/TsLean/Regex.lean` (new) is the continuation-passing Matcher of ECMA-262 §22.2.2 over UTF-16 code units (code points under `u`), total by a fuel bound (exhaustion is `failModel .unsupported`), with `RegExp.test`, `JsString.replaceRegExp` (GetSubstitution, `$n`/`$nn` fallback) and `JsString.splitRegExp` (@@split, captures spliced). `packages/tsir/src/builtins/regex.ts` (new) is the one pattern compiler (`compileRegex`): the front end refuses with it (TSL-E247, construct and offset) and the translator emits from it; `i` is compiled into the sets (non-Unicode Canonicalize), negated classes, `.`, `s` and class escapes resolved at compile time. No TSIR schema change: the literal is a `libCall` of the RegExp constructor row, form `RegExp.literal`, args the pattern and flags texts, type the opaque `es/RegExp` (`REGEXP_VALUE_TYPE`, the `ERROR_VALUE_TYPE` precedent); new FormIds `RegExp.literal`, `RegExp.test`, `String.replace:regexp`, `String.split:regexp` (catalogue rows in `es/date-regexp.ts`, `es/string.ts`; golden regenerated). `lastIndex`: `RegExp.test` is selected only with `CallShapeFacts.regexReceiver` fresh (a literal at the call) or stateless (a `const` bound to a literal without `g`, through imports); `LASTINDEX_FREE_FORMS` makes `builtinCallOf` read that libCall as non-writing; every other receiver stays the extCall, TSL-E313 (zod `isValidIP`'s module constant included). The type mapper maps the ES lib `RegExp` (every declaration in a lib file) to the value; a member read of it is TSL-E214 (as the error value), a member write TSL-E314. The flow relation is synthesized for the `:regexp` string forms (the checker's `{ [Symbol.replace]… }` parameter type is the lib protocol, no declared record). The translator: `regex-term.ts` (balanced `Node` terms; `mentionsRegExp`), facade rows, `TsLean.RegExp` in `leanType`; the value has no tsl-value/0 codec, so a record field holding one, an oracle position and a thrown regex are refused (this fixed tempo's and zod's `lake build` in `ts-lean verify`, where a `pattern: RegExp` field had got `encRaw`). TSL-E208 retired (registered, never produced; the E237 precedent); TSL-E247 new. `packages/front/src/adapters/effect.ts`: an Effect Schema value read in code (`Schema.String.check(…)` in a function body) is TSL-E401; it met TSL-E213 once the regex inside stopped refusing first, which broke T-P5-02's "no E213 in the Effect fixtures" invariant. Spec: EL-COMP-012 §6.1 (rev 1.9), EL-COMP-008 (rev 1.78), README (rev 1.308), CCR-EL-308.
+- Touches amended (§6.3, overlap checked against T-P2-64, the only other active task: none): `packages/front/src/adapters/effect.ts`, `packages/front/test/{adapter-effect,unary-plus,recursive-types,lower-panic}.test.ts`, `packages/front/test/fixtures/recursive/input.ts` (tests that pinned TSL-E208; `hasDigit` now uses a lookbehind to keep its TSL-E217 chain; the panic sweep runs over `regex-literal`, whose `certain` reads it must reach), `fixtures/golden/tsir/manifest.json`, `.reports/tsl/census/qadi.json`, the two `lean/TsLeanCorpus/Apps/Schema*Widening.sourcemap.json` (regenerated: E208 → E401). `vitest.config.ts`: SPAWNING_TESTS membership only (+ `packages/translate/test/regex-literal.test.ts`).
+- Acceptance:
+  - census declarations: the task's 25 were the pre-D-13 corpus (compare-versions/luxon/zod); the current generality census had 17 TSL-E208 declarations (std-semver 3, tempo 4, zod 10) → 0. Now: std-semver `isValidString` extracted, `parseRange` TSL-E247 (lookbehind), `parseOperatorRanges` TSL-E103; tempo `fixedLengthByOffset`, `normalizeLiteral` extracted, `offsetToSecs` TSL-E305 (`String#match`, T-P6-44), `iso8601Match` TSL-E244; zod's 10 format regexes TSL-E244 (the refused class `ZodString` calls `.test` on them and the module-state scan counts the catalogue write without the receiver rule: T-P6-44).
+  - `npx vitest run packages/translate/test/regex-literal.test.ts` → exit 0, 5 tests; 52 functions × ~140 generated inputs plus the limit rows (> 7000 `#guard`s, real Lean, Node computed in-process), non-BMP characters, lone surrogates, line terminators; a negative control.
+  - `node scripts/tsl-census.mjs --corpus generality` → exit 0; `--check` → exit 0. Groups moved (declarations, per library): TSL-E208 *regular expression literal* 17 (std-semver 3, tempo 4, zod 10) → 0; TSL-E104 *index signature mixed with properties* 6 (tempo 6) → 0; TSL-E104 *Index signatures are outside `Record<string, V>`* 2 (zod 2) → 0; TSL-E313 *`RegExp#test` mutates its receiver, the module constant* 1 (zod) → 0 (now TSL-E217 `isValidIP`, 1, zod); TSL-E244 *… the class <name>, which is not extracted* 1 (zod) → 11 (zod); TSL-E244 *… the function <name>* 5 → 6 (tempo +1); TSL-E305 *the parameter type `{ [Symbol.match](…` 5 → 6 (tempo +1); TSL-E103 8 → 9 (std-semver +1); TSL-E100 *A value typed `any`* 22 → 23 (zod); new TSL-E201 *`in` operator* 1, TSL-E215 *`++`/`--`* 1 (tempo), TSL-E247 *lookbehind* 1 (std-semver). Extracted: std-semver 25 → 26, tempo 10 → 13, zod 5 → 5; type-only tempo 14 → 17, zod 27 → 28. TSL-C3 59/524 (11.26 %) → 65/524 (12.40 %): std-semver 27 → 28, tempo 14 → 18, zod 18 → 19; verify agrees on all three.
+  - `pnpm check`: deferred to §9 step 5 (no §7 (a)/(b) exception: no `scripts/**`, `package.json`, lockfile, lake files or `schema.ts`; vitest.config membership only).
+  - cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0 (ok); `node scripts/check-plan.mjs` exit 0 (688 tasks valid; the 2 warnings are the trackers, stale on a branch by design); `node scripts/check-builtin-ids.mjs` exit 0; `node scripts/check-lean-axioms.mjs TsLean` exit 0 (clean); `node spec/scripts/check-registries.mjs && check-links.mjs && check-ccr.mjs` exit 0; `npx vitest run tests/vitest-projects.test.ts packages/translate/test/regex-literal.test.ts` exit 0 (12 tests).
+  - generators: `scripts/gen-tsir-goldens.mjs` (manifest regenerated, then `72-tsir-goldens` exit 0), `scripts/tsl-census.mjs` (qadi 69 → 71 extracted / 986, 658 → 656 refused; `71-census-freshness` exit 0), `scripts/gen-corpus-lean.mjs` (two source maps; `79-source-maps` exit 0), mutation-catalogue golden (`TSL_UPDATE_CATALOGUE_GOLDEN=1`), generality census (`88-census-generality-fresh` exit 0). Re-runs byte-identical (`--check` forms).
+  - pre-review gate (final tree): `npx vitest run packages/tsir` exit 0 (32 files, 2059 tests); `npx vitest run packages/front` exit 0 (137 files, 8248 tests); `npx vitest run packages/translate` exit 0 except the corpus source-map test, regenerated after that run, then `npx vitest run packages/translate/test/sourcemap.test.ts` exit 0 (24) and `regex-literal.test.ts` exit 0; translate src unchanged since. Check-steps, each `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <NN>`: 70-front-hygiene 0, 83-builtin-ids 0, 71-census-freshness 0 (after regeneration), 71-tsir-determinism 0, 72-tsir-goldens 0 (after regeneration), 73-assumptions 0, 74-corpus-lean 0, 75-lake-corpus 0, 76-lake-proofs 0, 50-lake-tslean 0, 51-lake-tslean-tests 0, 77-regeneration 0, 78-lean-determinism 0, 79-source-maps 0, 80-lake-oracle 0, 88-census-generality-fresh 0.
+- Tree: `cf65d0415111c7532fb7fae471b1d5dd8253f07a` before this entry; base 7f462bc97 (main has since gained only the T-P6-44 filing, 862307a53).
+- Baseline-only: not run (implementer; §9 step 5).
+- Probes (implementer mutations, each applied, its test run, restored; 30, all killed):
+  - selectForm without the lastIndex skip → front `regex-literal.test.ts` "a receiver whose lastIndex may be observed…", tsir `regex.test.ts` "RegExp.test needs a receiver…"
+  - builtinCallOf keeps the receiver write → tsir "a RegExp.test libCall writes nothing…"
+  - String.split admits a regex separator → front "replace and split … :regexp forms"
+  - String.split:regexp admits a string separator → tsir "String.split takes a string separator…" (form's own `accepts`)
+  - String.replace:regexp admits a string pattern → tsir "String.replace:regexp takes…"
+  - RegExp.test admits any receiver type → tsir "RegExp.test needs a receiver…"
+  - regexReceiverOf: literal not fresh → front "RegExp#test on a fresh literal…"
+  - `let` admitted → front TSL-E313 test (`letTest`)
+  - `g` admitted → front TSL-E313 test (`globalConstTest`)
+  - non-literal initializer admitted → front TSL-E313 test (`aliasTest`)
+  - isEsLibRegExp `return true` → front "the TypeScript type RegExp…" (generic interface and class named `RegExp`)
+  - member read of a regex admitted → front "a member read is TSL-E214", `unary-plus.test.ts`
+  - the flow relation kept for the `:regexp` forms → front ":regexp forms" (TSL-E305)
+  - TSL-E247 not refused → front "what the engine does not carry is TSL-E247"
+  - compileRegex admits lookbehind → tsir refusal rows `/(?<=a)b/`, `/x(?<!a)b/`
+  - Effect Schema read without E401 → `adapter-effect.test.ts` (2 tests)
+  - isRegExpValueType requires `origin` → `mutation-emit-types.test.ts` `{"k":"opaque"}`
+  - facade `RegExp.test` → another function → translate "the front end records…", the DRT rows
+  - codec field refusal removed → translate "a record holding one is a codec comment…"
+  - oracle refusal removed → same test
+  - thrown regex not refused → translate "the front end records…" (`throwsRegex` TSL-E509 line)
+  - Lean: empty iteration accepted → `Tests/Regex.lean` (guard l.80); captures not reset → `resetCaps`; lookahead drops its captures → `lookCap`; undefined back-reference fails → `undefRef`; split at the previous end → l.50 guard; `$n` past the groups → `capB`; `^` ignores `m` → l.71; empty match not advancing a code point → the `(?:)/gu` guard; greedy tries empty first → `greedyStar`.
+  - First-run survivors (String.split:regexp separator rule, isEsLibRegExp, four Lean branches) got the tests named above.
+- Regenerated artifacts: changed: generality census (above), `.reports/tsl/census/qadi.json` (69 → 71 extracted: `Permission.ts` `SEGMENT_PATTERN`, `isValidSegment`; 11 Effect Schema reads TSL-E213 → TSL-E401; codes E208 → E244/E247), `fixtures/golden/tsir/manifest.json` (2 refusals E208 → E401), two corpus source maps (same), the mutation-catalogue golden. The corpus Lean is unchanged (`74-corpus-lean`).
+- Flakes: none.
+- Evidence: commits b0611182a..76025f520 on `tsl/T-P6-07-regex-literal`; `.reports/tsl/census/generality/census.json`.
+- Deviations:
+  1. No TSIR schema change (a `libCall` form, not a new node): ADR-EL-004 needs no version bump for new FormIds (T-P0-78 precedent). Accepted by the Instructions ("a change to the TSIR schema … needs a CCR" applies only if made).
+  2. `RegExp#exec` and `String#match` (Instructions 3) deferred: their result holds `undefined` elements and `index`/`groups`; filed T-P6-44 (plan commit 862307a53 on main), with `matchAll`, `search`, `replaceAll`, a callback replacement and the module-state scan's receiver rule.
+  3. Census count 17, not 25: the generality corpus changed under D-13 (compare-versions and luxon are controls now; luxon is a refused project).
+  4. Model (b) with `u` and `i` (not only the flag-free subset): every row DRT-tested; `i` with `u` is refused (simple case folding is not modelled).
+  5. Touch amendments above (§6.3), including `effect.ts` (TSL-E401 for Schema values read in code), needed to keep T-P5-02's invariant true once E208 stopped masking it.
+- Open: T-P6-44. A global augmentation of `RegExp` in user code (`declare global { interface RegExp … }`) keeps the type refused (TSL-E104), on purpose: a declaration outside the lib.
+- Next: reviewer runs `pnpm check` (§9 step 5); the translate DRT test takes ~45 s (one Lean elaboration of > 7000 guards).
+
