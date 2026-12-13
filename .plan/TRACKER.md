@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 57 |
-| `claimed` | 11 |
+| `todo` | 56 |
+| `claimed` | 12 |
 | `in-progress` | 0 |
 | `blocked` | 3 |
 | `needs-human` | 0 |
@@ -306,7 +306,7 @@ Sizes: S = 160, M = 204, L = 70 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-125](phases/P2-translator/tasks/T-P2-125-front-mutation-area-module-lower.md) | Front mutation area module-lower: lower/module.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 4 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `blocked` | wf73-impl-T-P2-125 |
 | [T-P2-126](phases/P2-translator/tasks/T-P2-126-front-mutation-area-adapters-effect.md) | Front mutation area adapters-effect: 3 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 5 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `claimed` | wf73-impl-T-P2-126 |
 | [T-P2-127](phases/P2-translator/tasks/T-P2-127-front-mutation-area-mono-tsapi.md) | Front mutation area mono-tsapi: 2 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 6 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `claimed` | wf73-impl-T-P2-127 |
-| [T-P2-128](phases/P2-translator/tasks/T-P2-128-front-mutation-area-stmt.md) | Front mutation area stmt: 3 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 7 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `todo` | — |
+| [T-P2-128](phases/P2-translator/tasks/T-P2-128-front-mutation-area-stmt.md) | Front mutation area stmt: 3 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 7 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `claimed` | wf73-impl-T-P2-128 |
 | [T-P2-129](phases/P2-translator/tasks/T-P2-129-front-mutation-area-project-misc.md) | Front mutation area project-misc: 11 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 8 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `todo` | — |
 | [T-P2-130](phases/P2-translator/tasks/T-P2-130-front-mutation-area-ownership-exact.md) | Front mutation area ownership-exact: ownership/exact.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 9 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `todo` | — |
 | [T-P2-131](phases/P2-translator/tasks/T-P2-131-front-mutation-area-call-flows.md) | Front mutation area call-flows: lower/call-flows.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 10 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `todo` | — |
