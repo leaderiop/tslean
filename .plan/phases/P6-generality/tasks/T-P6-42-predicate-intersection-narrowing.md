@@ -3,7 +3,7 @@ id: T-P6-42
 title: "A type predicate that narrows a union to an intersection (`u is Extract<U, …> & Extra`) emits a field projection on the union value, which Lean rejects: refuse it, or emit a sound read"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf54-impl-T-P6-42
 claimed_at: "2026-12-13T11:29:48Z"
 size: M
@@ -163,3 +163,38 @@ at all, so a read of `extra` has no sound emission today.
 - Load: /proc/loadavg 9–17 throughout; no flake seen.
 - Open: none. Noted, not done: a member-field read of a value declared optional (`U | undefined`) narrowed to an
   intersection could be emitted (unwrap, then `tsAs_<tag>`); it is refused today (conservative).
+
+### 2026-12-13T14:20Z · wf54-rev-T-P6-42 · review → in-progress (changes requested)
+- Step 1: diff matches Deliverables (refuse extra fields / whole value, member fields through `tsAs_<tag>`, no conversion
+  added: `conversion-point-guard.test.ts` green); Out of scope respected; `git diff --name-only main...HEAD --
+  .plan/TRACKER.md .tasks/TRACKER.md` empty. Deviations accepted: `refused-owner.test.ts` touches amendment (its old rows
+  asserted the projection `e.n` on the union value, this task's crash class; the new rows keep "never rebuilt");
+  `SPAWNING_TESTS` membership-only entry; no `fixtures/README.md` row (sibling translate fixtures have none); refusing
+  the `U | undefined` member read (conservative, sound).
+- Step 2: `npx vitest run packages/translate/test/predicate-intersection-narrowing.test.ts` → exit 0, 4 passed.
+  Acceptance mutation (field interception removed, R1 below) → 4 tests fail with Lean `Invalid field` errors: confirmed.
+- Step 3, reviewer mutations (run: predicate-intersection-narrowing + refused-owner):
+  R1 `memberFieldReceiver` call removed → killed (4 tests); R2 tag-literal branch removed → killed (3); R3 `narrow`
+  whole refusal removed → killed (Lean invalid field); R4 `Option U` whole refusal removed → killed; R5 path whole
+  refusal removed → killed; R6 `expr.optionalChain` guard removed → killed; R7 optionality check removed → killed;
+  R8 Lean-type check removed → killed (refused-owner); **R9 `holder.bindings` → `[]` in the field-path receiver
+  (`memberFieldReceiver`, last line) → SURVIVES.**
+- Throwaway probe (real Lean, untracked, deleted): R9 is reachable. `type Outer = { _tag: "A"; inner: OutAlt } | { _tag: "B" }`,
+  `nested(x: Outer) = x._tag === "A" && isRich(x.inner) ? x.inner.data : 0` emits the holder `x` through its own
+  narrowing binding (`let x_A_18 ← (Union_Outer.tsAs_A x).getDM …`, then `tsAs_Ok x_A_18.inner`); it elaborates and its
+  `#guard`s hold (A/Ok 4 → 4, A/Bad → 0). Under R9 the binding is dropped and the module no longer elaborates
+  (unbound `x_A_18`), the crash class this task removes, with no test failing. Also probed and fine: `if`-statement
+  narrowing, a `const` local, a lambda capture, the negated predicate, a lying predicate (model failure
+  `ModelError.unsupported`, as for every narrowing). Note (not a finding): `isRich(u) && u._tag === "Ok"` is refused
+  TSL-E500 ("as a value"), the tag comparison reading `u` whole; on main it was emitted as `u._tag` and did not elaborate,
+  so this is no regression.
+- Step 4 cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok;
+  `node scripts/check-plan.mjs` exit 0 (tracker-stale warning only, by design on a branch);
+  `npx vitest run tests/vitest-projects.test.ts packages/translate/test/predicate-intersection-narrowing.test.ts
+  packages/translate/test/conversion-point-guard.test.ts` → 19 passed. Also: 74-corpus-lean exit 0 (148 files
+  byte-identical); `npx vitest run packages/translate` → 177 files, 3197 passed. Load 8–18.
+- Findings (fix, then back to review):
+  - [ ] F1: add to the fixture a field-path receiver whose holder carries a binding (e.g. the `Outer`/`nested` function
+        above: a union narrowed by its tag, then its union field narrowed by the predicate), with Node rows as
+        `#guard`s in `predicate-intersection-narrowing.test.ts` (at least A/Ok, A/Bad, B), and record that mutation R9
+        (`holder.bindings` → `[]` in `memberFieldReceiver`) is now killed.
