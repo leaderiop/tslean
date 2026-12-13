@@ -15,6 +15,10 @@
 //
 // Reports: .reports/tmp/stryker/<package>/mutation.json (gitignored).
 //
+// T-P4-22 (owner decision 2026-12-13, "do not run mutation tests on ci"): under the `ci` check profile
+// (scripts/lib/check-profile.mjs: TSL_CHECK_PROFILE=ci, or GITHUB_ACTIONS=true) the pr and nightly modes refuse to start
+// (exit 2, before any Stryker run); the unset mode's consistency check runs there as everywhere.
+//
 // T-P2-95 (D-15 decisions 8-10): after every run this step reads the report and prints Stryker's standard score next
 // to the strict full-denominator score (fullDenominatorScore, stryker.config.gate.mjs) and the Timeout split (Hit limit
 // reached vs time-based). The strict score decides the break: Stryker runs with its own break threshold at 0
@@ -58,6 +62,7 @@ import {
 } from "../../stryker.config.gate.mjs"
 import { FORMAT } from "../mutation-enumerate.mjs"
 import { applicableEntries, gitSource, packageOf, readRegister, registerFailures, shareFailure } from "../mutation-equivalents.mjs"
+import { checkProfile } from "../lib/check-profile.mjs"
 
 export const title = "mutation gate (stryker, DoD 45)"
 
@@ -103,6 +108,23 @@ export function run({ root = process.cwd(), runStryker = stryker } = {}) {
   if (!MODES.includes(mode)) {
     console.error(`mutation gate: TSL_MUTATION must be unset, "pr" or "nightly"; got "${mode}"`)
     return 2
+  }
+  if (mode !== "") {
+    // T-P4-22, owner decision 2026-12-13: no mutation testing on CI; the T-P2-101 runner attests on the owner's machine.
+    let profile
+    try {
+      profile = checkProfile()
+    } catch (error) {
+      console.error(`mutation gate: ${error.message}`)
+      return 2
+    }
+    if (profile === "ci") {
+      console.error(
+        `mutation gate: TSL_MUTATION=${mode} refuses to start on CI (owner decision 2026-12-13: do not run mutation tests on ci); ` +
+          "mutation testing runs on the owner's machine (the T-P2-101 runner attests into mutation-ledger, and a local pnpm check keeps this step)",
+      )
+      return 2
+    }
   }
   let plans
   try {

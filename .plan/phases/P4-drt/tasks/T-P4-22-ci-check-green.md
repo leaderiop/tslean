@@ -19,6 +19,11 @@ touches:
   - "tests/test-time-budget.test.ts"
   - ".github/workflows/check.yml"
   - ".reports/tsl/ci/README.md"
+  - "scripts/lib/check-profile.mjs"
+  - "scripts/lib/line-cap.mjs"
+  - "scripts/check-steps/README.md"
+  - "vitest.config.ts"
+  - "tests/mutation-ledger.test.ts"
 kpis: [TSL-S3]
 adrs: []
 evidence: []
