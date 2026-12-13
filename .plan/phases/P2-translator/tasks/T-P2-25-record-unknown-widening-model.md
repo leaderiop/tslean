@@ -21,6 +21,9 @@ touches:
   - "proof/TsLeanProofs/RecordUnknownWidening.lean"
   - ".plan/reports/P2-proof-port/T-P2-25.md"
   - ".reports/tsl/drt/pr.json"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/census/qadi.json"
+  - ".reports/tsl/census/generality/**"
 kpis: [TSL-S2, TSL-E3]
 adrs: [ADR-EL-005]
 evidence: []
@@ -49,6 +52,8 @@ ccr: null
 - [ ] either the four declarations are absent from `refused` and the four theorems are stated over the emitted `stamp`/`resourceIdentity` in `proof/TsLeanProofs/RecordUnknownWidening.lean`, or the refusal is a registered, message-sharpened code with a negative test and the report lists the module as refused by design
 - [ ] `~/.elan/bin/lake build TsLeanCorpus TsLeanProofs`, `node scripts/check-lean-axioms.mjs TsLeanProofs`, `pnpm check` exit 0
 - [ ] `.reports/tsl/drt/pr.json` re-pinned in this change, after the other generators it runs (TSIR goldens → Lean corpus → digest) (EL-COMP-009 §8.6, T-P4-14): `pnpm ts-lean drt --profile pr --out .tmp/drt-repin`, copy only `pr.json`; check-step 80 (`node -e 'import("./scripts/check-steps/80-drt-pr.mjs").then(async m=>process.exit(await m.run()))'`) → exit 0 with `0 stale module(s)`, and `pnpm vitest run packages/cli/test/drt-gate.test.ts` ("the committed pin is fresh") → exit 0; every rise and every changed per-declaration count of the re-pin is justified in the handoff
+- [ ] (§6.3 amendment, R2) the verify digest regenerated after the TSIR goldens and the Lean corpus: `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json`, staleness gate `packages/cli/test/verify.test.ts`; every claims change (`jq '{verdict, steps, summary, register, theorems}'`) justified in the handoff
+- [ ] (§6.3 amendment) both censuses regenerated: `node --experimental-strip-types scripts/tsl-census.mjs` (check-step 71-census-freshness) and `node scripts/tsl-census.mjs --corpus generality` (check-step 88, `--check`); the deltas explained in the handoff
 
 ## Handoff log
 

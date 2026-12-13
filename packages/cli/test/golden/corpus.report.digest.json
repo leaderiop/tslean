@@ -75,9 +75,9 @@
     "h:TsLeanProofs.GroupByHead.MapGetSpec": "external-hypothesis"
   },
   "report": {
-    "bytes": 1268747,
+    "bytes": 1267941,
     "format": "tsl-report/1",
-    "sha256": "8b518fe851cf6ac7eeaea5a751cac4cafa9f8808bac4fd7ea27cdab37e7debef"
+    "sha256": "fc045834122d5b52f45ed1141b4d6f9e566c99622ec97236efa22068c55369f8"
   },
   "steps": {
     "audit": "pass",
@@ -88,10 +88,10 @@
   },
   "summary": {
     "built": 319,
-    "declarations": 377,
+    "declarations": 376,
     "declarationsWithProvenTheorems": 167,
     "extracted": 319,
-    "extractionRefused": 58,
+    "extractionRefused": 57,
     "proven": 700,
     "theorems": 700,
     "theoremsAboutNoDeclaration": 139,
