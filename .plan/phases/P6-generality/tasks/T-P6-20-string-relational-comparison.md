@@ -3,7 +3,7 @@ id: T-P6-20
 title: "Relational comparison (`<`, `<=`, `>`, `>=`) on two strings (UTF-16 code-unit order) and on `string | number` operands (the ECMA-262 IsLessThan algorithm)"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf54-impl-T-P6-20
 claimed_at: 2026-12-13T05:17:25Z
 size: M
