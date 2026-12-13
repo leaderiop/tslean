@@ -3,7 +3,7 @@ id: T-P4-23
 title: "The absolute wall-clock bounds of the scale tests fail on the GitHub runner: make them hold on both hosts without hiding a regression"
 phase: P4
 lane: drt
-status: review
+status: done
 owner: wf64-impl-T-P4-23
 claimed_at: 2026-12-13T06:28:01Z
 size: M
@@ -51,7 +51,7 @@ Evidence (vitest phase, ratchet `UNEXPECTED FAILURE` lines; the runner has 4 vCP
 - [x] Each changed bound fails on its planted regression locally — `npx vitest run <file> -t "<name>"` with the plant → fails; without → passes
 - [x] 50 solo runs of each changed test pass locally (policy 2026-11-30: targeted `-t`, parallel)
 - [ ] The tests pass in a `check` workflow run on GitHub — run id recorded
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1) — full gate: train wf64-train-1, exit 0, baseline-only
 
 ## Pitfalls
 - A ratio of two short timings is noise (T-P2-137 chose n = 10,000 for that reason); a warm-up run keeps JIT and checker start-up out of the smaller run.
@@ -181,3 +181,10 @@ Evidence (vitest phase, ratchet `UNEXPECTED FAILURE` lines; the runner has 4 vCP
 - baseline-only: n/a (no full gate run by the reviewer: merge train).
 - Verdict: approved (train)
 - train: ready
+
+### 2026-12-13T09:55Z · wf64-train-1 · review → done (merge train §9.1)
+- Boarded alone on train wf64-train-1 (`.git/tsl-train`: `main` `0ac733962`, branch head `17f6cccc8`). The branch was already based on `main` `0ac733962`, so the stack top is the branch head itself (no rebase needed, no conflict). R4: no regenerated artifact listed, nothing to regenerate.
+- full gate: train wf64-train-1, `pnpm check` (detached worktree `../tsl-train-wf64-1` at `17f6cccc8`, load 7.3 at start, 10.4 at end) → exit 0, "run-check: all steps passed"; vitest 3 failed | 16112 passed (16115), the 3 failures are the KNOWN-FAILURE `evaluate-decision.differential` tests: baseline-only: yes. Step 68: "13019 tests judged, 0 over budget: OK", tightest 1.51 of budget (the 10,000-literal scale-sweep test).
+- `main` did not move during the gate (`0ac733962` before and after).
+- Still open, not the train's: the acceptance line "The tests pass in a `check` workflow run on GitHub — run id recorded" stays unticked; the reviewer approved (train) with it delegated to the orchestrator/owner (push + `gh workflow run check.yml`), which agents may not do.
+
