@@ -297,6 +297,9 @@ describe("the CLI (T-P2-109)", () => {
 function step(root: string, report: unknown, mode = "nightly") {
   vi.stubEnv("TSL_MUTATION", mode)
   vi.stubEnv("TSL_MUTATION_PLAN", "")
+  // T-P4-22: the scored modes refuse on the ci profile (no mutation testing on CI); this drives the scoring logic over
+  // a fake run's saved report and starts no Stryker, so it pins the local profile and runs on CI too.
+  vi.stubEnv("TSL_CHECK_PROFILE", "local")
   const killed = { schemaVersion: "1", thresholds: { high: 80, low: 60 }, files: { "packages/x/src/k.ts": { language: "typescript", source: "", mutants: [{ id: "k", mutatorName: "BooleanLiteral", replacement: "false", location: { start: { line: 1, column: 1 }, end: { line: 1, column: 5 } }, status: "Killed" }] } } }
   const log = vi.spyOn(console, "log").mockImplementation(() => {})
   const error = vi.spyOn(console, "error").mockImplementation(() => {})

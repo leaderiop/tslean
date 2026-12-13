@@ -364,6 +364,9 @@ describe("translate's score leaves static mutants out and counts them (T-P2-70)"
       const root = fixtureRoot({ tsir: [], front: [], translate: [] })
       before(root)
       vi.stubEnv("TSL_MUTATION", "nightly")
+      // T-P4-22: the scored modes refuse on the ci profile (no mutation testing on CI); this drives the scoring logic
+      // over a fake run's saved reports and starts no Stryker, so it pins the local profile and runs on CI too.
+      vi.stubEnv("TSL_CHECK_PROFILE", "local")
       const log = vi.spyOn(console, "log").mockImplementation(() => {})
       const error = vi.spyOn(console, "error").mockImplementation(() => {})
       const calls: unknown[] = []
