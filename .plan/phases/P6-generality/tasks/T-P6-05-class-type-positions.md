@@ -3,9 +3,9 @@ id: T-P6-05
 title: "A class the lowering admits as a record maps to that record where its type is used (TSL-E107 refuses every non-adapter class type today)"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf54-impl-T-P6-05
+claimed_at: 2026-12-13T17:14:39Z
 size: M
 priority: normal
 depends_on: [T-P6-02]
