@@ -121,7 +121,7 @@ at all, so a read of `extra` has no sound emission today.
   membership-only; counts as inside touches).
 - Acceptance:
   - `npx vitest run packages/translate/test/predicate-intersection-narrowing.test.ts` → exit 0, 4 passed (module
-    elaborates in real Lean; 9 refused declarations with code and detail; 38 Node rows hold as `#guard`s; control guard
+    elaborates in real Lean; 9 refused declarations with code and detail; 31 Node rows hold as `#guard`s; control guard
     rejected)
   - Mutation M0 (the whole change removed: field interception and the three whole-value refusals) → the test fails, 3
     of 4, with Lean `Invalid field` errors (`_tag`, `data`, `extra`, `label`, `meta`, `r`, `v` on `Union_*`)
