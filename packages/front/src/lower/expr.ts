@@ -2606,7 +2606,9 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
 
   // Captures and the late-write check read the ENCLOSING scope (the lambda's
   // own bindings are gone again).
-  const captures = collectCaptures(view.body, ctx)
+  // A parameter default is read by the lowered body (its head binding `let k := k' ?? e`, T-P6-31), so its
+  // enclosing locals are captures too: the initializers first, in parameter order, then the body (source order).
+  const captures = collectCaptures(view.parameters.flatMap((parameter) => (parameter.initializer === undefined ? [] : [parameter.initializer])), view.body, ctx)
   const outerNames = new Set([...ctx.locals.values()].map(localSourceName))
   // The read half of R-Capture (T-P0-34): the enclosing function must not
   // assign a captured local while this closure can still be called.
@@ -2740,15 +2742,21 @@ function foreignWrite(body: readonly TsirStmt[], own: ReadonlySet<LocalId>): { r
   return undefined
 }
 
-/** The enclosing locals a lambda body reads or writes, in source order: the
- * identifiers under `node` whose checker symbol (the value's, at a shorthand
+/** The enclosing locals a lambda reads or writes, in source order, each once: the identifiers in its parameter
+ * initializers (each visited from the initializer itself, so a bare `(k = n) => …` is one; T-P6-31, the lowered head
+ * binding `let k := k' ?? n` reads them) and then under its `body`, whose checker symbol (the value's, at a shorthand
  * property) is a binding of the scope the lambda is created in. By symbol, so
  * a property name, the lambda's own parameter or local of the same spelling,
- * or a name some earlier function bound, is never a capture (T-P0-54). */
-function collectCaptures(node: Node, ctx: LowerContext): LocalId[] {
+ * or a name some earlier function bound, is never a capture (T-P0-54). The body is visited by its children only, as
+ * before T-P6-31: a bare-identifier expression body (`() => n`) is not counted (pre-existing; reported in T-P6-31's
+ * handoff, since counting it changes a committed TSIR golden another task owns). */
+function collectCaptures(initializers: readonly Node[], body: Node, ctx: LowerContext): LocalId[] {
   const captures: LocalId[] = []
   const outerNames = new Set([...ctx.locals.values()].map(localSourceName))
-  node.forEachChild(function visit(child: Node) {
+  for (const initializer of initializers) visit(initializer)
+  body.forEachChild(visit)
+  return captures
+  function visit(child: Node): void {
     if (child.kind === SyntaxKind.Identifier) {
       const text = (child as unknown as { text: string }).text
       // Spelling pre-filter (no checker call for a name no enclosing local has).
@@ -2759,8 +2767,7 @@ function collectCaptures(node: Node, ctx: LowerContext): LocalId[] {
       }
     }
     child.forEachChild(visit)
-  })
-  return captures
+  }
 }
 
 function lowerAsCast(ctx: LowerContext, node: Node): Lowered {

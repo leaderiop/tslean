@@ -66,8 +66,13 @@ const ROWS: readonly Row[] = [
   // callers in TypeScript: an omitted argument, an explicit `undefined`, a given one
   ...[3, 0, -7].flatMap((n) => ["incOmit", "incUndefined", "incGiven", "widthOmit", "pairFirst", "pairSkip", "needGiven", "needOmitted", "seedOmit", "scaleOmit", "localDefault", "localBlockDefault", "flagOmit"].map((fn) => ({ fn, args: [plain(n)] }))),
   { fn: "pairNone", args: [] },
+  ...[3, 0, -7].map((n) => ({ fn: "localOrderDefault", args: [plain(n), plain(2)] })),
   ...[3, 0, -7].flatMap((n) => [{ fn: "maybeDefault", args: [plain(n), opt(undefined)] }, { fn: "maybeDefault", args: [plain(n), opt(9)] }, { fn: "maybeDefaultOmit", args: [plain(n)] }, { fn: "thisDefault", args: [plain(n), opt(undefined)] }, { fn: "thisDefaultOmit", args: [plain(n)] }, { fn: "fnExprDefault", args: [plain(n)] }]),
   ...[3, 0, -7].flatMap((n) => [{ fn: "above", args: [plain(n), opt(undefined)] }, { fn: "above", args: [plain(n), opt(2)] }, { fn: "aboveOmit", args: [plain(n)] }]),
+  // the initializer is `undefined` itself: the binding stays `T | undefined` (review F2)
+  { fn: "revUndef", args: [opt(undefined)] },
+  ...[3, 0, -7].map((n) => ({ fn: "revUndef", args: [opt(n)] })),
+  { fn: "revUndefOmit", args: [] },
   { fn: "restDefaultOmit", args: [] },
   ...[3, 0, -7].map((n) => ({ fn: "restDefaultGiven", args: [plain(n)] })),
   { fn: "compareOmit", args: [] },

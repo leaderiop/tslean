@@ -110,6 +110,11 @@ export function localBlockDefault(n: number): number {
   }
   return f() + f(7)
 }
+// The default reads `b`, the body `a` and `b` again: captures in source order, each once (review F1).
+export function localOrderDefault(a: number, b: number): number {
+  const f = (k: number = b): number => a * 10 + b + k
+  return f() * 1000 + f(1)
+}
 
 // A boolean default.
 export function flag(x: number, neg: boolean = false): number {
@@ -150,6 +155,13 @@ export function maybeDefault(n: number, x: number | undefined = pick(n)): number
 }
 export function maybeDefaultOmit(n: number): number {
   return maybeDefault(n)
+}
+// The initializer IS `undefined` (TSIR `undef`, not an `option`): the body reads `T | undefined` as well.
+export function revUndef(x: number | undefined = undefined): number {
+  return x ?? 7
+}
+export function revUndefOmit(): number {
+  return revUndef()
 }
 
 // A `this` parameter is no argument: the defaulted parameter's position in the signature skips it.

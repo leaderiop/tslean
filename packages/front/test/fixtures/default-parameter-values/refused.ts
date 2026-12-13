@@ -41,3 +41,18 @@ export function lambdaWrite(n: number): number {
   }
   return f()
 }
+
+// A local array the lambda reads ONLY in a parameter default is a capture (review F1): it escapes when the closure is
+// created, so a later receiver mutation of it is refused, as in the control whose body names it.
+export function captureOnlyInDefault(): number {
+  const xs: number[] = [1]
+  const f = (k: readonly number[] = xs): number => k.length
+  xs.push(2)
+  return f()
+}
+export function captureInBody(): number {
+  const xs: number[] = [1]
+  const f = (): number => xs.length
+  xs.push(2)
+  return f()
+}

@@ -3,7 +3,7 @@ id: T-P6-31
 title: "Default parameter values (`function f(x: T = e)`) lower to an optional parameter whose `undefined` is replaced by `e`, evaluated at call time, instead of TSL-E230"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf54-impl-T-P6-31
 claimed_at: 2026-12-13T08:12:37Z
 size: M
@@ -40,7 +40,7 @@ ccr: CCR-EL-307
 
 # T-P6-31 — Default parameter values
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** front · **Priority:** normal
+> **Status:** `review` · **Size:** M · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-02](T-P6-02-generality-census.md)
 > **Filed by:** wf17-plan-H14 (H-14 plan change 11), from the panel's extraction of the D-13 candidates: `TSL-E230` *parameter `<name>` has a default value* is @formkit/tempo's most frequent refusal (34 declarations) and blocks @std/semver's core (`checkIdentifier`, `compareIdentifier` in `_shared.ts` take `v1: ReadonlyArray<string | number> = []`). T-P6-19 left parameter defaults out of scope.
 > **Unblocks:** [T-P6-03a](T-P6-03a-generality-proofs-a.md), [T-P6-03b](T-P6-03b-generality-proofs-b.md), [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
@@ -134,3 +134,23 @@ Default values are ordinary TypeScript. The census refuses the whole declaration
   - [ ] **F1 (correctness, IR invariant):** `lowerLambda` (`packages/front/src/lower/expr.ts`) computes `captures` with `collectCaptures(view.body, ctx)`, i.e. over the source body only. A local of the enclosing scope that a lambda reads only in a parameter default is now read by the lowered body (the prepended `let k := k' ?? n`) but missing from `captures`. Reproduced on the committed fixture: `localBlockDefault`'s `(k: number = n) => { … }` lowers with `captures: []` (while `localDefault`, whose body also names `n`, has `["l:n"]`). `captures` feeds `value-sources.ts` (the lambda's `captured` sources → `valueRoots` held roots), `ownership/local.ts` ("a closure's captures escape at its creation"), `ownership/params.ts`, `receiver-mutation.ts` (`bad` set, `usesOk`) and `tsir-scope.ts`. My probes found no wrong acceptance today (other walks over the lowered body happen to cover it), but the field is soundness-bearing and wrong. Fix: collect captures over the parameter initializers as well (e.g. over each `parameter.initializer` in addition to `view.body`, keeping order and de-duplication), and pin it with a front test asserting `localBlockDefault`'s lambda has `captures: ["l:n"]` (plus one ownership probe where the only reference to the outer local is in the default, e.g. a closure returned from a function whose default captures a parameter, checked for escape like its non-default control).
   - [ ] **F2 (test gap, mutation survivor):** in `default-params.ts`, `const initAdmitsUndefined = init.type.k === "option" || init.type.k === "undef"` — deleting the `|| init.type.k === "undef"` half survives `packages/front/test/default-parameter-values.test.ts` and `packages/translate/test/default-parameter-values.test.ts`. Reachable: `x: number | undefined = undefined` (the mutant makes the body type `num` and the declaration then fails translation). Add that probe (a front assertion that the binding type is `T | undefined`, and a Lean agreement row, e.g. `revUndef(x: number | undefined = undefined): number { return x ?? 7 }` called with `none`, `some n` and from an omitting caller; all three agree with Node on the current code).
 - Not run (change request): rebase, R4, pre-merge gate, full gate.
+
+### 2026-12-13T10:33Z · wf54-impl-T-P6-31 · in-progress → review (review F1, F2 fixed)
+- F1 fixed: `lowerLambda` (`packages/front/src/lower/expr.ts`) builds `captures` over the parameter initializers first (in parameter order, each visited from the initializer node itself, so a bare `(k: number = n)` counts), then the body, de-duplicated (`collectCaptures(initializers, body, ctx)`). `localBlockDefault`'s lambda now has `captures: ["l:n"]`. New fixture `localOrderDefault(a, b)` (`(k = b) => a * 10 + b + k`) pins order and de-duplication: `["l:b", "l:a"]`; Lean agreement rows added for it (3 rows).
+- F1 ownership probe: `refused.ts` `captureOnlyInDefault` (a local array read ONLY in a lambda default, `xs.push` after the closure is created) vs its control `captureInBody` (the body reads it): both `TSL-E313`, asserted equal. As the reviewer observed, the probe also passes with the captures fix reverted (another walk over the lowered lambda body covers it today); it pins the behaviour, and the captures invariant itself is pinned by the front test below.
+- Found, NOT fixed (pre-existing, reported for filing): `collectCaptures` visits the body by its children only, so a bare-identifier expression body (`() => snd`) has `captures: []`. Visiting the body root too (tried) fixes it and changes exactly one committed artifact, `packages/tsir/test/fixtures/effect-adapter/packages__front__test__fixtures__effect-adapter__rows.tsir.json` (`orElseRow`'s `() => snd` gains `"l:snd"`); TSIR goldens (72), assumptions (73), both censuses (71, 88) unchanged. Adding that file to touches fails `check-plan` V10 (`T-BLT-22` touches `packages/tsir/test/fixtures/effect-adapter/**`), so it is left out of this task; the doc comment of `collectCaptures` says so. Recommend the orchestrator file it (front, captures invariant; one golden regeneration via `TSL_UPDATE_EFFECT_GOLDENS=1 npx vitest run packages/front/test/effect-adapter-golden.test.ts`, ordered after T-BLT-22).
+- F2 fixed: fixture `revUndef(x: number | undefined = undefined): number { return x ?? 7 }` + caller `revUndefOmit()`. Front test `an initializer that IS undefined (TSIR undef) …`: parameter and binding both `option num`, fallback typed `undef`. Lean agreement rows: `revUndef(none)`, `revUndef(some n)` for n in 3, 0, -7, `revUndefOmit()`: all agree with Node.
+- Mutations (each alone, restored; killing test):
+  - `initAdmitsUndefined` without `|| init.type.k === "undef"` → front `an initializer that IS undefined …`; and translate `every declaration … extracted and emitted` + `every row agrees with Node …` (Lean: unknown identifier `revUndef`)
+  - captures over the body only (F1 reverted) → front `a lambda captures the enclosing locals its defaults read, before the body's, each once`
+  - initializers visited by their children only → same test (the bare `n`)
+  - initializers visited after the body → same test (`["l:a", "l:b"]`)
+  - de-duplication removed → same test (`["l:b", "l:a", "l:b"]`)
+- Commands (load 7-13):
+  - `npx vitest run packages/front/test/default-parameter-values.test.ts packages/translate/test/default-parameter-values.test.ts packages/front/test/effect-adapter-golden.test.ts` → exit 0, 21 passed (front 15, translate 4, golden 2)
+  - pre-review gate: `npx vitest run packages/front` → exit 0, 135 files / 8235 tests; `npx vitest run packages/translate` → exit 0, 176 files / 3193 tests
+  - check-steps, one at a time, `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`: 71-census-freshness 0, 71-tsir-determinism 0, 72-tsir-goldens 0, 73-assumptions 0, 74-corpus-lean 0, 75-lake-corpus 0, 88-census-generality-fresh 0, 70-front-hygiene 0
+  - cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 688 tasks valid (1 warning: stale tracker, by design on a branch); `node scripts/tsl-census.mjs --corpus generality --check` → exit 0
+  - `pnpm check` exits 0: deferred to §9 step 5 (no §7 exception)
+- Touches: unchanged (all edits inside `packages/front/src/lower/**`, the two default-parameter-values test files and the front fixture dir). No tracker edits.
+- Open: the bare-identifier body capture gap above (pre-existing, to file).

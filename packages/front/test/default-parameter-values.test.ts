@@ -113,6 +113,26 @@ describe("a parameter with a default value lowers to `T | undefined` and a head 
     expect(maybe.fallback).toMatchObject({ k: "call" })
   })
 
+  it("an initializer that IS `undefined` (TSIR `undef`) leaves the body reading `T | undefined` too", async () => {
+    const rev = await fn("revUndef")
+    expect(rev.params[0]?.type).toEqual(OPTION_NUM)
+    const binding = headBinding(rev.body[0])
+    expect(binding.type).toEqual(OPTION_NUM)
+    expect(binding.fallback).toMatchObject({ type: { k: "undef" } })
+  })
+
+  it("a lambda captures the enclosing locals its defaults read, before the body's, each once", async () => {
+    const captures = async (name: string): Promise<readonly string[]> => {
+      const local = (await fn(name)).body[0]
+      if (local?.k !== "let" || local.init?.k !== "lambda") throw new Error(`${name} does not bind a lambda`)
+      return local.init.captures.map(String)
+    }
+    // `n` is named only in the default `(k: number = n)`: the lowered head binding `let k := k' ?? n` reads it.
+    expect(await captures("localBlockDefault")).toEqual(["l:n"])
+    expect(await captures("localDefault")).toEqual(["l:n"])
+    expect(await captures("localOrderDefault")).toEqual(["l:b", "l:a"])
+  })
+
   it("a `this` parameter is skipped: the defaulted parameter reads its type at its position in the signature", async () => {
     expect((await fn("thisDefault")).params).toEqual([
       { id: "l:x", name: "x", type: { k: "num" } },
@@ -173,6 +193,9 @@ describe("a parameter with a default value lowers to `T | undefined` and a head 
     expect((await outcome(REFUSED, "pushDefault"))?.codes).toEqual(["TSL-E313"])
     // A lambda that assigns its own defaulted parameter is refused as for any lambda parameter.
     expect((await outcome(REFUSED, "lambdaWrite"))?.codes).toEqual(["TSL-E230"])
+    // A local read only in a lambda's default escapes at the closure's creation, as one its body reads (review F1).
+    expect((await outcome(REFUSED, "captureInBody"))?.codes).toEqual(["TSL-E313"])
+    expect((await outcome(REFUSED, "captureOnlyInDefault"))?.codes).toEqual((await outcome(REFUSED, "captureInBody"))?.codes)
     expect(program.diagnostics.some((d) => d.message.includes('the lambda assigns its own parameter "k"'))).toBe(true)
     // No declaration is refused for having a default value any more.
     expect(program.diagnostics.some((d) => d.message.includes("the initializer is not modelled"))).toBe(false)
