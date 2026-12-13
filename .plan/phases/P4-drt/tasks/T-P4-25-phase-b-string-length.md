@@ -3,9 +3,9 @@ id: T-P4-25
 title: "The runner's Phase B dies on 'Invalid string length' after a 27 h translate Phase A: stream the seed, keep Phase A's result, log the stack"
 phase: P4
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf72-impl-T-P4-25
+claimed_at: 2026-12-13T16:21:02Z
 size: M
 priority: critical-path
 depends_on: []

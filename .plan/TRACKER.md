@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 66 |
-| `claimed` | 2 |
+| `todo` | 65 |
+| `claimed` | 3 |
 | `in-progress` | 0 |
 | `blocked` | 2 |
 | `needs-human` | 0 |
@@ -376,7 +376,7 @@ Sizes: S = 160, M = 203, L = 69 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P4-22](phases/P4-drt/tasks/T-P4-22-ci-check-green.md) | Make the GitHub `check` workflow green, with no mutation testing on CI (owner decision 2026-12-13) | drt | M | ★ | T-P4-23 |  | `done` | wf62-impl-T-P4-22 |
 | [T-P4-23](phases/P4-drt/tasks/T-P4-23-scale-bounds-ci-host.md) | The absolute wall-clock bounds of the scale tests fail on the GitHub runner: make them hold on both hosts without hiding a regression | drt | M | ★ | — |  | `done` | wf64-impl-T-P4-23 |
 | [T-P4-24](phases/P4-drt/tasks/T-P4-24-qadi-pin-on-main.md) | Move the qadi pin from the PR-only commit a3ac039a to its squash-merge e0365e0d on qadi's main (same tree) | drt | S |  | T-P4-22 |  | `done` | wf70-impl-T-P4-24 |
-| [T-P4-25](phases/P4-drt/tasks/T-P4-25-phase-b-string-length.md) | The runner's Phase B dies on 'Invalid string length' after a 27 h translate Phase A: stream the seed, keep Phase A's result, log the stack | drt | M | ★ | — |  | `todo` | — |
+| [T-P4-25](phases/P4-drt/tasks/T-P4-25-phase-b-string-length.md) | The runner's Phase B dies on 'Invalid string length' after a 27 h translate Phase A: stream the seed, keep Phase A's result, log the stack | drt | M | ★ | — |  | `claimed` | wf72-impl-T-P4-25 |
 | [T-P4-EXIT](phases/P4-drt/tasks/T-P4-EXIT-p4-exit.md) | P4 exit: DRT gates, ADR-EL-014 Accepted | drt | S |  | T-P4-06, T-P4-07, T-P4-09, T-P4-15, T-P2-EXIT, T-VAL-EXIT |  | `todo` | — |
 
 ## PS — SMT Analyzer (Z3): counterexamples and bounded checks
