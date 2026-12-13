@@ -3,7 +3,7 @@ id: T-P6-31
 title: "Default parameter values (`function f(x: T = e)`) lower to an optional parameter whose `undefined` is replaced by `e`, evaluated at call time, instead of TSL-E230"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf54-impl-T-P6-31
 claimed_at: 2026-12-13T08:12:37Z
 size: M
@@ -73,7 +73,7 @@ Default values are ordinary TypeScript. The census refuses the whole declaration
 - [x] the Node agreement test passes, and `null` does not trigger the default — `pnpm vitest run packages/front/test/<the new test>` → exit 0
 - [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the moved declarations per library
 - [x] if spec 008 changes: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with a CCR reserved at claim (PROTOCOL §8)
-- [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch (reviewer, §9 step 5, or the merge train §9.1): train wf54-train-9; and PROTOCOL §7 Definition of Done is satisfied
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
@@ -168,3 +168,9 @@ Default values are ordinary TypeScript. The census refuses the whole declaration
 - `pnpm check` exits 0: left to the merge train (§9.1); baseline-only: n/a (not run by the reviewer).
 - Note for the merger: T-P2-121 (`blocked`) lists four of this task's test files; whoever merges second re-runs them (see the implementer's note).
 - train: ready
+
+### 2026-12-13T11:28Z · wf54-train-9 (merge train, §9.1) · review → done
+- Train wf54-train-9 (board `.git/tsl-train`, main `be8948961`, this branch `d51d151b0`): the only carried task; handoff ended `train: ready` (verified). Stack in detached worktree `../tsl-train-wf54-9`: the branch was already on `main` `be8948961`, fast-forwarded cleanly. R4 (the task lists `.reports/tsl/census/generality/**`): `node scripts/tsl-census.mjs --corpus generality` on the stack top → byte-identical, nothing to commit. No TSIR golden / Lean corpus / digest listed.
+- full gate: train wf54-train-9, `pnpm check` exit 0 on `d51d151b0` ("run-check: all steps passed"), baseline-only: vitest 16,137 passed of 16,140, the only failures the 3 KNOWN-FAILURE `evaluate-decision.differential` tests (ratchet). Load 10 to 38 during the run.
+- Main moved during the gate (`be8948961` → `6413e338e`, T-P4-22: `scripts/run-check.mjs`, `scripts/lib/*`, `scripts/check-steps/65-mutation.mjs`, `tests/{run-check,mutation-*}.test.ts`, `vitest.config.ts`, `.github/workflows/check.yml`; no package this task touches). §9 step 3 rule: stack rebased onto `6413e338e` cleanly (vitest.config.ts: this task's one `SPAWNING_TESTS` entry, no conflict), top `14a9d01c8`; re-ran what the new commits can affect: `pnpm typecheck:packages` → exit 0; `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; `node scripts/check-plan.mjs` → 688 valid (stale-tracker warning, by design); `npx vitest run tests/run-check.test.ts tests/mutation-equivalents.test.ts tests/mutation-gate.test.ts tests/mutation-ledger.test.ts tests/vitest-projects.test.ts packages/front/test/default-parameter-values.test.ts packages/translate/test/default-parameter-values.test.ts` → exit 0, 7 files / 196 tests (load 8 to 16).
+- Ticked "`pnpm check` exits 0" from that run; status done. Merged by the train with `--ff-only`.
