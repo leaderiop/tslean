@@ -59,6 +59,26 @@ export function replaceGlobalConst(s: string): string {
 export function passesThrough(re: RegExp): RegExp {
   return re
 }
+// Any source but a literal or an identifier is of unknown provenance (a call result, a member, a conditional, an `as`
+// expression): never RegExp.test or a :regexp form.
+export function makeRegex(): RegExp {
+  return /a/
+}
+export function callResultTest(s: string): boolean {
+  return makeRegex().test(s)
+}
+export function memberTest(o: { readonly re: RegExp }, s: string): boolean {
+  return o.re.test(s)
+}
+export function replaceConditional(s: string, b: boolean): string {
+  return s.replace(b ? /a/ : /b/g, "-")
+}
+export function splitMember(o: { readonly re: RegExp }, s: string): string[] {
+  return s.split(o.re)
+}
+export function replaceAs(s: string): string {
+  return s.replace(GLOBAL as RegExp, "-")
+}
 
 // `lastIndex` may be observed: the opaque external, refused TSL-E313 on a value that is not fresh.
 export function globalConstTest(s: string): boolean {

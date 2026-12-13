@@ -27,6 +27,8 @@ const SAMPLES = [
   "AbC", "abcXYZ", "ſ", "K", "éÉ", "a\u{1F600}b", "\uDE00", "\uD83Dx\uDE00", "x\u{1F600}\u{1F600}", "\u{1F64F}",
   // astral characters next to non-word characters and lone surrogates (the u back-reference and mid-pair rows)
   "\uD83D\u{1F400}", "-\u{1F600}-", "\u{1F600}\u{1F600}b", "a\u{1F600}\u{1F600}a", "\u{1F600}b\u{1F600}", " \u{1F600}\uD83D\uD83D", "\uDE00\u{1F600}\uD83D",
+  // a u back-reference ending after a lone lead that a non-trail unit or another lead follows
+  "x\uD83D\uD83Dx", "\uD83D\uD83D\u{1F600}",
   "a,b , c", " , ", "a-b--c", "-", " x　y﻿", "hello world foo", "ab-ab abx", "xaxxbx", "baaac", "abba",
   "+05:32", "+05:32:11", "-0532", "+05:3", "cabcdefgh", "cjld2cjxh0000qzrmn831i7rn", "C-abcdefgh", "Cabc",
   "01ARZ3NDEKTSV4RRFFQ69G5FAV", "01ARZ3NDEKTSV4RRFFQ69G5FAI", "123e4567-e89b-12d3-a456-426614174000", "123E4567-E89B-12D3-A456-42661417400",

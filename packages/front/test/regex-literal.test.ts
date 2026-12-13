@@ -119,6 +119,23 @@ describe("regular-expression literals (T-P6-07)", () => {
     expect(messages.get("replaceGlobalConst")).toContain("argument 1 of es/String#prototype.replace (opaque)")
   })
 
+  it("a call-result, member, conditional or as source is of unknown provenance: never RegExp.test or a :regexp form", async () => {
+    const { codes, messages } = await extracted
+    expect(codes.get("makeRegex")).toEqual([])
+    // a call result or a member may be a `g`/`y` value whose lastIndex is observed: the receiver write, TSL-E313
+    expect(codes.get("callResultTest")).toEqual(["TSL-E313"])
+    expect(messages.get("callResultTest")).toContain("`RegExp#test` mutates its receiver, the result of a call")
+    expect(codes.get("memberTest")).toEqual(["TSL-E313"])
+    expect(messages.get("memberTest")).toContain("`RegExp#test` mutates its receiver, the field `re` of the parameter `o`")
+    // a conditional, a member or an `as` pattern: the opaque external, whose parameter type is the protocol record
+    for (const name of ["replaceConditional", "replaceAs"]) {
+      expect(codes.get(name), name).toEqual(["TSL-E305"])
+      expect(messages.get(name), name).toContain("argument 1 of es/String#prototype.replace (opaque)")
+    }
+    expect(codes.get("splitMember")).toEqual(["TSL-E305"])
+    expect(messages.get("splitMember")).toContain("argument 1 of es/String#prototype.split (opaque)")
+  })
+
   it("a receiver whose lastIndex may be observed keeps the receiver write: TSL-E313", async () => {
     const { codes, messages } = await extracted
     for (const name of ["globalConstTest", "importedGlobalTest", "parameterTest", "letTest", "aliasTest"]) expect(codes.get(name), name).toContain("TSL-E313")

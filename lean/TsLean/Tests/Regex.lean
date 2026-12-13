@@ -89,6 +89,10 @@ private def dotRef (max : Nat) (u : Bool) : RegExp := mk (.seq (.group 1 (anyCha
 #guard ok? ((dotRef 0xFFFF false).test (JsString.ofUnits #[0xD83D, 0xD83D, 0xDC00])) == some true
 #guard ok? ((dotRef 0x10FFFF true).test (s "😀😀")) == some true
 #guard ok? ((dotRef 0x10FFFF true).test (JsString.ofUnits #[0xD83D, 0xD83D])) == some true
+-- a lone lead followed by a non-trail unit, or by another lead: the
+-- back-reference ends between two characters, not inside a pair
+#guard ok? ((dotRef 0x10FFFF true).test (JsString.ofUnits #[0x78, 0xD83D, 0xD83D, 0x78])) == some true
+#guard ok? ((dotRef 0x10FFFF true).test (JsString.ofUnits #[0xD83D, 0xD83D, 0xD83D, 0xDE00])) == some true
 
 -- /^b/m after a line terminator; /^b/ without m
 #guard ok? ((mk (.seq .lineStart (ch 'b')) (m := true)).test (s "a\nb")) == some true
