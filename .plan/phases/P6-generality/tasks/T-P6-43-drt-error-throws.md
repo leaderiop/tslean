@@ -3,9 +3,9 @@ id: T-P6-43
 title: "The DRT compares a Node-thrown `Error` (its constructor name and message) with the Lean error record `{ name, message }` that `new Error(m)` builds, instead of calling every such case a divergence"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf73-impl-T-P6-43
+claimed_at: 2026-12-13T17:04:43Z
 size: S
 priority: normal
 depends_on: [T-P6-17]
