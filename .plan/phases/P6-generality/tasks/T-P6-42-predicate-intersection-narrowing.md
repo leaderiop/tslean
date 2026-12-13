@@ -3,7 +3,7 @@ id: T-P6-42
 title: "A type predicate that narrows a union to an intersection (`u is Extract<U, …> & Extra`) emits a field projection on the union value, which Lean rejects: refuse it, or emit a sound read"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf54-impl-T-P6-42
 claimed_at: "2026-12-13T11:29:48Z"
 size: M
@@ -14,6 +14,7 @@ touches:
   - "packages/translate/src/expr.ts"
   - "packages/front/test/fixtures/predicate-intersection-narrowing/**"
   - "packages/translate/test/predicate-intersection-narrowing.test.ts"
+  - "packages/translate/test/refused-owner.test.ts"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
 evidence: []
@@ -71,9 +72,9 @@ at all, so a read of `extra` has no sound emission today.
    emitted ones agree with Node as `#guard` rows.
 
 ## Acceptance criteria
-- [ ] The fixture's module elaborates in real Lean, refused declarations carry their code and detail, every emitted
+- [x] The fixture's module elaborates in real Lean, refused declarations carry their code and detail, every emitted
       function's Node rows hold as `#guard`s — `npx vitest run packages/translate/test/predicate-intersection-narrowing.test.ts` → exit 0
-- [ ] Mutation: removing the new refusal/narrowing makes that test fail with the Lean `Invalid field` error — recorded in the handoff
+- [x] Mutation: removing the new refusal/narrowing makes that test fail with the Lean `Invalid field` error — recorded in the handoff
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -87,3 +88,78 @@ at all, so a read of `extra` has no sound emission today.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-13T13:40Z · wf54-impl-T-P6-42 · in-progress → review
+- Did: `packages/translate/src/expr.ts` `memberNarrowing` / `memberFieldReceiver` / `refuseMemberWhole`. A value declared at
+  a union (a local, or a field stored at the union) and typed at a record that holds one of the union's tags but is no
+  variant record and no class narrowing (the front's `Merged_*` record of `u is Extract<U, …> & Extra`) is narrowed as
+  follows: its tag read is the member's literal; a read of a field the member itself holds, at the same optionality and
+  Lean type, is the read on the union's own variant through `tsAs_<tag>` (`(tsAs_Ok u).getDM (failModel …)`, a wrong
+  predicate a model failure exactly as for every other narrowing); a read of any other field is refused TSL-E500
+  ("`.extra` of a value of the union `OutAlt` narrowed to `Merged_tagDataExtra-…` (an intersection of its `Ok` member
+  with a record the union does not hold, as a type predicate narrows it) has no emission: … the member holds no field
+  `extra` of the narrowed record's optionality and type"); a read of the narrowed value whole (passed on, returned, an
+  optional-chain read, or declared optional: `U | undefined` local or optional field) is refused TSL-E500 ("… has no
+  emission as a value: only the `Ok` member's own fields are read from it"). Why the member read is principled under
+  D-02: it converts nothing (it is the same `tsAs_<tag>` extraction `variantNarrowing` emits, no record is rebuilt, no
+  site is read; `conversion-point-guard.test.ts` green); the extra fields have no sound emission (the Lean union value
+  holds none of them, and at run time the value may lack them since the checker trusts the predicate); the whole value
+  has no Lean value of the merged record to build.
+- Fixture `packages/front/test/fixtures/predicate-intersection-narrowing/` (input.ts + tsconfig.json; no
+  `fixtures/README.md` row: the sibling translate fixtures, e.g. `variant-shape-collision`, have none, so the convention
+  does not require one): the task's probe (`rich`), a member-field read (`richData`), the tag read (`richTag`), a
+  `kind`-tagged and a boolean-tagged (`success`) union, a holder path, the value whole (`richBack`, `richWhole`,
+  `holderWhole`), an optional-chain read, a member field of another optionality (`optV`), the optional-declared cases,
+  and tag-narrowing controls on each union (`altControl`, `shapeControl`, `resControl`) emitted unchanged.
+- Scope amendment (§6.3): `packages/translate/test/refused-owner.test.ts` added to touches. Its T-P2-54 guard "rebuilds
+  the narrowed value only as a record that is the variant's fields plus the tag" asserted that a tag-holding record that
+  is not exactly the variant's fields stays a projection `e.n` on the union value (the very shape that does not elaborate,
+  this task's crash class). Under this task those rows are read through `tsAs_Boom` (class has an extra field; variant
+  has an extra field) or refused TSL-E500 (field of another type / optionality / name); the record is still never
+  rebuilt, and a record holding no tag of the union still stays a projection. The guard now asserts exactly that. No
+  active task touches the file (checked on main at d2d5e392). `vitest.config.ts`: one `SPAWNING_TESTS` entry only (§8,
+  membership-only; counts as inside touches).
+- Acceptance:
+  - `npx vitest run packages/translate/test/predicate-intersection-narrowing.test.ts` → exit 0, 4 passed (module
+    elaborates in real Lean; 9 refused declarations with code and detail; 38 Node rows hold as `#guard`s; control guard
+    rejected)
+  - Mutation M0 (the whole change removed: field interception and the three whole-value refusals) → the test fails, 3
+    of 4, with Lean `Invalid field` errors (`_tag`, `data`, `extra`, `label`, `meta`, `r`, `v` on `Union_*`)
+  - `pnpm check` exits 0 → deferred to §9 step 5 (no §7 exception (a)/(b): no scripts/, package.json, lockfile,
+    lakefile, toolchain or schema change; `vitest.config.ts` change is `SPAWNING_TESTS` membership only)
+- Implementer mutations (mutation → killing test; targeted run of predicate-intersection-narrowing + refused-owner):
+  - M1 field interception removed → predicate-intersection-narrowing (3 tests), refused-owner "rebuilds … plus the tag"
+  - M2 `narrow` whole refusal removed → predicate-intersection-narrowing ×3 (Lean `Invalid field`)
+  - M3 field-path whole refusal removed → predicate-intersection-narrowing ×3 (Lean `Invalid field`)
+  - M4 `Option U` local whole refusal removed → predicate-intersection-narrowing ×3 (Lean `Invalid field`)
+  - M5 tag-read branch removed → predicate-intersection-narrowing ×3
+  - M6 `own === undefined` removed → predicate-intersection-narrowing ×4
+  - M7 `typed === undefined` removed → refused-owner "rebuilds … plus the tag" (field of another name row)
+  - M8 optionality check removed → predicate-intersection-narrowing ×3 (`optV`), refused-owner
+  - M9 Lean-type check removed → refused-owner "rebuilds … plus the tag" (field of another type row)
+  - M10 `expr.optionalChain` guard removed → predicate-intersection-narrowing ×3 (`richChain`, Lean `Invalid field`)
+  - M13 `variantNarrowing` precheck removed → refused-owner "rebuilds … plus the tag" (class record intercepted)
+  - M14 `variant === undefined` guard removed → predicate-intersection-narrowing ×4, refused-owner ×2
+  - M16 field-path branch inverted → predicate-intersection-narrowing ×3
+  - Survivors resolved: M11 (`!obj.optionalChain` on the receiver link) and M12 (`variantOf` precheck) were equivalent
+    on every reachable input (a chained receiver link over an optional holder has no record holder, so `fieldTypeOf`
+    is already undefined; a variant record is `variantNarrowing`'s: defined, refused, or the same failed tag lookup) and
+    were deleted (commit "drop two guards"). M15 (`record?.k !== "record" || variantRecord?.k !== "record"`) survives
+    and is kept as a type narrowing: `heldTag` is defined only on a record declaration and a union's variant is always a
+    record declaration, so it is equivalent on every reachable input.
+- Pre-review gate:
+  - `npx vitest run packages/translate` → exit 0, 177 files, 3197 passed
+  - `npx vitest run packages/front` → exit 0, 136 files, 8237 passed
+  - `npx vitest run tests/vitest-projects.test.ts packages/translate/test/predicate-intersection-narrowing.test.ts` →
+    exit 0, 11 passed
+  - check-steps (one module at a time, `node --input-type=module -e … ./scripts/check-steps/<NN>.mjs`):
+    74-corpus-lean exit 0 (148 corpus files byte-identical); 71-census-freshness exit 0 (qadi census fresh);
+    88-census-generality-fresh exit 0 (generality census unchanged); 75-lake-corpus exit 0 (TsLeanCorpus builds,
+    axioms clean). No regenerated artifact changes (corpus byte-identical, censuses fresh).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok;
+  `node scripts/check-plan.mjs` → exit 0 (688 tasks valid; tracker-stale warning only, by design on a branch).
+- `git diff --stat main...HEAD`: the task file, the fixture dir, `expr.ts`, the new test, `refused-owner.test.ts`
+  (amended touches), `vitest.config.ts` (SPAWNING_TESTS entry). No tracker edits.
+- Load: /proc/loadavg 9–17 throughout; no flake seen.
+- Open: none. Noted, not done: a member-field read of a value declared optional (`U | undefined`) narrowed to an
+  intersection could be emitted (unwrap, then `tsAs_<tag>`); it is refused today (conservative).
