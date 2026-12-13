@@ -35,21 +35,22 @@ export declare function nestedMapArrays<T extends { readonly length: number }>(m
 export declare function nestedMapLens<T extends { readonly length: number }>(m: ReadonlyMap<string, T>): void
 export declare function nestedIndexArrays<T extends { readonly length: number }>(x: { readonly [k: string]: T }): void
 export declare function nestedIndexLens<T extends { readonly length: number }>(x: { readonly [k: string]: T }): void
-// T-FLOW-33: a callback the detached mapper does not map (its parameter is a `Readonly<Record<string, X>>`, a mapped type) is related by its
+// T-FLOW-33: a callback the detached mapper does not map (its parameter is a `Readonly<Record<number, X>>`, a numeric index signature;
+// the string spelling maps since T-P2-25) is related by its
 // checker type, not skipped: what the callee passes against the callback's own parameter, through an index signature's values, a union's
-// members, a tuple's slots and a reference's type arguments. (A declaration's own `Readonly<Record<…>>` parameter is refused TSL-E106 first.)
-export declare function visitsArrayRecord(visit: (r: Readonly<Record<string, ReadonlyArray<number>>>) => number): void
-export declare function visitsLenRecord(visit: (r: Readonly<Record<string, { readonly length: number }>>) => number): void
-export declare function visitsArrayRecordOrNone(visit: (r: Readonly<Record<string, ReadonlyArray<number>>> | undefined) => number): void
-export declare function visitsLenRecordOrNone(visit: (r: Readonly<Record<string, { readonly length: number }>> | undefined) => number): void
-export declare function visitsArrayRecordPair(visit: (p: readonly [Readonly<Record<string, ReadonlyArray<number>>>, number]) => number): void
-export declare function visitsLenRecordPair(visit: (p: readonly [Readonly<Record<string, { readonly length: number }>>, number]) => number): void
-export declare function visitsArrayRecordList(visit: (rs: ReadonlyArray<Readonly<Record<string, ReadonlyArray<number>>>>) => number): void
-export declare function visitsLenRecordList(visit: (rs: ReadonlyArray<Readonly<Record<string, { readonly length: number }>>>) => number): void
+// members, a tuple's slots and a reference's type arguments. (A declaration's own `Readonly<Record<number, …>>` parameter is refused TSL-E104 first.)
+export declare function visitsArrayRecord(visit: (r: Readonly<Record<number, ReadonlyArray<number>>>) => number): void
+export declare function visitsLenRecord(visit: (r: Readonly<Record<number, { readonly length: number }>>) => number): void
+export declare function visitsArrayRecordOrNone(visit: (r: Readonly<Record<number, ReadonlyArray<number>>> | undefined) => number): void
+export declare function visitsLenRecordOrNone(visit: (r: Readonly<Record<number, { readonly length: number }>> | undefined) => number): void
+export declare function visitsArrayRecordPair(visit: (p: readonly [Readonly<Record<number, ReadonlyArray<number>>>, number]) => number): void
+export declare function visitsLenRecordPair(visit: (p: readonly [Readonly<Record<number, { readonly length: number }>>, number]) => number): void
+export declare function visitsArrayRecordList(visit: (rs: ReadonlyArray<Readonly<Record<number, ReadonlyArray<number>>>>) => number): void
+export declare function visitsLenRecordList(visit: (rs: ReadonlyArray<Readonly<Record<number, { readonly length: number }>>>) => number): void
 // T-FLOW-33 review F1: the callee passes a record of arrays to a callback whose own parameter has a property beside its string index:
 // the record's values land at the property too (`x.a`), so they are related against it, not against the string index alone.
-export declare function visitsArrayRecordAtProperty(visit: (r: Readonly<Record<string, ReadonlyArray<number>>>) => number): void
-export declare function visitsLenRecordAtProperty(visit: (r: Readonly<Record<string, { readonly length: number }>>) => number): void
+export declare function visitsArrayRecordAtProperty(visit: (r: Readonly<Record<number, ReadonlyArray<number>>>) => number): void
+export declare function visitsLenRecordAtProperty(visit: (r: Readonly<Record<number, { readonly length: number }>>) => number): void
 // T-FLOW-36 (C01.30): a parameter with a property beside its `unknown` string index. A mapped record argument's field is related against
 // the property of its name (`x.a`, read as a `Len`), not against the index signature alone.
 export declare function optLenIdxLiteral(x: { readonly a?: { readonly length: number }; readonly [k: string]: unknown }): void

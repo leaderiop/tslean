@@ -1065,7 +1065,8 @@ describe("a parameter that mentions a constrained type parameter is related thro
   })
 })
 
-/** T-FLOW-33 (C01.27): an argument the detached mapper does not map (`Readonly<Record<string, X>>`, a mapped type; a Map whose keys are
+/** T-FLOW-33 (C01.27): an argument the detached mapper does not map (`Readonly<Record<number, X>>`, a numeric index signature, TSL-E104;
+ * `Readonly<Record<string, X>>` was the unmapped spelling here until T-P2-25 mapped it to a `map`; a Map whose keys are
  * records; a union of two Maps) is related by its checker type, never skipped: a union by each member, a Map or an object whose only
  * member is one index signature by its keys and values against the parameter's (as R1 compares two Maps), and anything else is a residual
  * (R9b) unless the parameter holds no declared record (R8). A member the mapper maps is related as any mapped argument is (R1 to R9).
@@ -1081,25 +1082,25 @@ describe("an argument the mapper does not map is related by its checker type, no
 
   // [declaration, callee, argument text, flow fragment (undefined: accepted), what the callee reads at the record-typed place]
   const rows: ReadonlyArray<readonly [string, string, string, string | undefined, Iterable<unknown>]> = [
-    ["lenRecordArrays", "takesLenRecord", "r", "(Readonly<Record<string, readonly number[]>>) into its parameter type Len at `(value)`: the value there is an array", xss],
-    ["nestedRecord", "takesNestedRecord", "r", `(Readonly<Record<string, readonly number[]>>) into its parameter type Len${through("T")} at \`(value)\`: the value there is an array`, xss],
+    ["lenRecordArrays", "takesLenRecord", "r", "(Readonly<Record<number, readonly number[]>>) into its parameter type Len at `(value)`: the value there is an array", xss],
+    ["nestedRecord", "takesNestedRecord", "r", `(Readonly<Record<number, readonly number[]>>) into its parameter type Len${through("T")} at \`(value)\`: the value there is an array`, xss],
     ["lenKeyMapArrays", "takesLenKeyMap", "m", "(ReadonlyMap<readonly number[], string>) into its parameter type Len at `(key)`: the value there is an array", xss],
     // A union of two Maps: each member maps and is related as a mapped argument is (R1, or the Map comparison of the declared reading).
     ["unionMapArrays", "takesNestedMap", "m", `(Map<string, readonly number[]> | ReadonlyMap<string, number[]>) into its parameter type Len${through("T")} at \`(value)\`: the value there is an array`, xss],
     ["unionLenMapArrays", "takesLenMap", "m", "(Map<string, readonly number[]> | ReadonlyMap<string, number[]>) into its parameter type Map<string, Len> at `(value)`: the value there is an array", xss],
     // A callback the mapper does not map: what the callee passes (the record's values, arrays) against the callback's own parameter (R6).
-    ["visitsArrays", "visitsArrayRecord", "(r: Readonly<Record<string, Len>>) => Object.keys(r).length", "((r: Readonly<Record<string, Len>>) => number) into its parameter type Len at `(param 1).(value)`: the value there is an array", xss],
-    ["visitsArraysOrNone", "visitsArrayRecordOrNone", "(r: Readonly<Record<string, Len>> | undefined) => (r === undefined ? 0 : 1)", "((r: Readonly<Record<string, Len>> | undefined) => 0 | 1) into its parameter type Len at `(param 1).(value)`: the value there is an array", xss],
-    ["visitsArrayPair", "visitsArrayRecordPair", "(p: readonly [Readonly<Record<string, Len>>, number]) => p[1]", "((p: readonly [Readonly<Record<string, Len>>, number]) => number) into its parameter type Len at `(param 1).[].(value)`: the value there is an array", xss],
-    ["visitsArrayList", "visitsArrayRecordList", "(rs: ReadonlyArray<Readonly<Record<string, Len>>>) => rs.length", "((rs: ReadonlyArray<Readonly<Record<string, Len>>>) => number) into its parameter type Len at `(param 1).(type argument 1).(value)`: the value there is an array", xss],
+    ["visitsArrays", "visitsArrayRecord", "(r: Readonly<Record<number, Len>>) => Object.keys(r).length", "((r: Readonly<Record<number, Len>>) => number) into its parameter type Len at `(param 1).(value)`: the value there is an array", xss],
+    ["visitsArraysOrNone", "visitsArrayRecordOrNone", "(r: Readonly<Record<number, Len>> | undefined) => (r === undefined ? 0 : 1)", "((r: Readonly<Record<number, Len>> | undefined) => 0 | 1) into its parameter type Len at `(param 1).(value)`: the value there is an array", xss],
+    ["visitsArrayPair", "visitsArrayRecordPair", "(p: readonly [Readonly<Record<number, Len>>, number]) => p[1]", "((p: readonly [Readonly<Record<number, Len>>, number]) => number) into its parameter type Len at `(param 1).[].(value)`: the value there is an array", xss],
+    ["visitsArrayList", "visitsArrayRecordList", "(rs: ReadonlyArray<Readonly<Record<number, Len>>>) => rs.length", "((rs: ReadonlyArray<Readonly<Record<number, Len>>>) => number) into its parameter type Len at `(param 1).(type argument 1).(value)`: the value there is an array", xss],
     // A type argument the callee writes: the array it hands `accept` lands at the caller's `Len` (the reverse direction of the type argument).
     ["sinkOfLens", "feedsArrays", "sink", "(Sink<Len>) into its parameter type Len at `(type argument 1)`: the value there is an array", xss],
     // A callback's result the mapper does not map: the record of arrays it returns is read as a record of `Len`s (R6 at `(result)`).
-    ["makesArrayRecord", "makesLenRecord", "() => r", "(() => Readonly<Record<string, readonly number[]>>) into its parameter type Len at `(result).(value)`: the value there is an array", xss],
+    ["makesArrayRecord", "makesLenRecord", "() => r", "(() => Readonly<Record<number, readonly number[]>>) into its parameter type Len at `(result).(value)`: the value there is an array", xss],
     // A union with a member the mapper maps and one it does not: the flow of either member refuses (the checker lists the record member
     // first in both, so the flow is in the second member, then in the first).
-    ["mapMemberFlows", "takesLenMapOrRecord", "m", "(Readonly<Record<string, Len>> | ReadonlyMap<string, readonly number[]>) into its parameter type Map<string, Len> at `(value)`: the value there is an array", xss],
-    ["recordMemberFlows", "takesLenMapOrRecord", "m", "(Readonly<Record<string, readonly number[]>> | ReadonlyMap<string, Len>) into its parameter type Len at `(value)`: the value there is an array", xss],
+    ["mapMemberFlows", "takesLenMapOrRecord", "m", "(Readonly<Record<number, Len>> | ReadonlyMap<string, readonly number[]>) into its parameter type Map<string, Len> at `(value)`: the value there is an array", xss],
+    ["recordMemberFlows", "takesLenMapOrRecord", "m", "(Readonly<Record<number, readonly number[]>> | ReadonlyMap<string, Len>) into its parameter type Len at `(value)`: the value there is an array", xss],
     // The controls: the same callees with `Len` values (and keys), accepted.
     ["sameTagged", "takesTagged", "", undefined, lens],
     ["logsRecord", "logsAnything", "", undefined, []],
@@ -1134,10 +1135,10 @@ describe("an argument the mapper does not map is related by its checker type, no
 
   it("an index signature beside a property is not read by its index values alone: a residual (R9b), and Node loses `length` at the property", async () => {
     await callFlowsFixture(({ ctx, callOf, relationOf }) => {
-      expect(relationOf("lenIndexWithArrayField")).toEqual({ k: "residual", kind: "type an argument the mapper does not map cannot be related to", typeText: "Readonly<Record<string, Len>>" })
+      expect(relationOf("lenIndexWithArrayField")).toEqual({ k: "residual", kind: "type an argument the mapper does not map cannot be related to", typeText: "Readonly<Record<number, Len>>" })
       const found = libraryCallFlowRefusal(ctx, callOf("lenIndexWithArrayField"), "takesLenRecord")
       expect(found?.code).toBe("TSL-E305")
-      expect(found?.message).toContain("the parameter type `Readonly<Record<string, Len>>` of takesLenRecord (a type an argument the mapper does not map cannot be related to) cannot be related to argument 1")
+      expect(found?.message).toContain("the parameter type `Readonly<Record<number, Len>>` of takesLenRecord (a type an argument the mapper does not map cannot be related to) cannot be related to argument 1")
       expect(lost(Object.values({ a: { length: 1 }, extra: [1, 2] })), "Node: the callee reads `extra` as a Len").toBe(true)
     })
   })
@@ -1162,8 +1163,8 @@ describe("review round 1 of T-FLOW-33", () => {
 
   describe("F1: an index-signature argument against a parameter with other members beside its string index", () => {
     const rows: ReadonlyArray<readonly [string, string, string | undefined]> = [
-      ["optLenIdxArrays", "takesOptLenIdx", "(Readonly<Record<string, readonly number[]>>) into its parameter type Len | undefined at `a`: the value there is an array"],
-      ["numIdxArrays", "takesNumIdx", "(Readonly<Record<string, readonly number[]>>) into its parameter type Len at `(value)`: the value there is an array"],
+      ["optLenIdxArrays", "takesOptLenIdx", "(Readonly<Record<number, readonly number[]>>) into its parameter type Len | undefined at `a`: the value there is an array"],
+      ["numIdxArrays", "takesNumIdx", "(Readonly<Record<number, readonly number[]>>) into its parameter type Len at `(value)`: the value there is an array"],
       ["optLenIdxLens", "takesOptLenIdx", undefined],
       ["numIdxLens", "takesNumIdx", undefined],
     ]
@@ -1215,8 +1216,8 @@ describe("review round 1 of T-FLOW-33", () => {
     it("RG: tuples of one length whose slots differ in kind (required against optional or rest) are not related slot by slot", async () => {
       await callFlowsFixture(({ relationOf }) => {
         // Conservative: the slot pairing holds only for slots of one kind; anything else is a residual (R9b).
-        expect(relationOf("requiredIntoOptPair")).toEqual({ k: "residual", kind: UNMAPPED_KIND, typeText: "readonly [Readonly<Record<string, Len>>, Readonly<Record<string, Len>>?]" })
-        expect(relationOf("pairIntoRestPair")).toEqual({ k: "residual", kind: UNMAPPED_KIND, typeText: "readonly [Readonly<Record<string, Len>>, ...Readonly<Record<string, Len>>[]]" })
+        expect(relationOf("requiredIntoOptPair")).toEqual({ k: "residual", kind: UNMAPPED_KIND, typeText: "readonly [Readonly<Record<number, Len>>, Readonly<Record<number, Len>>?]" })
+        expect(relationOf("pairIntoRestPair")).toEqual({ k: "residual", kind: UNMAPPED_KIND, typeText: "readonly [Readonly<Record<number, Len>>, ...Readonly<Record<number, Len>>[]]" })
       })
     })
 
@@ -1238,7 +1239,7 @@ describe("review round 1 of T-FLOW-33", () => {
       await callFlowsFixture(({ ctx, callOf }) => {
         const found = libraryCallFlowRefusal(ctx, callOf("recordListArrays"), "takesRecordList")
         expect(found?.code).toBe("TSL-E305")
-        expect(found?.message).toContain("structural flow of argument 1 of takesRecordList (readonly Readonly<Record<string, readonly number[]>>[]) into its parameter type Len (the constraint of its type parameter `T`) at `(type argument 1).(value)`: the value there is an array")
+        expect(found?.message).toContain("structural flow of argument 1 of takesRecordList (readonly Readonly<Record<number, readonly number[]>>[]) into its parameter type Len (the constraint of its type parameter `T`) at `(type argument 1).(value)`: the value there is an array")
         expect(libraryCallFlowRefusal(ctx, callOf("recordListLens"), "takesRecordList")).toBeUndefined()
         expect(spreadLength([1, 2]), "Node: a record value spread as a Len loses length").toBeUndefined()
       })
@@ -1250,6 +1251,41 @@ describe("review round 1 of T-FLOW-33", () => {
         // kinds can differ only below a type argument it does not compare (`Phantom`).
         expect(relationOf("phantomKeyMap")).toEqual({ k: "residual", kind: UNMAPPED_KIND, typeText: "{ readonly [k: string]: Len; }" })
       })
+    })
+  })
+})
+
+/** T-P2-25: a checker-typed `Readonly<Record<string, X>>` maps to a `map` (it was the unresolved mapped type TSL-E106 the T-FLOW-33 rows
+ * above used as their unmapped argument; they now spell it with `number` keys, still refused TSL-E104). The string spelling takes the
+ * mapped path: R1 compares two maps at `(value)`, as for `{ readonly [k: string]: X }` (`lenIndexArrays`). Against a parameter with a
+ * property beside its string index (`takesOptLenIdx`) the mapper refuses the parameter type, so even the `Len` control is a residual:
+ * conservative (T-FLOW-36's R7 relates a mapped RECORD argument there, not a map). */
+describe("a Readonly<Record<string, X>> argument takes the mapped path (T-P2-25)", () => {
+  const xss = [[1, 2], [3]]
+  const lost = (value: Iterable<unknown>): boolean => [...value].some((element) => ({ ...(element as object) } as { length?: number }).length === undefined)
+
+  it("an array value is a flow at `(value)`, R1 of two maps, and Node loses `length`", async () => {
+    await callFlowsFixture(({ ctx, callOf, relationOf }) => {
+      expect(relationOf("lenStringRecordArrays")).toMatchObject({ k: "flow", path: "(value)", kind: "an array" })
+      const found = libraryCallFlowRefusal(ctx, callOf("lenStringRecordArrays"), "takesLenStringRecord")
+      expect(found?.code).toBe("TSL-E305")
+      expect(found?.message).toContain("structural flow of argument 1 of takesLenStringRecord (Map<string, number[]>) into its parameter type Map<string, Len> at `(value)`: the value there is an array")
+      expect(lost(xss), "Node: an array spread as a Len loses length").toBe(true)
+    })
+  })
+
+  it("a `Len` value is related (R1) and the call is accepted", async () => {
+    await callFlowsFixture(({ ctx, callOf, relationOf }) => {
+      expect(relationOf("lenStringRecordLens")).toEqual({ k: "related", rule: "R1" })
+      expect(libraryCallFlowRefusal(ctx, callOf("lenStringRecordLens"), "takesLenStringRecord")).toBeUndefined()
+    })
+  })
+
+  it("against a property beside a string index the parameter type is refused by the mapper: the `Len` control is refused, conservatively", async () => {
+    await callFlowsFixture(({ ctx, callOf }) => {
+      const found = libraryCallFlowRefusal(ctx, callOf("optLenIdxStringLens"), "takesOptLenIdx")
+      expect(found?.code).toBe("TSL-E305")
+      expect(found?.message).toContain("the parameter type `{ readonly [k: string]: unknown; readonly a?: Len; }` of takesOptLenIdx (a object type the mapper refuses) cannot be related to argument 1")
     })
   })
 })
@@ -1336,7 +1372,8 @@ describe("a package callee whose parameter is a constrained type parameter, end 
     // T-FLOW-36's control: a `Len` at `a`.
     const accepted = ["optLenIdxLen"]
     // T-FLOW-33's controls: the relation accepts them (`call-flows.test.ts` rows above), and the external's signature is then refused by the
-    // mapper (its callback parameter is an unresolved mapped type), so no control of these shapes is extracted end to end.
+    // mapper (its callback parameter is a numeric index signature, TSL-E104; the fixture spelled it `Readonly<Record<string, …>>`, an
+    // unresolved mapped type TSL-E106, until T-P2-25 mapped that spelling), so no control of these shapes is extracted end to end.
     const unmappedSignature = ["visitsLenRecord", "visitsLenRecordOrNone", "visitsLenRecordPair", "visitsLenRecordList"]
     // T-FLOW-33 review F1's control: the relation accepts it; the callback's own parameter (an index signature beside a property) is
     // then refused by the type mapper (TSL-E104).
@@ -1344,7 +1381,7 @@ describe("a package callee whose parameter is a constrained type parameter, end 
     expect(Object.fromEntries(refused.map((name) => [name, found[name]]))).toEqual(Object.fromEntries(refused.map((name) => [name, "refused:TSL-E305"])))
     expect(Object.fromEntries(accepted.map((name) => [name, found[name]]))).toEqual(Object.fromEntries(accepted.map((name) => [name, "extracted:"])))
     expect(Object.fromEntries(acceptedThenExternal.map((name) => [name, found[name]]))).toEqual(Object.fromEntries(acceptedThenExternal.map((name) => [name, "refused:TSL-E309"])))
-    expect(Object.fromEntries(unmappedSignature.map((name) => [name, found[name]]))).toEqual(Object.fromEntries(unmappedSignature.map((name) => [name, "refused:TSL-E106"])))
+    expect(Object.fromEntries(unmappedSignature.map((name) => [name, found[name]]))).toEqual(Object.fromEntries(unmappedSignature.map((name) => [name, "refused:TSL-E104"])))
     expect(Object.fromEntries(indexBesideProperty.map((name) => [name, found[name]]))).toEqual(Object.fromEntries(indexBesideProperty.map((name) => [name, "refused:TSL-E104"])))
     expect(Object.keys(found).filter((name) => name !== "Len" && name !== "Xss").sort()).toEqual([...refused, ...accepted, ...acceptedThenExternal, ...unmappedSignature, ...indexBesideProperty].sort())
   })

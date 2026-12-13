@@ -163,8 +163,9 @@ describe("callable object types are refused by kind, never a record that drops t
     expect(withFnField).toMatchObject({ k: "record", fields: [{ name: "f", type: { k: "fn" } }, { name: "n", type: { k: "num" } }] })
   })
 
-  it("control Record<string, number> is unchanged: refused TSL-E106 as on main (types.test.ts useCounts), never the callable refusal", () => {
-    expect(outcome("takeRecord")?.status).toBe("refused")
-    expect(outcome("takeRecord")?.codes).toEqual(["TSL-E106"])
+  it("control Record<string, number> is no callable object type: it maps to a map (T-P2-25; it was TSL-E106 before), never the callable refusal", () => {
+    expect(outcome("takeRecord")?.status).toBe("extracted")
+    expect(outcome("takeRecord")?.codes).toEqual([])
+    expect(fn("takeRecord")?.params.map((p) => p.type)).toEqual([{ k: "map", key: { k: "str" }, value: { k: "num" } }])
   })
 })

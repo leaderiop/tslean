@@ -24,6 +24,12 @@ touches:
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/census/qadi.json"
   - ".reports/tsl/census/generality/**"
+  - "packages/front/test/call-flows.test.ts"
+  - "packages/front/test/fixtures/call-flows/**"
+  - "packages/front/test/fixtures/generic-constraint/**"
+  - "packages/front/test/callable-object-types.test.ts"
+  - "packages/front/test/adapter-effect.test.ts"
+  - "packages/translate/test/sourcemap.test.ts"
 kpis: [TSL-S2, TSL-E3]
 adrs: [ADR-EL-005]
 evidence: []

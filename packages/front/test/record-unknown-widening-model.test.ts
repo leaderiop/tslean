@@ -60,7 +60,7 @@ describe("a checker-typed Record<string, V> maps to a TSIR map (T-P2-25)", () =>
     const result = await extracted()
     const bags = typeDecl(result, "Bags")
     expect(bags.k).toBe("record")
-    const point = (typeDecl(result, "Point") as { readonly id: string }).id
+    const point = typeDecl(result, "Point").id
     const fields = Object.fromEntries((bags as Extract<TsirTypeDecl, { k: "record" }>).fields.map((f) => [f.name, f.type]))
     expect(fields).toEqual({
       counts: strMap({ k: "num" }),

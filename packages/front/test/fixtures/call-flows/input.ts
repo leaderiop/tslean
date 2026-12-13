@@ -581,9 +581,9 @@ export const nestedMakerLen = (l: Len): void => takesNestedMaker(() => l)
 declare function takesNestedBox<T extends Len>(box: Box<T>): void
 export const nestedBox = (b: Box<ReadonlyArray<number>>): void => takesNestedBox(b)
 export const nestedBoxLen = (b: Box<Len>): void => takesNestedBox(b)
-declare function takesNestedRecord<T extends Len>(r: Readonly<Record<string, T>>): void
-export const nestedRecord = (r: Readonly<Record<string, ReadonlyArray<number>>>): void => takesNestedRecord(r)
-export const nestedRecordLens = (r: Readonly<Record<string, Len>>): void => takesNestedRecord(r)
+declare function takesNestedRecord<T extends Len>(r: Readonly<Record<number, T>>): void
+export const nestedRecord = (r: Readonly<Record<number, ReadonlyArray<number>>>): void => takesNestedRecord(r)
+export const nestedRecordLens = (r: Readonly<Record<number, Len>>): void => takesNestedRecord(r)
 // A Map's values and keys, and an index signature's values, are what the callee reads there (`m.values()`, `m.keys()`, `x[k]`): the
 // non-generic `ReadonlyMap<string, Len>` and `{ readonly [k: string]: Len }` are refused by R1 at `(value)` (the controls below).
 declare function takesNestedMap<T extends Len>(m: ReadonlyMap<string, T>): void
@@ -644,11 +644,11 @@ export const lenOrHolderIndexLens = (x: { readonly [k: string]: Len }): void => 
 // An argument the mapper does not map is related by its checker type (T-FLOW-33, C01.27): a union of two Maps by each Map.
 export const unionMapArrays = (m: ReadonlyMap<string, number[]> | Map<string, ReadonlyArray<number>>): void => takesNestedMap(m)
 export const unionLenMapArrays = (m: ReadonlyMap<string, number[]> | Map<string, ReadonlyArray<number>>): void => takesLenMap(m)
-// `Readonly<Record<string, X>>` (a mapped type) does not map, as an argument or as a parameter: the argument is related by its checker
+// `Readonly<Record<number, X>>` (a numeric index signature, TSL-E104) does not map, as an argument or as a parameter: the argument is related by its checker
 // type, its index signature's values against the parameter's (T-FLOW-33, C01.27), with and without the type parameter (`nestedRecord`).
-declare function takesLenRecord(r: Readonly<Record<string, Len>>): void
-export const lenRecordArrays = (r: Readonly<Record<string, ReadonlyArray<number>>>): void => takesLenRecord(r)
-export const lenRecordLens = (r: Readonly<Record<string, Len>>): void => takesLenRecord(r)
+declare function takesLenRecord(r: Readonly<Record<number, Len>>): void
+export const lenRecordArrays = (r: Readonly<Record<number, ReadonlyArray<number>>>): void => takesLenRecord(r)
+export const lenRecordLens = (r: Readonly<Record<number, Len>>): void => takesLenRecord(r)
 // A Map whose keys are records does not map (a Map key is a scalar): its keys and values against the parameter's (T-FLOW-33).
 declare function takesLenKeyMap(m: ReadonlyMap<Len, string>): void
 export const lenKeyMapArrays = (m: ReadonlyMap<ReadonlyArray<number>, string>): void => takesLenKeyMap(m)
@@ -724,28 +724,28 @@ export const nestedCircular = (xss: Xss): void => takesNestedCircular(xss)
 declare function takesNestedFree<T>(xs: ReadonlyArray<T>): void
 export const nestedFree = (xss: Xss): void => takesNestedFree(xss)
 export const nestedFreeExplicit = (xss: Xss): void => takesNestedFree<Len>(xss)
-// A callback the mapper does not map (its parameter is a mapped type): what the callee passes against its own parameter (T-FLOW-33), through
+// A callback the mapper does not map (its parameter is a numeric index signature): what the callee passes against its own parameter (T-FLOW-33), through
 // an index signature's values, a union's members, a tuple's slots and a reference's type arguments.
-declare function visitsArrayRecord(visit: (r: Readonly<Record<string, ReadonlyArray<number>>>) => number): void
-declare function visitsLenRecord(visit: (r: Readonly<Record<string, Len>>) => number): void
-export const visitsArrays = (): void => visitsArrayRecord((r: Readonly<Record<string, Len>>) => Object.keys(r).length)
-export const visitsLens = (): void => visitsLenRecord((r: Readonly<Record<string, Len>>) => Object.keys(r).length)
-declare function visitsArrayRecordOrNone(visit: (r: Readonly<Record<string, ReadonlyArray<number>>> | undefined) => number): void
-declare function visitsLenRecordOrNone(visit: (r: Readonly<Record<string, Len>> | undefined) => number): void
-export const visitsArraysOrNone = (): void => visitsArrayRecordOrNone((r: Readonly<Record<string, Len>> | undefined) => (r === undefined ? 0 : 1))
-export const visitsLensOrNone = (): void => visitsLenRecordOrNone((r: Readonly<Record<string, Len>> | undefined) => (r === undefined ? 0 : 1))
-declare function visitsArrayRecordPair(visit: (p: readonly [Readonly<Record<string, ReadonlyArray<number>>>, number]) => number): void
-declare function visitsLenRecordPair(visit: (p: readonly [Readonly<Record<string, Len>>, number]) => number): void
-export const visitsArrayPair = (): void => visitsArrayRecordPair((p: readonly [Readonly<Record<string, Len>>, number]) => p[1])
-export const visitsLenPair = (): void => visitsLenRecordPair((p: readonly [Readonly<Record<string, Len>>, number]) => p[1])
-declare function visitsArrayRecordList(visit: (rs: ReadonlyArray<Readonly<Record<string, ReadonlyArray<number>>>>) => number): void
-declare function visitsLenRecordList(visit: (rs: ReadonlyArray<Readonly<Record<string, Len>>>) => number): void
-export const visitsArrayList = (): void => visitsArrayRecordList((rs: ReadonlyArray<Readonly<Record<string, Len>>>) => rs.length)
-export const visitsLenList = (): void => visitsLenRecordList((rs: ReadonlyArray<Readonly<Record<string, Len>>>) => rs.length)
+declare function visitsArrayRecord(visit: (r: Readonly<Record<number, ReadonlyArray<number>>>) => number): void
+declare function visitsLenRecord(visit: (r: Readonly<Record<number, Len>>) => number): void
+export const visitsArrays = (): void => visitsArrayRecord((r: Readonly<Record<number, Len>>) => Object.keys(r).length)
+export const visitsLens = (): void => visitsLenRecord((r: Readonly<Record<number, Len>>) => Object.keys(r).length)
+declare function visitsArrayRecordOrNone(visit: (r: Readonly<Record<number, ReadonlyArray<number>>> | undefined) => number): void
+declare function visitsLenRecordOrNone(visit: (r: Readonly<Record<number, Len>> | undefined) => number): void
+export const visitsArraysOrNone = (): void => visitsArrayRecordOrNone((r: Readonly<Record<number, Len>> | undefined) => (r === undefined ? 0 : 1))
+export const visitsLensOrNone = (): void => visitsLenRecordOrNone((r: Readonly<Record<number, Len>> | undefined) => (r === undefined ? 0 : 1))
+declare function visitsArrayRecordPair(visit: (p: readonly [Readonly<Record<number, ReadonlyArray<number>>>, number]) => number): void
+declare function visitsLenRecordPair(visit: (p: readonly [Readonly<Record<number, Len>>, number]) => number): void
+export const visitsArrayPair = (): void => visitsArrayRecordPair((p: readonly [Readonly<Record<number, Len>>, number]) => p[1])
+export const visitsLenPair = (): void => visitsLenRecordPair((p: readonly [Readonly<Record<number, Len>>, number]) => p[1])
+declare function visitsArrayRecordList(visit: (rs: ReadonlyArray<Readonly<Record<number, ReadonlyArray<number>>>>) => number): void
+declare function visitsLenRecordList(visit: (rs: ReadonlyArray<Readonly<Record<number, Len>>>) => number): void
+export const visitsArrayList = (): void => visitsArrayRecordList((rs: ReadonlyArray<Readonly<Record<number, Len>>>) => rs.length)
+export const visitsLenList = (): void => visitsLenRecordList((rs: ReadonlyArray<Readonly<Record<number, Len>>>) => rs.length)
 // A type argument the callee writes (a method parameter): the callee hands `accept` an array, which the caller's `Sink<Len>` reads as a `Len`.
-// Two references to one generic declaration are related type argument by type argument in BOTH directions (T-FLOW-33); `tags` (a mapped
-// type) keeps the mapper from taking `Sink` as a record.
-export interface Sink<T> { accept(t: T): void; readonly tags: Readonly<Record<string, number>> }
+// Two references to one generic declaration are related type argument by type argument in BOTH directions (T-FLOW-33); `tags` (a numeric
+// index signature) keeps the mapper from taking `Sink` as a record.
+export interface Sink<T> { accept(t: T): void; readonly tags: Readonly<Record<number, number>> }
 declare function feedsArrays(sink: Sink<ReadonlyArray<number>>): void
 export const sinkOfLens = (sink: Sink<Len>): void => feedsArrays(sink)
 export const sinkOfArrays = (sink: Sink<ReadonlyArray<number>>): void => feedsArrays(sink)
@@ -753,60 +753,68 @@ export const sinkOfArrays = (sink: Sink<ReadonlyArray<number>>): void => feedsAr
 // argument is not read by its index values alone (`extra` lands at the parameter's `Len` as an array): a residual (R9b).
 export const lenIndexWithArrayField = (r: { readonly [k: string]: Len; readonly extra: ReadonlyArray<number> }): void => takesLenRecord(r)
 // A non-generic type the mapper does not map, handed to a parameter of that very type: related to itself (R1).
-export interface Tagged { readonly tags: Readonly<Record<string, Len>> }
+export interface Tagged { readonly tags: Readonly<Record<number, Len>> }
 declare function takesTagged(t: Tagged): void
 export const sameTagged = (t: Tagged): void => takesTagged(t)
 // A parameter type that holds no declared record (`unknown`): related vacuously (R8) whatever the argument is.
 declare function logsAnything(x: unknown): void
-export const logsRecord = (r: Readonly<Record<string, ReadonlyArray<number>>>): void => logsAnything(r)
+export const logsRecord = (r: Readonly<Record<number, ReadonlyArray<number>>>): void => logsAnything(r)
 // A callback's result the mapper does not map, against the result the callee reads (R6 at `(result)`).
-declare function makesLenRecord(make: () => Readonly<Record<string, Len>>): void
-export const makesArrayRecord = (r: Readonly<Record<string, ReadonlyArray<number>>>): void => makesLenRecord(() => r)
+declare function makesLenRecord(make: () => Readonly<Record<number, Len>>): void
+export const makesArrayRecord = (r: Readonly<Record<number, ReadonlyArray<number>>>): void => makesLenRecord(() => r)
 // A union argument with one member the mapper maps and one it does not: a flow in EITHER member refuses.
-declare function takesLenMapOrRecord(m: ReadonlyMap<string, Len> | Readonly<Record<string, Len>>): void
-export const mapMemberFlows = (m: ReadonlyMap<string, ReadonlyArray<number>> | Readonly<Record<string, Len>>): void => takesLenMapOrRecord(m)
-export const recordMemberFlows = (m: ReadonlyMap<string, Len> | Readonly<Record<string, ReadonlyArray<number>>>): void => takesLenMapOrRecord(m)
+declare function takesLenMapOrRecord(m: ReadonlyMap<string, Len> | Readonly<Record<number, Len>>): void
+export const mapMemberFlows = (m: ReadonlyMap<string, ReadonlyArray<number>> | Readonly<Record<number, Len>>): void => takesLenMapOrRecord(m)
+export const recordMemberFlows = (m: ReadonlyMap<string, Len> | Readonly<Record<number, ReadonlyArray<number>>>): void => takesLenMapOrRecord(m)
 // Review F1 of T-FLOW-33: an index-signature argument against a parameter with a property, or a second index signature, beside its
 // string index: the argument's values land at every member of the parameter, not only at its string index (`x.a`, `x[0]`).
 declare function takesOptLenIdx(x: { readonly a?: Len; readonly [k: string]: unknown }): void
-export const optLenIdxArrays = (r: Readonly<Record<string, ReadonlyArray<number>>>): void => takesOptLenIdx(r)
-export const optLenIdxLens = (r: Readonly<Record<string, Len>>): void => takesOptLenIdx(r)
+export const optLenIdxArrays = (r: Readonly<Record<number, ReadonlyArray<number>>>): void => takesOptLenIdx(r)
+export const optLenIdxLens = (r: Readonly<Record<number, Len>>): void => takesOptLenIdx(r)
 declare function takesNumIdx(x: { readonly [k: string]: unknown; readonly [i: number]: Len }): void
-export const numIdxArrays = (r: Readonly<Record<string, ReadonlyArray<number>>>): void => takesNumIdx(r)
-export const numIdxLens = (r: Readonly<Record<string, Len>>): void => takesNumIdx(r)
+export const numIdxArrays = (r: Readonly<Record<number, ReadonlyArray<number>>>): void => takesNumIdx(r)
+export const numIdxLens = (r: Readonly<Record<number, Len>>): void => takesNumIdx(r)
 // Review F2 of T-FLOW-33 (mutation survivors of `relateUnmapped`).
 // RA: a type argument the callee never reads (`Phantom`), so the checker accepts any pair, and an argument assignable to no member of
 // the union parameter: a member that would relate it (`number`, R8) does not relate it as R2 does a member it is assignable to.
-export interface Phantom<T> { readonly tags: Readonly<Record<string, number>> }
+export interface Phantom<T> { readonly tags: Readonly<Record<number, number>> }
 declare function takesPhantomLenOrNumber(p: Phantom<Len | number>): void
-export const phantomRecord = (p: Phantom<Readonly<Record<string, ReadonlyArray<number>>>>): void => takesPhantomLenOrNumber(p)
+export const phantomRecord = (p: Phantom<Readonly<Record<number, ReadonlyArray<number>>>>): void => takesPhantomLenOrNumber(p)
 // RB: two generic declarations with the same arity and different members: their type arguments are not paired (`item` is an array).
-export interface BoxA<T> { readonly item: ReadonlyArray<number>; readonly tags: Readonly<Record<string, number>>; readonly t?: T }
-export interface BoxB<T> { readonly item: Len; readonly tags: Readonly<Record<string, number>>; readonly t?: T }
+export interface BoxA<T> { readonly item: ReadonlyArray<number>; readonly tags: Readonly<Record<number, number>>; readonly t?: T }
+export interface BoxB<T> { readonly item: Len; readonly tags: Readonly<Record<number, number>>; readonly t?: T }
 declare function takesBoxB(b: BoxB<Len>): void
 export const boxAIntoB = (b: BoxA<Len>): void => takesBoxB(b)
 export const boxBIntoB = (b: BoxB<Len>): void => takesBoxB(b)
 // RG: tuples of the same length whose slots differ in kind are not related slot by slot.
-declare function takesOptPair(p: readonly [Readonly<Record<string, Len>>, Readonly<Record<string, Len>>?]): void
-export const requiredIntoOptPair = (p: readonly [Readonly<Record<string, Len>>, Readonly<Record<string, Len>>]): void => takesOptPair(p)
-declare function takesRestPair(p: readonly [Readonly<Record<string, Len>>, ...Readonly<Record<string, Len>>[]]): void
-export const pairIntoRestPair = (p: readonly [Readonly<Record<string, Len>>, Readonly<Record<string, Len>>]): void => takesRestPair(p)
+declare function takesOptPair(p: readonly [Readonly<Record<number, Len>>, Readonly<Record<number, Len>>?]): void
+export const requiredIntoOptPair = (p: readonly [Readonly<Record<number, Len>>, Readonly<Record<number, Len>>]): void => takesOptPair(p)
+declare function takesRestPair(p: readonly [Readonly<Record<number, Len>>, ...Readonly<Record<number, Len>>[]]): void
+export const pairIntoRestPair = (p: readonly [Readonly<Record<number, Len>>, Readonly<Record<number, Len>>]): void => takesRestPair(p)
 // RF: a recursive type the mapper does not map: the walk ends as a residual at the depth bound.
-export interface Fa { (f: Fa): Readonly<Record<string, Len>> }
-export interface Fb { (f: Fb): Readonly<Record<string, Len>> }
+export interface Fa { (f: Fa): Readonly<Record<number, Len>> }
+export interface Fb { (f: Fb): Readonly<Record<number, Len>> }
 declare function takesFb(f: Fb): void
 export const faIntoFb = (f: Fa): void => takesFb(f)
 // RD: an unmapped argument meets a constrained type parameter below the top (a list's element): the flow names the constraint.
-declare function takesRecordList<T extends Readonly<Record<string, Len>>>(rs: ReadonlyArray<T>): void
-export const recordListArrays = (rs: ReadonlyArray<Readonly<Record<string, ReadonlyArray<number>>>>): void => takesRecordList(rs)
-export const recordListLens = (rs: ReadonlyArray<Readonly<Record<string, Len>>>): void => takesRecordList(rs)
+declare function takesRecordList<T extends Readonly<Record<number, Len>>>(rs: ReadonlyArray<T>): void
+export const recordListArrays = (rs: ReadonlyArray<Readonly<Record<number, ReadonlyArray<number>>>>): void => takesRecordList(rs)
+export const recordListLens = (rs: ReadonlyArray<Readonly<Record<number, Len>>>): void => takesRecordList(rs)
 // RC: a union parameter whose assignable members give a flow and a residual: the residual is reported.
-declare function takesRecordOrWeak(x: Readonly<Record<string, Len>> | { readonly a?: Len }): void
-export const recordOrWeakArrays = (r: Readonly<Record<string, ReadonlyArray<number>>>): void => takesRecordOrWeak(r)
+declare function takesRecordOrWeak(x: Readonly<Record<number, Len>> | { readonly a?: Len }): void
+export const recordOrWeakArrays = (r: Readonly<Record<number, ReadonlyArray<number>>>): void => takesRecordOrWeak(r)
 // RE: a Map (its keys records: not mapped) against an object of one index signature, below a type argument the checker does not compare
 // (`Phantom`): the kinds differ, so the Map's values are not read as the index signature's.
 declare function takesPhantomLenIdx(p: Phantom<{ readonly [k: string]: Len }>): void
 export const phantomKeyMap = (p: Phantom<ReadonlyMap<Len, ReadonlyArray<number>>>): void => takesPhantomLenIdx(p)
+// T-P2-25: since `Readonly<Record<string, X>>` maps (a `map`, as `{ readonly [k: string]: X }` always did), the unmapped rows above
+// spell their index signature with `number` keys (TSL-E104 keeps them unmapped). The string spelling takes the mapped path (R1 at
+// `(value)`), as `takesLenIndex` does; against a parameter with a property beside its string index the mapper refuses the parameter
+// type, so the `Len` control is refused too (a residual, conservative: R7 relates a mapped RECORD argument there, T-FLOW-36, not a map).
+declare function takesLenStringRecord(r: Readonly<Record<string, Len>>): void
+export const lenStringRecordArrays = (r: Readonly<Record<string, ReadonlyArray<number>>>): void => takesLenStringRecord(r)
+export const lenStringRecordLens = (r: Readonly<Record<string, Len>>): void => takesLenStringRecord(r)
+export const optLenIdxStringLens = (r: Readonly<Record<string, Len>>): void => takesOptLenIdx(r)
 // T-FLOW-36 (C01.30): a MAPPED record argument against a parameter with a property beside its index signature (`takesOptLenIdx`): each
 // field is related against the property of its name as well as against the index signatures (the `unknown` index relates it vacuously,
 // while the callee reads `x.a` as a `Len`). Beside a numeric index too (`takesLenBesideNumIdx`).
