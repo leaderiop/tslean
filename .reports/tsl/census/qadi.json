@@ -1074,7 +1074,7 @@
         {
           "decl": "v:packages/core/src/EvaluationId.ts#evaluationIdSequential",
           "codes": [
-            "TSL-E230"
+            "TSL-E402"
           ]
         }
       ]
@@ -2020,7 +2020,7 @@
         {
           "decl": "v:packages/core/src/Obligation.ts#obligation",
           "codes": [
-            "TSL-E230"
+            "TSL-E214"
           ]
         },
         {
@@ -3010,7 +3010,7 @@
         {
           "decl": "v:packages/core/src/Ports.ts#portsLayer",
           "codes": [
-            "TSL-E230"
+            "TSL-E402"
           ]
         },
         {
@@ -3040,7 +3040,7 @@
         {
           "decl": "v:packages/core/src/Ports.ts#fixturePortsLayer",
           "codes": [
-            "TSL-E230"
+            "TSL-E101"
           ]
         },
         {
@@ -4612,13 +4612,13 @@
         {
           "decl": "v:packages/core/src/Walk.ts#allow",
           "codes": [
-            "TSL-E230"
+            "TSL-E118"
           ]
         },
         {
           "decl": "v:packages/core/src/Walk.ts#deny",
           "codes": [
-            "TSL-E230"
+            "TSL-E118"
           ]
         },
         {
@@ -4771,7 +4771,7 @@
       },
       {
         "code": "TSL-E101",
-        "count": 119
+        "count": 120
       },
       {
         "code": "TSL-E122",
@@ -4786,24 +4786,20 @@
         "count": 70
       },
       {
+        "code": "TSL-E402",
+        "count": 17
+      },
+      {
         "code": "TSL-E251",
         "count": 16
       },
       {
-        "code": "TSL-E402",
-        "count": 15
-      },
-      {
         "code": "TSL-E214",
-        "count": 13
-      },
-      {
-        "code": "TSL-E230",
-        "count": 13
+        "count": 14
       },
       {
         "code": "TSL-E118",
-        "count": 11
+        "count": 13
       },
       {
         "code": "TSL-E217",
@@ -4816,6 +4812,10 @@
       {
         "code": "TSL-E305",
         "count": 8
+      },
+      {
+        "code": "TSL-E230",
+        "count": 7
       },
       {
         "code": "TSL-E403",
@@ -5084,7 +5084,6 @@
         "legacyExtracted": 1,
         "newExtracted": 0,
         "newRefusedCodes": [
-          "TSL-E230",
           "TSL-E402",
           "TSL-E403"
         ]
@@ -5217,7 +5216,7 @@
         "newExtracted": 0,
         "newRefusedCodes": [
           "TSL-E101",
-          "TSL-E230"
+          "TSL-E214"
         ]
       },
       {
@@ -5614,7 +5613,6 @@
           "TSL-E108",
           "TSL-E116",
           "TSL-E118",
-          "TSL-E230",
           "TSL-E401"
         ]
       },

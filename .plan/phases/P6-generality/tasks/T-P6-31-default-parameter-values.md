@@ -28,6 +28,7 @@ touches:
   - "packages/front/test/fixtures/numeric-literal-range/input.ts"
   - "packages/translate/test/null-undef.test.ts"
   - "packages/translate/test/mutation-stmt-pure.test.ts"
+  - ".reports/tsl/census/qadi.json"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
   - ".reports/tsl/census/generality/**"
