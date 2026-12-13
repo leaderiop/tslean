@@ -17,6 +17,7 @@ touches:
   - "packages/front/test/fixtures/class-type-positions/**"
   - "packages/front/test/types.test.ts"
   - "packages/front/test/lower-module.test.ts"
+  - "packages/front/test/lower-panic.test.ts"
   - ".reports/tsl/census/generality/**"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-012]

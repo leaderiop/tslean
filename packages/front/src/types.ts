@@ -3156,6 +3156,13 @@ export function recordClassShape(sf: SourceFile, statement: Node): RecordClassSh
   return { fields, methods }
 }
 
+/** Whether a class is ambient (`declare class`, or declared in a declaration file): it has no run-time code, so the class
+ * lowering gives it no verdict (its outcome is `typeOnly`). */
+function isAmbientClass(statement: Node, file: SourceFile): boolean {
+  if (file.isDeclarationFile) return true
+  return ((statement as unknown as { readonly modifiers?: readonly Node[] }).modifiers ?? []).some((m) => m.kind === SyntaxKind.DeclareKeyword)
+}
+
 /** Whether a class shape is a refusal. */
 export function isRecordClassRefusal(shape: RecordClassShape | RecordClassRefusal): shape is RecordClassRefusal {
   return "code" in shape
@@ -3220,18 +3227,10 @@ function collectTypeDeclsOnce(
 
   progress.current = undefined
 
-  // The Effect service classes (ports, not value types; EL-COMP-011 §5, T-P5-02). The table is the whole project's (not one
-  // declaration's), so no declaration is "current" while it is built: a panic reading a port is kept against that port
-  // (`byDeclaration` throws for it), and the class asking about it below is the one set aside.
-  const services = serviceTable(ctx.adapter, ctx.sourceFiles)
-  // The user classes the record+methods shape admits (T-P6-05), by declaration: pass 5 declares each as the record of its fields.
-  const recordClasses = new Map<Node, RecordClassShape>()
-
   // Pass 1 — names: every interface and enum enters the symbol cache before
   // any mapping, so references from other declarations and alias targets
   // resolve to refs regardless of processing order. Index-signature
-  // interfaces cache their refusal instead, and so does a class outside the
-  // record+methods shape.
+  // interfaces cache their refusal instead (classes: pass 4).
   const namedAliases = caches(ctx).namedAliases
   for (const entry of gathered) {
     progress.current = { statement: entry.declaration, file: entry.file }
@@ -3268,26 +3267,12 @@ function collectTypeDeclsOnce(
     // A tagged data class (`Data.TaggedError`/`TaggedClass`/`Class`,
     // `Schema.TaggedError`; EL-COMP-011 §6) is the record of its declared data
     // fields, registered like an interface (T-P5-02).
-    // A user class (T-P6-05) is the record the class lowering admits it as (`recordClassShape`, the one predicate both read):
-    // the record of its readonly fields, under the lowering's id `t:<file>#<Class>`; its methods are the lowering's functions
-    // `Class.method` over `self` of that record. A class outside the shape is refused TSL-E107 naming the lowering's own code,
-    // and the refusal is cached under the name, so every reference site (a parameter, a field, a return type, an alias)
-    // re-refuses with it instead of mapping the instance type structurally (its methods as function fields).
+    // A tagged data class (`Data.TaggedError`/`TaggedClass`/`Class`,
+    // `Schema.TaggedError`; EL-COMP-011 §6) is the record of its declared data
+    // fields, registered like an interface (T-P5-02).
     if (entry.kind === SyntaxKind.ClassDeclaration) {
       const data = dataClassOf(ctx.adapter, entry.declaration)
-      if (data !== undefined) {
-        if (!data.hasMembers) caches(ctx).ids.set(entry.name, entry.id)
-      } else if (!services.byDeclaration.has(entry.declaration)) {
-        const shape = recordClassShape(entry.file, entry.declaration)
-        if (isRecordClassRefusal(shape)) {
-          const refusal = typeDiagnostic(ctx, "TSL-E107", entry.declaration, `class ${entry.name}: ${shape.code} ${shape.detail}`)
-          caches(ctx).aliases.set(entry.name, refusal)
-          caches(ctx).diagnostics.push(refusal)
-        } else {
-          caches(ctx).ids.set(entry.name, entry.id)
-          recordClasses.set(entry.declaration, shape)
-        }
-      }
+      if (data !== undefined && !data.hasMembers) caches(ctx).ids.set(entry.name, entry.id)
     }
   }
 
@@ -3331,6 +3316,46 @@ function collectTypeDeclsOnce(
         typeDiagnostic(ctx, "TSL-E114", enumDecl, `enum ${entry.name}`),
       )
     }
+  }
+
+  // Pass 4 — classes, before any alias target or record field is mapped. The Effect adapter's are set aside: tagged data
+  // classes (records, pass 1 and pass 5) and service classes (ports, not value types; EL-COMP-011 §5/§6, T-P5-02). A user
+  // class (T-P6-05) is the record the class lowering admits it as (`recordClassShape`, the one predicate both read): the
+  // record of its readonly fields, under the lowering's id `t:<file>#<Class>` (pass 5 declares it); its methods are the
+  // lowering's functions `Class.method` over `self` of that record. A class outside the shape is refused TSL-E107 naming
+  // the lowering's own code, and the refusal is cached under the name, so every reference site (a parameter, a field, a
+  // return type, an alias) re-refuses with it instead of mapping the instance type structurally (its methods as function
+  // fields). An ambient class has no lowering verdict (its outcome is `typeOnly`) and a class merged with an interface has
+  // members its own body does not declare: each keeps the declaration-level refusal alone, as before T-P6-05.
+  // The service table is the whole project's (not one declaration's), so no declaration is "current" while it is built: a
+  // panic reading a port is kept against that port (`byDeclaration` throws for it), and the class asking about it below is
+  // the one set aside.
+  progress.current = undefined
+  const services = serviceTable(ctx.adapter, ctx.sourceFiles)
+  const recordClasses = new Map<Node, RecordClassShape>()
+  // Declaration merging joins the declarations of one name in one module scope: an interface of the class's name in its file.
+  const interfaceNames = new Set(gathered.filter((entry) => entry.kind === SyntaxKind.InterfaceDeclaration).map((entry) => `${entry.file.fileName}#${entry.name}`))
+  for (const entry of gathered) {
+    progress.current = { statement: entry.declaration, file: entry.file }
+    if (entry.kind !== SyntaxKind.ClassDeclaration) continue
+    if (dataClassOf(ctx.adapter, entry.declaration) !== undefined || services.byDeclaration.has(entry.declaration)) continue
+    if (isAmbientClass(entry.declaration, entry.file) || interfaceNames.has(`${entry.file.fileName}#${entry.name}`)) {
+      caches(ctx).diagnostics.push(typeDiagnostic(ctx, "TSL-E107", entry.declaration, `class ${entry.name} (an ambient or merged class is outside v0 records)`))
+      continue
+    }
+    const shape = recordClassShape(entry.file, entry.declaration)
+    // A class that spells a literal past the double range is refused by the lowering TSL-E218 unless an older cause decides it
+    // (T-CHK-39, `olderCauseOrNonFinite`): outside the shape, that cause; inside it, the literal (a field type refused for
+    // another cause refuses this record in pass 5 with it).
+    if (isRecordClassRefusal(shape) || firstNonFiniteLiteral(entry.declaration) !== undefined) {
+      const cause = isRecordClassRefusal(shape) ? `${shape.code} ${shape.detail}` : "TSL-E218 spells a numeric literal that is not a finite double"
+      const refusal = typeDiagnostic(ctx, "TSL-E107", entry.declaration, `class ${entry.name}: ${cause}`)
+      caches(ctx).aliases.set(entry.name, refusal)
+      caches(ctx).diagnostics.push(refusal)
+      continue
+    }
+    caches(ctx).ids.set(entry.name, entry.id)
+    recordClasses.set(entry.declaration, shape)
   }
 
   // Pass 5 — aliases: the target is mapped once here and cached under the

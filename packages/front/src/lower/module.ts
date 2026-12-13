@@ -744,8 +744,10 @@ function containFailure(
 ): DeclarationOutcome[] {
   // The declared name (`statementKindLabel` reads `export const boom = …`).
   const declared = () => declarationName(statement) ?? statementKindLabel(statement)
-  const typeOnly = statement.kind === SyntaxKind.InterfaceDeclaration || statement.kind === SyntaxKind.TypeAliasDeclaration || statement.kind === SyntaxKind.EnumDeclaration
-  return contained(ctx, statement, declared, typeOnly ? "t" : "v", rel, functions, constants, externals, lower)
+  // A class is refused under its type id, the id of its own outcome (`lowerClass`): the type mapper declares an admitted class
+  // as the record `t:<file>#<Class>` (T-P6-05), so the refusal replaces that outcome instead of leaving the record without one.
+  const typeKind = statement.kind === SyntaxKind.InterfaceDeclaration || statement.kind === SyntaxKind.TypeAliasDeclaration || statement.kind === SyntaxKind.EnumDeclaration || statement.kind === SyntaxKind.ClassDeclaration
+  return contained(ctx, statement, declared, typeKind ? "t" : "v", rel, functions, constants, externals, lower)
 }
 
 /** What a declaration's lowering may change, and how to undo it: the module's tables, the context's counters, its diagnostics,
