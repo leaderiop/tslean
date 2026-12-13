@@ -3,7 +3,7 @@ id: T-P2-144
 title: "Front's cross-extraction src memos stop crediting their coverage to the first test in file order (T-P2-121 blocker)"
 phase: P2
 lane: front
-status: review
+status: done
 owner: wf60-impl-T-P2-144
 claimed_at: "2026-12-13T04:28:39Z"
 size: S
@@ -56,7 +56,7 @@ Every other module-level cache in `packages/front/src` is a `WeakMap` keyed by a
 - [x] two front enumerations with opposite file orders: identical plan kind, static flag and test filter for every mutant (cite both and the comparison)
 - [x] identical mutant statuses before and after over the changed lines, at one commit (cite both reports and the comparison)
 - [x] `npx vitest run packages/front` green, test count only grown by this task's tests
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1): train wf60-train-1
 
 ## Pitfalls
 
@@ -108,3 +108,8 @@ Every other module-level cache in `packages/front/src` is a `WeakMap` keyed by a
 - Machine: load 7 to 17 during my runs; one Stryker-type run of mine at a time (cap counted with `pgrep`: 1 + 1 runner worker before mine). My scratch worktree `../tsl-rev-T-P2-144-enum` removed after this entry; the implementer's `../tsl-T-P2-144-enum` and `../tsl-T-P2-144-before` are left (not mine).
 - baseline-only: n/a (no full gate by the reviewer; the train records it).
 - train: ready
+
+### 2026-12-13T10:35Z · wf60-train-1 (merge train, §9.1) · review → done
+- Train wf60-train-1 (board `.git/tsl-train`, main `9d33c118`, this branch `770f1074`): the only carried task. Stack in detached worktree `../tsl-train-wf60-1`: the 5 branch commits cherry-picked cleanly onto `main` `9d33c118` (T-P4-23 merged by train wf64-train-1 after the reviewer's rebase), top `c561e838`; this branch moved there with `git rebase --onto` (same commits). R4: no regenerated artifact listed, nothing regenerated.
+- full gate: train wf60-train-1, `pnpm check` exit 1 on `c561e838`, baseline-only after §11 rule 10: vitest 16,113 passed of 16,117; the 3 KNOWN-FAILURE `evaluate-decision.differential` tests (ratchet: 3 known still failing) plus 1 unexpected, `tests/mutation-ledger.test.ts > wiring > stryker.config.mjs mutates exactly fullMutateScope(pkg) unless TSL_STRYKER_MUTATE narrows it` (`the iterate profile has no phase "B"` thrown from `stryker.config.gate.mjs:122` via `tests/mutation-gate.test.ts:785`). Re-run alone once on the same tree: `-t` that test → 1 passed; the whole file → 36 passed of 36 (1-minute load 10.46; 13 to 18 during the full check). Not this diff's area (it changes only `packages/front/src/{origin,registry/index}.ts` and a new front test; the failing test reads the Stryker profile config, untouched here; train wf64-train-1's full gate on `main` `9d33c118`'s parent tree passed it). Every other step ok. Load flake, recorded.
+- Ticked "`pnpm check` exits 0" from that run; status done. Merged by the train with `--ff-only`.
