@@ -37,6 +37,7 @@ T-P4-20 (filed 2026-12-12 from T-P4-19) makes the runner push `mutation-ledger` 
 | [T-P4-22](tasks/T-P4-22-ci-check-green.md) | Make the GitHub `check` workflow green: step 68's budgets on a slower host, and every other cause of the failed runs | drt | M | critical-path | — |
 | [T-P4-23](tasks/T-P4-23-scale-bounds-ci-host.md) | The absolute wall-clock bounds of the scale tests fail on the GitHub runner: make them hold on both hosts without hiding a regression | drt | M | critical-path | — |
 | [T-P4-24](tasks/T-P4-24-qadi-pin-on-main.md) | Move the qadi pin from the PR-only commit a3ac039a to its squash-merge e0365e0d on qadi's main (same tree) | drt | S | normal | T-P4-22 |
+| [T-P4-25](tasks/T-P4-25-phase-b-string-length.md) | The runner's Phase B dies on "Invalid string length" after a 27 h translate Phase A: stream the seed, keep Phase A's result, log the stack | drt | M | critical-path | — |
 | [T-P4-17](tasks/T-P4-17-drt-mono-instance-export.md) | A monomorphized function instance: DRT, the oracle test and the source-map verifier use its generic's name | drt | M | normal | — |
 | [T-P4-09](tasks/T-P4-09-p409-normative.md) | Normative layer for ADR-EL-014 | drt | S | normal | T-P4-07 |
 | [T-P4-EXIT](tasks/T-P4-EXIT-p4-exit.md) | P4 exit: DRT gates, ADR-EL-014 Accepted | drt | S | normal | T-P4-06, T-P4-07, T-P4-09, T-P2-EXIT |
