@@ -86,8 +86,8 @@ export const CODES = {
   },
   "TSL-E208": {
     block: "expr",
-    title: "Regular expressions are outside the verified subset",
-    hint: "Use string methods (startsWith, endsWith, includes, indexOf).",
+    title: "Retired (T-P6-07): a regular expression literal is lowered",
+    hint: "Not produced: a literal lowers to the modelled regular expression (EL-COMP-012 §6.4); what the model does not carry is TSL-E247.",
   },
   "TSL-E209": {
     block: "expr",
@@ -240,6 +240,11 @@ export const CODES = {
     block: "expr",
     title: "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens",
     hint: "Turn the flag on, or write the read so its use takes `undefined` (`xs[i] ?? d`, an annotation `T | undefined`), or observe a declared field's value instead of its key's presence (ADR-EL-006 clause (e)).",
+  },
+  "TSL-E247": {
+    block: "expr",
+    title: "A regular expression uses a construct the modelled engine does not carry",
+    hint: "Rewrite the pattern within the model (EL-COMP-012 §6.4): no lookbehind, named groups, `\\p{…}`, flags `d`/`y`/`v`, `i` with `u`, back-references under `i`, or Annex B legacy escapes; or use string methods.",
   },
   "TSL-E251": {
     block: "expr",

@@ -1,4 +1,5 @@
 import { isUnknownType, unaliased } from "@ts-lean/tsir"
+import { isRegExpValueType } from "@ts-lean/tsir/builtins"
 import type { TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { LeanNames } from "./lean-names.ts"
 
@@ -19,6 +20,7 @@ import type { LeanNames } from "./lean-names.ts"
  *   ref → the declared record/enum/alias/union name, qualified by its
  *         module (`<Root>.<M>.Record_X`, `<Root>.<M>.Enum_X`…; `LeanNames.ref`)
  *   opaque `unknown` → `TsLean.Unknown` (an inspected `unknown` value, T-P0-45, `lean/TsLean/Value.lean`)
+ *   opaque `es/RegExp` → `TsLean.RegExp` (a regular-expression value, T-P6-07, `lean/TsLean/Regex.lean`)
  *   lib / opaque → `TsLean.TslValue` (uninterpreted in v0; a residual class)
  */
 
@@ -85,6 +87,8 @@ export function leanType(type: TsirType, ctx: TypeContext): string {
       return `(${[...params, `TsLean.JsResult ${err} ${leanType(type.result, ctx)}`].join(" → ")})`
     }
     default:
+      // A regular-expression value (T-P6-07): the modelled `TsLean.RegExp` (`lean/TsLean/Regex.lean`).
+      if (isRegExpValueType(type)) return "TsLean.RegExp"
       return isUnknownType(type) ? "TsLean.Unknown" : "TsLean.TslValue"
   }
 }

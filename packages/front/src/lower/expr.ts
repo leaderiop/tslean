@@ -1,5 +1,6 @@
 import { builtinConstants, builtinRefOfOrigin, builtinRow, canonicalModelId, constantBySpelling, constructorModelId, constructorRefusalReason, constructorOriginName, formById, globalOriginName, memberResultOf, selectForm, ERROR_VALUE_TYPE, GLOBAL_OWNER, NATIVE_ERROR_CONSTRUCTORS, isErrorValueType } from "@ts-lean/tsir/builtins"
 import type { BuiltinRef, BuiltinRow, CallShapeFacts, FormCall, FormId, TypeResolver } from "@ts-lean/tsir/builtins"
+import { compileRegex, isRegexRefusal, LASTINDEX_FREE_FORMS, REGEXP_LITERAL_MODEL, REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
 import type {
   ArrayItem,
   Diagnostic,
@@ -189,10 +190,56 @@ export function lowerExpr(ctx: LowerContext, node: Node): Lowered {
     case SyntaxKind.SuperKeyword:
       return refuseExpr(ctx, "TSL-E211", node, "`super` outside a method")
     case SyntaxKind.RegularExpressionLiteral:
-      return refuseExpr(ctx, "TSL-E208", node, "regular expression literal")
+      return lowerRegexLiteral(ctx, node)
     default:
       return refuseExpr(ctx, "TSL-E214", node, `unsupported expression form (SyntaxKind ${node.kind})`)
   }
+}
+
+/** A literal's token text split into its pattern and flags (`/p/f`: the flags follow the last `/`). */
+function regexLiteralParts(node: Node): { readonly pattern: string; readonly flags: string } {
+  const text = (node as unknown as { text: string }).text
+  const close = text.lastIndexOf("/")
+  return { pattern: text.slice(1, close), flags: text.slice(close + 1) }
+}
+
+/** A regular-expression literal `/p/f` (T-P6-07, EL-COMP-012 §6.4): the `RegExp.literal` form of the constructor row,
+ * `new RegExp("p", "f")` (a fresh object at each evaluation, ECMA-262 §13.2.7.3), its two arguments the pattern and the
+ * flags as written. The pattern is compiled here by the translator's own compiler (`compileRegex`), so a literal the
+ * front admits is one the translator can emit; what the model does not carry is TSL-E247, naming the construct and its
+ * offset in the literal. */
+function lowerRegexLiteral(ctx: LowerContext, node: Node): Lowered {
+  const { pattern, flags } = regexLiteralParts(node)
+  const compiled = compileRegex(pattern, flags)
+  if (isRegexRefusal(compiled)) return refuseExpr(ctx, "TSL-E247", node, `${compiled.refused}, at offset ${compiled.offset + 1} of \`/${pattern}/${flags}\``)
+  const span = ctxSpan(ctx, node)
+  const text = (value: string): TsirExpr => ({ k: "lit", value, type: { k: "lit", value }, span })
+  const libCall = { model: REGEXP_LITERAL_MODEL, form: "RegExp.literal" as const, receiver: null, args: [text(pattern), text(flags)], type: REGEXP_VALUE_TYPE }
+  return lowerOpaqueCall(ctx, { synthesized: "a regular-expression literal (its two arguments are its own pattern and flags texts: nothing lands at a record)" }, { libCall }, node, "a regular-expression literal")
+}
+
+/** How the receiver of a `RegExp` member call holds `lastIndex` (`CallShapeFacts.regexReceiver`, T-P6-07), read from the
+ * syntax: a literal at the call is `fresh`; a `const` binding (resolved through imports) whose initializer is a literal
+ * without `g` is `stateless` (a `const` is never rebound and a literal's flags never change: `compile` is refused as a
+ * receiver mutation). Anything else is unknown (`undefined`). */
+function regexReceiverOf(ctx: LowerContext, receiver: Node): "fresh" | "stateless" | undefined {
+  const unwrapped = stripParens(receiver)
+  if (unwrapped.kind === SyntaxKind.RegularExpressionLiteral) return "fresh"
+  if (unwrapped.kind !== SyntaxKind.Identifier) return undefined
+  const symbol = certain(() => ctx.adapter.symbolAt(unwrapped))
+  const declaration = symbol === undefined ? undefined : certain(() => ctx.adapter.primaryDeclaration(ctx.adapter.canonicalSymbol(symbol)))
+  if (declaration === undefined || declaration.kind !== SyntaxKind.VariableDeclaration) return undefined
+  const list = declaration.parent
+  if (list === undefined || list.kind !== SyntaxKind.VariableDeclarationList || bindingKind(list) !== "const") return undefined
+  const initializer = (declaration as unknown as { initializer?: Node }).initializer
+  if (initializer === undefined) return undefined
+  const literal = stripParens(initializer)
+  if (literal.kind !== SyntaxKind.RegularExpressionLiteral) return undefined
+  return regexLiteralParts(literal).flags.includes("g") ? undefined : "stateless"
+}
+
+function stripParens(node: Node): Node {
+  return node.kind === SyntaxKind.ParenthesizedExpression ? stripParens(childOf(node, 0)) : node
 }
 
 /** Children in source order; the RPC AST exposes them through forEachChild. */
@@ -959,6 +1006,11 @@ export function callShapeFacts(ctx: LowerContext, node: Node, row: BuiltinRow): 
     const shape = ctx.adapter.signatureShape(signatures[0]!)
     callbacks.set(position, certain(() => ({ params: shape.parameters.length, rest: shape.rest })))
   }
+  const callee = (node as unknown as { expression?: Node }).expression
+  if (row.forms.some((form) => LASTINDEX_FREE_FORMS.has(form.id)) && callee !== undefined && callee.kind === SyntaxKind.PropertyAccessExpression) {
+    const regexReceiver = regexReceiverOf(ctx, (callee as unknown as { expression: Node }).expression)
+    if (regexReceiver !== undefined) return { callbacks, regexReceiver }
+  }
   return { callbacks }
 }
 
@@ -997,6 +1049,11 @@ function formCallOf(ctx: LowerContext, node: Node, ref: BuiltinRef, receiver: Ts
   // The argument expressions too: `JSON.stringify` of a record reads how the value was built (its key order, T-P5-10).
   return { receiver: receiver === null ? null : receiver.type, args: argTypes, result: type, argExprs: args }
 }
+
+/** The string members that take a regular expression (T-P6-07): the checker resolves their parameter to the lib's
+ * `{ [Symbol.replace](…) }` / `{ [Symbol.split](…) }` protocol type, which the modelled value (opaque to TSIR) cannot be
+ * related to; nothing else they take is a reference. */
+const REGEXP_ARGUMENT_FORMS: ReadonlySet<FormId> = new Set<FormId>(["String.replace:regexp", "String.split:regexp"])
 
 /** The own-key reads of an `unknown` value narrowed to an object (T-P0-45). */
 const UNKNOWN_OBJECT_FORMS: ReadonlySet<FormId> = new Set<FormId>(["Object.hasOwn:unknown", "Object.keys:unknown", "Object.values:unknown"])
@@ -1235,7 +1292,11 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
         }
         // An own-key read of an `unknown` value (T-P0-45) reads its operand and lands nothing at a parameter: its `object`
         // parameter is no declared record, so the non-record relation has nothing to relate (spec 007 §6).
-        const site = UNKNOWN_OBJECT_FORMS.has(selected.form.id) ? { synthesized: `${calleeName} of an \`unknown\` value (an own-key read: nothing lands at a record)` } : { call: node }
+        const site = UNKNOWN_OBJECT_FORMS.has(selected.form.id)
+          ? { synthesized: `${calleeName} of an \`unknown\` value (an own-key read: nothing lands at a record)` }
+          : REGEXP_ARGUMENT_FORMS.has(selected.form.id)
+          ? { synthesized: `${calleeName} with a regular expression (T-P6-07: the engine value lands at the lib's \`Symbol.replace\`/\`Symbol.split\` protocol type, no declared record; the other operands are primitives)` }
+          : { call: node }
         return lowerOpaqueCall(ctx, site, { libCall: { model: modelIdForOrigin(origin)!, form: selected.form.id, receiver, args, type: type! } }, node, calleeName)
       }
       // A constructor no form accepts refuses with the form's own reason (T-P2-59: never an ill-typed `libCall`).

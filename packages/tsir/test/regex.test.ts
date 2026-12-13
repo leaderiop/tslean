@@ -306,10 +306,11 @@ describe("the RegExp call forms (T-P6-07)", () => {
   })
 
   it("a RegExp.test libCall writes nothing; the same member as an opaque external keeps the receiver write", () => {
-    const receiver: TsirExpr = { k: "var", ref: "l:re", type: REGEXP_VALUE_TYPE }
-    const arg: TsirExpr = { k: "var", ref: "l:s", type: str }
-    const lib: TsirExpr = { k: "libCall", model: "lib:es/RegExp#prototype.test", form: "RegExp.test", receiver, args: [arg], type: { k: "bool" } }
-    const ext: TsirExpr = { k: "extCall", ext: "x:es/RegExp#prototype.test", receiver, args: [arg], type: { k: "bool" } }
+    const span = { file: "m.ts", start: 0, end: 1, line: 1, column: 1 }
+    const receiver: TsirExpr = { k: "var", ref: "l:re", type: REGEXP_VALUE_TYPE, span }
+    const arg: TsirExpr = { k: "var", ref: "l:s", type: str, span }
+    const lib: TsirExpr = { k: "libCall", model: "lib:es/RegExp#prototype.test", form: "RegExp.test", receiver, args: [arg], type: { k: "bool" }, span }
+    const ext: TsirExpr = { k: "extCall", ext: "x:es/RegExp#prototype.test", receiver, args: [arg], type: { k: "bool" }, span }
     expect(builtinCallOf(lib)?.row.facts.writes).toBeNull()
     expect(builtinCallOf(lib)?.written).toBeUndefined()
     expect(builtinCallOf(ext)?.row.facts.writes).toMatchObject({ operand: "receiver" })

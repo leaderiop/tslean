@@ -1,4 +1,5 @@
-import type { TsirType } from "../schema.ts"
+import type { LibModelId, TsirType } from "../schema.ts"
+import { canonicalModelId } from "./ref.ts"
 
 /* ------------------------------------------------------------------ *
  * Regular-expression literals (T-P6-07, EL-COMP-012 §6.4).
@@ -35,6 +36,10 @@ import type { TsirType } from "../schema.ts"
 /** The TSIR type of a regular-expression value (T-P6-07): opaque to TSIR, carried by the translator as `TsLean.RegExp`.
  * The type mapper maps the TypeScript `RegExp` to it; a literal is its only producer. */
 export const REGEXP_VALUE_TYPE: TsirType = { k: "opaque", origin: { k: "lib", name: "es/RegExp" } }
+
+/** The library model of a literal's `libCall`: the `RegExp` constructor row, whose `RegExp.literal` form only the literal
+ * lowering builds (`new RegExp(…)` itself stays refused, TSL-E205). */
+export const REGEXP_LITERAL_MODEL: LibModelId = canonicalModelId({ owner: "RegExp", member: "constructor", placement: "constructor" })
 
 /** Whether a type is {@link REGEXP_VALUE_TYPE}. */
 export function isRegExpValueType(type: TsirType): boolean {

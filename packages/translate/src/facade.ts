@@ -4,6 +4,7 @@ import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { TranslatorRefusal } from "./refusal.ts"
 import { JSON_PARSE_ROW, JSON_STRINGIFY_ROW } from "./adapters/json.ts"
 import { jsStringTerm } from "./print.ts"
+import { compileLiteral, regExpFields } from "./regex-term.ts"
 
 /** The translator's whole library knowledge: which Lean term a call FORM emits (D-03 §8, T-BLT-07).
  *
@@ -174,6 +175,30 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
     names: ["TsLean.JsString.includes"],
     // includes (s t : JsString) (fromIdx : Option JsNum)
     emit: (call) => ({ fn: "TsLean.JsString.includes", monadic: true, args: [...recv(call), call.args[0]!, call.args[1] === undefined ? "none" : `(some ${call.args[1]})`] }),
+  },
+  // T-P6-07 (EL-COMP-012 §6.4): the modelled regular-expression engine of `lean/TsLean/Regex.lean`. A literal builds its
+  // value from the compiled pattern (pure); a match can exhaust the engine's fuel bound, so the members are fallible.
+  // re.test(s): `test (re : RegExp) (s : JsString)`.
+  "RegExp.test": { ...receiverFirst("TsLean.RegExp.test") },
+  // s.replace(re, r): `replaceRegExp (s : JsString) (re : RegExp) (replacement : JsString)`.
+  "String.replace:regexp": { ...receiverFirst("TsLean.JsString.replaceRegExp") },
+  // s.split(re, limit?): `splitRegExp (s : JsString) (re : RegExp) (limit : Option JsNum)`.
+  "String.split:regexp": {
+    names: ["TsLean.JsString.splitRegExp"],
+    emit: (call) => ({ fn: "TsLean.JsString.splitRegExp", monadic: true, args: [...recv(call), call.args[0]!, call.args[1] === undefined ? "none" : `(some ${call.args[1]})`] }),
+  },
+  // /p/f: `RegExp.mk source flags pattern groups global multiline unicode`, from the literal's own texts (`argExprs`).
+  "RegExp.literal": {
+    names: ["TsLean.RegExp.mk"],
+    emit: (call) => {
+      const [pattern, flags] = call.argExprs ?? []
+      if (pattern?.k !== "lit" || typeof pattern.value !== "string" || flags?.k !== "lit" || typeof flags.value !== "string") {
+        return new TranslatorRefusal("TSL-E500", "a `RegExp.literal` call whose pattern and flags are not the literal's texts")
+      }
+      const compiled = compileLiteral(pattern.value, flags.value)
+      if (typeof compiled === "string") return new TranslatorRefusal("TSL-E500", `a regular-expression literal outside the model: ${compiled}`)
+      return { fn: "TsLean.RegExp.mk", monadic: false, args: regExpFields(compiled) }
+    },
   },
   // `max`/`min` take the argument LIST (variadic in JS).
   "Math.max": { names: ["TsLean.Math.max"], emit: (call) => ({ fn: "TsLean.Math.max", monadic: true, args: [`[${call.bareArgs.join(", ")}]`] }) },

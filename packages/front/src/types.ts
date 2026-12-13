@@ -31,6 +31,7 @@ import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessa
 import { cookQuotedLiteral, exactLiteralText, staticPropertyKey } from "./lower/literal-text.ts"
 import { dataClassOf, dataClassOfType, mapEffectType, registerDataClassRecord, serviceTable } from "./adapters/effect.ts"
 import { isEsLibraryPath } from "./origin.ts"
+import { REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
 import { accessorRefusal } from "./ownership/realm.ts"
 import { encodeTypeInstance } from "./mono.ts"
 
@@ -2377,6 +2378,14 @@ function mapTuple(
   return { k: "tuple", elems, readonly: false }
 }
 
+/** Whether a type named `RegExp` is the ES library's interface (every declaration of its symbol is in a lib file), not a
+ * user type of the same name. */
+function isEsLibRegExp(ctx: TypeMapContext, type: CheckerType): boolean {
+  const symbol = certain(() => ctx.adapter.typeSymbol(type))
+  const paths = symbol === undefined ? [] : ctx.adapter.declarationPaths(symbol)
+  return paths.length > 0 && paths.every(isEsLibraryPath)
+}
+
 function libTypeFor(
   ctx: TypeMapContext,
   type: CheckerType,
@@ -2421,6 +2430,9 @@ function mapObject(
   depth: number,
 ): TsirType | Diagnostic {
   const refName = certain(() => ctx.adapter.referenceName(type))
+  // The ES `RegExp` (T-P6-07): the modelled regular-expression value (`TsLean.RegExp`), by the lib interface's name and
+  // origin, never by an alias's spelling. A literal is its only producer; the members the model runs are call forms.
+  if (refName === "RegExp" && isEsLibRegExp(ctx, type)) return REGEXP_VALUE_TYPE
   if (refName === "Map" || refName === "ReadonlyMap") {
     const args = typeArgumentsOf(ctx, type)
     if (args === undefined || args.length !== 2) {
