@@ -8,7 +8,7 @@ owner: wf57-impl-T-P2-121
 claimed_at: 2026-12-12T17:53:51Z
 size: L
 priority: normal
-depends_on: [T-P2-120, T-P2-141]
+depends_on: [T-P2-120, T-P2-141, T-P2-144]
 human_gate: null
 touches:
   - "packages/front/test/callable-object-types.test.ts"
