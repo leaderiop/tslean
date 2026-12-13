@@ -3,7 +3,7 @@ id: T-P2-121
 title: "Front's mutants stop being static: move the extractions front test files make while collected into their tests (T-P2-102 row 1)"
 phase: P2
 lane: front
-status: review
+status: done
 owner: wf57-impl-T-P2-121
 claimed_at: 2026-12-12T17:53:51Z
 size: L
@@ -94,9 +94,9 @@ T-P2-102 (row 1, `raw/collection-extractors.json`) traced the cause: 27 front te
 - [x] the gate is resolved on `main` before the claim (cite the plan commit)
 - [x] the enumerator's static count at the head and the summed covering-test time, against the census (25,114 static; 9,223 machine-h), in the handoff
 - [x] identical mutant statuses before and after over one area at one commit (cite both reports and the comparison)
-- [ ] `npx vitest run packages/front` green, with the same test count as before
+- [x] `npx vitest run packages/front` green, with the same test count as before
 - [x] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -221,3 +221,24 @@ T-P2-102 (row 1, `raw/collection-extractors.json`) traced the cause: 27 front te
 - Stryker cap: each Stryker run started at 1-minute load ≤ 24 with fewer than 3 runs on the machine (counting `exec stryker run`, the runner's `mutation-ledger/-enumerate --worker` and this driver; 1 before each); one at a time from this agent. The vitest results cache was restored to its pre-run content after each.
 - Machine note: during run B, `/tmp` (tmpfs) ran out of inodes (0 free of 1,048,576; ~763k under `/tmp/opencode`, another user's). This agent's runs use `TMPDIR=<worktree>/.tmp` and were not affected; nothing was deleted.
 - Scratch tooling (this agent's private scratch directory, not committed): `t121fix-edit.py`, `t121fix-mut.sh`, `t121fix-enum-plugin.mjs`, `t121fix-enum-worker.mjs`, `t121fix-cache.mjs`, `t121fix-run-enum.sh`, `t121fix-compare.mjs`. Evidence (gitignored, this worktree): `.tmp/enum4/{A,B}/` (`detail.jsonl`, `enumeration.json`, `log.txt`, `results-before.json`, `results-after.json`, `head.txt`, `wall.txt`, `start.txt`), `.tmp/enum4/A-failed-prefix/`, `.tmp/enum4/probe/dump.json`, `.tmp/t121-front2.json`, `.tmp/t121-lp.json`, `.tmp/t121-main-run.json`, `.tmp/t121-br-run.json`, `.tmp/s68.log`, `.tmp/s68b.log`, `.tmp/full-check.log`.
+
+### 2026-12-13T17:20Z · wf60-rev-T-P2-121 (reviewer, second round) · review → done (approved, solo: §7 (a), `train: solo`)
+- Solo, not the train: the diff touches `scripts/test-time-budgets.json` (§7 exception (a)), so this reviewer ran the full gate once and merges.
+- Rebased onto `main` `a425733e` and then `10f3d891` (since `d2d5e392`: T-P6-42 (translate), T-P4-24 (qadi pin, `vitest.config.ts`), plan commits for T-P6-07, T-P6-44, T-P4-25; nothing under `packages/front`, no conflict). `pnpm install --offline --frozen-lockfile`: up to date. Head reviewed and gated: `d2e40a41` (this commit's parent). No `.lake/.lake`.
+- §9 step 1 (diff): every changed path is in `touches` (or the task file); tracker diff empty; `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` → 0 lines. No assertion is dropped or weakened. No active task touches these files (T-P6-07: other front files; T-P4-25: `scripts/mutation-*`). F1, F2, F3 of the first round: each fixed (below).
+- §9 step 2 (acceptance, re-run by this reviewer):
+  - `npx vitest run packages/front` → exit 0, **8,250 passed of 8,250**, 137 files (`.tmp/rev2/front.json`). `main` at `a425733e`, same command in a detached worktree → **8,237 of 8,237**, 136 files (`.tmp/rev2/front-main.json`). Every one of `main`'s test names is present on the branch (names compared per file, lower-panic's `(N panic positions)` suffix stripped); the 13 extra are `memo-in-tests.test.ts` (12) and lower-panic's control test (1). lower-panic alone: `main`'s file collected with `-t '^NOMATCH$'` gives 314 names (`.tmp/rev2/lp-main-run.json`), the branch's 315: the same 314 in the same order plus the control. **"Same test count" ticked:** no test of `main` is lost; the only additions are the regression guard and the control test the first review asked for (D-15 Decision 13 forbids dropping or weakening tests, not adding them).
+  - Area gate (identical statuses, T-P2-103's method), re-run by this reviewer at one `src`: `TSL_STRYKER_PACKAGE=front TSL_STRYKER_MUTATE=packages/front/src/diagnostics.ts TSL_STRYKER_BREAK=0 npx stryker run <wrapper>` (the committed config plus `timeoutMS 300000`, `timeoutFactor 5`, `dryRunTimeoutMinutes 120`, both sides), `main` `a425733e` (detached worktree, now removed) against the branch rebased on it (front `src` identical). Before: dry run 7,318 tests, **8 Killed, 2 Survived, 8 of 10 static**, 31 min 38 s. After: dry run 7,331 tests (+13, as above), **8 Killed, 2 Survived, 0 static** (8 covered by 1,306 tests, 2 by 1), 35 min 6 s. **10 of 10 statuses identical by mutant key.** Reports: `.tmp/rev2/area-before-report.json`, `.tmp/rev-area/report.json`. This also covers the new control and pair-reach checks of lower-panic, which entered after the implementer's area run. Stryker cap and load guard checked before each (1 run on the machine each time, load 7.9 and 12.1).
+  - Static count / summed covering-test time and the two mirrored-order enumerations: not re-run (two 20-min enumerations; the area run above shows the same mechanism, 8 → 0 static); the implementer's `.tmp/enum4/{A,B}` figures stand.
+  - check-step 68: `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 68-test-time-budget` → exit 0, "13061 tests judged, 0 over budget: OK" (load 19.6 at start). In this reviewer's front run: "the fixture is refused where it must be" 1,252 ms (was 26,422 ms, F2), "tracing changes nothing" 263 ms, `unknown-inspection: typeAt` 4,280 ms, the control 1 ms; heaviest `panic: symbolAt` 21,764 ms (uninstrumented default config; step 68 judges the mutation-run config).
+  - check-step 65 → "consistent for tsir, front, translate", exit 0.
+  - **`pnpm check` (full gate, once, solo)** at `d2e40a41`, started at load 5.8 → **exit 0**, "run-check: all steps passed", 96 steps; vitest phase 3 failed of 16,177, all 3 the known `evaluate-decision.differential` KNOWN-FAILURE tests; its step 68: 0 over budget (tightest lower-panic `panic: symbolAt` 1.12 of budget). **baseline-only: yes.** Log `.tmp/rev2/full-check.log`.
+- §9 step 3 (independent probes, each restored, `git status` clean after):
+  - src fault the new per-pair tests must catch: `certain`'s `throw new CheckerPanicError(lastPanicQuery)` removed in `packages/front/src/tsapi.ts` → lower-panic **55 failed** (`panic: symbolAt`, `panic: canonicalSymbol`, `panic: typeAt`, …): the per-(target, query) structure still kills it.
+  - `memoInTests` (`memo-in-tests.test.ts`, 12 tests): R1 freshness check → always reuse: killed (2 failed); R2 `perTest[testId] ??= {}` → `?? {}`: killed (4); R3 a reader outside a test adds to the static counts: killed (1); R4 a rejected computation is kept: killed (1); R5 only mutants not hit before the computation are counted: killed (1).
+  - the source scan: a throwaway `zz-rev121-probe.test.ts` with an extracting `beforeAll` inside `describe.concurrent` → the guard fails naming it; file deleted.
+  - Survivors: none.
+- §9 step 4 (cheap gates): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → 688 tasks valid, exit 0 (stale-tracker warning only, a branch); `npx vitest run tests/vitest-projects.test.ts tests/test-time-budget.test.ts` → 27 passed. No generator output changes (tests and the budget ids only); no regenerated artifact listed, so R4 has nothing to regenerate.
+- Deviations judged: test count (accepted, above); `scripts/test-time-budgets.json` id renames with derivations unchanged (accepted: step 68 re-derives every budget and passes); area gate re-run here instead of trusting the earlier run; running one pair test alone traces its target's predecessors (accepted: `main` paid the same chain at collection; step 68 judges suite durations).
+- Machine note (§14): free space on `/home` fell to 1.1 to 3.6 GiB while the machine was at load 30 to 90 (not from this task; other users' directories); the full gate was started only once it was back at 5.7 GiB and load 5.8. It briefly dipped to 48 MiB during the run, which still passed. Reported for the owner.
+- Verdict: **approved**, `train: solo`. Status `done`; merged by this reviewer from the primary checkout.
