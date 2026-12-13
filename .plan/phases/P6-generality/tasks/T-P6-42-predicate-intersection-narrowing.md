@@ -3,7 +3,7 @@ id: T-P6-42
 title: "A type predicate that narrows a union to an intersection (`u is Extract<U, …> & Extra`) emits a field projection on the union value, which Lean rejects: refuse it, or emit a sound read"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf54-impl-T-P6-42
 claimed_at: "2026-12-13T11:29:48Z"
 size: M
@@ -75,7 +75,7 @@ at all, so a read of `extra` has no sound emission today.
 - [x] The fixture's module elaborates in real Lean, refused declarations carry their code and detail, every emitted
       function's Node rows hold as `#guard`s — `npx vitest run packages/translate/test/predicate-intersection-narrowing.test.ts` → exit 0
 - [x] Mutation: removing the new refusal/narrowing makes that test fail with the Lean `Invalid field` error — recorded in the handoff
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 - D-02 Decision 8c: one conversion point (`emitExpr`); `conversion-point-guard.test.ts` rejects a conversion added at
@@ -243,3 +243,10 @@ at all, so a read of `extra` has no sound emission today.
 - Not a solo exception (normal priority, no §7 (a)/(b) diff, not an exit task): full gate deferred to the merge train.
 - Load: /proc/loadavg 10–16 (last 13.30 13.90 16.41); no flake seen.
 train: ready
+
+### 2026-12-13T13:22Z · wf54-train-10 · review → done (merge train)
+- full gate: train wf54-train-10, pnpm check exit 0 (baseline-only: yes; 3 KNOWN-FAILURE evaluate-decision.differential
+  tests only; Test Files 1 failed | 490 passed (491), Tests 3 failed | 16161 passed (16164); run-check: all steps passed)
+  on stack top 69e7de9d9 (main 6c0a16b0b + T-P6-42), detached worktree ../tsl-train-wf54-10.
+- R4: no regenerated artifact in touches; nothing regenerated. main did not move during the gate.
+- Load: /proc/loadavg 10–21 during the gate; no flake.
