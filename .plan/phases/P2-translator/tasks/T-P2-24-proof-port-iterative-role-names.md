@@ -97,3 +97,21 @@ T-P2-11k found nothing to prove in `iterative-role-names`: `Role` is refused TSL
 - Mutations: none new (no code guard added; the change is a regenerated artifact). The gate's sensitivity is shown by the review's run: the stale golden made `verify.test.ts` fail.
 - Files: `git diff --stat main...HEAD` → the proof file, the report, this task file, the digest, the verify report (all in `touches`).
 - Open: none.
+
+### 2026-12-13T20:40Z · wf73-rev-T-P2-24 · review (approved (train))
+- Verdict: **approved (train)**. The R3 finding of the previous review is fixed: the digest is listed in `touches` and regenerated, the R2 acceptance names the generator and the gate, and the claims diff is justified in the handoff and the report.
+- §9 step 1: the diff matches Deliverables (the 15 legacy theorems over the emitted `roleNames`, `flattenPermissions` and `flattenAll`, plus three total specs; 0 blocked). Every changed file is in `touches`. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. No `sorry`/`admit`/`axiom`/`native_decide`. Deviations: the cyclic-graph divergence and the `three_level_witness` reorder are both checked against Node (below); the implementer's 18:50+01:00 timestamp is cosmetic only.
+- Rebase: onto `main` `b2f784c20` (T-P2-119 merged in between and changed the digest). The conflict was in the regenerated artifacts only; I resolved it by taking `main`'s files and regenerating them (R4, never hand-edited). Commit `T-P2-24: regenerate corpus verify report and digest after rebase`.
+- R4 claims diff on the rebased tree (`jq -S '{verdict, steps, summary, register, theorems}'`, rebased `main` → branch): `theorems` +32, all `TsLeanProofs.IterativeRoleNames.*` PROVEN, 0 removed or changed; `summary.theorems`/`proven` 743 → 775; `declarationsWithProvenTheorems` 169 → 174; `theoremsAboutNoDeclaration` 154 → 157; `verdict`, `steps`, `register` unchanged. These are the same deltas (+32/+5/+3) the implementer justified against the older base.
+- Acceptance (re-run on the rebased tree):
+  - `lake build TsLeanProofs` → exit 0 (90 jobs)
+  - `node scripts/check-lean-axioms.mjs TsLeanProofs` → clean (88 files, 7758 kernel-replayed)
+  - `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, verdict pass (775/775 PROVEN, TSL-C3 218/320 = 68.13 %, unchanged); second run to `.tmp` → digest and report byte-identical (`cmp`)
+  - `npx vitest run packages/cli/test/verify.test.ts`: covered by the whole packages/cli suite below → green
+  - the report lists all 15 legacy theorems → checked
+  - `pnpm check` exits 0 → left to the merge train (§9.1)
+- Independent probes: `node --experimental-strip-types` on `fixtures/apps/iterative-role-names.ts` gives `["clerk","manager","admin"]`, `["doc:read","doc:approve"]`, `["doc:read","doc:write"]` and `[]`, which are the four witness values. The emitted `roleNames`/`flattenPermissions` have no `seen` check, as the report records.
+- Reviewer mutations (copies elaborated with `lake env lean`; the unmutated control copy → exit 0): (1) `three_level_witness` order clerk↔manager → killed; (2) `flattenAll_two_role_witness` order swapped → killed; (3) `flattenAll_spec` `Reach r q` → `q = r` → killed; (4) measure `μ` = stack length → killed (`μ_step`); (5) `inv_init` with an empty stack → killed; (6) `flattenAll_nil` non-empty → killed; (7) `permKey` separator `:` → `/` → killed (`flattenPermissions_spec`); (8) `flatten_inherits_parent` direction reversed → killed. Result: 8/8 killed, 0 survivors.
+- Pre-merge gate: `npx vitest run packages/cli` → exit 0, 31 files, 879 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 76-lake-proofs` → exit 0. Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0 (692 valid, 8 warnings, none from this task; the T-P2-119 digest overlap is gone now that T-P2-119 is done); `gen-corpus-lean --check` → 148 byte-identical; `gen-tsir-goldens --check` → 52 byte-identical. Load during the gates: 13.6–22.1.
+- baseline-only: n/a (no full check here; the train runs it).
+train: ready
