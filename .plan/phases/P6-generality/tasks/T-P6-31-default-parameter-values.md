@@ -3,7 +3,7 @@ id: T-P6-31
 title: "Default parameter values (`function f(x: T = e)`) lower to an optional parameter whose `undefined` is replaced by `e`, evaluated at call time, instead of TSL-E230"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf54-impl-T-P6-31
 claimed_at: 2026-12-13T08:12:37Z
 size: M
@@ -40,7 +40,7 @@ ccr: CCR-EL-307
 
 # T-P6-31 — Default parameter values
 
-> **Status:** `review` · **Size:** M · **Lane:** front · **Priority:** normal
+> **Status:** `in-progress` · **Size:** M · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-02](T-P6-02-generality-census.md)
 > **Filed by:** wf17-plan-H14 (H-14 plan change 11), from the panel's extraction of the D-13 candidates: `TSL-E230` *parameter `<name>` has a default value* is @formkit/tempo's most frequent refusal (34 declarations) and blocks @std/semver's core (`checkIdentifier`, `compareIdentifier` in `_shared.ts` take `v1: ReadonlyArray<string | number> = []`). T-P6-19 left parameter defaults out of scope.
 > **Unblocks:** [T-P6-03a](T-P6-03a-generality-proofs-a.md), [T-P6-03b](T-P6-03b-generality-proofs-b.md), [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
@@ -124,3 +124,13 @@ Default values are ordinary TypeScript. The census refuses the whole declaration
 - `git diff --stat main...HEAD`: 26 files, all inside the amended touches (vitest.config.ts: one SPAWNING_TESTS entry); no tracker edits on the branch.
 - Deterministic: the generality census `--check` reproduces it byte for byte; check-step 71 replays qadi.json.
 - Open: none. Not done here (out of scope, noted): `checkIdentifier`'s translator `TSL-E500` (`&&` on a number/boolean union), and a callback with a defaulted parameter passed to a built-in (`xs.map((x, i = 1) => …)`) takes the opaque external rather than the catalogue form.
+
+### 2026-12-13T11:10Z · wf54-rev-T-P6-31 · review → in-progress (changes requested)
+- Reviewed against Deliverables / Out of scope / Pitfalls / §7 from the worktree at b2bc94c45 (not rebased; main moved 7 commits, only T-P4-23 test files, no overlap). Tracker diff vs main: empty. Diff stays inside the amended touches (vitest.config.ts: one `SPAWNING_TESTS` entry). Deviations 1 (T-FLOW-27 padding instead of explicit `undefined`), 2 (§6.3 amendment), 3 (T-P2-121 is `blocked`, not active) and 4 (`unreachableEnd` `pure none`, consistent with the backward path's existing `pure (none, post)`) accepted.
+- Acceptance re-run (reviewer, load 8-13): `npx vitest run packages/front/test/default-parameter-values.test.ts` → exit 0, 13 passed; `npx vitest run packages/translate/test/default-parameter-values.test.ts` → exit 0, 4 passed; `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; `check-registries && check-links && check-ccr` → exit 0 (303 registered/cited); `node scripts/check-plan.mjs` → 688 valid (stale-tracker warning, by design). Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok.
+- Independent probes (throwaway, reverted): Lean-agreement rows added for a default reading a captured outer local that the lambda body shadows, an object default built from a capture, two lambda defaults the second reading the first, three chained declaration defaults, `x: number | undefined = undefined` → all agree with Node. Ownership probes (a lambda default capturing a local array/object, then `push` / `o.n = …` locally or through a returned closure) → all refused E313/E314, as their non-default controls. Generators with defaults → E238; async defaults throw into the promise in both JS and the model.
+- Reviewer mutations: binding init = `e` (default always taken) → killed by the translate Lean agreement test; `initAdmitsUndefined` without the `init.type.k === "undef"` half → SURVIVED both new test files (see F2).
+- Findings (fix all, then re-request review):
+  - [ ] **F1 (correctness, IR invariant):** `lowerLambda` (`packages/front/src/lower/expr.ts`) computes `captures` with `collectCaptures(view.body, ctx)`, i.e. over the source body only. A local of the enclosing scope that a lambda reads only in a parameter default is now read by the lowered body (the prepended `let k := k' ?? n`) but missing from `captures`. Reproduced on the committed fixture: `localBlockDefault`'s `(k: number = n) => { … }` lowers with `captures: []` (while `localDefault`, whose body also names `n`, has `["l:n"]`). `captures` feeds `value-sources.ts` (the lambda's `captured` sources → `valueRoots` held roots), `ownership/local.ts` ("a closure's captures escape at its creation"), `ownership/params.ts`, `receiver-mutation.ts` (`bad` set, `usesOk`) and `tsir-scope.ts`. My probes found no wrong acceptance today (other walks over the lowered body happen to cover it), but the field is soundness-bearing and wrong. Fix: collect captures over the parameter initializers as well (e.g. over each `parameter.initializer` in addition to `view.body`, keeping order and de-duplication), and pin it with a front test asserting `localBlockDefault`'s lambda has `captures: ["l:n"]` (plus one ownership probe where the only reference to the outer local is in the default, e.g. a closure returned from a function whose default captures a parameter, checked for escape like its non-default control).
+  - [ ] **F2 (test gap, mutation survivor):** in `default-params.ts`, `const initAdmitsUndefined = init.type.k === "option" || init.type.k === "undef"` — deleting the `|| init.type.k === "undef"` half survives `packages/front/test/default-parameter-values.test.ts` and `packages/translate/test/default-parameter-values.test.ts`. Reachable: `x: number | undefined = undefined` (the mutant makes the body type `num` and the declaration then fails translation). Add that probe (a front assertion that the binding type is `T | undefined`, and a Lean agreement row, e.g. `revUndef(x: number | undefined = undefined): number { return x ?? 7 }` called with `none`, `some n` and from an omitting caller; all three agree with Node on the current code).
+- Not run (change request): rebase, R4, pre-merge gate, full gate.
