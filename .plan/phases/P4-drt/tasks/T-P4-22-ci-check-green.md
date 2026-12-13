@@ -3,12 +3,12 @@ id: T-P4-22
 title: "Make the GitHub `check` workflow green, with no mutation testing on CI (owner decision 2026-12-13)"
 phase: P4
 lane: drt
-status: claimed
+status: blocked
 owner: wf62-impl-T-P4-22
 claimed_at: 2026-12-13T05:25:56Z
 size: M
 priority: critical-path
-depends_on: []
+depends_on: [T-P4-23]
 human_gate: null
 touches:
   - "scripts/run-check.mjs"

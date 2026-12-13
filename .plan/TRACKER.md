@@ -7,9 +7,9 @@
 | Status | Count |
 |---|---|
 | `todo` | 68 |
-| `claimed` | 4 |
+| `claimed` | 3 |
 | `in-progress` | 0 |
-| `blocked` | 2 |
+| `blocked` | 3 |
 | `needs-human` | 0 |
 | `review` | 0 |
 | `done` | 349 |
@@ -373,7 +373,7 @@ Sizes: S = 159, M = 202, L = 68 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P4-19](phases/P4-drt/tasks/T-P4-19-nightly-seven-green-nights.md) | Nightly record: 7 consecutive green nights recorded in the record page | drt | M |  | T-P4-16, T-P2-100, T-P2-120, T-P2-136, T-P2-137 | H-16 | `blocked` | wf55-impl-T-P4-19 |
 | [T-P4-20](phases/P4-drt/tasks/T-P4-20-mutation-ledger-push.md) | Mutation runner pushes mutation-ledger to origin after every run, so heartbeats and attestations reach the nightly liveness check | drt | S |  | T-P4-16 |  | `done` | wf56-impl-T-P4-20 |
 | [T-P4-21](phases/P4-drt/tasks/T-P4-21-ledger-push-bounded.md) | Bound the runner's mutation-ledger push in time and test its GIT_SSH BatchMode default | drt | S |  | T-P4-20 |  | `done` | wf57-impl-T-P4-21 |
-| [T-P4-22](phases/P4-drt/tasks/T-P4-22-ci-check-green.md) | Make the GitHub `check` workflow green, with no mutation testing on CI (owner decision 2026-12-13) | drt | M | ★ | — |  | `claimed` | wf62-impl-T-P4-22 |
+| [T-P4-22](phases/P4-drt/tasks/T-P4-22-ci-check-green.md) | Make the GitHub `check` workflow green, with no mutation testing on CI (owner decision 2026-12-13) | drt | M | ★ | T-P4-23 |  | `blocked` | wf62-impl-T-P4-22 |
 | [T-P4-23](phases/P4-drt/tasks/T-P4-23-scale-bounds-ci-host.md) | The absolute wall-clock bounds of the scale tests fail on the GitHub runner: make them hold on both hosts without hiding a regression | drt | M | ★ | — |  | `todo` | — |
 | [T-P4-EXIT](phases/P4-drt/tasks/T-P4-EXIT-p4-exit.md) | P4 exit: DRT gates, ADR-EL-014 Accepted | drt | S |  | T-P4-06, T-P4-07, T-P4-09, T-P4-15, T-P2-EXIT, T-VAL-EXIT |  | `todo` | — |
 
