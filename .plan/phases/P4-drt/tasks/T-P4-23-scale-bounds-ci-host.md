@@ -3,7 +3,7 @@ id: T-P4-23
 title: "The absolute wall-clock bounds of the scale tests fail on the GitHub runner: make them hold on both hosts without hiding a regression"
 phase: P4
 lane: drt
-status: review
+status: in-progress
 owner: wf64-impl-T-P4-23
 claimed_at: 2026-12-13T06:28:01Z
 size: M
@@ -106,3 +106,20 @@ Evidence (vitest phase, ratchet `UNEXPECTED FAILURE` lines; the runner has 4 vCP
 - Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0, 687 tasks valid; no generator output can change (test-only diff); `git diff --stat main...HEAD` → the two touched test files and this task file; no tracker edit.
 - Deviations: the 20,000-interface test keeps its title "… extracted within 20 s …", because the title is the id of its explicit budget in `scripts/test-time-budgets.json` (check-step 68). Renaming it would need a `scripts/**` edit outside touches. A comment above the test says so. The 10,000-literal test (no explicit budget) is renamed to "… in time linear in n (and within a multiple of a checker pass)". The watch item `tests/tsl-census-readonly.test.ts` did not recur in any evidence available here, so it was not diagnosed (per the task).
 - Open: the GitHub run (above). Next: T-P4-22 can rebase on this for its green run.
+
+### 2026-12-13T08:55Z · wf64-rev-T-P4-23 · review → in-progress (changes requested)
+- Reviewed `4dc0b8fa7`..`62244b650` (merge-base `b08fdbbb9`; main at `ff9056d15`, plan-only since). Diff inside touches: the two test files plus this task file. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty.
+- Re-ran (load 15–17): `TSL_SCALE_LOG=… npx vitest run packages/front/test/scale-sweep.test.ts packages/translate/test/scale-translate.test.ts` → 37 passed. interfaces 20000: growth 3.72, host 2.99 (n 5,896 ms, checker pass 1,971 ms). literals 10000: growth 3.86, host 3.93. locals 4.94, classMethods 4.01, topLevel 4.16.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → 0.
+- Independent probe (bounce): a constant-factor slowdown in the checker adapter. I planted a 0.1 ms busy-wait at the top of the `try` in `contain()` (`packages/front/src/tsapi.ts:311`), which every adapter call goes through, then reverted it (`git checkout --`, status clean). `TSL_SCALE_LOG=… npx vitest run packages/front/test/scale-sweep.test.ts -t "interfaces"` → **both tests PASS**:
+  - interfaces 20000: n 55,974 ms (was about 6,000), checker pass 16,787 ms, growth 3.91, host 3.33 < 4;
+  - literals 10000: n 99,873 ms (was about 8,300), checker pass 16,916 ms, growth 4.03, host 5.90 < 6.
+  The extraction became 9–12× slower and is not caught. The old absolute 20 s bound fails both (56 s and 100 s). The cause is that `checkerPass` reads the checker through front's own `CheckerAdapter` (`withProject(...).adapter`: `typeAt`, `typeText`, `properties`, `typeOfSymbol`, all wrapped by `contain`). So the calibration contains code under test, and a slowdown on the adapter path slows the reference too (here 2.0 s → 16.8 s). This misses the Goal ("a constant-factor slowdown relative to the same host still fails") and Instruction 2 (no weakening). The slow path is a realistic one: `contain()` already keeps the stack read (`queryOfPanic`) off the hot path by design, and the adapter is half of what the lowering does per declaration.
+- Findings:
+  - [ ] **F1 (blocking): the host calibration must not run through the code under test.** Measure `checkerPass` against the native checker directly (`LoadedProject.program`'s checker, i.e. the TS 7 API calls `getTypeAtLocation` / `typeToString` / `getPropertiesOfType` / `getTypeOfSymbol` that `tsapi.ts` itself wraps), not through `adapter` / `contain` / `wrapType`. Or use another reference that shares no front code on the per-declaration path (the project load is shared, but it is about 0.3–0.5 s and also counted in the extraction). Re-derive `CHECKER_MULTIPLE` from the new quotient, on this machine and on the emulated slow host (`taskset -c 0-1` + busy loops), as before.
+  - [ ] **F2: add the adapter plant to the recorded plants.** A busy-wait in `contain()` (0.1 ms per call is about 10×; also a smaller one that makes the extraction about 2× slower, comparable to R3/R4) must fail each changed interface test on the host quotient, on this machine and on the emulated slow host. Record it as `plant → result` beside R1–R4.
+  - [ ] **F3: update the comment above `CHECKER_MULTIPLE`.** It must say what the calibration reads (native checker, not the adapter) and why ("the lowering's own cost per unit of host speed" is false while the adapter is in both sides).
+  - [ ] Keep what is sound: the growth quotient for the 20,000-interface case, the Stryker path, the title/budget-id deviation (accepted: renaming would need `scripts/test-time-budgets.json`, outside touches), and the scale-translate repeat-once rule (an over-budget run is not repeated; a quadratic plant is over the bound in both measurements).
+- Not run because the outcome is a bounce (§9 order): the 50-run sample, the pre-review gate on the rebased tree, check-step 68, R4 (no regenerated artifacts are listed). The GitHub-run acceptance item stays open as the implementer recorded. Note for the next round: the 10,000-literal test at 1.75 of its step-68 allowance will move with the new calibration; re-measure it.
+- Mutations of the new test code (reviewer): the adapter plant above is the decisive survivor. No implementation code changed (test-only diff).
+- baseline-only: n/a (no full gate: changes requested).
