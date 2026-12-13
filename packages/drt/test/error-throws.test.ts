@@ -7,8 +7,8 @@ import type { TslValue, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import { ERROR_VALUE_TYPE } from "@ts-lean/tsir/builtins"
 import { classify, verdictLabel } from "../src/compare.ts"
 import type { CompareSignature, JsErrorInfo, LeanAnswer, NodeCapture } from "../src/compare.ts"
-import { runDrt } from "../src/run.ts"
-import type { DrtFunction, DrtOptions } from "../src/run.ts"
+import { captureNode, describeNode, runDrt } from "../src/run.ts"
+import type { DrtCase, DrtFunction, DrtOptions } from "../src/run.ts"
 
 /* T-P6-43: the DRT compares a Node-thrown `Error` (constructor, name, message) with the Lean error record
  * `TsLean.JsError.toValue` = `.recV [("name", .str n), ("message", .str m)]` that `new Error(m)` and the six NativeErrors
@@ -135,6 +135,7 @@ export function errorWhereLeanReturns(b: boolean): number { if (b) throw new Err
 export function bumpThenErr(c: P): number { c.a = c.a + 1; throw new TypeError("m") }
 export function bumpThenErrWrongPost(c: P): number { c.a = c.a + 1; throw new TypeError("m") }
 export function mutateThenErr(c: P): number { c.a = c.a + 1; throw new Error("m") }
+export function errWhereNumThrown(b: boolean): number { if (b) throw new TypeError("m"); return 0 }
 `
 
 /** The answers of the translated declarations: `JsError.construct n m` travels as its record view. */
@@ -154,6 +155,7 @@ const models = {
   bumpThenErr: ([c]) => withInt(c, (n) => ({ throwPost: [err("TypeError", "m"), [recA(n + 1)]] })),
   bumpThenErrWrongPost: ([c]) => withInt(c, (n) => ({ throwPost: [err("TypeError", "m"), [recA(n)]] })),
   mutateThenErr: () => ({ throw: err("Error", "m") }),
+  errWhereNumThrown: ([b]) => (b ? { throw: { int: "0" } } : { ok: zero }),
 }
 let buf = ""
 process.stdin.setEncoding("utf8")
@@ -210,6 +212,7 @@ describe("runDrt: Node-thrown errors against the Lean error record (T-P6-43)", (
     const report = await run([
       fn("wrongMsg", [BOOL]), fn("userErr", [BOOL]), fn("aggregate", [BOOL]), fn("errorWhereLeanReturns", [BOOL]),
       fn("bumpThenErrWrongPost", [REC], { mutatesParams: [0] }), fn("mutateThenErr", [REC]),
+      fn("errWhereNumThrown", [BOOL], { throws: { k: "num" } }),
     ])
     expect(report.verdict).toBe("fail")
     expect(kindsOf(report)).toEqual({
@@ -219,6 +222,7 @@ describe("runDrt: Node-thrown errors against the Lean error record (T-P6-43)", (
       errorWhereLeanReturns: "error/ok",
       bumpThenErrWrongPost: "post/throw",
       mutateThenErr: "shape",
+      errWhereNumThrown: "error/throw",
     })
     const detailOf = (name: string) => report.divergences.find((d) => d.key === `v:fx.ts#${name}`)!.detail
     expect(detailOf("wrongMsg")).toContain('Node threw RangeError: "too big"')
@@ -226,5 +230,42 @@ describe("runDrt: Node-thrown errors against the Lean error record (T-P6-43)", (
     expect(detailOf("userErr")).toContain("the model builds no E")
     expect(detailOf("aggregate")).toContain("the model builds no AggregateError")
     expect(detailOf("mutateThenErr")).toContain("$arg0: argument mutated by the call")
+    // The Error arm of the node description carries the Node-side violations, as the throw arm does.
+    const nodeOf = (name: string) => report.divergences.find((d) => d.key === `v:fx.ts#${name}`)!.minimal!.node
+    expect(nodeOf("mutateThenErr")).toMatch(/^threw Error: "m" \[\$arg0: argument mutated by the call/)
+    // A Node Error under a declared non-error thrown type is captured as the Error (error/throw), never as an unencodable thrown value.
+    expect(detailOf("errWhereNumThrown")).toContain('Node threw TypeError: "m"')
+    expect(nodeOf("errWhereNumThrown")).toBe('threw TypeError: "m"')
   }, 120000)
+})
+
+/* ---------------- captureNode / describeNode on a Node Error ---------------- */
+
+describe("captureNode: a Node Error is captured as the Error whatever the declared thrown type (T-P6-43)", () => {
+  const P = "t:fx#P" as TypeId
+  const codec = valueCodec(typeTable([{ k: "record", id: P, name: "P", exact: true, fields: [{ name: "a", type: { k: "num" }, optional: false }] } as unknown as TsirTypeDecl]))
+  const fn = (params: TsirType[], throws: DrtFunction["throws"], mutatesParams: number[] = []): DrtFunction => ({
+    key: "v:fx.ts#f", module: "fx.ts", name: "f", kind: "function", exported: true, params, result: { k: "num" }, throws, refused: null,
+    modulePath: "fx.ts", mutatesParams, mutatesCaptures: false, async: false,
+  })
+  const kase = (args: TslValue[]): DrtCase => ({ index: 0, args, request: "", illTyped: false, illTypedReason: null }) as unknown as DrtCase
+  const threw = (argsAfter: unknown[]) => ({ k: "threw" as const, thrown: { k: "error" as const, error: typeError("m") }, argsAfter, erased: [] })
+
+  it("a declared data thrown type (num, str) with a Node TypeError is k:error, not an unencodable thrown value", () => {
+    for (const throws of [{ k: "num" }, { k: "str" }, ERROR_VALUE_TYPE, "opaque", null] as DrtFunction["throws"][]) {
+      const node = captureNode(fn([{ k: "bool" }], throws), kase([v(true)]), threw([true]), codec)
+      expect(node, JSON.stringify(throws)).toEqual({ k: "error", error: typeError("m"), post: [], violations: [] })
+      expect(label(node, leanThrow({ int: "0" }), { ...SIG, throws: throws as CompareSignature["throws"] }), JSON.stringify(throws)).toBe("divergence:error/throw")
+    }
+  })
+
+  it("the Error capture carries the declared-mutated post-state and the undeclared-mutation violations, and describeNode prints them", () => {
+    const REC: TsirType = { k: "ref", decl: P }
+    const declared = captureNode(fn([REC], ERROR_VALUE_TYPE, [0]), kase([v({ rec: [["a", { int: "1" }]] })]), threw([{ a: 2 }]), codec)
+    expect(declared).toEqual({ k: "error", error: typeError("m"), post: [v({ rec: [["a", { int: "2" }]] })], violations: [] })
+    const undeclared = captureNode(fn([REC], ERROR_VALUE_TYPE), kase([v({ rec: [["a", { int: "1" }]] })]), threw([{ a: 2 }]), codec)
+    expect(undeclared.k === "error" && undeclared.violations).toEqual(["$arg0: argument mutated by the call (its encoding changed); the model has no post-state for it"])
+    expect(describeNode(undeclared)).toBe('threw TypeError: "m" [$arg0: argument mutated by the call (its encoding changed); the model has no post-state for it]')
+    expect(describeNode(declared)).toBe(`threw TypeError: "m" post ${JSON.stringify([{ rec: [["a", { int: "2" }]] }])}`)
+  })
 })

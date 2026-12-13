@@ -3,7 +3,7 @@ id: T-P6-43
 title: "The DRT compares a Node-thrown `Error` (its constructor name and message) with the Lean error record `{ name, message }` that `new Error(m)` builds, instead of calling every such case a divergence"
 phase: P6
 lane: drt
-status: in-progress
+status: review
 owner: wf73-impl-T-P6-43
 claimed_at: 2026-12-13T17:04:43Z
 size: S
@@ -104,3 +104,15 @@ of `name` and `message` is checked in real Lean by `packages/translate/test/erro
   - [ ] **1 (blocking, §7 implementer mutations).** The `if (error === null)` guard that `captureNode` adds (`packages/drt/src/run.ts`, around the value encoding) has no killing test and is not listed in the handoff's mutation list. If you remove it (`if (true)`), the whole drt suite and the cli DRT tests still pass. Yet the behaviour changes and can be seen. Reviewer probe: a declaration with `throws: { k: "num" }` (or `{ k: "str" }`), and Node throws `TypeError("m")`. With the guard, `captureNode` returns `{ k: "error", … }` and the case is `error/throw` (main's behaviour). Without it, it returns `{ k: "unencodable", what: "thrown", message: "$: expected a number, got a undefined" }`, so the case becomes `unencodable/throw` with a misleading message. Fix: add a test (`captureNode` directly, or a `runDrt` case in `error-throws.test.ts`) where a declaration's thrown type is a non-error data type and Node throws an Error. Assert the capture is `k: "error"` / the verdict is `divergence:error/throw`. Then record `guard removed → <test>` in your mutation list.
   - [ ] **2 (nit, optional).** `describeNode`'s new error-arm suffix (post-state and violations) is not pinned by any test (reverting it survives). A one-line assertion on the divergence's node description in the `runDrt` divergence test would cover it.
 - baseline-only: n/a (no full gate: changes requested before §9 step 5).
+
+### 2026-12-13T18:45Z · wf73-impl-T-P6-43 · in-progress → review
+- Findings of wf73-rev-T-P6-43 (both fixed; diff since eb8aa4e2f is `packages/drt/test/error-throws.test.ts` only, no source change, inside touches):
+  - [x] **1 (blocking).** `captureNode`'s `if (error === null)` guard now has killing tests: (a) new `describe("captureNode: a Node Error is captured as the Error whatever the declared thrown type")`, test "a declared data thrown type (num, str) with a Node TypeError is k:error, not an unencodable thrown value": for thrown types `num`, `str`, `ERROR_VALUE_TYPE`, `"opaque"`, `null` and a Node `TypeError("m")`, the capture equals `{ k: "error", error, post: [], violations: [] }` and the verdict against a Lean `throw 0` is `divergence:error/throw`; (b) the `runDrt` divergence test gained `errWhereNumThrown` (declared `throws: { k: "num" }`, Node throws `TypeError("m")`, the oracle throws `0`): kind `error/throw`, detail contains `Node threw TypeError: "m"`, minimal node `threw TypeError: "m"`.
+  - [x] **2 (nit).** `describeNode`'s Error-arm suffix is pinned: the `runDrt` divergence test asserts `mutateThenErr`'s minimal node matches `^threw Error: "m" [$arg0: argument mutated by the call`, and the new test "the Error capture carries the declared-mutated post-state and the undeclared-mutation violations, and describeNode prints them" asserts the exact text for both the post-state (`threw TypeError: "m" post [{"rec":[["a",{"int":"2"}]]}]`) and the violations suffix, plus the capture's `post`/`violations` directly.
+- Implementer mutations added to the list (2 run, 2 killed):
+  - `captureNode` guard `if (error === null)` → `if (true)` (guard removed) → "a declared data thrown type (num, str) with a Node TypeError is k:error…", runDrt divergence test (`errWhereNumThrown`)
+  - `describeNode` error arm reverted to `threw ${ctor}: ${message}` (post-state and violations suffix removed) → "the Error capture carries the declared-mutated post-state…", runDrt divergence test (`mutateThenErr` node)
+- Acceptance: `npx vitest run packages/drt/test/error-throws.test.ts` → exit 0, 17 passed. `pnpm check` exits 0 → deferred to §9 step 5.
+- Pre-review gate: `npx vitest run packages/drt tests/vitest-projects.test.ts` → 16 files, 407 passed. Check-steps `80-drt-pr` / `90-report-claims` not re-run: their inputs (`packages/drt/src/**`) are unchanged since the previous entry (test file only).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0, 690 tasks valid (5 warnings: stale trackers on a branch by design, overlap warnings not this task's). Load 17-22.
+- Open: none.
