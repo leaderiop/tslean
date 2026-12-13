@@ -6603,43 +6603,7 @@
       "deps": [],
       "extraction": {
         "codes": [
-          "TSL-E106"
-        ],
-        "status": "refused"
-      },
-      "id": "t:apps/record-unknown-widening.ts#Resource",
-      "kind": "type",
-      "modelFault": "not-determined",
-      "module": "apps/record-unknown-widening.ts",
-      "opaques": [],
-      "span": {
-        "column": 1,
-        "end": 1236,
-        "file": "apps/record-unknown-widening.ts",
-        "line": 23,
-        "start": 1180
-      },
-      "theorems": [],
-      "translation": {
-        "codes": [],
-        "lean": null,
-        "status": "not-reached"
-      }
-    },
-    {
-      "assumptions": [
-        "a:realm.1",
-        "a:realm.2",
-        "a:realm.3",
-        "a:realm.4",
-        "a:realm.5",
-        "a:realm.6"
-      ],
-      "build": "not-reached",
-      "deps": [],
-      "extraction": {
-        "codes": [
-          "TSL-E106"
+          "TSL-E101"
         ],
         "status": "refused"
       },
@@ -7384,7 +7348,7 @@
       "deps": [],
       "extraction": {
         "codes": [
-          "TSL-E106"
+          "TSL-E101"
         ],
         "status": "refused"
       },
@@ -11185,7 +11149,7 @@
       "deps": [],
       "extraction": {
         "codes": [
-          "TSL-E106"
+          "TSL-E116"
         ],
         "status": "refused"
       },
@@ -11221,7 +11185,7 @@
       "deps": [],
       "extraction": {
         "codes": [
-          "TSL-E106"
+          "TSL-E230"
         ],
         "status": "refused"
       },
@@ -16909,7 +16873,7 @@
       "deps": [],
       "extraction": {
         "codes": [
-          "TSL-E106"
+          "TSL-E101"
         ],
         "status": "refused"
       },
@@ -16945,7 +16909,7 @@
       "deps": [],
       "extraction": {
         "codes": [
-          "TSL-E106"
+          "TSL-E101"
         ],
         "status": "refused"
       },
@@ -17711,7 +17675,7 @@
       "deps": [],
       "extraction": {
         "codes": [
-          "TSL-E106"
+          "TSL-E101"
         ],
         "status": "refused"
       },
@@ -19852,18 +19816,18 @@
     "scope": "fixtures/apps",
     "sourceRoot": "fixtures",
     "tsconfig": "fixtures/tsconfig.json",
-    "tsirProducedVersion": "tsir/0.12",
-    "tsirSchemaVersion": "tsir/0.12"
+    "tsirProducedVersion": "tsir/0.13",
+    "tsirSchemaVersion": "tsir/0.13"
   },
   "steps": [
     {
-      "detail": "fixtures/tsconfig.json: 51 modules in fixtures/apps, 320 declaration outcomes (58 refused); committed goldens identical",
+      "detail": "fixtures/tsconfig.json: 51 modules in fixtures/apps, 320 declaration outcomes (57 refused); committed goldens identical",
       "failures": [],
       "status": "pass",
       "step": "extract"
     },
     {
-      "detail": "51 modules (TSIR tsir/0.12, strict decoder), 319 declarations translated, 0 refused by the translator; committed Lean corpus identical",
+      "detail": "51 modules (TSIR tsir/0.13, strict decoder), 319 declarations translated, 0 refused by the translator; committed Lean corpus identical",
       "failures": [],
       "status": "pass",
       "step": "translate"
@@ -19889,10 +19853,10 @@
   ],
   "summary": {
     "built": 319,
-    "declarations": 377,
+    "declarations": 376,
     "declarationsWithProvenTheorems": 167,
     "extracted": 319,
-    "extractionRefused": 58,
+    "extractionRefused": 57,
     "proven": 700,
     "theorems": 700,
     "theoremsAboutNoDeclaration": 139,

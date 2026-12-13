@@ -45,6 +45,8 @@ touches:
   - "spec/README.md"
   - "packages/smt/test/string-relational-comparison.test.ts"
   - ".reports/tsl/census/qadi.json"
+  - ".reports/tsl/verify/report.json"
+  - "packages/cli/test/golden/corpus.report.digest.json"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-004, ADR-EL-008, ADR-EL-009]
 evidence: []
