@@ -3,7 +3,7 @@ id: T-P2-132
 title: "Front mutation area specs-effects: 3 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 11 of 14)"
 phase: P2
 lane: front
-status: claimed
+status: in-progress
 owner: wf73-impl-T-P2-132
 claimed_at: 2026-12-13T18:48:07Z
 size: L
