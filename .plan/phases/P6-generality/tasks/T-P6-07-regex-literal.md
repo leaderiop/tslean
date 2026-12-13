@@ -3,9 +3,9 @@ id: T-P6-07
 title: "Regular-expression literals: a RegExp value and its `test`/`exec` (and the string methods that take one) through the built-in catalogue"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf54-impl-T-P6-07
+claimed_at: 2026-12-13T13:24:15Z
 size: L
 priority: normal
 depends_on: [T-P6-02]
@@ -29,7 +29,7 @@ touches:
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-004, ADR-EL-009, ADR-EL-015]
 evidence: []
-ccr: null
+ccr: CCR-EL-308
 ---
 
 # T-P6-07 — Regular-expression literals: a RegExp value and its `test`/`exec` (and the string methods that take one) through the built-in catalogue
