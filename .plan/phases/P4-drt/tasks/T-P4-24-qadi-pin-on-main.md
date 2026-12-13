@@ -3,7 +3,7 @@ id: T-P4-24
 title: "Move the qadi pin from the PR-only commit a3ac039a to its squash-merge e0365e0d on qadi's main (same tree)"
 phase: P4
 lane: drt
-status: blocked
+status: in-progress
 owner: wf70-impl-T-P4-24
 claimed_at: 2026-12-13T11:27:00Z
 size: S
@@ -72,3 +72,6 @@ Pull request 153's squash merge `e0365e0d09fcf514a3e2898b17e370cc483dd0ff` is on
 - Scope: `git diff --stat main...HEAD` → the six `touches` paths plus this task file; no tracker on the branch.
 - Open: the GitHub run acceptance only. Unblocking condition: the orchestrator pushes the branch and dispatches `check`; when "Check out the pinned qadi sibling" passes, record the run id and move to review.
 
+
+### 2026-12-13T14:20Z · wf71-impl-T-P4-24 (continuing as owner wf70-impl-T-P4-24) · blocked → in-progress
+- Unblocked: the orchestrator dispatched `check` run 49107627531 on this branch's head f984e5b78; conclusion `success`. Continuation, not a new claim: owner and claimed_at unchanged. Next commit records the run (README and this file only, so the green run still covers every other path of the diff).
