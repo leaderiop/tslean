@@ -1,0 +1,144 @@
+import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import { afterAll, describe, expect, it } from "vitest"
+import type { TsirModule, TsirType } from "@ts-lean/tsir"
+import { runDrt } from "../../drt/src/index.ts"
+import type { OracleCommand } from "../../drt/src/index.ts"
+import { processToolchain, resolveLake } from "../../cli/src/lean/index.ts"
+import { corpusFunctions } from "../../cli/src/pipeline/drt-corpus.ts"
+import { buildProgramOracle } from "../../cli/src/pipeline/oracle-build.ts"
+import { extractTypeValid } from "../src/extract.ts"
+import { memoInTests } from "./support/extract-cache.ts"
+
+/* T-P6-05: a class the class lowering admits (`recordClassShape`, the one predicate `lowerClass` and the type mapper read)
+ * maps to the record of its fields, `t:<file>#<Class>`, wherever its type is used: a parameter, a field and a return type.
+ * A class the lowering refuses is refused at every use with TSL-E107 naming the lowering's own code, never mapped
+ * structurally. The DRT part runs the fixture's functions in Node and, translated and BUILT by the real Lean toolchain, in
+ * the oracle: an instance is built by the DRT's generator (a record value; `new` is outside the registry, TSL-E205),
+ * passed and read on both sides. */
+
+const REPO = resolve(import.meta.dirname, "../../..")
+const REL = "packages/front/test/fixtures/class-type-positions/input.ts"
+const SOURCE = readFileSync(join(REPO, REL), "utf8")
+const POINT = `t:${REL}#Point`
+const POINT_REF: TsirType = { k: "ref", decl: POINT }
+
+const extraction = memoInTests(() => extractTypeValid(`${REPO}/packages/front/test/fixtures/class-type-positions/tsconfig.json`, { repoRoot: REPO }))
+
+async function fixture() {
+  const { program, outcomes } = await extraction()
+  const module = program.modules.find((m) => m.path === REL) as TsirModule
+  const outcome = (name: string) => outcomes.find((o) => o.decl === `v:${REL}#${name}` || o.decl === `t:${REL}#${name}`)
+  const fn = (name: string) => module.functions.find((f) => f.name === name)
+  return { program, module, outcome, fn }
+}
+
+/** The 1-based line of the first line that starts with `text`. */
+function lineOf(text: string): number {
+  const index = SOURCE.split("\n").findIndex((line) => line.startsWith(text))
+  if (index < 0) throw new Error(`no line starts with ${text}`)
+  return index + 1
+}
+
+describe("an admitted class maps to its record at every type position (T-P6-05)", () => {
+  it("the class is declared as the record of its readonly fields, under the lowering's id; its methods are not fields", { timeout: 60000 }, async () => {
+    const { module, outcome } = await fixture()
+    expect(outcome("Point")?.status).toBe("extracted")
+    const record = module.types.find((t) => t.id === POINT)
+    expect(record).toMatchObject({
+      k: "record",
+      name: "Point",
+      exact: true,
+      fields: [
+        { name: "x", type: { k: "num" }, optional: false },
+        { name: "y", type: { k: "num" }, optional: false },
+        { name: "label", type: { k: "str" }, optional: true },
+      ],
+    })
+    // No structural stand-in (the instance type with its methods as function fields) is synthesized beside it.
+    expect(module.types.filter((t) => t.k === "record" && t.fields.some((f) => f.name === "sum"))).toEqual([])
+  })
+
+  it("a parameter, a field and a return type of the class extract as a reference to that record", { timeout: 60000 }, async () => {
+    const { module, outcome, fn } = await fixture()
+    for (const name of ["sumXY", "start", "width", "labelOf", "sumOfStart"]) expect(outcome(name)?.status, name).toBe("extracted")
+    expect(fn("sumXY")?.params.map((p) => p.type)).toEqual([POINT_REF])
+    expect(fn("start")?.result).toEqual(POINT_REF)
+    const segment = module.types.find((t) => t.id === `t:${REL}#Segment`)
+    expect(segment).toMatchObject({ k: "record", fields: [{ name: "from", type: POINT_REF }, { name: "to", type: POINT_REF }] })
+  })
+
+  it("a method's `self` is that record, so the lowering's self type names a declared type", { timeout: 60000 }, async () => {
+    const { module } = await fixture()
+    // `Point.sum` reads `this` (TSL-E211 today, outside this task); the self type every method gets is the record's id.
+    expect(module.types.map((t) => t.id)).toContain(POINT)
+  })
+
+  it("identity on two instances stays refused TSL-E303: the record does not make two instances equal by value", { timeout: 60000 }, async () => {
+    const { outcome } = await fixture()
+    expect(outcome("samePoint")).toMatchObject({ status: "refused", codes: ["TSL-E303"] })
+  })
+})
+
+describe("a class the lowering refuses is refused at every use, naming the lowering's code (T-P6-05)", () => {
+  const cases = [
+    { cls: "Point3", user: "readZ", code: "TSL-E121", detail: "has heritage" },
+    { cls: "Box", user: "unbox", code: "TSL-E122", detail: "is generic" },
+    { cls: "Counter", user: "countOf", code: "TSL-E121", detail: "member must be a readonly field declaration or a method" },
+    { cls: "Secret", user: "shownOf", code: "TSL-E121", detail: "has a private member" },
+  ] as const
+  for (const { cls, user, code, detail } of cases) {
+    it(`${cls}: the class is refused ${code}, its type TSL-E107 \`class ${cls}: ${code} …\`, and ${user} with it`, { timeout: 60000 }, async () => {
+      const { program, outcome, fn } = await fixture()
+      expect(outcome(cls)).toMatchObject({ status: "refused", codes: [code] })
+      const typeRefusal = program.diagnostics.find((d) => d.code === "TSL-E107" && d.span?.file === REL && d.span.line === lineOf(`export class ${cls}`))
+      expect(typeRefusal?.message).toContain(`class ${cls}: ${code} ${detail}`)
+      expect(outcome(user)).toMatchObject({ status: "refused", codes: ["TSL-E107"] })
+      expect(fn(user)).toBeUndefined()
+    })
+  }
+
+  it("the code a type refusal names is the code the class lowering refuses the class with (one predicate)", { timeout: 60000 }, async () => {
+    const { program, outcome } = await fixture()
+    const typeRefusals = program.diagnostics.filter((d) => d.code === "TSL-E107" && d.span?.file === REL && /^.*: class \w+: TSL-E\d{3} /.test(d.message))
+    expect(typeRefusals.length).toBe(cases.length)
+    for (const diagnostic of typeRefusals) {
+      const [, cls, code] = /class (\w+): (TSL-E\d{3}) /.exec(diagnostic.message)!
+      expect(outcome(cls!)?.codes, cls).toEqual([code])
+    }
+  })
+})
+
+describe("DRT agrees with Node on class-typed values in real Lean (T-P6-05)", () => {
+  let dir = ""
+  let oracle: OracleCommand | undefined
+  afterAll(() => {
+    if (dir !== "") rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("an instance built by the generator, passed and read, gives the same result: 0 divergences, every function run", { timeout: 1800000 }, async () => {
+    const { module } = await fixture()
+    dir = mkdtempSync(join(tmpdir(), "tsl-class-type-positions-"))
+    const built = buildProgramOracle(processToolchain(resolveLake()), { modules: [module], repository: REPO }, dir)
+    if ("unavailable" in built) throw new Error(built.unavailable)
+    oracle = built
+    const names = ["sumXY", "start", "width", "labelOf", "sumOfStart"]
+    const corpus = corpusFunctions([module], REPO)
+    const functions = corpus.functions.filter((f) => names.includes(f.name))
+    expect(functions.map((f) => f.name).sort()).toEqual([...names].sort())
+    const report = await runDrt({
+      functions, codec: corpus.codec, literals: corpus.literals, oracle, modules: [{ path: REL, tsirHash: "0".repeat(64) }],
+      seed: 0x7e0f0605, casesPerFunction: 100, timeoutMs: 8000, profile: "test", maxShrinks: 60,
+    })
+    expect(report.notRun).toEqual([])
+    expect(report.divergences).toEqual([])
+    expect(report.totals.harness).toBe(0)
+    expect(report.verdict).toBe("pass")
+    // A fractional number is the one input the model refuses to compute on; most cases complete on both sides.
+    for (const f of report.functions) {
+      expect(f.ok + f.throw, f.key).toBeGreaterThan(25)
+      expect(f.distinctInputs, f.key).toBeGreaterThan(1)
+    }
+  })
+})

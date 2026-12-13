@@ -26,14 +26,13 @@ import { resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
 import { libraryRegistry, modelIdForOrigin, type LibraryRegistry } from "../registry/index.ts"
 import { ProjectRefusal, withProject, type LoadedProject, type ProjectError } from "../project.ts"
-import { checkpointTypeMap, collectTypeDecls, createTypeMapContext, declarationDiagnostics, declarationSpan, declarations, mapType, rollbackTypeMap, typeCodeText, type CheckerType, type TypeMapContext, restListOf } from "../types.ts"
+import { checkpointTypeMap, collectTypeDecls, createTypeMapContext, declarationDiagnostics, declarationSpan, declarations, isRecordClassRefusal, mapType, recordClassShape, rollbackTypeMap, typeCodeText, type CheckerType, type TypeMapContext, restListOf } from "../types.ts"
 import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe, type MonoBinding } from "../mono.ts"
 import { refuseUnknownUse, typeHoldsUnknown, unknownUseRefusal } from "./unknown-uses.ts"
 import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, makeLowerContext, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestParameter, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
 import { assertWellScoped } from "../tsir-scope.ts"
 import { lowerExpr } from "./expr.ts"
 import { lowerDefaultParameter, prependDefaultBindings, type LoweredDefaultParameter } from "./default-params.ts"
-import { staticPropertyKey } from "./literal-text.ts"
 import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessage } from "../literal-range.ts"
 import { desugarMapWriteBacks, refuseInPlaceMutation } from "./receiver-mutation.ts"
 import { elideVisitedSets } from "./visited-set.ts"
@@ -1604,23 +1603,21 @@ function lowerClass(
 ): DeclarationOutcome[] {
   const name = declarationName(statement) ?? "<anonymous>"
   const typeId: `t:${string}#${string}` = `t:${rel}#${name}`
-  const view = statement as unknown as {
-    heritageClauses?: readonly Node[]
-    members: readonly Node[]
+  // The record+methods shape (T-P6-05): the one predicate the type mapper reads too, so the class type maps to the record
+  // `typeId` exactly when this lowering admits the class.
+  const shape = recordClassShape(ctx.sf, statement)
+  // A decorator runs when the module loads and may replace the class or the
+  // member it decorates: the model would describe the undecorated one (T-P2-56).
+  // It is refused before the adapter classes are recognised.
+  if (isRecordClassRefusal(shape) && shape.code === "TSL-E242") {
+    const diagnostic = refuseStmt(ctx, "TSL-E242", shape.node, `a decorator of class ${name} runs when the module loads and may replace the class or its member; the model does not run it`)
+    return [{ decl: typeId, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
   }
   // Effect adapter classes (T-P5-02): a tagged data class is the record of its
   // data fields (EL-COMP-011 §6; the type mapper declares it), and a
   // class-form Context.Service is a port whose static accessors are functions
   // (§5). Both extend a LIBRARY class, which the adapter owns (E121 is for
   // user class inheritance).
-  // A decorator runs when the module loads and may replace the class or the
-  // member it decorates: the model would describe the undecorated one (T-P2-56).
-  const decorated = [statement, ...view.members, ...view.members.flatMap((m) => (m as unknown as { readonly parameters?: readonly Node[] }).parameters ?? [])]
-  const decorator = decorated.flatMap((node) => ((node as unknown as { readonly modifiers?: readonly Node[] }).modifiers ?? []).filter((m) => m.kind === SyntaxKind.Decorator))[0]
-  if (decorator !== undefined) {
-    const diagnostic = refuseStmt(ctx, "TSL-E242", decorator, `a decorator of class ${name} runs when the module loads and may replace the class or its member; the model does not run it`)
-    return [{ decl: typeId, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
-  }
   const data = dataClassOf(ctx.adapter, statement)
   if (data !== undefined) {
     if (data.hasMembers) {
@@ -1631,46 +1628,19 @@ function lowerClass(
   }
   const port = serviceTable(ctx.adapter, ctx.sourceFiles).byDeclaration.get(statement)
   if (port !== undefined) return lowerServiceClass(ctx, statement, name, typeId, rel, port, functions, externals)
-  if ((view.heritageClauses?.length ?? 0) > 0) {
-    const diagnostic = refuseStmt(ctx, "TSL-E121", statement, `class ${name} has heritage — v0 supports only standalone record classes`)
-    return [{ decl: typeId, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
-  }
-  if (hasTypeParameters(statement)) {
-    const diagnostic = refuseStmt(ctx, "TSL-E122", statement, `class ${name} is generic — monomorphization lands in T-P0-19${typeParameterDefaultsNote(ctx, statement)}`)
+  if (isRecordClassRefusal(shape)) {
+    const note = shape.code === "TSL-E122" ? typeParameterDefaultsNote(ctx, statement) : ""
+    const diagnostic = refuseStmt(ctx, shape.code, shape.node, `class ${name} ${shape.detail}${note}`)
     return [{ decl: typeId, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
   }
   const selfId: LocalId = "l:self"
-  const fields: { name: string; type: TsirType; optional: boolean }[] = []
-  const methods: { node: Node; name: string }[] = []
-  for (const member of view.members) {
-    if (member.kind === SyntaxKind.MethodDeclaration) {
-      // A member's name is its JavaScript key: a quoted name's exact value
-      // (the API's text drops a leading U+FEFF), never a computed name's
-      // text (T-P2-50).
-      const methodName = staticPropertyKey(ctx.sf, (member as unknown as { name: Node }).name)
-      if (methodName === undefined) {
-        const diagnostic = refuseStmt(ctx, "TSL-E121", member, `class ${name} has a method whose name is not a static key (a computed or non-canonical numeric name)`)
-        return [{ decl: typeId, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
-      }
-      methods.push({ node: member, name: methodName })
-      continue
-    }
-    if (member.kind === SyntaxKind.PropertyDeclaration) {
-      const memberView = member as unknown as { name: Node; initializer?: Node; questionToken?: Node }
-      const memberName = staticPropertyKey(ctx.sf, memberView.name)
-      const isReadonly = member.getText().trimStart().startsWith("readonly")
-      if (memberName === undefined || !isReadonly || memberView.initializer !== undefined) {
-        const diagnostic = refuseStmt(ctx, "TSL-E121", member, `class ${name} member must be a readonly field declaration or a method`)
-        return [{ decl: typeId, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
-      }
-      const fieldType = typeAt(ctx, memberView.name)
-      if ("code" in fieldType) return [{ decl: typeId, status: "refused", codes: [fieldType.code as DiagnosticCode] }]
-      fields.push({ name: memberName, type: fieldType, optional: memberView.questionToken !== undefined })
-      continue
-    }
-    const diagnostic = refuseStmt(ctx, "TSL-E121", member, `class ${name} member is neither a readonly field nor a method`)
-    return [{ decl: typeId, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+  // A field whose type the mapper refuses refuses the class with the field type's code (the type mapper refuses the record
+  // with it too).
+  for (const field of shape.fields) {
+    const fieldType = typeAt(ctx, field.name)
+    if ("code" in fieldType) return [{ decl: typeId, status: "refused", codes: [fieldType.code as DiagnosticCode] }]
   }
+  const methods = shape.methods.map((method) => ({ node: method.node, name: method.key }))
   const classExported = isExported(statement)
   // Each method is its own declaration `Class.method` with its own outcome (T-P0-70, like the generic instances and the
   // service accessors): a refused method is located and the others are still lowered, so every function the class puts in

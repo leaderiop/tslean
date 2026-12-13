@@ -28,7 +28,7 @@ import type { TupleElementKind, TypeFacts, TypeNode } from "./tsapi.ts"
 import { CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind, certain } from "./tsapi.ts"
 import { findEmbeddedDiagnostic } from "./lower/context.ts"
 import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessage } from "./literal-range.ts"
-import { cookQuotedLiteral, exactLiteralText } from "./lower/literal-text.ts"
+import { cookQuotedLiteral, exactLiteralText, staticPropertyKey } from "./lower/literal-text.ts"
 import { dataClassOf, dataClassOfType, mapEffectType, registerDataClassRecord, serviceTable } from "./adapters/effect.ts"
 import { isEsLibraryPath } from "./origin.ts"
 import { accessorRefusal } from "./ownership/realm.ts"
@@ -3095,6 +3095,72 @@ function isUnionAliasTarget(ctx: TypeMapContext, target: TypeNode | undefined): 
   return exprText.endsWith(".Type") && schemaConstTextOf(ctx, exprText.slice(0, -".Type".length))?.startsWith("Schema.Union(") === true
 }
 
+/** Why a class is outside the record+methods shape: the code the class lowering refuses it with, the node it locates, and
+ * the detail that follows `class <name> ` in its message. */
+export interface RecordClassRefusal {
+  readonly code: "TSL-E242" | "TSL-E121" | "TSL-E122"
+  readonly node: Node
+  readonly detail: string
+}
+
+/** A class inside the record+methods shape: its readonly data fields (the record) and its methods (each a function
+ * `Class.method` over `self`), in declaration order, keyed by their JavaScript keys. */
+export interface RecordClassShape {
+  readonly fields: readonly { readonly name: Node; readonly key: string; readonly optional: boolean }[]
+  readonly methods: readonly { readonly node: Node; readonly key: string }[]
+}
+
+/** T-P6-05: the ONE shape test of a user class (not an Effect adapter class, which the caller sets aside first), read by the
+ * class lowering (`lowerClass`, which refuses the class with the returned code) and by the type mapper (which declares an
+ * admitted class as the record of its fields `t:<file>#<Class>` and refuses the rest TSL-E107 naming this code). A class
+ * is admitted when it has no decorator, no heritage, no type parameters, and only methods with a static key and readonly
+ * fields without an initialiser, none of them a private name: a plain record value has no private slot, so an instance's
+ * `#x` is not a field the record can carry. */
+export function recordClassShape(sf: SourceFile, statement: Node): RecordClassShape | RecordClassRefusal {
+  const view = statement as unknown as { readonly heritageClauses?: readonly Node[]; readonly members: readonly Node[] }
+  // A decorator runs when the module loads and may replace the class or the member it decorates: the model would describe
+  // the undecorated one (T-P2-56).
+  const decorated = [statement, ...view.members, ...view.members.flatMap((m) => (m as unknown as { readonly parameters?: readonly Node[] }).parameters ?? [])]
+  const decorator = decorated.flatMap((node) => ((node as unknown as { readonly modifiers?: readonly Node[] }).modifiers ?? []).filter((m) => m.kind === SyntaxKind.Decorator))[0]
+  if (decorator !== undefined) return { code: "TSL-E242", node: decorator, detail: "is decorated: a decorator runs when the module loads and may replace the class or its member; the model does not run it" }
+  if ((view.heritageClauses?.length ?? 0) > 0) return { code: "TSL-E121", node: statement, detail: "has heritage — v0 supports only standalone record classes" }
+  if (((statement as unknown as { readonly typeParameters?: readonly Node[] }).typeParameters?.length ?? 0) > 0) {
+    return { code: "TSL-E122", node: statement, detail: "is generic — monomorphization lands in T-P0-19" }
+  }
+  const fields: { name: Node; key: string; optional: boolean }[] = []
+  const methods: { node: Node; key: string }[] = []
+  for (const member of view.members) {
+    if ((member as unknown as { readonly name?: Node }).name?.kind === SyntaxKind.PrivateIdentifier) {
+      return { code: "TSL-E121", node: member, detail: "has a private member — a record value has no private slot" }
+    }
+    if (member.kind === SyntaxKind.MethodDeclaration) {
+      // A member's name is its JavaScript key: a quoted name's exact value (the API's text drops a leading U+FEFF), never a
+      // computed name's text (T-P2-50).
+      const key = staticPropertyKey(sf, (member as unknown as { readonly name: Node }).name)
+      if (key === undefined) return { code: "TSL-E121", node: member, detail: "has a method whose name is not a static key (a computed or non-canonical numeric name)" }
+      methods.push({ node: member, key })
+      continue
+    }
+    if (member.kind === SyntaxKind.PropertyDeclaration) {
+      const memberView = member as unknown as { readonly name: Node; readonly initializer?: Node; readonly questionToken?: Node }
+      const key = staticPropertyKey(sf, memberView.name)
+      const isReadonly = member.getText().trimStart().startsWith("readonly")
+      if (key === undefined || !isReadonly || memberView.initializer !== undefined) {
+        return { code: "TSL-E121", node: member, detail: "member must be a readonly field declaration or a method" }
+      }
+      fields.push({ name: memberView.name, key, optional: memberView.questionToken !== undefined })
+      continue
+    }
+    return { code: "TSL-E121", node: member, detail: "member is neither a readonly field nor a method" }
+  }
+  return { fields, methods }
+}
+
+/** Whether a class shape is a refusal. */
+export function isRecordClassRefusal(shape: RecordClassShape | RecordClassRefusal): shape is RecordClassRefusal {
+  return "code" in shape
+}
+
 function collectTypeDeclsOnce(
   ctx: TypeMapContext,
   files: readonly SourceFile[] | undefined,
@@ -3154,10 +3220,18 @@ function collectTypeDeclsOnce(
 
   progress.current = undefined
 
+  // The Effect service classes (ports, not value types; EL-COMP-011 §5, T-P5-02). The table is the whole project's (not one
+  // declaration's), so no declaration is "current" while it is built: a panic reading a port is kept against that port
+  // (`byDeclaration` throws for it), and the class asking about it below is the one set aside.
+  const services = serviceTable(ctx.adapter, ctx.sourceFiles)
+  // The user classes the record+methods shape admits (T-P6-05), by declaration: pass 5 declares each as the record of its fields.
+  const recordClasses = new Map<Node, RecordClassShape>()
+
   // Pass 1 — names: every interface and enum enters the symbol cache before
   // any mapping, so references from other declarations and alias targets
   // resolve to refs regardless of processing order. Index-signature
-  // interfaces cache their refusal instead, and classes are refused.
+  // interfaces cache their refusal instead, and so does a class outside the
+  // record+methods shape.
   const namedAliases = caches(ctx).namedAliases
   for (const entry of gathered) {
     progress.current = { statement: entry.declaration, file: entry.file }
@@ -3194,9 +3268,26 @@ function collectTypeDeclsOnce(
     // A tagged data class (`Data.TaggedError`/`TaggedClass`/`Class`,
     // `Schema.TaggedError`; EL-COMP-011 §6) is the record of its declared data
     // fields, registered like an interface (T-P5-02).
+    // A user class (T-P6-05) is the record the class lowering admits it as (`recordClassShape`, the one predicate both read):
+    // the record of its readonly fields, under the lowering's id `t:<file>#<Class>`; its methods are the lowering's functions
+    // `Class.method` over `self` of that record. A class outside the shape is refused TSL-E107 naming the lowering's own code,
+    // and the refusal is cached under the name, so every reference site (a parameter, a field, a return type, an alias)
+    // re-refuses with it instead of mapping the instance type structurally (its methods as function fields).
     if (entry.kind === SyntaxKind.ClassDeclaration) {
       const data = dataClassOf(ctx.adapter, entry.declaration)
-      if (data !== undefined && !data.hasMembers) caches(ctx).ids.set(entry.name, entry.id)
+      if (data !== undefined) {
+        if (!data.hasMembers) caches(ctx).ids.set(entry.name, entry.id)
+      } else if (!services.byDeclaration.has(entry.declaration)) {
+        const shape = recordClassShape(entry.file, entry.declaration)
+        if (isRecordClassRefusal(shape)) {
+          const refusal = typeDiagnostic(ctx, "TSL-E107", entry.declaration, `class ${entry.name}: ${shape.code} ${shape.detail}`)
+          caches(ctx).aliases.set(entry.name, refusal)
+          caches(ctx).diagnostics.push(refusal)
+        } else {
+          caches(ctx).ids.set(entry.name, entry.id)
+          recordClasses.set(entry.declaration, shape)
+        }
+      }
     }
   }
 
@@ -3276,23 +3367,6 @@ function collectTypeDeclsOnce(
     mapAlias(entry)
   }
 
-  // Pass 4 — classes are refused outright (v0 subset), except the Effect
-  // adapter's: tagged data classes (records, pass 5) and service classes
-  // (ports, not value types; EL-COMP-011 §5/§6, T-P5-02).
-  // The table is the whole project's (not one declaration's), so no declaration is "current" while it is built: a panic reading
-  // a port is kept against that port (`byDeclaration` throws for it), and the class asking about it below is the one set aside.
-  progress.current = undefined
-  const services = serviceTable(ctx.adapter, ctx.sourceFiles)
-  for (const entry of gathered) {
-    progress.current = { statement: entry.declaration, file: entry.file }
-    if (entry.kind === SyntaxKind.ClassDeclaration) {
-      if (dataClassOf(ctx.adapter, entry.declaration) !== undefined || services.byDeclaration.has(entry.declaration)) continue
-      caches(ctx).diagnostics.push(
-        typeDiagnostic(ctx, "TSL-E107", entry.declaration, `class ${entry.name} (classes are outside v0 records)`),
-      )
-    }
-  }
-
   // Pass 5 — interfaces: fields map against the (already registered) decl
   // ids, so self-references resolve to refs. A record whose field cannot be
   // mapped is REFUSED as a whole (T-P0-28): emitting it without the field
@@ -3302,17 +3376,19 @@ function collectTypeDeclsOnce(
   for (const entry of gathered) {
     progress.current = { statement: entry.declaration, file: entry.file }
     const data = entry.kind === SyntaxKind.ClassDeclaration ? dataClassOf(ctx.adapter, entry.declaration) : undefined
-    if (entry.kind !== SyntaxKind.InterfaceDeclaration && (data === undefined || data.hasMembers)) continue
+    const recordClass = recordClasses.get(entry.declaration)
+    if (entry.kind !== SyntaxKind.InterfaceDeclaration && recordClass === undefined && (data === undefined || data.hasMembers)) continue
     if (isGenericDeclaration(entry.declaration)) continue
     if (caches(ctx).aliases.has(entry.name)) continue
     interfaces.push(entry)
     const fields: TsirField[] = []
     let failure: Diagnostic | undefined
-    const label = data === undefined ? "interface" : "class"
+    const label = data === undefined && recordClass === undefined ? "interface" : "class"
+    // The declared data fields, when only they are the record: a data class's instance type also carries the Error/Pipeable
+    // members of its base (§6), and a record class's carries its methods, which are functions over `self` (T-P6-05).
+    const ownFields = data?.fields ?? (recordClass === undefined ? undefined : new Set(recordClass.fields.map((field) => field.key)))
     for (const prop of certain(() => ctx.adapter.properties(entry.type))) {
-      // A data class's instance type also carries the Error/Pipeable members
-      // of its base; only the declared data fields are the record (§6).
-      if (data !== undefined && !data.fields.has(ctx.adapter.symbolName(prop))) continue
+      if (ownFields !== undefined && !ownFields.has(ctx.adapter.symbolName(prop))) continue
       if (isRealmMember(ctx.adapter, prop)) {
         failure = refuse("TSL-E310", entry.declaration, ctx.sourceFile, accessorRefusal(entry.name, ctx.adapter.symbolName(prop)), ctx.repoRoot)
         break
@@ -3335,7 +3411,7 @@ function collectTypeDeclsOnce(
       }
       fields.push({ name: fieldName, type: mapped, optional: ctx.adapter.symbolFacts(prop).has("optional") })
     }
-    if (failure === undefined && data !== undefined && fields.length !== data.fields.size) {
+    if (failure === undefined && ownFields !== undefined && fields.length !== ownFields.size) {
       failure = typeDiagnostic(ctx, "TSL-E116", entry.declaration, `class ${entry.name}: a declared data field has no property on the instance type`)
     }
     if (failure !== undefined) {
