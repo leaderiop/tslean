@@ -1,9 +1,10 @@
 import { resolve } from "node:path"
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirFunction, TsirStmt } from "@ts-lean/tsir"
 import { extractProgram, type ExtractResult } from "../src/extract.ts"
 import { elideVisitedSets, findVisitedSetWalk } from "../src/lower/visited-set.ts"
 import { keys, names, type Node } from "./fixtures/explicit-stack-walk/input.ts"
+import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
 /** T-P0-75: the identity-keyed visited set of a last-in-first-out explicit-stack walk (`roleNames`,
  * `flattenPermissions`) is dropped by the lowering (`lower/visited-set.ts`, spec 007 §5a): on an acyclic graph it
@@ -83,9 +84,13 @@ describe("every other walk keeps its set and stays TSL-E304", () => {
   })
 })
 
-describe("the corpus (fixtures/apps/iterative-role-names.ts)", async () => {
+describe("the corpus (fixtures/apps/iterative-role-names.ts)", () => {
   const root = repositoryRoot()
-  const { outcomes } = await extractProgram("tsconfig.json", { repoRoot: resolve(root, "fixtures") })
+  // T-P2-121: extracted in the test (`extractCached`, a `memoInTests` memo), not while the file is collected.
+  let outcomes!: Extraction["outcomes"]
+  beforeEach(async () => {
+    ;({ outcomes } = await extractCached("tsconfig.json", resolve(root, "fixtures")))
+  })
   it("roleNames, flattenPermissions and flattenAll are extracted (T-P2-24 can port its theorems)", () => {
     for (const name of ["roleNames", "flattenPermissions", "flattenAll"]) {
       expect(outcomes.find((o) => o.decl === `v:apps/iterative-role-names.ts#${name}`), name).toMatchObject({ status: "extracted", codes: [] })

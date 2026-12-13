@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { Diagnostic, TsirModule, TsirTypeDecl } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/extract.ts"
+import { memoInTests } from "./support/extract-cache.ts"
 
 /** T-P6-14: the discriminant of a union of object types is ANY property every member declares with a unit literal type
  * (a string or a boolean literal), distinct per member, as TypeScript's own narrowing reads it, not only `_tag`, `kind`
@@ -16,12 +17,13 @@ function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
 }
 
-const extracted = (async () => {
+/** T-P2-121: extracted in the first test that reads it, not while the file is collected (`memoInTests`). */
+const extracted = memoInTests(async () => {
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() })
   const status = new Map<string, string>()
   for (const o of outcomes) status.set(o.decl.slice(o.decl.indexOf("#") + 1), o.status)
   return { status, diagnostics: program.diagnostics, input: program.modules.find((m) => m.path === INPUT) as TsirModule }
-})()
+})
 
 const id = (name: string): string => `t:${INPUT}#${name}`
 
@@ -38,7 +40,7 @@ function refusalOf(diagnostics: readonly Diagnostic[], line: number): string | u
 
 describe("a union discriminated by any common literal-typed property maps to a tagged sum (T-P6-14)", () => {
   it("a `code`-tagged and a `status`-tagged union (string literals) map, one variant per tag", async () => {
-    const { input } = await extracted
+    const { input } = await extracted()
     expect(union(input, "Issue")).toEqual({
       k: "union",
       id: id("Issue"),
@@ -57,7 +59,7 @@ describe("a union discriminated by any common literal-typed property maps to a t
   })
 
   it("a `success`-tagged union (boolean literals) maps with boolean tags", async () => {
-    const { input } = await extracted
+    const { input } = await extracted()
     expect(union(input, "SafeParse")).toEqual({
       k: "union",
       id: id("SafeParse"),
@@ -72,7 +74,7 @@ describe("a union discriminated by any common literal-typed property maps to a t
   })
 
   it("two candidates: the first by name is chosen; a conventional name comes before every other", async () => {
-    const { input } = await extracted
+    const { input } = await extracted()
     // `level` and `mode` both qualify: `level` sorts first, and `mode` stays a field of each variant record.
     expect(union(input, "TwoTags")).toMatchObject({ tagField: "level", variants: [{ tag: "one" }, { tag: "two" }] })
     expect(union(input, "TwoTagsOne")).toMatchObject({ fields: [{ name: "mode", type: { k: "lit", value: "x" } }, { name: "n" }] })
@@ -81,14 +83,14 @@ describe("a union discriminated by any common literal-typed property maps to a t
   })
 
   it("the functions over them, narrowing included, are extracted", async () => {
-    const { status } = await extracted
+    const { status } = await extracted()
     for (const fn of ["issueBound", "issueLabel", "issueCode", "tooSmall", "parsedValue", "isAborted", "dirty", "unwrap", "unwrapFailureFirst", "unwrapNegated", "successOf", "succeed", "failWith", "switchSuccess", "twoTagsN", "byMode", "kindFirst", "optionalMode", "toFlat", "injectTrue", "notedValue", "injectRead", "toFlatTagged", "issueFlat", "toFlatLit", "toFlatLitS", "altValue", "relabel", "narrowedSuccess", "castArm", "castNamed", "maybeUnwrap", "maybeData"]) {
       expect(status.get(fn), fn).toBe("extracted")
     }
   })
 
   it("a record of another declaration lands in a boolean-tagged union by the variant its own boolean tag names: no absent optional field of another variant is read", async () => {
-    const { status, diagnostics, input } = await extracted
+    const { status, diagnostics, input } = await extracted()
     // `SafeTrue` declares `success: true` itself (it is no variant record): its own tag picks the `true` variant, which
     // holds `value` only, so the widening reads nothing `SafeTrue` lacks. Matching every variant instead would read the
     // `false` variant's optional `note`, an exactness finding (TSL-E305), and refuse both functions.
@@ -100,7 +102,7 @@ describe("a union discriminated by any common literal-typed property maps to a t
   })
 
   it("the variant a record's own boolean tag names is a path of the widening: its absent optional field refuses TSL-E305, naming the field", async () => {
-    const { status, diagnostics } = await extracted
+    const { status, diagnostics } = await extracted()
     // `SafeCount` declares `success: true` and `count`; the `true` variant of `SafeExtra` also has an optional `extra`.
     // Its own tag selects that variant, which reads `extra` (an excess own key would supply it): refused. A tag that
     // matched no variant (`"true"` for `true`) would leave no path and extract the function silently.
@@ -111,7 +113,7 @@ describe("a union discriminated by any common literal-typed property maps to a t
   })
 
   it("the variant record of one boolean-tagged union widened into another lands in the variant its tag as a variant names: its absent optional field refuses TSL-E305, naming the field", async () => {
-    const { status, diagnostics } = await extracted
+    const { status, diagnostics } = await extracted()
     // The narrowed `u` is `SafeParse`'s `true` variant record, which holds no `success` field: the tag it has as that
     // variant (`true`, a boolean) picks the `true` variant of the target. Into `SafeAlt` nothing is missing (`relabel`
     // extracts); into `SafeDataExtra` the optional `extra` is read: refused. A tag that matched no variant (`"true"`
@@ -124,7 +126,7 @@ describe("a union discriminated by any common literal-typed property maps to a t
   })
 
   it("an optional tag, a repeated tag value, mixed string and boolean tags and a number-literal tag refuse TSL-E103, naming the property", async () => {
-    const { status, diagnostics } = await extracted
+    const { status, diagnostics } = await extracted()
     for (const name of ["OptionalTag", "optionalTag", "DuplicateTag", "duplicateTag", "MixedTag", "mixedTag", "NumberTag", "numberTag", "OptionalConventional", "optionalConventional", "MixedConventional", "mixedConventional"]) expect(status.get(name), name).toBe("refused")
     const head = "The union is not discriminated: no common literal tag property (a property every member declares with a string or boolean literal type, distinct per member) — "
     expect(refusalOf(diagnostics, 118)).toBe(`${head}\`state\` is optional in a member`)

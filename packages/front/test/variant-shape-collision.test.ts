@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/extract.ts"
+import { memoInTests } from "./support/extract-cache.ts"
 
 /** T-P6-41: two unions that share a member of the same shape. A member declared separately in each union is its own
  * union's variant when a value of that union is narrowed to it (the member's symbol names its union, T-P2-82). A member
@@ -16,10 +17,11 @@ function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
 }
 
-const extracted = (async () => {
+/** T-P2-121: extracted in the first test that reads it, not while the file is collected (`memoInTests`). */
+const extracted = memoInTests(async () => {
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() })
   return { outcomes, input: program.modules.find((m) => m.path === INPUT) as TsirModule }
-})()
+})
 
 const id = (name: string): string => `t:${INPUT}#${name}`
 
@@ -39,14 +41,14 @@ function receiverTypes(mod: TsirModule, fn: string, field: string): TsirType[] {
 
 describe("a narrowed member shared with an earlier union's variant (T-P6-41)", () => {
   it("every function of the fixture is extracted", async () => {
-    const { outcomes } = await extracted
+    const { outcomes } = await extracted()
     const functions = outcomes.filter((o) => o.decl.startsWith("v:"))
     expect(functions.length).toBe(24)
     expect(functions.filter((o) => o.status !== "extracted")).toEqual([])
   })
 
   it("a member declared separately in each union is its own union's variant (string and boolean tags)", async () => {
-    const { input } = await extracted
+    const { input } = await extracted()
     expect(receiverTypes(input, "outcomeData", "data")).toEqual([{ k: "ref", decl: id("OutcomeOk") }])
     expect(receiverTypes(input, "altData", "data")).toEqual([{ k: "ref", decl: id("OutAltOk") }])
     expect(receiverTypes(input, "safeData", "data")).toEqual([{ k: "ref", decl: id("SafeParseTrue") }])
@@ -54,7 +56,7 @@ describe("a narrowed member shared with an earlier union's variant (T-P6-41)", (
   })
 
   it("a member shared by declaration maps to the first union's variant, of the tag field and tag the second union also has", async () => {
-    const { input } = await extracted
+    const { input } = await extracted()
     // Each union has its own variant record of the shared member.
     const first = input.types.find((t) => t.id === id("SharedFirst"))
     const second = input.types.find((t) => t.id === id("SharedSecond"))
