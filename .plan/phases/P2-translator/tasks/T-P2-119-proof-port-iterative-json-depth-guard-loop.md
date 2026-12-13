@@ -3,7 +3,7 @@ id: T-P2-119
 title: "Proof port: the 5 IterativeJsonDepthGuard loop theorems over the emitted loop (T-P1-10 pattern)"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf73-impl-T-P2-119
 claimed_at: 2026-12-13T17:03Z
 size: M
@@ -23,7 +23,7 @@ ccr: null
 
 # T-P2-119 — IterativeJsonDepthGuard loop theorems
 
-> **Status:** `review` · **Size:** M · **Lane:** translate · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** translate · **Priority:** normal
 > **Found by:** wf48-impl-T-P2-23 (2026-12-12): the 5 of 45 JSON theorems T-P2-23 could not state, because the loop is refused.
 
 ## Goal
@@ -47,7 +47,7 @@ one-frame stack). If T-P0-79 ends with the refusal recorded as final, this task 
   invariant: budget-`m2` `true` from a stack implies budget-`m1` `true` from the same stack), each listed in the report
 - [x] the digest regenerated (`pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest
   packages/cli/test/golden/corpus.report.digest.json`, gate `packages/cli/test/verify.test.ts`), claims changes justified (R3)
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Handoff log
 
@@ -99,3 +99,10 @@ one-frame stack). If T-P0-79 ends with the refusal recorded as final, this task 
 - Load during review: 16-52 (waited for < 24 before Lean/vitest runs). Flakes: none. baseline-only: n/a (no full gate; the train runs it).
 - Verdict: approved (train). Status stays `review`.
 train: ready
+
+### 2026-12-13T18:50Z · wf73-train-1 · review → done
+- Merge train wf73-train-1 (§9.1), carrying T-P2-119 alone; boarded on `main` 4a19ed57e with head b95b5c753.
+- Stack: detached worktree `../tsl-train-wf73-1`; R4 on the stack top (`gen-tsir-goldens` 52, `gen-corpus-lean` 148, `pnpm ts-lean verify --gate --report … --digest …` verdict pass, 743/743 PROVEN, TSL-C3 218/320 68.13 %): no change, no regeneration commit.
+- full gate: train wf73-train-1, `pnpm check` exit 0 on b95b5c753 ("run-check: all steps passed"; vitest 491/492 files passed, the only failures the 3 KNOWN-FAILURE baseline tests of `tests/differential/evaluate-decision.differential.test.ts`, baseline-only).
+- Main moved during the gate (4a19ed57e → ab4932903 → 144925388): plan-only commits (5 other task files and `.plan/TRACKER.md`), no package touched. Per §9 step 3: rebased onto 144925388 (clean, tree differs from the gated tree only by those plan files) and re-ran `node scripts/check-plan.mjs` → exit 0, 692 tasks valid (stale-tracker warning expected on a branch).
+- Status: done.
