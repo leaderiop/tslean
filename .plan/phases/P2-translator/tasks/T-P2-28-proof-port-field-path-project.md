@@ -3,9 +3,9 @@ id: T-P2-28
 title: "Proof port follow-up: FieldPathProject project / projectRec once open records over unknown are extracted"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf73-impl-T-P2-28
+claimed_at: 2026-12-13T17:27:36Z
 size: M
 priority: normal
 depends_on: [T-P2-11m, T-P2-25, T-P2-31]
