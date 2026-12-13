@@ -1,5 +1,6 @@
 import { gherkinTags, gherkinWatchTriggers } from "@effect-cucumber/vitest"
 import { configDefaults, defineConfig } from "vitest/config"
+import { checkProfile, excludedTests } from "./scripts/lib/check-profile.mjs"
 
 /**
  * Three vitest projects (T-TRK-02). The split is by what a test file does to
@@ -189,6 +190,7 @@ export const SPAWNING_TESTS = [
   "tests/nightly-workflow.test.ts",
   "tests/qadi-snapshot.test.ts",
   "tests/run-check-known-failures.test.ts",
+  "tests/run-check.test.ts",
   "tests/spec-gate.test.ts",
   "tests/stryker-lean-skip.test.ts",
   "tests/test-time-budget.test.ts",
@@ -247,6 +249,13 @@ export const TIMEOUTS = {
 
 const workersOf = { spawning: spawnWorkers, unit: unitWorkers, gherkin: 1 } as const
 
+/**
+ * T-P4-22 (owner decision 2026-12-13, "do not run mutation tests on ci"): under the `ci` check profile
+ * (scripts/lib/check-profile.mjs) every project also excludes the Stryker-launching test files (CI_EXCLUDED_TESTS);
+ * under `local` nothing more is excluded. PROJECT_DEFINITIONS stays the classification the projects test checks.
+ */
+const profileExclude = excludedTests(checkProfile())
+
 export default defineConfig({
   test: {
     isolate: false,
@@ -256,7 +265,7 @@ export default defineConfig({
       test: {
         name: definition.name,
         include: [...definition.include],
-        exclude: [...definition.exclude],
+        exclude: [...definition.exclude, ...profileExclude],
         fileParallelism: !serial && definition.name !== "gherkin",
         maxWorkers: serial ? 1 : workersOf[definition.name],
         // Every project reads its bounds from TIMEOUTS (tests/vitest-projects.test.ts rule (e) fails on a project without one).

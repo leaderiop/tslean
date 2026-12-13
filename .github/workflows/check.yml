@@ -4,12 +4,28 @@ on:
   push:
     branches: [main]
   pull_request:
+  # T-P4-22: a task branch can be checked before it reaches main (gh workflow run check.yml --ref <branch>).
+  workflow_dispatch:
 
 jobs:
   check:
     runs-on: ubuntu-latest
+    env:
+      # T-P4-22, owner decision 2026-12-13: "do not run mutation tests on ci". The ci profile
+      # (scripts/lib/check-profile.mjs) skips check-step 68, excludes the Stryker-launching test files and makes
+      # step 65 refuse TSL_MUTATION=pr|nightly. Mutation testing runs on the owner's machine (the T-P2-101 runner).
+      TSL_CHECK_PROFILE: ci
     steps:
       - uses: actions/checkout@v5
+        with:
+          # The whole history: tests read fixed past commits (tests/census-generality.test.ts reads 11abcc5b,
+          # tests/mutation-ledger.test.ts reads 4fd0090b); a depth-1 clone failed both on every run (T-P4-22 census).
+          fetch-depth: 0
+
+      # Plan and mutation-policy checks diff against `main` (check-step 67's default base). A push to main has it;
+      # a pull request or a dispatched branch checks out without a local main, so name origin/main.
+      - name: Local main branch
+        run: git show-ref --verify --quiet refs/heads/main || git branch main origin/main
 
       # TSL-M4 = 0: the legacy parse bridge runs on the lockfile's TS 7 API
       # (T-P0-15); no Go toolchain, no microsoft/TypeScript clone, no
@@ -34,6 +50,18 @@ jobs:
           key: lean-${{ hashFiles('lean-toolchain') }}
 
       - run: pnpm install --frozen-lockfile
+
+      # The sibling checkout ../qadi at the committed pin (scripts/qadi-pin.json, T-TRK-29): the 20
+      # tests/differential/*.differential.test.ts files import its sources, the front census (check-step 71,
+      # tests/tsl-census-readonly.test.ts) replays it. Without it those 20 files failed at module load on every run
+      # (T-P4-22 census). Dependencies from qadi's own lockfile; its prepare scripts (effect-tsgo patch, prisma
+      # generate) are not run: no test reaches what they produce.
+      - name: Check out the pinned qadi sibling
+        run: |
+          sha=$(node -p 'require("./scripts/qadi-pin.json").sha')
+          git clone --quiet https://github.com/leaderiop/qadi.git ../qadi
+          git -C ../qadi checkout --quiet --detach "$sha"
+          (cd ../qadi && pnpm install --frozen-lockfile --ignore-scripts)
 
       # DoD 1-10: registries, links, doc-examples, subset rules, CCR chain,
       # four Lean proof legs, BDD suite. Lean resolves via ./lean-toolchain.

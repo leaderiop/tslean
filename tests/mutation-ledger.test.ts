@@ -661,6 +661,9 @@ describe("wiring", () => {
   it("stryker.config.mjs mutates exactly fullMutateScope(pkg) unless TSL_STRYKER_MUTATE narrows it", async () => {
     vi.stubEnv("TSL_STRYKER_PACKAGE", "tsir")
     vi.stubEnv("TSL_STRYKER_MUTATE", "")
+    // isolate: false: another file in this worker may have left stryker.config.mjs cached (evaluated, or rejected, under
+    // its own environment: tests/mutation-gate.test.ts's iterate/B case, T-P4-22 census); evaluate it afresh.
+    vi.resetModules()
     const config = (await import("../stryker.config.mjs")).default
     vi.unstubAllEnvs()
     expect(config.mutate).toEqual(fullMutateScope("tsir"))
