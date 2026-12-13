@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
-import { analyzeThrownTypes } from "../src/throws.ts"
+import { analyzeThrownTypes, applyThrownTypes } from "../src/throws.ts"
 import { LibraryRegistry } from "../src/registry/index.ts"
 import type { TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { BOOM, exprPositions, lit, meta, NUM, span, stmtPositions, syntheticProgram, THROWER } from "../../tsir/test/support/positions.ts"
@@ -63,6 +63,25 @@ describe("thrown-type unions (T-P0-18)", () => {
     expect(thrownBy(throwing([build("TypeError"), build("Error"), build("URIError")]), registry)).toEqual([ERROR])
     const parse = { k: "libCall", model: "lib:es/JSON#parse", form: "JSON.parse", receiver: null, args: [{ k: "lit", value: "1", type: { k: "str" }, span }], type: { k: "num" }, span }
     expect(thrownBy(throwing([build("SyntaxError")], parse), registry)).toEqual([ERROR, { k: "opaque", origin: { k: "lib", name: "es/SyntaxError" } }])
+  })
+
+  it("TSL-E240 names each distinct thrown type, in first-seen order (T-P6-17)", () => {
+    const types: readonly unknown[] = [
+      { k: "opaque", origin: { k: "lib", name: "es/Error" } },
+      { k: "opaque", origin: { k: "lib", name: "unknown" } },
+      { k: "opaque", origin: { k: "lib", name: "es/SyntaxError" } },
+      { k: "lit", value: "boom" },
+      { k: "ref", decl: "t:input.ts#Failure" },
+      { k: "num" },
+    ]
+    const program = probeProgram({ k: "lit", value: 0, type: { k: "num" }, span })
+    const analysis = { thrownByFn: new Map([["v:input.ts#probe", types]]), violations: [] }
+    const { refused } = applyThrownTypes(program as never, analysis as never)
+    expect(refused.map((r) => r.code)).toEqual(["TSL-E240"])
+    expect(refused[0]!.message).toBe(
+      "probe throws 6 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything); " +
+        "the built-in's own SyntaxError; the literal \"boom\"; a Failure value; a num value) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)",
+    )
   })
 
   it("a package model's registry-entry throw surfaces as a named opaque error (the adapter-row path)", () => {

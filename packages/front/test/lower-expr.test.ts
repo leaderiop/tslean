@@ -579,7 +579,9 @@ describe("lowerExpr refusals", () => {
     await exprFixture(({ lowerByName, findNode, lowerNode }) => {
       expect(lowerByName("voidOp")).toHaveProperty("code", "TSL-E203")
       expect(lowerByName("commaOp")).toHaveProperty("code", "TSL-E204")
-      expect(lowerByName("newError")).toHaveProperty("code", "TSL-E205")
+      expect(lowerNode(findNode("new Date(0)", SyntaxKind.NewExpression))).toHaveProperty("code", "TSL-E205")
+      // `new Error("boom")` is registered since T-P6-17: the `Error.new` form builds the modelled error value.
+      expect(lowerByName("newError")).toMatchObject({ k: "libCall", model: "lib:es/Error#constructor", form: "Error.new", type: { k: "opaque", origin: { k: "lib", name: "es/Error" } } })
       expect(lowerNode(findNode("new Map<string, number>()", SyntaxKind.NewExpression))).toMatchObject({
         k: "libCall",
         model: "lib:es/Map#constructor",
