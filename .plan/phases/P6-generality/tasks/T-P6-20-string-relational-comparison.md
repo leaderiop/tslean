@@ -3,7 +3,7 @@ id: T-P6-20
 title: "Relational comparison (`<`, `<=`, `>`, `>=`) on two strings (UTF-16 code-unit order) and on `string | number` operands (the ECMA-262 IsLessThan algorithm)"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf54-impl-T-P6-20
 claimed_at: 2026-12-13T05:17:25Z
 size: M
@@ -101,7 +101,7 @@ Evidence (scratch copy of compare-versions under `.tmp/`, `ts-lean extract --jso
 - [x] TSIR goldens and digest regenerated per PROTOCOL §8 R1–R3 if they change: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0
 - [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the declarations that moved per library
 - [x] spec checks for the 005/008 change: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
-- [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
@@ -167,3 +167,13 @@ Evidence (scratch copy of compare-versions under `.tmp/`, `ts-lean extract --jso
   - `pnpm check` exits 0: deferred to §9 step 5 (reviewer, solo: §7 exception (a))
 - Tree: 2326f6b6abc441143da13db09cf71c668b4fd8ae + this round's commit; base main ff9056d15. No touches change; all edited paths are in `touches`.
 - Open: none. / Next: the reviewer re-runs steps 1–4, P2/P2b, and the full gate solo.
+
+### 2026-12-13T10:05Z · wf54-rev-T-P6-20 · review → done (approved, train: solo)
+- Reviewed: tree f70438a20 (base 5d84db420), then rebased onto main ff9056d15 (plan-only commits: T-P4-22/23/24 task files and .plan/TRACKER.md; no code input moves) → 61356cc89. Solo review, not the merge train: a §7 exception (a) diff (`packages/tsir/src/schema.ts`, `scripts/grids/**`), so the reviewer runs the full gate once and merges (§9 step 5).
+- §9 step 1: the round's diff (2326f6b6a..f70438a20) is exactly F1–F3: four equal-string constants in the fixture and in `emittedConstants` with their Node values pinned; the castLess/castGreater test renamed and its comments corrected; the `holdsTypeofUnion` JSDoc back above its function (`relOperandRefusal` has one doc block). F10–F12 recorded as equivalent with the reason I gave; accepted. Tracker diff vs main empty; every changed path is in `touches` (vitest.config.ts: SPAWNING_TESTS membership only).
+- §9 step 2, acceptance re-run: the 3 new test files + `tests/vitest-projects.test.ts` → exit 0, 22/22 · `check-lean-axioms TsLean` → clean (2626 declarations) · `gen-tsir-goldens --check` → 52 byte-identical · `tsl-census --corpus generality --check` → exit 0 · `check-registries && check-links && check-ccr` → exit 0 · `lake build TsLean` and the GridRelational guards → inside the full gate below (76-lake-proofs / lean steps ok).
+- §9 step 3, mutations (independent, `packages/translate/src/model-run.ts` the two-strings line of `case "rel"`): `return a < b` → killed (constants test, "SAME_STRING_LE: expected 'false' to be 'true'"); `return a <= b` → killed ("SAME_STRING_NOT_LT: expected 'true' to be 'false'"); `strict ? a <= b : a < b` (strictness inverted) → killed ("SAME_STRING_LE ..."). File restored, `git diff` empty. F1 closed.
+- §9 step 4, cheap gates: `pnpm typecheck:packages` → exit 0 · `check-front-hygiene` → ok · `check-plan` → exit 0 (686 tasks; only the two stale-tracker warnings a branch always has).
+- R4 (after the rebase): `gen-tsir-goldens.mjs` → 52 written, no diff; `pnpm ts-lean verify --gate --report … --digest …` → verdict pass, TSL-C3 218/320 (68.13 %), 700/700 PROVEN, no diff. Digest claims part (`verdict, steps, summary, register, theorems`) identical to main; only `report.sha256` differs (the report's schemaVersion tsir/0.13), as the implementer's handoff explains. Lean corpus not listed (unchanged; 74/75 steps pass in the full gate).
+- Full gate (§9 step 5, solo, once, detached, load 12–25): `pnpm check` → exit 0, "run-check: all steps passed"; vitest 16112 passed, 3 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests only (486 files). baseline-only: yes. Log: worktree `.tmp/rev-full-check.log`. The `fatal: update_ref … mutation-ledger` lines in the log are the mutation-ledger tests' expected negative cases in fixture repositories (those tests pass).
+- Verdict: approved; status done; merged by the §9 merge snippet from the primary checkout.
