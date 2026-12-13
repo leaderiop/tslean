@@ -3,7 +3,7 @@ id: T-P6-07
 title: "Regular-expression literals: a RegExp value and its `test`/`exec` (and the string methods that take one) through the built-in catalogue"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf54-impl-T-P6-07
 claimed_at: 2026-12-13T13:24:15Z
 size: L
@@ -195,3 +195,41 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
   - [ ] **F5 (nit) `JsString.splitGo` returns its partial accumulator when fuel runs out** (`| 0, _, _, acc => pure acc`): a silent wrong result if the bound were ever short. Make it `failModel .unsupported` like the matcher (the bound 2·size+4 looks sufficient, but the fallback should not be an answer).
 - Deviations judged: 1 (no schema change, `libCall` form) accepted; 2 (exec/match deferred to T-P6-44) accepted; 3 (17 not 25, D-13) accepted, reproduced by the census; 4 (`u`/`i` covered) accepted in principle but F1/F2 show `u` is not yet Node-faithful; 5 (touch amendments) accepted; 6 (Effect Schema read → TSL-E401) accepted.
 - Next: implementer fixes F1–F5; the next review repeats steps 1–4 on the new diff, re-runs the fuzzer probes above, then the pre-merge gate.
+
+### 2026-12-13T17:40Z · wf54-impl-T-P6-07 · in-progress → review (fixes for F1–F5)
+- Did (commit a7ef72a6c):
+  - **F1** `lean/TsLean/Regex.lean` `.backref`: under `u` the captured units must not end on the lead half of a pair of the input (`splitsPair`), i.e. the comparison is over characters (§22.2.2.7.4). Lean guards (`Tests/Regex.lean`, `dotRef`): `/(.)\1/u` on `"\uD83D🐀"` false, without `u` true, `"😀😀"` true, `"\uD83D\uD83D"` true. DRT: new fixture rows `unicodeBackref` (`/(.)\1/u.test`) and `unicodePairs` (`replace(/(.)\1/gu, "<$1>")`); the generated inputs contain `"\uD83D😀"` (alphabet pairs) and the new samples `"\uD83D🐀"`, `" 😀\uD83D\uD83D"`, … . Both fail before the fix (checked: fix reverted → `lake build TsLean.Tests.Regex` fails at the `dotRef` guard; `regex-literal.test.ts` 1 failed).
+  - **F2** refusal, not a V8-position model: `compileRegex` refuses under `u` (TSL-E247, located at the first `\B` / `(?!`) a pattern that can succeed at a mid-pair position only through `\B` or a negative lookahead (`midPairEmpty`: `any` without `plain`). Argument (probed in Node 26.13): at a mid-pair position V8 never reads a character (`/(?=\uDE00)/u`, `[\uDC00-\uDFFF]`, `[^\u{1F600}]`, `\uDE00` all fail there), and `^`, `$`, `\b` fail (neither half is a line terminator or a word unit), so only a path consuming nothing succeeds; a path made of empty pieces only (`(?:)`, `x*`, a back-reference, a positive lookahead over them) succeeds at every position, so V8 already matched at the pair's lead and never reached the middle (`/(?:)/gu`, `/x*/gu`, `/\B|x*/u` agree with the model). The reviewer's cases `/\B/u`, `/(?!\u{1F600})/u`, `/\Ba{0,1}/su`, `/(?!\uDE00)\B/u`, `/a*\B/gu` are all refused (tsir refusal rows, plus `x?(?=(?!a))`, `a|\B`); `/\Bb/u`, `/(?!\u{1F600})./u`, `/\b/u`, `/(?=[^a])/u`, `/(?=\W)/u` stay admitted and are new DRT rows next to astral characters and non-word characters (`unicodeNotEdgeThenB`, `unicodeEdges`, `unicodeBeforeNonA`, `unicodeNotAstral`, `unicodeOnEdges`, `unicodeBeforeNonWord`; new samples `"-😀-"`, `"😀😀b"`, `"a😀😀a"`, `"😀b😀"`, `"\uDE00😀\uD83D"`), plus tsir PATTERNS rows compared with Node's `exec` at every start. Independent fuzz (scratch vitest file, deleted): random patterns over `a b - . \w \W \b \B \d [^a] \u{1F600} \uD83D \uDE00 ^ $ (?=a) (?!a) (?=\W) (?!\u{1F600}) (a) (.) \1 (?:)`, nested alternatives and quantifiers, flags `u gu su "" g`, inputs over `a b - space 😀 \uD83D \uDE00 1`: 25758 inputs, every code-point-boundary start, compiled pattern (the tsir transcription of the Lean matcher) vs Node `exec` → 0 disagreements.
+  - **F3** `selectForm`: `String.replace:regexp` and `String.split:regexp` need `CallShapeFacts.regexArgument` (new; the front's `regexSourceOf`, the old `regexReceiverOf` generalised: `fresh` literal at the call, `stateless` const literal without `g`, `global` const literal with `g`). Any other source (parameter, field, call result, `let`) stays the opaque external: the reviewer's `replParam`/`splitParam` are now `replaceParam`/`splitParam` in `packages/front/test/fixtures/regex-literal/input.ts`, refused TSL-E305 (the lib's `[Symbol.replace]`/`[Symbol.split]` protocol record parameter). `split` admits `global` (it matches on a new splitter; `splitGlobalConst`).
+  - **F4** recorded and restricted: `String.replace:regexp` joins `LASTINDEX_FREE_FORMS` and is selected only for `fresh`/`stateless` (a `g` const → the opaque external, `replaceGlobalConst` TSL-E305); `builtinCallOf` adds the write `args[0]` to every other `String#replace`/`replaceAll`/`match`/`search` whose first argument is the regex value (`REGEX_ARGUMENT_WRITERS`; not `split`/`matchAll`, which clone; a string pattern is not written). Spec EL-COMP-012 §6.1 states the rule and the frozen-regex case.
+  - **F5** `JsString.splitGo` fuel exhaustion is `failModel .unsupported`.
+  - Spec: EL-COMP-012 §6.1 (back-reference under `u`, the mid-pair refusal, provenance and `lastIndex` paragraph) and the rev 1.9 change-history row; EL-COMP-008 rev 1.78 row and the TSL-E247 register row (example `/\B/u`); README rev 1.308 row. Same CCR-EL-308. `selectForm` now runs a form's `accepts` before the regex provenance/`lastIndex` gates (a non-string receiver keeps its own reason; `mutation-forms.test.ts` unchanged).
+- Acceptance (re-run):
+  - `npx vitest run packages/translate/test/regex-literal.test.ts` → exit 0, 5 tests (DRT rows now 66 functions); inside the whole translate run below.
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0, unchanged (TSL-C3 65/524, 12.40 %; verify agrees): no corpus literal uses the newly refused shapes, and no census declaration moved.
+  - `pnpm check`: deferred to §9 step 5 (no §7 (a)/(b) exception in this diff).
+- Pre-review gate (final tree a7ef72a6c): `npx vitest run packages/tsir` exit 0 (32 files, 2068 tests); `npx vitest run packages/front` exit 0 (137 files, 8249 tests; run before the `accepts`-first reorder, whose only behavioural change is a reason text; front `regex-literal.test.ts` re-run after it, 8 passed); `npx vitest run packages/translate` exit 0 (178 files, 3202 tests). Check-steps, each `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <NN>` → 0: 70-front-hygiene, 83-builtin-ids, 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 50-lake-tslean, 51-lake-tslean-tests, 76-lake-proofs, 77-regeneration, 78-lean-determinism, 79-source-maps, 80-lake-oracle, 88-census-generality-fresh; after the reorder 71-census-freshness, 72-tsir-goldens, 74-corpus-lean, 88-census-generality-fresh re-run → 0. No generator output changed.
+- Cheap gates: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0; `node scripts/check-plan.mjs` 0 (688 tasks; 2 tracker warnings, by design on a branch); `node scripts/check-builtin-ids.mjs` 0; `node scripts/check-lean-axioms.mjs TsLean` 0 (clean); `node spec/scripts/check-registries.mjs`, `check-links.mjs`, `check-ccr.mjs` 0.
+- Implementer mutations (each applied, its tests run, restored):
+  - Lean `.backref` pair check removed → `Tests/Regex.lean` `dotRef` u guard; translate DRT (1 failed)
+  - Lean `inp.unicode &&` dropped from the pair check → `Tests/Regex.lean` `dotRef` non-u guard
+  - Lean `splitsPair` lead test corrupted → `Tests/Regex.lean`
+  - `compileRegex` mid-pair refusal removed → 7 tsir refusal rows
+  - refusal on `any` alone (`plain` ignored) → tsir PATTERNS (`\B|x*`)
+  - negative lookahead not recorded as a mid-pair assertion → refusal rows `(?!\u{1F600})`, `x?(?=(?!a))`, `(?!\uDE00)\B`
+  - `midPairEmpty` negative lookahead `any: false` → the same three rows
+  - `selectForm` provenance gate removed → tsir ":regexp string forms read only a literal…", front "a pattern that is not a literal…"
+  - `global` admitted for the `lastIndex` forms → the same two
+  - `String.split:regexp` not gated by provenance → the same two
+  - `String.replace:regexp` dropped from `LASTINDEX_FREE_FORMS` → 4 tests (tsir forms, tsir `builtinCallOf`, front forms, front provenance)
+  - `builtinCallOf` regex-argument write dropped → tsir "a String member given a regular expression writes its lastIndex…"
+  - `split` added to `REGEX_ARGUMENT_WRITERS` → same test, front forms (`splitGlobalConst`)
+  - front `regexSourceOf` reads a `g` const as `stateless` → front provenance test, front TSL-E313 test
+  - front `regexArgument` not passed → front ":regexp forms" test
+  - front unknown source read as `global` → front provenance test
+  - equivalent, no test: the front passing `regexReceiver: "global"` to `RegExp.test` (selectForm rejects anything but `fresh`/`stateless`); `splitGo` fuel fallback back to `pure acc` (unreachable: q advances at least every second iteration, the bound is 2·size+4).
+- Tree: a7ef72a6c on base 7f462bc97 (main has gained only plan commits since, last 862307a53).
+- Baseline-only: not run (implementer; §9 step 5).
+- Flakes: none. Load during the runs 11–48 (other waves).
+- Open: none new. T-P6-44 (exec/match/…) unchanged.
+- Next: reviewer repeats §9 steps 1–4 (fuzzer probes), then §9 step 5.
