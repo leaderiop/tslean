@@ -3,7 +3,7 @@ id: T-P2-128
 title: "Front mutation area stmt: 3 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 7 of 14)"
 phase: P2
 lane: front
-status: claimed
+status: in-progress
 owner: wf73-impl-T-P2-128
 claimed_at: "2026-12-13T17:28:22Z"
 size: L
