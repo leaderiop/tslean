@@ -6,6 +6,8 @@ import { unaliased } from "../decls.ts"
 import type { DeclTable } from "../decls.ts"
 import type { TsirExpr, TsirField, TsirType } from "../schema.ts"
 import { isUnknownType } from "../unknown.ts"
+import { LASTINDEX_FREE_FORMS } from "./catalogue.ts"
+import { isRegExpValueType } from "./regex.ts"
 
 /** Every call form of the catalogue, as data: `libCall.form` (`tsir/0.3`) is one of these or `null`. */
 export const FORM_IDS = [
@@ -36,6 +38,10 @@ export const FORM_IDS = [
   "String.split",
   "String.at",
   "String.includes",
+  "String.replace:regexp",
+  "String.split:regexp",
+  "RegExp.literal",
+  "RegExp.test",
   "Math.max",
   "Math.min",
   "Math.floor",
@@ -121,6 +127,11 @@ export interface TypeResolver {
 }
 export interface CallShapeFacts {
   readonly callbacks: ReadonlyMap<number, { readonly params: number; readonly rest: boolean } | "no-single-signature">
+  /** How the receiver of a `RegExp` member call holds its `lastIndex` (T-P6-07), read from the syntax by the front end:
+   * `fresh` for a literal evaluated at the call (a write lands on an object nothing else can reach), `stateless` for a
+   * `const` binding whose initializer is a literal without the `g` flag (`lastIndex` is neither read nor written: the
+   * `y` flag is refused at the literal). Absent: unknown, so a form that needs one of the two is not selected. */
+  readonly regexReceiver?: "fresh" | "stateless"
 }
 
 /** A reflective read of an `unknown` value (T-P0-45): its first argument is the carrier, a second one (`hasOwn`'s key) a
@@ -779,7 +790,64 @@ const FORMS: Record<FormId, CallForm> = {
   "Object.keys:unknown": unknownObjectForm("Object.keys:unknown", 1, "keys"),
   "Object.values:unknown": unknownObjectForm("Object.values:unknown", 1, "values"),
   // A string-literal-typed receiver (`s: "a,b"`, a `const` of literal type) is a string value: one rule, here.
-  "String.split": { id: "String.split", args: { min: 0, max: 2 }, accepts: (call) => (call.receiver !== null && (call.receiver.k === "str" || (call.receiver.k === "lit" && typeof call.receiver.value === "string")) ? undefined : "the receiver is not a string value") },
+  // A regular-expression separator is the form `String.split:regexp` (T-P6-07), never this one.
+  "String.split": {
+    id: "String.split",
+    args: { min: 0, max: 2 },
+    accepts: (call) => {
+      if (call.receiver === null || !isStrType(call.receiver)) return "the receiver is not a string value"
+      return call.args[0] !== undefined && isRegExpValueType(call.args[0]) ? "a regular-expression separator (the `String.split:regexp` form)" : undefined
+    },
+  },
+  // `s.split(re)` / `s.split(re, limit)` (ECMA-262 §22.1.3.23, RegExp.prototype[@@split] §22.2.6.14; T-P6-07): pieces
+  // between sticky matches of the modelled engine (`TsLean.JsString.splitRegExp`), the captures spliced in (an undefined
+  // capture fails the model `unsupported`: a `string[]` holds no `undefined`). The splitter is a new object, so the
+  // separator's `lastIndex` is never touched. The limit is a plain number (ToUint32).
+  "String.split:regexp": {
+    id: "String.split:regexp",
+    args: { min: 0, max: 2 },
+    accepts: (call) => {
+      if (call.receiver === null || !isStrType(call.receiver)) return "the receiver is not a string value"
+      if (call.args[0] === undefined || !isRegExpValueType(call.args[0])) return "a separator that is not a regular expression"
+      return call.args[1] === undefined || isNumType(call.args[1]) ? undefined : "a `split` limit that is not a plain number"
+    },
+  },
+  // `s.replace(re, replacement)` (ECMA-262 §22.1.3.19, RegExp.prototype[@@replace] §22.2.6.11; T-P6-07): the first
+  // match, or every match under `g`, replaced by GetSubstitution of a STRING replacement (`$&`, `$n`, …;
+  // `TsLean.JsString.replaceRegExp`). A function replacement runs user code per match: it stays the opaque external.
+  // Under `g` the call sets `lastIndex` to 0 before and after its loop, and without `g` it does not touch it: no state
+  // the admitted subset can read (`RegExp#test` is selected only where `lastIndex` is unobservable).
+  "String.replace:regexp": {
+    id: "String.replace:regexp",
+    args: { min: 2, max: 2 },
+    accepts: (call) => {
+      if (call.receiver === null || !isStrType(call.receiver)) return "the receiver is not a string value"
+      if (call.args[0] === undefined || !isRegExpValueType(call.args[0])) return "a pattern that is not a regular expression"
+      return call.args[1] !== undefined && isStrType(call.args[1]) ? undefined : "a replacement that is not a string (a function replacement runs user code per match)"
+    },
+  },
+  // A regular-expression literal `/p/f` (ECMA-262 §13.2.7.3; T-P6-07): `new RegExp("p", "f")`, a fresh object at each
+  // evaluation, its pattern compiled by `compileRegex` (`@ts-lean/tsir/builtins`): the two arguments are the literal's
+  // pattern and flags as written. Only the front end's literal lowering builds it.
+  "RegExp.literal": {
+    id: "RegExp.literal",
+    args: { min: 2, max: 2 },
+    accepts: (call) => {
+      if (call.receiver !== null) return "a regular-expression literal has no receiver"
+      if (!isRegExpValueType(call.result)) return "the value is not the modelled regular expression"
+      return call.args.every((a) => a.k === "lit" && typeof a.value === "string") ? undefined : "a pattern or flags that are not the literal's text"
+    },
+  },
+  // `re.test(s)` (ECMA-262 §22.2.6.16; T-P6-07): whether the modelled engine finds a match (`TsLean.RegExp.test`), on a
+  // receiver whose `lastIndex` is unobservable (`CallShapeFacts.regexReceiver`, checked by `selectForm`).
+  "RegExp.test": {
+    id: "RegExp.test",
+    args: { min: 1, max: 1 },
+    accepts: (call) => {
+      if (call.receiver === null || !isRegExpValueType(call.receiver)) return "the receiver is not a regular expression"
+      return call.args[0] !== undefined && isStrType(call.args[0]) ? undefined : "a `test` argument that is not a string (`ToString` of another value runs its own conversion)"
+    },
+  },
   // `s.at(i)` (ECMA-262 §22.1.3.2): the same, over a string value (a string-literal-typed receiver included).
   "String.at": {
     id: "String.at",
@@ -978,6 +1046,12 @@ export function selectForm(row: { readonly forms: readonly { readonly id: string
           continue
         }
       }
+    }
+    // A form whose member writes `lastIndex` (`RegExp#test`) is selected only where the write is unobservable
+    // (`LASTINDEX_FREE_FORMS`, the catalogue's reading of the same set: the call then writes nothing).
+    if (LASTINDEX_FREE_FORMS.has(id) && facts?.regexReceiver === undefined) {
+      lastReason = "a regular expression whose `lastIndex` state is not known to be unobservable (a `g` flag on a value that is not a fresh literal, or flags the call site cannot see): `lastIndex` makes it state, not a value"
+      continue
     }
     const reason = form.accepts(call, types)
     if (reason === undefined) return { k: "form", form }

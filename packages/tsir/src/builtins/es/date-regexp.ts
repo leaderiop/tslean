@@ -1,13 +1,18 @@
 import { registerArea } from "../catalogue.ts"
 import { classified, VALUE_OF_OPERAND } from "./members.ts"
 
-// `Date`, `RegExp`: no member has a translator facade row today. Their
-// mutating members (the `Date#set*` table, `RegExp#compile`/`exec`/`test`)
-// are ported into `catalogue.ts`'s cross-cutting tables; every lib member is
-// still listed (D-03 §3).
+// `Date`: no member has a translator facade row today. `RegExp` (T-P6-07): the literal (the constructor row's
+// `RegExp.literal` form, built only by the front end's literal lowering; `new RegExp(…)` itself stays refused) and
+// `RegExp#test` (`RegExp.test`, selected only where `lastIndex` is unobservable, `LASTINDEX_FREE_FORMS`) run the
+// modelled engine of `lean/TsLean/Regex.lean` (EL-COMP-012 §6.4). The mutating members (the `Date#set*` table,
+// `RegExp#compile`/`exec`/`test`) are ported into `catalogue.ts`'s cross-cutting tables; every lib member is still
+// listed (D-03 §3).
 registerArea(
   classified(
-    [],
+    [
+      { owner: "RegExp", member: "constructor", placement: "constructor", facts: {}, forms: ["RegExp.literal"], spec: "ECMA-262 §22.2.4 The RegExp Constructor; §13.2.7.3 a RegularExpressionLiteral evaluates to a new RegExp object" },
+      { owner: "RegExp", member: "test", placement: "instance", facts: {}, forms: ["RegExp.test"], spec: "ECMA-262 §22.2.6.16 RegExp.prototype.test" },
+    ],
     [
       {
         owner: "Date",
