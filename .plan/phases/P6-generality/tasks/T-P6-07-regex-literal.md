@@ -3,7 +3,7 @@ id: T-P6-07
 title: "Regular-expression literals: a RegExp value and its `test`/`exec` (and the string methods that take one) through the built-in catalogue"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf54-impl-T-P6-07
 claimed_at: 2026-12-13T13:24:15Z
 size: L
