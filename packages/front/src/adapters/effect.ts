@@ -1016,6 +1016,9 @@ export function refuseEffectMember(ctx: LowerContext, node: Node): Diagnostic | 
     if (name !== undefined && name.module !== "schema") {
       return refuseExpr(ctx, "TSL-E401", node, `the Effect value ${effectLabel(name)} is not a row of EL-COMP-011 §4`)
     }
+    if (name !== undefined) {
+      return refuseExpr(ctx, "TSL-E401", node, `the Effect Schema value ${effectLabel(name)} is read in code: a schema is a declaration the adapter reads (EL-COMP-011 §6), not a value the model runs`)
+    }
   }
   return undefined
 }

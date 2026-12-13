@@ -119,6 +119,10 @@ const FIXTURES: readonly Target[] = [
   // T-P6-31: parameters with default values (declarations, lambdas, a method; the refused forms), so a lost read of the
   // function's signature or of a parameter's type at its position never admits a default the model cannot test.
   { fixture: "default-parameter-values" },
+  // T-P6-07: regular-expression literals and their call forms (fresh, `const`, imported and refused receivers, the
+  // `:regexp` string forms, TSL-E247 patterns, member reads), so a lost read of a receiver's declaration never admits a
+  // `RegExp.test` whose `lastIndex` may be observed, and a lost type symbol never maps a user `RegExp` to the engine.
+  { fixture: "regex-literal" },
 ]
 const nameOf = (target: Target): string => `${target.fixture}${target.package === undefined ? "" : `/${target.package}`}${target.only === undefined ? "" : `[${target.only.split("/").pop()}]`}`
 const tsconfigOf = (fixture: string): string => `packages/front/test/fixtures/${fixture}/tsconfig.json`

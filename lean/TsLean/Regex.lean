@@ -3,7 +3,7 @@ import TsLean.Result
 import TsLean.String
 /-!
 The model of ECMAScript regular expressions (ECMA-262 §22.2; T-P6-07,
-EL-COMP-012 §6.4, ADR-EL-009).
+EL-COMP-012 §6.1, ADR-EL-009).
 
 A regular expression literal is compiled by the translator into a
 `Regex.Node` (`@ts-lean/tsir/builtins` parses the pattern; the front end refuses

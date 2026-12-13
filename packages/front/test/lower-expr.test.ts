@@ -598,9 +598,9 @@ describe("lowerExpr refusals", () => {
     })
   })
 
-  it("refuses regex literals (TSL-E208), eval (TSL-E209) and arguments (TSL-E210)", async () => {
+  it("lowers a regex literal to the RegExp.literal form (T-P6-07, where TSL-E208 refused it); refuses eval (TSL-E209) and arguments (TSL-E210)", async () => {
     await exprFixture(({ lowerByName, findNode, lowerNode }) => {
-      expect(lowerByName("regexLit")).toHaveProperty("code", "TSL-E208")
+      expect(lowerByName("regexLit")).toMatchObject({ k: "libCall", form: "RegExp.literal", receiver: null, args: [{ k: "lit", value: "ab+c" }, { k: "lit", value: "" }] })
       expect(lowerByName("evalCall")).toHaveProperty("code", "TSL-E209")
       const argsIdentifier = findNode("arguments", SyntaxKind.Identifier)
       expect(lowerNode(argsIdentifier)).toHaveProperty("code", "TSL-E210")

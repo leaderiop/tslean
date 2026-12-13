@@ -2,7 +2,7 @@ import { compileRegex, isRegexRefusal } from "@ts-lean/tsir/builtins"
 import type { CompiledRegex, RegexNode } from "@ts-lean/tsir/builtins"
 import { jsStringTerm } from "./print.ts"
 
-/* The Lean term of a regular-expression literal (T-P6-07, EL-COMP-012 §6.4): `TsLean.RegExp.mk` of its source, its
+/* The Lean term of a regular-expression literal (T-P6-07, EL-COMP-012 §6.1): `TsLean.RegExp.mk` of its source, its
  * flags, the compiled `TsLean.Regex.Node` (`lean/TsLean/Regex.lean`), the capture count and the run-time flags. The
  * pattern is compiled by `compileRegex`, the front end's own compiler, so the literal the front admitted compiles here.
  * `seq` and `alt` are associative (an ordered choice of an ordered choice is the flat one), so an n-ary node is emitted

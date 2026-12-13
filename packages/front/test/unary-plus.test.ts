@@ -105,14 +105,15 @@ describe("unary `+` lowers to the ToNumber model of `Number(x)` (T-P6-30)", () =
 
   it("an operand refused by its own lowering keeps that refusal, located at the operand, reported once (never TSL-E241)", async () => {
     const { program, outcomes } = await extracted()
-    // `+~n`: the operand `~n` is refused TSL-E214 "bitwise not"; `+/a/.source`: the regex literal is refused TSL-E208.
+    // `+~n`: the operand `~n` is refused TSL-E214 "bitwise not"; `+/a/.source`: the member read of the regular expression
+    // (T-P6-07: the literal lowers, its value is read only by its call forms) is refused TSL-E214.
     // The `+` adds no refusal of its own and does not judge a refused operand's (absent) type.
     expect(outcomes.find((o) => o.decl === decl("plusBitNot"))).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
-    expect(outcomes.find((o) => o.decl === decl("plusRegexSource"))).toMatchObject({ status: "refused", codes: ["TSL-E208"] })
+    expect(outcomes.find((o) => o.decl === decl("plusRegexSource"))).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
     const found = program.diagnostics.filter((d) => d.span.file === REL && d.span.line >= 30)
     expect(found.map((d) => [d.code, d.span.line, d.span.column, d.span.end - d.span.start, d.message])).toEqual([
       ["TSL-E214", 32, 51, 2, "This expression form is outside the verified subset: bitwise not"],
-      ["TSL-E208", 33, 47, 3, "Regular expressions are outside the verified subset: regular expression literal"],
+      ["TSL-E214", 33, 47, 10, "This expression form is outside the verified subset: a member read (`.source`) of a regular expression: the modelled value is read only by its call forms (`test`, and `replace`/`split` taking it)"],
     ])
     expect(program.diagnostics.filter((d) => d.code === "TSL-E241")).toEqual([])
   })

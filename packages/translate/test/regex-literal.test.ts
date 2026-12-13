@@ -6,7 +6,7 @@ import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
-/** T-P6-07: regular-expression literals run the modelled engine (`lean/TsLean/Regex.lean`, EL-COMP-012 §6.4). Each
+/** T-P6-07: regular-expression literals run the modelled engine (`lean/TsLean/Regex.lean`, EL-COMP-012 §6.1). Each
  * fixture function (`fixtures/regex-literal/input.ts`: the generality corpus's patterns and the engine's features) runs
  * in Node (this process imports the fixture) on generated inputs, astral characters, lone surrogates and line
  * terminators included, and each answer becomes a `#guard` on the emitted Lean, through the real compiler. The two

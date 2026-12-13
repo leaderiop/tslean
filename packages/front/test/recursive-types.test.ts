@@ -139,7 +139,7 @@ describe("recursive and mutually recursive named types (T-P0-29)", () => {
   })
 
   it("refuses a caller of a refused function (TSL-E217), transitively, and never leaves a dangling call", () => {
-    expect(status("hasDigit")).toMatchObject({ status: "refused", codes: ["TSL-E208"] })
+    expect(status("hasDigit")).toMatchObject({ status: "refused", codes: ["TSL-E247"] })
     expect(status("describe")).toMatchObject({ status: "refused", codes: ["TSL-E217"] })
     expect(status("describeTwice")).toMatchObject({ status: "refused", codes: ["TSL-E217"] })
     const present = new Set<string>(module.functions.map((f) => f.id))

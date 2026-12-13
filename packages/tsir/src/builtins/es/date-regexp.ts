@@ -4,7 +4,7 @@ import { classified, VALUE_OF_OPERAND } from "./members.ts"
 // `Date`: no member has a translator facade row today. `RegExp` (T-P6-07): the literal (the constructor row's
 // `RegExp.literal` form, built only by the front end's literal lowering; `new RegExp(…)` itself stays refused) and
 // `RegExp#test` (`RegExp.test`, selected only where `lastIndex` is unobservable, `LASTINDEX_FREE_FORMS`) run the
-// modelled engine of `lean/TsLean/Regex.lean` (EL-COMP-012 §6.4). The mutating members (the `Date#set*` table,
+// modelled engine of `lean/TsLean/Regex.lean` (EL-COMP-012 §6.1). The mutating members (the `Date#set*` table,
 // `RegExp#compile`/`exec`/`test`) are ported into `catalogue.ts`'s cross-cutting tables; every lib member is still
 // listed (D-03 §3).
 registerArea(

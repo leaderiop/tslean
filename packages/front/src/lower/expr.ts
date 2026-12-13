@@ -1,6 +1,6 @@
 import { builtinConstants, builtinRefOfOrigin, builtinRow, canonicalModelId, constantBySpelling, constructorModelId, constructorRefusalReason, constructorOriginName, formById, globalOriginName, memberResultOf, selectForm, ERROR_VALUE_TYPE, GLOBAL_OWNER, NATIVE_ERROR_CONSTRUCTORS, isErrorValueType } from "@ts-lean/tsir/builtins"
 import type { BuiltinRef, BuiltinRow, CallShapeFacts, FormCall, FormId, TypeResolver } from "@ts-lean/tsir/builtins"
-import { compileRegex, isRegexRefusal, LASTINDEX_FREE_FORMS, REGEXP_LITERAL_MODEL, REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
+import { compileRegex, isRegexRefusal, isRegExpValueType, LASTINDEX_FREE_FORMS, REGEXP_LITERAL_MODEL, REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
 import type {
   ArrayItem,
   Diagnostic,
@@ -203,7 +203,7 @@ function regexLiteralParts(node: Node): { readonly pattern: string; readonly fla
   return { pattern: text.slice(1, close), flags: text.slice(close + 1) }
 }
 
-/** A regular-expression literal `/p/f` (T-P6-07, EL-COMP-012 §6.4): the `RegExp.literal` form of the constructor row,
+/** A regular-expression literal `/p/f` (T-P6-07, EL-COMP-012 §6.1): the `RegExp.literal` form of the constructor row,
  * `new RegExp("p", "f")` (a fresh object at each evaluation, ECMA-262 §13.2.7.3), its two arguments the pattern and the
  * flags as written. The pattern is compiled here by the translator's own compiler (`compileRegex`), so a literal the
  * front admits is one the translator can emit; what the model does not carry is TSL-E247, naming the construct and its
@@ -577,6 +577,12 @@ function detachedLibraryMethod(ctx: LowerContext, node: Node): string | undefine
  * is the error record's `tsl-value/0` view (an opaque TSIR type, carried as `TsLean.TslValue`), which no field projection
  * reads; the record's `name` and `message` are what a thrown error carries out of the function. */
 function refuseErrorValueRead(ctx: LowerContext, node: Node, obj: TsirExpr, name: string | undefined): Lowered | undefined {
+  if (isRegExpValueType(obj.type)) {
+    // A member read of the modelled regular expression (`/a/.source`, `re.lastIndex`, `re["flags"]`, T-P6-07) is refused the
+    // same way: the value is opaque to TSIR (`TsLean.RegExp`), no field projection reads it, and its members the model runs
+    // are call forms (EL-COMP-012 §6.1).
+    return refuseExpr(ctx, "TSL-E214", node, `a member read${name === undefined ? "" : ` (\`.${name}\`)`} of a regular expression: the modelled value is read only by its call forms (\`test\`, and \`replace\`/\`split\` taking it)`)
+  }
   if (!isErrorValueType(obj.type)) return undefined
   return refuseExpr(ctx, "TSL-E214", node, `a member read${name === undefined ? "" : ` (\`.${name}\`)`} of an error value \`new Error(...)\` built: the error record is thrown, not read in the program`)
 }

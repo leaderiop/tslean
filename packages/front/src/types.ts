@@ -2381,8 +2381,8 @@ function mapTuple(
 /** Whether a type named `RegExp` is the ES library's interface (every declaration of its symbol is in a lib file), not a
  * user type of the same name. */
 function isEsLibRegExp(ctx: TypeMapContext, type: CheckerType): boolean {
-  const symbol = certain(() => ctx.adapter.typeSymbol(type))
-  const paths = symbol === undefined ? [] : ctx.adapter.declarationPaths(symbol)
+  const regExpSymbol = certain(() => ctx.adapter.typeSymbol(type))
+  const paths = regExpSymbol === undefined ? [] : ctx.adapter.declarationPaths(regExpSymbol)
   return paths.length > 0 && paths.every(isEsLibraryPath)
 }
 

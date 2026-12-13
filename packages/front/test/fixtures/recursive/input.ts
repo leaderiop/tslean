@@ -87,8 +87,8 @@ export interface Wrapper<T> {
 export const wrapped = (w: Wrapper<number>): number => w.value
 
 // A caller of a refused function is refused with TSL-E217, never emitted
-// against a callee that is not in the program (`hasDigit` uses a regular
-// expression, TSL-E208; `describe` only needs its result).
-export const hasDigit = (s: string): boolean => /\d/.test(s)
+// against a callee that is not in the program (`hasDigit` uses a lookbehind,
+// outside the modelled regular expressions, TSL-E247; `describe` only needs its result).
+export const hasDigit = (s: string): boolean => /(?<=\D)\d/.test(s)
 export const describe = (s: string): number => (hasDigit(s) ? 1 : 0)
 export const describeTwice = (s: string): number => describe(s) + describe(s)

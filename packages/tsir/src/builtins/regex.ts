@@ -2,7 +2,7 @@ import type { LibModelId, TsirType } from "../schema.ts"
 import { canonicalModelId } from "./ref.ts"
 
 /* ------------------------------------------------------------------ *
- * Regular-expression literals (T-P6-07, EL-COMP-012 §6.4).
+ * Regular-expression literals (T-P6-07, EL-COMP-012 §6.1).
  *
  * The one parser of a literal's pattern and flags: the front end refuses with
  * its reason (`TSL-E247`, located at the offset it names), the translator

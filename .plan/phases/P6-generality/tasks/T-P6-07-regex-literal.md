@@ -40,6 +40,12 @@ touches:
   - "lean/TsLean.lean"
   - "spec/components/012-jsstring-semantics.md"
   - "spec/README.md"
+  - "packages/front/src/adapters/effect.ts"
+  - "packages/front/test/adapter-effect.test.ts"
+  - "packages/front/test/unary-plus.test.ts"
+  - "packages/front/test/recursive-types.test.ts"
+  - "packages/front/test/fixtures/recursive/input.ts"
+  - "packages/front/test/lower-panic.test.ts"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-004, ADR-EL-009, ADR-EL-015]
 evidence: []

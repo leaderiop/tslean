@@ -87,7 +87,7 @@ export const CODES = {
   "TSL-E208": {
     block: "expr",
     title: "Retired (T-P6-07): a regular expression literal is lowered",
-    hint: "Not produced: a literal lowers to the modelled regular expression (EL-COMP-012 §6.4); what the model does not carry is TSL-E247.",
+    hint: "Not produced: a literal lowers to the modelled regular expression (EL-COMP-012 §6.1); what the model does not carry is TSL-E247.",
   },
   "TSL-E209": {
     block: "expr",
@@ -244,7 +244,7 @@ export const CODES = {
   "TSL-E247": {
     block: "expr",
     title: "A regular expression uses a construct the modelled engine does not carry",
-    hint: "Rewrite the pattern within the model (EL-COMP-012 §6.4): no lookbehind, named groups, `\\p{…}`, flags `d`/`y`/`v`, `i` with `u`, back-references under `i`, or Annex B legacy escapes; or use string methods.",
+    hint: "Rewrite the pattern within the model (EL-COMP-012 §6.1): no lookbehind, named groups, `\\p{…}`, flags `d`/`y`/`v`, `i` with `u`, back-references under `i`, or Annex B legacy escapes; or use string methods.",
   },
   "TSL-E251": {
     block: "expr",
