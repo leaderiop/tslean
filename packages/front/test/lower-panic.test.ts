@@ -168,7 +168,9 @@ function keyOfCurrentRead(): string {
     if (file.endsWith("lower-panic.test.ts")) continue
     const short = file.replace(/^.*\/packages\/front\//, "")
     if (file.endsWith("/src/tsapi.ts")) {
-      own.push((m[1] ?? "?").replace(/^(Object|CheckerAdapter)\./, ""))
+      // Stryker's instrumented adapter names some methods `stryMutAct_9fa48.<query>` in the stack (T-P2-102's dry-run test ids
+      // carry it): the query is the same read, and SWEEP names it without the prefix (T-P2-121).
+      own.push((m[1] ?? "?").replace(/^(Object|CheckerAdapter)\./, "").replace(/^stryMutAct_\w+\./, ""))
       continue
     }
     if (short.startsWith("node_modules") || file.includes("node_modules")) continue
@@ -624,7 +626,15 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     const listed = SWEEP[nameOf(target)] ?? []
     for (const query of listed) {
       if (ONLY_QUERIES !== undefined && !ONLY_QUERIES.includes(query)) continue
-      it(`${nameOf(target)}: ${query}`, async () => expect(await sweep(k, (picked) => picked === query)).toEqual([]), 600_000)
+      it(
+        `${nameOf(target)}: ${query}`,
+        async () => {
+          // Never a vacuous pass: the listed query has panic positions in this target (unless `PANIC_SITE` narrows the sweep).
+          if (!NARROWED) expect([...(await pickedRuns[k]!()).byQuery.keys()], `${nameOf(target)} reaches no ${query} read: update SWEEP`).toContain(query)
+          expect(await sweep(k, (picked) => picked === query)).toEqual([])
+        },
+        600_000,
+      )
     }
     if (WIDENED) it(`${nameOf(target)}: queries outside the list`, async () => expect(await sweep(k, (picked) => !listed.includes(picked))).toEqual([]), 3_600_000)
   }
