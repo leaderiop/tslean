@@ -12,5 +12,5 @@
     "types": [],
     "erasableSyntaxOnly": false
   },
-  "files": ["input.ts", "shared.ts", "user-regexp.ts"]
+  "files": ["input.ts", "shared.ts", "user-regexp.ts", "user-regexp-generic.ts", "user-regexp-class.ts"]
 }

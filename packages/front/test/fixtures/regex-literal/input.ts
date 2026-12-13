@@ -50,6 +50,10 @@ export function importedGlobalTest(s: string): boolean {
 export function parameterTest(re: RegExp, s: string): boolean {
   return re.test(s)
 }
+const ALIAS = GLOBAL
+export function aliasTest(s: string): boolean {
+  return ALIAS.test(s)
+}
 export function letTest(s: string): boolean {
   let re = /c/
   return re.test(s)

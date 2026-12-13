@@ -44,6 +44,19 @@ private def greedyStar : RegExp := mk (.rep 0 none true 1 1 (ch 'a')) (g := true
 private def capB : RegExp := mk (.group 1 (ch 'b')) 1
 #guard ok? (JsString.replaceRegExp (s "abc") capB (s "[$1$&$`$'$$$2$0]")) == some (s "a[bbac$$2$0]c")
 
+-- "ab".replace(/(?:(a)|b)+/, "[$1]") === "[]": a quantified atom's captures are reset at each iteration
+private def resetCaps : RegExp := mk (.rep 1 none true 1 2 (.alt (.group 1 (ch 'a')) (ch 'b'))) 1
+#guard ok? (JsString.replaceRegExp (s "ab") resetCaps (s "[$1]")) == some (s "[]")
+-- "ab".replace(/(?=(a))a/, "[$1]") === "[a]b": a lookahead keeps the captures it made
+private def lookCap : RegExp := mk (.seq (.look false (.group 1 (ch 'a'))) (ch 'a')) 1
+#guard ok? (JsString.replaceRegExp (s "ab") lookCap (s "[$1]")) == some (s "[a]b")
+-- "b".replace(/(a)?\1b/, "X") === "X": a back-reference to an undefined capture matches the empty string
+private def undefRef : RegExp := mk (.seq (.rep 0 (some 1) true 1 2 (.group 1 (ch 'a'))) (.seq (.backref 1) (ch 'b'))) 1
+#guard ok? (JsString.replaceRegExp (s "b") undefRef (s "X")) == some (s "X")
+-- "😀".replace(/(?:)/gu, ".") === ".😀.": under u an empty match advances by a code point
+#guard ok? (JsString.replaceRegExp (s "😀") (mk .empty (g := true) (u := true)) (s ".")) == some (s ".😀.")
+#guard ok? (JsString.replaceRegExp (s "😀") (mk .empty (g := true)) (s ".")) == some (JsString.ofUnits #[46, 0xD83D, 46, 0xDE00, 46])
+
 -- "a1b22c".split(/\d+/) is ["a", "b", "c"]; "abc".split(/(?:)/) is ["a", "b", "c"]; "".split(/x/) is [""]
 private def digits : RegExp := mk (.rep 1 none true 1 1 (.set [(48, 57)]))
 #guard ok? (JsString.splitRegExp (s "a1b22c") digits none) == some [s "a", s "b", s "c"]

@@ -74,6 +74,13 @@ describe("regular-expression literals (T-P6-07)", () => {
     const user = program.modules.find((m) => m.path === `${DIR}/user-regexp.ts`)!.functions.find((f) => f.name === "userSource")!
     expect(user.params[0]!.type.k).toBe("ref")
     expect(user.params[0]!.type).not.toEqual(REGEXP_VALUE_TYPE)
+    // A generic user interface and a user class of that name reach the type mapper by their reference name: the
+    // declaration's origin, not the name, decides.
+    for (const [file, name] of [["user-regexp-generic.ts", "userGenericValue"], ["user-regexp-class.ts", "userClassCount"]] as const) {
+      expect(codes.get(name), name).toEqual([])
+      const fn = program.modules.find((m) => m.path === `${DIR}/${file}`)!.functions.find((f) => f.name === name)!
+      expect(fn.params[0]!.type.k, name).toBe("ref")
+    }
   })
 
   it("the value is read only by its call forms: a member read is TSL-E214, a member write TSL-E314", async () => {
@@ -101,7 +108,7 @@ describe("regular-expression literals (T-P6-07)", () => {
 
   it("a receiver whose lastIndex may be observed keeps the receiver write: TSL-E313", async () => {
     const { codes, messages } = await extracted
-    for (const name of ["globalConstTest", "importedGlobalTest", "parameterTest", "letTest"]) expect(codes.get(name), name).toContain("TSL-E313")
+    for (const name of ["globalConstTest", "importedGlobalTest", "parameterTest", "letTest", "aliasTest"]) expect(codes.get(name), name).toContain("TSL-E313")
     expect(messages.get("parameterTest")).toContain("`RegExp#test` mutates its receiver, the parameter `re`")
   })
 

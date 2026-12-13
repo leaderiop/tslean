@@ -286,6 +286,9 @@ describe("the RegExp call forms (T-P6-07)", () => {
     expect(formOf("lib:es/String#prototype.split", call([REGEXP_VALUE_TYPE, num]))).toBe("String.split:regexp")
     expect(formOf("lib:es/String#prototype.split", call([REGEXP_VALUE_TYPE, str]))).toMatch(/limit/)
     expect(formOf("lib:es/String#prototype.split", { ...call([REGEXP_VALUE_TYPE]), receiver: num })).toMatch(/receiver/)
+    // The regex form checks its own separator (the row's order selects `String.split` first for a string, so only the
+    // form's own rule refuses a string at `String.split:regexp`).
+    expect(formById("String.split:regexp").accepts(call([str]), identity)).toMatch(/not a regular expression/)
   })
 
   it("String.replace:regexp takes a regular expression and a string replacement, never a function or a string pattern", () => {
