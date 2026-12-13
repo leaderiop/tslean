@@ -3,7 +3,7 @@ id: T-P2-130
 title: "Front mutation area ownership-exact: ownership/exact.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 9 of 14)"
 phase: P2
 lane: front
-status: claimed
+status: blocked
 owner: wf73-impl-T-P2-130
 claimed_at: "2026-12-13T17:40:54Z"
 size: L
@@ -75,3 +75,16 @@ T-P2-64's census (`node scripts/mutation-enumerate.mjs --package front --json --
 
 ### 2026-12-12 · wf49-impl-T-P2-64 · created
 - Filed by T-P2-64 instruction 1 from its census (area 9 of 14, by mutant count).
+
+### 2026-12-13T19:05Z · wf73-impl-T-P2-130 · in-progress → blocked
+- Did: claimed (`b85f67d97`); worktree `../tsl-T-P2-130`, branch `tsl/T-P2-130-front-mutation-area-ownership-exact` (one commit, `f3fc73880`, the `in-progress` flip of this file; no code, test or config change; front `src`, tests and `stryker.config.*` equal to `main` `144925388`). Ran instruction 1 only.
+- Instruction 1 (cost projection before any run): `node scripts/mutation-enumerate.mjs --package front --mutate packages/front/src/ownership/exact.ts --json --timing` at `f3fc7388066fa9e28b4f4889709de15e743f8501` → **exit 0**. Started 17:57:56Z at 1-minute load 23.81 with 2 Stryker-class runs live (this was the third). Dry run green: 7,330 tests in 18 min 55 s (net 1,130 s).
+  - **1,681 mutants** (census: 1,681), **11 static** (11 hybrid, 0 only-static; census: 1,314, T-P2-121's reduction confirmed; each of the 11 is covered by 2 tests, lines 99, 191, 568, 596, 716), plan `Run` for all 1,681; 42 with no covering test (NoCoverage in a run).
+  - Covering tests per mutant: median 382, p90 1,776, max 2,253; 426 mutants covered by more than 1,000 tests; 1,067,845 (mutant, test) pairs. The breadth is the exactness analysis itself: `analyzeExactness` (177 mutants, 174,775 pairs), `nonRecordFlow` (212, 172,574), `missingOnWidening` (106, 100,136), `flowExact` (112, 95,800), `exactLocalsOf` (57, 74,368), `exactConstants` (76, 53,262) run on every front extraction, so nearly every extraction test covers them.
+  - Summed covering-test time (`netTime`): 785,291,127 ms = **218.1 machine-h** (survivor bound); with T-P2-99's k = 0.78, **about 170 machine-h** for one cold run (low k = 0.36: about 79). Load-dependent clock (T-P2-121 measured A/B spreads of about 15 %). The static part is negligible (11 × 2 tests), so unlike T-P2-126 no lazy-load change helps here: the cost is dynamic coverage breadth.
+  - Output: `.tmp/enum1/enumeration.json` in the worktree (scratch, not committed), sha256 `1ed5647f20579fc40ba7623f41c197d4518dbb25a8509592e1428e53f912dee6`; log `.tmp/enum1/log.txt`.
+- Acceptance: none ticked; no Stryker run started (instruction 1: above about 100 machine-h, stop and report instead of starting).
+- Probes: none (no implementation). Flakes: none. Regenerated artifacts: unchanged.
+- Deviations: 1. The orchestration prompt said cold narrowed runs of this area are now affordable after T-P2-121; the measurement says otherwise (static count 1,314 → 11, but dynamic coverage breadth remains), so instruction 1's stop line governs. 2. The orchestration prompt framed this as a change request; no reviewer finding exists in the handoff log, so there was nothing to fix beyond instruction 1.
+- **Blocked** (§10), same root as T-P2-125, T-P2-126 and T-P2-127. Unblocking condition, either: (a) an owner/orchestrator decision to accept a run of about 170 machine-h for this area (at Stryker concurrency 8 about 21 h wall, one of the 3 §14 Stryker slots for that time) and to raise instruction 1's stop line for it; or (b) a cost-reduction task (T-P2-64 / D-15 Decision 13 territory) that brings the projection under 100 machine-h, re-measured with the command above; for this file that means reducing per-mutant covering tests (for example a covering-test cap or test sampling for mutants covered by more than N tests, or a dedicated in-process exactness test set and a narrowed `testFiles` for the area), a Stryker config or harness change out of this task's scope. Recommendation: (b), filed by T-P2-64's owner together with T-P2-125/126/127's, since dynamic coverage breadth stops every front area whose code runs on every extraction.
+- Next: after unblocking, re-run instruction 1 at the new head (re-measure; do not reuse this projection), then instructions 2 to 5. The worktree and branch stay for the next agent (remove them if the task is re-planned).
