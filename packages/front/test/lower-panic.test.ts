@@ -600,26 +600,6 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     expect(all.filter((site) => reached.has(site.at) && UNREACHED[site.id] !== undefined).map((site) => site.at), "UNREACHED entries that are now reached").toEqual([])
   })
 
-  it("the sweep's list of (target, adapter query) pairs is the set the traced targets reach", async () => {
-    const reached: string[] = []
-    const traces = new Map<string, Run>()
-    for (const [k, target] of TARGETS.entries()) {
-      traces.set(nameOf(target), await traceOf(nameOf(target)))
-      for (const query of (await pickedRuns[k]!()).byQuery.keys()) reached.push(`${nameOf(target)}: ${query}`)
-    }
-    // `PANIC_REACH_DUMP=<file>`: which targets reach each consumer line (a census aid), written once every target is traced.
-    if (process.env.PANIC_REACH_DUMP !== undefined) {
-      const reach: Record<string, string[]> = {}
-      for (const [name, trace] of traces) for (const key of new Set(trace.keys)) (reach[consumerOf(key)] ??= []).includes(name.split("[")[0]!) || reach[consumerOf(key)]!.push(name.split("[")[0]!)
-      writeFileSync(process.env.PANIC_REACH_DUMP, JSON.stringify(reach))
-    }
-    const listed = TARGETS.flatMap((target) => (SWEEP[nameOf(target)] ?? []).filter((query) => ONLY_QUERIES === undefined || ONLY_QUERIES.includes(query)).map((query) => `${nameOf(target)}: ${query}`))
-    // A widened run reaches more pairs and sweeps the unlisted ones in its "queries outside the list" tests; a narrowed one reaches fewer.
-    if (!WIDENED) expect(reached.filter((pair) => !listed.includes(pair)), "reached pairs SWEEP does not list: add each, in trace order").toEqual([])
-    if (!NARROWED) expect(listed.filter((pair) => !reached.includes(pair)), "SWEEP pairs no traced target reaches: remove each").toEqual([])
-    expect(Object.keys(SWEEP).filter((name) => !FIXTURES.some((target) => nameOf(target) === name)), "SWEEP names no such target").toEqual([])
-  }, 600_000)
-
   /** One target's sweep over the given queries' panic positions: each faulted run is judged against the unfaulted one. */
   async function sweep(k: number, queries: (query: string) => boolean): Promise<string[]> {
     const target = TARGETS[k]!
@@ -648,6 +628,27 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     }
     if (WIDENED) it(`${nameOf(target)}: queries outside the list`, async () => expect(await sweep(k, (picked) => !listed.includes(picked))).toEqual([]), 3_600_000)
   }
+
+  // Last, so that in a whole run every trace it reads is already memoised by the tests above.
+  it("the sweep's list of (target, adapter query) pairs is the set the traced targets reach", async () => {
+    const reached: string[] = []
+    const traces = new Map<string, Run>()
+    for (const [k, target] of TARGETS.entries()) {
+      traces.set(nameOf(target), await traceOf(nameOf(target)))
+      for (const query of (await pickedRuns[k]!()).byQuery.keys()) reached.push(`${nameOf(target)}: ${query}`)
+    }
+    // `PANIC_REACH_DUMP=<file>`: which targets reach each consumer line (a census aid), written once every target is traced.
+    if (process.env.PANIC_REACH_DUMP !== undefined) {
+      const reach: Record<string, string[]> = {}
+      for (const [name, trace] of traces) for (const key of new Set(trace.keys)) (reach[consumerOf(key)] ??= []).includes(name.split("[")[0]!) || reach[consumerOf(key)]!.push(name.split("[")[0]!)
+      writeFileSync(process.env.PANIC_REACH_DUMP, JSON.stringify(reach))
+    }
+    const listed = TARGETS.flatMap((target) => (SWEEP[nameOf(target)] ?? []).filter((query) => ONLY_QUERIES === undefined || ONLY_QUERIES.includes(query)).map((query) => `${nameOf(target)}: ${query}`))
+    // A widened run reaches more pairs and sweeps the unlisted ones in its "queries outside the list" tests; a narrowed one reaches fewer.
+    if (!WIDENED) expect(reached.filter((pair) => !listed.includes(pair)), "reached pairs SWEEP does not list: add each, in trace order").toEqual([])
+    if (!NARROWED) expect(listed.filter((pair) => !reached.includes(pair)), "SWEEP pairs no traced target reaches: remove each").toEqual([])
+    expect(Object.keys(SWEEP).filter((name) => !FIXTURES.some((target) => nameOf(target) === name)), "SWEEP names no such target").toEqual([])
+  }, 600_000)
 })
 
 /** T-CHK-13: the 17 reached survivors of T-CHK-04's bounded sweep ("The 17 reached survivors", T-CHK-04 handoff, round 4), each tried
