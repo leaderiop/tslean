@@ -27,6 +27,22 @@ touches:
   - "spec/components/005-tsir-v0.md"
   - "spec/components/012-jsstring-semantics.md"
   - ".reports/tsl/census/generality/**"
+  - "packages/tsir/src/version.ts"
+  - "packages/tsir/src/flows.ts"
+  - "packages/tsir/test/version.test.ts"
+  - "packages/tsir/test/generate-sample.mjs"
+  - "packages/tsir/test/sample.tsir.json"
+  - "packages/tsir/test/flows.test.ts"
+  - "packages/tsir/test/walk.test.ts"
+  - "packages/tsir/test/support/positions.ts"
+  - "packages/front/src/specs.ts"
+  - "packages/front/src/value-sources.ts"
+  - "packages/front/src/lower/unknown-uses.ts"
+  - "packages/front/test/value-sources.test.ts"
+  - "packages/front/test/primitive-unions.test.ts"
+  - "packages/translate/test/tuples.test.ts"
+  - "packages/translate/test/primitive-unions.test.ts"
+  - "spec/README.md"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-004, ADR-EL-008, ADR-EL-009]
 evidence: []

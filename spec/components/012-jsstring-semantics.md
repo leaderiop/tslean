@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-012 |
-> | Revision | 1.7 |
+> | Revision | 1.8 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.8 (2026-12-13): CCR-EL-306 — T-P6-20 (ADR-EL-009; EL-COMP-005 revision 1.31, `tsir/0.13`) §2: `s < t`, `s <= t`, `s > t`, `s >= t` on two strings are extracted (the TSIR node `rel`, where the front end refused `TSL-E212`) and emitted as `TsLean.JsString.lt` / `le` / `gt` / `ge`, `gt` and `ge` the swapped `lt` and `le` (`gt_iff_lt`, `ge_iff_le`, `gt_irrefl`, `ge_refl`, `le_eq_not_gt`); a comparison of a string with a number, or with a union of string and number members, is ECMA-262 IsLessThan, `TsLean.JsStrNum.lt` / `le` / `gt` / `ge` (two strings by code units, otherwise StringToNumber, EL-COMP-006 §5, and the number order, NaN false). `scripts/grids/relational.mjs` checks both against Node over non-BMP characters, lone surrogates, proper prefixes and numeric strings. |
 > | Change History | 1.7 (2026-12-13): CCR-EL-305 — T-P6-17 (ADR-EL-001, ADR-EL-007) §6 names the call form `Error.new` (a `FormId`): `new Error(s)` and the six NativeErrors with one string message keep the message as its code units, unchanged (ToString of a string is the string, ECMA-262 §20.5.1.1 step 3), and with no message the message is the empty string; the constructor's name is the record's `name` (`TsLean.JsError`, EL-COMP-008 revision 1.75). No other row changes. |
 > | Change History | 1.6 (2026-12-12): CCR-EL-303 — T-P0-78 (ADR-EL-005) gives `s.includes(t)` and `s.includes(t, position)` their own translator row: the call form `String.includes` (§6, a `FormId`), emitted as `TsLean.JsString.includes` (§8: a search over UTF-16 code units, the position clamped to `[0, len]`, an empty needle always found, a `frac` position fails `nonIntegral`), where the call was the opaque external. A needle that is not a string, a position that is not a plain number and a receiver that is not a string value stay the opaque external. The §8 row is unchanged. |
 > | Change History | 1.5 (2026-12-12): CCR-EL-299 — T-P5-09 §6 names the call form `JSON.parse` (the JSON adapter, EL-COMP-011 §12) and its string rows: the text is read as UTF-16 code units, a string's units from `0x20` up other than `"` and `\` stand for themselves (a lone surrogate too), `\u` plus four hex digits of either case is one unit, the short escapes are `\" \\ \/ \b \f \n \r \t`, and whitespace is tab, line feed, carriage return and space only (`TsLean.Json.parse`). No other row changes. |
@@ -57,12 +58,16 @@ representation.
 | JavaScript form | Normative result |
 | --- | --- |
 | `s === t`, `s !== t` | equality of the unit arrays (`strictEq`, §2; ECMA-262 §22.1.3.15); the derived `DecidableEq` decides it |
-| `s < t`, `s <= t`, `s > t`, `s >= t` | lexicographic comparison over code units with a proper prefix ordered first (`lt`/`le`, §2.1; ECMA-262 §22.1.3.10); `>` and `>=` lower to the swapped `lt`/`le` |
+| `s < t`, `s <= t`, `s > t`, `s >= t` | lexicographic comparison over code units with a proper prefix ordered first (`lt`/`le`, §2.1; ECMA-262 §7.2.13 step 3); `>` and `>=` are `gt`/`ge`, the swapped `lt`/`le` |
+| `x < y` … where `x` or `y` is a number, or a union of string and number members | ECMA-262 IsLessThan (§7.2.13) on `JsStrNum` operands (`TsLean.JsStrNum.lt`/`le`/`gt`/`ge`): two strings by the code-unit order above, otherwise each operand by ToNumeric (`JsNum.ofJsString` for a string, EL-COMP-006 §5) and the two numbers by `JsNum.lt`/`le`, which are `false` on NaN (`"10" < 9` is `false`, `"10" < "9"` `true`, `"abc" < 1` and `1 < "abc"` both `false`) |
 
 The code-unit order is a strict total order. `lt_total` proves every pair is
 ordered one way or equal, `lt_irrefl` and `lt_asym` its irreflexivity and
 asymmetry, `lt_trans`/`le_trans` its transitivity, `le_antisymm` the
-antisymmetry of `le`, and `le_iff_lt_or_eq` relates `le` to `lt` and equality.
+antisymmetry of `le`, and `le_iff_lt_or_eq` relates `le` to `lt` and equality;
+`gt_iff_lt` and `ge_iff_le` state that `>` and `>=` are the swapped `<` and `<=`,
+and `le_eq_not_gt` that `<=` is the negation of `>` (no pair of strings is
+unordered, unlike numbers with NaN).
 This is what makes JS `sort()` on strings deterministic (the stable sort of a
 string array is its unique `le`-sorted permutation, EL-COMP-014 §7), and it fixes EV-11: JavaScript orders `"😀"` before `"！"`
 because the comparison sees the leading surrogate `0xD83D < 0xFF01`, while
