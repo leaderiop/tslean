@@ -2,12 +2,12 @@ import * as fs from "node:fs"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { API } from "typescript/unstable/sync"
 import { afterAll, describe, expect, it } from "vitest"
 import { programFlows, type SourceSpan, type TsirProgram } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS } from "@ts-lean/tsir/builtins"
 import { extractProgram } from "../src/extract.ts"
 import { MAX_SYNTAX_DEPTH } from "../src/nesting.ts"
-import { withProject } from "../src/project.ts"
 import type { Node } from "../src/tsapi.ts"
 
 /** T-CHK-16 (C09.14, C09.22): a size and shape sweep of the front. `extractProgram` and the flow walk under it return a
@@ -92,43 +92,63 @@ const LINEAR_GROWTH_BOUND = 5
  * same process right after it. This replaced an absolute 20 s bound, which the GitHub runner (4 vCPUs) failed in all
  * 16 runs for 10,000 literals and in 8 for 20,000 interfaces: the runner took 2.5 to 3.5 times as long as the development
  * machine (21 to 31 s for 10,000 literals, against 7 to 9 s), so one wall-clock bound could not hold on the slower host
- * without being too loose to catch anything on the faster one. About half of an extraction's wall-clock time is the
- * TypeScript 7 checker answering it over its synchronous API (another process). The checker pass pays
- * the same costs (the project load, one checker round trip after another, the decoding of each answer) and none of the
- * lowering's, so the quotient is the lowering's own cost per unit of host speed. Measured (T-P4-23 handoff), on the
- * development machine at load 14 to 21 and pinned to 2 cores beside 4 busy loops (2.4 times slower in wall-clock time,
- * the runner's slowdown, where the old bound failed): 3.2 to 4.4 for 10,000 interfaces with their literals, 2.3 to 2.8
- * for 20,000 interfaces; the quotient did not move with the host. Each multiple sits near the geometric mean of that
- * range's top and the quotient of an extraction made about twice as slow on the same host (+0.9 ms per literal: 7.9 to
- * 8.1; +0.3 ms per declaration: 5.3 to 5.5, on both hosts). The quotient is judged only uninstrumented: Stryker
- * instruments the lowering and the adapter, not the checker. */
+ * without being too loose to catch anything on the faster one.
+ *
+ * What the calibration reads: the TypeScript 7 checker itself (another process, answering over its synchronous API),
+ * through the raw `typescript/unstable/sync` objects and never through front's code. It opens its own API session on
+ * the project, collects the same diagnostics `withProject` collects, and asks the native checker
+ * (`getTypeAtLocation`, `typeToString`, `getPropertiesOfType`, `getTypeOfSymbol`) about every declared name. So it pays
+ * the host's cost of the checker process, its round trips and the decoding of its answers, and none of front's: not the
+ * checker adapter (`CheckerAdapter`, `contain`, `wrapType` in `src/tsapi.ts`), not the loader's own passes, not the
+ * lowering. The quotient is therefore the cost of everything front does on top of the checker (adapter and lowering
+ * alike), per unit of this host's checker speed. A constant-factor slowdown anywhere in front raises it; a slower host
+ * slows both sides. (Until review F1 the pass read the checker through the adapter, so a slowdown in the adapter slowed
+ * both sides and was not caught: a 0.1 ms busy-wait in `contain` made the extraction 10 times slower and passed.)
+ *
+ * Measured (T-P4-23 handoff) on the development machine under load and pinned to 2 cores beside 4 busy loops (about
+ * 2.4 times slower in wall-clock time, the runner's slowdown, where the old bound failed); each multiple sits between
+ * that range's top and the quotient of an extraction made about twice as slow on the same host (by a busy-wait in the
+ * lowering or in `contain`). The quotient is judged only uninstrumented: Stryker instruments front (the lowering and
+ * the adapter), not the checker, so instrumentation would raise it without a regression. */
 const CHECKER_MULTIPLE = { literals: 6, interfaces: 4 } as const
 
-/** The calibration of {@link CHECKER_MULTIPLE}: the wall-clock ms of opening the project at `dir` and asking the checker,
- * for every name a top-level statement of `index.ts` declares, its type and that type's text, and the type and text of
- * each of its properties. It reads the checker through the adapter, as the lowering does, but lowers nothing. */
+/** The calibration of {@link CHECKER_MULTIPLE}: the wall-clock ms of opening the project at `dir` in a fresh native API
+ * session, collecting its diagnostics, and asking the native checker, for every name a top-level statement of
+ * `index.ts` declares, its type and that type's text, and the type and text of each of its properties. It calls the
+ * `typescript/unstable/sync` objects directly: no front module (adapter, loader, lowering) runs inside it. */
 function checkerPass(dir: string): number {
   const started = Date.now()
+  const tsconfig = join(dir, "tsconfig.json")
   let answers = 0
-  withProject({ repoRoot: dir, tsconfig: join(dir, "tsconfig.json") }, ({ adapter, sourceFiles }) => {
-    for (const file of sourceFiles) {
-      if (file.isDeclarationFile) continue
-      file.forEachChild((statement: Node) => {
-        const view = statement as unknown as { readonly name?: Node; readonly declarationList?: { readonly declarations: ReadonlyArray<{ readonly name: Node }> } }
-        const names = view.name !== undefined ? [view.name] : (view.declarationList?.declarations ?? []).map((declaration) => declaration.name)
-        for (const name of names) {
-          const type = adapter.typeAt(name)
-          if (type === undefined) continue
-          answers += adapter.typeText(type).length
-          for (const property of adapter.properties(type)) {
-            const propertyType = adapter.typeOfSymbol(property)
-            if (propertyType !== undefined) answers += adapter.typeText(propertyType).length
-          }
+  const api = new API({ cwd: dir })
+  try {
+    const snapshot = api.updateSnapshot({ openProjects: [tsconfig] })
+    const project = snapshot.getProject(tsconfig) ?? snapshot.getProjects()[0]
+    if (project === undefined) throw new Error(`checker pass: no project for ${tsconfig}`)
+    const { program, checker } = project
+    const fileName = join(dir, "index.ts")
+    // The diagnostics withProject collects before any pass (a full check of the file), so both sides pay them.
+    answers += program.getConfigFileParsingDiagnostics().length + program.getProgramDiagnostics().length + program.getGlobalDiagnostics().length
+    answers += program.getSyntacticDiagnostics(fileName).length + program.getSemanticDiagnostics(fileName).length
+    const file = program.getSourceFile(fileName)
+    if (file === undefined) throw new Error(`checker pass: no source file ${fileName}`)
+    file.forEachChild((statement: Node) => {
+      const view = statement as unknown as { readonly name?: Node; readonly declarationList?: { readonly declarations: ReadonlyArray<{ readonly name: Node }> } }
+      const names = view.name !== undefined ? [view.name] : (view.declarationList?.declarations ?? []).map((declaration) => declaration.name)
+      for (const name of names) {
+        const type = checker.getTypeAtLocation(name)
+        if (type === undefined) continue
+        answers += checker.typeToString(type).length
+        for (const property of checker.getPropertiesOfType(type)) {
+          const propertyType = checker.getTypeOfSymbol(property)
+          if (propertyType !== undefined) answers += checker.typeToString(propertyType).length
         }
-        return undefined
-      })
-    }
-  })
+      }
+      return undefined
+    })
+  } finally {
+    api.close()
+  }
   // A pass that asked nothing measures nothing: the quotient would compare the lowering with a project load alone.
   expect(answers).toBeGreaterThan(0)
   return Date.now() - started
@@ -148,8 +168,9 @@ const loadAverage = (): string => {
 /** Extract `source(n)` and judge its cost twice, against two references measured in this process (T-P2-137, T-P4-23):
  *  - growth: the extraction of n declarations against n/4, under {@link LINEAR_GROWTH_BOUND}, which fails a lowering that is
  *    not linear (a walk of every declaration per declaration, a checkpoint that copies the mapper's tables);
- *  - host: the extraction of n against a {@link checkerPass} over the same project, under `multiple`, which fails a
- *    lowering that became a constant factor slower on the same host; uninstrumented only (Stryker slows the lowering and
+ *  - host: the extraction of n against a {@link checkerPass} (the native checker alone) over the same project, under
+ *    `multiple`, which fails front (its checker adapter or its lowering) becoming a constant factor slower on the same
+ *    host; uninstrumented only (Stryker slows the lowering and
  *    the adapter but not the checker, `globalThis.__stryker__` is defined by its vitest setup).
  * n is large enough that each run takes seconds (a ratio of short timings is noise), and a warm-up run at n/16 keeps the
  * JIT's and the checker's start-up cost out of the n/4 run. A load spike can only inflate one run: when the first

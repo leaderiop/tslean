@@ -3,7 +3,7 @@ id: T-P4-23
 title: "The absolute wall-clock bounds of the scale tests fail on the GitHub runner: make them hold on both hosts without hiding a regression"
 phase: P4
 lane: drt
-status: in-progress
+status: review
 owner: wf64-impl-T-P4-23
 claimed_at: 2026-12-13T06:28:01Z
 size: M
@@ -123,3 +123,43 @@ Evidence (vitest phase, ratchet `UNEXPECTED FAILURE` lines; the runner has 4 vCP
 - Not run because the outcome is a bounce (§9 order): the 50-run sample, the pre-review gate on the rebased tree, check-step 68, R4 (no regenerated artifacts are listed). The GitHub-run acceptance item stays open as the implementer recorded. Note for the next round: the 10,000-literal test at 1.75 of its step-68 allowance will move with the new calibration; re-measure it.
 - Mutations of the new test code (reviewer): the adapter plant above is the decisive survivor. No implementation code changed (test-only diff).
 - baseline-only: n/a (no full gate: changes requested).
+
+### 2026-12-13T09:00Z · wf64-impl-T-P4-23 · in-progress → review (fixes for F1–F3)
+- Did (`packages/front/test/scale-sweep.test.ts` only; `scale-translate.test.ts` unchanged this round):
+  - **F1:** `checkerPass` no longer goes through front. It opens its own session with `new API({ cwd })` from `typescript/unstable/sync`, as `project.test.ts` already does (the front hygiene rule allows `typescript` in tests). It takes `updateSnapshot({ openProjects: [tsconfig] })`, then `project.program` / `project.checker`. It collects the diagnostics `withProject` collects: config parsing, program and global diagnostics, plus syntactic and semantic diagnostics of `index.ts`. Then it asks the native checker (`getTypeAtLocation`, `typeToString`, `getPropertiesOfType`, `getTypeOfSymbol`) about every declared name and each property. No front module runs inside it: not `withProject`, `CheckerAdapter`, `contain` or `wrapType`. The `answers > 0` guard is kept. The `withProject` import is gone.
+  - **F3:** the comment above `CHECKER_MULTIPLE` now says what the calibration reads: the native checker process, its round trips and the decoding of its answers, with none of front's code. So the quotient is the cost of everything front adds on top of the checker (adapter and lowering), per unit of this host's checker speed. It records why the adapter version missed a slowdown in `contain` (review F1), and that Stryker instruments front but not the checker, which is why the quotient is judged uninstrumented. The `extractScales` doc's "host" bullet now says "front (its checker adapter or its lowering)".
+  - `CHECKER_MULTIPLE` re-derived, unchanged at literals 6 and interfaces 4. The native pass costs what the adapter pass cost: 2.1–2.4 s here, 4.2–7.2 s on the emulated slow host. The new ranges are below.
+- Measurements (ms; host = n / native checker pass; growth = n / (n/4)):
+
+  | setting | case | n | checker pass | growth | host |
+  |---|---|---|---|---|---|
+  | this machine, load 17–21 | interfaces 20,000 | 6,218 | 2,150 | 3.56 | 2.89 |
+  | same | literals 10,000 | 9,796 | 2,358 | 3.79 | 4.15 |
+  | `taskset -c 0-1` beside 4 busy loops pinned to the same cores (2 runs; 2.7–2.8× slower; the old 20 s bound fails literals at 26.4–26.5 s) | interfaces | 17,064–17,194 | 5,928–6,902 | 2.79–3.11 | 2.47–2.90 |
+  | same | literals | 26,397–26,510 | 6,281–7,174 | 3.48–3.75 | 3.70–4.20 |
+  | 50 parallel runs (`-P8`, load 17.9 → 24.2) | interfaces | – | – | 3.24–3.61 | 2.66–2.88 |
+  | same | literals | – | – | 3.48–3.73 | 3.91–4.43 |
+
+  No run of the 50 needed the retry. Each multiple lies between the top of its range and the about-2× plant below (interfaces: 2.90 < 4 < 5.01; literals: 4.43 < 6 < 7.73).
+- **F2: planted regressions in `contain()`** (`packages/front/src/tsapi.ts`). The plant is a busy-wait at the top of the `try`, `{ const until = performance.now() + us / 1000; while (performance.now() < until) {} }`, applied by a script and reverted with `git checkout --` (`git status` clean after each):
+  - A, 100 µs per call (about 10×). This machine: interfaces n 56,983 / 56,540, pass 2,275 / 2,123, growth 3.96, **host 26.63 → FAIL**. Literals n 99,423 / 99,504, pass 2,324 / 2,390, growth 4.03, **host 42.78 → FAIL**. Emulated slow host: interfaces n 138,532 / 128,777, pass 4,619 / 4,946, **host 27.88 → FAIL**. Literals n 225,235 / 227,799, **host 49.44 → FAIL**. (With the adapter-based pass, the reviewer measured host 3.33 / 5.90: PASS.)
+  - B, 10 µs per call (extraction 1.85× slower for interfaces, 6.2 → 11.4 s; 1.9× for literals, 9.8 → 18.4 s). This machine: interfaces **host 5.01 → FAIL** (growth 3.70). Literals **host 8.23 → FAIL** (growth 3.87). Emulated slow host: interfaces n 24,485 / 24,492, **host 5.78 → FAIL**. Literals n 49,934 / 52,893, **host 7.73 → FAIL**.
+  - Both plants pass the growth quotient (3.7–4.0 < 5). So the host quotient against the native checker is what catches them.
+  - R3/R4 re-checked against the new calibration (this machine; both busy-waits planted together in `packages/front/src/types.ts`: +0.3 ms per `checkpoint()`, +0.9 ms per `namedRecordOf`). Interfaces: only `checkpoint` is on their path, **host 5.47 → FAIL** (was 5.33–5.50). Literals: both plants, **host 12.70 → FAIL**. R1, R2 and Q are growth or translate plants and do not depend on the calibration; their earlier results stand.
+- Implementer mutations (test code, each reverted):
+  - calibration routed back through the adapter (the previous revision) + plant A → both PASS (the reviewer's measurement above). Killed by the native pass (A FAILs, above).
+  - `checkerPass` asks nothing: `getTypeAtLocation` replaced by `undefined`, and the diagnostic counts dropped → `npx vitest run packages/front/test/scale-sweep.test.ts -t "20,000 interfaces"` FAILS "expected 0 to be greater than 0".
+  - Instrumented path: `NODE_OPTIONS='--import=data:text/javascript,globalThis.__stryker__={}' … -t "interfaces"` → 2 passed, "checker pass: not judged (instrumented)", growth 2.20 / 3.78.
+  - Earlier rows (host assertion removed; multiples raised; retry/repeat equivalence) still apply unchanged.
+- Acceptance:
+  - [x] planted regressions: above, plus R1–R4 and Q from the first entry (`npx vitest run packages/front/test/scale-sweep.test.ts -t "interfaces"`). Without a plant both pass (rows above).
+  - [x] 50 solo runs: `seq 1 50 | xargs -P8 … npx vitest run packages/front/test/scale-sweep.test.ts -t "interfaces"` → 50/50 exit 0 (both changed front tests in each run). Load 17.9 before, 24.2 after. `scale-translate.test.ts` is unchanged since its 50/50 in the first entry.
+  - [ ] GitHub `check` run: still **requested**, as in the first entry. The owner or orchestrator pushes and dispatches; agents never push.
+  - [ ] `pnpm check` exits 0: deferred to §9 step 5 / the train (no §7 exception: test files only).
+- Pre-review gate (branch base `b08fdbbb9`; `main` has moved to `0ac733962` with T-P6-20's code. The touched files are disjoint from it, and the reviewer rebases per §9):
+  - `npx vitest run packages/front` → 133 files, 8148 passed, exit 0 (load 19.9).
+  - `npx vitest run packages/translate` → 174 files, 3183 passed, exit 0 (load 16.8).
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 68-test-time-budget` → exit 0, "12900 tests judged, 0 over budget: OK". The 10,000-literal test is the tightest at **1.71** of its allowance (1.75 last round; the allowance is 2.0 × the load factor). The 20,000-interface test is not among the five tightest.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0, 687 tasks valid (1 warning: `.plan/TRACKER.md` stale, by design on a branch); `git diff --stat main...HEAD` → the two touched test files and this task file; no tracker edit.
+- baseline-only: n/a (no full run by the implementer).
+- Open: the GitHub run. The reviewer's §9 step 5 / train on the rebased tree.
