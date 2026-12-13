@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-TRK-08, T-TRK-09, T-RUN-05, T-P3-13, T-BLT-23, T-P0-27, T-P0-45, T-P0-79]
+depends_on: [T-TRK-08, T-TRK-09, T-RUN-05, T-P3-13, T-BLT-23, T-P0-27, T-P0-45, T-P0-79, T-P6-20]
 human_gate: null
 touches:
   - "packages/front/src/specs.ts"
@@ -69,3 +69,6 @@ relates: [T-TRK-04, T-TRK-08, T-PS-13, T-PS-22]
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-13T05:38Z · wf54-impl-T-P6-20 · todo (plan amendment, D-01 V10)
+- depends_on gains T-P6-20: its branch adds `packages/front/src/specs.ts` to its touches (PROTOCOL §6.3). The new TSIR expression kind `rel` (tsir/0.13) must be classified in the exhaustive spec call guard of `specs.ts` (`case "rel":`, one line), so an open `.tasks` task touching that file waits on the in-flight `.plan` task (V10). No other change to this task.
