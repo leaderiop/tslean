@@ -404,6 +404,16 @@ describe("the spec directory sweep (in process)", () => {
     expect(sweepStaleSpecDirs(dir, now + 30_000)).toEqual([])
     expect(sweepStaleSpecDirs(dir, now + 61_000)).toEqual([".ts-lean-specs-empty3"])
     expect(specDirs(dir)).toEqual([])
+    // The boundary: exactly a minute old is not stale yet.
+    makeDir(dir, ".ts-lean-specs-empty4", {})
+    const mtime = 1_700_000_000
+    nodeFs.utimesSync(join(dir, ".ts-lean-specs-empty4"), mtime, mtime)
+    expect(sweepStaleSpecDirs(dir, mtime * 1000 + 60_000)).toEqual([])
+    expect(sweepStaleSpecDirs(dir, mtime * 1000 + 60_001)).toEqual([".ts-lean-specs-empty4"])
+    // A directory holding a file is never stale without an owner, however old.
+    makeDir(dir, ".ts-lean-specs-file02", { "specs.ts": "" })
+    nodeFs.utimesSync(join(dir, ".ts-lean-specs-file02"), mtime, mtime)
+    expect(sweepStaleSpecDirs(dir, mtime * 1000 + 3_600_000)).toEqual([])
   })
 
   it("judges a directory by the owner its name records, never anything else", () => {
