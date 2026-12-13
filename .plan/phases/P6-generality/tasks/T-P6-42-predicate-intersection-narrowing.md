@@ -199,7 +199,7 @@ at all, so a read of `extra` has no sound emission today.
         `#guard`s in `predicate-intersection-narrowing.test.ts` (at least A/Ok, A/Bad, B), and record that mutation R9
         (`holder.bindings` → `[]` in `memberFieldReceiver`) is now killed.
 
-### 2026-12-13T13:40Z · wf54-impl-T-P6-42 · in-progress → review (F1 fixed)
+### 2026-12-13T12:31Z · wf54-impl-T-P6-42 · in-progress → review (F1 fixed)
 - F1 fixed: fixture function `nested(x: Outer)` (`type Outer = { _tag: "A"; inner: OutAlt } | { _tag: "B" }`,
   `x._tag === "A" && isRich(x.inner) ? x.inner.data : 0`) added to
   `packages/front/test/fixtures/predicate-intersection-narrowing/input.ts`: a field-path receiver whose holder carries its
