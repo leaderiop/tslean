@@ -3,7 +3,7 @@ id: T-P6-42
 title: "A type predicate that narrows a union to an intersection (`u is Extract<U, …> & Extra`) emits a field projection on the union value, which Lean rejects: refuse it, or emit a sound read"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf54-impl-T-P6-42
 claimed_at: "2026-12-13T11:29:48Z"
 size: M
@@ -198,3 +198,26 @@ at all, so a read of `extra` has no sound emission today.
         above: a union narrowed by its tag, then its union field narrowed by the predicate), with Node rows as
         `#guard`s in `predicate-intersection-narrowing.test.ts` (at least A/Ok, A/Bad, B), and record that mutation R9
         (`holder.bindings` → `[]` in `memberFieldReceiver`) is now killed.
+
+### 2026-12-13T13:40Z · wf54-impl-T-P6-42 · in-progress → review (F1 fixed)
+- F1 fixed: fixture function `nested(x: Outer)` (`type Outer = { _tag: "A"; inner: OutAlt } | { _tag: "B" }`,
+  `x._tag === "A" && isRich(x.inner) ? x.inner.data : 0`) added to
+  `packages/front/test/fixtures/predicate-intersection-narrowing/input.ts`: a field-path receiver whose holder carries its
+  own narrowing binding. `predicate-intersection-narrowing.test.ts`: `nested` in SIGNATURES (an `Outer` term case), 3
+  Node rows as `#guard`s (A/Ok 4 → 4, A/Bad → 0, B → 0), and a text assertion that the holder binding
+  `let x_A_N ← (…Union_Outer.tsAs_A x).getDM` precedes `let inner_Ok_N ← (…Union_OutAlt.tsAs_Ok x_A_N.inner).getDM`.
+  Only the fixture and the test changed (inside touches); `expr.ts` unchanged.
+- `npx vitest run packages/translate/test/predicate-intersection-narrowing.test.ts` → exit 0, 4 passed (34 Node rows as
+  `#guard`s now).
+- Mutation R9 (`holder.bindings` → `[]` in `memberFieldReceiver`, last line) → KILLED: 2 tests fail ("member-field reads
+  are emitted through the union's `tsAs_<tag>` …": binding regex; "the module elaborates …": Lean
+  `Unknown identifier x_A_33.inner`). Restored, `git diff packages/translate/src/expr.ts` empty.
+- Pre-review gate: `npx vitest run packages/translate` → exit 0, 177 files, 3197 passed; `npx vitest run packages/front`
+  → exit 0, 136 files, 8237 passed; `npx vitest run tests/vitest-projects.test.ts` → 7 passed; check-steps one at a time:
+  74-corpus-lean exit 0 (148 corpus files byte-identical), 71-census-freshness exit 0 (qadi fresh),
+  88-census-generality-fresh exit 0. 75-lake-corpus not re-run: corpus byte-identical.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok;
+  `node scripts/check-plan.mjs` → exit 0 (688 tasks valid; tracker-stale warning only, by design on a branch).
+- `pnpm check` exits 0 → deferred to §9 step 5.
+- Load: /proc/loadavg 15–24 (waited below 24 before each heavy run); no flake seen.
+- Open: none.

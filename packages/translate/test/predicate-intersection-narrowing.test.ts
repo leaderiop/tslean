@@ -19,7 +19,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 const REL = "packages/front/test/fixtures/predicate-intersection-narrowing/input.ts"
 const TSCONFIG = "packages/front/test/fixtures/predicate-intersection-narrowing/tsconfig.json"
 
-type Kind = "num" | "str" | "bool" | "OutAlt" | "Shape" | "Res" | "Holder" | "Rich" | "Opt"
+type Kind = "num" | "str" | "bool" | "OutAlt" | "Shape" | "Res" | "Holder" | "Rich" | "Opt" | "Outer"
 
 const SIGNATURES: Readonly<Record<string, { readonly param: Kind; readonly result: Kind }>> = {
   isRich: { param: "OutAlt", result: "bool" },
@@ -35,6 +35,7 @@ const SIGNATURES: Readonly<Record<string, { readonly param: Kind; readonly resul
   holderData: { param: "Holder", result: "num" },
   takesRich: { param: "Rich", result: "num" },
   hasV: { param: "Opt", result: "bool" },
+  nested: { param: "Outer", result: "num" },
 }
 
 const REFUSED = ["circleLabel", "goodMeta", "holderExtra", "holderWhole", "maybeHolderData", "maybeRich", "optV", "rich", "richBack", "richChain", "richWhole"]
@@ -50,6 +51,8 @@ const ROWS: readonly { readonly fn: string; readonly arg: unknown }[] = [
   ...ALTS.map((inner) => ({ fn: "holderData", arg: { inner } })),
   { fn: "takesRich", arg: { _tag: "Ok", data: 6, extra: 10 } },
   ...[{ _tag: "Some", v: 3 }, { _tag: "Some" }, { _tag: "None" }].map((arg) => ({ fn: "hasV", arg })),
+  // The holder's own binding (`tsAs_A`) reaches the field-path receiver: A/Ok, A/Bad, B.
+  ...[{ _tag: "A", inner: { _tag: "Ok", data: 4 } }, { _tag: "A", inner: { _tag: "Bad", code: 1 } }, { _tag: "B" }].map((arg) => ({ fn: "nested", arg })),
 ]
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
@@ -75,6 +78,8 @@ function term(kind: Kind, v: unknown): string {
       return `{ inner := ${term("OutAlt", o["inner"])} }`
     case "Opt":
       return o["_tag"] === "Some" ? `(Union_Opt.Some { v := ${o["v"] === undefined ? "none" : `some ${num(o["v"] as number)}`} })` : "(Union_Opt.None {})"
+    case "Outer":
+      return o["_tag"] === "A" ? `(Union_Outer.A { inner := ${term("OutAlt", o["inner"])} })` : "(Union_Outer.B {})"
     case "Rich":
       return `{ ${Object.entries(o).map(([k, x]) => `${k} := ${scalar(x)}`).join(", ")} }`
     default: {
@@ -106,6 +111,8 @@ describe("a union narrowed by a type predicate to an intersection with an extra 
     expect(emitted).toMatch(/def richData [^\n]*\n(?:[^\n]*\n)*? *let u_Ok_\d+ ← \(TsLeanCorpus\.[\w.]*\.Union_OutAlt\.tsAs_Ok u\)\.getDM/)
     expect(emitted).toMatch(/def circleR [^\n]*\n(?:[^\n]*\n)*? *let s_circle_\d+ ← \(TsLeanCorpus\.[\w.]*\.Union_Shape\.tsAs_circle s\)\.getDM/)
     expect(emitted).toMatch(/def goodData [^\n]*\n(?:[^\n]*\n)*? *let r_true_\d+ ← \(TsLeanCorpus\.[\w.]*\.Union_Res\.tsAs_true r\)\.getDM/)
+    // The holder's own narrowing binding is emitted before the field-path receiver that reads through it.
+    expect(emitted).toMatch(/def nested [^\n]*\n(?:[^\n]*\n)*? *let (x_A_\d+) ← \(TsLeanCorpus\.[\w.]*\.Union_Outer\.tsAs_A x\)\.getDM[^\n]*\n(?:[^\n]*\n)*? *let inner_Ok_\d+ ← \(TsLeanCorpus\.[\w.]*\.Union_OutAlt\.tsAs_Ok \1\.inner\)\.getDM/)
     expect(emitted).toMatch(/def holderData [^\n]*\n(?:[^\n]*\n)*? *let inner_Ok_\d+ ← \(TsLeanCorpus\.[\w.]*\.Union_OutAlt\.tsAs_Ok h\.inner\)\.getDM/)
     // The tag of the narrowed value is the member's literal, not a projection.
     expect(emitted).toMatch(/def richTag [^\n]*\n(?:[^\n]*\n)*?[^\n]*then \(TsLean\.JsString\.ofUtf16 "Ok"\)/)

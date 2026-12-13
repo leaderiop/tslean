@@ -100,3 +100,9 @@ export type MaybeHolder = { inner?: OutAlt }
 export function maybeHolderData(h: MaybeHolder): number {
   return h.inner !== undefined && isRich(h.inner) ? h.inner.data : 0
 }
+// A field-path receiver whose holder carries its own narrowing binding: the holder is a union narrowed by its tag, then
+// its union field is narrowed by the predicate (the `tsAs_Ok` read is on the holder's `tsAs_A` binding).
+export type Outer = { _tag: "A"; inner: OutAlt } | { _tag: "B" }
+export function nested(x: Outer): number {
+  return x._tag === "A" && isRich(x.inner) ? x.inner.data : 0
+}
