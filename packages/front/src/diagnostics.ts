@@ -72,7 +72,7 @@ export const CODES = {
   "TSL-E205": {
     block: "expr",
     title: "Constructor call is outside the registry",
-    hint: "Only `new Map(...)` and `new Set(...)` are supported in v0.",
+    hint: "Only `new Map(...)`, `new Set(...)`, and `new Error(...)` and the NativeErrors with no argument or one string message, are supported in v0.",
   },
   "TSL-E206": {
     block: "expr",
@@ -224,7 +224,7 @@ export const CODES = {
   "TSL-E240": {
     block: "stmt",
     title: "Function throws values of several distinct types",
-    hint: "v0 requires a single thrown type per function; monomorphized throw sums land with T-P2-06.",
+    hint: "v0 requires a single thrown type per function (no throw sum is modelled); `Error` and the NativeErrors are one type.",
   },
   "TSL-E238": {
     block: "stmt",

@@ -1,4 +1,4 @@
-import { builtinConstants, builtinRefOfOrigin, builtinRow, canonicalModelId, constantBySpelling, constructorModelId, constructorRefusalReason, constructorOriginName, formById, globalOriginName, memberResultOf, selectForm, ERROR_VALUE_TYPE, GLOBAL_OWNER, NATIVE_ERROR_CONSTRUCTORS } from "@ts-lean/tsir/builtins"
+import { builtinConstants, builtinRefOfOrigin, builtinRow, canonicalModelId, constantBySpelling, constructorModelId, constructorRefusalReason, constructorOriginName, formById, globalOriginName, memberResultOf, selectForm, ERROR_VALUE_TYPE, GLOBAL_OWNER, NATIVE_ERROR_CONSTRUCTORS, isErrorValueType } from "@ts-lean/tsir/builtins"
 import type { BuiltinRef, BuiltinRow, CallShapeFacts, FormCall, FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type {
   ArrayItem,
@@ -456,6 +456,8 @@ function lowerPropertyAccess(ctx: LowerContext, node: Node): Lowered {
   const obj = lowerExpr(ctx, view.expression)
   if (isDiagnostic(obj)) return obj
   const name = (view.name as unknown as { text: string }).text
+  const errorRead = refuseErrorValueRead(ctx, node, obj, name)
+  if (errorRead !== undefined) return errorRead
   const functionProperty = refuseFunctionProperty(ctx, node, obj, name)
   if (functionProperty !== undefined) return functionProperty
   const dataMember = refuseDataClassMember(ctx, node, obj, name)
@@ -523,10 +525,20 @@ function detachedLibraryMethod(ctx: LowerContext, node: Node): string | undefine
   return `\`.${ref.member}\` read as a value: a built-in method is bound to its receiver only at the call, so a detached method has no meaning in the model`
 }
 
+/** A member read of the modelled error value (`new Error(m).message`, `e["name"]`, T-P6-17) is refused, located: the value
+ * is the error record's `tsl-value/0` view (an opaque TSIR type, carried as `TsLean.TslValue`), which no field projection
+ * reads; the record's `name` and `message` are what a thrown error carries out of the function. */
+function refuseErrorValueRead(ctx: LowerContext, node: Node, obj: TsirExpr, name: string | undefined): Lowered | undefined {
+  if (!isErrorValueType(obj.type)) return undefined
+  return refuseExpr(ctx, "TSL-E214", node, `a member read${name === undefined ? "" : ` (\`.${name}\`)`} of an error value \`new Error(...)\` built: the error record is thrown, not read in the program`)
+}
+
 function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as { expression: Node; argumentExpression: Node; questionDotToken?: unknown }
   const arr = lowerExpr(ctx, view.expression)
   if (isDiagnostic(arr)) return arr
+  const errorRead = refuseErrorValueRead(ctx, node, arr, undefined)
+  if (errorRead !== undefined) return errorRead
   const functionProperty = refuseFunctionProperty(ctx, node, arr, undefined)
   if (functionProperty !== undefined) return functionProperty
   const keyed = literalUnionKeyedRead(ctx, node, arr, view.expression, view.argumentExpression, view.questionDotToken !== undefined)

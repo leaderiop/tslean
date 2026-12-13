@@ -21,8 +21,17 @@ import type { LibraryRegistry } from "./registry/index.ts"
  * unknown-typed, so even `throw e` refuses at value level (TSL-E101) — and
  * therefore the only accepted catches are over KNOWN unions, where the
  * handler never needs the binding. A function whose body throws several
- * DISTINCT types is refused in v0 (TSL-E240) — the schema's TsirType has no
- * union variant, and monomorphizing throw sums is T-P2-06's job. */
+ * DISTINCT types is refused in v0 (TSL-E240): the schema's TsirType has no
+ * union variant, and no throw sum is modelled.
+ *
+ * The error constructors are ONE thrown type (T-P6-17): `new Error(m)` and
+ * every NativeError (`new TypeError(m)`, `new RangeError(m)`, …) build the
+ * error record `ERROR_VALUE_TYPE` (`@ts-lean/tsir/builtins`), whose `name`
+ * says which constructor built it, so a function throwing a `TypeError` on
+ * one path and an `Error` on another throws a single type. A built-in's own
+ * thrown error (`JSON.parse`'s `SyntaxError`, `es/SyntaxError`) is NOT that
+ * record: its message is the engine's, which the model does not know, so it
+ * stays its own type, and so does every other distinct thrown type. */
 
 export interface ThrownAnalysis {
   /** DeclId → distinct thrown types (first-seen order, structurally
@@ -208,7 +217,7 @@ export function applyThrownTypes(
         refused.push({
           decl: fn.id,
           code: "TSL-E240",
-          message: `${fn.name} throws ${thrown.length} distinct types — v0 requires a single thrown type (monomorphized throw sums land with T-P2-06)`,
+          message: `${fn.name} throws ${thrown.length} distinct types — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)`,
         })
         continue
       }

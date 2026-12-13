@@ -49,6 +49,22 @@ describe("thrown-type unions (T-P0-18)", () => {
   }
   const thrownBy = (program: unknown, registry: LibraryRegistry) => analyzeThrownTypes(program as never, registry).thrownByFn.get("v:input.ts#probe" as never)
 
+  it("the error constructors are one thrown type; building the error throws nothing; a built-in's own SyntaxError stays its own type (T-P6-17)", () => {
+    const registry = new LibraryRegistry([])
+    const ERROR = { k: "opaque", origin: { k: "lib", name: "es/Error" } }
+    const build = (owner: string) => ({ k: "libCall", model: `lib:es/${owner}#constructor`, form: "Error.new", receiver: null, args: [{ k: "lit", value: "m", type: { k: "lit", value: "m" }, span }], type: ERROR, span })
+    const throwing = (values: readonly unknown[], returned: unknown = { k: "lit", value: 0, type: { k: "num" }, span }) => {
+      const program = probeProgram(returned) as { modules: { functions: { body: unknown[] }[] }[] }
+      program.modules[0]!.functions[0]!.body = [...values.map((value) => ({ k: "throw", value })), ...program.modules[0]!.functions[0]!.body]
+      return program
+    }
+    // Building an error value (no `throw`) contributes no thrown type: the form never throws.
+    expect(thrownBy(probeProgram(build("TypeError")), registry)).toEqual([])
+    expect(thrownBy(throwing([build("TypeError"), build("Error"), build("URIError")]), registry)).toEqual([ERROR])
+    const parse = { k: "libCall", model: "lib:es/JSON#parse", form: "JSON.parse", receiver: null, args: [{ k: "lit", value: "1", type: { k: "str" }, span }], type: { k: "num" }, span }
+    expect(thrownBy(throwing([build("SyntaxError")], parse), registry)).toEqual([ERROR, { k: "opaque", origin: { k: "lib", name: "es/SyntaxError" } }])
+  })
+
   it("a package model's registry-entry throw surfaces as a named opaque error (the adapter-row path)", () => {
     // The mechanism, on a synthetic entry of a package model: no ES built-in throws through the registry
     // (the catalogue's call form decides, below), and no registered entry carries a `throws` today.
