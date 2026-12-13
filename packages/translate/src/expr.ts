@@ -435,13 +435,14 @@ function refuseMemberWhole(m: MemberNarrowing): never {
 }
 
 /** The receiver of the field read `expr` when it is a {@link MemberNarrowing}: a local declared at the union, or a field
- * stored at the union (`h.inner`), typed at the merged record, at no conversion site of its own. The tag read is the
+ * stored at the union (`h.inner`), typed at the merged record (a field receiver is no flow site: it is read where it
+ * is, so emitting it here skips no conversion of `emitExpr`'s). The tag read is the
  * member's literal (`tag`); a read of a field the member holds (same optionality, same Lean type) is emitted on the
  * union's own variant (`receiver`, its bindings first); any other field is refused. `undefined` when the receiver is no
  * such value. */
 function memberFieldReceiver(expr: Extract<TsirExpr, { readonly k: "field" }>, ctx: DeclarationScope): { readonly tag: Emission } | { readonly receiver: Emission } | undefined {
   const obj = expr.obj
-  if (expr.optionalChain || siteOf(ctx.flows, obj) !== undefined) return undefined
+  if (expr.optionalChain) return undefined
   const declared = obj.k === "var" ? localType(String(obj.ref), ctx) : obj.k === "field" && !obj.optionalChain ? fieldTypeOf(obj.obj.type, obj.name, ctx) : undefined
   const union = declared === undefined ? undefined : unionOf(declared, declsOf(ctx))
   const m = union === undefined ? undefined : memberNarrowing(union, obj.type, ctx)
@@ -450,7 +451,7 @@ function memberFieldReceiver(expr: Extract<TsirExpr, { readonly k: "field" }>, c
   const own = m.variantRecord.fields.find((f) => f.name === expr.name)
   const typed = m.record.fields.find((f) => f.name === expr.name)
   if (own === undefined || typed === undefined || own.optional !== typed.optional || tyOf(own.type, ctx) !== tyOf(typed.type, ctx)) {
-    return refuse("TSL-E500", `\`.${expr.name}\` of a value of ${memberNarrowed(m)} has no emission: the Lean value is the union's, which holds only the \`${String(m.narrowing.tag)}\` member's fields, and \`${expr.name}\` is not one of them`)
+    return refuse("TSL-E500", `\`.${expr.name}\` of a value of ${memberNarrowed(m)} has no emission: the Lean value is the union's, which holds only the \`${String(m.narrowing.tag)}\` member's fields, and the member holds no field \`${expr.name}\` of the narrowed record's optionality and type`)
   }
   if (obj.k === "var") return { receiver: narrowedVariant(ctx.lean.local(String(obj.ref)), ctx.lean.ref(String(obj.ref)), m.narrowing, [], ctx) }
   // A field path (`declared` is defined only for a local or a field receiver).

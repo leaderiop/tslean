@@ -76,3 +76,19 @@ export function takesRich(w: Extract<OutAlt, { _tag: "Ok" }> & Extra): number {
 export function richWhole(u: OutAlt): number {
   return isRich(u) ? takesRich(u) : 0
 }
+// The narrowed path used whole.
+export function holderWhole(h: Holder): number {
+  return isRich(h.inner) ? takesRich(h.inner) : 0
+}
+// A field the member holds at another optionality (optional in the member, required in the narrowed record): refused.
+export type Opt = { _tag: "Some"; v?: number } | { _tag: "None" }
+export function hasV(o: Opt): o is Extract<Opt, { _tag: "Some" }> & { v: number } {
+  return o._tag === "Some" && o.v !== undefined
+}
+export function optV(o: Opt): number {
+  return hasV(o) ? o.v : 0
+}
+// An optional-chain read of the narrowed value is not a member-field read: the value is read whole, refused.
+export function richChain(u: OutAlt): number {
+  return isRich(u) ? (u?.data ?? 0) : 0
+}

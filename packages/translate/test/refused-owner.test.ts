@@ -145,19 +145,34 @@ describe("emissions that did not elaborate are emitted or refused, located (T-P2
     expect(boomNText(mod, (d) => d)).toMatch(rebuilt)
     const fieldsOf = (id: string, f: (fields: Extract<TsirTypeDecl, { k: "record" }>["fields"]) => Extract<TsirTypeDecl, { k: "record" }>["fields"]) => (d: TsirTypeDecl): TsirTypeDecl =>
       d.id === id && d.k === "record" ? { ...d, fields: f(d.fields) } : d
-    // Not the variant's fields plus the tag: never rebuilt (the read stays a projection, and is not a narrowing).
-    const variants: readonly [string, (d: TsirTypeDecl) => TsirTypeDecl][] = [
-      ["the class has a field the variant lacks", fieldsOf(plain, (fs) => [...fs, { name: "k", type: { k: "num" }, optional: false }])],
-      ["the variant has a field the class lacks", fieldsOf(boom, (fs) => [...fs, { name: "k", type: { k: "num" }, optional: false }])],
-      ["a field of another type", fieldsOf(plain, (fs) => fs.map((f) => (f.name === "n" ? { ...f, type: { k: "str" } } : f)))],
-      ["a field of another optionality", fieldsOf(plain, (fs) => fs.map((f) => (f.name === "n" ? { ...f, optional: true } : f)))],
-      ["a field of another name", fieldsOf(plain, (fs) => fs.map((f) => (f.name === "n" ? { ...f, name: "q" } : f)))],
-      ["a tag that is no variant's", fieldsOf(plain, (fs) => fs.map((f) => (f.name === "_tag" ? { ...f, type: { k: "lit", value: "Nope" } } : f)))],
+    // Not the variant's fields plus the tag: never rebuilt as the record. A record that holds one of the union's tags is
+    // a member narrowed to a record with fields of its own or fewer (T-P6-42): a field the member holds at the same
+    // optionality and Lean type is read on the union's own variant, any other is refused TSL-E500, never projected on
+    // the union value. A record that holds no tag of the union is no narrowing of it: the read stays a projection.
+    const read = /tsAs_Boom e\)\.getDM[^\n]*\n\s*return e_Boom_\d+\.n\n/
+    const variants: readonly [string, (d: TsirTypeDecl) => TsirTypeDecl, "read" | "refused" | "projection"][] = [
+      ["the class has a field the variant lacks", fieldsOf(plain, (fs) => [...fs, { name: "k", type: { k: "num" }, optional: false }]), "read"],
+      ["the variant has a field the class lacks", fieldsOf(boom, (fs) => [...fs, { name: "k", type: { k: "num" }, optional: false }]), "read"],
+      ["a field of another type", fieldsOf(plain, (fs) => fs.map((f) => (f.name === "n" ? { ...f, type: { k: "str" } } : f))), "refused"],
+      ["a field of another optionality", fieldsOf(plain, (fs) => fs.map((f) => (f.name === "n" ? { ...f, optional: true } : f))), "refused"],
+      ["a field of another name", fieldsOf(plain, (fs) => fs.map((f) => (f.name === "n" ? { ...f, name: "q" } : f))), "refused"],
+      ["a tag that is no variant's", fieldsOf(plain, (fs) => fs.map((f) => (f.name === "_tag" ? { ...f, type: { k: "lit", value: "Nope" } } : f))), "projection"],
     ]
-    for (const [why, edit] of variants) {
+    for (const [why, edit, outcome] of variants) {
+      const edited = { ...mod, types: mod.types.map(edit) }
+      const decl = translate([edited]).declarations.get(`v:${TAGGED}#boomN`)
+      if (outcome === "refused") {
+        expect(decl?.status, why).toBe("refused")
+        expect(decl?.status === "refused" ? [decl.code, decl.detail] : undefined, why).toEqual(["TSL-E500", expect.stringContaining("narrowed to `Plain` (an intersection of its `Boom` member") as unknown])
+        continue
+      }
       const text = boomNText(mod, edit)
-      expect(text, why).not.toContain("tsAs_Boom")
-      expect(text, why).toMatch(/ e\.n\b/)
+      expect(text, why).not.toMatch(/Record_Plain\)\.n/)
+      if (outcome === "read") expect(text, why).toMatch(read)
+      else {
+        expect(text, why).not.toContain("tsAs_Boom")
+        expect(text, why).toMatch(/ e\.n\b/)
+      }
     }
   })
 })

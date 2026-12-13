@@ -19,7 +19,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 const REL = "packages/front/test/fixtures/predicate-intersection-narrowing/input.ts"
 const TSCONFIG = "packages/front/test/fixtures/predicate-intersection-narrowing/tsconfig.json"
 
-type Kind = "num" | "str" | "bool" | "OutAlt" | "Shape" | "Res" | "Holder" | "Rich"
+type Kind = "num" | "str" | "bool" | "OutAlt" | "Shape" | "Res" | "Holder" | "Rich" | "Opt"
 
 const SIGNATURES: Readonly<Record<string, { readonly param: Kind; readonly result: Kind }>> = {
   isRich: { param: "OutAlt", result: "bool" },
@@ -34,9 +34,10 @@ const SIGNATURES: Readonly<Record<string, { readonly param: Kind; readonly resul
   resControl: { param: "Res", result: "num" },
   holderData: { param: "Holder", result: "num" },
   takesRich: { param: "Rich", result: "num" },
+  hasV: { param: "Opt", result: "bool" },
 }
 
-const REFUSED = ["circleLabel", "goodMeta", "holderExtra", "rich", "richBack", "richWhole"]
+const REFUSED = ["circleLabel", "goodMeta", "holderExtra", "holderWhole", "optV", "rich", "richBack", "richChain", "richWhole"]
 
 const ALTS = [{ _tag: "Ok", data: 7 }, { _tag: "Ok", data: -2 }, { _tag: "Bad", code: 3 }]
 const SHAPES = [{ kind: "circle", r: 4 }, { kind: "square", side: 5 }]
@@ -48,6 +49,7 @@ const ROWS: readonly { readonly fn: string; readonly arg: unknown }[] = [
   ...RESES.flatMap((arg) => ["isGood", "goodData", "resControl"].map((fn) => ({ fn, arg }))),
   ...ALTS.map((inner) => ({ fn: "holderData", arg: { inner } })),
   { fn: "takesRich", arg: { _tag: "Ok", data: 6, extra: 10 } },
+  ...[{ _tag: "Some", v: 3 }, { _tag: "Some" }, { _tag: "None" }].map((arg) => ({ fn: "hasV", arg })),
 ]
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
@@ -71,6 +73,8 @@ function term(kind: Kind, v: unknown): string {
       return scalar(v)
     case "Holder":
       return `{ inner := ${term("OutAlt", o["inner"])} }`
+    case "Opt":
+      return o["_tag"] === "Some" ? `(Union_Opt.Some { v := ${o["v"] === undefined ? "none" : `some ${num(o["v"] as number)}`} })` : "(Union_Opt.None {})"
     case "Rich":
       return `{ ${Object.entries(o).map(([k, x]) => `${k} := ${scalar(x)}`).join(", ")} }`
     default: {
@@ -106,7 +110,7 @@ describe("a union narrowed by a type predicate to an intersection with an extra 
     // The tag of the narrowed value is the member's literal, not a projection.
     expect(emitted).toMatch(/def richTag [^\n]*\n(?:[^\n]*\n)*?[^\n]*then \(TsLean\.JsString\.ofUtf16 "Ok"\)/)
     // No field is projected on a union value.
-    expect(emitted).not.toMatch(/\b(?:u|s|r|h\.inner)\.(?:data|code|error|extra|r|side|label|meta|_tag|kind|success|«meta»)\b/)
+    expect(emitted).not.toMatch(/\b(?:u|s|r|o|h\.inner)\.(?:data|code|error|extra|r|side|label|meta|_tag|kind|success|«meta»|v)\b/)
   })
 
   it("a read of a field the member does not hold, and the narrowed value used whole, are refused TSL-E500 naming the union and the narrowed record", async () => {
@@ -121,14 +125,19 @@ describe("a union narrowed by a type predicate to an intersection with an extra 
       return (decl as { readonly name: string }).name
     }
     const field = (name: string, union: string, record: string, tag: string): string =>
-      `\`.${name}\` of a value of the union \`${union}\` narrowed to \`${record}\` (an intersection of its \`${tag}\` member with a record the union does not hold, as a type predicate narrows it) has no emission: the Lean value is the union's, which holds only the \`${tag}\` member's fields, and \`${name}\` is not one of them`
+      `\`.${name}\` of a value of the union \`${union}\` narrowed to \`${record}\` (an intersection of its \`${tag}\` member with a record the union does not hold, as a type predicate narrows it) has no emission: the Lean value is the union's, which holds only the \`${tag}\` member's fields, and the member holds no field \`${name}\` of the narrowed record's optionality and type`
     expect(detailOf("rich")).toBe(field("extra", "OutAlt", merged("_tagDataExtra"), "Ok"))
     expect(detailOf("holderExtra")).toBe(field("extra", "OutAlt", merged("_tagDataExtra"), "Ok"))
     expect(detailOf("circleLabel")).toBe(field("label", "Shape", merged("KindLabelR"), "circle"))
     expect(detailOf("goodMeta")).toBe(field("meta", "Res", merged("DataMetaSuccess"), "true"))
+    // Held by the member, but optional there and required in the narrowed record: not the same read.
+    expect(detailOf("optV")).toBe(field("v", "Opt", merged("_tagV"), "Some"))
     const whole = `a value of the union \`OutAlt\` narrowed to \`${merged("_tagDataExtra")}\` (an intersection of its \`Ok\` member with a record the union does not hold, as a type predicate narrows it) has no emission as a value: only the \`Ok\` member's own fields are read from it`
     expect(detailOf("richBack")).toBe(whole)
     expect(detailOf("richWhole")).toBe(whole)
+    // The narrowed path read whole, and an optional-chain read (no member-field read: the value is read whole).
+    expect(detailOf("holderWhole")).toBe(whole)
+    expect(detailOf("richChain")).toBe(whole)
   })
 
   it("the module elaborates and every emitted row agrees with Node", { timeout: 600000 }, async () => {
