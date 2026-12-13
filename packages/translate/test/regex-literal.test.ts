@@ -5,6 +5,10 @@ import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
+import { REGEXP_NO_CODEC, mentionsRegExp } from "../src/regex-term.ts"
+import { translate } from "../src/translation.ts"
+import { functionOf, moduleOf } from "./support/translate-one.ts"
 
 /** T-P6-07: regular-expression literals run the modelled engine (`lean/TsLean/Regex.lean`, EL-COMP-012 §6.1). Each
  * fixture function (`fixtures/regex-literal/input.ts`: the generality corpus's patterns and the engine's features) runs
@@ -116,6 +120,7 @@ describe("regular-expression literals run the modelled engine, in the real Lean 
     expect(emitted).toMatch(/def CUID : TsLean\.RegExp := \(TsLean\.RegExp\.mk \(TsLean\.JsString\.ofUtf16 "\^c\[\^\\\\s-\]\{8,\}\$"\) \(TsLean\.JsString\.ofUtf16 "i"\) /)
     expect(emitted).toMatch(/let test_\d+ ← TsLean\.RegExp\.test [\w.]+\.OFFSET s\n/)
     expect(emitted).not.toContain("ext_es_")
+    expect(emitted).toContain(`-- TSL-E509: function throwsRegex: ${REGEXP_NO_CODEC}`)
     // a match never throws: the error type stays generic
     expect(emitted).toMatch(/def offset \{ε : Type\} /)
   })
@@ -142,5 +147,39 @@ describe("regular-expression literals run the modelled engine, in the real Lean 
     const wrong = `#guard (match (codePoint (ε := Empty) ${units("\uD83D\uD83D")}).run with | some (.ok v) => v == true | _ => false)`
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\n${wrong}\n`, { name: "RegexLiteralControl" })
     expect(result.status).not.toBe(0)
+  })
+})
+
+describe("the regex value has no tsl-value/0 codec (T-P6-07)", () => {
+  const SPAN = { file: "p.ts", start: 0, end: 0, line: 1, column: 1 }
+  const NUM: TsirType = { k: "num" }
+  const id = (name: string): `t:${string}#${string}` => `t:p.ts#${name}`
+  const record = (name: string, fields: readonly { readonly name: string; readonly type: TsirType }[]) =>
+    ({ k: "record", id: id(name), name, exact: true, fields: fields.map((f) => ({ name: f.name, type: f.type, optional: false, readonly: false })) }) as never
+  const one = (name: string, params: Record<string, TsirType>) => functionOf("p.ts", name, { params, result: NUM, body: [{ k: "return", value: { k: "lit", value: 1, type: NUM, span: SPAN } }] as never })
+
+  it("mentionsRegExp sees the value inside elements, options, tuples, maps, functions and library arguments, and nothing else", () => {
+    expect(mentionsRegExp(REGEXP_VALUE_TYPE)).toBe(true)
+    expect(mentionsRegExp({ k: "array", elem: REGEXP_VALUE_TYPE, readonly: true })).toBe(true)
+    expect(mentionsRegExp({ k: "option", some: REGEXP_VALUE_TYPE } as never)).toBe(true)
+    expect(mentionsRegExp({ k: "tuple", elems: [NUM, REGEXP_VALUE_TYPE] } as never)).toBe(true)
+    expect(mentionsRegExp({ k: "map", key: { k: "str" }, value: REGEXP_VALUE_TYPE } as never)).toBe(true)
+    expect(mentionsRegExp({ k: "fn", params: [], result: REGEXP_VALUE_TYPE, throws: null } as never)).toBe(true)
+    expect(mentionsRegExp({ k: "opaque", origin: { k: "lib", name: "es/Error" } } as never)).toBe(false)
+    expect(mentionsRegExp({ k: "array", elem: NUM, readonly: true })).toBe(false)
+  })
+
+  it("a record holding one is a codec comment with the reason, as is its holder; an oracle position of that type is refused", () => {
+    const types = [record("Rule", [{ name: "pattern", type: REGEXP_VALUE_TYPE }]), record("Holder", [{ name: "rule", type: { k: "ref", decl: id("Rule") } as never }]), record("Ok", [{ name: "n", type: NUM }])]
+    const translation = translate([moduleOf("p.ts", { types, functions: [one("takesRegex", { re: REGEXP_VALUE_TYPE }), one("takesHolder", { h: { k: "ref", decl: id("Holder") } as never }), one("takesNum", { n: NUM })] })])
+    const file = translation.files[translation.modules.get("p.ts")!.file]!
+    expect(file).toContain(`-- no codec for Rule: the field \`pattern\` holds ${REGEXP_NO_CODEC}`)
+    expect(file).toMatch(/-- no codec for Holder: /)
+    expect(file).toContain("def enc_Record_Ok ")
+    expect(file).not.toMatch(/def (enc|dec)_Record_(Rule|Holder) /)
+    const refused = new Map(translation.oracle.map((e) => [e.key.replace(/.*#/, ""), e.refused]))
+    expect(refused.get("takesRegex")).toBe(REGEXP_NO_CODEC)
+    expect(refused.get("takesHolder")).not.toBeNull()
+    expect(refused.get("takesNum")).toBeNull()
   })
 })

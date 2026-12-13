@@ -206,7 +206,9 @@ can read (under `g` `replace` sets `lastIndex` to 0 before and after its loop; `
 function replacement and a string pattern of `replace` stay the opaque external; a `split` capture that is undefined
 fails the model `unsupported` (a `string[]` holds no `undefined`). `exec`, `match`, `matchAll`, `search` and
 `replaceAll` with a regular expression have no row: their results hold `undefined` elements and the `index`/`groups`
-properties no carrier models yet.
+properties no carrier models yet. The value has no `tsl-value/0` codec (the wire format has no regular expression): a
+record field that holds one gets no codec, nor does any declaration holding that record, an oracle parameter or result
+of that type is refused, and a thrown regular expression is `TSL-E509`.
 
 Validation: `packages/translate/test/regex-literal.test.ts` runs every row in Node and as a `#guard` in Lean on
 generated inputs (astral characters, lone surrogates, line terminators, case variants) and the generality corpus's

@@ -1,5 +1,6 @@
 import type { TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
 import { codecView, CodecRefused, leanCodec } from "./codec.ts"
+import { REGEXP_NO_CODEC, mentionsRegExp } from "./regex-term.ts"
 import type { CodecView } from "./codec.ts"
 import { errorTypeOf } from "./funs.ts"
 import { backwardModeOf } from "./backward-mode.ts"
@@ -102,6 +103,7 @@ function codecOf(type: TsirType, ctx: OracleCtx): { readonly enc: string; readon
   // `TsLean.Unknown` (T-P0-45) is no `TslValue`: the wire format has no `null` and no `other` value, so a position typed
   // `unknown` has no codec. Its inspections are checked against Node directly (`packages/drt/test/unknown-carrier.test.ts`).
   if (mentionsUnknown(type)) throw new Refused(UNKNOWN_NO_CODEC)
+  if (mentionsRegExp(type)) throw new Refused(REGEXP_NO_CODEC)
   const outcome = ctx.view.codec.form(type)
   if ("refused" in outcome) throw new Refused(outcome.refused)
   try {

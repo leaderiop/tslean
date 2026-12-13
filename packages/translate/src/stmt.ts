@@ -5,6 +5,7 @@ import { print } from "./print.ts"
 import type { Emission } from "./expr.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { CodecRefused, codecView, leanEncoder } from "./codec.ts"
+import { REGEXP_NO_CODEC, mentionsRegExp } from "./regex-term.ts"
 import { FLAT_CHAIN_MIN, emitExpr, flatChains, emitIndex, indentBlock, declsOf, iterableElem, iterableList, testDoc, thunkList, tupleProjection, tyOf, writesLocal } from "./expr.ts"
 import { isNilType, isOptionType } from "./types.ts"
 import { declaredIndexKeepsOption, keptIndexConversion, siteOf } from "./convert.ts"
@@ -629,6 +630,7 @@ function emitKeptIndex(init: Extract<TsirExpr, { readonly k: "index" }>, declare
  *    record thrown where the union is declared takes its constructor). */
 function thrownValue(e: Emission, type: TsirType, ctx: DeclarationScope): Emission {
   if (thrownErrName(ctx) === "TsLean.TslValue") {
+    if (mentionsRegExp(type)) return refuse("TSL-E509", REGEXP_NO_CODEC)
     const outcome = ctx.program.facts.codec.form(type)
     if ("refused" in outcome) return refuse("TSL-E509", outcome.refused)
     if (outcome.form.k === "raw") return e

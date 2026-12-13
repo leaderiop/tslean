@@ -128,3 +128,9 @@ export function optionalCapture(s: string): string[] {
 export function limited(s: string, n: number): string[] {
   return s.split(/b/, n)
 }
+
+// A thrown regular expression has no tsl-value/0 codec: the translator refuses the function (TSL-E509).
+export function throwsRegex(s: string): number {
+  if (s === "") throw /a/
+  return s.length
+}

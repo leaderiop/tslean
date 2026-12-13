@@ -9,6 +9,7 @@ import { docCommentText, isWellFormedUtf16, leanNumLiteral, leanStringLiteral, l
 import type { ProgramIndex } from "./program.ts"
 import { idModule } from "@ts-lean/tsir"
 import { typeofCtorName } from "./typeof-unions.ts"
+import { REGEXP_NO_CODEC, mentionsRegExp } from "./regex-term.ts"
 import { ctorIdent } from "./unions.ts"
 
 /* ------------------------------------------------------------------ *
@@ -254,6 +255,8 @@ function declCodec(decl: CodecDecl, view: CodecView, keyword: "def" | "partial d
     // `null` and no `other` value; T-P0-45): the record has none either, nor has any declaration that holds it.
     const carrier = decl.fields.find((f) => mentionsUnknown(f.type))
     if (carrier !== undefined) throw new CodecRefused(`the field \`${carrier.name}\` holds a value typed \`unknown\`, which has no tsl-value/0 codec (T-P0-45)`)
+    const regex = decl.fields.find((f) => mentionsRegExp(f.type))
+    if (regex !== undefined) throw new CodecRefused(`the field \`${regex.name}\` holds ${REGEXP_NO_CODEC}`)
     const shape = codec.recordForm(decl.id)
     if (shape.fields === undefined) throw new CodecRefused((shape as { readonly refused: string }).refused)
     const fields = shape.fields.map((f, i) => {

@@ -1,4 +1,5 @@
-import { compileRegex, isRegexRefusal } from "@ts-lean/tsir/builtins"
+import type { TsirType } from "@ts-lean/tsir"
+import { compileRegex, isRegExpValueType, isRegexRefusal } from "@ts-lean/tsir/builtins"
 import type { CompiledRegex, RegexNode } from "@ts-lean/tsir/builtins"
 import { jsStringTerm } from "./print.ts"
 
@@ -54,4 +55,34 @@ export function regExpFields(re: CompiledRegex): readonly string[] {
 export function compileLiteral(pattern: string, flags: string): CompiledRegex | string {
   const re = compileRegex(pattern, flags)
   return isRegexRefusal(re) ? `${re.refused} at offset ${re.offset}` : re
+}
+
+/** The codec refusal of a position that holds the regex value: `TsLean.RegExp` is no `TslValue` (the wire format has no
+ * regular expression, and Node's capture would not rebuild one), so a record field, an oracle parameter or result, and
+ * a thrown value of that type have no tsl-value/0 codec. */
+export const REGEXP_NO_CODEC = "a regular expression (`TsLean.RegExp`) has no tsl-value/0 codec (the wire format has no regular-expression value; T-P6-07)"
+
+/** Does `type` mention the regex value anywhere inside it (an element, a field of a structural type, a parameter or the
+ * result of a function type, a library type argument)? References are not followed (a declaration's codec is refused
+ * on its own field, and the codec closure refuses every declaration that holds it). */
+export function mentionsRegExp(type: TsirType): boolean {
+  switch (type.k) {
+    case "opaque":
+      return isRegExpValueType(type)
+    case "array":
+    case "set":
+      return mentionsRegExp(type.elem)
+    case "tuple":
+      return type.elems.some(mentionsRegExp)
+    case "option":
+      return mentionsRegExp(type.some)
+    case "map":
+      return mentionsRegExp(type.key) || mentionsRegExp(type.value)
+    case "fn":
+      return type.params.some(mentionsRegExp) || mentionsRegExp(type.result) || (type.throws !== null && mentionsRegExp(type.throws))
+    case "lib":
+      return type.args.some(mentionsRegExp)
+    default:
+      return false
+  }
 }
