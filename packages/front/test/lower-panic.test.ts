@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { afterAll, beforeEach, describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
 import { extractProgram as extractKeepingEffects } from "../src/lower/module.ts"
 import { probeNativeReads } from "../src/tsapi.ts"
@@ -297,8 +297,9 @@ const STATIC = process.env.PANIC_STATIC !== "0"
 /** Census support (T-CHK-13): `PANIC_BY_CALLER=1` sweeps one unit per (asking line, its caller) instead of per asking line, with the first read recurring, the last one-shot and up to `PANIC_BY_CALLER_SPREAD` evenly spaced one-shots between (default 3). A census of a hot wrap finds its killing read in minutes where `PANIC_SITE_ALL` takes an hour; a wrap that survives this still needs the all-reads run. */
 const BY_CALLER = process.env.PANIC_BY_CALLER === "1"
 const CALLER_SPREAD = Number(process.env.PANIC_BY_CALLER_SPREAD ?? 3)
-const swept = new Set<string>()
-function picks(keys: readonly string[]): Map<string, string[]> {
+/** The panic positions of one traced run: per adapter query, the picked reads. `swept` holds the asking lines an earlier target
+ * already swept (they are not swept again unless the run widens the sweep); the lines this run sweeps are added to it. */
+function picks(keys: readonly string[], swept: Set<string>): Map<string, string[]> {
   // One unit per adapter query and asking line (`siteOf`): the caller of that line adds no new read.
   const where = new Map<string, number[]>()
   keys.forEach((key, index) => {
@@ -455,51 +456,76 @@ const ONLY_QUERIES = process.env.PANIC_QUERIES?.split(";")
 const TARGETS = FIXTURES.filter((target) => ONLY_FIXTURES === undefined || ONLY_FIXTURES.includes(target.fixture) || ONLY_FIXTURES.includes(nameOf(target)))
 /** Whether the `panic` fixture (the base run the first cases read) is traced. */
 const PANIC_TRACED = TARGETS.some((target) => nameOf(target) === "panic")
+/** The run widens the sweep past one unit per asking line (`PANIC_SAMPLES` > 1000, `PANIC_BY_CALLER=1`, `PANIC_SITE_ALL=1`), so a
+ * target can reach queries `SWEEP` does not list for it; `PANIC_SITE` narrows it, so a listed query can go unreached. */
+const WIDENED = PER_KEY > 1000 || BY_CALLER || SITE_ALL
+const NARROWED = ONLY_SITE !== undefined
 
-interface Group {
-  readonly target: Target
-  readonly query: string
-  readonly indices: string[]
+/** T-P2-121: the unfaulted, traced run of each target, computed in the first test that reads that target (not while the file is
+ * collected: extraction run outside a test makes every mutant it reaches static, and a static mutant runs the whole suite,
+ * `.reports/tsl/mutation-cost/README.md` row 1). A test reads only the targets it uses. */
+const tracedRuns = new Map(TARGETS.map((target) => [nameOf(target), memoInTests(() => run(target, undefined, true))] as const))
+function traceOf(name: string): Promise<Run> {
+  const traced = tracedRuns.get(name)
+  if (traced === undefined) throw new Error(`${name} is not traced in this run (PANIC_FIXTURES)`)
+  return traced()
 }
 
-/** T-P2-121: the unfaulted, traced run of every target and the panic positions picked from it. It runs in the first test that
- * reads it (the `beforeEach` below), not while the file is collected: extraction run outside a test makes every mutant it
- * reaches static, and a static mutant runs the whole suite (`.reports/tsl/mutation-cost/README.md` row 1). */
-const traced = memoInTests(async () => {
-  const bases = new Map<string, Run>()
-  const traces = new Map<string, Run>()
-  const groups: Group[] = []
-  // A key is swept once per traced set (the first target that reaches it); a recomputation starts over.
-  swept.clear()
-  for (const target of TARGETS) {
-    // The traced run is the unfaulted run: the probe only counts and records.
-    const trace = await run(target, undefined, true)
-    bases.set(nameOf(target), trace)
-    traces.set(nameOf(target), trace)
-    for (const [query, indices] of picks(trace.keys)) if (ONLY_QUERIES === undefined || ONLY_QUERIES.includes(query)) groups.push({ target, query, indices })
-  }
-  if (process.env.PANIC_REACH_DUMP !== undefined) {
-    const reach: Record<string, string[]> = {}
-    for (const [name, trace] of traces) for (const key of new Set(trace.keys)) (reach[consumerOf(key)] ??= []).includes(name.split("[")[0]!) || reach[consumerOf(key)]!.push(name.split("[")[0]!)
-    writeFileSync(process.env.PANIC_REACH_DUMP, JSON.stringify(reach))
-  }
-  return { bases, traces, groups }
-})
-let bases!: ReadonlyMap<string, Run>
-let traces!: ReadonlyMap<string, Run>
-let groups!: readonly Group[]
-let base!: Run
-beforeEach(async () => {
-  ;({ bases, traces, groups } = await traced())
-  base = bases.get("panic")!
-}, 600_000)
+interface Picked {
+  /** The picked panic positions of the target, by adapter query (after `PANIC_QUERIES`). */
+  readonly byQuery: ReadonlyMap<string, readonly string[]>
+  /** The asking lines swept by this target and the targets before it. */
+  readonly swept: ReadonlySet<string>
+}
+/** The panic positions of the k-th target. An asking line is swept once, by the first target that reaches it, so the picks of a
+ * target depend on the traces of the targets before it: each reads the previous one's swept lines. */
+const pickedRuns: readonly (() => Promise<Picked>)[] = TARGETS.map((target, k) =>
+  memoInTests(async () => {
+    const swept = new Set(k === 0 ? [] : (await pickedRuns[k - 1]!()).swept)
+    const trace = await traceOf(nameOf(target))
+    const byQuery = new Map([...picks(trace.keys, swept)].filter(([query]) => ONLY_QUERIES === undefined || ONLY_QUERIES.includes(query)))
+    return { byQuery, swept }
+  }),
+)
+
+/** T-P2-121: the adapter queries each target's sweep reaches, in trace order (the order `picks` returns them), one test each. The
+ * list is committed because the traces now run inside tests, after collection; the test "the sweep's list of (target, adapter query)
+ * pairs is the set the traced targets reach" fails when it drifts from the traces, naming each pair to add or remove. */
+const SWEEP: Readonly<Record<string, readonly string[]>> = {
+  "panic": ["symbolAt", "canonicalSymbol", "typeAt", "aliasSymbol", "typeSymbol", "nodeText", "stringLiteralText", "literalValue", "?", "typeArguments", "parentOf", "callSignatures", "constructSignatures", "indexInfos", "properties", "typeOfSymbol", "unionParts", "nonNullable", "sourceFileOf", "referenceName", "get rest [as rest]", "get parameters [as parameters]", "get returnType [as returnType]", "primaryDeclaration", "parameterType", "parentSymbol", "resolvedSignature", "declaredSignature", "get typeParameters [as typeParameters]", "baseConstraint", "declaresConstraint", "resolveAll", "isAssignable", "typeText", "tupleElements", "intersectionParts", "shorthandValueSymbol", "typesAt", "literalTypeIds", "contextualType"],
+  "panic[state.ts]": ["symbolAt", "canonicalSymbol", "primaryDeclaration", "sourceFileOf"],
+  "panic-packages": ["symbolAt", "typeOfSymbol", "sourceFileOf", "typeAt", "unionParts", "canonicalSymbol", "isAssignable", "referenceName", "properties", "indexInfos", "callSignatures", "typeText", "get returnType [as returnType]"],
+  "panic-packages/rest": ["get returnType [as returnType]", "parentOf", "typeText", "unionParts", "tupleElements"],
+  "generic-constraint/package": ["symbolAt", "typeText", "declaredSignature", "get typeParameters [as typeParameters]", "mentionsTypeParameter", "tupleElements", "typeArgumentsOf", "properties", "typeOfSymbol", "referenceName", "typeArguments", "indexInfos", "callSignatures", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]", "unionParts", "typeSymbol"],
+  "panic-collect": ["symbolAt", "typeAt", "resolveAll", "canonicalSymbol"],
+  "panic-survivors": ["symbolAt", "resolvedSignature", "declaredSignature", "get typeParameters [as typeParameters]", "get parameters [as parameters]", "typeOfSymbol", "typeAt", "unionParts", "properties", "typeSymbol", "typeArguments", "parentSymbol", "callSignatures", "get returnType [as returnType]"],
+  "checker-string-fidelity": ["resolveAll", "sourceFileOf", "stringLiteralText", "typeAt", "shorthandValueSymbol", "nodeText"],
+  "literal-node-text": ["typeAt", "properties", "symbolAt", "parentOf", "contextualType"],
+  "expr": ["typeAt", "typeText", "symbolAt", "nonNullable", "callSignatures", "nodeText"],
+  "hardening": ["typeAt", "symbolAt", "typeOfSymbol", "properties"],
+  "types": ["typeText", "typeParameterDefault"],
+  "module-statements": ["nodeText", "resolveAll", "symbolAt", "typesAt"],
+  "mono-defaults": ["typeParameterDefault", "typeAt", "callSignatures", "get returnType [as returnType]", "symbolAt", "nodeText"],
+  "mono-inference": ["nonNullable"],
+  "effect-adapter": ["sourceFileOf", "typeAt", "typeText"],
+  "adapter-async": ["typeArguments", "typeAt", "callSignatures", "get returnType [as returnType]", "symbolAt", "primaryDeclaration", "unionParts", "typeSymbol"],
+  "flag-dependent-types": ["parentOf", "typeAt", "unionParts", "properties"],
+  "literal-union-keyed-record-access": ["typeAt", "unionParts", "stringLiteralText", "literalValue"],
+  "literal-union-keyed-record-access/refused": ["typeText"],
+  "unknown-inspection": ["typeAt", "unionParts", "?", "typeArguments", "symbolAt", "primaryDeclaration", "callSignatures", "get returnType [as returnType]", "parentOf", "contextualType"],
+  "unknown-holder-panic": ["symbolAt", "primaryDeclaration", "typeAt", "typeOfSymbol", "?"],
+  "adapter-json": ["parentOf", "typeAt"],
+  "default-parameter-values": ["typeAt", "callSignatures", "parameterType"],
+}
+
 afterAll(() => {
   for (const dir of materialized.values()) rmSync(dir, { recursive: true, force: true })
   materialized.clear()
 })
 
 describe("a contained checker panic never accepts what the lowering refuses (T-CHK-04)", () => {
-  it.skipIf(!PANIC_TRACED)("the fixture is refused where it must be", () => {
+  it.skipIf(!PANIC_TRACED)("the fixture is refused where it must be", async () => {
+    const base = await traceOf("panic")
     const named = (name: string): string | undefined => Object.entries(base.outcomes).find(([decl]) => decl.includes(`/fixtures/panic/`) && decl.endsWith(`#${name}`))?.[1]
     expect(named("lateCapture")).toBe("refused:TSL-E302")
     expect(named("mergeOpt")).toBe("refused:TSL-E216")
@@ -531,6 +557,7 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
   })
 
   it.skipIf(!PANIC_TRACED)("tracing changes nothing: the unprobed run is the traced run", async () => {
+    const base = await traceOf("panic")
     const plain = await run({ fixture: "panic" }, undefined)
     expect(plain.outcomes).toEqual(base.outcomes)
     expect(plain.program).toBe(base.program)
@@ -562,9 +589,9 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     expect(Object.keys(BARE).filter((id) => !ids.has(id)), "BARE entries that no longer exist").toEqual([])
   })
 
-  it.skipIf(!STATIC)("every contained read and certain wrap of the swept files is reached by the fixtures", () => {
+  it.skipIf(!STATIC)("every contained read and certain wrap of the swept files is reached by the fixtures", async () => {
     const reached = new Set<string>()
-    for (const trace of traces.values()) for (const key of new Set(trace.keys)) reached.add(consumerOf(key))
+    for (const name of tracedRuns.keys()) for (const key of new Set((await traceOf(name)).keys)) reached.add(consumerOf(key))
     const all = sites()
     const missed = all.filter((site) => !reached.has(site.at) && UNREACHED[site.id] === undefined && BARE[site.id] === undefined)
     expect(missed.map((site) => `${site.at}: ${site.id.split("|")[1]}`), "add a fixture declaration that reaches each, or justify it in UNREACHED").toEqual([])
@@ -573,28 +600,53 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     expect(all.filter((site) => reached.has(site.at) && UNREACHED[site.id] !== undefined).map((site) => site.at), "UNREACHED entries that are now reached").toEqual([])
   })
 
-  // T-P2-121: one test per target, not one per (target, adapter query): the queries a target reaches are known only once it is
-  // traced, which now happens inside a test. Every panic position of every query is still faulted and judged, and each failure
-  // names its query (in the read's key) and its position.
-  for (const target of TARGETS) {
-    it(
-      `${nameOf(target)}: every picked panic position of every adapter query`,
-      async () => {
-        const failures: string[] = []
-        const base = bases.get(nameOf(target))!
-        const traced = traces.get(nameOf(target))!
-        for (const { query, indices } of groups.filter((group) => group.target === target)) {
-          for (const pick of [...new Set(indices)].sort((a, b) => parseInt(a) - parseInt(b))) {
-            const at = parseInt(pick)
-            const faulty = await run(target, at, false, pick.endsWith("s"))
-            const where = `${query} (${indices.length} panic positions): ${traced.keys[at]} #${pick} (${ordinalOf(traced, at)})`
-            for (const v of entryFailures(base, faulty)) failures.push(`${where}: ${v}`)
-          }
-        }
-        expect(failures).toEqual([])
-      },
-      3_600_000,
-    )
+  it("the sweep's list of (target, adapter query) pairs is the set the traced targets reach", async () => {
+    const reached: string[] = []
+    const traces = new Map<string, Run>()
+    for (const [k, target] of TARGETS.entries()) {
+      traces.set(nameOf(target), await traceOf(nameOf(target)))
+      for (const query of (await pickedRuns[k]!()).byQuery.keys()) reached.push(`${nameOf(target)}: ${query}`)
+    }
+    // `PANIC_REACH_DUMP=<file>`: which targets reach each consumer line (a census aid), written once every target is traced.
+    if (process.env.PANIC_REACH_DUMP !== undefined) {
+      const reach: Record<string, string[]> = {}
+      for (const [name, trace] of traces) for (const key of new Set(trace.keys)) (reach[consumerOf(key)] ??= []).includes(name.split("[")[0]!) || reach[consumerOf(key)]!.push(name.split("[")[0]!)
+      writeFileSync(process.env.PANIC_REACH_DUMP, JSON.stringify(reach))
+    }
+    const listed = TARGETS.flatMap((target) => (SWEEP[nameOf(target)] ?? []).filter((query) => ONLY_QUERIES === undefined || ONLY_QUERIES.includes(query)).map((query) => `${nameOf(target)}: ${query}`))
+    // A widened run sweeps the queries outside the list in its "queries outside the list" tests; a narrowed one reaches fewer.
+    if (!WIDENED) expect(reached.filter((pair) => !listed.includes(pair)), "reached pairs SWEEP does not list: add each, in trace order").toEqual([])
+    if (!WIDENED && !NARROWED) expect(listed.filter((pair) => !reached.includes(pair)), "SWEEP pairs no traced target reaches: remove each").toEqual([])
+    expect(Object.keys(SWEEP).filter((name) => !FIXTURES.some((target) => nameOf(target) === name)), "SWEEP names no such target").toEqual([])
+  }, 600_000)
+
+  /** One target's sweep over the given queries' panic positions: each faulted run is judged against the unfaulted one. */
+  async function sweep(k: number, queries: (query: string) => boolean): Promise<string[]> {
+    const target = TARGETS[k]!
+    const failures: string[] = []
+    const { byQuery } = await pickedRuns[k]!()
+    const base = await traceOf(nameOf(target))
+    for (const [query, indices] of byQuery) {
+      if (!queries(query)) continue
+      for (const pick of [...new Set(indices)].sort((a, b) => parseInt(a) - parseInt(b))) {
+        const at = parseInt(pick)
+        const faulty = await run(target, at, false, pick.endsWith("s"))
+        const where = `${base.keys[at]} #${pick} (${ordinalOf(base, at)})`
+        for (const v of entryFailures(base, faulty)) failures.push(`${where}: ${v}`)
+      }
+    }
+    return failures
+  }
+
+  // T-P2-121: one test per (target, adapter query), from the committed SWEEP list: the picks are known only once the target is
+  // traced, which happens inside a test.
+  for (const [k, target] of TARGETS.entries()) {
+    const listed = SWEEP[nameOf(target)] ?? []
+    for (const query of listed) {
+      if (ONLY_QUERIES !== undefined && !ONLY_QUERIES.includes(query)) continue
+      it(`${nameOf(target)}: ${query}`, async () => expect(await sweep(k, (picked) => picked === query)).toEqual([]), 600_000)
+    }
+    if (WIDENED) it(`${nameOf(target)}: queries outside the list`, async () => expect(await sweep(k, (picked) => !listed.includes(picked))).toEqual([]), 3_600_000)
   }
 })
 
@@ -791,13 +843,13 @@ describe("named kills: the wraps the sampled sweep does not pick (T-CHK-13)", ()
         const site = sites().find((candidate) => candidate.norm === normalizedId(kill.site))
         expect(site, "the line moved or changed: update the entry").toBeDefined()
         const target = FIXTURES.find((candidate) => nameOf(candidate) === kill.target)!
-        const traced = traces.get(kill.target)!
+        const traced = await traceOf(kill.target)
         const reads = traced.keys.flatMap((key, index) => (consumerOf(key) === site!.at ? [index] : []))
         const at = reads[kill.read < 0 ? reads.length + kill.read : kill.read]
         expect(at, `${kill.target} makes ${reads.length} reads at ${site!.at}`).toBeDefined()
         console.log("NAMED", kill.site.slice(-40), reads.length, at, traced.keys[at!])
         const faulty = await run(target, at, false, kill.sticky)
-        expect(entryFailures(bases.get(kill.target)!, faulty)).toEqual([])
+        expect(entryFailures(traced, faulty)).toEqual([])
       },
       120_000,
     )
@@ -815,9 +867,9 @@ describe("the 17 reached survivors of the bounded sweep each have a fixture or a
   })
 
   for (const entry of SURVIVORS.filter((candidate) => candidate.how === "fixture")) {
-    it.skipIf(ONLY_FIXTURES !== undefined && !ONLY_FIXTURES.includes(entry.check!.target.split("/")[0]!))(`${entry.key}: the fixture input is still there and lowers as the entry says`, () => {
+    it.skipIf(ONLY_FIXTURES !== undefined && !ONLY_FIXTURES.includes(entry.check!.target.split("/")[0]!))(`${entry.key}: the fixture input is still there and lowers as the entry says`, async () => {
       const check = entry.check!
-      const base = bases.get(check.target)!
+      const base = await traceOf(check.target)
       const found = Object.entries(base.outcomes).find(([decl]) => decl.endsWith(check.decl))
       expect(found, `${check.target} has no declaration ${check.decl}`).toBeDefined()
       expect(found![1]).toBe(check.outcome)
@@ -969,8 +1021,8 @@ describe("every certain wrap of src/mono.ts is killed by name or argued (T-CHK-1
   })
 
   for (const entry of MONO_EQUIVALENT) {
-    it.skipIf(ONLY_FIXTURES !== undefined && !ONLY_FIXTURES.includes(entry.reached.target.split("/")[0]!))(`${entry.site.slice(12, 70)}: the fixture declaration that reaches it still lowers as argued`, () => {
-      const base = bases.get(entry.reached.target)!
+    it.skipIf(ONLY_FIXTURES !== undefined && !ONLY_FIXTURES.includes(entry.reached.target.split("/")[0]!))(`${entry.site.slice(12, 70)}: the fixture declaration that reaches it still lowers as argued`, async () => {
+      const base = await traceOf(entry.reached.target)
       const found = Object.entries(base.outcomes).find(([decl]) => decl.endsWith(entry.reached.decl))
       expect(found, `${entry.reached.target} has no declaration ${entry.reached.decl}`).toBeDefined()
       expect(found![1]).toBe(entry.reached.outcome)
@@ -1061,8 +1113,8 @@ describe("every certain wrap of the relation's record walk is killed by name or 
   })
 
   for (const entry of RELATION_WALK) {
-    it.skipIf(ONLY_FIXTURES !== undefined && !ONLY_FIXTURES.includes(entry.reached.target.split("/")[0]!))(`${entry.key} ${entry.query}: the declaration that reaches it still lowers as stated`, () => {
-      const found = Object.entries(bases.get(entry.reached.target)!.outcomes).find(([decl]) => decl.endsWith(entry.reached.decl))
+    it.skipIf(ONLY_FIXTURES !== undefined && !ONLY_FIXTURES.includes(entry.reached.target.split("/")[0]!))(`${entry.key} ${entry.query}: the declaration that reaches it still lowers as stated`, async () => {
+      const found = Object.entries((await traceOf(entry.reached.target)).outcomes).find(([decl]) => decl.endsWith(entry.reached.decl))
       expect(found, `${entry.reached.target} has no declaration ${entry.reached.decl}`).toBeDefined()
       expect(found![1]).toBe(entry.reached.outcome)
     })
@@ -1461,8 +1513,8 @@ describe("every census survivor of the four files is killed by name or argued (T
   })
 
   for (const entry of CENSUS_SURVIVORS) {
-    it.skipIf(ONLY_FIXTURES !== undefined && !ONLY_FIXTURES.includes(entry.reached.target.split("/")[0]!))(`${entry.key} (${entry.how}): the declaration that reaches it still lowers as stated`, () => {
-      const found = Object.entries(bases.get(entry.reached.target)!.outcomes).find(([decl]) => decl.endsWith(entry.reached.decl))
+    it.skipIf(ONLY_FIXTURES !== undefined && !ONLY_FIXTURES.includes(entry.reached.target.split("/")[0]!))(`${entry.key} (${entry.how}): the declaration that reaches it still lowers as stated`, async () => {
+      const found = Object.entries((await traceOf(entry.reached.target)).outcomes).find(([decl]) => decl.endsWith(entry.reached.decl))
       expect(found, `${entry.reached.target} has no declaration ${entry.reached.decl}`).toBeDefined()
       expect(found![1]).toBe(entry.reached.outcome)
     })

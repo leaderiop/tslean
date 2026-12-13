@@ -224,6 +224,8 @@ describe("no front test file extracts while collected or in a beforeAll", () => 
 
   it("the scan finds each shape it looks for, and nothing in a test, a helper or a lazy memo", () => {
     expect(offences('describe("x", async () => {\n  const r = await extractProgram(a)\n})')).toEqual(['async describe: describe("x", async () => {'])
+    expect(offences('describe.skip("x", async () => {\n  const r = await extractProgram(a)\n})')).toEqual(['async describe: describe.skip("x", async () => {'])
+    expect(offences('describe.skipIf(off).sequential("x", async () => {\n  await extractProgram(a)\n})')).toEqual(['async describe: describe.skipIf(off).sequential("x", async () => {'])
     expect(offences("const extracted = (async () => {\n  return extractTypeValid(a)\n})()")).toEqual(["module-level async IIFE: const extracted = (async () => {"])
     expect(offences("const { outcomes } = await extractProgram(a)")).toEqual(["top-level await: const { outcomes } = await extractProgram(a)"])
     expect(offences("for (const t of TARGETS) {\n  // traced\n  const traced = await run(t)\n}")).toEqual(["top-level await: const traced = await run(t)"])

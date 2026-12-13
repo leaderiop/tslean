@@ -55,6 +55,7 @@ touches:
   - "packages/front/test/flag-dependent-types.test.ts"
   - "packages/front/test/error-constructors.test.ts"
   - "packages/front/test/string-relational-comparison.test.ts"
+  - "scripts/test-time-budgets.json"
 kpis: []
 adrs: []
 evidence: []
