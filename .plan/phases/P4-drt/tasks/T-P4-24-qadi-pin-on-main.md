@@ -3,7 +3,7 @@ id: T-P4-24
 title: "Move the qadi pin from the PR-only commit a3ac039a to its squash-merge e0365e0d on qadi's main (same tree)"
 phase: P4
 lane: drt
-status: in-progress
+status: review
 owner: wf70-impl-T-P4-24
 claimed_at: 2026-12-13T11:27:00Z
 size: S
@@ -45,7 +45,7 @@ Pull request 153's squash merge `e0365e0d09fcf514a3e2898b17e370cc483dd0ff` is on
 - [x] `scripts/qadi-pin.json` sha is `e0365e0d…`, tree `f4204e90…` — `cat scripts/qadi-pin.json`
 - [x] census files regenerated at the pin, diff limited to the recorded sha (or every other change justified) — `git diff main -- .reports/tsl/census .reports/pilot`
 - [x] `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` exits 0
-- [ ] a `check` workflow run on GitHub passes the "Check out the pinned qadi sibling" step — run id recorded
+- [x] a `check` workflow run on GitHub passes the "Check out the pinned qadi sibling" step — run id recorded: run 49107627531 (head f984e5b78, `success`, 2026-12-13T12:08:13Z to 13:19:51Z; `.reports/tsl/ci/README.md`)
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -75,3 +75,17 @@ Pull request 153's squash merge `e0365e0d09fcf514a3e2898b17e370cc483dd0ff` is on
 
 ### 2026-12-13T14:20Z · wf71-impl-T-P4-24 (continuing as owner wf70-impl-T-P4-24) · blocked → in-progress
 - Unblocked: the orchestrator dispatched `check` run 49107627531 on this branch's head f984e5b78; conclusion `success`. Continuation, not a new claim: owner and claimed_at unchanged. Next commit records the run (README and this file only, so the green run still covers every other path of the diff).
+
+### 2026-12-13T14:25Z · wf71-impl-T-P4-24 (continuing as owner wf70-impl-T-P4-24) · in-progress → review
+- Did: recorded the green GitHub run in `.reports/tsl/ci/README.md` (section "The qadi pin is on qadi's `main` (T-P4-24)", new paragraph "Run 49107627531") and ticked the run acceptance line. This commit touches only that README and this task file; every other path of the diff is exactly as at f984e5b78, the head the run checked.
+- Acceptance:
+  - `cat scripts/qadi-pin.json` → unchanged since a4c97ee44: sha `e0365e0d09fcf514a3e2898b17e370cc483dd0ff`, tree `f4204e90c62c3c41e26e40f80660d3c27b68396b` (ticked earlier).
+  - `git diff main -- .reports/tsl/census .reports/pilot` → unchanged since a4c97ee44 (justification in the entry of 13:20Z; ticked earlier).
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → re-run on this tree: exit 0, "run-check: all steps passed".
+  - GitHub run: `gh run view 49107627531 --json conclusion,headSha,headBranch,event,jobs` → `success`, `workflow_dispatch`, branch `tsl/T-P4-24-qadi-pin-on-main`, headSha `f984e5b78f5d402364132bfc1ee105a414a65138`, 12:08:13Z to 13:19:51Z; step 9 "Check out the pinned qadi sibling" `success` (12:08:33Z to 12:08:46Z: fetch by sha, tree guard `test "$(git -C ../qadi rev-parse 'HEAD^{tree}')" = "$tree"` under `bash -e`, qadi install "Done in 10.4s"); step 10 "Run pnpm check" `success`. `gh run view 49107627531 --log`: "census freshness: .reports/tsl/census/qadi.json is fresh (69/986 extracted across 73 modules, qadi @ e0365e0d)"; ratchet "15917 tests, 0 unexpected failure(s), 3 known failure(s) still failing, 0 listed test(s) now passing, 0 listed test(s) missing: OK"; STEP-SUMMARY "95 steps, 4231.4 s of step time ... 1 step(s) skipped and 6 test file(s) excluded on CI"; "run-check: all steps passed". The base `main` 6413e338e (T-P4-22 merged) also has a green push run: `gh run view 49103677042` → `success`, `push`, headSha `6413e338e…`.
+  - `pnpm check` exits 0: deferred to §9 step 5 (the reviewer's, or the merge train §9.1). For information: the implementer's local run (§7 exception (a), entry of 13:20Z) was exit 0, baseline-only: yes, and the CI run above is a full `pnpm check` on the `ci` profile with exit 0. The branch is based on 6413e338e; `main` is now at 6c0a16b0b, so the reviewer rebases (§9 step 5).
+- Cheap gates (this tree, load 7.78): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0, "688 tasks valid (1 warning(s))" (stale `.plan/TRACKER.md`, by design on a branch); `npx vitest run tests/check-plan.test.ts tests/qadi-snapshot.test.ts tests/tsl-census-readonly.test.ts` → 3 files, 208 passed.
+- Pre-review gate: no `packages/` path in `git diff --name-only main...HEAD` (no package suite); the only check-step whose input the diff changes is 71-census-freshness → exit 0 (above).
+- Mutations: none applicable (this round adds documentation and a tick; the earlier entry's reasoning stands: no guard, branch, refusal or fallback added).
+- Scope: `git diff --stat main...HEAD` → the six `touches` paths plus this task file; no tracker on the branch. The sibling `../qadi` was not modified (`git -C ../qadi status --short` shows only the owner's own `.planning/config.json`, `.planning/state.json`, `packages/core/tsir/`, as before).
+- Open: none. Next: review (train or solo at the reviewer's choice; the diff touches `scripts/qadi-pin.json`, §7 exception (a), so §9 step 5 makes it a solo full gate).
