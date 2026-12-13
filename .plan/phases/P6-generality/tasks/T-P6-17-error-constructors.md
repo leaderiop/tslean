@@ -28,6 +28,7 @@ touches:
   - "lean/TsLean/**"
   - "spec/components/008-tsl-diagnostics.md"
   - ".reports/tsl/census/generality/**"
+  - ".reports/tsl/census/qadi.json"
   - "packages/tsir/test/fixtures/mutation-catalogue/**"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-007]

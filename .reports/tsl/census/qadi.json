@@ -712,7 +712,7 @@
         {
           "decl": "v:packages/core/src/DecisionLog.ts#makeDecisionLog",
           "codes": [
-            "TSL-E205"
+            "TSL-E401"
           ]
         }
       ]
@@ -4779,7 +4779,7 @@
       },
       {
         "code": "TSL-E401",
-        "count": 90
+        "count": 91
       },
       {
         "code": "TSL-E213",
@@ -4834,10 +4834,6 @@
         "count": 4
       },
       {
-        "code": "TSL-E205",
-        "count": 4
-      },
-      {
         "code": "TSL-E208",
         "count": 4
       },
@@ -4851,6 +4847,10 @@
       },
       {
         "code": "TSL-E111",
+        "count": 3
+      },
+      {
+        "code": "TSL-E205",
         "count": 3
       },
       {
@@ -5006,7 +5006,6 @@
         "newRefusedCodes": [
           "TSL-E103",
           "TSL-E108",
-          "TSL-E205",
           "TSL-E208",
           "TSL-E401",
           "TSL-E403"
