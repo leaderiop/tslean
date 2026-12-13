@@ -43,6 +43,7 @@ touches:
   - "packages/translate/test/tuples.test.ts"
   - "packages/translate/test/primitive-unions.test.ts"
   - "spec/README.md"
+  - "packages/smt/test/string-relational-comparison.test.ts"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-004, ADR-EL-008, ADR-EL-009]
 evidence: []
