@@ -806,6 +806,19 @@ describe("reports larger than one JS string (T-P4-25)", () => {
     expect(sameNormalized(parsed, seed)).toBe(true)
   }, 300_000)
 
+  it("seededRerun takes the translate-size seed to the worker as a file Stryker reads, and records what the worker ran", async () => {
+    // The Phase B call of the runner, with the Stryker worker replaced by one that reads the seed as Stryker does.
+    let read: Json
+    const worker = async (mode: string, _root: string, _config: string, seedFile: string) => {
+      expect(mode).toBe("seeded")
+      read = JSON.parse(readFileSync(seedFile, "utf8"))
+      return { dryRun: "complete", plans: targets.map((key) => ({ key, plan: "Run" })), report: raw, sampledLoad: [0, 0] }
+    }
+    const run = await seededRerun(raw, targets, { worker, id: "phase-B", seedFrom: ["phase-A"] })
+    expect(run).toMatchObject({ id: "phase-B", kind: "seeded", scope: "full", dryRun: "green", seedFrom: ["phase-A"], targets: [...targets].sort(), executed: [...targets].sort() })
+    expect(sameNormalized(read, seed)).toBe(true)
+  }, 120_000)
+
   it("writeSeedFile refuses, before Stryker starts, a seed whose text would still exceed what Stryker can read", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "tsl-ledger-seed-limit-"))
     try {

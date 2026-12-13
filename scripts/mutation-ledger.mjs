@@ -291,8 +291,8 @@ export function emitJson(value, emit, { canonical = false } = {}) {
       out("[")
       for (let index = 0; index < item.length; index++) {
         out(index === 0 ? inner : `,${inner}`)
-        if (omitted(item[index])) out("null")
-        else write(item[index], String(index), depth + 1)
+        // undefined, a function or a symbol has no JSON text: write spells it null, as JSON.stringify does in arrays.
+        write(item[index], String(index), depth + 1)
       }
       return out(`${close}]`)
     }
@@ -350,7 +350,7 @@ export function sameJsonText(value, bytes, options) {
       value,
       (text) => {
         const chunk = Buffer.from(text, "utf8")
-        if (offset + chunk.length > bytes.length || !chunk.equals(bytes.subarray(offset, offset + chunk.length))) throw stop
+        if (!chunk.equals(bytes.subarray(offset, offset + chunk.length))) throw stop
         offset += chunk.length
       },
       options,
@@ -1190,7 +1190,9 @@ export async function coldRun(options = {}) {
  * the new dry run, and `executed` records every mutant whose result is fresh. It never claims to re-test exactly R.
  *
  * `options`: `root`, `configFile` (default stryker.config.mjs), `env` (extra environment, e.g. TSL_STRYKER_PACKAGE),
- * `id`, `seedFrom` (the ids of the runs the seed merges), `timeoutFactor` (Stryker's, when not the config's).
+ * `id`, `seedFrom` (the ids of the runs the seed merges), `timeoutFactor` (Stryker's, when not the config's), `worker`
+ * ((mode, root, configFile, seedFile, env, timeoutFactor) => what the worker recorded; default the Stryker worker, tests
+ * pass a fake that reads the seed file).
  */
 export async function seededRerun(seed, targets, options = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), "tsl-ledger-seed-"))
@@ -1198,7 +1200,7 @@ export async function seededRerun(seed, targets, options = {}) {
   const seeded = withoutTargets(seed, targets)
   try {
     writeSeedFile(seedFile, seeded)
-    const raw = await runWorker("seeded", options.root ?? ROOT, options.configFile ?? "stryker.config.mjs", seedFile, options.env, options.timeoutFactor)
+    const raw = await (options.worker ?? runWorker)("seeded", options.root ?? ROOT, options.configFile ?? "stryker.config.mjs", seedFile, options.env, options.timeoutFactor)
     return {
       id: options.id ?? "seeded",
       kind: "seeded",

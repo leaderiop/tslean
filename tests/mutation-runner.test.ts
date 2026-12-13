@@ -1181,6 +1181,10 @@ describe("the saved Phase A (T-P4-25): a failure after Phase A keeps it, and the
     expect(result.outcome).toBe("skipped")
     expect(skipLines).toContain("demo: removed its saved Phase A: already attested")
     expect(existsSync(path.join(state, "phase-a", "demo"))).toBe(false)
+    // With nothing saved, nothing is removed and nothing logged.
+    const again: string[] = []
+    await attestPackage({ root, pkg: "demo", commit: C1, stages: stages(), slot: quiet, log: (line: string) => again.push(line), now: day("2026-03-02"), stateDir: state })
+    expect(again.filter((line) => line.includes("saved Phase A"))).toEqual([])
   })
 
   it("a Phase A that cannot be saved still goes on to Phase B", async () => {
