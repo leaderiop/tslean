@@ -171,7 +171,7 @@ async function extractScales(name: string, source: (size: number) => string, n: 
     fulls.push(again.ms)
     if (!instrumented) passes.push(checkerPass(again.dir))
   }
-  const measured = `n/4: ${quarters.join(", ")} ms; n: ${fulls.join(", ")} ms; checker pass: ${instrumented ? "not judged (instrumented)" : `${passes.join(", ")} ms`}; growth ${growth().toFixed(2)}, host ${host().toFixed(2)}`
+  const measured = `n/4: ${quarters.join(", ")} ms; n: ${fulls.join(", ")} ms; checker pass: ${instrumented ? "not judged (instrumented)" : `${passes.join(", ")} ms`}; growth ${growth().toFixed(2)}, host ${instrumented ? "n/a" : host().toFixed(2)}`
   // TSL_SCALE_LOG=<file> appends one line per case, so the quotients of passing runs (a loop, a loaded gate) can be read.
   if (SCALE_LOG !== undefined) appendFileSync(SCALE_LOG, `${name} ${n} load ${loadAverage()}: ${measured}\n`)
   expect(growth(), measured).toBeLessThan(LINEAR_GROWTH_BOUND)
