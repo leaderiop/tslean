@@ -3,7 +3,7 @@ id: T-P6-42
 title: "A type predicate that narrows a union to an intersection (`u is Extract<U, …> & Extra`) emits a field projection on the union value, which Lean rejects: refuse it, or emit a sound read"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf54-impl-T-P6-42
 claimed_at: "2026-12-13T11:29:48Z"
 size: M
