@@ -22,6 +22,7 @@ import {
   DEFAULT_STAGES,
   HEARTBEAT_FORMAT,
   REQUEST_FORMAT,
+  SAVED_PHASE_A_FORMAT,
   STALE_DAYS,
   ageInDays,
   attestPackage,
@@ -40,8 +41,12 @@ import {
   parseUnit,
   processTable,
   readHeartbeat,
+  loadPhaseA,
+  pruneSavedPhaseA,
   requestDir,
   runOnce,
+  savePhaseA,
+  savedPhaseAFile,
   staleRequest,
   stateDirOf,
   strykerRunning,
@@ -50,7 +55,7 @@ import {
   undetectedOf,
   waitForSlot,
 } from "../scripts/mutation-runner.mjs"
-import { LEDGER_REF, auditTargets, coldRun, latestAttestations, readAttestation, reportKeys, seededRerun } from "../scripts/mutation-ledger.mjs"
+import { LEDGER_REF, auditTargets, coldRun, latestAttestations, readAttestation, readJsonFile, reportKeys, seededRerun } from "../scripts/mutation-ledger.mjs"
 import { STATIC_REASON } from "../stryker.config.gate.mjs"
 import { run as runStep } from "../scripts/check-steps/66-mutation-attestation.mjs"
 
@@ -971,7 +976,8 @@ describe("the runner lock, the state directory, the CLI", () => {
       expect(await cli(returning({ commit: "c", results: [{ package: "tsir", outcome: "attested" }], pushError: "git push origin: refs/heads/mutation-ledger [rejected] (fetch first)" }))).toBe(1)
       expect(await cli(returning({ commit: "c", results: [{ package: "tsir", outcome: "attested" }], push: "up to date" }))).toBe(0)
       expect(await cli(async () => { throw new Error("no refs/heads/main") })).toBe(1)
-      expect(err.join("")).toBe("mutation-runner: no refs/heads/main\n")
+      // The message, then the error's stack frames (T-P4-25).
+      expect(err.join("")).toMatch(/^mutation-runner: no refs\/heads\/main\n(?: {4}at .+\n)+$/)
       expect(seen).toHaveLength(6)
       expect(seen[0]).toEqual({ repo: root, stateDir: dir, packages: ["tsir", "front"] })
     } finally {
@@ -1027,5 +1033,169 @@ describe("the runner lock, the state directory, the CLI", () => {
     const reconfirmation = { outcomes: [{ key: "d", reason: "time-based-timeout", detected: true, after: "Timeout" }] }
     expect(undetectedOf(merged, reconfirmation).map((m: Json) => m.key)).toEqual(["b", "e", "g", "h"])
     expect(undetectedOf(merged, null).map((m: Json) => m.key)).toEqual(["b", "d", "e", "g", "h"])
+  })
+})
+
+describe("the saved Phase A (T-P4-25): a failure after Phase A keeps it, and the next run resumes at Phase B", () => {
+  // In memory only: the runs are fakes built here, never Stryker (owner decision 2026-12-13: no mutation testing in CI).
+  const FILE = "packages/demo/src/calc.ts"
+  const location = (line: number) => ({ start: { line, column: 1 }, end: { line, column: 5 } })
+  /** Translate's Phase A in miniature: ignoreStatic set, one only-static mutant (Phase B's target), one Killed. */
+  const phaseARun = () => ({
+    id: "phase-A",
+    kind: "cold",
+    scope: "full",
+    dryRun: "green",
+    phase: "A",
+    sampledLoad: [1, 2],
+    report: {
+      schemaVersion: "2",
+      config: { ignoreStatic: true, incremental: false, mutate: ["packages/demo/src/**/*.ts"] },
+      framework: { name: "StrykerJS", version: "10.1.1" },
+      files: {
+        [FILE]: {
+          language: "typescript",
+          source: "export const x = 1\n",
+          mutants: [
+            { id: "1", mutatorName: "ArithmeticOperator", replacement: "-", location: location(1), status: "Ignored", statusReason: STATIC_REASON, static: true },
+            { id: "2", mutatorName: "BlockStatement", replacement: "{}", location: location(2), status: "Killed", killedBy: ["0"], coveredBy: ["0"], static: false },
+          ],
+        },
+      },
+      testFiles: { [TEST_FILE]: { source: "", tests: [{ id: "0", name: "clamps", location: { start: { line: 1, column: 1 } } }] } },
+    },
+  })
+  const seen = { cold: 0, seeded: [] as Json[], attested: [] as Json[] }
+  const fakeStages = (seeded: (seed: Json, targets: string[], options: Json) => Promise<Json>) =>
+    stages({
+      enumerate: (pkg: string) => enumerationOf({ [FILE]: [] })(pkg),
+      cold: async (options: Json) => {
+        seen.cold++
+        return { ...phaseARun(), id: options.id }
+      },
+      seeded: async (seed: Json, targets: string[], options: Json) => {
+        seen.seeded.push({ seed, targets, options })
+        return seeded(seed, targets, options)
+      },
+      attest: async (evidence: Json) => {
+        seen.attested.push(evidence)
+        return { dir: "attestations/demo/fake", manifest: { verdict: "green", score: { strict: 100, standard: 100 } } }
+      },
+    })
+  const failingB = async () => {
+    throw new RangeError("Invalid string length")
+  }
+  const passingB = async (_seed: Json, targets: string[], options: Json) => ({ id: options.id, kind: "seeded", scope: "full", dryRun: "green", seedFrom: options.seedFrom, targets, executed: targets, report: phaseARun().report })
+  let state: string
+  let commit: string
+  const lines: string[] = []
+  const attempt = (seeded: (seed: Json, targets: string[], options: Json) => Promise<Json>, at = commit) =>
+    attestPackage({ root, pkg: "demo", commit: at, stages: fakeStages(seeded), slot: quiet, log: (line: string) => lines.push(line), now: day("2026-03-01"), stateDir: state })
+
+  beforeAll(() => {
+    state = mkdtempSync(path.join(tmpdir(), "tsl-runner-phase-a-"))
+    // A commit never attested on the fixture ledger (C3 only ever failed), so attestPackage runs the audit.
+    commit = C3
+  })
+  afterAll(() => rmSync(state, { recursive: true, force: true }))
+
+  it("a Phase B failure keeps Phase A on disk, and the failure is logged with its stack", async () => {
+    const result = await attempt(failingB)
+    expect(result).toEqual({ package: "demo", outcome: "failed", error: "Invalid string length" })
+    expect(seen.cold).toBe(1)
+    const file = savedPhaseAFile(state, "demo", commit)
+    expect(lines).toContain(`demo: phase-A: saved to ${file}`)
+    const saved = readJsonFile(file)
+    expect(saved).toMatchObject({ format: SAVED_PHASE_A_FORMAT, package: "demo", commit })
+    expect(saved.run).toEqual(phaseARun())
+    // The stack, not only the message: the error line, then the frames of the call that threw.
+    const failure = lines.find((line) => line.startsWith("demo: error: Invalid string length")) as string
+    expect(failure).toMatch(/^demo: error: Invalid string length\n {4}at .*failingB/)
+  })
+
+  it("the next run at the same package and commit resumes from it: no Phase A run, Phase B seeded from it", async () => {
+    const result = await attempt(passingB)
+    expect(result).toMatchObject({ package: "demo", outcome: "attested", verdict: "green" })
+    expect(seen.cold).toBe(1)
+    expect(lines.some((line) => line.startsWith(`demo: phase-A: resumed from the saved Phase A ${savedPhaseAFile(state, "demo", commit)}`))).toBe(true)
+    const phaseB = seen.seeded.at(-1)
+    expect(phaseB.options).toMatchObject({ id: "phase-B", seedFrom: ["phase-A"] })
+    expect(phaseB.targets).toEqual(auditTargets(phaseARun().report).B)
+    // The evidence carries the saved Phase A run as it was, then Phase B.
+    const evidence = seen.attested.at(-1)
+    expect(evidence.runs.map((run: Json) => run.id)).toEqual(["phase-A", "phase-B"])
+    expect(evidence.runs[0]).toEqual(phaseARun())
+  })
+
+  it("the saved Phase A is removed once the package is attested", () => {
+    expect(existsSync(savedPhaseAFile(state, "demo", commit))).toBe(false)
+    expect(lines).toContain("demo: removed its saved Phase A: attested")
+  })
+
+  it("a saved Phase A that does not match (input hash, versions, phase) is refused, removed, and Phase A runs again", async () => {
+    const versions = { node: process.version, stryker: JSON.parse(readFileSync(path.join(REPO, "node_modules/@stryker-mutator/core/package.json"), "utf8")).version }
+    const base = { pkg: "demo", commit, versions, inputHash: "h" }
+    savePhaseA(state, { ...base, run: phaseARun() })
+    expect(loadPhaseA(state, { ...base, inputHash: "other" })).toEqual({ file: savedPhaseAFile(state, "demo", commit), refusal: "it is of input hash h, not other" })
+    expect(loadPhaseA(state, { ...base, versions: { ...versions, stryker: "0" } })?.refusal).toMatch(/^it ran Stryker .* not Stryker 0 on Node/)
+    expect(loadPhaseA(state, { ...base, versions: { ...versions, node: "v0" } })?.refusal).toMatch(/not Stryker .* on Node v0$/)
+    expect(loadPhaseA(state, { ...base, pkg: "demo", commit: "f".repeat(40) })).toBeNull()
+    expect(loadPhaseA(state, base)).toEqual({ file: savedPhaseAFile(state, "demo", commit), run: phaseARun() })
+    savePhaseA(state, { ...base, run: { ...phaseARun(), dryRun: "not green (error)" } })
+    expect(loadPhaseA(state, base)?.refusal).toBe('its dry run is "not green (error)", not green')
+    writeFileSync(savedPhaseAFile(state, "demo", commit), "{ not json")
+    expect(loadPhaseA(state, base)?.refusal).toMatch(/^it does not parse/)
+    writeFileSync(savedPhaseAFile(state, "demo", commit), JSON.stringify({ format: "other" }))
+    expect(loadPhaseA(state, base)?.refusal).toBe(`it is not a ${SAVED_PHASE_A_FORMAT} record`)
+    writeFileSync(savedPhaseAFile(state, "demo", commit), JSON.stringify({ format: SAVED_PHASE_A_FORMAT, package: "tsir", commit }))
+    expect(loadPhaseA(state, base)?.refusal).toBe(`it is of tsir at ${commit}, not demo at ${commit}`)
+    // In a run: the saved input hash "h" is not the commit's, so it is refused and removed, and Phase A runs again.
+    savePhaseA(state, { ...base, run: phaseARun() })
+    const cold = seen.cold
+    expect(await attempt(failingB)).toMatchObject({ outcome: "failed" })
+    expect(seen.cold).toBe(cold + 1)
+    expect(lines.some((line) => /^demo: phase-A: the saved Phase A .* cannot be resumed \(it is of input hash h, not [0-9a-f]{64}\); removed, Phase A runs again$/.test(line))).toBe(true)
+    // The new Phase A replaced it.
+    expect(readJsonFile(savedPhaseAFile(state, "demo", commit)).inputHash).toMatch(/^[0-9a-f]{64}$/)
+  })
+
+  it("a run removes every saved Phase A of a commit that is no longer main's, and keeps main's", async () => {
+    const main = git(root, "rev-parse", "refs/heads/main")
+    const versions = { node: process.version, stryker: "x" }
+    savePhaseA(state, { pkg: "demo", commit: "f".repeat(40), inputHash: "h", versions, run: phaseARun() })
+    savePhaseA(state, { pkg: "other", commit: main, inputHash: "h", versions, run: phaseARun() })
+    expect(pruneSavedPhaseA(state, main)).toEqual([path.join(state, "phase-a", "demo", "f".repeat(40))])
+    savePhaseA(state, { pkg: "demo", commit: "e".repeat(40), inputHash: "h", versions, run: phaseARun() })
+    const runLines: string[] = []
+    // No Stryker: the cold stage of this run fails at once.
+    await runOnce({ repo: root, stateDir: state, packages: ["demo"], stages: stages({ cold: () => Promise.reject(new Error("no Stryker here")) }), slot: quiet, log: (line: string) => runLines.push(line), now: day("2026-03-01"), env: { ...RUN_ENV, TSL_LEDGER_PUSH: "0" } })
+    expect(runLines.filter((line) => line.includes("saved Phase A of a commit"))).toEqual([expect.stringContaining(path.join(state, "phase-a", "demo", "e".repeat(40)))])
+    expect(existsSync(savedPhaseAFile(state, "other", main))).toBe(true)
+    expect(existsSync(path.join(state, "phase-a", "demo", "e".repeat(40)))).toBe(false)
+  })
+
+  it("a package skipped as already attested removes its saved Phase A", async () => {
+    savePhaseA(state, { pkg: "demo", commit: C1, inputHash: "h", versions: {}, run: phaseARun() })
+    const skipLines: string[] = []
+    const result = await attestPackage({ root, pkg: "demo", commit: C1, stages: stages(), slot: quiet, log: (line: string) => skipLines.push(line), now: day("2026-03-02"), stateDir: state })
+    expect(result.outcome).toBe("skipped")
+    expect(skipLines).toContain("demo: removed its saved Phase A: already attested")
+    expect(existsSync(path.join(state, "phase-a", "demo"))).toBe(false)
+  })
+
+  it("a Phase A that cannot be saved still goes on to Phase B", async () => {
+    const blocked = mkdtempSync(path.join(tmpdir(), "tsl-runner-phase-a-blocked-"))
+    try {
+      // phase-a is a file, so the save's mkdir fails.
+      writeFileSync(path.join(blocked, "phase-a"), "")
+      const before = seen.seeded.length
+      const blockedLines: string[] = []
+      const result = await attestPackage({ root, pkg: "demo", commit, stages: fakeStages(passingB), slot: quiet, log: (line: string) => blockedLines.push(line), now: day("2026-03-01"), stateDir: blocked })
+      expect(result).toMatchObject({ outcome: "attested" })
+      expect(seen.seeded.length).toBe(before + 1)
+      expect(blockedLines.some((line) => /^demo: phase-A: could not be saved \(.+\); going on$/.test(line))).toBe(true)
+    } finally {
+      rmSync(blocked, { recursive: true, force: true })
+    }
   })
 })

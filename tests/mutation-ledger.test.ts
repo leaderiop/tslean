@@ -20,34 +20,50 @@ import {
   LEDGER_BRANCH,
   LEDGER_REF,
   MANIFEST_FORMAT,
+  MAX_STRING,
   NON_INPUT_PATHS,
   VERIFY_CLAUSES,
   attestationDir,
+  auditRuns,
+  auditTargets,
   casUpdateRef,
   coldRun,
+  compactTestIds,
+  emitJson,
   executedOf,
   inputHash,
   isInputPath,
+  isResumablePhaseA,
+  isSeedWriteOverflow,
+  jsonBuffer,
   latestAttestations,
   main,
   mergeReports,
   normalizeReport,
+  parseJson,
+  parseLargeJson,
   parseScope,
   publish,
   readAttestation,
+  readJsonFile,
   reportKeys,
   resultFingerprint,
+  runStryker,
+  sameJsonText,
   scopeIncludes,
   seededRerun,
+  stackFrames,
   testKey,
   verify,
   withoutTargets,
   workerEnv,
+  writeJsonFile,
+  writeSeedFile,
 } from "../scripts/mutation-ledger.mjs"
 import { attestationLine, run as runStep } from "../scripts/check-steps/66-mutation-attestation.mjs"
 import { canonicalJson } from "../scripts/mutation-enumerate.mjs"
 import { REGISTER_PATH, gitSource, pin } from "../scripts/mutation-equivalents.mjs"
-import { fullMutateScope } from "../stryker.config.gate.mjs"
+import { STATIC_REASON, fullMutateScope } from "../stryker.config.gate.mjs"
 
 const REPO = path.resolve(import.meta.dirname, "..")
 const FIXTURE = path.join(REPO, "tests/fixtures/mutation-ledger/repo")
@@ -691,5 +707,274 @@ describe("wiring", () => {
 
   it("the .gitignore keeps the cache out of git", () => {
     expect(readFileSync(path.join(REPO, ".gitignore"), "utf8").split("\n")).toContain(`${CACHE_DIR}/`)
+  })
+})
+
+describe("reports larger than one JS string (T-P4-25)", () => {
+  // The runner's Phase B of translate at 1281d1f4 died 1.4 s after it started, on "Invalid string length": seededRerun
+  // wrote its seed with JSON.stringify(withoutTargets(seed, R)), and a merged report spells every test as its test key in
+  // every mutant's coveredBy. Everything here is built in memory: no Stryker run (owner decision 2026-12-13).
+  const SYN_FILE = "packages/translate/src/synthetic.ts"
+  const SYN_TEST_FILE = "packages/translate/test/synthetic.test.ts"
+  /**
+   * A report of translate's shape at a size whose merged form no string can hold: `mutants` mutants each covered by
+   * every one of `tests` tests, whose names are as long as translate's nested describe paths.
+   */
+  function translateSizeReport(mutants: number, tests: number): Json {
+    const ids = Array.from({ length: tests }, (_, i) => String(i))
+    const padding = "x".repeat(220)
+    return {
+      schemaVersion: "2",
+      thresholds: { high: 80, low: 60 },
+      files: {
+        [SYN_FILE]: {
+          language: "typescript",
+          source: "export const synthetic = 1\n",
+          mutants: Array.from({ length: mutants }, (_, j) => ({
+            id: String(j),
+            mutatorName: "ArithmeticOperator",
+            replacement: "a - b",
+            location: { start: { line: j + 1, column: 3 }, end: { line: j + 1, column: 8 } },
+            status: j % 7 === 0 ? "Ignored" : "Killed",
+            ...(j % 7 === 0 ? { statusReason: STATIC_REASON, static: true } : { killedBy: [ids[j % tests]], static: false }),
+            coveredBy: ids,
+          })),
+        },
+      },
+      testFiles: {
+        [SYN_TEST_FILE]: { source: "", tests: ids.map((id, i) => ({ id, name: `translate > declarations > ${padding} > case ${i}`, location: { start: { line: i + 1, column: 3 } } })) },
+      },
+    }
+  }
+  /** Whether two reports normalize to the same mutants (results and coverage, by test key) and tests. */
+  function sameNormalized(a: Json, b: Json): boolean {
+    const [x, y] = [normalizeReport(a), normalizeReport(b)]
+    if (x.mutants.size !== y.mutants.size || x.tests.size !== y.tests.size) return false
+    for (const [key, { mutant }] of x.mutants) {
+      const other = y.mutants.get(key)?.mutant
+      if (other === undefined || resultFingerprint(other) !== resultFingerprint(mutant) || (other.coveredBy ?? []).join("\0") !== (mutant.coveredBy ?? []).join("\0")) return false
+    }
+    for (const key of x.tests.keys()) if (!y.tests.has(key)) return false
+    return true
+  }
+
+  let raw: Json
+  let seed: Json
+  let targets: string[]
+  beforeAll(() => {
+    raw = translateSizeReport(1500, 1500)
+    targets = auditTargets(raw).B
+    seed = withoutTargets(raw, targets)
+  }, 120_000)
+
+  it("reproduces the Phase B failure: the seed's JSON.stringify exceeds V8's string limit", () => {
+    // seededRerun before T-P4-25: writeFileSync(seedFile, JSON.stringify(seeded)), seeded = withoutTargets(seed, targets).
+    expect(targets.length).toBeGreaterThan(0)
+    expect(() => JSON.stringify(seed)).toThrow(/Invalid string length/)
+  }, 120_000)
+
+  it("writeSeedFile writes it with short test ids, in chunks, as a file Stryker's one JSON.parse reads back to the same report", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "tsl-ledger-seed-size-"))
+    try {
+      const file = path.join(dir, "seed.json")
+      const chars = writeSeedFile(file, seed)
+      expect(chars).toBeLessThan(MAX_STRING)
+      expect(chars).toBeLessThan(MAX_STRING / 8)
+      // Stryker's project-reader.js: JSON.parse(await fs.readFile(incrementalFile, "utf-8")).
+      const read = JSON.parse(readFileSync(file, "utf8"))
+      expect(sameNormalized(read, seed)).toBe(true)
+      expect(reportKeys(read).filter((key) => targets.includes(key))).toEqual([])
+      expect(existsSync(`${file}.partial`)).toBe(false)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }, 120_000)
+
+  it("publish's and readAttestation's canonical text of the merged report: canonicalJson fails, the chunked text does not", () => {
+    // publish before T-P4-25: gzipSync(canonicalJson(result.merged)); readAttestation compared canonicalJson(merged).
+    expect(() => canonicalJson(seed)).toThrow(/Invalid string length/)
+    const bytes = jsonBuffer(seed, { canonical: true })
+    expect(bytes.length).toBeGreaterThan(MAX_STRING)
+    expect(sameJsonText(seed, bytes, { canonical: true })).toBe(true)
+    const flipped = Buffer.from(bytes.subarray(0, 4096))
+    flipped[100] ^= 1
+    expect(sameJsonText(seed, Buffer.concat([flipped, bytes.subarray(4096)]), { canonical: true })).toBe(false)
+    expect(sameJsonText(seed, bytes.subarray(0, bytes.length - 1), { canonical: true })).toBe(false)
+    expect(sameJsonText(seed, Buffer.concat([bytes, Buffer.from(" ")]), { canonical: true })).toBe(false)
+    // readAttestation's evidence parse: above the limit, parseJson parses without one whole string.
+    const parsed = parseJson(bytes)
+    expect(sameNormalized(parsed, seed)).toBe(true)
+  }, 300_000)
+
+  it("writeSeedFile refuses, before Stryker starts, a seed whose text would still exceed what Stryker can read", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "tsl-ledger-seed-limit-"))
+    try {
+      const file = path.join(dir, "seed.json")
+      const small = withoutTargets(cold.report, [])
+      const chars = writeSeedFile(file, small)
+      expect(() => writeSeedFile(file, small, { limit: chars - 1 })).toThrow(new RegExp(`^the seed is ${chars} characters even with short test ids, above the ${chars - 1} Stryker can read as one string$`))
+      expect(existsSync(file)).toBe(false)
+      expect(writeSeedFile(file, small, { limit: chars })).toBe(chars)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("compactTestIds keeps every test's identity, so the seed normalizes to the same report; an unknown id is kept", () => {
+    const merged = withoutTargets(cold.report, R)
+    const compact = compactTestIds(merged)
+    expect(sameNormalized(compact, merged)).toBe(true)
+    expect(normalizeReport(compact)).toEqual(normalizeReport(merged))
+    const ids = Object.values(compact.testFiles).flatMap((slot: Json) => slot.tests.map((test: Json) => test.id))
+    expect(ids.every((id: string) => /^[0-9a-z]+$/.test(id))).toBe(true)
+    expect(new Set(ids).size).toBe(ids.length)
+    // A coveredBy id no test carries ("0") is kept, and no short id takes its spelling.
+    const foreign = {
+      files: { f: { source: "", mutants: [{ id: "m", mutatorName: "M", replacement: "r", location: { start: { line: 1, column: 1 }, end: { line: 1, column: 2 } }, status: "Killed", killedBy: ["x"], coveredBy: ["x", "0"] }] } },
+      testFiles: { t: { source: "", tests: [{ id: "x", name: "a" }, { id: "y", name: "b" }] } },
+    }
+    const out = compactTestIds(foreign)
+    expect(out.testFiles.t.tests.map((test: Json) => test.id)).toEqual(["1", "2"])
+    expect(out.files.f.mutants[0]).toMatchObject({ killedBy: ["1"], coveredBy: ["1", "0"] })
+    expect(normalizeReport(out)).toEqual(normalizeReport(foreign))
+    // Equal ids stay equal (a test id listed twice maps to one short id); a report without testFiles keeps none.
+    expect(compactTestIds({ files: {}, testFiles: { t: { tests: [{ id: "x", name: "a" }, { id: "x", name: "b" }] } } }).testFiles.t.tests.map((t: Json) => t.id)).toEqual(["0", "0"])
+    expect("testFiles" in compactTestIds({ files: {} })).toBe(false)
+  })
+
+  it("emitJson writes JSON.stringify's bytes, or canonicalJson's, in chunks of about a million characters", () => {
+    const edge: Json = {
+      b: 1,
+      a: [1, undefined, () => 1, Symbol("s"), {}, [], null, -0, 1e21, 0.1, Number.NaN, Number.POSITIVE_INFINITY, true, false],
+      10: "ten",
+      2: "two",
+      "01": "not an index",
+      4294967295: "not an index either",
+      "": "empty key",
+      "  é \n \" \\": "escapes \u0000 😀",
+      skipped: undefined,
+      nothing: { gone: undefined, fn: () => 1 },
+      nested: { z: [{ y: [] }, { x: {} }], a: "a" },
+    }
+    const big = Array.from({ length: 300_000 }, (_, i) => ({ key: `entry ${i}`, value: i }))
+    for (const value of [edge, big, cold.report, withoutTargets(cold.report, R), "a string", 12, null, [], {}]) {
+      expect(jsonBuffer(value).toString("utf8")).toBe(JSON.stringify(value))
+      expect(jsonBuffer(value, { canonical: true }).toString("utf8")).toBe(canonicalJson(value))
+    }
+    // toJSON, as JSON.stringify calls it (not canonicalJson, which rebuilds every object first).
+    const dated = { at: new Date(0), list: [new Date(1)] }
+    expect(jsonBuffer(dated).toString("utf8")).toBe(JSON.stringify(dated))
+    expect(jsonBuffer(dated, { canonical: true }).toString("utf8")).toBe(canonicalJson(dated))
+    const chunks: string[] = []
+    const total = emitJson(big, (chunk: string) => chunks.push(chunk))
+    expect(chunks.length).toBeGreaterThan(1)
+    expect(chunks.slice(0, -1).every((chunk) => chunk.length >= 1 << 20 && chunk.length < (1 << 20) + 64)).toBe(true)
+    expect(total).toBe(JSON.stringify(big).length)
+    expect(() => emitJson(undefined, () => {})).toThrow(/no JSON text/)
+  })
+
+  it("parseJson builds what JSON.parse builds, and parseLargeJson too (forced with limit 0); it refuses what JSON.parse refuses", () => {
+    const texts = [
+      JSON.stringify(cold.report),
+      canonicalJson(withoutTargets(cold.report, R)),
+      '{"b":1,"a":[1,null,{},[],-0,1e21,0.5,-1.5E-3,true,false],"10":"ten","2":"two","\\u2028 é \\n \\" \\\\":"\\u0000 \\ud83d\\ude00 \\/"}',
+      ' \t\r\n[ "x" , { "y" : [ ] } ] \n',
+      '"top"',
+      "-12.5e+2",
+      "null",
+    ]
+    for (const text of texts) {
+      const expected = JSON.parse(text)
+      for (const parsed of [parseJson(Buffer.from(text)), parseJson(Buffer.from(text), { limit: 0 }), parseLargeJson(Buffer.from(text))]) {
+        expect(parsed).toEqual(expected)
+        expect(JSON.stringify(parsed)).toBe(JSON.stringify(expected))
+      }
+    }
+    // An own "__proto__" key stays an own property, as with JSON.parse; the prototype is untouched.
+    const proto = parseLargeJson(Buffer.from('{"__proto__":{"polluted":1},"a":1}'))
+    expect(Object.getPrototypeOf(proto)).toBe(Object.prototype)
+    expect(Object.keys(proto)).toEqual(["__proto__", "a"])
+    expect(proto.polluted).toBeUndefined()
+    for (const bad of ['{"a":1,}', "[1 2]", '"abc', '{"a":1} x', "tru", '{"a" 1}', "{1:2}", "[1,]", "", '"a\u0001"', "-", "{", "[", '{"a":1']) {
+      expect(() => JSON.parse(bad)).toThrow(SyntaxError)
+      expect(() => parseLargeJson(Buffer.from(bad))).toThrow(SyntaxError)
+    }
+  })
+
+  it("the worker hand-off and the saved Phase A: writeJsonFile and readJsonFile round-trip, through a renamed temporary", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "tsl-ledger-json-file-"))
+    try {
+      const file = path.join(dir, "out.json")
+      const value = { dryRun: "complete", plans: [{ key: "k", plan: "Run" }], report: cold.report }
+      expect(writeJsonFile(file, value)).toBe(JSON.stringify(value).length)
+      expect(readFileSync(file, "utf8")).toBe(JSON.stringify(value))
+      expect(readJsonFile(file)).toEqual(JSON.parse(JSON.stringify(value)))
+      expect(readJsonFile(file, { limit: 0 })).toEqual(JSON.parse(JSON.stringify(value)))
+      expect(existsSync(`${file}.partial`)).toBe(false)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("a seeded worker tolerates only Stryker's own oversized write of the temporary seed file, after the report was recorded", () => {
+    const overflow = new RangeError("Invalid string length")
+    const done = { report: {}, plans: [] }
+    expect(isSeedWriteOverflow(overflow, "seeded", done)).toBe(true)
+    expect(isSeedWriteOverflow(overflow, "cold", done)).toBe(false)
+    expect(isSeedWriteOverflow(overflow, "seeded", { report: undefined, plans: [] })).toBe(false)
+    expect(isSeedWriteOverflow(overflow, "seeded", { report: {}, plans: undefined })).toBe(false)
+    expect(isSeedWriteOverflow(new Error("Invalid string length"), "seeded", done)).toBe(false)
+    expect(isSeedWriteOverflow(new RangeError("Maximum call stack size exceeded"), "seeded", done)).toBe(false)
+    // The worker's run: that failure is a warning, any other is thrown.
+    const warnings: string[] = []
+    const failing = (error: Error) => async () => {
+      throw error
+    }
+    return Promise.all([
+      expect(runStryker(failing(overflow), "seeded", done, (line: string) => warnings.push(line))).resolves.toBeUndefined(),
+      expect(runStryker(failing(overflow), "cold", done, (line: string) => warnings.push(line))).rejects.toBe(overflow),
+      expect(runStryker(failing(new Error("dry run failed")), "seeded", done, (line: string) => warnings.push(line))).rejects.toThrow("dry run failed"),
+      expect(runStryker(async () => {}, "seeded", { report: undefined, plans: undefined })).resolves.toBeUndefined(),
+    ]).then(() => expect(warnings).toEqual([expect.stringMatching(/^mutation-ledger worker: Stryker's own write of the temporary seed file failed after the report was recorded \(Invalid string length\)/)]))
+  })
+
+  it("auditRuns resumes from a saved Phase A (no cold run, Phase B seeded from it) and hands a new Phase A to onPhaseA before Phase B", async () => {
+    const phaseA = { id: "phase-A", phase: "A", kind: "cold", scope: "full", dryRun: "green", report: { ...raw, config: { ignoreStatic: true, incremental: false } } }
+    const order: string[] = []
+    const seeded = async (_seed: Json, targets: string[], options: Json) => (order.push(`seeded ${options.id}`), { id: options.id, kind: "seeded", scope: "full", dryRun: "green", seedFrom: options.seedFrom, targets, executed: targets, report: raw })
+    const cold = async () => (order.push("cold"), phaseA)
+    const resumed = await auditRuns({ cold, seeded, phaseA, onPhaseA: () => order.push("onPhaseA") })
+    expect(order).toEqual(["seeded phase-B"])
+    expect(resumed.map((run: Json) => [run.id, run.seedFrom])).toEqual([["phase-A", undefined], ["phase-B", ["phase-A"]]])
+    expect(resumed[0]).toBe(phaseA)
+    order.length = 0
+    const fresh = await auditRuns({ cold, seeded, onPhaseA: (run: Json) => order.push(`onPhaseA ${run.id} ${run.phase}`) })
+    expect(order).toEqual(["cold", "onPhaseA phase-A A", "seeded phase-B"])
+    expect(fresh.map((run: Json) => run.id)).toEqual(["phase-A", "phase-B"])
+    await expect(auditRuns({ cold, seeded, phaseA: { ...phaseA, dryRun: "not green (error)" } })).rejects.toThrow(/^the saved Phase A cannot be resumed: its dry run is "not green \(error\)", not green$/)
+  })
+
+  it("isResumablePhaseA accepts only what auditRuns records for Phase A and verify requires of it", () => {
+    const run = { id: "phase-A", phase: "A", kind: "cold", scope: "full", dryRun: "green", report: { files: {}, config: { incremental: false } } }
+    expect(isResumablePhaseA(run)).toBeNull()
+    expect(isResumablePhaseA(null)).toBe("it is not a run")
+    expect(isResumablePhaseA({ ...run, id: "cold" })).toMatch(/not run "phase-A" of phase A$/)
+    expect(isResumablePhaseA({ ...run, phase: "B" })).toMatch(/not run "phase-A" of phase A$/)
+    expect(isResumablePhaseA({ ...run, kind: "seeded" })).toMatch(/not a cold full-scope run$/)
+    expect(isResumablePhaseA({ ...run, scope: ["f"] })).toMatch(/not a cold full-scope run$/)
+    expect(isResumablePhaseA({ ...run, dryRun: "not green (x)" })).toMatch(/not green$/)
+    expect(isResumablePhaseA({ ...run, report: undefined })).toBe("it has no mutation-testing report")
+    expect(isResumablePhaseA({ ...run, report: { config: {} } })).toBe("it has no mutation-testing report")
+    expect(isResumablePhaseA({ ...run, report: { files: {}, config: { incremental: true } } })).toBe("its report ran incrementally")
+  })
+
+  it("a CLI failure prints the error's stack after its message", async () => {
+    const err: string[] = []
+    const io = { stdout: { write: () => true }, stderr: { write: (s: string) => err.push(s) } }
+    expect(await main(["verify", path.join(tmpdir(), "tsl-no-such-dir", "evidence.json")], io as never)).toBe(1)
+    expect(err.join("")).toMatch(/^mutation-ledger: ENOENT[^\n]*\n(?: {4}at .+\n)+$/)
+    expect(stackFrames(new Error("x"))).toMatch(/^ {4}at .+\n/)
+    expect(stackFrames("not an error")).toBe("")
+    expect(stackFrames({ stack: "Error: x" })).toBe("")
   })
 })

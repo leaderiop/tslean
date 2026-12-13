@@ -43,9 +43,17 @@
 // `mutation-ledger` with git plumbing (a private index, `commit-tree`, a compare-and-swap `update-ref`): never `main`,
 // never the working tree, never the index. `.reports/tsl/mutation/` (gitignored) is a regenerable local cache, never
 // the authority. Files under `.reports/tmp/` are never evidence.
+//
+// Size (T-P4-25): a whole report is never one JS string. V8 caps a string at MAX_STRING (2^29 - 24 chars), and a
+// merged report spells every test as its test key in every mutant's coveredBy (translate: 15k mutants x 2.5k tests),
+// so `JSON.stringify` of it throws "Invalid string length". Reports are written in chunks (emitJson, byte-identical to
+// JSON.stringify and canonicalJson), read with parseJson (JSON.parse below the cap, a chunk-free parser above it), and
+// the seed handed to Stryker spells its tests with short ids (compactTestIds): Stryker reads that file with one
+// JSON.parse.
 import { execFileSync, spawn } from "node:child_process"
 import { createHash } from "node:crypto"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs"
+import { constants as bufferConstants } from "node:buffer"
 import { loadavg, tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
@@ -178,6 +186,307 @@ export function withoutTargets(report, targets) {
 
 /** The mutant keys of a report. */
 export const reportKeys = (report) => [...normalizeReport(report).mutants.keys()]
+
+/**
+ * The seed file's report: `report` with every test id replaced by a short one (base 36, in testFiles order) in its
+ * tests and in every mutant's killedBy and coveredBy (T-P4-25). Equal ids stay equal and different ids different, and
+ * an id no test carries is kept as it is (no short id equals one), so normalizeReport of the result is normalizeReport
+ * of `report`. Stryker's incremental differ never compares a seed's test ids with the new run's: it re-keys each old
+ * test by `<file>@<line>:<column>\n<name>` (incremental-differ.js collectReusableTestInfo, testToIdentifyingKey) and
+ * maps killedBy and coveredBy through its own id table. So the seeded run is the same, and the seed's coverage costs a
+ * few characters per entry instead of a whole test key.
+ */
+export function compactTestIds(report) {
+  const known = new Set()
+  for (const slot of Object.values(report?.testFiles ?? {})) for (const test of slot?.tests ?? []) known.add(test.id)
+  const foreign = new Set()
+  for (const slot of Object.values(report?.files ?? {})) {
+    for (const mutant of slot?.mutants ?? []) {
+      for (const id of mutant.killedBy ?? []) if (!known.has(id)) foreign.add(id)
+      for (const id of mutant.coveredBy ?? []) if (!known.has(id)) foreign.add(id)
+    }
+  }
+  const short = new Map()
+  let next = 0
+  const shortOf = (id) => {
+    let value = short.get(id)
+    if (value === undefined) {
+      do value = (next++).toString(36)
+      while (foreign.has(value))
+      short.set(id, value)
+    }
+    return value
+  }
+  const map = (ids) => (ids === undefined ? undefined : ids.map((id) => (known.has(id) ? shortOf(id) : id)))
+  const result = { ...report }
+  if (report.testFiles !== undefined) {
+    result.testFiles = {}
+    for (const [file, slot] of Object.entries(report.testFiles)) result.testFiles[file] = slot?.tests === undefined ? slot : { ...slot, tests: slot.tests.map((test) => ({ ...test, id: shortOf(test.id) })) }
+  }
+  result.files = {}
+  for (const [file, slot] of Object.entries(report.files ?? {})) {
+    result.files[file] = {
+      ...slot,
+      mutants: (slot?.mutants ?? []).map((mutant) => {
+        const copy = { ...mutant }
+        if (mutant.killedBy !== undefined) copy.killedBy = map(mutant.killedBy)
+        if (mutant.coveredBy !== undefined) copy.coveredBy = map(mutant.coveredBy)
+        return copy
+      }),
+    }
+  }
+  return result
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// JSON without one whole string (T-P4-25).
+
+/** The longest string V8 makes (2^29 - 24 chars on 64-bit): no JSON text of a whole report may need one. */
+export const MAX_STRING = bufferConstants.MAX_STRING_LENGTH
+
+const CHUNK = 1 << 20
+const isArrayIndex = (key) => /^(?:0|[1-9]\d*)$/.test(key) && Number(key) < 4294967295
+
+/**
+ * The key order of canonicalJson's objects: sorted, except that V8 lists array-index keys first, in numeric order, in
+ * the object canonicalJson rebuilds (Object.fromEntries), so JSON.stringify writes them first.
+ */
+function canonicalKeys(object) {
+  const keys = Object.keys(object).sort()
+  if (!keys.some(isArrayIndex)) return keys
+  return [...keys.filter(isArrayIndex).sort((a, b) => Number(a) - Number(b)), ...keys.filter((key) => !isArrayIndex(key))]
+}
+
+const omitted = (value) => value === undefined || typeof value === "function" || typeof value === "symbol"
+
+/**
+ * Emits the JSON text of `value` to `emit` in chunks of about a million characters, never the whole text as one
+ * string: byte-identical to `JSON.stringify(value)`, or with `canonical` to canonicalJson(value) (scripts/
+ * mutation-enumerate.mjs: keys sorted, two-space indent, a final newline), for JSON data (objects, arrays, strings,
+ * finite numbers, booleans, null; undefined, functions and symbols are dropped from objects and null in arrays, as
+ * JSON.stringify does). Returns the number of characters emitted.
+ */
+export function emitJson(value, emit, { canonical = false } = {}) {
+  let pending = ""
+  let total = 0
+  const out = (text) => {
+    pending += text
+    if (pending.length >= CHUNK) {
+      total += pending.length
+      emit(pending)
+      pending = ""
+    }
+  }
+  const keysOf = canonical ? canonicalKeys : Object.keys
+  const write = (item, key, depth) => {
+    if (!canonical && item !== null && typeof item === "object" && typeof item.toJSON === "function") item = item.toJSON(key)
+    if (item === null || typeof item !== "object") {
+      out(JSON.stringify(item) ?? "null")
+      return
+    }
+    const inner = canonical ? `\n${"  ".repeat(depth + 1)}` : ""
+    const close = canonical ? `\n${"  ".repeat(depth)}` : ""
+    if (Array.isArray(item)) {
+      if (item.length === 0) return out("[]")
+      out("[")
+      for (let index = 0; index < item.length; index++) {
+        out(index === 0 ? inner : `,${inner}`)
+        if (omitted(item[index])) out("null")
+        else write(item[index], String(index), depth + 1)
+      }
+      return out(`${close}]`)
+    }
+    out("{")
+    let first = true
+    for (const name of keysOf(item)) {
+      const member = item[name]
+      if (omitted(member)) continue
+      out(`${first ? inner : `,${inner}`}${JSON.stringify(name)}${canonical ? ": " : ":"}`)
+      first = false
+      write(member, name, depth + 1)
+    }
+    out(first ? "}" : `${close}}`)
+  }
+  if (omitted(value)) throw new Error("emitJson: the value has no JSON text")
+  write(value, "", 0)
+  if (canonical) out("\n")
+  if (pending !== "") {
+    total += pending.length
+    emit(pending)
+  }
+  return total
+}
+
+/** The UTF-8 bytes of `JSON.stringify(value)` (or canonicalJson(value) with `canonical`), as one Buffer. */
+export function jsonBuffer(value, options) {
+  const parts = []
+  emitJson(value, (text) => parts.push(Buffer.from(text, "utf8")), options)
+  return Buffer.concat(parts)
+}
+
+/**
+ * Writes `JSON.stringify(value)` (or canonicalJson with `canonical`) to `file` in chunks, through a temporary file
+ * renamed into place (a crash never leaves half a file). Returns the number of characters written.
+ */
+export function writeJsonFile(file, value, options) {
+  const partial = `${file}.partial`
+  const fd = openSync(partial, "w")
+  let chars
+  try {
+    chars = emitJson(value, (text) => writeSync(fd, text), options)
+  } finally {
+    closeSync(fd)
+  }
+  renameSync(partial, file)
+  return chars
+}
+
+/** Whether `bytes` is exactly the JSON text of `value` (as jsonBuffer would write it), compared chunk by chunk. */
+export function sameJsonText(value, bytes, options) {
+  const stop = Symbol("differs")
+  let offset = 0
+  try {
+    emitJson(
+      value,
+      (text) => {
+        const chunk = Buffer.from(text, "utf8")
+        if (offset + chunk.length > bytes.length || !chunk.equals(bytes.subarray(offset, offset + chunk.length))) throw stop
+        offset += chunk.length
+      },
+      options,
+    )
+  } catch (error) {
+    if (error === stop) return false
+    throw error
+  }
+  return offset === bytes.length
+}
+
+/**
+ * Parses the UTF-8 JSON text in `bytes` (a Buffer): with JSON.parse while the text fits in one string (at most `limit`
+ * bytes, default MAX_STRING), else with parseLargeJson, which never makes the whole text one string.
+ */
+export function parseJson(bytes, { limit = MAX_STRING } = {}) {
+  return bytes.length <= limit ? JSON.parse(bytes.toString("utf8")) : parseLargeJson(bytes)
+}
+
+/** parseJson of a file's content. */
+export const readJsonFile = (file, options) => parseJson(readFileSync(file), options)
+
+/** Strings up to this length are interned by parseLargeJson (test keys and ids; not source texts). */
+const INTERN_LIMIT = 4096
+
+const isNumberByte = (byte) => (byte >= 0x30 && byte <= 0x39) || byte === 0x2d || byte === 0x2b || byte === 0x2e || byte === 0x65 || byte === 0x45
+
+/**
+ * A JSON parser over a Buffer that builds the value JSON.parse would, making one string per string value (each
+ * through JSON.parse when it holds an escape, so escapes are exact), never one of the whole text. Short strings are
+ * interned: a report repeats its test ids in every coveredBy. Throws a SyntaxError on text that is not one JSON value.
+ */
+export function parseLargeJson(bytes) {
+  const intern = new Map()
+  let at = 0
+  const fail = (what) => {
+    throw new SyntaxError(`parseLargeJson: ${what} at byte ${at}`)
+  }
+  const space = () => {
+    for (;;) {
+      const byte = bytes[at]
+      if (byte === 0x20 || byte === 0x0a || byte === 0x0d || byte === 0x09) at++
+      else return
+    }
+  }
+  const string = () => {
+    const start = at
+    let escaped = false
+    at++
+    for (;;) {
+      if (at >= bytes.length) fail("an unterminated string")
+      const byte = bytes[at]
+      if (byte === 0x22) break
+      if (byte < 0x20) fail("a control character in a string")
+      if (byte === 0x5c) {
+        escaped = true
+        at++
+      }
+      at++
+    }
+    at++
+    const text = escaped ? JSON.parse(bytes.toString("utf8", start, at)) : bytes.toString("utf8", start + 1, at - 1)
+    if (text.length > INTERN_LIMIT) return text
+    const known = intern.get(text)
+    if (known !== undefined) return known
+    intern.set(text, text)
+    return text
+  }
+  const literal = (word, result) => {
+    if (bytes.toString("latin1", at, at + word.length) !== word) fail("an unexpected token")
+    at += word.length
+    return result
+  }
+  const value = () => {
+    space()
+    const byte = bytes[at]
+    if (byte === 0x22) return string()
+    if (byte === 0x7b) {
+      at++
+      const object = {}
+      space()
+      if (bytes[at] === 0x7d) {
+        at++
+        return object
+      }
+      for (;;) {
+        space()
+        if (bytes[at] !== 0x22) fail("an object key that is not a string")
+        const key = string()
+        space()
+        if (bytes[at] !== 0x3a) fail("a missing ':'")
+        at++
+        const member = value()
+        if (key === "__proto__") Object.defineProperty(object, key, { value: member, enumerable: true, writable: true, configurable: true })
+        else object[key] = member
+        space()
+        if (bytes[at] === 0x2c) at++
+        else if (bytes[at] === 0x7d) {
+          at++
+          return object
+        } else fail("a missing ',' or '}'")
+      }
+    }
+    if (byte === 0x5b) {
+      at++
+      const array = []
+      space()
+      if (bytes[at] === 0x5d) {
+        at++
+        return array
+      }
+      for (;;) {
+        array.push(value())
+        space()
+        if (bytes[at] === 0x2c) at++
+        else if (bytes[at] === 0x5d) {
+          at++
+          return array
+        } else fail("a missing ',' or ']'")
+      }
+    }
+    if (byte === 0x74) return literal("true", true)
+    if (byte === 0x66) return literal("false", false)
+    if (byte === 0x6e) return literal("null", null)
+    if (byte === 0x2d || (byte >= 0x30 && byte <= 0x39)) {
+      const start = at
+      while (at < bytes.length && isNumberByte(bytes[at])) at++
+      return JSON.parse(bytes.toString("latin1", start, at))
+    }
+    return fail(at >= bytes.length ? "the end of the text" : "an unexpected token")
+  }
+  const result = value()
+  space()
+  if (at !== bytes.length) fail("text after the JSON value")
+  return result
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Scope (pure).
@@ -798,7 +1107,8 @@ class LedgerReporter {
     recordPlan(event, process.cwd())
   }
   onMutationTestReportReady(report) {
-    recorded.report = JSON.parse(JSON.stringify(report))
+    // A copy without a JSON round trip: the text of a large report exceeds V8's string limit (T-P4-25).
+    recorded.report = structuredClone(report)
   }
 }
 
@@ -855,7 +1165,7 @@ async function runWorker(mode, root, configFile, seedFile, extraEnv, timeoutFact
       child.on("exit", (code, signal) => resolve(signal ? 1 : code))
     })
     if (status !== 0) throw new Error(`the ${mode} run's worker exited ${status}: Stryker failed (see its log above; the dry run must be green)`)
-    return { ...JSON.parse(readFileSync(out, "utf8")), sampledLoad: [before, loadavg()[0]] }
+    return { ...readJsonFile(out), sampledLoad: [before, loadavg()[0]] }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -887,7 +1197,7 @@ export async function seededRerun(seed, targets, options = {}) {
   const seedFile = path.join(dir, "seed.json")
   const seeded = withoutTargets(seed, targets)
   try {
-    writeFileSync(seedFile, JSON.stringify(seeded))
+    writeSeedFile(seedFile, seeded)
     const raw = await runWorker("seeded", options.root ?? ROOT, options.configFile ?? "stryker.config.mjs", seedFile, options.env, options.timeoutFactor)
     return {
       id: options.id ?? "seeded",
@@ -906,6 +1216,43 @@ export async function seededRerun(seed, targets, options = {}) {
 }
 
 /**
+ * Writes the seed of a seeded run to `file` for Stryker (T-P4-25): compactTestIds of `seed`, in chunks. Stryker reads
+ * the file with one JSON.parse, so a seed whose text still exceeds MAX_STRING is refused here, before Stryker starts.
+ * Returns the number of characters written.
+ */
+export function writeSeedFile(file, seed, { limit = MAX_STRING } = {}) {
+  const chars = writeJsonFile(file, compactTestIds(seed))
+  if (chars > limit) {
+    rmSync(file, { force: true })
+    throw new Error(`the seed is ${chars} characters even with short test ids, above the ${limit} Stryker can read as one string`)
+  }
+  return chars
+}
+
+/**
+ * Whether a Stryker failure of a seeded run is only its own write of the incremental file after the run (T-P4-25):
+ * Stryker writes `JSON.stringify(report, null, 2)` to the seed file after it handed the complete report to the ledger
+ * reporter (mutation-test-report-helper.js reportAll), and that text can exceed V8's string limit. The seed file is
+ * this run's temporary, removed unread, so the recorded report stands.
+ */
+export function isSeedWriteOverflow(error, mode, into = recorded) {
+  return mode === "seeded" && into.report !== undefined && into.plans !== undefined && error instanceof RangeError && /Invalid string length/.test(error.message)
+}
+
+/**
+ * Runs Stryker (`run`, the worker's `runMutationTest`) and returns once it is done; a failure that isSeedWriteOverflow
+ * accepts is reported on `warn` and does not fail the run, any other failure is thrown.
+ */
+export async function runStryker(run, mode, into = recorded, warn = (line) => console.error(line)) {
+  try {
+    await run()
+  } catch (error) {
+    if (!isSeedWriteOverflow(error, mode, into)) throw error
+    warn(`mutation-ledger worker: Stryker's own write of the temporary seed file failed after the report was recorded (${error.message}); the file is never read, the recorded report stands`)
+  }
+}
+
+/**
  * The Stryker options of a cold run over its config file: incremental off, the ledger reporter alone; `mutate` is
  * never overridden (full scope).
  */
@@ -919,13 +1266,29 @@ async function worker(mode, configFile, seedFile, out, timeoutFactor) {
   const { Stryker } = await import("@stryker-mutator/core")
   const factor = timeoutFactor === undefined || timeoutFactor === "-" ? undefined : Number(timeoutFactor)
   const options = mode === "seeded" ? seededOptions(base, configFile, seedFile, SELF, factor) : coldOptions(base, configFile, SELF)
-  await new Stryker(options).runMutationTest()
+  await runStryker(() => new Stryker(options).runMutationTest(), mode)
   if (recorded.plans === undefined || recorded.report === undefined) throw new Error("Stryker announced no plan or no report (the ledger reporter did not run)")
-  writeFileSync(out, JSON.stringify(recorded))
+  writeJsonFile(out, recorded)
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // The audit run (D-15 decision 8, T-P2-100).
+
+/**
+ * Why a run cannot stand as the Phase A an audit resumes from (T-P4-25), or null when it can: it must be what auditRuns
+ * itself records for Phase A and what verify requires of it: run `phase-A` of phase A, cold, full scope, a green dry
+ * run, and a report whose own config is not incremental. verify then checks it like any other run (source, scope,
+ * enumeration, input hash): the saved Phase A is evidence of the same run, not a new kind.
+ */
+export function isResumablePhaseA(run) {
+  if (!isObject(run)) return "it is not a run"
+  if (run.id !== "phase-A" || run.phase !== "A") return `it is run ${JSON.stringify(run.id)} of phase ${JSON.stringify(run.phase)}, not run "phase-A" of phase A`
+  if (run.kind !== "cold" || run.scope !== "full") return `it is a ${run.kind} run of scope ${JSON.stringify(run.scope)}, not a cold full-scope run`
+  if (run.dryRun !== "green") return `its dry run is ${JSON.stringify(run.dryRun)}, not green`
+  if (!isObject(run.report) || !isObject(run.report.files)) return "it has no mutation-testing report"
+  if (run.report.config?.incremental === true) return "its report ran incrementally"
+  return null
+}
 
 /**
  * The runs of an audit of one package at the commit checked out in `root`, all at full scope (D-15 decision 8):
@@ -940,15 +1303,25 @@ async function worker(mode, configFile, seedFile, out, timeoutFactor) {
  * versions and input hash, and `attest` re-confirms the timeouts after Phase C.
  *
  * `options`: `root`, `configFile`, `env` (extra environment, e.g. TSL_STRYKER_PACKAGE), `cold` and `seeded` (the run
- * functions, default coldRun and seededRerun; tests pass fakes).
+ * functions, default coldRun and seededRerun; tests pass fakes), `phaseA` (a Phase A run of this commit that an
+ * earlier attempt saved: used instead of a new cold run once isResumablePhaseA accepts it) and `onPhaseA` (called with
+ * a new Phase A run before Phase B starts, e.g. to save it; T-P4-25).
  */
 export async function auditRuns(options = {}) {
   const cold = options.cold ?? coldRun
   const seeded = options.seeded ?? seededRerun
   const common = { root: options.root, configFile: options.configFile }
   const envOf = (phase) => ({ ...options.env, TSL_STRYKER_PROFILE: "audit", TSL_STRYKER_PHASE: phase })
-  // The phase is stamped on each returned run here, whatever the run function returns.
-  const runs = [{ ...(await cold({ ...common, id: "phase-A", env: envOf("A") })), phase: "A" }]
+  let phaseA = options.phaseA
+  if (phaseA !== undefined) {
+    const refusal = isResumablePhaseA(phaseA)
+    if (refusal !== null) throw new Error(`the saved Phase A cannot be resumed: ${refusal}`)
+  } else {
+    // The phase is stamped on each returned run here, whatever the run function returns.
+    phaseA = { ...(await cold({ ...common, id: "phase-A", env: envOf("A") })), phase: "A" }
+    await options.onPhaseA?.(phaseA)
+  }
+  const runs = [phaseA]
   if (runs[0].report?.config?.ignoreStatic !== true) return runs
   const targets = auditTargets(runs[0].report)
   for (const phase of ["B", "C"]) {
@@ -1094,8 +1467,9 @@ export function publish(evidence, options = {}) {
   const root = options.root ?? ROOT
   const result = verify(evidence, evidence?.commit, { root, readSource: options.readSource, fullScope: options.fullScope, flakyTests: options.flakyTests })
   if (result.verdict === "refused") throw new Error(`refused evidence is not published:\n  ${result.failures.join("\n  ")}`)
-  const report = gzipSync(canonicalJson(result.merged))
-  const evidenceGz = gzipSync(canonicalJson(evidence))
+  // canonicalJson's bytes, written in chunks: the text of a large report exceeds V8's string limit (T-P4-25).
+  const report = gzipSync(jsonBuffer(result.merged, { canonical: true }))
+  const evidenceGz = gzipSync(jsonBuffer(evidence, { canonical: true }))
   const date = options.date ?? new Date().toISOString().slice(0, 10)
   const manifest = manifestOf(evidence, result, { reportSha256: sha256(report), evidenceSha256: sha256(evidenceGz) }, date)
   const dir = attestationDir(evidence.package, evidence.commit, evidence.inputHash)
@@ -1174,13 +1548,13 @@ export function readAttestation(root, dir, options = {}) {
   if (sha256(report) !== manifest.reportSha256) integrity.push(`${dir}/report.json.gz does not hash to the manifest's reportSha256`)
   if (sha256(evidenceGz) !== manifest.evidenceSha256) integrity.push(`${dir}/evidence.json.gz does not hash to the manifest's evidenceSha256`)
   if (integrity.length > 0) return { manifest, result: null, integrity }
-  const evidence = JSON.parse(gunzipSync(evidenceGz).toString("utf8"))
+  const evidence = parseJson(gunzipSync(evidenceGz))
   if (evidence.package !== manifest.package || evidence.commit !== manifest.commit || evidence.inputHash !== manifest.inputHash) {
     integrity.push(`${dir}: the evidence's package, commit or input hash is not the manifest's`)
     return { manifest, result: null, integrity }
   }
   const result = verify(evidence, manifest.commit, { root, readSource: options.readSource, fullScope: options.fullScope, flakyTests: options.flakyTests })
-  if (result.merged !== null && canonicalJson(result.merged) !== gunzipSync(report).toString("utf8")) integrity.push(`${dir}/report.json.gz is not the merge of its evidence`)
+  if (result.merged !== null && !sameJsonText(result.merged, gunzipSync(report), { canonical: true })) integrity.push(`${dir}/report.json.gz is not the merge of its evidence`)
   return { manifest, result, integrity }
 }
 
@@ -1188,6 +1562,16 @@ export function readAttestation(root, dir, options = {}) {
 // CLI.
 
 const USAGE = "usage: node scripts/mutation-ledger.mjs verify <evidence.json> [--commit <sha>] [--root <dir>] | publish <evidence.json> [--root <dir>] | attest <evidence.json> [--root <dir>] | latest [--root <dir>]"
+
+/**
+ * The frames of an error's stack (the lines after its message), each ending in a newline; empty when it has none. A
+ * failure is reported with them (T-P4-25: a message alone, "Invalid string length", did not name the failing call).
+ */
+export function stackFrames(error) {
+  const stack = typeof error?.stack === "string" ? error.stack : ""
+  const frames = stack.split("\n").filter((line) => /^\s+at /.test(line))
+  return frames.map((line) => `${line}\n`).join("")
+}
 
 /** One line describing a verify result. */
 export function describe(pkg, commit, result) {
@@ -1208,7 +1592,7 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
   }
   try {
     if ((command === "verify" || command === "publish" || command === "attest") && positional.length === 1) {
-      const evidence = JSON.parse(readFileSync(path.resolve(positional[0]), "utf8"))
+      const evidence = readJsonFile(path.resolve(positional[0]))
       if (command === "verify") {
         const at = commit ?? evidence.commit
         const result = verify(evidence, at, { root })
@@ -1226,7 +1610,7 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
       return 0
     }
   } catch (error) {
-    io.stderr.write(`mutation-ledger: ${error.message}\n`)
+    io.stderr.write(`mutation-ledger: ${error?.message ?? error}\n${stackFrames(error)}`)
     return 1
   }
   io.stderr.write(`${USAGE}\n`)

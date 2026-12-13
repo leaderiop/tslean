@@ -37,6 +37,15 @@
 //      pushes;
 //   6. removes the worktree (also on failure; a worktree a killed run left behind is removed at the next start).
 //
+// Saved Phase A (T-P4-25): Phase A of a full package takes about a day (translate: 27 h), and a failure after it used
+// to lose it with the worktree. Before Phase B starts, the runner saves the Phase A run with its package, commit, input
+// hash and versions to <state>/phase-a/<pkg>/<commit>/phase-a.json (written in chunks, outside the worktree). A later
+// run of the same package at the same commit and input hash resumes from it at Phase B instead of re-running Phase A;
+// the resumed run must still be what auditRuns records for Phase A (isResumablePhaseA: cold, full scope, dry run green,
+// not incremental), and the evidence is verified as before. The saved run is removed once the package is attested (or
+// skipped as already attested), and every saved run of a commit that is no longer the pinned main is removed at the
+// start of a run. A failure logs the error's stack, not only its message.
+//
 // Heartbeat (T-P4-16): a package skipped because the ledger already attests main's input hash posts a heartbeat,
 // `heartbeat/<pkg>.json` on the ledger (the date, main's commit, the input hash and the attestation it confirms), at
 // most once per package, day and input hash. The nightly liveness check (`liveness`, read by .github/workflows/nightly.yml)
@@ -90,6 +99,10 @@ import {
   LOAD_LIMIT,
   attest as attestEvidence,
   auditRuns,
+  isResumablePhaseA,
+  readJsonFile,
+  stackFrames,
+  writeJsonFile,
   casUpdateRef,
   coldRun,
   inputHash,
@@ -307,6 +320,71 @@ export function removeStaleWorktrees(repo, stateDir) {
 /** The default install stage: the worktree's own node_modules, offline, from the lockfile. */
 export function pnpmInstall(dir) {
   execFileSync("pnpm", ["install", "--offline", "--frozen-lockfile"], { cwd: dir, stdio: ["ignore", 2, 2] })
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The saved Phase A (T-P4-25).
+
+/** The format tag of a saved Phase A. */
+export const SAVED_PHASE_A_FORMAT = "tsl-mutation-saved-phase-a/1"
+
+/** The directory of the saved Phase A runs of a package, and of one commit. */
+export const savedPhaseADir = (stateDir, pkg, commit) => (commit === undefined ? path.join(stateDir, "phase-a", pkg) : path.join(stateDir, "phase-a", pkg, commit))
+
+/** The file of the saved Phase A of a package at a commit. */
+export const savedPhaseAFile = (stateDir, pkg, commit) => path.join(savedPhaseADir(stateDir, pkg, commit), "phase-a.json")
+
+/** Saves the Phase A run of `pkg` at `commit` (input hash `inputHash`, `versions`); returns the file. */
+export function savePhaseA(stateDir, { pkg, commit, inputHash: hash, versions, run }) {
+  const file = savedPhaseAFile(stateDir, pkg, commit)
+  mkdirSync(path.dirname(file), { recursive: true })
+  writeJsonFile(file, { format: SAVED_PHASE_A_FORMAT, package: pkg, commit, inputHash: hash, versions, run })
+  return file
+}
+
+/**
+ * The saved Phase A of `pkg` at `commit`: null when there is none, `{ file, run }` when it can be resumed at input hash
+ * `inputHash` with `versions`, or `{ file, refusal }` when it cannot (unreadable, another package, commit, input hash or
+ * versions, or a run isResumablePhaseA refuses).
+ */
+export function loadPhaseA(stateDir, { pkg, commit, inputHash: hash, versions }) {
+  const file = savedPhaseAFile(stateDir, pkg, commit)
+  if (!existsSync(file)) return null
+  let saved
+  try {
+    saved = readJsonFile(file)
+  } catch (error) {
+    return { file, refusal: `it does not parse (${String(error?.message ?? error).split("\n")[0]})` }
+  }
+  if (saved?.format !== SAVED_PHASE_A_FORMAT) return { file, refusal: `it is not a ${SAVED_PHASE_A_FORMAT} record` }
+  if (saved.package !== pkg || saved.commit !== commit) return { file, refusal: `it is of ${saved.package} at ${saved.commit}, not ${pkg} at ${commit}` }
+  if (saved.inputHash !== hash) return { file, refusal: `it is of input hash ${saved.inputHash}, not ${hash}` }
+  if (saved.versions?.stryker !== versions?.stryker || saved.versions?.node !== versions?.node) return { file, refusal: `it ran Stryker ${saved.versions?.stryker} on Node ${saved.versions?.node}, not Stryker ${versions?.stryker} on Node ${versions?.node}` }
+  const refusal = isResumablePhaseA(saved.run)
+  return refusal === null ? { file, run: saved.run } : { file, refusal }
+}
+
+/** Removes every saved Phase A of `pkg`; returns whether there was one. */
+export function removeSavedPhaseA(stateDir, pkg) {
+  const dir = savedPhaseADir(stateDir, pkg)
+  if (!existsSync(dir)) return false
+  rmSync(dir, { recursive: true, force: true })
+  return true
+}
+
+/** Removes every saved Phase A of a commit other than `commit` (no longer the pinned main); returns the removed paths. */
+export function pruneSavedPhaseA(stateDir, commit) {
+  const base = path.join(stateDir, "phase-a")
+  if (!existsSync(base)) return []
+  const removed = []
+  for (const pkg of readdirSync(base)) {
+    for (const name of readdirSync(path.join(base, pkg))) {
+      if (name === commit) continue
+      rmSync(path.join(base, pkg, name), { recursive: true, force: true })
+      removed.push(path.join(base, pkg, name))
+    }
+  }
+  return removed
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -626,13 +704,15 @@ export const DEFAULT_STAGES = {
  * Attests one package in the worktree `root` checked out at `commit` under the audit profile (Phases A to C, see the
  * header). Returns `{ package, outcome, … }` where outcome is `attested` (with `verdict`, `dir`, `strict`, and
  * `request` when red), `skipped` (with `reason`) or `failed` (with `error`, and `request` when the latest attestation
- * is stale).
+ * is stale; the error's stack is logged). With `stateDir`, Phase A is saved there before Phase B and resumed from there (see the
+ * header, "Saved Phase A").
  */
-export async function attestPackage({ root, pkg, commit, stages = DEFAULT_STAGES, slot = {}, log = () => {}, now = () => new Date() }) {
+export async function attestPackage({ root, pkg, commit, stages = DEFAULT_STAGES, slot = {}, log = () => {}, now = () => new Date(), stateDir }) {
   const versions = currentVersions(root)
   const hash = inputHash(root, commit, pkg, versions)
   const already = attestedAt(root, pkg, hash)
   if (already.length > 0) {
+    if (stateDir !== undefined && removeSavedPhaseA(stateDir, pkg)) log(`${pkg}: removed its saved Phase A: already attested`)
     const result = { package: pkg, outcome: "skipped", reason: `already attested at input hash ${hash.slice(0, 12)} (${already[0]})` }
     // The heartbeat (T-P4-16): the runner is alive and main's inputs are attested, though nothing new was attested.
     try {
@@ -657,9 +737,28 @@ export async function attestPackage({ root, pkg, commit, stages = DEFAULT_STAGES
     await admit()
     log(`${pkg}: enumerating at ${commit.slice(0, 12)}`)
     const enumeration = await stages.enumerate(pkg, { root })
+    let saved = stateDir === undefined ? null : loadPhaseA(stateDir, { pkg, commit, inputHash: hash, versions })
+    if (saved?.refusal !== undefined) {
+      log(`${pkg}: phase-A: the saved Phase A ${saved.file} cannot be resumed (${saved.refusal}); removed, Phase A runs again`)
+      rmSync(saved.file, { force: true })
+      saved = null
+    } else if (saved !== null) log(`${pkg}: phase-A: resumed from the saved Phase A ${saved.file}; Phase A is not run again`)
+    const onPhaseA =
+      stateDir === undefined
+        ? undefined
+        : (run) => {
+            // Best effort: a Phase A that cannot be saved still goes on to Phase B.
+            try {
+              log(`${pkg}: phase-A: saved to ${savePhaseA(stateDir, { pkg, commit, inputHash: hash, versions, run })}`)
+            } catch (error) {
+              log(`${pkg}: phase-A: could not be saved (${String(error?.message ?? error).split("\n")[0]}); going on`)
+            }
+          }
     const runs = await stages.audit({
       root,
       env: { TSL_STRYKER_PACKAGE: pkg },
+      phaseA: saved?.run,
+      onPhaseA,
       cold: async (options) => stages.cold(await admitted(`${options?.id ?? "cold"}: cold full-scope run`, options)),
       seeded: async (seed, targets, options) => stages.seeded(seed, targets, await admitted(`${options?.id ?? "seeded"}: seeded full-scope re-run of ${targets.length} mutant(s)`, options)),
     })
@@ -668,6 +767,7 @@ export async function attestPackage({ root, pkg, commit, stages = DEFAULT_STAGES
     log(`${pkg}: timeout re-confirmation, verify and publish`)
     const published = await stages.attest(evidence, { root, env, sampleLoad: slot.sampleLoad, sleep: slot.sleep, date: now().toISOString().slice(0, 10) })
     const { manifest, dir } = published
+    if (stateDir !== undefined && removeSavedPhaseA(stateDir, pkg)) log(`${pkg}: removed its saved Phase A: attested`)
     const result = { package: pkg, outcome: "attested", verdict: manifest.verdict, dir, strict: manifest.score.strict }
     if (manifest.verdict === "red") {
       const { result: verified } = readAttestation(root, dir)
@@ -690,6 +790,9 @@ export async function attestPackage({ root, pkg, commit, stages = DEFAULT_STAGES
     return result
   } catch (error) {
     const message = String(error?.message ?? error).split("\n")[0]
+    const stack = stackFrames(error)
+    // The stack, not only the message (T-P4-25: "Invalid string length" alone named no call).
+    log(`${pkg}: error: ${message}${stack === "" ? " (no stack)" : `\n${stack.trimEnd()}`}`)
     const result = { package: pkg, outcome: "failed", error: message }
     const stale = staleRequest(root, pkg, commit, message, now())
     if (stale !== null && appendRequest(root, stale.dir, stale.request) !== null) result.request = stale.dir
@@ -726,11 +829,12 @@ export async function runOnce(options = {}) {
     for (const dir of removeStaleWorktrees(repo, stateDir)) log(`removed a worktree a killed run left: ${dir}`)
     const commit = pinnedMain(repo, options.ref)
     log(`pinned ${options.ref ?? "refs/heads/main"} at ${commit}`)
+    for (const dir of pruneSavedPhaseA(stateDir, commit)) log(`removed a saved Phase A of a commit that is no longer main's: ${dir}`)
     worktree = addWorktree(repo, stateDir, commit)
     await stages.install(worktree)
     const results = []
     for (const pkg of packages) {
-      const result = await attestPackage({ root: worktree, pkg, commit, stages, slot: options.slot, log, now: options.now })
+      const result = await attestPackage({ root: worktree, pkg, commit, stages, slot: options.slot, log, now: options.now, stateDir })
       log(`${pkg}: ${result.outcome}${result.verdict ? ` ${result.verdict} (strict ${formatScore(result.strict)} %) ${result.dir}` : ""}${result.reason ? `: ${result.reason}` : ""}${result.error ? `: ${result.error}` : ""}${result.request ? `; filing request ${result.request}` : ""}${result.heartbeat ? `; heartbeat ${result.heartbeat.slice(0, 12)}` : ""}${result.heartbeatError ? `; heartbeat failed: ${result.heartbeatError}` : ""}`)
       results.push(result)
     }
@@ -828,7 +932,7 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
     if (outcome.busy) return 0
     return outcome.pushError === undefined && outcome.results.every((r) => r.outcome !== "failed" && r.heartbeatError === undefined) ? 0 : 1
   } catch (error) {
-    io.stderr.write(`mutation-runner: ${error.message}\n`)
+    io.stderr.write(`mutation-runner: ${error?.message ?? error}\n${stackFrames(error)}`)
     return 1
   }
 }
