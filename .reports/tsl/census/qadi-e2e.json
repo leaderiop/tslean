@@ -28,7 +28,7 @@
       {
         "step": "translate",
         "status": "pass",
-        "detail": "73 modules (TSIR tsir/0.13, strict decoder), 464 declarations translated, 0 refused by the translator; 178 files written under TsLeanQadi"
+        "detail": "73 modules (TSIR tsir/0.13, strict decoder), 465 declarations translated, 0 refused by the translator; 178 files written under TsLeanQadi"
       },
       {
         "step": "build",
@@ -43,7 +43,7 @@
       {
         "step": "theorems",
         "status": "pass",
-        "detail": "no proof library: 0 theorems, nothing is claimed; 464 of 464 translated declarations in the built environment; kernel replay of 0 declarations ok"
+        "detail": "no proof library: 0 theorems, nothing is claimed; 465 of 465 translated declarations in the built environment; kernel replay of 0 declarations ok"
       }
     ]
   },
@@ -74,11 +74,11 @@
     "e2e": 74,
     "e2eRate": 0.0747,
     "synthesizedTypes": {
-      "total": 332,
-      "translated": 332,
+      "total": 333,
+      "translated": 333,
       "translationRefused": 0,
       "translationAbsent": 0,
-      "leanChecked": 332,
+      "leanChecked": 333,
       "leanFailed": 0,
       "leanBlocked": 0
     },
@@ -99,20 +99,20 @@
         "count": 132
       },
       {
+        "code": "TSL-E401",
+        "count": 112
+      },
+      {
         "code": "TSL-E122",
         "count": 102
       },
       {
-        "code": "TSL-E401",
-        "count": 95
-      },
-      {
-        "code": "TSL-E213",
-        "count": 21
-      },
-      {
         "code": "TSL-E107",
-        "count": 19
+        "count": 18
+      },
+      {
+        "code": "TSL-E217",
+        "count": 17
       },
       {
         "code": "TSL-E402",
@@ -120,10 +120,6 @@
       },
       {
         "code": "TSL-E214",
-        "count": 16
-      },
-      {
-        "code": "TSL-E217",
         "count": 16
       },
       {
@@ -135,15 +131,15 @@
         "count": 13
       },
       {
+        "code": "TSL-E244",
+        "count": 12
+      },
+      {
         "code": "TSL-E230",
         "count": 11
       },
       {
         "code": "TSL-E103",
-        "count": 9
-      },
-      {
-        "code": "TSL-E244",
         "count": 9
       },
       {
@@ -159,7 +155,7 @@
         "count": 6
       },
       {
-        "code": "TSL-E313",
+        "code": "TSL-E213",
         "count": 5
       },
       {
@@ -167,11 +163,11 @@
         "count": 4
       },
       {
-        "code": "TSL-E208",
+        "code": "TSL-E303",
         "count": 4
       },
       {
-        "code": "TSL-E303",
+        "code": "TSL-E313",
         "count": 4
       },
       {
@@ -196,6 +192,10 @@
       },
       {
         "code": "TSL-E123",
+        "count": 1
+      },
+      {
+        "code": "TSL-E247",
         "count": 1
       },
       {
@@ -3279,7 +3279,7 @@
       "decl": "v:src/AttributeResolver.ts#attributeSpan",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E213"
+        "TSL-E401"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -3288,7 +3288,7 @@
       "decl": "v:src/AttributeResolver.ts#attributeWire",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E213"
+        "TSL-E401"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -3516,7 +3516,7 @@
       "decl": "v:src/CustomPredicate.ts#customSpan",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E213"
+        "TSL-E401"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -3525,7 +3525,7 @@
       "decl": "v:src/CustomPredicate.ts#customWire",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E213"
+        "TSL-E401"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -3765,7 +3765,7 @@
       "decl": "v:src/DecisionHistory.ts#actedQuestion",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E213"
+        "TSL-E401"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -3792,7 +3792,7 @@
       "decl": "v:src/DecisionHistory.ts#actedWire",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E213"
+        "TSL-E401"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -3846,7 +3846,7 @@
       "decl": "v:src/DecisionLog.ts#CURSOR",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E208"
+        "TSL-E244"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -3996,7 +3996,7 @@
       "decl": "v:src/DecisionWire.ts#common",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E213"
+        "TSL-E401"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -5430,7 +5430,7 @@
       "decl": "v:src/Permission.ts#SEGMENT_PATTERN",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E208"
+        "TSL-E244"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -5448,7 +5448,7 @@
       "decl": "v:src/Permission.ts#isValidSegment",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E313"
+        "TSL-E217"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -5625,7 +5625,7 @@
       "decl": "v:src/Policy.ts#POLICY_TAGS",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E107"
+        "TSL-E401"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -6594,7 +6594,7 @@
       "decl": "v:src/PortSpanEncode.ts#attemptsStruct",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E213"
+        "TSL-E401"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -6621,7 +6621,7 @@
       "decl": "v:src/PortSpanEncode.ts#sharedQuestionFields",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E213"
+        "TSL-E401"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -7038,7 +7038,7 @@
       "decl": "v:src/PredicateLiteral.ts#IDENTIFIER_PATTERN",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E208"
+        "TSL-E247"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -7047,7 +7047,7 @@
       "decl": "v:src/PredicateLiteral.ts#SUPPLEMENTARY_PLANE",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E208"
+        "TSL-E244"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -7314,7 +7314,7 @@
       "decl": "v:src/RelationshipResolver.ts#relationshipSpan",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E213"
+        "TSL-E401"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -7323,7 +7323,7 @@
       "decl": "v:src/RelationshipResolver.ts#relationshipWire",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E213"
+        "TSL-E401"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -7698,7 +7698,7 @@
       "decl": "v:src/SignatureHistory.ts#signatureQuestion",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E213"
+        "TSL-E401"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -7716,7 +7716,7 @@
       "decl": "v:src/SignatureHistory.ts#signatureSpan",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E213"
+        "TSL-E401"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -7725,7 +7725,7 @@
       "decl": "v:src/SignatureHistory.ts#signatureWire",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E213"
+        "TSL-E401"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -7842,7 +7842,7 @@
       "decl": "v:src/SinkCodec.ts#decisionV2Fields",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E213"
+        "TSL-E401"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -8004,7 +8004,7 @@
       "decl": "v:src/SinkCodec.ts#obligationsV2Fields",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E213"
+        "TSL-E401"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -9952,6 +9952,11 @@
     },
     {
       "decl": "t:src/PredicateLiteral.ts#Record-2d9b305be449",
+      "translation": "translated",
+      "lean": "lean-checked"
+    },
+    {
+      "decl": "t:src/PredicateLiteral.ts#RecordAsciiUnicodeBmp-e6659e1066bd",
       "translation": "translated",
       "lean": "lean-checked"
     },

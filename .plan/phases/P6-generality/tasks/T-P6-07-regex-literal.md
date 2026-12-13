@@ -48,6 +48,7 @@ touches:
   - "packages/front/test/lower-panic.test.ts"
   - "fixtures/golden/tsir/manifest.json"
   - ".reports/tsl/census/qadi.json"
+  - ".reports/tsl/census/qadi-e2e.json"
   - "lean/TsLeanCorpus/Apps/SchemaAliasWidening.sourcemap.json"
   - "lean/TsLeanCorpus/Apps/SchemaStructWidening.sourcemap.json"
 kpis: [TSL-C3]
