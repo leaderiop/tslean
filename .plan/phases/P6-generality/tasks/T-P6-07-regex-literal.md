@@ -166,7 +166,7 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
   - codec field refusal removed → translate "a record holding one is a codec comment…"
   - oracle refusal removed → same test
   - thrown regex not refused → translate "the front end records…" (`throwsRegex` TSL-E509 line)
-  - Lean: empty iteration accepted → `Tests/Regex.lean` (guard l.80); captures not reset → `resetCaps`; lookahead drops its captures → `lookCap`; undefined back-reference fails → `undefRef`; split at the previous end → l.50 guard; `$n` past the groups → `capB`; `^` ignores `m` → l.71; empty match not advancing a code point → the `(?:)/gu` guard; greedy tries empty first → `greedyStar`.
+  - Lean: empty iteration accepted → `Tests/Regex.lean` (the nested-star guard); captures not reset → `resetCaps`; lookahead drops its captures → `lookCap`; undefined back-reference fails → `undefRef`; split at the previous end → the `(?:)` split guard; `$n` past the groups → `capB`; `^` ignores `m` → the multiline guard; empty match not advancing a code point → the `(?:)/gu` guard; greedy tries empty first → `greedyStar`.
   - First-run survivors (String.split:regexp separator rule, isEsLibRegExp, four Lean branches) got the tests named above.
 - Regenerated artifacts: changed: generality census (above), `.reports/tsl/census/qadi.json` (69 → 71 extracted: `Permission.ts` `SEGMENT_PATTERN`, `isValidSegment`; 11 Effect Schema reads TSL-E213 → TSL-E401; codes E208 → E244/E247), `fixtures/golden/tsir/manifest.json` (2 refusals E208 → E401), two corpus source maps (same), the mutation-catalogue golden. The corpus Lean is unchanged (`74-corpus-lean`).
 - Flakes: none.
