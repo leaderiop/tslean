@@ -328,14 +328,14 @@ describe("mapType through the checker adapter (T-CHK-03)", () => {
     typesFixture(({ ctx, fieldType, mapDeclared, mapFieldType, mapParameterType }) => {
       // The instantiated alias is a mapped type: the `mapped` fact (was `objectFlags & (1 << 5)`).
       expect(ctx.adapter.typeFacts(fieldType("Counts", "counts")).has("mapped")).toBe(true)
-      // Today's TSIR, measured on 86d45f84 before the migration: the alias
-      // declaration maps from its syntax; a checker-typed Record (a field, a
-      // parameter) carries no properties and no generic shape, so it is the
-      // unresolved-mapped-type refusal.
-      expect(asType(mapDeclared("Lookup"))).toEqual({ k: "map", key: { k: "str" }, value: { k: "num" } })
-      for (const refused of [mapFieldType("Counts", "counts"), mapParameterType("useCounts", 0)]) {
-        expect(expectDiag(refused, "TSL-E106").message).toContain("unresolved mapped type")
-      }
+      // The alias declaration maps from its syntax; a checker-typed Record (a
+      // field, a parameter) carries no properties and no generic shape but
+      // one string index signature, and maps through it to the same `map`
+      // (T-P2-25; it was the unresolved-mapped-type refusal TSL-E106 before).
+      const lookup = { k: "map", key: { k: "str" }, value: { k: "num" } }
+      expect(asType(mapDeclared("Lookup"))).toEqual(lookup)
+      expect(asType(mapFieldType("Counts", "counts"))).toEqual(lookup)
+      expect(asType(mapParameterType("useCounts", 0))).toEqual(lookup)
     })
   })
 })

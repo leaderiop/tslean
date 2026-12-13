@@ -75,7 +75,7 @@
   "refused": [
     {
       "codes": [
-        "TSL-E106"
+        "TSL-E116"
       ],
       "reporter": "front",
       "ts": {
@@ -89,7 +89,7 @@
     },
     {
       "codes": [
-        "TSL-E106"
+        "TSL-E230"
       ],
       "reporter": "front",
       "ts": {

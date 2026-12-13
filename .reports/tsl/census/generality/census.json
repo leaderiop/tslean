@@ -74,14 +74,14 @@
       "problem": null,
       "declarations": 220,
       "extracted": 8,
-      "typeOnly": 13,
+      "typeOnly": 14,
       "reexport": 72,
-      "refused": 127,
+      "refused": 126,
       "tslC3": {
         "definition": "H-15",
         "declarations": 148,
-        "endToEnd": 11,
-        "rate": 0.0743,
+        "endToEnd": 12,
+        "rate": 0.0811,
         "reexports": 72,
         "values": {
           "declarations": 123,
@@ -93,14 +93,14 @@
         },
         "types": {
           "declarations": 25,
-          "typeOnly": 13,
-          "translated": 3,
-          "endToEnd": 3,
-          "refused": 12
+          "typeOnly": 14,
+          "translated": 4,
+          "endToEnd": 4,
+          "refused": 11
         }
       },
       "verifyAgrees": true,
-      "errorDiagnostics": 131,
+      "errorDiagnostics": 130,
       "unattributedDiagnostics": 6,
       "translation": {
         "values": {
@@ -109,8 +109,8 @@
           "refused": 0
         },
         "types": {
-          "typeOnly": 13,
-          "emitted": 3,
+          "typeOnly": 14,
+          "emitted": 4,
           "refused": 0
         },
         "valueRate": 1
@@ -170,24 +170,24 @@
     "measured": 3,
     "declarations": 636,
     "extracted": 33,
-    "typeOnly": 48,
+    "typeOnly": 49,
     "reexport": 112,
-    "refused": 443,
+    "refused": 442,
     "values": {
       "extracted": 33,
       "emitted": 33,
       "refused": 0
     },
     "types": {
-      "typeOnly": 48,
-      "emitted": 19,
+      "typeOnly": 49,
+      "emitted": 20,
       "refused": 0
     },
     "tslC3": {
       "definition": "H-15",
       "declarations": 524,
-      "endToEnd": 52,
-      "rate": 0.0992,
+      "endToEnd": 53,
+      "rate": 0.1011,
       "reexports": 112,
       "values": {
         "declarations": 295,
@@ -199,10 +199,10 @@
       },
       "types": {
         "declarations": 229,
-        "typeOnly": 48,
-        "translated": 19,
-        "endToEnd": 19,
-        "refused": 181
+        "typeOnly": 49,
+        "translated": 20,
+        "endToEnd": 20,
+        "refused": 180
       }
     },
     "endToEndLibraries": 3,
@@ -392,13 +392,6 @@
       },
       {
         "code": "TSL-E105",
-        "declarations": 1,
-        "libraries": {
-          "tempo@e80e7f2": 1
-        }
-      },
-      {
-        "code": "TSL-E106",
         "declarations": 1,
         "libraries": {
           "tempo@e80e7f2": 1
@@ -762,29 +755,6 @@
     },
     {
       "stage": "extract",
-      "code": "TSL-E106",
-      "construct": "unresolved mapped type",
-      "class": "construct",
-      "declarations": 6,
-      "diagnostics": 6,
-      "libraries": {
-        "tempo@e80e7f2": 1,
-        "zod@ca42965": 5
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "t:src/types.ts#NamedFormats",
-          "message": "interface NamedFormats is refused, field weekday: This mapped type does not resolve to a supported shape: unresolved mapped type"
-        },
-        "zod@ca42965": {
-          "decl": "t:src/types.ts#Values",
-          "message": "This mapped type does not resolve to a supported shape: unresolved mapped type"
-        }
-      },
-      "rank": 16
-    },
-    {
-      "stage": "extract",
       "code": "TSL-E205",
       "construct": "new RegExp",
       "class": "construct",
@@ -804,7 +774,7 @@
           "message": "Constructor call is outside the registry: new RegExp: no facade row models this call"
         }
       },
-      "rank": 17
+      "rank": 16
     },
     {
       "stage": "extract",
@@ -822,7 +792,7 @@
           "message": "interface ZodInvalidArgumentsIssue is refused, field argumentsError: The union is not discriminated: ZodCustomIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidArgumentsIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidDateIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidEnumValueIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidIntersectionTypesIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidLiteralIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidReturnTypeIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidStringIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidTypeIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidUnionDiscriminatorIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidUnionIssue & { fatal?: boolean | undefined; message: string; } | ZodNotFiniteIssue & { fatal?: boolean | undefined; message: string; } | ZodNotMultipleOfIssue & { fatal?: boolean | undefined; message: string; } | ZodTooBigIssue & { fatal?: boolean | undefined; message: string; } | ZodTooSmallIssue & { fatal?: boolean | undefined; message: string; } | ZodUnrecognizedKeysIssue & { fatal?: boolean | undefined; message: string; }"
         }
       },
-      "rank": 18
+      "rank": 17
     },
     {
       "stage": "extract",
@@ -840,7 +810,7 @@
           "message": "Index signatures are outside `Record<string, V>`: index signature mixed with properties"
         }
       },
-      "rank": 19
+      "rank": 18
     },
     {
       "stage": "extract",
@@ -858,7 +828,7 @@
           "message": "This intersection is not a merge of object types: intersection with a non-object member"
         }
       },
-      "rank": 20
+      "rank": 19
     },
     {
       "stage": "extract",
@@ -876,7 +846,7 @@
           "message": "This statement form is outside the verified subset: an object type with 3 call signatures: an overload set is outside v0 (one signature per function type)"
         }
       },
-      "rank": 21
+      "rank": 20
     },
     {
       "stage": "extract",
@@ -938,7 +908,7 @@
           "message": "A type that admits both null and undefined is outside the verified subset: optional field `precision` also admits null"
         }
       },
-      "rank": 22
+      "rank": 21
     },
     {
       "stage": "extract",
@@ -961,7 +931,7 @@
           "message": "This expression form is outside the verified subset: object literal without a mapped record type"
         }
       },
-      "rank": 23
+      "rank": 22
     },
     {
       "stage": "extract",
@@ -984,7 +954,7 @@
           "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: an index read whose use needs the element, with `noUncheckedIndexedAccess` off: the checker types it as the element, but JavaScript reads `undefined` out of range"
         }
       },
-      "rank": 24
+      "rank": 23
     },
     {
       "stage": "extract",
@@ -1007,7 +977,43 @@
           "message": "A reflective operation on a value that is not exact: the parameter type `{ [Symbol.match](string: string): RegExpMatchArray | null; }` of es/String#prototype.match (a type an argument the mapper does not map cannot be related to) cannot be related to argument 1: a non-record value could land at a declared record there (spec 007 §6)"
         }
       },
+      "rank": 24
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E106",
+      "construct": "unresolved mapped type",
+      "class": "construct",
+      "declarations": 4,
+      "diagnostics": 4,
+      "libraries": {
+        "zod@ca42965": 4
+      },
+      "examples": {
+        "zod@ca42965": {
+          "decl": "t:src/types.ts#Values",
+          "message": "This mapped type does not resolve to a supported shape: unresolved mapped type"
+        }
+      },
       "rank": 25
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E116",
+      "construct": "unresolved indexed-access type",
+      "class": "construct",
+      "declarations": 4,
+      "diagnostics": 4,
+      "libraries": {
+        "zod@ca42965": 4
+      },
+      "examples": {
+        "zod@ca42965": {
+          "decl": "t:src/types.ts#TypeOf",
+          "message": "This type reference does not resolve to a declared type: unresolved indexed-access type"
+        }
+      },
+      "rank": 26
     },
     {
       "stage": "extract",
@@ -1023,24 +1029,6 @@
         "zod@ca42965": {
           "decl": "t:src/helpers/parseUtil.ts#SyncParseReturnType",
           "message": "union SyncParseReturnType is refused, member valid, field value: This type parameter is not instantiated: unresolved substitution or type parameter"
-        }
-      },
-      "rank": 26
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E116",
-      "construct": "unresolved indexed-access type",
-      "class": "construct",
-      "declarations": 3,
-      "diagnostics": 3,
-      "libraries": {
-        "zod@ca42965": 3
-      },
-      "examples": {
-        "zod@ca42965": {
-          "decl": "t:src/types.ts#TypeOf",
-          "message": "This type reference does not resolve to a declared type: unresolved indexed-access type"
         }
       },
       "rank": 27

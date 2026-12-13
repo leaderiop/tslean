@@ -4,21 +4,7 @@
   "refused": [
     {
       "codes": [
-        "TSL-E106"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 1236,
-        "file": "apps/record-unknown-widening.ts",
-        "line": 23,
-        "start": 1180
-      },
-      "tsirId": "t:apps/record-unknown-widening.ts#Resource"
-    },
-    {
-      "codes": [
-        "TSL-E106"
+        "TSL-E101"
       ],
       "reporter": "front",
       "ts": {
@@ -32,7 +18,7 @@
     },
     {
       "codes": [
-        "TSL-E106"
+        "TSL-E101"
       ],
       "reporter": "front",
       "ts": {
@@ -46,7 +32,7 @@
     },
     {
       "codes": [
-        "TSL-E106"
+        "TSL-E101"
       ],
       "reporter": "front",
       "ts": {

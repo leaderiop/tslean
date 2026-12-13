@@ -2439,9 +2439,18 @@ function mapObject(
     return { k: "map", key, value }
   }
 
-  // An unresolved mapped-type reference carries no properties and no
-  // supported generic shape (the `mapped` type fact is set): refuse.
-  if (ctx.adapter.typeFacts(type).has("mapped") && certain(() => ctx.adapter.properties(type)).length === 0) {
+  // An unresolved mapped-type reference carries no properties, no index
+  // signature and no supported generic shape (the `mapped` type fact is set):
+  // refuse. A checker-typed `Record<string, V>` (a field, a parameter, a
+  // result; `Readonly<…>` of one) is an instantiated mapped type with no
+  // properties but one string index signature: it maps below through that
+  // signature to the same `map` its alias declaration maps to from syntax
+  // (T-P2-25).
+  if (
+    ctx.adapter.typeFacts(type).has("mapped") &&
+    certain(() => ctx.adapter.properties(type)).length === 0 &&
+    certain(() => ctx.adapter.indexInfos(type)).length === 0
+  ) {
     return typeDiagnostic(ctx, "TSL-E106", at, "unresolved mapped type")
   }
   // A plain function type (`(a: T) => R`: one call signature, nothing else) maps through `mapSignature`; any other object type

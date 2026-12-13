@@ -138,7 +138,7 @@
     {
       "decl": "v:apps/field-path-project.ts#projectRec",
       "codes": [
-        "TSL-E106"
+        "TSL-E230"
       ],
       "span": {
         "file": "apps/field-path-project.ts",
@@ -151,7 +151,7 @@
     {
       "decl": "v:apps/field-path-project.ts#project",
       "codes": [
-        "TSL-E106"
+        "TSL-E116"
       ],
       "span": {
         "file": "apps/field-path-project.ts",
@@ -461,22 +461,9 @@
       }
     },
     {
-      "decl": "t:apps/record-unknown-widening.ts#Resource",
-      "codes": [
-        "TSL-E106"
-      ],
-      "span": {
-        "file": "apps/record-unknown-widening.ts",
-        "start": 1180,
-        "end": 1236,
-        "line": 23,
-        "column": 1
-      }
-    },
-    {
       "decl": "t:apps/record-unknown-widening.ts#Stamped",
       "codes": [
-        "TSL-E106"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/record-unknown-widening.ts",
@@ -489,7 +476,7 @@
     {
       "decl": "v:apps/record-unknown-widening.ts#stamp",
       "codes": [
-        "TSL-E106"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/record-unknown-widening.ts",
@@ -502,7 +489,7 @@
     {
       "decl": "v:apps/record-unknown-widening.ts#resourceIdentity",
       "codes": [
-        "TSL-E106"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/record-unknown-widening.ts",
@@ -580,7 +567,7 @@
     {
       "decl": "t:apps/schema-struct-widening.ts#Obligation",
       "codes": [
-        "TSL-E106"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/schema-struct-widening.ts",
@@ -619,7 +606,7 @@
     {
       "decl": "v:apps/schema-struct-widening.ts#describeObligation",
       "codes": [
-        "TSL-E106"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/schema-struct-widening.ts",
@@ -1494,6 +1481,16 @@
       }
     },
     {
+      "decl": "t:apps/record-unknown-widening.ts#Resource",
+      "span": {
+        "file": "apps/record-unknown-widening.ts",
+        "start": 1180,
+        "end": 1236,
+        "line": 23,
+        "column": 1
+      }
+    },
+    {
       "decl": "t:apps/role-permissions.ts#RNode",
       "span": {
         "file": "apps/role-permissions.ts",
@@ -1996,23 +1993,23 @@
       }
     },
     {
-      "code": "TSL-E106",
+      "code": "TSL-E230",
       "span": {
         "file": "apps/field-path-project.ts",
-        "start": 5010,
-        "end": 5015,
-        "line": 93,
-        "column": 3
+        "start": 5517,
+        "end": 5529,
+        "line": 102,
+        "column": 48
       }
     },
     {
-      "code": "TSL-E106",
+      "code": "TSL-E116",
       "span": {
         "file": "apps/field-path-project.ts",
-        "start": 6560,
-        "end": 6564,
-        "line": 129,
-        "column": 25
+        "start": 6778,
+        "end": 6780,
+        "line": 132,
+        "column": 31
       }
     },
     {
@@ -2246,37 +2243,27 @@
       }
     },
     {
-      "code": "TSL-E106",
+      "code": "TSL-E101",
       "span": {
         "file": "apps/record-unknown-widening.ts",
-        "start": 1381,
-        "end": 1391,
+        "start": 1441,
+        "end": 1459,
         "line": 30,
-        "column": 35
+        "column": 95
       }
     },
     {
-      "code": "TSL-E106",
+      "code": "TSL-E101",
       "span": {
         "file": "apps/record-unknown-widening.ts",
-        "start": 1495,
-        "end": 1499,
+        "start": 1494,
+        "end": 1528,
         "line": 32,
-        "column": 34
+        "column": 33
       }
     },
     {
-      "code": "TSL-E106",
-      "span": {
-        "file": "apps/record-unknown-widening.ts",
-        "start": 1180,
-        "end": 1236,
-        "line": 23,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E106",
+      "code": "TSL-E101",
       "span": {
         "file": "apps/record-unknown-widening.ts",
         "start": 1238,
@@ -2346,7 +2333,7 @@
       }
     },
     {
-      "code": "TSL-E106",
+      "code": "TSL-E101",
       "span": {
         "file": "apps/schema-struct-widening.ts",
         "start": 1876,
@@ -2366,7 +2353,7 @@
       }
     },
     {
-      "code": "TSL-E106",
+      "code": "TSL-E101",
       "span": {
         "file": "apps/schema-struct-widening.ts",
         "start": 1457,
