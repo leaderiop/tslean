@@ -50,7 +50,7 @@ Evidence (vitest phase, ratchet `UNEXPECTED FAILURE` lines; the runner has 4 vCP
 ## Acceptance criteria
 - [x] Each changed bound fails on its planted regression locally — `npx vitest run <file> -t "<name>"` with the plant → fails; without → passes
 - [x] 50 solo runs of each changed test pass locally (policy 2026-11-30: targeted `-t`, parallel)
-- [ ] The tests pass in a `check` workflow run on GitHub — run id recorded
+- [x] The tests pass in a `check` workflow run on GitHub — run id recorded: 49095500850 (success, 2026-12-13, T-P4-22 branch rebased on main 9d33c1182, which carries this task)
 - [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1) — full gate: train wf64-train-1, exit 0, baseline-only
 
 ## Pitfalls
@@ -188,3 +188,7 @@ Evidence (vitest phase, ratchet `UNEXPECTED FAILURE` lines; the runner has 4 vCP
 - `main` did not move during the gate (`0ac733962` before and after).
 - Still open, not the train's: the acceptance line "The tests pass in a `check` workflow run on GitHub — run id recorded" stays unticked; the reviewer approved (train) with it delegated to the orchestrator/owner (push + `gh workflow run check.yml`), which agents may not do.
 
+
+### 2026-12-13 orchestrator: GitHub run recorded
+
+- Check run 49095500850 (workflow_dispatch on tsl/T-P4-22-ci-check-green-r2 at 3a54b1390, based on main 9d33c1182 with this task merged) concluded success, 44 min, including both scale test files. The last open acceptance box is ticked.
