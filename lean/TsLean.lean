@@ -17,6 +17,7 @@ import TsLean.Oracle
 import TsLean.Loop
 import TsLean.Backward
 import TsLean.Global
+import TsLean.Regex
 
 /-!
 The root module for the TsLean foundational library.

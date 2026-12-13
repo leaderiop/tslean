@@ -1,0 +1,83 @@
+import TsLean
+
+/-!
+The regular-expression engine (`lean/TsLean/Regex.lean`, T-P6-07) on hand-compiled
+patterns; each expected value is what Node answers for the same literal (the
+generated DRT rows are `packages/translate/test/regex-literal.test.ts`).
+-/
+
+namespace TsLean.Tests.Regex
+
+open TsLean TsLean.Regex
+
+private def s (t : String) : JsString := JsString.ofString t
+private def ch (c : Char) : Node := .set [(c.toNat, c.toNat)]
+private def mk (node : Node) (groups : Nat := 0) (g m u : Bool := false) : RegExp :=
+  ⟨s "", s "", node, groups, g, m, u⟩
+private def ok? (r : JsResult Empty α) : Option α :=
+  match r.run with
+  | some (.ok v) => some v
+  | _ => none
+
+-- /a+b/
+private def aPlusB : RegExp := mk (.seq (.rep 1 none true 1 1 (ch 'a')) (ch 'b'))
+#guard ok? (aPlusB.test (s "xaab")) == some true
+#guard ok? (aPlusB.test (s "xb")) == some false
+#guard ok? (aPlusB.test (s "")) == some false
+
+-- /^(a|ab)(c|bcd)(d*)$/ backtracks into the first alternative
+private def alts : RegExp :=
+  mk (.seq .lineStart (.seq (.group 1 (.alt (ch 'a') (.seq (ch 'a') (ch 'b'))))
+    (.seq (.group 2 (.alt (ch 'c') (.seq (ch 'b') (.seq (ch 'c') (ch 'd')))))
+      (.seq (.group 3 (.rep 0 none true 3 3 (ch 'd'))) .lineEnd)))) 3
+#guard ok? (alts.test (s "abcd")) == some true
+#guard ok? (alts.test (s "abcdd")) == some true
+#guard ok? (alts.test (s "abce")) == some false
+
+-- "aaa".replace(/a*?/g, "-") === "-a-a-a-"
+private def lazyStar : RegExp := mk (.rep 0 none false 1 1 (ch 'a')) (g := true)
+#guard ok? (JsString.replaceRegExp (s "aaa") lazyStar (s "-")) == some (s "-a-a-a-")
+-- "baaac".replace(/a*/g, "X") === "XbXXcX"
+private def greedyStar : RegExp := mk (.rep 0 none true 1 1 (ch 'a')) (g := true)
+#guard ok? (JsString.replaceRegExp (s "baaac") greedyStar (s "X")) == some (s "XbXXcX")
+-- "abc".replace(/(b)/, "[$1$&$`$'$$$2$0]") === "a[bbac$$2$0]c"
+private def capB : RegExp := mk (.group 1 (ch 'b')) 1
+#guard ok? (JsString.replaceRegExp (s "abc") capB (s "[$1$&$`$'$$$2$0]")) == some (s "a[bbac$$2$0]c")
+
+-- "a1b22c".split(/\d+/) is ["a", "b", "c"]; "abc".split(/(?:)/) is ["a", "b", "c"]; "".split(/x/) is [""]
+private def digits : RegExp := mk (.rep 1 none true 1 1 (.set [(48, 57)]))
+#guard ok? (JsString.splitRegExp (s "a1b22c") digits none) == some [s "a", s "b", s "c"]
+#guard ok? (JsString.splitRegExp (s "abc") (mk .empty) none) == some [s "a", s "b", s "c"]
+#guard ok? (JsString.splitRegExp (s "") (mk (ch 'x')) none) == some [s ""]
+#guard ok? (JsString.splitRegExp (s "") (mk .empty) none) == some []
+#guard ok? (JsString.splitRegExp (s "a1b22c") digits (some (.int 2))) == some [s "a", s "b"]
+-- "a1b".split(/(\d)/) is ["a", "1", "b"]
+#guard ok? (JsString.splitRegExp (s "a1b") (mk (.group 1 (.set [(48, 57)])) 1) none) == some [s "a", s "1", s "b"]
+-- "ab".split(/(x)?/) has an undefined capture: the model fails
+#guard ok? (JsString.splitRegExp (s "ab") (mk (.rep 0 (some 1) true 1 2 (.group 1 (ch 'x'))) 1) none) == none
+
+-- /(?=a)\w/ and /(?!a)\w/; /\bb/ and /\Bb/
+private def word : Node := .set [(48, 57), (65, 90), (95, 95), (97, 122)]
+#guard ok? ((mk (.seq (.look false (ch 'a')) word)).test (s "ba")) == some true
+#guard ok? ((mk (.seq (.look true (ch 'a')) word)).test (s "aa")) == some false
+#guard ok? ((mk (.seq (.wordBoundary false) (ch 'b'))).test (s "ab")) == some false
+#guard ok? ((mk (.seq (.wordBoundary true) (ch 'b'))).test (s "ab")) == some true
+
+-- /(a)\1/ back-reference
+#guard ok? ((mk (.seq (.group 1 (ch 'a')) (.backref 1)) 1).test (s "xaa")) == some true
+#guard ok? ((mk (.seq (.group 1 (ch 'a')) (.backref 1)) 1).test (s "xab")) == some false
+
+-- /^b/m after a line terminator; /^b/ without m
+#guard ok? ((mk (.seq .lineStart (ch 'b')) (m := true)).test (s "a\nb")) == some true
+#guard ok? ((mk (.seq .lineStart (ch 'b'))).test (s "a\nb")) == some false
+
+-- /^.$/u reads one code point of "😀"; without u it is two code units
+private def anyChar (max : Nat) : Node := .set [(0, 9), (11, 12), (14, 0x2027), (0x202A, max)]
+#guard ok? ((mk (.seq .lineStart (.seq (anyChar 0x10FFFF) .lineEnd)) (u := true)).test (s "😀")) == some true
+#guard ok? ((mk (.seq .lineStart (.seq (anyChar 0xFFFF) .lineEnd))).test (s "😀")) == some false
+
+-- (x*)*y on a run of x: the backtracking fails inside the fuel bound
+#guard ok? ((mk (.seq (.rep 0 none true 1 2 (.group 1 (.rep 0 none true 1 1 (ch 'x')))) (ch 'y')) 1).test
+  (JsString.ofString (String.ofList (List.replicate 10 'x')))) == some false
+
+end TsLean.Tests.Regex
