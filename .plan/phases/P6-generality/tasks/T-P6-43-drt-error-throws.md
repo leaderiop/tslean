@@ -3,7 +3,7 @@ id: T-P6-43
 title: "The DRT compares a Node-thrown `Error` (its constructor name and message) with the Lean error record `{ name, message }` that `new Error(m)` builds, instead of calling every such case a divergence"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: wf73-impl-T-P6-43
 claimed_at: 2026-12-13T17:04:43Z
 size: S
@@ -54,7 +54,7 @@ of `name` and `message` is checked in real Lean by `packages/translate/test/erro
 ## Acceptance criteria
 
 - [x] `pnpm vitest run packages/drt/test/error-throws.test.ts` → exit 0
-- [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
 
 ## Handoff log
 
@@ -127,3 +127,8 @@ of `name` and `message` is checked in real Lean by `packages/translate/test/erro
 - `pnpm check` exits 0: left to the merge train (§9.1), which ticks it. baseline-only: n/a (train gate pending).
 - Verdict: approved (train).
 train: ready
+
+### 2026-12-13T20:55Z · wf73-train-2 · review → done
+- Merge train wf73-train-2 (§9.1), carrying T-P6-43 alone. Boarded at main b2f784c20, branch head 089e5c4f3; stack cherry-picked cleanly onto main b2f784c20. R4: no regenerated artifact listed, nothing regenerated.
+- full gate: train wf73-train-2, `pnpm check` exit 0 on the stack top (0ea67ba2b over b2f784c20): run-check: all steps passed (96 steps); vitest 492 files passed, 1 failed: the 3 KNOWN-FAILURE evaluate-decision.differential tests only (baseline-only). Load 15-30 during the run.
+- Main moved during the gate (5fcc27477, 71e9741d4): plan-only commits (task files, .plan/TRACKER.md), no package or script change. Stack rebased onto 71e9741d4 cleanly; re-ran what they can affect: `node scripts/check-plan.mjs` → exit 0, 693 tasks valid (warnings only).
