@@ -528,6 +528,8 @@ const HOSTS: Readonly<Record<string, Host | { readonly unreachable: string }>> =
   "expr.strConcat.parts": { stmts: (t) => [exprStmt({ k: "strConcat", parts: [litStr("a"), t], ...at(STR) } as never)], expect: "TSL-E500", note: "`\"a\" + t`: a tuple has no exact ToString in the model" },
   "expr.eq.l": { stmts: (t) => [exprStmt({ k: "eq", strict: true, negate: false, l: t, r: U0, ...at(BOOL) } as never)], expect: "TSL-E500", note: "`t === u`: identity on an array" },
   "expr.eq.r": { stmts: (t) => [exprStmt({ k: "eq", strict: true, negate: false, l: U0, r: t, ...at(BOOL) } as never)], expect: "TSL-E500", note: "`u === t`" },
+  "expr.rel.l": { unreachable: "a tuple is not a string or a number: the front refuses `t < u` (TSL-E212), and a `rel` holds only strings, numbers and unions of them (T-P6-20)" },
+  "expr.rel.r": { unreachable: "a tuple is not a string or a number: the front refuses `u < t` (TSL-E212)" },
   "expr.logic.l": { stmts: (t) => [exprStmt({ k: "logic", op: "or", l: t, r: U0, ...at(PAIR_TYPE) } as never)], expect: "emit", note: "`t || u` (t is truthy)" },
   "expr.logic.r": { stmts: (t) => [exprStmt({ k: "logic", op: "and", l: U0, r: t, ...at(PAIR_TYPE) } as never)], expect: "emit", note: "`u && t`" },
   "expr.not.arg": { stmts: (t) => [exprStmt({ k: "not", arg: t, ...at(BOOL) } as never)], expect: "emit", note: "`!t`" },

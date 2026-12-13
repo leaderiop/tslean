@@ -6,7 +6,7 @@ import { extractTypeValid } from "../src/extract.ts"
  * literals of one kind among them) maps to a `typeofUnion` declaration, one member per kind in `typeof`-tag order,
  * instead of TSL-E103 (a union with no tag property). A union holding both `null` and `undefined` keeps TSL-E123, a union
  * of string literals stays an enum, and every use that needs the kind the static type does not fix (`+`, a template,
- * `<`, unary `-`) stays refused with its existing code. The Lean side and the Node agreement are
+ * unary `-`) stays refused with its existing code (`<` on two such unions extracts since T-P6-20: IsLessThan). The Lean side and the Node agreement are
  * `packages/translate/test/primitive-unions.test.ts`. */
 
 const DIR = "packages/front/test/fixtures/primitive-unions"
@@ -103,7 +103,8 @@ describe("a union of primitive members maps to a typeofUnion declaration (T-P6-0
     expect(codes.get("forceType")).toEqual(["TSL-E219"])
     expect(codes.get("prefixed")).toEqual(["TSL-E219"])
     expect(codes.get("templated")).toEqual(["TSL-E219"])
-    expect(codes.get("less")).toEqual(["TSL-E212"])
+    // `x < y` on two `string | number` values is ECMA-262 IsLessThan since T-P6-20 (`rel`, tsir/0.13): it extracts.
+    expect(codes.get("less")).toEqual([])
     // `number | bigint` is two numeric kinds: its arithmetic stays refused.
     expect(codes.get("negated")).toEqual(["TSL-E212"])
     // `null` and `undefined` together keep TSL-E123; the union of the other members is not the reason.

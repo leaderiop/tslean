@@ -12,6 +12,7 @@ import type { TypeDecls } from "./types.ts"
 import { asFnName, tagFnName, tagTerm, unionOf, variantOf } from "./unions.ts"
 import { shapeOfRecord } from "./shapes.ts"
 import { memberTagOf, memberTags, typeofCtorName, typeofFnName, typeofNarrowing, typeofUnionOf } from "./typeof-unions.ts"
+import type { TypeofUnionDecl } from "./typeof-unions.ts"
 import { applyConversion, conversion, NARROW_FAIL, siteOf, spreadReadAt } from "./convert.ts"
 import type { ConversionSite } from "./convert.ts"
 import { assertNever, refuse, TranslatorRefusal } from "./refusal.ts"
@@ -35,6 +36,7 @@ import type { TypeResolver } from "@ts-lean/tsir/builtins"
  *            monadic only when `arr` or `index` is, or when the read is narrowed: the node's type is neither an
  *            option nor nil (`!(isOptionType(type) || isNilType(type))`), so the option is unwrapped with the failing
  *            `getDM`. A tuple read is a projection, monadic through its operands or `tupleReadNarrows`.
+ *   rel      pure on two strings (`JsString.lt`), monadic otherwise (`JsStrNum.lt`, ToNumeric), or through its operands
  *   pure     lit, libConst, var, strConcat, eq, logic, not, cond, field,
  *            object, spreadUpdate, spreadMerge, array, typeTest, assumeCast, lambda
  *
@@ -98,9 +100,18 @@ export function isMonadic(expr: TsirExpr, decls: TypeDecls = NO_DECLS): boolean 
       return isMonadic(expr.arr, decls) || isMonadic(expr.index, decls) || !(isOptionType(expr.type) || isNilType(expr.type))
     case "libCall":
       return facadeMonadic(expr, declResolver(decls))
+    case "rel":
+      // Two strings are the pure code-unit order; any other pair goes through ToNumeric (`emitRel`).
+      return isMonadic(expr.l, decls) || isMonadic(expr.r, decls) || !(isStringOperand(expr.l, decls) && isStringOperand(expr.r, decls))
     default:
       return false
   }
+}
+
+/** Whether a `rel` operand is a string (a `string`, a string literal, a string enum, through aliases): `emitRel`'s pure case. */
+function isStringOperand(side: TsirExpr, decls: TypeDecls): boolean {
+  const type = side.k === "lit" && typeof side.value === "string" ? ({ k: "lit", value: side.value } as const) : declResolver(decls).resolve(side.type)
+  return typeofUnionOf(type, decls) === undefined && memberTagOf(type, decls) === "string"
 }
 
 export interface Emission {
@@ -1127,6 +1138,8 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // value representation the typed carriers do not have.
       return refuse("TSL-E500", `the type test \`${expr.op}${expr.value === null ? "" : ` ${JSON.stringify(expr.value)}`}\` on a \`${expr.arg.type.k}\` value is not decided by its static type`)
     }
+    case "rel":
+      return emitRel(expr, ctx)
     case "yieldStar":
       // Generator delegation belongs to a library adapter's block owner (P5).
       return refuse("TSL-E500", "`yield*` has no emission (library adapters, P5)")
@@ -1969,6 +1982,49 @@ function typeofUnionEquality(expr: Extract<TsirExpr, { readonly k: "eq" }>, l: E
   }
   const bound = bindMonadic("eq", compare(arg(l.doc), lt, arg(r.doc), rt), ctx)
   return { bindings: [...l.bindings, ...r.bindings, bound.binding], doc: expr.negate ? raw(`(!${bound.name})`) : ident(bound.name) }
+}
+
+/** `<`, `<=`, `>`, `>=` on operands that are not both numbers (T-P6-20, `tsir/0.13`), ECMA-262 IsLessThan (§7.2.13):
+ *
+ * - two strings (a `string`, a string literal, a string enum: one carrier, `JsString`) are the pure code-unit order
+ *   `TsLean.JsString.<op>` (step 3);
+ * - otherwise each operand becomes a `TsLean.JsStrNum`, a string or a number: a string or a number by its constructor, a
+ *   union of string and number members (T-P6-08) by a `match` on its constructors, so the match on the two kinds is
+ *   `TsLean.JsStrNum.<op>`'s own definition (two strings by code units, otherwise ToNumeric of both, StringToNumber for
+ *   a string, then the number order, NaN false). It can fail like `Number(s)` and the `num` comparisons (a value the
+ *   number model erases), so it is one monadic binding.
+ *
+ * The operands are emitted left to right; a `rel` holds no other operand (the front refuses it, TSL-E212), so any other
+ * kind here is an internal refusal. */
+function emitRel(expr: Extract<TsirExpr, { readonly k: "rel" }>, ctx: DeclarationScope): Emission {
+  const l = emitExpr(expr.l, ctx)
+  const r = emitExpr(expr.r, ctx)
+  const bindings = [...l.bindings, ...r.bindings]
+  const decls = declsOf(ctx)
+  const lt = comparedType(expr.l, ctx)
+  const rt = comparedType(expr.r, ctx)
+  const lUnion = typeofUnionOf(lt, decls)
+  const rUnion = typeofUnionOf(rt, decls)
+  const lTag = lUnion === undefined ? memberTagOf(lt, decls) : undefined
+  const rTag = rUnion === undefined ? memberTagOf(rt, decls) : undefined
+  if (lTag === "string" && rTag === "string") return { bindings, doc: raw(`(TsLean.JsString.${expr.op} ${arg(l.doc)} ${arg(r.doc)})`) }
+  /** The `JsStrNum` term of one operand. */
+  const operand = (term: string, union: TypeofUnionDecl | undefined, tag: string | undefined, type: TsirType): string => {
+    if (union !== undefined) {
+      const x = ctx.names.fresh("relx")
+      const arms = memberTags(union, decls).map((member) => {
+        if (member !== "string" && member !== "number") throw new TranslatorRefusal("TSL-E500", `a relational comparison of a union with a \`${member}\` member has no emission (only string and number members are compared)`)
+        return `| ${typeofCtorName(ctx.lean, union, member)} ${x} => TsLean.JsStrNum.${member === "string" ? "str" : "num"} ${x}`
+      })
+      return `(match ${term} with ${arms.join(" ")})`
+    }
+    if (tag === "string") return `(TsLean.JsStrNum.str ${term})`
+    if (tag === "number") return `(TsLean.JsStrNum.num ${term})`
+    throw new TranslatorRefusal("TSL-E500", `a relational comparison of a \`${type.k}\` operand has no emission (only strings, numbers and unions of them are compared)`)
+  }
+  const call = `TsLean.JsStrNum.${expr.op} ${operand(arg(l.doc), lUnion, lTag, lt)} ${operand(arg(r.doc), rUnion, rTag, rt)}`
+  const bound = bindMonadic("rel", call, ctx)
+  return { bindings: [...bindings, bound.binding], doc: ident(bound.name) }
 }
 
 /** Values of these types are never `undefined` or `null`, so a strict

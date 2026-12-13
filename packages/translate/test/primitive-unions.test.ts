@@ -52,6 +52,8 @@ const SIGNATURES: Readonly<Record<string, Signature>> = {
   nullBoth: { params: ["nullSN", "nullSN"], result: "bool" },
   isA: { params: ["SN"], result: "bool" },
   sameValue: { params: ["SN", "SN"], result: "bool" },
+  // T-P6-20: `x < y` on two unions is ECMA-262 IsLessThan (`rel`), no longer refused.
+  less: { params: ["SN", "SN"], result: "bool" },
   code: { params: ["SN"], result: "num" },
   firstId: { params: ["SNs"], result: "optSN" },
   isBig: { params: ["NBig"], result: "bool" },
@@ -62,7 +64,6 @@ const REFUSED: Readonly<Record<string, string>> = {
   forceType: "TSL-E219",
   prefixed: "TSL-E219",
   templated: "TSL-E219",
-  less: "TSL-E212",
   negated: "TSL-E212",
   nullable: "TSL-E123",
 }
@@ -99,6 +100,7 @@ const ROWS: Row[] = [
   ...[null, 1, "1", Number.NaN].flatMap((a) => [null, 1, "1", Number.NaN].map((b) => ({ fn: "nullBoth", args: [a, b] }))),
   ...SN_VALUES.map((x) => ({ fn: "isA", args: [x] })),
   ...SN_VALUES.flatMap((a) => ["a", "1", 1, Number.NaN].map((b) => ({ fn: "sameValue", args: [a, b] }))),
+  ...SN_VALUES.flatMap((a) => ["a", "1", 1, Number.NaN].map((b) => ({ fn: "less", args: [a, b] }))),
   ...["a", "b", "2", 2, 3, Number.NaN].map((x) => ({ fn: "code", args: [x] })),
   ...PATHS.map((path) => ({ fn: "firstId", args: [path] })),
   ...[1, Number.NaN, 5n, -3n].map((x) => ({ fn: "isBig", args: [x] })),

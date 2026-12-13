@@ -1247,6 +1247,12 @@ class Encoder {
         if (parts.length === 1) return parts[0]!
         return { t: `(seq.++ ${parts.map((p) => p.t).join(" ")})`, s: STR }
       }
+      case "rel":
+        // T-P6-20 (`tsir/0.13`): `<`, `<=`, `>`, `>=` on two strings (UTF-16 code-unit order) or on a string and a number
+        // (ECMA-262 IsLessThan: StringToNumber, then the number order). Neither is encoded: SMT-LIB `str.<` orders the
+        // solver's characters, not JavaScript's code units, and StringToNumber has no term here. An explicit refusal.
+        this.reportUnsupported("relational comparison on strings or on a string and a number (code-unit order and StringToNumber are not encoded)")
+        return OPAQUE
       case "eq": {
         const l = this.expr(expr.l, path)
         const r = this.expr(expr.r, path)

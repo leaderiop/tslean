@@ -298,6 +298,8 @@ function walks(v: IsVocabulary): { readonly stmts: (list: readonly TsirStmt[], e
         return { ...e, parts: e.parts.map(x) }
       case "eq":
         return { ...e, l: x(e.l), r: x(e.r) }
+      case "rel":
+        return { ...e, l: x(e.l), r: x(e.r) }
       case "logic":
         return { ...e, l: x(e.l), r: x(e.r) }
       case "not":

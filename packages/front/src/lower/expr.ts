@@ -15,7 +15,7 @@ import type {
   TsirTypeDecl,
   TypeId,
 } from "@ts-lean/tsir"
-import { UNKNOWN_TYPE, isUnknownType, pushAll, recordOf, typeTable, unaliased } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE, isUnknownType, pushAll, recordOf, typeTable, typeofTagOfMember, unaliased } from "@ts-lean/tsir"
 import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { Node, SourceFile, SymbolRef, TypeFact } from "../tsapi.ts"
 import { isEsGlobalAt, resolveOrigin } from "../origin.ts"
@@ -1616,14 +1616,16 @@ function lowerBinary(ctx: LowerContext, node: Node): Lowered {
   }
   if (operator === SyntaxKind.LessThanToken || operator === SyntaxKind.LessThanEqualsToken ||
       operator === SyntaxKind.GreaterThanToken || operator === SyntaxKind.GreaterThanEqualsToken) {
-    if (!isNumType(l.type) || !isNumType(r.type)) {
-      return refuseExpr(ctx, "TSL-E212", node, "relational comparison on non-numeric operands")
-    }
     const op =
       operator === SyntaxKind.LessThanToken ? "lt" :
       operator === SyntaxKind.LessThanEqualsToken ? "le" :
       operator === SyntaxKind.GreaterThanToken ? "gt" : "ge"
-    return { k: "num", op, args: [l, r], type, span: ctxSpan(ctx, node) }
+    if (isNumType(l.type) && isNumType(r.type)) return { k: "num", op, args: [l, r], type, span: ctxSpan(ctx, node) }
+    // T-P6-20: two strings compare by UTF-16 code units, and a string, a number or a union of string and number members
+    // by ECMA-262 IsLessThan (`rel`, `tsir/0.13`); any other operand keeps TSL-E212.
+    const refusal = relOperandRefusal(ctx, l.type) ?? relOperandRefusal(ctx, r.type)
+    if (refusal !== undefined) return refuseExpr(ctx, "TSL-E212", node, `relational comparison on non-numeric operands: ${refusal}`)
+    return { k: "rel", op, l, r, type, span: ctxSpan(ctx, node) }
   }
   if (operator === SyntaxKind.EqualsEqualsEqualsToken || operator === SyntaxKind.ExclamationEqualsEqualsToken) {
     const negate = operator === SyntaxKind.ExclamationEqualsEqualsToken
@@ -1721,6 +1723,30 @@ function typeTestFromComparison(
 }
 
 /** The type names a union of primitive members (a `typeofUnion` declaration, through aliases; T-P6-08). */
+/** Why the model does not compare an operand of `<`, `<=`, `>`, `>=` whose other operand is not also a number (T-P6-20),
+ * or `undefined` when it does: a string (`string`, a string literal, a string enum), a number, or a union of primitive
+ * members that are all strings or numbers (T-P6-08), through aliases. ECMA-262 IsLessThan (§7.2.13) on two strings
+ * compares their code units and otherwise converts both with ToNumeric; on a boolean, a bigint, `undefined`, `null` or an
+ * object (ToPrimitive calls its `valueOf`) it is not modelled. */
+function relOperandRefusal(ctx: LowerContext, type: TsirType): string | undefined {
+  if ("code" in type) return "an operand whose type does not map"
+  if (isUnknownType(type)) return "an `unknown` operand"
+  const types = typeTable(declarations(ctx.types))
+  const resolved = types.resolve(type)
+  if (resolved.k === "unresolved") return "an operand whose type does not resolve"
+  const isEnum = (id: string): boolean => types.decl(id)?.k === "enum"
+  if (resolved.k === "decl") {
+    if (resolved.decl.k === "enum") return undefined
+    if (resolved.decl.k !== "typeofUnion") return `a value of the ${resolved.decl.k} \`${resolved.decl.name}\``
+    const other = resolved.decl.members.map((m) => typeofTagOfMember(m, isEnum)).find((tag) => tag !== "string" && tag !== "number")
+    return other === undefined ? undefined : `a union with a \`${other}\` member (only string and number members are compared)`
+  }
+  const tag = typeofTagOfMember(resolved.ty, isEnum)
+  if (tag === "string" || tag === "number") return undefined
+  if (tag !== undefined) return `a \`${tag}\` operand`
+  return resolved.ty.k === "option" ? "an optional operand (`undefined` or `null` is not compared)" : `a \`${resolved.ty.k}\` operand`
+}
+
 function holdsTypeofUnion(ctx: LowerContext, type: TsirType): boolean {
   if ("code" in type || type.k !== "ref") return false
   const resolved = typeTable(declarations(ctx.types)).resolve(type)

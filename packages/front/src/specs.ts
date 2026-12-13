@@ -144,6 +144,7 @@ function nodeCallRefusal(expr: TsirExpr): string | undefined {
     case "num":
     case "strConcat":
     case "eq":
+    case "rel":
     case "logic":
     case "not":
     case "cond":

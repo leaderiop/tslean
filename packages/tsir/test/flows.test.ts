@@ -114,6 +114,8 @@ const EXPECT: Readonly<Record<string, Expect>> = {
   "expr.strConcat.parts": "none",
   "expr.eq.l": "none",
   "expr.eq.r": "none",
+  "expr.rel.l": "none",
+  "expr.rel.r": "none",
   "expr.logic.l": same("self", NUM),
   "expr.logic.r": same("self", NUM),
   "expr.not.arg": "none",

@@ -294,6 +294,11 @@ function expr(e: TsirExpr, position: Position, w: Walk): void {
       sub(e.r, nil ? ADMITTED : refused("an operand of `===` (identity)"))
       return
     }
+    case "rel":
+      // T-P6-20: `<`, `<=`, `>`, `>=` convert an operand (ToPrimitive, ToNumeric) by the kind it holds.
+      sub(e.l, refused("an operand of a relational comparison"))
+      sub(e.r, refused("an operand of a relational comparison"))
+      return
     case "logic":
       sub(e.l, refused(`an operand of \`${e.op === "and" ? "&&" : e.op === "or" ? "||" : "??"}\``))
       sub(e.r, refused(`an operand of \`${e.op === "and" ? "&&" : e.op === "or" ? "||" : "??"}\``))

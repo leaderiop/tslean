@@ -993,6 +993,30 @@ class Run {
           throw error
         }
       }
+      case "rel": {
+        // T-P6-20, `emitRel`: two strings by UTF-16 code units (JavaScript's own string `<`), otherwise both through
+        // `JsNum.ofJsString` (StringToNumber) and the number order of `JsNum.lt` / `le`.
+        const l = this.ev(e.l, scope, fr)
+        const r = this.ev(e.r, scope, fr)
+        const [a, b] = e.op === "gt" || e.op === "ge" ? [r, l] : [l, r]
+        const strict = e.op === "lt" || e.op === "gt"
+        if (typeof a === "string" && typeof b === "string") return strict ? a < b : a <= b
+        this.bind(fr)
+        const toNum = (v: Value): Num => {
+          if (typeof v === "string") return stringToNumberM(v, `ToNumeric of a string at ${at(e)}`)
+          if (isNum(v)) return v
+          throw new Undecided("a relational comparison of a value that is neither a string nor a number")
+        }
+        const x = toNum(a)
+        const y = toNum(b)
+        const shown = e.op === "lt" ? `${showNum(x)} < ${showNum(y)}` : e.op === "le" ? `${showNum(x)} <= ${showNum(y)}` : e.op === "gt" ? `${showNum(y)} > ${showNum(x)}` : `${showNum(y)} >= ${showNum(x)}`
+        try {
+          return order(x, y, strict, `\`${shown}\``)
+        } catch (error) {
+          if (error instanceof Fail) throw new Fail(`${error.why} (at ${at(e)})`)
+          throw error
+        }
+      }
       case "not":
         return !truthy(this.ev(e.arg, scope, fr))
       case "logic": {

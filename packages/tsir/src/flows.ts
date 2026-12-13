@@ -170,6 +170,8 @@ export const OPERAND_REASONS: Readonly<Record<string, string>> = {
   "expr.strConcat.parts": "concatenated, never stored at a declared type",
   "expr.eq.l": "compared, never stored",
   "expr.eq.r": "compared, never stored",
+  "expr.rel.l": "compared (code units or ToNumeric), never stored",
+  "expr.rel.r": "compared (code units or ToNumeric), never stored",
   "expr.not.arg": "tested for truthiness, never stored",
   "expr.cond.test": "tested for truthiness, never stored",
   "expr.object.fields": "a container of ExprField: the site is exprField.value (slot), so classifying the container as a flow would count it twice",

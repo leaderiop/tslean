@@ -160,6 +160,7 @@ export function valueShape(expr: TsirExpr): ValueShape {
     case "num":
     case "strConcat":
     case "eq":
+    case "rel":
     case "not":
     case "typeTest":
       return shape(false, [])
