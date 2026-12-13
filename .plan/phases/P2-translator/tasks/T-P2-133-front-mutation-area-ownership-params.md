@@ -3,7 +3,7 @@ id: T-P2-133
 title: "Front mutation area ownership-params: 6 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 12 of 14)"
 phase: P2
 lane: front
-status: claimed
+status: blocked
 owner: wf73-impl-T-P2-133
 claimed_at: "2026-12-13T18:48:26Z"
 size: L
@@ -75,3 +75,18 @@ T-P2-64's census (`node scripts/mutation-enumerate.mjs --package front --json --
 
 ### 2026-12-12 · wf49-impl-T-P2-64 · created
 - Filed by T-P2-64 instruction 1 from its census (area 12 of 14, by mutant count).
+
+### 2026-12-13T20:25Z · wf73-impl-T-P2-133 · in-progress → blocked
+- Did: claimed (`b2f784c20`); worktree `../tsl-T-P2-133`, branch `tsl/T-P2-133-front-mutation-area-ownership-params` (`7fb30efbc`, the `in-progress` flip only; no code, test or config change; front `src`, tests and `stryker.config.*` equal to `main` `b2f784c20`). Ran instruction 1, then started instruction 2 and stopped it (§14 disk rule, below).
+- Instruction 1 (cost projection): `node scripts/mutation-enumerate.mjs --package front --mutate packages/front/src/ownership/params.ts,packages/front/src/ownership/external.ts,packages/front/src/ownership/captures.ts,packages/front/src/ownership/integrate.ts,packages/front/src/ownership/identity.ts,packages/front/src/ownership/realm.ts --json --timing` at `7fb30efbc06ca3a89f22e4cb5338d86fbb365347` → **exit 0** (started 19:04:31Z at 1-minute load 21.34; dry run green, 7,347 tests in 14 min 40 s, net 876 s).
+  - **1,463 mutants** (census: 1,463), **22 static** (22 hybrid, 0 only-static; census 1,001, T-P2-121's reduction confirmed; each covered by 2 tests: captures.ts 137/147/155, external.ts 106/150, identity.ts 53-62, realm.ts 20-26), plan `Run` for all 1,463; **157 with no covering test** (NoCoverage in a run: captures.ts 100, external.ts 26, params.ts 15, realm.ts 10, integrate.ts 6), so the strict score is bounded above by 89.3 % before any new test.
+  - Covering tests per mutant: median 324, p90 1,588, max 2,427; 252 mutants covered by more than 1,000 tests; 827,261 (mutant, test) pairs. Per file (mutants / median tests / netTime): params.ts 609 / 610 / 30.5 h; external.ts 374 / 277 / 22.8 h; integrate.ts 135 / 1,307 / 18.3 h; captures.ts 244 / 26 / 13.6 h; identity.ts 72 / 256 / 6.1 h; realm.ts 29 / 2 / 2.4 h.
+  - Summed covering-test time `netTime` 337,056,627 ms = **93.6 machine-h** (survivor bound); with T-P2-99's k = 0.78, **about 73 machine-h** (low k = 0.36: about 34). **Below the 100 machine-h stop line**, so instruction 2 was started.
+  - Output: `.tmp/enum1/enumeration.json` in the worktree (scratch), sha256 `028c17ed01c6acfb4f29aaf862b3eae40fda5e27519cff898eac03d275be2045`; log `.tmp/enum1/log.txt`.
+- Instruction 2 (cold run, **stopped, not evidence**): `TSL_STRYKER_PACKAGE=front TSL_STRYKER_MUTATE=<the 6 files> npx stryker run stryker.config.mjs`, `TSL_STRYKER_INCREMENTAL` unset, no `.reports/tmp/stryker/front/incremental.json`, at `7fb30efbc`, clean tree; started 19:20:48Z at 1-minute load 19.73 with 2 other Stryker-class runs live (the mutation runner's ledger worker and T-P2-128's run; this was the third). Dry run green: 7,347 tests in 18 min 15 s; 1,463 mutants instrumented (equals the enumeration). Default concurrency 4: Stryker's first estimate was about 8 h wall.
+  - From about 19:40Z the machine load rose to 137, then 250-260 (1-minute), driven mostly by processes outside this wave (another user's `tsc` workers) plus the live front Stryker runs; progress stalled (221 → 222 of 1,463 in 10 min), 7 time-based Timeouts had appeared (D-15 counts them undetected until re-confirmed at load ≤ 24), and `df -h /home` showed **3.9 GiB free (100 %)**, under §14's 5 GiB stop line for long runs. I stopped my own run at 20:15Z (SIGTERM to its `stryker` process and its two orphaned workers; no other process touched): last progress line `222/1463 tested (10 survived, 7 timed out)`. No report was written; no score is claimed.
+- Acceptance: none ticked. `pnpm check`: not run (deferred to §9 step 5). Implementer mutations: none (no implementation).
+- Probes: none. Flakes: none. Regenerated artifacts: unchanged.
+- Deviations: 1. The orchestration prompt framed this as a reviewer change request on an existing branch; no branch, worktree or reviewer finding existed, so this was a fresh claim (the prompt's own "NEW CLAIM" line). 2. My launch script counted Stryker runs with `pgrep -f 'node[^ ]* [^ ]*stryker[^ ]* run'`, which misses a run whose process title is `stryker` (Stryker renames itself); at my start the real count was 2 (ledger worker + T-P2-128's `stryker`), so the cap of 3 held, but the count printed in the start line (`runs=1`) understated it. The protocol's own `pgrep -fc 'exec stryker run'` also misses these and matches waiting shell wrappers instead; `pgrep -xc stryker` plus the worker pattern counts them. Recommendation: amend §14's counting command (T-P2-64 or the runner task's scope).
+- **Blocked** (§10/§14): unblocking condition: (a) at least 5 GiB free on `/home` (currently 3.9 GiB; an owner action, outside this task), and (b) the 1-minute load back at or below 24 with fewer than 3 Stryker runs live at start. Then re-run instruction 1 at the new head (cheap check of the mutant set; the projection above stays valid only if front `src` and tests are unchanged) and instructions 2 to 5. Budget about 8-10 h wall per cold run at concurrency 4.
+- Next: the worktree and branch stay for the next agent (scratch in `.tmp/enum1/` and `.tmp/run1/`).
