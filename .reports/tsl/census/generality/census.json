@@ -122,9 +122,9 @@
       "problem": null,
       "declarations": 302,
       "extracted": 5,
-      "typeOnly": 27,
+      "typeOnly": 32,
       "reexport": 15,
-      "refused": 255,
+      "refused": 250,
       "tslC3": {
         "definition": "H-15",
         "declarations": 287,
@@ -141,14 +141,14 @@
         },
         "types": {
           "declarations": 196,
-          "typeOnly": 27,
+          "typeOnly": 32,
           "translated": 13,
           "endToEnd": 13,
-          "refused": 169
+          "refused": 164
         }
       },
       "verifyAgrees": true,
-      "errorDiagnostics": 349,
+      "errorDiagnostics": 339,
       "unattributedDiagnostics": 0,
       "translation": {
         "values": {
@@ -157,7 +157,7 @@
           "refused": 0
         },
         "types": {
-          "typeOnly": 27,
+          "typeOnly": 32,
           "emitted": 13,
           "refused": 0
         },
@@ -170,16 +170,16 @@
     "measured": 3,
     "declarations": 636,
     "extracted": 40,
-    "typeOnly": 49,
+    "typeOnly": 54,
     "reexport": 112,
-    "refused": 435,
+    "refused": 430,
     "values": {
       "extracted": 40,
       "emitted": 39,
       "refused": 1
     },
     "types": {
-      "typeOnly": 49,
+      "typeOnly": 54,
       "emitted": 20,
       "refused": 0
     },
@@ -199,10 +199,10 @@
       },
       "types": {
         "declarations": 229,
-        "typeOnly": 49,
+        "typeOnly": 54,
         "translated": 20,
         "endToEnd": 20,
-        "refused": 180
+        "refused": 175
       }
     },
     "endToEndLibraries": 3,
@@ -225,15 +225,6 @@
         }
       },
       {
-        "code": "TSL-E100",
-        "declarations": 42,
-        "libraries": {
-          "std-semver@f834d02": 3,
-          "tempo@e80e7f2": 2,
-          "zod@ca42965": 37
-        }
-      },
-      {
         "code": "TSL-E121",
         "declarations": 40,
         "libraries": {
@@ -241,11 +232,12 @@
         }
       },
       {
-        "code": "TSL-E103",
-        "declarations": 35,
+        "code": "TSL-E100",
+        "declarations": 37,
         "libraries": {
-          "tempo@e80e7f2": 24,
-          "zod@ca42965": 11
+          "std-semver@f834d02": 3,
+          "tempo@e80e7f2": 2,
+          "zod@ca42965": 32
         }
       },
       {
@@ -254,6 +246,14 @@
         "libraries": {
           "tempo@e80e7f2": 29,
           "zod@ca42965": 6
+        }
+      },
+      {
+        "code": "TSL-E103",
+        "declarations": 31,
+        "libraries": {
+          "tempo@e80e7f2": 24,
+          "zod@ca42965": 7
         }
       },
       {
@@ -338,6 +338,13 @@
         "libraries": {
           "std-semver@f834d02": 3,
           "tempo@e80e7f2": 2
+        }
+      },
+      {
+        "code": "TSL-E107",
+        "declarations": 4,
+        "libraries": {
+          "zod@ca42965": 4
         }
       },
       {
@@ -459,15 +466,15 @@
       "code": "TSL-E107",
       "construct": "class <name>",
       "class": "construct",
-      "declarations": 41,
-      "diagnostics": 41,
+      "declarations": 44,
+      "diagnostics": 44,
       "libraries": {
-        "zod@ca42965": 41
+        "zod@ca42965": 44
       },
       "examples": {
         "zod@ca42965": {
           "decl": "t:src/ZodError.ts#ZodError",
-          "message": "Class types are outside the verified subset: class ZodError (classes are outside v0 records)"
+          "message": "Class types are outside the verified subset: class ZodError: TSL-E121 has heritage — v0 supports only standalone record classes"
         }
       },
       "rank": 2
@@ -642,24 +649,6 @@
     },
     {
       "stage": "extract",
-      "code": "TSL-E100",
-      "construct": "explicit `any`",
-      "class": "construct",
-      "declarations": 10,
-      "diagnostics": 10,
-      "libraries": {
-        "zod@ca42965": 10
-      },
-      "examples": {
-        "zod@ca42965": {
-          "decl": "t:src/ZodError.ts#ErrorMapCtx",
-          "message": "A value typed `any` cannot be verified: explicit `any`"
-        }
-      },
-      "rank": 10
-    },
-    {
-      "stage": "extract",
       "code": "TSL-E111",
       "construct": "unresolved substitution or type parameter",
       "class": "construct",
@@ -674,30 +663,7 @@
           "message": "This type parameter is not instantiated: unresolved substitution or type parameter"
         }
       },
-      "rank": 11
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E100",
-      "construct": "`any` reached through another declaration",
-      "class": "construct",
-      "declarations": 9,
-      "diagnostics": 9,
-      "libraries": {
-        "std-semver@f834d02": 1,
-        "zod@ca42965": 8
-      },
-      "examples": {
-        "std-semver@f834d02": {
-          "decl": "v:semver/is_range.ts#isRange",
-          "message": "A value typed `any` cannot be verified: `any` reached through another declaration"
-        },
-        "zod@ca42965": {
-          "decl": "t:src/types.ts#AnyZodTuple",
-          "message": "A value typed `any` cannot be verified: `any` reached through another declaration"
-        }
-      },
-      "rank": 12
+      "rank": 10
     },
     {
       "stage": "extract",
@@ -720,7 +686,7 @@
           "message": "The union is not discriminated: no common literal tag property (a property every member declares with a string or boolean literal type, distinct per member)"
         }
       },
-      "rank": 13
+      "rank": 11
     },
     {
       "stage": "extract",
@@ -743,7 +709,25 @@
           "message": "This union mixes literal and object members: union mixes literal and object members"
         }
       },
-      "rank": 14
+      "rank": 12
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E100",
+      "construct": "explicit `any`",
+      "class": "construct",
+      "declarations": 8,
+      "diagnostics": 8,
+      "libraries": {
+        "zod@ca42965": 8
+      },
+      "examples": {
+        "zod@ca42965": {
+          "decl": "t:src/ZodError.ts#ErrorMapCtx",
+          "message": "A value typed `any` cannot be verified: explicit `any`"
+        }
+      },
+      "rank": 13
     },
     {
       "stage": "extract",
@@ -788,25 +772,7 @@
           "message": "Constructor call is outside the registry: new RegExp: no facade row models this call"
         }
       },
-      "rank": 15
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E103",
-      "construct": "union of intersection members",
-      "class": "construct",
-      "declarations": 6,
-      "diagnostics": 6,
-      "libraries": {
-        "zod@ca42965": 6
-      },
-      "examples": {
-        "zod@ca42965": {
-          "decl": "t:src/ZodError.ts#ZodInvalidArgumentsIssue",
-          "message": "interface ZodInvalidArgumentsIssue is refused, field argumentsError: The union is not discriminated: ZodCustomIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidArgumentsIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidDateIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidEnumValueIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidIntersectionTypesIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidLiteralIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidReturnTypeIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidStringIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidTypeIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidUnionDiscriminatorIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidUnionIssue & { fatal?: boolean | undefined; message: string; } | ZodNotFiniteIssue & { fatal?: boolean | undefined; message: string; } | ZodNotMultipleOfIssue & { fatal?: boolean | undefined; message: string; } | ZodTooBigIssue & { fatal?: boolean | undefined; message: string; } | ZodTooSmallIssue & { fatal?: boolean | undefined; message: string; } | ZodUnrecognizedKeysIssue & { fatal?: boolean | undefined; message: string; }"
-        }
-      },
-      "rank": 16
+      "rank": 14
     },
     {
       "stage": "extract",
@@ -824,7 +790,7 @@
           "message": "Index signatures are outside `Record<string, V>`: index signature mixed with properties"
         }
       },
-      "rank": 17
+      "rank": 15
     },
     {
       "stage": "extract",
@@ -842,7 +808,7 @@
           "message": "This intersection is not a merge of object types: intersection with a non-object member"
         }
       },
-      "rank": 18
+      "rank": 16
     },
     {
       "stage": "extract",
@@ -860,7 +826,7 @@
           "message": "This statement form is outside the verified subset: an object type with 3 call signatures: an overload set is outside v0 (one signature per function type)"
         }
       },
-      "rank": 19
+      "rank": 17
     },
     {
       "stage": "extract",
@@ -905,7 +871,7 @@
           "message": "A reflective operation on a value that is not exact: the parameter type `{ [Symbol.match](string: string): RegExpMatchArray | null; }` of es/String#prototype.match (a type an argument the mapper does not map cannot be related to) cannot be related to argument 1: a non-record value could land at a declared record there (spec 007 §6)"
         }
       },
-      "rank": 20
+      "rank": 18
     },
     {
       "stage": "extract",
@@ -928,7 +894,7 @@
           "message": "A type that admits both null and undefined is outside the verified subset: optional field `precision` also admits null"
         }
       },
-      "rank": 21
+      "rank": 19
     },
     {
       "stage": "extract",
@@ -951,7 +917,7 @@
           "message": "This expression form is outside the verified subset: object literal without a mapped record type"
         }
       },
-      "rank": 22
+      "rank": 20
     },
     {
       "stage": "extract",
@@ -974,7 +940,7 @@
           "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: an index read whose use needs the element, with `noUncheckedIndexedAccess` off: the checker types it as the element, but JavaScript reads `undefined` out of range"
         }
       },
-      "rank": 23
+      "rank": 21
     },
     {
       "stage": "extract",
@@ -992,7 +958,7 @@
           "message": "This mapped type does not resolve to a supported shape: unresolved mapped type"
         }
       },
-      "rank": 24
+      "rank": 22
     },
     {
       "stage": "extract",
@@ -1008,6 +974,47 @@
         "zod@ca42965": {
           "decl": "t:src/types.ts#TypeOf",
           "message": "This type reference does not resolve to a declared type: unresolved indexed-access type"
+        }
+      },
+      "rank": 23
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E100",
+      "construct": "`any` reached through another declaration",
+      "class": "construct",
+      "declarations": 3,
+      "diagnostics": 3,
+      "libraries": {
+        "std-semver@f834d02": 1,
+        "zod@ca42965": 2
+      },
+      "examples": {
+        "std-semver@f834d02": {
+          "decl": "v:semver/is_range.ts#isRange",
+          "message": "A value typed `any` cannot be verified: `any` reached through another declaration"
+        },
+        "zod@ca42965": {
+          "decl": "t:src/types.ts#CustomErrorParams",
+          "message": "A value typed `any` cannot be verified: `any` reached through another declaration"
+        }
+      },
+      "rank": 24
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E103",
+      "construct": "union of intersection members",
+      "class": "construct",
+      "declarations": 3,
+      "diagnostics": 3,
+      "libraries": {
+        "zod@ca42965": 3
+      },
+      "examples": {
+        "zod@ca42965": {
+          "decl": "t:src/helpers/parseUtil.ts#ParseContext",
+          "message": "interface ParseContext is refused, field common: The union is not discriminated: ZodCustomIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidArgumentsIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidDateIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidEnumValueIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidIntersectionTypesIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidLiteralIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidReturnTypeIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidStringIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidTypeIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidUnionDiscriminatorIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidUnionIssue & { fatal?: boolean | undefined; message: string; } | ZodNotFiniteIssue & { fatal?: boolean | undefined; message: string; } | ZodNotMultipleOfIssue & { fatal?: boolean | undefined; message: string; } | ZodTooBigIssue & { fatal?: boolean | undefined; message: string; } | ZodTooSmallIssue & { fatal?: boolean | undefined; message: string; } | ZodUnrecognizedKeysIssue & { fatal?: boolean | undefined; message: string; }"
         }
       },
       "rank": 25
@@ -1194,24 +1201,6 @@
     },
     {
       "stage": "extract",
-      "code": "TSL-E108",
-      "construct": "intersection has no mergeable properties",
-      "class": "construct",
-      "declarations": 2,
-      "diagnostics": 2,
-      "libraries": {
-        "zod@ca42965": 2
-      },
-      "examples": {
-        "zod@ca42965": {
-          "decl": "t:src/types.ts#ZodDiscriminatedUnionOption",
-          "message": "This intersection is not a merge of object types: intersection has no mergeable properties"
-        }
-      },
-      "rank": 36
-    },
-    {
-      "stage": "extract",
       "code": "TSL-E115",
       "construct": "tuple with a rest member",
       "class": "construct",
@@ -1226,7 +1215,7 @@
           "message": "Tuples with rest or optional members are outside the verified subset: tuple with a rest member (member index 1)"
         }
       },
-      "rank": 37
+      "rank": 36
     },
     {
       "stage": "extract",
@@ -1244,7 +1233,7 @@
           "message": "interface ZodInvalidUnionDiscriminatorIssue is refused, field options: A type that admits both null and undefined is outside the verified subset: undefined | null | string | number | bigint | symbol | false | true"
         }
       },
-      "rank": 38
+      "rank": 37
     },
     {
       "stage": "extract",
@@ -1262,7 +1251,7 @@
           "message": "Identifier does not resolve to a local or a collected declaration: identifier Boolean names an ambient declaration (a .d.ts value the host provides): its value is not in the program"
         }
       },
-      "rank": 39
+      "rank": 38
     },
     {
       "stage": "extract",
@@ -1280,7 +1269,7 @@
           "message": "This expression form is outside the verified subset: element access key on a record whose value is not fixed by the program's constants: a name that is not a `const` or an enum member (a parameter, a function, a class…) — a key must be a literal, a `const` with such an initializer, an enum member, a member of a `const` object literal, or a template of these; a read of a `const` binding whose initializer is an object literal also admits a key whose type is a union of the literal's own keys"
         }
       },
-      "rank": 40
+      "rank": 39
     },
     {
       "stage": "extract",
@@ -1298,7 +1287,7 @@
           "message": "This statement form is outside the verified subset: an object type with 2 call signatures: an overload set is outside v0 (one signature per function type)"
         }
       },
-      "rank": 41
+      "rank": 40
     },
     {
       "stage": "extract",
@@ -1316,7 +1305,7 @@
           "message": "`var` hoists across blocks: module-level `let overrideErrorMap` is mutable state — use a const, or wrap the state in a function"
         }
       },
-      "rank": 42
+      "rank": 41
     },
     {
       "stage": "extract",
@@ -1334,7 +1323,7 @@
           "message": "union ZodIssueOptionalMessage is refused, member invalid_literal, field expected: A value typed `unknown` is used other than by an inspection: `unknown` in field `expected`: a record that stores an `unknown` value passes it through, it does not inspect it (only an inspected `unknown` is admitted, T-P0-45)"
         }
       },
-      "rank": 43
+      "rank": 42
     },
     {
       "stage": "extract",
@@ -1352,12 +1341,12 @@
           "message": "interface ZodInvalidLiteralIssue is refused, field expected: A value typed `unknown` is used other than by an inspection: `unknown` in field `expected`: a record that stores an `unknown` value passes it through, it does not inspect it (only an inspected `unknown` is admitted, T-P0-45)"
         }
       },
-      "rank": 44
+      "rank": 43
     },
     {
       "stage": "extract",
-      "code": "TSL-E103",
-      "construct": "union of primitive members",
+      "code": "TSL-E108",
+      "construct": "intersection has no mergeable properties",
       "class": "construct",
       "declarations": 1,
       "diagnostics": 1,
@@ -1366,11 +1355,11 @@
       },
       "examples": {
         "zod@ca42965": {
-          "decl": "t:src/types.ts#KeySchema",
-          "message": "The union is not discriminated: string | number | symbol"
+          "decl": "t:src/types.ts#baseObjectInputType",
+          "message": "This intersection is not a merge of object types: intersection has no mergeable properties"
         }
       },
-      "rank": 45
+      "rank": 44
     },
     {
       "stage": "extract",
@@ -1388,7 +1377,7 @@
           "message": "Tuples with rest or optional members are outside the verified subset: tuple with rest or optional member"
         }
       },
-      "rank": 46
+      "rank": 45
     },
     {
       "stage": "extract",
@@ -1406,7 +1395,7 @@
           "message": "This type reference does not resolve to a declared type: `never` is unresolvable in v0"
         }
       },
-      "rank": 47
+      "rank": 46
     },
     {
       "stage": "extract",
@@ -1424,7 +1413,7 @@
           "message": "Class is outside the v0 record+methods shape: class Class member is neither a readonly field nor a method"
         }
       },
-      "rank": 48
+      "rank": 47
     },
     {
       "stage": "extract",
@@ -1442,7 +1431,7 @@
           "message": "Class is outside the v0 record+methods shape: class ParseStatus member must be a readonly field declaration or a method"
         }
       },
-      "rank": 49
+      "rank": 48
     },
     {
       "stage": "extract",
@@ -1460,7 +1449,7 @@
           "message": "Generic declaration is outside the verified subset: class ZodType is generic — monomorphization lands in T-P0-19 (its type parameter defaults Output = any, Def = ZodTypeDef, Input = Output do not make it instantiable)"
         }
       },
-      "rank": 50
+      "rank": 49
     },
     {
       "stage": "extract",
@@ -1478,7 +1467,7 @@
           "message": "A type that admits both null and undefined is outside the verified subset: undefined | null | string | number | bigint | symbol | false | true | Primitive[]"
         }
       },
-      "rank": 51
+      "rank": 50
     },
     {
       "stage": "extract",
@@ -1496,7 +1485,7 @@
           "message": "A type that admits both null and undefined is outside the verified subset: undefined | null | (value: SyncParseReturnType<T>) => TResult1 | PromiseLike<TResult1>"
         }
       },
-      "rank": 52
+      "rank": 51
     },
     {
       "stage": "extract",
@@ -1514,7 +1503,7 @@
           "message": "Identifier does not resolve to a local or a collected declaration: callee Symbol names an ambient declaration (a .d.ts value the host provides): its value is not in the program"
         }
       },
-      "rank": 53
+      "rank": 52
     },
     {
       "stage": "extract",
@@ -1532,7 +1521,7 @@
           "message": "This expression form is outside the verified subset: callee ZodString.create reads a function-typed record field, and a call names a declaration or a local only: read the field into a local first (`const f = ZodString.create; f(…)`)"
         }
       },
-      "rank": 54
+      "rank": 53
     },
     {
       "stage": "extract",
@@ -2043,7 +2032,7 @@
           "message": "Implicit ToString of a non-primitive operand: the implicit ToString of a union of primitive members depends on the kind of value it holds: narrow it to one kind with `typeof` first"
         }
       },
-      "rank": 55
+      "rank": 54
     },
     {
       "stage": "extract",
@@ -2061,7 +2050,7 @@
           "message": "This statement form is outside the verified subset: destructuring for…of bindings are outside the verified subset — bind the element, then pick fields"
         }
       },
-      "rank": 56
+      "rank": 55
     },
     {
       "stage": "extract",
@@ -2113,7 +2102,7 @@
           "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: `Object.keys` observes key presence on a value whose optional property `years` may hold an explicit undefined, with `exactOptionalPropertyTypes` off (indistinguishable from an absent key in the model)"
         }
       },
-      "rank": 57
+      "rank": 56
     },
     {
       "stage": "extract",
@@ -2131,7 +2120,7 @@
           "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `Array#push` mutates its receiver, the local `values`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call"
         }
       },
-      "rank": 58
+      "rank": 57
     },
     {
       "stage": "extract",
@@ -2149,7 +2138,7 @@
           "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `RegExp#test` mutates its receiver, the module constant `ipv4Regex`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call (and 1 more in this declaration)"
         }
       },
-      "rank": 59
+      "rank": 58
     },
     {
       "stage": "extract",
@@ -2167,7 +2156,7 @@
           "message": "An interior assignment (`o.f = v`, `xs[i] = v`, `xs.length = n`) updates a value other names may hold: `part.value` is assigned in place; the emitted Lean rebinds only the root name, so another name, an element or a closure holding the same value would keep the value from before the assignment"
         }
       },
-      "rank": 60
+      "rank": 59
     },
     {
       "stage": "translate",
@@ -2185,7 +2174,7 @@
           "message": "`&&` over a `num` and a `bool` value with a `ref` result has no single Lean carrier"
         }
       },
-      "rank": 61
+      "rank": 60
     }
   ],
   "typeInput": [
@@ -2286,8 +2275,8 @@
       "projectRefusals": {},
       "anyByOrigin": {
         "A value typed `any` cannot be verified": 22,
-        "`any` reached through another declaration": 8,
-        "explicit `any`": 10
+        "`any` reached through another declaration": 2,
+        "explicit `any`": 8
       },
       "clauseE": {
         "exactOptionalPropertyTypes": 0,
