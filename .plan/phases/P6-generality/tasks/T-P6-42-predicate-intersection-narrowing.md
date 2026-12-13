@@ -221,3 +221,25 @@ at all, so a read of `extra` has no sound emission today.
 - `pnpm check` exits 0 → deferred to §9 step 5.
 - Load: /proc/loadavg 15–24 (waited below 24 before each heavy run); no flake seen.
 - Open: none.
+
+### 2026-12-13T12:46Z · wf54-rev-T-P6-42 · review → review (approved (train))
+- Re-review after F1 (§9: steps 1-4 for the new diff, finding-specific tests and mutations, pre-merge gate).
+- Step 1: new diff since the change request is the fixture function `nested` (`Outer`) and its test entries only;
+  `expr.ts` unchanged since the first review (whose step 1-3 results stand). `git diff --name-only main...HEAD --
+  .plan/TRACKER.md .tasks/TRACKER.md` empty; `git diff --stat main...HEAD` inside touches (+ `SPAWNING_TESTS`
+  membership-only hunk in `vitest.config.ts`). Deviation (handoff heading timestamps out of order) is cosmetic: accepted.
+- F1: [x] fixed. Rebased onto main 6c0a16b0 (plan-only commit; clean).
+- Step 2: `npx vitest run packages/translate/test/predicate-intersection-narrowing.test.ts` → exit 0, 4 passed.
+- Step 3, reviewer mutations: R9 (`holder.bindings` → `[]` in `memberFieldReceiver`) → KILLED, 2 tests (binding regex;
+  Lean `Unknown identifier x_A_33.inner`), restored. Test mutation T1 (the `Outer` term always encodes `B`) → KILLED
+  (Lean `#guard` for the A/Ok row fails), restored: the new rows are live. No survivors.
+- Step 4 / pre-merge gate (rebased tree): `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok;
+  `node scripts/check-plan.mjs` exit 0 (688 tasks valid; tracker-stale warning only, by design on a branch);
+  `npx vitest run packages/translate` exit 0, 177 files, 3197 passed; `npx vitest run packages/front` exit 0, 136 files,
+  8237 passed; `npx vitest run tests/vitest-projects.test.ts packages/translate/test/conversion-point-guard.test.ts
+  packages/translate/test/refused-owner.test.ts` 19 passed; check-steps one at a time: 74-corpus-lean exit 0 (148 files
+  byte-identical), 71-census-freshness exit 0, 88-census-generality-fresh exit 0, 75-lake-corpus exit 0 (axioms clean).
+- R4: no regenerated artifact in touches; corpus byte-identical, censuses fresh: nothing to regenerate.
+- Not a solo exception (normal priority, no §7 (a)/(b) diff, not an exit task): full gate deferred to the merge train.
+- Load: /proc/loadavg 10–16 (last 13.30 13.90 16.41); no flake seen.
+train: ready
