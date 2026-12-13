@@ -3,7 +3,7 @@ id: T-P0-75
 title: "An explicit-stack walk with an identity-keyed visited set (`while (stack.length > 0) { stack.pop() … }`) is refused TSL-E313: extract roleNames and flattenPermissions"
 phase: P0
 lane: front
-status: review
+status: done
 owner: wf54-impl-T-P0-75
 claimed_at: 2026-12-12T20:40:37Z
 size: L
@@ -55,7 +55,7 @@ The legacy pipeline extracted this exact idiom by a narrow recognizer (`iterativ
 - [x] `apps/iterative-role-names.ts#roleNames` and `#flattenPermissions` absent from `refused` in `fixtures/golden/tsir/manifest.json`, with the soundness argument for the identity-keyed set recorded; or refused with a code that names the gap, with T-P2-24 re-planned
 - [x] `packages/front/test/receiver-mutation.test.ts`'s corpus census updated
 - [x] regenerated TSIR goldens → Lean corpus → digest (R3), qadi census (check-step 71) and DRT pin (check-step 80) in the same change
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Handoff log
 
@@ -169,3 +169,8 @@ train: ready
 - Step 5 (pre-merge gate, merge train §9.1): branch on `main` 246f9c4e2 (rebase a no-op). R4: TSIR goldens and Lean corpus byte-identical (`--check` above), digest unchanged (no source change; cli suite green). `npx vitest run packages/front` 131 files, 8117 passed; `npx vitest run packages/cli` 31 files, 879 passed; `npx vitest run packages/translate` 173 files, 3180 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` one at a time: 83-builtin-ids, 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 79-source-maps all exit 0. Load 7–12; no flake. Not a solo exception (no §7 (a)/(b) path, not an exit, priority normal): full `pnpm check` left to the train; "`pnpm check` exits 0" stays unticked for it. baseline-only: n/a (no full run).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-13T01:20Z · wf54-train-6 · review → done
+- Merge train wf54-train-6 (§9.1), carried T-P0-75 alone, stack = 627779a8b on `main` 246f9c4e2 (rebase a no-op). R4 on the stack top: `gen-tsir-goldens` (52), `gen-corpus-lean` (148), `pnpm ts-lean verify --gate --report … --digest …` (exit 0, verdict pass, 319 extracted/translated/built, 700 PROVEN, TSL-C3 218/320 = 68.13 %): no change.
+- full gate: train wf54-train-6, `pnpm check` exit 1, baseline-only: yes. Every check-step ok (incl. 83-builtin-ids, 79-source-maps, 90-report-claims); vitest ratchet 15954 tests, 3 known failures (the evaluate-decision.differential baseline) and 1 load flake: `packages/front/test/scale-sweep.test.ts` > "10,000 interfaces, each with an object literal of its record, are extracted in time linear in n (and within 20 s)" took 33113 ms in the full run (bound 20 s). §11 rule 10: re-run alone on the stack → passed (9.90 s, load 7.20 9.03 10.39). Not the task's: timed alone twice on `main` 246f9c4e2 (10.17 s, 10.14 s) and on the stack (9.81 s, 10.03 s) at load 6.5–6.9, identical; the same test took 19.5 s in an unrelated full check (T-P2-141 worktree), so it sits near its bound under full-check load.
+- "`pnpm check` exits 0" ticked from this run (baseline-only). Status done; merged `--ff-only` from the primary checkout under the §5 lock.
