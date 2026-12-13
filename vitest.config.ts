@@ -167,6 +167,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/union-narrowing-paths.test.ts",
   "packages/translate/test/variant-cast.test.ts",
   "packages/translate/test/variant-shape-collision.test.ts",
+  "packages/translate/test/predicate-intersection-narrowing.test.ts",
   "packages/translate/test/void-discards-option-void.test.ts",
   "packages/translate/test/zero-arg-call.test.ts",
   "packages/translate/test/unknown-inspection.test.ts",
