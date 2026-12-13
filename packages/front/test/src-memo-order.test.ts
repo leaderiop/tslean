@@ -67,7 +67,9 @@ describe("front src memos are scoped to one extraction (T-P2-144)", () => {
   /** Module-level state of `packages/front/src` that is not keyed by a per-extraction object (a `WeakMap` keyed by a
    * program, checker adapter, lowering context or node is): a top-level `let`, or a top-level `Map`/`Set`/array
    * created empty and not typed read-only. Each allowed entry is order-independent for the reason given; anything
-   * else is a memo that outlives an extraction and must be scoped to one (the audit of T-P2-144's instruction 2). */
+   * else is a memo that outlives an extraction and must be scoped to one (the audit of T-P2-144's instruction 2).
+   * Under Stryker the scanned files are its instrumented copies, which Babel reprints with a `;` after each statement:
+   * the patterns accept one. */
   const ALLOWED: Readonly<Record<string, string>> = {
     "trust.ts assumptionCounter": "reset at the start of every extraction (resetTrustAssumptionIds); no branch reads its history",
     "specs.ts liveSpecDirs": "filled and emptied within one spec pass (createSpecDir / removeSpecDir)",
@@ -92,7 +94,7 @@ describe("front src memos are scoped to one extraction (T-P2-144)", () => {
     const found: string[] = []
     for (const file of files.sort()) {
       for (const line of readFileSync(path.join(SRC, file), "utf8").split("\n")) {
-        const binding = /^(?:export )?let ([A-Za-z_$][\w$]*)/.exec(line) ?? /^(?:export )?const ([A-Za-z_$][\w$]*)(?:: (?!Readonly)[^=]+)? = (?:new (?:Map|Set)(?:<.*>)?\(\)|\[\])\s*$/.exec(line)
+        const binding = /^(?:export )?let ([A-Za-z_$][\w$]*)/.exec(line) ?? /^(?:export )?const ([A-Za-z_$][\w$]*)(?:: (?!Readonly)[^=]+)? = (?:new (?:Map|Set)(?:<.*>)?\(\)|\[\]);?\s*$/.exec(line)
         if (binding !== null) found.push(`${file} ${binding[1]}`)
       }
     }
