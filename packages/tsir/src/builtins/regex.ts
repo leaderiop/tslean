@@ -41,9 +41,10 @@ export const REGEXP_VALUE_TYPE: TsirType = { k: "opaque", origin: { k: "lib", na
  * lowering builds (`new RegExp(…)` itself stays refused, TSL-E205). */
 export const REGEXP_LITERAL_MODEL: LibModelId = canonicalModelId({ owner: "RegExp", member: "constructor", placement: "constructor" })
 
-/** Whether a type is {@link REGEXP_VALUE_TYPE}. */
+/** Whether a type is {@link REGEXP_VALUE_TYPE}. Total over every value the translator's type printer meets: a hand-built
+ * opaque without its origin (test inputs of `leanType`) is not the regex value. */
 export function isRegExpValueType(type: TsirType): boolean {
-  return type.k === "opaque" && type.origin.k === "lib" && type.origin.name === "es/RegExp"
+  return type.k === "opaque" && type.origin?.k === "lib" && type.origin.name === "es/RegExp"
 }
 
 export type CharRange = readonly [number, number]
