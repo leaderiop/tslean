@@ -416,7 +416,8 @@ interface MemberNarrowing {
 
 function memberNarrowing(declared: UnionDecl, useType: TsirType, ctx: DeclarationScope): MemberNarrowing | undefined {
   const decls = declsOf(ctx)
-  if (variantOf(useType, decls) !== undefined || variantNarrowing(declared, useType, ctx) !== undefined) return undefined
+  // A variant record (of `declared` or of another union) is `variantNarrowing`'s: defined, refused, or no tag of `declared`.
+  if (variantNarrowing(declared, useType, ctx) !== undefined) return undefined
   const tag = heldTag(useType, declared.tagField, decls)
   const variant = declared.variants.find((v) => v.tag === tag)
   if (variant === undefined) return undefined
@@ -446,7 +447,7 @@ function refuseMemberWhole(m: MemberNarrowing): never {
 function memberFieldReceiver(expr: Extract<TsirExpr, { readonly k: "field" }>, ctx: DeclarationScope): { readonly tag: Emission } | { readonly receiver: Emission } | undefined {
   const obj = expr.obj
   if (expr.optionalChain) return undefined
-  const declared = obj.k === "var" ? localType(String(obj.ref), ctx) : obj.k === "field" && !obj.optionalChain ? fieldTypeOf(obj.obj.type, obj.name, ctx) : undefined
+  const declared = obj.k === "var" ? localType(String(obj.ref), ctx) : obj.k === "field" ? fieldTypeOf(obj.obj.type, obj.name, ctx) : undefined
   const union = declared === undefined ? undefined : unionOf(declared, declsOf(ctx))
   const m = union === undefined ? undefined : memberNarrowing(union, obj.type, ctx)
   if (m === undefined) return undefined
