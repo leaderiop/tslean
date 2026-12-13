@@ -3,7 +3,7 @@ id: T-P2-24
 title: "Proof port follow-up: IterativeRoleNames (flattenPermissions, flattenAll, roleNames) once extracted"
 phase: P2
 lane: translate
-status: review
+status: in-progress
 owner: wf73-impl-T-P2-24
 claimed_at: 2026-12-13T17:27Z
 size: M
@@ -21,7 +21,7 @@ ccr: null
 
 # T-P2-24 — IterativeRoleNames proofs, unblocked by T-P0-31
 
-> **Status:** `review` · **Size:** M · **Lane:** translate · **Priority:** normal
+> **Status:** `in-progress` · **Size:** M · **Lane:** translate · **Priority:** normal
 > **Depends on:** [T-P2-11k](T-P2-11k-proof-port-k.md) (the blocked-theorem table), [T-P0-31](../../P0-front-end/tasks/T-P0-31-generic-recursive-interfaces.md) (extracts the three functions)
 
 ## Goal
@@ -61,3 +61,17 @@ T-P2-11k found nothing to prove in `iterative-role-names`: `Role` is refused TSL
 - Environment: the worktree's `.lake/build` was cloned from the warm sibling `../tsl-T-P6-43` (the primary checkout's `.lake` is cold, 19 MB); Lake rebuilt the stale modules.
 - Files: only `touches` (`git diff --stat main...HEAD`: the proof file, the report, this task file).
 - Open: none. Next: T-P2-EXIT no longer waits on IterativeRoleNames.
+
+### 2026-12-13T19:45Z · wf73-rev-T-P2-24 · review → in-progress (changes requested)
+- Verdict: **changes requested** (one blocking finding, R3). The proofs themselves are sound and complete.
+- Re-run from the branch (rebased onto `main` `4a19ed57`, plan-only commits in between):
+  - `lake build TsLeanProofs` → exit 0 (90 jobs); `lake env lean proof/TsLeanProofs/IterativeRoleNames.lean` → exit 0
+  - `node scripts/check-lean-axioms.mjs TsLeanProofs` → exit 0, clean (88 files, 7571 kernel-replayed)
+  - tracker diff `main...HEAD` → empty; `git diff --stat main...HEAD` → the 3 files in touches + the task file
+  - cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0 (690 valid, 5 warnings, none from this task)
+- Independent probes (a scratch file importing the module, `lake env lean`): a diamond `c→[a,b]`, `a→[s]`, `b→[s]`, `s→[t]` gives `roleNames c = pure ⟨[c,b,s,t,a]⟩` by `rfl`, which is Node's `["c","b","s","t","a"]` (so the seen-free walk keeps the TS insertion order on this DAG as well); spec non-vacuity: from `roleNames_spec`, `"zz" ∉ roleNames ⟨"r",[],[]⟩` → proved.
+- Reviewer mutations (copies of the proof file, each elaborated with `lake env lean`): (1) `flattenPermissions_spec` with `Reach self q` → `q = self` → killed (l.270); (2) `permKey` with resource/action swapped → killed (`flattenPermissions_spec`, `flatten_rec_leaf`); (3) `flattenAll_spec` `∃ r ∈ roles` → `∀ r ∈ roles` → killed (l.376); (4) `flatten_rec_leaf` without the `ofValues` dedup → killed; (5) `names_rec_leaf` with a duplicated name → killed; (6) `WalkInv` without the stack disjunct → killed (`inv_init`/`inv_step`); (7) `Reach.step` conclusion `Reach p q` → killed (`reach_iff`); (8) `roleNames_spec` adding `q.permissions = []` → killed. 8/8 killed, 0 survivors.
+- Findings (fix before the next review):
+  - [ ] **R3 / digest stale (blocking).** `proof/TsLeanProofs/**` is an input of the corpus verify report (PROTOCOL §8 R3; `packages/cli/test/verify.test.ts` header: regenerate "whenever the corpus, its goldens or the proofs change"). The branch adds 32 PROVEN theorems to `TsLeanProofs.IterativeRoleNames` but neither lists nor regenerates `packages/cli/test/golden/corpus.report.digest.json`. Evidence: `pnpm ts-lean verify --gate --report .tmp/rev-report.json --digest .tmp/rev-digest.json` → exit 0, verdict pass, but the digest differs from the golden: `theorems` gains the 32 `TsLeanProofs.IterativeRoleNames.*` entries (all PROVEN), `summary` moves `theorems`/`proven` 700 → 732, `declarationsWithProvenTheorems` 167 → 172, `theoremsAboutNoDeclaration` 139 → 142; `verdict`, `steps`, `register` unchanged. `npx vitest run packages/cli/test/verify.test.ts -t "exits 0, writes a schema-valid report"` → **1 failed** ("the corpus report's claims changed: regenerate the golden"), so the full `pnpm check` would fail. Fix: a §6.3 scope amendment adding `packages/cli/test/golden/corpus.report.digest.json` to `touches` (a D-11 regenerated artifact: no overlap/ordering edge), an R2 acceptance criterion naming the generator (`pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json`) and its gate (`packages/cli/test/verify.test.ts`), regenerate it, list the claims diff above with its reason in the handoff (R3), and run `npx vitest run packages/cli/test/verify.test.ts` → green.
+  - [ ] Add the digest regeneration and that verify test to the report's/handoff's pre-review gate evidence (a proof-only diff still changes the verify report).
+- baseline-only: n/a (no full check: not approving).
