@@ -2505,9 +2505,8 @@ function mapObject(
     // a checker-typed Record and an index signature never model a key the alias declaration refuses (T-P2-25).
     const key = mapType(ctx, info.keyType, at, depth + 1)
     if (isDiagnostic(key)) return key
-    if (!isMapKey(key)) {
-      return typeDiagnostic(ctx, "TSL-E113", at, `index signature key type ${ctx.adapter.typeText(info.keyType)}`)
-    }
+    // Defensive: every key that maps is `str` today (`number` is refused above, a union key is one signature per member).
+    if (!isMapKey(key)) return typeDiagnostic(ctx, "TSL-E113", at, "index signature key outside the map key types")
     const value = mapType(ctx, info.value, at, depth + 1)
     if (isDiagnostic(value)) return value
     return { k: "map", key, value }
