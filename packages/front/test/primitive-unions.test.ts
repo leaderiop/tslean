@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/extract.ts"
+import { memoInTests } from "./support/extract-cache.ts"
 
 /** T-P6-08: a union of members of distinct primitive kinds (`string | number`, `string | boolean`, `number | bigint`,
  * literals of one kind among them) maps to a `typeofUnion` declaration, one member per kind in `typeof`-tag order,
@@ -16,7 +17,8 @@ function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
 }
 
-const extracted = (async () => {
+/** T-P2-121: extracted in the first test that reads it, not while the file is collected (`memoInTests`). */
+const extracted = memoInTests(async () => {
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() })
   const codes = new Map<string, readonly string[]>()
   for (const o of outcomes) {
@@ -25,7 +27,7 @@ const extracted = (async () => {
     }
   }
   return { codes, input: program.modules.find((m) => m.path === INPUT) as TsirModule }
-})()
+})
 
 const id = (name: string): string => `t:${INPUT}#${name}`
 const ref = (name: string): TsirType => ({ k: "ref", decl: id(name) }) as TsirType
@@ -52,7 +54,7 @@ function nodes(value: unknown, out: TsirExpr[] = []): TsirExpr[] {
 
 describe("a union of primitive members maps to a typeofUnion declaration (T-P6-08)", () => {
   it("`string | number` is one declaration, its members in typeof-tag order, shared by every spelling", async () => {
-    const { input } = await extracted
+    const { input } = await extracted()
     const sn = declOf(input, param(input, "describe"))
     expect(sn).toEqual({ k: "typeofUnion", id: id("StringOrNumber"), name: "StringOrNumber", members: [{ k: "str" }, { k: "num" }], span: expect.objectContaining({ file: INPUT }) })
     // `number | string` in another position, a type alias, an array element and a record field name the same declaration.
@@ -63,7 +65,7 @@ describe("a union of primitive members maps to a typeofUnion declaration (T-P6-0
   })
 
   it("`string | boolean`, three kinds, `number | bigint`, and an optional field of a union", async () => {
-    const { input } = await extracted
+    const { input } = await extracted()
     expect(declOf(input, param(input, "kindOf"))).toMatchObject({ k: "typeofUnion", members: [{ k: "str" }, { k: "bool" }] })
     expect(declOf(input, param(input, "lengthOrValue"))).toMatchObject({ k: "typeofUnion", members: [{ k: "str" }, { k: "num" }, { k: "bool" }] })
     expect(declOf(input, param(input, "isBig"))).toMatchObject({ k: "typeofUnion", name: "NumberOrBigint", members: [{ k: "num" }, { k: "bigint" }] })
@@ -76,7 +78,7 @@ describe("a union of primitive members maps to a typeofUnion declaration (T-P6-0
   })
 
   it("string literals stay an enum, alone or as the string member of a union with another kind", async () => {
-    const { input } = await extracted
+    const { input } = await extracted()
     expect(declOf(input, param(input, "onlyLiterals"))).toMatchObject({ k: "enum", members: ["a", "b"] })
     const mixed = declOf(input, param(input, "literalMembers"))
     expect(mixed.k).toBe("typeofUnion")
@@ -86,7 +88,7 @@ describe("a union of primitive members maps to a typeofUnion declaration (T-P6-0
   })
 
   it("`typeof x` on such a union lowers to a typeof test (compared with a tag) and to a typeof value (`switch`, a return)", async () => {
-    const { input } = await extracted
+    const { input } = await extracted()
     const body = (fn: string) => nodes(input.functions.find((f) => f.name === fn)?.body)
     expect(body("describe").some((e) => e.k === "typeTest" && e.op === "typeof" && e.value === "string")).toBe(true)
     expect(body("kindOf").some((e) => e.k === "typeTest" && e.op === "typeof" && e.value === null)).toBe(true)
@@ -94,7 +96,7 @@ describe("a union of primitive members maps to a typeofUnion declaration (T-P6-0
   })
 
   it("the census shapes and every kind-preserving use extract; the uses that need the kind refuse with their existing codes", async () => {
-    const { codes } = await extracted
+    const { codes } = await extracted()
     for (const fn of ["issuePathLength", "joinPath", "describe", "kindOf", "widen", "lengthOrValue", "orderByKind", "truthy", "castToString", "labelText", "noteFlag", "pick", "optionalKind", "optionalNumber", "optionalIsOne", "optionalIsNotOne", "bothOptional", "nullOrOptional", "nullBoth", "literalMembers", "isA", "sameValue", "code", "firstId", "isBig", "onlyLiterals"]) {
       expect(codes.get(fn), fn).toEqual([])
     }

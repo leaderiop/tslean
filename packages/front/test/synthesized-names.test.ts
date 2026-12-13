@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/extract.ts"
+import { memoInTests } from "./support/extract-cache.ts"
 
 /** T-P2-51: a synthesized declaration name is a concatenation (`Enum` + members, `<alias>` + tag), so two different shapes,
  * or a shape and a user declaration, can spell one name. Before, the later registration silently replaced the earlier one
@@ -19,11 +20,12 @@ function repositoryRoot(): string {
 /** The structural name of the mapper, recomputed: the base, `-`, the first 12 hex digits of the key's SHA-256. */
 const structural = (base: string, key: string): string => `${base}-${createHash("sha256").update(key).digest("hex").slice(0, 12)}`
 
-const extracted = (async () => {
+/** T-P2-121: extracted in the first test that reads it, not while the file is collected (`memoInTests`). */
+const extracted = memoInTests(async () => {
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() })
   const moduleOf = (path: string) => program.modules.find((m) => m.path === path) as TsirModule
   return { program, outcomes, input: moduleOf(INPUT), schema: moduleOf(SCHEMA) }
-})()
+})
 
 /** The declaration a function's parameter (index `param`, or its result for `"result"`) refers to. */
 function paramDecl(mod: TsirModule, fn: string, param: number | "result" = 0): TsirTypeDecl {
@@ -54,7 +56,7 @@ const STR = { k: "str" }
 
 describe("synthesized declaration names never merge two shapes (T-P2-51)", () => {
   it("every function of both modules extracts, and no declaration id appears twice", async () => {
-    const { outcomes, input, schema } = await extracted
+    const { outcomes, input, schema } = await extracted()
     const refused = outcomes.filter((o) => o.status === "refused" && o.decl.includes(DIR)).map((o) => [o.decl, o.codes])
     // Only the Schema.Union alias outside the schema subset (schema.ts) and the union `Rf2` with a WeakMap field (input.ts),
     // both kept to show a refused union releases its reserved name.
@@ -70,7 +72,7 @@ describe("synthesized declaration names never merge two shapes (T-P2-51)", () =>
   })
 
   it("two enums whose members concatenate to one name are two enums; the first met keeps the readable name", async () => {
-    const { input } = await extracted
+    const { input } = await extracted()
     // `"a" | "bC"` and `"aB" | "c"` both spell EnumABC.
     const e1 = paramDecl(input, "e1")
     const e2 = paramDecl(input, "e2")
@@ -87,7 +89,7 @@ describe("synthesized declaration names never merge two shapes (T-P2-51)", () =>
   })
 
   it("a user declaration keeps its name: a synthesized enum or variant record that spells it takes the structural name", async () => {
-    const { input, schema } = await extracted
+    const { input, schema } = await extracted()
     // interface EnumXY and the enum of `"x" | "y"` (the interface is declared first).
     expect([nameOf(paramDecl(input, "xyW")), fieldsOf(paramDecl(input, "xyW"))]).toEqual(["EnumXY", [["w", NUM]]])
     const xy = paramDecl(input, "xy")
@@ -121,7 +123,7 @@ describe("synthesized declaration names never merge two shapes (T-P2-51)", () =>
   })
 
   it("a named union whose tags differ only by case has one variant record per tag", async () => {
-    const { input, schema } = await extracted
+    const { input, schema } = await extracted()
     const optionOf = (none: string) => ({ k: "option", some: NUM, none })
     expect(variantsOf(input, "shV")).toEqual([
       ["b", "ShB", [["v", optionOf("null")]]],
@@ -141,7 +143,7 @@ describe("synthesized declaration names never merge two shapes (T-P2-51)", () =>
   })
 
   it("a checker-path named union refused after reserving a variant name releases it on rollback", async () => {
-    const { input, outcomes } = await extracted
+    const { input, outcomes } = await extracted()
     // `Rf2`'s variant `p` reserves Rf2P, then its variant `q` (a WeakMap field) refuses the union, rolling the reservation
     // back. `Rf`'s variant `2P` spells Rf2P too and, mapped later, keeps the readable name.
     expect(outcomes.filter((o) => o.decl.endsWith(`${INPUT}#Rf2`) || o.decl.endsWith(`${INPUT}#rf2`)).map((o) => o.status)).toEqual(["refused", "refused"])
@@ -152,7 +154,7 @@ describe("synthesized declaration names never merge two shapes (T-P2-51)", () =>
   })
 
   it("two named unions whose variant records spell one name have two records, in either nesting order", async () => {
-    const { input } = await extracted
+    const { input } = await extracted()
     // U + AB and UA + B: U is mapped first and keeps UAB.
     expect(variantsOf(input, "u")).toEqual([
       ["aB", "UAB", [["x", NUM]]],
@@ -175,7 +177,7 @@ describe("synthesized declaration names never merge two shapes (T-P2-51)", () =>
   })
 
   it("an enum mapped while a named union is in flight does not take the union's reserved variant name", async () => {
-    const { input } = await extracted
+    const { input } = await extracted()
     // `type Enum`'s variant `pQ` reserves EnumPQ; its later variant's field `"p" | "q"` would spell EnumPQ too.
     const [pq, z] = variantsOf(input, "en")
     expect(pq).toEqual(["pQ", "EnumPQ", [["a", NUM]]])
@@ -189,7 +191,7 @@ describe("synthesized declaration names never merge two shapes (T-P2-51)", () =>
   })
 
   it("anonymous records with one field name and different field types stay apart (structural since T-CHK-11)", async () => {
-    const { input } = await extracted
+    const { input } = await extracted()
     expect([fieldsOf(paramDecl(input, "p1")), fieldsOf(paramDecl(input, "p2"))]).toEqual([[["p", NUM]], [["p", STR]]])
     expect([fieldsOf(paramDecl(input, "n1")), fieldsOf(paramDecl(input, "n2"))]).toEqual([
       [["p", { k: "option", some: NUM, none: "null" }]],

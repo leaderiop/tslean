@@ -48,6 +48,9 @@ touches:
   - "packages/front/test/literal-tag-unions.test.ts"
   - "packages/front/test/template-literal-string-keys.test.ts"
   - "packages/front/test/variant-shape-collision.test.ts"
+  - "packages/front/test/overloaded-declaration.test.ts"
+  - "packages/front/test/primitive-unions.test.ts"
+  - "packages/front/test/synthesized-names.test.ts"
 kpis: []
 adrs: []
 evidence: []

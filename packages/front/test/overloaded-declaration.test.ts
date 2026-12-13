@@ -2,8 +2,9 @@ import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { afterAll, describe, expect, it } from "vitest"
+import { afterAll, beforeEach, describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
+import { memoInTests } from "./support/extract-cache.ts"
 
 /* T-CHK-46 (C09.49, D-09): an overloaded function DECLARATION (its call signatures, then the implementation) is ONE
  * declaration: one id, one outcome row, one located refusal naming the overload set. Before, every signature was lowered as
@@ -79,7 +80,7 @@ describe("ts-lean verify --project: an overloaded function declaration is one re
   }, 600_000)
 })
 
-describe("the extraction: one id per overloaded declaration, refused once, located, naming the overload set (T-CHK-46)", async () => {
+describe("the extraction: one id per overloaded declaration, refused once, located, naming the overload set (T-CHK-46)", () => {
   const dir = project({
     "src/o.ts": PICK,
     "src/more.ts": [
@@ -117,10 +118,17 @@ describe("the extraction: one id per overloaded declaration, refused once, locat
       "",
     ].join("\n"),
   })
-  const { program, outcomes } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+  // T-P2-121: extracted in the first test that reads it (`memoInTests`, from a `beforeEach`), not while the file is collected.
+  const extraction = memoInTests(() => extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir }))
+  let program!: Awaited<ReturnType<typeof extractProgram>>["program"]
+  let outcomes!: Awaited<ReturnType<typeof extractProgram>>["outcomes"]
+  let fnNames!: string[]
+  beforeEach(async () => {
+    ;({ program, outcomes } = await extraction())
+    fnNames = program.modules.flatMap((m) => m.functions.map((f) => f.name))
+  })
   const rows = (id: string) => outcomes.filter((o) => o.decl === id)
   const at = (file: string, line: number) => program.diagnostics.filter((d) => d.span.file === file && d.span.line === line)
-  const fnNames = program.modules.flatMap((m) => m.functions.map((f) => f.name))
 
   it("no declaration id appears twice among the outcomes", () => {
     const ids = outcomes.map((o) => o.decl)
