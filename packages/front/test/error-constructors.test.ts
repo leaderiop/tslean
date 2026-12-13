@@ -44,7 +44,9 @@ describe("the error constructors (T-P6-17)", async () => {
       expect(libCalls(name).map((c) => c.model), name).toEqual(["lib:es/TypeError#constructor", "lib:es/Error#constructor"])
       for (const call of libCalls(name)) expect(call).toMatchObject({ form: "Error.new", type: ERROR_VALUE_TYPE })
     }
-    expect(program.diagnostics.filter((d) => d.code === "TSL-E240" && d.span.file === FILE).map((d) => d.message)).toEqual([expect.stringContaining("stringAndError")])
+    // The only TSL-E240 refusals of the fixture are its two mixed throwers (an error beside a string, beside an external).
+    const e240 = program.diagnostics.filter((d) => d.code === "TSL-E240" && d.span.file === FILE).map((d) => d.message.replace(/^.*?: (\w+) throws.*$/, "$1"))
+    expect(e240.sort()).toEqual(["errorAndExternal", "stringAndError"])
   })
 
   it("every NativeError constructor, with or without a message, builds the one error type", () => {
@@ -72,7 +74,8 @@ describe("the error constructors (T-P6-17)", async () => {
     ["readName", "TSL-E214", "a member read of an error value"],
     ["isTypeError", "TSL-E213", "identifier TypeError names an ambient declaration"],
     ["sameError", "TSL-E303", "opaque and opaque"],
-    ["stringAndError", "TSL-E240", "stringAndError throws 2 distinct types"],
+    ["stringAndError", "TSL-E240", 'stringAndError throws 2 distinct types (the literal "negative"; an error built by `new Error(...)` or a NativeError)'],
+    ["errorAndExternal", "TSL-E240", "errorAndExternal throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything))"],
   ]
   for (const [name, code, detail] of refused) {
     it(`${name} stays refused ${code}, located: ${detail}`, () => {

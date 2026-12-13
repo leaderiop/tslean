@@ -95,3 +95,9 @@ export function stringAndError(x: number): number {
   if (x > 9) throw new Error("big")
   return x
 }
+
+/** An error beside an opaque external call (`join` has no form): the external may throw anything, a second type. */
+export function errorAndExternal(xs: readonly string[]): number {
+  if (xs.length === 0) throw new Error(`expected one of ${xs.join("|")}`)
+  return xs.length
+}

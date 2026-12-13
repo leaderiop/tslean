@@ -195,6 +195,19 @@ export function analyzeThrownTypes(
   return { thrownByFn, violations }
 }
 
+/** A thrown type as the `TSL-E240` message names it: the error record, the unknown value an opaque external call may
+ * throw, a built-in's own error, or the TSIR kind (a literal with its value). */
+function thrownTypeText(type: TsirType): string {
+  if (type.k === "opaque" && type.origin.k === "lib") {
+    if (type.origin.name === "es/Error") return "an error built by `new Error(...)` or a NativeError"
+    if (type.origin.name === "unknown") return "an unknown value (an opaque external call may throw anything)"
+    return `the built-in's own ${type.origin.name.replace(/^es\//, "")}`
+  }
+  if (type.k === "lit") return `the literal ${JSON.stringify(type.value)}`
+  if (type.k === "ref") return `a ${type.decl.slice(type.decl.indexOf("#") + 1)} value`
+  return `a ${type.k} value`
+}
+
 /** Apply the analyzed thrown unions to each function's `throws` field.
  * Returns the declarations that must be REFUSED: functions throwing several
  * distinct types (TSL-E240) and functions violating the catch policy
@@ -217,7 +230,7 @@ export function applyThrownTypes(
         refused.push({
           decl: fn.id,
           code: "TSL-E240",
-          message: `${fn.name} throws ${thrown.length} distinct types — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)`,
+          message: `${fn.name} throws ${thrown.length} distinct types (${thrown.map(thrownTypeText).join("; ")}) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)`,
         })
         continue
       }
