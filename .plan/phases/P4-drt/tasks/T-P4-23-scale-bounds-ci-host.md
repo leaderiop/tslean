@@ -3,9 +3,9 @@ id: T-P4-23
 title: "The absolute wall-clock bounds of the scale tests fail on the GitHub runner: make them hold on both hosts without hiding a regression"
 phase: P4
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf64-impl-T-P4-23
+claimed_at: 2026-12-13T06:28:01Z
 size: M
 priority: critical-path
 depends_on: []
