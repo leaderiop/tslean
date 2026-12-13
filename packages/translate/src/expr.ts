@@ -300,6 +300,10 @@ function narrow(id: string, useType: TsirType, ctx: DeclarationScope): Emission 
   const declaredUnion = declared === undefined ? undefined : unionOf(declared, declsOf(ctx))
   const variant = declaredUnion === undefined ? undefined : variantNarrowing(declaredUnion, useType, ctx)
   if (variant !== undefined) return narrowedVariant(name, ctx.lean.ref(id), variant, [], ctx)
+  // Narrowed by a type predicate to an intersection with a record the union does not hold, read whole (T-P6-42; a field
+  // read of it is `memberFieldReceiver`'s).
+  const intersection = declaredUnion === undefined ? undefined : memberNarrowing(declaredUnion, useType, ctx)
+  if (intersection !== undefined) refuseMemberWhole(intersection)
   // A union of primitive members read at one of its kinds (`x` inside `if (typeof x === "string")`, T-P6-08): the member
   // is extracted like a variant, a wrong narrowing a model failure.
   const member = declared === undefined ? undefined : typeofNarrowing(declared, useType, declsOf(ctx), ctx.lean)
@@ -389,6 +393,70 @@ function classNarrowing(declared: UnionDecl, useType: TsirType, ctx: Declaration
   if (data.length !== variantRecord.fields.length) return undefined
   if (!data.every((f) => variantRecord.fields.some((g) => g.name === f.name && same(f, g)))) return undefined
   return { tag: variant.tag, asFn: asFnName(ctx.lean, declared, variant.tag), asRecord: { decl: record, tagField: declared.tagField } }
+}
+
+/** T-P6-42: a value of the union `declared` narrowed by a user type predicate to an intersection of one of its members
+ * with a record the union does not hold (`u is Extract<U, { _tag: "Ok" }> & Extra`). The checker types it at a merged
+ * record (front `Merged_*`: the member's fields and the extra ones) that holds one of `declared`'s tags in its tag field
+ * and is no variant record and no class narrowing (`variantNarrowing` is `undefined`). The Lean value is still the
+ * union's, which holds only that member's fields: the predicate is a claim the checker trusts, so at run time the value
+ * may lack every extra field, and the Lean union value has none of them. A read of a field of the member itself is the
+ * read on the union's own variant (`tsAs_<tag>`, a wrong predicate a model failure, as for every narrowing; a narrowing
+ * converts nothing, D-02); a read of any other field, or of the value whole (the merged record has no Lean value to
+ * build), is refused. `undefined` when `useType` is no such record. */
+interface MemberNarrowing {
+  readonly union: UnionDecl
+  readonly narrowing: VariantNarrowing
+  readonly record: Extract<TsirTypeDecl, { readonly k: "record" }>
+  readonly variantRecord: Extract<TsirTypeDecl, { readonly k: "record" }>
+}
+
+function memberNarrowing(declared: UnionDecl, useType: TsirType, ctx: DeclarationScope): MemberNarrowing | undefined {
+  const decls = declsOf(ctx)
+  if (variantOf(useType, decls) !== undefined || variantNarrowing(declared, useType, ctx) !== undefined) return undefined
+  const tag = heldTag(useType, declared.tagField, decls)
+  const variant = declared.variants.find((v) => v.tag === tag)
+  if (variant === undefined) return undefined
+  const record = useType.k === "ref" ? decls.get(useType.decl) : undefined
+  const variantRecord = decls.get(variant.record)
+  if (record?.k !== "record" || variantRecord?.k !== "record") return undefined
+  return { union: declared, narrowing: { tag: variant.tag, asFn: asFnName(ctx.lean, declared, variant.tag) }, record, variantRecord }
+}
+
+/** What the refusals of a {@link MemberNarrowing} say the narrowed value is (after "a value of" / "of a value of"). */
+function memberNarrowed(m: MemberNarrowing): string {
+  const tag = String(m.narrowing.tag)
+  return `the union \`${m.union.name}\` narrowed to \`${m.record.name}\` (an intersection of its \`${tag}\` member with a record the union does not hold, as a type predicate narrows it)`
+}
+
+/** The read of the narrowed value whole: refused (the merged record has no Lean value to build from the union's). */
+function refuseMemberWhole(m: MemberNarrowing): never {
+  return refuse("TSL-E500", `a value of ${memberNarrowed(m)} has no emission as a value: only the \`${String(m.narrowing.tag)}\` member's own fields are read from it`)
+}
+
+/** The receiver of the field read `expr` when it is a {@link MemberNarrowing}: a local declared at the union, or a field
+ * stored at the union (`h.inner`), typed at the merged record, at no conversion site of its own. The tag read is the
+ * member's literal (`tag`); a read of a field the member holds (same optionality, same Lean type) is emitted on the
+ * union's own variant (`receiver`, its bindings first); any other field is refused. `undefined` when the receiver is no
+ * such value. */
+function memberFieldReceiver(expr: Extract<TsirExpr, { readonly k: "field" }>, ctx: DeclarationScope): { readonly tag: Emission } | { readonly receiver: Emission } | undefined {
+  const obj = expr.obj
+  if (expr.optionalChain || siteOf(ctx.flows, obj) !== undefined) return undefined
+  const declared = obj.k === "var" ? localType(String(obj.ref), ctx) : obj.k === "field" && !obj.optionalChain ? fieldTypeOf(obj.obj.type, obj.name, ctx) : undefined
+  const union = declared === undefined ? undefined : unionOf(declared, declsOf(ctx))
+  const m = union === undefined ? undefined : memberNarrowing(union, obj.type, ctx)
+  if (m === undefined) return undefined
+  if (expr.name === m.union.tagField) return { tag: pure(raw(tagTerm(m.narrowing.tag))) }
+  const own = m.variantRecord.fields.find((f) => f.name === expr.name)
+  const typed = m.record.fields.find((f) => f.name === expr.name)
+  if (own === undefined || typed === undefined || own.optional !== typed.optional || tyOf(own.type, ctx) !== tyOf(typed.type, ctx)) {
+    return refuse("TSL-E500", `\`.${expr.name}\` of a value of ${memberNarrowed(m)} has no emission: the Lean value is the union's, which holds only the \`${String(m.narrowing.tag)}\` member's fields, and \`${expr.name}\` is not one of them`)
+  }
+  if (obj.k === "var") return { receiver: narrowedVariant(ctx.lean.local(String(obj.ref)), ctx.lean.ref(String(obj.ref)), m.narrowing, [], ctx) }
+  // A field path (`declared` is defined only for a local or a field receiver).
+  if (obj.k !== "field") return undefined
+  const holder = emitExpr(obj.obj, ctx)
+  return { receiver: narrowedVariant(obj.name, arg(proj(holder.doc, obj.name)), m.narrowing, holder.bindings, ctx) }
 }
 
 /** The tag literal (string or boolean) the record type `type` holds in its required field `tagField`, if any. */
@@ -736,7 +804,11 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       if (receiverUnion !== undefined && expr.name !== receiverUnion.tagField) {
         return refuse("TSL-E500", `\`.${expr.name}\` of a value of the union \`${receiverUnion.name}\` has no emission: the union is discriminated by \`${receiverUnion.tagField}\`, and \`${expr.name}\` is read only on a value narrowed to one variant (test \`${receiverUnion.tagField}\` first)`)
       }
-      const obj = emitExpr(expr.obj, ctx)
+      // A union value narrowed by a type predicate to an intersection with a record the union does not hold (T-P6-42):
+      // its tag is the member's literal, a field of the member is read on the union's own variant, any other is refused.
+      const member = memberFieldReceiver(expr, ctx)
+      if (member !== undefined && "tag" in member) return member.tag
+      const obj = member?.receiver ?? emitExpr(expr.obj, ctx)
       // A tuple is a Lean product, not a list or a record: its `length` is the constant arity (a built-in member row,
       // D-03), and it has no other member the model reads (T-CHK-06 audit rows 3, 7).
       const tupleReceiver = receiverTuple(expr.obj.type, ctx)
@@ -788,6 +860,9 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
           const read = some === undefined ? arg(proj(obj.doc, expr.name)) : some.name
           return narrowedVariant(expr.name, read, pathVariant, [...obj.bindings, ...(some === undefined ? [] : [some.binding])], ctx)
         }
+        // A path narrowed by a type predicate to an intersection, read whole (T-P6-42), as for a local (`narrow`).
+        const pathMember = storedUnion === undefined || optional ? undefined : memberNarrowing(storedUnion, expr.type, ctx)
+        if (pathMember !== undefined) refuseMemberWhole(pathMember)
       }
       // The carrier field of a holder record read where the checker narrowed it (`frame.value` inside
       // `if (Array.isArray(frame.value))`, T-P0-79): the carrier's constructor of that kind is extracted, as for a local

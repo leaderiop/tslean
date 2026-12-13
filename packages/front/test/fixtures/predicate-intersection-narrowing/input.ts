@@ -70,8 +70,8 @@ export function holderExtra(h: Holder): number {
 export function richBack(u: OutAlt): number {
   return isRich(u) ? altControl(u) : 0
 }
-export function takesRich(r: Extract<OutAlt, { _tag: "Ok" }> & Extra): number {
-  return r.extra + r.data
+export function takesRich(w: Extract<OutAlt, { _tag: "Ok" }> & Extra): number {
+  return w.extra + w.data
 }
 export function richWhole(u: OutAlt): number {
   return isRich(u) ? takesRich(u) : 0
