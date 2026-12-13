@@ -24,6 +24,8 @@ touches:
   - "scripts/check-steps/README.md"
   - "vitest.config.ts"
   - "tests/mutation-ledger.test.ts"
+  - "tests/mutation-gate.test.ts"
+  - "tests/mutation-equivalents.test.ts"
 kpis: [TSL-S3]
 adrs: []
 evidence: []
@@ -144,3 +146,22 @@ Two failure kinds were seen by the orchestrator (a first look, not a complete ce
 - Cheap gates: `node scripts/check-plan.mjs` → 0 (687 tasks valid; the branch predates T-P4-24); `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; check.yml parses as YAML (`python3 -c 'yaml.safe_load(…)'`). No package, script, vitest config or generator input changed in this fix: no package suite, no check-step, no full check (§7 exceptions not triggered). `pnpm check` exits 0: deferred to §9 step 5.
 - Diff inside touches: only `.github/workflows/check.yml`, `.reports/tsl/ci/README.md` and this task file.
 - Still blocked: (1) **T-P4-23** (wave 64, claimed); (2) **orchestrator: push branch for a CI run**: push `tsl/T-P4-22-ci-check-green` and `gh workflow run check.yml --ref tsl/T-P4-22-ci-check-green`; expected to pass the qadi step now and fail only on cause F until T-P4-23 lands. Unblock: T-P4-23 done, branch rebased, a dispatched run concludes success → status review.
+
+### 2026-12-13T08:55Z · wf62-impl-T-P4-22 (continued by wf66-impl-T-P4-22) · blocked → blocked
+- New evidence (orchestrator): dispatched check run **49077103976** on 52fe868da ran 71 min (was 3-5 h): the qadi sha fetch, the full history and the log-line cap worked, no `context canceled`. The ratchet failed: 16 unexpected failures.
+- Cause, from the full log (`gh run view 49077103976 --log`): 2 are `packages/front/test/scale-sweep.test.ts` (cause F, T-P4-23). The other 14 are this task's: 4 in `tests/mutation-equivalents.test.ts` ("the register in the scores (T-P2-109)") and 10 in `tests/mutation-gate.test.ts` ("check-step 65 prints both scores and breaks on the strict one (T-P2-70, T-P2-95)", incl. its two `TSL_MUTATION_PLAN` cases). All fail on an empty `console.log` capture (`expected [] to include 'mutation gate: translate score: …'`): they call step 65's `run()` in process with `TSL_MUTATION=nightly|pr`, and on the runner (`GITHUB_ACTIONS=true`, `TSL_CHECK_PROFILE=ci`) the step now refuses those modes with exit 2 before scoring.
+- Choice: **pin the local profile in the two helpers, no exclusion.** Both helpers (`nightly` in mutation-gate, `step` in mutation-equivalents) inject `runStryker`, a fake that writes a saved report: they test the scoring, the strict score, the register and the plan denominator over saved reports and launch no Stryker. Both files also hold many consistency-check and register tests that must run on CI, so neither qualifies for whole-file exclusion. Each helper now stubs `TSL_CHECK_PROFILE=local` where it sets `TSL_MUTATION` (the files' `afterEach(vi.unstubAllEnvs)` restores it). `CI_EXCLUDED_TESTS` is unchanged.
+- Did:
+  - `tests/mutation-gate.test.ts`, `tests/mutation-equivalents.test.ts`: the stub, with a comment (3 lines each).
+  - `tests/run-check.test.ts`: new test "a kept test file that drives step 65's scored modes over a fake run pins the local profile, so it runs on CI too": every non-excluded test file that stubs a non-empty `TSL_MUTATION` and injects `runStryker` must be exactly these two and must stub `TSL_CHECK_PROFILE=local`.
+  - `scripts/lib/check-profile.mjs`: header comment only (the two files pin the local profile, and why).
+  - `.reports/tsl/ci/README.md`: the run, the 14 failures, the cause, the choice and the local reproduction; the "Green run" section lists both dispatched runs so far.
+- Scope amendment (§6.3): touches gained `tests/mutation-gate.test.ts` and `tests/mutation-equivalents.test.ts` (the finding's fix lives there). Neither is in the touches of any claimed/in-progress/review/blocked task (checked against all active task files on main: T-P2-121, T-P2-144, T-P2-64, T-P4-19, T-P4-23, T-P6-20).
+- Verification:
+  - before the fix (stub removed): `TSL_CHECK_PROFILE=ci npx vitest run tests/mutation-gate.test.ts tests/mutation-equivalents.test.ts` → 14 failed, 100 passed (the same 4 + 10 as the CI run)
+  - after: the same → 114 passed; with `GITHUB_ACTIONS=true` instead → 114 passed
+  - `TSL_CHECK_PROFILE=ci npx vitest run tests/run-check.test.ts tests/mutation-gate.test.ts tests/mutation-equivalents.test.ts tests/vitest-projects.test.ts` → 141 passed
+- Mutations: stub removed from mutation-gate.test.ts → the new run-check test fails (`npx vitest run tests/run-check.test.ts -t "pins the local profile"`: 1 failed) and, under `TSL_CHECK_PROFILE=ci`, the 10 mutation-gate tests fail; stub removed from both → 14 fail under ci (above).
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → 0 (687 tasks valid); `npx vitest run tests/run-check.test.ts tests/run-check-known-failures.test.ts tests/mutation-ledger.test.ts tests/mutation-gate.test.ts tests/mutation-equivalents.test.ts tests/vitest-projects.test.ts tests/stryker-lean-skip.test.ts tests/test-time-budget.test.ts tests/check-plan.test.ts tests/check-dod-table.test.ts tests/nightly-workflow.test.ts` → 11 files, 469 passed. No package under `packages/` changed: no package suite. Check-steps: `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 65-mutation 10-plan-lint` → 0; `TSL_CHECK_PROFILE=ci TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 65-mutation 68-test-time-budget` → 0, 68 skipped with its line.
+- Full check: not re-run. The only `scripts/**` change in this fix is a comment in check-profile.mjs; §7 exception (a)'s one implementer run was done (previous entry, baseline-only: yes), and a second run is only for a failure that run found; a local full check runs the local profile and cannot exercise this failure. `pnpm check` exits 0: deferred to §9 step 5.
+- Still blocked: (1) **T-P4-23** (cause F, wave 64); (2) **orchestrator: push branch for a CI run**: push `tsl/T-P4-22-ci-check-green` and `gh workflow run check.yml --ref tsl/T-P4-22-ci-check-green`; expected to fail only on the 2 scale-sweep tests (cause F) until T-P4-23 lands. Unblock: T-P4-23 done, branch rebased, a dispatched run concludes success → status review.

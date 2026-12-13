@@ -18,8 +18,10 @@
  * and re-verify the `mutation-ledger` attestations and run no mutant; a CI checkout has no local `mutation-ledger`
  * branch, so 66 reports "no attestation" and 67 "no attestation on mutation-ledger", and both pass); the test files of
  * the mutation tooling that start no Stryker, mutant or enumeration run (tests/mutation-gate.test.ts and
- * tests/mutation-equivalents.test.ts use a fake run, tests/stryker-coverage-copy.test.ts evaluates the runner's setup
- * file with stand-in hooks, tests/stryker-lean-skip.test.ts starts vitest and Lean, never Stryker,
+ * tests/mutation-equivalents.test.ts use a fake run over saved reports, and pin TSL_CHECK_PROFILE=local where they
+ * drive step 65's scored modes, which the ci profile refuses, as check run 49077103976 showed;
+ * tests/stryker-coverage-copy.test.ts evaluates the runner's setup file with stand-in hooks,
+ * tests/stryker-lean-skip.test.ts starts vitest and Lean, never Stryker,
  * packages/drt/test/mutation.test.ts is the pure part of the DRT mutants, and packages/translate/test/mutation-*.test.ts
  * are ordinary tests that kill mutants).
  */

@@ -33,7 +33,7 @@ The `ci` profile (`TSL_CHECK_PROFILE=ci`, set in `check.yml`; `GITHUB_ACTIONS=tr
 | `tests/mutation-ledger.test.ts` | excluded | `coldRun` / `seededRerun` (Stryker) in `beforeAll` |
 | `tests/mutation-runner.test.ts` | excluded | `coldRun` (Stryker) through the runner |
 | `tests/mutation-timeouts.test.ts` | excluded | `coldRun` (Stryker) and the re-confirmation stage in `beforeAll` |
-| `tests/mutation-gate.test.ts`, `tests/mutation-equivalents.test.ts` | run | a fake Stryker run (`runStryker`) |
+| `tests/mutation-gate.test.ts`, `tests/mutation-equivalents.test.ts` | run | a fake Stryker run (`runStryker`) writing a saved report; the helpers that drive step 65's scored modes pin `TSL_CHECK_PROFILE=local` (below) |
 | `tests/stryker-coverage-copy.test.ts` | runs | evaluates the vitest runner's setup file with stand-in hooks; no process |
 | `tests/stryker-lean-skip.test.ts` | runs | starts vitest and Lean, never Stryker |
 | `packages/drt/test/mutation.test.ts` | runs | the pure enumeration and judging of DRT mutants |
@@ -41,6 +41,8 @@ The `ci` profile (`TSL_CHECK_PROFILE=ci`, set in `check.yml`; `GITHUB_ACTIONS=tr
 | nightly `mutation-liveness` job | unchanged | it only reads the ledger |
 
 A whole excluded file is excluded, its pure tests included; they all run in a local `pnpm check`. `tests/run-check.test.ts` scans every test file and requires the set of files that start Stryker, a ledger run, an enumeration or a DRT mutant run to equal the excluded list, so a new such file fails that test until it is listed.
+
+**Scored step-65 modes over a fake run stay on CI with the local profile.** The dispatched run 49077103976 (branch head 52fe868da, 71 min, no `context canceled`) failed the ratchet with 16 unexpected failures: 2 in `packages/front/test/scale-sweep.test.ts` (cause F, T-P4-23) and 14 caused by this task: 4 in `tests/mutation-equivalents.test.ts` ("the register in the scores (T-P2-109)") and 10 in `tests/mutation-gate.test.ts` ("check-step 65 prints both scores and breaks on the strict one", incl. its `TSL_MUTATION_PLAN` cases). Each failed on an empty `console.log` capture: they call step 65's `run()` in process with `TSL_MUTATION=nightly|pr` and an injected `runStryker` that writes a saved report, and on the runner (`GITHUB_ACTIONS=true`, `TSL_CHECK_PROFILE=ci`) the step now refuses those modes with exit 2 before scoring. These tests start no Stryker; they test the scoring, the strict score, the equivalence register and the plan denominator over saved reports. Both files also hold many tests of the consistency check and the register that must run on CI, so neither is excluded whole: the two helpers that set the scored mode (`nightly` in mutation-gate, `step` in mutation-equivalents) stub `TSL_CHECK_PROFILE=local`, the only change. Reproduced locally: `TSL_CHECK_PROFILE=ci npx vitest run tests/mutation-gate.test.ts tests/mutation-equivalents.test.ts` → 14 failed, 100 passed without the stub; 114 passed with it (also with `GITHUB_ACTIONS=true`). `tests/run-check.test.ts` requires every kept test file that stubs a non-empty `TSL_MUTATION` and injects `runStryker` to be exactly these two and to pin the local profile. The excluded list is unchanged.
 
 ## The qadi pin depends on `refs/pull/153/head`
 
@@ -87,4 +89,4 @@ The runs where step 68 passed (every excess was load, re-run alone within budget
 
 ## Green run
 
-To be recorded here: the `check` run on the T-P4-22 branch (dispatched with `gh workflow run check.yml --ref <branch>`, the `workflow_dispatch` trigger this task adds) or on the merged commit, once T-P4-23 has landed.
+Not yet. Dispatched runs on the branch so far: 49076696779 (head 8a63b43b3, failed in the qadi checkout, fixed by the sha fetch), 49077103976 (head 52fe868da, ratchet: cause F plus the 14 step-65 test failures fixed above). To be recorded here: the `check` run on the T-P4-22 branch (dispatched with `gh workflow run check.yml --ref <branch>`, the `workflow_dispatch` trigger this task adds) or on the merged commit, once T-P4-23 has landed.

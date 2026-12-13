@@ -78,6 +78,19 @@ describe("the listed set (the audit of T-P4-22)", () => {
     expect(files.length).toBeGreaterThan(100)
     expect(files.filter((file) => launches(readFileSync(path.join(ROOT, file), "utf8")))).toEqual([...CI_EXCLUDED_TESTS])
   })
+
+  it("a kept test file that drives step 65's scored modes over a fake run pins the local profile, so it runs on CI too (check run 49077103976)", () => {
+    // Step 65 refuses TSL_MUTATION=pr|nightly on the ci profile. tests/mutation-gate.test.ts and
+    // tests/mutation-equivalents.test.ts drive those modes in process with an injected runStryker that writes a saved
+    // report: scoring logic, no Stryker. They stay on CI and stub TSL_CHECK_PROFILE=local where they set the mode.
+    const drivesScoredMode = (source: string): boolean => /vi\.stubEnv\("TSL_MUTATION",\s*(?!"")/.test(source) && /runStryker:/.test(source)
+    const files = TEST_INCLUDE.flatMap((glob) => globSync(glob, { cwd: ROOT }))
+      .filter((file) => !file.split(path.sep).includes("node_modules") && file !== "tests/run-check.test.ts" && !CI_EXCLUDED_TESTS.includes(file))
+      .sort()
+    const driving = files.filter((file) => drivesScoredMode(readFileSync(path.join(ROOT, file), "utf8")))
+    expect(driving).toEqual(["tests/mutation-equivalents.test.ts", "tests/mutation-gate.test.ts"])
+    for (const file of driving) expect(readFileSync(path.join(ROOT, file), "utf8"), file).toMatch(/vi\.stubEnv\("TSL_CHECK_PROFILE", "local"\)/)
+  })
 })
 
 describe("run-check.mjs skips the listed steps on CI only (full run and --step share runCheckStep)", () => {
