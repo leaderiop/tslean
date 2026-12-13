@@ -3,9 +3,9 @@ id: T-P2-24
 title: "Proof port follow-up: IterativeRoleNames (flattenPermissions, flattenAll, roleNames) once extracted"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf73-impl-T-P2-24
+claimed_at: 2026-12-13T17:27Z
 size: M
 priority: normal
 depends_on: [T-P2-11k, T-P0-31, T-P0-74, T-P0-75]
