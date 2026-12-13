@@ -91,12 +91,12 @@
     "translatorCodeRanking": [],
     "frontCodeRanking": [
       {
-        "code": "TSL-E108",
+        "code": "TSL-E101",
         "count": 132
       },
       {
-        "code": "TSL-E101",
-        "count": 131
+        "code": "TSL-E108",
+        "count": 132
       },
       {
         "code": "TSL-E122",
@@ -115,8 +115,12 @@
         "count": 19
       },
       {
-        "code": "TSL-E230",
+        "code": "TSL-E402",
         "count": 17
+      },
+      {
+        "code": "TSL-E214",
+        "count": 16
       },
       {
         "code": "TSL-E217",
@@ -127,15 +131,11 @@
         "count": 16
       },
       {
-        "code": "TSL-E214",
-        "count": 15
-      },
-      {
-        "code": "TSL-E402",
-        "count": 15
-      },
-      {
         "code": "TSL-E118",
+        "count": 13
+      },
+      {
+        "code": "TSL-E230",
         "count": 11
       },
       {
@@ -4128,7 +4128,7 @@
       "decl": "v:src/EvaluationId.ts#evaluationIdSequential",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E230"
+        "TSL-E402"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -5406,7 +5406,7 @@
       "decl": "v:src/Obligation.ts#obligation",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E230"
+        "TSL-E214"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -6774,7 +6774,7 @@
       "decl": "v:src/Ports.ts#fixturePortsLayer",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E230"
+        "TSL-E101"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -6810,7 +6810,7 @@
       "decl": "v:src/Ports.ts#portsLayer",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E230"
+        "TSL-E402"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -8307,7 +8307,7 @@
       "decl": "v:src/Walk.ts#allow",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E230"
+        "TSL-E118"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -8343,7 +8343,7 @@
       "decl": "v:src/Walk.ts#deny",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E230"
+        "TSL-E118"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
