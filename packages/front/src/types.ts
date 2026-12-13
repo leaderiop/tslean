@@ -3160,10 +3160,9 @@ export function recordClassShape(sf: SourceFile, statement: Node): RecordClassSh
   return { fields, methods }
 }
 
-/** Whether a class is ambient (`declare class`, or declared in a declaration file): it has no run-time code, so the class
- * lowering gives it no verdict (its outcome is `typeOnly`). */
-function isAmbientClass(statement: Node, file: SourceFile): boolean {
-  if (file.isDeclarationFile) return true
+/** Whether a class is ambient (`declare class`): it has no run-time code, so the class lowering gives it no verdict (its
+ * outcome is `typeOnly`). A declaration file is never collected (the extraction lowers only the program's own modules). */
+function isAmbientClass(statement: Node): boolean {
   return ((statement as unknown as { readonly modifiers?: readonly Node[] }).modifiers ?? []).some((m) => m.kind === SyntaxKind.DeclareKeyword)
 }
 
@@ -3340,7 +3339,7 @@ function collectTypeDeclsOnce(
     progress.current = { statement: entry.declaration, file: entry.file }
     if (entry.kind !== SyntaxKind.ClassDeclaration) continue
     if (dataClassOf(ctx.adapter, entry.declaration) !== undefined || services.byDeclaration.has(entry.declaration)) continue
-    if (isAmbientClass(entry.declaration, entry.file) || interfaceNames.has(`${entry.file.fileName}#${entry.name}`)) {
+    if (isAmbientClass(entry.declaration) || interfaceNames.has(`${entry.file.fileName}#${entry.name}`)) {
       caches(ctx).diagnostics.push(typeDiagnostic(ctx, "TSL-E107", entry.declaration, `class ${entry.name} (an ambient or merged class is outside v0 records)`))
       continue
     }

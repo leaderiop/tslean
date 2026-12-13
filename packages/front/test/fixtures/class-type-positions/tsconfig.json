@@ -12,5 +12,5 @@
     "types": [],
     "lib": ["es2022"]
   },
-  "files": ["input.ts", "enum-member.ts"]
+  "files": ["input.ts", "enum-member.ts", "shapes.ts"]
 }

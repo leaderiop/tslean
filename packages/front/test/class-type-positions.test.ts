@@ -134,6 +134,43 @@ describe("a class the lowering refuses is refused at every use, naming the lower
   })
 })
 
+describe("a class outside the shape's reach keeps its declaration-level refusal; a member or field the shape refuses refuses it (T-P6-05)", () => {
+  const SHAPES_REL = "packages/front/test/fixtures/class-type-positions/shapes.ts"
+  const SHAPES = readFileSync(join(REPO, SHAPES_REL), "utf8")
+  const shapesLine = (text: string) => SHAPES.split("\n").findIndex((line) => line.startsWith(text)) + 1
+
+  for (const { cls, user } of [{ cls: "Merged", user: "mergedX" }, { cls: "Ambient", user: "ambientX" }] as const) {
+    it(`${cls}: refused TSL-E107 as an ambient or merged class, and ${user} never names a record of the class's own fields`, { timeout: 60000 }, async () => {
+      const { program } = await extraction()
+      const module = program.modules.find((m) => m.path === SHAPES_REL) as TsirModule
+      const line = shapesLine(`export ${cls === "Ambient" ? "declare " : ""}class ${cls}`)
+      expect(line).toBeGreaterThan(0)
+      const refusal = program.diagnostics.find((d) => d.code === "TSL-E107" && d.span?.file === SHAPES_REL && d.span.line === line)
+      expect(refusal?.message).toContain(`class ${cls} (an ambient or merged class is outside v0 records)`)
+      // The merged interface declares the record of the whole instance type (as before T-P6-05); the class never declares the
+      // record of its own fields under that id, and the ambient class declares none.
+      const record = module.types.find((t) => t.id === `t:${SHAPES_REL}#${cls}`)
+      if (cls === "Merged") expect(record?.k === "record" ? record.fields.map((f) => f.name).sort() : record).toEqual(["extra", "x"])
+      else expect(record).toBeUndefined()
+      if (cls === "Ambient") expect(JSON.stringify(module.functions.find((f) => f.name === user) ?? null)).not.toContain(`"decl":"t:${SHAPES_REL}#${cls}"`)
+    })
+  }
+
+  it("WithGetter: an accessor refuses the class TSL-E121, and its type TSL-E107 naming it", { timeout: 60000 }, async () => {
+    const { program, outcomes } = await extraction()
+    expect(outcomes.find((o) => o.decl === `t:${SHAPES_REL}#WithGetter`)).toMatchObject({ status: "refused", codes: ["TSL-E121"] })
+    const refusal = program.diagnostics.find((d) => d.code === "TSL-E107" && d.span?.file === SHAPES_REL && d.span.line === shapesLine("export class WithGetter"))
+    expect(refusal?.message).toContain("class WithGetter: TSL-E121 member is neither a readonly field nor a method")
+    expect(outcomes.find((o) => o.decl === `v:${SHAPES_REL}#getterX`)).toMatchObject({ status: "refused", codes: ["TSL-E107"] })
+  })
+
+  it("AnyField: a field whose type the mapper refuses refuses the class with that code, in the lowering and the type mapper", { timeout: 60000 }, async () => {
+    const { program, outcomes } = await extraction()
+    expect(outcomes.find((o) => o.decl === `t:${SHAPES_REL}#AnyField`)).toMatchObject({ status: "refused", codes: ["TSL-E100"] })
+    expect(program.modules.find((m) => m.path === SHAPES_REL)?.types.map((t) => t.id)).not.toContain(`t:${SHAPES_REL}#AnyField`)
+  })
+})
+
 describe("DRT agrees with Node on class-typed values in real Lean (T-P6-05)", () => {
   let dir = ""
   let oracle: OracleCommand | undefined
