@@ -35,6 +35,7 @@ T-P4-20 (filed 2026-12-12 from T-P4-19) makes the runner push `mutation-ledger` 
 | [T-P4-20](tasks/T-P4-20-mutation-ledger-push.md) | Mutation runner pushes mutation-ledger to origin after every run (heartbeats and attestations reach the nightly liveness check) | drt | S | normal | T-P4-16 |
 | [T-P4-21](tasks/T-P4-21-ledger-push-bounded.md) | Bound the runner's mutation-ledger push in time and test its GIT_SSH BatchMode default | drt | S | normal | T-P4-20 |
 | [T-P4-22](tasks/T-P4-22-ci-check-green.md) | Make the GitHub `check` workflow green: step 68's budgets on a slower host, and every other cause of the failed runs | drt | M | critical-path | — |
+| [T-P4-23](tasks/T-P4-23-scale-bounds-ci-host.md) | The absolute wall-clock bounds of the scale tests fail on the GitHub runner: make them hold on both hosts without hiding a regression | drt | M | critical-path | — |
 | [T-P4-17](tasks/T-P4-17-drt-mono-instance-export.md) | A monomorphized function instance: DRT, the oracle test and the source-map verifier use its generic's name | drt | M | normal | — |
 | [T-P4-09](tasks/T-P4-09-p409-normative.md) | Normative layer for ADR-EL-014 | drt | S | normal | T-P4-07 |
 | [T-P4-EXIT](tasks/T-P4-EXIT-p4-exit.md) | P4 exit: DRT gates, ADR-EL-014 Accepted | drt | S | normal | T-P4-06, T-P4-07, T-P4-09, T-P2-EXIT |
