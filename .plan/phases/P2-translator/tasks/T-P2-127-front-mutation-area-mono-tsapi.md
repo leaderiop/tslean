@@ -3,7 +3,7 @@ id: T-P2-127
 title: "Front mutation area mono-tsapi: 2 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 6 of 14)"
 phase: P2
 lane: front
-status: claimed
+status: blocked
 owner: wf73-impl-T-P2-127
 claimed_at: 2026-12-13T17:27:51Z
 size: L
@@ -75,3 +75,17 @@ T-P2-64's census (`node scripts/mutation-enumerate.mjs --package front --json --
 
 ### 2026-12-12 · wf49-impl-T-P2-64 · created
 - Filed by T-P2-64 instruction 1 from its census (area 6 of 14, by mutant count).
+
+### 2026-12-13T18:50Z · wf73-impl-T-P2-127 · in-progress → blocked
+- Did: claimed (`6465f5d8b`, load 20.4 at claim after waiting from 53.9); worktree `../tsl-T-P2-127`, branch `tsl/T-P2-127-front-mutation-area-mono-tsapi`. Ran instruction 1 only. No code, test or config change.
+- Instruction 1 (cost projection before any run): `node scripts/mutation-enumerate.mjs --package front --mutate packages/front/src/mono.ts,packages/front/src/tsapi.ts --json --timing` at `0d50f9a7313e6f3d7e7f7e30c87d1a935c12918b` → **exit 0** (load about 21 to 23 at start, 16.5 at the end; Stryker cap checked by `ps`: 2 live, the T-P2-126 enumeration worker and the runner's ledger worker, so this was the third). Dry run green: 8,073 tests in 17 min 26 s (net 1,041 s).
+  - **1,815 mutants** (census: 1,815), **16 static** (16 hybrid, 0 only-static; census: 1,610 static, T-P2-121's reduction confirmed), 1,799 non-static, plan `Run` for all 1,815, 93 with no covering test (NoCoverage in a run): `mono.ts` 947 (5 static, 64 no coverage), `tsapi.ts` 868 (11 static, 29 no coverage).
+  - Covering tests per mutant: median 303, p90 2,042, max 2,401; 494 mutants are covered by more than 1,000 tests; sum 1,216,928 (mutant, test) pairs (`mono.ts` 317,638, `tsapi.ts` 899,290).
+  - Summed covering-test time (`netTime`): 684,362,846 ms = **190.1 machine-h** (survivor bound); with T-P2-99's k = 0.78, **about 148 machine-h** for one cold run. Load-dependent clock; even 30 % lower is about 104 machine-h, still above the line.
+  - Output: `.tmp/enum.json` in the worktree (scratch, not committed), sha256 `3272f7ec94fb07a45eb3b9ea74c282115145af2137fe5178fd79922406f0b567`.
+- Acceptance: none ticked; no Stryker run started (instruction 1: above about 100 machine-h, stop and report instead of starting). `pnpm check` exits 0: not applicable (no change; would be deferred to §9 step 5).
+- Cheap gates: `node scripts/check-plan.mjs` → exit 0 (warnings only, below). No source or test diff, so no vitest, typecheck or check-step input changed.
+- Probes / mutations: none (no implementation). Flakes: none. Regenerated artifacts: unchanged.
+- Deviations: 1. §3 rule 4: T-P2-64 (claimed, wf49-impl-T-P2-64) holds the umbrella touches `packages/front/test/mutation-*.test.ts` and `packages/front/test/fixtures/mutation-*/**`, which overlap this task's touches (check-plan warning `T-P2-127 and T-P2-64`). As for T-P2-123..126, T-P2-64 filed these area tasks with these touches and depends on them, so this was treated as no conflict in practice; the claim went ahead. The orchestrator should confirm or have T-P2-64 narrow its globs.
+- **Blocked** (§10), the same cause as T-P2-123 (about 243 machine-h) and T-P2-125 (about 185 machine-h): after T-P2-121 the cost is the breadth of dynamic coverage, not static mutants. `tsapi.ts` is the checker adapter nearly every front test goes through (median about 1,000 covering tests per `tsapi.ts` mutant), at about 129 ms per test (1,041 s / 8,073 tests). Unblocking condition, either: (a) an owner/orchestrator decision to accept a run of about 148 machine-h for this area (about 18.5 h wall at Stryker concurrency 8, one of the 3 §14 Stryker slots) and raise instruction 1's stop line; or (b) a cost-reduction task (T-P2-64 / D-15 territory: narrower per-test coverage, or cheaper per-test setup under Stryker, e.g. a shared checker program across tests) that brings the projection under 100 machine-h, re-measured with the command above. Recommendation: (b), filed once by T-P2-64's owner for every front area, since each area task carries the same 100 machine-h line.
+- Next: after unblocking, re-run instruction 1 at the new head (re-measure, do not reuse this projection), then instructions 2 to 5.
