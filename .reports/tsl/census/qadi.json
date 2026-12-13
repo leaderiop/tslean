@@ -2767,7 +2767,7 @@
         {
           "decl": "v:packages/core/src/PortKey.ts#byText",
           "codes": [
-            "TSL-E212"
+            "TSL-E101"
           ]
         },
         {
@@ -4771,7 +4771,7 @@
       },
       {
         "code": "TSL-E101",
-        "count": 118
+        "count": 119
       },
       {
         "code": "TSL-E122",
@@ -4871,10 +4871,6 @@
       },
       {
         "code": "TSL-E123",
-        "count": 1
-      },
-      {
-        "code": "TSL-E212",
         "count": 1
       },
       {
@@ -5303,7 +5299,6 @@
         "newExtracted": 0,
         "newRefusedCodes": [
           "TSL-E101",
-          "TSL-E212",
           "TSL-E401"
         ]
       },

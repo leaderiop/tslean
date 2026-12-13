@@ -44,6 +44,7 @@ touches:
   - "packages/translate/test/primitive-unions.test.ts"
   - "spec/README.md"
   - "packages/smt/test/string-relational-comparison.test.ts"
+  - ".reports/tsl/census/qadi.json"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-004, ADR-EL-008, ADR-EL-009]
 evidence: []
