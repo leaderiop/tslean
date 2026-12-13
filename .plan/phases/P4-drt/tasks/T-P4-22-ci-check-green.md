@@ -3,9 +3,9 @@ id: T-P4-22
 title: "Make the GitHub `check` workflow green: step 68's budgets on a slower host, and every other cause of the 25 failed runs"
 phase: P4
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf62-impl-T-P4-22
+claimed_at: 2026-12-13T05:25:56Z
 size: M
 priority: critical-path
 depends_on: []
