@@ -2,7 +2,7 @@ import { Schema } from "effect"
 
 import { ACCEPTED_SCHEMA_VERSIONS, STRICT_PARSE_OPTIONS, assertAcceptedSchemaVersion, isAcceptedSchemaVersion, unsupportedVersionMessage } from "./version.ts"
 import type { AcceptedSchemaVersion } from "./version.ts"
-import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5, TSIR_0_6, TSIR_0_7, TSIR_0_8, TSIR_0_9, TSIR_0_10, TSIR_0_11, TSIR_0_12, versionAtLeast } from "./version.ts"
+import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5, TSIR_0_6, TSIR_0_7, TSIR_0_8, TSIR_0_9, TSIR_0_10, TSIR_0_11, TSIR_0_12, TSIR_0_13, versionAtLeast } from "./version.ts"
 import { builtinRef, builtinRow } from "./builtins/index.ts"
 import { FORM_IDS, declResolver, deriveLibCallForm, formById } from "./builtins/forms.ts"
 import type { FormId } from "./builtins/forms.ts"
@@ -122,6 +122,8 @@ export const Place: Schema.Codec<Place> = Schema.suspend((): Schema.Codec<Place>
 ]))
 
 interface ExprMeta { readonly type: TsirType; readonly span: SourceSpan }
+/** The operators of a `rel` node (`tsir/0.13`, T-P6-20): `<`, `<=`, `>`, `>=`. */
+export type RelOp = "lt" | "le" | "gt" | "ge"
 export type NumOp = "add" | "sub" | "mul" | "div" | "mod" | "neg" | "lt" | "le" | "gt" | "ge" | "eq" | "ne" | "floorDiv"
 export interface ExprField { readonly name: string; readonly value: TsirExpr }
 /** One source of a `spreadMerge`, in JS evaluation order (CCR-EL-142): a group of explicit properties, a spread of a record value, or the spread of a conditional whose branches are themselves source lists (`...(c ? {} : { k })`). */
@@ -142,6 +144,7 @@ export type TsirExpr =
   | ({ readonly k: "num"; readonly op: NumOp; readonly args: ReadonlyArray<TsirExpr> } & ExprMeta)
   | ({ readonly k: "strConcat"; readonly parts: ReadonlyArray<TsirExpr> } & ExprMeta)
   | ({ readonly k: "eq"; readonly strict: true; readonly negate: boolean; readonly l: TsirExpr; readonly r: TsirExpr } & ExprMeta)
+  | ({ readonly k: "rel"; readonly op: RelOp; readonly l: TsirExpr; readonly r: TsirExpr } & ExprMeta)
   | ({ readonly k: "logic"; readonly op: "and" | "or" | "nullish"; readonly l: TsirExpr; readonly r: TsirExpr } & ExprMeta)
   | ({ readonly k: "not"; readonly arg: TsirExpr } & ExprMeta)
   | ({ readonly k: "cond"; readonly test: TsirExpr; readonly then: TsirExpr; readonly else: TsirExpr } & ExprMeta)
@@ -184,6 +187,7 @@ const TsirExprUnion: Schema.Codec<TsirExpr> = Schema.Union([
   Schema.Struct({ k: Schema.Literal("num"), op: Schema.Literals(["add", "sub", "mul", "div", "mod", "neg", "lt", "le", "gt", "ge", "eq", "ne", "floorDiv"]), args: Schema.Array(TsirExprNode), ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("strConcat"), parts: Schema.Array(TsirExprNode), ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("eq"), strict: Schema.Literal(true), negate: Schema.Boolean, l: TsirExprNode, r: TsirExprNode, ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("rel"), op: Schema.Literals(["lt", "le", "gt", "ge"]), l: TsirExprNode, r: TsirExprNode, ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("logic"), op: Schema.Literals(["and", "or", "nullish"]), l: TsirExprNode, r: TsirExprNode, ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("not"), arg: TsirExprNode, ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("cond"), test: TsirExprNode, then: TsirExprNode, else: TsirExprNode, ...ExprMetaFields }),
@@ -359,14 +363,18 @@ function validateLibCall(call: LibCallNode, version: AcceptedSchemaVersion, type
   mutable.form = derived.form.id
 }
 
+/** Every expression node of a module (functions, constants, specs), nested ones included, in document order. */
+function forEachExprNode(module: TsirModule, visit: (node: TsirExpr) => void): void {
+  for (const fn of module.functions) {
+    walkStmts(fn.body, { expr: visit })
+    for (const e of [...(fn.specs?.requires ?? []), ...(fn.specs?.ensures ?? [])]) walkExpr(e, { expr: visit })
+  }
+  for (const constant of module.constants) walkExpr(constant.value, { expr: visit })
+}
+
 /** Every `libCall` of a module (functions, constants, specs), in document order. */
 function forEachLibCall(module: TsirModule, visit: (call: LibCallNode) => void): void {
-  const expr = (e: TsirExpr): void => walkExpr(e, { expr: (node) => { if (node.k === "libCall") visit(node) } })
-  for (const fn of module.functions) {
-    walkStmts(fn.body, { expr: (node) => { if (node.k === "libCall") visit(node) } })
-    for (const e of [...(fn.specs?.requires ?? []), ...(fn.specs?.ensures ?? [])]) expr(e)
-  }
-  for (const constant of module.constants) expr(constant.value)
+  forEachExprNode(module, (node) => { if (node.k === "libCall") visit(node) })
 }
 
 /** `tsir/0.4` adds the assumption kind `exact` (T-P3-13): an older document never carries it (its producer
@@ -425,6 +433,23 @@ function validateDefaultExport(modules: ReadonlyArray<TsirModule>, version: Acce
       if (!fn.exported) fail("`defaultExport` on a function that is not `exported`")
       if (fn.instanceOf !== undefined) fail("`defaultExport` on an instance (its generic's default export is `instanceOf.default`)")
     }
+  }
+}
+
+/** Whether a TSIR type is a number (`num` or a numeric literal): the operand type of the `num` comparisons. */
+const isNumericOperand = (type: TsirType): boolean => type.k === "num" || (type.k === "lit" && typeof type.value === "number")
+
+/** `tsir/0.13` adds the relational comparison node `rel` (T-P6-20, CCR-EL-306): a document declaring `tsir/0.12` or older
+ * that carries one is refused, and in every version a `rel` whose operands are both numbers is malformed (two numbers
+ * compare with the `num` operations `lt`, `le`, `gt`, `ge`, one spelling per comparison). */
+function validateRel(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion): void {
+  for (const module of modules) {
+    forEachExprNode(module, (node) => {
+      if (node.k !== "rel") return
+      const fail = (why: string): never => { throw new Error(`ts-lean/tsir: ${module.path}: the \`rel\` comparison at ${node.span.file}:${node.span.line}:${node.span.column}: ${why}`) }
+      if (!versionAtLeast(version, TSIR_0_13)) fail(`a ${version} document does not carry the \`rel\` node (tsir/0.13)`)
+      if (isNumericOperand(node.l.type) && isNumericOperand(node.r.type)) fail("both operands are numbers (two numbers compare with the `num` operation of the same name)")
+    })
   }
 }
 
@@ -618,6 +643,7 @@ export function decodeTsirProgram(data: unknown): TsirProgram {
   validateTypeDeclSpans(program.modules, program.schemaVersion)
   validateInstanceOf(program.modules, program.schemaVersion)
   validateDefaultExport(program.modules, program.schemaVersion)
+  validateRel(program.modules, program.schemaVersion)
   return program
 }
 
@@ -640,6 +666,7 @@ export function decodeTsirModule(schemaVersion: unknown, data: unknown, context?
   validateTypeDeclSpans([module], schemaVersion)
   validateInstanceOf([module], schemaVersion)
   validateDefaultExport([module], schemaVersion)
+  validateRel([module], schemaVersion)
   return module
 }
 

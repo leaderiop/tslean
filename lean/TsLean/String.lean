@@ -357,6 +357,28 @@ theorem le_antisymm (a b : JsString) (h1 : a.le b = true) (h2 : b.le a = true) :
     · exact h'.symm
   · exact h
 
+/-- JS `s > t` (§2; ECMA-262 §13.10.1): `IsLessThan(t, s)`, the swapped `<`. -/
+def gt (a b : JsString) : Bool := lt b a
+
+/-- JS `s >= t` (§2): the swapped `<=`, `!(s < t)`. -/
+def ge (a b : JsString) : Bool := le b a
+
+/-- `a > b` is `b < a` (§2.1). -/
+theorem gt_iff_lt (a b : JsString) : a.gt b = true ↔ b.lt a = true := Iff.rfl
+
+/-- `a >= b` is `b <= a` (§2.1). -/
+theorem ge_iff_le (a b : JsString) : a.ge b = true ↔ b.le a = true := Iff.rfl
+
+/-- `>` is irreflexive (§2.1). -/
+theorem gt_irrefl (a : JsString) : a.gt a = false := lt_irrefl a
+
+/-- `>=` is reflexive (§2.1). -/
+theorem ge_refl (a : JsString) : a.ge a = true := le_refl a
+
+/-- `<=` is the negation of the swapped `<` (§2.1): the code-unit order is
+total, so no pair of strings is unordered (unlike numbers and NaN). -/
+theorem le_eq_not_gt (a b : JsString) : a.le b = !(a.gt b) := rfl
+
 /-- Strict equality is unit equality, so the derived `DecidableEq` decides
 JS `===` on strings (§2). -/
 theorem strictEq_eq (a b : JsString) : strictEq a b = true ↔ a = b := by

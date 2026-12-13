@@ -15,6 +15,7 @@ import TsLean.Tests.Loop
 import TsLean.Tests.Backward
 import TsLean.Tests.GridGlobals
 import TsLean.Tests.Unknown
+import TsLean.Tests.GridRelational
 
 /-!
 Import-only aggregator for TsLean test modules.

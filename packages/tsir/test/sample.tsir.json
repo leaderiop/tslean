@@ -1,5 +1,5 @@
 {
-  "contentHash": "164f9ea5a99a1956612cbc29f1a5f233015037308129d2fbe3fa7a4c673ba5ee",
+  "contentHash": "e067317e779040db593d8e6b80e72735ad5e1f0f36c1ff8aa128ce0667bb7c20",
   "dependencies": {
     "effect": "4.0.0-rc.117"
   },
@@ -1315,6 +1315,51 @@
               "k": "expr"
             },
             {
+              "expr": {
+                "k": "rel",
+                "l": {
+                  "k": "lit",
+                  "span": {
+                    "column": 1,
+                    "end": 1,
+                    "file": "src/sample.ts",
+                    "line": 1,
+                    "start": 0
+                  },
+                  "type": {
+                    "k": "str"
+                  },
+                  "value": "a"
+                },
+                "op": "lt",
+                "r": {
+                  "k": "lit",
+                  "span": {
+                    "column": 1,
+                    "end": 1,
+                    "file": "src/sample.ts",
+                    "line": 1,
+                    "start": 0
+                  },
+                  "type": {
+                    "k": "str"
+                  },
+                  "value": "b"
+                },
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "k": "expr"
+            },
+            {
               "cond": {
                 "k": "lit",
                 "span": {
@@ -2025,5 +2070,5 @@
     "tsconfig": "tsconfig.json",
     "typescriptVersion": "7.0.2"
   },
-  "schemaVersion": "tsir/0.12"
+  "schemaVersion": "tsir/0.13"
 }

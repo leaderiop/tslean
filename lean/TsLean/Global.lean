@@ -238,4 +238,81 @@ def toBool (s : JsString) : Bool := s.units.size ≠ 0
 
 end JsString
 
+/-! ## Relational comparison of a string and a number (T-P6-20)
+
+ECMA-262 §7.2.13 `IsLessThan(x, y, LeftFirst)` on two primitives that are not both
+numbers: ToPrimitive is the identity on a primitive (step 1–2); two strings compare by
+their UTF-16 code units (step 3, `JsString.lt`); otherwise each operand is converted by
+ToNumeric (step 4, `StringToNumber` for a string, `JsNum.ofJsString`) and the two numbers
+compare (`JsNum.lt`, `undefined` for NaN, which every operator reads as `false`). The
+translator emits `JsStrNum` operands for a comparison where an operand is a `string`
+and the other a `number`, or a union of string and number members (T-P6-08): one
+constructor per kind, so the match on the two kinds is the definition below. -/
+
+/-- A primitive operand of a relational comparison that is not a number on both sides:
+a string or a number (T-P6-20). -/
+inductive JsStrNum where
+  | str (s : JsString)
+  | num (n : JsNum)
+  deriving Repr, DecidableEq
+
+namespace JsStrNum
+
+/-- ToNumeric of an operand (ECMA-262 §7.1.3, §7.1.4.1.1): a number is itself, a
+string is `StringToNumber` (`JsNum.ofJsString`, `Number(s)`). -/
+def toNum : JsStrNum → JsResult ε JsNum
+  | .str s => JsNum.ofJsString s
+  | .num n => pure n
+
+/-- JS `a < b`, `IsLessThan(a, b, true)`: two strings by code units, otherwise the two
+ToNumeric results by `JsNum.lt` (NaN makes it `false`). -/
+def lt (a b : JsStrNum) : JsResult ε Bool :=
+  match a, b with
+  | .str x, .str y => pure (x.lt y)
+  | _, _ => do
+    let x ← a.toNum
+    let y ← b.toNum
+    JsNum.lt x y
+
+/-- JS `a <= b`: `IsLessThan(b, a, false)` is neither `true` nor `undefined`. Two strings
+by `JsString.le` (the order is total), otherwise the ToNumeric results by `JsNum.le`
+(NaN makes it `false`, never `true`). -/
+def le (a b : JsStrNum) : JsResult ε Bool :=
+  match a, b with
+  | .str x, .str y => pure (x.le y)
+  | _, _ => do
+    let x ← a.toNum
+    let y ← b.toNum
+    JsNum.le x y
+
+/-- JS `a > b`: `IsLessThan(b, a, false)`, the swapped `<`. -/
+def gt (a b : JsStrNum) : JsResult ε Bool := lt b a
+
+/-- JS `a >= b`: the swapped `<=`. -/
+def ge (a b : JsStrNum) : JsResult ε Bool := le b a
+
+/-- Two strings compare by code units (step 3), whatever the static type said. -/
+theorem lt_str (x y : JsString) : (lt (.str x) (.str y) : JsResult ε Bool) = pure (x.lt y) := rfl
+
+/-- Two strings compare by code units under `<=` too. -/
+theorem le_str (x y : JsString) : (le (.str x) (.str y) : JsResult ε Bool) = pure (x.le y) := rfl
+
+/-- Two numbers compare as numbers: the `num` comparison of the same name. -/
+theorem lt_num (x y : JsNum) : (lt (.num x) (.num y) : JsResult ε Bool) = JsNum.lt x y := rfl
+
+/-- Two numbers compare as numbers under `<=`. -/
+theorem le_num (x y : JsNum) : (le (.num x) (.num y) : JsResult ε Bool) = JsNum.le x y := rfl
+
+/-- `a > b` is `b < a`. -/
+theorem gt_eq_lt (a b : JsStrNum) : (gt a b : JsResult ε Bool) = lt b a := rfl
+
+/-- `a >= b` is `b <= a`. -/
+theorem ge_eq_le (a b : JsStrNum) : (ge a b : JsResult ε Bool) = le b a := rfl
+
+/-- `<` on one string is irreflexive. -/
+theorem lt_irrefl_str (x : JsString) : (lt (.str x) (.str x) : JsResult ε Bool) = pure false := by
+  simp only [lt, JsString.lt_irrefl]
+
+end JsStrNum
+
 end TsLean

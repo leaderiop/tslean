@@ -18,6 +18,7 @@ import {
   TSIR_0_10,
   TSIR_0_11,
   TSIR_0_12,
+  TSIR_0_13,
   decodeTsirModule,
   decodeTsirProgram,
   encodeTsirProgram,
@@ -29,10 +30,10 @@ import type { AcceptedSchemaVersion } from "../src/index.ts"
 import type { TsirProgram } from "../src/index.ts"
 
 /* EL-COMP-005 §8 (CCR-EL-161, T-P0-59; CCR-EL-163, T-P0-58; CCR-EL-203, T-BLT-06): producers
- * write `tsir/0.12` (CCR-EL-300, T-P4-18: the default-export mark `defaultExport`; before it `tsir/0.11`, CCR-EL-297, T-P4-17: the instance link `instanceOf`; `tsir/0.10`, CCR-EL-293, T-P0-27: the type declaration span; `tsir/0.9`, CCR-EL-285, T-P3-17: the external contract; `tsir/0.8`, CCR-EL-277, T-P6-14: boolean variant tags; `tsir/0.7`, CCR-EL-276, T-P6-08: the declaration
+ * write `tsir/0.13` (CCR-EL-306, T-P6-20: the relational comparison node `rel`; before it `tsir/0.12`, CCR-EL-300, T-P4-18: the default-export mark `defaultExport`; `tsir/0.11`, CCR-EL-297, T-P4-17: the instance link `instanceOf`; `tsir/0.10`, CCR-EL-293, T-P0-27: the type declaration span; `tsir/0.9`, CCR-EL-285, T-P3-17: the external contract; `tsir/0.8`, CCR-EL-277, T-P6-14: boolean variant tags; `tsir/0.7`, CCR-EL-276, T-P6-08: the declaration
  * kind `typeofUnion`; `tsir/0.6`, CCR-EL-239, T-CHK-25: the rest flag; `tsir/0.5`, CCR-EL-230, T-OUT-16:
  * `TsirFunction.hoisted`; and `tsir/0.4`, CCR-EL-235, T-P3-13: the assumption kind `exact`); decoders accept exactly
- * `tsir/0.12`, `tsir/0.11`, `tsir/0.10`, `tsir/0.9`, `tsir/0.8`, `tsir/0.7`, `tsir/0.6`, `tsir/0.5`, `tsir/0.4`, `tsir/0.3`, `tsir/0.2`, `tsir/0.1` and `tsir/0`, and refuse
+ * `tsir/0.13`, `tsir/0.12`, `tsir/0.11`, `tsir/0.10`, `tsir/0.9`, `tsir/0.8`, `tsir/0.7`, `tsir/0.6`, `tsir/0.5`, `tsir/0.4`, `tsir/0.3`, `tsir/0.2`, `tsir/0.1` and `tsir/0`, and refuse
  * unknown versions and unknown keys at any depth. */
 
 /** `value` without every `form` key (what a document of version <= 0.2 looks like). */
@@ -71,11 +72,18 @@ function stripTypeSpans<T extends Record<string, unknown>>(module: T): T {
   return { ...module, types: (module["types"] as Array<Record<string, unknown>>).map(({ span: _dropped, ...rest }) => rest) }
 }
 
+/** `module` without the statements whose expression is a `rel` comparison (what a document of version <= 0.12 looks like). */
+function stripRel<T extends Record<string, unknown>>(module: T): T {
+  const isRel = (stmt: Record<string, unknown>): boolean => stmt["k"] === "expr" && (stmt["expr"] as Record<string, unknown>)["k"] === "rel"
+  return { ...module, functions: (module["functions"] as Array<Record<string, unknown>>).map((fn) => ({ ...fn, body: (fn["body"] as Array<Record<string, unknown>>).filter((stmt) => !isRel(stmt)) })) }
+}
+
 /** Whether a sample type declaration is a union with boolean variant tags (`tsir/0.8`). */
 const booleanTagged = (t: Record<string, unknown>): boolean => t.k === "union" && (t.variants as Array<{ tag: unknown }>).some((v) => typeof v.tag === "boolean")
 
 /** The committed sample (a current-version document) as a document of an older spelling: relabelled (the sample has no
- * rest parameter, so `tsir/0.6` and `tsir/0.5` differ by the spelling alone), without its instance link (before
+ * rest parameter, so `tsir/0.6` and `tsir/0.5` differ by the spelling alone), without its `rel` comparison (before
+ * `tsir/0.13`), without its instance link (before
  * `tsir/0.11`), without its type declaration spans (before `tsir/0.10`), without its external contract (before
  * `tsir/0.9`), without its boolean-tagged union (before
  * `tsir/0.8`), without its `typeofUnion` declaration (before `tsir/0.7`), without `hoisted` (before `tsir/0.5`), with the
@@ -83,7 +91,7 @@ const booleanTagged = (t: Record<string, unknown>): boolean => t.k === "union" &
  * without the forms a 0.2 document never carried. */
 function sampleAs(version: AcceptedSchemaVersion): Record<string, unknown> {
   const doc = sample()
-  const modules = (doc.modules as Array<Record<string, unknown>>).map((m1) => versionAtLeast(version, TSIR_0_11) ? m1 : stripInstanceOf(m1)).map((m0) => versionAtLeast(version, TSIR_0_10) ? m0 : stripTypeSpans(m0)).map((m) => ({
+  const modules = (doc.modules as Array<Record<string, unknown>>).map((m2) => versionAtLeast(version, TSIR_0_13) ? m2 : stripRel(m2)).map((m1) => versionAtLeast(version, TSIR_0_11) ? m1 : stripInstanceOf(m1)).map((m0) => versionAtLeast(version, TSIR_0_10) ? m0 : stripTypeSpans(m0)).map((m) => ({
     ...(versionAtLeast(version, TSIR_0_5) ? (versionAtLeast(version, TSIR_0_9) ? m : stripContracts(m)) : stripHoisted(stripContracts(m))),
     types: (m.types as Array<Record<string, unknown>>).filter((t) => (versionAtLeast(version, TSIR_0_7) || t.k !== "typeofUnion") && (versionAtLeast(version, TSIR_0_8) || !booleanTagged(t))),
     assumptions: (m.assumptions as Array<Record<string, unknown>>).map((a) => (a.k === "exact" && !versionAtLeast(version, TSIR_0_4) ? { ...a, k: "cast" } : a)),
@@ -116,8 +124,9 @@ function findNode(value: unknown, kind: string): Record<string, unknown> | undef
 }
 
 describe("TSIR version spelling", () => {
-  it("producers write tsir/0.12; the accepted range is exactly tsir/0.12, tsir/0.11, tsir/0.10, tsir/0.9, tsir/0.8, tsir/0.7, tsir/0.6, tsir/0.5, tsir/0.4, tsir/0.3, tsir/0.2, tsir/0.1 and tsir/0", () => {
-    expect(SCHEMA_VERSION).toBe("tsir/0.12")
+  it("producers write tsir/0.13; the accepted range is exactly tsir/0.13, tsir/0.12, tsir/0.11, tsir/0.10, tsir/0.9, tsir/0.8, tsir/0.7, tsir/0.6, tsir/0.5, tsir/0.4, tsir/0.3, tsir/0.2, tsir/0.1 and tsir/0", () => {
+    expect(SCHEMA_VERSION).toBe("tsir/0.13")
+    expect(TSIR_0_13).toBe("tsir/0.13")
     expect(TSIR_0_12).toBe("tsir/0.12")
     expect(TSIR_0_11).toBe("tsir/0.11")
     expect(TSIR_0_10).toBe("tsir/0.10")
@@ -131,7 +140,7 @@ describe("TSIR version spelling", () => {
     expect(TSIR_0_2).toBe("tsir/0.2")
     expect(TSIR_0_1).toBe("tsir/0.1")
     expect(TSIR_0).toBe("tsir/0")
-    expect([...ACCEPTED_SCHEMA_VERSIONS]).toEqual(["tsir/0.12", "tsir/0.11", "tsir/0.10", "tsir/0.9", "tsir/0.8", "tsir/0.7", "tsir/0.6", "tsir/0.5", "tsir/0.4", "tsir/0.3", "tsir/0.2", "tsir/0.1", "tsir/0"])
+    expect([...ACCEPTED_SCHEMA_VERSIONS]).toEqual(["tsir/0.13", "tsir/0.12", "tsir/0.11", "tsir/0.10", "tsir/0.9", "tsir/0.8", "tsir/0.7", "tsir/0.6", "tsir/0.5", "tsir/0.4", "tsir/0.3", "tsir/0.2", "tsir/0.1", "tsir/0"])
   })
 
   it("versionAtLeast orders the spellings newest first", () => {
@@ -146,11 +155,13 @@ describe("TSIR version spelling", () => {
     expect(versionAtLeast(TSIR_0_10, TSIR_0_11)).toBe(false)
     expect(versionAtLeast(TSIR_0_12, TSIR_0_11)).toBe(true)
     expect(versionAtLeast(TSIR_0_11, TSIR_0_12)).toBe(false)
+    expect(versionAtLeast(TSIR_0_13, TSIR_0_12)).toBe(true)
+    expect(versionAtLeast(TSIR_0_12, TSIR_0_13)).toBe(false)
   })
 
-  it("the committed sample is a tsir/0.12 document with a numbered local id", () => {
-    expect(sample().schemaVersion).toBe("tsir/0.12")
-    expect(decodeTsirProgram(sample()).schemaVersion).toBe("tsir/0.12")
+  it("the committed sample is a tsir/0.13 document with a numbered local id", () => {
+    expect(sample().schemaVersion).toBe("tsir/0.13")
+    expect(decodeTsirProgram(sample()).schemaVersion).toBe("tsir/0.13")
     expect(JSON.stringify(sample())).toContain('"l:x#2"')
   })
 
@@ -160,7 +171,7 @@ describe("TSIR version spelling", () => {
 })
 
 describe("unknown versions are refused", () => {
-  it.each(["tsir/0.13", "tsir/1.0", "tsir/1", "tsir/0.1.0", "tsir/00", "TSIR/0.1", "", 0, null])("refuses schemaVersion %j", (version) => {
+  it.each(["tsir/0.14", "tsir/1.0", "tsir/1", "tsir/0.1.0", "tsir/00", "TSIR/0.1", "", 0, null])("refuses schemaVersion %j", (version) => {
     expect(() => decodeTsirProgram({ ...sample(), schemaVersion: version })).toThrow(/unsupported TSIR schema version/)
   })
 
@@ -171,7 +182,7 @@ describe("unknown versions are refused", () => {
 
   it("refuses a module decoded under an unknown version", () => {
     const module = (sample().modules as unknown[])[0]
-    expect(() => decodeTsirModule("tsir/0.13", module)).toThrow(/unsupported TSIR schema version "tsir\/0\.13"/)
+    expect(() => decodeTsirModule("tsir/0.14", module)).toThrow(/unsupported TSIR schema version "tsir\/0\.14"/)
     expect(() => decodeTsirModule(undefined, module)).toThrow(/unsupported TSIR schema version/)
   })
 })
@@ -687,5 +698,72 @@ describe("the default-export mark of a plain function belongs to tsir/0.12 (T-P4
     expect(exportNameOf({ name: "quadruple", defaultExport: true })).toBe("default")
     expect(exportNameOf({ name: "quadruple" })).toBe("quadruple")
     expect(exportNameOf({ name: "pick__num", instanceOf: { name: "pick" }, defaultExport: true })).toBe("pick")
+  })
+})
+
+describe("the relational comparison node `rel` belongs to tsir/0.13 (T-P6-20, CCR-EL-306)", () => {
+  type Node = Record<string, unknown>
+  const relOf = (doc: Record<string, unknown>): Node => findNode(doc["modules"], "rel")!
+  const num = { k: "num" }
+  const numLit = (value: number): Node => ({ k: "lit", value, type: num, span: relOf(sample())["span"] })
+
+  it("the sample's `rel` decodes with its operator and operands and survives the round trip; an unknown operator fails the structural decode", () => {
+    const doc = sample()
+    const rel = relOf(doc)
+    expect(rel["op"]).toBe("lt")
+    expect(toCanonicalJson(encodeTsirProgram(decodeTsirProgram(doc)))).toBe(toCanonicalJson(doc))
+    for (const op of ["le", "gt", "ge"]) {
+      const other = sample()
+      relOf(other)["op"] = op
+      expect(findNode(decodeTsirProgram(other).modules, "rel")!["op"]).toBe(op)
+    }
+    for (const op of ["eq", "ne", "lte", null]) {
+      const bad = sample()
+      relOf(bad)["op"] = op
+      expect(() => decodeTsirProgram(bad), JSON.stringify(op)).toThrow()
+    }
+  })
+
+  it("a tsir/0.12 document reads losslessly under tsir/0.13 (it carries no `rel`)", () => {
+    const doc = sampleAs(TSIR_0_12)
+    expect(findNode(doc["modules"], "rel")).toBeUndefined()
+    const decoded = decodeTsirProgram(doc)
+    expect(decoded.schemaVersion).toBe(TSIR_0_12)
+    expect(toCanonicalJson(encodeTsirProgram(decoded))).toBe(toCanonicalJson(doc))
+  })
+
+  it.each([TSIR_0_12, TSIR_0_7, TSIR_0])("a %s document that carries one is refused, as a program and as a module", (version) => {
+    const doc = sampleAs(version)
+    const fn = (doc["modules"] as Array<{ functions: Array<{ body: unknown[] }> }>)[0]!.functions[0]!
+    fn.body.push({ k: "expr", expr: relOf(sample()) })
+    expect(() => decodeTsirProgram(doc)).toThrow(new RegExp(`src/sample\\.ts: the \`rel\` comparison at src/sample\\.ts:1:1: a ${version.replace(/[./]/g, "\\$&")} document does not carry the \`rel\` node \\(tsir/0\\.13\\)`))
+    const module = (doc["modules"] as unknown[])[0]
+    expect(() => decodeTsirModule(version, module, { types: allGoldenTypes })).toThrow(/does not carry the `rel` node/)
+  })
+
+  it("a `rel` nested in a constant or a spec is found too", () => {
+    const inConstant = sampleAs(TSIR_0_12)
+    const constant = (inConstant["modules"] as Array<{ constants: Node[] }>)[0]!.constants[0]!
+    constant["value"] = { k: "not", arg: relOf(sample()), type: { k: "bool" }, span: constant["span"] }
+    expect(() => decodeTsirProgram(inConstant)).toThrow(/does not carry the `rel` node/)
+    const inSpec = sampleAs(TSIR_0_12)
+    const fn = (inSpec["modules"] as Array<{ functions: Array<{ specs: { ensures: Node[] } | null }> }>)[0]!.functions[0]!
+    fn.specs!.ensures.push(relOf(sample()))
+    expect(() => decodeTsirProgram(inSpec)).toThrow(/does not carry the `rel` node/)
+  })
+
+  it("in every version, a `rel` whose operands are both numbers is malformed (two numbers compare with `num`); one number is admitted", () => {
+    for (const [l, r] of [[numLit(1), numLit(2)], [numLit(1), { ...numLit(2), type: { k: "lit", value: 2 } }], [{ ...numLit(1), type: { k: "lit", value: 1 } }, numLit(2)]] as const) {
+      const doc = sample()
+      Object.assign(relOf(doc), { l, r })
+      expect(() => decodeTsirProgram(doc)).toThrow(/the `rel` comparison at src\/sample\.ts:1:1: both operands are numbers/)
+      expect(() => decodeTsirModule(SCHEMA_VERSION, (doc["modules"] as unknown[])[0])).toThrow(/both operands are numbers/)
+    }
+    const mixedLeft = sample()
+    relOf(mixedLeft)["l"] = numLit(1)
+    expect(() => decodeTsirProgram(mixedLeft)).not.toThrow()
+    const mixedRight = sample()
+    relOf(mixedRight)["r"] = numLit(1)
+    expect(() => decodeTsirProgram(mixedRight)).not.toThrow()
   })
 })

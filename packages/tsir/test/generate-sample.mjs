@@ -48,6 +48,8 @@ const expressionSamples = [
       { k: "when", test: lit(true), then: [{ k: "props", fields: [{ name: "value", value: lit(2) }] }], else: [] },
     ],
   }, { k: "ref", decl: "t:src/sample.ts#Rec" }),
+  // tsir/0.13 (T-P6-20): a relational comparison on operands that are not both numbers.
+  expr("rel", { op: "lt", l: lit("a"), r: lit("b") }, bool),
 ]
 
 const body = [

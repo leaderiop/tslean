@@ -105,6 +105,7 @@ export const FIELD_ROLES = {
     num: { op: data, args: operand, ...META },
     strConcat: { parts: operand, ...META },
     eq: { strict: data, negate: data, l: operand, r: operand, ...META },
+    rel: { op: data, l: operand, r: operand, ...META },
     // T-FLOW-03 implements the decline of `l` when `op` = "and" (`a && b` yields `a` only when it is falsy, a primitive).
     logic: { op: data, l: flow("self"), r: flow("self"), ...META },
     not: { arg: operand, ...META },
@@ -250,6 +251,7 @@ export const FIELD_SHAPES = {
     num: { args: "exprs" },
     strConcat: { parts: "exprs" },
     eq: { l: "expr", r: "expr" },
+    rel: { l: "expr", r: "expr" },
     logic: { l: "expr", r: "expr" },
     not: { arg: "expr" },
     cond: { test: "expr", then: "expr", else: "expr" },
