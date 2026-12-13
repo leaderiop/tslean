@@ -3,7 +3,7 @@ id: T-P6-31
 title: "Default parameter values (`function f(x: T = e)`) lower to an optional parameter whose `undefined` is replaced by `e`, evaluated at call time, instead of TSL-E230"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf54-impl-T-P6-31
 claimed_at: 2026-12-13T08:12:37Z
 size: M
@@ -40,7 +40,7 @@ ccr: CCR-EL-307
 
 # T-P6-31 — Default parameter values
 
-> **Status:** `todo` · **Size:** M · **Lane:** front · **Priority:** normal
+> **Status:** `review` · **Size:** M · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-02](T-P6-02-generality-census.md)
 > **Filed by:** wf17-plan-H14 (H-14 plan change 11), from the panel's extraction of the D-13 candidates: `TSL-E230` *parameter `<name>` has a default value* is @formkit/tempo's most frequent refusal (34 declarations) and blocks @std/semver's core (`checkIdentifier`, `compareIdentifier` in `_shared.ts` take `v1: ReadonlyArray<string | number> = []`). T-P6-19 left parameter defaults out of scope.
 > **Unblocks:** [T-P6-03a](T-P6-03a-generality-proofs-a.md), [T-P6-03b](T-P6-03b-generality-proofs-b.md), [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
@@ -70,11 +70,11 @@ Default values are ordinary TypeScript. The census refuses the whole declaration
 
 ## Acceptance criteria
 
-- [ ] the Node agreement test passes, and `null` does not trigger the default — `pnpm vitest run packages/front/test/<the new test>` → exit 0
-- [ ] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the moved declarations per library
-- [ ] if spec 008 changes: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with a CCR reserved at claim (PROTOCOL §8)
+- [x] the Node agreement test passes, and `null` does not trigger the default — `pnpm vitest run packages/front/test/<the new test>` → exit 0
+- [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the moved declarations per library
+- [x] if spec 008 changes: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with a CCR reserved at claim (PROTOCOL §8)
 - [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
 
@@ -91,3 +91,36 @@ Default values are ordinary TypeScript. The census refuses the whole declaration
 
 ### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
 - touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/default-parameter-values.test.ts`, `packages/front/test/fixtures/default-parameter-values/**`, `packages/front/test/lower-module.test.ts`, `packages/front/test/lower-expr.test.ts`; `packages/translate/test/**` → `packages/translate/test/default-parameter-values.test.ts`, `packages/translate/test/fixtures/default-parameter-values/**`, `packages/translate/test/omitted-optional-argument.test.ts`
+
+### 2026-12-13T11:05Z · wf54-impl-T-P6-31 · in-progress → review
+- Did: a parameter with a default value (declaration, lambda, method, function expression) lowers to a parameter of the signature's type `T | undefined` under a synthesized id `l:x'` and a head binding `let x := x' ?? e`, in parameter order (`packages/front/src/lower/default-params.ts`, wired in `module.ts` `lowerFunctionLikeBound` and `expr.ts` `lowerLambda`; `refuseDefaultParameter` removed). `??` over an `option` whose only absent value is `undefined` tests exactly `x' === undefined`; `e` is lowered once with only the earlier parameters in scope and evaluated per call only when selected; `null` never selects it (a null-admitting parameter is `T | null | undefined` at the call: `TSL-E123` from the mapper). The binding is `mutable` when the body assigns it. A lambda's expression body becomes `[lets…, return e]`; a lambda's writes to a defaulted binding are refused like a parameter's (`TSL-E230`). Body type: `T`, or `T | undefined` when the initializer's TSIR type may be `undefined`.
+- Instruction 2 (calling convention): no new convention was needed. An omitted argument is NOT made explicit in TSIR by the front; the existing T-FLOW-27 padding (`none` from the callee's signature, as for `x?: T`) covers it, and an explicit `undefined` is `none` (`translate` test rows `incOmit`, `incUndefined`, `pairNone`, `localDefault`). Deviation from the wording "the front passes `undefined` explicitly", justified: one convention for optional and defaulted parameters, no translator change for calls.
+- Two changes outside the parameter lowering the Goal needed (found by the tests/census, both inside the amended touches):
+  1. `packages/front/src/types.ts` `mapSignature`: a fixed parameter's type is now `parameterType(signature, index)` (`getTypeOfParameter`, which adds `undefined` for an initializer) instead of the symbol type (the `T` the body reads). Without it a defaulted function's `fn` type (`const scale = (a, k = 2) => …`, a local lambda `f`, a function passed as a value) said `(num, num)` while the definition takes `Option num`. The pinned `typeOfSymbol` line (lower-panic NAMED_KILLS) is kept and still read first; a rest parameter keeps its symbol (list) type.
+  2. `packages/translate/src/stmt.ts` `unreachableEnd`: a `T | undefined` result whose end is reachable now ends in `pure none` (JS returns `undefined`). Pre-existing translator bug: such a body (ending in `if (…) return …`) was reported `emitted` while Lean rejected it ("`do` element has monadic result type Unit"). The census exposed it: `@std/semver` `difference` extracts once `compareIdentifier`'s defaults lower, and that one Lean error dropped std-semver's whole build to 0/89 end to end. `T | null` keeps the model failure (TS2366 makes its end unreachable).
+- §6.3 touches amendment (paths added, with reason): `packages/front/src/types.ts` (item 1); `packages/translate/test/mutation-stmt-pure.test.ts` (it pinned "nothing for an option" in `unreachableEnd`); `packages/front/test/null-undef.test.ts`, `packages/front/test/rest-params.test.ts`, `packages/front/test/numeric-literal-range.test.ts` + `packages/front/test/fixtures/numeric-literal-range/input.ts`, `packages/translate/test/null-undef.test.ts` (each asserted the old `TSL-E230` default refusal: `defaultParam`/`lambdaDefault`/`defaultRest` now extract, `nullDefault`/`bothDefault` are `TSL-E123`, `olderDefault` is renamed `refusedDefault` since its only remaining cause is the literal `TSL-E218`; `lambdaDefault`'s `map` is the opaque external `Array#map` because its callback takes `i: number | undefined`, so the translate null-undef Lean probe leaves it out); `packages/front/test/lower-panic.test.ts` (one `FIXTURES` entry `default-parameter-values`, so the new `certain` reads are swept and reached); `.reports/tsl/census/qadi.json` (check-step 71 replay: six qadi declarations move from `TSL-E230` to their next cause, counts unchanged 69/986). §3.4 check: no claimed/in-progress/review task lists any of them. NOTE for the reviewer/orchestrator: `T-P2-121` (status `blocked`, owner wf57-impl-T-P2-121) lists `lower-panic.test.ts`, `null-undef.test.ts`, `rest-params.test.ts`, `numeric-literal-range.test.ts` in its touches; `blocked` is not an active status for §3.4/V9, and its branch edits only the setup hunks of those files (describe/beforeEach, UNREACHED), mine only assertion hunks and the FIXTURES array, so a rebase should be textual-conflict free, but whoever merges second must re-run those four files.
+- Moved declarations (census, `node scripts/tsl-census.mjs --corpus generality`): std-semver: `_shared.ts#checkIdentifier` E230 → extracted (translator `TSL-E500`: the `&&` of a `number`/`boolean` union in an `if`, unrelated), `_shared.ts#compareIdentifier` E230 → extracted, `difference.ts#difference` E217 → extracted, `increment.ts#bumpPrereleaseNumber` E230 → E313, `increment.ts#bumpPrerelease` E230 → E217, `increment.ts#increment` E230 → E217; tempo: `common.ts#minsToOffset` E230 → extracted, `common.ts#secsToOffset` E230 → extracted, `common.ts#validOffset` E230 → E213, `diffRound.ts#diffRound` E230 → E213, `range.ts#range` E230 → E219; zod and compare-versions: none. TSL-C3 (H-15): 55/524 (10.50 %) → 59/524 (11.26 %); std-semver 25/89 → 27/89, tempo 12/148 → 14/148, zod 18/287 unchanged. qadi front census (check-step 71): `EvaluationId.ts#evaluationIdSequential` → E402, `Obligation.ts#obligation` → E214, `Ports.ts#fixturePortsLayer` → E101, `Ports.ts#portsLayer` → E402, `Walk.ts#allow`/`#deny` → E118.
+- Acceptance:
+  - `npx vitest run packages/front/test/default-parameter-values.test.ts` → exit 0, 13 passed (Node: `inc(3)`/`inc(3, undefined)` 4, `inc(3, null)` 3, `nullable(null)` true; per-call `seed`, throwing default only when omitted; TSIR shape; refusals); the Lean half `npx vitest run packages/translate/test/default-parameter-values.test.ts` → exit 0, 4 passed (every probe extracted and emitted; 100+ `#guard` rows agree with Node in real Lean; control guard rejected)
+  - `node scripts/tsl-census.mjs --corpus generality` → exit 0; `--check` → exit 0 (moved declarations above)
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (CCR-EL-307 reserved at claim; spec 008 rev 1.77 narrows the `TSL-E230` row, drops "a parameter default `TSL-E230`" from `TSL-E218`'s older causes; spec/README rev 1.307)
+  - `pnpm check` exits 0: deferred to §9 step 5 (no §7 exception: no `scripts/**`, `package.json`, lockfile, `lakefile.toml`, `lean-toolchain`, `schema.ts`; `vitest.config.ts` change is one `SPAWNING_TESTS` entry)
+  - check-step 88: `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 88-census-generality-fresh` → exit 0
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 688 tasks valid (1 warning: stale tracker, by design on a branch); `npx vitest run tests/vitest-projects.test.ts packages/translate/test/default-parameter-values.test.ts` → exit 0 (SPAWNING classification of the new Lean test).
+- Pre-review gate: `npx vitest run packages/front` → exit 0, 135 files / 8233 tests; `npx vitest run packages/translate` → exit 0, 176 files / 3193 tests (load 8-19); check-steps one at a time with `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`: 71-census-freshness 0 (after regenerating qadi.json), 71-tsir-determinism 0, 72-tsir-goldens 0, 73-assumptions 0, 74-corpus-lean 0, 75-lake-corpus 0, 70-front-hygiene 0, 88-census-generality-fresh 0, 12-fixture-types 0, 77-regeneration 0, 84-translate-imports 0, 85-extract-callers 0.
+- Implementer mutations (each applied alone, `.tmp/mut.py`; killing test):
+  - drop the not-`T | undefined` refusal → front `what stays refused` (unknownDefault)
+  - drop the refused-initializer return → front `what stays refused` (badDefault E214)
+  - body type always `T` / always `T | undefined` → front `an initializer that may be undefined…` / `the parameter is T | undefined…`
+  - `mutable` never / always → front `a reassigned defaulted parameter…` / `the parameter is T | undefined…`
+  - bindings not prepended → front (6 tests)
+  - lambda defaulted binding left out of the write check → front `what stays refused` (lambdaWrite)
+  - lambda expression body kept → front (several)
+  - `mapSignature` uses the symbol type → front `a lambda: …` (fn type `[Option num]`); rest/fixed choice inverted → `rest-params.test.ts` (3)
+  - `unreachableEnd` option branch removed → `mutation-stmt-pure` + translate Lean agreement (`above`); applied to every option → `mutation-stmt-pure` (`T | null`)
+  - declaration / lambda position counting `this` → front `a this parameter is skipped…`
+  - declaration defaults refused again → front (several); boundary type = body type → front (3); binding init without `??` → front + translate
+  - survivors, argued equivalent: removing `if (declared === undefined) return refuseExpr(…)` (default-params.ts) and `if (atCall === undefined) return typeDiagnostic(…)` (types.ts) survive `lower-panic.test.ts`, also with `PANIC_SITE=src/lower/default-params.ts:48 PANIC_SITE_ALL=1 PANIC_SAMPLES=100000 PANIC_STATIC=0 PANIC_FIXTURES=default-parameter-values`. Both values are `undefined` only under a checker panic (a lambda or a non-overloaded function has exactly one signature; overloads are refused before lowering; `parameterType` of an in-range index is defined), and without the guard `mapType(undefined)` throws inside the declaration's lowering, which is contained as a `TSL-E241` refusal: a refusal either way, never an acceptance (the code changes from E230/E116 to E241).
+- `git diff --stat main...HEAD`: 26 files, all inside the amended touches (vitest.config.ts: one SPAWNING_TESTS entry); no tracker edits on the branch.
+- Deterministic: the generality census `--check` reproduces it byte for byte; check-step 71 replays qadi.json.
+- Open: none. Not done here (out of scope, noted): `checkIdentifier`'s translator `TSL-E500` (`&&` on a number/boolean union), and a callback with a defaulted parameter passed to a built-in (`xs.map((x, i = 1) => …)`) takes the opaque external rather than the catalogue form.
