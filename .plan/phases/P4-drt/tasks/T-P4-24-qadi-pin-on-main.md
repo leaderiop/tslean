@@ -3,7 +3,7 @@ id: T-P4-24
 title: "Move the qadi pin from the PR-only commit a3ac039a to its squash-merge e0365e0d on qadi's main (same tree)"
 phase: P4
 lane: drt
-status: in-progress
+status: blocked
 owner: wf70-impl-T-P4-24
 claimed_at: 2026-12-13T11:27:00Z
 size: S
@@ -42,9 +42,9 @@ Pull request 153's squash merge `e0365e0d09fcf514a3e2898b17e370cc483dd0ff` is on
 - `check.yml` may go back to a plain clone (the commit is on `main`) or keep the sha fetch; `.reports/tsl/ci/README.md` updated either way.
 
 ## Acceptance criteria
-- [ ] `scripts/qadi-pin.json` sha is `e0365e0d…`, tree `f4204e90…` — `cat scripts/qadi-pin.json`
-- [ ] census files regenerated at the pin, diff limited to the recorded sha (or every other change justified) — `git diff main -- .reports/tsl/census .reports/pilot`
-- [ ] `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` exits 0
+- [x] `scripts/qadi-pin.json` sha is `e0365e0d…`, tree `f4204e90…` — `cat scripts/qadi-pin.json`
+- [x] census files regenerated at the pin, diff limited to the recorded sha (or every other change justified) — `git diff main -- .reports/tsl/census .reports/pilot`
+- [x] `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` exits 0
 - [ ] a `check` workflow run on GitHub passes the "Check out the pinned qadi sibling" step — run id recorded
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
@@ -53,3 +53,18 @@ Pull request 153's squash merge `e0365e0d09fcf514a3e2898b17e370cc483dd0ff` is on
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-13T13:20Z · wf70-impl-T-P4-24 · in-progress → blocked
+- Did: `node scripts/qadi-pin.mjs e0365e0d09fcf514a3e2898b17e370cc483dd0ff` (QADI_ROOT default `../qadi`; the commit was already in its object database, so nothing was fetched, checked out or written there: `git -C ../qadi status --short` before and after shows only the owner's own `.planning/config.json`, `.planning/state.json`, `packages/core/tsir/`). Regenerated `node --experimental-strip-types scripts/tsl-census.mjs` (qadi.json), `node scripts/qadi-census.mjs --out .reports/pilot` and `node --experimental-strip-types scripts/tsl-census.mjs --translate` (qadi-e2e.json); all read the pin through `scripts/lib/qadi-snapshot.mjs` (git archive). `check.yml` keeps the fetch by sha (depth 1, tree guard); its comment and `.reports/tsl/ci/README.md` (section renamed "The qadi pin is on qadi's `main` (T-P4-24)") updated. Commit a4c97ee44.
+- Acceptance:
+  - `cat scripts/qadi-pin.json` → sha `e0365e0d09fcf514a3e2898b17e370cc483dd0ff`, tree `f4204e90c62c3c41e26e40f80660d3c27b68396b`.
+  - `git diff main -- .reports/tsl/census .reports/pilot` → `qadi.json`: the `qadi.sha` line only; `pilot/qadi-census.json`: `source` `qadi@a3ac039` → `qadi@e0365e0` only; `qadi-e2e.json`: `qadi.sha` plus counts (summary e2e 51/991 → 74/991, extracted 51 → 74, typeOnly 189 → 200, refused 692 → 658, synthesizedTypes 227 → 332, front-code ranking). Justification: a control run at the OLD pin with the same code (`QADI_PIN=.tmp/old-pin.json` holding `git show main:scripts/qadi-pin.json`, then `--translate`) gives a file byte-identical to the new one after substituting the sha (`sed s/a3ac039a…/e0365e0d…/ | cmp - new` → identical, "SAME-MODULO-SHA"). So the count change is front-end drift merged since T-TRK-41 last regenerated qadi-e2e.json (58d27bdf2; no gate reads that file), not the pin; the measured sources are the same tree. This also shows the generator deterministic across two runs.
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → exit 0, "all steps passed" (64.9 s).
+  - GitHub `check` run passing "Check out the pinned qadi sibling": NOT DONE, agents never push. Local equivalent of that step from a fresh directory (`git init`, `remote add origin https://github.com/leaderiop/qadi.git`, `fetch --depth 1 origin e0365e0d…`, `checkout --detach FETCH_HEAD`) → HEAD `e0365e0d…`, tree `f4204e90…`, `pnpm-lock.yaml` present; `gh api repos/leaderiop/qadi/compare/e0365e0d…...main` → `ahead behind_by=0 ahead_by=22` (the pin is an ancestor of qadi main `ed48882c`). **orchestrator: push branch for a CI run** (dispatch `check` on `tsl/T-P4-24-qadi-pin-on-main` and record the run id here).
+  - `pnpm check` exits 0: left unticked for the reviewer (§9 step 5). The implementer ran it once anyway under §7 exception (a) (the diff touches `scripts/qadi-pin.json`): detached in this worktree, exit 0, "run-check: all steps passed"; vitest 3 failed | 16134 passed (16137), ratchet "0 unexpected failure(s), 3 known failure(s) still failing: OK" → baseline-only: yes. Load at start 18.33, at end 9.07.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0, 688 tasks valid (1 warning: stale `.plan/TRACKER.md`, by design on a branch); `npx vitest run tests/qadi-snapshot.test.ts tests/tsl-census-readonly.test.ts tests/check-plan.test.ts` → 3 files, 208 passed. Generators with output in the diff: the three census generators above (71 is the gate of qadi.json; 88 generality census untouched and passed in the full run).
+- Pre-review gate: no `packages/` file in the diff (no package suite); the only check-step whose input changes is 71-census-freshness → exit 0 (above).
+- Mutations: none applicable; the diff adds no guard, branch, refusal or fallback (a pin value, regenerated data, a workflow comment, documentation). The tree guard in check.yml is unchanged from T-P4-22.
+- Scope: `git diff --stat main...HEAD` → the six `touches` paths plus this task file; no tracker on the branch.
+- Open: the GitHub run acceptance only. Unblocking condition: the orchestrator pushes the branch and dispatches `check`; when "Check out the pinned qadi sibling" passes, record the run id and move to review.
+
