@@ -329,6 +329,9 @@ function narrow(id: string, useType: TsirType, ctx: DeclarationScope): Emission 
     const unwrapped = bindMonadic(`${name}_some`, `${optionRef(id, ctx)}.getDM (${NARROW_FAIL})`, ctx)
     return narrowedVariant(name, unwrapped.name, optionVariant, [unwrapped.binding], ctx)
   }
+  // `Option U` narrowed by a type predicate to an intersection with a record `U` does not hold (T-P6-42): refused.
+  const optionIntersection = optionUnion === undefined ? undefined : memberNarrowing(optionUnion, useType, ctx)
+  if (optionIntersection !== undefined) refuseMemberWhole(optionIntersection)
   const bound = bindMonadic(`${name}_some`, `${optionRef(id, ctx)}.getDM (${NARROW_FAIL})`, ctx)
   return { bindings: [bound.binding], doc: ident(bound.name) }
 }
@@ -862,7 +865,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
           return narrowedVariant(expr.name, read, pathVariant, [...obj.bindings, ...(some === undefined ? [] : [some.binding])], ctx)
         }
         // A path narrowed by a type predicate to an intersection, read whole (T-P6-42), as for a local (`narrow`).
-        const pathMember = storedUnion === undefined || optional ? undefined : memberNarrowing(storedUnion, expr.type, ctx)
+        const pathMember = storedUnion === undefined ? undefined : memberNarrowing(storedUnion, expr.type, ctx)
         if (pathMember !== undefined) refuseMemberWhole(pathMember)
       }
       // The carrier field of a holder record read where the checker narrowed it (`frame.value` inside

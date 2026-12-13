@@ -37,7 +37,7 @@ const SIGNATURES: Readonly<Record<string, { readonly param: Kind; readonly resul
   hasV: { param: "Opt", result: "bool" },
 }
 
-const REFUSED = ["circleLabel", "goodMeta", "holderExtra", "holderWhole", "optV", "rich", "richBack", "richChain", "richWhole"]
+const REFUSED = ["circleLabel", "goodMeta", "holderExtra", "holderWhole", "maybeHolderData", "maybeRich", "optV", "rich", "richBack", "richChain", "richWhole"]
 
 const ALTS = [{ _tag: "Ok", data: 7 }, { _tag: "Ok", data: -2 }, { _tag: "Bad", code: 3 }]
 const SHAPES = [{ kind: "circle", r: 4 }, { kind: "square", side: 5 }]
@@ -138,6 +138,9 @@ describe("a union narrowed by a type predicate to an intersection with an extra 
     // The narrowed path read whole, and an optional-chain read (no member-field read: the value is read whole).
     expect(detailOf("holderWhole")).toBe(whole)
     expect(detailOf("richChain")).toBe(whole)
+    // Declared optional (a local, a field): the value narrowed through the option is read whole.
+    expect(detailOf("maybeRich")).toBe(whole)
+    expect(detailOf("maybeHolderData")).toBe(whole)
   })
 
   it("the module elaborates and every emitted row agrees with Node", { timeout: 600000 }, async () => {

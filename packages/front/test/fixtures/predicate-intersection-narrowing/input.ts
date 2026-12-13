@@ -92,3 +92,11 @@ export function optV(o: Opt): number {
 export function richChain(u: OutAlt): number {
   return isRich(u) ? (u?.data ?? 0) : 0
 }
+// Declared optional (a local, and a field): the narrowed value is read whole through the option, refused.
+export function maybeRich(u: OutAlt | undefined): number {
+  return u !== undefined && isRich(u) ? u.data : 0
+}
+export type MaybeHolder = { inner?: OutAlt }
+export function maybeHolderData(h: MaybeHolder): number {
+  return h.inner !== undefined && isRich(h.inner) ? h.inner.data : 0
+}
