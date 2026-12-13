@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 53 |
-| `claimed` | 13 |
+| `claimed` | 12 |
 | `in-progress` | 0 |
 | `blocked` | 5 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 357 |
+| `done` | 358 |
 | `dropped` | 6 |
 | **total** | **434** |
 
@@ -297,7 +297,7 @@ Sizes: S = 160, M = 204, L = 70 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-116](phases/P2-translator/tasks/T-P2-116-match-binder-shadows-local.md) | Fixed `v` binder in the emitted `match` arms shadows a mutable source local named `v` | translate | S |  | — |  | `done` | wf47-impl-T-P2-116 |
 | [T-P2-117](phases/P2-translator/tasks/T-P2-117-option-truthiness-if-condition.md) | A truthiness test over an option fails to elaborate as an `if` condition after a `some`-reassignment (Bool not coerced to Prop) | translate | S |  | T-P2-116 |  | `done` | wf48-impl-T-P2-117 |
 | [T-P2-118](phases/P2-translator/tasks/T-P2-118-runner-audit-profile.md) | Runner attests an ignoreStatic package (translate) through the audit profile's Phases A, B and C | process | S |  | T-P2-100 |  | `done` | wf49-impl-T-P2-118 |
-| [T-P2-119](phases/P2-translator/tasks/T-P2-119-proof-port-iterative-json-depth-guard-loop.md) | Proof port: the 5 IterativeJsonDepthGuard loop theorems over the emitted loop (T-P1-10 pattern) | translate | M |  | T-P2-23, T-P0-79 |  | `claimed` | wf73-impl-T-P2-119 |
+| [T-P2-119](phases/P2-translator/tasks/T-P2-119-proof-port-iterative-json-depth-guard-loop.md) | Proof port: the 5 IterativeJsonDepthGuard loop theorems over the emitted loop (T-P1-10 pattern) | translate | M |  | T-P2-23, T-P0-79 |  | `done` | wf73-impl-T-P2-119 |
 | [T-P2-120](phases/P2-translator/tasks/T-P2-120-front-mutation-dry-run-skip-list.md) | Front's mutation run completes its dry run on the committed config: classify the 45 failing tests, list the source-text ones in stryker.config.skip.json | process | S |  | T-P2-103, T-P2-136, T-P2-137 |  | `done` | wf50-impl-T-P2-120 |
 | [T-P2-121](phases/P2-translator/tasks/T-P2-121-front-static-mutants-collection-extraction.md) | Front's mutants stop being static: move the extractions front test files make while collected into their tests (T-P2-102 row 1) | front | L |  | T-P2-120, T-P2-141, T-P2-144 |  | `done` | wf57-impl-T-P2-121 |
 | [T-P2-122](phases/P2-translator/tasks/T-P2-122-front-mutation-area-types.md) | Front mutation area types: types.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 1 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `todo` | — |
