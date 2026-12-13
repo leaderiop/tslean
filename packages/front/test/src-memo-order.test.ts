@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
@@ -80,12 +80,20 @@ describe("front src memos are scoped to one extraction (T-P2-144)", () => {
   }
 
   function moduleState(): string[] {
-    const files = (readdirSync(SRC, { recursive: true }) as string[]).filter((file) => file.endsWith(".ts") && !file.endsWith(".d.ts")).sort()
+    const files: string[] = []
+    const walk = (relative: string): void => {
+      for (const name of readdirSync(path.join(SRC, relative))) {
+        const child = relative === "" ? name : `${relative}/${name}`
+        if (statSync(path.join(SRC, child)).isDirectory()) walk(child)
+        else if (name.endsWith(".ts") && !name.endsWith(".d.ts")) files.push(child)
+      }
+    }
+    walk("")
     const found: string[] = []
-    for (const file of files) {
+    for (const file of files.sort()) {
       for (const line of readFileSync(path.join(SRC, file), "utf8").split("\n")) {
         const binding = /^(?:export )?let ([A-Za-z_$][\w$]*)/.exec(line) ?? /^(?:export )?const ([A-Za-z_$][\w$]*)(?:: (?!Readonly)[^=]+)? = (?:new (?:Map|Set)(?:<.*>)?\(\)|\[\])\s*$/.exec(line)
-        if (binding !== null) found.push(`${file.split(path.sep).join("/")} ${binding[1]}`)
+        if (binding !== null) found.push(`${file} ${binding[1]}`)
       }
     }
     return found
