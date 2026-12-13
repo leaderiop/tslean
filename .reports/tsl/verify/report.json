@@ -2811,7 +2811,56 @@
         "line": 55,
         "start": 3468
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flatOf_mem",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flattenAll_fold_mem",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flattenAll_spec",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flattenAll_two_role_witness",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flattenPermissions_eq",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flattenPermissions_spec",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flatten_own_mem",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flatten_rec_leaf",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flatten_rec_own_mem",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flatten_two_level_witness",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.names_rec_leaf",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.three_level_witness",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.IterativeRoleNames.Record_Permission",
@@ -2877,7 +2926,124 @@
       "module": "apps/iterative-role-names.ts",
       "opaques": [],
       "span": null,
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flatOf_mem",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flattenAll_fold_mem",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flattenAll_mem_of_role",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flattenAll_nil",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flattenAll_spec",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flattenAll_two_role_witness",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flattenPermissions_eq",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flattenPermissions_spec",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flatten_inherits_parent",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flatten_own_mem",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flatten_rec_inherits_parent",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flatten_rec_leaf",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flatten_rec_own_mem",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flatten_two_level_witness",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.foldl_concat",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.inv_done",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.inv_init",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.inv_step",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.names_inherits_parent",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.names_rec_inherits_parent",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.names_rec_leaf",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.names_rec_self_mem",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.names_self_mem",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.reach_iff",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.roleNames_spec",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.sum_sizeOf_inherits_lt",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.sum_sizeOf_lt",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.three_level_witness",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.μ_step",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.IterativeRoleNames.Record_Role__str",
@@ -12020,7 +12186,24 @@
         "line": 106,
         "start": 5577
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flattenAll_mem_of_role",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flattenAll_nil",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flattenAll_spec",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flattenAll_two_role_witness",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.IterativeRoleNames.flattenAll",
@@ -12059,7 +12242,52 @@
         "line": 88,
         "start": 5013
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flatOf_mem",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flattenAll_fold_mem",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flattenAll_mem_of_role",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flattenPermissions_eq",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flattenPermissions_spec",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flatten_inherits_parent",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flatten_own_mem",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flatten_rec_inherits_parent",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flatten_rec_leaf",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flatten_rec_own_mem",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.flatten_two_level_witness",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.IterativeRoleNames.flattenPermissions",
@@ -12097,7 +12325,36 @@
         "line": 125,
         "start": 6462
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.names_inherits_parent",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.names_rec_inherits_parent",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.names_rec_leaf",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.names_rec_self_mem",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.names_self_mem",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.roleNames_spec",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeRoleNames.three_level_witness",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.IterativeRoleNames.roleNames",
@@ -20023,7 +20280,7 @@
       "step": "audit"
     },
     {
-      "detail": "743 theorems in TsLeanProofs, 743 PROVEN, 0 UNPROVEN; kernel replay of 2142 declarations ok",
+      "detail": "775 theorems in TsLeanProofs, 775 PROVEN, 0 UNPROVEN; kernel replay of 2226 declarations ok",
       "failures": [],
       "status": "pass",
       "step": "theorems"
@@ -20032,12 +20289,12 @@
   "summary": {
     "built": 319,
     "declarations": 376,
-    "declarationsWithProvenTheorems": 169,
+    "declarationsWithProvenTheorems": 174,
     "extracted": 319,
     "extractionRefused": 57,
-    "proven": 743,
-    "theorems": 743,
-    "theoremsAboutNoDeclaration": 154,
+    "proven": 775,
+    "theorems": 775,
+    "theoremsAboutNoDeclaration": 157,
     "theoremsWithExternalHypotheses": 6,
     "translated": 319,
     "translationRefused": 0,
@@ -27191,6 +27448,1124 @@
       "line": 235,
       "name": "TsLeanProofs.IterativeJsonDepthGuard.wt_pos",
       "statement": "∀ (n : Nat), 0 < TsLeanProofs.IterativeJsonDepthGuard.wt n",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Permission",
+        "t:apps/iterative-role-names.ts#Role__str",
+        "v:apps/iterative-role-names.ts#flattenPermissions"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 341,
+      "name": "TsLeanProofs.IterativeRoleNames.flatOf_mem",
+      "statement": "∀ (r : TsLeanProofs.IterativeRoleNames.Role) (k : TsLean.JsString),\n  TsLean.JsKey.str k ∈ (TsLeanProofs.IterativeRoleNames.flatOf r).entries ↔\n    ∃ q,\n      TsLeanProofs.IterativeRoleNames.Reach r q ∧ ∃ p, p ∈ q.permissions ∧ TsLeanProofs.IterativeRoleNames.permKey p = k",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Permission",
+        "t:apps/iterative-role-names.ts#Role__str",
+        "v:apps/iterative-role-names.ts#flattenPermissions"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [
+        {
+          "binder": "hg",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "∀ (a : TsLean.JsKey) (k : TsLean.JsString), g a = some k ↔ a = TsLean.JsKey.str k"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 358,
+      "name": "TsLeanProofs.IterativeRoleNames.flattenAll_fold_mem",
+      "statement": "∀ (g : TsLean.JsKey → Option TsLean.JsString),\n  (∀ (a : TsLean.JsKey) (k : TsLean.JsString), g a = some k ↔ a = TsLean.JsKey.str k) →\n    ∀ (roles : List TsLeanProofs.IterativeRoleNames.Role) (init : TsLean.JsSet) (k : TsLean.JsString),\n      TsLean.JsKey.str k ∈\n          (List.foldl\n              (fun b a =>\n                List.foldl (fun b a => b.add (TsLean.JsKey.str a)) b\n                  (List.filterMap g (TsLeanProofs.IterativeRoleNames.flatOf a).values))\n              init roles).entries ↔\n        TsLean.JsKey.str k ∈ init.entries ∨\n          ∃ r, r ∈ roles ∧ TsLean.JsKey.str k ∈ (TsLeanProofs.IterativeRoleNames.flatOf r).entries",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Role__str",
+        "v:apps/iterative-role-names.ts#flattenAll",
+        "v:apps/iterative-role-names.ts#flattenPermissions"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [
+        {
+          "binder": "hr",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "r ∈ roles"
+        },
+        {
+          "binder": "hs",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLeanCorpus.Apps.IterativeRoleNames.flattenAll roles = pure s"
+        },
+        {
+          "binder": "ht",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLeanCorpus.Apps.IterativeRoleNames.flattenPermissions r = pure t"
+        },
+        {
+          "binder": "hkey",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLean.JsKey.str key ∈ t.entries"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 389,
+      "name": "TsLeanProofs.IterativeRoleNames.flattenAll_mem_of_role",
+      "statement": "∀ (roles : List TsLeanProofs.IterativeRoleNames.Role) (r : TsLeanProofs.IterativeRoleNames.Role),\n  r ∈ roles →\n    ∀ (s t : TsLean.JsSet),\n      TsLeanCorpus.Apps.IterativeRoleNames.flattenAll roles = pure s →\n        TsLeanCorpus.Apps.IterativeRoleNames.flattenPermissions r = pure t →\n          ∀ (key : TsLean.JsString), TsLean.JsKey.str key ∈ t.entries → TsLean.JsKey.str key ∈ s.entries",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Role__str",
+        "v:apps/iterative-role-names.ts#flattenAll"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 384,
+      "name": "TsLeanProofs.IterativeRoleNames.flattenAll_nil",
+      "statement": "TsLeanCorpus.Apps.IterativeRoleNames.flattenAll [] = pure { entries := [] }",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Permission",
+        "t:apps/iterative-role-names.ts#Role__str",
+        "v:apps/iterative-role-names.ts#flattenAll"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 372,
+      "name": "TsLeanProofs.IterativeRoleNames.flattenAll_spec",
+      "statement": "∀ (roles : List TsLeanProofs.IterativeRoleNames.Role),\n  ∃ s,\n    TsLeanCorpus.Apps.IterativeRoleNames.flattenAll roles = pure s ∧\n      ∀ (k : TsLean.JsString),\n        TsLean.JsKey.str k ∈ s.entries ↔\n          ∃ r,\n            r ∈ roles ∧\n              ∃ q,\n                TsLeanProofs.IterativeRoleNames.Reach r q ∧\n                  ∃ p, p ∈ q.permissions ∧ TsLeanProofs.IterativeRoleNames.permKey p = k",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Permission",
+        "t:apps/iterative-role-names.ts#Role__str",
+        "v:apps/iterative-role-names.ts#flattenAll"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 400,
+      "name": "TsLeanProofs.IterativeRoleNames.flattenAll_two_role_witness",
+      "statement": "have a :=\n  { name := TsLean.JsString.ofUtf16 \"a\",\n    permissions := [{ action := TsLean.JsString.ofUtf16 \"read\", resource := TsLean.JsString.ofUtf16 \"doc\" }],\n    inherits := [] };\nhave b :=\n  { name := TsLean.JsString.ofUtf16 \"b\",\n    permissions := [{ action := TsLean.JsString.ofUtf16 \"write\", resource := TsLean.JsString.ofUtf16 \"doc\" }],\n    inherits := [] };\nTsLeanCorpus.Apps.IterativeRoleNames.flattenAll [a, b] =\n  pure\n    {\n      entries :=\n        [TsLean.JsKey.str (TsLean.JsString.ofUtf16 \"doc:read\"),\n          TsLean.JsKey.str (TsLean.JsString.ofUtf16 \"doc:write\")] }",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Permission",
+        "t:apps/iterative-role-names.ts#Role__str",
+        "v:apps/iterative-role-names.ts#flattenPermissions"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 338,
+      "name": "TsLeanProofs.IterativeRoleNames.flattenPermissions_eq",
+      "statement": "∀ (r : TsLeanProofs.IterativeRoleNames.Role),\n  TsLeanCorpus.Apps.IterativeRoleNames.flattenPermissions r = pure (TsLeanProofs.IterativeRoleNames.flatOf r)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Permission",
+        "t:apps/iterative-role-names.ts#Role__str",
+        "v:apps/iterative-role-names.ts#flattenPermissions"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 241,
+      "name": "TsLeanProofs.IterativeRoleNames.flattenPermissions_spec",
+      "statement": "∀ (self : TsLeanProofs.IterativeRoleNames.Role),\n  ∃ s,\n    TsLeanCorpus.Apps.IterativeRoleNames.flattenPermissions self = pure s ∧\n      ∀ (k : TsLean.JsString),\n        TsLean.JsKey.str k ∈ s.entries ↔\n          ∃ q,\n            TsLeanProofs.IterativeRoleNames.Reach self q ∧\n              ∃ p, p ∈ q.permissions ∧ TsLeanProofs.IterativeRoleNames.permKey p = k",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Role__str",
+        "v:apps/iterative-role-names.ts#flattenPermissions"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [
+        {
+          "binder": "hp",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "parent ∈ self.inherits"
+        },
+        {
+          "binder": "hs",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLeanCorpus.Apps.IterativeRoleNames.flattenPermissions self = pure s"
+        },
+        {
+          "binder": "ht",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLeanCorpus.Apps.IterativeRoleNames.flattenPermissions parent = pure t"
+        },
+        {
+          "binder": "hkey",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLean.JsKey.str key ∈ t.entries"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 296,
+      "name": "TsLeanProofs.IterativeRoleNames.flatten_inherits_parent",
+      "statement": "∀ (self parent : TsLeanProofs.IterativeRoleNames.Role),\n  parent ∈ self.inherits →\n    ∀ (s t : TsLean.JsSet),\n      TsLeanCorpus.Apps.IterativeRoleNames.flattenPermissions self = pure s →\n        TsLeanCorpus.Apps.IterativeRoleNames.flattenPermissions parent = pure t →\n          ∀ (key : TsLean.JsString), TsLean.JsKey.str key ∈ t.entries → TsLean.JsKey.str key ∈ s.entries",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Permission",
+        "t:apps/iterative-role-names.ts#Role__str",
+        "v:apps/iterative-role-names.ts#flattenPermissions"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "p ∈ self.permissions"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 285,
+      "name": "TsLeanProofs.IterativeRoleNames.flatten_own_mem",
+      "statement": "∀ (self : TsLeanProofs.IterativeRoleNames.Role) (p : TsLeanCorpus.Apps.IterativeRoleNames.Record_Permission),\n  p ∈ self.permissions →\n    ∃ s,\n      TsLeanCorpus.Apps.IterativeRoleNames.flattenPermissions self = pure s ∧\n        TsLean.JsKey.str (TsLeanProofs.IterativeRoleNames.permKey p) ∈ s.entries",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Role__str",
+        "v:apps/iterative-role-names.ts#flattenPermissions"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [
+        {
+          "binder": "hp",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "parent ∈ self.inherits"
+        },
+        {
+          "binder": "hs",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLeanCorpus.Apps.IterativeRoleNames.flattenPermissions self = pure s"
+        },
+        {
+          "binder": "ht",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLeanCorpus.Apps.IterativeRoleNames.flattenPermissions parent = pure t"
+        },
+        {
+          "binder": "hkey",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLean.JsKey.str key ∈ t.entries"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 308,
+      "name": "TsLeanProofs.IterativeRoleNames.flatten_rec_inherits_parent",
+      "statement": "∀ (self parent : TsLeanProofs.IterativeRoleNames.Role),\n  parent ∈ self.inherits →\n    ∀ (s t : TsLean.JsSet),\n      TsLeanCorpus.Apps.IterativeRoleNames.flattenPermissions self = pure s →\n        TsLeanCorpus.Apps.IterativeRoleNames.flattenPermissions parent = pure t →\n          ∀ (key : TsLean.JsString), TsLean.JsKey.str key ∈ t.entries → TsLean.JsKey.str key ∈ s.entries",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Permission",
+        "t:apps/iterative-role-names.ts#Role__str",
+        "v:apps/iterative-role-names.ts#flattenPermissions"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 272,
+      "name": "TsLeanProofs.IterativeRoleNames.flatten_rec_leaf",
+      "statement": "∀ (name : TsLean.JsString) (permissions : List TsLeanCorpus.Apps.IterativeRoleNames.Record_Permission),\n  TsLeanCorpus.Apps.IterativeRoleNames.flattenPermissions { name := name, permissions := permissions, inherits := [] } =\n    pure\n      (TsLean.JsSet.ofValues\n        (List.map (fun p => TsLean.JsKey.str (TsLeanProofs.IterativeRoleNames.permKey p)) permissions))",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Permission",
+        "t:apps/iterative-role-names.ts#Role__str",
+        "v:apps/iterative-role-names.ts#flattenPermissions"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "p ∈ self.permissions"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 291,
+      "name": "TsLeanProofs.IterativeRoleNames.flatten_rec_own_mem",
+      "statement": "∀ (self : TsLeanProofs.IterativeRoleNames.Role) (p : TsLeanCorpus.Apps.IterativeRoleNames.Record_Permission),\n  p ∈ self.permissions →\n    ∃ s,\n      TsLeanCorpus.Apps.IterativeRoleNames.flattenPermissions self = pure s ∧\n        TsLean.JsKey.str (TsLeanProofs.IterativeRoleNames.permKey p) ∈ s.entries",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Permission",
+        "t:apps/iterative-role-names.ts#Role__str",
+        "v:apps/iterative-role-names.ts#flattenPermissions"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 314,
+      "name": "TsLeanProofs.IterativeRoleNames.flatten_two_level_witness",
+      "statement": "have parent :=\n  { name := TsLean.JsString.ofUtf16 \"manager\",\n    permissions := [{ action := TsLean.JsString.ofUtf16 \"approve\", resource := TsLean.JsString.ofUtf16 \"doc\" }],\n    inherits := [] };\nhave child :=\n  { name := TsLean.JsString.ofUtf16 \"clerk\",\n    permissions := [{ action := TsLean.JsString.ofUtf16 \"read\", resource := TsLean.JsString.ofUtf16 \"doc\" }],\n    inherits := [parent] };\nTsLeanCorpus.Apps.IterativeRoleNames.flattenPermissions child =\n  pure\n    {\n      entries :=\n        [TsLean.JsKey.str (TsLean.JsString.ofUtf16 \"doc:read\"),\n          TsLean.JsKey.str (TsLean.JsString.ofUtf16 \"doc:approve\")] }",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 103,
+      "name": "TsLeanProofs.IterativeRoleNames.foldl_add_mem",
+      "statement": "∀ (xs : List TsLean.JsString) (s : TsLean.JsSet) (n : TsLean.JsString),\n  TsLean.JsKey.str n ∈ (List.foldl TsLean.JsSet.add s (List.map TsLean.JsKey.str xs)).entries ↔\n    TsLean.JsKey.str n ∈ s.entries ∨ n ∈ xs",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 345,
+      "name": "TsLeanProofs.IterativeRoleNames.foldl_add_str_eq",
+      "statement": "∀ (b : TsLean.JsSet) (xs : List TsLean.JsString),\n  List.foldl (fun b a => b.add (TsLean.JsKey.str a)) b xs = List.foldl TsLean.JsSet.add b (List.map TsLean.JsKey.str xs)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Role__str"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 87,
+      "name": "TsLeanProofs.IterativeRoleNames.foldl_concat",
+      "statement": "∀ (init l : List TsLeanProofs.IterativeRoleNames.Role),\n  List.foldl (fun b a => TsLean.Array.concat b [a]) init l = init ++ l",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Role__str"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": "TsLeanProofs.IterativeRoleNames.WalkInv",
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLeanProofs.IterativeRoleNames.WalkInv self f keys []"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 140,
+      "name": "TsLeanProofs.IterativeRoleNames.inv_done",
+      "statement": "∀ (self : TsLeanProofs.IterativeRoleNames.Role) (f : TsLeanProofs.IterativeRoleNames.Role → List TsLean.JsString)\n  (keys : TsLean.JsSet),\n  TsLeanProofs.IterativeRoleNames.WalkInv self f keys [] →\n    ∀ (n : TsLean.JsString),\n      TsLean.JsKey.str n ∈ keys.entries ↔ ∃ q, TsLeanProofs.IterativeRoleNames.Reach self q ∧ n ∈ f q",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Role__str"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 136,
+      "name": "TsLeanProofs.IterativeRoleNames.inv_init",
+      "statement": "∀ (self : TsLeanProofs.IterativeRoleNames.Role) (f : TsLeanProofs.IterativeRoleNames.Role → List TsLean.JsString),\n  TsLeanProofs.IterativeRoleNames.WalkInv self f (TsLean.JsSet.ofValues []) [self]",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Role__str"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": "TsLeanProofs.IterativeRoleNames.WalkInv",
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLeanProofs.IterativeRoleNames.WalkInv self f keys (init ++ [c])"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 107,
+      "name": "TsLeanProofs.IterativeRoleNames.inv_step",
+      "statement": "∀ (self : TsLeanProofs.IterativeRoleNames.Role) (f : TsLeanProofs.IterativeRoleNames.Role → List TsLean.JsString)\n  (keys : TsLean.JsSet) (init : List TsLeanProofs.IterativeRoleNames.Role) (c : TsLeanProofs.IterativeRoleNames.Role),\n  TsLeanProofs.IterativeRoleNames.WalkInv self f keys (init ++ [c]) →\n    TsLeanProofs.IterativeRoleNames.WalkInv self f (List.foldl TsLean.JsSet.add keys (List.map TsLean.JsKey.str (f c)))\n      (init ++ c.inherits)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [
+        {
+          "binder": "hg",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "∀ (a : TsLean.JsKey) (k : TsLean.JsString), g a = some k ↔ a = TsLean.JsKey.str k"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 349,
+      "name": "TsLeanProofs.IterativeRoleNames.mem_filterMap_str",
+      "statement": "∀ (g : TsLean.JsKey → Option TsLean.JsString),\n  (∀ (a : TsLean.JsKey) (k : TsLean.JsString), g a = some k ↔ a = TsLean.JsKey.str k) →\n    ∀ (l : List TsLean.JsKey) (k : TsLean.JsString), k ∈ List.filterMap g l ↔ TsLean.JsKey.str k ∈ l",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Role__str",
+        "v:apps/iterative-role-names.ts#roleNames"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [
+        {
+          "binder": "hp",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "parent ∈ self.inherits"
+        },
+        {
+          "binder": "hs",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLeanCorpus.Apps.IterativeRoleNames.roleNames self = pure s"
+        },
+        {
+          "binder": "ht",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLeanCorpus.Apps.IterativeRoleNames.roleNames parent = pure t"
+        },
+        {
+          "binder": "hn",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLean.JsKey.str n ∈ t.entries"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 193,
+      "name": "TsLeanProofs.IterativeRoleNames.names_inherits_parent",
+      "statement": "∀ (self parent : TsLeanProofs.IterativeRoleNames.Role),\n  parent ∈ self.inherits →\n    ∀ (s t : TsLean.JsSet),\n      TsLeanCorpus.Apps.IterativeRoleNames.roleNames self = pure s →\n        TsLeanCorpus.Apps.IterativeRoleNames.roleNames parent = pure t →\n          ∀ (n : TsLean.JsString), TsLean.JsKey.str n ∈ t.entries → TsLean.JsKey.str n ∈ s.entries",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Role__str",
+        "v:apps/iterative-role-names.ts#roleNames"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [
+        {
+          "binder": "hp",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "parent ∈ self.inherits"
+        },
+        {
+          "binder": "hs",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLeanCorpus.Apps.IterativeRoleNames.roleNames self = pure s"
+        },
+        {
+          "binder": "ht",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLeanCorpus.Apps.IterativeRoleNames.roleNames parent = pure t"
+        },
+        {
+          "binder": "hn",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLean.JsKey.str n ∈ t.entries"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 205,
+      "name": "TsLeanProofs.IterativeRoleNames.names_rec_inherits_parent",
+      "statement": "∀ (self parent : TsLeanProofs.IterativeRoleNames.Role),\n  parent ∈ self.inherits →\n    ∀ (s t : TsLean.JsSet),\n      TsLeanCorpus.Apps.IterativeRoleNames.roleNames self = pure s →\n        TsLeanCorpus.Apps.IterativeRoleNames.roleNames parent = pure t →\n          ∀ (n : TsLean.JsString), TsLean.JsKey.str n ∈ t.entries → TsLean.JsKey.str n ∈ s.entries",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Permission",
+        "t:apps/iterative-role-names.ts#Role__str",
+        "v:apps/iterative-role-names.ts#roleNames"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 173,
+      "name": "TsLeanProofs.IterativeRoleNames.names_rec_leaf",
+      "statement": "∀ (name : TsLean.JsString) (permissions : List TsLeanCorpus.Apps.IterativeRoleNames.Record_Permission),\n  TsLeanCorpus.Apps.IterativeRoleNames.roleNames { name := name, permissions := permissions, inherits := [] } =\n    pure { entries := [TsLean.JsKey.str name] }",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Role__str",
+        "v:apps/iterative-role-names.ts#roleNames"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 189,
+      "name": "TsLeanProofs.IterativeRoleNames.names_rec_self_mem",
+      "statement": "∀ (self : TsLeanProofs.IterativeRoleNames.Role),\n  ∃ s, TsLeanCorpus.Apps.IterativeRoleNames.roleNames self = pure s ∧ TsLean.JsKey.str self.name ∈ s.entries",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Role__str",
+        "v:apps/iterative-role-names.ts#roleNames"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 184,
+      "name": "TsLeanProofs.IterativeRoleNames.names_self_mem",
+      "statement": "∀ (self : TsLeanProofs.IterativeRoleNames.Role),\n  ∃ s, TsLeanCorpus.Apps.IterativeRoleNames.roleNames self = pure s ∧ TsLean.JsKey.str self.name ∈ s.entries",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Role__str"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 66,
+      "name": "TsLeanProofs.IterativeRoleNames.reach_iff",
+      "statement": "∀ (r q : TsLeanProofs.IterativeRoleNames.Role),\n  TsLeanProofs.IterativeRoleNames.Reach r q ↔ q = r ∨ ∃ p, p ∈ r.inherits ∧ TsLeanProofs.IterativeRoleNames.Reach p q",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Role__str",
+        "v:apps/iterative-role-names.ts#roleNames"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 148,
+      "name": "TsLeanProofs.IterativeRoleNames.roleNames_spec",
+      "statement": "∀ (self : TsLeanProofs.IterativeRoleNames.Role),\n  ∃ s,\n    TsLeanCorpus.Apps.IterativeRoleNames.roleNames self = pure s ∧\n      ∀ (n : TsLean.JsString),\n        TsLean.JsKey.str n ∈ s.entries ↔ ∃ q, TsLeanProofs.IterativeRoleNames.Reach self q ∧ q.name = n",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Role__str"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 81,
+      "name": "TsLeanProofs.IterativeRoleNames.sum_sizeOf_inherits_lt",
+      "statement": "∀ (c : TsLeanProofs.IterativeRoleNames.Role), (List.map sizeOf c.inherits).sum < sizeOf c",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Role__str"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 76,
+      "name": "TsLeanProofs.IterativeRoleNames.sum_sizeOf_lt",
+      "statement": "∀ (l : List TsLeanProofs.IterativeRoleNames.Role), (List.map sizeOf l).sum < sizeOf l",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Permission",
+        "t:apps/iterative-role-names.ts#Role__str",
+        "v:apps/iterative-role-names.ts#roleNames"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 211,
+      "name": "TsLeanProofs.IterativeRoleNames.three_level_witness",
+      "statement": "have grandparent := { name := TsLean.JsString.ofUtf16 \"admin\", permissions := [], inherits := [] };\nhave parent := { name := TsLean.JsString.ofUtf16 \"manager\", permissions := [], inherits := [grandparent] };\nhave child := { name := TsLean.JsString.ofUtf16 \"clerk\", permissions := [], inherits := [parent] };\nTsLeanCorpus.Apps.IterativeRoleNames.roleNames child =\n  pure\n    {\n      entries :=\n        [TsLean.JsKey.str (TsLean.JsString.ofUtf16 \"clerk\"), TsLean.JsKey.str (TsLean.JsString.ofUtf16 \"manager\"),\n          TsLean.JsKey.str (TsLean.JsString.ofUtf16 \"admin\")] }",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-role-names.ts#Role__str"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 130,
+      "name": "TsLeanProofs.IterativeRoleNames.μ_step",
+      "statement": "∀ (keys keys' : TsLean.JsSet) (init : List TsLeanProofs.IterativeRoleNames.Role)\n  (c : TsLeanProofs.IterativeRoleNames.Role),\n  TsLeanProofs.IterativeRoleNames.μ (keys', init ++ c.inherits) < TsLeanProofs.IterativeRoleNames.μ (keys, init ++ [c])",
       "status": "PROVEN"
     },
     {
