@@ -32,8 +32,9 @@ import { lowerEffectCall, lowerTagReference, lowerYieldStar, refuseDataClassMemb
 import { realmOperationRefusal } from "../ownership/realm.ts"
 import { jsonParseCallType } from "../adapters/json.ts"
 import { asyncLambdaRefusal, awaitedCallType, awaitedContextualType, crossAwaitStateRefusal, lowerAwait, schedulingRefusal } from "../adapters/async.ts"
-import { bindLocal, findEmbeddedDiagnostic, flagEvidence, freshAssumption, localOf, localSourceName, moduleDeclId, refuseDefaultParameter, refuseExpr, refuseOtherRestParameter, refuseTupleRestCall, refuseTupleRestParameter, resolveModuleDecl, withLocalScope, type LowerContext } from "./context.ts"
+import { bindLocal, findEmbeddedDiagnostic, flagEvidence, freshAssumption, localOf, localSourceName, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestCall, refuseTupleRestParameter, resolveModuleDecl, withLocalScope, type LowerContext } from "./context.ts"
 import { refuseUnknownUse, unknownUseReason } from "./unknown-uses.ts"
+import { lowerDefaultParameter, prependDefaultBindings, type LoweredDefaultParameter } from "./default-params.ts"
 
 /** The result of lowering one expression: a typed TSIR expression, or the
  * recorded refusal diagnostic (also pushed into the context's sink). */
@@ -2554,10 +2555,11 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
   if (patterned !== undefined) {
     return refuseExpr(ctx, "TSL-E230", patterned.name, "a destructuring lambda parameter binds several names — take the value, then read its fields")
   }
-  const defaulted = view.parameters.find((parameter) => parameter.initializer !== undefined)
-  if (defaulted !== undefined) return refuseDefaultParameter(ctx, defaulted.name, (defaulted.name as unknown as { readonly text: string }).text)
   const blockBody = view.body.kind === SyntaxKind.Block
   const params: { id: LocalId; name: string; type: TsirType; rest?: true }[] = []
+  // T-P6-31: a parameter with a default value is a `T | undefined` parameter and a head binding (`default-params.ts`).
+  const defaults: LoweredDefaultParameter[] = []
+  let nextPosition = 0
   // The lambda's own scope: its parameters and locals end with it.
   const body = withLocalScope(ctx, (): TsirExpr | readonly TsirStmt[] | Diagnostic => {
     for (const parameter of view.parameters) {
@@ -2568,6 +2570,15 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
       // (T-P0-66: kept, `fun (this : Unit) (x : JsNum)` did not elaborate). A body that reads `this` is still refused
       // at the read (TSL-E211): the front end has no `this` model.
       if (name === "this") continue
+      // The parameter's index in the checker's signature, which omits `this`.
+      const position = nextPosition++
+      if (parameter.initializer !== undefined) {
+        const defaulted = lowerDefaultParameter(ctx, node, position, { name: parameter.name, initializer: parameter.initializer }, name)
+        if ("code" in defaulted) return defaulted
+        params.push(defaulted.param)
+        defaults.push(defaulted)
+        continue
+      }
       const id = bindLocal(ctx, parameter.name, name)
       const declared = certain(() => ctx.adapter.typeAt(parameter.name))
       if (declared === undefined) return refuseExpr(ctx, "TSL-E214", parameter.name, "parameter has no checker type")
@@ -2635,7 +2646,8 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
     // does not declare is a write through a capture (`o.n = …`, `a[i] = …`), and
     // one rooted at the lambda's own parameter is a write through a borrowed
     // argument. Neither is an effect the function summary could carry.
-    const foreign = foreignWrite(body as readonly TsirStmt[], new Set(params.map((p) => p.id)))
+    // A defaulted parameter's binding is the parameter (it may be the caller's value): its writes are refused alike.
+    const foreign = foreignWrite(body as readonly TsirStmt[], new Set([...params.map((p) => p.id), ...defaults.map((d) => d.binding.id)]))
     if (foreign !== undefined) {
       const name = localSourceName(foreign.root)
       return foreign.viaParameter
@@ -2648,7 +2660,11 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
   // A callback over a list of `unknown` values (T-P0-45): the checker's type names `any` for the parameter the lowering
   // typed as the carrier; the lambda's type is its own parameters' and the checker's result.
   const type = "refusal" in typed && params.some((p) => isUnknownType(p.type)) ? (unknownLambdaType(ctx, node, params) ?? deferredType(typed)) : deferredType(typed)
-  return { k: "lambda", params, body: body as TsirExpr | TsirStmt[], captures, type, span: ctxSpan(ctx, node) }
+  // The default bindings run first, in parameter order; an expression body becomes the block that returns it.
+  const withDefaults: TsirExpr | readonly TsirStmt[] = defaults.length === 0
+    ? (body as TsirExpr | TsirStmt[])
+    : prependDefaultBindings(defaults, blockBody ? (body as readonly TsirStmt[]) : [{ k: "return", value: body as TsirExpr }])
+  return { k: "lambda", params, body: withDefaults, captures, type, span: ctxSpan(ctx, node) }
 }
 
 /** The `fn` type of a lambda whose parameters the lowering typed (an `unknown` callback parameter, T-P0-45): those

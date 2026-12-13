@@ -29,9 +29,10 @@ import { ProjectRefusal, withProject, type LoadedProject, type ProjectError } fr
 import { checkpointTypeMap, collectTypeDecls, createTypeMapContext, declarationDiagnostics, declarationSpan, declarations, mapType, rollbackTypeMap, typeCodeText, type CheckerType, type TypeMapContext, restListOf } from "../types.ts"
 import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe, type MonoBinding } from "../mono.ts"
 import { refuseUnknownUse, typeHoldsUnknown, unknownUseRefusal } from "./unknown-uses.ts"
-import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, makeLowerContext, moduleDeclId, refuseDefaultParameter, refuseExpr, refuseOtherRestParameter, refuseTupleRestParameter, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
+import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, makeLowerContext, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestParameter, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
 import { assertWellScoped } from "../tsir-scope.ts"
 import { lowerExpr } from "./expr.ts"
+import { lowerDefaultParameter, prependDefaultBindings, type LoweredDefaultParameter } from "./default-params.ts"
 import { staticPropertyKey } from "./literal-text.ts"
 import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessage } from "../literal-range.ts"
 import { desugarMapWriteBacks, refuseInPlaceMutation } from "./receiver-mutation.ts"
@@ -1229,6 +1230,8 @@ function lowerFunctionLikeBound(
   }
   const params: { id: LocalId; name: string; type: TsirType; rest?: true }[] = []
   const paramIds: LocalId[] = []
+  const defaults: LoweredDefaultParameter[] = []
+  let nextPosition = 0
   if (self !== undefined) {
     reserveLocalId(ctx, self.selfId)
     params.push({ id: self.selfId, name: "self", type: self.selfType })
@@ -1242,10 +1245,20 @@ function lowerFunctionLikeBound(
     // expr.ts; T-P0-71: kept, `declThis(this: void, x)` was lowered with params `[this, x]`). A method keeps its receiver
     // `self` above. A function body that reads `this` is still refused at the read (TSL-E211).
     if (parameterName === "this") continue
+    // The parameter's index in the checker's signature, which omits `this`.
+    const position = nextPosition++
     if (parameterName === undefined) {
       return refuseExpr(ctx, "TSL-E230", parameter.name, `parameter of ${name} has no simple name`)
     }
-    if (parameter.initializer !== undefined) return refuseDefaultParameter(ctx, parameter.name, parameterName)
+    if (parameter.initializer !== undefined) {
+      // T-P6-31: `x: T = e` is a `T | undefined` parameter and a head binding `x := x' ?? e` (`default-params.ts`).
+      const defaulted = lowerDefaultParameter(ctx, node, position, { name: parameter.name, initializer: parameter.initializer }, parameterName)
+      if ("code" in defaulted) return defaulted
+      params.push(defaulted.param)
+      paramIds.push(defaulted.param.id)
+      defaults.push(defaulted)
+      continue
+    }
     const id = bindLocal(ctx, parameter.name, parameterName)
     const mapped = typeAt(ctx, parameter.name)
     if ("code" in mapped) return mapped
@@ -1279,8 +1292,9 @@ function lowerFunctionLikeBound(
   const before = ctx.diagnostics.length
   const body = view.body
   // The async frame: `await` is admitted inside it, and a function that awaits is checked for shared state (T-P5-05).
-  const lowered = withAsyncFrame(ctx, node, () => lowerFunctionBody(ctx, body))
-  if (isDiagnostic(lowered)) return lowered
+  const loweredBody = withAsyncFrame(ctx, node, () => lowerFunctionBody(ctx, body))
+  if (isDiagnostic(loweredBody)) return loweredBody
+  const lowered = prependDefaultBindings(defaults, loweredBody)
   // The get-then-push idiom over a local map builder is an update of the map (T-P2-31): rewritten before the
   // receiver-mutation check and every pass, which then see the `set` it is. The `set` is built by the one constructor
   // of opaque call nodes, at a synthesized site (its arguments are the source's `get` key and a copy of the entry).

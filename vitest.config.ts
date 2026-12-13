@@ -77,6 +77,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/capture-read.test.ts",
   "packages/translate/test/callee-option-unwrap.test.ts",
   "packages/translate/test/omitted-optional-argument.test.ts",
+  "packages/translate/test/default-parameter-values.test.ts",
   "packages/translate/test/cast-option-unwrap.test.ts",
   "packages/translate/test/checker-string-fidelity.test.ts",
   "packages/translate/test/collection-constructors.test.ts",

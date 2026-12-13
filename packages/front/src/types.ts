@@ -2943,7 +2943,11 @@ function mapSignature(
   let isRest = false
   const parameters = certain(() => shape.parameters) ?? []
   for (const [index, parameter] of parameters.entries()) {
-    const type = certain(() => ctx.adapter.typeOfSymbol(parameter))
+    // A fixed parameter's type is the signature's (`getTypeOfParameter`): a parameter with a default value
+    // (`(x: T = d) => …`) takes `T | undefined` there, as the definition's own parameter does (T-P6-31,
+    // `lower/default-params.ts`); its symbol's type is the `T` the body reads. A rest parameter's symbol is its list.
+    const lastRest = rest && index === parameters.length - 1
+    const type = certain(() => (lastRest ? ctx.adapter.typeOfSymbol(parameter) : (ctx.adapter.parameterType(signature, index) ?? ctx.adapter.typeOfSymbol(parameter))))
     if (type === undefined) {
       return typeDiagnostic(ctx, "TSL-E116", at, `no type found for parameter ${ctx.adapter.symbolName(parameter)}`)
     }
