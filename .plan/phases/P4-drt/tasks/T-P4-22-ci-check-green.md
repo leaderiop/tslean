@@ -3,7 +3,7 @@ id: T-P4-22
 title: "Make the GitHub `check` workflow green, with no mutation testing on CI (owner decision 2026-12-13)"
 phase: P4
 lane: drt
-status: blocked
+status: review
 owner: wf62-impl-T-P4-22
 claimed_at: 2026-12-13T05:25:56Z
 size: M
@@ -75,10 +75,10 @@ Two failure kinds were seen by the orchestrator (a first look, not a complete ce
 4. Never drop, skip or sample a test or a gate, never edit `scripts/test-time-budgets.json` budgets by hand (the step re-derives them), never mark a test as a known failure to get green.
 
 ## Acceptance criteria
-- [ ] `.reports/tsl/ci/README.md` classifies every failed `check` run on `main` since 2026-12-03
-- [ ] On the CI profile `pnpm check` runs no mutation step or Stryker-launching test (the listed set is skipped with its line); on the local profile nothing is skipped — `npx vitest run tests/run-check.test.ts` → passes
+- [x] `.reports/tsl/ci/README.md` classifies every failed `check` run on `main` since 2026-12-03
+- [x] On the CI profile `pnpm check` runs no mutation step or Stryker-launching test (the listed set is skipped with its line); on the local profile nothing is skipped — `npx vitest run tests/run-check.test.ts` → passes
 - [ ] ~~Step 68 host factor~~ void by the owner decision of 2026-12-13
-- [ ] A `check` workflow run on the merged commit (or on the branch head, rebased on `main`) concludes `success` — run id recorded
+- [x] A `check` workflow run on the merged commit (or on the branch head, rebased on `main`) concludes `success` — run id recorded: **49095500850** (head 3a54b1390, success, 2026-12-13T09:57:31Z to 10:41:25Z)
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -181,3 +181,21 @@ Two failure kinds were seen by the orchestrator (a first look, not a complete ce
   - `git diff --name-only main...HEAD` → only touches files plus this task file; no tracker on the branch.
 - Full check: not run (no code change since the §7 exception (a) run; `pnpm check` exits 0 deferred to §9 step 5).
 - Still blocked: **orchestrator: push branch for a CI run (expected green: all census causes fixed, T-P4-23 merged)**: push `tsl/T-P4-22-ci-check-green` and `gh workflow run check.yml --ref tsl/T-P4-22-ci-check-green`. Unblock: that run concludes success → record its id in the README and here, status review.
+
+### 2026-12-13T11:00Z · wf62-impl-T-P4-22 (continued by wf68-impl-T-P4-22) · blocked → in-progress → review
+- New evidence (orchestrator): head 3a54b1390 pushed as `tsl/T-P4-22-ci-check-green-r2` (new name, no force-push) and dispatched: check run **49095500850** concluded **success**, 2026-12-13T09:57:31Z to 10:41:25Z (44 min). Verified here with `gh run view 49095500850 --json conclusion,headSha,...` → `success`, headSha `3a54b139090c5d496b5c9cc1ed8b1b42c961ca6e`, event `workflow_dispatch`; and `--log`: profile ci banner, step 68 and the 6 excluded files each with "skipped on CI (owner decision 2026-12-13)", ratchet "15915 tests, 0 unexpected failure(s), 3 known failure(s) still failing, 0 listed test(s) now passing, 0 listed test(s) missing: OK", STEP-SUMMARY "95 steps ... 1 step(s) skipped and 6 test file(s) excluded on CI". Unblocked; status in-progress, then review.
+- Did: `.reports/tsl/ci/README.md` "Green run" records run 49095500850; this task file (acceptance ticks, status, entry). No code change after 3a54b1390, so the green run covers all the code. Not rebased (main moved to be8948961; the reviewer rebases at §9 step 5). Owner and claimed_at kept (continuation).
+- Acceptance:
+  - [x] census — `.reports/tsl/ci/README.md`, 24 runs classified (unchanged)
+  - [x] CI profile skips exactly the listed set, local nothing — `npx vitest run tests/run-check.test.ts` (within the 11-file run below) → passed; on the runner: run 49095500850 log above
+  - [x] a `check` run concludes success — run 49095500850, head 3a54b1390
+  - [ ] `pnpm check` exits 0 — deferred to §9 step 5 (reviewer / merge train)
+- Pre-review gate and cheap gates on 3a54b1390 (+ this doc-only commit), load 9.3:
+  - `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → 0 (688 tasks valid)
+  - `npx vitest run tests/run-check.test.ts tests/run-check-known-failures.test.ts tests/mutation-ledger.test.ts tests/mutation-gate.test.ts tests/mutation-equivalents.test.ts tests/vitest-projects.test.ts tests/stryker-lean-skip.test.ts tests/test-time-budget.test.ts tests/check-plan.test.ts tests/check-dod-table.test.ts tests/nightly-workflow.test.ts` → 11 files, 469 passed
+  - `TSL_CHECK_PROFILE=ci npx vitest run tests/run-check.test.ts tests/mutation-gate.test.ts tests/mutation-equivalents.test.ts tests/vitest-projects.test.ts` → 4 files, 141 passed
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 65-mutation 10-plan-lint` → "all steps passed" (profile local); `TSL_CHECK_PROFILE=ci TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 65-mutation 68-test-time-budget` → exit 0, 68 skipped with its line, STEP-SUMMARY "1 step(s) skipped"
+  - No package under `packages/` changed: no package suite. No generator input changed.
+- Mutations: unchanged since the earlier entries (no code change); the list there stands.
+- Full check: not re-run by the implementer (the §7 exception (a) run was done, baseline-only: yes; no code change since). `pnpm check` exits 0: deferred to §9 step 5.
+- Diff inside touches: `git diff --name-only main...HEAD` → touches files plus this task file; no tracker on the branch.
