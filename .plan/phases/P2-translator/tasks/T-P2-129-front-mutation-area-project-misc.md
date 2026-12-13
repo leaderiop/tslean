@@ -3,9 +3,9 @@ id: T-P2-129
 title: "Front mutation area project-misc: 11 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 8 of 14)"
 phase: P2
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf73-impl-T-P2-129
+claimed_at: 2026-12-13T17:48:04Z
 size: L
 priority: normal
 depends_on: [T-P2-95, T-P2-109, T-P2-120, T-P2-121]
