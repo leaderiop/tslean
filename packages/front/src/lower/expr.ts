@@ -1722,7 +1722,6 @@ function typeTestFromComparison(
   return undefined
 }
 
-/** The type names a union of primitive members (a `typeofUnion` declaration, through aliases; T-P6-08). */
 /** Why the model does not compare an operand of `<`, `<=`, `>`, `>=` whose other operand is not also a number (T-P6-20),
  * or `undefined` when it does: a string (`string`, a string literal, a string enum), a number, or a union of primitive
  * members that are all strings or numbers (T-P6-08), through aliases. ECMA-262 IsLessThan (§7.2.13) on two strings
@@ -1746,6 +1745,7 @@ function relOperandRefusal(ctx: LowerContext, type: TsirType): string | undefine
   return resolved.ty.k === "option" ? "an optional operand (`undefined` or `null` is not compared)" : `a \`${resolved.ty.k}\` operand`
 }
 
+/** The type names a union of primitive members (a `typeofUnion` declaration, through aliases; T-P6-08). */
 function holdsTypeofUnion(ctx: LowerContext, type: TsirType): boolean {
   if ("code" in type || type.k !== "ref") return false
   const resolved = typeTable(declarations(ctx.types)).resolve(type)

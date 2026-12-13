@@ -97,7 +97,7 @@ export function stringLessBoolUnion(a: string, b: string | boolean): boolean {
   return a < b
 }
 
-// An `unknown` value reaches an operand through a cast: the unknown-use walk visits both operands of a comparison.
+// An `unknown` value cast into an operand of a comparison: the cast itself is the refused unknown use (TSL-E101).
 export function castLess(u: unknown, b: string): boolean {
   return (u as string) < b
 }
@@ -129,5 +129,10 @@ export const NAN_NEVER_LE = mixedLe("abc", 1)
 export const NUMBER_GE = mixedGe(9, "10")
 // `>` is strict: "10" > 10 is false (both are the number 10).
 export const SAME_NOT_ABOVE = mixedGt("10", 10)
+// Two equal strings pin strictness on the string branch: `<=` and `>=` hold, `<` and `>` do not.
+export const SAME_STRING_LE = "a" <= "a"
+export const SAME_STRING_NOT_LT = "a" < "a"
+export const SAME_STRING_GE = "a" >= "a"
+export const SAME_STRING_NOT_GT = "a" > "a"
 // StringToNumber("1.5") is a fraction, whose value the number model erases: comparing it with 1 leaves the model.
 export const FRACTION_SEGMENT = compareSegments("1.5", 1)

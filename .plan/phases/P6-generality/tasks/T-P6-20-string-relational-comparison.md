@@ -3,7 +3,7 @@ id: T-P6-20
 title: "Relational comparison (`<`, `<=`, `>`, `>=`) on two strings (UTF-16 code-unit order) and on `string | number` operands (the ECMA-262 IsLessThan algorithm)"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf54-impl-T-P6-20
 claimed_at: 2026-12-13T05:17:25Z
 size: M
@@ -151,3 +151,19 @@ Evidence (scratch copy of compare-versions under `.tmp/`, `ts-lean extract --jso
   - [ ] **F2, a mis-attributed killing test (evidence accuracy).** The handoff says F10–F12 (the unknown-use walk through `rel`) are killed by castLess/castGreater. They are not. With `sub(e.l, ADMITTED)` castLess is still TSL-E101 with the same message (the operand of the cast is refused at the cast, before the comparison's position matters), and the front suite stays 9/9. The positions are equivalent on reachable input: an operand that `rel` admits is a string, a number or a string|number union and never holds `unknown`. Fix: rename the test at `packages/front/test/string-relational-comparison.test.ts:112` and correct its comment so it no longer claims to check that "the walk visits both operands of `rel`" (it checks that a cast into an operand stays refused), and record F10–F12 as equivalent, with this reason, in the next handoff.
   - [ ] **F3 (nit), an orphaned doc comment** at `packages/front/src/lower/expr.ts:1725`. The new `relOperandRefusal` block was inserted between `holdsTypeofUnion`'s JSDoc ("The type names a union of primitive members …") and its function. `relOperandRefusal` now carries two JSDoc blocks and `holdsTypeofUnion` (line 1749) has none. Move the old line back above `holdsTypeofUnion`.
 - Next review: re-run steps 1–4 on the new diff, the P2/P2b mutations, and then the full gate solo (§7 exception (a)).
+
+### 2026-12-13T07:31Z · wf54-impl-T-P6-20 · in-progress → review
+- Did (the three findings of wf54-rev-T-P6-20):
+  - [x] F1: four constants added to the fixture (`packages/front/test/fixtures/string-relational-comparison/input.ts`, appended after SAME_NOT_ABOVE so FRACTION_SEGMENT's `at 43:7` does not move): `SAME_STRING_LE = "a" <= "a"` (true), `SAME_STRING_NOT_LT = "a" < "a"` (false), `SAME_STRING_GE = "a" >= "a"` (true), `SAME_STRING_NOT_GT = "a" > "a"` (false). They are in `emittedConstants` of the constants test (reference run `completes` with Node's value, `emitted`, a Lean `#guard` each) and their Node values are pinned in the toEqual row.
+  - [x] F2: the test at `packages/front/test/string-relational-comparison.test.ts:112` is renamed "an `unknown` value cast into either operand stays refused at the cast (TSL-E101)", with a comment that the cast is the refused unknown use; the fixture comment above castLess says the same. F10–F12 (the unknown-uses `rel` positions) are recorded as **equivalent on reachable input**, not killed: an operand that `rel` admits is a string, a number or a string|number union and never holds `unknown`, and a cast from `unknown` into an operand is refused at the cast (TSL-E101) before the operand position matters. The previous handoff's "F10–F12 are killed by castLess/castGreater" was wrong.
+  - [x] F3: the `holdsTypeofUnion` JSDoc is moved back above its function in `packages/front/src/lower/expr.ts`; `relOperandRefusal` has one doc block again.
+- Mutations: P2 (`model-run.ts` two-strings line → `return a < b`) killed by the constants test ("SAME_STRING_LE: expected 'false' to be 'true'"); P2b (→ `return a <= b`) killed by the constants test ("SAME_STRING_NOT_LT: expected 'true' to be 'false'"). File restored afterwards (`git diff` empty).
+- Acceptance / gates (load 16–22):
+  - `npx vitest run packages/front/test/string-relational-comparison.test.ts packages/translate/test/string-relational-comparison.test.ts` → exit 0, 14/14
+  - pre-review gate: `npx vitest run packages/front` → exit 0, 8217/8217 · `npx vitest run packages/translate` → exit 0, 3188/3188 · `npx vitest run packages/smt` → exit 0, 271/271 (tsir, cli and lean unchanged by this round)
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → exit 0
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 52 byte-identical · `node scripts/tsl-census.mjs --corpus generality --check` → exit 0
+  - `pnpm typecheck:packages` → exit 0 · `node scripts/check-front-hygiene.mjs` → ok · `node scripts/check-plan.mjs` → exit 0 (only the two stale-tracker warnings a branch always has)
+  - `pnpm check` exits 0: deferred to §9 step 5 (reviewer, solo: §7 exception (a))
+- Tree: 2326f6b6abc441143da13db09cf71c668b4fd8ae + this round's commit; base main ff9056d15. No touches change; all edited paths are in `touches`.
+- Open: none. / Next: the reviewer re-runs steps 1–4, P2/P2b, and the full gate solo.

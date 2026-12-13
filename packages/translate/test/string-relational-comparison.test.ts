@@ -162,7 +162,7 @@ describe("relational comparison on strings and string | number operands agrees w
     const index = indexProgram([mod])
     const translation = translate([mod])
     const outcome = (name: string) => translation.declarations.get(`v:${REL}#${name}`)!
-    const emittedConstants = ["ORDERED", "ASTRAL_FIRST", "SEGMENT_ORDER", "SEGMENT_STRINGS", "NAN_NEVER_LE", "NUMBER_GE", "SAME_NOT_ABOVE"]
+    const emittedConstants = ["ORDERED", "ASTRAL_FIRST", "SEGMENT_ORDER", "SEGMENT_STRINGS", "NAN_NEVER_LE", "NUMBER_GE", "SAME_NOT_ABOVE", "SAME_STRING_LE", "SAME_STRING_NOT_LT", "SAME_STRING_GE", "SAME_STRING_NOT_GT"]
     for (const name of emittedConstants) {
       const constant = mod.constants.find((c) => c.name === name)!
       const run = runConstant(constant, index)
@@ -170,7 +170,7 @@ describe("relational comparison on strings and string | number operands agrees w
       expect(show(run.value!), name).toBe(String(node[name]))
       expect(outcome(name).status, name).toBe("emitted")
     }
-    expect([node["SEGMENT_ORDER"], node["SEGMENT_STRINGS"], node["NAN_NEVER_LE"], node["NUMBER_GE"], node["SAME_NOT_ABOVE"]]).toEqual([1, -1, false, false, false])
+    expect([node["SEGMENT_ORDER"], node["SEGMENT_STRINGS"], node["NAN_NEVER_LE"], node["NUMBER_GE"], node["SAME_NOT_ABOVE"], node["SAME_STRING_LE"], node["SAME_STRING_NOT_LT"], node["SAME_STRING_GE"], node["SAME_STRING_NOT_GT"]]).toEqual([1, -1, false, false, false, true, false, true, false])
     const fraction = runConstant(mod.constants.find((c) => c.name === "FRACTION_SEGMENT")!, index)
     expect(fraction.verdict.k).toBe("fails")
     expect(fraction.verdict.k === "fails" ? fraction.verdict.why : "").toBe("`<a non-integral number> > 1` leaves the verified model: a non-integral number, whose value the model erases (at 43:7)")

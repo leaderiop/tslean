@@ -109,7 +109,9 @@ describe("relational comparison on strings and string | number operands lowers t
     expect(comparisons(input, "numLess").map((e) => ({ k: e.k, op: (e as { op?: string }).op }))).toEqual([{ k: "num", op: "lt" }])
   })
 
-  it("an `unknown` value cast into an operand is still an unknown use (TSL-E101): the walk visits both operands of `rel`", async () => {
+  it("an `unknown` value cast into either operand stays refused at the cast (TSL-E101)", async () => {
+    // The cast is the unknown use; it is refused before the comparison's operand positions matter. The positions of `rel`
+    // in the unknown-use walk are equivalent on reachable input: an operand that `rel` admits never holds `unknown`.
     const { codes } = await extracted
     expect(codes.get("castLess")).toEqual(["TSL-E101"])
     expect(codes.get("castGreater")).toEqual(["TSL-E101"])
