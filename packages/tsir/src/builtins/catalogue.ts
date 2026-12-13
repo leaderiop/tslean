@@ -1,6 +1,7 @@
 import type { LibModelId, TsirExpr, TsirType } from "../schema.ts"
 import type { BuiltinRef, Placement } from "./ref.ts"
 import { builtinRef } from "./ref.ts"
+import { isRegExpValueType } from "./regex.ts"
 
 export type FlowSource = "element" | "index" | "receiver" | "accumulator" | "key" | "value" | "result"
 export interface CallbackFlow {
@@ -480,22 +481,41 @@ export function builtinRow(ref: BuiltinRef): BuiltinRow {
   }
 }
 
+/** The call forms of a member that writes `lastIndex` (`RegExp#test`, ECMA-262 §22.2.7.2; `String#replace` with a `g`
+ * regular expression, §22.2.6.11 steps 11.c and RegExpBuiltinExec's final failure) which `selectForm` selects only where
+ * that write is unobservable (T-P6-07): the regular expression is a fresh literal (the write lands on an object no other
+ * expression can reach), or a `const` bound to a literal without `g` (no write at all; `y` is refused at the literal).
+ * A `libCall` with one of these forms therefore writes nothing: `builtinCallOf` reads its row with `writes: null`. The
+ * same call that no form accepts stays the opaque external and keeps the write. */
+export const LASTINDEX_FREE_FORMS: ReadonlySet<string> = new Set(["RegExp.test", "String.replace:regexp"])
+
+/** The `String` members that write the `lastIndex` of a regular-expression first argument (T-P6-07): `replace`,
+ * `replaceAll` and `match` set it to 0 under `g` (§22.2.6.11, §22.2.6.8), `search` saves and restores it (§22.2.6.12).
+ * Their rows declare no write (a string argument is not written); `builtinCallOf` adds the write to `args[0]` when that
+ * argument is the regex value, unless the call is a {@link LASTINDEX_FREE_FORMS} form. `split` constructs a new
+ * splitter (§22.2.6.14) and `matchAll` a clone (§22.2.6.9): neither writes its argument. */
+const REGEX_ARGUMENT_WRITERS: ReadonlySet<string> = new Set(["replace", "replaceAll", "match", "search"])
+
+function isRegExpArgument(arg: TsirExpr | undefined): boolean {
+  const type = (arg as { readonly type?: TsirType } | undefined)?.type
+  return type !== undefined && isRegExpValueType(type)
+}
+
 /** The row of a TSIR `libCall` / `extCall` with an ES id, and the operand
  * expression it writes (receiver, or `args[0]` for a static); `undefined`
  * for any other expression. */
-/** The call forms of a member that writes `lastIndex` (`RegExp#test`, ECMA-262 §22.2.7.2) which `selectForm` selects
- * only where that write is unobservable (T-P6-07): a fresh literal receiver, or a receiver without `g` (no write at all;
- * `y` is refused at the literal). A `libCall` with one of these forms therefore writes nothing: `builtinCallOf` reads its
- * row with `writes: null`. The same call that no form accepts stays the opaque external and keeps the row's write. */
-export const LASTINDEX_FREE_FORMS: ReadonlySet<string> = new Set(["RegExp.test"])
-
 export function builtinCallOf(expr: TsirExpr): { readonly ref: BuiltinRef; readonly row: BuiltinRow; readonly written: TsirExpr | null | undefined } | undefined {
   if (expr.k !== "libCall" && expr.k !== "extCall") return undefined
   const id = expr.k === "libCall" ? expr.model : expr.ext
   const ref = builtinRef(id)
   if (ref === undefined) return undefined
   const catalogued = builtinRow(ref)
-  const row = expr.k === "libCall" && expr.form !== null && LASTINDEX_FREE_FORMS.has(expr.form) ? { ...catalogued, facts: { ...catalogued.facts, writes: null } } : catalogued
+  const row =
+    expr.k === "libCall" && expr.form !== null && LASTINDEX_FREE_FORMS.has(expr.form)
+      ? { ...catalogued, facts: { ...catalogued.facts, writes: null } }
+      : ref.owner === "String" && ref.placement === "instance" && REGEX_ARGUMENT_WRITERS.has(ref.member) && catalogued.facts.writes === null && isRegExpArgument(expr.args[0])
+        ? { ...catalogued, facts: { ...catalogued.facts, writes: { operand: "arg0" as const, returnsOperand: false, duplicatesSlots: false } } }
+        : catalogued
   const receiver = (expr as { readonly receiver?: TsirExpr | null }).receiver
   const written = row.facts.writes === undefined || row.facts.writes === null ? undefined : row.facts.writes.operand === "receiver" ? (receiver ?? null) : (expr.args[0] ?? null)
   return { ref, row, written }

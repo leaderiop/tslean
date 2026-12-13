@@ -104,6 +104,19 @@ describe("regular-expression literals (T-P6-07)", () => {
     expect(await formsOf("replaceAll")).toEqual(["String.replace:regexp", "RegExp.literal"])
     expect(await formsOf("splitOnSpaces")).toEqual(["String.split:regexp", "RegExp.literal"])
     expect(await formsOf("stringSplitStays")).toEqual(["String.split"])
+    expect(await formsOf("replaceStatelessConst")).toEqual(["String.replace:regexp"])
+    expect(await formsOf("splitGlobalConst")).toEqual(["String.split:regexp"])
+  })
+
+  it("a pattern that is not a literal at the call or a const bound to one keeps replace and split off the :regexp forms", async () => {
+    const { codes, messages } = await extracted
+    // a parameter may be sticky, `v`, a subclass overriding [Symbol.replace]/[Symbol.split] or carry an own `exec`: the
+    // opaque external, whose parameter type is the lib's protocol record (TSL-E305)
+    // `replace` with a `g` const writes its `lastIndex`: not the modelled form either
+    for (const name of ["replaceParam", "splitParam", "replaceGlobalConst"]) expect(codes.get(name), name).toEqual(["TSL-E305"])
+    expect(messages.get("replaceParam")).toContain("argument 1 of es/String#prototype.replace (opaque)")
+    expect(messages.get("splitParam")).toContain("argument 1 of es/String#prototype.split (opaque)")
+    expect(messages.get("replaceGlobalConst")).toContain("argument 1 of es/String#prototype.replace (opaque)")
   })
 
   it("a receiver whose lastIndex may be observed keeps the receiver write: TSL-E313", async () => {
@@ -120,6 +133,7 @@ describe("regular-expression literals (T-P6-07)", () => {
       ["namedGroup", "`/(?<x>a)/`"],
       ["caselessBackref", "a back-reference under the `i` flag, at offset 4 of `/(a)\\1/i`"],
       ["unicodeCaseless", "`/k/iu`"],
+      ["unicodeNotWordBoundary", "can match between the two halves of a surrogate pair, a position V8 tries and the model does not), at offset 1 of `/\\B/u`"],
     ]
     for (const [name, text] of cases) {
       expect(codes.get(name), name).toEqual(["TSL-E247"])

@@ -36,6 +36,26 @@ export function splitOnSpaces(s: string, n: number): string[] {
 export function stringSplitStays(s: string): string[] {
   return s.split(",")
 }
+export function replaceStatelessConst(s: string): string {
+  return s.replace(plain, "x")
+}
+// A `g` const only `split` reads (the splitter is a new object: its `lastIndex` is never written).
+const COMMAS = /,+/g
+export function splitGlobalConst(s: string): string[] {
+  return s.split(COMMAS)
+}
+
+// A pattern of another source may be a value the model does not represent (sticky, `v`, a subclass, an own `exec`):
+// the :regexp forms are not selected; a `g` const given to `replace` has its `lastIndex` written.
+export function replaceParam(re: RegExp, s: string): string {
+  return s.replace(re, "x")
+}
+export function splitParam(re: RegExp, s: string): string[] {
+  return s.split(re)
+}
+export function replaceGlobalConst(s: string): string {
+  return s.replace(GLOBAL, "x")
+}
 export function passesThrough(re: RegExp): RegExp {
   return re
 }
@@ -71,6 +91,9 @@ export function namedGroup(s: string): string {
 }
 export function caselessBackref(s: string): boolean {
   return /(a)\1/i.test(s)
+}
+export function unicodeNotWordBoundary(s: string): boolean {
+  return /\B/u.test(s)
 }
 
 // A user type named RegExp is not the library's.

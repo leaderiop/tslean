@@ -132,6 +132,12 @@ export interface CallShapeFacts {
    * `const` binding whose initializer is a literal without the `g` flag (`lastIndex` is neither read nor written: the
    * `y` flag is refused at the literal). Absent: unknown, so a form that needs one of the two is not selected. */
   readonly regexReceiver?: "fresh" | "stateless"
+  /** Where the regular expression a `String` member takes as its first argument comes from (T-P6-07), read from the
+   * syntax like {@link regexReceiver}: `fresh` and `stateless` as there, `global` for a `const` bound to a literal with
+   * `g`. Absent: any other source (a parameter, a field, a call result, a `let`), whose value the model may not
+   * represent (a sticky or `v` regex, a subclass overriding `[Symbol.replace]`/`[Symbol.split]`/`exec`, an own `exec`),
+   * so the `:regexp` forms are not selected and the call stays the opaque external. */
+  readonly regexArgument?: "fresh" | "stateless" | "global"
 }
 
 /** A reflective read of an `unknown` value (T-P0-45): its first argument is the carrier, a second one (`hasOwn`'s key) a
@@ -802,7 +808,8 @@ const FORMS: Record<FormId, CallForm> = {
   // `s.split(re)` / `s.split(re, limit)` (ECMA-262 §22.1.3.23, RegExp.prototype[@@split] §22.2.6.14; T-P6-07): pieces
   // between sticky matches of the modelled engine (`TsLean.JsString.splitRegExp`), the captures spliced in (an undefined
   // capture fails the model `unsupported`: a `string[]` holds no `undefined`). The splitter is a new object, so the
-  // separator's `lastIndex` is never touched. The limit is a plain number (ToUint32).
+  // separator's `lastIndex` is never touched. The limit is a plain number (ToUint32). The separator is a literal at the
+  // call or a `const` bound to one (`CallShapeFacts.regexArgument`, checked by `selectForm`).
   "String.split:regexp": {
     id: "String.split:regexp",
     args: { min: 0, max: 2 },
@@ -815,8 +822,10 @@ const FORMS: Record<FormId, CallForm> = {
   // `s.replace(re, replacement)` (ECMA-262 §22.1.3.19, RegExp.prototype[@@replace] §22.2.6.11; T-P6-07): the first
   // match, or every match under `g`, replaced by GetSubstitution of a STRING replacement (`$&`, `$n`, …;
   // `TsLean.JsString.replaceRegExp`). A function replacement runs user code per match: it stays the opaque external.
-  // Under `g` the call sets `lastIndex` to 0 before and after its loop, and without `g` it does not touch it: no state
-  // the admitted subset can read (`RegExp#test` is selected only where `lastIndex` is unobservable).
+  // Under `g` the call sets `lastIndex` to 0 before and after its loop, and without `g` it does not touch it: the form is
+  // selected only for a fresh literal or a `const` bound to a literal without `g` (`LASTINDEX_FREE_FORMS`), where that
+  // write is unobservable; any other source of the pattern stays the opaque external, which records the write
+  // (`builtinCallOf`).
   "String.replace:regexp": {
     id: "String.replace:regexp",
     args: { min: 2, max: 2 },
@@ -1047,15 +1056,27 @@ export function selectForm(row: { readonly forms: readonly { readonly id: string
         }
       }
     }
-    // A form whose member writes `lastIndex` (`RegExp#test`) is selected only where the write is unobservable
-    // (`LASTINDEX_FREE_FORMS`, the catalogue's reading of the same set: the call then writes nothing).
-    if (LASTINDEX_FREE_FORMS.has(id) && facts?.regexReceiver === undefined) {
+    const reason = form.accepts(call, types)
+    if (reason !== undefined) {
+      lastReason = reason
+      continue
+    }
+    // A `:regexp` string form reads a regular expression the model represents only when it comes from a literal (at the
+    // call, or the initializer of a `const`): another source may be sticky, `v`, a subclass or carry its own `exec`.
+    const regexForm = id === "String.replace:regexp" || id === "String.split:regexp"
+    const regexSource = id === "RegExp.test" ? facts?.regexReceiver : regexForm ? facts?.regexArgument : undefined
+    if (regexForm && regexSource === undefined) {
+      lastReason = "a regular expression that is not a literal at the call or a `const` bound to one (a parameter, a field or a call result may be a value the model does not represent: a sticky or `v` regex, a subclass overriding `[Symbol.replace]`/`[Symbol.split]`, an own `exec`)"
+      continue
+    }
+    // A form whose member writes `lastIndex` (`RegExp#test`, `String#replace` under `g`) is selected only where the
+    // write is unobservable (`LASTINDEX_FREE_FORMS`, the catalogue's reading of the same set: the call then writes
+    // nothing): a fresh literal, or a `const` bound to a literal without `g`.
+    if (LASTINDEX_FREE_FORMS.has(id) && regexSource !== "fresh" && regexSource !== "stateless") {
       lastReason = "a regular expression whose `lastIndex` state is not known to be unobservable (a `g` flag on a value that is not a fresh literal, or flags the call site cannot see): `lastIndex` makes it state, not a value"
       continue
     }
-    const reason = form.accepts(call, types)
-    if (reason === undefined) return { k: "form", form }
-    lastReason = reason
+    return { k: "form", form }
   }
   return { k: "unmodelled", reason: lastReason }
 }

@@ -76,9 +76,19 @@ private def word : Node := .set [(48, 57), (65, 90), (95, 95), (97, 122)]
 #guard ok? ((mk (.seq (.wordBoundary false) (ch 'b'))).test (s "ab")) == some false
 #guard ok? ((mk (.seq (.wordBoundary true) (ch 'b'))).test (s "ab")) == some true
 
+private def anyCharEarly (max : Nat) : Node := .set [(0, 9), (11, 12), (14, 0x2027), (0x202A, max)]
+
 -- /(a)\1/ back-reference
 #guard ok? ((mk (.seq (.group 1 (ch 'a')) (.backref 1)) 1).test (s "xaa")) == some true
 #guard ok? ((mk (.seq (.group 1 (ch 'a')) (.backref 1)) 1).test (s "xab")) == some false
+
+-- /(.)\1/u compares characters: a captured lone lead surrogate does not match the lead half of a pair
+-- (/(.)\1/u.test("\uD83D🐀") === false, /(.)\1/.test("\uD83D🐀") === true, /(.)\1/u.test("😀😀") === true)
+private def dotRef (max : Nat) (u : Bool) : RegExp := mk (.seq (.group 1 (anyCharEarly max)) (.backref 1)) 1 (u := u)
+#guard ok? ((dotRef 0x10FFFF true).test (JsString.ofUnits #[0xD83D, 0xD83D, 0xDC00])) == some false
+#guard ok? ((dotRef 0xFFFF false).test (JsString.ofUnits #[0xD83D, 0xD83D, 0xDC00])) == some true
+#guard ok? ((dotRef 0x10FFFF true).test (s "😀😀")) == some true
+#guard ok? ((dotRef 0x10FFFF true).test (JsString.ofUnits #[0xD83D, 0xD83D])) == some true
 
 -- /^b/m after a line terminator; /^b/ without m
 #guard ok? ((mk (.seq .lineStart (ch 'b')) (m := true)).test (s "a\nb")) == some true

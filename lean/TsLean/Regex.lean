@@ -107,6 +107,12 @@ def clearCaptures (caps : Captures) (lo hi : Nat) : Captures :=
 def sameUnits (units : Array UInt16) (s e p : Nat) : Bool :=
   p + (e - s) ≤ units.size && (List.range (e - s)).all (fun i => units[s + i]! == units[p + i]!)
 
+/-- Whether position `q` falls between the lead and the trail of a surrogate pair. -/
+def splitsPair (units : Array UInt16) (q : Nat) : Bool :=
+  match units[q - 1]?, units[q]? with
+  | some lead, some trail => q > 0 && 0xD800 ≤ lead && lead ≤ 0xDBFF && 0xDC00 ≤ trail && trail ≤ 0xDFFF
+  | _, _ => false
+
 /-- The Matcher of `node` (ECMA-262 §22.2.2), in continuation-passing style:
 match `node` at `p` with captures `caps`, then run `k`. The first argument is
 the fuel. -/
@@ -158,7 +164,11 @@ def step (inp : Input) : Nat → Node → Nat → Captures → (Nat → Captures
       | .ok none => if negated then k p caps else .ok none
     | .backref i =>
       match caps[i]? with
-      | some (some (s, e)) => if sameUnits inp.units s e p then k (p + (e - s)) caps else .ok none
+      | some (some (s, e)) =>
+        -- Under `u` the spec compares characters (§22.2.2.7.4 over the code-point list): the captured units must not
+        -- end on the lead half of a pair of the input (a captured lone lead surrogate is not the pair's code point).
+        let q := p + (e - s)
+        if sameUnits inp.units s e p && !(inp.unicode && splitsPair inp.units q) then k q caps else .ok none
       | _ => k p caps
 
 /-- A pattern's weight: its size, a repetition counted once per mandatory
@@ -318,9 +328,11 @@ private def splitCaptures (units : Array UInt16) (caps : Regex.Captures) (groups
     (some [])
 
 /-- RegExp.prototype[@@split]'s loop (§22.2.6.14 steps 19–22): `p` the end of
-the last piece, `q` the position tried; a sticky match at `q`. -/
+the last piece, `q` the position tried; a sticky match at `q`. The fuel bounds
+the positions tried; running out of it is the model failure `unsupported`,
+never a partial answer. -/
 private def splitGo (re : RegExp) (s : JsString) (lim : Nat) : Nat → Nat → Nat → List JsString → JsResult ε (List JsString)
-  | 0, _, _, acc => pure acc
+  | 0, _, _, _ => failModel .unsupported
   | fuel + 1, p, q, acc => do
     let size := s.units.size
     if q < size then

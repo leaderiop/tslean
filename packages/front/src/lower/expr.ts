@@ -1,6 +1,6 @@
 import { builtinConstants, builtinRefOfOrigin, builtinRow, canonicalModelId, constantBySpelling, constructorModelId, constructorRefusalReason, constructorOriginName, formById, globalOriginName, memberResultOf, selectForm, ERROR_VALUE_TYPE, GLOBAL_OWNER, NATIVE_ERROR_CONSTRUCTORS, isErrorValueType } from "@ts-lean/tsir/builtins"
 import type { BuiltinRef, BuiltinRow, CallShapeFacts, FormCall, FormId, TypeResolver } from "@ts-lean/tsir/builtins"
-import { compileRegex, isRegexRefusal, isRegExpValueType, LASTINDEX_FREE_FORMS, REGEXP_LITERAL_MODEL, REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
+import { compileRegex, isRegexRefusal, isRegExpValueType, REGEXP_LITERAL_MODEL, REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
 import type {
   ArrayItem,
   Diagnostic,
@@ -218,12 +218,13 @@ function lowerRegexLiteral(ctx: LowerContext, node: Node): Lowered {
   return lowerOpaqueCall(ctx, { synthesized: "a regular-expression literal (its two arguments are its own pattern and flags texts: nothing lands at a record)" }, { libCall }, node, "a regular-expression literal")
 }
 
-/** How the receiver of a `RegExp` member call holds `lastIndex` (`CallShapeFacts.regexReceiver`, T-P6-07), read from the
- * syntax: a literal at the call is `fresh`; a `const` binding (resolved through imports) whose initializer is a literal
- * without `g` is `stateless` (a `const` is never rebound and a literal's flags never change: `compile` is refused as a
- * receiver mutation). Anything else is unknown (`undefined`). */
-function regexReceiverOf(ctx: LowerContext, receiver: Node): "fresh" | "stateless" | undefined {
-  const unwrapped = stripParens(receiver)
+/** Where a regular expression at a call comes from (`CallShapeFacts.regexReceiver`/`regexArgument`, T-P6-07), read from
+ * the syntax: a literal at the call is `fresh`; a `const` binding (resolved through imports) whose initializer is a
+ * literal is `stateless` without `g` and `global` with it (a `const` is never rebound and a literal's flags never change:
+ * `compile` is refused as a receiver mutation). Anything else is unknown (`undefined`): a parameter, a field, a call
+ * result or a `let` may hold a value the model does not represent. */
+function regexSourceOf(ctx: LowerContext, expression: Node): "fresh" | "stateless" | "global" | undefined {
+  const unwrapped = stripParens(expression)
   if (unwrapped.kind === SyntaxKind.RegularExpressionLiteral) return "fresh"
   if (unwrapped.kind !== SyntaxKind.Identifier) return undefined
   const symbol = certain(() => ctx.adapter.symbolAt(unwrapped))
@@ -235,7 +236,7 @@ function regexReceiverOf(ctx: LowerContext, receiver: Node): "fresh" | "stateles
   if (initializer === undefined) return undefined
   const literal = stripParens(initializer)
   if (literal.kind !== SyntaxKind.RegularExpressionLiteral) return undefined
-  return regexLiteralParts(literal).flags.includes("g") ? undefined : "stateless"
+  return regexLiteralParts(literal).flags.includes("g") ? "global" : "stateless"
 }
 
 function stripParens(node: Node): Node {
@@ -1013,9 +1014,13 @@ export function callShapeFacts(ctx: LowerContext, node: Node, row: BuiltinRow): 
     callbacks.set(position, certain(() => ({ params: shape.parameters.length, rest: shape.rest })))
   }
   const callee = (node as unknown as { expression?: Node }).expression
-  if (row.forms.some((form) => LASTINDEX_FREE_FORMS.has(form.id)) && callee !== undefined && callee.kind === SyntaxKind.PropertyAccessExpression) {
-    const regexReceiver = regexReceiverOf(ctx, (callee as unknown as { expression: Node }).expression)
-    if (regexReceiver !== undefined) return { callbacks, regexReceiver }
+  if (row.forms.some((form) => form.id === "RegExp.test") && callee !== undefined && callee.kind === SyntaxKind.PropertyAccessExpression) {
+    const regexReceiver = regexSourceOf(ctx, (callee as unknown as { expression: Node }).expression)
+    if (regexReceiver === "fresh" || regexReceiver === "stateless") return { callbacks, regexReceiver }
+  }
+  if (row.forms.some((form) => form.id === "String.replace:regexp" || form.id === "String.split:regexp") && args[0] !== undefined) {
+    const regexArgument = regexSourceOf(ctx, args[0])
+    if (regexArgument !== undefined) return { callbacks, regexArgument }
   }
   return { callbacks }
 }

@@ -30,7 +30,9 @@ import { canonicalModelId } from "./ref.ts"
  * the flags `d`, `y` (sticky: `lastIndex` is state) and `v`, and the Annex B
  * spellings the subset does not read (legacy octal escapes, an identity escape
  * of a letter or a digit, a lone `{`, a quantified lookahead, a range with a
- * class escape at one end).
+ * class escape at one end), and under `u` a `\B` or a negative lookahead on a
+ * path that reads no character (`midPairEmpty`: V8 tries a match between the
+ * two halves of a surrogate pair, the model does not).
  * ------------------------------------------------------------------ */
 
 /** The TSIR type of a regular-expression value (T-P6-07): opaque to TSIR, carried by the translator as `TsLean.RegExp`.
@@ -185,6 +187,9 @@ class Parser {
   private readonly ignoreCase: boolean
   private readonly dotAll: boolean
   private readonly totalGroups: number
+  /** The code-unit offset of the first `\B` or negative lookahead (the constructs that can succeed between the two
+   * halves of a surrogate pair without reading a character), for the `u` refusal of {@link compileRegex}. */
+  midPairAssertion: number | undefined
 
   constructor(pattern: string, unicode: boolean, ignoreCase: boolean, dotAll: boolean, totalGroups: number) {
     this.unicode = unicode
@@ -257,12 +262,14 @@ class Parser {
     }
     if (c === ch("\\") && (this.peek(1) === ch("b") || this.peek(1) === ch("B"))) {
       const negated = this.peek(1) === ch("B")
+      if (negated) this.midPairAssertion ??= this.offset(start)
       this.i += 2
       return this.unquantified({ k: "wordBoundary", negated }, "a word boundary")
     }
     if (c === ch("(") && this.peek(1) === ch("?")) {
       const kind = this.peek(2)
       if (kind === ch("=") || kind === ch("!")) {
+        if (kind === ch("!")) this.midPairAssertion ??= this.offset(start)
         this.i += 3
         const body = this.disjunction()
         if (!this.eat(ch(")"))) this.refuse("an unterminated group")
@@ -480,6 +487,43 @@ class Parser {
   }
 }
 
+/** How a node can succeed at a position between the lead and the trail of a surrogate pair under `u`, where V8 (the
+ * DRT oracle) also tries a match although ECMA-262 never does (RegExpBuiltinExec advances by AdvanceStringIndex). There
+ * no character can be read (V8 refuses a lone trail that follows a lead), `^`, `$` and `\b` fail (neither half is a
+ * line terminator or a word character), so only a path that consumes nothing can succeed. `any`: such a path exists,
+ * counting `\B` (which succeeds there) and a negative lookahead (conservatively); `plain`: one exists without them. A
+ * plain path matches at every position, so a search that reaches the pair's lead already succeeds there and never tries
+ * the middle; a pattern with `any` but not `plain` can match only in the middle, where the model never looks. */
+function midPairEmpty(node: RegexNode): { readonly any: boolean; readonly plain: boolean } {
+  switch (node.k) {
+    case "empty":
+    case "backref":
+      return { any: true, plain: true }
+    case "set":
+    case "lineStart":
+    case "lineEnd":
+      return { any: false, plain: false }
+    case "wordBoundary":
+      return { any: node.negated, plain: false }
+    case "look":
+      return node.negated ? { any: true, plain: false } : midPairEmpty(node.body)
+    case "group":
+      return midPairEmpty(node.body)
+    case "rep": {
+      if (node.min === 0) return { any: true, plain: true }
+      return midPairEmpty(node.body)
+    }
+    case "seq": {
+      const parts = node.parts.map(midPairEmpty)
+      return { any: parts.every((p) => p.any), plain: parts.every((p) => p.plain) }
+    }
+    case "alt": {
+      const options = node.options.map(midPairEmpty)
+      return { any: options.some((p) => p.any), plain: options.some((p) => p.plain) }
+    }
+  }
+}
+
 /** The number of capturing groups of a pattern (`(` not followed by `?`, outside classes and escapes): the bound a
  * decimal escape is read against (a back-reference may name a later group). */
 function countGroups(pattern: string): number {
@@ -513,7 +557,12 @@ export function compileRegex(pattern: string, flags: string): CompiledRegex | Re
   const ignoreCase = seen.has("i")
   if (unicode && ignoreCase) return { refused: "the flags `i` and `u` together (simple case folding)", offset: flagsAt + flags.indexOf(flags.indexOf("i") > flags.indexOf("u") ? "i" : "u") }
   try {
-    const parsed = new Parser(pattern, unicode, ignoreCase, seen.has("s"), countGroups(pattern)).parse()
+    const parser = new Parser(pattern, unicode, ignoreCase, seen.has("s"), countGroups(pattern))
+    const parsed = parser.parse()
+    if (unicode && parser.midPairAssertion !== undefined) {
+      const mid = midPairEmpty(parsed.node)
+      if (mid.any && !mid.plain) return { refused: "a `\\B` or a negative lookahead under the `u` flag on a path that reads no character (it can match between the two halves of a surrogate pair, a position V8 tries and the model does not)", offset: parser.midPairAssertion }
+    }
     return { pattern, flags, node: parsed.node, groups: parsed.groups, global: seen.has("g"), ignoreCase, multiline: seen.has("m"), dotAll: seen.has("s"), unicode }
   } catch (error) {
     if (error instanceof Refused) return { refused: error.reason, offset: error.offset }

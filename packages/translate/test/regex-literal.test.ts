@@ -25,6 +25,8 @@ const GENERATED = ["", ...ALPHABET, ...ALPHABET.flatMap((p) => ALPHABET.map((q) 
 const SAMPLES = [
   "abc", "aab", "abcd", "abcdd", "abce", "aaab", "aaaa", "abab", "a1", "abc1", "ab c1", "a\nb", "a\rb", "a b", "b\n", "a\nb\nc",
   "AbC", "abcXYZ", "ſ", "K", "éÉ", "a\u{1F600}b", "\uDE00", "\uD83Dx\uDE00", "x\u{1F600}\u{1F600}", "\u{1F64F}",
+  // astral characters next to non-word characters and lone surrogates (the u back-reference and mid-pair rows)
+  "\uD83D\u{1F400}", "-\u{1F600}-", "\u{1F600}\u{1F600}b", "a\u{1F600}\u{1F600}a", "\u{1F600}b\u{1F600}", " \u{1F600}\uD83D\uD83D", "\uDE00\u{1F600}\uD83D",
   "a,b , c", " , ", "a-b--c", "-", " x　y﻿", "hello world foo", "ab-ab abx", "xaxxbx", "baaac", "abba",
   "+05:32", "+05:32:11", "-0532", "+05:3", "cabcdefgh", "cjld2cjxh0000qzrmn831i7rn", "C-abcdefgh", "Cabc",
   "01ARZ3NDEKTSV4RRFFQ69G5FAV", "01ARZ3NDEKTSV4RRFFQ69G5FAI", "123e4567-e89b-12d3-a456-426614174000", "123E4567-E89B-12D3-A456-42661417400",
@@ -36,9 +38,9 @@ const INPUTS = [...new Set([...GENERATED, ...SAMPLES])]
 const LIMITS = [0, 1, 2, 3, -1, 4294967297, Number.NaN, Number.POSITIVE_INFINITY]
 const FRACTIONAL_LIMITS = [1.5]
 
-const BOOL_FNS = ["semverIdentifier", "offset", "cuid", "ulid", "uuid", "duration", "email", "ipv4", "base64", "iso8601", "backtrack", "nestedStar", "backref", "lookahead", "multiline", "dotAll", "codePoint", "codeUnit", "astralClass", "caseless", "wordEdge", "freshGlobal"]
-const STRING_FNS = ["spaces", "firstPair", "everyPair", "emptyMatches", "lazyEmpty", "astralGlobal", "unitGlobal", "upperWords"]
-const LIST_FNS = ["onCommas", "onEmpty", "onEmptyUnicode", "keepSeparators", "optionalCapture"]
+const BOOL_FNS = ["semverIdentifier", "offset", "cuid", "ulid", "uuid", "duration", "email", "ipv4", "base64", "iso8601", "backtrack", "nestedStar", "backref", "lookahead", "multiline", "dotAll", "codePoint", "codeUnit", "astralClass", "caseless", "wordEdge", "freshGlobal", "unicodeBackref", "unicodeNotEdgeThenB"]
+const STRING_FNS = ["spaces", "firstPair", "everyPair", "emptyMatches", "lazyEmpty", "astralGlobal", "unitGlobal", "upperWords", "unicodeEdges", "unicodeBeforeNonA", "unicodeNotAstral", "unicodePairs"]
+const LIST_FNS = ["onCommas", "onEmpty", "onEmptyUnicode", "keepSeparators", "optionalCapture", "unicodeOnEdges", "unicodeBeforeNonWord"]
 
 interface Row {
   readonly fn: string

@@ -83,6 +83,15 @@ export function freshGlobal(s: string): boolean {
   return /a/g.test(s)
 }
 
+// Under u, beside astral characters: a back-reference compares characters (a captured lone lead surrogate is not the
+// lead half of a pair), and the zero-width constructs the model admits never match between the halves of a pair.
+export function unicodeBackref(s: string): boolean {
+  return /(.)\1/u.test(s)
+}
+export function unicodeNotEdgeThenB(s: string): boolean {
+  return /\Bb/u.test(s)
+}
+
 // String#replace with a regular expression and a string replacement (GetSubstitution).
 export function spaces(s: string): string {
   return s.replace(/\s/g, " ")
@@ -109,6 +118,19 @@ export function upperWords(s: string): string {
   return s.replace(/\b[a-z]/gi, "#")
 }
 
+export function unicodeEdges(s: string): string {
+  return s.replace(/\b/gu, "|")
+}
+export function unicodeBeforeNonA(s: string): string {
+  return s.replace(/(?=[^a])/gu, "|")
+}
+export function unicodeNotAstral(s: string): string {
+  return s.replace(/(?!\u{1F600})[^\n]/gu, "#")
+}
+export function unicodePairs(s: string): string {
+  return s.replace(/(.)\1/gu, "<$1>")
+}
+
 // String#split with a regular expression (RegExp.prototype[@@split]).
 export function onCommas(s: string): string[] {
   return s.split(/\s*,\s*/)
@@ -124,6 +146,12 @@ export function keepSeparators(s: string): string[] {
 }
 export function optionalCapture(s: string): string[] {
   return s.split(/a(b)?/)
+}
+export function unicodeOnEdges(s: string): string[] {
+  return s.split(/\b/u)
+}
+export function unicodeBeforeNonWord(s: string): string[] {
+  return s.split(/(?=\W)/u)
 }
 export function limited(s: string, n: number): string[] {
   return s.split(/b/, n)

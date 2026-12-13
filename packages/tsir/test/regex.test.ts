@@ -82,7 +82,10 @@ function evaluate(re: CompiledRegex, input: string, start: number): { index: num
         const cap = caps[node.index]
         if (cap === undefined) return k(p, caps)
         const text = units.slice(cap[0], cap[1])
-        return units.startsWith(text, p) ? k(p + text.length, caps) : null
+        const q = p + text.length
+        // Under `u` the comparison is over characters: the end must not split a surrogate pair of the input.
+        const splits = re.unicode && q > 0 && /[\uD800-\uDBFF]/.test(units[q - 1] ?? "") && /[\uDC00-\uDFFF]/.test(units[q] ?? "")
+        return units.startsWith(text, p) && !splits ? k(q, caps) : null
       }
     }
   }
@@ -162,6 +165,16 @@ const PATTERNS: readonly (readonly [string, string, readonly string[]])[] = [
   ["a*?", "g", ["aaa"]],
   ["a{2,3}?b", "", ["aaab", "ab"]],
   ["(a)\\1", "", ["aa", "ab", "xaax"]],
+  // a back-reference under u compares characters: a captured lone lead surrogate is not the lead half of a pair
+  ["(.)\\1", "u", ["\uD83D\u{1F400}", "\u{1F600}\u{1F600}", "\uD83D\uD83D", "x\uD83D\uD83Dx"]],
+  ["(.)\\1", "", ["\uD83D\u{1F400}"]],
+  ["(\\uD83D)\\1", "u", ["\uD83D\u{1F600}", "\uD83D\uD83D"]],
+  // under u, \b, a positive lookahead, \B or a negative lookahead next to a character, beside astral characters
+  ["\\b", "u", ["a\u{1F600}b", "-\u{1F600}-", "\u{1F600}"]],
+  ["\\Bb", "u", ["a\u{1F600}b", "-\u{1F600}b", "ab"]],
+  ["(?!\\u{1F600}).", "u", ["\u{1F600}a", "\u{1F600}\u{1F600}"]],
+  ["(?=\\uDE00)", "u", ["\u{1F600}", "\uDE00"]],
+  ["\\B|x*", "u", ["a\u{1F600}b"]],
   ["\\1(a)", "", ["aa", "a"]],
   ["(?=(a+))a*b\\1", "", ["baaabac"]],
   ["(?!(a))\\1b", "", ["b", "ab"]],
@@ -216,6 +229,8 @@ describe("compileRegex: compiled patterns agree with Node's own matcher (T-P6-07
   })
 })
 
+const MID_PAIR = "a `\\B` or a negative lookahead under the `u` flag on a path that reads no character (it can match between the two halves of a surrogate pair, a position V8 tries and the model does not)"
+
 describe("compileRegex: what the model does not carry is refused, located (T-P6-07)", () => {
   const cases: readonly (readonly [string, string, string, number])[] = [
     ["(?<=a)b", "", "a lookbehind assertion", 0],
@@ -251,6 +266,15 @@ describe("compileRegex: what the model does not carry is refused, located (T-P6-
     ["\\c1", "", "a `\\c` not followed by an ASCII letter (Annex B)", 0],
     ["]", "u", "a lone bracket under the `u` flag", 0],
     ["\\u{110000}", "u", "a `\\u{…}` escape above U+10FFFF", 0],
+    // under u these can match between the two halves of a surrogate pair without reading a character (V8 tries those
+    // positions: /\B/u.test("a\u{1F600}b") is true in Node)
+    ["\\B", "u", MID_PAIR, 0],
+    ["a|\\B", "u", MID_PAIR, 2],
+    ["(?!\\u{1F600})", "u", MID_PAIR, 0],
+    ["x?(?=(?!a))", "u", MID_PAIR, 5],
+    ["\\Ba{0,1}", "su", MID_PAIR, 0],
+    ["(?!\\uDE00)\\B", "u", MID_PAIR, 0],
+    ["a*\\B", "gu", MID_PAIR, 2],
   ]
   it.each(cases)("/%s/%s: %s at offset %d", (source, flags, reason, offset) => {
     expect(compileRegex(source, flags)).toEqual({ refused: reason, offset })
@@ -281,11 +305,12 @@ describe("the RegExp call forms (T-P6-07)", () => {
 
   it("String.split takes a string separator, String.split:regexp a regular expression and a plain-number limit", () => {
     const call = (args: TsirType[]): FormCall => ({ receiver: str, args, result: { k: "array", elem: str, readonly: false } })
+    const literal = { callbacks: noCallbacks, regexArgument: "fresh" as const }
     expect(formOf("lib:es/String#prototype.split", call([str]))).toBe("String.split")
-    expect(formOf("lib:es/String#prototype.split", call([REGEXP_VALUE_TYPE]))).toBe("String.split:regexp")
-    expect(formOf("lib:es/String#prototype.split", call([REGEXP_VALUE_TYPE, num]))).toBe("String.split:regexp")
-    expect(formOf("lib:es/String#prototype.split", call([REGEXP_VALUE_TYPE, str]))).toMatch(/limit/)
-    expect(formOf("lib:es/String#prototype.split", { ...call([REGEXP_VALUE_TYPE]), receiver: num })).toMatch(/receiver/)
+    expect(formOf("lib:es/String#prototype.split", call([REGEXP_VALUE_TYPE]), literal)).toBe("String.split:regexp")
+    expect(formOf("lib:es/String#prototype.split", call([REGEXP_VALUE_TYPE, num]), literal)).toBe("String.split:regexp")
+    expect(formOf("lib:es/String#prototype.split", call([REGEXP_VALUE_TYPE, str]), literal)).toMatch(/limit/)
+    expect(formOf("lib:es/String#prototype.split", { ...call([REGEXP_VALUE_TYPE]), receiver: num }, literal)).toMatch(/receiver/)
     // The regex form checks its own separator (the row's order selects `String.split` first for a string, so only the
     // form's own rule refuses a string at `String.split:regexp`).
     expect(formById("String.split:regexp").accepts(call([str]), identity)).toMatch(/not a regular expression/)
@@ -293,10 +318,32 @@ describe("the RegExp call forms (T-P6-07)", () => {
 
   it("String.replace:regexp takes a regular expression and a string replacement, never a function or a string pattern", () => {
     const call = (args: TsirType[]): FormCall => ({ receiver: lit("ab"), args, result: str })
-    expect(formOf("lib:es/String#prototype.replace", call([REGEXP_VALUE_TYPE, str]))).toBe("String.replace:regexp")
-    expect(formOf("lib:es/String#prototype.replace", call([REGEXP_VALUE_TYPE, { k: "fn", params: [str], result: str, throws: null }]))).toMatch(/function replacement/)
-    expect(formOf("lib:es/String#prototype.replace", call([str, str]))).toMatch(/not a regular expression/)
-    expect(formOf("lib:es/String#prototype.replace", { ...call([REGEXP_VALUE_TYPE, str]), receiver: num })).toMatch(/receiver/)
+    const literal = { callbacks: noCallbacks, regexArgument: "fresh" as const }
+    expect(formOf("lib:es/String#prototype.replace", call([REGEXP_VALUE_TYPE, str]), literal)).toBe("String.replace:regexp")
+    expect(formOf("lib:es/String#prototype.replace", call([REGEXP_VALUE_TYPE, { k: "fn", params: [str], result: str, throws: null }]), literal)).toMatch(/function replacement/)
+    expect(formOf("lib:es/String#prototype.replace", call([str, str]), literal)).toMatch(/not a regular expression/)
+    expect(formOf("lib:es/String#prototype.replace", { ...call([REGEXP_VALUE_TYPE, str]), receiver: num }, literal)).toMatch(/receiver/)
+  })
+
+  it("the :regexp string forms read only a literal at the call or a const bound to one; replace also needs lastIndex unobservable", () => {
+    const replace: FormCall = { receiver: str, args: [REGEXP_VALUE_TYPE, str], result: str }
+    const split: FormCall = { receiver: str, args: [REGEXP_VALUE_TYPE], result: { k: "array", elem: str, readonly: false } }
+    const from = (regexArgument?: "fresh" | "stateless" | "global") => (regexArgument === undefined ? { callbacks: noCallbacks } : { callbacks: noCallbacks, regexArgument })
+    // a parameter, a field, a call result: no source, so neither form (the opaque external)
+    expect(formOf("lib:es/String#prototype.replace", replace, from())).toMatch(/not a literal at the call/)
+    expect(formOf("lib:es/String#prototype.replace", replace)).toMatch(/not a literal at the call/)
+    expect(formOf("lib:es/String#prototype.split", split, from())).toMatch(/not a literal at the call/)
+    expect(formOf("lib:es/String#prototype.split", split)).toMatch(/not a literal at the call/)
+    // a const bound to a `g` literal: split never writes it, replace sets its lastIndex
+    expect(formOf("lib:es/String#prototype.split", split, from("global"))).toBe("String.split:regexp")
+    expect(formOf("lib:es/String#prototype.replace", replace, from("global"))).toMatch(/lastIndex/)
+    for (const source of ["fresh", "stateless"] as const) {
+      expect(formOf("lib:es/String#prototype.replace", replace, from(source))).toBe("String.replace:regexp")
+      expect(formOf("lib:es/String#prototype.split", split, from(source))).toBe("String.split:regexp")
+    }
+    // the receiver rule of RegExp#test is not the argument rule
+    expect(formOf("lib:es/String#prototype.replace", replace, { callbacks: noCallbacks, regexReceiver: "fresh" })).toMatch(/not a literal at the call/)
+    expect(formOf("lib:es/RegExp#prototype.test", { receiver: REGEXP_VALUE_TYPE, args: [str], result: { k: "bool" } }, from("fresh"))).toMatch(/lastIndex/)
   })
 
   it("RegExp.literal: the literal's two texts, no receiver, the regex value", () => {
@@ -319,5 +366,26 @@ describe("the RegExp call forms (T-P6-07)", () => {
     expect(builtinCallOf(ext)?.row.facts.writes).toMatchObject({ operand: "receiver" })
     expect(builtinCallOf(ext)?.written).toBe(receiver)
     expect(builtinCallOf({ ...lib, form: null } as TsirExpr)?.row.facts.writes).toMatchObject({ operand: "receiver" })
+  })
+
+  it("a String member given a regular expression writes its lastIndex (args[0]), except the String.replace:regexp libCall", () => {
+    const span = { file: "m.ts", start: 0, end: 1, line: 1, column: 1 }
+    const s: TsirExpr = { k: "var", ref: "l:s", type: str, span }
+    const re: TsirExpr = { k: "var", ref: "l:re", type: REGEXP_VALUE_TYPE, span }
+    const text: TsirExpr = { k: "var", ref: "l:t", type: str, span }
+    const ext = (member: string, args: TsirExpr[]): TsirExpr => ({ k: "extCall", ext: `x:es/String#prototype.${member}`, receiver: s, args, type: str, span })
+    for (const member of ["replace", "replaceAll", "match", "search"]) {
+      expect(builtinCallOf(ext(member, [re, text]))?.row.facts.writes, member).toMatchObject({ operand: "arg0", returnsOperand: false })
+      expect(builtinCallOf(ext(member, [re, text]))?.written, member).toBe(re)
+      // a string pattern is not written
+      expect(builtinCallOf(ext(member, [text, text]))?.row.facts.writes, member).toBeNull()
+    }
+    // split builds a new splitter, matchAll a clone: neither writes its argument
+    expect(builtinCallOf(ext("split", [re]))?.row.facts.writes).toBeNull()
+    expect(builtinCallOf(ext("matchAll", [re]))?.row.facts.writes).toBeNull()
+    // the modelled replace is selected only where the write is unobservable
+    const lib: TsirExpr = { k: "libCall", model: "lib:es/String#prototype.replace", form: "String.replace:regexp", receiver: s, args: [re, text], type: str, span }
+    expect(builtinCallOf(lib)?.row.facts.writes).toBeNull()
+    expect(builtinCallOf(lib)?.written).toBeUndefined()
   })
 })

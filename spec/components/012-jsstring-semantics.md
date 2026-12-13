@@ -9,7 +9,7 @@
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.9 (2026-12-13): CCR-EL-308 — T-P6-07 (ADR-EL-001, ADR-EL-009, ADR-EL-015) adds §6.1: a regular-expression literal is the modelled value `TsLean.RegExp` (the call form `RegExp.literal`, its pattern compiled by `compileRegex` of `@ts-lean/tsir/builtins`), matched by a backtracking engine over UTF-16 code units (code points under `u`) that follows ECMA-262 §22.2.2 (`lean/TsLean/Regex.lean`); the call forms `RegExp.test`, `String.replace:regexp` (a string replacement, GetSubstitution with `$n`) and `String.split:regexp` (RegExp.prototype[@@split], captures spliced in) are emitted to it. `RegExp.test` is selected only on a fresh literal or a `const` literal without `g` (`lastIndex` unobservable); every other receiver stays the opaque external (`TSL-E313`). What the engine does not carry is `TSL-E247` (EL-COMP-008); §6's regex sentence and §14's list narrow accordingly. |
+> | Change History | 1.9 (2026-12-13): CCR-EL-308 — T-P6-07 (ADR-EL-001, ADR-EL-009, ADR-EL-015) adds §6.1: a regular-expression literal is the modelled value `TsLean.RegExp` (the call form `RegExp.literal`, its pattern compiled by `compileRegex` of `@ts-lean/tsir/builtins`), matched by a backtracking engine over UTF-16 code units (code points under `u`) that follows ECMA-262 §22.2.2 (`lean/TsLean/Regex.lean`); the call forms `RegExp.test`, `String.replace:regexp` (a string replacement, GetSubstitution with `$n`) and `String.split:regexp` (RegExp.prototype[@@split], captures spliced in) are emitted to it. `RegExp.test` and `String.replace:regexp` are selected only on a fresh literal or a `const` literal without `g` (`lastIndex` unobservable), `String.split:regexp` on a literal or any `const` literal; every other receiver stays the opaque external (`TSL-E313`), every other pattern of `replace`/`split` too (a parameter may be sticky or a subclass), and a `replace`/`replaceAll`/`match`/`search` given a regular expression records the `lastIndex` write on it. Under `u` a back-reference compares characters, and a `\B` or negative lookahead that can match between the halves of a surrogate pair (a position V8 tries) is refused. What the engine does not carry is `TSL-E247` (EL-COMP-008); §6's regex sentence and §14's list narrow accordingly. |
 > | Change History | 1.8 (2026-12-13): CCR-EL-306 — T-P6-20 (ADR-EL-009; EL-COMP-005 revision 1.31, `tsir/0.13`) §2: `s < t`, `s <= t`, `s > t`, `s >= t` on two strings are extracted (the TSIR node `rel`, where the front end refused `TSL-E212`) and emitted as `TsLean.JsString.lt` / `le` / `gt` / `ge`, `gt` and `ge` the swapped `lt` and `le` (`gt_iff_lt`, `ge_iff_le`, `gt_irrefl`, `ge_refl`, `le_eq_not_gt`); a comparison of a string with a number, or with a union of string and number members, is ECMA-262 IsLessThan, `TsLean.JsStrNum.lt` / `le` / `gt` / `ge` (two strings by code units, otherwise StringToNumber, EL-COMP-006 §5, and the number order, NaN false). `scripts/grids/relational.mjs` checks both against Node over non-BMP characters, lone surrogates, proper prefixes and numeric strings. |
 > | Change History | 1.7 (2026-12-13): CCR-EL-305 — T-P6-17 (ADR-EL-001, ADR-EL-007) §6 names the call form `Error.new` (a `FormId`): `new Error(s)` and the six NativeErrors with one string message keep the message as its code units, unchanged (ToString of a string is the string, ECMA-262 §20.5.1.1 step 3), and with no message the message is the empty string; the constructor's name is the record's `name` (`TsLean.JsError`, EL-COMP-008 revision 1.75). No other row changes. |
 > | Change History | 1.6 (2026-12-12): CCR-EL-303 — T-P0-78 (ADR-EL-005) gives `s.includes(t)` and `s.includes(t, position)` their own translator row: the call form `String.includes` (§6, a `FormId`), emitted as `TsLean.JsString.includes` (§8: a search over UTF-16 code units, the position clamped to `[0, len]`, an empty needle always found, a `frac` position fails `nonIntegral`), where the call was the opaque external. A needle that is not a string, a position that is not a plain number and a receiver that is not a string value stay the opaque external. The §8 row is unchanged. |
@@ -175,7 +175,9 @@ emission, into a `TsLean.Regex.Node` (`lean/TsLean/Regex.lean`):
   `u` flag a surrogate pair is read as one code point (a lone surrogate as itself), and AdvanceStringIndex steps a code
   point. Alternatives are tried left to right, quantifiers greedy or lazy as written, an iteration past the minimum that
   matches the empty string fails, the captures of a quantified atom are reset at each iteration, a lookahead is matched
-  once and never backtracked into, a back-reference to an undefined capture matches the empty string.
+  once and never backtracked into, a back-reference to an undefined capture matches the empty string. Under `u` a
+  back-reference compares characters (§22.2.2.7.4 over the code-point list): the captured code units must not end on
+  the lead half of a surrogate pair of the input, so `/(.)\1/u` does not match `"\uD83D🐀"`.
 - Character sets are ranges. A negated class, `.` (without `s`: everything but the line terminators) and the class
   escapes `\d\D\s\S\w\W` are complemented by the compiler over the code units (code points under `u`). Under `i` every
   set is closed under Canonicalize (§22.2.2.7.3, without `u`: the single code unit `toUpperCase` gives, kept unless it
@@ -188,7 +190,12 @@ Refused, `TSL-E247` (EL-COMP-008), naming the construct and its offset in the li
 `\k`, `\p{…}`, group modifiers, the flags `d`, `y` (sticky matching reads and writes `lastIndex`) and `v`, `i` together
 with `u` (simple case folding), a back-reference under `i`, and the Annex B spellings the subset does not read (a
 legacy octal escape, an identity escape of a letter or a digit, a lone `{`, a quantified lookahead, a class range with
-a class escape at one end).
+a class escape at one end). Also refused under `u`: a `\B` or a negative lookahead on a path through the pattern that
+reads no character, when no such path avoids them. V8 (the DRT oracle) also tries a match between the two halves of a
+surrogate pair, a position ECMA-262 never tries (RegExpBuiltinExec advances by AdvanceStringIndex), and there no
+character can be read and `^`, `$`, `\b` fail, while `\B` and a negative lookahead succeed (`/\B/u.test("a😀b")` is
+`true` in Node); a pattern with a path made only of the empty pieces (`(?:)`, `x*`, a back-reference, a positive
+lookahead over them) already matches at the pair's lead and never reaches the middle, so it is admitted.
 
 The call forms that run the engine (all fallible: the fuel bound):
 
@@ -201,8 +208,17 @@ The call forms that run the engine (all fallible: the fuel bound):
 `RegExp.test` is selected only where the receiver's `lastIndex` is unobservable: a literal at the call (fresh), or a
 `const` binding whose initializer is a literal without `g`; `exec` and `test` read and write `lastIndex` only under `g`
 or `y`. Any other receiver (a parameter, a `let`, a `const` with `g`) keeps the catalogue's receiver write and stays the
-opaque external, refused `TSL-E313` on a value that is not fresh. `replace` and `split` never leave state the subset
-can read (under `g` `replace` sets `lastIndex` to 0 before and after its loop; `split` matches on a new object). A
+opaque external, refused `TSL-E313` on a value that is not fresh. The `:regexp` string forms read only a regular
+expression the model represents: a literal at the call, or a `const` bound to a literal. Any other source (a parameter,
+a field, a call result, a `let`) may be a sticky or `v` regex, a subclass overriding `[Symbol.replace]`,
+`[Symbol.split]` or `exec`, or an instance with its own `exec`, so the call stays the opaque external (its parameter
+type is the lib's protocol record, refused `TSL-E305`). `split` never writes its separator (it matches on a new
+splitter object), so a `const` with `g` is admitted there. `replace` under `g` writes `lastIndex := 0` on its pattern
+(§22.2.6.11 step 11.c, and RegExpBuiltinExec's final failed match), which a frozen regular expression would make throw:
+`String.replace:regexp` is selected, like `RegExp.test`, only for a fresh literal or a `const` literal without `g`
+(where the write lands on an object nothing else reaches, or does not happen), and its `libCall` writes nothing
+(`LASTINDEX_FREE_FORMS`). Every other `replace`, `replaceAll`, `match` or `search` given a regular expression records
+the write on `args[0]` (`builtinCallOf`), so a `const` with `g` given to `replace` is written module state. A
 function replacement and a string pattern of `replace` stay the opaque external; a `split` capture that is undefined
 fails the model `unsupported` (a `string[]` holds no `undefined`). `exec`, `match`, `matchAll`, `search` and
 `replaceAll` with a regular expression have no row: their results hold `undefined` elements and the `index`/`groups`
