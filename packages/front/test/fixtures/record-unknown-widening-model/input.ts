@@ -44,3 +44,46 @@ export const resourceIdentity = (self: Resource): Resource => self
 export interface NoKeys {
   readonly none: Record<never, number>
 }
+
+// A key that is not `string` maps as the alias spelling maps it, never to a `str` key: `symbol` is TSL-E102 and a string
+// mapping TSL-E110, in a field, a parameter and a result, checker-typed or through an alias; a template literal key is
+// `str` (T-P0-74), as in the alias declaration. `{ [k: symbol]: V }` is the same index-signature branch.
+export type SymbolLookup = Record<symbol, number>
+export type UpperLookup = Record<Uppercase<string>, number>
+export type PatternLookup = Record<`a${string}`, number>
+
+export interface SymbolKeyed {
+  readonly bySymbol: Record<symbol, number>
+}
+
+export interface ReadonlySymbolKeyed {
+  readonly bySymbol: Readonly<Record<symbol, number>>
+}
+
+export interface UpperKeyed {
+  readonly byUpper: Record<Uppercase<string>, number>
+}
+
+export interface SymbolIndexed {
+  readonly bySymbol: { readonly [k: symbol]: number }
+}
+
+export const symbolIn = (m: Record<symbol, number>): number => 0
+
+export const symbolOut = (m: Record<string, number>): Record<symbol, number> => m
+
+export const upperIn = (m: Record<Uppercase<string>, number>): number => 0
+
+export const upperOut = (m: Record<string, number>): Record<Uppercase<string>, number> => m
+
+export const symbolAliasIn = (m: SymbolLookup): number => 0
+
+export const symbolIndexIn = (m: { readonly [k: symbol]: number }): number => 0
+
+export interface PatternKeyed {
+  readonly byPattern: Record<`a${string}`, number>
+  readonly byPatternAlias: PatternLookup
+  readonly byPatternIndex: { readonly [k: `a${string}`]: number }
+}
+
+export const samePattern = (m: Record<`a${string}`, number>): Record<`a${string}`, number> => m

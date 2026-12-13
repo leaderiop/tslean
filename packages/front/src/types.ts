@@ -2499,9 +2499,18 @@ function mapObject(
     if (info.key !== "string") {
       return typeDiagnostic(ctx, "TSL-E104", at, "numeric index signature")
     }
+    // A non-numeric key is not necessarily `string`: `symbol` (`Record<symbol, V>`, `{ [k: symbol]: V }`) and a string
+    // mapping (`Record<Uppercase<string>, V>`) also land here. The key type maps exactly as the `Record` branch above maps
+    // the alias spelling's key: `symbol` is TSL-E102, a string mapping TSL-E110, a template literal `str` (T-P0-74), so
+    // a checker-typed Record and an index signature never model a key the alias declaration refuses (T-P2-25).
+    const key = mapType(ctx, info.keyType, at, depth + 1)
+    if (isDiagnostic(key)) return key
+    if (!isMapKey(key)) {
+      return typeDiagnostic(ctx, "TSL-E113", at, `index signature key type ${ctx.adapter.typeText(info.keyType)}`)
+    }
     const value = mapType(ctx, info.value, at, depth + 1)
     if (isDiagnostic(value)) return value
-    return { k: "map", key: { k: "str" }, value }
+    return { k: "map", key, value }
   }
 
   // An object type expanded in place that mentions itself has no declaration

@@ -151,7 +151,11 @@ export interface SignatureShape {
   readonly returnType: TypeRef | undefined
 }
 export interface IndexInfo {
+  /** `"number"` for a numeric key; `"string"` for every other key (`string`, but also `symbol`, a template literal
+   * or a string mapping): read `keyType` before treating a `"string"` key as plain `string` (T-P2-25). */
   readonly key: "string" | "number"
+  /** The declared key type of the signature (`string`, `number`, `symbol`, `` `a${string}` ``, `Uppercase<string>`). */
+  readonly keyType: TypeRef
   readonly value: TypeRef
 }
 export type TypeFact =
@@ -616,6 +620,7 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
         () =>
           checker.getIndexInfosOfType(unwrapType(type)).map((info) => ({
             key: has(view(info.keyType).flags, TypeFlags.Number) ? ("number" as const) : ("string" as const),
+            keyType: wrapType(info.keyType),
             value: wrapType(info.valueType),
           })),
         [],
