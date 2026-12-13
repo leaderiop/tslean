@@ -48,6 +48,8 @@ touches:
   - "packages/front/test/lower-panic.test.ts"
   - "fixtures/golden/tsir/manifest.json"
   - ".reports/tsl/census/qadi.json"
+  - "lean/TsLeanCorpus/Apps/SchemaAliasWidening.sourcemap.json"
+  - "lean/TsLeanCorpus/Apps/SchemaStructWidening.sourcemap.json"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-004, ADR-EL-009, ADR-EL-015]
 evidence: []
