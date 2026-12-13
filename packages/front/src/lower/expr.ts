@@ -1730,7 +1730,6 @@ function typeTestFromComparison(
  * object (ToPrimitive calls its `valueOf`) it is not modelled. */
 function relOperandRefusal(ctx: LowerContext, type: TsirType): string | undefined {
   if ("code" in type) return "an operand whose type does not map"
-  if (isUnknownType(type)) return "an `unknown` operand"
   const types = typeTable(declarations(ctx.types))
   const resolved = types.resolve(type)
   if (resolved.k === "unresolved") return "an operand whose type does not resolve"

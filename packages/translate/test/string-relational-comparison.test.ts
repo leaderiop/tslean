@@ -162,7 +162,7 @@ describe("relational comparison on strings and string | number operands agrees w
     const index = indexProgram([mod])
     const translation = translate([mod])
     const outcome = (name: string) => translation.declarations.get(`v:${REL}#${name}`)!
-    const emittedConstants = ["ORDERED", "ASTRAL_FIRST", "SEGMENT_ORDER", "SEGMENT_STRINGS", "NAN_NEVER_LE", "NUMBER_GE"]
+    const emittedConstants = ["ORDERED", "ASTRAL_FIRST", "SEGMENT_ORDER", "SEGMENT_STRINGS", "NAN_NEVER_LE", "NUMBER_GE", "SAME_NOT_ABOVE"]
     for (const name of emittedConstants) {
       const constant = mod.constants.find((c) => c.name === name)!
       const run = runConstant(constant, index)
@@ -170,7 +170,7 @@ describe("relational comparison on strings and string | number operands agrees w
       expect(show(run.value!), name).toBe(String(node[name]))
       expect(outcome(name).status, name).toBe("emitted")
     }
-    expect([node["SEGMENT_ORDER"], node["SEGMENT_STRINGS"], node["NAN_NEVER_LE"], node["NUMBER_GE"]]).toEqual([1, -1, false, false])
+    expect([node["SEGMENT_ORDER"], node["SEGMENT_STRINGS"], node["NAN_NEVER_LE"], node["NUMBER_GE"], node["SAME_NOT_ABOVE"]]).toEqual([1, -1, false, false, false])
     const fraction = runConstant(mod.constants.find((c) => c.name === "FRACTION_SEGMENT")!, index)
     expect(fraction.verdict.k).toBe("fails")
     expect(fraction.verdict.k === "fails" ? fraction.verdict.why : "").toBe("`<a non-integral number> > 1` leaves the verified model: a non-integral number, whose value the model erases (at 43:7)")
@@ -178,6 +178,26 @@ describe("relational comparison on strings and string | number operands agrees w
     expect(refused.status === "refused" && refused.code === "TSL-E502" && /leaves the verified model/.test(refused.detail), JSON.stringify(refused)).toBe(true)
     const guards = emittedConstants.map((name) => (typeof node[name] === "boolean" ? `#guard (${name} == ${String(node[name])})` : `#guard decide (${name} = ${num(node[name] as number)})`))
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${guards.join("\n")}\n`, { name: "StringRelationalConstants" })
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+  })
+
+  it("a number operand (a TSIR `rel` of another producer: the checker rejects `number > string | number`, TS2365) is `JsStrNum.num` and agrees with Node's IsLessThan", { timeout: 600000 }, async () => {
+    const mod = await extracted
+    /** `stringAboveUnion` with its first parameter `s` retyped `number`: every `l:s` read and the parameter itself. */
+    const retype = (value: unknown): unknown => {
+      if (Array.isArray(value)) return value.map(retype)
+      if (value === null || typeof value !== "object") return value
+      const o = value as Record<string, unknown>
+      if ((o.k === "var" && o.ref === "l:s") || (o.id === "l:s" && "type" in o)) return { ...o, type: { k: "num" } }
+      return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, retype(v)]))
+    }
+    const probe = { ...mod, functions: mod.functions.map((f) => (f.name === "stringAboveUnion" ? (retype(f) as typeof f) : f)) }
+    const emitted = moduleText(probe).join("\n")
+    expect(defText(emitted, "stringAboveUnion")).toMatch(/TsLean\.JsStrNum\.gt \(TsLean\.JsStrNum\.num s\) \(match b with/)
+    const rows = [9, 10, Number.NaN, Number.POSITIVE_INFINITY].flatMap((n) => SN_VALUES.map((b) => [n, b] as const))
+    const guards = rows.map(([n, b]) => `-- ${shown(n)} > ${shown(b)}\n#guard (match (stringAboveUnion (ε := Empty) ${num(n)} ${term("SN", b)}).run with | some (.ok v) => v == ${String((n as number | string) > (b as number | string))} | _ => false)`)
+    const result = await lean(`${HEADER([probe])}\n${emitted}\nopen ${namespacePrefix(REL)}\n${guards.join("\n")}\n`, { name: "StringRelationalNumberOperand" })
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
   })

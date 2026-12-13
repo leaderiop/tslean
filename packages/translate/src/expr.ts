@@ -108,10 +108,11 @@ export function isMonadic(expr: TsirExpr, decls: TypeDecls = NO_DECLS): boolean 
   }
 }
 
-/** Whether a `rel` operand is a string (a `string`, a string literal, a string enum, through aliases): `emitRel`'s pure case. */
+/** Whether a `rel` operand is a string (a `string`, a string literal, a string enum, through aliases; a union of primitive
+ * members has no `typeof` tag of its own): `emitRel`'s pure case. */
 function isStringOperand(side: TsirExpr, decls: TypeDecls): boolean {
   const type = side.k === "lit" && typeof side.value === "string" ? ({ k: "lit", value: side.value } as const) : declResolver(decls).resolve(side.type)
-  return typeofUnionOf(type, decls) === undefined && memberTagOf(type, decls) === "string"
+  return memberTagOf(type, decls) === "string"
 }
 
 export interface Emission {

@@ -93,6 +93,19 @@ export function boolUnionLess(a: string | boolean, b: string): boolean {
   return a < b
 }
 
+export function stringLessBoolUnion(a: string, b: string | boolean): boolean {
+  return a < b
+}
+
+// An `unknown` value reaches an operand through a cast: the unknown-use walk visits both operands of a comparison.
+export function castLess(u: unknown, b: string): boolean {
+  return (u as string) < b
+}
+
+export function castGreater(a: string, u: unknown): boolean {
+  return a > (u as string)
+}
+
 export interface Box {
   readonly v: number
 }
@@ -114,5 +127,7 @@ export const SEGMENT_ORDER = compareSegments("10", 9)
 export const SEGMENT_STRINGS = compareSegments("10", "9")
 export const NAN_NEVER_LE = mixedLe("abc", 1)
 export const NUMBER_GE = mixedGe(9, "10")
+// `>` is strict: "10" > 10 is false (both are the number 10).
+export const SAME_NOT_ABOVE = mixedGt("10", 10)
 // StringToNumber("1.5") is a fraction, whose value the number model erases: comparing it with 1 leaves the model.
 export const FRACTION_SEGMENT = compareSegments("1.5", 1)

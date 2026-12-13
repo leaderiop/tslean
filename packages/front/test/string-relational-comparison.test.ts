@@ -62,7 +62,7 @@ describe("relational comparison on strings and string | number operands lowers t
     for (const fn of ["compareStrings", "lessThan", "lt", "le", "gt", "ge", "beforeM", "levelBelow", "compareSegments", "mixedLt", "mixedLe", "mixedGt", "mixedGe", "stringAboveUnion", "between", "maxString", "numLess"]) {
       expect(codes.get(fn), fn).toEqual([])
     }
-    for (const fn of ["boolLess", "bigintUnionLess", "optionalLess", "boolUnionLess", "objectLess"]) expect(codes.get(fn), fn).toEqual(["TSL-E212"])
+    for (const fn of ["boolLess", "bigintUnionLess", "optionalLess", "boolUnionLess", "stringLessBoolUnion", "objectLess"]) expect(codes.get(fn), fn).toEqual(["TSL-E212"])
   })
 
   it("two strings: one `rel` per operator, the operator kept and the operands in source order", async () => {
@@ -109,6 +109,12 @@ describe("relational comparison on strings and string | number operands lowers t
     expect(comparisons(input, "numLess").map((e) => ({ k: e.k, op: (e as { op?: string }).op }))).toEqual([{ k: "num", op: "lt" }])
   })
 
+  it("an `unknown` value cast into an operand is still an unknown use (TSL-E101): the walk visits both operands of `rel`", async () => {
+    const { codes } = await extracted
+    expect(codes.get("castLess")).toEqual(["TSL-E101"])
+    expect(codes.get("castGreater")).toEqual(["TSL-E101"])
+  })
+
   it("each refusal names the operand the model does not compare", async () => {
     const { program, spans } = await extracted
     /** The TSL-E212 message located inside the declaration of `fn`. */
@@ -120,6 +126,8 @@ describe("relational comparison on strings and string | number operands lowers t
     expect(message("bigintUnionLess")).toMatch(/a union with a `bigint` member \(only string and number members are compared\)/)
     expect(message("optionalLess")).toMatch(/an optional operand \(`undefined` or `null` is not compared\)/)
     expect(message("boolUnionLess")).toMatch(/a union with a `boolean` member/)
+    // The right operand is judged too: a string on the left does not admit it.
+    expect(message("stringLessBoolUnion")).toMatch(/relational comparison on non-numeric operands: a union with a `boolean` member/)
     expect(message("objectLess")).toMatch(/a value of the record `Box`/)
   })
 
