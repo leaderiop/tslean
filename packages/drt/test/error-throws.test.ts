@@ -1,0 +1,230 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { fromJson, typeTable, valueCodec } from "@ts-lean/tsir"
+import type { TslValue, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
+import { ERROR_VALUE_TYPE } from "@ts-lean/tsir/builtins"
+import { classify, verdictLabel } from "../src/compare.ts"
+import type { CompareSignature, JsErrorInfo, LeanAnswer, NodeCapture } from "../src/compare.ts"
+import { runDrt } from "../src/run.ts"
+import type { DrtFunction, DrtOptions } from "../src/run.ts"
+
+/* T-P6-43: the DRT compares a Node-thrown `Error` (constructor, name, message) with the Lean error record
+ * `TsLean.JsError.toValue` = `.recV [("name", .str n), ("message", .str m)]` that `new Error(m)` and the six NativeErrors
+ * build since T-P6-17. Equal `name` and `message` agree; anything else, an error class the model never builds, a Lean
+ * value that is not the record, or a Lean return, stays a divergence. The Lean side here is the oracle line the
+ * translated declaration answers (`{"throw": {"rec": [["name", n], ["message", m]]}}`, the record's tsl-value/0 view);
+ * its agreement with Node in real Lean is `packages/translate/test/error-constructors.test.ts`. */
+
+const types = typeTable([])
+const v = (json: unknown): TslValue => fromJson(json)
+const errorRecord = (name: unknown, message: unknown): unknown => ({ rec: [["name", name], ["message", message]] })
+const SIG: CompareSignature = { result: { k: "num" }, throws: ERROR_VALUE_TYPE, mutated: [] }
+const nodeError = (error: JsErrorInfo, post: TslValue[] = [], violations: string[] = []): NodeCapture => ({ k: "error", error, post, violations })
+const leanThrow = (json: unknown, post?: unknown[]): LeanAnswer => (post === undefined ? { k: "throw", value: v(json) } : { k: "throw", value: v(json), post: post.map(v) })
+const verdict = (node: NodeCapture, lean: LeanAnswer, sig = SIG) => classify(node, lean, sig, types)
+const label = (node: NodeCapture, lean: LeanAnswer, sig = SIG) => verdictLabel(verdict(node, lean, sig))
+const detail = (node: NodeCapture, lean: LeanAnswer, sig = SIG): string => {
+  const out = verdict(node, lean, sig)
+  return out.bucket === "divergence" || out.bucket === "harness" ? out.detail : ""
+}
+const typeError = (message: string): JsErrorInfo => ({ ctor: "TypeError", name: "TypeError", message })
+
+describe("classify: a Node Error against the Lean error record (T-P6-43)", () => {
+  it("new TypeError(\"m\") agrees with the record { name: \"TypeError\", message: \"m\" }", () => {
+    expect(label(nodeError(typeError("m")), leanThrow(errorRecord("TypeError", "m")))).toBe("agree:throw")
+  })
+
+  it("new Error() agrees with the record { name: \"Error\", message: \"\" } (the prototype's empty message)", () => {
+    expect(label(nodeError({ ctor: "Error", name: "Error", message: "" }), leanThrow(errorRecord("Error", "")))).toBe("agree:throw")
+  })
+
+  it("every NativeError constructor the model builds agrees on its own name", () => {
+    for (const ctor of ["Error", "EvalError", "RangeError", "ReferenceError", "SyntaxError", "TypeError", "URIError"]) {
+      expect(label(nodeError({ ctor, name: ctor, message: "x" }), leanThrow(errorRecord(ctor, "x"))), ctor).toBe("agree:throw")
+    }
+  })
+
+  it("an opaque thrown type (the structural carrier) is compared by the same rule", () => {
+    const sig: CompareSignature = { ...SIG, throws: "opaque" }
+    expect(label(nodeError(typeError("m")), leanThrow(errorRecord("TypeError", "m")), sig)).toBe("agree:throw")
+    expect(label(nodeError(typeError("m")), leanThrow(errorRecord("TypeError", "n")), sig)).toBe("divergence:error/throw")
+  })
+
+  it("a mismatched message is a divergence naming both sides and the differing code unit", () => {
+    const d = detail(nodeError(typeError("too big")), leanThrow(errorRecord("TypeError", "too bag")))
+    expect(label(nodeError(typeError("too big")), leanThrow(errorRecord("TypeError", "too bag")))).toBe("divergence:error/throw")
+    expect(d).toContain('Node threw TypeError: "too big"')
+    expect(d).toContain('"too bag"')
+    expect(d).toContain("message string differs at code unit 5")
+  })
+
+  it("a mismatched name is a divergence (a TypeError is not a RangeError)", () => {
+    expect(label(nodeError(typeError("m")), leanThrow(errorRecord("RangeError", "m")))).toBe("divergence:error/throw")
+    expect(detail(nodeError(typeError("m")), leanThrow(errorRecord("RangeError", "m")))).toContain("name string length")
+  })
+
+  it("strings are compared by UTF-16 code unit: a lone surrogate never equals a replacement character", () => {
+    expect(label(nodeError(typeError("\uD800")), leanThrow(errorRecord("TypeError", "�")))).toBe("divergence:error/throw")
+    expect(label(nodeError(typeError("\uD800")), leanThrow(errorRecord("TypeError", { utf16: [0xd800] })))).toBe("agree:throw")
+  })
+
+  it("a user class E extends Error stays a divergence, even when name and message match the record", () => {
+    const user: JsErrorInfo = { ctor: "E", name: "Error", message: "m" }
+    expect(label(nodeError(user), leanThrow(errorRecord("Error", "m")))).toBe("divergence:error/throw")
+    expect(detail(nodeError(user), leanThrow(errorRecord("Error", "m")))).toContain("the model builds no E")
+  })
+
+  it("an AggregateError (not built by the model) stays a divergence", () => {
+    const agg: JsErrorInfo = { ctor: "AggregateError", name: "AggregateError", message: "m" }
+    expect(label(nodeError(agg), leanThrow(errorRecord("AggregateError", "m")))).toBe("divergence:error/throw")
+  })
+
+  it("a Lean value that is not exactly the two-string record { name, message } is a divergence", () => {
+    const node = nodeError(typeError("m"))
+    for (const json of [
+      "m",
+      { rec: [["message", "m"], ["name", "TypeError"]] },
+      { rec: [["name", "TypeError"]] },
+      { rec: [["name", "TypeError"], ["message", "m"], ["cause", "c"]] },
+      { rec: [["name", "TypeError"], ["message", { int: "1" }]] },
+      { rec: [["name", true], ["message", "m"]] },
+      { arr: ["TypeError", "m"] },
+    ]) {
+      expect(label(node, leanThrow(json)), JSON.stringify(json)).toBe("divergence:error/throw")
+      expect(detail(node, leanThrow(json)), JSON.stringify(json)).toContain("not the error record")
+    }
+  })
+
+  it("a declaration whose thrown type is not the error record never agrees with a Node Error", () => {
+    const R = "t:fx#R" as TypeId
+    const decls = [{ k: "record", id: R, name: "R", exact: true, fields: [{ name: "name", type: { k: "str" }, optional: false }, { name: "message", type: { k: "str" }, optional: false }] }] as unknown as TsirTypeDecl[]
+    const t = typeTable(decls)
+    for (const throws of [{ k: "ref", decl: R } as TsirType, { k: "str" } as TsirType, null]) {
+      const out = classify(nodeError(typeError("m")), leanThrow(errorRecord("TypeError", "m")), { ...SIG, throws }, t)
+      expect(verdictLabel(out), JSON.stringify(throws)).toBe("divergence:error/throw")
+    }
+  })
+
+  it("a Node Error where Lean returns is an error/ok divergence", () => {
+    expect(label(nodeError(typeError("m")), { k: "ok", value: v({ int: "0" }) })).toBe("divergence:error/ok")
+  })
+
+  it("an agreeing Error throw is still held to the post-state and to the Node-side violations", () => {
+    const sig: CompareSignature = { ...SIG, mutated: [{ index: 0, type: { k: "num" } }] }
+    expect(label(nodeError(typeError("m"), [v({ int: "2" })]), leanThrow(errorRecord("TypeError", "m"), [{ int: "2" }]), sig)).toBe("agree:throw")
+    expect(label(nodeError(typeError("m"), [v({ int: "2" })]), leanThrow(errorRecord("TypeError", "m"), [{ int: "1" }]), sig)).toBe("divergence:post/throw")
+    expect(label(nodeError(typeError("m"), [v({ int: "2" })]), leanThrow(errorRecord("TypeError", "m")), sig)).toBe("harness")
+    expect(label(nodeError(typeError("m")), leanThrow(errorRecord("TypeError", "m"), [{ int: "1" }]))).toBe("harness")
+    expect(label(nodeError(typeError("m"), [], ["$arg0: argument mutated by the call (its encoding changed); the model has no post-state for it"]), leanThrow(errorRecord("TypeError", "m")))).toBe("divergence:shape")
+  })
+})
+
+/* ---------------- the real Node runner against an oracle answering the error record ---------------- */
+
+const FIXTURE = `
+export interface P { a: number }
+export function typeErr(b: boolean): number { if (b) throw new TypeError("m"); return 0 }
+export function bareErr(b: boolean): number { if (b) throw new Error(); return 0 }
+export function wrongMsg(b: boolean): number { if (b) throw new RangeError("too big"); return 0 }
+class E extends Error {}
+export function userErr(b: boolean): number { if (b) throw new E("m"); return 0 }
+export function aggregate(b: boolean): number { if (b) throw new AggregateError([], "m"); return 0 }
+export function errorWhereLeanReturns(b: boolean): number { if (b) throw new Error("m"); return 0 }
+export function bumpThenErr(c: P): number { c.a = c.a + 1; throw new TypeError("m") }
+export function bumpThenErrWrongPost(c: P): number { c.a = c.a + 1; throw new TypeError("m") }
+export function mutateThenErr(c: P): number { c.a = c.a + 1; throw new Error("m") }
+`
+
+/** The answers of the translated declarations: `JsError.construct n m` travels as its record view. */
+const FAKE_ORACLE = `
+const zero = { int: "0" }
+const err = (name, message) => ({ rec: [["name", name], ["message", message]] })
+const recA = (n) => ({ rec: [["a", { int: String(n) }]] })
+const intOf = (r) => { const x = r.rec[0][1]; return x !== null && typeof x === "object" && "int" in x && Number.isSafeInteger(Number(x.int)) ? Number(x.int) : x !== null && typeof x === "object" && "negZero" in x ? 0 : null }
+const withInt = (arg, f) => { const n = intOf(arg); return n === null ? { fail: "nonIntegral" } : f(n) }
+const models = {
+  typeErr: ([b]) => (b ? { throw: err("TypeError", "m") } : { ok: zero }),
+  bareErr: ([b]) => (b ? { throw: err("Error", "") } : { ok: zero }),
+  wrongMsg: ([b]) => (b ? { throw: err("RangeError", "too large") } : { ok: zero }),
+  userErr: ([b]) => (b ? { throw: err("Error", "m") } : { ok: zero }),
+  aggregate: ([b]) => (b ? { throw: err("AggregateError", "m") } : { ok: zero }),
+  errorWhereLeanReturns: () => ({ ok: zero }),
+  bumpThenErr: ([c]) => withInt(c, (n) => ({ throwPost: [err("TypeError", "m"), [recA(n + 1)]] })),
+  bumpThenErrWrongPost: ([c]) => withInt(c, (n) => ({ throwPost: [err("TypeError", "m"), [recA(n)]] })),
+  mutateThenErr: () => ({ throw: err("Error", "m") }),
+}
+let buf = ""
+process.stdin.setEncoding("utf8")
+process.stdin.on("data", (chunk) => {
+  buf += chunk
+  let nl
+  while ((nl = buf.indexOf("\\n")) >= 0) {
+    const req = JSON.parse(buf.slice(0, nl)); buf = buf.slice(nl + 1)
+    const model = models[req.fn.slice(req.fn.indexOf("#") + 1)]
+    process.stdout.write(JSON.stringify(model === undefined ? { error: "unknown function " + req.fn } : model(req.args)) + "\\n")
+  }
+})
+`
+
+const ENV = (globalThis as unknown as { readonly process: { readonly execPath: string } }).process
+const SEED = 0x7e6043
+
+describe("runDrt: Node-thrown errors against the Lean error record (T-P6-43)", () => {
+  const P = "t:fx#P" as TypeId
+  const codec = valueCodec(typeTable([{ k: "record", id: P, name: "P", exact: true, fields: [{ name: "a", type: { k: "num" }, optional: false }] } as unknown as TsirTypeDecl]))
+  const BOOL: TsirType = { k: "bool" }
+  const REC: TsirType = { k: "ref", decl: P }
+  let fixtureDir: string
+  let modulePath: string
+  let oracle: DrtOptions["oracle"]
+  const fn = (name: string, params: TsirType[], extra: Partial<DrtFunction> = {}): DrtFunction => ({
+    key: `v:fx.ts#${name}`, module: "fx.ts", name, kind: "function", exported: true, params, result: { k: "num" }, throws: ERROR_VALUE_TYPE, refused: null,
+    modulePath, mutatesParams: [], mutatesCaptures: false, async: false, ...extra,
+  })
+  const run = (functions: DrtFunction[], cases = 20) =>
+    runDrt({ functions, codec, oracle, modules: [{ path: "fx.ts", tsirHash: "e".repeat(64) }], seed: SEED, casesPerFunction: cases, timeoutMs: 5000, profile: "test", maxShrinks: 20 })
+  const kindsOf = (report: Awaited<ReturnType<typeof run>>) => Object.fromEntries(report.divergences.map((d) => [d.key.slice(d.key.indexOf("#") + 1), d.kind]))
+
+  beforeAll(() => {
+    fixtureDir = mkdtempSync(join(tmpdir(), "tsl-drt-error-throws-"))
+    modulePath = join(fixtureDir, "fx.ts")
+    writeFileSync(modulePath, FIXTURE)
+    writeFileSync(join(fixtureDir, "fake-oracle.mjs"), FAKE_ORACLE)
+    oracle = { command: ENV.execPath, args: [join(fixtureDir, "fake-oracle.mjs")], cwd: fixtureDir }
+  })
+  afterAll(() => rmSync(fixtureDir, { recursive: true, force: true }))
+
+  it("new TypeError(\"m\"), new Error() and a declared-mutated parameter's post-state agree: the gate passes", async () => {
+    const report = await run([fn("typeErr", [BOOL]), fn("bareErr", [BOOL]), fn("bumpThenErr", [REC], { mutatesParams: [0] })])
+    expect(report.divergences).toEqual([])
+    expect(report.verdict).toBe("pass")
+    const byName = new Map(report.functions.map((f) => [f.key.slice(f.key.indexOf("#") + 1), f]))
+    expect(byName.get("typeErr")!.throw).toBeGreaterThan(0)
+    expect(byName.get("bareErr")!.throw).toBeGreaterThan(0)
+    expect(byName.get("bumpThenErr")!.throw).toBeGreaterThan(0)
+  }, 120000)
+
+  it("a mismatched message, a user Error subclass, an AggregateError, a Lean return, a wrong post-state and an undeclared mutation each diverge", async () => {
+    const report = await run([
+      fn("wrongMsg", [BOOL]), fn("userErr", [BOOL]), fn("aggregate", [BOOL]), fn("errorWhereLeanReturns", [BOOL]),
+      fn("bumpThenErrWrongPost", [REC], { mutatesParams: [0] }), fn("mutateThenErr", [REC]),
+    ])
+    expect(report.verdict).toBe("fail")
+    expect(kindsOf(report)).toEqual({
+      wrongMsg: "error/throw",
+      userErr: "error/throw",
+      aggregate: "error/throw",
+      errorWhereLeanReturns: "error/ok",
+      bumpThenErrWrongPost: "post/throw",
+      mutateThenErr: "shape",
+    })
+    const detailOf = (name: string) => report.divergences.find((d) => d.key === `v:fx.ts#${name}`)!.detail
+    expect(detailOf("wrongMsg")).toContain('Node threw RangeError: "too big"')
+    expect(detailOf("wrongMsg")).toContain("message string length 7 vs 9")
+    expect(detailOf("userErr")).toContain("the model builds no E")
+    expect(detailOf("aggregate")).toContain("the model builds no AggregateError")
+    expect(detailOf("mutateThenErr")).toContain("$arg0: argument mutated by the call")
+  }, 120000)
+})

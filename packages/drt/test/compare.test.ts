@@ -305,10 +305,11 @@ describe("classify: four buckets, never a hidden mismatch", () => {
     expect(label({ k: "unencodable", what: "result", message: "num-typed value is not a number" }, okLean({ int: "1" }))).toBe("divergence:unencodable/ok")
   })
 
-  it("a JavaScript Error is never equal to a modeled thrown value, whatever its message", () => {
-    const err: NodeCapture = { k: "error", error: { ctor: "TypeError", name: "TypeError", message: "boom" } }
+  it("a JavaScript Error equals only the modelled error record { name, message } (T-P6-43), never a data value", () => {
+    const err: NodeCapture = { k: "error", error: { ctor: "TypeError", name: "TypeError", message: "boom" }, post: [], violations: [] }
     expect(label(err, { k: "throw", value: v("boom") })).toBe("divergence:error/throw")
-    expect(label(err, { k: "throw", value: v({ rec: [["name", "TypeError"], ["message", "boom"]] }) })).toBe("divergence:error/throw")
+    expect(label(err, { k: "throw", value: v({ rec: [["name", "TypeError"], ["message", "boom"]] }) })).toBe("agree:throw")
+    expect(label(err, { k: "throw", value: v({ rec: [["name", "TypeError"], ["message", "bang"]] }) })).toBe("divergence:error/throw")
     expect(label(err, okLean({ int: "1" }))).toBe("divergence:error/ok")
   })
 
@@ -450,7 +451,7 @@ describe("the post-state channel: okPost / throwPost (T-RUN-06, ADR-EL-012, ADR-
     }
     expect(label({ k: "stack" }, okL([{ int: "5" }]), SIG1)).toBe("outside:node-stack")
     // A Node-side Error is still the error/* divergence, post-state or not.
-    expect(label({ k: "error", error: { ctor: "TypeError", name: "TypeError", message: "m" } }, throwL([{ int: "5" }]), SIG1)).toBe("divergence:error/throw")
+    expect(label({ k: "error", error: { ctor: "TypeError", name: "TypeError", message: "m" }, post: [v({ int: "5" })], violations: [] }, throwL([{ int: "5" }]), SIG1)).toBe("divergence:error/throw")
   })
 
   it("a Node post-state that does not encode at its type is an unencodable divergence naming the post-state", () => {

@@ -54,6 +54,7 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/verify.test.ts",
   "packages/drt/test/arbitrary.test.ts",
   "packages/drt/test/compare.test.ts",
+  "packages/drt/test/error-throws.test.ts",
   "packages/drt/test/mutation.test.ts",
   "packages/drt/test/probe.test.ts",
   "packages/drt/test/rest-params.test.ts",

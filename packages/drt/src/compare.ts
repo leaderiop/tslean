@@ -1,5 +1,6 @@
 import { fromJson, resolveShared, variantName } from "@ts-lean/tsir"
 import type { TslValue, TsirType, TsirTypeDecl, TypeTable } from "@ts-lean/tsir"
+import { NATIVE_ERROR_CONSTRUCTORS, isErrorValueType } from "@ts-lean/tsir/builtins"
 
 /* T-P4-05 — the DRT comparator and classification (ADR-EL-014,
  * EL-COMP-009 §7, §8).
@@ -53,9 +54,10 @@ export type LeanAnswer =
   | { readonly k: "crash"; readonly detail: string }
   | { readonly k: "garbled"; readonly line: string; readonly problem: string }
 
-/** A JavaScript `Error` object (or subclass) the Node side threw. The
- * `tsl-value/0` model has no Error value, so it is kept apart from thrown
- * data values and never equals any Lean thrown value. */
+/** A JavaScript `Error` object (or subclass) the Node side threw. It is kept apart from thrown data values: the model
+ * builds an error only as the record `{ name, message }` of `new Error(m)` or a NativeError (`TsLean.JsError`,
+ * T-P6-17), so a Node `Error` agrees with a Lean thrown value only through {@link classify}'s error-record rule
+ * (T-P6-43), never through the value comparison. */
 export interface JsErrorInfo {
   /** The constructor name on the prototype chain (`TypeError`, a user class). */
   readonly ctor: string
@@ -68,7 +70,10 @@ export interface JsErrorInfo {
 export type NodeCapture =
   | { readonly k: "ok"; readonly value: TslValue; readonly post: readonly TslValue[]; readonly violations: readonly string[] }
   | { readonly k: "throw"; readonly value: TslValue; readonly post: readonly TslValue[]; readonly violations: readonly string[] }
-  | { readonly k: "error"; readonly error: JsErrorInfo }
+  /** A thrown JavaScript `Error`. `post` and `violations` are captured exactly as on the `throw` path (a throw preserves
+   * a partial mutation, ADR-EL-012), so an Error throw that agrees with the model is still held to its post-state and
+   * to the Node-side observations the model has no counterpart for (T-P6-43). */
+  | { readonly k: "error"; readonly error: JsErrorInfo; readonly post: readonly TslValue[]; readonly violations: readonly string[] }
   /** The engine's own call-stack limit (`RangeError: Maximum call stack size
    * exceeded`): not ECMAScript semantics (EL-COMP-009 §7.4). */
   | { readonly k: "stack" }
@@ -389,7 +394,7 @@ const errorText = (e: JsErrorInfo): string =>
  * agree, a `harness` verdict when the oracle's post-state does not match what the declaration declares (a missing,
  * an unexpected or a wrongly sized `post` is a protocol defect, never agreement), or a `post/ok` / `post/throw`
  * divergence naming the first argument that differs. */
-function comparePost(node: Extract<NodeCapture, { readonly k: "ok" | "throw" }>, lean: Extract<LeanAnswer, { readonly k: "ok" | "throw" }>, sig: CompareSignature, types: TypeTable): Verdict | null {
+function comparePost(node: Extract<NodeCapture, { readonly k: "ok" | "throw" | "error" }>, lean: Extract<LeanAnswer, { readonly k: "ok" | "throw" }>, sig: CompareSignature, types: TypeTable): Verdict | null {
   if (lean.post === undefined) {
     return sig.mutated.length === 0
       ? null
@@ -405,6 +410,42 @@ function comparePost(node: Extract<NodeCapture, { readonly k: "ok" | "throw" }>,
     if (compared !== null) return { bucket: "divergence", kind: node.k === "ok" ? "post/ok" : "post/throw", detail: `post-state ${compared.replace(/^\$/, () => `$arg${index}`)}` }
   }
   return null
+}
+
+/** The constructors whose objects the model builds as the error record (`Error.new`, T-P6-17): `Error` and the six
+ * NativeErrors. Any other class on the prototype chain (a user `class E extends Error`, `AggregateError`) is an
+ * error the model never builds. */
+const MODELLED_ERRORS: ReadonlySet<string> = new Set(NATIVE_ERROR_CONSTRUCTORS)
+
+/** The Lean thrown value read as the error record `TsLean.JsError.toValue`: exactly the two string fields `name` and
+ * `message`, in that order. Anything else is not an error the model built (`null`). */
+function errorRecordOf(v: TslValue): { readonly name: TslValue; readonly message: TslValue } | null {
+  const r = resolveShared(v)
+  if (r.k !== "rec" || r.fields.length !== 2) return null
+  const [n0, name] = r.fields[0]!
+  const [n1, message] = r.fields[1]!
+  if (n0 !== "name" || n1 !== "message" || name.k !== "str" || message.k !== "str") return null
+  return { name, message }
+}
+
+/** A Node `Error` against a Lean thrown value (T-P6-43): the case agrees when the error is one the model builds, the
+ * declaration throws the error record (its thrown type is `ERROR_VALUE_TYPE`, or opaque) and both `name` and `message`
+ * are equal by UTF-16 code unit; everything else is an `error/throw` divergence naming both sides. An agreeing pair is
+ * then held to the post-state and to the Node-side observations, exactly like two agreeing throws. */
+function classifyError(node: Extract<NodeCapture, { readonly k: "error" }>, lean: Extract<LeanAnswer, { readonly k: "throw" }>, sig: CompareSignature, types: TypeTable): Verdict {
+  const diverge = (why: string): Verdict => ({ bucket: "divergence", kind: "error/throw", detail: `Node threw ${errorText(node.error)}; Lean threw ${show(lean.value)} (${why})` })
+  if (!MODELLED_ERRORS.has(node.error.ctor)) return diverge(`the model builds no ${node.error.ctor}: only Error and the six NativeErrors`)
+  if (sig.throws === null || (sig.throws !== "opaque" && !isErrorValueType(sig.throws))) return diverge("the declaration does not throw the error record")
+  const record = errorRecordOf(lean.value)
+  if (record === null) return diverge("the Lean value is not the error record { name, message }")
+  const name = compareValues({ k: "str", value: node.error.name }, record.name, null, types)
+  if (name !== null) return diverge(`name ${name.replace(/^\$: /, "")}`)
+  const message = compareValues({ k: "str", value: node.error.message }, record.message, null, types)
+  if (message !== null) return diverge(`message ${message.replace(/^\$: /, "")}`)
+  const post = comparePost(node, lean, sig, types)
+  if (post !== null) return post
+  if (node.violations.length > 0) return { bucket: "divergence", kind: "shape", detail: node.violations.join("; ") }
+  return { bucket: "agree", outcome: "throw" }
 }
 
 /** Put one case in exactly one bucket (EL-COMP-009 §8). */
@@ -423,7 +464,8 @@ export function classify(node: NodeCapture, lean: LeanAnswer, sig: CompareSignat
   if (node.k === "timeout") return { bucket: "divergence", kind: lean.k === "ok" ? "timeout/ok" : "timeout/throw", detail: `Node did not finish within ${node.ms} ms; Lean answered ${lean.k} ${show(lean.value)}` }
   if (node.k === "unencodable") return { bucket: "divergence", kind: lean.k === "ok" ? "unencodable/ok" : "unencodable/throw", detail: `the Node ${node.what} leaves its declared type (${node.message}); Lean answered ${lean.k} ${show(lean.value)}` }
   if (node.k === "error") {
-    return { bucket: "divergence", kind: lean.k === "ok" ? "error/ok" : "error/throw", detail: `Node threw ${errorText(node.error)} (the model has no Error value); Lean answered ${lean.k} ${show(lean.value)}` }
+    if (lean.k === "throw") return classifyError(node, lean, sig, types)
+    return { bucket: "divergence", kind: "error/ok", detail: `Node threw ${errorText(node.error)}; Lean returned ${show(lean.value)}` }
   }
   if (node.k === "ok" && lean.k === "throw") return { bucket: "divergence", kind: "ok/throw", detail: `Node returned ${show(node.value)}; Lean threw ${show(lean.value)}` }
   if (node.k === "throw" && lean.k === "ok") return { bucket: "divergence", kind: "throw/ok", detail: `Node threw ${show(node.value)}; Lean returned ${show(lean.value)}` }

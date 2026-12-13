@@ -539,9 +539,11 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
       return outcome.cause === "uncloneable"
         ? { k: "unencodable", what: "result", message: `the outcome cannot be copied out of the worker: ${outcome.message}` }
         : { k: "harness", message: outcome.message }
-    case "threw":
-      if (outcome.thrown.k === "error") return { k: "error", error: outcome.thrown.error }
   }
+  // A thrown `Error` has no tsl-value/0 encoding of its own (the comparator reads its constructor, name and message), but
+  // its arguments are captured as on any throw: the post-state of the declared-mutated parameters and the violations
+  // (an undeclared mutation, an erased argument), so an Error throw that agrees with the model is still held to both (T-P6-43).
+  const error = outcome.k === "threw" && outcome.thrown.k === "error" ? outcome.thrown.error : null
   const r = { value: outcome.k === "returned" ? outcome.value : outcome.thrown.k === "value" ? outcome.thrown.value : undefined, args: outcome.argsAfter }
   const violations = outcome.erased.map(erasedText)
   const thrown = outcome.k === "threw"
@@ -552,19 +554,22 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
   const ty = thrown ? (fn.throws === "opaque" || fn.throws === null ? null : fn.throws) : fn.result
   // Typed where the declaration guides; structural exactly where it does not (an opaque or non-throwing
   // `throws`, `ty === null`): forcing a type there would reject a correct translation.
-  let value: TslValue
-  if (ty === null) {
-    try {
-      value = codec.encodeUntyped(r.value)
-    } catch (failure) {
-      return { k: "unencodable", what: thrown ? "thrown" : "result", message: failure instanceof Error ? failure.message : String(failure) }
+  // An Error has no value to encode (the placeholder is never read on that path): the comparator reads the error itself.
+  let value: TslValue = { k: "undef" }
+  if (error === null) {
+    if (ty === null) {
+      try {
+        value = codec.encodeUntyped(r.value)
+      } catch (failure) {
+        return { k: "unencodable", what: thrown ? "thrown" : "result", message: failure instanceof Error ? failure.message : String(failure) }
+      }
+    } else {
+      const encoded = codec.encodeAt(r.value, ty)
+      if (!encoded.ok) return { k: "unencodable", what: thrown ? "thrown" : "result", message: `${encoded.path}: ${encoded.reason}` }
+      value = encoded.value
     }
-  } else {
-    const encoded = codec.encodeAt(r.value, ty)
-    if (!encoded.ok) return { k: "unencodable", what: thrown ? "thrown" : "result", message: `${encoded.path}: ${encoded.reason}` }
-    value = encoded.value
+    pushAll(violations, undeclaredFields(r.value, ty, codec.types, thrown ? "$<thrown>" : "$"))
   }
-  pushAll(violations, undeclaredFields(r.value, ty, codec.types, thrown ? "$<thrown>" : "$"))
   // Post-state (ADR-EL-012, ADR-EL-014). A parameter the effect summary declares mutated is encoded at its type,
   // on the return AND on the throw path (JavaScript preserves a partial mutation): the oracle answers it and the
   // comparator compares it. Every other argument must be unchanged: a mutation the summary did not declare is a
@@ -592,6 +597,7 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
     if (!encoded.ok) return { k: "unencodable", what: "post", message: `$arg${i}${encoded.path.replace(/^\$/, "")}: ${encoded.reason}` }
     post.push(encoded.value)
   }
+  if (error !== null) return { k: "error", error, post, violations }
   return thrown ? { k: "throw", value, post, violations } : { k: "ok", value, post, violations }
 }
 
@@ -906,7 +912,7 @@ export const describeNode = (n: NodeCapture): string => {
   switch (n.k) {
     case "ok": return `ok ${JSON.stringify(toJson(n.value))}${postText(n.post)}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}`
     case "throw": return `throw ${JSON.stringify(toJson(n.value))}${postText(n.post)}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}`
-    case "error": return `threw ${n.error.ctor}: ${JSON.stringify(n.error.message)}`
+    case "error": return `threw ${n.error.ctor}: ${JSON.stringify(n.error.message)}${postText(n.post)}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}`
     case "stack": return "RangeError: call stack exhausted"
     case "timeout": return `timeout after ${n.ms} ms`
     case "unencodable": return `unencodable ${n.what}: ${n.message}`

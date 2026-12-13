@@ -3,7 +3,7 @@ id: T-P6-43
 title: "The DRT compares a Node-thrown `Error` (its constructor name and message) with the Lean error record `{ name, message }` that `new Error(m)` builds, instead of calling every such case a divergence"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: wf73-impl-T-P6-43
 claimed_at: 2026-12-13T17:04:43Z
 size: S
@@ -12,6 +12,8 @@ depends_on: [T-P6-17]
 human_gate: null
 touches:
   - "packages/drt/src/compare.ts"
+  - "packages/drt/src/run.ts"
+  - "packages/drt/test/compare.test.ts"
   - "packages/drt/test/error-throws.test.ts"
   - "packages/drt/test/fixtures/error-throws/**"
 kpis: [TSL-C3]
@@ -51,9 +53,38 @@ of `name` and `message` is checked in real Lean by `packages/translate/test/erro
 
 ## Acceptance criteria
 
-- [ ] `pnpm vitest run packages/drt/test/error-throws.test.ts` → exit 0
+- [x] `pnpm vitest run packages/drt/test/error-throws.test.ts` → exit 0
 - [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
 
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-13T18:20Z · wf73-impl-T-P6-43 · in-progress → review
+- Claim: plan commit 5bc65d789 on main (status todo at claim; T-P6-17 done; no claimed/in-progress/review task touches `packages/drt/**`). The orchestration prompt framed this as "a reviewer requested changes", but the task file had no handoff entry and was `todo`: there were no review findings to fix, so this is the first implementation.
+- Did:
+  - `packages/drt/src/compare.ts`: `classify` sends a Node `Error` against a Lean `throw` to `classifyError` (Instruction 1). It agrees only when (a) the error's constructor is `Error` or one of the six NativeErrors (`NATIVE_ERROR_CONSTRUCTORS` from `@ts-lean/tsir/builtins`, so the DRT and the front end share one list; Instruction 2: a user `class E extends Error`, `AggregateError` and the rest stay `error/throw`); (b) the declaration's thrown type is `ERROR_VALUE_TYPE` (`isErrorValueType`) or `"opaque"`, so a declared data record that happens to have `name`/`message` never matches a real Error; (c) the Lean value is exactly the `JsError.toValue` record: two fields, `name` then `message`, both strings; (d) `name` and `message` are equal by UTF-16 code unit (`compareValues` on strings, so a lone surrogate never equals U+FFFD). Each failure is an `error/throw` divergence that names both sides and the reason (the differing code unit or length). A Lean return stays `error/ok`.
+  - Soundness of the agreement: the old `error` capture carried no post-state and no violations (`captureNode` returned early on an Error), so agreeing there would have hidden a wrong post-state or an undeclared argument mutation done before the throw. `NodeCapture`'s `error` arm now carries `post` and `violations`, `captureNode` (`packages/drt/src/run.ts`) computes them exactly as on the throw path (bigint and erased argument facts, undeclared mutations, declared-mutated post-state), and `classifyError` applies `comparePost` and the `shape` check after the record check. `describeNode` prints the post-state and violations of an Error capture as it does for `throw`.
+- Touches amended (§6.3, no active task touches either path, checked on main at 5bc65d789+): `packages/drt/src/run.ts` (the post-state and violations capture above: without it the agreement would be unsound on mutating declarations), `packages/drt/test/compare.test.ts` (two existing tests asserted the old rule: the `{ name: "TypeError", message: "boom" }` record against a `TypeError("boom")` was pinned as `error/throw`; it is now `agree:throw`, with a mismatched-message line added; the other literal gained `post`/`violations`). `vitest.config.ts`: one `SPAWNING_TESTS` entry for the new test (it imports `../src/run.ts`, which starts the oracle process; rule (d)), inside touches by the §8 rule. `packages/drt/test/fixtures/error-throws/**` stays unused: the fixture module and the fake oracle are written to a temp dir, as in `run.test.ts`, so no provenance row is needed.
+- Tests (Instruction 3), `packages/drt/test/error-throws.test.ts`, 15 tests: classify cases `new TypeError("m")` agree, `new Error()` agree (message `""`), all seven constructors agree on their names, opaque thrown type, mismatched message (detail names both sides and code unit 5), mismatched name, lone surrogate vs U+FFFD (and the `{utf16}` form agreeing), user `class E extends Error` (diverges even with a matching record), `AggregateError`, seven non-record Lean values, three non-error declared thrown types, Lean return, post-state agree / `post/throw` / missing post (harness) / unexpected post (harness) / violation (`shape`). End to end with `runDrt`, the real Node runner on a fixture module and a fake oracle answering the `JsError.toValue` line: `typeErr`, `bareErr`, `bumpThenErr` (declared-mutated post-state) pass; `wrongMsg`, `userErr`, `aggregate`, `errorWhereLeanReturns`, `bumpThenErrWrongPost`, `mutateThenErr` each diverge with kinds `error/throw`, `error/throw`, `error/throw`, `error/ok`, `post/throw`, `shape`. Real-Lean agreement of the record with Node's `{ name, message }` stays in `packages/translate/test/error-constructors.test.ts` (T-P6-17); no corpus program constructs an error, so the DRT PR gate has no such case.
+- Acceptance:
+  - `npx vitest run packages/drt/test/error-throws.test.ts` → exit 0, 15 passed (with compare.test.ts and tests/vitest-projects.test.ts: 3 files, 65 passed)
+  - `pnpm check` exits 0 → deferred to §9 step 5 (no §7 exception: no `scripts/**`, `package.json`, lockfile, `lakefile.toml`, `lean-toolchain`, `schema.ts`; `vitest.config.ts` is a SPAWNING_TESTS membership line only)
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 690 tasks valid (warnings only: stale trackers on a branch by design, and the T-P2-64 overlap warnings that are not this task's); `npx vitest run tests/vitest-projects.test.ts` → passed. No generator output can change (no TSIR, Lean or corpus input touched).
+- Pre-review gate (§7): `npx vitest run packages/drt` → 15 files, 398 passed. Consumers of `NodeCapture` in cli (not a touched package, run anyway): `npx vitest run packages/cli/test/replay-target.test.ts packages/cli/test/drt.test.ts packages/cli/test/drt-gate.test.ts packages/cli/test/drt-post-state.test.ts packages/cli/test/analyze-lean-replay.test.ts tests/vitest-projects.test.ts` → 6 files, 151 passed. Check-steps whose input is the DRT harness, one per command with `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step`: `80-drt-pr` → all steps passed (pinned report unchanged); `90-report-claims` → all steps passed. Load 15-20.
+- Implementer mutations (mutation → killing test), 13 run, 13 killed:
+  - constructor guard removed → "a user class E extends Error stays a divergence…", "an AggregateError…", runDrt divergence test
+  - thrown-type guard removed → "a declaration whose thrown type is not the error record never agrees…"
+  - field-count guard `!== 2` → `< 2` → "a Lean value that is not exactly the two-string record…" (the `cause` case)
+  - field-name/order guard removed → same test (swapped order)
+  - string-kind guard removed → same test (detail "not the error record")
+  - name comparison removed → "a mismatched name is a divergence"
+  - message comparison removed → "a mismatched message…", compare.test "a JavaScript Error equals only the modelled error record…"
+  - post-state check removed from `classifyError` → "an agreeing Error throw is still held to the post-state…", runDrt divergence test (`bumpThenErrWrongPost`)
+  - violations check removed → same unit test, runDrt (`mutateThenErr`)
+  - `captureNode` Error arm with `violations: []` → runDrt divergence test (`mutateThenErr`)
+  - `captureNode` Error arm with `post: []` → runDrt pass test (`bumpThenErr` becomes harness)
+  - the `lean.k === "throw"` dispatch removed → classify unit tests, compare.test
+  - `rec`-kind guard weakened → "a Lean value that is not exactly…", compare.test
+- Reviewer note (§9 DRT mutation sampling): the diff changes the DRT harness (`packages/drt/**`), which is an exception to sampling, so a `drt-mutation` full run is the reviewer's if they judge it applies; no acceptance line here names it.
+- Open: none. A `catch (e)` read of the error stays refused in the front end (T-P6-17's Open).
