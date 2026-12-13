@@ -3,7 +3,7 @@ id: T-P6-43
 title: "The DRT compares a Node-thrown `Error` (its constructor name and message) with the Lean error record `{ name, message }` that `new Error(m)` builds, instead of calling every such case a divergence"
 phase: P6
 lane: drt
-status: review
+status: in-progress
 owner: wf73-impl-T-P6-43
 claimed_at: 2026-12-13T17:04:43Z
 size: S
@@ -88,3 +88,19 @@ of `name` and `message` is checked in real Lean by `packages/translate/test/erro
   - `rec`-kind guard weakened → "a Lean value that is not exactly…", compare.test
 - Reviewer note (§9 DRT mutation sampling): the diff changes the DRT harness (`packages/drt/**`), which is an exception to sampling, so a `drt-mutation` full run is the reviewer's if they judge it applies; no acceptance line here names it.
 - Open: none. A `catch (e)` read of the error stays refused in the front end (T-P6-17's Open).
+
+### 2026-12-13T18:45Z · wf73-rev-T-P6-43 · review → in-progress (changes requested)
+- Read the diff against Goal, Instructions and §7. Tracker diff vs main: empty. Touches amendments (`run.ts`, `compare.test.ts`) are justified: without the `run.ts` capture, an agreeing Error throw would skip the post-state and violation checks. The `vitest.config.ts` hunk is one `SPAWNING_TESTS` line (§8). `drt-mutation` full run: not required, because no acceptance line names it (the §9 exception applies only when one does).
+- Acceptance re-run: `npx vitest run packages/drt/test/error-throws.test.ts` → exit 0, 15 passed.
+- Cheap gates and pre-review gate (branch, before rebase): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (warnings only); `npx vitest run packages/drt tests/vitest-projects.test.ts` → 405 passed.
+- Reviewer mutations (17 run). Runner: error-throws, compare, run tests; survivors were re-run against the whole `packages/drt` suite plus cli `drt`, `drt-gate`, `drt-post-state` and `replay-target`.
+  - Killed (10): field-count guard `!== 2` → `< 1`; `"opaque"` not accepted; any thrown type accepted; message compared against `name`; ctor guard reads `error.name`; violations `> 0` → `> 1`; `error/ok` → `error/throw`; `comparePost` skipped when nothing is declared mutated; undeclared-mutation check skipped for an Error; Error returns before the post loop.
+  - Survivors:
+    - (M16, finding below) `captureNode`'s new guard `if (error === null) { …encode the value… }` → `if (true)`.
+    - Not a finding: `resolveShared` dropped in `errorRecordOf`, because `JsError.toValue` never emits a shared node. `record.name` replaced by a `str`-guarded alias: equivalent.
+    - Injected error-only branches in shared code: erased/bigint facts dropped, extra fields of a declared parameter ignored, unencodable post skipped. They add new code rather than removing the task's code, and the shared code they bypass is covered on the `throw` path.
+    - `describeNode`'s error arm reverted to the old text (see nit 2).
+- Findings:
+  - [ ] **1 (blocking, §7 implementer mutations).** The `if (error === null)` guard that `captureNode` adds (`packages/drt/src/run.ts`, around the value encoding) has no killing test and is not listed in the handoff's mutation list. If you remove it (`if (true)`), the whole drt suite and the cli DRT tests still pass. Yet the behaviour changes and can be seen. Reviewer probe: a declaration with `throws: { k: "num" }` (or `{ k: "str" }`), and Node throws `TypeError("m")`. With the guard, `captureNode` returns `{ k: "error", … }` and the case is `error/throw` (main's behaviour). Without it, it returns `{ k: "unencodable", what: "thrown", message: "$: expected a number, got a undefined" }`, so the case becomes `unencodable/throw` with a misleading message. Fix: add a test (`captureNode` directly, or a `runDrt` case in `error-throws.test.ts`) where a declaration's thrown type is a non-error data type and Node throws an Error. Assert the capture is `k: "error"` / the verdict is `divergence:error/throw`. Then record `guard removed → <test>` in your mutation list.
+  - [ ] **2 (nit, optional).** `describeNode`'s new error-arm suffix (post-state and violations) is not pinned by any test (reverting it survives). A one-line assertion on the divergence's node description in the `runDrt` divergence test would cover it.
+- baseline-only: n/a (no full gate: changes requested before §9 step 5).
