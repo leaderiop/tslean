@@ -3,7 +3,7 @@ id: T-P4-22
 title: "Make the GitHub `check` workflow green, with no mutation testing on CI (owner decision 2026-12-13)"
 phase: P4
 lane: drt
-status: review
+status: done
 owner: wf62-impl-T-P4-22
 claimed_at: 2026-12-13T05:25:56Z
 size: M
@@ -79,7 +79,7 @@ Two failure kinds were seen by the orchestrator (a first look, not a complete ce
 - [x] On the CI profile `pnpm check` runs no mutation step or Stryker-launching test (the listed set is skipped with its line); on the local profile nothing is skipped — `npx vitest run tests/run-check.test.ts` → passes
 - [ ] ~~Step 68 host factor~~ void by the owner decision of 2026-12-13
 - [x] A `check` workflow run on the merged commit (or on the branch head, rebased on `main`) concludes `success` — run id recorded: **49095500850** (head 3a54b1390, success, 2026-12-13T09:57:31Z to 10:41:25Z)
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1) — reviewer wf68-rev-T-P4-22, solo (§7 exception (a)), exit 0 on the tree rebased onto be8948961, baseline-only: yes
 
 ## Pitfalls
 - A factor computed from the whole suite's duration would hide a single slow test: compute it from the calibration workload only.
@@ -199,3 +199,15 @@ Two failure kinds were seen by the orchestrator (a first look, not a complete ce
 - Mutations: unchanged since the earlier entries (no code change); the list there stands.
 - Full check: not re-run by the implementer (the §7 exception (a) run was done, baseline-only: yes; no code change since). `pnpm check` exits 0: deferred to §9 step 5.
 - Diff inside touches: `git diff --name-only main...HEAD` → touches files plus this task file; no tracker on the branch.
+
+### 2026-12-13T12:40Z · wf68-rev-T-P4-22 (reviewer) · review → done
+- Verdict: **approved, train: solo** (§9 step 5 solo exception: the diff touches `scripts/**` and `vitest.config.ts` beyond SPAWNING_TESTS, §7 exceptions (a)/(b); also critical-path).
+- Step 1 (diff): `git diff --stat main...HEAD` → 13 files, all in touches plus this task file; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Diff matches the amended scope (owner decision 2026-12-13): step 68 skipped on CI only, step 65 Stryker modes refused on CI only, 6 Stryker/ledger/enumeration/DRT-mutant test files excluded on CI only, nothing skipped locally. Host-speed factor void, step 68 / budgets / test-time-budget.test.ts untouched. Independent audit: `grep -rlE "stryker|drt-mutation|mutation-enumerate|coldRun|seededRerun|mutation-runner" tests packages/*/test scripts/check-steps` → every non-excluded hit is a comment, a fake run, a read-only import or vitest/Lean only (no Stryker launch); no other check-step runs Stryker or drt-mutation. Deviations: none claimed; the unrebased branch was accepted (rebased here).
+- Step 2 (acceptance, re-run):
+  - census: `gh run list --workflow check.yml --branch main -L 60` filtered 2026-12-03 to 2026-12-13T05:00 → 24 runs, all `failure`, every id present in `.reports/tsl/ci/README.md`.
+  - CI profile: `npx vitest run tests/run-check.test.ts …` (the implementer's 11-file set) → 11 files, 469 passed; `TSL_CHECK_PROFILE=ci npx vitest run tests/run-check.test.ts tests/mutation-gate.test.ts tests/mutation-equivalents.test.ts tests/vitest-projects.test.ts` → 141 passed; `vitest list --filesOnly` local 487 files vs `GITHUB_ACTIONS=true` 481 → difference exactly the 6 listed files; `TSL_CHECK_PROFILE=ci TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 65-mutation 68-test-time-budget` → exit 0, 68 skip line, summary "1 step(s) skipped"; `TSL_CHECK_PROFILE=ci TSL_MUTATION=pr` step 65 → refusal message; `TSL_CHECK_PROFILE=bogus … --step 10-plan-lint` → exit 2.
+  - green run: `gh run view 49095500850 --json …` → success, headSha 3a54b139090c, workflow_dispatch, 09:57:31Z-10:41:25Z; `--log` → ci banner, 68 + 6 files "skipped on CI (owner decision 2026-12-13)", ratchet "15915 tests, 0 unexpected failure(s), 3 known failure(s) still failing … OK", STEP-SUMMARY "95 steps … 1 step(s) skipped and 6 test file(s) excluded on CI". `git diff --stat 3a54b1390 ffd298540` → only the README and this task file.
+- Step 3 (reviewer mutations, each alone, `npx vitest run tests/run-check.test.ts`): GITHUB_ACTIONS compared to "1" → 3 failed; skipsStep always false → 3 failed; line-cap room ignores accumulated length → 2 failed; line-cap length not reset per line → 3 failed; step 65 CI refusal disabled → 1 failed; mutation-timeouts dropped from CI_EXCLUDED_TESTS → 2 failed; vitest.config profile exclusion removed → 1 failed; StringDecoder replaced by chunk.toString → 1 failed; summary skip lines removed → 1 failed; step 65 refusal only for nightly → 1 failed. **Survivors (2, non-blocking, echo-only):** (a) the per-file line run-check prints before the vitest phase removed (the summary still names each excluded file; the pre-phase line is seen in the CI log above); (b) capMarker emitted only when dropped > 1 (a line of exactly max+1 characters loses one character without a marker; cosmetic, the JSON report and error scan read the whole output).
+- Step 4 (cheap gates, pre-rebase): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → 0 (688 tasks valid, stale-tracker warning only, by design on a branch).
+- Step 5: rebased onto main be8948961 (8 commits: T-P2-144 front memo, T-P4-23 record; no overlap with touches; clean). R4: no regenerated artifact in touches. Full gate once (local profile), detached, load 9.6 at start (peak 34 during vitest from other agents): `pnpm check` → **exit 0**, "profile local: nothing is skipped", step 68 ran, ratchet "16137 tests, 0 unexpected failure(s), 3 known failure(s) still failing … OK", STEP-SUMMARY 96 steps, max echoed line 10,062 characters (the 2 MB rows capped). **baseline-only: yes.**
+- Note: the green GitHub run is on 3a54b1390 (before the T-P2-144 rebase); the next `check` run on main after this merge is the confirmation on the merged tree.
