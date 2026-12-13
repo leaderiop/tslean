@@ -3,9 +3,9 @@ id: T-P2-119
 title: "Proof port: the 5 IterativeJsonDepthGuard loop theorems over the emitted loop (T-P1-10 pattern)"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf73-impl-T-P2-119
+claimed_at: 2026-12-13T17:03Z
 size: M
 priority: normal
 depends_on: [T-P2-23, T-P0-79]
@@ -22,7 +22,7 @@ ccr: null
 
 # T-P2-119 — IterativeJsonDepthGuard loop theorems
 
-> **Status:** `todo` · **Size:** M · **Lane:** translate · **Priority:** normal
+> **Status:** `claimed` · **Size:** M · **Lane:** translate · **Priority:** normal
 > **Found by:** wf48-impl-T-P2-23 (2026-12-12): the 5 of 45 JSON theorems T-P2-23 could not state, because the loop is refused.
 
 ## Goal
