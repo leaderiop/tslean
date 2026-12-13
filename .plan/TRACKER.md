@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 69 |
-| `claimed` | 1 |
+| `todo` | 68 |
+| `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 2 |
 | `needs-human` | 0 |
@@ -451,7 +451,7 @@ Sizes: S = 158, M = 200, L = 68 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-14](phases/P6-generality/tasks/T-P6-14-literal-tag-unions.md) | A union of object types discriminated by any common literal-typed property (not only `_tag`/`kind`/`type`; string or boolean literals) maps to a tagged sum | front | M |  | T-P6-02 |  | `done` | wf36-impl-T-P6-14 |
 | [T-P6-15](phases/P6-generality/tasks/T-P6-15-conditional-types.md) | Conditional types resolve where the checker can resolve them (at concrete instantiations); a deferred conditional is refused, located, with its check type named | front | M |  | T-P6-02, T-P6-13 |  | `todo` | — |
 | [T-P6-16](phases/P6-generality/tasks/T-P6-16-type-parameters-in-bodies.md) | A type parameter inside a type body maps through the instantiation's binding; an unbound one is refused at the use, naming the parameter and its generic | front | S |  | T-P6-02, T-P6-13 |  | `todo` | — |
-| [T-P6-17](phases/P6-generality/tasks/T-P6-17-error-constructors.md) | `new Error(msg)` / `new TypeError(msg)` (the ECMA-262 Error constructors) build a modelled error value, and a function that throws several of them has one thrown type | front | M |  | T-P6-02 |  | `todo` | — |
+| [T-P6-17](phases/P6-generality/tasks/T-P6-17-error-constructors.md) | `new Error(msg)` / `new TypeError(msg)` (the ECMA-262 Error constructors) build a modelled error value, and a function that throws several of them has one thrown type | front | M |  | T-P6-02 |  | `claimed` | wf54-impl-T-P6-17 |
 | [T-P6-18](phases/P6-generality/tasks/T-P6-18-es-global-functions.md) | The ES global functions `parseInt`, `parseFloat`, `isNaN`, `isFinite` and the primitive conversion calls `String(x)`, `Number(x)`, `Boolean(x)` get built-in catalogue rows (TSL-E213 "names an ambient declaration" today) | front | M |  | T-P6-02 |  | `done` | wf36-impl-T-P6-18 |
 | [T-P6-19](phases/P6-generality/tasks/T-P6-19-destructuring-declarations.md) | Destructuring `const`/`let` declarations (`const [a, b] = e`, `const { x, y } = o`, holes and nesting) lower to one binding per name through a single evaluation of the initializer | front | M |  | T-P6-02 |  | `done` | wf43-impl-T-P6-19 |
 | [T-P6-20](phases/P6-generality/tasks/T-P6-20-string-relational-comparison.md) | Relational comparison (`<`, `<=`, `>`, `>=`) on two strings (UTF-16 code-unit order) and on `string \| number` operands (the ECMA-262 IsLessThan algorithm) | front | M |  | T-P6-02, T-P6-08, T-P6-18 |  | `todo` | — |
