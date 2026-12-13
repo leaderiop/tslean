@@ -502,7 +502,7 @@
     {
       "decl": "v:apps/schema-alias-widening.ts#segmentBrand",
       "codes": [
-        "TSL-E208"
+        "TSL-E401"
       ],
       "span": {
         "file": "apps/schema-alias-widening.ts",
@@ -580,7 +580,7 @@
     {
       "decl": "v:apps/schema-struct-widening.ts#segmentBrand",
       "codes": [
-        "TSL-E208"
+        "TSL-E401"
       ],
       "span": {
         "file": "apps/schema-struct-widening.ts",
@@ -2273,13 +2273,13 @@
       }
     },
     {
-      "code": "TSL-E208",
+      "code": "TSL-E401",
       "span": {
         "file": "apps/schema-alias-widening.ts",
-        "start": 2034,
-        "end": 2044,
+        "start": 1997,
+        "end": 2010,
         "line": 36,
-        "column": 76
+        "column": 39
       }
     },
     {
@@ -2323,13 +2323,13 @@
       }
     },
     {
-      "code": "TSL-E208",
+      "code": "TSL-E401",
       "span": {
         "file": "apps/schema-struct-widening.ts",
-        "start": 1581,
-        "end": 1591,
+        "start": 1544,
+        "end": 1557,
         "line": 32,
-        "column": 76
+        "column": 39
       }
     },
     {

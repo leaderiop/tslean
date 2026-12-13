@@ -46,6 +46,8 @@ touches:
   - "packages/front/test/recursive-types.test.ts"
   - "packages/front/test/fixtures/recursive/input.ts"
   - "packages/front/test/lower-panic.test.ts"
+  - "fixtures/golden/tsir/manifest.json"
+  - ".reports/tsl/census/qadi.json"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-004, ADR-EL-009, ADR-EL-015]
 evidence: []
