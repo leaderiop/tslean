@@ -3,7 +3,7 @@ id: T-P6-17
 title: "`new Error(msg)` / `new TypeError(msg)` (the ECMA-262 Error constructors) build a modelled error value, and a function that throws several of them has one thrown type"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf54-impl-T-P6-17
 claimed_at: 2026-12-13T03:40:49Z
 size: M
