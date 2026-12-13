@@ -3,7 +3,7 @@ id: T-P2-24
 title: "Proof port follow-up: IterativeRoleNames (flattenPermissions, flattenAll, roleNames) once extracted"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf73-impl-T-P2-24
 claimed_at: 2026-12-13T17:27Z
 size: M
@@ -13,6 +13,8 @@ human_gate: null
 touches:
   - "proof/TsLeanProofs/IterativeRoleNames.lean"
   - ".plan/reports/P2-proof-port/T-P2-24.md"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/verify/report.json"
 kpis: [TSL-E3, TSL-S2]
 adrs: [ADR-EL-011]
 evidence: [EV-04, EV-11]
@@ -21,7 +23,7 @@ ccr: null
 
 # T-P2-24 — IterativeRoleNames proofs, unblocked by T-P0-31
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** translate · **Priority:** normal
+> **Status:** `review` · **Size:** M · **Lane:** translate · **Priority:** normal
 > **Depends on:** [T-P2-11k](T-P2-11k-proof-port-k.md) (the blocked-theorem table), [T-P0-31](../../P0-front-end/tasks/T-P0-31-generic-recursive-interfaces.md) (extracts the three functions)
 
 ## Goal
@@ -37,6 +39,7 @@ T-P2-11k found nothing to prove in `iterative-role-names`: `Role` is refused TSL
 ## Acceptance criteria
 
 - [ ] `~/.elan/bin/lake build TsLeanProofs`, `node scripts/check-lean-axioms.mjs TsLeanProofs`, `pnpm check` exit 0
+- [x] (R2/R3) the corpus verify report and digest are regenerated with `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` (byte-identical on a second run), its claims diff against `main` is listed in the handoff (only the new `TsLeanProofs.IterativeRoleNames.*` PROVEN theorems and the summary counts move; `verdict`, `steps`, `register` unchanged), and the gate `npx vitest run packages/cli/test/verify.test.ts` exits 0
 - [x] every one of the 15 theorems is listed in `.plan/reports/P2-proof-port/T-P2-24.md` (proved / restated / blocked with reason)
 
 ## Handoff log
@@ -75,3 +78,22 @@ T-P2-11k found nothing to prove in `iterative-role-names`: `Role` is refused TSL
   - [ ] **R3 / digest stale (blocking).** `proof/TsLeanProofs/**` is an input of the corpus verify report (PROTOCOL §8 R3; `packages/cli/test/verify.test.ts` header: regenerate "whenever the corpus, its goldens or the proofs change"). The branch adds 32 PROVEN theorems to `TsLeanProofs.IterativeRoleNames` but neither lists nor regenerates `packages/cli/test/golden/corpus.report.digest.json`. Evidence: `pnpm ts-lean verify --gate --report .tmp/rev-report.json --digest .tmp/rev-digest.json` → exit 0, verdict pass, but the digest differs from the golden: `theorems` gains the 32 `TsLeanProofs.IterativeRoleNames.*` entries (all PROVEN), `summary` moves `theorems`/`proven` 700 → 732, `declarationsWithProvenTheorems` 167 → 172, `theoremsAboutNoDeclaration` 139 → 142; `verdict`, `steps`, `register` unchanged. `npx vitest run packages/cli/test/verify.test.ts -t "exits 0, writes a schema-valid report"` → **1 failed** ("the corpus report's claims changed: regenerate the golden"), so the full `pnpm check` would fail. Fix: a §6.3 scope amendment adding `packages/cli/test/golden/corpus.report.digest.json` to `touches` (a D-11 regenerated artifact: no overlap/ordering edge), an R2 acceptance criterion naming the generator (`pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json`) and its gate (`packages/cli/test/verify.test.ts`), regenerate it, list the claims diff above with its reason in the handoff (R3), and run `npx vitest run packages/cli/test/verify.test.ts` → green.
   - [ ] Add the digest regeneration and that verify test to the report's/handoff's pre-review gate evidence (a proof-only diff still changes the verify report).
 - baseline-only: n/a (no full check: not approving).
+
+### 2026-12-13T18:50+01:00 · wf73-impl-T-P2-24 · in-progress → review (R3 fix)
+- Did: rebased onto `main` (plan-only commits in between). §6.3 scope amendment: `touches` += `packages/cli/test/golden/corpus.report.digest.json` and `.reports/tsl/verify/report.json` (reason: `proof/TsLeanProofs/**` is an input of the corpus verify report, PROTOCOL §8 R3; the digest is a D-11 regenerated artifact, so no ordering edge; the report is the generator's other tracked output, committed with the digest as T-P0-75/T-P6-20/T-P0-78 did). Added the R2 acceptance criterion naming the generator and the gate. Regenerated both. Report gains a "Corpus verify report (PROTOCOL §8 R3)" section with the claims table.
+- R3 claims diff (`jq '{verdict, steps, summary, register, theorems}'`, `main` digest → branch digest):
+  - `theorems`: +32 entries, all `TsLeanProofs.IterativeRoleNames.*` → `PROVEN`; no entry removed or changed (keys diff: 32 added lines, 0 removed). Reason: the theorems this task adds.
+  - `summary.theorems` / `summary.proven`: 700 → 732 (the 32 new theorems).
+  - `summary.declarationsWithProvenTheorems`: 167 → 172: the new theorems are `about` `v:roleNames`, `v:flattenPermissions`, `v:flattenAll`, `t:Role__str`, `t:Permission` of `apps/iterative-role-names.ts`, which had no PROVEN theorem on `main`.
+  - `summary.theoremsAboutNoDeclaration`: 139 → 142: `foldl_add_mem`, `foldl_add_str_eq`, `mem_filterMap_str` (generic helper lemmas, empty `about`).
+  - `verdict` (pass), `steps`, `register`: unchanged. No theorem leaves PROVEN, no step/verdict change, no register id removed.
+- Acceptance:
+  - `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, verdict pass (732 theorems, 732 PROVEN; TSL-C3 218/320 = 68.13 %, unchanged); second run → both files byte-identical (`cmp`)
+  - `npx vitest run packages/cli/test/verify.test.ts` → exit 0, 38 passed (was 1 failed per the review)
+  - earlier acceptance (proofs, axioms) unchanged since the previous entry: the proof file is not edited in this round
+  - `pnpm check` exits 0 → deferred to §9 step 5
+- Pre-review gate (the diff now touches `packages/cli/` through the golden): `npx vitest run packages/cli` → exit 0, 31 files, 879 passed; digest regeneration + `verify.test.ts` as above (a proof-only diff still changes the verify report). `76-lake-proofs` → exit 0 in the previous entry; no Lean file changed since.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (692 valid, 8 warnings: one new, the active overlap T-P2-119 / T-P2-24 on the digest, which is a D-11 regenerated artifact exempt from overlap ordering; whichever merges second rebases and re-runs the generator per §8 R3/§9; the stale-tracker warning is by design on a branch).
+- Mutations: none new (no code guard added; the change is a regenerated artifact). The gate's sensitivity is shown by the review's run: the stale golden made `verify.test.ts` fail.
+- Files: `git diff --stat main...HEAD` → the proof file, the report, this task file, the digest, the verify report (all in `touches`).
+- Open: none.
