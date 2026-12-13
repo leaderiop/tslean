@@ -3267,9 +3267,6 @@ function collectTypeDeclsOnce(
     // A tagged data class (`Data.TaggedError`/`TaggedClass`/`Class`,
     // `Schema.TaggedError`; EL-COMP-011 §6) is the record of its declared data
     // fields, registered like an interface (T-P5-02).
-    // A tagged data class (`Data.TaggedError`/`TaggedClass`/`Class`,
-    // `Schema.TaggedError`; EL-COMP-011 §6) is the record of its declared data
-    // fields, registered like an interface (T-P5-02).
     if (entry.kind === SyntaxKind.ClassDeclaration) {
       const data = dataClassOf(ctx.adapter, entry.declaration)
       if (data !== undefined && !data.hasMembers) caches(ctx).ids.set(entry.name, entry.id)
