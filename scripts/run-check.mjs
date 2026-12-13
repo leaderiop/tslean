@@ -43,6 +43,12 @@
  * TMPDIR of every child is `<worktree>/.reports/tmp/check-<pid>`, removed at
  * the end of the run, green or red. Knobs: scripts/check-steps/README.md.
  *
+ * The check profile (scripts/lib/check-profile.mjs, T-P4-22, owner decision 2026-12-13 "do not run mutation tests on
+ * ci"): under the `ci` profile (TSL_CHECK_PROFILE=ci, or GITHUB_ACTIONS=true when it is unset) the check-steps in
+ * CI_SKIPPED_STEPS are skipped, each with one line, in the full run and in `--step`; vitest.config.ts excludes the
+ * Stryker-launching test files, which this script names before the vitest phase. The summary counts both apart from
+ * the steps that ran. Under `local` (the default) nothing is skipped.
+ *
  * Usage: node scripts/run-check.mjs
  *        node scripts/run-check.mjs --ratchet-report <vitest.json> [--errors <file>]   (PARTIAL: judge a saved report only)
  *        node scripts/run-check.mjs --vitest-only [file...]          (PARTIAL: the vitest phase under the ratchet only)
@@ -60,6 +66,8 @@ import { pathToFileURL } from "node:url"
 import { resolveLake } from "../packages/cli/src/lean/index.ts"
 import { checkJobs, runPool } from "./lib/check-pool.mjs"
 import { acquireSlot, defaultSlotDir, slotCapacity, SlotTimeoutError } from "./lib/check-slots.mjs"
+import { CI_SKIPPED_STEPS, checkProfile, excludedTests, skipLine, skipsStep } from "./lib/check-profile.mjs"
+import { lineCapper } from "./lib/line-cap.mjs"
 import { evaluateRatchet, formatRatchet, loadKnownFailures, ratchetVitestArgs, readHookErrors } from "./lib/known-failures.mjs"
 
 
@@ -244,16 +252,22 @@ const PARTIAL_EXIT = 3
 const partialOk = process.env.TSL_PARTIAL_OK === "1"
 const ROOT = process.cwd()
 const timings = []
+/** Check-steps the profile skipped, and test files it excluded: counted apart from the steps that ran. */
+const skippedSteps = []
+const excludedFiles = []
 const cleanups = []
 let finished = false
 
 function printSummary() {
-  if (timings.length === 0) return
+  if (timings.length === 0 && skippedSteps.length === 0) return
   const sorted = [...timings].sort((a, b) => b.ms - a.ms)
-  const width = Math.max(...sorted.map((t) => t.name.length))
+  const width = Math.max(0, ...sorted.map((t) => t.name.length))
   const total = timings.reduce((sum, t) => sum + t.ms, 0)
-  console.log(`\nSTEP-SUMMARY (${timings.length} steps, ${(total / 1000).toFixed(1)} s of step time, slowest first)`)
+  const skipped = skippedSteps.length > 0 || excludedFiles.length > 0 ? `; ${skippedSteps.length} step(s) skipped and ${excludedFiles.length} test file(s) excluded on CI` : ""
+  console.log(`\nSTEP-SUMMARY (${timings.length} steps, ${(total / 1000).toFixed(1)} s of step time, slowest first${skipped})`)
   for (const t of sorted) console.log(`  ${t.name.padEnd(width)}  ${String(t.ms).padStart(8)} ms  ${t.status === 0 ? "ok" : `FAILED (${t.status})`}`)
+  for (const name of skippedSteps) console.log(`  ${skipLine(name)}`)
+  for (const file of excludedFiles) console.log(`  ${skipLine(file)}`)
 }
 
 /** The only exit path: summary, then cleanup (slot, TMPDIR), then exit. Idempotent. */
@@ -323,8 +337,14 @@ const run = async (cmd, args) => {
 }
 
 async function runCheckStep(step) {
+  const name = step.file.replace(/\.mjs$/, "")
   console.log(`> check-step ${step.file}: ${step.title}`)
-  await mustPass(step.file.replace(/\.mjs$/, ""), () => step.run())
+  if (skipsStep(profile, name)) {
+    console.log(skipLine(name))
+    skippedSteps.push(name)
+    return
+  }
+  await mustPass(name, () => step.run())
 }
 
 const scriptArgs = (step) => [...(step.strip ? ["--experimental-strip-types"] : []), step.file, ...(step.extraArgs ?? [])]
@@ -445,17 +465,23 @@ function runVitestCaptured(args) {
   return new Promise((resolve) => {
     let text = ""
     const child = spawn("pnpm", args, { stdio: ["ignore", "pipe", "pipe"], env: process.env })
-    const keep = (target) => (chunk) => {
-      target.write(chunk)
+    // The echo caps each line at ECHO_LINE_MAX characters (scripts/lib/line-cap.mjs: a 2 MB line stalled the GitHub
+    // log pipeline for an hour, T-P4-22); `text` (the unhandled-error scan) and the JSON report stay whole.
+    const echoes = [lineCapper((line) => process.stdout.write(line)), lineCapper((line) => process.stderr.write(line))]
+    const keep = (echo) => (chunk) => {
+      echo.write(chunk)
       if (text.length < 16 * 2 ** 20) text += chunk.toString("utf8")
     }
-    child.stdout.on("data", keep(process.stdout))
-    child.stderr.on("data", keep(process.stderr))
+    child.stdout.on("data", keep(echoes[0]))
+    child.stderr.on("data", keep(echoes[1]))
     child.on("error", (error) => {
       console.error(`run-check: failed to spawn "pnpm": ${error.message}`)
       finish(4)
     })
-    child.on("close", (status) => resolve({ status: status ?? 1, text }))
+    child.on("close", (status) => {
+      for (const echo of echoes) echo.end()
+      resolve({ status: status ?? 1, text })
+    })
   })
 }
 
@@ -496,6 +522,11 @@ function judgeVitest(report, vitestStatus, text = "", errorsFile = null) {
 }
 
 async function runVitest(runTmp, extraArgs = []) {
+  // vitest.config.ts applies the exclusion (same environment, same profile); this names each file once.
+  for (const file of excludedTests(profile)) {
+    console.log(skipLine(file))
+    excludedFiles.push(file)
+  }
   const reportPath = path.join(runTmp, "vitest-report.json")
   const errorsPath = path.join(runTmp, "vitest-errors.json")
   rmSync(errorsPath, { force: true })
@@ -534,6 +565,19 @@ if (ratchetOnly !== -1) {
 
 process.on("SIGINT", () => finish(130))
 process.on("SIGTERM", () => finish(143))
+
+let profile
+try {
+  profile = checkProfile()
+} catch (error) {
+  console.error(`run-check: ${error.message}`)
+  finish(2)
+}
+console.log(
+  profile === "ci"
+    ? `run-check: profile ci (${process.env.TSL_CHECK_PROFILE ? "TSL_CHECK_PROFILE=ci" : "GITHUB_ACTIONS=true"}): no mutation testing on CI (owner decision 2026-12-13): skips ${CI_SKIPPED_STEPS.join(", ")} and excludes ${excludedTests(profile).length} Stryker-launching test file(s)`
+    : "run-check: profile local: nothing is skipped",
+)
 
 const originalTmp = os.tmpdir()
 const slotDir = defaultSlotDir() // resolved before TMPDIR is redirected: the slots are machine-wide
