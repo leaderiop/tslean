@@ -135,13 +135,19 @@ const GUARDS = `
 #guard (nullArg (ε := Empty)).run = some (.ok true)
 `
 
+/** Extracted since T-P6-31 (a default value is lowered; the Lean agreement of defaults is
+ * `default-parameter-values.test.ts`), but not probed here: `lambdaDefault`'s callback takes `i` as `number | undefined`,
+ * so its `map` is the opaque external `Array#map` (a trust point), which the probe's module does not define. */
+const NOT_PROBED = new Set(["lambdaDefault"])
+
 const load = async () => {
   const { program, outcomes } = await extractTypeValid("packages/translate/test/fixtures/null-undef/tsconfig.json", { repoRoot: REPO })
-  const mod = program.modules.find((m) => m.path === REL) as TsirModule
+  const extracted = program.modules.find((m) => m.path === REL) as TsirModule
+  const mod: TsirModule = { ...extracted, functions: extracted.functions.filter((f) => !NOT_PROBED.has(f.name)) }
   return { mod, outcomes }
 }
 
-const REFUSED = new Set(["nestU__opt(num,null)", "nestU__null", "nestN__opt(num,undef)", "nestN__undef", "callNestU", "callNestUNull", "callNestN", "voidNull", "voidNullRet", "bothUndef", "bothNull", "bothEq", "strBothEq", "boolBothEq", "bothRet", "bothOptParam", "bothLocal", "bothCoalesce", "bothTypeof", "bothDefault", "defaultParam", "nullDefault", "callNullDefault", "lambdaDefault", "bothField", "bothOptField", "bothArray", "bothInfer", "aliasBoth", "mapGetNull", "idxNull", "chainBoth", "nested"])
+const REFUSED = new Set(["nestU__opt(num,null)", "nestU__null", "nestN__opt(num,undef)", "nestN__undef", "callNestU", "callNestUNull", "callNestN", "voidNull", "voidNullRet", "bothUndef", "bothNull", "bothEq", "strBothEq", "boolBothEq", "bothRet", "bothOptParam", "bothLocal", "bothCoalesce", "bothTypeof", "bothDefault", "nullDefault", "callNullDefault", "bothField", "bothOptField", "bothArray", "bothInfer", "aliasBoth", "mapGetNull", "idxNull", "chainBoth", "nested"])
 
 describe("null and undefined stay distinct in the real compiler (T-P0-37)", () => {
   it("emits the single-absent forms with the exact static answers", async () => {

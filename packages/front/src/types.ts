@@ -2943,15 +2943,18 @@ function mapSignature(
   let isRest = false
   const parameters = certain(() => shape.parameters) ?? []
   for (const [index, parameter] of parameters.entries()) {
-    // A fixed parameter's type is the signature's (`getTypeOfParameter`): a parameter with a default value
-    // (`(x: T = d) => …`) takes `T | undefined` there, as the definition's own parameter does (T-P6-31,
-    // `lower/default-params.ts`); its symbol's type is the `T` the body reads. A rest parameter's symbol is its list.
-    const lastRest = rest && index === parameters.length - 1
-    const type = certain(() => (lastRest ? ctx.adapter.typeOfSymbol(parameter) : (ctx.adapter.parameterType(signature, index) ?? ctx.adapter.typeOfSymbol(parameter))))
+    const type = certain(() => ctx.adapter.typeOfSymbol(parameter))
     if (type === undefined) {
       return typeDiagnostic(ctx, "TSL-E116", at, `no type found for parameter ${ctx.adapter.symbolName(parameter)}`)
     }
-    const mapped = mapType(ctx, type, at, depth + 1)
+    // A fixed parameter takes the signature's type at its position (`getTypeOfParameter`), not its symbol's: a parameter
+    // with a default value (`(x: T = d) => …`) is `T | undefined` there, as the definition's own parameter is (T-P6-31,
+    // `lower/default-params.ts`), while its symbol is the `T` the body reads. A rest parameter's symbol is its list.
+    const atCall = rest && index === parameters.length - 1 ? type : certain(() => ctx.adapter.parameterType(signature, index))
+    if (atCall === undefined) {
+      return typeDiagnostic(ctx, "TSL-E116", at, `no type found at the position of parameter ${ctx.adapter.symbolName(parameter)}`)
+    }
+    const mapped = mapType(ctx, atCall, at, depth + 1)
     if (isDiagnostic(mapped)) return mapped
     // A REST parameter takes its arguments as separate values (`f(1, 2)` for `(...xs: number[]) => …`): the function type
     // carries the list as its last parameter and the rest flag (`tsir/0.6`, T-CHK-25), and a call packs the trailing

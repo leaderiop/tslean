@@ -151,7 +151,7 @@ describe("a parameter with a default value lowers to `T | undefined` and a head 
     expect((await outcome(REFUSED, "patterned"))?.codes).toEqual(["TSL-E230"])
     // `unknown` has no `T | undefined` option the model can test.
     expect((await outcome(REFUSED, "unknownDefault"))?.codes).toEqual(["TSL-E230"])
-    expect(program.diagnostics.some((d) => d.code === "TSL-E230" && d.message.includes("parameter `x` has a default value, but its type `unknown` does not map to `T | undefined`"))).toBe(true)
+    expect(program.diagnostics.some((d) => d.code === "TSL-E230" && d.span.file === REFUSED && d.message.includes("parameter `x` has a default value, but its type does not map to `T | undefined`"))).toBe(true)
     // The binding may be the caller's value: writes into it are refused as for any local that may share it.
     expect((await outcome(REFUSED, "writeDefault"))?.codes).toEqual(["TSL-E314"])
     expect((await outcome(REFUSED, "pushDefault"))?.codes).toEqual(["TSL-E313"])

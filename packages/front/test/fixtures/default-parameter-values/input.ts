@@ -118,3 +118,25 @@ export function flag(x: number, neg: boolean = false): number {
 export function flagOmit(x: number): number {
   return flag(x)
 }
+
+// A function-typed parameter whose default is a rest lambda, adapted to the fixed-arity type at the flow site.
+export function restDefault(f: (a: number, b: number) => number = (...xs: number[]) => xs.length): number {
+  return f(1, 2)
+}
+export function restDefaultOmit(): number {
+  return restDefault()
+}
+export function restDefaultGiven(n: number): number {
+  return restDefault((a, b) => a * b + n)
+}
+
+// A `T | undefined` result that can fall off its end (`@std/semver`'s `difference`, extracted once its callee's
+// defaults are lowered): JavaScript returns `undefined` there.
+export function above(x: number, floor: number = 0): number | undefined {
+  if (x > floor) {
+    return x
+  }
+}
+export function aboveOmit(x: number): number | undefined {
+  return above(x)
+}

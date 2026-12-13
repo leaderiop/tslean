@@ -50,7 +50,7 @@ export function lowerDefaultParameter(
   const boundary = mapType(ctx.types, declared, parameter.name, 0)
   if ("code" in boundary) return boundary
   if (boundary.k !== "option" || boundary.none !== "undef") {
-    return refuseExpr(ctx, "TSL-E230", parameter.name, `parameter \`${name}\` has a default value, but its type \`${ctx.adapter.typeText(declared)}\` does not map to \`T | undefined\`: the model cannot test the argument for \`undefined\``)
+    return refuseExpr(ctx, "TSL-E230", parameter.name, `parameter \`${name}\` has a default value, but its type does not map to \`T | undefined\` (an \`option\` whose absent value is \`undefined\`): the model cannot test the argument for \`undefined\``)
   }
   const argId = freshSynthesizedLocal(ctx, name)
   // Lowered before the source name is bound: the initializer sees the earlier parameters only (a later one, or the
@@ -59,8 +59,7 @@ export function lowerDefaultParameter(
   if ("code" in init) return init
   // The body reads the parameter without `undefined` (the checker removes it), unless the initializer itself may be
   // `undefined` (`x: T | undefined = g()`): then `x' ?? e` is still `T | undefined`.
-  const initType = certain(() => ctx.adapter.typeAt(parameter.initializer))
-  const initAdmitsUndefined = initType === undefined || (certain(() => ctx.adapter.unionParts(initType)) ?? [initType]).some((part) => ctx.adapter.typeFacts(part).has("undefined"))
+  const initAdmitsUndefined = init.type.k === "option" || init.type.k === "undef"
   const bodyType: TsirType = initAdmitsUndefined ? boundary : boundary.some
   const at = spanOf(parameter.name, ctx.sf, ctx.repoRoot)
   const arg: TsirExpr = { k: "var", ref: argId, type: boundary, span: at }

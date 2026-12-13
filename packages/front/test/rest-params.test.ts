@@ -14,8 +14,8 @@ const DIR = "packages/front/test/fixtures/rest-params"
  * convention now: a call packs its trailing arguments into the one list (`sum(1, 2, 3)` is `[1, 2, 3]`, `sum()` is `[]`, `sum(...ys)` is
  * `[...ys]`, `sum(1, ...ys)` is `[1, ...ys]`), in one place (`lowerRestArguments`); a rest lambda and a function type with a rest parameter carry the
  * flag too, so the translator adapts a rest function against a fixed-arity slot at the flow site (`etaRestFunction`) and DRT spreads the sampled list.
- * Still refused by kind: a tuple rest (its members are separate arguments of their own types, T-P0-67), an object-literal method, an IIFE,
- * a default value (not modelled). */
+ * Still refused by kind: a tuple rest (its members are separate arguments of their own types, T-P0-67), an object-literal method, an IIFE.
+ * A default value is lowered since T-P6-31. */
 describe("array rest parameters are one flagged list parameter and calls pack their arguments (T-CHK-25)", async () => {
   const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() })
   const outcome = (name: string) => outcomes.find((o) => o.decl === `v:${DIR}/input.ts#${name}`)
@@ -90,10 +90,11 @@ describe("array rest parameters are one flagged list parameter and calls pack th
     })
   }
 
-  it("what stays refused is refused by its own kind: a tuple rest, a default value, an object-literal method, an IIFE", () => {
+  it("what stays refused is refused by its own kind: a tuple rest, an object-literal method, an IIFE", () => {
     expect(outcome("tupleRest")?.codes).toEqual(["TSL-E230"])
     expect(program.diagnostics.some((d) => d.message.includes("tuple-typed rest parameter `...pair`"))).toBe(true)
-    expect(outcome("defaultRest")?.codes).toEqual(["TSL-E230"])
+    // T-P6-31: a default value is lowered (a `T | undefined` parameter and `f' ?? <rest lambda>` in the body).
+    expect(outcome("defaultRest")?.status).toBe("extracted")
     expect(outcome("objMethodRest")?.status).toBe("refused")
     expect(outcome("iifeRest")?.status).toBe("refused")
     expect(names).not.toContain("tupleRest")

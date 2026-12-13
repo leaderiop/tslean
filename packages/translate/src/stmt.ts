@@ -101,11 +101,15 @@ export function completesNormally(stmts: readonly TsirStmt[]): boolean {
  * over a union has no final `else`, a `while (true)` leaves only through
  * `return`); Lean's `do` still needs a term of the result type there. It is
  * unreachable, and a model failure if it is ever reached (never a wrong
- * value). Empty for void/undefined-carrying results and for bodies that always
- * leave through `return`/`throw`. */
+ * value). A result `T | undefined` (an option whose absent value is `undefined`) CAN fall off its end, and JavaScript
+ * then returns `undefined` (ECMA-262 §10.2.1.4): `pure none` (T-P6-31; the body ended in `if (…) return …` with no
+ * terminal element, which Lean rejected as a `Unit` element of an `Option` block while `translate()` reported it
+ * emitted). Empty for void/undefined results (the block's value is `()`) and for bodies that always leave through
+ * `return`/`throw`. */
 export function unreachableEnd(stmts: readonly TsirStmt[], result: TsirType | undefined): readonly string[] {
   if (result === undefined || !completesNormally(stmts)) return []
-  if (isNilType(result) || isOptionType(result)) return []
+  if (isNilType(result)) return []
+  if (isOptionType(result) && (result as Extract<TsirType, { readonly k: "option" }>).none === "undef") return ["pure none"]
   return ["TsLean.failModel TsLean.ModelError.unsupported"]
 }
 

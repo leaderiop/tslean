@@ -52,17 +52,18 @@ describe("T | null | undefined is refused, never conflated (T-P0-37)", async () 
     })
   }
 
-  it("refuses a default parameter value instead of dropping it (TSL-E230)", () => {
-    // `f(undefined)` selects the default in JavaScript; the Lean parameter would take
-    // that `undefined` as a value (for `T | null`, as the `null` the option carries).
-    for (const name of ["defaultParam", "nullDefault", "bothDefault", "lambdaDefault"]) {
+  it("lowers a default parameter value (T-P6-31), and refuses one whose type admits null (`T | null | undefined` at the call, TSL-E123)", () => {
+    // `f(undefined)` and `f()` select the default in JavaScript, `f(null)` does not. T-P0-37 refused every default
+    // (TSL-E230: the initializer was dropped); T-P6-31 lowers it as a `T | undefined` parameter and `x' ?? e` in the body.
+    // A parameter that admits `null` is `T | null | undefined` at the call: one absent value cannot carry both.
+    for (const name of ["defaultParam", "lambdaDefault"]) expect(outcome(name)?.status, name).toBe("extracted")
+    for (const name of ["nullDefault", "bothDefault"]) {
       expect(outcome(name)?.status, name).toBe("refused")
-      expect(outcome(name)?.codes, name).toContain("TSL-E230")
+      expect(outcome(name)?.codes, name).toEqual(["TSL-E123"])
     }
     // A caller of a refused declaration is refused with the dependency's code named (TSL-E217).
     expect(outcome("callNullDefault")?.codes).toEqual(["TSL-E217"])
-    const message = program.diagnostics.find((d) => d.code === "TSL-E230" && d.message.includes("parameter `a` has a default value"))
-    expect(message).toBeDefined()
+    expect(program.diagnostics.some((d) => d.code === "TSL-E230" && d.message.includes("has a default value"))).toBe(false)
   })
 
   it("refuses a type parameter instantiated with an absent-able type (nested absent values, TSL-E123)", () => {

@@ -6,7 +6,7 @@ import { completesNormally, definitelyAssigned, stripSwitchBreaks, unreachableEn
  * - `completesNormally`: control can reach the end of a list unless it ends in `return`/`throw`/`break`/`continue`,
  *   or in an `if` both of whose branches cannot complete (conservative: every other statement completes);
  * - `unreachableEnd`: a value-returning body whose end is reachable ends in `TsLean.failModel …unsupported`, unless
- *   its result carries `undefined`/`void` (an option or a nil type) or there is no result;
+ *   its result is `void`/`undefined` (nothing) or `T | undefined` (`pure none`, T-P6-31), or there is no result;
  * - `definitelyAssigned` (T-P2-36): a local declared without an initialiser is written on every path before any read;
  * - `stripSwitchBreaks`: a case body without the `break`s that leave the `switch`. */
 
@@ -66,10 +66,17 @@ describe("unreachableEnd", () => {
     expect(unreachableEnd([run(lit(1))], undefined)).toEqual([])
   })
 
-  it("nothing for a result that carries undefined: void, undefined, an option", () => {
-    for (const result of [{ k: "void" }, { k: "undef" }, { k: "option", some: NUM, none: "undef" }] as TsirType[]) {
+  it("nothing for a void or undefined result (the block's value is `()`)", () => {
+    for (const result of [{ k: "void" }, { k: "undef" }] as TsirType[]) {
       expect(unreachableEnd([run(lit(1))], result), result.k).toEqual([])
     }
+  })
+
+  it("`pure none` for a `T | undefined` result: falling off the end returns `undefined` (T-P6-31)", () => {
+    expect(unreachableEnd([run(lit(1))], { k: "option", some: NUM, none: "undef" })).toEqual(["pure none"])
+    expect(unreachableEnd([ret(lit(1))], { k: "option", some: NUM, none: "undef" })).toEqual([])
+    // `T | null` cannot fall off its end in a checked program (TS2366): unreachable, a model failure if reached.
+    expect(unreachableEnd([run(lit(1))], { k: "option", some: NUM, none: "null" })).toEqual(FAIL)
   })
 })
 
