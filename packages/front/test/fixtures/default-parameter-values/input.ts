@@ -140,3 +140,28 @@ export function above(x: number, floor: number = 0): number | undefined {
 export function aboveOmit(x: number): number | undefined {
   return above(x)
 }
+
+// An initializer that may itself be `undefined`: the body reads `T | undefined`.
+function pick(n: number): number | undefined {
+  return n > 0 ? n : undefined
+}
+export function maybeDefault(n: number, x: number | undefined = pick(n)): number {
+  return x ?? -1
+}
+export function maybeDefaultOmit(n: number): number {
+  return maybeDefault(n)
+}
+
+// A `this` parameter is no argument: the defaulted parameter's position in the signature skips it.
+export function thisDefault(this: void, x: number, k: number = 3): number {
+  return x * k
+}
+export function thisDefaultOmit(x: number): number {
+  return thisDefault(x)
+}
+export function fnExprDefault(x: number): number {
+  const f = function (this: void, k: number = 4): number {
+    return x + k
+  }
+  return f() * 10 + f(1)
+}

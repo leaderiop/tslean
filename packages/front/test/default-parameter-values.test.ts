@@ -107,6 +107,22 @@ describe("a parameter with a default value lowers to `T | undefined` and a head 
     expect(headBinding(optTyped.body[0]).type).toEqual({ k: "num" })
   })
 
+  it("an initializer that may be `undefined` leaves the body reading `T | undefined`", async () => {
+    const maybe = headBinding((await fn("maybeDefault")).body[0])
+    expect(maybe.type).toEqual(OPTION_NUM)
+    expect(maybe.fallback).toMatchObject({ k: "call" })
+  })
+
+  it("a `this` parameter is skipped: the defaulted parameter reads its type at its position in the signature", async () => {
+    expect((await fn("thisDefault")).params).toEqual([
+      { id: "l:x", name: "x", type: { k: "num" } },
+      { id: "l:k'", name: "k", type: OPTION_NUM },
+    ])
+    const local = (await fn("fnExprDefault")).body[0]
+    if (local?.k !== "let" || local.init?.k !== "lambda") throw new Error("fnExprDefault does not bind a lambda")
+    expect(local.init.params).toEqual([{ id: "l:k'", name: "k", type: OPTION_NUM }])
+  })
+
   it("a reassigned defaulted parameter is a mutable binding", async () => {
     expect(headBinding((await fn("countdown")).body[0]).mutable).toBe(true)
   })
