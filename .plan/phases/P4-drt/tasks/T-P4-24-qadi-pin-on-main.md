@@ -3,9 +3,9 @@ id: T-P4-24
 title: "Move the qadi pin from the PR-only commit a3ac039a to its squash-merge e0365e0d on qadi's main (same tree)"
 phase: P4
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf70-impl-T-P4-24
+claimed_at: 2026-12-13T11:27:00Z
 size: S
 priority: normal
 depends_on: [T-P4-22]
