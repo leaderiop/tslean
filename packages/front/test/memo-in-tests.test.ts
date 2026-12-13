@@ -227,6 +227,7 @@ describe("no front test file extracts while collected or in a beforeAll", () => 
     expect(offences("const extracted = (async () => {\n  return extractTypeValid(a)\n})()")).toEqual(["module-level async IIFE: const extracted = (async () => {"])
     expect(offences("const { outcomes } = await extractProgram(a)")).toEqual(["top-level await: const { outcomes } = await extractProgram(a)"])
     expect(offences("for (const t of TARGETS) {\n  // traced\n  const traced = await run(t)\n}")).toEqual(["top-level await: const traced = await run(t)"])
+    expect(offences("for (const t of TARGETS) {\n// not an async function: a comment is not code\n  const traced = await run(t)\n}")).toEqual(["top-level await: const traced = await run(t)"])
     expect(offences("beforeAll(async () => {\n  on = await extract(true)\n}, 120000)")).toEqual(["beforeAll: beforeAll(async () => {"])
     expect(offences("beforeAll(() => {\n  dir = mkdtempSync(p)\n})")).toEqual([])
     expect(offences('describe("async callers", () => {\n  it(\n    "x",\n    async () => {\n      await extractProgram(a)\n    },\n  )\n})')).toEqual([])
