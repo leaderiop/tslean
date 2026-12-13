@@ -878,6 +878,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       const rowCall = (receiverTerm: string | null): FacadeEmission => {
         const emitted = FACADE[form].emit({
           form,
+          model: expr.model,
           receiver: receiverTerm,
           args: argDocs.map(arg),
           bareArgs: argDocs.map((d) => render(d)),

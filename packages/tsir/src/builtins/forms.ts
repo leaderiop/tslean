@@ -67,9 +67,27 @@ export const FORM_IDS = [
   "globalThis.String",
   "globalThis.Number",
   "globalThis.Boolean",
+  "Error.new",
 ] as const
 
 export type FormId = (typeof FORM_IDS)[number]
+
+/** The constructors of the modelled error value (T-P6-17): `Error` (ECMA-262 §20.5.1.1) and the six NativeErrors
+ * (§20.5.5, §20.5.6.1: `NativeError(message)` runs the same steps as `Error(message)`, with its own prototype). */
+export const NATIVE_ERROR_CONSTRUCTORS: readonly string[] = ["Error", "EvalError", "RangeError", "ReferenceError", "SyntaxError", "TypeError", "URIError"]
+
+/** The TSIR type of the value `new Error(m)` and every `new NativeError(m)` build (T-P6-17): ONE type for the whole
+ * family, so a function that throws a `TypeError` on one path and an `Error` on another has a single thrown type
+ * (no throw sum). Its value is the error record `{ name, message }` (`TsLean.JsError`, `lean/TsLean/Value.lean`):
+ * `name` says which constructor built it; the prototype chain is not modelled, so `instanceof` stays refused. The type
+ * is opaque to TSIR (the translator carries it as `TsLean.TslValue`, the error record's `tsl-value/0` encoding), and
+ * `new X(m)` is its only producer: the TypeScript type `Error` itself is not mapped to it. */
+export const ERROR_VALUE_TYPE: TsirType = { k: "opaque", origin: { k: "lib", name: "es/Error" } }
+
+/** Whether a type is {@link ERROR_VALUE_TYPE}. */
+export function isErrorValueType(type: TsirType): boolean {
+  return type.k === "opaque" && type.origin.k === "lib" && type.origin.name === "es/Error"
+}
 
 export interface CallForm {
   readonly id: FormId
@@ -878,6 +896,23 @@ const FORMS: Record<FormId, CallForm> = {
       const source = types.resolve(arg)
       // C03.45: the same carrier argument as `Set.new:array`; a `JsSet` holds `JsKey`s, so the copy is the same value.
       return source.k === "set" && sameSetElement(source.elem, result.elem, types) ? undefined : setConstructorRejection(arg, result, types)
+    },
+  },
+  // `new Error()` / `new Error(message)` and the six NativeErrors (ECMA-262 §20.5.1.1, §20.5.6.1; T-P6-17): no argument, or
+  // one string message, builds the error record (`ERROR_VALUE_TYPE`). With a string message the constructor runs no user
+  // code and never throws (ToString of a string is the string, §20.5.1.1 step 3.a). Every other call is refused, located:
+  // a message that is not a string (ToString of an object runs its own `toString`), and an `options` argument (`cause`,
+  // §20.5.8.1 InstallErrorCause, reads the `cause` property: a getter runs user code).
+  "Error.new": {
+    id: "Error.new",
+    args: { min: 0, max: 2 },
+    accepts: (call, types) => {
+      if (call.receiver !== null) return "an error constructor is called with `new`, not on a receiver"
+      if (!isErrorValueType(call.result)) return "the constructed value is not the modelled error record"
+      if (call.args.length > 1) return "an `options` argument (`cause`) is not modelled: reading its `cause` property may run a getter"
+      const message = call.args[0]
+      if (message !== undefined && conversionKind(message, types) !== "str") return "a message that is not a string (`ToString` of another value runs its own conversion)"
+      return undefined
     },
   },
   // `JSON.stringify(v)` (ECMA-262 §25.5.2.1): one argument, no replacer and no indent (both stay the opaque external), of a

@@ -151,6 +151,7 @@ const CONSTRUCTOR_JUDGEMENTS: ReadonlyMap<string, Judgement> = new Map<string, J
   ["SharedArrayBuffer", allocates("§25.2.3.1: AllocateSharedArrayBuffer, a new buffer with fresh storage")],
   ["Date", allocates("§21.4.2.1: `new` allocates a Date; the call form returns a string (no identity)")],
   ["FinalizationRegistry", allocates("§26.2.1.1: a new registry")],
+  ...["Error", "EvalError", "RangeError", "ReferenceError", "SyntaxError", "TypeError", "URIError"].map((owner): [string, Judgement] => [owner, allocates("§20.5.1.1 / §20.5.6.1 OrdinaryCreateFromConstructor: a new error object in both call forms (T-P6-17)")]),
   ["Object", aliases("§20.1.1.1 step 3: `Object(o)` / `new Object(o)` returns ToObject(o), which is `o` itself when `o` is an object")],
   ["RegExp", aliases("§22.2.4.1 step 4.b: `RegExp(re)` without `new` returns `re` itself when `re.constructor === RegExp`")],
   ["Proxy", aliases("§28.2.1.1 ProxyCreate: wraps its target (a write through the proxy is a write of the target) and a trap can run user code")],
@@ -187,7 +188,7 @@ describe("builtins/catalogue — constructor results (T-BLT-29)", () => {
     for (const owner of ["Map", "Set", "WeakMap", "WeakSet", "Date", "Array"]) {
       expect(builtinRow(ref(`lib:es/${owner}#constructor`)).facts.result, owner).toEqual({ k: "fresh" })
     }
-    // `Error` has no seeded row: the total `builtinRow` derives its facts, and a constructor still allocates.
+    // `Error` has a seeded row since T-P6-17 (the `Error.new` form); a constructor still allocates.
     expect(builtinRow({ owner: "Error", member: "constructor", placement: "constructor", spelledOwner: "Error", readonlyView: false }).facts.result).toEqual({ k: "fresh" })
   })
 })

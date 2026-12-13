@@ -1,4 +1,4 @@
-import { builtinConstants, builtinRefOfOrigin, builtinRow, canonicalModelId, constantBySpelling, constructorModelId, constructorRefusalReason, constructorOriginName, formById, globalOriginName, memberResultOf, selectForm, GLOBAL_OWNER } from "@ts-lean/tsir/builtins"
+import { builtinConstants, builtinRefOfOrigin, builtinRow, canonicalModelId, constantBySpelling, constructorModelId, constructorRefusalReason, constructorOriginName, formById, globalOriginName, memberResultOf, selectForm, ERROR_VALUE_TYPE, GLOBAL_OWNER, NATIVE_ERROR_CONSTRUCTORS } from "@ts-lean/tsir/builtins"
 import type { BuiltinRef, BuiltinRow, CallShapeFacts, FormCall, FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type {
   ArrayItem,
@@ -1181,7 +1181,15 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
       // A constructor no row models never needs the result type (the reason is fixed).
       // `JSON.parse(s)` (the JSON adapter, T-P5-09): its `any` result is typed at the call site, `unknown` where the context
       // takes an `unknown` value and `T` under the cast `JSON.parse(s) as T` (`adapters/json.ts`).
-      const typed = ref.placement === "constructor" && row.forms.length === 0 ? undefined : unknownValuesType(ref, args) ?? jsonParseCallType(ctx, node, ref) ?? typeAt(ctx, node)
+      // `new Error(m)` and the NativeErrors build the one modelled error value, whatever TypeScript names its type (T-P6-17:
+      // the lib's `Error` interface is not that record, and `TypeError` and `Error` must be one thrown type).
+      const errorValue = ref.placement === "constructor" && NATIVE_ERROR_CONSTRUCTORS.includes(ref.owner)
+      const typed =
+        ref.placement === "constructor" && row.forms.length === 0
+          ? undefined
+          : errorValue
+          ? { type: ERROR_VALUE_TYPE }
+          : unknownValuesType(ref, args) ?? jsonParseCallType(ctx, node, ref) ?? typeAt(ctx, node)
       // `selectForm` never sees a refused result type (T-BLT-24, C03.22): it decides before any form is tried.
       // A Map or Set constructor with an argument is refused TSL-E205 naming the argument's kind (C03.26:
       // `new Map(null)`, `new Map(setValue)`, `new Map<string | number, number>(m)`); one with nothing to name
@@ -1206,6 +1214,9 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
         if (ref.placement === "constructor") {
           if (ref.owner === "Map" || ref.owner === "Set") {
             return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: constructorModelId(ref.owner), form: selected.form.id, receiver: null, args, type: type! } }, node, calleeName)
+          }
+          if (errorValue) {
+            return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: canonicalModelId(ref), form: selected.form.id, receiver: null, args, type: type! } }, node, calleeName)
           }
           return refuseExpr(ctx, "TSL-E205", node, `new ${ref.spelledOwner}: no lowering for the ${selected.form.id} form`)
         }

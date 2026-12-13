@@ -1,8 +1,9 @@
-import { conversionKind, defaultSortKind, ownResultOf } from "@ts-lean/tsir/builtins"
+import { builtinRef, conversionKind, defaultSortKind, ownResultOf, NATIVE_ERROR_CONSTRUCTORS } from "@ts-lean/tsir/builtins"
 import type { FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { TranslatorRefusal } from "./refusal.ts"
 import { JSON_PARSE_ROW, JSON_STRINGIFY_ROW } from "./adapters/json.ts"
+import { jsStringTerm } from "./print.ts"
 
 /** The translator's whole library knowledge: which Lean term a call FORM emits (D-03 §8, T-BLT-07).
  *
@@ -19,6 +20,9 @@ import { JSON_PARSE_ROW, JSON_STRINGIFY_ROW } from "./adapters/json.ts"
 /** One library call, its operands already emitted (and bound) by `emitExpr`. */
 export interface FacadeCall {
   readonly form: FormId
+  /** The library model the front end resolved (`lib:es/TypeError#constructor`): a row whose Lean term names WHICH member
+   * built the value (the error constructors' `name`, T-P6-17) reads it. Absent: such a row refuses. */
+  readonly model?: string
   /** The receiver as an application argument (parenthesised), or `null` for a static member. */
   readonly receiver: string | null
   /** The arguments as application arguments (parenthesised), in source order. */
@@ -219,6 +223,18 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   "Set.new:array": setConstructor(true),
   // `new Set(s)` (ECMA-262 §24.2.1.1): the same value under value semantics, the identity `JsSet.copy`. Pure.
   "Set.new:copy": { names: ["TsLean.JsSet.copy"], emit: (call) => ({ fn: "TsLean.JsSet.copy", monadic: false, args: [...call.args] }) },
+  // `new Error(m)` and the six NativeErrors (T-P6-17): the error record `{ name, message }` of `lean/TsLean/Value.lean` in
+  // its `tsl-value/0` view (the type is opaque: the value travels as `TsLean.TslValue`). `name` is the constructor's, read
+  // from the call's model; no message is the prototype's `""`. Pure: a string message runs no user code and never throws.
+  "Error.new": {
+    names: ["TsLean.JsError.construct", "TsLean.JsError.constructEmpty", "TsLean.JsString.ofUtf16"],
+    emit: (call) => {
+      const owner = call.model === undefined ? undefined : builtinRef(call.model)?.owner
+      if (owner === undefined || !NATIVE_ERROR_CONSTRUCTORS.includes(owner)) return new TranslatorRefusal("TSL-E500", `the library call form \`Error.new\` has no emission for ${call.model === undefined ? "a call whose constructor is not named" : `\`${call.model}\``}`)
+      const name = jsStringTerm(owner)
+      return call.args.length === 0 ? { fn: "TsLean.JsError.constructEmpty", monadic: false, args: [name] } : { fn: "TsLean.JsError.construct", monadic: false, args: [name, call.args[0]!] }
+    },
+  },
   // `JSON.stringify(v)`: the JSON adapter's row (`adapters/json.ts`, T-P5-06), the encoder spelled from `v`'s type.
   "JSON.stringify": JSON_STRINGIFY_ROW,
   // `JSON.parse(s)`: the JSON adapter's row (`adapters/json.ts`, T-P5-09), the parse into the carrier `unknown`, or the
@@ -336,6 +352,7 @@ export function facadeMonadic(call: Extract<TsirExpr, { readonly k: "libCall" }>
   const receiverType = receiver !== null && receiver.k === "option" ? types.resolve(receiver.some) : receiver
   const emitted = FACADE[form].emit({
     form,
+    model: call.model,
     receiver: call.receiver === null ? null : "_",
     args: operands,
     bareArgs: operands,

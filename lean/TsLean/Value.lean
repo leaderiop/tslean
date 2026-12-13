@@ -647,3 +647,48 @@ theorem values_arr (xs : List Unknown) : (values (.arr xs) : JsResult ε (List U
 end Unknown
 
 end TsLean
+
+namespace TsLean
+
+/-- A JavaScript error object built by `new Error(message)` or one of the six
+NativeError constructors `EvalError`, `RangeError`, `ReferenceError`,
+`SyntaxError`, `TypeError`, `URIError` (ECMA-262 §20.5.1.1, §20.5.6.1;
+T-P6-17). The model keeps what a reader observes through `e.name` and
+`e.message`: `name` is the constructor's (inherited from its prototype,
+§20.5.3.3, §20.5.6.3.2) and `message` the string argument, or `""` when there
+is none (the prototype's `message`, §20.5.3.2). One structure serves the whole
+family, so a function that throws a `TypeError` and an `Error` has one thrown
+type. The prototype chain is not modelled (`instanceof` has no counterpart
+here), and neither are `stack` and `cause`. -/
+structure JsError where
+  name : JsString
+  message : JsString
+  deriving Repr, DecidableEq
+
+namespace JsError
+
+/-- The error's `tsl-value/0` view, a record of `name` then `message`: the
+value a thrown error travels as under the opaque error carrier `TslValue`. -/
+def toValue (error : JsError) : TslValue :=
+  .recV [("name", .str error.name), ("message", .str error.message)]
+
+/-- `new C(message)` for the error constructor named `name`, with a string
+message: ToString of a string is the string, so it runs no user code and never
+throws (ECMA-262 §20.5.1.1 step 3). -/
+def construct (name message : JsString) : TslValue :=
+  toValue { name := name, message := message }
+
+/-- `new C()` for the error constructor named `name`: no own `message`, so a
+read of it is the prototype's empty string (ECMA-262 §20.5.3.2). -/
+def constructEmpty (name : JsString) : TslValue :=
+  construct name (JsString.ofString "")
+
+theorem construct_eq (name message : JsString) :
+    construct name message = .recV [("name", .str name), ("message", .str message)] := rfl
+
+theorem constructEmpty_eq (name : JsString) :
+    constructEmpty name = construct name (JsString.ofString "") := rfl
+
+end JsError
+
+end TsLean
