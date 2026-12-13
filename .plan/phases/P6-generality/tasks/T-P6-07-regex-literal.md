@@ -26,6 +26,20 @@ touches:
   - "spec/components/008-tsl-diagnostics.md"
   - ".reports/tsl/census/generality/**"
   - "packages/tsir/test/fixtures/mutation-catalogue/**"
+  - "packages/tsir/src/builtins/forms.ts"
+  - "packages/tsir/src/builtins/catalogue.ts"
+  - "packages/tsir/src/builtins/regex.ts"
+  - "packages/tsir/src/builtins/index.ts"
+  - "packages/tsir/src/builtins/es/string.ts"
+  - "packages/tsir/test/regex.test.ts"
+  - "packages/tsir/test/builtins-forms.test.ts"
+  - "packages/tsir/test/mutation-forms.test.ts"
+  - "packages/front/src/types.ts"
+  - "packages/translate/test/facade.test.ts"
+  - "packages/translate/test/opaque-entries.test.ts"
+  - "lean/TsLean.lean"
+  - "spec/components/012-jsstring-semantics.md"
+  - "spec/README.md"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-004, ADR-EL-009, ADR-EL-015]
 evidence: []
@@ -102,3 +116,7 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 
 ### 2026-12-01 · orchestrator · touches amended
 - §6.3: added `packages/tsir/test/fixtures/mutation-catalogue/**`. T-P2-63's catalogue golden pins every built-in row; a catalogue change regenerates it with `TSL_UPDATE_CATALOGUE_GOLDEN=1 npx vitest run packages/tsir/test/mutation-catalogue.test.ts` (byte-stable).
+
+### 2026-12-13T13:50Z · wf54-impl-T-P6-07 · claimed (scope amendment, PROTOCOL §6.3, plan commit on main)
+- `touches` += `packages/tsir/src/builtins/forms.ts` (the new call forms need `FormId`s and `accepts` rules), `packages/tsir/src/builtins/catalogue.ts` (a form selected only where the member's `lastIndex` write is unobservable must not read as a receiver write), `packages/tsir/src/builtins/regex.ts` (new: the one pattern parser the front end refuses with and the translator compiles from) and `packages/tsir/src/builtins/index.ts` (its export), `packages/tsir/src/builtins/es/string.ts` (the `String#replace`/`#split` rows gain the RegExp forms), `packages/tsir/test/regex.test.ts`, `builtins-forms.test.ts`, `mutation-forms.test.ts` (parser and form tests), `packages/front/src/types.ts` (the type mapper maps `RegExp` to the regex value type; it refused it `TSL-E104`), `packages/translate/test/facade.test.ts` and `opaque-entries.test.ts` (rows and opaque-table pins), `lean/TsLean.lean` (append-only import of the new `TsLean.Regex` module), `spec/components/012-jsstring-semantics.md` and `spec/README.md` (check-step 83 `form-id` requires every `FormId` to be named in EL-COMP-012 §6; `CCR-EL-308` reserved at the claim).
+- Overlap check (§3.4): no claimed/in-progress/review/blocked task lists any of these paths; `spec/README.md` Change History and the `lean/TsLean.lean` import block are append-only.
