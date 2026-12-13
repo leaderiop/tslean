@@ -3,7 +3,7 @@ id: T-P2-125
 title: "Front mutation area module-lower: lower/module.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 4 of 14)"
 phase: P2
 lane: front
-status: claimed
+status: blocked
 owner: wf73-impl-T-P2-125
 claimed_at: 2026-12-13T17:03:53Z
 size: L
@@ -75,3 +75,16 @@ T-P2-64's census (`node scripts/mutation-enumerate.mjs --package front --json --
 
 ### 2026-12-12 · wf49-impl-T-P2-64 · created
 - Filed by T-P2-64 instruction 1 from its census (area 4 of 14, by mutant count).
+
+### 2026-12-13T17:20Z · wf73-impl-T-P2-125 · claimed → blocked
+- Did: claimed (`4721bb147`); worktree `../tsl-T-P2-125`, branch `tsl/T-P2-125-front-mutation-module-lower` at `dc73e7498`. Ran instruction 1 only. No code, test or config change.
+- Instruction 1 (cost projection before any run): `node scripts/mutation-enumerate.mjs --package front --mutate packages/front/src/lower/module.ts --json --timing` at `dc73e74988e56cbce419b3d7978766eb6e768d40` → **exit 0** (load 5.8 at start, 14 to 19 during the dry run; Stryker cap checked: 0 runs live). Dry run green: 7,151 tests in 15 min 13 s (net 908 s).
+  - **2,120 mutants** (census: 2,090), **6 static** (6 hybrid, 0 only-static; census: 1,904 static, T-P2-121's reduction confirmed), 2,114 non-static, plan `Run` for all 2,120, 95 with no covering test (NoCoverage in a run).
+  - Covering tests per mutant: median 468, p90 1,623, max 1,654; 657 mutants are covered by more than 1,000 tests; sum 1,412,602 (mutant, test) pairs.
+  - Summed covering-test time (`netTime`): 853,291,065 ms = **237.0 machine-h** (survivor bound); with T-P2-99's k = 0.78, **about 185 machine-h** for one cold run. Load-dependent clock (T-P2-121 measured A/B spreads of about 15 %); even 30 % lower is about 130 machine-h.
+  - Output: `.tmp/enum.json` in the worktree (scratch, not committed), sha256 `7bf5363e1ea5457fe6c374f0cef1e452c4d6859e8de900517bc92d7ed6db2f33`.
+- Acceptance: none ticked; no Stryker run started (instruction 1: above about 100 machine-h, stop and report instead of starting).
+- Probes: none (no implementation). Flakes: none. Regenerated artifacts: unchanged.
+- Deviations: 1. The overlap warning `T-P2-125 and T-P2-64` (`packages/front/test/mutation-*.test.ts`) is T-P2-64's umbrella glob over its own filed area tasks; T-P2-64 depends on this task and filed these touches, so no conflict in practice.
+- **Blocked** (§10). The cost after T-P2-121 is no longer static mutants but the breadth of dynamic coverage: each non-static mutant is covered by hundreds of front tests at about 127 ms each (908 s / 7,151 tests), so the area costs about 185 machine-h, above the task's ~100 machine-h stop line. Unblocking condition, either: (a) an owner/orchestrator decision to accept a run of about 185 machine-h for this area (at Stryker concurrency 8 about 23 h wall, one of the 3 §14 Stryker slots for that time) and to raise instruction 1's stop line accordingly; or (b) a cost-reduction task (T-P2-64 / D-15 Decision 13 territory: narrower per-test coverage for `lower/module.ts`, i.e. fewer front tests reaching its module-level paths, or cheaper per-test setup under Stryker) that brings the projection under 100 machine-h, re-measured with the command above. Recommendation: (b) first, since the same breadth will block the other front areas (every front area task carries the same 100 machine-h stop line); T-P2-64's owner should file it.
+- Next: after unblocking, re-run instruction 1 at the new head (the projection is load-dependent; re-measure, do not reuse this one), then instructions 2 to 5.
