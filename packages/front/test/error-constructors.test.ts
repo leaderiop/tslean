@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import { ERROR_VALUE_TYPE, builtinRef, builtinRow, selectForm } from "@ts-lean/tsir/builtins"
 import type { TsirType } from "@ts-lean/tsir"
-import { extractCached } from "./support/extract-cache.ts"
+import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
 /** T-P6-17: `new Error(m)` and the six NativeErrors (ECMA-262 §20.5.1.1, §20.5.6.1), called with `new` and no argument
  * or one string message, are the catalogue form `Error.new`; their value is the ONE modelled error type, so a function
@@ -15,9 +15,15 @@ function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
 }
 
-describe("the error constructors (T-P6-17)", async () => {
-  const { program, outcomes } = await extractCached(TSCONFIG, repositoryRoot())
-  const module = program.modules.find((m) => m.path === FILE)!
+describe("the error constructors (T-P6-17)", () => {
+  // T-P2-121: extracted in the test (`extractCached`, a `memoInTests` memo, from a `beforeEach`), not while the file is collected.
+  let program!: Extraction["program"]
+  let outcomes!: Extraction["outcomes"]
+  let module!: Extraction["program"]["modules"][number]
+  beforeEach(async () => {
+    ;({ program, outcomes } = await extractCached(TSCONFIG, repositoryRoot()))
+    module = program.modules.find((m) => m.path === FILE)!
+  })
   const outcome = (name: string) => outcomes.find((o) => o.decl === `v:${FILE}#${name}`)
   const fn = (name: string) => module.functions.find((f) => f.name === name)
   const diagnostic = (name: string) => {

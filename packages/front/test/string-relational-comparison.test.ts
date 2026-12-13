@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { SCHEMA_VERSION, TSIR_0_13, decodeTsirProgram, encodeTsirProgram, toCanonicalJson } from "@ts-lean/tsir"
 import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/extract.ts"
+import { memoInTests } from "./support/extract-cache.ts"
 
 /** T-P6-20: `<`, `<=`, `>`, `>=` whose operands are not both numbers lower to the `rel` node (`tsir/0.13`) where the front
  * refused TSL-E212: two strings (a `string`, a string literal, a union of string literals), and operands of which one is
@@ -17,7 +18,8 @@ function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
 }
 
-const extracted = (async () => {
+/** T-P2-121: extracted in the first test that reads it, not while the file is collected (`memoInTests`). */
+const extracted = memoInTests(async () => {
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() })
   const codes = new Map<string, readonly string[]>()
   const spans = new Map<string, { readonly start: number; readonly end: number }>()
@@ -28,7 +30,7 @@ const extracted = (async () => {
     if (o.span !== undefined) spans.set(name, o.span)
   }
   return { program, codes, spans, input: program.modules.find((m) => m.path === INPUT) as TsirModule }
-})()
+})
 
 /** Every expression node of a value, depth first. */
 function nodes(value: unknown, out: TsirExpr[] = []): TsirExpr[] {
@@ -58,7 +60,7 @@ const relShape = (e: TsirExpr): unknown => (e.k === "rel" ? { k: e.k, op: e.op, 
 
 describe("relational comparison on strings and string | number operands lowers to `rel` (T-P6-20)", () => {
   it("the comparisons extract; every operand of no modelled kind keeps TSL-E212", async () => {
-    const { codes } = await extracted
+    const { codes } = await extracted()
     for (const fn of ["compareStrings", "lessThan", "lt", "le", "gt", "ge", "beforeM", "levelBelow", "compareSegments", "mixedLt", "mixedLe", "mixedGt", "mixedGe", "stringAboveUnion", "between", "maxString", "numLess"]) {
       expect(codes.get(fn), fn).toEqual([])
     }
@@ -66,7 +68,7 @@ describe("relational comparison on strings and string | number operands lowers t
   })
 
   it("two strings: one `rel` per operator, the operator kept and the operands in source order", async () => {
-    const { input } = await extracted
+    const { input } = await extracted()
     const bool = { k: "bool" }
     expect(comparisons(input, "lt").map(relShape)).toEqual([{ k: "rel", op: "lt", l: STR, r: STR, type: bool }])
     expect(comparisons(input, "le").map(relShape)).toEqual([{ k: "rel", op: "le", l: STR, r: STR, type: bool }])
@@ -79,7 +81,7 @@ describe("relational comparison on strings and string | number operands lowers t
   })
 
   it("a string literal operand and a union of string literals are strings", async () => {
-    const { input } = await extracted
+    const { input } = await extracted()
     const [literal] = comparisons(input, "beforeM")
     expect(literal?.k).toBe("rel")
     expect(literal?.k === "rel" && literal.r).toMatchObject({ k: "lit", value: "m" })
@@ -87,7 +89,7 @@ describe("relational comparison on strings and string | number operands lowers t
   })
 
   it("a `string | number` operand: `rel` over the union, against a union or a string", async () => {
-    const { input } = await extracted
+    const { input } = await extracted()
     expect(comparisons(input, "compareSegments").map(relShape)).toEqual([
       { k: "rel", op: "gt", l: SN, r: SN, type: { k: "bool" } },
       { k: "rel", op: "lt", l: SN, r: SN, type: { k: "bool" } },
@@ -99,26 +101,26 @@ describe("relational comparison on strings and string | number operands lowers t
   })
 
   it("comparisons inside `&&` and a conditional test lower in place", async () => {
-    const { input } = await extracted
+    const { input } = await extracted()
     expect(comparisons(input, "between").map((e) => (e.k === "rel" ? e.op : e.k))).toEqual(["le", "lt"])
     expect(comparisons(input, "maxString").map((e) => (e.k === "rel" ? e.op : e.k))).toEqual(["ge"])
   })
 
   it("two numbers keep the `num` comparison, never `rel`", async () => {
-    const { input } = await extracted
+    const { input } = await extracted()
     expect(comparisons(input, "numLess").map((e) => ({ k: e.k, op: (e as { op?: string }).op }))).toEqual([{ k: "num", op: "lt" }])
   })
 
   it("an `unknown` value cast into either operand stays refused at the cast (TSL-E101)", async () => {
     // The cast is the unknown use; it is refused before the comparison's operand positions matter. The positions of `rel`
     // in the unknown-use walk are equivalent on reachable input: an operand that `rel` admits never holds `unknown`.
-    const { codes } = await extracted
+    const { codes } = await extracted()
     expect(codes.get("castLess")).toEqual(["TSL-E101"])
     expect(codes.get("castGreater")).toEqual(["TSL-E101"])
   })
 
   it("each refusal names the operand the model does not compare", async () => {
-    const { program, spans } = await extracted
+    const { program, spans } = await extracted()
     /** The TSL-E212 message located inside the declaration of `fn`. */
     const message = (fn: string): string | undefined => {
       const span = spans.get(fn)
@@ -134,7 +136,7 @@ describe("relational comparison on strings and string | number operands lowers t
   })
 
   it("the extracted program is a tsir/0.13 document that decodes and re-encodes byte for byte", async () => {
-    const { program } = await extracted
+    const { program } = await extracted()
     expect(SCHEMA_VERSION).toBe(TSIR_0_13)
     expect(program.schemaVersion).toBe(TSIR_0_13)
     const json = JSON.parse(toCanonicalJson(encodeTsirProgram(program))) as unknown

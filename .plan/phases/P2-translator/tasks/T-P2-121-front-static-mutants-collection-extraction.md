@@ -53,6 +53,8 @@ touches:
   - "packages/front/test/synthesized-names.test.ts"
   - "packages/front/test/destructuring-declarations.test.ts"
   - "packages/front/test/flag-dependent-types.test.ts"
+  - "packages/front/test/error-constructors.test.ts"
+  - "packages/front/test/string-relational-comparison.test.ts"
 kpis: []
 adrs: []
 evidence: []
