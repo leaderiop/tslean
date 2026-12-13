@@ -2696,7 +2696,88 @@
       "module": "apps/iterative-json-depth-guard.ts",
       "opaques": [],
       "span": null,
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.body_decreases",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.body_nil",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.body_snoc",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.exceedsJsonDepth_stack_mono",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.exceeds_root",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.forIn_snoc",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.mu_append",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.mu_lt_wt",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.mu_snoc",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.push_decreases",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.runSpec_mono",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.runSpec_posInf",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.run_eq_fuel",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.run_nil",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.stack_cases",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.total_body",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.total_forIn",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.total_push",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.true_of_run",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.unfold_eq",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.IterativeJsonDepthGuard.Record_RecordDepthValueᵤ002D76a3302db291",
@@ -11755,7 +11836,48 @@
         "line": 49,
         "start": 2692
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.exceedsJsonDepth_arr_empty",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.exceedsJsonDepth_arr_empty_neg",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.exceedsJsonDepth_mono",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.exceedsJsonDepth_nested_zero",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.exceedsJsonDepth_null",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.exceedsJsonDepth_obj_empty",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.exceedsJsonDepth_other_fails",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.exceedsJsonDepth_terminates",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.exceeds_root",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.unfold_eq",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.IterativeJsonDepthGuard.exceedsJsonDepth",
@@ -11791,6 +11913,26 @@
       },
       "theorems": [
         {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.body_decreases",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.body_nil",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.body_snoc",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.exceedsJsonDepth_stack_mono",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.exceeds_root",
+          "status": "PROVEN"
+        },
+        {
           "name": "TsLeanProofs.IterativeJsonDepthGuard.isPlainObject_arr",
           "status": "PROVEN"
         },
@@ -11800,6 +11942,42 @@
         },
         {
           "name": "TsLeanProofs.IterativeJsonDepthGuard.isPlainObject_obj",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.push_decreases",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.runSpec_mono",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.runSpec_posInf",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.run_eq_fuel",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.run_nil",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.total_body",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.total_push",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.true_of_run",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.IterativeJsonDepthGuard.unfold_eq",
           "status": "PROVEN"
         }
       ],
@@ -19845,7 +20023,7 @@
       "step": "audit"
     },
     {
-      "detail": "700 theorems in TsLeanProofs, 700 PROVEN, 0 UNPROVEN; kernel replay of 2004 declarations ok",
+      "detail": "743 theorems in TsLeanProofs, 743 PROVEN, 0 UNPROVEN; kernel replay of 2142 declarations ok",
       "failures": [],
       "status": "pass",
       "step": "theorems"
@@ -19854,12 +20032,12 @@
   "summary": {
     "built": 319,
     "declarations": 376,
-    "declarationsWithProvenTheorems": 167,
+    "declarationsWithProvenTheorems": 169,
     "extracted": 319,
     "extractionRefused": 57,
-    "proven": 700,
-    "theorems": 700,
-    "theoremsAboutNoDeclaration": 139,
+    "proven": 743,
+    "theorems": 743,
+    "theoremsAboutNoDeclaration": 154,
     "theoremsWithExternalHypotheses": 6,
     "translated": 319,
     "translationRefused": 0,
@@ -25585,6 +25763,46 @@
     },
     {
       "about": [
+        "t:apps/iterative-json-depth-guard.ts#RecordDepthValue-76a3302db291",
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLeanProofs.IterativeJsonDepthGuard.body m s = pure (TsLean.Loop.Step.next s')"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 370,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.body_decreases",
+      "statement": "∀ (m : TsLean.JsNum) (s s' : List TsLeanProofs.IterativeJsonDepthGuard.Frame),\n  TsLeanProofs.IterativeJsonDepthGuard.body m s = pure (TsLean.Loop.Step.next s') →\n    TsLeanProofs.IterativeJsonDepthGuard.mu s' < TsLeanProofs.IterativeJsonDepthGuard.mu s",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-json-depth-guard.ts#RecordDepthValue-76a3302db291",
         "v:apps/iterative-json-depth-guard.ts#isPlainObject"
       ],
       "assumptions": [
@@ -25607,7 +25825,538 @@
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 31,
+      "line": 148,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.body_nil",
+      "statement": "∀ (m : TsLean.JsNum),\n  TsLeanProofs.IterativeJsonDepthGuard.body m [] = pure (TsLean.Loop.Step.done TsLean.Loop.Ctl.normal [])",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-json-depth-guard.ts#RecordDepthValue-76a3302db291",
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 151,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.body_snoc",
+      "statement": "∀ (m : TsLean.JsNum) (st : List TsLeanProofs.IterativeJsonDepthGuard.Frame)\n  (f : TsLeanProofs.IterativeJsonDepthGuard.Frame),\n  TsLeanProofs.IterativeJsonDepthGuard.body m (st ++ [f]) = do\n    let g ← f.depth.gt m\n    if g = true then pure (TsLean.Loop.Step.done (TsLean.Loop.Ctl.ret true) st)\n      else do\n        let s' ← TsLeanProofs.IterativeJsonDepthGuard.push st f\n        pure (TsLean.Loop.Step.next s')",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-1",
+        "a:trust-2",
+        "a:trust-3",
+        "a:trust-4",
+        "a:trust-5"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "(TsLean.JsNum.int 0).gt m = pure false"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 490,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.exceedsJsonDepth_arr_empty",
+      "statement": "∀ (m : TsLean.JsNum),\n  (TsLean.JsNum.int 0).gt m = pure false →\n    TsLeanCorpus.Apps.IterativeJsonDepthGuard.exceedsJsonDepth (TsLean.Unknown.arr []) m = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-1",
+        "a:trust-2",
+        "a:trust-3",
+        "a:trust-4",
+        "a:trust-5"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 502,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.exceedsJsonDepth_arr_empty_neg",
+      "statement": "TsLeanCorpus.Apps.IterativeJsonDepthGuard.exceedsJsonDepth (TsLean.Unknown.arr []) (TsLean.JsNum.int (-1)) = pure true",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-1",
+        "a:trust-2",
+        "a:trust-3",
+        "a:trust-4",
+        "a:trust-5"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "hle",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "m1.le m2 = pure true"
+        },
+        {
+          "binder": "h2",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLeanCorpus.Apps.IterativeJsonDepthGuard.exceedsJsonDepth root m2 = pure true"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 599,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.exceedsJsonDepth_mono",
+      "statement": "∀ (root : TsLean.Unknown) (m1 m2 : TsLean.JsNum),\n  m1.le m2 = pure true →\n    TsLeanCorpus.Apps.IterativeJsonDepthGuard.exceedsJsonDepth root m2 = pure true →\n      TsLeanCorpus.Apps.IterativeJsonDepthGuard.exceedsJsonDepth root m1 = pure true",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-1",
+        "a:trust-2",
+        "a:trust-3",
+        "a:trust-4",
+        "a:trust-5"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 506,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.exceedsJsonDepth_nested_zero",
+      "statement": "TsLeanCorpus.Apps.IterativeJsonDepthGuard.exceedsJsonDepth (TsLean.Unknown.arr [TsLean.Unknown.arr []])\n    (TsLean.JsNum.int 0) =\n  pure true",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-1",
+        "a:trust-2",
+        "a:trust-3",
+        "a:trust-4",
+        "a:trust-5"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 480,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.exceedsJsonDepth_null",
+      "statement": "∀ (m : TsLean.JsNum),\n  TsLeanCorpus.Apps.IterativeJsonDepthGuard.exceedsJsonDepth TsLean.Unknown.null m = (TsLean.JsNum.int 0).gt m",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-1",
+        "a:trust-2",
+        "a:trust-3",
+        "a:trust-4",
+        "a:trust-5"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "(TsLean.JsNum.int 0).gt m = pure false"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 496,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.exceedsJsonDepth_obj_empty",
+      "statement": "∀ (m : TsLean.JsNum),\n  (TsLean.JsNum.int 0).gt m = pure false →\n    TsLeanCorpus.Apps.IterativeJsonDepthGuard.exceedsJsonDepth (TsLean.Unknown.obj []) m = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-1",
+        "a:trust-2",
+        "a:trust-3",
+        "a:trust-4",
+        "a:trust-5"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "(TsLean.JsNum.int 0).gt m = pure false"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 516,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.exceedsJsonDepth_other_fails",
+      "statement": "∀ (m : TsLean.JsNum),\n  (TsLean.JsNum.int 0).gt m = pure false →\n    TsLeanCorpus.Apps.IterativeJsonDepthGuard.exceedsJsonDepth (TsLean.Unknown.other TsLean.UnknownTag.object) m =\n      TsLean.failModel TsLean.ModelError.unsupported",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-json-depth-guard.ts#RecordDepthValue-76a3302db291",
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "hle",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "m1.le m2 = pure true"
+        },
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLean.Loop.run (TsLeanProofs.IterativeJsonDepthGuard.body m2) s = pure (TsLean.Loop.Ctl.ret true, x)"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 579,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.exceedsJsonDepth_stack_mono",
+      "statement": "∀ (m1 m2 : TsLean.JsNum),\n  m1.le m2 = pure true →\n    ∀ (s x : List TsLeanProofs.IterativeJsonDepthGuard.Frame),\n      TsLean.Loop.run (TsLeanProofs.IterativeJsonDepthGuard.body m2) s = pure (TsLean.Loop.Ctl.ret true, x) →\n        ∃ y, TsLean.Loop.run (TsLeanProofs.IterativeJsonDepthGuard.body m1) s = pure (TsLean.Loop.Ctl.ret true, y)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-1",
+        "a:trust-2",
+        "a:trust-3",
+        "a:trust-4",
+        "a:trust-5"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 471,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.exceedsJsonDepth_terminates",
+      "statement": "∀ (root : TsLean.Unknown) (m : TsLean.JsNum),\n  TsLean.run (TsLeanCorpus.Apps.IterativeJsonDepthGuard.exceedsJsonDepth root m) ≠ none",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-json-depth-guard.ts#RecordDepthValue-76a3302db291",
+        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-1",
+        "a:trust-2",
+        "a:trust-3",
+        "a:trust-4",
+        "a:trust-5"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 180,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.exceeds_root",
+      "statement": "∀ (root : TsLean.Unknown) (m : TsLean.JsNum),\n  TsLeanCorpus.Apps.IterativeJsonDepthGuard.exceedsJsonDepth root m = do\n    let g ← (TsLean.JsNum.int 0).gt m\n    if g = true then pure true\n      else\n        TsLeanProofs.IterativeJsonDepthGuard.push [] { depth := TsLean.JsNum.int 0, value := root } >>= fun s =>\n          TsLean.Loop.run (TsLeanProofs.IterativeJsonDepthGuard.body m) s >>= TsLeanProofs.IterativeJsonDepthGuard.after",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 195,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.failModel_ne_pure",
+      "statement": "∀ {ε α : Type} (e : TsLean.ModelError) (a : α), TsLean.failModel e ≠ pure a",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-json-depth-guard.ts#RecordDepthValue-76a3302db291"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "hF",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "∀ (x : α) (acc : List TsLeanProofs.IterativeJsonDepthGuard.Frame)\n  (r : ForInStep (List TsLeanProofs.IterativeJsonDepthGuard.Frame)),\n  F x acc = pure r → ∃ y, r = ForInStep.yield (acc ++ [y]) ∧ P x y"
+        },
+        {
+          "binder": "a",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "forIn xs acc F = pure r"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 283,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.forIn_snoc",
+      "statement": "∀ {α : Type} (P : α → TsLeanProofs.IterativeJsonDepthGuard.Frame → Prop)\n  (F :\n    α →\n      List TsLeanProofs.IterativeJsonDepthGuard.Frame →\n        TsLean.JsResult TsLean.TslValue (ForInStep (List TsLeanProofs.IterativeJsonDepthGuard.Frame))),\n  (∀ (x : α) (acc : List TsLeanProofs.IterativeJsonDepthGuard.Frame)\n      (r : ForInStep (List TsLeanProofs.IterativeJsonDepthGuard.Frame)),\n      F x acc = pure r → ∃ y, r = ForInStep.yield (acc ++ [y]) ∧ P x y) →\n    ∀ (xs : List α) (acc r : List TsLeanProofs.IterativeJsonDepthGuard.Frame),\n      forIn xs acc F = pure r →\n        ∃ ys,\n          r = acc ++ ys ∧\n            ys.length = xs.length ∧ ∀ (y : TsLeanProofs.IterativeJsonDepthGuard.Frame), y ∈ ys → ∃ x, x ∈ xs ∧ P x y",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 224,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.gt_posInf",
+      "statement": "∀ (d : TsLean.JsNum), d.gt TsLean.JsNum.posInf = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 54,
       "name": "TsLeanProofs.IterativeJsonDepthGuard.isPlainObject_arr",
       "statement": "∀ {ε : Type} (xs : List TsLean.Unknown),\n  TsLeanCorpus.Apps.IterativeJsonDepthGuard.isPlainObject (TsLean.Unknown.arr xs) = pure false",
       "status": "PROVEN"
@@ -25636,7 +26385,7 @@
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 39,
+      "line": 62,
       "name": "TsLeanProofs.IterativeJsonDepthGuard.isPlainObject_iff",
       "statement": "∀ {ε : Type} (v : TsLean.Unknown),\n  TsLeanCorpus.Apps.IterativeJsonDepthGuard.isPlainObject v = pure true ↔\n    (∃ fs, v = TsLean.Unknown.obj fs) ∨ v = TsLean.Unknown.other TsLean.UnknownTag.object",
       "status": "PROVEN"
@@ -25665,9 +26414,783 @@
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 35,
+      "line": 58,
       "name": "TsLeanProofs.IterativeJsonDepthGuard.isPlainObject_obj",
       "statement": "∀ {ε : Type} (fs : List (TsLean.JsString × TsLean.Unknown)),\n  TsLeanCorpus.Apps.IterativeJsonDepthGuard.isPlainObject (TsLean.Unknown.obj fs) = pure true",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 279,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.length_lt_sizeOf",
+      "statement": "∀ {α : Type} [inst : SizeOf α] (xs : List α), xs.length < sizeOf xs",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "h1",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "a.le b = pure true"
+        },
+        {
+          "binder": "h2",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "b.lt c = pure true"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 198,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.lt_of_le_lt",
+      "statement": "∀ (a b c : TsLean.JsNum), a.le b = pure true → b.lt c = pure true → a.lt c = pure true",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "hle",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "m1.le m2 = pure true"
+        },
+        {
+          "binder": "hm2",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "m2 ≠ TsLean.JsNum.posInf"
+        },
+        {
+          "binder": "h2",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "m2.lt d = pure false"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 210,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.lt_total_of_le",
+      "statement": "∀ (m1 m2 d : TsLean.JsNum),\n  m1.le m2 = pure true → m2 ≠ TsLean.JsNum.posInf → m2.lt d = pure false → ∃ g, m1.lt d = pure g",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-json-depth-guard.ts#RecordDepthValue-76a3302db291"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 251,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.mu_append",
+      "statement": "∀ (a b : List TsLeanProofs.IterativeJsonDepthGuard.Frame),\n  TsLeanProofs.IterativeJsonDepthGuard.mu (a ++ b) =\n    TsLeanProofs.IterativeJsonDepthGuard.mu a + TsLeanProofs.IterativeJsonDepthGuard.mu b",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-json-depth-guard.ts#RecordDepthValue-76a3302db291"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "hlen",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "ys.length ≤ n"
+        },
+        {
+          "binder": "hsz",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "∀ (y : TsLeanProofs.IterativeJsonDepthGuard.Frame), y ∈ ys → sizeOf y.value < n"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 257,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.mu_lt_wt",
+      "statement": "∀ (ys : List TsLeanProofs.IterativeJsonDepthGuard.Frame) (n : Nat),\n  ys.length ≤ n →\n    (∀ (y : TsLeanProofs.IterativeJsonDepthGuard.Frame), y ∈ ys → sizeOf y.value < n) →\n      TsLeanProofs.IterativeJsonDepthGuard.mu ys < TsLeanProofs.IterativeJsonDepthGuard.wt n",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-json-depth-guard.ts#RecordDepthValue-76a3302db291"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 254,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.mu_snoc",
+      "statement": "∀ (st : List TsLeanProofs.IterativeJsonDepthGuard.Frame) (f : TsLeanProofs.IterativeJsonDepthGuard.Frame),\n  TsLeanProofs.IterativeJsonDepthGuard.mu (st ++ [f]) =\n    TsLeanProofs.IterativeJsonDepthGuard.mu st + TsLeanProofs.IterativeJsonDepthGuard.wt (sizeOf f.value)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-json-depth-guard.ts#RecordDepthValue-76a3302db291",
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLeanProofs.IterativeJsonDepthGuard.push st f = pure s'"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 314,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.push_decreases",
+      "statement": "∀ (st s' : List TsLeanProofs.IterativeJsonDepthGuard.Frame) (f : TsLeanProofs.IterativeJsonDepthGuard.Frame),\n  TsLeanProofs.IterativeJsonDepthGuard.push st f = pure s' →\n    TsLeanProofs.IterativeJsonDepthGuard.mu s' < TsLeanProofs.IterativeJsonDepthGuard.mu (st ++ [f])",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-json-depth-guard.ts#RecordDepthValue-76a3302db291",
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "hle",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "m1.le m2 = pure true"
+        },
+        {
+          "binder": "hm2",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "m2 ≠ TsLean.JsNum.posInf"
+        },
+        {
+          "binder": "a",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLean.Loop.runSpec (TsLeanProofs.IterativeJsonDepthGuard.body m2) k s = pure (TsLean.Loop.Ctl.ret true, x)"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 541,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.runSpec_mono",
+      "statement": "∀ (m1 m2 : TsLean.JsNum),\n  m1.le m2 = pure true →\n    m2 ≠ TsLean.JsNum.posInf →\n      ∀ (k : Nat) (s x : List TsLeanProofs.IterativeJsonDepthGuard.Frame),\n        TsLean.Loop.runSpec (TsLeanProofs.IterativeJsonDepthGuard.body m2) k s = pure (TsLean.Loop.Ctl.ret true, x) →\n          ∃ y,\n            TsLean.Loop.runSpec (TsLeanProofs.IterativeJsonDepthGuard.body m1) k s = pure (TsLean.Loop.Ctl.ret true, y)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-json-depth-guard.ts#RecordDepthValue-76a3302db291",
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 524,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.runSpec_posInf",
+      "statement": "∀ (k : Nat) (s x : List TsLeanProofs.IterativeJsonDepthGuard.Frame),\n  TsLean.Loop.runSpec (TsLeanProofs.IterativeJsonDepthGuard.body TsLean.JsNum.posInf) k s ≠\n    pure (TsLean.Loop.Ctl.ret true, x)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-json-depth-guard.ts#RecordDepthValue-76a3302db291",
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 385,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.run_eq_fuel",
+      "statement": "∀ (m : TsLean.JsNum) (s : List TsLeanProofs.IterativeJsonDepthGuard.Frame),\n  TsLean.Loop.run (TsLeanProofs.IterativeJsonDepthGuard.body m) s =\n    TsLean.Loop.runSpec (TsLeanProofs.IterativeJsonDepthGuard.body m) (TsLeanProofs.IterativeJsonDepthGuard.mu s + 1) s",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-json-depth-guard.ts#RecordDepthValue-76a3302db291",
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 177,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.run_nil",
+      "statement": "∀ (m : TsLean.JsNum),\n  TsLean.Loop.run (TsLeanProofs.IterativeJsonDepthGuard.body m) [] = pure (TsLean.Loop.Ctl.normal, [])",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "c ∈ xs"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 304,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.sizeOf_arr_mem",
+      "statement": "∀ {c : TsLean.Unknown} {xs : List TsLean.Unknown}, c ∈ xs → sizeOf c < sizeOf (TsLean.Unknown.arr xs)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "hp",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "p ∈ fs"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 308,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.sizeOf_obj_mem",
+      "statement": "∀ {p : TsLean.JsString × TsLean.Unknown} {fs : List (TsLean.JsString × TsLean.Unknown)},\n  p ∈ fs → sizeOf p.snd < sizeOf (TsLean.Unknown.obj fs)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-json-depth-guard.ts#RecordDepthValue-76a3302db291"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 172,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.stack_cases",
+      "statement": "∀ (s : List TsLeanProofs.IterativeJsonDepthGuard.Frame), s = [] ∨ ∃ st f, s = st ++ [f]",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 422,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.total_add",
+      "statement": "∀ (a b : TsLean.JsNum), TsLeanProofs.IterativeJsonDepthGuard.Total (a.add b)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "hm",
+          "constant": "TsLeanProofs.IterativeJsonDepthGuard.Total",
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLeanProofs.IterativeJsonDepthGuard.Total m"
+        },
+        {
+          "binder": "hf",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "∀ (a : α), TsLeanProofs.IterativeJsonDepthGuard.Total (f a)"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 397,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.total_bind",
+      "statement": "∀ {α β : Type} (m : TsLean.JsResult TsLean.TslValue α) (f : α → TsLean.JsResult TsLean.TslValue β),\n  TsLeanProofs.IterativeJsonDepthGuard.Total m →\n    (∀ (a : α), TsLeanProofs.IterativeJsonDepthGuard.Total (f a)) → TsLeanProofs.IterativeJsonDepthGuard.Total (m >>= f)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-json-depth-guard.ts#RecordDepthValue-76a3302db291",
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 462,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.total_body",
+      "statement": "∀ (m : TsLean.JsNum) (s : List TsLeanProofs.IterativeJsonDepthGuard.Frame),\n  TsLeanProofs.IterativeJsonDepthGuard.Total (TsLeanProofs.IterativeJsonDepthGuard.body m s)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 395,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.total_failModel",
+      "statement": "∀ {α : Type} (e : TsLean.ModelError), TsLeanProofs.IterativeJsonDepthGuard.Total (TsLean.failModel e)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-json-depth-guard.ts#RecordDepthValue-76a3302db291"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "hF",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "∀ (x : α) (acc : List TsLeanProofs.IterativeJsonDepthGuard.Frame), TsLeanProofs.IterativeJsonDepthGuard.Total (F x acc)"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 408,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.total_forIn",
+      "statement": "∀ {α : Type}\n  (F :\n    α →\n      List TsLeanProofs.IterativeJsonDepthGuard.Frame →\n        TsLean.JsResult TsLean.TslValue (ForInStep (List TsLeanProofs.IterativeJsonDepthGuard.Frame))),\n  (∀ (x : α) (acc : List TsLeanProofs.IterativeJsonDepthGuard.Frame),\n      TsLeanProofs.IterativeJsonDepthGuard.Total (F x acc)) →\n    ∀ (xs : List α) (acc : List TsLeanProofs.IterativeJsonDepthGuard.Frame),\n      TsLeanProofs.IterativeJsonDepthGuard.Total (forIn xs acc F)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 425,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.total_getProp",
+      "statement": "∀ (v : TsLean.Unknown) (k : TsLean.JsString), TsLeanProofs.IterativeJsonDepthGuard.Total (v.getProp k)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 419,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.total_lt",
+      "statement": "∀ (a b : TsLean.JsNum), TsLeanProofs.IterativeJsonDepthGuard.Total (a.lt b)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 393,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.total_pure",
+      "statement": "∀ {α : Type} (a : α), TsLeanProofs.IterativeJsonDepthGuard.Total (pure a)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-json-depth-guard.ts#RecordDepthValue-76a3302db291",
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 431,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.total_push",
+      "statement": "∀ (st : List TsLeanProofs.IterativeJsonDepthGuard.Frame) (f : TsLeanProofs.IterativeJsonDepthGuard.Frame),\n  TsLeanProofs.IterativeJsonDepthGuard.Total (TsLeanProofs.IterativeJsonDepthGuard.push st f)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-json-depth-guard.ts#RecordDepthValue-76a3302db291",
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLean.Loop.run (TsLeanProofs.IterativeJsonDepthGuard.body m) s >>= TsLeanProofs.IterativeJsonDepthGuard.after =\n  pure true"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 591,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.true_of_run",
+      "statement": "∀ (m : TsLean.JsNum) (s : List TsLeanProofs.IterativeJsonDepthGuard.Frame),\n  TsLean.Loop.run (TsLeanProofs.IterativeJsonDepthGuard.body m) s >>= TsLeanProofs.IterativeJsonDepthGuard.after =\n      pure true →\n    ∃ x, TsLean.Loop.run (TsLeanProofs.IterativeJsonDepthGuard.body m) s = pure (TsLean.Loop.Ctl.ret true, x)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/iterative-json-depth-guard.ts#RecordDepthValue-76a3302db291",
+        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-1",
+        "a:trust-2",
+        "a:trust-3",
+        "a:trust-4",
+        "a:trust-5"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 124,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.unfold_eq",
+      "statement": "∀ (root : TsLean.Unknown) (m : TsLean.JsNum),\n  TsLeanCorpus.Apps.IterativeJsonDepthGuard.exceedsJsonDepth root m =\n    TsLean.Loop.run (TsLeanProofs.IterativeJsonDepthGuard.body m) [{ depth := TsLean.JsNum.int 0, value := root }] >>=\n      TsLeanProofs.IterativeJsonDepthGuard.after",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [
+        {
+          "binder": "a",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "a ≤ b"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 239,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.wt_mono",
+      "statement": "∀ {a b : Nat}, a ≤ b → TsLeanProofs.IterativeJsonDepthGuard.wt a ≤ TsLeanProofs.IterativeJsonDepthGuard.wt b",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 235,
+      "name": "TsLeanProofs.IterativeJsonDepthGuard.wt_pos",
+      "statement": "∀ (n : Nat), 0 < TsLeanProofs.IterativeJsonDepthGuard.wt n",
       "status": "PROVEN"
     },
     {
