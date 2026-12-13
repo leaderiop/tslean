@@ -69,3 +69,33 @@ one-frame stack). If T-P0-79 ends with the refusal recorded as final, this task 
 - Implementer mutations (proof-level; each applied, `lake env lean` on the proof file, restored; the corpus module rebuilt after M1-M3): M1 emitted `return false` → `return true` → killed by `unfold_eq`. M2 emitted `JsNum.gt` → `JsNum.ge` on the depth test → killed by `unfold_eq`. M3 emitted array child `+ 1` → `+ 0` → killed by `unfold_eq`. M4 `exceedsJsonDepth_mono` premise flipped → killed (type mismatch). M5 `_arr_empty` conclusion → `true` → killed. M6 `_null` result `gt` → `ge` → killed. M7 weight `(n+2)·wt n` → `(n+1)·wt n` → killed by `mu_lt_wt`. Survivors: none.
 - No tracker edited on the branch. baseline-only: n/a (no full gate). Flakes: none.
 - Open: none. T-P2-EXIT can count IterativeJsonDepthGuard as 7/7.
+
+### 2026-12-13T17:36Z · wf73-rev-T-P2-119 · review → review (approved (train))
+- Reviewer (different agent from wf73-impl-T-P2-119). Rebased onto `main` 4a19ed57e (only plan commits since base bf77b32c4; clean rebase, branch head now carries the same single commit).
+- §9.1 diff check: 5 files, all inside `touches` (task file + the 4 listed paths). `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. No `spec/` change, no CCR needed. No active (claimed/in-progress/review) task lists `.reports/tsl/verify/report.json`, the proof file or the report (grep over active task files on `main`).
+- Deviations judged:
+  1. Weighted measure: accepted. Reproduced independently (probe `.tmp/rev/R6.lean`, `lake env lean` exit 0): `push [] ⟨.obj [(k, big), (k, .null)], 0⟩ = pure [⟨big,1⟩, ⟨big,1⟩]` by `rfl` (duplicate key pushes the first binding twice), and `sizeOf b + sizeOf b > sizeOf (.obj [(k, b), (k, .null)])` once `sizeOf b > 2·sizeOf k + 10`, so the plain total size does not decrease on every carrier value. The invariant matches the acceptance wording exactly (`exceedsJsonDepth_stack_mono`, checked with `#check`).
+  2. Touches amended with `.reports/tsl/verify/report.json`: accepted (the acceptance's own digest command rewrites it; no active task lists it).
+  3. Fresh claim framing: accepted (claim commit bf77b32c4 on `main`).
+- Acceptance re-run (rebased tree, TMPDIR=$PWD/.tmp):
+  - 1: `~/.elan/bin/lake build TsLeanProofs` → "Build completed successfully (90 jobs)", exit 0; `lake env lean proof/TsLeanProofs/IterativeJsonDepthGuard.lean` (forced re-elaboration) → exit 0; `node scripts/check-lean-axioms.mjs TsLeanProofs` → clean, exit 0; `#print axioms` on `exceedsJsonDepth_mono`, `_stack_mono`, `_null`, `_arr_empty`, `_obj_empty`, `_terminates`, `unfold_eq` → `propext`, `Classical.choice`, `Quot.sound` only. `Loop.run_eq_runSpec`, `Loop.run_bind_run_ne_none`, `Loop.run_unfold`, `Loop.run_done` exist on `main` (`lean/TsLean/Loop.lean`), not changed by the diff.
+  - 2: `body` compared line by line with the emitted iteration in `lean/TsLeanCorpus/Apps/IterativeJsonDepthGuard.lean`: verbatim; the 5 theorems are in the report table.
+  - 3 (R4 + R3): `gen-tsir-goldens --check` → 52 byte-identical; `gen-corpus-lean --check` → 148 byte-identical; `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, verdict pass, 743/743 PROVEN, TSL-C3 218/320 (68.13 %, unchanged), and `git status` clean afterwards (report and digest byte-identical to the branch: no regeneration commit needed). Claims part vs rebased `main`: `verdict`, `steps`, `register` identical; `theorems` +43 (all `TsLeanProofs.IterativeJsonDepthGuard.*`, all PROVEN), 0 removed, 0 status changes; `summary` theorems/proven 700 → 743, theoremsAboutNoDeclaration 139 → 154, declarationsWithProvenTheorems 167 → 169 (the two new declarations are `v:…#exceedsJsonDepth` and its frame record `t:…#RecordDepthValue-76a3302db291`, both now referenced by PROVEN theorems). Justified.
+  - 4: "`pnpm check` exits 0": left to the merge train (§9.1), not a solo exception (no §7 (a)/(b) path, not an exit, priority normal).
+- Independent mutation probes (none reuse M1-M7; each a probe file under `.tmp/rev/`, `lake env lean`, tree untouched):
+  - R0 control: a verbatim copy of the emitted `exceedsJsonDepth` equals `Loop.run (body m) [⟨root,0⟩] >>= after` by `rfl` → passes (probe is meaningful).
+  - R1 emitted object-branch child depth `+ 1` → `+ 2` → killed (`rfl` type mismatch).
+  - R2 emitted `return ret_18` → `return false` (post-loop ignores the loop's return) → killed.
+  - R2b emitted `if (frame).isNone` → `isSome` → killed.
+  - R3 `_arr_empty` J1 premise dropped → killed (and the premise-free statement is refuted by `_arr_empty_neg`).
+  - R4 `exceedsJsonDepth_mono` premise `hle` dropped → killed.
+  - R5 `lt_total_of_le` premise `m2 ≠ +∞` dropped → killed (unsolved goals: the `frac` corner is real).
+  - R7 `push` array child `+ 1` → `+ 2` (abstraction drifts from the emission) → killed by `body_snoc`.
+  - R8 weight `wt (n+1) = n + 2` (linear, i.e. size-like) → killed (`mu_lt_wt` omega fails).
+  - R9 `after` returns `true` on normal exit → killed (`unfold_eq` and dependants).
+  - Survivors: none.
+- Pre-merge gate (rebased tree): `npx vitest run packages/cli` → exit 0, 31 files, 879 passed (includes the digest gate `packages/cli/test/verify.test.ts`). `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 76-lake-proofs` → exit 0. No TSIR/translator/refusal input changed (generators `--check` above).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0, 692 tasks valid (7 warnings, none about T-P2-119; stale-tracker warning expected on a branch).
+- Load during review: 16-52 (waited for < 24 before Lean/vitest runs). Flakes: none. baseline-only: n/a (no full gate; the train runs it).
+- Verdict: approved (train). Status stays `review`.
+train: ready
