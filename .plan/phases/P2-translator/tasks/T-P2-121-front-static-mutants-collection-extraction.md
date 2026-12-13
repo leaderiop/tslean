@@ -51,6 +51,8 @@ touches:
   - "packages/front/test/overloaded-declaration.test.ts"
   - "packages/front/test/primitive-unions.test.ts"
   - "packages/front/test/synthesized-names.test.ts"
+  - "packages/front/test/destructuring-declarations.test.ts"
+  - "packages/front/test/flag-dependent-types.test.ts"
 kpis: []
 adrs: []
 evidence: []

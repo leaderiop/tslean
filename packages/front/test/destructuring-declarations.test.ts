@@ -1,10 +1,11 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeEach, describe, expect, it } from "vitest"
 import type { Diagnostic, TsirFunction } from "@ts-lean/tsir"
 
 import { extractProgram, type ExtractResult } from "../src/index.ts"
+import { memoInTests } from "./support/extract-cache.ts"
 import { extractTypeValid } from "../src/extract.ts"
 
 /** T-P6-19: a local `const`/`let` declaration whose name is an array or object binding pattern lowers to an immutable
@@ -68,9 +69,15 @@ async function extract(noUncheckedIndexedAccess: boolean): Promise<ExtractResult
 
 let on: ExtractResult
 let off: ExtractResult
-beforeAll(async () => {
-  on = await extract(true)
-  off = await extract(false)
+// T-P2-121: extracted in the first test (`memoInTests`, read from a `beforeEach`), not in a `beforeAll`: a hook runs
+// outside any test, so Stryker would count every mutant the two extractions reach as static.
+const extracted = memoInTests(async () => {
+  const onResult = await extract(true)
+  const offResult = await extract(false)
+  return { on: onResult, off: offResult }
+})
+beforeEach(async () => {
+  ;({ on, off } = await extracted())
 }, 120000)
 
 const outcome = (result: ExtractResult, name: string) => result.outcomes.find((o) => o.decl === `v:index.ts#${name}`)

@@ -1,10 +1,11 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeEach, describe, expect, it } from "vitest"
 import type { Diagnostic, TsirFunction } from "@ts-lean/tsir"
 
 import { extractProgram, type ExtractResult } from "../src/index.ts"
+import { memoInTests } from "./support/extract-cache.ts"
 
 /** T-P6-27, ADR-EL-006 clause (e): with `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off, a checker type
  * the flag weakens is not evidence. Every inventoried construct is extracted twice from ONE source, flags off and flags
@@ -144,9 +145,15 @@ async function extract(flags: boolean | undefined, exactOptional: boolean | unde
 
 let off: ExtractResult
 let on: ExtractResult
-beforeAll(async () => {
-  off = await extract(false)
-  on = await extract(true)
+// T-P2-121: extracted in the first test (`memoInTests`, read from a `beforeEach`), not in a `beforeAll`: a hook runs
+// outside any test, so Stryker would count every mutant the two extractions reach as static.
+const extracted = memoInTests(async () => {
+  const offResult = await extract(false)
+  const onResult = await extract(true)
+  return { off: offResult, on: onResult }
+})
+beforeEach(async () => {
+  ;({ off, on } = await extracted())
 }, 120000)
 
 const outcome = (result: ExtractResult, name: string) => result.outcomes.find((o) => o.decl === `v:index.ts#${name}`)
