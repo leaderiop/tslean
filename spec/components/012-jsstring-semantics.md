@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-012 |
-> | Revision | 1.6 |
+> | Revision | 1.7 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.7 (2026-12-13): CCR-EL-305 — T-P6-17 (ADR-EL-001, ADR-EL-007) §6 names the call form `Error.new` (a `FormId`): `new Error(s)` and the six NativeErrors with one string message keep the message as its code units, unchanged (ToString of a string is the string, ECMA-262 §20.5.1.1 step 3), and with no message the message is the empty string; the constructor's name is the record's `name` (`TsLean.JsError`, EL-COMP-008 revision 1.75). No other row changes. |
 > | Change History | 1.6 (2026-12-12): CCR-EL-303 — T-P0-78 (ADR-EL-005) gives `s.includes(t)` and `s.includes(t, position)` their own translator row: the call form `String.includes` (§6, a `FormId`), emitted as `TsLean.JsString.includes` (§8: a search over UTF-16 code units, the position clamped to `[0, len]`, an empty needle always found, a `frac` position fails `nonIntegral`), where the call was the opaque external. A needle that is not a string, a position that is not a plain number and a receiver that is not a string value stay the opaque external. The §8 row is unchanged. |
 > | Change History | 1.5 (2026-12-12): CCR-EL-299 — T-P5-09 §6 names the call form `JSON.parse` (the JSON adapter, EL-COMP-011 §12) and its string rows: the text is read as UTF-16 code units, a string's units from `0x20` up other than `"` and `\` stand for themselves (a lone surrogate too), `\u` plus four hex digits of either case is one unit, the short escapes are `\" \\ \/ \b \f \n \r \t`, and whitespace is tab, line feed, carriage return and space only (`TsLean.Json.parse`). No other row changes. |
 > | Change History | 1.4 (2026-11-30): CCR-EL-248 — T-P5-06 §6 names the call form `JSON.stringify` (the JSON adapter, EL-COMP-011 §12) and its string row: `QuoteJSONString` over code units, a lone surrogate escaped as lowercase `\uXXXX`, a surrogate pair copied (`TsLean.Json.quote`). No other row changes. |
@@ -146,6 +147,14 @@ surrogate too), `\u` with four hexadecimal digits of either case is one code uni
 short escapes are `\" \\ \/ \b \f \n \r \t`, and whitespace is tab, line feed, carriage return and space only
 (a leading no-break space is a `SyntaxError`). Its numbers, objects and thrown error are EL-COMP-011 §12's
 (`TsLean.Json.parse`).
+
+A string passed as the message of the call form `Error.new` (`new Error(s)`, and `new EvalError(s)`, `new RangeError(s)`,
+`new ReferenceError(s)`, `new SyntaxError(s)`, `new TypeError(s)`, `new URIError(s)`; ECMA-262 §20.5.1.1, §20.5.6.1,
+T-P6-17) is kept as its code units, unchanged: ToString of a string is the string, so the constructor runs no user code
+and never throws. With no message the error's `message` is the empty string (the prototype's, §20.5.3.2), and its `name`
+is the constructor's (`"TypeError"`, …). The value is the error record `{ name, message }` (`TsLean.JsError.construct`,
+`TsLean.JsError.constructEmpty`), carried as its `tsl-value/0` view; a message that is not a string and an `options`
+argument stay refused (`TSL-E205`, EL-COMP-008).
 
 ## 7. `slice` and `substring`
 

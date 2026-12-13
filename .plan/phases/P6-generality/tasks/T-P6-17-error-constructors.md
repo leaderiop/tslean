@@ -27,6 +27,7 @@ touches:
   - "packages/translate/test/fixtures/error-constructors/**"
   - "lean/TsLean/**"
   - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/012-jsstring-semantics.md"
   - ".reports/tsl/census/generality/**"
   - ".reports/tsl/census/qadi.json"
   - "packages/tsir/test/fixtures/mutation-catalogue/**"
