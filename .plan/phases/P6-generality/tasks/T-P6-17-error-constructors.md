@@ -3,7 +3,7 @@ id: T-P6-17
 title: "`new Error(msg)` / `new TypeError(msg)` (the ECMA-262 Error constructors) build a modelled error value, and a function that throws several of them has one thrown type"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf54-impl-T-P6-17
 claimed_at: 2026-12-13T03:40:49Z
 size: M
@@ -89,7 +89,7 @@ Evidence (`pnpm -s ts-lean verify --project fixtures/generality/compare-versions
 - [x] `v:src/utils.ts#validateAndParse` and `v:src/compare.ts#assertValidOperator` no longer carry `TSL-E205` — `node --experimental-strip-types packages/cli/src/main.ts extract --project fixtures/generality/compare-versions@497a7e0/tsconfig.ts-lean.json --json --out .tmp/t17` (codes listed in the handoff)
 - [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the group's declaration count before and after, per library, and every other group that moved
 - [x] if spec 008 changes (the `TSL-E205` row narrows): `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with a CCR reserved at claim (PROTOCOL §8)
-- [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
@@ -169,3 +169,8 @@ Evidence (`pnpm -s ts-lean verify --project fixtures/generality/compare-versions
 - Note for the orchestrator (not a bounce): reading a caught error (`catch (e) { (e as Error).message }`) stays refused in `unknown-uses.ts`; the implementer did not file it (no corpus use). Consider filing it when a corpus program needs it.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-13T07:40Z · wf54-train-8 · review → done (merge train, PROTOCOL §9.1)
+- Train wf54-train-8 carried T-P6-17 alone. The stack is the branch head 9465f635b, already based on main dc32dbfd9, so no rebase was needed.
+- R4: `node scripts/tsl-census.mjs --corpus generality` re-run on the stack → byte-identical, nothing to commit. No TSIR golden, Lean corpus or digest is listed.
+- full gate: train wf54-train-8, `pnpm check` exit 0 ("run-check: all steps passed"; vitest 483 files, 15992 passed, 3 failed = the 3 KNOWN-FAILURE evaluate-decision.differential tests, baseline-only). Load 7-34 during the gate. Main did not move during the gate.
