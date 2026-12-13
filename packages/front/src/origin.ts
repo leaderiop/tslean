@@ -21,7 +21,7 @@ interface PackageMetadata {
   readonly version?: string
 }
 
-const packageDirectories = new Map<string, PackageMetadata | null>()
+const packageDirectoriesByProgram = new WeakMap<Program, Map<string, PackageMetadata | null>>()
 const programPaths = new WeakMap<Program, ReadonlyMap<string, string>>()
 
 function slash(value: string): string {
@@ -82,7 +82,7 @@ function esOrigin(adapter: CheckerAdapter, symbol: SymbolRef, node: Node): Origi
   return { k: "lib", name: `es/${adapter.symbolName(owner)}#${member}` }
 }
 
-function readPackage(directory: string): PackageMetadata | null {
+function readPackage(packageDirectories: Map<string, PackageMetadata | null>, directory: string): PackageMetadata | null {
   const key = canonical(directory)
   if (packageDirectories.has(key)) return packageDirectories.get(key) ?? null
 
@@ -110,7 +110,7 @@ function readPackage(directory: string): PackageMetadata | null {
   }
 }
 
-function nearestPackage(file: string): PackageMetadata | undefined {
+function nearestPackage(packageDirectories: Map<string, PackageMetadata | null>, file: string): PackageMetadata | undefined {
   let directory = dirname(file)
   const visited: Array<string> = []
   for (;;) {
@@ -122,7 +122,7 @@ function nearestPackage(file: string): PackageMetadata | undefined {
     }
     visited.push(key)
 
-    const metadata = readPackage(directory)
+    const metadata = readPackage(packageDirectories, directory)
     if (metadata !== null) {
       for (const item of visited) packageDirectories.set(item, metadata)
       return metadata
@@ -187,7 +187,7 @@ export function resolveOrigin(adapter: CheckerAdapter, program: Program, node: N
   if (isEsLibraryPath(declarationPath)) return esOrigin(adapter, symbol, node)
 
   const file = actualPath(program, declarationPath)
-  const metadata = nearestPackage(file)
+  const metadata = nearestPackage(packageDirectoriesOf(program), file)
   if (metadata !== undefined && canonical(file).includes("/node_modules/")) {
     return {
       k: "package",
@@ -197,4 +197,18 @@ export function resolveOrigin(adapter: CheckerAdapter, program: Program, node: N
     }
   }
   return { k: "local", module: localModule(program, file), name: adapter.symbolName(symbol) }
+}
+
+/** The package metadata read so far for one program, by canonical directory (T-P2-144). Scoped to the program, like
+ * `programPaths`, never to the module: a module-level map outlived every extraction, so in one process only the first
+ * extraction that resolved a library origin under a directory read its `package.json` (and a test run credited
+ * `readPackage` to whichever test came first in file order, or kept a stale name after the file changed). Each
+ * extraction now re-reads the package files it resolves through, once per directory. */
+function packageDirectoriesOf(program: Program): Map<string, PackageMetadata | null> {
+  let directories = packageDirectoriesByProgram.get(program)
+  if (directories === undefined) {
+    directories = new Map()
+    packageDirectoriesByProgram.set(program, directories)
+  }
+  return directories
 }

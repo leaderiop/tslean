@@ -3,7 +3,7 @@ id: T-P2-144
 title: "Front's cross-extraction src memos stop crediting their coverage to the first test in file order (T-P2-121 blocker)"
 phase: P2
 lane: front
-status: claimed
+status: in-progress
 owner: wf60-impl-T-P2-144
 claimed_at: "2026-12-13T04:28:39Z"
 size: S

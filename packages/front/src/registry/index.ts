@@ -54,10 +54,10 @@ function derivedEntry(id: LibModelId): LibraryModelEntry | undefined {
   return { id, kind: kindOfPlacement(ref.placement), status: builtinRow(ref).forms.length > 0 ? "modelled" : "opaque" }
 }
 
-let cataloguedOwners: ReadonlySet<string> | undefined
+/** Read from the catalogue at each call (about 6 µs), never memoized at module level: a module-level set outlived every
+ * extraction and was built by whichever test asked first in file order (T-P2-144). */
 function isCataloguedOwner(ref: BuiltinRef): boolean {
-  cataloguedOwners ??= new Set(catalogueOwners().map(({ owner }) => owner))
-  return ref.family !== undefined || cataloguedOwners.has(ref.owner)
+  return ref.family !== undefined || catalogueOwners().some(({ owner }) => owner === ref.owner)
 }
 
 /** One canonical derived entry per catalogued row, in catalogue order. */
