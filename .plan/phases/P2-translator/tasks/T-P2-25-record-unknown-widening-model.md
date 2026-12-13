@@ -3,7 +3,7 @@ id: T-P2-25
 title: "Open records over unknown (Readonly<Record<string, unknown>>): model them or record the permanent refusal, then port RecordUnknownWidening"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf54-impl-T-P2-25
 claimed_at: 2026-12-13T00:17:29Z
 size: M
@@ -57,7 +57,7 @@ ccr: null
 ## Acceptance criteria
 
 - [x] either the four declarations are absent from `refused` and the four theorems are stated over the emitted `stamp`/`resourceIdentity` in `proof/TsLeanProofs/RecordUnknownWidening.lean`, or the refusal is a registered, message-sharpened code with a negative test and the report lists the module as refused by design
-- [ ] `~/.elan/bin/lake build TsLeanCorpus TsLeanProofs`, `node scripts/check-lean-axioms.mjs TsLeanProofs`, `pnpm check` exit 0
+- [x] `~/.elan/bin/lake build TsLeanCorpus TsLeanProofs`, `node scripts/check-lean-axioms.mjs TsLeanProofs`, `pnpm check` exit 0
 - [x] `.reports/tsl/drt/pr.json` re-pinned in this change, after the other generators it runs (TSIR goldens → Lean corpus → digest) (EL-COMP-009 §8.6, T-P4-14): `pnpm ts-lean drt --profile pr --out .tmp/drt-repin`, copy only `pr.json`; check-step 80 (`node -e 'import("./scripts/check-steps/80-drt-pr.mjs").then(async m=>process.exit(await m.run()))'`) → exit 0 with `0 stale module(s)`, and `pnpm vitest run packages/cli/test/drt-gate.test.ts` ("the committed pin is fresh") → exit 0; every rise and every changed per-declaration count of the re-pin is justified in the handoff
 - [x] (§6.3 amendment, R2) the verify digest regenerated after the TSIR goldens and the Lean corpus: `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json`, staleness gate `packages/cli/test/verify.test.ts`; every claims change (`jq '{verdict, steps, summary, register, theorems}'`) justified in the handoff
 - [x] (§6.3 amendment) both censuses regenerated: `node --experimental-strip-types scripts/tsl-census.mjs` (check-step 71-census-freshness) and `node scripts/tsl-census.mjs --corpus generality` (check-step 88, `--check`); the deltas explained in the handoff
@@ -128,3 +128,8 @@ ccr: null
 - Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0 (683 tasks valid, 1 warning: stale tracker, by design on a branch); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty; every changed path inside touches.
 - Not a solo exception (no §7 (a)/(b) path, not an exit task, priority normal). baseline-only: n/a (no full gate run by the reviewer).
 - train: ready
+
+### 2026-12-13T05:40Z · wf54-train-7 · review → done (merge train §9.1)
+- Boarded alone on train wf54-train-7 (`.git/tsl-train`, head c6a8fe73c, already on main 6f0cd758a: the stack is the branch head, no rebase change). R4 on the top of the stack: `gen-tsir-goldens` → exit 0, no diff; `gen-corpus-lean` → exit 0, no diff; `pnpm ts-lean verify --gate --report .tmp/verify-report.json --digest packages/cli/test/golden/corpus.report.digest.json` → verdict pass, no diff (TSL-C3 68.13 %). No regeneration commit.
+- full gate: train wf54-train-7, `pnpm check` on c6a8fe73c → exit 0, "run-check: all steps passed"; vitest 3 failed | 15973 passed (15976), the 3 failures are the known KNOWN-FAILURE `evaluate-decision.differential` tests; baseline-only: yes (load 11-43 during the run).
+- Main moved during the gate by c235e6126 (plan-only filing of T-P2-144, `.plan/` files only, no package): per §9 step 3 re-ran only what it can affect, `node scripts/check-plan.mjs` on the rebased branch (below).
