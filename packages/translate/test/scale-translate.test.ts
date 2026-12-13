@@ -106,20 +106,18 @@ function timed(mod: TsirModule): { readonly wall: number; readonly time: number;
 
 const median = (xs: readonly number[]): number => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!
 
-/** Translate the case at `n / SPLIT` and at `n`; assert the budget and the ratio. Returns the full size's translation.
- *
- * T-TRK-38: the ratio compares the MEDIAN of {@link RUNS} runs of each size, timed alternately on the calling thread's
- * CPU clock. The fastest of a few wall-clock runs (T-OUT-22) was biased by sample length under load: a short run escapes
- * preemption far more often than a run several times as long, so the small size's minimum fell towards its idle cost
- * while the full size's did not, and the ratio rose with the load. A median is estimated the same way for both sizes,
- * alternation lets a load that comes and goes weigh on both alike, and the CPU clock drops the time spent waiting for a
- * core. Only the last full-size translation is kept (for the caller's assertions), and it is dropped before the next
- * full run, so every run of either size allocates over the same live heap. One untimed small run first compiles the
- * translator. A full-size run over the budget stops the measurement (a quadratic translator fails at once). */
-function linearIn(generate: (n: number) => TsirModule, n: number): Translation {
-  const smallCase = generate(n / SPLIT)
-  const fullCase = generate(n)
-  translate([smallCase])
+/** One measurement of {@link linearIn}: the ratio of the medians, the fastest full-size wall clock, its description, and the
+ * last full-size translation. */
+interface Measurement {
+  readonly ratio: number
+  readonly fullWall: number
+  readonly measured: string
+  readonly translation: Translation
+}
+
+/** {@link RUNS} runs of each size, interleaved, on the ratio's clock (see {@link linearIn}). A full-size run over the budget
+ * stops the measurement (a quadratic translator fails at once). */
+function measure(smallCase: TsirModule, fullCase: TsirModule, n: number): Measurement {
   const small: number[] = []
   const full: number[] = []
   let fullWall = Infinity
@@ -135,12 +133,42 @@ function linearIn(generate: (n: number) => TsirModule, n: number): Translation {
   }
   const ratio = median(full) / Math.max(median(small), 1)
   const measured = `${CLOCK}, median of ${full.length} runs: ${n / SPLIT}: ${median(small).toFixed(0)}, ${n}: ${median(full).toFixed(0)}, ratio ${ratio.toFixed(2)}; fastest ${n} wall ${fullWall.toFixed(0)} ms`
+  return { ratio, fullWall, measured, translation: translation! }
+}
+
+/** Translate the case at `n / SPLIT` and at `n`; assert the budget and the ratio. Returns the full size's translation.
+ *
+ * T-TRK-38: the ratio compares the MEDIAN of {@link RUNS} runs of each size, timed alternately on the calling thread's
+ * CPU clock. The fastest of a few wall-clock runs (T-OUT-22) was biased by sample length under load: a short run escapes
+ * preemption far more often than a run several times as long, so the small size's minimum fell towards its idle cost
+ * while the full size's did not, and the ratio rose with the load. A median is estimated the same way for both sizes,
+ * alternation lets a load that comes and goes weigh on both alike, and the CPU clock drops the time spent waiting for a
+ * core. Only the last full-size translation is kept (for the caller's assertions), and it is dropped before the next
+ * full run, so every run of either size allocates over the same live heap. One untimed small run first compiles the
+ * translator.
+ *
+ * T-P4-23: one measurement of the linear translator once crossed the bound on the GitHub runner (20,000 locals, ratio
+ * 8.01, in 1 of 16 runs; 4.7 to 5.3 on the development machine, idle, loaded or pinned to 4 cores beside 4 busy loops,
+ * so it was not reproduced). A likely cause is garbage collection: the thread CPU clock counts the collector's work on
+ * the test's own thread, for a heap the test shares with the other files of its worker (`isolate: false`), and a full
+ * collection lands on a large run more often than on a small one. A one-off of that kind inflates one measurement, so a
+ * measurement over the bound is repeated once, and the lower of the two ratios decides. A translator
+ * that is not linear is over the bound in both (quadratic: about 16, measured in the T-P4-23 handoff), and a full-size
+ * run over the budget fails at once, without a repeat. */
+function linearIn(generate: (n: number) => TsirModule, n: number): Translation {
+  const smallCase = generate(n / SPLIT)
+  const fullCase = generate(n)
+  translate([smallCase])
+  const first = measure(smallCase, fullCase, n)
+  const second = first.ratio >= MAX_RATIO && first.fullWall <= BUDGET_MS ? measure(smallCase, fullCase, n) : undefined
+  const decisive = second !== undefined && second.ratio < first.ratio ? second : first
+  const measured = second === undefined ? first.measured : `${first.measured}; repeated: ${second.measured}`
   // TSL_SCALE_LOG=<file> appends one line per case, so the ratios of passing runs (a loop, a loaded gate) can be read.
   if (SCALE_LOG !== undefined) files.appendFileSync(SCALE_LOG, `${generate.name} ${n} load ${loadAverage()}: ${measured}\n`)
-  expect(fullWall, `under ${BUDGET_MS} ms (${measured})`).toBeLessThan(BUDGET_MS)
-  expect(ratio, `ratio under ${MAX_RATIO} (${measured})`).toBeLessThan(MAX_RATIO)
-  expect(translation!.projectRefusals).toEqual([])
-  return translation!
+  expect(decisive.fullWall, `under ${BUDGET_MS} ms (${measured})`).toBeLessThan(BUDGET_MS)
+  expect(decisive.ratio, `ratio under ${MAX_RATIO} (${measured})`).toBeLessThan(MAX_RATIO)
+  expect(decisive.translation.projectRefusals).toEqual([])
+  return decisive.translation
 }
 
 /* ------------------------------------------------------------------ *
