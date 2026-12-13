@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 67 |
-| `claimed` | 3 |
+| `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 3 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 351 |
+| `done` | 352 |
 | `dropped` | 6 |
 | **total** | **430** |
 
@@ -322,7 +322,7 @@ Sizes: S = 160, M = 202, L = 68 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-141](phases/P2-translator/tasks/T-P2-141-front-dry-run-coverage-transport.md) | Front's mutation dry run hands its per-test coverage to Stryker within V8's JSON limit (T-P2-121 blocker) | front | M |  | — |  | `done` | wf58-impl-T-P2-141 |
 | [T-P2-142](phases/P2-translator/tasks/T-P2-142-record-unknown-widening-port.md) | Port the four RecordUnknownWidening theorems over the emitted stamp/resourceIdentity once T-P0-46 admits the passthrough of an unknown value | translate | S |  | T-P0-46, T-P2-25 |  | `todo` | — |
 | [T-P2-143](phases/P2-translator/tasks/T-P2-143-record-map-reads.md) | A read of a Record-sourced TSIR map (`m[k]`, `m.k`, `m?.[k]`) is emitted as ill-typed Lean, and DRT hands a Record-typed parameter a JS Map: refuse or model the plain-object read | translate | M |  | T-P2-25 |  | `todo` | — |
-| [T-P2-144](phases/P2-translator/tasks/T-P2-144-front-src-memo-order.md) | Front's cross-extraction src memos stop crediting their coverage to the first test in file order (T-P2-121 blocker) | front | S |  | — |  | `claimed` | wf60-impl-T-P2-144 |
+| [T-P2-144](phases/P2-translator/tasks/T-P2-144-front-src-memo-order.md) | Front's cross-extraction src memos stop crediting their coverage to the first test in file order (T-P2-121 blocker) | front | S |  | — |  | `done` | wf60-impl-T-P2-144 |
 | [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32, T-P2-50, T-P2-56, T-BUG-04, T-P2-61, T-P2-63, T-P2-64, T-P2-65, T-P2-68, T-P2-69, T-P2-70, T-P2-71, T-P2-72, T-P2-73, T-P2-74, T-P2-75, T-P2-76, T-P2-83, T-P2-84, T-P2-85, T-P2-86, T-P2-87, T-P2-88, T-P2-89, T-P2-90, T-P2-91, T-P2-92, T-P2-100, T-P2-107, T-P2-108, T-P2-119 |  | `todo` | — |
 
 ## P3 — Tier-1 ownership, identity and exactness
