@@ -56,9 +56,9 @@ jobs:
       # tests/tsl-census-readonly.test.ts) replays it. Without it those 20 files failed at module load on every run
       # (T-P4-22 census). Dependencies from qadi's own lockfile; its prepare scripts (effect-tsgo patch, prisma
       # generate) are not run: no test reaches what they produce.
-      # The pinned commit is fetched by its sha, not cloned: the pin is on no branch of leaderiop/qadi (its branch
-      # arch-wave-5 was deleted), only on refs/pull/153/head, which a plain clone does not fetch (run 49076696779:
-      # "fatal: unable to read tree"). GitHub serves a fetch of any reachable sha. See .reports/tsl/ci/README.md.
+      # The pinned commit is fetched by its sha (depth 1), not cloned: one commit instead of qadi's history, and the
+      # step fails unless the tree equals the pin's. Since T-P4-24 the pin (e0365e0d) is on qadi's main, so the fetch
+      # no longer depends on refs/pull/153/head (run 49076696779 failed on that). See .reports/tsl/ci/README.md.
       - name: Check out the pinned qadi sibling
         run: |
           sha=$(node -p 'require("./scripts/qadi-pin.json").sha')
