@@ -3,7 +3,7 @@ id: T-P6-31
 title: "Default parameter values (`function f(x: T = e)`) lower to an optional parameter whose `undefined` is replaced by `e`, evaluated at call time, instead of TSL-E230"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf54-impl-T-P6-31
 claimed_at: 2026-12-13T08:12:37Z
 size: M
