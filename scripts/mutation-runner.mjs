@@ -99,18 +99,18 @@ import {
   LOAD_LIMIT,
   attest as attestEvidence,
   auditRuns,
-  isResumablePhaseA,
-  readJsonFile,
-  stackFrames,
-  writeJsonFile,
   casUpdateRef,
   coldRun,
   inputHash,
   isFlakyOnlyKill,
+  isResumablePhaseA,
   latestAttestations,
   ledgerHead,
   readAttestation,
+  readJsonFile,
   seededRerun,
+  stackFrames,
+  writeJsonFile,
 } from "./mutation-ledger.mjs"
 import { BREAK, HIT_LIMIT_REASON, PACKAGES, formatScore } from "../stryker.config.gate.mjs"
 
@@ -704,8 +704,8 @@ export const DEFAULT_STAGES = {
  * Attests one package in the worktree `root` checked out at `commit` under the audit profile (Phases A to C, see the
  * header). Returns `{ package, outcome, … }` where outcome is `attested` (with `verdict`, `dir`, `strict`, and
  * `request` when red), `skipped` (with `reason`) or `failed` (with `error`, and `request` when the latest attestation
- * is stale; the error's stack is logged). With `stateDir`, Phase A is saved there before Phase B and resumed from there (see the
- * header, "Saved Phase A").
+ * is stale; the error's stack is logged). With `stateDir`, Phase A is saved there before Phase B and resumed from
+ * there (see the header, "Saved Phase A").
  */
 export async function attestPackage({ root, pkg, commit, stages = DEFAULT_STAGES, slot = {}, log = () => {}, now = () => new Date(), stateDir }) {
   const versions = currentVersions(root)
