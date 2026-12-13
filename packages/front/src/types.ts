@@ -1541,7 +1541,8 @@ function mapAliasTargetNode(
     if (refName !== undefined && caches(ctx).refusedEnums.has(refName)) {
       return typeDiagnostic(ctx, "TSL-E114", at, `enum ${refName}`)
     }
-    if (refName !== undefined && caches(ctx).ids.has(refName)) {
+    // The name keys declared types only: an enum member (`Kind.Point`) shares its name with no declaration (T-P6-05).
+    if (refName !== undefined && caches(ctx).ids.has(refName) && !ctx.adapter.symbolFacts(refSymbol!).has("enumMember")) {
       return { k: "ref", decl: caches(ctx).ids.get(refName)! }
     }
     if (
@@ -1620,12 +1621,15 @@ export function mapType(
   // literals re-refuse through the same name key.
   const typeSymbol = certain(() => adapter.typeSymbol(type))
   const typeName = typeSymbol === undefined ? undefined : adapter.symbolName(typeSymbol)
+  // The name keys declared types (interfaces, enums, classes, aliases): an enum member's type (`Kind.Point`) is the member,
+  // whatever declaration shares its name (T-P6-05: a record class `Point` beside `enum Kind { Point = "Point" }`).
   if (typeName !== undefined) {
-    const declaredId = caches(ctx).ids.get(typeName)
+    const declared = !adapter.symbolFacts(typeSymbol!).has("enumMember")
+    const declaredId = declared ? caches(ctx).ids.get(typeName) : undefined
     if (declaredId !== undefined) return { k: "ref", decl: declaredId }
     // A record refused at collection time (T-P0-28) re-refuses at every
     // reference site with its own code.
-    const refusedRecord = caches(ctx).aliases.get(typeName)
+    const refusedRecord = declared ? caches(ctx).aliases.get(typeName) : undefined
     if (refusedRecord !== undefined && isDiagnostic(refusedRecord)) return refusedRecord
     if (caches(ctx).refusedEnums.has(typeName)) {
       return typeDiagnostic(ctx, "TSL-E114", at, `enum ${typeName}`)

@@ -20,6 +20,7 @@ import { memoInTests } from "./support/extract-cache.ts"
 
 const REPO = resolve(import.meta.dirname, "../../..")
 const REL = "packages/front/test/fixtures/class-type-positions/input.ts"
+const ENUM_REL = "packages/front/test/fixtures/class-type-positions/enum-member.ts"
 const SOURCE = readFileSync(join(REPO, REL), "utf8")
 const POINT = `t:${REL}#Point`
 const POINT_REF: TsirType = { k: "ref", decl: POINT }
@@ -78,6 +79,29 @@ describe("an admitted class maps to its record at every type position (T-P6-05)"
   it("identity on two instances stays refused TSL-E303: the record does not make two instances equal by value", { timeout: 60000 }, async () => {
     const { outcome } = await fixture()
     expect(outcome("samePoint")).toMatchObject({ status: "refused", codes: ["TSL-E303"] })
+  })
+})
+
+describe("an enum member that shares an admitted class's name is the member, not the class's record (T-P6-05)", () => {
+  it("a field, a parameter, a return type and an alias target of `Shape.Point` never reference the record `Point`", { timeout: 60000 }, async () => {
+    const { program, outcomes } = await extraction()
+    const module = program.modules.find((m) => m.path === ENUM_REL) as TsirModule
+    const outcome = (id: string) => outcomes.find((o) => o.decl === id)
+    const point = `t:${ENUM_REL}#Point`
+    const refsPoint = (t: unknown) => JSON.stringify(t).includes(`"decl":"${point}"`)
+    // Control: the class itself maps to its record in its module.
+    expect(module.functions.find((f) => f.name === "xOf")?.params.map((p) => p.type)).toEqual([{ k: "ref", decl: point }])
+    const tagged = module.types.find((t) => t.id === `t:${ENUM_REL}#Tagged`)
+    expect(outcome(`t:${ENUM_REL}#Tagged`)?.status).toBe("typeOnly")
+    expect(tagged).toBeDefined()
+    expect(refsPoint(tagged)).toBe(false)
+    for (const name of ["shapeOf", "sameShape"]) {
+      expect(outcome(`v:${ENUM_REL}#${name}`)?.status, name).toBe("extracted")
+      const f = module.functions.find((fn) => fn.name === name)
+      expect(f, name).toBeDefined()
+      expect(refsPoint(f!.params.map((p) => p.type)), name).toBe(false)
+      expect(refsPoint(f!.result), name).toBe(false)
+    }
   })
 })
 
