@@ -3,7 +3,7 @@ id: T-P4-24
 title: "Move the qadi pin from the PR-only commit a3ac039a to its squash-merge e0365e0d on qadi's main (same tree)"
 phase: P4
 lane: drt
-status: claimed
+status: blocked
 owner: wf70-impl-T-P4-24
 claimed_at: 2026-12-13T11:27:00Z
 size: S
@@ -53,3 +53,7 @@ Pull request 153's squash merge `e0365e0d09fcf514a3e2898b17e370cc483dd0ff` is on
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-13 orchestrator: status mirrored to blocked on main
+
+- The branch is blocked awaiting GitHub check run 49107627531 (dispatched on tsl/T-P4-24-qadi-pin-on-main at f984e5b78). Owner kept.
