@@ -22,6 +22,7 @@ import {
   DEFAULT_STAGES,
   HEARTBEAT_FORMAT,
   REQUEST_FORMAT,
+  STRYKER_CAP,
   SAVED_PHASE_A_FORMAT,
   STALE_DAYS,
   ageInDays,
@@ -761,9 +762,9 @@ describe("filing requests", () => {
 })
 
 describe("load back-off (PROTOCOL §14)", () => {
-  it("waits while the load is above 24 or 3 Stryker runs are on the machine, and never gives up", async () => {
-    const loads = [30, 24.5, 10, 10, 3]
-    const running = [3, 2]
+  it("waits while the load is above 24 or 2 Stryker runs are on the machine, and never gives up", async () => {
+    const loads = [30, 24.5, 10, 10, 10, 3]
+    const running = [3, 2, 1]
     let slept = 0
     const samples = await waitForSlot({ sampleLoad: () => loads.shift() as number, countRunning: () => running.shift() as number, sleep: async () => void slept++ })
     expect(samples).toEqual([
@@ -771,12 +772,31 @@ describe("load back-off (PROTOCOL §14)", () => {
       { load: 24.5, running: null },
       { load: 10, running: 3 },
       { load: 10, running: 2 },
+      { load: 10, running: 1 },
     ])
-    expect(slept).toBe(3)
+    expect(slept).toBe(4)
   })
 
-  it("admits a run at exactly the limit with 2 runs on the machine", async () => {
-    expect(await waitForSlot({ sampleLoad: () => 24, countRunning: () => 2, sleep: async () => expect.unreachable() })).toEqual([{ load: 24, running: 2 }])
+  it("admits a run at exactly the limit with 1 run on the machine", async () => {
+    expect(await waitForSlot({ sampleLoad: () => 24, countRunning: () => 1, sleep: async () => expect.unreachable() })).toEqual([{ load: 24, running: 1 }])
+  })
+
+  it("the default cap is 2 (PROTOCOL §14, 2026-12-14): waits while 2 runs are live and admits at 1 (T-P4-26)", async () => {
+    expect(STRYKER_CAP).toBe(2)
+    const running = [2, 2, 1]
+    const logged: string[] = []
+    let slept = 0
+    const samples = await waitForSlot({ sampleLoad: () => 5, countRunning: () => running.shift() as number, sleep: async () => void slept++, log: (line: string) => void logged.push(line) })
+    expect(samples).toEqual([
+      { load: 5, running: 2 },
+      { load: 5, running: 2 },
+      { load: 5, running: 1 },
+    ])
+    expect(slept).toBe(2)
+    expect(logged).toEqual([
+      "backing off: 1-minute load 5, 2 Stryker run(s) (limit 24, cap 2)",
+      "backing off: 1-minute load 5, 2 Stryker run(s) (limit 24, cap 2)",
+    ])
   })
 
   it("counts Stryker runs, not the shells that wrap them or the workers they start", () => {

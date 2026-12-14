@@ -80,9 +80,9 @@
 //              else ~/.local/state/tsl-mutation-runner: outside the primary checkout.
 //
 // PROTOCOL §14: a run counts as one of the agent slots while it holds the runner lock, and its Stryker workers
-// (`mutation-ledger.mjs --worker`, `mutation-enumerate.mjs --worker`) count against the machine-wide cap of 3 runs.
+// (`mutation-ledger.mjs --worker`, `mutation-enumerate.mjs --worker`) count against the machine-wide cap of 2 runs.
 // Before each Stryker stage (the enumeration, each audit phase run A, B and C, and the attest stage with its
-// re-confirmation run) it waits until the 1-minute load is at most 24 and fewer than 3 Stryker runs are on the machine
+// re-confirmation run) it waits until the 1-minute load is at most 24 and fewer than 2 Stryker runs are on the machine
 // (strykerRunning: runs, not the shells that wrap them or the workers they start). Every Phase B and C run is a Stryker
 // run of its own under that cap.
 import { execFileSync, spawnSync } from "node:child_process"
@@ -121,7 +121,7 @@ const ROOT = path.resolve(path.dirname(SELF), "..")
 export const REQUEST_FORMAT = "tsl-mutation-filing-request/1"
 
 /** Machine-wide cap on concurrent Stryker runs (PROTOCOL §14). */
-export const STRYKER_CAP = 3
+export const STRYKER_CAP = 2
 
 /**
  * Whether a process's argv is a Stryker run: an agent's run (argv[0] relabelled `exec stryker run …`, PROTOCOL §14, or
@@ -206,7 +206,7 @@ export function concurrencyFor(load, { max = MAX_CONCURRENCY, limit = LOAD_LIMIT
 }
 
 /**
- * Waits, with no time limit, until the 1-minute load is at most `limit` (24) and fewer than `cap` (3) Stryker runs are
+ * Waits, with no time limit, until the 1-minute load is at most `limit` (24) and fewer than `cap` (2) Stryker runs are
  * on the machine, re-checking every `interval` ms (PROTOCOL §14: wait rather than start anyway). Returns the samples
  * `[{ load, running }]`, the last one admitting the run.
  */
