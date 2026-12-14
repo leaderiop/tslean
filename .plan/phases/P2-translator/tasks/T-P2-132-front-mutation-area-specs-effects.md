@@ -136,3 +136,70 @@ T-P2-64's census (`node scripts/mutation-enumerate.mjs --package front --json --
   - No generator output can change. No `spec/` change.
   - The new test files start no process, so there is no `SPAWNING_TESTS` change.
 - Open: none. Reviewer: please cite run 2's commit `7cd99c952` and both scores, either by re-running or by confirming its sources equal the head. Commits after `7cd99c952` touch only this task file.
+
+### 2026-12-14T15:28Z · wf73-rev-T-P2-132 · review → review (approved (train))
+- Verdict: **approved (train)**. I checked everything below myself and did not rely on the implementer's log. Branch rebased onto main `f27cd7877` with no conflict; new head `365cba796` before this entry. Not a solo exception: the diff is test-only, touches no §7 (a)/(b) path, is not an exit task and has priority normal. So the reviewer runs no full gate and does not merge.
+- §9 step 1:
+  - `git diff --name-only main...HEAD` → the task file and the 4 `packages/front/test/mutation-specs-effects-*.test.ts` files, all inside `touches`.
+  - `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty.
+  - `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` → 0 bytes.
+  - The new files start no process (no `child_process`, spawn or exec). `npx vitest run tests/vitest-projects.test.ts` → 7/7, so rule (d) holds and no `SPAWNING_TESTS` entry is needed.
+  - Temporary directories go under `TMPDIR`, are removed in `afterEach`, and the assertions state behaviour, not mutant text.
+  - Deviations:
+    - (1) Resumed under the existing claim, with no re-claim. Accepted: `15845e55a` on main holds the claim by the same owner.
+    - (2) Stryker runs counted with `ps` rather than `pgrep -fc 'exec stryker run'`. Accepted as a count, with one process note. `.tmp/cold/guard.log` shows run 2 started at 09:13Z with `runs=2` already live. The §14 cap had been lowered from 3 to 2 at 07:29Z (`ace99e9ac`), so this start was over the new cap. The implementer's prompt still named 3. This does not affect the evidence: run 2 has 0 time-based timeouts, and all 30 timeouts hit the limit.
+    - (3) Rebase onto main before run 1. Accepted: no `packages/front/src`, Stryker config or lockfile change between `15845e55a` and `7cd99c952`.
+  - Handoff correction: the implementer's entry gives run 1's report sha256 as `62534deb…`, but that is the sha256 of `.tmp/enum1/enumeration.json`. The actual run-1 report `.tmp/cold/mutation-run1.json` has sha256 `62ad78b6ba98128b08fd3b4f0da4f6a4f630ec01bca3caef6e2f148bdae8c26b`. Run 1 is not the acceptance evidence, so this changes no verdict.
+- §9 step 2, acceptance re-checked:
+  - Cold run: **confirmed, not re-run**, as the T-P2-147 precedent did. A re-run is 5 h of Stryker, and `pgrep -fc 'exec stryker run'` was 3 at load 39, above the §14 cap of 2.
+    - `.tmp/cold/head` = `7cd99c95232c8ab7a65b57fd18c276f165162d77`, `.tmp/cold/exit` = 0.
+    - `run2.log` has 0 `incremental` mentions, `Instrumented 3 source file(s) with 1635 mutant(s)`, and ends `Done in 315 minutes and 27 seconds`. No `incremental.json` is present.
+    - The report `.tmp/cold/mutation-run2.json` has sha256 `08bd983a7da503e00eb397d34bbe69bbde4d38377982cb4c1f9d5316965a19b0`, equal to `.reports/tmp/stryker/front/mutation.json`.
+  - Scores, recomputed by a reviewer script that calls `fullDenominatorScore` from `stryker.config.gate.mjs`, with the register read by `git show <head>:.plan/mutation-equivalents.json`:
+    - standard **83.49**, strict **83.49** (1,365/1,635) ≥ 80;
+    - Killed 1,335 · Survived 195 · NoCoverage 75 · Timeout 30 (hit limit 30, time-based 0) · RuntimeError 0 · CompileError 0 · Ignored 0;
+    - missing 0, extra 0, equivalent 0.
+  - Byte-equality: 122/122 report sources and test files equal `git show` at `7cd99c952` and again at the rebased head `365cba796`, with 0 mismatches. Between those commits main added only `packages/front/test/mutation-registry.test.ts` (T-P2-147), which is not a run input at the branch head and changes no source.
+  - Mutant set: report vs `.tmp/enum2/enumeration.json` → missing 0, extra 0. Report vs `.tmp/enum1/enumeration.json` → also 0/0.
+  - `npx vitest run packages/front` on the rebased tree → exit 1: 141/142 files, 8,314/8,315 tests, 521 s at load about 24 to 31.
+    - The 1 failure is `lower-panic.test.ts` "every contained read and certain wrap of the swept files is reached by the fixtures", a 30 s test timeout. It is the same load timeout T-P2-147's reviewer and train found reproducing on main.
+    - §11.10 re-run alone with `-t` → passed (1 passed, 314 skipped; load 24.47 at the start, 24.60 at the end).
+    - The diff changes nothing this test reads. Recorded as a load flake.
+  - `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` → empty.
+  - `pnpm check` exits 0 → left for the merge train (§9.1).
+- §9 step 3, independent probes. Each mutant was applied alone, the matching new test file was run, and the source was restored with `git checkout`; `git status` was clean afterwards.
+  - Source mutants: 17 killed, 4 survived.
+    - Killed in `effects.ts`:
+      - the `l:` callee guard removed;
+      - the constant-callee edge replaced by unknown;
+      - the `isPrimitiveType` branch removed;
+      - the unknown `v:` read made unconditional;
+      - the `depth === 1 ? isParams : reachParams` split made always `reachParams`;
+      - the `forOf` element bound as `same` instead of `part`;
+      - `direct` left unfiltered.
+    - Killed in `throws.ts`:
+      - the `?? { k: "alias" }` default changed to `record`;
+      - `thrown.length > 1` changed to `>= 1`;
+      - `throws = null`;
+      - the `functions = kept` write dropped.
+    - Killed in `specs.ts`:
+      - the `isDirectory` guard removed;
+      - the foreign-file guard removed;
+      - the `owner.host !== host` check removed;
+      - `ownerGone` returning `true` for this pid on any thread;
+      - the `files.length === 0` condition removed.
+    - Survivors, each equivalent on every reachable input. All 4 are also undetected in run 2, so the score already counts them.
+      - `effects.ts:321` and `:341`, the `params.has` filters removed: every value in the `is`/`holds` maps is a parameter id.
+      - `throws.ts:77`, `resolved.k === "ref" &&` removed: a non-ref has no `decl`, so the lookup falls to `{ k: "alias" }` and the result is `false` either way.
+      - `specs.ts:998`, the `liveSpecDirs` guard removed: sweep, create, body and remove run synchronously within one thread, so no sweep in the same thread can see a live directory, and another thread's directory is kept by the thread check.
+  - Test mutants: 5 of 5 made their file fail, so the probed assertions are not vacuous. They covered the params own-slot result, the throws refusal order, the specs 60 s boundary, the listener count after concurrent passes, and the effects `l:` callee.
+- §9 step 4 / pre-merge gate, on the rebased tree:
+  - `pnpm typecheck:packages` → exit 0.
+  - `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`.
+  - `node scripts/check-plan.mjs` → exit 0. 702 tasks valid, 8 warnings: the stale trackers on a branch (by design) and existing active overlaps.
+  - Check-step `68-test-time-budget`, run alone → exit 0, "13126 tests judged, 0 over budget: OK". One excess (`scale-sweep.test.ts`) was within budget when re-run alone at load1 25.08 (§11.10).
+  - No check-step 71 to 76 runs, because a test-only diff changes none of their inputs. No generator output can change, and there is no `spec/` change.
+- R4: the task lists no regenerated artifact, so there was nothing to regenerate.
+- baseline-only: yes (the one failure is the load timeout explained above).
+- Full gate: not run by the reviewer (merge train §9.1).
+train: ready
