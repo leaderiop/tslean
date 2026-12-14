@@ -9,6 +9,7 @@ import { processToolchain, resolveLake } from "../../cli/src/lean/index.ts"
 import { corpusFunctions } from "../../cli/src/pipeline/drt-corpus.ts"
 import { buildProgramOracle } from "../../cli/src/pipeline/oracle-build.ts"
 import { extractTypeValid } from "../src/extract.ts"
+import { probeNativeReads } from "../src/tsapi.ts"
 import { memoInTests } from "./support/extract-cache.ts"
 
 /* T-P6-05: a class the class lowering admits (`recordClassShape`, the one predicate `lowerClass` and the type mapper read)
@@ -168,6 +169,31 @@ describe("a class outside the shape's reach keeps its declaration-level refusal;
     const { program, outcomes } = await extraction()
     expect(outcomes.find((o) => o.decl === `t:${SHAPES_REL}#AnyField`)).toMatchObject({ status: "refused", codes: ["TSL-E100"] })
     expect(program.modules.find((m) => m.path === SHAPES_REL)?.types.map((t) => t.id)).not.toContain(`t:${SHAPES_REL}#AnyField`)
+  })
+})
+
+describe("the class lowering's own refusals keep their order and their id (T-P6-05)", () => {
+  const DECORATED_REL = "packages/front/test/fixtures/class-type-positions/decorated.ts"
+
+  it("a decorated tagged data class is refused TSL-E242 before the adapter sets it aside; the undecorated one is not", { timeout: 60000 }, async () => {
+    const { outcomes } = await extraction()
+    expect(outcomes.find((o) => o.decl === `t:${DECORATED_REL}#Stamped`)).toMatchObject({ status: "refused", codes: ["TSL-E242"] })
+    expect(outcomes.find((o) => o.decl === `t:${DECORATED_REL}#Plain`)?.status).not.toBe("refused")
+  })
+
+  it("a panic in the lowering of an admitted class refuses it under its type id, the id of its record, never a value id", { timeout: 120000 }, async () => {
+    // Every contained read made from inside `lowerClass` panics: the per-declaration containment refuses the class TSL-E241.
+    probeNativeReads(() => {
+      if ((new Error().stack ?? "").includes("lowerClass")) throw new Error("injected checker panic (T-P6-05)")
+    })
+    let faulted: Awaited<ReturnType<typeof extractTypeValid>>
+    try {
+      faulted = await extractTypeValid(`${REPO}/packages/front/test/fixtures/class-type-positions/tsconfig.json`, { repoRoot: REPO })
+    } finally {
+      probeNativeReads(undefined)
+    }
+    expect(faulted.outcomes.find((o) => o.decl === POINT)).toMatchObject({ status: "refused", codes: ["TSL-E241"] })
+    expect(faulted.outcomes.filter((o) => o.decl === `v:${REL}#Point`)).toEqual([])
   })
 })
 
