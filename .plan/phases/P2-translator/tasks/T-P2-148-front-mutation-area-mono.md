@@ -3,9 +3,9 @@ id: T-P2-148
 title: "Front mutation area mono: mono.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-127)"
 phase: P2
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf75-impl-T-P2-148
+claimed_at: 2026-12-14T14:08:25Z
 size: L
 priority: normal
 depends_on: [T-P2-95, T-P2-109, T-P2-120, T-P2-121]
@@ -20,7 +20,7 @@ evidence: []
 
 # T-P2-148 — Front mutation area `mono`
 
-> **Status:** `todo` · **Size:** L · **Lane:** front · **Priority:** normal
+> **Status:** `claimed` · **Size:** L · **Lane:** front · **Priority:** normal
 > **Decision:** [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) Decisions 1, 8, 9, 10. Filed 2026-12-14 by the orchestrator, splitting T-P2-127 (dropped) with T-P2-149 along file lines; T-P2-64 depends on it.
 
 ## Goal
