@@ -3,7 +3,7 @@ id: T-P2-154
 title: "Implement D-16 in code and spec in one merge: committed front-core/front-rest scope, verifier scope enforcement, step 67 exit packages tsir + translate + front-core, runner defaults and liveness, DoD rows 45/52 (CCR-EL-309)"
 phase: P2
 lane: process
-status: review
+status: done
 owner: wf78-impl-T-P2-154
 claimed_at: 2026-12-14T21:48:02Z
 size: M
@@ -33,7 +33,7 @@ ccr: CCR-EL-309
 
 # T-P2-154 — Implement D-16: the front-core scope, step 67 and DoD rows 45/52 in one merge
 
-> **Status:** `review` · **Size:** M · **Lane:** process · **Priority:** critical-path
+> **Status:** `done` · **Size:** M · **Lane:** process · **Priority:** critical-path
 > **Decision:** [D-16](../../../../.tasks/decisions/D-16-mutation-gate-scope.md) (owner-delegated panel, 2026-12-14), amending [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) decisions 1, 11 and 12 for front. **§7 exception (a):** the diff touches `scripts/**`, so this is a solo merge with the implementer's one full check. It is the next merge after the D-16 plan commit: no phase exit and no step-67 claim runs between the two.
 
 ## Goal
@@ -168,3 +168,20 @@ D-16 narrows merge-gate 45 for front because gating all of front costs about 1,5
 - Files changed this round: `scripts/mutation-runner.mjs` (comment only), `tests/mutation-ledger.test.ts`, `tests/mutation-runner.test.ts`; all inside touches.
 - Protocol conflict, reported again (unchanged, for the orchestrator): `tests/mutation-ledger.test.ts` and `tests/mutation-runner.test.ts` are acceptance commands and part of `pnpm check`, and their top-level `beforeAll` starts `mutation-ledger.mjs --worker` fixture runs, which §14 under D-16 forbids to agents. Either §14 gets an explicit exemption for these seconds-long one-file fixture runs (counted against the cap of 2), or the suites move their fixture runs behind the runner (a follow-up task). Until then a reviewer cannot run the acceptance commands as written without breaching §14 when the machine already has 2 Stryker-class processes.
 - Open: none in the findings. Next: reviewer repeats §9 steps 1 to 4 on the new diff, then the solo full gate (§7 (a)) and merge.
+
+### 2026-12-14T23:55Z · wf78-rev-T-P2-154 · review → done (approved, solo)
+- Re-reviewed per §9 steps 1 to 5 on the fix round (e9a747298, rebased). Solo exception: §7 (a) (the diff touches `scripts/**`), so `train: solo`: one full gate run by the reviewer, merged alone.
+- Step 1: the round adds the F1 to F4 tests and the F5 comment only, all inside touches; whole diff vs `main` = the 14 touches + the `SPAWNING_TESTS`-only hunk of `vitest.config.ts` (§8) + this task file; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` empty. F1 to F5 each closed as asked (read in the diff). Deviation 1 (how the implementer ran the suites) is moot: the reviewer ran both suites whole. Deviation 2 (§14 vs the fixture `mutation-ledger.mjs --worker` runs of `tests/mutation-ledger.test.ts`/`tests/mutation-runner.test.ts`, which every `pnpm check` also runs): still open for the orchestrator; the reviewer ran them, and the full check, only with the machine's real Stryker-class count at 1 (the runner's cold worker; `pgrep -fc 'exec stryker run'` matched only the pgrep shell itself), so the count stayed within the cap of 2; load ≤ 13 at each start.
+- Acceptance (re-run on the branch, before the rebase): `npx vitest run tests/mutation-scope.test.ts tests/mutation-gate.test.ts` → 0, 111 passed; `npx vitest run tests/mutation-ledger.test.ts` → 0, 58 passed (F1 test included); `npx vitest run tests/mutation-runner.test.ts tests/nightly-workflow.test.ts` → 0, 98 passed (F2 to F4 tests included); `check-registries && check-links && check-ccr` → 0 (305 registered, 305 cited); `npx vitest run tests/check-plan.test.ts` → 0, 189 passed; `node scripts/check-plan.mjs` → 0 (6 warnings: pre-existing T-P2-148/T-P2-64 overlaps, stale tracker on a branch by design).
+- Reviewer probes (independent, each applied alone with a script, targeted suite run, file restored): 6 run, 4 killed, 2 survived.
+  - Q2 rule (a) `outside` also holds front-core (`name !== ATTESTED_SCOPE[pkg]` → `true`) → killed by "red-admit: a change to a front-rest source file…".
+  - Q3 verify: an unreadable scope at C not a failure → killed by "refuses a recorded scope that differs from the committed list at C…".
+  - Q6 `advisoryDir` under `attestations/` → killed by "an idle run … posts a non-attestation summary".
+  - Q7 `scopeCoverage` does not report an unlisted file → killed by mutation-scope "fails the coverage check for a front source file in neither list…".
+  - Q4 SURVIVED, equivalent in verdict: the exit check accepts a front-core attestation when `.plan/mutation-scope.json` is unreadable at HEAD (`scopes === null ||` → `scopes !== null &&`); step 67's (d) clause already fails the step on that same condition, so the step's exit status is unchanged on every reachable input (only the exit line's wording differs).
+  - Q5 SURVIVED, fail-safe: `readAttestation` accepts a manifest with no scope over a scoped evidence. Every reader of the manifest's scope then fails safe (liveness reports `UNSCOPED`; the runner's "already attested" skip does not match and re-attests), and the exit check reads the verified evidence's scope, so no false attestation results. Not a bounce; a one-line test is a candidate for T-P2-155/156.
+- Cheap gates (rebased onto ebfb8b279): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0; `npx vitest run tests/vitest-projects.test.ts tests/mutation-scope.test.ts tests/mutation-gate.test.ts` → 0, 118 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` 10-plan-lint, 11-dod-table, 66-mutation-attestation, 67-mutation-policy → each 0 (67: "lists every front source file once (front-core 22, front-rest 22)").
+- R4: no regenerated artifact listed; none changed.
+- Full gate (solo, §7 (a)): `pnpm check` in the worktree at 97f581e7a (rebased onto ebfb8b279) → exit 0, "run-check: all steps passed"; vitest 3 failed | 16437 passed, the 3 failures = the KNOWN-FAILURE `evaluate-decision.differential` tests. Baseline-only: yes. This ticks "`pnpm check` exits 0".
+- Main moved during the run (ebfb8b279 → 79a07a6c7: T-P6-06 train, front/drt/cli/translate packages, `SPAWNING_TESTS`, census; T-P6-09 claim), none touching this task's files. Rebased cleanly (the `SPAWNING_TESTS` hunks merge), and re-ran what those commits can affect: `pnpm typecheck:packages` → 0; `node scripts/check-plan.mjs` → 0; `npx vitest run tests/vitest-projects.test.ts tests/mutation-scope.test.ts tests/mutation-gate.test.ts` → 0, 118 passed (no new front source file: expr.ts, module.ts, types.ts modified only); steps 65-mutation, 66-mutation-attestation, 67-mutation-policy → each 0.
+- train: solo. Merged by the reviewer. Next: the orchestrator restarts the live `tsl-mutation-runner` (D-16 order takes effect); T-P2-156 then T-P2-155.
