@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 58 |
-| `claimed` | 11 |
+| `claimed` | 10 |
 | `in-progress` | 0 |
 | `blocked` | 4 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 359 |
+| `done` | 360 |
 | `dropped` | 12 |
 | **total** | **444** |
 
@@ -202,7 +202,7 @@ Sizes: S = 160, M = 205, L = 79 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-21](phases/P2-translator/tasks/T-P2-21-proof-port-security-label-join.md) | Proof port: SecurityLabel join theorems over the emitted join (join_dominates_left/right, mem_dedupStrings) | translate | M |  | T-P2-18, T-P2-11b |  | `done` | omp-proof-21 |
 | [T-P2-22](phases/P2-translator/tasks/T-P2-22-rebase-proofs-array-facade.md) | Re-base the merged proofs on the monadic Array facade and interpret read-only array callbacks everywhere | translate | M |  | T-P0-29, T-P2-21 |  | `done` | omp-proof-22 |
 | [T-P2-23](phases/P2-translator/tasks/T-P2-23-proof-port-gh-rerun.md) | Proof port G/H re-run: JsonPredicates, JsonGetByPath, JsonDepthGuard, IterativeJsonDepthGuard over the emitted corpus | translate | L |  | T-P2-11g, T-P2-11h, T-P0-45 |  | `done` | wf48-impl-T-P2-23 |
-| [T-P2-24](phases/P2-translator/tasks/T-P2-24-proof-port-iterative-role-names.md) | Proof port follow-up: IterativeRoleNames (flattenPermissions, flattenAll, roleNames) once extracted | translate | M |  | T-P2-11k, T-P0-31, T-P0-74, T-P0-75 |  | `claimed` | wf73-impl-T-P2-24 |
+| [T-P2-24](phases/P2-translator/tasks/T-P2-24-proof-port-iterative-role-names.md) | Proof port follow-up: IterativeRoleNames (flattenPermissions, flattenAll, roleNames) once extracted | translate | M |  | T-P2-11k, T-P0-31, T-P0-74, T-P0-75 |  | `done` | wf73-impl-T-P2-24 |
 | [T-P2-25](phases/P2-translator/tasks/T-P2-25-record-unknown-widening-model.md) | Open records over unknown (Readonly<Record<string, unknown>>): model them or record the permanent refusal, then port RecordUnknownWidening | translate | M |  | T-P2-11l |  | `done` | wf54-impl-T-P2-25 |
 | [T-P2-26](phases/P2-translator/tasks/T-P2-26-number-predicates-interpreted.md) | Interpret Number.isInteger/isFinite/isNaN through the library instead of opaque externals, and drop the NumberGuardErasure hypotheses | translate | S |  | T-P2-11l, T-P2-22 |  | `done` | wf19-impl-T-P2-26 |
 | [T-P2-27](phases/P2-translator/tasks/T-P2-27-proof-port-permission-provenance.md) | Proof port follow-up: PermissionProvenance (visit, permissionProvenance) once H-11 is resolved | translate | M |  | T-P2-11m, T-P0-32 |  | `done` | omp-front-32 |
