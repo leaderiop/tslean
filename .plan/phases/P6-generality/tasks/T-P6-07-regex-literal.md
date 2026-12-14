@@ -3,7 +3,7 @@ id: T-P6-07
 title: "Regular-expression literals: a RegExp value and its `test`/`exec` (and the string methods that take one) through the built-in catalogue"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf54-impl-T-P6-07
 claimed_at: 2026-12-13T13:24:15Z
 size: L
@@ -107,7 +107,7 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 - [x] the 25 census declarations no longer carry TSL-E208 for the literal (they may carry other codes; listed in the handoff)
 - [x] DRT rows for each member agree with Node — `pnpm ts-lean drt …` (or the vitest DRT test added) → exit 0
 - [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the group's declaration count before and after, per library, and every other group that moved
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
@@ -318,3 +318,9 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 - Baseline-only: full gate not run (merge train, §9.1); `pnpm check exits 0` stays for the train's full gate.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-14T23:20Z · wf77-train-1 · review → done (merge train §9.1)
+- Train wf77-train-1: carried T-P6-07 alone (board `.git/tsl-train`, head 448e11141 on `main` dc47b733b; already on `main`, stack = 448e11141, no rebase needed).
+- R4 on the stack top: `gen-tsir-goldens.mjs` 0, `gen-corpus-lean.mjs` 0, `pnpm ts-lean verify --gate --report … --digest …` 0 (verdict pass, TSL-C3 218/320) → no file changed, no regeneration commit.
+- full gate: train wf77-train-1, `pnpm check` exit 0 in detached worktree ../tsl-train-wf77-1 at 448e11141 ("run-check: all steps passed"; vitest 3 failed | 16353 passed, the 3 failures the known KNOWN-FAILURE `evaluate-decision.differential` tests); baseline-only: yes. Load 19–107 during the run (other waves).
+- `main` did not move during the gate (dc47b733b). Status done; merged `--ff-only` by the train.
