@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 57 |
+| `todo` | 58 |
 | `claimed` | 9 |
 | `in-progress` | 0 |
 | `blocked` | 4 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 362 |
 | `dropped` | 12 |
-| **total** | **444** |
+| **total** | **445** |
 
-Sizes: S = 160, M = 205, L = 79 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 161, M = 205, L = 79 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -386,6 +386,7 @@ Sizes: S = 160, M = 205, L = 79 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P4-23](phases/P4-drt/tasks/T-P4-23-scale-bounds-ci-host.md) | The absolute wall-clock bounds of the scale tests fail on the GitHub runner: make them hold on both hosts without hiding a regression | drt | M | ★ | — |  | `done` | wf64-impl-T-P4-23 |
 | [T-P4-24](phases/P4-drt/tasks/T-P4-24-qadi-pin-on-main.md) | Move the qadi pin from the PR-only commit a3ac039a to its squash-merge e0365e0d on qadi's main (same tree) | drt | S |  | T-P4-22 |  | `done` | wf70-impl-T-P4-24 |
 | [T-P4-25](phases/P4-drt/tasks/T-P4-25-phase-b-string-length.md) | The runner's Phase B dies on 'Invalid string length' after a 27 h translate Phase A: stream the seed, keep Phase A's result, log the stack | drt | M | ★ | — |  | `done` | wf72-impl-T-P4-25 |
+| [T-P4-26](phases/P4-drt/tasks/T-P4-26-runner-stryker-cap-2.md) | The mutation runner's own Stryker cap follows §14: 3 -> 2 | drt | S | ★ | T-P4-25 |  | `todo` | — |
 | [T-P4-EXIT](phases/P4-drt/tasks/T-P4-EXIT-p4-exit.md) | P4 exit: DRT gates, ADR-EL-014 Accepted | drt | S |  | T-P4-06, T-P4-07, T-P4-09, T-P4-15, T-P2-EXIT, T-VAL-EXIT |  | `todo` | — |
 
 ## PS — SMT Analyzer (Z3): counterexamples and bounded checks
