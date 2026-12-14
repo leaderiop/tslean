@@ -515,7 +515,7 @@ const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "hardening": ["typeAt", "symbolAt", "typeOfSymbol", "properties"],
   "types": ["typeText", "typeParameterDefault"],
   "module-statements": ["nodeText", "resolveAll", "symbolAt", "typesAt", "primaryDeclaration", "sourceFileOf"],
-  "mono-defaults": ["typeParameterDefault", "typeAt", "callSignatures", "get returnType [as returnType]", "symbolAt", "nodeText", "primaryDeclaration", "sourceFileOf"],
+  "mono-defaults": ["typeParameterDefault", "typeAt", "callSignatures", "get returnType [as returnType]", "symbolAt", "nodeText"],
   "mono-inference": ["nonNullable"],
   "effect-adapter": ["sourceFileOf", "typeAt", "typeText"],
   "adapter-async": ["typeArguments", "typeAt", "callSignatures", "get returnType [as returnType]", "symbolAt", "primaryDeclaration", "unionParts", "typeSymbol"],
