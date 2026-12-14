@@ -3,7 +3,7 @@ id: T-P2-132
 title: "Front mutation area specs-effects: 3 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 11 of 14)"
 phase: P2
 lane: front
-status: blocked
+status: in-progress
 owner: wf73-impl-T-P2-132
 claimed_at: 2026-12-13T18:48:07Z
 size: L
@@ -96,3 +96,6 @@ T-P2-64's census (`node scripts/mutation-enumerate.mjs --package front --json --
 - Acceptance: none ticked (no completed cold run). `pnpm check`: deferred to §9 step 5.
 - **Blocked** (§14): `df -h /` → **3.9 GiB free (100 % used)** at 20:30Z, under the 5 GiB stop line, with 1-minute load 280–365 and 24 processes in D state (I/O stall: other users' postgres recovery and test databases, plus the T-P2-128 / T-P2-133 Stryker runs). Unblocking condition: at least 5 GiB free on `/`, then the normal guards (1-minute load ≤ 24, fewer than 3 Stryker-class runs counted as above).
 - Next: re-run instruction 1 at the branch head only if `packages/front/src` changed on `main` (the mutant set depends on `src` alone; the tests above change coverage and time, so re-project if in doubt), then instruction 2 at the branch head (`TSL_STRYKER_CONCURRENCY=8 TSL_STRYKER_PACKAGE=front TSL_STRYKER_MUTATE=packages/front/src/specs.ts,packages/front/src/effects.ts,packages/front/src/throws.ts npx stryker run stryker.config.mjs`, cold, detached, with the corrected slot guard), steps 3–4, and step 5 for the survivors it lists. The worktree and branch stay.
+
+### 2026-12-14 · wf73-impl-T-P2-132 · blocked → in-progress
+- Unblocked: `df -h /` → 507 GiB free (73 % used), over the 5 GiB stop line. Branch rebased onto `main` `0c1c8221e` (no `packages/front/src`, `stryker.config.*` or lockfile change since the claim base `15845e55a`; only a `vitest.config.ts` line), so instruction 1's enumeration (mutant set) still holds.
