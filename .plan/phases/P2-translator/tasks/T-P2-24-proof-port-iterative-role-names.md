@@ -3,7 +3,7 @@ id: T-P2-24
 title: "Proof port follow-up: IterativeRoleNames (flattenPermissions, flattenAll, roleNames) once extracted"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf73-impl-T-P2-24
 claimed_at: 2026-12-13T17:27Z
 size: M
@@ -23,7 +23,7 @@ ccr: null
 
 # T-P2-24 — IterativeRoleNames proofs, unblocked by T-P0-31
 
-> **Status:** `review` · **Size:** M · **Lane:** translate · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** translate · **Priority:** normal
 > **Depends on:** [T-P2-11k](T-P2-11k-proof-port-k.md) (the blocked-theorem table), [T-P0-31](../../P0-front-end/tasks/T-P0-31-generic-recursive-interfaces.md) (extracts the three functions)
 
 ## Goal
@@ -38,7 +38,7 @@ T-P2-11k found nothing to prove in `iterative-role-names`: `Role` is refused TSL
 
 ## Acceptance criteria
 
-- [ ] `~/.elan/bin/lake build TsLeanProofs`, `node scripts/check-lean-axioms.mjs TsLeanProofs`, `pnpm check` exit 0
+- [x] `~/.elan/bin/lake build TsLeanProofs`, `node scripts/check-lean-axioms.mjs TsLeanProofs`, `pnpm check` exit 0 (`pnpm check`: full gate by merge train wf73-train-2)
 - [x] (R2/R3) the corpus verify report and digest are regenerated with `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` (byte-identical on a second run), its claims diff against `main` is listed in the handoff (only the new `TsLeanProofs.IterativeRoleNames.*` PROVEN theorems and the summary counts move; `verdict`, `steps`, `register` unchanged), and the gate `npx vitest run packages/cli/test/verify.test.ts` exits 0
 - [x] every one of the 15 theorems is listed in `.plan/reports/P2-proof-port/T-P2-24.md` (proved / restated / blocked with reason)
 
@@ -115,3 +115,9 @@ T-P2-11k found nothing to prove in `iterative-role-names`: `Role` is refused TSL
 - Pre-merge gate: `npx vitest run packages/cli` → exit 0, 31 files, 879 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 76-lake-proofs` → exit 0. Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0 (692 valid, 8 warnings, none from this task; the T-P2-119 digest overlap is gone now that T-P2-119 is done); `gen-corpus-lean --check` → 148 byte-identical; `gen-tsir-goldens --check` → 52 byte-identical. Load during the gates: 13.6–22.1.
 - baseline-only: n/a (no full check here; the train runs it).
 train: ready
+
+### 2026-12-14T03:45Z · wf73-train-2 · review → done
+- Merge train wf73-train-2 (§9.1), carrying T-P2-24 alone. Boarded branch head c5f82ff84 (a stale board of wf73-train-3 for the same branch, abandoned 2026-12-13 20:32 with no live process, was replaced; its gate had failed only in 14-determinism under load ~250 and was not reproduced). Stack cherry-picked cleanly onto main 0c1c8221e.
+- R4 on the stack top (TSIR goldens → Lean corpus → digest): `gen-tsir-goldens --check` 52 byte-identical, `gen-corpus-lean --check` 148 byte-identical, `pnpm ts-lean verify --gate ...` → verdict pass, 775/775 PROVEN, TSL-C3 218/320 = 68.13 %; digest and report unchanged (no regeneration commit needed).
+- full gate: train wf73-train-2, `pnpm check` exit 0 on the stack top (41cfdec26 over 0c1c8221e): run-check: all steps passed (96 steps); vitest 492 files passed, 1 failed: the 3 KNOWN-FAILURE evaluate-decision.differential tests only (baseline-only). Load 20-43 during the run.
+- Main moved during the gate (2e7334a2b … f992827a1): plan-only commits (.plan/.tasks task files and trackers), no package or script change. Stack rebased onto f992827a1 cleanly; re-ran what they can affect: `node scripts/check-plan.mjs` → exit 0, 702 tasks valid (warnings only).
