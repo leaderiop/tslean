@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 59 |
-| `claimed` | 3 |
+| `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 3 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 368 |
+| `done` | 369 |
 | `dropped` | 16 |
 | **total** | **449** |
 
@@ -460,7 +460,7 @@ Sizes: S = 162, M = 208, L = 79 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-03c](phases/P6-generality/tasks/T-P6-03c-generality-proofs-c.md) | Demo properties on generality library C | translate | L |  | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-04, T-P6-05, T-P6-06, T-P6-08, T-P6-13, T-P6-14, T-P6-18, T-P6-01b, T-P6-26, T-P6-27 |  | `todo` | — |
 | [T-P6-04](phases/P6-generality/tasks/T-P6-04-any-typed-boundaries.md) | Split TSL-E100 by origin (explicit `any` vs an untyped JavaScript binding) and verify JavaScript sources only under `checkJs` | front | M |  | T-P6-02, T-P6-25, T-P6-26 |  | `done` | wf25-impl-T-P6-04 |
 | [T-P6-05](phases/P6-generality/tasks/T-P6-05-class-type-positions.md) | A class the lowering admits as a record maps to that record where its type is used (TSL-E107 refuses every non-adapter class type today) | front | M |  | T-P6-02 |  | `done` | wf54-impl-T-P6-05 |
-| [T-P6-06](phases/P6-generality/tasks/T-P6-06-class-heritage.md) | Class heritage: a class that extends a program class, and a class that extends `Error`, lower to records with the inherited members | front | L |  | T-P6-02 |  | `claimed` | wf77-impl-T-P6-06 |
+| [T-P6-06](phases/P6-generality/tasks/T-P6-06-class-heritage.md) | Class heritage: a class that extends a program class, and a class that extends `Error`, lower to records with the inherited members | front | L |  | T-P6-02 |  | `done` | wf77-impl-T-P6-06 |
 | [T-P6-07](phases/P6-generality/tasks/T-P6-07-regex-literal.md) | Regular-expression literals: a RegExp value and its `test`/`exec` (and the string methods that take one) through the built-in catalogue | front | L |  | T-P6-02 |  | `done` | wf54-impl-T-P6-07 |
 | [T-P6-08](phases/P6-generality/tasks/T-P6-08-primitive-unions.md) | Unions of primitive types (`string \| number`, `string \| boolean`) map to a Lean sum discriminated by `typeof` | front | M |  | T-P6-02 |  | `done` | wf33-impl-T-P6-08 |
 | [T-P6-09](phases/P6-generality/tasks/T-P6-09-class-member-kinds.md) | Class members beyond readonly fields and methods: constructors, accessors and field initialisers lower into the record+methods model | front | L |  | T-P6-02 |  | `todo` | — |
