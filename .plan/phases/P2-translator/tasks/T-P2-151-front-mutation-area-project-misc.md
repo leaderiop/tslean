@@ -1,6 +1,6 @@
 ---
 id: T-P2-151
-title: "Front mutation area project-misc: 8 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-129)"
+title: "Front mutation area project-misc (D-16 front-core): trust.ts and lower/visited-set.ts reach a strict full-denominator score ≥ 80 on a cold narrowed runner survey"
 phase: P2
 lane: front
 status: todo
@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: L
 priority: normal
-depends_on: [T-P2-95, T-P2-109, T-P2-120, T-P2-121]
+depends_on: [T-P2-95, T-P2-109, T-P2-120, T-P2-121, T-P2-156]
 human_gate: null
 touches:
   - "packages/front/test/mutation-project-misc*.test.ts"
@@ -22,10 +22,11 @@ evidence: []
 
 > **Status:** `todo` · **Size:** L · **Lane:** front · **Priority:** normal
 > **Decision:** [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) Decisions 1, 8, 9, 10. Filed 2026-12-14 by the orchestrator, splitting T-P2-129 (dropped) with T-P2-150 along file lines; T-P2-64 depends on it.
+> **Rescoped by [D-16](../../../../.tasks/decisions/D-16-mutation-gate-scope.md) (2026-12-14):** front-core area (binding). Its run is a runner **survey job** (T-P2-156), never an agent-started Stryker run; acceptance is progress evidence, the claim is T-P2-64's scoped front-core attestation.
 
 ## Goal
 
-The area `packages/front/src/origin.ts`, `packages/front/src/trust.ts`, `packages/front/src/tsir-scope.ts`, `packages/front/src/span.ts`, `packages/front/src/literal-range.ts`, `packages/front/src/nesting.ts`, `packages/front/src/diagnostics.ts`, `packages/front/src/write.ts` reaches a **strict full-denominator** score ≥ 80 over its enumerated mutants, measured by a **cold, non-incremental** run narrowed to the area at the branch's own head (D-15 Decision 1). This is a work unit: its acceptance is progress evidence, not a claim about the file or the package. The package claim is T-P2-64's attestation.
+The area `packages/front/src/trust.ts`, `packages/front/src/lower/visited-set.ts` (D-16 front-core; narrowed 2026-12-14, see the handoff log) reaches a **strict full-denominator** score ≥ 80 over its enumerated mutants, measured by a **cold, non-incremental** run narrowed to the area at the branch's own head (D-15 Decision 1). This is a work unit: its acceptance is progress evidence, not a claim about the file or the package. The package claim is T-P2-64's attestation.
 
 ## Why (measured)
 
@@ -45,15 +46,15 @@ T-P2-129's cost projection (its handoff log, 2026-12-13, after T-P2-121's static
 
 ## Instructions
 
-1. Re-run the enumerator narrowed to the area at the head (`node scripts/mutation-enumerate.mjs --package front --mutate packages/front/src/origin.ts,packages/front/src/trust.ts,packages/front/src/tsir-scope.ts,packages/front/src/span.ts,packages/front/src/literal-range.ts,packages/front/src/nesting.ts,packages/front/src/diagnostics.ts,packages/front/src/write.ts --json --timing`) and project the run's cost from its covering-test time before starting. If it is above about 100 machine-h, stop and report (§10) instead of starting.
-2. Run `TSL_STRYKER_PACKAGE=front TSL_STRYKER_MUTATE=packages/front/src/origin.ts,packages/front/src/trust.ts,packages/front/src/tsir-scope.ts,packages/front/src/span.ts,packages/front/src/literal-range.ts,packages/front/src/nesting.ts,packages/front/src/diagnostics.ts,packages/front/src/write.ts npx stryker run stryker.config.mjs` with `TSL_STRYKER_INCREMENTAL` unset and no `incremental.json` present (a cold run), detached (nohup, exit file, repeated foreground `timeout 540` polls), under the §14 load guard and the Stryker cap of 3. Copy the JSON report to `.tmp/` in the worktree and record its sha256.
+1. Request a **survey job** on the runner's spool (T-P2-156; D-16 decision 3; PROTOCOL §14): profile `iterate`, cold and non-incremental, mutate scope `packages/front/src/trust.ts,packages/front/src/lower/visited-set.ts`, at the branch head commit, stop line about **100 machine-h**. The runner first enumerates at the head narrowed to the scope and projects the cost from covering-test time; above the stop line it publishes a projection record and does not run, and this task stops and reports (§10). No agent starts `stryker run` or `mutation-enumerate.mjs` (D-16). **Interim, only until T-P2-156 lands:** the orchestrator may start this task's run as the single interim agent-run PROTOCOL §14 allows (front-core only; `pgrep -fc "exec stryker run"` + `pgrep -fc "mutation-(ledger|enumerate)\.mjs --worker"` below 2; 1-minute load ≤ 24), with `node scripts/mutation-enumerate.mjs --package front --mutate packages/front/src/trust.ts,packages/front/src/lower/visited-set.ts --json --timing` (same stop line) and then `TSL_STRYKER_PACKAGE=front TSL_STRYKER_MUTATE=packages/front/src/trust.ts,packages/front/src/lower/visited-set.ts npx stryker run stryker.config.mjs` (cold: `TSL_STRYKER_INCREMENTAL` unset, no `incremental.json`; detached with nohup, an exit file and repeated foreground `timeout 540` polls).
+2. Take the survey report from `mutation-ledger` (marked non-attestation; cite the job and its sha256) or, for the interim run, copy the JSON report to `.tmp/` in the worktree and record its sha256.
 3. Check the report: every `files[*].source` and `testFiles[*].source` equals `git show <head>:<path>`; the mutant set equals step 1's enumeration.
 4. Compute the strict full-denominator score with `fullDenominatorScore`: detected = Killed + `Hit limit reached` Timeouts + time-based Timeouts re-confirmed at 1-minute load ≤ 24 with `timeoutFactor` ×2 (D-15 Decision 9); denominator = every enumerated mutant. Equivalents adjust nothing unless they are entries of the committed register (T-P2-109).
-5. If the strict score is below 80, kill survivors in the new files above (assert behaviour the spec or a model states, not the mutant's text; a data row of a built-in or adapter table is killed by a test that reads that row's observable effect; spawn no process; check each kill by applying the mutant alone and restoring the source), then repeat steps 2 to 4 once at the new head.
+5. If the strict score is below 80, kill survivors in the new files above (assert behaviour the spec or a model states, not the mutant's text; a data row of a built-in or adapter table is killed by a test that reads that row's observable effect; spawn no process; check each kill by applying the mutant alone and restoring the source, and list it as `mutation -> killing test`), then request one more survey at the new head and repeat steps 2 to 4.
 
 ## Acceptance criteria
 
-- [ ] the final **cold, non-incremental** run at the branch head reaches a strict full-denominator score ≥ 80 over the enumerated mutants; cite the head commit, the command, the standard and the strict score, the Killed/Survived/NoCoverage/RuntimeError/Timeout (Hit-limit vs time-based) counts, the report path and sha256
+- [ ] the final **cold, non-incremental** runner survey (or the §14 interim run, instruction 1) at the branch head reaches a strict full-denominator score ≥ 80 over the enumerated mutants; cite the head commit, the survey job (or the command), the standard and the strict score, the Killed/Survived/NoCoverage/RuntimeError/Timeout (Hit-limit vs time-based) counts, the report path and sha256
 - [ ] every report source and test file is byte-equal to `git show <head>:<path>`, and the mutant set equals the enumeration at the head (cite both results)
 - [ ] `npx vitest run packages/front` green
 - [ ] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
@@ -76,3 +77,6 @@ T-P2-129's cost projection (its handoff log, 2026-12-13, after T-P2-121's static
 
 ### 2026-12-14 · orchestrator · created
 - Split from T-P2-129 (above the 100 machine-h stop line). Area: `packages/front/src/origin.ts`, `packages/front/src/trust.ts`, `packages/front/src/tsir-scope.ts`, `packages/front/src/span.ts`, `packages/front/src/literal-range.ts`, `packages/front/src/nesting.ts`, `packages/front/src/diagnostics.ts`, `packages/front/src/write.ts`. Projection: about 70 machine-h (89.7 bound). Stop line: about 100 machine-h.
+
+### 2026-12-14 · orchestrator · todo → todo (rescoped, D-16)
+- Area narrowed from 8 files to the 2 front-core files (`trust.ts`, `lower/visited-set.ts`; about 10 to 20 machine-h); `origin.ts`, `tsir-scope.ts`, `span.ts`, `literal-range.ts`, `nesting.ts`, `diagnostics.ts` and `write.ts` are front-rest (advisory, covered by the T-P2-155 census). Stop line about 100 machine-h. The run is a T-P2-156 runner survey job (or the PROTOCOL §14 interim single front-core run until T-P2-156 lands); T-P2-156 added to depends_on; kills are listed as `mutation -> killing test` (hand-applied). [D-16](../../../../.tasks/decisions/D-16-mutation-gate-scope.md).

@@ -3,7 +3,7 @@ id: T-P2-149
 title: "Front mutation area tsapi: tsapi.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-127)"
 phase: P2
 lane: front
-status: todo
+status: dropped
 owner: null
 claimed_at: null
 size: L
@@ -20,7 +20,7 @@ evidence: []
 
 # T-P2-149 — Front mutation area `tsapi`
 
-> **Status:** `todo` · **Size:** L · **Lane:** front · **Priority:** normal
+> **Status:** `dropped` ([D-16](../../../../.tasks/decisions/D-16-mutation-gate-scope.md): front-rest, advisory) · **Size:** L · **Lane:** front · **Priority:** normal
 > **Decision:** [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) Decisions 1, 8, 9, 10. Filed 2026-12-14 by the orchestrator, splitting T-P2-127 (dropped) with T-P2-148 along file lines; T-P2-64 depends on it.
 
 ## Goal
@@ -76,3 +76,6 @@ T-P2-127's cost projection (its handoff log, 2026-12-13, after T-P2-121's static
 
 ### 2026-12-14 · orchestrator · created
 - Split from T-P2-127 (above the 100 machine-h stop line). Area: `packages/front/src/tsapi.ts`. Projection: about 110 machine-h (about 141 bound: 899,290 of 1,216,928 pairs). Stop line: about 150 machine-h.
+
+### 2026-12-14 · orchestrator · todo → dropped (D-16: front-rest, advisory)
+- `tsapi.ts` is front-rest under D-16 (about 110 machine-h); its admission guards are covered by the T-P2-155 refusal-guard census. front-rest is measured by the runner in idle slots and reported advisory; it never gates a merge, an exit or a release ([D-16](../../../../.tasks/decisions/D-16-mutation-gate-scope.md)). T-P2-64's amendment (D-16 Transition) removes this task from its depends_on. No work was started; no worktree.

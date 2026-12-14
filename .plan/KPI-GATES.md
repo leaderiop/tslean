@@ -73,6 +73,9 @@ A phase exit task (`T-<phase>-EXIT`) measures every row of its gate, writes the 
 | 8 | TSL-C3 | ≥ 30 % of the generality corpus | soft | census `--corpus generality` |
 | 9 | TSL-E6 | kernel-checked SMT share measured | soft | exit report |
 | 10 | TSL-S6 | Lean output determinism | hard | step `78-lean-determinism.mjs` |
+| 11 | Front refusal-guard mutation census ([D-16](../.tasks/decisions/D-16-mutation-gate-scope.md)) | 100 % of the selected guard mutants (each mutant that removes, inverts or empties a condition or block controlling a TSL-E emission, in any `packages/front/src` file) detected or registered equivalent, at the exit commit | hard | runner guard-census record verified by `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 67-mutation-policy` (T-P2-155) |
+
+> The ≥ 80 Stryker attestations of tsir, translate and front-core (scoped to `.plan/mutation-scope.json#front-core`) are DoD merge-gate 45/52 ([D-15](../.tasks/decisions/D-15-mutation-ledger.md), D-16), not KPI rows; front-rest is advisory. Later exits apply row 11 through their exit tasks (step 67 enforces it). P4 row 2 (DRT harness mutation) is unchanged.
 
 ## P3 exit: ownership
 

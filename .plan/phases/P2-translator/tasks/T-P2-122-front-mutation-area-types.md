@@ -3,7 +3,7 @@ id: T-P2-122
 title: "Front mutation area types: types.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 1 of 14)"
 phase: P2
 lane: front
-status: todo
+status: dropped
 owner: null
 claimed_at: null
 size: L
@@ -20,7 +20,7 @@ evidence: []
 
 # T-P2-122 — Front mutation area `types`
 
-> **Status:** `todo` · **Size:** L · **Lane:** front · **Priority:** normal
+> **Status:** `dropped` ([D-16](../../../../.tasks/decisions/D-16-mutation-gate-scope.md): front-rest, advisory) · **Size:** L · **Lane:** front · **Priority:** normal
 > **Decision:** [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) Decisions 1, 8, 9, 10. Filed by wf49-impl-T-P2-64 (T-P2-64 instruction 1, PROTOCOL §6 step 5) from T-P2-64's census; T-P2-64 depends on it.
 
 ## Goal
@@ -75,3 +75,6 @@ T-P2-64's census (`node scripts/mutation-enumerate.mjs --package front --json --
 
 ### 2026-12-12 · wf49-impl-T-P2-64 · created
 - Filed by T-P2-64 instruction 1 from its census (area 1 of 14, by mutant count).
+
+### 2026-12-14 · orchestrator · todo → dropped (D-16: front-rest, advisory)
+- `types.ts` is front-rest under D-16 (pre-T-P2-121 projection about 1,205 machine-h); its 154 TSL-E sites are covered by the T-P2-155 refusal-guard census. front-rest is measured by the runner in idle slots and reported advisory; it never gates a merge, an exit or a release ([D-16](../../../../.tasks/decisions/D-16-mutation-gate-scope.md)). T-P2-64's amendment (D-16 Transition) removes this task from its depends_on. No work was started; no worktree.

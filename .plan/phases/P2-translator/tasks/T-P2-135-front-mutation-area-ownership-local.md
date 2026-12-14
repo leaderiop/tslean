@@ -3,12 +3,12 @@ id: T-P2-135
 title: "Front mutation area ownership-local: ownership/local.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 14 of 14)"
 phase: P2
 lane: front
-status: blocked
-owner: wf73-impl-T-P2-135
-claimed_at: 2026-12-14T02:27:48Z
+status: todo
+owner: null
+claimed_at: null
 size: L
 priority: normal
-depends_on: [T-P2-95, T-P2-109, T-P2-120, T-P2-121]
+depends_on: [T-P2-95, T-P2-109, T-P2-120, T-P2-121, T-P2-156]
 human_gate: null
 touches:
   - "packages/front/test/mutation-ownership-local*.test.ts"
@@ -22,6 +22,7 @@ evidence: []
 
 > **Status:** `todo` · **Size:** L · **Lane:** front · **Priority:** normal
 > **Decision:** [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) Decisions 1, 8, 9, 10. Filed by wf49-impl-T-P2-64 (T-P2-64 instruction 1, PROTOCOL §6 step 5) from T-P2-64's census; T-P2-64 depends on it.
+> **Rescoped by [D-16](../../../../.tasks/decisions/D-16-mutation-gate-scope.md) (2026-12-14):** front-core area (binding). Its run is a runner **survey job** (T-P2-156), never an agent-started Stryker run; acceptance is progress evidence, the claim is T-P2-64's scoped front-core attestation.
 
 ## Goal
 
@@ -44,15 +45,15 @@ T-P2-64's census (`node scripts/mutation-enumerate.mjs --package front --json --
 
 ## Instructions
 
-1. Re-run the enumerator narrowed to the area at the head (`node scripts/mutation-enumerate.mjs --package front --mutate packages/front/src/ownership/local.ts --json --timing`) and project the run's cost from its covering-test time before starting. If it is still above about 100 machine-h, stop and report (§10) instead of starting.
-2. Run `TSL_STRYKER_PACKAGE=front TSL_STRYKER_MUTATE=packages/front/src/ownership/local.ts npx stryker run stryker.config.mjs` with `TSL_STRYKER_INCREMENTAL` unset and no `incremental.json` present (a cold run), detached (nohup, exit file, repeated foreground `timeout 540` polls), under the §14 load guard and the Stryker cap of 3. Copy the JSON report to `.tmp/` in the worktree and record its sha256.
+1. Request a **survey job** on the runner's spool (T-P2-156; D-16 decision 3; PROTOCOL §14): profile `iterate`, cold and non-incremental, mutate scope `packages/front/src/ownership/local.ts`, at the branch head commit, stop line about **130 machine-h**. The runner first enumerates at the head narrowed to the scope and projects the cost from covering-test time; above the stop line it publishes a projection record and does not run, and this task stops and reports (§10). No agent starts `stryker run` or `mutation-enumerate.mjs` (D-16). **Interim, only until T-P2-156 lands:** the orchestrator may start this task's run as the single interim agent-run PROTOCOL §14 allows (front-core only; `pgrep -fc "exec stryker run"` + `pgrep -fc "mutation-(ledger|enumerate)\.mjs --worker"` below 2; 1-minute load ≤ 24), with `node scripts/mutation-enumerate.mjs --package front --mutate packages/front/src/ownership/local.ts --json --timing` (same stop line) and then `TSL_STRYKER_PACKAGE=front TSL_STRYKER_MUTATE=packages/front/src/ownership/local.ts npx stryker run stryker.config.mjs` (cold: `TSL_STRYKER_INCREMENTAL` unset, no `incremental.json`; detached with nohup, an exit file and repeated foreground `timeout 540` polls).
+2. Take the survey report from `mutation-ledger` (marked non-attestation; cite the job and its sha256) or, for the interim run, copy the JSON report to `.tmp/` in the worktree and record its sha256.
 3. Check the report: every `files[*].source` and `testFiles[*].source` equals `git show <head>:<path>`; the mutant set equals step 1's enumeration.
 4. Compute the strict full-denominator score with `fullDenominatorScore`: detected = Killed + `Hit limit reached` Timeouts + time-based Timeouts re-confirmed at 1-minute load ≤ 24 with `timeoutFactor` ×2 (D-15 Decision 9); denominator = every enumerated mutant. Equivalents adjust nothing unless they are entries of the committed register (T-P2-109).
-5. If the strict score is below 80, kill survivors in the new files above (assert behaviour the spec or a model states, not the mutant's text; a data row of a built-in or adapter table is killed by a test that reads that row's observable effect; spawn no process; check each kill by applying the mutant alone and restoring the source), then repeat steps 2 to 4 once at the new head.
+5. If the strict score is below 80, kill survivors in the new files above (assert behaviour the spec or a model states, not the mutant's text; a data row of a built-in or adapter table is killed by a test that reads that row's observable effect; spawn no process; check each kill by applying the mutant alone and restoring the source, and list it as `mutation -> killing test`), then request one more survey at the new head and repeat steps 2 to 4.
 
 ## Acceptance criteria
 
-- [ ] the final **cold, non-incremental** run at the branch head reaches a strict full-denominator score ≥ 80 over the enumerated mutants; cite the head commit, the command, the standard and the strict score, the Killed/Survived/NoCoverage/RuntimeError/Timeout (Hit-limit vs time-based) counts, the report path and sha256
+- [ ] the final **cold, non-incremental** runner survey (or the §14 interim run, instruction 1) at the branch head reaches a strict full-denominator score ≥ 80 over the enumerated mutants; cite the head commit, the survey job (or the command), the standard and the strict score, the Killed/Survived/NoCoverage/RuntimeError/Timeout (Hit-limit vs time-based) counts, the report path and sha256
 - [ ] every report source and test file is byte-equal to `git show <head>:<path>`, and the mutant set equals the enumeration at the head (cite both results)
 - [ ] `npx vitest run packages/front` green
 - [ ] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
@@ -89,3 +90,6 @@ T-P2-64's census (`node scripts/mutation-enumerate.mjs --package front --json --
 - Deviations: 1. The orchestration prompt framed this as a fix round after a review ("a reviewer requested changes") on an existing worktree; no branch, worktree or review finding existed, so this was a fresh claim (the prompt's own "NEW CLAIM" line), as for T-P2-131 and T-P2-133. 2. §3 rule 4: `check-plan` warns of an active touch overlap with T-P2-64 (`packages/front/test/mutation-*.test.ts` and `fixtures/mutation-*/**`), the umbrella task that filed this area and depends on it; every sibling area (T-P2-123, 124, 128, 132, 134, 147) carries the same warning, and no file was written under it. 3. The status change is recorded as a plan commit on `main` under the §5 lock (as T-P2-126, T-P2-129 and T-P2-131 did), not as `review` on the branch: there is no implementation to review.
 - **Blocked** (§10), same root as T-P2-125, T-P2-127, T-P2-130 and T-P2-131 (breadth of dynamic coverage in front: `ownership/local.ts` runs on the ownership path of most front tests, median about 1,160 covering tests per mutant). The area is a single file, so the file-line split does not apply (D-15 Findings). Unblocking condition, either: (a) an owner/orchestrator decision to accept a run of about 110 machine-h for this area (about 14 h wall at Stryker concurrency 8, one of the 3 §14 Stryker slots) and raise instruction 1's stop line for it (precedent: T-P2-131 → T-P2-153, stop line 160 for about 115 machine-h; here a stop line of about 150 machine-h would match); or (b) a cost-reduction task (D-15 Decision 13: narrower per-mutant test selection for front) that brings the projection under 100 machine-h, re-measured with the command above. Recommendation: (a), re-filed as T-P2-131 was, since this area is just above the line and its NoCoverage ceiling (98.8 %) leaves room to reach 80.
 - Next: after unblocking, re-run instruction 1 at the new head (re-measure; do not reuse this projection), then instructions 2 to 5. The worktree and branch stay for the next agent (remove them if the task is re-planned).
+
+### 2026-12-14 · orchestrator · blocked → todo (rescoped, D-16)
+- Area unchanged (`ownership/local.ts`, front-core). Stop line raised to about 130 machine-h for its about 110 machine-h projection (the precedent of T-P2-153), which unblocks it (blocked → todo, unowned). The branch `tsl/T-P2-135-front-mutation-area-ownership-local` and worktree `../tsl-T-P2-135` carry no non-plan diff (checked empty); the next agent starts fresh from `main`, and the orchestrator may remove them. The run is a T-P2-156 runner survey job (or the PROTOCOL §14 interim single front-core run until T-P2-156 lands); T-P2-156 added to depends_on; kills are listed as `mutation -> killing test` (hand-applied). [D-16](../../../../.tasks/decisions/D-16-mutation-gate-scope.md).

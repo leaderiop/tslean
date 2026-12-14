@@ -3,7 +3,7 @@ id: T-P2-145
 title: "Front mutation area module-lower: lower/module.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-125)"
 phase: P2
 lane: front
-status: todo
+status: dropped
 owner: null
 claimed_at: null
 size: L
@@ -20,7 +20,7 @@ evidence: []
 
 # T-P2-145 — Front mutation area `module-lower`
 
-> **Status:** `todo` · **Size:** L · **Lane:** front · **Priority:** normal
+> **Status:** `dropped` ([D-16](../../../../.tasks/decisions/D-16-mutation-gate-scope.md): front-rest, advisory) · **Size:** L · **Lane:** front · **Priority:** normal
 > **Decision:** [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) Decisions 1, 8, 9, 10. Filed 2026-12-14 by the orchestrator, splitting T-P2-125 (dropped) along file lines; T-P2-64 depends on it.
 
 ## Goal
@@ -76,3 +76,6 @@ T-P2-125's cost projection (its handoff log, 2026-12-13, after T-P2-121's static
 
 ### 2026-12-14 · orchestrator · created
 - Split from T-P2-125 (above the 100 machine-h stop line). Area: `packages/front/src/lower/module.ts`. Projection: about 185 machine-h (237.0 bound). Stop line: about 250 machine-h.
+
+### 2026-12-14 · orchestrator · todo → dropped (D-16: front-rest, advisory)
+- `lower/module.ts` is front-rest under D-16 (about 185 machine-h); its 68 TSL-E sites are covered by the T-P2-155 refusal-guard census. front-rest is measured by the runner in idle slots and reported advisory; it never gates a merge, an exit or a release ([D-16](../../../../.tasks/decisions/D-16-mutation-gate-scope.md)). T-P2-64's amendment (D-16 Transition) removes this task from its depends_on. No work was started; no worktree.
