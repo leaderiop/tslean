@@ -3,9 +3,9 @@ id: T-P2-147
 title: "Front mutation area registry: 2 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-126)"
 phase: P2
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf75-impl-T-P2-147
+claimed_at: 2026-12-14T02:27:46Z
 size: L
 priority: normal
 depends_on: [T-P2-95, T-P2-109, T-P2-120, T-P2-121]
