@@ -3,9 +3,9 @@ id: T-P6-06
 title: "Class heritage: a class that extends a program class, and a class that extends `Error`, lower to records with the inherited members"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf77-impl-T-P6-06
+claimed_at: 2026-12-14T21:27:47Z
 size: L
 priority: normal
 depends_on: [T-P6-02]
