@@ -3,9 +3,9 @@ id: T-P2-154
 title: "Implement D-16 in code and spec in one merge: committed front-core/front-rest scope, verifier scope enforcement, step 67 exit packages tsir + translate + front-core, runner defaults and liveness, DoD rows 45/52 (CCR-EL-309)"
 phase: P2
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf78-impl-T-P2-154
+claimed_at: 2026-12-14T21:48:02Z
 size: M
 priority: critical-path
 depends_on: [T-P2-94, T-P2-96, T-P2-100, T-P2-101, T-P2-108, T-P2-109, T-P4-26]

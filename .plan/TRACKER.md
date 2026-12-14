@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 57 |
-| `claimed` | 7 |
+| `todo` | 56 |
+| `claimed` | 8 |
 | `in-progress` | 0 |
 | `blocked` | 3 |
 | `needs-human` | 0 |
@@ -332,7 +332,7 @@ Sizes: S = 161, M = 208, L = 79 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-151](phases/P2-translator/tasks/T-P2-151-front-mutation-area-project-misc.md) | Front mutation area project-misc (D-16 front-core): trust.ts and lower/visited-set.ts reach a strict full-denominator score ≥ 80 on a cold narrowed runner survey | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121, T-P2-156 |  | `todo` | — |
 | [T-P2-152](phases/P2-translator/tasks/T-P2-152-front-mutation-area-ownership-exact.md) | Front mutation area ownership-exact: ownership/exact.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-130) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121, T-P2-156 |  | `todo` | — |
 | [T-P2-153](phases/P2-translator/tasks/T-P2-153-front-mutation-area-call-flows.md) | Front mutation area call-flows: lower/call-flows.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-131) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121, T-P2-156 |  | `todo` | — |
-| [T-P2-154](phases/P2-translator/tasks/T-P2-154-mutation-gate-scope-d16.md) | Implement D-16 in code and spec in one merge: committed front-core/front-rest scope, verifier scope enforcement, step 67 exit packages tsir + translate + front-core, runner defaults and liveness, DoD rows 45/52 (CCR-EL-309) | process | M | ★ | T-P2-94, T-P2-96, T-P2-100, T-P2-101, T-P2-108, T-P2-109, T-P4-26 |  | `todo` | — |
+| [T-P2-154](phases/P2-translator/tasks/T-P2-154-mutation-gate-scope-d16.md) | Implement D-16 in code and spec in one merge: committed front-core/front-rest scope, verifier scope enforcement, step 67 exit packages tsir + translate + front-core, runner defaults and liveness, DoD rows 45/52 (CCR-EL-309) | process | M | ★ | T-P2-94, T-P2-96, T-P2-100, T-P2-101, T-P2-108, T-P2-109, T-P4-26 |  | `claimed` | wf78-impl-T-P2-154 |
 | [T-P2-155](phases/P2-translator/tasks/T-P2-155-front-refusal-guard-census.md) | Front refusal-guard mutation census: every mutant that removes, inverts or empties a TSL-E emission guard in front is detected or registered equivalent (100 %, KPI-GATES P2 row 11, D-16) | front | M | ★ | T-P2-94, T-P2-96, T-P2-109, T-P2-154, T-P2-156 |  | `todo` | — |
 | [T-P2-156](phases/P2-translator/tasks/T-P2-156-mutation-runner-job-spool.md) | The mutation runner serves a job spool: narrowed cold survey jobs and guard-census jobs in the second §14 slot, so no agent starts Stryker (D-16) | process | M | ★ | T-P2-96, T-P2-101, T-P4-26, T-P2-154 |  | `todo` | — |
 | [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32, T-P2-50, T-P2-56, T-BUG-04, T-P2-61, T-P2-63, T-P2-64, T-P2-65, T-P2-68, T-P2-69, T-P2-70, T-P2-71, T-P2-72, T-P2-73, T-P2-74, T-P2-75, T-P2-76, T-P2-83, T-P2-84, T-P2-85, T-P2-86, T-P2-87, T-P2-88, T-P2-89, T-P2-90, T-P2-91, T-P2-92, T-P2-100, T-P2-107, T-P2-108, T-P2-119, T-P2-154, T-P2-155 |  | `todo` | — |
