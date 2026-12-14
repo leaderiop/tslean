@@ -3,7 +3,7 @@ id: T-P2-132
 title: "Front mutation area specs-effects: 3 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 11 of 14)"
 phase: P2
 lane: front
-status: in-progress
+status: review
 owner: wf73-impl-T-P2-132
 claimed_at: 2026-12-13T18:48:07Z
 size: L
@@ -52,10 +52,10 @@ T-P2-64's census (`node scripts/mutation-enumerate.mjs --package front --json --
 
 ## Acceptance criteria
 
-- [ ] the final **cold, non-incremental** run at the branch head reaches a strict full-denominator score ≥ 80 over the enumerated mutants; cite the head commit, the command, the standard and the strict score, the Killed/Survived/NoCoverage/RuntimeError/Timeout (Hit-limit vs time-based) counts, the report path and sha256
-- [ ] every report source and test file is byte-equal to `git show <head>:<path>`, and the mutant set equals the enumeration at the head (cite both results)
-- [ ] `npx vitest run packages/front` green
-- [ ] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
+- [x] the final **cold, non-incremental** run at the branch head reaches a strict full-denominator score ≥ 80 over the enumerated mutants; cite the head commit, the command, the standard and the strict score, the Killed/Survived/NoCoverage/RuntimeError/Timeout (Hit-limit vs time-based) counts, the report path and sha256
+- [x] every report source and test file is byte-equal to `git show <head>:<path>`, and the mutant set equals the enumeration at the head (cite both results)
+- [x] `npx vitest run packages/front` green
+- [x] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -99,3 +99,40 @@ T-P2-64's census (`node scripts/mutation-enumerate.mjs --package front --json --
 
 ### 2026-12-14 · wf73-impl-T-P2-132 · blocked → in-progress
 - Unblocked: `df -h /` → 507 GiB free (73 % used), over the 5 GiB stop line. Branch rebased onto `main` `0c1c8221e` (no `packages/front/src`, `stryker.config.*` or lockfile change since the claim base `15845e55a`; only a `vitest.config.ts` line), so instruction 1's enumeration (mutant set) still holds.
+
+### 2026-12-14T16:10Z · wf73-impl-T-P2-132 · in-progress → review
+- Scope note: the orchestration prompt framed this round as "a reviewer requested changes" and "new claim"; neither applied. No reviewer entry exists, and the task was already claimed by this owner on `main` (`15845e55a`, `status: claimed`), so I did not claim it again. This round resumed the `blocked` work (disk) under the same claim.
+- Branch rebased onto `main` `0c1c8221e`. No `packages/front/src`, `stryker.config.*` or lockfile change since the claim base.
+- Guards before each Stryker-class run (script `run-cold.sh` / `run-enum.sh` in the agent's scratch directory): 1-minute load ≤ 24; fewer than 3 runs, counted as `ps` args matching `^(npm exec|npx) stryker run` plus `pgrep -fc 'mutation-(ledger|enumerate)\.mjs --worker'`; ≥ 5 GiB free on `/`. Each run waited until all three held.
+- **Run 1** (instruction 2, cold, at `094a48d3a`): `TSL_STRYKER_CONCURRENCY=8 TSL_STRYKER_PACKAGE=front TSL_STRYKER_MUTATE=packages/front/src/specs.ts,packages/front/src/effects.ts,packages/front/src/throws.ts npx stryker run stryker.config.mjs`, with `TSL_STRYKER_INCREMENTAL` unset and no `incremental.json`. Ran 02:53Z–09:07Z at 1-minute load 23–77; exit 1 (under break). Report `.tmp/cold/mutation-run1.json`, sha256 `62534deb62a147ba5f7518c3fc7682f5fbd9cddbf7296f005895997d72b0ecb6`. Result: standard 79.80, **strict 79.69** (1,303/1,635). Killed 1,273 · Survived 252 · NoCoverage 78 · RuntimeError 1 · Timeout 31 (30 hit limit, 1 time-based, unconfirmed). Strict was under 80, so I did instruction 5.
+- Instruction 5 (the survivors, in process, no process start, no fixture):
+  - New file `packages/front/test/mutation-specs-effects-params.test.ts` (12 tests). It covers `paramMutationFacts`: the alias fixpoint needing a second pass, a whole-local assignment, a slot store with a deeper write versus an own-slot write, a write-call store (`xs.push(p)`) read through `for…of`, direct callbacks under each host kind (same-program call, extCall, libCall) plus a non-operand lambda, mutation sites, and call edges. It also covers `refineMutationEffects`: a caller-first chain f → g → h, and forwarding to a read-only callee.
+  - `mutation-specs-effects-throws.test.ts` gained 4 tests. `applyThrownTypes`: a violation refuses and removes its function; a violation for a declaration no module keeps is appended once, never duplicated; the full TSL-E240 message covers every `thrownTypeText` branch. `analyzeThrownTypes`: a package model the registry does not know throws nothing. `declares` is now read through a guard, which fixes 9 `TS2722` errors `pnpm typecheck:packages` reported in this file.
+  - Kill checks (each mutant applied alone to the source, the new test file run, the source restored, `git status` clean afterwards), mutation → killing test file:
+    - `effects.ts`: 251 `changed = true`→`false` · 316 `while (changed)`→`false` · 290 `statement.k === "assign"`→`false` / `""` · 293 `depth === 0`→`!==` / `true` / `false`, `bind(…)` removed · 294 `add(holds, …)` removed · 302 guard→`false`, `operand !== null`→`===`, block emptied · 307 `add(holds, root, stored)` removed · 279 return guard→`true`, each `&&`→`||`, each `!==`→`===` / `true`, each kind string→`""` · 280 `!Array.isArray`→`Array.isArray`, the condition→`false`, `=== "lambda"`→`!==` / `""`, `directCallbacks.set` removed · 311 `host === undefined`→`true` · 322 `reached.size === 0`→`false` · 326 `edges = []`→`["Stryker was here"]` · 340 `startsWith("v:")`→`("")`, condition→`true`, `&&`→`||` · 380 `changed = true`→`false`: **36/36 killed** by `mutation-specs-effects-params.test.ts`.
+    - `throws.ts`: 122 `?.`→`!.` · 201 `origin.k === "lib"`→`true` · 204 `/^es\//`→`/es\//` · 224 `find` predicate→`() => undefined` / `false` · 225 guard→`false`, block emptied · 226 object→`{}` · 242 loop body skipped · 243 `!some`→`some`, condition→`false` / `true`, `some`→`every`, predicate→`() => undefined` / `false` / `true` / `!==` · 244 object→`{}`: **18/18 killed** by `mutation-specs-effects-throws.test.ts`.
+  - I judged these equivalent on every reachable input and did not register them, so they still count as undetected:
+    - `effects.ts` 31/41–46/77/84: an extCall already sets `hasThrow`, and the `callsExternal` branch is its backstop.
+    - `effects.ts` 240 (`changed` initialised `true`), 242 (a parameter's own maps), 298 `true` variants (an `undefined`/`null` key), 321 `[...values]` (resolved sets hold parameters only).
+    - `throws.ts` 58, 77, 101, 104, 112, 119, 150, 162–170: unused or the fixpoint guard.
+    - `specs.ts` 896–928 NoCoverage: `holdSignalCleanup` returns at `!isMainThread`, and the mutation run executes tests in worker threads.
+- **Run 2** (instruction 5's repeat, cold, at the head **`7cd99c95232c8ab7a65b57fd18c276f165162d77`**): the same command (same environment, cold, no `incremental.json`). Ran 09:13Z–14:28Z (315 min) at 1-minute load 21–75; **exit 0**.
+  - Report `.reports/tmp/stryker/front/mutation.json`, copied to `.tmp/cold/mutation-run2.json` in the worktree, sha256 **`08bd983a7da503e00eb397d34bbe69bbde4d38377982cb4c1f9d5316965a19b0`**. Log `.tmp/cold/run2.log`.
+  - Counts: 1,635 mutants. Killed 1,335 · Survived 195 · NoCoverage 75 · Ignored 0 · RuntimeError 0 · CompileError 0 · Timeout 30 (**30 hit limit, 0 time-based**). Per file: `effects.ts` 321 K / 25 S / 6 NC / 16 T; `specs.ts` 797 / 153 / 68 / 13; `throws.ts` 217 / 17 / 1 / 1.
+  - Scores: `fullDenominatorScore(report, { enumerated, register })` from `stryker.config.gate.mjs` (script `.tmp/cold/score.mjs`; register `.plan/mutation-equivalents.json`; no confirmed timeouts needed). **Standard 83.49, strict full-denominator 83.49** (1,365/1,635; missing 0, extra 0, equivalent 0). ≥ 80: **yes**.
+  - Byte-equality: all 122 report entries (3 `files[*].source` + 119 `testFiles[*].source`) equal `git show 7cd99c952:<path>`, 0 mismatches.
+  - Enumeration at the head: `node scripts/mutation-enumerate.mjs --package front --mutate packages/front/src/specs.ts,packages/front/src/effects.ts,packages/front/src/throws.ts --json` at `7cd99c952` exited 0 (dry run 7,251 tests). Output `.tmp/enum2/enumeration.json`, sha256 `d1ac98e9c194c61360456541a99adf976dac6e3fe594e2c20d7c43623ddea192`, counts total 1,635, static 45 (hybrid 45). Scored against it: missing 0, extra 0, total 1,635, so the report's mutant set **equals** the enumeration. Its key set is also identical to run 1's enumeration (`.tmp/enum1`).
+- Acceptance:
+  - [x] cold run strict ≥ 80: run 2 above (83.49).
+  - [x] byte-equality and enumeration: above.
+  - [x] `npx vitest run packages/front` → exit 0, 141 files, 8,300 passed (439 s, load ≈ 21).
+  - [x] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` → empty (0 lines).
+  - [ ] `pnpm check` exits 0: deferred to §9 step 5.
+- Cheap gates and pre-review gate:
+  - `pnpm typecheck:packages` → exit 0, after the fix above.
+  - `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`.
+  - `node scripts/check-plan.mjs` → exit 0, 693 tasks valid, 6 warnings: the trackers are stale on the branch by design, plus pre-existing active-overlap warnings.
+  - Check-step `68-test-time-budget` is the only step whose input the diff changes (the front tests; no source, TSIR, Lean or census input). Run one module at a time → exit 0: "13111 tests judged, 0 over budget: OK". It re-ran one excess alone (`scale-sweep.test.ts`, 14,730 ms ≤ 20,020 ms at load1 18.53, §11.10).
+  - No generator output can change. No `spec/` change.
+  - The new test files start no process, so there is no `SPAWNING_TESTS` change.
+- Open: none. Reviewer: please cite run 2's commit `7cd99c952` and both scores, either by re-running or by confirming its sources equal the head. Commits after `7cd99c952` touch only this task file.
