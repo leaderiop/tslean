@@ -3,9 +3,9 @@ id: T-P6-09
 title: "Class members beyond readonly fields and methods: constructors, accessors and field initialisers lower into the record+methods model"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf77-impl-T-P6-09
+claimed_at: 2026-12-14T23:49:44Z
 size: L
 priority: normal
 depends_on: [T-P6-02]
