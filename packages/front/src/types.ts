@@ -3179,10 +3179,6 @@ export interface ClassShapeEnv {
  * NativeError or such an error class (the {@link ErrorClassShape}); every other `extends` (an expression, a generic base, a
  * library class, a mixin) is refused TSL-E121, located at the heritage clause. */
 export function recordClassShape(sf: SourceFile, statement: Node, env: ClassShapeEnv): RecordClassShape | ErrorClassShape | RecordClassRefusal {
-  return classShapeOf(sf, statement, env, new Set())
-}
-
-function classShapeOf(sf: SourceFile, statement: Node, env: ClassShapeEnv, visiting: Set<Node>): RecordClassShape | ErrorClassShape | RecordClassRefusal {
   const view = statement as unknown as { readonly heritageClauses?: readonly Node[]; readonly members: readonly Node[] }
   // A decorator runs when the module loads and may replace the class or the member it decorates: the model would describe
   // the undecorated one (T-P2-56).
@@ -3191,12 +3187,12 @@ function classShapeOf(sf: SourceFile, statement: Node, env: ClassShapeEnv, visit
   if (decorator !== undefined) return { code: "TSL-E242", node: decorator, detail: "is decorated: a decorator runs when the module loads and may replace the class or its member; the model does not run it" }
   // Heritage is judged before genericity (the order of the refusals before T-P6-06): a generic class with an `extends`
   // outside the admitted shapes keeps its heritage refusal.
-  const base = extendsBase(statement, env, visiting)
+  const base = extendsBase(statement, env)
   if (base !== undefined && "code" in base) return base
   if (((statement as unknown as { readonly typeParameters?: readonly Node[] }).typeParameters?.length ?? 0) > 0) {
     return { code: "TSL-E122", node: statement, detail: "is generic — monomorphization lands in T-P0-19" }
   }
-  if (base !== undefined && "error" in base) return errorClassShape(sf, statement, base)
+  if (base !== undefined && "error" in base) return errorClassShape(statement, base, env.adapter)
   const fields: { name: Node; key: string; optional: boolean }[] = []
   const methods: RecordClassMethod[] = []
   for (const member of view.members) {
@@ -3237,7 +3233,7 @@ function classShapeOf(sf: SourceFile, statement: Node, env: ClassShapeEnv, visit
 
 /** The shape a class's `extends` clause contributes: `undefined` without one, the base's record shape or error shape, or the
  * refusal of a base outside both (located at the clause). `implements` clauses are skipped: they only check the class. */
-function extendsBase(statement: Node, env: ClassShapeEnv, visiting: Set<Node>): RecordClassShape | ErrorClassShape | RecordClassRefusal | undefined {
+function extendsBase(statement: Node, env: ClassShapeEnv): RecordClassShape | ErrorClassShape | RecordClassRefusal | undefined {
   const clauses = (statement as unknown as { readonly heritageClauses?: readonly Node[] }).heritageClauses ?? []
   const clause = clauses.find((c) => (c as unknown as { readonly token: SyntaxKind }).token === SyntaxKind.ExtendsKeyword)
   if (clause === undefined) return undefined
@@ -3261,20 +3257,19 @@ function extendsBase(statement: Node, env: ClassShapeEnv, visiting: Set<Node>): 
   if (declaration === undefined || declaration.kind !== SyntaxKind.ClassDeclaration || file === undefined || file.isDeclarationFile || !env.sourceFiles.includes(file) || isAmbientClass(declaration)) {
     return refused(`its base ${name} is not a class of the program (a library class, an ambient class or a value)`)
   }
-  if (visiting.has(declaration)) return refused(`its base ${name} extends itself`)
-  visiting.add(declaration)
-  const shape = classShapeOf(file, declaration, env, visiting)
-  visiting.delete(declaration)
+  // A class that extends itself, directly or through others, is ill-typed (TS2506) and never reaches the lowering, so the
+  // recursion ends at a class without `extends`.
+  const shape = recordClassShape(file, declaration, env)
   if (isRecordClassRefusal(shape)) return refused(`its base ${name} is outside the record+methods shape (${shape.code}: class ${name} ${shape.detail})`)
   return shape
 }
 
 /** The shape of a class whose base is an error class: admitted when the class adds nothing to the instance (no member,
  * or a constructor that only forwards its parameters to `super` in order, which is what the implicit one does). */
-function errorClassShape(sf: SourceFile, statement: Node, base: ErrorClassShape): ErrorClassShape | RecordClassRefusal {
+function errorClassShape(statement: Node, base: ErrorClassShape, adapter: CheckerAdapter): ErrorClassShape | RecordClassRefusal {
   const members = (statement as unknown as { readonly members: readonly Node[] }).members
   for (const member of members) {
-    if (member.kind === SyntaxKind.Constructor && isForwardingConstructor(sf, member)) continue
+    if (member.kind === SyntaxKind.Constructor && isForwardingConstructor(member, adapter)) continue
     const detail =
       member.kind === SyntaxKind.Constructor
         ? `extends ${base.error} with a constructor that does more than forward its parameters to super (constructors are T-P6-09's)`
@@ -3285,24 +3280,27 @@ function errorClassShape(sf: SourceFile, statement: Node, base: ErrorClassShape)
 }
 
 /** `constructor(a, b) { super(a, b) }`: plain parameters (no default, rest, modifier or pattern) passed to `super` in order,
- * the body's only statement. */
-function isForwardingConstructor(sf: SourceFile, member: Node): boolean {
+ * the body's only statement. An argument is its parameter by the checker's symbol, never by its spelling. */
+function isForwardingConstructor(member: Node, adapter: CheckerAdapter): boolean {
   const view = member as unknown as {
-    readonly parameters: readonly { readonly name: Node; readonly initializer?: Node; readonly dotDotDotToken?: Node; readonly modifiers?: readonly Node[] }[]
+    readonly parameters: readonly { readonly name: Node; readonly initializer?: Node; readonly modifiers?: readonly Node[] }[]
     readonly body?: { readonly statements: readonly Node[] }
   }
-  const names: string[] = []
   for (const parameter of view.parameters) {
-    if (parameter.name.kind !== SyntaxKind.Identifier || parameter.initializer !== undefined || parameter.dotDotDotToken !== undefined || (parameter.modifiers?.length ?? 0) > 0) return false
-    names.push((parameter.name as unknown as { readonly text: string }).text)
+    // A rest parameter can only be spread into `super` (an argument that is not an identifier), so it needs no test here.
+    if (parameter.name.kind !== SyntaxKind.Identifier || parameter.initializer !== undefined || (parameter.modifiers?.length ?? 0) > 0) return false
   }
   const statements = view.body?.statements ?? []
   if (statements.length !== 1 || statements[0]!.kind !== SyntaxKind.ExpressionStatement) return false
   const call = (statements[0] as unknown as { readonly expression: Node }).expression
   if (call.kind !== SyntaxKind.CallExpression) return false
   const callView = call as unknown as { readonly expression: Node; readonly arguments: readonly Node[] }
-  if (callView.expression.kind !== SyntaxKind.SuperKeyword || callView.arguments.length !== names.length) return false
-  return callView.arguments.every((argument, index) => argument.kind === SyntaxKind.Identifier && argument.getText(sf) === names[index])
+  if (callView.expression.kind !== SyntaxKind.SuperKeyword || callView.arguments.length !== view.parameters.length) return false
+  return callView.arguments.every((argument, index) => {
+    if (argument.kind !== SyntaxKind.Identifier) return false
+    const [passed, declared] = certain(() => adapter.symbolsAt([argument, view.parameters[index]!.name]))
+    return passed !== undefined && declared !== undefined && adapter.symbolId(passed) === adapter.symbolId(declared)
+  })
 }
 
 /** Whether a class is ambient (`declare class`): it has no run-time code, so the class lowering gives it no verdict (its

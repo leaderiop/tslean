@@ -123,6 +123,10 @@ const FIXTURES: readonly Target[] = [
   // `:regexp` string forms, TSL-E247 patterns, member reads), so a lost read of a receiver's declaration never admits a
   // `RegExp.test` whose `lastIndex` may be observed, and a lost type symbol never maps a user `RegExp` to the engine.
   { fixture: "regex-literal" },
+  // T-P6-06: class heritage (a base of another module through an import, a chain, `implements`, the error classes and their
+  // `new`, the refused bases), so a lost read of an `extends` target or of a forwarded argument never admits a class whose
+  // base or constructor the model does not hold.
+  { fixture: "class-heritage" },
 ]
 const nameOf = (target: Target): string => `${target.fixture}${target.package === undefined ? "" : `/${target.package}`}${target.only === undefined ? "" : `[${target.only.split("/").pop()}]`}`
 const tsconfigOf = (fixture: string): string => `packages/front/test/fixtures/${fixture}/tsconfig.json`
@@ -510,8 +514,8 @@ const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "expr": ["typeAt", "typeText", "symbolAt", "nonNullable", "callSignatures", "nodeText", "typeSymbol"],
   "hardening": ["typeAt", "symbolAt", "typeOfSymbol", "properties"],
   "types": ["typeText", "typeParameterDefault"],
-  "module-statements": ["nodeText", "resolveAll", "symbolAt", "typesAt"],
-  "mono-defaults": ["typeParameterDefault", "typeAt", "callSignatures", "get returnType [as returnType]", "symbolAt", "nodeText"],
+  "module-statements": ["nodeText", "resolveAll", "symbolAt", "typesAt", "primaryDeclaration", "sourceFileOf"],
+  "mono-defaults": ["typeParameterDefault", "typeAt", "callSignatures", "get returnType [as returnType]", "symbolAt", "nodeText", "primaryDeclaration", "sourceFileOf"],
   "mono-inference": ["nonNullable"],
   "effect-adapter": ["sourceFileOf", "typeAt", "typeText"],
   "adapter-async": ["typeArguments", "typeAt", "callSignatures", "get returnType [as returnType]", "symbolAt", "primaryDeclaration", "unionParts", "typeSymbol"],
@@ -523,6 +527,7 @@ const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "adapter-json": ["parentOf", "typeAt"],
   "default-parameter-values": ["typeAt", "callSignatures", "parameterType"],
   "regex-literal": ["symbolAt", "primaryDeclaration", "canonicalSymbol"],
+  "class-heritage": ["canonicalSymbol", "symbolsAt", "shorthandValueSymbol"],
 }
 
 afterAll(() => {

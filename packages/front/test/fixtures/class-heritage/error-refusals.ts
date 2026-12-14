@@ -21,6 +21,35 @@ export class Renamed extends Error {
   }
 }
 
+/** Refused: a default parameter value (the implicit constructor passes `undefined`, this one "unknown"). */
+export class Defaulted extends Error {
+  constructor(message = "unknown") {
+    super(message)
+  }
+}
+
+/** Refused: a parameter property sets an own field on the instance. */
+export class Carrying extends Error {
+  constructor(readonly message: string) {
+    super(message)
+  }
+}
+
+/** Refused: a parameter `super` is not passed. */
+export class Dropping extends Error {
+  constructor(message: string, extra: number) {
+    super(message)
+  }
+}
+
+/** Refused: `super` gets another value of the same spelling's kind (a module constant), not the parameter. */
+const fixed = "fixed"
+export class Fixed extends Error {
+  constructor(message: string) {
+    super(fixed)
+  }
+}
+
 /** Refused: `instanceof` of a program class (TSL-E213: the class is not a value of the model). */
 export function isApp(e: unknown): boolean {
   return e instanceof AppError

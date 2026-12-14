@@ -113,6 +113,7 @@ describe("every other `extends` is refused TSL-E121 at its heritage clause, and 
     { cls: "NumBox", detail: "it extends a generic base (type arguments)" },
     { cls: "Mixed", detail: "it extends an expression (a call, a member or a mixin)" },
     { cls: "Stamp", detail: "it extends the built-in Date, which only Error and the NativeErrors are modelled for" },
+    { cls: "GenericStamp", detail: "it extends the built-in Date, which only Error and the NativeErrors are modelled for" },
     { cls: "Counter2", detail: "its base Counter is outside the record+methods shape (TSL-E121: class Counter member must be a readonly field declaration or a method)" },
     { cls: "FromAlias", detail: "its base PointAlias is not a class of the program" },
     { cls: "FromAmbient", detail: "its base Ambient is not a class of the program" },
@@ -125,7 +126,7 @@ describe("every other `extends` is refused TSL-E121 at its heritage clause, and 
       const refusal = program.diagnostics.find((d) => d.code === "TSL-E121" && d.span?.file === REFUSALS && d.message.includes(`class ${cls} `))
       expect(refusal?.message).toContain(`class ${cls} has heritage — ${detail}`)
       // Located at the heritage clause, on the class's own line.
-      expect(refusal?.span?.line).toBe(lineOf(REFUSALS, `class ${cls} extends`))
+      expect(refusal?.span?.line).toBe(lineOf(REFUSALS, `class ${cls}`))
       expect(refusal?.span?.column).toBe(readFileSync(join(REPO, REFUSALS), "utf8").split("\n")[refusal!.span!.line - 1]!.indexOf("extends") + 1)
       const typeRefusal = program.diagnostics.find((d) => d.code === "TSL-E107" && d.span?.file === REFUSALS && d.message.includes(`class ${cls}: TSL-E121 has heritage`))
       expect(typeRefusal, cls).toBeDefined()
@@ -172,12 +173,16 @@ describe("an error class builds the modelled error value of its native base (T-P
       { cls: "Wrapped", at: "constructor(code: number)", detail: "extends Error with a constructor that does more than forward its parameters to super" },
       { cls: "Coded", at: "readonly code!: number", detail: "extends Error and declares a member: the modelled error value holds only name and message" },
       { cls: "Renamed", at: "constructor(message: string)", detail: "extends Error with a constructor that does more than forward its parameters to super" },
+      { cls: "Defaulted", at: "constructor(message = \"unknown\")", detail: "extends Error with a constructor that does more than forward its parameters to super" },
+      { cls: "Carrying", at: "constructor(readonly message: string)", detail: "extends Error with a constructor that does more than forward its parameters to super" },
+      { cls: "Dropping", at: "constructor(message: string, extra: number)", detail: "extends Error with a constructor that does more than forward its parameters to super" },
+      { cls: "Fixed", at: "super(fixed)", above: 1, detail: "extends Error with a constructor that does more than forward its parameters to super" },
     ]
-    for (const { cls, at, detail } of cases) {
+    for (const { cls, at, detail, above } of cases as readonly { cls: string; at: string; detail: string; above?: number }[]) {
       expect(outcome(ERROR_REFUSALS, cls), cls).toMatchObject({ status: "refused", codes: ["TSL-E121"] })
       const refusal = program.diagnostics.find((d) => d.code === "TSL-E121" && d.message.includes(`class ${cls} `))
       expect(refusal?.message, cls).toContain(`class ${cls} ${detail}`)
-      expect(refusal?.span?.line, cls).toBe(lineOf(ERROR_REFUSALS, at))
+      expect(refusal?.span?.line, cls).toBe(lineOf(ERROR_REFUSALS, at) - (above ?? 0))
     }
   })
 

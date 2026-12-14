@@ -27,6 +27,7 @@ touches:
   - "packages/drt/test/error-throws.test.ts"
   - "packages/cli/test/drt-class-heritage.test.ts"
   - "packages/front/test/fixtures/class-type-positions/input.ts"
+  - "packages/front/test/lower-panic.test.ts"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-007, ADR-EL-012]
 evidence: []

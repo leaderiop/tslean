@@ -16,6 +16,11 @@ export class Mixed extends bases.Point {}
 /** Refused: a library class. */
 export class Stamp extends Date {}
 
+/** Refused for its heritage before its genericity (the order of the refusals before T-P6-06). */
+export class GenericStamp<T> extends Date {
+  readonly v!: T
+}
+
 /** Refused: a base outside the record+methods shape (a mutable field). */
 export class Counter {
   count = 0

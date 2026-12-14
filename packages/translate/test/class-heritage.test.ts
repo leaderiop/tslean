@@ -67,7 +67,14 @@ describe("class heritage through the translator (T-P6-06)", () => {
     const { at } = await modules()
     const mod = at(ERRORS)
     const translation = translate([mod])
-    const generic = new Set(mod.functions.filter((f) => translation.declarations.get(f.id as string)?.status === "emitted" && translation.declarations.get(f.id as string)?.errorType === "generic").map((f) => f.name))
+    const generic = new Set(
+      mod.functions
+        .filter((f) => {
+          const o = translation.declarations.get(f.id as string)
+          return o?.status === "emitted" && o.errorType === "generic"
+        })
+        .map((f) => f.name),
+    )
     const exports = (await import(pathToFileURL(join(REPO, ERRORS)).href)) as Record<string, (...xs: unknown[]) => unknown>
     const term = (v: number | boolean): string => (typeof v === "boolean" ? String(v) : num(v))
     const guards: string[] = []
