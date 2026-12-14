@@ -3,7 +3,7 @@ id: T-P4-26
 title: "The mutation runner's own Stryker cap follows §14: 3 -> 2"
 phase: P4
 lane: drt
-status: review
+status: done
 owner: wf76-impl-T-P4-26
 claimed_at: 2026-12-14T16:18:32Z
 size: S
@@ -41,7 +41,7 @@ PROTOCOL §14 lowered the machine-wide Stryker cap from 3 to 2 on 2026-12-14: th
 
 ## Acceptance criteria
 - [x] `npx vitest run tests/mutation-runner.test.ts` → passes, including the default-cap test (which fails with `STRYKER_CAP = 3`)
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5; solo merge, `scripts/**`)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5; solo merge, `scripts/**`)
 
 ## Pitfalls
 - Don't change `LOAD_LIMIT` or the concurrency formula; only the cap.
@@ -71,3 +71,15 @@ PROTOCOL §14 lowered the machine-wide Stryker cap from 3 to 2 on 2026-12-14: th
 - Deviations: 1. `scripts/mutation-runner/tsl-mutation-runner.service` line 13 still has the comment "3 Stryker runs are on the machine (PROTOCOL §14)". It is outside `touches`, is a comment only (parseUnit drops comments; no behaviour), and the task says never to edit the live unit, so it was left alone; follow-up for the orchestrator to fix in a plan or a small task (not filed by me).
 - Open: none beyond deviation 1. The orchestrator keeps `tsl-mutation-runner.timer` paused until this merges.
 - Next: solo merge (`scripts/**`); reviewer runs §9 step 5. The old cap-3 tests were edited, not layered, because they asserted admission at 2 live runs, which is now wrong.
+
+### 2026-12-14T19:25Z · wf76-rev-T-P4-26 · review → done (reviewer, approved, train: solo)
+- Verdict: approved. Solo exception: the diff touches `scripts/**` (§7 exception (a)), so the reviewer ran the full gate once and merges alone (§9 step 5).
+- §9.1 diff: `git diff --stat main...HEAD` = the task file, `scripts/mutation-runner.mjs`, `tests/mutation-runner.test.ts` (all in touches); tracker diff empty. `STRYKER_CAP = 2`; comments at lines 83, 85, 209 say 2; `LOAD_LIMIT`, `concurrencyFor` untouched (Pitfall respected). Old cap-3 tests edited, not layered (correct: they asserted admission at 2 live runs). Deliverable 2 test uses fake load/count/sleep/log, no real wait, no Stryker.
+- Deviation 1 judged: accepted. `scripts/mutation-runner/tsl-mutation-runner.service` line 13 still says "3 Stryker runs" in a comment. Verified `~/.config/systemd/user/tsl-mutation-runner.service` is a symlink to the primary checkout's copy of that file, so editing it is editing the live unit (forbidden by Instruction 1) and it is outside touches; comment only. Follow-up for the orchestrator (a plan commit fixing the comment), not a bounce.
+- Deviation 2 (claim made by the implementer): consistent with main (claim commit 688552e83).
+- §9.2 acceptance: `npx vitest run tests/mutation-runner.test.ts` exit 0, 63 passed (63).
+- §9.3 reviewer mutations (independent), each with `-t "load back-off"`: `STRYKER_CAP = 3` → killed (2 failed: "waits while ... 2 Stryker runs" and "the default cap is 2"); `STRYKER_CAP = 1` → killed (worker crashes: the default-cap test never admits); `running < cap` → `running <= cap` → killed (same 2); `waitForSlot` default `cap = STRYKER_CAP` → `cap = 3` → killed (same 2). Survivors: none.
+- §9.4 cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0 (`front hygiene: ok`); `node scripts/check-plan.mjs` exit 0 (703 tasks valid, warnings only: overlaps of other tasks, stale trackers on the branch). Pre-review gate: no `packages/<pkg>/` in the diff; no check-step reads the runner.
+- §9.5: branch already on main 688552e83 (no rebase needed); R4: no regenerated artifacts listed. Full `pnpm check` once, detached, started at load 18.7: all 95 check-steps ok; vitest 4 failed | 16226 passed (16230): the 3 KNOWN-FAILURE `evaluate-decision.differential` tests plus `packages/front/test/scale-sweep.test.ts > ... 10,000 interfaces, each with an object literal ...` (timing, growth 5.01 vs bound 5, load ~28 at the end of the run; untouched package). §11 rule 10: re-run alone once, `npx vitest run packages/front/test/scale-sweep.test.ts -t "10,000 interfaces, each with an object literal"` → 1 passed; loadavg before 28.15 28.64 28.17, after 32.74 29.67 28.52. Load flake, not this diff.
+- Baseline-only: yes (3 KNOWN-FAILURE tests; plus one timing flake that passed alone, recorded above).
+- Next: merge (ff-only), regenerate both trackers on main; the orchestrator may resume `tsl-mutation-runner.timer`.
