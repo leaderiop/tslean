@@ -116,3 +116,49 @@ T-P2-64's census (`node scripts/mutation-enumerate.mjs --package front --json --
 - Flakes: none seen. Regenerated artifacts: unchanged.
 - Deviations: 1. The tests were written **before** the first cold run, not after it (instruction 5's order): the 2026-12-13 enumeration already showed 157 mutants with no covering test (an upper bound of 89.3 % before any test, with about 14 % of the covered mutants surviving in the stopped partial run), so a run without them was very likely below 80 and would have cost a second 12 h run; the new tests target exactly that NoCoverage set (157 → 30 at the enumeration, 23 NoCoverage in the run). The acceptance is about the final cold run at the head, which this is. 2. Instruction 1 was not re-run at the run head (above). 3. The branch was not rebased onto current `main` after the run: `main` has since gained `packages/front/test/mutation-registry.test.ts` (another area's test; no front `src` change), and a rebase would move the head off the run's commit (D-15 Decision 1); the reviewer's §9 step 5 rebase decides whether that needs a re-run. 4. The run-count guard counted real runs (`pgrep -xc stryker` + runner workers + not-yet-renamed `node`/`npm` `stryker run` processes), not `pgrep -fc 'exec stryker run'`, which matches waiting shell wrappers that only mention the string (the previous entry's recommendation stands).
 - Next: review. Scratch in `.tmp/` of the worktree (`enum-a/`, `run-a/`, `front-suite.log`); private driver scripts in this agent's scratchpad.
+
+### 2026-12-14T18:40Z · wf75-rev-T-P2-133 · review → review (approved (train))
+- Verdict: **approved (train)**. I am a different agent from the implementer, and I re-checked everything below myself rather than relying on its log. Not a solo exception: the diff is tests and one parse-only fixture (no §7 (a)/(b) path), the task is not an exit task, and its priority is normal. So no full gate and no merge by the reviewer; the "`pnpm check` exits 0" line stays for the train.
+- Rebase (§9 step 5): `git rebase main` onto `688552e83`. There was one conflict, in this task file only: `main` carries the plan commit `18d846a48` (re-claim, `claimed_at` 2026-12-14T02:28:04Z, entry "blocked → claimed"), and the branch's unblock commit edited the same lines. I resolved it by keeping `main`'s `claimed_at` and both handoff entries in merge order. The run commit `ecd927cf6` became `9fc88b9df`, and the rebased head before this entry is `1e2a94467`. R4: the task lists no regenerated artifact, so there is nothing to regenerate.
+- §9 step 1: `git diff --stat main...HEAD` shows 7 files: this task file, the 4 `mutation-ownership-params-*.test.ts` files and `fixtures/mutation-ownership-params-captures/{input.ts,tsconfig.json}`. All are inside `touches`. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` → 0 bytes. No new file spawns a process; `withProject` is the front suite's in-process harness, and the cross-package `tsir/test/support/positions.ts` import has 10 precedents in front tests. The assertions state behaviour (messages, ids, order, findings), not mutant text. Deviations:
+  1. Tests written before the first run: accepted (as for T-P2-147). The acceptance is the final cold run at the head, and this is that run.
+  2. Enumeration at `d4992dcf4`: accepted after checking. `git diff --stat d4992dcf4 HEAD -- packages/front/src packages/tsir/src stryker.config.{mjs,gate.mjs,vitest.mjs} scripts/mutation-enumerate.mjs pnpm-lock.yaml package.json packages/front/package.json` → empty, and the run instrumented the same 1,463 keys (below). I could not re-enumerate at the head: two Stryker-class runs were live all through this review (T-P2-128's `stryker` and T-P2-148's `mutation-enumerate --worker`), which is the §14 cap of 2.
+  3. No rebase after the run: I rebased; see the head judgement.
+  4. Cap changed mid-run: §14's own clause covers it ("a run already started under the old cap finishes"). `.tmp/run-a/start.txt` shows the start at load 21.55 with 2 runs live, under the cap of 3 in force then.
+  5. Stricter run count: accepted. It counted real runs, which is at least as strict as the protocol pattern.
+  6. Own-shell kill: no other process was affected.
+- §9 step 2, acceptance re-checked:
+  - Cold run: confirmed, not re-run (12 h).
+    - `.tmp/run-a/exit` = 0. `start.txt` "go" line: `head=ecd927cf662cbc5d058a94452e6f4e0300d6942c dirty=0`, 04:18:08Z. `pre-ls.txt` lists an empty stryker dir (no `incremental.json`).
+    - `log.txt`: 0 mentions of `incremental`; `Instrumented 6 source file(s) with 1463 mutant(s)`; dry run green (7,376 tests); `Done in 733 minutes and 56 seconds`.
+    - `sha256sum .tmp/run-a/report.json` → `3d9ce2a5dea31da584e369a92c293396c7b650ca21e8bead2e1550b5aa771d10`, byte-equal (`cmp`) to `.reports/tmp/stryker/front/mutation.json`.
+  - Scores: recomputed by my own script calling `fullDenominatorScore(report, { enumerated: .tmp/enum-a/enumeration.json (sha256 a992270c…), register })`, with the register from `git show HEAD:.plan/mutation-equivalents.json` (0 entries apply).
+    - **strict 80.45** (1,177/1,463) ≥ 80; **standard 80.72** (1,181/1,463).
+    - Killed 1,167, Survived 259, NoCoverage 23, RuntimeError 0, CompileError 0, Ignored 0. Timeout 14: 10 Hit-limit, 4 time-based (params.ts 373:35, 373:109, 376:29, 376:55; unconfirmed, so undetected). Missing 0, extra 0, equivalent 0.
+  - Byte-equality, my script: 6 `files` + 126 `testFiles` → 132/132 equal against both `ecd927cf6` and the rebased head `1e2a94467`, 0 differ, 0 missing. Mutant set: report 1,463 = enumeration 1,463, 0 only-in-report, 0 only-in-enumeration.
+  - Head judgement (D-15 Decision 1), following T-P2-115 and T-P2-147:
+    - Between `ecd927cf6` and the rebased head, the run's inputs change in only one way: one new front test file, `packages/front/test/mutation-registry.test.ts` (T-P2-147's registry area). It is not in the report's `testFiles`, and an added test can only add kills.
+    - The rest of `main`'s delta is `packages/cli/test/golden/corpus.report.digest.json` and `scripts/mutation-{ledger,runner}.mjs`, which are not Stryker inputs.
+    - I accept the run as this work unit's progress evidence at the rebased head. The package claim stays with the attestation (T-P2-64).
+  - `npx vitest run packages/front` (rebased tree, load 23.21 at start) → exit 1: 141/142 files and 8,293/8,294 tests passed. The one failure was `lower-panic.test.ts` "every contained read and certain wrap of the swept files is reached by the fixtures", a 30 s timeout (31,236 ms), the same load flake recorded for T-P2-147. §11.10 re-run alone (`-t` that name): passed in 22.28 s, load 17.21 at start and 15.70 at end. The diff touches nothing that test reads.
+  - `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` → empty.
+- §9 step 3 probes, independent. Each mutant was applied alone from the report's location and replacement, the source was restored with `git checkout`, and `git diff --quiet` was checked after each.
+  - 14 Killed mutants killed only by the new files, picked first by sha256("T-P2-133"+file+id) overall and per new file: captures.ts 15, 46, 147, 26, 80, 36; integrate.ts 805, 742, 787; realm.ts 1486; external.ts 251, 623. → Each makes its killing new file fail (rc 1), agreeing with the report.
+  - 1 Survived (captures.ts 79, `default: break` → `default:`) against its 1 covering file → passes, agreeing with the report. It is equivalent: the trailing `default` falls through to the end of the switch.
+  - 3 NoCoverage (captures.ts 203, external.ts 583, params.ts 1062) against the 4 new files → 29/29 pass, agreeing with the report.
+  - Test-side mutations, all caught:
+    - Fixture `everyKindOnce` `n += 1` → `n = n + 1`: 1 failed.
+    - Unique test with one call site instead of two: 1 failed.
+    - External test's first `reduce` case over numbers: 1 failed.
+    - Realm test without the pre-stated `a:realm.3`: 1 failed.
+- §9 step 4 / pre-merge gate (rebased tree):
+  - `pnpm typecheck:packages` → exit 0, no output.
+  - `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`.
+  - `node scripts/check-plan.mjs` → exit 0, 703 tasks valid. 8 warnings: the stale tracker on a branch (by design), the T-P2-64 umbrella overlaps (expected), and T-P6-05/T-P6-07.
+  - `npx vitest run tests/vitest-projects.test.ts tests/test-tree-purity.test.ts packages/front/test/mutation-ownership-params-*.test.ts` → 6 files, 68 passed.
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 85-extract-callers` → ok (the captures test reaches the front's project API).
+  - No other check-step input changes (no refusal code, TSIR, translator or Lean change), and no generator output can change.
+- Note, not a bounce: §8's `fixtures/README.md` provenance row is absent for `packages/front/test/fixtures/mutation-ownership-params-captures/`. The file is outside `touches`, and 110 of 118 front test-fixture dirs have no row, so practice does not apply that row to package test fixtures.
+- baseline-only: n/a (no full run by the reviewer; the train runs it). Loads during the review: 15.7 to 27.3 (1-minute).
+- Verdict: approved (train).
+train: ready
