@@ -30,8 +30,8 @@ import { findEmbeddedDiagnostic } from "./lower/context.ts"
 import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessage } from "./literal-range.ts"
 import { cookQuotedLiteral, exactLiteralText, staticPropertyKey } from "./lower/literal-text.ts"
 import { dataClassOf, dataClassOfType, mapEffectType, registerDataClassRecord, serviceTable } from "./adapters/effect.ts"
-import { isEsLibraryPath } from "./origin.ts"
-import { REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
+import { isEsGlobalAt, isEsLibraryPath } from "./origin.ts"
+import { NATIVE_ERROR_CONSTRUCTORS, REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
 import { accessorRefusal } from "./ownership/realm.ts"
 import { encodeTypeInstance } from "./mono.ts"
 
@@ -3135,32 +3135,68 @@ export interface RecordClassRefusal {
   readonly detail: string
 }
 
+/** A method of a record class: its declaration, its JavaScript key, the file that declares it, and whether the class
+ * inherits it from a program class it extends (T-P6-06: not overridden, the base's method over the subclass's record). */
+export interface RecordClassMethod {
+  readonly node: Node
+  readonly key: string
+  readonly file: SourceFile
+  readonly inherited: boolean
+}
+
 /** A class inside the record+methods shape: its readonly data fields (the record) and its methods (each a function
- * `Class.method` over `self`), in declaration order, keyed by their JavaScript keys. */
+ * `Class.method` over `self`), keyed by their JavaScript keys. A class that extends an admitted program class (T-P6-06)
+ * holds its base's fields first, then its own; its methods are its own, then every base method it does not override. */
 export interface RecordClassShape {
   readonly fields: readonly { readonly name: Node; readonly key: string; readonly optional: boolean }[]
-  readonly methods: readonly { readonly node: Node; readonly key: string }[]
+  readonly methods: readonly RecordClassMethod[]
+}
+
+/** T-P6-06: a class whose heritage reaches the built-in `Error` or a NativeError (`class E extends Error {}`, through any
+ * chain of such classes) and that adds nothing to the instance: no member but a constructor that only forwards its
+ * parameters to `super`. Its instance is the modelled error value of `native` (`new E(m)` builds what `new native(m)`
+ * builds, ECMA-262 §20.5.1.1: `name` is inherited from the native prototype, `message` is the argument); the class has no
+ * record and no function of its own. */
+export interface ErrorClassShape {
+  readonly error: string
+}
+
+/** What the shape test needs beyond the statement: the checker, to resolve an `extends` target, and the program's files,
+ * the only ones whose classes are program classes. */
+export interface ClassShapeEnv {
+  readonly adapter: CheckerAdapter
+  readonly sourceFiles: readonly SourceFile[]
 }
 
 /** T-P6-05: the ONE shape test of a user class (not an Effect adapter class, which the caller sets aside first), read by the
  * class lowering (`lowerClass`, which refuses the class with the returned code) and by the type mapper (which declares an
  * admitted class as the record of its fields `t:<file>#<Class>` and refuses the rest TSL-E107 naming this code). A class
- * is admitted when it has no decorator, no heritage, no type parameters, and only methods with a static key and readonly
- * fields without an initialiser, none of them a private name: a plain record value has no private slot, so an instance's
- * `#x` is not a field the record can carry. */
-export function recordClassShape(sf: SourceFile, statement: Node): RecordClassShape | RecordClassRefusal {
+ * is admitted when it has no decorator, no type parameters, and only methods with a static key and readonly fields
+ * without an initialiser, none of them a private name: a plain record value has no private slot, so an instance's `#x` is
+ * not a field the record can carry. Heritage (T-P6-06): `implements` changes no run-time behaviour and is admitted;
+ * `extends B` is admitted when `B` is named by an identifier without type arguments and is an admitted program class (the
+ * record is B's fields then the class's; a field may not be redeclared, a method may be overridden) or `Error`/a
+ * NativeError or such an error class (the {@link ErrorClassShape}); every other `extends` (an expression, a generic base, a
+ * library class, a mixin) is refused TSL-E121, located at the heritage clause. */
+export function recordClassShape(sf: SourceFile, statement: Node, env: ClassShapeEnv): RecordClassShape | ErrorClassShape | RecordClassRefusal {
+  return classShapeOf(sf, statement, env, new Set())
+}
+
+function classShapeOf(sf: SourceFile, statement: Node, env: ClassShapeEnv, visiting: Set<Node>): RecordClassShape | ErrorClassShape | RecordClassRefusal {
   const view = statement as unknown as { readonly heritageClauses?: readonly Node[]; readonly members: readonly Node[] }
   // A decorator runs when the module loads and may replace the class or the member it decorates: the model would describe
   // the undecorated one (T-P2-56).
   const decorated = [statement, ...view.members, ...view.members.flatMap((m) => (m as unknown as { readonly parameters?: readonly Node[] }).parameters ?? [])]
   const decorator = decorated.flatMap((node) => ((node as unknown as { readonly modifiers?: readonly Node[] }).modifiers ?? []).filter((m) => m.kind === SyntaxKind.Decorator))[0]
   if (decorator !== undefined) return { code: "TSL-E242", node: decorator, detail: "is decorated: a decorator runs when the module loads and may replace the class or its member; the model does not run it" }
-  if ((view.heritageClauses?.length ?? 0) > 0) return { code: "TSL-E121", node: statement, detail: "has heritage — v0 supports only standalone record classes" }
   if (((statement as unknown as { readonly typeParameters?: readonly Node[] }).typeParameters?.length ?? 0) > 0) {
     return { code: "TSL-E122", node: statement, detail: "is generic — monomorphization lands in T-P0-19" }
   }
+  const base = extendsBase(statement, env, visiting)
+  if (base !== undefined && "code" in base) return base
+  if (base !== undefined && "error" in base) return errorClassShape(sf, statement, base)
   const fields: { name: Node; key: string; optional: boolean }[] = []
-  const methods: { node: Node; key: string }[] = []
+  const methods: RecordClassMethod[] = []
   for (const member of view.members) {
     if ((member as unknown as { readonly name?: Node }).name?.kind === SyntaxKind.PrivateIdentifier) {
       return { code: "TSL-E121", node: member, detail: "has a private member — a record value has no private slot" }
@@ -3170,7 +3206,7 @@ export function recordClassShape(sf: SourceFile, statement: Node): RecordClassSh
       // computed name's text (T-P2-50).
       const key = staticPropertyKey(sf, (member as unknown as { readonly name: Node }).name)
       if (key === undefined) return { code: "TSL-E121", node: member, detail: "has a method whose name is not a static key (a computed or non-canonical numeric name)" }
-      methods.push({ node: member, key })
+      methods.push({ node: member, key, file: sf, inherited: false })
       continue
     }
     if (member.kind === SyntaxKind.PropertyDeclaration) {
@@ -3180,12 +3216,91 @@ export function recordClassShape(sf: SourceFile, statement: Node): RecordClassSh
       if (key === undefined || !isReadonly || memberView.initializer !== undefined) {
         return { code: "TSL-E121", node: member, detail: "member must be a readonly field declaration or a method" }
       }
+      // A redeclared field may narrow the base's type (the checker admits it where class fields are not defined, TS2612
+      // otherwise), so the record would disagree with the base's: refused. A field over an inherited method, or a method
+      // over an inherited field, is ill-typed (TS2425, TS2426) and never reaches the lowering.
+      if (base?.fields.some((field) => field.key === key) === true) {
+        return { code: "TSL-E121", node: member, detail: `redeclares the inherited field ${key}` }
+      }
       fields.push({ name: memberView.name, key, optional: memberView.questionToken !== undefined })
       continue
     }
     return { code: "TSL-E121", node: member, detail: "member is neither a readonly field nor a method" }
   }
-  return { fields, methods }
+  if (base === undefined) return { fields, methods }
+  const own = new Set(methods.map((method) => method.key))
+  const inherited = base.methods.filter((method) => !own.has(method.key)).map((method) => ({ ...method, inherited: true }))
+  return { fields: [...base.fields, ...fields], methods: [...methods, ...inherited] }
+}
+
+/** The shape a class's `extends` clause contributes: `undefined` without one, the base's record shape or error shape, or the
+ * refusal of a base outside both (located at the clause). `implements` clauses are skipped: they only check the class. */
+function extendsBase(statement: Node, env: ClassShapeEnv, visiting: Set<Node>): RecordClassShape | ErrorClassShape | RecordClassRefusal | undefined {
+  const clauses = (statement as unknown as { readonly heritageClauses?: readonly Node[] }).heritageClauses ?? []
+  const clause = clauses.find((c) => (c as unknown as { readonly token: SyntaxKind }).token === SyntaxKind.ExtendsKeyword)
+  if (clause === undefined) return undefined
+  const target = (clause as unknown as { readonly types: readonly Node[] }).types[0]
+  const refused = (detail: string): RecordClassRefusal => ({ code: "TSL-E121", node: clause, detail: `has heritage — ${detail}` })
+  if (target === undefined) return refused("an `extends` clause without a class")
+  const targetView = target as unknown as { readonly expression: Node; readonly typeArguments?: readonly Node[] }
+  if ((targetView.typeArguments?.length ?? 0) > 0) return refused("it extends a generic base (type arguments), which the record model does not instantiate")
+  if (targetView.expression.kind !== SyntaxKind.Identifier) return refused("it extends an expression (a call, a member or a mixin), not a class named by an identifier")
+  const name = (targetView.expression as unknown as { readonly text: string }).text
+  const symbol = certain(() => env.adapter.symbolAt(targetView.expression))
+  if (symbol === undefined) return refused(`its base ${name} does not resolve`)
+  const canonical = certain(() => env.adapter.canonicalSymbol(symbol))
+  if (isEsGlobalAt(env.adapter, targetView.expression)) {
+    const global = env.adapter.symbolName(canonical)
+    if (NATIVE_ERROR_CONSTRUCTORS.includes(global)) return { error: global }
+    return refused(`it extends the built-in ${global}, which only Error and the NativeErrors are modelled for`)
+  }
+  const declaration = certain(() => env.adapter.primaryDeclaration(canonical))
+  const file = declaration === undefined ? undefined : certain(() => env.adapter.sourceFileOf(declaration))
+  if (declaration === undefined || declaration.kind !== SyntaxKind.ClassDeclaration || file === undefined || file.isDeclarationFile || !env.sourceFiles.includes(file) || isAmbientClass(declaration)) {
+    return refused(`its base ${name} is not a class of the program (a library class, an ambient class or a value)`)
+  }
+  if (visiting.has(declaration)) return refused(`its base ${name} extends itself`)
+  visiting.add(declaration)
+  const shape = classShapeOf(file, declaration, env, visiting)
+  visiting.delete(declaration)
+  if (isRecordClassRefusal(shape)) return refused(`its base ${name} is outside the record+methods shape (${shape.code}: class ${name} ${shape.detail})`)
+  return shape
+}
+
+/** The shape of a class whose base is an error class: admitted when the class adds nothing to the instance (no member,
+ * or a constructor that only forwards its parameters to `super` in order, which is what the implicit one does). */
+function errorClassShape(sf: SourceFile, statement: Node, base: ErrorClassShape): ErrorClassShape | RecordClassRefusal {
+  const members = (statement as unknown as { readonly members: readonly Node[] }).members
+  for (const member of members) {
+    if (member.kind === SyntaxKind.Constructor && isForwardingConstructor(sf, member)) continue
+    const detail =
+      member.kind === SyntaxKind.Constructor
+        ? `extends ${base.error} with a constructor that does more than forward its parameters to super (constructors are T-P6-09's)`
+        : `extends ${base.error} and declares a member: the modelled error value holds only name and message`
+    return { code: "TSL-E121", node: member, detail }
+  }
+  return base
+}
+
+/** `constructor(a, b) { super(a, b) }`: plain parameters (no default, rest, modifier or pattern) passed to `super` in order,
+ * the body's only statement. */
+function isForwardingConstructor(sf: SourceFile, member: Node): boolean {
+  const view = member as unknown as {
+    readonly parameters: readonly { readonly name: Node; readonly initializer?: Node; readonly dotDotDotToken?: Node; readonly modifiers?: readonly Node[] }[]
+    readonly body?: { readonly statements: readonly Node[] }
+  }
+  const names: string[] = []
+  for (const parameter of view.parameters) {
+    if (parameter.name.kind !== SyntaxKind.Identifier || parameter.initializer !== undefined || parameter.dotDotDotToken !== undefined || (parameter.modifiers?.length ?? 0) > 0) return false
+    names.push((parameter.name as unknown as { readonly text: string }).text)
+  }
+  const statements = view.body?.statements ?? []
+  if (statements.length !== 1 || statements[0]!.kind !== SyntaxKind.ExpressionStatement) return false
+  const call = (statements[0] as unknown as { readonly expression: Node }).expression
+  if (call.kind !== SyntaxKind.CallExpression) return false
+  const callView = call as unknown as { readonly expression: Node; readonly arguments: readonly Node[] }
+  if (callView.expression.kind !== SyntaxKind.SuperKeyword || callView.arguments.length !== names.length) return false
+  return callView.arguments.every((argument, index) => argument.kind === SyntaxKind.Identifier && argument.getText(sf) === names[index])
 }
 
 /** Whether a class is ambient (`declare class`): it has no run-time code, so the class lowering gives it no verdict (its
@@ -3195,8 +3310,13 @@ function isAmbientClass(statement: Node): boolean {
 }
 
 /** Whether a class shape is a refusal. */
-export function isRecordClassRefusal(shape: RecordClassShape | RecordClassRefusal): shape is RecordClassRefusal {
+export function isRecordClassRefusal(shape: RecordClassShape | ErrorClassShape | RecordClassRefusal): shape is RecordClassRefusal {
   return "code" in shape
+}
+
+/** Whether a class shape is an error class (T-P6-06). */
+export function isErrorClassShape(shape: RecordClassShape | ErrorClassShape | RecordClassRefusal): shape is ErrorClassShape {
+  return "error" in shape
 }
 
 function collectTypeDeclsOnce(
@@ -3373,7 +3493,16 @@ function collectTypeDeclsOnce(
       caches(ctx).diagnostics.push(typeDiagnostic(ctx, "TSL-E107", entry.declaration, `class ${entry.name} (an ambient or merged class is outside v0 records)`))
       continue
     }
-    const shape = recordClassShape(entry.file, entry.declaration)
+    const shape = recordClassShape(entry.file, entry.declaration, ctx)
+    // An error class (T-P6-06) has no record: its instance is the modelled error value `new` builds (T-P6-17), which no type
+    // position names, exactly as the lib's `Error` type is not mapped to it. Its type is refused at every use.
+    if (isErrorClassShape(shape)) {
+      const refusal = typeDiagnostic(ctx, "TSL-E107", entry.declaration, `class ${entry.name} extends ${shape.error}: its instance is the modelled error value, which only \`new\` builds (a type position does not name it)`)
+      caches(ctx).aliases.set(entry.name, refusal)
+      caches(ctx).diagnostics.push(refusal)
+      classRefusals.set(refusal, { id: entry.id, name: entry.name })
+      continue
+    }
     // A class that spells a literal past the double range is refused by the lowering TSL-E218 unless an older cause decides it
     // (T-CHK-39, `olderCauseOrNonFinite`): outside the shape, that cause; inside it, the literal (a field type refused for
     // another cause refuses this record in pass 5 with it).
@@ -3483,6 +3612,12 @@ function collectTypeDeclsOnce(
       refused.set(entry.id, failure)
       caches(ctx).diagnostics.push(failure)
       continue
+    }
+    // A record class's fields in its shape's order: a subclass's base fields first, then its own (T-P6-06), whatever order
+    // the checker lists the instance type's properties in.
+    if (recordClass !== undefined) {
+      const order = recordClass.fields.map((field) => field.key)
+      fields.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name))
     }
     declareType(ctx, { k: "record", id: entry.id, name: entry.name, fields, exact: true }, entry.declaration, true)
     if (data !== undefined) registerDataClassRecord(ctx, entry.id, data)

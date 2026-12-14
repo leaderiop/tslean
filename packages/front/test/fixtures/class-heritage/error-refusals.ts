@@ -1,0 +1,37 @@
+// T-P6-06: an error class that adds to the instance, and the uses of an error class's identity or type, are refused.
+import { AppError } from "./errors.ts"
+
+/** Refused: a constructor that computes the message (constructors are T-P6-09's). */
+export class Wrapped extends Error {
+  constructor(code: number) {
+    super(`code ${code}`)
+  }
+}
+
+/** Refused: a member on the instance (the record holds only name and message). */
+export class Coded extends Error {
+  readonly code!: number
+}
+
+/** Refused: `name` set by the constructor. */
+export class Renamed extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = "Renamed"
+  }
+}
+
+/** Refused: `instanceof` of a program class (TSL-E213: the class is not a value of the model). */
+export function isApp(e: unknown): boolean {
+  return e instanceof AppError
+}
+
+/** Refused: an error class's type in a parameter (TSL-E107: only `new` builds the error value). */
+export function messageOf(e: AppError): string {
+  return e.message
+}
+
+/** Refused: the host-defined `stack`. */
+export function stackOf(): string | undefined {
+  return new AppError("s").stack
+}

@@ -3,7 +3,7 @@ id: T-P6-06
 title: "Class heritage: a class that extends a program class, and a class that extends `Error`, lower to records with the inherited members"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf77-impl-T-P6-06
 claimed_at: 2026-12-14T21:27:47Z
 size: L
@@ -21,6 +21,12 @@ touches:
   - "packages/translate/test/class-heritage.test.ts"
   - "packages/translate/test/fixtures/class-heritage/**"
   - ".reports/tsl/census/generality/**"
+  - "packages/front/src/lower/expr.ts"
+  - "packages/drt/src/compare.ts"
+  - "packages/drt/src/tsrunner.ts"
+  - "packages/drt/test/error-throws.test.ts"
+  - "packages/cli/test/drt-class-heritage.test.ts"
+  - "packages/front/test/fixtures/class-type-positions/input.ts"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-007, ADR-EL-012]
 evidence: []

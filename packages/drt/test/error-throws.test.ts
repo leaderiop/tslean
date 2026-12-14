@@ -70,10 +70,27 @@ describe("classify: a Node Error against the Lean error record (T-P6-43)", () =>
     expect(label(nodeError(typeError("\uD800")), leanThrow(errorRecord("TypeError", { utf16: [0xd800] })))).toBe("agree:throw")
   })
 
-  it("a user class E extends Error stays a divergence, even when name and message match the record", () => {
+  it("a user class E extends Error stays a divergence when nothing shows its native base, even when name and message match", () => {
     const user: JsErrorInfo = { ctor: "E", name: "Error", message: "m" }
     expect(label(nodeError(user), leanThrow(errorRecord("Error", "m")))).toBe("divergence:error/throw")
     expect(detail(nodeError(user), leanThrow(errorRecord("Error", "m")))).toContain("the model builds no E")
+    expect(label(nodeError({ ...user, native: null, ownKeys: [] }), leanThrow(errorRecord("Error", "m")))).toBe("divergence:error/throw")
+  })
+
+  it("T-P6-06: a user subclass of a modelled error that adds nothing to the instance is the error its native base builds", () => {
+    const user: JsErrorInfo = { ctor: "E", native: "TypeError", ownKeys: [], name: "TypeError", message: "m" }
+    expect(label(nodeError(user), leanThrow(errorRecord("TypeError", "m")))).toBe("agree:throw")
+    // Still held to name and message: the record of another native base, or another message, diverges.
+    expect(label(nodeError(user), leanThrow(errorRecord("Error", "m")))).toBe("divergence:error/throw")
+    expect(label(nodeError(user), leanThrow(errorRecord("TypeError", "n")))).toBe("divergence:error/throw")
+  })
+
+  it("T-P6-06: a user subclass with an own property beyond message and stack, or of an unmodelled native, stays a divergence", () => {
+    const withCode: JsErrorInfo = { ctor: "E", native: "Error", ownKeys: ["code"], name: "Error", message: "m" }
+    expect(label(nodeError(withCode), leanThrow(errorRecord("Error", "m")))).toBe("divergence:error/throw")
+    expect(detail(nodeError(withCode), leanThrow(errorRecord("Error", "m")))).toContain("the model builds no E")
+    const aggregateSub: JsErrorInfo = { ctor: "A", native: "AggregateError", ownKeys: [], name: "AggregateError", message: "m" }
+    expect(label(nodeError(aggregateSub), leanThrow(errorRecord("AggregateError", "m")))).toBe("divergence:error/throw")
   })
 
   it("an AggregateError (not built by the model) stays a divergence", () => {
@@ -130,6 +147,13 @@ export function bareErr(b: boolean): number { if (b) throw new Error(); return 0
 export function wrongMsg(b: boolean): number { if (b) throw new RangeError("too big"); return 0 }
 class E extends Error {}
 export function userErr(b: boolean): number { if (b) throw new E("m"); return 0 }
+class R extends RangeError { constructor(m: string) { super(m) } }
+class R2 extends R {}
+export function userRangeErr(b: boolean): number { if (b) throw new R2("r"); return 0 }
+class F extends Error { readonly code = 7 }
+export function fieldErr(b: boolean): number { if (b) throw new F("m"); return 0 }
+class TypeErrorLookalike extends Error { constructor(m: string) { super(m); this.name = "TypeError" } }
+export function lookalikeErr(b: boolean): number { if (b) throw new TypeErrorLookalike("m"); return 0 }
 export function aggregate(b: boolean): number { if (b) throw new AggregateError([], "m"); return 0 }
 export function errorWhereLeanReturns(b: boolean): number { if (b) throw new Error("m"); return 0 }
 export function bumpThenErr(c: P): number { c.a = c.a + 1; throw new TypeError("m") }
@@ -150,6 +174,9 @@ const models = {
   bareErr: ([b]) => (b ? { throw: err("Error", "") } : { ok: zero }),
   wrongMsg: ([b]) => (b ? { throw: err("RangeError", "too large") } : { ok: zero }),
   userErr: ([b]) => (b ? { throw: err("Error", "m") } : { ok: zero }),
+  userRangeErr: ([b]) => (b ? { throw: err("RangeError", "r") } : { ok: zero }),
+  fieldErr: ([b]) => (b ? { throw: err("Error", "m") } : { ok: zero }),
+  lookalikeErr: ([b]) => (b ? { throw: err("TypeError", "m") } : { ok: zero }),
   aggregate: ([b]) => (b ? { throw: err("AggregateError", "m") } : { ok: zero }),
   errorWhereLeanReturns: () => ({ ok: zero }),
   bumpThenErr: ([c]) => withInt(c, (n) => ({ throwPost: [err("TypeError", "m"), [recA(n + 1)]] })),
@@ -208,16 +235,24 @@ describe("runDrt: Node-thrown errors against the Lean error record (T-P6-43)", (
     expect(byName.get("bumpThenErr")!.throw).toBeGreaterThan(0)
   }, 120000)
 
-  it("a mismatched message, a user Error subclass, an AggregateError, a Lean return, a wrong post-state and an undeclared mutation each diverge", async () => {
+  it("T-P6-06: a thrown user subclass that adds nothing to the instance (through a chain, a forwarding constructor) agrees", async () => {
+    const report = await run([fn("userErr", [BOOL]), fn("userRangeErr", [BOOL])])
+    expect(report.divergences).toEqual([])
+    expect(report.verdict).toBe("pass")
+    for (const f of report.functions) expect(f.throw, f.key).toBeGreaterThan(0)
+  }, 120000)
+
+  it("a mismatched message, a user Error subclass with an own field or a set name, an AggregateError, a Lean return, a wrong post-state and an undeclared mutation each diverge", async () => {
     const report = await run([
-      fn("wrongMsg", [BOOL]), fn("userErr", [BOOL]), fn("aggregate", [BOOL]), fn("errorWhereLeanReturns", [BOOL]),
+      fn("wrongMsg", [BOOL]), fn("fieldErr", [BOOL]), fn("lookalikeErr", [BOOL]), fn("aggregate", [BOOL]), fn("errorWhereLeanReturns", [BOOL]),
       fn("bumpThenErrWrongPost", [REC], { mutatesParams: [0] }), fn("mutateThenErr", [REC]),
       fn("errWhereNumThrown", [BOOL], { throws: { k: "num" } }),
     ])
     expect(report.verdict).toBe("fail")
     expect(kindsOf(report)).toEqual({
       wrongMsg: "error/throw",
-      userErr: "error/throw",
+      fieldErr: "error/throw",
+      lookalikeErr: "error/throw",
       aggregate: "error/throw",
       errorWhereLeanReturns: "error/ok",
       bumpThenErrWrongPost: "post/throw",
@@ -227,7 +262,8 @@ describe("runDrt: Node-thrown errors against the Lean error record (T-P6-43)", (
     const detailOf = (name: string) => report.divergences.find((d) => d.key === `v:fx.ts#${name}`)!.detail
     expect(detailOf("wrongMsg")).toContain('Node threw RangeError: "too big"')
     expect(detailOf("wrongMsg")).toContain("message string length 7 vs 9")
-    expect(detailOf("userErr")).toContain("the model builds no E")
+    expect(detailOf("fieldErr")).toContain("the model builds no F")
+    expect(detailOf("lookalikeErr")).toContain("the model builds no TypeErrorLookalike")
     expect(detailOf("aggregate")).toContain("the model builds no AggregateError")
     expect(detailOf("mutateThenErr")).toContain("$arg0: argument mutated by the call")
     // The Error arm of the node description carries the Node-side violations, as the throw arm does.

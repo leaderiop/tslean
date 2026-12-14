@@ -1,6 +1,7 @@
 import { Worker } from "node:worker_threads"
 import { isAbsolute, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
+import { NATIVE_ERROR_CONSTRUCTORS } from "@ts-lean/tsir/builtins"
 import type { JsErrorInfo } from "./compare.ts"
 import { EFFECT_WORKER_SOURCE } from "./effect.ts"
 import type { EffectCall, EffectExit, EffectOutcome, PortCall } from "./effect.ts"
@@ -150,6 +151,8 @@ const pause = setTimeout
 const clock = performance.now.bind(performance)
 const listenersOf = process.listeners.bind(process)
 const PLAIN = new Set([Object.prototype, Array.prototype, Map.prototype, Set.prototype, null])
+// The Error constructor and the NativeErrors, by identity, read before user code runs (T-P6-06): a user class of the same name is not one.
+const NATIVE_ERRORS = new Map(${JSON.stringify(NATIVE_ERROR_CONSTRUCTORS)}.map((name) => [globalThis[name], name]))
 const MAX_FACTS = 8
 const MAX_NODES = 50000
 function describe(failure) {
@@ -190,10 +193,22 @@ function visit(v, path, out, state) {
   }
 }
 const walk = (v, path, out, isData) => erasedIn(v, path, out, { depth: 0, nodes: 0, ancestors: new Set(), isData: isData || null })
+// The nearest native constructor on the prototype chain and the instance's own keys beyond \`message\` and \`stack\` (T-P6-06): a
+// subclass that adds nothing to the instance (\`class E extends TypeError {}\`) builds what its native base builds.
 function errorInfo(e) {
   let ctor = "Error"
-  try { const p = Object.getPrototypeOf(e); ctor = (p && p.constructor && p.constructor.name) || "Error" } catch {}
-  return { ctor, name: String(e.name), message: String(e.message) }
+  let native = null
+  let ownKeys = []
+  try {
+    let p = Object.getPrototypeOf(e)
+    ctor = (p && p.constructor && p.constructor.name) || "Error"
+    for (; p !== null && native === null; p = Object.getPrototypeOf(p)) {
+      const own = Object.getOwnPropertyDescriptor(p, "constructor")
+      if (own !== undefined && NATIVE_ERRORS.has(own.value)) native = NATIVE_ERRORS.get(own.value)
+    }
+    ownKeys = Reflect.ownKeys(e).filter((k) => k !== "message" && k !== "stack").map(String)
+  } catch {}
+  return { ctor, native, ownKeys, name: String(e.name), message: String(e.message) }
 }
 // A fault that belongs to no call is reported in band (D-06 A1): it travels on the same channel as the replies, so its position among them is fixed.
 const MAX_FAULTS = 64

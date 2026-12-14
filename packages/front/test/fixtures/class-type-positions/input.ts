@@ -48,8 +48,8 @@ export function samePoint(p: Point, q: Point): boolean {
   return p === q
 }
 
-/** Refused TSL-E121 (heritage): its type is refused TSL-E107 naming TSL-E121. */
-export class Point3 extends Point {
+/** Refused TSL-E121 (heritage of a built-in other than Error, T-P6-06): its type is refused TSL-E107 naming TSL-E121. */
+export class Point3 extends Object {
   readonly z!: number
 }
 

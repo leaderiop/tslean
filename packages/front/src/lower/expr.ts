@@ -21,7 +21,7 @@ import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { Node, SourceFile, SymbolRef, TypeFact } from "../tsapi.ts"
 import { isEsGlobalAt, resolveOrigin } from "../origin.ts"
 import { modelIdForOrigin } from "../registry/index.ts"
-import { declarations, exactStringLiteralOf, mapType, restListOf, variantTagFields, type CheckerType } from "../types.ts"
+import { declarations, exactStringLiteralOf, isErrorClassShape, mapType, recordClassShape, restListOf, variantTagFields, type CheckerType } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { assignedIdentifiers, lateCapturedWrite, type BindingRef } from "../ownership/captures.ts"
 import { checkIdentityEquality, isPrimitiveIdentityType } from "../ownership/identity.ts"
@@ -945,6 +945,23 @@ function esConstructorOrigin(ctx: LowerContext, target: Node): { readonly k: "li
   return name === undefined ? undefined : { k: "lib", name: constructorOriginName(name) }
 }
 
+/** The constructor row `new C(…)` runs when `C` is an error class of the program (T-P6-06, `recordClassShape`): a class that
+ * extends `Error` or a NativeError, directly or through other such classes, and adds nothing to the instance. Its
+ * implicit (or only forwarding) constructor runs the native constructor's steps with the native prototype's `name`
+ * (ECMA-262 §20.5.1.1, §10.2.1.3 step 6.a: a derived class's constructor calls its base's), so the call is the native
+ * constructor's call and builds the same modelled error value. `undefined` for any other callee. */
+function errorClassConstructorOrigin(ctx: LowerContext, callee: Node): { readonly k: "lib"; readonly name: string } | undefined {
+  if (callee.kind !== SyntaxKind.Identifier) return undefined
+  const symbol = certain(() => ctx.adapter.symbolAt(callee))
+  if (symbol === undefined) return undefined
+  const declaration = certain(() => ctx.adapter.primaryDeclaration(certain(() => ctx.adapter.canonicalSymbol(symbol))))
+  if (declaration === undefined || declaration.kind !== SyntaxKind.ClassDeclaration) return undefined
+  const file = certain(() => ctx.adapter.sourceFileOf(declaration))
+  if (file === undefined || !ctx.sourceFiles.includes(file)) return undefined
+  const shape = recordClassShape(file, declaration, ctx)
+  return isErrorClassShape(shape) ? { k: "lib", name: constructorOriginName(shape.error) } : undefined
+}
+
 /** The name of the ES library global a bare identifier is, by its symbol (`isEsGlobalAt`), never by its spelling; `undefined`
  * for any other node (a local, an import, a member access). */
 function esGlobalName(ctx: LowerContext, target: Node): string | undefined {
@@ -1162,7 +1179,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
   if (adapted !== undefined) return adapted
 
   // A `new` target resolves through the constructor row of its global; every other callee through the checker's declaration.
-  const origin = (isNew ? esConstructorOrigin(ctx, callee) : undefined) ?? resolveOrigin(ctx.adapter, ctx.program, callee) ?? (isNew ? undefined : esGlobalFunctionOrigin(ctx, callee))
+  const origin = (isNew ? (esConstructorOrigin(ctx, callee) ?? errorClassConstructorOrigin(ctx, callee)) : undefined) ?? resolveOrigin(ctx.adapter, ctx.program, callee) ?? (isNew ? undefined : esGlobalFunctionOrigin(ctx, callee))
   const ref: BuiltinRef | undefined = origin?.k === "lib" ? builtinRefOfOrigin(origin) : undefined
 
   // Scheduling the sequential model does not run (the async adapter, T-P5-05): `Promise.race`, `then`, `new Promise`,

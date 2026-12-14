@@ -26,7 +26,7 @@ import { resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
 import { libraryRegistry, modelIdForOrigin, type LibraryRegistry } from "../registry/index.ts"
 import { ProjectRefusal, withProject, type LoadedProject, type ProjectError } from "../project.ts"
-import { checkpointTypeMap, collectTypeDecls, createTypeMapContext, declarationDiagnostics, declarationSpan, declarations, isRecordClassRefusal, mapType, recordClassShape, rollbackTypeMap, typeCodeText, type CheckerType, type TypeMapContext, restListOf } from "../types.ts"
+import { checkpointTypeMap, collectTypeDecls, createTypeMapContext, declarationDiagnostics, declarationSpan, declarations, isErrorClassShape, isRecordClassRefusal, mapType, recordClassShape, rollbackTypeMap, typeCodeText, type CheckerType, type TypeMapContext, restListOf } from "../types.ts"
 import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe, type MonoBinding } from "../mono.ts"
 import { refuseUnknownUse, typeHoldsUnknown, unknownUseRefusal } from "./unknown-uses.ts"
 import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, makeLowerContext, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestParameter, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
@@ -1594,7 +1594,7 @@ function lowerConstDeclarator(
   return [{ decl: id, status: "extracted", codes: [] }]
 }
 
-// --- classes (v0: readonly fields + methods, no heritage) -------------------
+// --- classes (v0: readonly fields + methods; heritage of a program class or of Error, T-P6-06) ---
 
 function lowerClass(
   ctx: LowerContext,
@@ -1607,7 +1607,7 @@ function lowerClass(
   const typeId: `t:${string}#${string}` = `t:${rel}#${name}`
   // The record+methods shape (T-P6-05): the one predicate the type mapper reads too, so the class type maps to the record
   // `typeId` exactly when this lowering admits the class.
-  const shape = recordClassShape(ctx.sf, statement)
+  const shape = recordClassShape(ctx.sf, statement, ctx)
   // A decorator runs when the module loads and may replace the class or the
   // member it decorates: the model would describe the undecorated one (T-P2-56).
   // It is refused before the adapter classes are recognised.
@@ -1635,6 +1635,9 @@ function lowerClass(
     const diagnostic = refuseStmt(ctx, shape.code, shape.node, `class ${name} ${shape.detail}${note}`)
     return [{ decl: typeId, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
   }
+  // An error class (T-P6-06) adds nothing to the instance: `new C(m)` lowers to the modelled error value of its native base
+  // (`lowerCall`), and the class itself puts no record and no function in the program.
+  if (isErrorClassShape(shape)) return [{ decl: typeId, status: "extracted", codes: [] }]
   const selfId: LocalId = "l:self"
   // A field whose type the mapper refuses refuses the class with the field type's code (the type mapper refuses the record
   // with it too).
@@ -1642,7 +1645,7 @@ function lowerClass(
     const fieldType = typeAt(ctx, field.name)
     if ("code" in fieldType) return [{ decl: typeId, status: "refused", codes: [fieldType.code as DiagnosticCode] }]
   }
-  const methods = shape.methods.map((method) => ({ node: method.node, name: method.key }))
+  const methods = shape.methods.map((method) => ({ node: method.node, name: method.key, file: method.file }))
   const classExported = isExported(statement)
   // Each method is its own declaration `Class.method` with its own outcome (T-P0-70, like the generic instances and the
   // service accessors): a refused method is located and the others are still lowered, so every function the class puts in
@@ -1661,7 +1664,10 @@ function lowerClass(
       methodOutcomes.push({ decl: `v:${rel}#${name}.${method.name}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] })
       continue
     }
-    const lowered = lowerFunctionLike(ctx, method.node, `${name}.${method.name}`, rel, { selfId, selfType: { k: "ref", decl: typeId } }, classExported)
+    // An inherited method (T-P6-06) is the base's method over this class's record: its body is lowered again with `self` of
+    // this record, read in the file that declares it (its spans and checker reads are that file's).
+    const methodCtx = method.file === ctx.sf ? ctx : { ...ctx, sf: method.file }
+    const lowered = lowerFunctionLike(methodCtx, method.node, `${name}.${method.name}`, rel, { selfId, selfType: { k: "ref", decl: typeId } }, classExported)
     if ("code" in lowered) {
       // The refusal surfaces in program.diagnostics, located, like a refused function's (the program dedupes a refusal
       // lowering already pushed).

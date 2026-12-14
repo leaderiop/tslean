@@ -61,6 +61,11 @@ export type LeanAnswer =
 export interface JsErrorInfo {
   /** The constructor name on the prototype chain (`TypeError`, a user class). */
   readonly ctor: string
+  /** The nearest constructor on the prototype chain that is `Error` or a NativeError, by identity (T-P6-06); `null` when none
+   * is. Absent from a capture made before T-P6-06. */
+  readonly native?: string | null
+  /** The error's own property keys other than `message` and `stack` (T-P6-06: `cause`, a field a subclass sets). */
+  readonly ownKeys?: readonly string[]
   readonly name: string
   readonly message: string
 }
@@ -413,9 +418,18 @@ function comparePost(node: Extract<NodeCapture, { readonly k: "ok" | "throw" | "
 }
 
 /** The constructors whose objects the model builds as the error record (`Error.new`, T-P6-17): `Error` and the six
- * NativeErrors. Any other class on the prototype chain (a user `class E extends Error`, `AggregateError`) is an
+ * NativeErrors. Any other class on the prototype chain (`AggregateError`, a user class that adds to the instance) is an
  * error the model never builds. */
 const MODELLED_ERRORS: ReadonlySet<string> = new Set(NATIVE_ERROR_CONSTRUCTORS)
+
+/** Whether the model builds the Node error (T-P6-06): its constructor is a modelled one, or it is an instance of a user
+ * class whose nearest native base is (`class E extends TypeError {}`, which the lowering admits only when the class adds
+ * nothing to the instance) and that carries no own property beyond `message` and `stack`. The record holds `name` and
+ * `message` only: the class's identity is not modelled, and `instanceof` of a program class stays refused (TSL-E213). */
+function modelledError(error: JsErrorInfo): boolean {
+  if (MODELLED_ERRORS.has(error.ctor)) return true
+  return error.native !== undefined && error.native !== null && MODELLED_ERRORS.has(error.native) && (error.ownKeys ?? []).length === 0
+}
 
 /** The Lean thrown value read as the error record `TsLean.JsError.toValue`: exactly the two string fields `name` and
  * `message`, in that order. Anything else is not an error the model built (`null`). */
@@ -434,7 +448,7 @@ function errorRecordOf(v: TslValue): { readonly name: TslValue; readonly message
  * then held to the post-state and to the Node-side observations, exactly like two agreeing throws. */
 function classifyError(node: Extract<NodeCapture, { readonly k: "error" }>, lean: Extract<LeanAnswer, { readonly k: "throw" }>, sig: CompareSignature, types: TypeTable): Verdict {
   const diverge = (why: string): Verdict => ({ bucket: "divergence", kind: "error/throw", detail: `Node threw ${errorText(node.error)}; Lean threw ${show(lean.value)} (${why})` })
-  if (!MODELLED_ERRORS.has(node.error.ctor)) return diverge(`the model builds no ${node.error.ctor}: only Error and the six NativeErrors`)
+  if (!modelledError(node.error)) return diverge(`the model builds no ${node.error.ctor}: only Error, the six NativeErrors and their subclasses that add nothing to the instance`)
   if (sig.throws === null || (sig.throws !== "opaque" && !isErrorValueType(sig.throws))) return diverge("the declaration does not throw the error record")
   const record = errorRecordOf(lean.value)
   if (record === null) return diverge("the Lean value is not the error record { name, message }")
