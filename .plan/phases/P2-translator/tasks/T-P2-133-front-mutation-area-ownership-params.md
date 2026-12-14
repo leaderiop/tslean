@@ -3,7 +3,7 @@ id: T-P2-133
 title: "Front mutation area ownership-params: 6 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 12 of 14)"
 phase: P2
 lane: front
-status: claimed
+status: in-progress
 owner: wf73-impl-T-P2-133
 claimed_at: "2026-12-14T02:28:04Z"
 size: L
@@ -93,3 +93,6 @@ T-P2-64's census (`node scripts/mutation-enumerate.mjs --package front --json --
 
 ### 2026-12-14T02:28Z · wf73-impl-T-P2-133 · blocked → claimed
 - Unblocked by the owner of the block: condition (a) holds (`df -h /home`: 574G free, at least 5 GiB) and (b) the 1-minute load is 20.05 (at most 24) with no Stryker run live (`pgrep -xc stryker` 0). Re-claimed by the same owner; front `src`, tests and `stryker.config.*` are unchanged between `b2f784c20` and `main` (`git diff --stat` empty), so the instruction-1 projection stands.
+
+### 2026-12-14T02:24Z · wf73-impl-T-P2-133 (continued by wf75-impl-T-P2-133) · blocked → in-progress
+- Unblocked: both conditions of the block entry are met after the 2026-12-14 01:56Z reboot: `df -h /home` → 547 GiB free; no Stryker run live (`ps` shows no `stryker` or `mutation-(ledger|enumerate)` worker). Branch rebased onto `main` `2e7334a2b` (fast-forward; front `src`, tests and `stryker.config.*` unchanged since `7fb30efbc`: `git diff --stat 7fb30efbc HEAD -- packages/front stryker.config.mjs stryker.config.gate.mjs` empty). Owner and `claimed_at` kept (continuation, not a new claim). Removed the stale sandbox of the stopped run (`.reports/tmp/stryker/front/sandbox`, ignored scratch). Next: instruction 1 at the head (mutant set), then instructions 2 to 5 from a fresh cold run, under the §14 load guard.
