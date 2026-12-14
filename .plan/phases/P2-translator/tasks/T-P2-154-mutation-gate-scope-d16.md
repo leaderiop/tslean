@@ -3,7 +3,7 @@ id: T-P2-154
 title: "Implement D-16 in code and spec in one merge: committed front-core/front-rest scope, verifier scope enforcement, step 67 exit packages tsir + translate + front-core, runner defaults and liveness, DoD rows 45/52 (CCR-EL-309)"
 phase: P2
 lane: process
-status: review
+status: in-progress
 owner: wf78-impl-T-P2-154
 claimed_at: 2026-12-14T21:48:02Z
 size: M
@@ -33,7 +33,7 @@ ccr: CCR-EL-309
 
 # T-P2-154 — Implement D-16: the front-core scope, step 67 and DoD rows 45/52 in one merge
 
-> **Status:** `review` · **Size:** M · **Lane:** process · **Priority:** critical-path
+> **Status:** `in-progress` · **Size:** M · **Lane:** process · **Priority:** critical-path
 > **Decision:** [D-16](../../../../.tasks/decisions/D-16-mutation-gate-scope.md) (owner-delegated panel, 2026-12-14), amending [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) decisions 1, 11 and 12 for front. **§7 exception (a):** the diff touches `scripts/**`, so this is a solo merge with the implementer's one full check. It is the next merge after the D-16 plan commit: no phase exit and no step-67 claim runs between the two.
 
 ## Goal
@@ -127,3 +127,26 @@ D-16 narrows merge-gate 45 for front because gating all of front costs about 1,5
   3. PROTOCOL/task text conflict, reported: the task says "never run Stryker in tests or in this session", but the acceptance commands `npx vitest run tests/mutation-ledger.test.ts` / `tests/mutation-runner.test.ts` (and `pnpm check`) run the pre-existing beforeAll fixture runs (`mutation-ledger.mjs --worker` on the one-file `demo` fixture, seconds each). They were run (acceptance, mutations of the ledger/runner files, the full check) with `pgrep -fc 'exec stryker run'` at 2 (< 3, the prompt's cap). No new test starts Stryker: every new test builds reports in memory or uses fake stages.
 - Open: the orchestrator restarts the live `tsl-mutation-runner` after the merge (untouched here). Old whole-front attestations: none on the ledger (only tsir), so nothing to migrate; any future one is refused by the verifier, not special-cased.
 - Next: reviewer runs §9 solo (§7 exception (a)); T-P2-156 then T-P2-155 (census record + reader for `censusProblem`).
+
+### 2026-12-14T23:05Z · wf78-rev-T-P2-154 · review → in-progress (changes requested)
+- Reviewed branch head 50c6833d8 (base ceb80b05f) per §9 steps 1 to 4. Solo exception (§7 (a), `scripts/**`): no full check run, since the outcome is not approve.
+- Step 1: the diff matches Deliverables 1 to 7 and D-16 (both scope lists equal the D-16 members, 22 + 22; `write-fs.d.ts` in neither list); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` is empty; the files changed are the touches plus a `SPAWNING_TESTS`-only hunk in `vitest.config.ts` (§8). The §6.3 amendment for `tests/nightly-workflow.test.ts` is recorded. Deliverable 7 grep: the remaining "tsir, front, translate" hits name the Stryker `PACKAGES` (step 68, mutation-gate/enumerate/run-check tests), still true.
+- Deviations: 1 (front-rest idle measurement opt-in via `TSL_RUNNER_ADVISORY=1`) accepted: it stays "only in idle slots" (D-16 2c), and a days-long front-rest run in the sequential runner would delay the next binding attestation; the orchestrator sets the unit env if it wants it on. 2 (census stub always missing) accepted: Deliverable 3 requires it. 3 (conflict, reported again): the acceptance suites `tests/mutation-ledger.test.ts` and `tests/mutation-runner.test.ts` start `mutation-ledger.mjs --worker` fixture runs on the one-file `demo` package, which PROTOCOL §14 (D-16: "only the runner starts Stryker-class processes") forbids to agents; every reviewer full check runs them too. The orchestrator should amend §14 (or the tests) explicitly. The reviewer ran each of those suites for acceptance and probes with the machine at a combined count of 2 (the runner's worker and the grandfathered T-P2-148 run) and load ≤ 21.
+- Acceptance (re-run on the branch): `npx vitest run tests/mutation-scope.test.ts tests/mutation-gate.test.ts` → exit 0, 111 passed; `npx vitest run tests/mutation-ledger.test.ts` → exit 0, 57 passed; `npx vitest run tests/mutation-runner.test.ts tests/nightly-workflow.test.ts` → exit 0, 95 passed; `check-registries && check-links && check-ccr` → exit 0 (305 registered, 305 cited); `npx vitest run tests/check-plan.test.ts` → exit 0, 189 passed; `node scripts/check-plan.mjs` → exit 0 (6 warnings, stale tracker on a branch by design).
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `npx vitest run tests/vitest-projects.test.ts tests/mutation-scope.test.ts` → 0 (11 passed); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` 10-plan-lint, 11-dod-table, 65-mutation, 66-mutation-attestation, 67-mutation-policy → each 0 (67: "lists every front source file once (front-core 22, front-rest 22)").
+- Reviewer probes (independent, each applied alone, targeted suites run): 8 run, 4 killed, 4 survived.
+  - G1 rule (a) `outside` inverted (`name === ATTESTED_SCOPE[pkg]`) → killed by "red-admit: a change to a front-rest source file…".
+  - G2 `scopeCoverage` keeps `*.d.ts` → killed by mutation-scope "covers every tracked front source file exactly once…".
+  - G9 `scopeMember` only top-level files → killed by "pins front-core and front-rest…".
+  - T1 (test mutation) `lower/visited-set.ts` moved from front-core to front-rest in the scope file → killed by "pins front-core and front-rest…".
+  - G4 SURVIVED: `runOnce` idle condition without `options.packages === undefined`.
+  - G6 SURVIVED: `readAttestation` scope integrity compares the names only (`canonicalJson(manifest.scope?.name ?? null) !== canonicalJson(evidence.scope?.name ?? null)`).
+  - G5 SURVIVED: `measureAdvisory` enumeration filter `members.has(file)` → `true`.
+  - G8 SURVIVED: `liveness` `date !== undefined && scope !== unit.scope` → `scope !== unit.scope`.
+- Findings (checklist):
+  - [ ] F1 (G6, §7 implementer mutations): the files half of the manifest/evidence scope integrity check in `readAttestation` has no killing test. The only test rewrites the manifest to `{ name: "front-core", files: [] }` over a whole-package evidence, so a check that compares only the scope names passes it. The runner's "already attested" skip (`attestPackage`) trusts `manifest.scope.files`, so this check is what makes a manifest whose list differs from its evidence a broken entry in step 66. Add a test: publish a scoped front attestation (the `frontRepo` fixture of the D-16 describe), rewrite its manifest to the same name with another list (for example `files: []` or `[A, B]`), and expect `"<dir>: the manifest's scope is not the evidence's (D-16)"`.
+  - [ ] F2 (G4, §7): the guard `options.packages === undefined` in `runOnce`'s `idle` has no killing test. With it removed, an explicit `--packages tsir` (or `tsir,translate,front-core`) run under `TSL_RUNNER_ADVISORY=1` whose units are all skipped starts a front-rest measurement, which the header says happens only in the default run or when `--packages` names front-rest. Add a test in "D-16 (T-P2-154): the runner's units…": `runOnce({ packages: ["tsir"], env: { TSL_LEDGER_PUSH: "0", TSL_RUNNER_ADVISORY: "1" }, … })` on an attested tsir posts no `advisory/` summary and calls no enumerate or cold stage.
+  - [ ] F3 (G5): either a test where the enumeration stage returns files outside the front-rest list and the advisory score ignores them, or a recorded equivalence justification (with the real `enumerate`, `mutate` already narrows the plan to the list, so the filter is a no-op on reachable inputs).
+  - [ ] F4 (G8): either a test that an unreadable manifest of a scoped unit reports `UNREADABLE`, not `UNSCOPED`, or a recorded justification (both lines fail the check; only the label differs).
+  - [ ] F5 (nit): the `measureAdvisory` doc comment says it returns `outcome: "advisory" | "skipped" | "failed"`, but its `catch` returns `"skipped"`, so it never returns `"failed"`. Fix the comment, or the code if `"failed"` was meant.
+- Next review: re-run steps 1 to 4 on the new diff and the F1 to F4 tests and mutations. Then, since this is a §7 (a) solo exception, rebase, run the full `pnpm check` once, and merge solo.
