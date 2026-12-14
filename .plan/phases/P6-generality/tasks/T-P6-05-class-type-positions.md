@@ -3,7 +3,7 @@ id: T-P6-05
 title: "A class the lowering admits as a record maps to that record where its type is used (TSL-E107 refuses every non-adapter class type today)"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf54-impl-T-P6-05
 claimed_at: 2026-12-13T17:14:39Z
 size: M
@@ -172,3 +172,15 @@ train: ready
 - Full gate: not run by the reviewer (merge train §9.1); the train's earlier run on `7ad07f3e9` failed only 82-lean-seam, now green. Baseline-only: n/a until the train runs. Flakes: none. Load during the runs: 18–28.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-14T16:52Z · wf54-train-12 · review → in-progress (changes requested: merge train red)
+- Train: wf54-train-12 (PROTOCOL §9.1), carried T-P6-05 alone at `7891950f5` (directly on main `f27cd7877`, no rebase needed). R4: `node scripts/tsl-census.mjs --corpus generality` → exit 0, no diff; no TSIR goldens, Lean corpus or digest listed.
+- Full gate: `pnpm check` on the stack top `7891950f5` → exit 1 (run-check: FAILED, step `vitest`). The vitest step failed 5 tests: the 3 known `evaluate-decision.differential` failures (KNOWN-FAILURE, baseline), and 2 in `packages/translate/test/refused-owner.test.ts`. Baseline-only: **no**. (A first attempt stopped at `14-determinism` on a load flake: a `fixtures/apps/spec-claims.ts` refusal diagnostic differed once. Re-run alone it passed (load 28.27), and 12 more runs gave byte-identical stderr. That fixture is in the legacy `src/` pipeline, which this task does not touch. The gate was then re-run in full: the result above.)
+- Failure (deterministic: the file re-run alone on `7891950f5` gives exit 1 with 2 failed and 2 passed; on main `f27cd7877` it gives exit 0 with 4 passed; load 18.94):
+  - `refuses a method of a refused class, located at the method, and emits no \`def\` against an undeclared record`: `expected [] to deeply equal [ [ 'classes.ts', 'TSL-E107', 3, 1 ] ]` (refused-owner.test.ts:62)
+  - `reads a tag-narrowed data-class value through its variant: every row agrees with Node in the real Lean compiler`: `expected [] to deeply equal [ "v:packages/front/test/fixtures/refused-owner/classes.ts#Named.m" ]` (refused-owner.test.ts:100)
+- Findings:
+  - [ ] **T2 (blocking).** The fixture `packages/front/test/fixtures/refused-owner/classes.ts` declares `class Named { readonly a!: number; m(): number }`. T-P2-54's test assumes that types pass 4 refuses this class TSL-E107, so no module declares `self`'s record and the translator refuses `Named.m` TSL-E507. Under T-P6-05, `Named` is an admitted record class: it is no longer refused, and `Named.m` is emitted. The test pins the old behaviour this task deliberately changes, but it is outside the touches and was not run, because the pre-review gate covered `packages/front` and `packages/cli` only, not `packages/translate`. Fix: keep T-P2-54's intent (a method of a *refused* class is refused at the method, TSL-E507, and emits no `def` against an undeclared record), for example by making the fixture class one the lowering refuses, and decide whether the admitted case needs its own assertion. This needs a §6.3 touches amendment for `packages/translate/test/refused-owner.test.ts` and/or `packages/front/test/fixtures/refused-owner/**`. Then run `npx vitest run packages/translate` as well, plus any other package suite whose tests extract class fixtures. A `rg -l 'TSL-E107' packages/*/test` sweep is advised.
+- Main moved during the gate (`f27cd7877` → `688552e83`: T-P4-25/T-P4-26 on `scripts/mutation-*` and `tests/mutation-*`), which does not affect the verdict.
+- Flakes: `14-determinism` once, as above (load at the full-check start 20.92, at the rerun 28.27).
+- Next: the implementer fixes T2 and sets status review. The reviewer re-runs §9 steps 1–4 on the new diff plus `npx vitest run packages/translate`, then hands it to a later train.
