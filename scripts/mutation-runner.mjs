@@ -8,7 +8,9 @@
 //   2. pins C = refs/heads/main of the local repository (no fetch; the only network operation is the ledger push of
 //      step 5) and adds a detached worktree at C in <state>/worktrees/<C> (`git worktree add --detach`), then
 //      `pnpm install --offline --frozen-lockfile` there;
-//   3. for each package (default tsir, front, translate, in that order): computes the T-P2-96 input hash at C; skips
+//   3. for each unit (default EXIT_PACKAGES of scripts/mutation-policy.mjs: tsir, translate, front-core, in that order,
+//      D-16; front-core is a scoped front attestation over `.plan/mutation-scope.json#front-core`, the worker mutating
+//      exactly that list): computes the T-P2-96 input hash at C; skips
 //      the package when the ledger already holds an attestation at that input hash; otherwise, each Stryker stage after
 //      the load back-off (waitForSlot): the T-P2-94 enumeration at C, then the audit profile (D-15 decision 8, T-P2-100:
 //      auditRuns, TSL_STRYKER_PROFILE=audit): Phase A, a cold full-scope non-incremental run, and, when Phase A set
@@ -53,6 +55,14 @@
 // attestation's input hash: a live runner whose main inputs have not changed attests nothing new, and is still live.
 // A heartbeat alone is never liveness: a package with no attestation fails.
 //
+// front-rest (D-16 decision 2c) is advisory: never attested, never in liveness, never a filing request. It is measured
+// only in an idle slot: after a run whose every exit unit was skipped as already attested, when the operator opted in
+// with TSL_RUNNER_ADVISORY=1 (a front-rest cold run takes days and would hold the runner, so the next attestation of a
+// new main, until the T-P2-156 job spool gives it a slot of its own), or when named in `--packages`. The measurement
+// is one cold run over the committed front-rest list, scored against the enumeration restricted to it, and posted as a
+// non-attestation summary `advisory/<unit>/<commit>/<input hash>/summary.json`, logged as "front-rest: N at <sha>
+// (advisory, D-16)".
+//
 // Incremental reuse (D-15 decision 7, T-P2-97) is limited to what the T-P2-96 verifier accepts: an identical input hash
 // (the package is already attested: skipped). A seed from an earlier commit is not a run of the evidence at C, so the
 // verifier's `kind` clause refuses it (seedFrom must name earlier runs of the same evidence); any other change runs cold.
@@ -92,11 +102,14 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { canonicalJson, enumerate as enumeratePackage } from "./mutation-enumerate.mjs"
 import { currentVersions } from "./mutation-incremental.mjs"
+import { ADVISORY_PACKAGES, EXIT_PACKAGES, unitOf } from "./mutation-policy.mjs"
 import {
   EVIDENCE_FORMAT,
   LEDGER_BRANCH,
   LEDGER_REF,
   LOAD_LIMIT,
+  SCOPE_ENV,
+  scopeMutate,
   attest as attestEvidence,
   auditRuns,
   casUpdateRef,
@@ -112,7 +125,7 @@ import {
   stackFrames,
   writeJsonFile,
 } from "./mutation-ledger.mjs"
-import { BREAK, HIT_LIMIT_REASON, PACKAGES, formatScore } from "../stryker.config.gate.mjs"
+import { BREAK, HIT_LIMIT_REASON, formatScore, fullDenominatorScore } from "../stryker.config.gate.mjs"
 
 const SELF = fileURLToPath(import.meta.url)
 const ROOT = path.resolve(path.dirname(SELF), "..")
@@ -521,12 +534,14 @@ function heartbeatVerdict(root, pkg, hash, now) {
 }
 
 /**
- * The nightly liveness check of the runner (D-15, T-P4-08, T-P4-16): for each package, the newest attestation on the
- * ledger at `root` is at most STALE_DAYS old, or a heartbeat within the bound confirms its input hash. Fails on a
- * missing ledger, a package with no attestation and a manifest with no readable date. Reads the ledger only (git log,
- * ls-tree and show); never runs Stryker. Returns `{ lines, failed }`.
+ * The nightly liveness check of the runner (D-15, T-P4-08, T-P4-16): for each unit of `packages` (default
+ * EXIT_PACKAGES: tsir, translate, front-core; D-16), the newest attestation of its ledger package on the ledger at
+ * `root` is at most STALE_DAYS old, or a heartbeat within the bound confirms its input hash. Fails on a missing ledger,
+ * a unit with no attestation, a manifest with no readable date, and a scoped unit whose newest attestation records
+ * another scope. Advisory units (front-rest) are never read. Reads the ledger only (git log, ls-tree and show); never
+ * runs Stryker. Returns `{ lines, failed }`.
  */
-export function liveness(root, { now = new Date(), packages = PACKAGES } = {}) {
+export function liveness(root, { now = new Date(), packages = EXIT_PACKAGES } = {}) {
   const lines = []
   if (ledgerHead(root) === null) {
     lines.push(`liveness: FAIL: no ${LEDGER_BRANCH} branch: the mutation runner has posted nothing`)
@@ -535,7 +550,8 @@ export function liveness(root, { now = new Date(), packages = PACKAGES } = {}) {
   let failed = false
   const latest = latestAttestations(root)
   for (const pkg of packages) {
-    const entry = latest.get(pkg)
+    const unit = unitOf(pkg)
+    const entry = latest.get(unit.package)
     if (entry === undefined) {
       lines.push(`${pkg}: MISSING: no attestation on ${LEDGER_BRANCH}`)
       failed = true
@@ -543,10 +559,18 @@ export function liveness(root, { now = new Date(), packages = PACKAGES } = {}) {
     }
     const [, , commit, hash] = entry.dir.split("/")
     let date
+    let scope
     try {
-      date = JSON.parse(git(root, ["show", `${LEDGER_REF}:${entry.dir}/manifest.json`])).date
+      const manifest = JSON.parse(git(root, ["show", `${LEDGER_REF}:${entry.dir}/manifest.json`]))
+      date = manifest.date
+      scope = manifest.scope?.name ?? null
     } catch {
       date = undefined
+    }
+    if (date !== undefined && scope !== unit.scope) {
+      lines.push(`${pkg}: UNSCOPED: the newest ${unit.package} attestation ${commit.slice(0, 12)} records ${scope === null ? "no scope" : `the scope ${scope}`}, not ${unit.scope ?? "the whole package"} (D-16)`)
+      failed = true
+      continue
     }
     if (!isDate(date)) {
       lines.push(`${pkg}: UNREADABLE: the manifest of ${commit.slice(0, 12)} has no YYYY-MM-DD date`)
@@ -559,7 +583,7 @@ export function liveness(root, { now = new Date(), packages = PACKAGES } = {}) {
       lines.push(`${pkg}: ok: ${newest} (<= ${STALE_DAYS})`)
       continue
     }
-    const { confirmed, refusal } = heartbeatVerdict(root, pkg, hash, now)
+    const { confirmed, refusal } = heartbeatVerdict(root, unit.package, hash, now)
     if (confirmed !== undefined) {
       lines.push(`${pkg}: ok: ${newest} (> ${STALE_DAYS}), ${confirmed}`)
     } else {
@@ -700,28 +724,56 @@ export const DEFAULT_STAGES = {
   push: (repo, remote, env) => pushLedger(repo, remote, env),
 }
 
+/** The scope a ledger manifest at `dir` records (D-16), or null when it records none or cannot be read. */
+function manifestScope(root, dir) {
+  try {
+    return JSON.parse(git(root, ["show", `${LEDGER_REF}:${dir}/manifest.json`])).scope ?? null
+  } catch {
+    return null
+  }
+}
+
+const sameFiles = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((file, index) => file === b[index])
+
 /**
- * Attests one package in the worktree `root` checked out at `commit` under the audit profile (Phases A to C, see the
- * header). Returns `{ package, outcome, … }` where outcome is `attested` (with `verdict`, `dir`, `strict`, and
- * `request` when red), `skipped` (with `reason`) or `failed` (with `error`, and `request` when the latest attestation
- * is stale; the error's stack is logged). With `stateDir`, Phase A is saved there before Phase B and resumed from
- * there (see the header, "Saved Phase A").
+ * Attests one unit (`pkg`: tsir, translate or front-core, D-16) in the worktree `root` checked out at `commit` under
+ * the audit profile (Phases A to C, see the header). A scoped unit (front-core) is its ledger package (front) measured
+ * over the committed scope list in `root`: the enumeration and every run mutate exactly that list, and the evidence
+ * records it; an attestation at the same input hash counts as already there only when it records that same list (the
+ * scope file is outside the input hash). Returns `{ package, outcome, … }` (package: the unit) where outcome is
+ * `attested` (with `verdict`, `dir`, `strict`, and `request` when red), `skipped` (with `reason`) or `failed` (with
+ * `error`, and `request` when the latest attestation is stale; the error's stack is logged). With `stateDir`, Phase A
+ * is saved there before Phase B and resumed from there (see the header, "Saved Phase A"), keyed by the unit.
  */
 export async function attestPackage({ root, pkg, commit, stages = DEFAULT_STAGES, slot = {}, log = () => {}, now = () => new Date(), stateDir }) {
+  const unit = unitOf(pkg)
+  const ledgerPkg = unit.package
   const versions = currentVersions(root)
-  const hash = inputHash(root, commit, pkg, versions)
-  const already = attestedAt(root, pkg, hash)
+  const hash = inputHash(root, commit, ledgerPkg, versions)
+  let files
+  try {
+    files = unit.scope === null ? null : scopeMutate(root, unit.scope)
+  } catch (error) {
+    const message = String(error?.message ?? error).split("\n")[0]
+    log(`${pkg}: error: ${message}`)
+    return { package: pkg, outcome: "failed", error: message }
+  }
+  const already = attestedAt(root, ledgerPkg, hash).filter((dir) => {
+    const scope = manifestScope(root, dir)
+    return unit.scope === null ? scope === null : scope?.name === unit.scope && sameFiles(scope.files, files)
+  })
   if (already.length > 0) {
     if (stateDir !== undefined && removeSavedPhaseA(stateDir, pkg)) log(`${pkg}: removed its saved Phase A: already attested`)
     const result = { package: pkg, outcome: "skipped", reason: `already attested at input hash ${hash.slice(0, 12)} (${already[0]})` }
     // The heartbeat (T-P4-16): the runner is alive and main's inputs are attested, though nothing new was attested.
     try {
-      result.heartbeat = await stages.heartbeat(root, { pkg, commit, inputHash: hash, attestation: already[0], date: now().toISOString().slice(0, 10) })
+      result.heartbeat = await stages.heartbeat(root, { pkg: ledgerPkg, commit, inputHash: hash, attestation: already[0], date: now().toISOString().slice(0, 10) })
     } catch (error) {
       result.heartbeatError = String(error?.message ?? error).split("\n")[0]
     }
     return result
   }
+  const scopeEnv = unit.scope === null ? {} : { [SCOPE_ENV]: unit.scope }
   /** Waits for a slot (PROTOCOL §14) and returns the concurrency of the load that admitted the stage. */
   const admit = async () => {
     const samples = await waitForSlot({ ...slot, log })
@@ -731,12 +783,12 @@ export async function attestPackage({ root, pkg, commit, stages = DEFAULT_STAGES
   const admitted = async (what, options) => {
     const concurrency = await admit()
     log(`${pkg}: ${what} at concurrency ${concurrency}`)
-    return { ...options, env: { ...options?.env, TSL_STRYKER_PACKAGE: pkg, TSL_STRYKER_CONCURRENCY: String(concurrency) } }
+    return { ...options, env: { ...options?.env, ...scopeEnv, TSL_STRYKER_PACKAGE: ledgerPkg, TSL_STRYKER_CONCURRENCY: String(concurrency) } }
   }
   try {
     await admit()
     log(`${pkg}: enumerating at ${commit.slice(0, 12)}`)
-    const enumeration = await stages.enumerate(pkg, { root })
+    const enumeration = await stages.enumerate(ledgerPkg, files === null ? { root } : { root, mutate: files.join(",") })
     let saved = stateDir === undefined ? null : loadPhaseA(stateDir, { pkg, commit, inputHash: hash, versions })
     if (saved?.refusal !== undefined) {
       log(`${pkg}: phase-A: the saved Phase A ${saved.file} cannot be resumed (${saved.refusal}); removed, Phase A runs again`)
@@ -756,13 +808,13 @@ export async function attestPackage({ root, pkg, commit, stages = DEFAULT_STAGES
           }
     const runs = await stages.audit({
       root,
-      env: { TSL_STRYKER_PACKAGE: pkg },
+      env: { TSL_STRYKER_PACKAGE: ledgerPkg, ...scopeEnv },
       phaseA: saved?.run,
       onPhaseA,
       cold: async (options) => stages.cold(await admitted(`${options?.id ?? "cold"}: cold full-scope run`, options)),
       seeded: async (seed, targets, options) => stages.seeded(seed, targets, await admitted(`${options?.id ?? "seeded"}: seeded full-scope re-run of ${targets.length} mutant(s)`, options)),
     })
-    const evidence = { format: EVIDENCE_FORMAT, package: pkg, commit, profile: "audit", versions, inputHash: hash, enumeration, runs }
+    const evidence = { format: EVIDENCE_FORMAT, package: ledgerPkg, commit, profile: "audit", versions, inputHash: hash, enumeration, runs, ...(files === null ? {} : { scope: { name: unit.scope, files } }) }
     const { env } = await admitted("attest", {})
     log(`${pkg}: timeout re-confirmation, verify and publish`)
     const published = await stages.attest(evidence, { root, env, sampleLoad: slot.sampleLoad, sleep: slot.sleep, date: now().toISOString().slice(0, 10) })
@@ -772,11 +824,11 @@ export async function attestPackage({ root, pkg, commit, stages = DEFAULT_STAGES
     if (manifest.verdict === "red") {
       const { result: verified } = readAttestation(root, dir)
       const survivors = undetectedOf(verified.merged, verified.reconfirmation)
-      const where = requestDir(pkg, "red", commit, hash)
+      const where = requestDir(ledgerPkg, "red", commit, hash)
       const request = {
         format: REQUEST_FORMAT,
         kind: "red",
-        package: pkg,
+        package: ledgerPkg,
         commit,
         date: now().toISOString().slice(0, 10),
         attestation: dir,
@@ -794,9 +846,87 @@ export async function attestPackage({ root, pkg, commit, stages = DEFAULT_STAGES
     // The stack, not only the message (T-P4-25: "Invalid string length" alone named no call).
     log(`${pkg}: error: ${message}${stack === "" ? " (no stack)" : `\n${stack.trimEnd()}`}`)
     const result = { package: pkg, outcome: "failed", error: message }
-    const stale = staleRequest(root, pkg, commit, message, now())
+    const stale = staleRequest(root, ledgerPkg, commit, message, now())
     if (stale !== null && appendRequest(root, stale.dir, stale.request) !== null) result.request = stale.dir
     return result
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Advisory units (D-16 decision 2c): measured, reported, never attested.
+
+/** The format tag of an advisory summary on the ledger. */
+export const ADVISORY_FORMAT = "tsl-mutation-advisory/1"
+
+/** The ledger directory of an advisory summary: one per (unit, commit, input hash), never under `attestations/`. */
+export const advisoryDir = (unit, commit, hash) => `advisory/${unit}/${commit}/${hash}`
+
+/** The report line of an advisory summary (D-16: "front-rest: N at <sha> (advisory, D-16)"). */
+export const advisoryLine = (summary) => `${summary.unit}: ${formatScore(summary.score?.strict ?? null)} at ${String(summary.commit).slice(0, 12)} (advisory, D-16)`
+
+/** The newest advisory summary of `unit` on the ledger, or null. */
+export function latestAdvisory(root, unit) {
+  if (ledgerHead(root) === null) return null
+  const log = git(root, ["log", "--format=", "--name-only", "--diff-filter=A", LEDGER_REF, "--", `advisory/${unit}/`])
+  const newest = log.split("\n").find((line) => line.endsWith("/summary.json"))
+  return newest === undefined ? null : JSON.parse(git(root, ["show", `${LEDGER_REF}:${newest}`]))
+}
+
+/**
+ * Measures an advisory unit (front-rest) in the worktree `root` at `commit`: after a slot wait, the enumeration over
+ * the committed scope list, one cold run (audit Phase A settings) mutating exactly that list, and its strict
+ * full-denominator score against the enumeration (no verify: an advisory figure is never an attestation). Posts the
+ * summary to `advisory/<unit>/<commit>/<input hash>/summary.json` and logs advisoryLine. Skipped when that summary is
+ * already on the ledger. Returns `{ package, outcome: "advisory" | "skipped" | "failed", … }`; a failure never makes
+ * the run fail (advisory, D-16), it is logged.
+ */
+export async function measureAdvisory({ root, pkg, commit, stages = DEFAULT_STAGES, slot = {}, log = () => {}, now = () => new Date() }) {
+  const unit = unitOf(pkg)
+  try {
+    if (!ADVISORY_PACKAGES.includes(pkg) || unit.scope === null) throw new Error(`${pkg} is not an advisory unit (${ADVISORY_PACKAGES.join(", ")})`)
+    const versions = currentVersions(root)
+    const hash = inputHash(root, commit, unit.package, versions)
+    const dir = advisoryDir(pkg, commit, hash)
+    if (git(root, ["ls-tree", "-r", "--name-only", LEDGER_REF, "--", `${dir}/summary.json`]) !== "") return { package: pkg, outcome: "skipped", reason: `already measured at input hash ${hash.slice(0, 12)} (${dir})` }
+    const files = scopeMutate(root, unit.scope)
+    const concurrencyOf = async () => {
+      const samples = await waitForSlot({ ...slot, log })
+      return concurrencyFor(samples[samples.length - 1].load)
+    }
+    await concurrencyOf()
+    log(`${pkg}: enumerating ${files.length} file(s) at ${commit.slice(0, 12)} (advisory)`)
+    const enumeration = await stages.enumerate(unit.package, { root, mutate: files.join(",") })
+    const concurrency = await concurrencyOf()
+    log(`${pkg}: advisory cold run at concurrency ${concurrency}`)
+    const env = { TSL_STRYKER_PACKAGE: unit.package, [SCOPE_ENV]: unit.scope, TSL_STRYKER_PROFILE: "audit", TSL_STRYKER_PHASE: "A", TSL_STRYKER_CONCURRENCY: String(concurrency) }
+    const run = await stages.cold({ root, id: "advisory", env })
+    const members = new Set(files)
+    const enumerated = new Set(Object.entries(enumeration?.files ?? {}).filter(([file]) => members.has(file)).flatMap(([, slotOf]) => (slotOf?.mutants ?? []).map((mutant) => mutant.key)))
+    const score = fullDenominatorScore(run.report, { enumerated })
+    const summary = {
+      format: ADVISORY_FORMAT,
+      unit: pkg,
+      package: unit.package,
+      commit,
+      date: now().toISOString().slice(0, 10),
+      inputHash: hash,
+      versions,
+      attestation: false,
+      decision: "D-16",
+      files,
+      dryRun: run.dryRun,
+      score: { strict: score.strict, standard: score.standard, break: BREAK },
+      statusCounts: score.counts,
+    }
+    const parent = ledgerHead(root)
+    if (parent === null) throw new Error(`no ${LEDGER_BRANCH} branch to post an advisory summary to`)
+    commitToLedger(root, parent, { [`${dir}/summary.json`]: summary }, `advisory: ${pkg} at ${commit.slice(0, 12)}: strict ${formatScore(score.strict)} % (advisory, D-16; not an attestation)`)
+    log(advisoryLine(summary))
+    return { package: pkg, outcome: "advisory", dir, strict: score.strict }
+  } catch (error) {
+    const message = String(error?.message ?? error).split("\n")[0]
+    log(`${pkg}: advisory measurement failed (advisory, D-16; the run does not fail): ${message}`)
+    return { package: pkg, outcome: "skipped", reason: `advisory measurement failed: ${message}` }
   }
 }
 
@@ -811,7 +941,7 @@ export async function runOnce(options = {}) {
   const repo = options.repo ?? ROOT
   const stateDir = options.stateDir ?? stateDirOf()
   const stages = { ...DEFAULT_STAGES, ...options.stages }
-  const packages = options.packages ?? PACKAGES
+  const packages = options.packages ?? EXIT_PACKAGES
   mkdirSync(stateDir, { recursive: true })
   const logFile = path.join(stateDir, "runner.log")
   const log = (line) => {
@@ -833,15 +963,26 @@ export async function runOnce(options = {}) {
     worktree = addWorktree(repo, stateDir, commit)
     await stages.install(worktree)
     const results = []
-    for (const pkg of packages) {
-      const result = await attestPackage({ root: worktree, pkg, commit, stages, slot: options.slot, log, now: options.now, stateDir })
+    const env = options.env ?? process.env
+    // The idle slot (D-16 decision 2c): every exit unit already attested, and the operator opted in.
+    const idle = (done) => options.packages === undefined && env.TSL_RUNNER_ADVISORY === "1" && done.length > 0 && done.every((result) => result.outcome === "skipped")
+    const units = [...packages]
+    const requested = units.length
+    for (let index = 0; index < units.length; index++) {
+      const pkg = units[index]
+      const result = ADVISORY_PACKAGES.includes(pkg)
+        ? await measureAdvisory({ root: worktree, pkg, commit, stages, slot: options.slot, log, now: options.now })
+        : await attestPackage({ root: worktree, pkg, commit, stages, slot: options.slot, log, now: options.now, stateDir })
       log(`${pkg}: ${result.outcome}${result.verdict ? ` ${result.verdict} (strict ${formatScore(result.strict)} %) ${result.dir}` : ""}${result.reason ? `: ${result.reason}` : ""}${result.error ? `: ${result.error}` : ""}${result.request ? `; filing request ${result.request}` : ""}${result.heartbeat ? `; heartbeat ${result.heartbeat.slice(0, 12)}` : ""}${result.heartbeatError ? `; heartbeat failed: ${result.heartbeatError}` : ""}`)
       results.push(result)
+      if (index === requested - 1 && idle(results)) {
+        log(`idle: every exit unit is attested at main's input hash; measuring ${ADVISORY_PACKAGES.join(", ")} (advisory, D-16)`)
+        units.push(...ADVISORY_PACKAGES)
+      }
     }
     // The ledger push (T-P4-20): every run that held the lock, whatever its packages' outcomes; a failure is retried
     // by the next run.
     const outcome = { commit, results }
-    const env = options.env ?? process.env
     if (env.TSL_LEDGER_PUSH === "0") {
       outcome.push = "disabled"
       log("ledger push: disabled")
@@ -867,14 +1008,18 @@ export function statusLines({ repo = ROOT, stateDir = stateDirOf() } = {}) {
   const holder = lockHolder(stateDir)
   lines.push(holder === null ? "runner: idle" : `runner: ${holder.alive ? "running" : "stale lock"} (pid ${holder.pid} since ${holder.since})`)
   const latest = latestAttestations(repo)
-  for (const pkg of PACKAGES) {
-    const entry = latest.get(pkg)
+  for (const pkg of EXIT_PACKAGES) {
+    const entry = latest.get(unitOf(pkg).package)
     if (entry === undefined) {
       lines.push(`${pkg}: no attestation`)
       continue
     }
     const manifest = JSON.parse(git(repo, ["show", `${LEDGER_REF}:${entry.dir}/manifest.json`]))
     lines.push(`${pkg}: ${manifest.verdict} at ${manifest.commit.slice(0, 12)} (${manifest.date}), strict ${formatScore(manifest.score.strict)} %`)
+  }
+  for (const pkg of ADVISORY_PACKAGES) {
+    const summary = latestAdvisory(repo, pkg)
+    lines.push(summary === null ? `${pkg}: not measured (advisory, D-16)` : advisoryLine(summary))
   }
   for (const { dir, request } of filingRequests(repo)) lines.push(`filing request: ${dir} (${request.date}): ${request.reason}`)
   lines.push(`log: ${path.join(stateDir, "runner.log")}; journalctl --user -u tsl-mutation-runner`)
@@ -884,7 +1029,7 @@ export function statusLines({ repo = ROOT, stateDir = stateDirOf() } = {}) {
 // ---------------------------------------------------------------------------------------------------------------
 // CLI.
 
-const USAGE = "usage: node scripts/mutation-runner.mjs run [--packages tsir,front,translate] [--state-dir <dir>] [--repo <dir>] | status [--state-dir <dir>] [--repo <dir>]"
+const USAGE = "usage: node scripts/mutation-runner.mjs run [--packages tsir,translate,front-core[,front-rest]] [--state-dir <dir>] [--repo <dir>] | status [--state-dir <dir>] [--repo <dir>]"
 
 export function parseArgs(argv) {
   const [command, ...rest] = argv
@@ -901,7 +1046,11 @@ export function parseArgs(argv) {
   }
   if (command !== "run" && command !== "status") throw new Error(`unknown command ${JSON.stringify(command)}`)
   if (command === "status" && args.packages !== undefined) throw new Error("--packages is an option of run")
-  for (const pkg of args.packages ?? []) if (!PACKAGES.includes(pkg)) throw new Error(`--packages: "${pkg}" is not one of ${PACKAGES.join(", ")}`)
+  const units = [...EXIT_PACKAGES, ...ADVISORY_PACKAGES]
+  for (const pkg of args.packages ?? []) {
+    if (pkg === "front") throw new Error(`--packages: front is attested as front-core (a scoped attestation, D-16); front-rest is measured advisory`)
+    if (!units.includes(pkg)) throw new Error(`--packages: "${pkg}" is not one of ${units.join(", ")}`)
+  }
   return args
 }
 

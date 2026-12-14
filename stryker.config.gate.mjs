@@ -4,7 +4,12 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { mutantKey } from "./scripts/mutation-enumerate.mjs"
 
-/** The packages the gate measures, one Stryker run each (stryker.config.mjs reads TSL_STRYKER_PACKAGE). */
+/**
+ * The packages the gate measures, one Stryker run each (stryker.config.mjs reads TSL_STRYKER_PACKAGE), and the ledger
+ * packages of scripts/mutation-ledger.mjs. tsir and translate are attested whole; front is attested only over its
+ * committed front-core scope (`.plan/mutation-scope.json`, ATTESTED_SCOPE of the ledger), and front-rest is advisory
+ * (D-16). The exit units are EXIT_PACKAGES of scripts/mutation-policy.mjs.
+ */
 export const PACKAGES = ["tsir", "front", "translate"]
 
 /**

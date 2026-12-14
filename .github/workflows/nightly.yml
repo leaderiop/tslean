@@ -6,9 +6,10 @@
 #   ts-canary         scripts/ts-canary.sh against the newest typescript 7.x (RISKS R-2, T-P0-17);
 #   lean-canary       scripts/lean-canary.sh against the newest Lean release candidate (RISKS R-1, T-P1-11);
 #   mutation-liveness a liveness check of the T-P2-101 mutation runner ONLY (D-15, re-scoped 2026-12-02): it reads the
-#                     `mutation-ledger` branch and fails when the newest attestation of tsir, front or translate is older
-#                     than the staleness bound and no heartbeat of the runner within the bound confirms its input hash
-#                     (T-P4-16), or the branch is absent. It never runs Stryker, and its result is never
+#                     `mutation-ledger` branch and fails when the newest attestation of tsir, translate or front-core
+#                     (the scoped front attestation, D-16) is older than the staleness bound and no heartbeat of the
+#                     runner within the bound confirms its input hash (T-P4-16), or the branch is absent. front-rest is
+#                     advisory (D-16) and never read here. It never runs Stryker, and its result is never
 #                     cited as a mutation score (scores come only from attestations, verified by check-step 66);
 #   record            always runs last and prints the night's row for .reports/tsl/nightly/README.md.
 # A canary or liveness `skipped`/absent result is a failure here: CI has network, so a skip means the job did not
@@ -147,9 +148,10 @@ jobs:
           git fetch --no-tags origin +refs/heads/mutation-ledger:refs/heads/mutation-ledger || echo "mutation-ledger: not on origin"
       # Reads only manifest dates and heartbeats; verification of the evidence is check-step 66's, enforcement T-P2-108's.
       # The bound is STALE_DAYS of scripts/mutation-runner.mjs (D-15 decision 12's 7-day target) until T-P2-108 binds one.
-      # A package passes when its newest attestation is within the bound, or when the runner's heartbeat (T-P4-16) within
+      # The units are EXIT_PACKAGES of scripts/mutation-policy.mjs (tsir, translate, front-core; D-16); front-rest is advisory.
+      # A unit passes when its newest attestation is within the bound, or when the runner's heartbeat (T-P4-16) within
       # the bound confirms that attestation's input hash (a live runner on unchanged inputs attests nothing new).
-      - name: Runner liveness (newest attestation of tsir, front and translate, or a heartbeat confirming it, within the bound)
+      - name: Runner liveness (newest attestation of tsir, translate and front-core, or a heartbeat confirming it, within the bound)
         id: liveness
         run: |
           node --input-type=module <<'EOF'

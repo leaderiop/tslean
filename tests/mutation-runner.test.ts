@@ -26,6 +26,8 @@ import {
   SAVED_PHASE_A_FORMAT,
   STALE_DAYS,
   ageInDays,
+  ADVISORY_FORMAT,
+  advisoryDir,
   attestPackage,
   postHeartbeat,
   pushLedger,
@@ -56,7 +58,8 @@ import {
   undetectedOf,
   waitForSlot,
 } from "../scripts/mutation-runner.mjs"
-import { LEDGER_REF, auditTargets, coldRun, latestAttestations, readAttestation, readJsonFile, reportKeys, seededRerun } from "../scripts/mutation-ledger.mjs"
+import { LEDGER_REF, SCOPE_ENV, auditTargets, coldRun, inputHash, latestAttestations, readAttestation, readJsonFile, reportKeys, seededRerun } from "../scripts/mutation-ledger.mjs"
+import { currentVersions } from "../scripts/mutation-incremental.mjs"
 import { STATIC_REASON } from "../stryker.config.gate.mjs"
 import { run as runStep } from "../scripts/check-steps/66-mutation-attestation.mjs"
 
@@ -986,7 +989,7 @@ describe("the runner lock, the state directory, the CLI", () => {
     const saved = process.env.TMPDIR
     const seen: Json[] = []
     const returning = (outcome: Json) => async (options: Json) => (seen.push(options), outcome)
-    const cli = (run: Json) => main(["run", "--state-dir", dir, "--repo", root, "--packages", "tsir,front"], io as Json, run)
+    const cli = (run: Json) => main(["run", "--state-dir", dir, "--repo", root, "--packages", "tsir,front-core"], io as Json, run)
     try {
       expect(await cli(returning({ commit: "c", results: [{ package: "tsir", outcome: "attested" }, { package: "front", outcome: "failed", error: "x" }] }))).toBe(1)
       expect(await cli(returning({ commit: "c", results: [{ package: "tsir", outcome: "failed", error: "x" }] }))).toBe(1)
@@ -999,7 +1002,7 @@ describe("the runner lock, the state directory, the CLI", () => {
       // The message, then the error's stack frames (T-P4-25).
       expect(err.join("")).toMatch(/^mutation-runner: no refs\/heads\/main\n(?: {4}at .+\n)+$/)
       expect(seen).toHaveLength(6)
-      expect(seen[0]).toEqual({ repo: root, stateDir: dir, packages: ["tsir", "front"] })
+      expect(seen[0]).toEqual({ repo: root, stateDir: dir, packages: ["tsir", "front-core"] })
     } finally {
       if (saved === undefined) delete process.env.TMPDIR
       else process.env.TMPDIR = saved
@@ -1014,7 +1017,10 @@ describe("the runner lock, the state directory, the CLI", () => {
   })
 
   it("parses run and status and refuses the rest", () => {
-    expect(parseArgs(["run", "--packages", "tsir,front"])).toEqual({ command: "run", packages: ["tsir", "front"] })
+    expect(parseArgs(["run", "--packages", "tsir,front-core"])).toEqual({ command: "run", packages: ["tsir", "front-core"] })
+    expect(parseArgs(["run", "--packages", "translate,front-rest"])).toEqual({ command: "run", packages: ["translate", "front-rest"] })
+    // D-16: front is attested only as front-core.
+    expect(() => parseArgs(["run", "--packages", "tsir,front"])).toThrow("--packages: front is attested as front-core (a scoped attestation, D-16); front-rest is measured advisory")
     expect(parseArgs(["status", "--state-dir", "/tmp/s"])).toEqual({ command: "status", stateDir: "/tmp/s" })
     expect(() => parseArgs(["run", "--packages", "demo"])).toThrow(/not one of/)
     expect(() => parseArgs(["status", "--packages", "tsir"])).toThrow(/option of run/)
@@ -1221,5 +1227,165 @@ describe("the saved Phase A (T-P4-25): a failure after Phase A keeps it, and the
     } finally {
       rmSync(blocked, { recursive: true, force: true })
     }
+  })
+})
+
+describe("D-16 (T-P2-154): the runner's units are tsir, translate and front-core; front-rest is advisory and only in an idle slot", () => {
+  // No Stryker run: every stage is a fake, the repository a throwaway one with front-core a.ts and front-rest b.ts.
+  const A = "packages/front/src/a.ts"
+  const B = "packages/front/src/b.ts"
+  const dirs: string[] = []
+  afterAll(() => {
+    for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
+  })
+  const unitsRepo = (): { repo: string; state: string; commit: string } => {
+    const repo = mkdtempSync(path.join(tmpdir(), "tsl-runner-d16-"))
+    const state = mkdtempSync(path.join(tmpdir(), "tsl-runner-d16-state-"))
+    dirs.push(repo, state)
+    const files: Record<string, string> = {
+      [A]: "export const a = true\n",
+      [B]: "export const b = true\n",
+      "packages/tsir/src/t.ts": "export const t = 1\n",
+      "packages/translate/src/x.ts": "export const x = 1\n",
+      ".plan/mutation-scope.json": JSON.stringify({ "front-core": [A], "front-rest": [B] }),
+    }
+    for (const [file, text] of Object.entries(files)) {
+      mkdirSync(path.dirname(path.join(repo, file)), { recursive: true })
+      writeFileSync(path.join(repo, file), text)
+    }
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "config", "user.name", "t")
+    git(repo, "config", "user.email", "t@t")
+    return { repo, state, commit: commitAll(repo, "units") }
+  }
+  /** Writes ledger manifests (git plumbing) for `entries` [[pkg, manifest extra]] at `commit`, dated `date`. */
+  const ledgerOf = (repo: string, commit: string, entries: [string, Json][], date: string, extraFiles: Record<string, Json> = {}) => {
+    const index = path.join(mkdtempSync(path.join(tmpdir(), "tsl-runner-d16-index-")), "index")
+    dirs.push(path.dirname(index))
+    const env = { ...process.env, GIT_INDEX_FILE: index }
+    const run = (args: string[], input?: string) => execFileSync("git", args, { cwd: repo, encoding: "utf8", env, input }).trim()
+    const versions = currentVersions(repo)
+    const files: Record<string, Json> = { ...extraFiles }
+    for (const [pkg, extra] of entries) {
+      const hash = inputHash(repo, commit, pkg, versions)
+      files[`attestations/${pkg}/${commit}/${hash}/manifest.json`] = { format: "tsl-mutation-attestation/1", package: pkg, commit, date, inputHash: hash, verdict: "green", score: { strict: 90, standard: 90 }, ...extra }
+    }
+    for (const [file, value] of Object.entries(files)) run(["update-index", "--add", "--cacheinfo", `100644,${run(["hash-object", "-w", "--stdin"], JSON.stringify(value))},${file}`])
+    const tree = run(["write-tree"])
+    run(["update-ref", LEDGER_REF, run(["commit-tree", tree, "-m", "ledger"])])
+  }
+  const CORE = { scope: { name: "front-core", files: [A] } }
+  /** Fake stages recording what each unit ran. */
+  const fakeStages = (seen: Json[]) => ({
+    ...DEFAULT_STAGES,
+    install: () => {},
+    enumerate: (pkg: string, options: Json) => {
+      seen.push({ stage: "enumerate", pkg, mutate: options.mutate })
+      const files = options.mutate === undefined ? [] : options.mutate.split(",")
+      return { format: "tsl-mutation-plan/1", package: pkg, files: Object.fromEntries(files.map((file: string) => [file, { mutants: [{ key: `${file}:1:18-1:22 BooleanLiteral "false"` }] }])) }
+    },
+    audit: (options: Json) => {
+      seen.push({ stage: "audit", pkg: options.env.TSL_STRYKER_PACKAGE, scope: options.env[SCOPE_ENV] })
+      return []
+    },
+    cold: (options: Json) => {
+      seen.push({ stage: "cold", pkg: options.env.TSL_STRYKER_PACKAGE, scope: options.env[SCOPE_ENV] })
+      const file = B
+      return {
+        dryRun: "green",
+        report: { files: { [file]: { mutants: [{ id: "1", mutatorName: "BooleanLiteral", replacement: "false", location: { start: { line: 1, column: 18 }, end: { line: 1, column: 22 } }, status: "Killed" }] } } },
+      }
+    },
+    attest: (evidence: Json) => {
+      seen.push({ stage: "attest", pkg: evidence.package, scope: evidence.scope })
+      return { manifest: { verdict: "green", score: { strict: 90 } }, dir: `attestations/${evidence.package}/x` }
+    },
+    heartbeat: () => null,
+    push: () => "up to date",
+  })
+  const NOW = () => new Date("2026-12-14T12:00:00Z")
+
+  it("the default run attests tsir, translate, then front-core, front over exactly the committed front-core list", async () => {
+    const { repo, state } = unitsRepo()
+    const seen: Json[] = []
+    const outcome = await runOnce({ repo, stateDir: state, stages: fakeStages(seen), slot: quiet, log: () => {}, now: NOW, env: { TSL_LEDGER_PUSH: "0", TSL_RUNNER_ADVISORY: "1" } })
+    expect(outcome.results.map((result: Json) => [result.package, result.outcome])).toEqual([
+      ["tsir", "attested"],
+      ["translate", "attested"],
+      ["front-core", "attested"],
+    ])
+    expect(seen.filter((entry) => entry.stage === "audit")).toEqual([
+      { stage: "audit", pkg: "tsir", scope: undefined },
+      { stage: "audit", pkg: "translate", scope: undefined },
+      { stage: "audit", pkg: "front", scope: "front-core" },
+    ])
+    expect(seen.filter((entry) => entry.stage === "enumerate").map((entry) => entry.mutate)).toEqual([undefined, undefined, A])
+    expect(seen.filter((entry) => entry.stage === "attest").map((entry) => entry.scope)).toEqual([undefined, undefined, { name: "front-core", files: [A] }])
+    // Not idle (something was attested): front-rest is not measured.
+    expect(seen.some((entry) => entry.stage === "cold")).toBe(false)
+  })
+
+  it("front-core is already attested only by a manifest recording the same committed list; a stale list re-attests", async () => {
+    const { repo, state, commit } = unitsRepo()
+    ledgerOf(repo, commit, [["tsir", {}], ["translate", {}], ["front", { scope: { name: "front-core", files: [A, B] } }]], "2026-12-14")
+    const seen: Json[] = []
+    const outcome = await runOnce({ repo, stateDir: state, stages: fakeStages(seen), slot: quiet, log: () => {}, now: NOW, env: { TSL_LEDGER_PUSH: "0" } })
+    expect(outcome.results.map((result: Json) => result.outcome)).toEqual(["skipped", "skipped", "attested"])
+  })
+
+  it("an idle run (every exit unit attested) measures front-rest only when TSL_RUNNER_ADVISORY=1, and posts a non-attestation summary", async () => {
+    const { repo, state, commit } = unitsRepo()
+    ledgerOf(repo, commit, [["tsir", {}], ["translate", {}], ["front", CORE]], "2026-12-14")
+    const seen: Json[] = []
+    const off = await runOnce({ repo, stateDir: state, stages: fakeStages(seen), slot: quiet, log: () => {}, now: NOW, env: { TSL_LEDGER_PUSH: "0" } })
+    expect(off.results.map((result: Json) => result.outcome)).toEqual(["skipped", "skipped", "skipped"])
+    expect(seen.some((entry) => entry.stage === "cold")).toBe(false)
+
+    const lines: string[] = []
+    const on = await runOnce({ repo, stateDir: state, stages: fakeStages(seen), slot: quiet, log: (line: string) => lines.push(line), now: NOW, env: { TSL_LEDGER_PUSH: "0", TSL_RUNNER_ADVISORY: "1" } })
+    expect(on.results.map((result: Json) => [result.package, result.outcome])).toEqual([
+      ["tsir", "skipped"],
+      ["translate", "skipped"],
+      ["front-core", "skipped"],
+      ["front-rest", "advisory"],
+    ])
+    expect(seen.filter((entry) => entry.stage === "cold")).toEqual([{ stage: "cold", pkg: "front", scope: "front-rest" }])
+    expect(lines.some((line) => line.endsWith(`front-rest: 100.00 at ${commit.slice(0, 12)} (advisory, D-16)`))).toBe(true)
+    const hash = inputHash(repo, commit, "front", currentVersions(repo))
+    const summary = JSON.parse(git(repo, "show", `${LEDGER_REF}:${advisoryDir("front-rest", commit, hash)}/summary.json`))
+    expect(summary).toMatchObject({ format: ADVISORY_FORMAT, unit: "front-rest", package: "front", commit, attestation: false, decision: "D-16", files: [B], score: { strict: 100 } })
+    // Never an attestation: the ledger's front attestation is still the front-core one.
+    expect(latestAttestations(repo).get("front").dir.startsWith(`attestations/front/${commit}/`)).toBe(true)
+    expect(git(repo, "ls-tree", "-r", "--name-only", LEDGER_REF, "--", "attestations/").split("\n").some((line) => line.includes("front-rest"))).toBe(false)
+    // Measured once per input hash.
+    const again = await runOnce({ repo, stateDir: state, stages: fakeStages([]), slot: quiet, log: () => {}, now: NOW, env: { TSL_LEDGER_PUSH: "0", TSL_RUNNER_ADVISORY: "1" } })
+    expect(again.results[3]).toMatchObject({ package: "front-rest", outcome: "skipped" })
+    expect(statusLines({ repo, stateDir: state })).toContain(`front-rest: 100.00 at ${commit.slice(0, 12)} (advisory, D-16)`)
+  })
+
+  it("liveness reads tsir, translate and front-core only: a front-rest summary or its absence changes nothing", () => {
+    const { repo, commit } = unitsRepo()
+    ledgerOf(repo, commit, [["tsir", {}], ["translate", {}], ["front", CORE]], "2026-12-14", { [`advisory/front-rest/${commit}/h/summary.json`]: { format: ADVISORY_FORMAT, unit: "front-rest", date: "2020-01-01" } })
+    const live = liveness(repo, { now: NOW() })
+    expect(live.failed).toBe(false)
+    expect(live.lines.map((line) => line.split(":")[0])).toEqual(["tsir", "translate", "front-core", "liveness"])
+    expect(live.lines.some((line) => line.includes("front-rest"))).toBe(false)
+    // A whole-front attestation as front's newest is not front-core: liveness fails.
+    const { repo: whole, commit: at } = unitsRepo()
+    ledgerOf(whole, at, [["tsir", {}], ["translate", {}], ["front", {}]], "2026-12-14")
+    const unscoped = liveness(whole, { now: NOW() })
+    expect(unscoped.failed).toBe(true)
+    expect(unscoped.lines).toContain(`front-core: UNSCOPED: the newest front attestation ${at.slice(0, 12)} records no scope, not front-core (D-16)`)
+    // A stale front-core attestation is confirmed by the runner's heartbeat of its ledger package, heartbeat/front.json.
+    const { repo: beat, commit: b } = unitsRepo()
+    const hash = inputHash(beat, b, "front", currentVersions(beat))
+    ledgerOf(beat, b, [["tsir", {}], ["translate", {}], ["front", CORE]], "2026-11-01", { "heartbeat/front.json": { format: HEARTBEAT_FORMAT, package: "front", date: "2026-12-14", commit: b, inputHash: hash, attestation: "x" } })
+    const beats = liveness(beat, { now: NOW() }).lines
+    expect(beats.find((line) => line.startsWith("front-core:"))).toMatch(/^front-core: ok: .*confirmed by the heartbeat of 2026-12-14/)
+    expect(beats.find((line) => line.startsWith("tsir:"))).toMatch(/^tsir: STALE/)
+    // And without translate.
+    const { repo: partial, commit: c } = unitsRepo()
+    ledgerOf(partial, c, [["tsir", {}], ["front", CORE]], "2026-12-14")
+    expect(liveness(partial, { now: NOW() }).lines).toContain("translate: MISSING: no attestation on mutation-ledger")
   })
 })

@@ -37,6 +37,8 @@ import { EVIDENCE_FORMAT, auditRuns, auditTargets, manifestOf, mergeReports, rec
 import { LEDGER_REF, inputHash } from "../scripts/mutation-ledger.mjs"
 import { requestDir } from "../scripts/mutation-runner.mjs"
 import {
+  ADVISORY_PACKAGES,
+  CENSUS_TASK,
   EXIT_PACKAGES,
   PR_EVIDENCE_FORMAT,
   attestationHistory,
@@ -50,6 +52,8 @@ import {
   stalenessBound,
   taskOfBranch,
   taskOfSubject,
+  touchedPackage,
+  unitOf,
 } from "../scripts/mutation-policy.mjs"
 import { run as runPolicyStep } from "../scripts/check-steps/67-mutation-policy.mjs"
 
@@ -1059,6 +1063,10 @@ describe("the main-line mutation policy, check-step 67 (T-P2-108, D-15 decisions
     return pgit(root, ["rev-parse", "HEAD"])
   }
 
+  /** The committed scope file of the throwaway repository (D-16): f.ts is front-core, r.ts front-rest. */
+  const FRONT_CORE = { name: "front-core", files: ["packages/front/src/f.ts"] }
+  const SCOPE_FILE = JSON.stringify({ "front-core": FRONT_CORE.files, "front-rest": ["packages/front/src/r.ts"] }, null, 2)
+
   /** A throwaway repository shaped like this one: tsir, front (depends on tsir), translate (tests import front's src), smt. */
   const policyRepo = (extra: Record<string, string> = {}): PolicyRepo => {
     const root = mkdtempSync(path.join(tmpdir(), "mutation-policy-"))
@@ -1071,7 +1079,10 @@ describe("the main-line mutation policy, check-step 67 (T-P2-108, D-15 decisions
       "packages/tsir/test/other.test.ts": 'it("relies on nothing", () => {})\n',
       "packages/front/package.json": pkg("front", ["tsir"]),
       "packages/front/src/f.ts": "export const f = 1\n",
+      "packages/front/src/r.ts": "export const r = 1\n",
+      "packages/front/src/types.d.ts": "export type T = 1\n",
       "packages/front/test/f.test.ts": 'it("f", () => {})\n',
+      ".plan/mutation-scope.json": SCOPE_FILE,
       "packages/translate/package.json": pkg("translate", ["tsir"]),
       "packages/translate/src/t.ts": "export const t = 1\n",
       "packages/translate/test/t.test.ts": 'import { f } from "../../front/src/f.ts"\nit("t", () => f)\n',
@@ -1553,37 +1564,102 @@ describe("the main-line mutation policy, check-step 67 (T-P2-108, D-15 decisions
   })
 
   describe("(c) phase exits and releases need green audit attestations at the exit commit's input hash", () => {
+    /** Attests every exit unit at `at`: front-core as a scoped front attestation (its verified result records FRONT_CORE). */
     const attestAll = (repo: PolicyRepo, at: string, overrides: Record<string, any> = {}) => {
-      for (const pkg of EXIT_PACKAGES) attest(repo, pkg, at, overrides[pkg]?.result ?? green, overrides[pkg]?.manifest ?? {})
+      for (const name of EXIT_PACKAGES) {
+        const unit = unitOf(name)
+        const result = overrides[name]?.result ?? green
+        attest(repo, unit.package, at, unit.scope === null || "scope" in result ? result : { ...result, scope: FRONT_CORE }, overrides[name]?.manifest ?? {})
+      }
     }
+    /** The policy with the front refusal-guard census complete (T-P2-155's record, faked). */
+    const censused = (repo: PolicyRepo, options: Record<string, unknown> = {}) => policy(repo, { census: () => null, ...options })
 
-    it("exit-hash: T-P2-EXIT passes when tsir, front and translate are attested at its input hash, plan-only commits included", () => {
+    it("the exit units are tsir, translate and front-core; front-rest is advisory (D-16)", () => {
+      expect(EXIT_PACKAGES).toEqual(["tsir", "translate", "front-core"])
+      expect(ADVISORY_PACKAGES).toEqual(["front-rest"])
+      expect(unitOf("front-core")).toEqual({ package: "front", scope: "front-core" })
+      expect(unitOf("front-rest")).toEqual({ package: "front", scope: "front-rest" })
+      expect(unitOf("tsir")).toEqual({ package: "tsir", scope: null })
+      expect(EXIT_PACKAGES).not.toContain("front")
+    })
+
+    it("exit-hash: T-P2-EXIT passes when tsir, translate and front-core are attested at its input hash, plan-only commits included", () => {
       const repo = policyRepo()
       const at = pgit(repo.root, ["rev-parse", "HEAD"])
       attestAll(repo, at)
       pgit(repo.root, ["checkout", "-q", "-b", "tsl/T-P2-EXIT-p2-exit"])
       // Plan-only commits after the attested commit leave the input hash equal (the frozen-input procedure).
       commit(repo.root, "T-P2-EXIT: exit report", { ".plan/phases/P2-translator/reports/P2-exit.md": "report\n", "docs/notes.md": "exit\n" })
-      const result = policy(repo)
+      const result = censused(repo)
       expect(result.errors).toEqual([])
       for (const pkg of EXIT_PACKAGES) expect(result.lines.some((line) => line.startsWith(`mutation policy: T-P2-EXIT: ${pkg} attested at the exit's input hash`))).toBe(true)
+      expect(result.lines).toContain(`mutation policy: T-P2-EXIT: the front refusal-guard census is complete at ${pgit(repo.root, ["rev-parse", "HEAD"]).slice(0, 12)} (D-16)`)
+    })
+
+    it("exit-census: until T-P2-155 lands the census is missing, so an exit with every attestation green still fails", () => {
+      const repo = policyRepo()
+      attestAll(repo, pgit(repo.root, ["rev-parse", "HEAD"]))
+      pgit(repo.root, ["checkout", "-q", "-b", "tsl/T-P2-EXIT-p2-exit"])
+      const result = policy(repo)
+      expect(result.status).toBe(1)
+      expect(result.errors).toEqual([`mutation policy: T-P2-EXIT: the front refusal-guard census is missing: its record and reader are ${CENSUS_TASK}'s, which has not landed (D-16 decision 2b)`])
+      expect(censused(repo, { census: () => "3 guard mutants survive" }).errors).toEqual(["mutation policy: T-P2-EXIT: 3 guard mutants survive"])
+      // Not an exit: no census is asked for.
+      pgit(repo.root, ["checkout", "-q", "main"])
+      expect(policy(repo).errors).toEqual([])
+    })
+
+    it("exit-scope: a whole-front attestation, a narrower or wider front scope, the front-rest scope or a missing translate fails the exit", () => {
+      const at = (repo: PolicyRepo) => pgit(repo.root, ["rev-parse", "HEAD"])
+      const exit = (repo: PolicyRepo) => {
+        pgit(repo.root, ["checkout", "-q", "-b", "tsl/T-P2-EXIT-p2-exit"])
+        return censused(repo)
+      }
+      // A full-front attestation (no recorded scope), even green, is not front-core.
+      const whole = policyRepo()
+      attestAll(whole, at(whole), { "front-core": { result: { ...green, scope: null } } })
+      expect(exit(whole).errors).toEqual([expect.stringMatching(/^mutation policy: T-P2-EXIT: front-core has no green audit attestation .*: records no scope \(a whole-package measurement\), not front-core\)$/)])
+      // A narrower scope than the committed list.
+      const narrow = policyRepo()
+      attestAll(narrow, at(narrow), { "front-core": { result: { ...green, scope: { name: "front-core", files: [] } } } })
+      expect(exit(narrow).errors).toEqual([expect.stringMatching(/front-core has no green audit attestation .*: its front-core scope \(0 file\(s\)\) is not \.plan\/mutation-scope\.json#front-core at HEAD \(1 file\(s\)\)\)$/)])
+      // The scope narrowed after the attestation by a plan-only commit (the input hash does not change).
+      const moved = policyRepo()
+      attestAll(moved, at(moved))
+      commit(moved.root, "plan: move f.ts", { ".plan/mutation-scope.json": JSON.stringify({ "front-core": [], "front-rest": ["packages/front/src/f.ts", "packages/front/src/r.ts"] }) })
+      expect(exit(moved).errors).toEqual([expect.stringMatching(/front-core has no green audit attestation .*: its front-core scope \(1 file\(s\)\) is not .*#front-core at HEAD \(0 file\(s\)\)\)$/)])
+      // The advisory scope is never an attestation of front-core.
+      const rest = policyRepo()
+      attestAll(rest, at(rest), { "front-core": { result: { ...green, scope: { name: "front-rest", files: ["packages/front/src/r.ts"] } } } })
+      expect(exit(rest).errors).toEqual([expect.stringMatching(/front-core has no green audit attestation .*: records the scope front-rest, not front-core\)$/)])
+      // A scoped tsir attestation is not a whole tsir attestation.
+      const scopedTsir = policyRepo()
+      attestAll(scopedTsir, at(scopedTsir), { tsir: { result: { ...green, scope: FRONT_CORE } } })
+      expect(exit(scopedTsir).errors).toEqual([expect.stringMatching(/tsir has no green audit attestation .*: records the scope front-core, not the whole package\)$/)])
+      // Without translate.
+      const noTranslate = policyRepo()
+      const c = at(noTranslate)
+      attest(noTranslate, "tsir", c, green)
+      attest(noTranslate, "front", c, { ...green, scope: FRONT_CORE })
+      expect(exit(noTranslate).errors).toEqual([expect.stringMatching(/^mutation policy: T-P2-EXIT: translate has no green audit attestation at the exit's input hash [0-9a-f]{12}$/)])
     })
 
     it("exit-hash: an input change after the attestation, a red or non-audit attestation, or a missing package fails the exit with a re-attestation request", () => {
       const repo = policyRepo()
       const at = pgit(repo.root, ["rev-parse", "HEAD"])
-      attestAll(repo, at, { front: { result: red }, translate: { manifest: { profile: "iterate" } } })
+      attestAll(repo, at, { "front-core": { result: red }, translate: { manifest: { profile: "iterate" } } })
       pgit(repo.root, ["checkout", "-q", "-b", "tsl/T-P3-EXIT-p3-exit"])
-      const result = policy(repo)
+      const result = censused(repo)
       expect(result.status).toBe(1)
       expect(result.errors).toEqual([
-        expect.stringMatching(/^mutation policy: T-P3-EXIT: front has no green audit attestation at the exit's input hash [0-9a-f]{12} \(attestations\/front\/[0-9a-f]{40}\/[0-9a-f]{64}: red \(strict 70\.00 %\)\)$/),
         expect.stringMatching(/^mutation policy: T-P3-EXIT: translate has no green audit attestation .*: profile iterate, not audit\)$/),
+        expect.stringMatching(/^mutation policy: T-P3-EXIT: front-core has no green audit attestation at the exit's input hash [0-9a-f]{12} \(attestations\/front\/[0-9a-f]{40}\/[0-9a-f]{64}: red \(strict 70\.00 %\)\)$/),
       ])
       expect(result.lines.filter((line) => line.includes("filing request: re-attest"))).toHaveLength(2)
 
       commit(repo.root, "T-P3-EXIT: a source change", { "packages/smt/src/s.ts": "export const s = 3\n" })
-      const moved = policy(repo)
+      const moved = censused(repo)
       expect(moved.errors).toHaveLength(3)
       expect(moved.errors[0]).toMatch(/^mutation policy: T-P3-EXIT: tsir has no green audit attestation at the exit's input hash [0-9a-f]{12}$/)
     })
@@ -1593,24 +1669,83 @@ describe("the main-line mutation policy, check-step 67 (T-P2-108, D-15 decisions
       const at = pgit(repo.root, ["rev-parse", "HEAD"])
       attestAll(repo, at, { tsir: { manifest: { date: "2026-11-01" } } })
       pgit(repo.root, ["checkout", "-q", "-b", "tsl/T-P2-EXIT-p2-exit"])
-      expect(policy(repo).status).toBe(0)
+      expect(censused(repo).status).toBe(0)
       const bound = stalenessBound(fixtureProjection("projection-fits.json"))
-      expect(policy(repo, { bound }).errors).toEqual([expect.stringMatching(/T-P2-EXIT: tsir has no green audit attestation .*: older than 7 days\)$/)])
+      expect(censused(repo, { bound }).errors).toEqual([expect.stringMatching(/T-P2-EXIT: tsir has no green audit attestation .*: older than 7 days\)$/)])
       const frontDir = [...repo.ledger.keys()].find((dir) => dir.startsWith("attestations/front/"))!
       repo.ledger.set(frontDir, { ...repo.ledger.get(frontDir)!, integrity: ["broken"] })
-      expect(policy(repo).errors).toEqual([expect.stringMatching(/T-P2-EXIT: front has no green audit attestation .*: broken ledger entry\)$/)])
+      expect(censused(repo).errors).toEqual([expect.stringMatching(/T-P2-EXIT: front-core has no green audit attestation .*: broken ledger entry\)$/)])
     })
 
     it("a release (TSL_MUTATION_RELEASE=1) and an exit commit on a detached stack are exits; T-P1-EXIT and epic exits are not", () => {
       const repo = policyRepo()
-      expect(policy(repo, { release: true }).errors).toHaveLength(3)
+      expect(policy(repo, { release: true }).errors).toHaveLength(4)
       pgit(repo.root, ["checkout", "-q", "-b", "tsl/T-P1-EXIT-p1-exit"])
       commit(repo.root, "T-P1-EXIT: report", { "docs/notes.md": "p1\n" })
       commit(repo.root, "T-FLOW-EXIT: report", { "docs/notes.md": "flow\n" })
       expect(policy(repo).status).toBe(0)
       commit(repo.root, "T-PS-EXIT: report", { "docs/notes.md": "ps\n" })
       pgit(repo.root, ["checkout", "-q", "--detach"])
-      expect(policy(repo).errors.map((line) => line.split(":")[1].trim())).toEqual(["T-PS-EXIT", "T-PS-EXIT", "T-PS-EXIT"])
+      expect(policy(repo).errors.map((line) => line.split(":")[1].trim())).toEqual(["T-PS-EXIT", "T-PS-EXIT", "T-PS-EXIT", "T-PS-EXIT"])
+    })
+  })
+
+  describe("(d) the front scope (D-16): coverage of the committed scope file, and rule (a) scoped to front-core", () => {
+    const redFront = { ...red, merged: { files: {}, testFiles: {} }, scope: FRONT_CORE }
+
+    it("red-admit: a change to a front-rest source file does not touch a red front; a front-core, unlisted-test or test change does", () => {
+      const repo = policyRepo()
+      attest(repo, "front", pgit(repo.root, ["rev-parse", "HEAD"]), redFront)
+      pgit(repo.root, ["checkout", "-q", "-b", "tsl/T-P2-901-other"])
+      commit(repo.root, "T-P2-901: a front-rest file", { "packages/front/src/r.ts": "export const r = 2\n" })
+      const rest = policy(repo)
+      expect(rest.errors).toEqual([])
+      expect(rest.lines).toContain("mutation policy: front is red; the merge does not touch it")
+
+      commit(repo.root, "T-P2-901: a front test", { "packages/front/test/f.test.ts": 'it("f2", () => {})\n' })
+      expect(policy(repo).errors).toEqual([expect.stringContaining("front is red: the merge is not admitted for T-P2-901")])
+
+      const core = policyRepo()
+      attest(core, "front", pgit(core.root, ["rev-parse", "HEAD"]), redFront)
+      pgit(core.root, ["checkout", "-q", "-b", "tsl/T-P2-901-other"])
+      commit(core.root, "T-P2-901: a front-core file", { "packages/front/src/f.ts": "export const f = 2\n" })
+      expect(policy(core).errors).toEqual([expect.stringContaining("front is red: the merge is not admitted for T-P2-901")])
+    })
+
+    it("rule (a) of another package still sees a front-rest change through its dependency on front's src", () => {
+      const repo = policyRepo()
+      attest(repo, "translate", pgit(repo.root, ["rev-parse", "HEAD"]), { ...red, merged: { files: {}, testFiles: {} } })
+      pgit(repo.root, ["checkout", "-q", "-b", "tsl/T-P2-901-other"])
+      commit(repo.root, "T-P2-901: a front-rest file", { "packages/front/src/r.ts": "export const r = 2\n" })
+      expect(policy(repo).errors).toEqual([expect.stringContaining("translate is red: the merge is not admitted for T-P2-901")])
+    })
+
+    it("touchedPackage leaves out only the files it is told are outside the attested scope", () => {
+      expect(touchedPackage("packages/front/src/r.ts", "front", [], [], ["packages/front/src/r.ts"])).toBe(false)
+      expect(touchedPackage("packages/front/src/f.ts", "front", [], [], ["packages/front/src/r.ts"])).toBe(true)
+      expect(touchedPackage("packages/front/src/r.ts", "front", [], [])).toBe(true)
+    })
+
+    it("scope coverage: the committed file lists every front source once; a new file in no list, a missing file or an invalid file fails the step", () => {
+      const repo = policyRepo()
+      const ok = policy(repo)
+      expect(ok.errors).toEqual([])
+      expect(ok.lines).toContain("mutation policy: scope: .plan/mutation-scope.json lists every front source file once (front-core 1, front-rest 1); front-rest is advisory and gates nothing (D-16)")
+
+      commit(repo.root, "T-P2-901: a new front file", { "packages/front/src/n.ts": "export const n = 1\n" })
+      expect(policy(repo).errors).toEqual(["mutation policy: scope: packages/front/src/n.ts is in no list of .plan/mutation-scope.json: add it to front-core (a new front source file is core by default, D-16)"])
+      commit(repo.root, "T-P2-901: list it", { ".plan/mutation-scope.json": JSON.stringify({ "front-core": ["packages/front/src/f.ts", "packages/front/src/n.ts"], "front-rest": ["packages/front/src/r.ts"] }) })
+      expect(policy(repo).errors).toEqual([])
+
+      commit(repo.root, "T-P2-901: both lists", { ".plan/mutation-scope.json": JSON.stringify({ "front-core": ["packages/front/src/f.ts", "packages/front/src/n.ts"], "front-rest": ["packages/front/src/n.ts", "packages/front/src/r.ts"] }) })
+      expect(policy(repo).errors).toEqual(["mutation policy: scope: .plan/mutation-scope.json: packages/front/src/n.ts is listed in both front-core and front-rest"])
+
+      commit(repo.root, "T-P2-901: a gone file", { ".plan/mutation-scope.json": JSON.stringify({ "front-core": ["packages/front/src/f.ts", "packages/front/src/gone.ts", "packages/front/src/n.ts"], "front-rest": ["packages/front/src/r.ts"] }) })
+      expect(policy(repo).errors).toEqual(["mutation policy: scope: .plan/mutation-scope.json#front-core lists packages/front/src/gone.ts, which is not a tracked source file"])
+
+      pgit(repo.root, ["rm", "-q", ".plan/mutation-scope.json"])
+      pgit(repo.root, ["commit", "-q", "-m", "T-P2-901: no scope file"])
+      expect(policy(repo).errors).toEqual([expect.stringMatching(/^mutation policy: scope: \.plan\/mutation-scope\.json does not exist at [0-9a-f]{40}$/)])
     })
   })
 
@@ -1629,8 +1764,9 @@ describe("the main-line mutation policy, check-step 67 (T-P2-108, D-15 decisions
     const errors: string[] = []
     const step = (env: Record<string, string>) => runPolicyStep({ root, env, versions: VERSIONS, now: NOW, log: () => {}, error: (line: string) => errors.push(line) })
     expect(step({ TSL_MUTATION_RELEASE: "1" })).toBe(1)
-    expect(errors).toHaveLength(3)
+    expect(errors).toHaveLength(4)
     for (const [i, pkg] of EXIT_PACKAGES.entries()) expect(errors[i]).toMatch(new RegExp(`^mutation policy: release: ${pkg} has no green audit attestation`))
+    expect(errors[3]).toMatch(/^mutation policy: release: the front refusal-guard census is missing/)
     errors.length = 0
     expect(step({})).toBe(0)
     expect(step({ TSL_MUTATION_RELEASE: "0" })).toBe(0)

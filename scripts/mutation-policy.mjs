@@ -47,19 +47,47 @@
 //     what changed: the package's own src, a workspace dependency's src, tests, configuration); a change to a workspace
 //     dependency's src makes every dependent's attestation stale, because the input hash covers it (T-P2-96).
 //
-// (c) Exits and releases (decision 12). On a phase exit of T-P2-EXIT or a later phase (EXIT_PHASES; the context is the
-//     branch `tsl/T-<phase>-EXIT-…` or a commit `T-<phase>-EXIT: …` in base..HEAD) and on a release
-//     (TSL_MUTATION_RELEASE=1), every package of EXIT_PACKAGES needs an attestation on the ledger whose input hash equals
-//     HEAD's (frozen-input procedure: an exit commit is valid when it equals an attested commit plus plan-only commits,
-//     which leave the input hash unchanged), re-verified green on the audit profile, with intact ledger blobs, and not
-//     older than the bound when one is bound. A missing one fails the step and prints a re-attestation filing request.
+// (c) Exits and releases (decision 12, as D-16 amends it for front). On a phase exit of T-P2-EXIT or a later phase
+//     (EXIT_PHASES; the context is the branch `tsl/T-<phase>-EXIT-…` or a commit `T-<phase>-EXIT: …` in base..HEAD) and
+//     on a release (TSL_MUTATION_RELEASE=1), every unit of EXIT_PACKAGES (tsir, translate, front-core) needs an
+//     attestation on the ledger whose input hash equals HEAD's (frozen-input procedure: an exit commit is valid when it
+//     equals an attested commit plus plan-only commits, which leave the input hash unchanged), re-verified green on the
+//     audit profile, with intact ledger blobs, and not older than the bound when one is bound. front-core is a scoped
+//     front attestation whose recorded scope is the committed front-core list at C (the verifier) and at HEAD (here: a
+//     plan-only commit can change `.plan/mutation-scope.json` without changing the input hash); a whole-package front
+//     measurement is not one. Then the front refusal-guard census (D-16 decision 2b) must be complete at HEAD: its
+//     record and reader are T-P2-155's, so until it lands the census is reported missing and the exit fails. A missing
+//     attestation fails the step and prints a re-attestation filing request. front-rest (ADVISORY_PACKAGES) never
+//     gates an exit, a release or a merge.
+//
+// (d) Scope coverage (D-16 decision 2, T-P2-154). Every tracked `packages/front/src/**\/*.ts` file at HEAD (not
+//     `*.d.ts`) is in exactly one list of `.plan/mutation-scope.json` (SCOPE_PATH), and every listed file exists; a new
+//     file goes to front-core. The step fails otherwise, and when the file is missing or invalid.
+//
+// Red admission for front (D-16): rule (a) is scoped to front-core. A change to a front-rest source file (the
+// committed front-rest list at HEAD) does not touch front; every other file under `packages/front/` (core and unlisted
+// sources, tests, support) still does.
 import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import path from "node:path"
 import { PACKAGES, formatScore } from "../stryker.config.gate.mjs"
 import { REGISTER_PATH } from "./mutation-equivalents.mjs"
 import { currentVersions } from "./mutation-incremental.mjs"
-import { LEDGER_BRANCH, LEDGER_REF, inputHash, isInputPath, latestAttestations, ledgerHead, readAttestation } from "./mutation-ledger.mjs"
+import {
+  ATTESTED_SCOPE,
+  LEDGER_BRANCH,
+  LEDGER_REF,
+  SCOPES,
+  SCOPE_PATH,
+  gitSource,
+  inputHash,
+  isInputPath,
+  latestAttestations,
+  ledgerHead,
+  readAttestation,
+  scopeCoverage,
+  scopesAt,
+} from "./mutation-ledger.mjs"
 
 /** The staleness target of D-15 decision 12, in days. The bound is this or none; never a larger number. */
 export const STALENESS_TARGET_DAYS = 7
@@ -70,8 +98,30 @@ export const PROJECTION_PATH = ".reports/tsl/mutation-pilot/projection.json"
 /** The owner gate the staleness bound escalates to when the projection does not fit. */
 export const STALENESS_GATE = "H-16"
 
-/** The packages every exit and release needs attested at its input hash (decision 12: tsir, front and translate). */
-export const EXIT_PACKAGES = Object.freeze(["tsir", "front", "translate"])
+/**
+ * The units every exit and release needs attested at its input hash (D-15 decision 12 as D-16 amends it): tsir and
+ * translate whole, and front-core, a scoped front attestation over `.plan/mutation-scope.json#front-core`.
+ */
+export const EXIT_PACKAGES = Object.freeze(["tsir", "translate", "front-core"])
+
+/** The units measured and reported advisory only (D-16 decision 2c): they never gate a merge, an exit or a release. */
+export const ADVISORY_PACKAGES = Object.freeze(["front-rest"])
+
+/**
+ * The ledger package and scope of a unit: a scope name of SCOPES is that scope of its package, anything else a whole
+ * package with no scope. `{ package, scope }`.
+ */
+export const unitOf = (unit) => (Object.hasOwn(SCOPES, unit) ? { package: SCOPES[unit], scope: unit } : { package: unit, scope: null })
+
+/** The task that delivers the front refusal-guard census record and its reader (D-16 decision 2b). */
+export const CENSUS_TASK = "T-P2-155"
+
+/**
+ * The front refusal-guard census at an exit or release (D-16 decision 2b): null when the census is complete at `head`,
+ * else why not. Its record and reader are CENSUS_TASK's; until that lands no record can be read, so the census is
+ * missing and every exit and release fails on it (a failing exit, never a pass).
+ */
+export const censusProblem = () => `the front refusal-guard census is missing: its record and reader are ${CENSUS_TASK}'s, which has not landed (D-16 decision 2b)`
 
 /** T-P2-EXIT and every later phase exit, in the PROTOCOL §2 phase order (M0 P0 P1 P2 P3 P4 PS P5 P6 P7 P8). */
 export const EXIT_PHASES = Object.freeze(["P2", "P3", "P4", "PS", "P5", "P6", "P7", "P8"])
@@ -98,6 +148,8 @@ const TASK_ID = /^(T-[A-Z][A-Z0-9]*-(?:EXIT|\d+[a-z]?)(?:-F\d+)?)(?![\w])/
 export const redRequestDir = (pkg, commit, hash) => `filing-requests/${pkg}/red/${commit}/${hash}`
 
 const git = (root, args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 256 * 1024 * 1024 })
+
+const sameList = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((value, index) => value === b[index])
 
 const tryGit = (root, args) => {
   try {
@@ -224,9 +276,11 @@ export function reachedPackages(root, commit, pkg) {
 /**
  * Whether a changed file touches package `pkg` for the admission rule: its own directory, the `src` of `deps` (its
  * transitive workspace dependencies and the packages it reaches by relative imports), a file of `testFiles` (the
- * latest attestation report's test files), or a MUTATION_CONFIG file.
+ * latest attestation report's test files), or a MUTATION_CONFIG file; never a file of `outside`, the package's source
+ * files outside its attested scope (front-rest for front, D-16), whose change rule (a) does not judge.
  */
-export function touchedPackage(file, pkg, deps, testFiles = []) {
+export function touchedPackage(file, pkg, deps, testFiles = [], outside = []) {
+  if (outside.includes(file)) return false
   if (file.startsWith(`packages/${pkg}/`)) return true
   if (deps.some((dep) => file.startsWith(`packages/${dep}/src/`))) return true
   return testFiles.includes(file) || MUTATION_CONFIG.includes(file)
@@ -445,7 +499,8 @@ export const reattestRequest = (pkg, head, hash, why) => `mutation policy: filin
  * Runs the policy in `root` at HEAD. Options: `base` (default TSL_MUTATION_BASE or `main`), `branch` (default the
  * current branch), `release` (TSL_MUTATION_RELEASE=1), `prEvidence` (parsed TSL_MUTATION_PR_EVIDENCE), `versions`
  * (default the installed Node and Stryker), `now`, `read` (readAttestation), `packages` (default PACKAGES), `bound`
- * (default readBound). Returns `{ status, lines, errors }`.
+ * (default readBound), `readSource` ((commit, file) => text | null, default git show; reads SCOPE_PATH), `census`
+ * ((root, head) => null | problem, default censusProblem). Returns `{ status, lines, errors }`.
  */
 export function evaluate(root, options = {}) {
   const lines = []
@@ -467,6 +522,22 @@ export function evaluate(root, options = {}) {
       ? `mutation policy: staleness: no bound is bound: ${bound.reason}; escalated to owner gate ${STALENESS_GATE} (dedicated runner capacity, or the frozen-input exit procedure: an exit commit is valid when it equals an attested commit plus plan-only commits); exits and releases need an attestation at their own input hash`
       : `mutation policy: staleness: bound ${bound.bound} days (${bound.reason})`,
   )
+
+  // (d) Scope coverage (D-16): the committed scope file at HEAD covers every front source file exactly once.
+  const readSource = options.readSource ?? gitSource(root)
+  let scopes = null
+  try {
+    scopes = scopesAt(readSource, head)
+  } catch (error) {
+    errors.push(`mutation policy: scope: ${error.message}`)
+  }
+  if (scopes !== null) {
+    const scoped = [...new Set(Object.values(SCOPES))].map((pkg) => `packages/${pkg}/src/`)
+    const sources = git(root, ["ls-tree", "-r", "--name-only", head, "--", ...scoped]).split("\n").filter((line) => line !== "")
+    const failures = scopeCoverage(scopes, sources)
+    for (const failure of failures) errors.push(`mutation policy: scope: ${failure}`)
+    if (failures.length === 0) lines.push(`mutation policy: scope: ${SCOPE_PATH} lists every front source file once (${Object.entries(scopes).map(([name, files]) => `${name} ${files.length}`).join(", ")}); ${ADVISORY_PACKAGES.join(", ")} is advisory and gates nothing (D-16)`)
+  }
 
   const branch = options.branch ?? tryGit(root, ["rev-parse", "--abbrev-ref", "HEAD"])?.trim() ?? "HEAD"
   const branchTask = taskOfBranch(branch)
@@ -529,9 +600,11 @@ export function evaluate(root, options = {}) {
       lines.push(`mutation policy: ${pkg}: the latest re-verified verdict is red at ${enforcing.manifest.commit.slice(0, 12)} (${enforcing.manifest.date}); a ${result.verdict} attestation does not end a red streak`)
     }
     const testFiles = Object.keys(enforcing.result.merged?.testFiles ?? {})
+    // D-16: rule (a) of a scoped package judges its attested scope only; its other scopes' sources do not touch it.
+    const outside = ATTESTED_SCOPE[pkg] === undefined || scopes === null ? [] : Object.entries(SCOPES).filter(([name, owner]) => owner === pkg && name !== ATTESTED_SCOPE[pkg]).flatMap(([name]) => scopes[name])
     const touching = new Map()
     for (const [task, files] of byTask) {
-      const hit = [...files].filter((file) => touchedPackage(file, pkg, deps, testFiles))
+      const hit = [...files].filter((file) => touchedPackage(file, pkg, deps, testFiles, outside))
       if (hit.length > 0) touching.set(task, hit)
     }
     if (touching.size === 0) {
@@ -558,16 +631,20 @@ export function evaluate(root, options = {}) {
   // (c) Exits and releases.
   const contexts = [...exits, ...(release ? ["release"] : [])]
   for (const context of contexts) {
-    for (const pkg of EXIT_PACKAGES) {
-      const hash = hashOf(pkg)
-      const candidates = attestationsAt(root, pkg, hash)
+    for (const name of EXIT_PACKAGES) {
+      const unit = unitOf(name)
+      const hash = hashOf(unit.package)
+      const candidates = attestationsAt(root, unit.package, hash)
       const problems = []
       let ok = null
       for (const dir of candidates) {
         const { manifest, result, integrity } = read(dir)
+        const scope = result?.scope ?? null
         if (integrity.length > 0 || result === null) problems.push(`${dir}: broken ledger entry`)
         else if (manifest.profile !== "audit") problems.push(`${dir}: profile ${manifest.profile}, not audit`)
         else if (result.verdict !== "green") problems.push(`${dir}: ${result.verdict}${result.score ? ` (strict ${formatScore(result.score.strict)} %)` : ""}`)
+        else if ((scope?.name ?? null) !== unit.scope) problems.push(`${dir}: ${scope === null ? "records no scope (a whole-package measurement)" : `records the scope ${scope.name}`}, not ${unit.scope ?? "the whole package"}`)
+        else if (unit.scope !== null && (scopes === null || !sameList(scope.files, scopes[unit.scope]))) problems.push(`${dir}: its ${unit.scope} scope (${scope.files?.length ?? 0} file(s)) is not ${SCOPE_PATH}#${unit.scope} at HEAD${scopes === null ? " (unreadable)" : ` (${scopes[unit.scope].length} file(s))`}`)
         else if (isTimeStale(manifest.date, bound.bound, now)) problems.push(`${dir}: older than ${bound.bound} days`)
         else {
           ok = { dir, manifest, result }
@@ -575,12 +652,15 @@ export function evaluate(root, options = {}) {
         }
       }
       if (ok !== null) {
-        lines.push(`mutation policy: ${context}: ${pkg} attested at the exit's input hash ${hash.slice(0, 12)} (${ok.manifest.commit.slice(0, 12)}, ${ok.manifest.date}, strict ${formatScore(ok.result.score.strict)} %)`)
+        lines.push(`mutation policy: ${context}: ${name} attested at the exit's input hash ${hash.slice(0, 12)} (${ok.manifest.commit.slice(0, 12)}, ${ok.manifest.date}, strict ${formatScore(ok.result.score.strict)} %)`)
         continue
       }
-      errors.push(`mutation policy: ${context}: ${pkg} has no green audit attestation at the exit's input hash ${hash.slice(0, 12)}${problems.length > 0 ? ` (${problems.join("; ")})` : ""}`)
-      lines.push(reattestRequest(pkg, head, hash, `${context} needs it (frozen-input exit procedure)`))
+      errors.push(`mutation policy: ${context}: ${name} has no green audit attestation at the exit's input hash ${hash.slice(0, 12)}${problems.length > 0 ? ` (${problems.join("; ")})` : ""}`)
+      lines.push(reattestRequest(name, head, hash, `${context} needs it (frozen-input exit procedure)`))
     }
+    const census = (options.census ?? censusProblem)(root, head)
+    if (census === null) lines.push(`mutation policy: ${context}: the front refusal-guard census is complete at ${head.slice(0, 12)} (D-16)`)
+    else errors.push(`mutation policy: ${context}: ${census}`)
   }
   if (contexts.length === 0) lines.push("mutation policy: not a phase exit or release; no exit attestation is required")
   return { status: errors.length > 0 ? 1 : 0, lines, errors }

@@ -54,6 +54,11 @@ import {
   seededRerun,
   stackFrames,
   testKey,
+  SCOPE_ENV,
+  coldOptions,
+  reconfirmTimeouts,
+  scopeMutate,
+  seededOptions,
   verify,
   withoutTargets,
   workerEnv,
@@ -659,6 +664,9 @@ describe("publish and the ledger branch (D-15 decision 6)", () => {
     expect(readAttestation(repo, dir).integrity).toEqual([`${dir}/evidence.json.gz does not hash to the manifest's evidenceSha256`])
     rewrite({ ...manifest, inputHash: "1".repeat(64) })
     expect(readAttestation(repo, dir).integrity).toEqual([`${dir}: the evidence's package, commit or input hash is not the manifest's`])
+    // D-16: a manifest whose scope is not its evidence's (here: a whole-package evidence) is broken.
+    rewrite({ ...manifest, scope: { name: "front-core", files: [] } })
+    expect(readAttestation(repo, dir).integrity).toEqual([`${dir}: the manifest's scope is not the evidence's (D-16)`])
     const forged = gzipSync(canonicalJson({ files: {} }))
     rewrite({ ...manifest, reportSha256: createHash("sha256").update(forged).digest("hex") }, { "report.json.gz": forged })
     expect(readAttestation(repo, dir).integrity).toEqual([`${dir}/report.json.gz is not the merge of its evidence`])
@@ -995,5 +1003,169 @@ describe("reports larger than one JS string (T-P4-25)", () => {
     expect(stackFrames(new Error("x"))).toMatch(/^ {4}at .+\n/)
     expect(stackFrames("not an error")).toBe("")
     expect(stackFrames({ stack: "Error: x" })).toBe("")
+  })
+})
+
+describe("a scoped front attestation (D-16, T-P2-154): front is attested over the committed front-core list only", () => {
+  // Built in memory, no Stryker run: a throwaway repository with two front sources, a.ts (front-core) and b.ts
+  // (front-rest), and evidence whose one Phase A report mutated exactly the front-core list.
+  const A = "packages/front/src/a.ts"
+  const B = "packages/front/src/b.ts"
+  const TEST = "packages/front/test/a.test.ts"
+  const FRONT_VERSIONS = { stryker: "9.9.9-test", node: "v-test" }
+  const roots: string[] = []
+  afterAll(() => {
+    for (const dir of roots) rmSync(dir, { recursive: true, force: true })
+  })
+
+  const scopeFile = (core: string[], rest: string[]) => JSON.stringify({ "front-core": core, "front-rest": rest }, null, 2)
+
+  /** The repository at C, and C. */
+  const frontRepo = (core = [A], rest = [B]): { root: string; commit: string } => {
+    const dir = mkdtempSync(path.join(tmpdir(), "tsl-ledger-front-"))
+    roots.push(dir)
+    const files: Record<string, string> = {
+      [A]: "export const a = true\n",
+      [B]: "export const b = true\n",
+      [TEST]: 'it("a", () => {})\n',
+      "packages/front/package.json": JSON.stringify({ name: "@ts-lean/front" }),
+      ".plan/mutation-scope.json": scopeFile(core, rest),
+    }
+    for (const [file, text] of Object.entries(files)) {
+      execFileSync("mkdir", ["-p", path.dirname(path.join(dir, file))])
+      writeFileSync(path.join(dir, file), text)
+    }
+    git(dir, "init", "-q", "-b", "main")
+    git(dir, "config", "user.name", "t")
+    git(dir, "config", "user.email", "t@t")
+    return { root: dir, commit: commitAll(dir, "front") }
+  }
+
+  const mutantOf = (id: string) => ({ id, mutatorName: "BooleanLiteral", replacement: "false", location: { start: { line: 1, column: 18 }, end: { line: 1, column: 22 } }, status: "Killed", killedBy: ["t1"], coveredBy: ["t1"] })
+  /** A Stryker report of a run that mutated `mutate` and reported the mutants of `files`, every one killed. */
+  const reportOf = (root: string, mutate: unknown[], files: string[] = mutate as string[]) => ({
+    files: Object.fromEntries(files.map((file) => [file, { language: "typescript", source: readFileSync(path.join(root, file), "utf8"), mutants: [mutantOf(`${file}#1`)] }])),
+    testFiles: { [TEST]: { source: readFileSync(path.join(root, TEST), "utf8"), tests: [{ id: "t1", name: "a", location: { start: { line: 1, column: 1 } } }] } },
+    config: { mutate, incremental: false, concurrency: 1 },
+    framework: { version: FRONT_VERSIONS.stryker },
+  })
+  const keyOf = (file: string) => reportKeys({ files: { [file]: { mutants: [mutantOf("x")] } } })[0]
+  /** The T-P2-94 enumeration of the whole package (both files): the verifier restricts it to the scope. */
+  const enumerationOfFront = (files = [A, B]) => ({ format: "tsl-mutation-plan/1", package: "front", files: Object.fromEntries(files.map((file) => [file, { mutants: [{ key: keyOf(file) }] }])) })
+  const frontEvidence = ({ root, commit }: { root: string; commit: string }, extra: Record<string, unknown> = {}, report = reportOf(root, [A])): Json => ({
+    format: EVIDENCE_FORMAT,
+    package: "front",
+    commit,
+    profile: "audit",
+    versions: FRONT_VERSIONS,
+    inputHash: inputHash(root, commit, "front", FRONT_VERSIONS),
+    enumeration: enumerationOfFront(),
+    runs: [{ id: "phase-A", phase: "A", kind: "cold", scope: "full", dryRun: "green", report }],
+    scope: { name: "front-core", files: [A] },
+    ...extra,
+  })
+  const check = (repo: { root: string; commit: string }, evidence: Json) => verify(evidence, repo.commit, { root: repo.root })
+
+  it("accepts a front-core attestation whose scope is the committed list at C and whose merge equals the enumeration restricted to it", () => {
+    const repo = frontRepo()
+    const result = check(repo, frontEvidence(repo))
+    expect(result.failures).toEqual([])
+    expect(result.verdict).toBe("green")
+    expect(result.scope).toEqual({ name: "front-core", files: [A] })
+    expect(reportKeys(result.merged)).toEqual([keyOf(A)])
+    expect(result.score.counts.total).toBe(1)
+  })
+
+  it("refuses a front attestation that records no scope (a whole-package measurement), the front-rest scope, or a scope with no name", () => {
+    const repo = frontRepo()
+    const none = frontEvidence(repo)
+    delete none.scope
+    expect(check(repo, none).failures).toContain("scope: a front attestation records its scope front-core (D-16); this evidence records none, so it is a whole-package measurement, not a front-core attestation")
+    // The whole package measured as before D-16: refused, not silently re-scoped.
+    const whole = frontEvidence(repo, {}, reportOf(repo.root, fullMutateScope("front"), [A, B]))
+    delete whole.scope
+    expect(check(repo, whole).verdict).toBe("refused")
+    expect(check(repo, whole).failures[0]).toMatch(/^scope: a front attestation records its scope front-core/)
+    expect(check(repo, frontEvidence(repo, { scope: { name: "front-rest", files: [B] } })).failures[0]).toBe("scope: a front attestation is a front-core attestation (D-16), not \"front-rest\"; front-rest is advisory and never attested")
+    expect(check(repo, frontEvidence(repo, { scope: { files: [A] } })).failures[0]).toMatch(/^scope: a front attestation records its scope front-core/)
+  })
+
+  it("refuses a recorded scope that differs from the committed list at C: narrower, wider, or the list moved at C", () => {
+    const repo = frontRepo([A, B], [])
+    const narrow = check(repo, frontEvidence(repo))
+    expect(narrow.verdict).toBe("refused")
+    expect(narrow.failures[0]).toBe(`scope: the recorded front-core scope (1 file(s)) is not .plan/mutation-scope.json#front-core at ${repo.commit} (2 file(s)); missing ${B}`)
+    const other = frontRepo()
+    expect(check(other, frontEvidence(other, { scope: { name: "front-core", files: [A, B] } }, reportOf(other.root, [A, B]))).failures[0]).toBe(`scope: the recorded front-core scope (2 file(s)) is not .plan/mutation-scope.json#front-core at ${other.commit} (1 file(s)); not listed ${B}`)
+    // The scope file is read at C, not from the working tree.
+    writeFileSync(path.join(other.root, ".plan/mutation-scope.json"), scopeFile([A, B], []))
+    expect(check(other, frontEvidence(other)).failures).toEqual([])
+    // No scope file at C.
+    git(other.root, "rm", "-q", "-f", ".plan/mutation-scope.json")
+    const gone = { root: other.root, commit: commitAll(other.root, "no scope file") }
+    expect(check(gone, frontEvidence(gone)).failures[0]).toBe(`scope: the front-core scope cannot be read at ${gone.commit}: .plan/mutation-scope.json does not exist at ${gone.commit}`)
+  })
+
+  it("refuses runs whose real mutate is not the scope, and a merged key set that is not the scoped enumeration", () => {
+    const repo = frontRepo()
+    // The run mutated the whole package (its config.mutate is the package glob) under a front-core record.
+    const whole = check(repo, frontEvidence(repo, {}, reportOf(repo.root, fullMutateScope("front"), [A])))
+    expect(whole.failures).toEqual([`scope: run phase-A is recorded full-scope but mutated ${JSON.stringify(fullMutateScope("front"))}, not the full scope ${JSON.stringify([A])}`])
+    // A front-rest mutant in the report (the run's mutate claims the scope): not in the scoped enumeration.
+    const extra = check(repo, frontEvidence(repo, {}, reportOf(repo.root, [A], [A, B])))
+    expect(extra.failures).toEqual([`enumeration: 1 merged mutant(s) are not in the enumeration at ${repo.commit}: ${keyOf(B)}`])
+    // The enumeration at C lacks the scope's mutant, or holds one more in scope.
+    expect(check(repo, frontEvidence(repo, { enumeration: enumerationOfFront([B]) })).failures).toEqual([`enumeration: 1 merged mutant(s) are not in the enumeration at ${repo.commit}: ${keyOf(A)}`])
+    const more = enumerationOfFront()
+    more.files[A].mutants.push({ key: `${A}:9:1-9:2 BooleanLiteral "x"` })
+    expect(check(repo, frontEvidence(repo, { enumeration: more })).failures).toEqual([`enumeration: 1 enumerated mutant(s) are missing from the merged report: ${A}:9:1-9:2 BooleanLiteral "x"`])
+  })
+
+  it("refuses a scope on a package attested whole", () => {
+    expect(failuresOf(evidenceOf(C1, [cold], { scope: { name: "front-core", files: [] } }))).toEqual(['scope: demo is attested whole, but the evidence records the scope "front-core"; only front (front-core) records one (D-16)'])
+  })
+
+  it("publishes the scope in the manifest and re-reads it from the ledger", () => {
+    const repo = frontRepo()
+    const { dir, manifest } = publish(frontEvidence(repo), { root: repo.root, date: "2026-12-14" })
+    expect(dir.startsWith(`attestations/front/${repo.commit}/`)).toBe(true)
+    expect(manifest.scope).toEqual({ name: "front-core", files: [A] })
+    const read = readAttestation(repo.root, dir)
+    expect(read.integrity).toEqual([])
+    expect(read.result?.verdict).toBe("green")
+    expect(read.result?.scope).toEqual({ name: "front-core", files: [A] })
+    const unscoped = frontEvidence(repo)
+    delete unscoped.scope
+    expect(() => publish(unscoped, { root: repo.root })).toThrow(/refused evidence is not published:\n  scope: a front attestation records its scope front-core/)
+  })
+
+  it("the timeout re-confirmation of a scoped attestation re-runs over its scope (SCOPE_ENV from the evidence)", async () => {
+    const repo = frontRepo()
+    const report = reportOf(repo.root, [A])
+    report.files[A].mutants[0] = { ...report.files[A].mutants[0], status: "Timeout", killedBy: [] }
+    const seen: Json[] = []
+    const seeded = async (_seed: Json, targets: string[], options: Json) => (seen.push({ targets, env: options.env }), { id: options.id, kind: "seeded", scope: "full", dryRun: "green", report, seedFrom: options.seedFrom, targets, executed: targets })
+    const scoped = await reconfirmTimeouts(frontEvidence(repo, {}, report), { root: repo.root, seeded, sampleLoad: () => 0, sleep: async () => {} })
+    expect(scoped.runs).toHaveLength(2)
+    expect(seen[0].env[SCOPE_ENV]).toBe("front-core")
+    const whole = frontEvidence(repo, {}, report)
+    delete whole.scope
+    await reconfirmTimeouts(whole, { root: repo.root, seeded, sampleLoad: () => 0, sleep: async () => {} })
+    expect(SCOPE_ENV in seen[1].env).toBe(false)
+  })
+
+  it("the worker mutates exactly the committed scope list; the scope comes only from a run's env, never from the shell", () => {
+    const repo = frontRepo()
+    expect(scopeMutate(repo.root, "front-core")).toEqual([A])
+    expect(scopeMutate(repo.root, "front-rest")).toEqual([B])
+    expect(() => scopeMutate(repo.root, "front")).toThrow('TSL_LEDGER_SCOPE="front" is not a scope of .plan/mutation-scope.json')
+    const empty = frontRepo([A, B], [])
+    expect(() => scopeMutate(empty.root, "front-rest")).toThrow(".plan/mutation-scope.json#front-rest is empty: nothing to mutate")
+    expect(coldOptions({}, "c.mjs", "p.mjs", [A]).mutate).toEqual([A])
+    expect("mutate" in coldOptions({}, "c.mjs", "p.mjs")).toBe(false)
+    expect(seededOptions({}, "c.mjs", "s.json", "p.mjs", undefined, [A]).mutate).toEqual([A])
+    expect("mutate" in seededOptions({}, "c.mjs", "s.json", "p.mjs", 3)).toBe(false)
+    expect(workerEnv({ [SCOPE_ENV]: "front-rest", A: "1" }, {})).toEqual({ A: "1" })
+    expect(workerEnv({ [SCOPE_ENV]: "front-rest" }, { [SCOPE_ENV]: "front-core" })).toEqual({ [SCOPE_ENV]: "front-core" })
   })
 })

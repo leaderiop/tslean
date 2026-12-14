@@ -3,7 +3,7 @@ id: T-P2-154
 title: "Implement D-16 in code and spec in one merge: committed front-core/front-rest scope, verifier scope enforcement, step 67 exit packages tsir + translate + front-core, runner defaults and liveness, DoD rows 45/52 (CCR-EL-309)"
 phase: P2
 lane: process
-status: claimed
+status: in-progress
 owner: wf78-impl-T-P2-154
 claimed_at: 2026-12-14T21:48:02Z
 size: M
@@ -22,6 +22,7 @@ touches:
   - "tests/mutation-gate.test.ts"
   - "tests/mutation-runner.test.ts"
   - "tests/mutation-scope.test.ts"
+  - "tests/nightly-workflow.test.ts"
   - "spec/process/definitions-of-done.md"
   - "spec/README.md"
 kpis: []

@@ -7,7 +7,8 @@
  *   - the mutation job is a liveness check of the T-P2-101 runner ONLY (D-15, re-scope of 2026-12-02): it fetches the
  *     `mutation-ledger` branch and never runs Stryker or step 65's `TSL_MUTATION` modes;
  *   - the liveness step's own script, extracted from the YAML and run as bash against fixture ledgers, fails on a
- *     ledger whose newest attestation of tsir, front or translate is past the staleness bound (STALE_DAYS of
+ *     ledger whose newest attestation of tsir, translate or front-core (the scoped front attestation, D-16; a front
+ *     manifest without that scope is not one) is past the staleness bound (STALE_DAYS of
  *     scripts/mutation-runner.mjs until T-P2-108 binds one) unless a heartbeat of the runner within the bound confirms
  *     that attestation's input hash (T-P4-16), on a package with no attestation (a heartbeat alone is never liveness),
  *     on an unreadable date and on a missing ledger branch, and passes on a fresh ledger;
@@ -135,19 +136,20 @@ afterEach(() => {
  */
 const hashOf = (index: number): string => (index + 1).toString(16).padStart(64, "b")
 type Heartbeat = { format?: string; package?: string; date?: string; inputHash?: string; commit?: string; attestation?: string }
-function fixtureLedger(attestations: Array<{ pkg: string; date: string }>, { ledger = true, heartbeats = {} as Record<string, Heartbeat | string> } = {}): string {
+function fixtureLedger(attestations: Array<{ pkg: string; date: string; scope?: unknown }>, { ledger = true, heartbeats = {} as Record<string, Heartbeat | string> } = {}): string {
   const dir = mkdtempSync(path.join(process.env.TMPDIR ?? tmpdir(), "tsl-nightly-ledger-"))
   temps.push(dir)
   git(dir, ["init", "-q", "-b", ledger ? "mutation-ledger" : "main"])
   writeFileSync(path.join(dir, "README"), "fixture\n")
   git(dir, ["add", "README"])
   git(dir, ["commit", "-q", "-m", "created"])
-  attestations.forEach(({ pkg, date }, index) => {
+  // A front attestation is a front-core one (D-16) unless the entry says otherwise (`scope: null`: a whole-front one).
+  attestations.forEach(({ pkg, date, scope = pkg === "front" ? { name: "front-core", files: ["packages/front/src/a.ts"] } : null }, index) => {
     const commit = (index + 1).toString(16).padStart(40, "a")
     const hash = (index + 1).toString(16).padStart(64, "b")
     const at = path.join(dir, "attestations", pkg, commit, hash)
     mkdirSync(at, { recursive: true })
-    writeFileSync(path.join(at, "manifest.json"), `${JSON.stringify({ format: "tsl-mutation-attestation/1", package: pkg, commit, date, inputHash: hash, profile: "audit" }, null, 2)}\n`)
+    writeFileSync(path.join(at, "manifest.json"), `${JSON.stringify({ format: "tsl-mutation-attestation/1", package: pkg, commit, date, inputHash: hash, profile: "audit", ...(scope === null ? {} : { scope }) }, null, 2)}\n`)
     git(dir, ["add", "attestations"])
     git(dir, ["commit", "-q", "-m", `attest ${pkg}`])
   })
@@ -180,10 +182,18 @@ const fresh = (days = 0) => [
 ]
 
 describe("nightly.yml: the liveness step against fixture ledgers", () => {
-  it("passes when the newest attestation of tsir, front and translate is within the bound", () => {
+  it("passes when the newest attestation of tsir, translate and front-core is within the bound", () => {
     const { status, out } = liveness(fixtureLedger(fresh()))
     expect(out).toMatch(/liveness: PASS/)
+    expect(out).toMatch(/front-core: ok/)
+    expect(out).not.toMatch(/front-rest/)
     expect(status).toBe(0)
+  })
+
+  it("fails when front's newest attestation is a whole-front one, not front-core (D-16)", () => {
+    const { status, out } = liveness(fixtureLedger([...fresh().filter((entry) => entry.pkg !== "front"), { pkg: "front", date: daysAgo(0), scope: null }]))
+    expect(status).toBe(1)
+    expect(out).toMatch(/front-core: UNSCOPED: the newest front attestation [0-9a-f]{12} records no scope, not front-core \(D-16\)/)
   })
 
   it("fails on a ledger whose newest attestation of one package is past the bound, and names it", () => {
@@ -204,7 +214,7 @@ describe("nightly.yml: the liveness step against fixture ledgers", () => {
     expect(liveness(fixtureLedger([old, ...fresh()])).status).toBe(0)
     const { status, out } = liveness(fixtureLedger([...fresh(), old]))
     expect(status).toBe(1)
-    expect(out).toMatch(/front: STALE/)
+    expect(out).toMatch(/front-core: STALE/)
   })
 
   it("fails on a package that has no attestation at all", () => {

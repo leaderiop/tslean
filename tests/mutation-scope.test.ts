@@ -1,0 +1,115 @@
+// The committed front scope of the mutation gate (D-16, T-P2-154): `.plan/mutation-scope.json`.
+//
+// Convention (D-16 Deliverable 1, one convention for the whole file): each list holds EXACT repository-relative paths of
+// `packages/front/src/**/*.ts` files, sorted, no globs (`ownership/**` and `registry/**` are expanded), no `*.d.ts`
+// (Stryker's mutate scope is `*.ts` minus `*.d.ts`, so `registry/node-registry.d.ts` and `write-fs.d.ts` are in neither
+// list). An exact list is Stryker's `mutate` as it stands and the verifier's exact scope (parseScope refuses globs).
+// Every tracked front source file is in exactly one list; a new file goes to front-core (D-16 decision 2a), and moving
+// one out of core needs a panel decision, which is why the lists are pinned here member by member.
+import { execFileSync } from "node:child_process"
+import { readFileSync } from "node:fs"
+import path from "node:path"
+import { describe, expect, it } from "vitest"
+import { ATTESTED_SCOPE, SCOPES, SCOPE_PATH, parseScopeFile, scopeCoverage } from "../scripts/mutation-ledger.mjs"
+
+const ROOT = path.resolve(import.meta.dirname, "..")
+const TEXT = readFileSync(path.join(ROOT, SCOPE_PATH), "utf8")
+const front = (files: string[]): string[] => files.map((file) => `packages/front/src/${file}`)
+
+/** The D-16 front-core members (decision 2a), expanded. */
+const FRONT_CORE = front([
+  "adapters/effect.ts",
+  "effects.ts",
+  "lower/call-flows.ts",
+  "lower/module-init.ts",
+  "lower/receiver-mutation.ts",
+  "lower/unknown-uses.ts",
+  "lower/visited-set.ts",
+  "ownership/captures.ts",
+  "ownership/exact.ts",
+  "ownership/external.ts",
+  "ownership/identity.ts",
+  "ownership/integrate.ts",
+  "ownership/local.ts",
+  "ownership/params.ts",
+  "ownership/realm.ts",
+  "registry/effect.ts",
+  "registry/index.ts",
+  "specs.ts",
+  "throws.ts",
+  "trust.ts",
+  "unknown-holders.ts",
+  "value-sources.ts",
+])
+
+/** The D-16 front-rest members (decision 2c, "at the time of this record"). */
+const FRONT_REST = front([
+  "adapters/async.ts",
+  "adapters/json.ts",
+  "diagnostics.ts",
+  "extract.ts",
+  "index.ts",
+  "literal-range.ts",
+  "lower/context.ts",
+  "lower/default-params.ts",
+  "lower/expr.ts",
+  "lower/gen.ts",
+  "lower/literal-text.ts",
+  "lower/module.ts",
+  "lower/stmt.ts",
+  "mono.ts",
+  "nesting.ts",
+  "origin.ts",
+  "project.ts",
+  "span.ts",
+  "tsapi.ts",
+  "tsir-scope.ts",
+  "types.ts",
+  "write.ts",
+])
+
+const tracked = (): string[] => execFileSync("git", ["ls-files", "--", "packages/front/src/"], { cwd: ROOT, encoding: "utf8" }).split("\n").filter((line) => line !== "")
+
+describe("the committed front scope (D-16, .plan/mutation-scope.json)", () => {
+  it("pins front-core and front-rest to exactly the D-16 members", () => {
+    const scopes = parseScopeFile(TEXT)
+    expect(Object.keys(scopes).sort()).toEqual(["front-core", "front-rest"])
+    expect(scopes["front-core"]).toEqual(FRONT_CORE)
+    expect(scopes["front-rest"]).toEqual(FRONT_REST)
+    expect(SCOPES).toEqual({ "front-core": "front", "front-rest": "front" })
+    expect(ATTESTED_SCOPE).toEqual({ front: "front-core" })
+  })
+
+  it("covers every tracked front source file exactly once, declaration files in neither list", () => {
+    const sources = tracked()
+    expect(scopeCoverage(parseScopeFile(TEXT), sources)).toEqual([])
+    const declarations = sources.filter((file) => file.endsWith(".d.ts"))
+    expect(declarations.length).toBeGreaterThan(0)
+    for (const file of declarations) expect([...FRONT_CORE, ...FRONT_REST]).not.toContain(file)
+  })
+
+  it("fails the coverage check for a front source file in neither list, and the parse for one in both", () => {
+    const scopes = parseScopeFile(TEXT)
+    expect(scopeCoverage(scopes, [...tracked(), "packages/front/src/brand-new.ts"])).toEqual([
+      "packages/front/src/brand-new.ts is in no list of .plan/mutation-scope.json: add it to front-core (a new front source file is core by default, D-16)",
+    ])
+    // A listed file that is not tracked any more.
+    expect(scopeCoverage(scopes, tracked().filter((file) => file !== FRONT_REST[0]))).toEqual([`.plan/mutation-scope.json#front-rest lists ${FRONT_REST[0]}, which is not a tracked source file`])
+    const both = { "front-core": [...FRONT_CORE, FRONT_REST[0]].sort(), "front-rest": FRONT_REST }
+    expect(() => parseScopeFile(JSON.stringify(both))).toThrow(`.plan/mutation-scope.json: ${FRONT_REST[0]} is listed in both front-core and front-rest`)
+    const twice = { "front-core": [FRONT_CORE[0], FRONT_CORE[0]], "front-rest": [] }
+    expect(() => parseScopeFile(JSON.stringify(twice))).toThrow(`${FRONT_CORE[0]} is listed twice in front-core`)
+  })
+
+  it("refuses a glob, a declaration file, a path outside front's src, an unsorted list, a missing or an extra scope", () => {
+    const with_ = (core: unknown, rest: unknown = [], extra: Record<string, unknown> = {}) => JSON.stringify({ "front-core": core, "front-rest": rest, ...extra })
+    expect(() => parseScopeFile(with_(["packages/front/src/ownership/**"]))).toThrow("is not an exact packages/front/src/**/*.ts path")
+    expect(() => parseScopeFile(with_(["packages/front/src/write-fs.d.ts"]))).toThrow("no .d.ts")
+    expect(() => parseScopeFile(with_(["packages/translate/src/a.ts"]))).toThrow("is not an exact packages/front/src/**/*.ts path")
+    expect(() => parseScopeFile(with_(["packages/front/src/b.ts", "packages/front/src/a.ts"]))).toThrow("#front-core is not sorted")
+    expect(() => parseScopeFile(JSON.stringify({ "front-core": [] }))).toThrow('names the scopes ["front-core"]')
+    expect(() => parseScopeFile(with_([], [], { front: [] }))).toThrow("not exactly")
+    expect(() => parseScopeFile(with_("packages/front/src/a.ts"))).toThrow("#front-core is not an array")
+    expect(() => parseScopeFile("{")).toThrow("does not parse")
+  })
+})

@@ -12,6 +12,7 @@
 //   { format, package, commit, profile: "audit" | "iterate", versions: { stryker, node }, inputHash, concurrency, sampledLoad,
 //     enumeration,                    the T-P2-94 plan at C (scripts/mutation-enumerate.mjs --json)
 //     equivalents?,                   mutant keys the producer claims equivalent: each must apply in the committed register
+//     scope?,                         { name, files }: a scoped attestation's package scope (D-16, below)
 //     runs: [ { id, kind: "cold" | "seeded", scope: "full" | ["<file>" | "<file>:<l1>-<l2>", …], dryRun: "green",
 //               phase?: "A" | "B" | "C" | "reconfirm",   the audit phase (T-P2-100); unset = Phase A (or the
 //                                     re-confirmation run), and only a run recorded as Phase A may set ignoreStatic
@@ -36,6 +37,14 @@
 // scope is a recorded shard contributes only the mutants that scope includes (the rest are dropped before the merge):
 // a narrowed incremental run carries stale out-of-scope results over at current, diff-shifted locations
 // (incremental-differ.js:130-155), which no byte-equality check can see.
+//
+// Package scope (D-16, T-P2-154): a front attestation is a front-core attestation. Its evidence records
+// `scope: { name: "front-core", files }`, `files` equal to SCOPE_PATH#front-core at C (`git show C:.plan/mutation-scope.json`),
+// every run's real `mutate` is that list (the worker sets it from SCOPE_ENV), and the merged key set must equal the
+// enumeration at C restricted to those files (the other files' mutants are dropped). A front evidence with no scope, a
+// scope differing from the committed list, or the advisory front-rest scope is refused; tsir and translate are
+// attested whole and record no scope. The manifest records the scope, and readAttestation checks it against the
+// evidence.
 //
 // verify(evidence, C) refuses unless every D-15 clause holds (see VERIFY_CLAUSES); it never trusts a field the report
 // itself can contradict: a run's real mutate scope, incrementality, `ignoreStatic` and Stryker version are read from
@@ -527,6 +536,87 @@ export function scopeIncludes(scope, file, mutant) {
   return scope.some((range) => range.file === file && start.line >= range.start && end.line <= range.end)
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Committed package scopes (D-16, T-P2-154).
+
+/**
+ * The committed scope file (D-16): `{ "front-core": [...], "front-rest": [...] }`, each list the exact, sorted,
+ * repository-relative paths of `packages/front/src/**\/*.ts` files (declaration files excluded; no globs, so a list is
+ * Stryker's `mutate` as it stands and a verifier's exact scope). Every such file is in exactly one list; a new file
+ * goes to front-core (D-16 decision 2a), and moving one out of core needs a panel decision. It lives under `.plan/`,
+ * which the input hash does not cover (isInputPath): a scope change alone never makes an attestation stale, so a front
+ * attestation records the list it measured and the verifier and check-step 67 compare it with the committed one.
+ */
+export const SCOPE_PATH = ".plan/mutation-scope.json"
+
+/** The named scopes of SCOPE_PATH and the package each one divides. */
+export const SCOPES = Object.freeze({ "front-core": "front", "front-rest": "front" })
+
+/**
+ * The scope an attestation of a package must record (D-16 decision 2a): a front attestation is a front-core
+ * attestation, over exactly the committed front-core list at its commit. A package not named here is attested whole
+ * and records no scope. front-rest is advisory and never an attestation (D-16 decision 2c).
+ */
+export const ATTESTED_SCOPE = Object.freeze({ front: "front-core" })
+
+/** The mutate scope of a scoped package: its source files, as SCOPE_PATH lists them. */
+const scopeMember = (pkg) => new RegExp(String.raw`^packages/${pkg}/src/(?:[^/]+/)*[^/]+\.ts$`)
+
+/**
+ * Parses the text of SCOPE_PATH. Returns the scope object, or throws with what is wrong: not exactly the keys of
+ * SCOPES, a list that is not an array of exact, sorted, unique package-source paths (no glob, no declaration file), or
+ * a file in two lists.
+ */
+export function parseScopeFile(text) {
+  let scopes
+  try {
+    scopes = JSON.parse(text)
+  } catch (error) {
+    throw new Error(`${SCOPE_PATH} does not parse (${error.message})`)
+  }
+  if (!isObject(scopes)) throw new Error(`${SCOPE_PATH} is not an object of named scopes`)
+  const names = Object.keys(scopes).sort()
+  if (!sameList(names, Object.keys(SCOPES).sort())) throw new Error(`${SCOPE_PATH} names the scopes ${JSON.stringify(names)}, not exactly ${JSON.stringify(Object.keys(SCOPES).sort())}`)
+  const owner = new Map()
+  for (const name of Object.keys(SCOPES)) {
+    const files = scopes[name]
+    const member = scopeMember(SCOPES[name])
+    if (!Array.isArray(files)) throw new Error(`${SCOPE_PATH}#${name} is not an array of files`)
+    for (const file of files) {
+      if (typeof file !== "string" || GLOB.test(file) || file.endsWith(".d.ts") || !member.test(file)) throw new Error(`${SCOPE_PATH}#${name}: ${JSON.stringify(file)} is not an exact packages/${SCOPES[name]}/src/**/*.ts path (no glob, no .d.ts)`)
+      if (owner.has(file)) throw new Error(`${SCOPE_PATH}: ${file} is listed ${owner.get(file) === name ? "twice in" : `in both ${owner.get(file)} and`} ${name}`)
+      owner.set(file, name)
+    }
+    if (!sameList(files, sorted(files))) throw new Error(`${SCOPE_PATH}#${name} is not sorted`)
+  }
+  return scopes
+}
+
+/** The scopes of SCOPE_PATH at `commit` through `readSource` ((commit, file) => text | null); throws when absent or invalid. */
+export function scopesAt(readSource, commit) {
+  const text = readSource(commit, SCOPE_PATH)
+  if (text === null) throw new Error(`${SCOPE_PATH} does not exist at ${commit}`)
+  return parseScopeFile(text)
+}
+
+/**
+ * The coverage failures of a scope object over the package source files `sources` (every tracked
+ * `packages/<pkg>/src/**\/*.ts` of a scoped package, declaration files included or not): a source file in no list (a
+ * new file goes to front-core, D-16), and a listed file that is no source file. Returns `[string]`, empty when every
+ * source is in exactly one list (parseScopeFile already refuses a file in two).
+ */
+export function scopeCoverage(scopes, sources) {
+  const failures = []
+  const listed = new Map()
+  for (const [name, files] of Object.entries(scopes)) for (const file of files) listed.set(file, name)
+  const packages = new Set(Object.values(SCOPES))
+  const wanted = sorted(sources.filter((file) => !file.endsWith(".d.ts") && [...packages].some((pkg) => scopeMember(pkg).test(file))))
+  for (const file of wanted) if (!listed.has(file)) failures.push(`${file} is in no list of ${SCOPE_PATH}: add it to front-core (a new front source file is core by default, D-16)`)
+  const known = new Set(wanted)
+  for (const [file, name] of listed) if (!known.has(file)) failures.push(`${SCOPE_PATH}#${name} lists ${file}, which is not a tracked source file`)
+  return failures
+}
+
 /** The `include` of a run for mergeReports: everything for a full-scope run, the recorded shard for a shard. */
 function includeOf(run) {
   if (run.scope === "full") return undefined
@@ -800,12 +890,16 @@ function auditFailures(evidence, includes, merged, fail) {
 // ---------------------------------------------------------------------------------------------------------------
 // The verifier.
 
-/** The keys of a T-P2-94 enumeration, or an error message. */
-function enumerationKeys(enumeration, pkg) {
+/**
+ * The keys of a T-P2-94 enumeration, or an error message. `inScope` (file => boolean) restricts it to a scoped
+ * attestation's files (D-16): the mutants of other files are dropped, as they are from the merge.
+ */
+function enumerationKeys(enumeration, pkg, inScope = () => true) {
   if (enumeration?.format !== PLAN_FORMAT) return { error: `the enumeration is not a ${PLAN_FORMAT} plan` }
   if (enumeration.package !== pkg) return { error: `the enumeration is of package "${enumeration.package}", not "${pkg}"` }
   const keys = new Set()
-  for (const slot of Object.values(enumeration.files ?? {})) {
+  for (const [file, slot] of Object.entries(enumeration.files ?? {})) {
+    if (!inScope(file)) continue
     for (const mutant of slot?.mutants ?? []) {
       if (keys.has(mutant.key)) return { error: `the enumeration lists mutant ${mutant.key} twice` }
       keys.add(mutant.key)
@@ -842,7 +936,9 @@ function registerAt(readSource, commit) {
  * - `red`: every clause holds and the recomputed strict full-denominator score (T-P2-95) is below BREAK;
  * - `green`: every clause holds and the score is at least BREAK.
  *
- * Clauses: every `report.files` source and `testFiles` entry is byte-equal to `git show C:<path>` (source); every run
+ * Clauses: every `report.files` source and `testFiles` entry is byte-equal to `git show C:<path>` (source); a package
+ * of ATTESTED_SCOPE records that scope with exactly the committed SCOPE_PATH list at C, which then stands for its full
+ * mutate scope and restricts the enumeration, and any other package records no scope (scope, D-16); every run
  * had the package's full mutate scope (fullMutateScope), or its recorded shard scope equals the run's real `mutate` and
  * is exact, and the mutants outside it are dropped before the merge (scope); a cold run is non-incremental, and a
  * seeded run is incremental and names its seed runs, its target set R and the mutants it executed (kind); every run's
@@ -872,7 +968,7 @@ export function verify(evidence, commit, options = {}) {
   const hashInputs = options.inputHash ?? inputHash
   const failures = []
   const fail = (clause, message) => failures.push(`${clause}: ${message}`)
-  const refused = () => ({ verdict: "refused", failures, score: null, merged: null, reconfirmation: null })
+  const refused = () => ({ verdict: "refused", failures, score: null, merged: null, reconfirmation: null, scope: evidence?.scope ?? null })
 
   // format
   if (!isObject(evidence) || evidence.format !== EVIDENCE_FORMAT) {
@@ -923,9 +1019,40 @@ export function verify(evidence, commit, options = {}) {
     if (killed > 0 && testIds.size === 0) fail("source", `run ${run.id}: ${killed} mutant(s) are Killed but the report carries no tests, so no test can be compared with ${commit}`)
   }
 
+  // scope (D-16): a package of ATTESTED_SCOPE is attested over its committed scope at C, which is then the run's full
+  // scope; the merge and the enumeration hold that scope's files only.
+  let full = fullScope(pkg)
+  let inScope = () => true
+  const wanted = ATTESTED_SCOPE[pkg]
+  if (wanted === undefined) {
+    if (evidence.scope !== undefined) fail("scope", `${pkg} is attested whole, but the evidence records the scope ${JSON.stringify(evidence.scope?.name ?? evidence.scope)}; only ${Object.entries(ATTESTED_SCOPE).map(([p, n]) => `${p} (${n})`).join(", ")} records one (D-16)`)
+  } else if (!isObject(evidence.scope) || evidence.scope.name === undefined) {
+    fail("scope", `a ${pkg} attestation records its scope ${wanted} (D-16); this evidence records none, so it is a whole-package measurement, not a ${wanted} attestation`)
+  } else if (evidence.scope.name !== wanted) {
+    fail("scope", `a ${pkg} attestation is a ${wanted} attestation (D-16), not ${JSON.stringify(evidence.scope.name)}; ${Object.keys(SCOPES).filter((n) => n !== wanted).join(", ")} is advisory and never attested`)
+  } else {
+    let committed
+    try {
+      committed = scopesAt(readSource, commit)[wanted]
+    } catch (error) {
+      fail("scope", `the ${wanted} scope cannot be read at ${commit}: ${error.message}`)
+    }
+    if (committed !== undefined) {
+      const files = Array.isArray(evidence.scope.files) ? evidence.scope.files : []
+      if (!sameList(files, committed)) {
+        const missing = committed.filter((file) => !files.includes(file))
+        const extra = files.filter((file) => !committed.includes(file))
+        fail("scope", `the recorded ${wanted} scope (${files.length} file(s)) is not ${SCOPE_PATH}#${wanted} at ${commit} (${committed.length} file(s))${missing.length > 0 ? `; missing ${few(missing)}` : ""}${extra.length > 0 ? `; not listed ${few(extra)}` : ""}${missing.length + extra.length === 0 ? "; another order" : ""}`)
+      } else {
+        full = committed
+        const members = new Set(committed)
+        inScope = (file) => members.has(file)
+      }
+    }
+  }
+
   // scope and kind
   const includes = new Map()
-  const full = fullScope(pkg)
   for (const run of evidence.runs) {
     const config = run.report.config
     if (!isObject(config) || !Array.isArray(config.mutate)) {
@@ -992,7 +1119,7 @@ export function verify(evidence, commit, options = {}) {
   // enumeration: the merged key set equals the enumeration at C
   const merged = mergeReports(evidence.runs.map((run) => ({ report: run.report, include: includes.get(run.id) })))
   const mergedKeys = new Set(reportKeys(merged))
-  const enumerated = enumerationKeys(evidence.enumeration, pkg)
+  const enumerated = enumerationKeys(evidence.enumeration, pkg, inScope)
   if (enumerated.error !== undefined) fail("enumeration", enumerated.error)
   else {
     const missing = sorted([...enumerated.keys].filter((key) => !mergedKeys.has(key)))
@@ -1035,7 +1162,7 @@ export function verify(evidence, commit, options = {}) {
   const unconfirmedKills = [...normalizeReport(merged).mutants].filter(([, { mutant }]) => isFlakyOnlyKill(mutant, flaky)).map(([key]) => key)
   const confirmedTimeouts = (reconfirmation?.outcomes ?? []).filter((outcome) => outcome.reason === "time-based-timeout" && outcome.detected && outcome.after === "Timeout").map((outcome) => outcome.key)
   const score = fullDenominatorScore(merged, { enumerated: enumerated.keys, register: register.applicable, confirmedTimeouts, unconfirmedKills })
-  return { verdict: score.strict !== null && score.strict >= BREAK ? "green" : "red", failures, score, merged, reconfirmation }
+  return { verdict: score.strict !== null && score.strict >= BREAK ? "green" : "red", failures, score, merged, reconfirmation, scope: evidence.scope ?? null }
 }
 
 /**
@@ -1133,23 +1260,44 @@ export function executedOf(plans, seedKeys) {
 /**
  * The Stryker options of a seeded run over its config file: the seed as the incremental file, incremental on and
  * `force` off (so Stryker reuses what the seed holds), the ledger reporter alone, and `timeoutFactor` when one is
- * given (the timeout re-confirmation's x2). `mutate` is never overridden: the worker's environment drops
- * TSL_STRYKER_MUTATE, so the run has the package's full scope.
+ * given (the timeout re-confirmation's x2). The worker's environment drops TSL_STRYKER_MUTATE, so the run has the
+ * package's full scope; `mutate` is set only to a scoped attestation's committed scope (scopeMutate, D-16).
  */
-export function seededOptions(base, configFile, seedFile, pluginPath, timeoutFactor) {
+export function seededOptions(base, configFile, seedFile, pluginPath, timeoutFactor, mutate) {
   const options = { configFile, plugins: [...(base.plugins ?? []), pluginPath], reporters: [REPORTER], incremental: true, incrementalFile: seedFile, force: false }
   if (timeoutFactor !== undefined) options.timeoutFactor = timeoutFactor
+  if (mutate !== undefined) options.mutate = mutate
   return options
 }
 
 /**
- * The worker environment: the caller's, with any mutate narrowing and incremental switch removed. The profile and
- * phase (TSL_STRYKER_PROFILE, TSL_STRYKER_PHASE) come only from `extra`, never from the caller's shell.
+ * The environment variable naming the package scope of a worker's run (D-16): set only from a run's `env`, never
+ * from the caller's shell (workerEnv), to a scope of ATTESTED_SCOPE or an advisory scope of SCOPES.
+ */
+export const SCOPE_ENV = "TSL_LEDGER_SCOPE"
+
+/**
+ * The `mutate` of a scoped run: the committed list SCOPE_PATH#`name` in the checkout `root` (the worktree at C, so
+ * the verifier's `git show C:` reads the same bytes), exactly as listed. Throws on an unknown scope, an unreadable
+ * file or an empty list (a run that mutates nothing is no measurement).
+ */
+export function scopeMutate(root, name) {
+  if (!Object.hasOwn(SCOPES, name)) throw new Error(`${SCOPE_ENV}=${JSON.stringify(name)} is not a scope of ${SCOPE_PATH} (${Object.keys(SCOPES).join(", ")})`)
+  const files = parseScopeFile(readFileSync(path.join(root, SCOPE_PATH), "utf8"))[name]
+  if (files.length === 0) throw new Error(`${SCOPE_PATH}#${name} is empty: nothing to mutate`)
+  return files
+}
+
+/**
+ * The worker environment: the caller's, with any mutate narrowing and incremental switch removed. The profile, the
+ * phase and the package scope (TSL_STRYKER_PROFILE, TSL_STRYKER_PHASE, SCOPE_ENV) come only from `extra`, never from
+ * the caller's shell.
  */
 export function workerEnv(base, extra = {}) {
   const env = { ...base }
   delete env.TSL_STRYKER_PROFILE
   delete env.TSL_STRYKER_PHASE
+  delete env[SCOPE_ENV]
   Object.assign(env, extra)
   delete env.TSL_STRYKER_MUTATE
   delete env.TSL_STRYKER_INCREMENTAL
@@ -1262,10 +1410,12 @@ export async function runStryker(run, mode, into = recorded, warn = (line) => co
 
 /**
  * The Stryker options of a cold run over its config file: incremental off, the ledger reporter alone; `mutate` is
- * never overridden (full scope).
+ * overridden only by a scoped attestation's committed scope (scopeMutate, D-16), else the package's full scope.
  */
-export function coldOptions(base, configFile, pluginPath) {
-  return { configFile, plugins: [...(base.plugins ?? []), pluginPath], reporters: [REPORTER], incremental: false }
+export function coldOptions(base, configFile, pluginPath, mutate) {
+  const options = { configFile, plugins: [...(base.plugins ?? []), pluginPath], reporters: [REPORTER], incremental: false }
+  if (mutate !== undefined) options.mutate = mutate
+  return options
 }
 
 /** The worker: Stryker in-process over `configFile` with the ledger reporter (and the seed); writes what it recorded. */
@@ -1273,7 +1423,9 @@ async function worker(mode, configFile, seedFile, out, timeoutFactor) {
   const base = (await import(pathToFileURL(path.resolve(configFile)).href)).default
   const { Stryker } = await import("@stryker-mutator/core")
   const factor = timeoutFactor === undefined || timeoutFactor === "-" ? undefined : Number(timeoutFactor)
-  const options = mode === "seeded" ? seededOptions(base, configFile, seedFile, SELF, factor) : coldOptions(base, configFile, SELF)
+  const scope = process.env[SCOPE_ENV]
+  const mutate = scope === undefined || scope === "" ? undefined : scopeMutate(process.cwd(), scope)
+  const options = mode === "seeded" ? seededOptions(base, configFile, seedFile, SELF, factor, mutate) : coldOptions(base, configFile, SELF, mutate)
   await runStryker(() => new Stryker(options).runMutationTest(), mode)
   if (recorded.plans === undefined || recorded.report === undefined) throw new Error("Stryker announced no plan or no report (the ledger reporter did not run)")
   writeJsonFile(out, recorded)
@@ -1389,7 +1541,8 @@ export async function reconfirmTimeouts(evidence, options = {}) {
     root,
     configFile: options.configFile,
     // The re-confirmation is an attestation stage with full activation (no ignoreStatic), whatever Phase A set.
-    env: { ...options.env, TSL_STRYKER_PROFILE: "audit", TSL_STRYKER_PHASE: RECONFIRM_PHASE },
+    // A scoped attestation re-runs over its own scope (D-16): the run's mutate must equal it.
+    env: { ...options.env, ...(isObject(evidence.scope) ? { [SCOPE_ENV]: evidence.scope.name } : {}), TSL_STRYKER_PROFILE: "audit", TSL_STRYKER_PHASE: RECONFIRM_PHASE },
     id: RECONFIRM_RUN,
     seedFrom: runs.map((r) => r.id),
     timeoutFactor: base.factor * TIMEOUT_FACTOR_MULTIPLIER,
@@ -1432,8 +1585,8 @@ export function ledgerHead(root) {
  * The manifest of an accepted attestation (D-15 decision 6): commit, input hash, versions, concurrency, sampled load,
  * per-run mutate scope, the provenance chain, status counts, the timeout split, the timeout re-confirmation (the
  * re-run, its load samples, its factor and each mutant's outcome and why; null when none ran), the audit phase of every
- * run and every result (resultPhases, T-P2-100), both scores and the
- * sha256 of the gzipped report and evidence.
+ * run and every result (resultPhases, T-P2-100), both scores, the
+ * sha256 of the gzipped report and evidence, and, for a scoped attestation (D-16), its scope `{ name, files }`.
  */
 export function manifestOf(evidence, result, blobs, date) {
   return {
@@ -1446,6 +1599,8 @@ export function manifestOf(evidence, result, blobs, date) {
     versions: evidence.versions,
     concurrency: evidence.runs.map((run) => ({ id: run.id, concurrency: run.report.config?.concurrency ?? null })),
     sampledLoad: evidence.sampledLoad ?? evidence.runs.map((run) => ({ id: run.id, load: run.sampledLoad ?? null })),
+    // The package scope (D-16): recorded only by a scoped attestation (ATTESTED_SCOPE); a whole-package one has none.
+    ...(evidence.scope === undefined ? {} : { scope: { name: evidence.scope.name, files: evidence.scope.files } }),
     scopes: evidence.runs.map((run) => ({ id: run.id, scope: run.scope })),
     provenance: evidence.runs.map((run) =>
       run.kind === "seeded" ? { id: run.id, kind: run.kind, seedFrom: run.seedFrom, targets: run.targets.length, executed: run.executed.length } : { id: run.id, kind: run.kind },
@@ -1559,6 +1714,10 @@ export function readAttestation(root, dir, options = {}) {
   const evidence = parseJson(gunzipSync(evidenceGz))
   if (evidence.package !== manifest.package || evidence.commit !== manifest.commit || evidence.inputHash !== manifest.inputHash) {
     integrity.push(`${dir}: the evidence's package, commit or input hash is not the manifest's`)
+    return { manifest, result: null, integrity }
+  }
+  if (canonicalJson(manifest.scope ?? null) !== canonicalJson(evidence.scope === undefined ? null : { name: evidence.scope?.name, files: evidence.scope?.files })) {
+    integrity.push(`${dir}: the manifest's scope is not the evidence's (D-16)`)
     return { manifest, result: null, integrity }
   }
   const result = verify(evidence, manifest.commit, { root, readSource: options.readSource, fullScope: options.fullScope, flakyTests: options.flakyTests })
