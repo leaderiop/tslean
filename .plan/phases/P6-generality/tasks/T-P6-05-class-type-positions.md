@@ -3,7 +3,7 @@ id: T-P6-05
 title: "A class the lowering admits as a record maps to that record where its type is used (TSL-E107 refuses every non-adapter class type today)"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf54-impl-T-P6-05
 claimed_at: 2026-12-13T17:14:39Z
 size: M
@@ -73,7 +73,7 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 - [x] `pnpm vitest run packages/front/test/<the class-type test>` → exit 0, the three positions extract (`npx vitest run tests/vitest-projects.test.ts packages/front/test/class-type-positions.test.ts` → exit 0, 26 passed: `sumXY` parameter, `Segment.from/to` field, `start` return all reference `t:…/input.ts#Point`; DRT 0 divergences in real Lean)
 - [x] the census's TSL-E107 group falls by at least the classes the lowering admits (measured, in the handoff): the scored corpus has 0 admitted classes (zod's 41 E107 classes are all refused by `lowerClass`: heritage 38, generic 1, member kinds 2); its class declarations stay 41, and the group's row count is 41 → 44 because 3 interfaces whose field is the refused class `ZodError` now re-refuse with the class's E107 (deviation 1)
 - [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the group's declaration count before and after, per library, and every other group that moved
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied (deferred to §9 step 5)
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied (full gate: train wf54-train-13)
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88): exit 0, and check-step 88 module → exit 0
 
 ## Pitfalls
@@ -219,3 +219,10 @@ train: ready
 - Protocol note: the orchestration prompt gives a Stryker cap of 3; PROTOCOL §14 (2026-12-14) says 2. No Stryker run was started here.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-14T19:20Z · wf54-train-13 · review → done
+- Train wf54-train-13 (PROTOCOL §9.1): carried T-P6-05 alone. Stacked onto main `c6fbfaa25` (after T-P2-133, train wf75-train-2): clean cherry-pick of the 22 branch commits, stack top `55bf5734f`.
+- R4 on the stack top: `node scripts/tsl-census.mjs --corpus generality` → exit 0, no diff (no regeneration commit needed).
+- full gate: train wf54-train-13, `pnpm check` on `55bf5734f` → exit 0 (run-check: all steps passed); vitest 3 failed | 16284 passed, the 3 failures are the known `evaluate-decision.differential` KNOWN-FAILURE baseline; baseline-only. Load at the start 23.24.
+- Main moved during the gate (`c6fbfaa25` → `819a04f6d`: the T-P2-150 claim, its task file and `.plan/TRACKER.md` only). §9 step 3: only check-plan can be affected; branch rebased onto `819a04f6d` (clean, tree identical to the rebased stack), `node scripts/check-plan.mjs` → exit 0, 703 valid (8 warnings: stale trackers on the branch, expected).
+- Status done; merged `--ff-only` under the §5 lock by the train.
