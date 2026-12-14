@@ -83,6 +83,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/default-parameter-values.test.ts",
   "packages/translate/test/cast-option-unwrap.test.ts",
   "packages/translate/test/checker-string-fidelity.test.ts",
+  "packages/translate/test/class-heritage.test.ts",
   "packages/translate/test/collection-constructors.test.ts",
   "packages/translate/test/collection-constructors-annotated.test.ts",
   "packages/translate/test/empty-array-local.test.ts",
