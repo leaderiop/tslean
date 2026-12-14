@@ -3,7 +3,7 @@ id: T-P2-150
 title: "Front mutation area project-core: 3 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-129)"
 phase: P2
 lane: front
-status: claimed
+status: blocked
 owner: wf75-impl-T-P2-150
 claimed_at: 2026-12-14T18:06:32Z
 size: L
@@ -76,3 +76,13 @@ T-P2-129's cost projection (its handoff log, 2026-12-13, after T-P2-121's static
 
 ### 2026-12-14 · orchestrator · created
 - Split from T-P2-129 (above the 100 machine-h stop line). Area: `packages/front/src/project.ts`, `packages/front/src/value-sources.ts`, `packages/front/src/extract.ts`. Projection: about 70 machine-h (33.1 + 31.4 + 25.8 = 90.3 bound). Stop line: about 100 machine-h.
+
+### 2026-12-14T21:55Z · wf75-impl-T-P2-150 · claimed → blocked
+- Did: claimed (`819a04f6d`); worktree `../tsl-T-P2-150`, branch `tsl/T-P2-150-front-mutation-area-project-core` (one commit, `9a61b22e9`, the `in-progress` flip of this file; no code, test or config change). `pnpm install --offline --frozen-lockfile`, `.lake` copied, no stray `.lake/.lake`.
+- Instruction 1 (enumeration): **not started.** A detached waiter (private script, gated on 1-minute load ≤ 24, `pgrep -fc 'exec stryker run'` + `pgrep -fc 'mutation-(ledger|enumerate)\.mjs --worker'` < 2, `/home` ≥ 5 GiB) polled every 60 s from 18:06:53Z to 21:43:34Z (`.tmp/enum1/wait.log` in the worktree, scratch). The count never fell below 2: T-P2-128's and T-P2-148's agent runs and the runner's `mutation-ledger.mjs --worker` were live throughout (3 Stryker-class processes against the cap of 2; load 17 to 83). No Stryker-class process was started by this task.
+- **D-16** (plan commit `77a8bb623`, 21:42Z, while the waiter waited) amends PROTOCOL §14: only the dedicated runner starts Stryker-class processes (`stryker run`, enumerate dry runs, workers); no agent starts one; the interim allowance (one narrowed cold run, front-core only) is the **orchestrator's**, not an implementer's. I stopped the waiter at 21:50Z, before it started anything. D-16's Transition table names this task: "§6.3 amendment, or release and re-claim: area becomes `value-sources.ts` + `unknown-holders.ts` (both core); `project.ts` and `extract.ts` become front-rest (census-covered); the run is a T-P2-156 survey job (or the §14 interim single run); add T-P2-156 to depends_on." The amendment is the orchestrator's to apply (D-16 Transition: "when the live session ends"); I did not edit the task's area, instructions or `depends_on`.
+- Acceptance: none ticked (no run, no report).
+- Probes / implementer mutations: none (no implementation). Flakes: none. Regenerated artifacts: unchanged.
+- Deviations: 1. The orchestration prompt framed this as a fix round after a review ("a reviewer requested changes"); no review exists in this log and no worktree existed, so the prompt's own "NEW CLAIM" finding governed and the task was claimed fresh. 2. The prompt's Stryker cap of 3 conflicted with PROTOCOL §14 (cap 2 since `ace99e9ac`); the protocol was followed. 3. This status change is a plan commit on `main` under the §5 lock (as T-P2-129 did), not a branch commit: there is nothing to review.
+- **Blocked** (§10). Unblocking condition: the orchestrator applies D-16's amendment for T-P2-150 (area `packages/front/src/value-sources.ts`, `packages/front/src/unknown-holders.ts`; `depends_on` += T-P2-156), and then either T-P2-156 lands and the survey job for the area runs on the runner's spool, or the orchestrator starts the §14 interim single narrowed cold run for this area. Survivors are then killed in `packages/front/test/mutation-project-core*.test.ts` (or renamed touches) from that report, each kill verified by a hand-applied mutant (`mutation -> killing test`).
+- Next: the worktree and branch stay for the next agent (plan-only diff; remove them if the orchestrator releases and re-claims with a new slug).
