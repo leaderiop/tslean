@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { REGEXP_LITERAL_MODEL, REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
 import type { TsirExpr, TsirModule } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/extract.ts"
+import { memoInTests } from "./support/extract-cache.ts"
 
 /** T-P6-07: a regular-expression literal lowers to the call form `RegExp.literal` (EL-COMP-012 §6.1) where the front
  * refused TSL-E208; `RegExp#test` is the form `RegExp.test` only on a receiver whose `lastIndex` is unobservable,
@@ -15,10 +16,11 @@ function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
 }
 
-const extractedProgram = extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() })
+// Extracted inside the first test that reads it, never while the file is collected (memo-in-tests.test.ts).
+const extractedProgram = memoInTests(() => extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() }))
 
-const extracted = (async () => {
-  const { program, outcomes } = await extractedProgram
+const extracted = memoInTests(async () => {
+  const { program, outcomes } = await extractedProgram()
   const codes = new Map<string, readonly string[]>()
   const messages = new Map<string, string>()
   for (const o of outcomes) {
@@ -29,7 +31,7 @@ const extracted = (async () => {
     messages.set(name, program.diagnostics.filter((d) => span !== undefined && d.span.file === span.file && d.span.start >= span.start && d.span.end <= span.end).map((d) => d.message).join("\n"))
   }
   return { codes, messages, input: program.modules.find((m) => m.path === INPUT) as TsirModule }
-})()
+})
 
 function calls(value: unknown, out: TsirExpr[] = []): TsirExpr[] {
   if (Array.isArray(value)) for (const v of value) calls(v, out)
@@ -42,7 +44,7 @@ function calls(value: unknown, out: TsirExpr[] = []): TsirExpr[] {
 }
 
 async function formsOf(name: string): Promise<string[]> {
-  const { input } = await extracted
+  const { input } = await extracted()
   const fn = input.functions.find((f) => f.name === name)
   expect(fn, name).toBeDefined()
   return calls(fn!.body).map((c) => (c.k === "libCall" ? c.form ?? "?" : "extCall"))
@@ -50,7 +52,7 @@ async function formsOf(name: string): Promise<string[]> {
 
 describe("regular-expression literals (T-P6-07)", () => {
   it("a literal is the RegExp.literal call of the constructor row, its pattern and flags as written, its value the regex type", async () => {
-    const { input, codes } = await extracted
+    const { input, codes } = await extracted()
     expect(codes.get("plain")).toEqual([])
     expect(codes.get("flagged")).toEqual([])
     const flagged = input.constants.find((v) => v.name === "flagged")!
@@ -65,12 +67,12 @@ describe("regular-expression literals (T-P6-07)", () => {
   })
 
   it("the TypeScript type RegExp is the regex value type; a user type of another name is not", async () => {
-    const { input, codes } = await extracted
+    const { input, codes } = await extracted()
     const through = input.functions.find((f) => f.name === "passesThrough")!
     expect(through.params[0]!.type).toEqual(REGEXP_VALUE_TYPE)
     expect(through.result).toEqual(REGEXP_VALUE_TYPE)
     expect(codes.get("userType")).toEqual([])
-    const { program } = await extractedProgram
+    const { program } = await extractedProgram()
     const user = program.modules.find((m) => m.path === `${DIR}/user-regexp.ts`)!.functions.find((f) => f.name === "userSource")!
     expect(user.params[0]!.type.k).toBe("ref")
     expect(user.params[0]!.type).not.toEqual(REGEXP_VALUE_TYPE)
@@ -84,7 +86,7 @@ describe("regular-expression literals (T-P6-07)", () => {
   })
 
   it("the value is read only by its call forms: a member read is TSL-E214, a member write TSL-E314", async () => {
-    const { codes, messages } = await extracted
+    const { codes, messages } = await extracted()
     expect(codes.get("sourceRead")).toEqual(["TSL-E214"])
     expect(messages.get("sourceRead")).toContain("a member read (`.source`) of a regular expression")
     expect(codes.get("flagsElementRead")).toEqual(["TSL-E214"])
@@ -109,7 +111,7 @@ describe("regular-expression literals (T-P6-07)", () => {
   })
 
   it("a pattern that is not a literal at the call or a const bound to one keeps replace and split off the :regexp forms", async () => {
-    const { codes, messages } = await extracted
+    const { codes, messages } = await extracted()
     // a parameter may be sticky, `v`, a subclass overriding [Symbol.replace]/[Symbol.split] or carry an own `exec`: the
     // opaque external, whose parameter type is the lib's protocol record (TSL-E305)
     // `replace` with a `g` const writes its `lastIndex`: not the modelled form either
@@ -120,7 +122,7 @@ describe("regular-expression literals (T-P6-07)", () => {
   })
 
   it("a call-result, member, conditional or as source is of unknown provenance: never RegExp.test or a :regexp form", async () => {
-    const { codes, messages } = await extracted
+    const { codes, messages } = await extracted()
     expect(codes.get("makeRegex")).toEqual([])
     // a call result or a member may be a `g`/`y` value whose lastIndex is observed: the receiver write, TSL-E313
     expect(codes.get("callResultTest")).toEqual(["TSL-E313"])
@@ -137,13 +139,13 @@ describe("regular-expression literals (T-P6-07)", () => {
   })
 
   it("a receiver whose lastIndex may be observed keeps the receiver write: TSL-E313", async () => {
-    const { codes, messages } = await extracted
+    const { codes, messages } = await extracted()
     for (const name of ["globalConstTest", "importedGlobalTest", "parameterTest", "letTest", "aliasTest"]) expect(codes.get(name), name).toContain("TSL-E313")
     expect(messages.get("parameterTest")).toContain("`RegExp#test` mutates its receiver, the parameter `re`")
   })
 
   it("what the engine does not carry is TSL-E247, naming the construct and its offset", async () => {
-    const { codes, messages } = await extracted
+    const { codes, messages } = await extracted()
     const cases: ReadonlyArray<readonly [string, string]> = [
       ["lookbehind", "a lookbehind assertion, at offset 1 of `/(?<=a)b/`"],
       ["sticky", "`/a/y`"],

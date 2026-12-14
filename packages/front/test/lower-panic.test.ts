@@ -507,7 +507,7 @@ const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "panic-survivors": ["symbolAt", "resolvedSignature", "declaredSignature", "get typeParameters [as typeParameters]", "get parameters [as parameters]", "typeOfSymbol", "typeAt", "unionParts", "properties", "typeSymbol", "typeArguments", "parentSymbol", "callSignatures", "get returnType [as returnType]"],
   "checker-string-fidelity": ["resolveAll", "sourceFileOf", "stringLiteralText", "typeAt", "shorthandValueSymbol", "nodeText"],
   "literal-node-text": ["typeAt", "properties", "symbolAt", "parentOf", "contextualType", "primaryDeclaration"],
-  "expr": ["typeAt", "typeText", "symbolAt", "nonNullable", "callSignatures", "nodeText"],
+  "expr": ["typeAt", "typeText", "symbolAt", "nonNullable", "callSignatures", "nodeText", "typeSymbol"],
   "hardening": ["typeAt", "symbolAt", "typeOfSymbol", "properties"],
   "types": ["typeText", "typeParameterDefault"],
   "module-statements": ["nodeText", "resolveAll", "symbolAt", "typesAt"],
@@ -522,6 +522,7 @@ const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "unknown-holder-panic": ["symbolAt", "primaryDeclaration", "typeAt", "typeOfSymbol", "?"],
   "adapter-json": ["parentOf", "typeAt"],
   "default-parameter-values": ["typeAt", "callSignatures", "parameterType"],
+  "regex-literal": ["symbolAt", "primaryDeclaration", "canonicalSymbol"],
 }
 
 afterAll(() => {
@@ -595,6 +596,8 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     expect(Object.keys(BARE).filter((id) => !ids.has(id)), "BARE entries that no longer exist").toEqual([])
   })
 
+  // It awaits the traced run of every target (the first test to read most of them): 27 s alone at load 27 once T-P6-07 added
+  // the regex-literal target, 46 s and 122 s inside the whole file at load 45 and 65: the 30 s project default is too tight.
   it.skipIf(!STATIC)("every contained read and certain wrap of the swept files is reached by the fixtures", async () => {
     const reached = new Set<string>()
     for (const name of tracedRuns.keys()) for (const key of new Set((await traceOf(name)).keys)) reached.add(consumerOf(key))
@@ -604,7 +607,7 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     const ids = new Set(all.map((site) => site.id))
     expect(Object.keys(UNREACHED).filter((id) => !ids.has(id)), "UNREACHED entries that no longer exist").toEqual([])
     expect(all.filter((site) => reached.has(site.at) && UNREACHED[site.id] !== undefined).map((site) => site.at), "UNREACHED entries that are now reached").toEqual([])
-  })
+  }, 300_000)
 
   /** One target's sweep over the given queries' panic positions: each faulted run is judged against the unfaulted one. */
   async function sweep(k: number, queries: (query: string) => boolean): Promise<string[]> {
