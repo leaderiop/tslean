@@ -3,9 +3,9 @@ id: T-P6-13
 title: "Generic type declarations (interfaces, type aliases) map by named instantiation at each use, instead of refusing the declaration"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf54-impl-T-P6-13
+claimed_at: 2026-12-14T18:51:29Z
 size: L
 priority: normal
 depends_on: [T-P6-02, T-P0-31]
