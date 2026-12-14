@@ -207,6 +207,67 @@ describe("the class lowering's own refusals keep their order and their id (T-P6-
   })
 })
 
+describe("a method of an admitted class is not a field of its record (T-P6-05 review F1, F2)", () => {
+  const METHODS_REL = "packages/front/test/fixtures/class-type-positions/methods.ts"
+  const methods = async () => {
+    const { program, outcomes } = await extraction()
+    const module = program.modules.find((m) => m.path === METHODS_REL) as TsirModule
+    const outcome = (name: string) => outcomes.find((o) => o.decl === `v:${METHODS_REL}#${name}` || o.decl === `t:${METHODS_REL}#${name}`)
+    return { program, module, outcome }
+  }
+  let dir = ""
+  afterAll(() => {
+    if (dir !== "") rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("a field read, through `?.` and destructured, extracts; the record holds the fields only", { timeout: 60000 }, async () => {
+    const { module, outcome } = await methods()
+    for (const name of ["Tag", "readN", "readNOpt", "destrN"]) expect(outcome(name)?.status, name).toBe("extracted")
+    expect(module.types.find((t) => t.id === `t:${METHODS_REL}#Tag`)).toMatchObject({ k: "record", fields: [{ name: "n" }] })
+  })
+
+  for (const name of ["getRef", "destrM", "inObj", "optM"] as const) {
+    it(`${name}: a method read as a value is refused TSL-E214, located, naming the method`, { timeout: 60000 }, async () => {
+      const { program, module, outcome } = await methods()
+      expect(outcome(name)).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
+      expect(module.functions.find((f) => f.name === name)).toBeUndefined()
+      const refusal = program.diagnostics.find((d) => d.code === "TSL-E214" && d.span?.file === METHODS_REL && d.message.includes("`.m` of an instance of class Tag read as a value"))
+      expect(refusal?.message).toContain("a method is the function `Tag.m` over `self`, not a field")
+    })
+  }
+
+  it("elemM: a method read by element access is refused TSL-E214 (a key the record does not declare)", { timeout: 60000 }, async () => {
+    const { outcome } = await methods()
+    expect(outcome("elemM")).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
+  })
+
+  it("k2, kChoose: a literal that must carry the class's methods is not exact at its record, refused TSL-E305; a method-free class's literal is", { timeout: 60000 }, async () => {
+    const { outcome } = await methods()
+    expect(outcome("build")?.status).toBe("extracted")
+    expect(outcome("k2")).toMatchObject({ status: "refused", codes: ["TSL-E305"] })
+    expect(outcome("kChoose")).toMatchObject({ status: "refused", codes: ["TSL-E305"] })
+    expect(outcome("kPlain")?.status).toBe("extracted")
+  })
+
+  it("the module still builds in real Lean, and its field reads agree with Node (0 divergences)", { timeout: 1800000 }, async () => {
+    const { module } = await methods()
+    dir = mkdtempSync(join(tmpdir(), "tsl-class-type-methods-"))
+    const built = buildProgramOracle(processToolchain(resolveLake()), { modules: [module], repository: REPO }, dir)
+    if ("unavailable" in built) throw new Error(built.unavailable)
+    const names = ["readN", "readNOpt", "destrN"]
+    const corpus = corpusFunctions([module], REPO)
+    const functions = corpus.functions.filter((f) => names.includes(f.name))
+    expect(functions.map((f) => f.name).sort()).toEqual([...names].sort())
+    const report = await runDrt({
+      functions, codec: corpus.codec, literals: corpus.literals, oracle: built, modules: [{ path: METHODS_REL, tsirHash: "0".repeat(64) }],
+      seed: 0x7e0f0605, casesPerFunction: 50, timeoutMs: 8000, profile: "test", maxShrinks: 60,
+    })
+    expect(report.notRun).toEqual([])
+    expect(report.divergences).toEqual([])
+    expect(report.verdict).toBe("pass")
+  })
+})
+
 describe("DRT agrees with Node on class-typed values in real Lean (T-P6-05)", () => {
   let dir = ""
   let oracle: OracleCommand | undefined

@@ -287,6 +287,11 @@ function flowExact(expr: TsirExpr, target: TsirType | undefined, ctx: Exactness)
       // target, not the keys a nested spread contributes: a nested value is
       // checked against the TARGET's slot (the translation converts it there).
       const into = landing(target, { k: "ref", decl: expr.decl })
+      // That check is against the target's TypeScript type, whose keys are its record's fields for an interface. A record
+      // class's are not: its type also has its methods, which the record leaves out, so a literal that must name them
+      // (`{ n: 3, m: () => 1 }` returned as `Tag`) carries own keys the record drops (T-P6-05 review F2). A literal whose
+      // own record names a field the target record does not declare is not exact there.
+      if (recordOf(into, ctx.decls) !== undefined && !keysWithin({ k: "ref", decl: expr.decl }, into, ctx.decls, false)) return false
       return !ctx.deep || expr.fields.every((f) => nestedExact(f.value, slotType(into, f.name, ctx.decls), ctx))
     }
     case "array": {

@@ -31,7 +31,7 @@ import { CheckerPanicError, certain, SyntaxKind } from "../tsapi.ts"
 import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "../tsapi.ts"
 import { refuse, type DiagnosticCode } from "../diagnostics.ts"
 import { spanOf } from "../span.ts"
-import { declarations, mapType, registerAnonymousRecord, typeArgumentsOf, type CheckerType, type TypeMapContext } from "../types.ts"
+import { declarations, mapType, recordClassOf, registerAnonymousRecord, typeArgumentsOf, type CheckerType, type TypeMapContext } from "../types.ts"
 import type { LowerContext } from "../lower/context.ts"
 import { localOf, refuseExpr, valueDeclId } from "../lower/context.ts"
 import { lowerExpr, qualifiedText, type Lowered } from "../lower/expr.ts"
@@ -1020,10 +1020,17 @@ export function refuseEffectMember(ctx: LowerContext, node: Node): Diagnostic | 
   return undefined
 }
 
-/** A member read on a tagged data class instance outside its declared data
- * fields (`e.message`, `e.pipe`): the Error and Pipeable members are not
- * modelled, so the read refuses instead of naming a field the record lacks. */
+/** A member read on a class instance outside the fields its record holds, refused instead of naming a field the record
+ * lacks (the projection would not elaborate in Lean). A tagged data class instance (`e.message`, `e.pipe`): the Error and
+ * Pipeable members are not modelled (TSL-E401). An admitted user record class (T-P6-05): a method read as a value
+ * (`t.m`, `const { m } = t`, `t["m"]`, `t?.m`) is the function `Class.method` over `self`, not a field (TSL-E214).
+ * Every member read of a class instance comes here: a property access, a destructuring property and an element key. */
 export function refuseDataClassMember(ctx: LowerContext, node: Node, obj: TsirExpr, member: string): Diagnostic | undefined {
+  const receiver = obj.type.k === "option" ? obj.type.some : obj.type
+  const recordClass = receiver.k === "ref" ? recordClassOf(ctx.types, receiver.decl) : undefined
+  if (recordClass !== undefined && !recordClass.fields.has(member)) {
+    return refuseExpr(ctx, "TSL-E214", node, `\`.${member}\` of an instance of class ${recordClass.name} read as a value: the record of the class holds only its readonly fields, and a method is the function \`${recordClass.name}.${member}\` over \`self\`, not a field`)
+  }
   if (obj.type.k !== "ref") return undefined
   const data = dataClassRecords.get(ctx.adapter)?.get(obj.type.decl)
   if (data === undefined || data.fields.has(member)) return undefined

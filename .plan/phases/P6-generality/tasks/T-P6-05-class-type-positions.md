@@ -13,6 +13,8 @@ human_gate: null
 touches:
   - "packages/front/src/types.ts"
   - "packages/front/src/lower/module.ts"
+  - "packages/front/src/adapters/effect.ts"
+  - "packages/front/src/ownership/exact.ts"
   - "packages/front/test/class-type-positions.test.ts"
   - "packages/front/test/fixtures/class-type-positions/**"
   - "packages/front/test/types.test.ts"

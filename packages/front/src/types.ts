@@ -276,6 +276,9 @@ class TypeMapCaches {
    * mapped while it is in flight (a field of a later variant) must not choose one of them. A refused union's reservations
    * are rolled back with it. */
   readonly reservedNames: Set<string> = new JournaledSet<string>(this.#journal)
+  /** The admitted record classes (T-P6-05): the record's id `t:<file>#<Class>` → the class name and the keys of its readonly
+   * fields, the only members the record holds (a method is the function `Class.method` over `self`). */
+  readonly recordClasses: Map<TypeId, RecordClassMembers> = new JournaledMap<TypeId, RecordClassMembers>(this.#journal)
   /** Checker type ids of the object types being expanded in place right now
    * (recursion guard of `mapObject`). */
   readonly expanding: Set<number> = new JournaledSet<number>(this.#journal)
@@ -460,6 +463,19 @@ export function declarationDiagnostics(ctx: TypeMapContext): readonly Diagnostic
  * may carry the tag, which the union's constructor writes): an index the mapper keeps, not a walk of every declaration. */
 export function variantTagFields(ctx: TypeMapContext, record: string): ReadonlySet<string> {
   return caches(ctx).variantTagFields(record)
+}
+
+/** The members of an admitted record class (T-P6-05): its name and the keys of the readonly fields its record holds. */
+export interface RecordClassMembers {
+  readonly name: string
+  readonly fields: ReadonlySet<string>
+}
+
+/** The admitted record class whose record `decl` names, or `undefined` when `decl` names no such record (T-P6-05). A
+ * member of the class's TypeScript type outside `fields` (a method) is not a field of the record: a read of it must be
+ * refused, and an object value carrying it is not exact at the record (its key set is wider). */
+export function recordClassOf(ctx: TypeMapContext, decl: string): RecordClassMembers | undefined {
+  return caches(ctx).recordClasses.get(decl as TypeId)
 }
 
 /** The one writer outside the mapper (the Effect library adapter's data-class
@@ -3358,6 +3374,7 @@ function collectTypeDeclsOnce(
       continue
     }
     caches(ctx).ids.set(entry.name, entry.id)
+    caches(ctx).recordClasses.set(entry.id, { name: entry.name, fields: new Set(shape.fields.map((field) => field.key)) })
     recordClasses.set(entry.declaration, shape)
   }
 
