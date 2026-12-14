@@ -924,6 +924,12 @@ describe("reports larger than one JS string (T-P4-25)", () => {
       expect(readJsonFile(file)).toEqual(JSON.parse(JSON.stringify(value)))
       expect(readJsonFile(file, { limit: 0 })).toEqual(JSON.parse(JSON.stringify(value)))
       expect(existsSync(`${file}.partial`)).toBe(false)
+      const failing = path.join(dir, "failing.json")
+      const thrown = new Error("emit failed mid-write")
+      const poisoned = { head: "x".repeat(2 ** 21), tail: { toJSON: () => { throw thrown } } }
+      expect(() => writeJsonFile(failing, poisoned)).toThrow(thrown)
+      expect(existsSync(`${failing}.partial`)).toBe(false)
+      expect(existsSync(failing)).toBe(false)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

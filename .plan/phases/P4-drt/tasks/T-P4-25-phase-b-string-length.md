@@ -122,3 +122,16 @@ Without a fix, translate can never attest on this host, and every retry costs an
 - Step 4 (cheap gates): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0 (690 tasks valid, 1 warning: `.plan/TRACKER.md` stale, by design on a branch).
 - Step 5: rebased onto main 71e9741d4 (clean, 4 commits; R4: no regenerated artifacts listed). Full `pnpm check` started at load 22.7. It reached the vitest phase, then the machine went to load 345 from other workflows' Stryker runs and unrelated I/O. `/home` fell to 3.9 GiB free, below the §14 5 GiB floor, and btrfs space reservation (`handle_reserve_ticket`) stalled processes in D state; no log output for 30 min. I stopped my own check (§14: stop and report below 5 GiB), so it has no exit status. Criterion 4 stays unticked.
 - Next: once `/home` has at least 5 GiB free and the load is below 24, a reviewer re-runs §9 step 5 solo on this branch: the full gate once, then the merge. Steps 1 to 4 above need not be repeated unless main moves into these files.
+
+### 2026-12-14T03:40Z · wf74-impl-T-P4-25 (acting as owner wf72-impl-T-P4-25) · in-progress → review
+- Did: continuation, no re-claim (owner and claimed_at kept). The wf72 review approved §9 steps 1 to 4 and stopped at step 5 for the environment only (disk 3.9 GiB, load ~345); `/home` now has ~500 GiB free. Fixed its optional finding in scope: `writeJsonFile` (`scripts/mutation-ledger.mjs`) now removes `<file>.partial` when the write fails (for example ENOSPC or a throwing `toJSON`) and rethrows, so `savePhaseA` and the worker hand-off leave no temporary behind. Test: the `writeJsonFile and readJsonFile round-trip` case in `tests/mutation-ledger.test.ts` writes a 2 MiB value whose `toJSON` throws after the first chunk is flushed and asserts the error, no `.partial` and no target file.
+- Acceptance:
+  - `npx vitest run tests/mutation-ledger.test.ts tests/mutation-runner.test.ts tests/mutation-timeouts.test.ts tests/mutation-gate.test.ts tests/mutation-incremental.test.ts tests/nightly-workflow.test.ts` → exit 0, 6 files, 286 passed (started at load 20.9, 1 Stryker run on the machine)
+  - criterion 4 (`pnpm check` exits 0): deferred to §9 step 5 (reviewer, solo merge, `scripts/**`)
+  - cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0 (693 tasks valid, 7 warnings: TRACKER stale on a branch by design, touch overlaps of other tasks)
+  - check-steps: `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 65-mutation` / `66-mutation-attestation` / `67-mutation-policy` → exit 0 each
+- Probes (§7): 1 run, 1 killed. L40 the `rmSync(partial)` cleanup removed → the round-trip test fails (`expected true to be false` on the `.partial` check).
+- Branch base: still main 71e9741d4; main has not touched the four files since, so no rebase was needed for this fix (the reviewer rebases at step 5).
+- Flakes: none.
+- Deviations: none; the change stays inside touches.
+- Next: reviewer re-verifies steps 1 to 4 cheaply (the six test files above), then §9 step 5 solo (one full `pnpm check`), then the merge train.

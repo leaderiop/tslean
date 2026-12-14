@@ -326,16 +326,22 @@ export function jsonBuffer(value, options) {
 
 /**
  * Writes `JSON.stringify(value)` (or canonicalJson with `canonical`) to `file` in chunks, through a temporary file
- * renamed into place (a crash never leaves half a file). Returns the number of characters written.
+ * renamed into place (a crash never leaves half a file; a failed write removes the temporary). Returns the number of
+ * characters written.
  */
 export function writeJsonFile(file, value, options) {
   const partial = `${file}.partial`
   const fd = openSync(partial, "w")
   let chars
   try {
-    chars = emitJson(value, (text) => writeSync(fd, text), options)
-  } finally {
-    closeSync(fd)
+    try {
+      chars = emitJson(value, (text) => writeSync(fd, text), options)
+    } finally {
+      closeSync(fd)
+    }
+  } catch (error) {
+    rmSync(partial, { force: true })
+    throw error
   }
   renameSync(partial, file)
   return chars
