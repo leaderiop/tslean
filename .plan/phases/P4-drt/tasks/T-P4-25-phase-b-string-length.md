@@ -3,7 +3,7 @@ id: T-P4-25
 title: "The runner's Phase B dies on 'Invalid string length' after a 27 h translate Phase A: stream the seed, keep Phase A's result, log the stack"
 phase: P4
 lane: drt
-status: review
+status: done
 owner: wf72-impl-T-P4-25
 claimed_at: 2026-12-13T16:21:02Z
 size: M
@@ -55,7 +55,7 @@ Without a fix, translate can never attest on this host, and every retry costs an
 - [x] The synthetic translate-size report reproduces "Invalid string length" before the fix and passes after — `npx vitest run tests/mutation-ledger.test.ts tests/mutation-runner.test.ts` → passes
 - [x] A run at the same package and commit after a Phase B failure resumes from the saved Phase A (test) and the saved report is removed after attestation (test)
 - [x] A phase failure logs the stack (test)
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5; solo merge, `scripts/**`)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5; solo merge, `scripts/**`)
 
 ## Pitfalls
 - The fix must hold for front too (its report is larger: 26k static mutants on main, 574 after T-P2-121).
@@ -135,3 +135,17 @@ Without a fix, translate can never attest on this host, and every retry costs an
 - Flakes: none.
 - Deviations: none; the change stays inside touches.
 - Next: reviewer re-verifies steps 1 to 4 cheaply (the six test files above), then §9 step 5 solo (one full `pnpm check`), then the merge train.
+
+### 2026-12-14T17:50Z · wf74-rev-T-P4-25 · review → done
+- Verdict: **approved, solo** (`train: solo`): §7 exception (a) (the diff touches `scripts/**`), and a `critical-path` task. Steps 1 to 4 were re-done independently, not taken from the wf72 review.
+- Step 1 (diff): `git diff --stat main...HEAD` → the 4 touches plus this task file. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Deliverables 1 to 5 are present. Nothing is out of scope, and both pitfalls are covered: front holds through the short-id seed plus `isSeedWriteOverflow`, and the byte-identity holds (probes below). Deviations: 1 (`runStryker`/`isSeedWriteOverflow`) is accepted, because it tolerates only a seeded-mode `RangeError` "Invalid string length" once the report and plans are recorded. 2 (the injectable `worker`) is accepted as a test seam. The new `writeJsonFile` cleanup (6df44304a, now a0d17e8b0) is inside touches and correct: `closeSync` runs before `rmSync`, and the error is rethrown.
+- Step 2 (acceptance): `npx vitest run tests/mutation-ledger.test.ts tests/mutation-runner.test.ts tests/mutation-timeouts.test.ts tests/mutation-gate.test.ts tests/mutation-incremental.test.ts tests/nightly-workflow.test.ts` → exit 0, 6 files, 286 passed (started at load 22.95, Stryker cap respected). Criteria 1 to 3 hold.
+- Step 3 (independent probes):
+  - Fuzz, throwaway script, seeded LCG: 19,692 random JSON values (edge keys "0", "01", "4294967294", "4294967295", "__proto__", lone surrogate, NUL, -0, 1e21, undefined members and items). `jsonBuffer(v)` = `JSON.stringify(v)`, `jsonBuffer(v,{canonical})` = `canonicalJson(v)`, `parseLargeJson` = `JSON.parse` on both texts, and `sameJsonText` = true. 0 differences. 14 invalid texts (trailing comma, `01`, `1 2`, raw control character, `tru`, `-`, `1e`, `"\x"`, …) were rejected by both parsers alike.
+  - compactTestIds, 2,000 random reports whose test ids collide with base-36 spellings and with foreign ids: `normalizeReport(compactTestIds(r))` deep-equals `normalizeReport(r)` → 0 differences.
+  - Mutations (each applied alone, the file run with `-t`, then restored; the load guard and Stryker cap were checked before each): V1 `loadPhaseA` without the Stryker-version check → killed (runner "saved Phase A" refusal test). V3 `parseLargeJson` reads `false` as `true` → killed (2 tests). V2 `stackFrames` keeps every line containing "at " instead of `^\s+at ` → **survived**, a minor gap: no test error message contains " at ", and the only effect would be a message line repeated in the log. Non-blocking. V4 to V6 (number bytes, the array-index bound, `sameJsonText`'s final length) were not run as mutations: two other agents' long Stryker runs held the new cap of 2 (PROTOCOL ace99e9ac) for hours. The fuzz probe above exercises those three behaviours directly.
+- Step 4 (cheap gates): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 (`front hygiene: ok`); `node scripts/check-plan.mjs` → exit 0 (693 tasks valid, 7 warnings: tracker stale on a branch by design, other tasks' touch overlaps).
+- Step 5: rebased onto main f27cd7877 (clean, 6 commits; main has not changed the 4 touched files). R4: no regenerated artifact listed, so nothing to regenerate. Full `pnpm check` ran once, started at load 22.09, on tree a0d17e8b0 → exit 1. 96 steps: 95 ok, plus vitest with 16,229 tests, 4 failed. Those were the 3 KNOWN-FAILURE `evaluate-decision.differential` tests, plus `packages/front/test/scale-sweep.test.ts` "10,000 interfaces, each with an object literal …" (growth 5.18 against bound 5; the load rose to about 56 during the run). That front test is outside this diff (no `packages/**` touched). §11.10: re-run alone, `npx vitest run packages/front/test/scale-sweep.test.ts -t "10,000 interfaces, each with an object literal"` → exit 0, 1 passed (loadavg 23.19 39.84 35.14 before, 22.47 38.88 34.90 after). It is a load flake.
+- Baseline-only: yes. The baseline's 3 known failures plus 1 timing flake, outside the diff, that passed alone (recorded above).
+- full gate: solo, `pnpm check` → baseline-only with 1 load flake, recorded above; it ticks criterion 4.
+- train: solo
