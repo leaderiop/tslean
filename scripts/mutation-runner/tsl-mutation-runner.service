@@ -10,7 +10,7 @@ Type=oneshot
 EnvironmentFile=%h/.config/tsl-mutation-runner.env
 ExecStart=/bin/sh -c 'exec node "$TSL_REPO/scripts/mutation-runner.mjs" run'
 # A guest on a shared machine: lowest CPU priority, idle I/O class, batch scheduling. The runner also backs off while
-# the 1-minute load is above 24 or 3 Stryker runs are on the machine (PROTOCOL §14).
+# the 1-minute load is above 24 or 2 Stryker runs are on the machine (PROTOCOL §14).
 Nice=19
 IOSchedulingClass=idle
 CPUSchedulingPolicy=batch
