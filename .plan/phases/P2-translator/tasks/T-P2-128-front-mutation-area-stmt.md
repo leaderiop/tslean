@@ -3,7 +3,7 @@ id: T-P2-128
 title: "Front mutation area stmt: 3 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 7 of 14)"
 phase: P2
 lane: front
-status: review
+status: done
 owner: wf73-impl-T-P2-128
 claimed_at: "2026-12-13T17:28:22Z"
 size: L
@@ -59,7 +59,7 @@ T-P2-64's census (`node scripts/mutation-enumerate.mjs --package front --json --
 - [x] each kill of the new test file is listed as `mutation -> killing test`, verified by hand-applying the mutant (D-16 amendment)
 - [x] `npx vitest run packages/front` green
 - [x] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -112,3 +112,10 @@ T-P2-64's census (`node scripts/mutation-enumerate.mjs --package front --json --
 - `pnpm check` exits 0 → the merge train's full gate (§9.1); baseline-only: n/a (no full run by this reviewer).
 - Flakes: none. Load at gate start 19.2–23.8.
 train: ready
+
+### 2026-12-14T22:57Z · wf73-train-3 · review → done
+- full gate: train wf73-train-3, pnpm check exit 0 (baseline-only: ratchet 16412 tests, 0 unexpected, the 3 KNOWN-FAILURE evaluate-decision.differential tests) on stack top ff1fb7616 over main ceb80b05f. Train: T-P2-132, T-P2-128 (stack order).
+- First full run on the same stack top aborted at check-step 14-determinism (`fixtures/apps/volume-quote.ts extraction diagnostic: first differing byte offset 0`; run-check is fail-fast, 5 steps run); that step re-run alone → exit 0, 51 fixtures passed (load 18.80 at start, 20.43 at end): load flake per §11.10, the test-only diff does not reach its input. The second full run is the gate (load 19.91 at start).
+- R4: no carried task lists a regenerated artifact; nothing regenerated.
+- Main moved during the gate by `da4e131b5` (plan-only: files T-P6-48, `.plan/TRACKER.md`); per §9.1 step 6 the stack was re-applied onto it (tree = gated tree + that commit) and `node scripts/check-plan.mjs` → exit 0 (707 tasks valid, warnings only).
+- Status: done; merged `--ff-only` by the train under the §5 lock.
