@@ -20,6 +20,13 @@ const record = (id: string): TsirTypeDecl => ({ k: "record", id, name: id.slice(
 const alias = (id: string, target: TsirType): TsirTypeDecl => ({ k: "alias", id, name: id.slice(2), target } as unknown as TsirTypeDecl)
 const enumDecl = (id: string): TsirTypeDecl => ({ k: "enum", id, name: id.slice(2), members: ["a", "b"] } as unknown as TsirTypeDecl)
 
+/** The resolver's `declares` (optional in `TypeResolver`; `programTypeResolver` always provides it). */
+function declaresOf(resolver: ReturnType<typeof programTypeResolver>): (type: TsirType) => boolean {
+  const declares = resolver.declares
+  if (declares === undefined) throw new Error("programTypeResolver provides no declares")
+  return declares
+}
+
 describe("programTypeResolver", () => {
   const types = programTypeResolver(programOf(
     [record("t:R"), alias("t:A", ref("t:R")), alias("t:AA", ref("t:A")), alias("t:N", NUM)],
@@ -38,20 +45,20 @@ describe("programTypeResolver", () => {
   })
 
   it("declares holds exactly for a type that names a non-alias declaration of the program", () => {
-    expect(types.declares(ref("t:R"))).toBe(true)
-    expect(types.declares(ref("t:A"))).toBe(true)
-    expect(types.declares(ref("t:AA"))).toBe(true)
-    expect(types.declares(ref("t:E"))).toBe(true)
+    expect(declaresOf(types)(ref("t:R"))).toBe(true)
+    expect(declaresOf(types)(ref("t:A"))).toBe(true)
+    expect(declaresOf(types)(ref("t:AA"))).toBe(true)
+    expect(declaresOf(types)(ref("t:E"))).toBe(true)
     // A structural type, an alias of one, an unknown id, an alias-only cycle: no declaration.
-    expect(types.declares(NUM)).toBe(false)
-    expect(types.declares(ref("t:N"))).toBe(false)
-    expect(types.declares(ref("t:missing"))).toBe(false)
-    expect(types.declares(ref("t:C1"))).toBe(false)
+    expect(declaresOf(types)(NUM)).toBe(false)
+    expect(declaresOf(types)(ref("t:N"))).toBe(false)
+    expect(declaresOf(types)(ref("t:missing"))).toBe(false)
+    expect(declaresOf(types)(ref("t:C1"))).toBe(false)
   })
 
   it("a program without declarations declares nothing and resolves every type to itself", () => {
     const empty = programTypeResolver(programOf([]))
-    expect(empty.declares(ref("t:R"))).toBe(false)
+    expect(declaresOf(empty)(ref("t:R"))).toBe(false)
     expect(empty.resolve(ref("t:R"))).toEqual(ref("t:R"))
   })
 })
