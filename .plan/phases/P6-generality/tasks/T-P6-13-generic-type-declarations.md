@@ -3,9 +3,9 @@ id: T-P6-13
 title: "Generic type declarations (interfaces, type aliases) map by named instantiation at each use, instead of refusing the declaration"
 phase: P6
 lane: front
-status: claimed
-owner: wf54-impl-T-P6-13
-claimed_at: 2026-12-14T18:51:29Z
+status: todo
+owner: null
+claimed_at: null
 size: L
 priority: normal
 depends_on: [T-P6-02, T-P0-31]
@@ -95,3 +95,8 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 
 ### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
 - touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/generic-type-declarations.test.ts`, `packages/front/test/fixtures/generic-type-declarations/**`, `packages/front/test/types.test.ts`, `packages/front/test/lower-module.test.ts`, `packages/front/test/mono.test.ts`, `packages/front/test/recursive-types.test.ts`; `packages/translate/test/**` → `packages/translate/test/generic-type-declarations.test.ts`, `packages/translate/test/fixtures/generic-type-declarations/**`
+
+### 2026-12-14T18:52Z · wf54-impl-T-P6-13 · claimed → todo (claim released, PROTOCOL §3 rule 4)
+- Released without work: not eligible while T-P6-07 is active. T-P6-07 (status claimed, owner wf54-impl-T-P6-07, branch `tsl/T-P6-07-regex-literal` mid-review) lists `packages/front/src/types.ts` (added by its 2026-12-13 §6.3 amendment) and `packages/translate/src/**`, both in this task's touches; `check-plan` reports the overlap as a warning at claim time.
+- The overlap is not avoidable by narrowing touches: generic interfaces are expanded inline at each use by the type mapper (`packages/front/src/types.ts`, gather pass "A generic interface is not one record", `genericInterfaceInstance`/`genericInstanceId` of T-P0-31), so registering named instantiations (Instructions 1–3) changes `types.ts`, besides the `lowerTypeOnly` TSL-E122 site in `lower/module.ts`.
+- Re-claimable once T-P6-07 is done (or its touches no longer list `types.ts`/`packages/translate/src/**`); scheduling should treat T-P6-07 → T-P6-13 as an order.
