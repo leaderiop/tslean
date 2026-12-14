@@ -51,6 +51,9 @@ touches:
   - ".reports/tsl/census/qadi-e2e.json"
   - "lean/TsLeanCorpus/Apps/SchemaAliasWidening.sourcemap.json"
   - "lean/TsLeanCorpus/Apps/SchemaStructWidening.sourcemap.json"
+  - "packages/cli/test/verify.test.ts"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/verify/report.json"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-004, ADR-EL-009, ADR-EL-015]
 evidence: []

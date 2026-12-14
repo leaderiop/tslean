@@ -316,7 +316,8 @@ describe("ts-lean verify --project: any project, in a generated Lake workspace (
   it("prints TSL-C3 (H-15) from its own manifest: a front-end refusal and a type-only alias are in the denominator, a synthesized type is not (T-P6-33)", async () => {
     // The generality census holds this printed line to its own count (its endToEndOf); here the
     // expected line depends on manifest.refused (`re`) and manifest.typeSpans (`Pair`), never on the value rows alone.
-    const project = tsProject({ "index.ts": `${DOUBLE}export type Pair = { readonly a: number; readonly b: number }\nexport function sum(p: Pair): number {\n  return p.a + p.b\n}\nexport const re = /a+/\n` })
+    // `re` is a lookbehind literal: refused by the front end (TSL-E247, T-P6-07), a construct the regex model does not carry.
+    const project = tsProject({ "index.ts": `${DOUBLE}export type Pair = { readonly a: number; readonly b: number }\nexport function sum(p: Pair): number {\n  return p.a + p.b\n}\nexport const re = /(?<=a)b/\n` })
     const out = tempDir("tsl-verify-out-")
     const real = processToolchain(resolveLake())
     checkToolchainVersion(real, REPO)
