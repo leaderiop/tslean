@@ -21,7 +21,7 @@ import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { Node, SourceFile, SymbolRef, TypeFact } from "../tsapi.ts"
 import { isEsGlobalAt, resolveOrigin } from "../origin.ts"
 import { modelIdForOrigin } from "../registry/index.ts"
-import { declarations, exactStringLiteralOf, isErrorClassShape, mapType, recordClassShape, restListOf, variantTagFields, type CheckerType } from "../types.ts"
+import { declarations, exactStringLiteralOf, isErrorClassShape, mapType, programClassOf, recordClassShape, restListOf, variantTagFields, type CheckerType } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { assignedIdentifiers, lateCapturedWrite, type BindingRef } from "../ownership/captures.ts"
 import { checkIdentityEquality, isPrimitiveIdentityType } from "../ownership/identity.ts"
@@ -954,11 +954,9 @@ function errorClassConstructorOrigin(ctx: LowerContext, callee: Node): { readonl
   if (callee.kind !== SyntaxKind.Identifier) return undefined
   const symbol = certain(() => ctx.adapter.symbolAt(callee))
   if (symbol === undefined) return undefined
-  const declaration = certain(() => ctx.adapter.primaryDeclaration(certain(() => ctx.adapter.canonicalSymbol(symbol))))
-  if (declaration === undefined || declaration.kind !== SyntaxKind.ClassDeclaration) return undefined
-  const file = certain(() => ctx.adapter.sourceFileOf(declaration))
-  if (file === undefined || !ctx.sourceFiles.includes(file)) return undefined
-  const shape = recordClassShape(file, declaration, ctx)
+  const program = programClassOf(ctx, certain(() => ctx.adapter.canonicalSymbol(symbol)))
+  if (program === undefined) return undefined
+  const shape = recordClassShape(program.file, program.declaration, ctx)
   return isErrorClassShape(shape) ? { k: "lib", name: constructorOriginName(shape.error) } : undefined
 }
 

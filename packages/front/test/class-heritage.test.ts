@@ -1,6 +1,7 @@
-import { readFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { walkStmts } from "@ts-lean/tsir"
 import { ERROR_VALUE_TYPE } from "@ts-lean/tsir/builtins"
@@ -22,6 +23,11 @@ const ERRORS = `${DIR}/errors.ts`
 const REFUSALS = `${DIR}/refusals.ts`
 const ERROR_REFUSALS = `${DIR}/error-refusals.ts`
 const NO_DEFINE = `${DIR}/no-define/input.ts`
+
+const packageDirs: string[] = []
+afterAll(() => {
+  for (const dir of packageDirs) rmSync(dir, { recursive: true, force: true })
+})
 
 const extraction = memoInTests(() => extractTypeValid(`${REPO}/${DIR}/tsconfig.json`, { repoRoot: REPO }))
 const noDefine = memoInTests(() => extractTypeValid(`${REPO}/${DIR}/no-define/tsconfig.json`, { repoRoot: REPO }))
@@ -133,6 +139,20 @@ describe("every other `extends` is refused TSL-E121 at its heritage clause, and 
     })
   }
 
+  it("a base in an installed package (a `.ts` file under node_modules, not a source of the project) is not a class of the program", { timeout: 60000 }, async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tsl-class-heritage-pkg-"))
+    packageDirs.push(dir)
+    mkdirSync(join(dir, "node_modules/base-pkg"), { recursive: true })
+    writeFileSync(join(dir, "node_modules/base-pkg/package.json"), JSON.stringify({ name: "base-pkg", version: "1.0.0", types: "./index.ts" }))
+    writeFileSync(join(dir, "node_modules/base-pkg/index.ts"), "export class PackageBase {\n  readonly id!: number\n}\n")
+    writeFileSync(join(dir, "input.ts"), 'import { PackageBase } from "base-pkg"\n\nexport class FromPackage extends PackageBase {}\n')
+    const options = JSON.parse(readFileSync(join(REPO, DIR, "tsconfig.json"), "utf8")) as { compilerOptions: object }
+    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: options.compilerOptions, files: ["input.ts"] }))
+    const { program, outcomes } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+    expect(outcomes.find((o) => o.decl === "t:input.ts#FromPackage")).toMatchObject({ status: "refused", codes: ["TSL-E121"] })
+    expect(program.diagnostics.find((d) => d.code === "TSL-E121")?.message).toContain("class FromPackage has heritage — its base PackageBase is not a class of the program")
+  })
+
   it("a use of a refused subclass's type is refused with it", { timeout: 60000 }, async () => {
     const { outcome } = await fixture()
     expect(outcome(REFUSALS, "count2")).toMatchObject({ status: "refused", codes: ["TSL-E107"] })
@@ -184,6 +204,14 @@ describe("an error class builds the modelled error value of its native base (T-P
       expect(refusal?.message, cls).toContain(`class ${cls} ${detail}`)
       expect(refusal?.span?.line, cls).toBe(lineOf(ERROR_REFUSALS, at) - (above ?? 0))
     }
+  })
+
+  it("only `new` of an error class of the program, named by an identifier, is the native call: a qualified callee and a library's error class stay TSL-E205", { timeout: 60000 }, async () => {
+    const { outcome } = await fixture()
+    expect(outcome(ERROR_REFUSALS, "qualified")).toMatchObject({ status: "refused", codes: ["TSL-E205"] })
+    expect(outcome(ERROR_REFUSALS, "library")).toMatchObject({ status: "refused", codes: ["TSL-E205"] })
+    // A local holding the class is a value read of the class first (TSL-E213).
+    expect(outcome(ERROR_REFUSALS, "aliased")).toMatchObject({ status: "refused", codes: ["TSL-E213"] })
   })
 
   it("an error class's identity and type are not the model's: `instanceof` TSL-E213, its type TSL-E107 (same module) or unmapped (TSL-E101), `stack` TSL-E214", { timeout: 60000 }, async () => {

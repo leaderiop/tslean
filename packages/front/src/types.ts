@@ -3252,16 +3252,26 @@ function extendsBase(statement: Node, env: ClassShapeEnv): RecordClassShape | Er
     if (NATIVE_ERROR_CONSTRUCTORS.includes(global)) return { error: global }
     return refused(`it extends the built-in ${global}, which only Error and the NativeErrors are modelled for`)
   }
-  const declaration = certain(() => env.adapter.primaryDeclaration(canonical))
-  const file = declaration === undefined ? undefined : certain(() => env.adapter.sourceFileOf(declaration))
-  if (declaration === undefined || declaration.kind !== SyntaxKind.ClassDeclaration || file === undefined || file.isDeclarationFile || !env.sourceFiles.includes(file) || isAmbientClass(declaration)) {
-    return refused(`its base ${name} is not a class of the program (a library class, an ambient class or a value)`)
-  }
+  const program = programClassOf(env, canonical)
+  if (program === undefined) return refused(`its base ${name} is not a class of the program (a library class, an ambient class or a value)`)
+  const { declaration, file } = program
   // A class that extends itself, directly or through others, is ill-typed (TS2506) and never reaches the lowering, so the
   // recursion ends at a class without `extends`.
   const shape = recordClassShape(file, declaration, env)
   if (isRecordClassRefusal(shape)) return refused(`its base ${name} is outside the record+methods shape (${shape.code}: class ${name} ${shape.detail})`)
   return shape
+}
+
+/** The class declaration a (canonical) symbol names when it is a class of the program: declared by a class statement with
+ * run-time code (not ambient) in one of the project's own source files (not a declaration file, not an installed package).
+ * `undefined` for any other symbol. */
+export function programClassOf(env: ClassShapeEnv, symbol: SymbolRef): { readonly declaration: Node; readonly file: SourceFile } | undefined {
+  const declaration = certain(() => env.adapter.primaryDeclaration(symbol))
+  const file = declaration === undefined ? undefined : certain(() => env.adapter.sourceFileOf(declaration))
+  if (declaration === undefined || declaration.kind !== SyntaxKind.ClassDeclaration || file === undefined || file.isDeclarationFile || !env.sourceFiles.includes(file) || isAmbientClass(declaration)) {
+    return undefined
+  }
+  return { declaration, file }
 }
 
 /** The shape of a class whose base is an error class: admitted when the class adds nothing to the instance (no member,
