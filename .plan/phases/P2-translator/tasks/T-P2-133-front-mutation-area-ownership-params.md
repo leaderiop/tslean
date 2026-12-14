@@ -3,7 +3,7 @@ id: T-P2-133
 title: "Front mutation area ownership-params: 6 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 12 of 14)"
 phase: P2
 lane: front
-status: review
+status: done
 owner: wf73-impl-T-P2-133
 claimed_at: "2026-12-14T02:28:04Z"
 size: L
@@ -56,7 +56,7 @@ T-P2-64's census (`node scripts/mutation-enumerate.mjs --package front --json --
 - [x] every report source and test file is byte-equal to `git show <head>:<path>`, and the mutant set equals the enumeration at the head (cite both results)
 - [x] `npx vitest run packages/front` green
 - [x] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -162,3 +162,10 @@ T-P2-64's census (`node scripts/mutation-enumerate.mjs --package front --json --
 - baseline-only: n/a (no full run by the reviewer; the train runs it). Loads during the review: 15.7 to 27.3 (1-minute).
 - Verdict: approved (train).
 train: ready
+
+### 2026-12-14T19:05Z · wf75-train-2 · review → done
+- Merge train wf75-train-2 (§9.1), carrying T-P2-133 alone. Not a reviewer of this task. `train: ready` verified at the head of the reviewer entry; boarded at `70162ba3f` (`.git/tsl-train`, under the §5 lock).
+- Stack: detached worktree `../tsl-train-wf75-2` at `main` `688552e83`; the branch was already on that `main`, so the stack top was `70162ba3f`. R4: no regenerated artifact listed, nothing to regenerate.
+- full gate: train wf75-train-2, `pnpm check` exit 0 at `70162ba3f` (17:20Z start, load 15.0 at start, up to 32 during): `run-check: all steps passed`; vitest 497/498 files, 16,255/16,258 tests, the only failures the 3 known `evaluate-decision.differential` tests (KNOWN-FAILURE baseline). baseline-only: yes.
+- Main moved during the gate (§9.1 step 6, §9 step 3 rule): `688552e83` → `fd582f588` (T-P4-26: `scripts/mutation-runner.mjs`, its systemd unit, `tests/mutation-runner.test.ts`, its task file, `.plan/TRACKER.md`), no package the train touches. Rebased the stack onto `fd582f588` cleanly (tree of the rebased branch equal to the stack head) and re-ran what the new commits can affect: `npx vitest run tests/mutation-runner.test.ts packages/front/test/mutation-ownership-params-*.test.ts tests/vitest-projects.test.ts` → 6 files, 99 passed; `pnpm typecheck:packages` → 0; `node scripts/check-plan.mjs` → 0; `node scripts/check-front-hygiene.mjs` → ok (load 17.3).
+- Acceptance: "`pnpm check` exits 0" ticked from the train's full gate. Status done; merged `--ff-only` from the primary checkout under the §5 lock, trackers regenerated on `main`.
