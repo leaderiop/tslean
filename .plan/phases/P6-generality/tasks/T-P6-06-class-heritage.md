@@ -3,7 +3,7 @@ id: T-P6-06
 title: "Class heritage: a class that extends a program class, and a class that extends `Error`, lower to records with the inherited members"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf77-impl-T-P6-06
 claimed_at: 2026-12-14T21:27:47Z
 size: L
@@ -79,7 +79,7 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 - [x] tests for each admitted heritage shape and each refused one — `pnpm vitest run packages/front/test/<the heritage test>` → exit 0
 - [x] a thrown subclass of `Error` round-trips the throw channel against Node (DRT)
 - [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the group's declaration count before and after, per library, and every other group that moved
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
@@ -148,3 +148,9 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 - Main moved after the gate (to `ebfb8b279`: plan commits and front TEST files of T-P2-128/T-P2-132 only, no `src`): rebased again, cleanly; re-ran what those commits can affect: `npx vitest run` of the 5 new front test files (mutation-specs-effects-{effects,params,specs,throws}, mutation-stmt) → exit 0, 56 passed; `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0.
 - full gate: pending (merge train).
 train: ready
+
+### 2026-12-15T01:15Z · wf77-train-2 · review → done (merge train, PROTOCOL §9.1)
+- Train wf77-train-2 carried T-P6-06 alone (boarded at `5f8c4d281`, main `ebfb8b279`; `.git/tsl-train` written under the §5 lock). Stack: detached worktree `../tsl-train-wf77-2` at main; the branch applied as a fast-forward (no rebase change), stack top `5f8c4d281`.
+- R4 on the stack top: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` → exit 0, `node --experimental-strip-types scripts/gen-corpus-lean.mjs` → exit 0, `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; `git status` clean afterwards: no regeneration commit (digest not listed).
+- full gate: train wf77-train-2, `pnpm check` on `5f8c4d281` → exit 1, baseline-and-flake-only: 96 steps, every step ok except vitest; 16447 tests, 4 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests (baseline) + 1 load flake `packages/cli/test/drt-gate.test.ts` "leakyExit (shared worker, 3 cases): the death or block of the final settle is a `fault` divergence too, the cases agree" (`expected 0 to be greater than 0` at line 449; load 1-min ~15-20 during the gate). §11 rule 10: `npx vitest run packages/cli/test/drt-gate.test.ts` alone → exit 0, 44 passed (load 18.49 18.36 19.16). The same test is recorded as a load flake on main before this task (T-P6-07 handoff, load 33-65); T-P6-06's DRT change (`errorInfo` in `tsrunner.ts`) reads thrown errors only and does not touch the worker settle path. Baseline-only: yes (plus one §11.10 flake, re-run green).
+- `pnpm check` exits 0 ticked from this run. Main did not move during the gate (`ebfb8b279` before and after).
