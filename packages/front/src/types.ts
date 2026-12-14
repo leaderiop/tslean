@@ -3189,11 +3189,13 @@ function classShapeOf(sf: SourceFile, statement: Node, env: ClassShapeEnv, visit
   const decorated = [statement, ...view.members, ...view.members.flatMap((m) => (m as unknown as { readonly parameters?: readonly Node[] }).parameters ?? [])]
   const decorator = decorated.flatMap((node) => ((node as unknown as { readonly modifiers?: readonly Node[] }).modifiers ?? []).filter((m) => m.kind === SyntaxKind.Decorator))[0]
   if (decorator !== undefined) return { code: "TSL-E242", node: decorator, detail: "is decorated: a decorator runs when the module loads and may replace the class or its member; the model does not run it" }
+  // Heritage is judged before genericity (the order of the refusals before T-P6-06): a generic class with an `extends`
+  // outside the admitted shapes keeps its heritage refusal.
+  const base = extendsBase(statement, env, visiting)
+  if (base !== undefined && "code" in base) return base
   if (((statement as unknown as { readonly typeParameters?: readonly Node[] }).typeParameters?.length ?? 0) > 0) {
     return { code: "TSL-E122", node: statement, detail: "is generic — monomorphization lands in T-P0-19" }
   }
-  const base = extendsBase(statement, env, visiting)
-  if (base !== undefined && "code" in base) return base
   if (base !== undefined && "error" in base) return errorClassShape(sf, statement, base)
   const fields: { name: Node; key: string; optional: boolean }[] = []
   const methods: RecordClassMethod[] = []

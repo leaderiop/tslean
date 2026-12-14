@@ -41,9 +41,9 @@ Controls line: **0 declarations extracted from unchecked input** (expected 0 dec
 
 | Code | Declarations | std-semver@f834d02 | tempo@e80e7f2 | zod@ca42965 |
 |---|---:|---:|---:|---:|
-| TSL-E122 | 87 | 0 | 0 | 87 |
+| TSL-E122 | 88 | 0 | 0 | 88 |
 | TSL-E213 | 45 | 2 | 2 | 41 |
-| TSL-E121 | 40 | 0 | 0 | 40 |
+| TSL-E121 | 39 | 0 | 0 | 39 |
 | TSL-E100 | 38 | 3 | 2 | 33 |
 | TSL-E123 | 35 | 0 | 29 | 6 |
 | TSL-E103 | 32 | 1 | 24 | 7 |
@@ -83,7 +83,7 @@ Rule: a construct group is a task candidate when it is not a consequence of anot
 |---:|---|---|---|---:|---:|---:|---:|---:|---:|
 | 1 | extract | TSL-E122 | <name> is generic | 86 | 86 | 1 | 0 | 0 | 86 |
 | 2 | extract | TSL-E107 | class <name> | 44 | 44 | 1 | 0 | 0 | 44 |
-| 3 | extract | TSL-E121 | class <name> has heritage | 38 | 38 | 1 | 0 | 0 | 38 |
+| 3 | extract | TSL-E121 | class <name> has heritage | 36 | 36 | 1 | 0 | 0 | 36 |
 | 4 | extract | TSL-E123 | union of null, object, primitive, undefined members | 28 | 28 | 1 | 0 | 28 | 0 |
 | 5 | extract | TSL-E100 | A value typed `any` cannot be verified | 23 | 23 | 1 | 0 | 0 | 23 |
 | 6 | extract | TSL-E230 | function <name> is overloaded | 22 | 22 | 2 | 0 | 21 | 1 |
@@ -115,19 +115,19 @@ Rule: a construct group is a task candidate when it is not a consequence of anot
 | 32 | extract | TSL-E100 | `any` from a declaration file | 2 | 2 | 1 | 0 | 2 | 0 |
 | 33 | extract | TSL-E100 | implicit `any` of a variable declared without a type <name> an initializer | 2 | 2 | 1 | 2 | 0 | 0 |
 | 34 | extract | TSL-E115 | tuple with a rest member | 2 | 2 | 1 | 0 | 0 | 2 |
-| 35 | extract | TSL-E123 | union of null, primitive, undefined members | 2 | 2 | 1 | 0 | 0 | 2 |
-| 36 | extract | TSL-E213 | identifier Boolean names an ambient declaration | 2 | 2 | 1 | 2 | 0 | 0 |
-| 37 | extract | TSL-E214 | element access key on a record whose value is not fixed by the program's constants | 2 | 2 | 1 | 0 | 2 | 0 |
-| 38 | extract | TSL-E230 | an object type with 2 call signatures | 2 | 2 | 1 | 0 | 2 | 0 |
-| 39 | extract | TSL-E231 | module-level `let <name>` is mutable state | 2 | 2 | 1 | 0 | 0 | 2 |
-| 40 | extract | TSL-E101 | A value typed `unknown` is used other than by an inspection | 1 | 1 | 1 | 0 | 0 | 1 |
-| 41 | extract | TSL-E101 | `unknown` in field `<name>` | 1 | 1 | 1 | 0 | 0 | 1 |
-| 42 | extract | TSL-E108 | intersection has no mergeable properties | 1 | 1 | 1 | 0 | 0 | 1 |
-| 43 | extract | TSL-E115 | tuple with rest or optional member | 1 | 1 | 1 | 0 | 0 | 1 |
-| 44 | extract | TSL-E116 | `never` is unresolvable in v0 | 1 | 1 | 1 | 0 | 0 | 1 |
-| 45 | extract | TSL-E121 | class <name> member is neither a readonly field nor a method | 1 | 1 | 1 | 0 | 0 | 1 |
-| 46 | extract | TSL-E121 | class <name> member must be a readonly field declaration or a method | 1 | 1 | 1 | 0 | 0 | 1 |
-| 47 | extract | TSL-E122 | class <name> is generic | 1 | 1 | 1 | 0 | 0 | 1 |
+| 35 | extract | TSL-E121 | class <name> member must be a readonly field declaration or a method | 2 | 2 | 1 | 0 | 0 | 2 |
+| 36 | extract | TSL-E122 | class <name> is generic | 2 | 2 | 1 | 0 | 0 | 2 |
+| 37 | extract | TSL-E123 | union of null, primitive, undefined members | 2 | 2 | 1 | 0 | 0 | 2 |
+| 38 | extract | TSL-E213 | identifier Boolean names an ambient declaration | 2 | 2 | 1 | 2 | 0 | 0 |
+| 39 | extract | TSL-E214 | element access key on a record whose value is not fixed by the program's constants | 2 | 2 | 1 | 0 | 2 | 0 |
+| 40 | extract | TSL-E230 | an object type with 2 call signatures | 2 | 2 | 1 | 0 | 2 | 0 |
+| 41 | extract | TSL-E231 | module-level `let <name>` is mutable state | 2 | 2 | 1 | 0 | 0 | 2 |
+| 42 | extract | TSL-E101 | A value typed `unknown` is used other than by an inspection | 1 | 1 | 1 | 0 | 0 | 1 |
+| 43 | extract | TSL-E101 | `unknown` in field `<name>` | 1 | 1 | 1 | 0 | 0 | 1 |
+| 44 | extract | TSL-E108 | intersection has no mergeable properties | 1 | 1 | 1 | 0 | 0 | 1 |
+| 45 | extract | TSL-E115 | tuple with rest or optional member | 1 | 1 | 1 | 0 | 0 | 1 |
+| 46 | extract | TSL-E116 | `never` is unresolvable in v0 | 1 | 1 | 1 | 0 | 0 | 1 |
+| 47 | extract | TSL-E121 | class <name> member is neither a readonly field nor a method | 1 | 1 | 1 | 0 | 0 | 1 |
 | 48 | extract | TSL-E123 | union of array, null, primitive, undefined members | 1 | 1 | 1 | 0 | 0 | 1 |
 | 49 | extract | TSL-E123 | union of function, null, object, undefined members | 1 | 1 | 1 | 0 | 0 | 1 |
 | 50 | extract | TSL-E201 | `in` operator | 1 | 1 | 1 | 0 | 1 | 0 |

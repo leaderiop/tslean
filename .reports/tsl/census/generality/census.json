@@ -210,9 +210,9 @@
     "codeRanking": [
       {
         "code": "TSL-E122",
-        "declarations": 87,
+        "declarations": 88,
         "libraries": {
-          "zod@ca42965": 87
+          "zod@ca42965": 88
         }
       },
       {
@@ -226,9 +226,9 @@
       },
       {
         "code": "TSL-E121",
-        "declarations": 40,
+        "declarations": 39,
         "libraries": {
-          "zod@ca42965": 40
+          "zod@ca42965": 39
         }
       },
       {
@@ -479,7 +479,7 @@
       "examples": {
         "zod@ca42965": {
           "decl": "t:src/ZodError.ts#ZodError",
-          "message": "Class types are outside the verified subset: class ZodError: TSL-E121 has heritage — v0 supports only standalone record classes"
+          "message": "Class types are outside the verified subset: class ZodError: TSL-E122 is generic — monomorphization lands in T-P0-19"
         }
       },
       "rank": 2
@@ -489,15 +489,15 @@
       "code": "TSL-E121",
       "construct": "class <name> has heritage",
       "class": "construct",
-      "declarations": 38,
-      "diagnostics": 38,
+      "declarations": 36,
+      "diagnostics": 36,
       "libraries": {
-        "zod@ca42965": 38
+        "zod@ca42965": 36
       },
       "examples": {
         "zod@ca42965": {
-          "decl": "t:src/ZodError.ts#ZodError",
-          "message": "Class is outside the v0 record+methods shape: class ZodError has heritage — v0 supports only standalone record classes"
+          "decl": "t:src/types.ts#ZodAny",
+          "message": "Class is outside the v0 record+methods shape: class ZodAny has heritage — it extends a generic base (type arguments), which the record model does not instantiate"
         }
       },
       "rank": 3
@@ -1200,6 +1200,42 @@
     },
     {
       "stage": "extract",
+      "code": "TSL-E121",
+      "construct": "class <name> member must be a readonly field declaration or a method",
+      "class": "construct",
+      "declarations": 2,
+      "diagnostics": 2,
+      "libraries": {
+        "zod@ca42965": 2
+      },
+      "examples": {
+        "zod@ca42965": {
+          "decl": "t:src/helpers/parseUtil.ts#ParseStatus",
+          "message": "Class is outside the v0 record+methods shape: class ParseStatus member must be a readonly field declaration or a method"
+        }
+      },
+      "rank": 35
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E122",
+      "construct": "class <name> is generic",
+      "class": "construct",
+      "declarations": 2,
+      "diagnostics": 2,
+      "libraries": {
+        "zod@ca42965": 2
+      },
+      "examples": {
+        "zod@ca42965": {
+          "decl": "t:src/ZodError.ts#ZodError",
+          "message": "Generic declaration is outside the verified subset: class ZodError is generic — monomorphization lands in T-P0-19 (its type parameter default T = any does not make it instantiable)"
+        }
+      },
+      "rank": 36
+    },
+    {
+      "stage": "extract",
       "code": "TSL-E123",
       "construct": "union of null, primitive, undefined members",
       "class": "construct",
@@ -1214,7 +1250,7 @@
           "message": "interface ZodInvalidUnionDiscriminatorIssue is refused, field options: A type that admits both null and undefined is outside the verified subset: undefined | null | string | number | bigint | symbol | false | true"
         }
       },
-      "rank": 35
+      "rank": 37
     },
     {
       "stage": "extract",
@@ -1232,7 +1268,7 @@
           "message": "Identifier does not resolve to a local or a collected declaration: identifier Boolean names an ambient declaration (a .d.ts value the host provides): its value is not in the program"
         }
       },
-      "rank": 36
+      "rank": 38
     },
     {
       "stage": "extract",
@@ -1250,7 +1286,7 @@
           "message": "This expression form is outside the verified subset: element access key on a record whose value is not fixed by the program's constants: a name that is not a `const` or an enum member (a parameter, a function, a class…) — a key must be a literal, a `const` with such an initializer, an enum member, a member of a `const` object literal, or a template of these; a read of a `const` binding whose initializer is an object literal also admits a key whose type is a union of the literal's own keys"
         }
       },
-      "rank": 37
+      "rank": 39
     },
     {
       "stage": "extract",
@@ -1268,7 +1304,7 @@
           "message": "This statement form is outside the verified subset: an object type with 2 call signatures: an overload set is outside v0 (one signature per function type)"
         }
       },
-      "rank": 38
+      "rank": 40
     },
     {
       "stage": "extract",
@@ -1286,7 +1322,7 @@
           "message": "`var` hoists across blocks: module-level `let overrideErrorMap` is mutable state — use a const, or wrap the state in a function"
         }
       },
-      "rank": 39
+      "rank": 41
     },
     {
       "stage": "extract",
@@ -1304,7 +1340,7 @@
           "message": "union ZodIssueOptionalMessage is refused, member invalid_literal, field expected: A value typed `unknown` is used other than by an inspection: `unknown` in field `expected`: a record that stores an `unknown` value passes it through, it does not inspect it (only an inspected `unknown` is admitted, T-P0-45)"
         }
       },
-      "rank": 40
+      "rank": 42
     },
     {
       "stage": "extract",
@@ -1322,7 +1358,7 @@
           "message": "interface ZodInvalidLiteralIssue is refused, field expected: A value typed `unknown` is used other than by an inspection: `unknown` in field `expected`: a record that stores an `unknown` value passes it through, it does not inspect it (only an inspected `unknown` is admitted, T-P0-45)"
         }
       },
-      "rank": 41
+      "rank": 43
     },
     {
       "stage": "extract",
@@ -1340,7 +1376,7 @@
           "message": "This intersection is not a merge of object types: intersection has no mergeable properties"
         }
       },
-      "rank": 42
+      "rank": 44
     },
     {
       "stage": "extract",
@@ -1358,7 +1394,7 @@
           "message": "Tuples with rest or optional members are outside the verified subset: tuple with rest or optional member"
         }
       },
-      "rank": 43
+      "rank": 45
     },
     {
       "stage": "extract",
@@ -1376,7 +1412,7 @@
           "message": "This type reference does not resolve to a declared type: `never` is unresolvable in v0"
         }
       },
-      "rank": 44
+      "rank": 46
     },
     {
       "stage": "extract",
@@ -1392,42 +1428,6 @@
         "zod@ca42965": {
           "decl": "t:src/types.ts#Class",
           "message": "Class is outside the v0 record+methods shape: class Class member is neither a readonly field nor a method"
-        }
-      },
-      "rank": 45
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E121",
-      "construct": "class <name> member must be a readonly field declaration or a method",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "zod@ca42965": 1
-      },
-      "examples": {
-        "zod@ca42965": {
-          "decl": "t:src/helpers/parseUtil.ts#ParseStatus",
-          "message": "Class is outside the v0 record+methods shape: class ParseStatus member must be a readonly field declaration or a method"
-        }
-      },
-      "rank": 46
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E122",
-      "construct": "class <name> is generic",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "zod@ca42965": 1
-      },
-      "examples": {
-        "zod@ca42965": {
-          "decl": "t:src/types.ts#ZodType",
-          "message": "Generic declaration is outside the verified subset: class ZodType is generic — monomorphization lands in T-P0-19 (its type parameter defaults Output = any, Def = ZodTypeDef, Input = Output do not make it instantiable)"
         }
       },
       "rank": 47
