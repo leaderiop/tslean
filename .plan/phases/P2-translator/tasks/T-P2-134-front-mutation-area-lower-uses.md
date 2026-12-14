@@ -3,7 +3,7 @@ id: T-P2-134
 title: "Front mutation area lower-uses: 4 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 13 of 14)"
 phase: P2
 lane: front
-status: claimed
+status: blocked
 owner: wf73-impl-T-P2-134
 claimed_at: 2026-12-14T02:27:49Z
 size: L
@@ -20,7 +20,7 @@ evidence: []
 
 # T-P2-134 — Front mutation area `lower-uses`
 
-> **Status:** `todo` · **Size:** L · **Lane:** front · **Priority:** normal
+> **Status:** `blocked` · **Size:** L · **Lane:** front · **Priority:** normal
 > **Decision:** [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) Decisions 1, 8, 9, 10. Filed by wf49-impl-T-P2-64 (T-P2-64 instruction 1, PROTOCOL §6 step 5) from T-P2-64's census; T-P2-64 depends on it.
 
 ## Goal
@@ -75,3 +75,18 @@ T-P2-64's census (`node scripts/mutation-enumerate.mjs --package front --json --
 
 ### 2026-12-12 · wf49-impl-T-P2-64 · created
 - Filed by T-P2-64 instruction 1 from its census (area 13 of 14, by mutant count).
+
+### 2026-12-14T03:55Z · wf73-impl-T-P2-134 · in-progress → blocked
+- Did: claimed on `main` (`987b42669`, at 1-minute load 21.80 after waiting about 25 min for the load guard; load had been 47-78, mostly another user's `tsc`/`tsgolint` processes); worktree `../tsl-T-P2-134`, branch `tsl/T-P2-134-front-mutation-area-lower-uses` (`0810271fa`, the `in-progress` flip only). Ran instruction 1 and stopped there, as it requires (projection above about 100 machine-h). No code, test or config change: front `src`, tests and `stryker.config.*` equal `main` `987b42669`.
+- Instruction 1 (cost projection): `node scripts/mutation-enumerate.mjs --package front --mutate packages/front/src/adapters/async.ts,packages/front/src/lower/unknown-uses.ts,packages/front/src/lower/receiver-mutation.ts,packages/front/src/lower/literal-text.ts --json --timing` at `0810271fa0118aea3dae0e3b1c48eec27975e5c0` → **exit 0** (started 03:28Z at 1-minute load 20.61, 0 Stryker runs live; dry run green, 7,330 tests in 16 min 44 s, net 988 s).
+  - **2,438 mutants** (census at `c641b568`: 1,442), **75 static** (75 hybrid, 0 only-static; census 1,378, so T-P2-121's reduction holds), plan `Run` for all 2,438. The area grew since the census: `receiver-mutation.ts` +491 lines and `unknown-uses.ts` +238/-110 (T-P2-31, T-P0-79, T-P6-20 on `main`).
+  - Per file (mutants / static / no covering test / median covering tests / netTime / ×0.78): `receiver-mutation.ts` 1,129 / 35 / 78 / 148 / **101.8 h** / 79.4 h; `async.ts` 570 / 15 / 22 / 49 / 35.6 h / 27.8 h; `unknown-uses.ts` 481 / 17 / 10 / 626 / 58.9 h / 46.0 h; `literal-text.ts` 258 / 8 / 17 / 105 / 24.5 h / 19.1 h.
+  - Covering tests per mutant: median 107, p90 1,415, max 1,613; 507 mutants covered by more than 1,000 tests; 1,093,363 (mutant, test) pairs. **127 mutants have no covering test** (NoCoverage in a run), so the strict score is bounded at 94.8 % before any new test.
+  - Summed covering-test time `netTime` 795,210,387 ms = **220.9 machine-h** (survivor bound); with T-P2-99's k = 0.78, **about 172 machine-h** (low k = 0.36: about 80). **Above the 100 machine-h stop line**: instruction 2 was not started.
+  - Output: `.tmp/enum1/enumeration.json` in the worktree (scratch), sha256 `a390135bf996ade2fdd174a91474e01328a788aa51ce5ee691e5001a7636a1b6`; log `.tmp/enum1/log.txt`.
+- Acceptance: none ticked (no run). `pnpm check`: not run (deferred to §9 step 5). Implementer mutations: none (no implementation). `node scripts/check-plan.mjs` on the branch → exit 0, `702 tasks valid (8 warning(s))` (the warnings are active touch overlaps of the T-P2-64 area children and T-P6-05/07, none new from this branch).
+- Probes: none. Flakes: none. Regenerated artifacts: unchanged.
+- Deviations: the orchestration prompt framed this as a reviewer change request on an existing branch; no branch, worktree or finding existed and the task was `todo`, so this was a fresh claim (the prompt's own "NEW CLAIM" line), as for T-P2-133.
+- **Blocked** (§10, instruction 1): the plan's area is no longer one affordable work unit. Proposed correction (for T-P2-64's owner or the orchestrator; I did not edit T-P2-64, a claimed task, D-15 / §11.9): split this area by whole files (D-15 forbids line-range slices) into **three** area tasks, each well under the stop line at k = 0.78: (1) `lower/receiver-mutation.ts` alone, 1,129 mutants, 101.8 h raw / about 79 h; (2) `lower/unknown-uses.ts`, 481 mutants, 58.9 h / about 46 h; (3) `adapters/async.ts` + `lower/literal-text.ts`, 828 mutants, 60.2 h / about 47 h. A two-way split (receiver-mutation alone; the other three together at 119.1 h raw / about 93 h) sits at the stop line and is not recommended. T-P2-134 would then be dropped (reason: superseded by the split) and T-P2-64's `depends_on` re-pointed to the three new tasks in one plan commit.
+- Unblocking condition: either that split is filed (this task then becomes `dropped`), or an owner decision raises the stop line for this area. In both cases re-run instruction 1 at the new head first (the projection above holds only while front `src` and tests are unchanged), and budget about 20-45 h wall per area run at concurrency 4 under the §14 load guard.
+- Next: the worktree and branch stay (scratch in `.tmp/enum1/`).
