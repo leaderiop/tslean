@@ -877,8 +877,8 @@ export function latestAdvisory(root, unit) {
  * the committed scope list, one cold run (audit Phase A settings) mutating exactly that list, and its strict
  * full-denominator score against the enumeration (no verify: an advisory figure is never an attestation). Posts the
  * summary to `advisory/<unit>/<commit>/<input hash>/summary.json` and logs advisoryLine. Skipped when that summary is
- * already on the ledger. Returns `{ package, outcome: "advisory" | "skipped" | "failed", … }`; a failure never makes
- * the run fail (advisory, D-16), it is logged.
+ * already on the ledger. Returns `{ package, outcome: "advisory" | "skipped", … }`: a failure is logged and returned as
+ * `skipped` with the reason `advisory measurement failed: …`, so it never makes the run fail (advisory, D-16).
  */
 export async function measureAdvisory({ root, pkg, commit, stages = DEFAULT_STAGES, slot = {}, log = () => {}, now = () => new Date() }) {
   const unit = unitOf(pkg)

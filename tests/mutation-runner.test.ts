@@ -1363,6 +1363,48 @@ describe("D-16 (T-P2-154): the runner's units are tsir, translate and front-core
     expect(statusLines({ repo, stateDir: state })).toContain(`front-rest: 100.00 at ${commit.slice(0, 12)} (advisory, D-16)`)
   })
 
+  it("an explicit --packages run whose units are all attested is not an idle slot, even with TSL_RUNNER_ADVISORY=1", async () => {
+    const { repo, state, commit } = unitsRepo()
+    ledgerOf(repo, commit, [["tsir", {}], ["translate", {}], ["front", CORE]], "2026-12-14")
+    const seen: Json[] = []
+    const lines: string[] = []
+    const outcome = await runOnce({ repo, stateDir: state, packages: ["tsir"], stages: fakeStages(seen), slot: quiet, log: (line: string) => lines.push(line), now: NOW, env: { TSL_LEDGER_PUSH: "0", TSL_RUNNER_ADVISORY: "1" } })
+    expect(outcome.results.map((result: Json) => [result.package, result.outcome])).toEqual([["tsir", "skipped"]])
+    expect(seen.filter((entry) => entry.stage === "enumerate" || entry.stage === "cold")).toEqual([])
+    expect(lines.some((line) => line.includes("idle:"))).toBe(false)
+    expect(git(repo, "ls-tree", "-r", "--name-only", LEDGER_REF, "--", "advisory/")).toBe("")
+  })
+
+  it("the advisory score counts only the enumeration's mutants in the front-rest list", async () => {
+    const { repo, state, commit } = unitsRepo()
+    ledgerOf(repo, commit, [["tsir", {}], ["translate", {}], ["front", CORE]], "2026-12-14")
+    const seen: Json[] = []
+    const stages = fakeStages(seen)
+    // An enumeration that also returns a front-core file (outside the list): its mutant is not in the cold report, so
+    // counting it would score it missing (50 %).
+    const enumerate = (pkg: string, options: Json) => {
+      const plan = stages.enumerate(pkg, options)
+      plan.files[A] = { mutants: [{ key: `${A}:1:18-1:22 BooleanLiteral "false"` }] }
+      return plan
+    }
+    const outcome = await runOnce({ repo, stateDir: state, packages: ["front-rest"], stages: { ...stages, enumerate }, slot: quiet, log: () => {}, now: NOW, env: { TSL_LEDGER_PUSH: "0" } })
+    expect(outcome.results).toEqual([expect.objectContaining({ package: "front-rest", outcome: "advisory", strict: 100 })])
+    const hash = inputHash(repo, commit, "front", currentVersions(repo))
+    const summary = JSON.parse(git(repo, "show", `${LEDGER_REF}:${advisoryDir("front-rest", commit, hash)}/summary.json`))
+    expect(summary.score.strict).toBe(100)
+    expect(summary.statusCounts).toMatchObject({ total: 1, missing: 0 })
+  })
+
+  it("liveness labels a scoped unit's manifest with no readable date UNREADABLE, not UNSCOPED", () => {
+    const { repo, commit } = unitsRepo()
+    // A front manifest with neither a date nor a scope.
+    ledgerOf(repo, commit, [["tsir", {}], ["translate", {}], ["front", { date: undefined }]], "2026-12-14")
+    const live = liveness(repo, { now: NOW() })
+    expect(live.failed).toBe(true)
+    expect(live.lines).toContain(`front-core: UNREADABLE: the manifest of ${commit.slice(0, 12)} has no YYYY-MM-DD date`)
+    expect(live.lines.some((line) => line.includes("UNSCOPED"))).toBe(false)
+  })
+
   it("liveness reads tsir, translate and front-core only: a front-rest summary or its absence changes nothing", () => {
     const { repo, commit } = unitsRepo()
     ledgerOf(repo, commit, [["tsir", {}], ["translate", {}], ["front", CORE]], "2026-12-14", { [`advisory/front-rest/${commit}/h/summary.json`]: { format: ADVISORY_FORMAT, unit: "front-rest", date: "2020-01-01" } })

@@ -1139,6 +1139,29 @@ describe("a scoped front attestation (D-16, T-P2-154): front is attested over th
     expect(() => publish(unscoped, { root: repo.root })).toThrow(/refused evidence is not published:\n  scope: a front attestation records its scope front-core/)
   })
 
+  it("a manifest recording the evidence's scope name with another file list is a broken ledger entry (the runner's skip trusts it)", () => {
+    const repo = frontRepo()
+    const { dir, manifest } = publish(frontEvidence(repo), { root: repo.root, date: "2026-12-14" })
+    const rewrite = (data: Json) => {
+      const index = path.join(repo.root, ".git", "tmp-index")
+      const env = { ...GIT_ENV, GIT_INDEX_FILE: index }
+      execFileSync("git", ["read-tree", LEDGER_REF], { cwd: repo.root, env })
+      const blob = execFileSync("git", ["hash-object", "-w", "--stdin"], { cwd: repo.root, input: Buffer.from(canonicalJson(data)), encoding: "utf8" }).trim()
+      execFileSync("git", ["update-index", "--cacheinfo", `100644,${blob},${dir}/manifest.json`], { cwd: repo.root, env })
+      const tree = execFileSync("git", ["write-tree"], { cwd: repo.root, env, encoding: "utf8" }).trim()
+      const commit = execFileSync("git", ["commit-tree", tree, "-p", LEDGER_REF, "-m", "tamper"], { cwd: repo.root, env, encoding: "utf8" }).trim()
+      git(repo.root, "update-ref", LEDGER_REF, commit)
+      rmSync(index, { force: true })
+    }
+    // The same name, front-core, over a wider list and over an empty one: only the evidence's list [A] is consistent.
+    for (const files of [[A, B], []]) {
+      rewrite({ ...manifest, scope: { name: "front-core", files } })
+      expect(readAttestation(repo.root, dir).integrity).toEqual([`${dir}: the manifest's scope is not the evidence's (D-16)`])
+    }
+    rewrite(manifest)
+    expect(readAttestation(repo.root, dir).integrity).toEqual([])
+  })
+
   it("the timeout re-confirmation of a scoped attestation re-runs over its scope (SCOPE_ENV from the evidence)", async () => {
     const repo = frontRepo()
     const report = reportOf(repo.root, [A])

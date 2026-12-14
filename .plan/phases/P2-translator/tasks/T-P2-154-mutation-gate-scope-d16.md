@@ -3,7 +3,7 @@ id: T-P2-154
 title: "Implement D-16 in code and spec in one merge: committed front-core/front-rest scope, verifier scope enforcement, step 67 exit packages tsir + translate + front-core, runner defaults and liveness, DoD rows 45/52 (CCR-EL-309)"
 phase: P2
 lane: process
-status: in-progress
+status: review
 owner: wf78-impl-T-P2-154
 claimed_at: 2026-12-14T21:48:02Z
 size: M
@@ -33,7 +33,7 @@ ccr: CCR-EL-309
 
 # T-P2-154 — Implement D-16: the front-core scope, step 67 and DoD rows 45/52 in one merge
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** process · **Priority:** critical-path
+> **Status:** `review` · **Size:** M · **Lane:** process · **Priority:** critical-path
 > **Decision:** [D-16](../../../../.tasks/decisions/D-16-mutation-gate-scope.md) (owner-delegated panel, 2026-12-14), amending [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) decisions 1, 11 and 12 for front. **§7 exception (a):** the diff touches `scripts/**`, so this is a solo merge with the implementer's one full check. It is the next merge after the D-16 plan commit: no phase exit and no step-67 claim runs between the two.
 
 ## Goal
@@ -150,3 +150,21 @@ D-16 narrows merge-gate 45 for front because gating all of front costs about 1,5
   - [ ] F4 (G8): either a test that an unreadable manifest of a scoped unit reports `UNREADABLE`, not `UNSCOPED`, or a recorded justification (both lines fail the check; only the label differs).
   - [ ] F5 (nit): the `measureAdvisory` doc comment says it returns `outcome: "advisory" | "skipped" | "failed"`, but its `catch` returns `"skipped"`, so it never returns `"failed"`. Fix the comment, or the code if `"failed"` was meant.
 - Next review: re-run steps 1 to 4 on the new diff and the F1 to F4 tests and mutations. Then, since this is a §7 (a) solo exception, rebase, run the full `pnpm check` once, and merge solo.
+
+### 2026-12-14T23:06Z · wf78-impl-T-P2-154 · in-progress → review (F1 to F5 fixed)
+- Did:
+  - [x] F1 (G6): `tests/mutation-ledger.test.ts` (D-16 describe, `frontRepo`): "a manifest recording the evidence's scope name with another file list is a broken ledger entry (the runner's skip trusts it)": publishes a scoped front-core attestation, rewrites its manifest to `{ name: "front-core", files: [A, B] }` and to `files: []`, expects `["<dir>: the manifest's scope is not the evidence's (D-16)"]` each time, and `[]` after restoring it.
+  - [x] F2 (G4): `tests/mutation-runner.test.ts` (D-16 describe): "an explicit --packages run whose units are all attested is not an idle slot, even with TSL_RUNNER_ADVISORY=1": `runOnce({ packages: ["tsir"], env: { TSL_LEDGER_PUSH: "0", TSL_RUNNER_ADVISORY: "1" } })` on an attested tsir → results `[tsir skipped]`, no enumerate or cold stage, no `idle:` log line, nothing under `advisory/` on the ledger.
+  - [x] F3 (G5): a test, not a justification: "the advisory score counts only the enumeration's mutants in the front-rest list": `--packages front-rest` with an enumerate stage that also returns a front-core file; the advisory result and the posted summary score strict 100 with `statusCounts` total 1, missing 0 (without the filter: 50, the outside mutant counted missing).
+  - [x] F4 (G8): a test: "liveness labels a scoped unit's manifest with no readable date UNREADABLE, not UNSCOPED": a front manifest with neither date nor scope → `front-core: UNREADABLE: …`, no UNSCOPED line.
+  - [x] F5: `measureAdvisory`'s doc comment now says it returns `"advisory" | "skipped"`, a failure being logged and returned as `skipped` with the reason `advisory measurement failed: …` (the code was right: an advisory failure never fails the run, D-16).
+- Implementer mutations (each applied alone with a script, killing test run with `-t`, file restored): G6 names-only scope integrity → killed by the F1 test; G4 `options.packages === undefined` removed → killed by the F2 test; G5 `members.has(file)` → `true` → killed by the F3 test; G8 `date !== undefined &&` removed → killed by the F4 test. 4 run, 4 killed, 0 survivors.
+- How the tests were run (PROTOCOL §14 under D-16: "only the dedicated runner starts Stryker-class processes"): both suites' top-level `beforeAll` starts real `mutation-ledger.mjs --worker` fixture runs on the `demo` package, and the machine already had a combined Stryker-class count of 2 (`pgrep -fc 'exec stryker run'` 1 + `pgrep -fc 'mutation-(ledger|enumerate)\.mjs --worker'` 1) at a 1-minute load of 30 to 39. So I ran no full suite: throwaway untracked copies `tests/zz-tmp-d16-mutation-{ledger,runner}.test.ts` with only the top-level `beforeAll(` turned into `void (` (a script in my private scratch dir), filtered with `-t "D-16"` (nested fixture hooks then skip), deleted afterwards, never committed. No Stryker-class process was started by this session.
+  - `npx vitest run tests/zz-tmp-d16-mutation-runner.test.ts -t "D-16"` → exit 0, 7 passed (the D-16 describe, 3 new tests included), 63 skipped.
+  - `npx vitest run tests/zz-tmp-d16-mutation-ledger.test.ts -t "D-16"` → 8 passed (the new F1 test included), 1 failed: the unchanged "refuses a scope on a package attested whole", which uses the disabled top-level fixture (`C1`/`cold` undefined: `git ls-tree … undefined`), not a regression; it passed in the previous handoff and the reviewer's run.
+  - The rest of both suites is unchanged by this diff (only new `it` blocks and a doc comment); the reviewer's §9 step 5 full check runs them whole.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (706 tasks valid, 6 warnings: the pre-existing T-P2-148/T-P2-64 overlaps and the stale tracker on a branch by design); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 66-mutation-attestation` → 0; `--step 67-mutation-policy` → 0. Step 65 not re-run: the diff changes no package source and no input it reads.
+- `pnpm check` exits 0: deferred to §9 step 5 (the earlier implementer run under §7 (a) stands for the first round; this round changes only tests and a comment).
+- Files changed this round: `scripts/mutation-runner.mjs` (comment only), `tests/mutation-ledger.test.ts`, `tests/mutation-runner.test.ts`; all inside touches.
+- Protocol conflict, reported again (unchanged, for the orchestrator): `tests/mutation-ledger.test.ts` and `tests/mutation-runner.test.ts` are acceptance commands and part of `pnpm check`, and their top-level `beforeAll` starts `mutation-ledger.mjs --worker` fixture runs, which §14 under D-16 forbids to agents. Either §14 gets an explicit exemption for these seconds-long one-file fixture runs (counted against the cap of 2), or the suites move their fixture runs behind the runner (a follow-up task). Until then a reviewer cannot run the acceptance commands as written without breaching §14 when the machine already has 2 Stryker-class processes.
+- Open: none in the findings. Next: reviewer repeats §9 steps 1 to 4 on the new diff, then the solo full gate (§7 (a)) and merge.
