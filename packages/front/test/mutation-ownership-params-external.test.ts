@@ -42,10 +42,13 @@ describe("R-External: a built-in's callback (case 3)", () => {
     expect(reduce(nums)).toEqual([`probe passes the parameter \`probe_f\` to \`Array#reduce\`, which calls it with the parameter \`probe_xs\`; ${TAIL}`])
   })
 
-  it("names a callback that is no variable, and one that names a program function writing its parameter", () => {
+  it("names a callback that is no variable, a local of unknown value, and a program function writing its parameter", () => {
     const forEach = (callback: TsirExpr) => messages(program(recs, ext("x:es/Array#prototype.forEach", v("l:probe_xs", recs), [callback])))
     const made: TsirExpr = { k: "call", callee: "l:probe_make", args: [], type: fnType, span: span(20) } as unknown as TsirExpr
     expect(forEach(made)).toEqual([`probe passes a function value to \`Array#forEach\`, which calls it with the elements of the parameter \`probe_xs\`; ${TAIL}`])
+    expect(forEach(v("l:g", fnType))).toEqual([
+      `probe passes the function value \`g\` to \`Array#forEach\`, which calls it with the elements of the parameter \`probe_xs\`; ${TAIL}`,
+    ])
     expect(forEach(v("v:input.ts#touch", fnType))).toEqual([
       `probe passes the function value \`touch\` to \`Array#forEach\`, which calls it with the elements of the parameter \`probe_xs\`; ${TAIL}`,
     ])

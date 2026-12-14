@@ -1,10 +1,12 @@
 // T-P2-133: the realm assumptions (spec 007 §10, ADR-EL-012) at their own interface, in process. Every module of a program
 // states the six realm assumptions once, in catalogue order, beside the assumptions it already has; attaching again adds
-// nothing. The TSL-E310 refusal for an accessor or `valueOf` member names the record and the member.
+// nothing. The TSL-E310 refusals name the record and the member of an accessor or `valueOf` member, and spell a refused
+// realm operation from its catalogue ref.
 import { describe, expect, it } from "vitest"
 
 import type { Assumption, SourceSpan, TsirProgram } from "@ts-lean/tsir"
-import { REALM_ASSUMPTIONS, accessorRefusal, attachRealmAssumptions } from "../src/ownership/realm.ts"
+import { builtinRef } from "@ts-lean/tsir/builtins"
+import { REALM_ASSUMPTIONS, accessorRefusal, attachRealmAssumptions, realmOperationRefusal } from "../src/ownership/realm.ts"
 
 const SPAN = { file: "a.ts", start: 0, end: 1 } as unknown as SourceSpan
 
@@ -55,6 +57,17 @@ describe("accessorRefusal", () => {
   it("names the record and the member and says what to use instead (TSL-E310)", () => {
     expect(accessorRefusal("Config", "timeout")).toBe(
       "Config.timeout is an accessor/valueOf member (TSL-E310): the realm assumes no accessors or valueOf coercion paths on data types — use a plain readonly field.",
+    )
+  })
+})
+
+describe("realmOperationRefusal", () => {
+  it("spells a constructor row as `new <owner>` and a static row as `<owner>.<member>` (TSL-E310)", () => {
+    expect(realmOperationRefusal(builtinRef("lib:es/ProxyConstructor#constructor")!)).toBe(
+      "`new Proxy` is refused (TSL-E310): the realm assumes no Proxies and no reflected mutation — the model cannot observe the indirection.",
+    )
+    expect(realmOperationRefusal(builtinRef("lib:es/Reflect#get")!)).toBe(
+      "`Reflect.get` is refused (TSL-E310): the realm assumes no Proxies and no reflected mutation — the model cannot observe the indirection.",
     )
   })
 })

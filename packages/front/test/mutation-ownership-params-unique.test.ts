@@ -1,6 +1,6 @@
 // T-P2-133: R-UniqueParam (spec 007 §4, TSL-E301; ownership/params.ts) and the collection half of R-Identity (spec 007
 // §5, TSL-E304; ownership/integrate.ts) on hand-built TSIR, for the shapes no source fixture reaches: a call site that
-// passes no argument for a mutated parameter, and a `Set` of a non-primitive element. `ownershipFindings` reports each
+// passes no argument for a mutated parameter, and a `Set` element or `Map` key that is not primitive. `ownershipFindings` reports each
 // finding once, whatever pass repeats it.
 import { describe, expect, it } from "vitest"
 
@@ -82,5 +82,12 @@ describe("R-Identity collections (TSL-E304)", () => {
     expect(withParam({ k: "set", elem: BOX })).toEqual(["a Set of t:input.ts#Box compares elements by reference (spec 007 R-Identity)"])
     expect(withParam({ k: "set", elem: { k: "array", elem: NUM, readonly: true } })).toEqual(["a Set of array compares elements by reference (spec 007 R-Identity)"])
     expect(withParam({ k: "set", elem: NUM })).toEqual([])
+  })
+
+  it("refuses a Map whose keys are compared by reference, naming the key type", () => {
+    const withParam = (type: TsirType) => identityKeyViolations(buildProgram([{ name: "probe", params: [{ name: "m", type }], body: [] }])).map((v) => v.message)
+    expect(withParam({ k: "map", key: BOX, value: NUM })).toEqual(["a Map keyed by t:input.ts#Box compares keys by reference (spec 007 R-Identity)"])
+    expect(withParam({ k: "map", key: { k: "array", elem: NUM, readonly: true }, value: NUM })).toEqual(["a Map keyed by array compares keys by reference (spec 007 R-Identity)"])
+    expect(withParam({ k: "map", key: NUM, value: NUM })).toEqual([])
   })
 })
