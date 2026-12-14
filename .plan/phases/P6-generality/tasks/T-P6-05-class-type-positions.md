@@ -3,7 +3,7 @@ id: T-P6-05
 title: "A class the lowering admits as a record maps to that record where its type is used (TSL-E107 refuses every non-adapter class type today)"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf54-impl-T-P6-05
 claimed_at: 2026-12-13T17:14:39Z
 size: M
@@ -139,3 +139,14 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 - Note for the train and T-P6-07: whichever lands second rebases `types.ts` and regenerates the generality census.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-14T17:50Z · wf54-train-11 · review → in-progress (changes requested: merge train red)
+- Train: wf54-train-11 (PROTOCOL §9.1), carried T-P6-05 alone at `7ad07f3e9` (already on main `f27cd7877`, no rebase needed). R4: `node scripts/tsl-census.mjs --corpus generality` → exit 0, no diff; no TSIR goldens, Lean corpus or digest listed.
+- Full gate: `pnpm check` on the stack top `7ad07f3e9` → exit 1 (run-check: FAILED). Only failing step: `82-lean-seam` (all other 89 steps ok; no known-baseline failure involved).
+- Failure (deterministic; the module rerun alone at `7ad07f3e9` → exit 1, at main `f27cd7877` → exit 0, "check-lean-seam: ok"):
+  `check-lean-seam: packages/front/test/class-type-positions.test.ts:9: L5 imports "../../cli/src/pipeline/drt-corpus.ts"; a test outside packages/cli must not import packages/cli/src, except packages/cli/src/lean/index.ts (rule (c))`
+  `check-lean-seam: packages/front/test/class-type-positions.test.ts:10: L5 imports "../../cli/src/pipeline/oracle-build.ts"; a test outside packages/cli must not import packages/cli/src, except packages/cli/src/lean/index.ts (rule (c))`
+- Findings:
+  - [ ] **T1 (blocking).** The F1 end-to-end test ("the module still builds in real Lean" / DRT on `readN`, `readNOpt`, `destrN`) imports `packages/cli/src/pipeline/drt-corpus.ts` and `packages/cli/src/pipeline/oracle-build.ts` from `packages/front/test`, which check-step 82 rule (c) forbids. Move that end-to-end check under `packages/cli/test/` (a touches amendment per §6.3, and its `SPAWNING_TESTS` classification), or reach Lean only through `packages/cli/src/lean/index.ts`; then re-run `82-lean-seam` with the §7 pre-review gate.
+- Baseline-only: n/a (red on the task's own diff). Flakes: none. Load at the rerun: 24.55 27.26 27.11.
+- Next: implementer fixes T1, status review; the reviewer re-runs §9 steps 1–4 on the new diff plus `82-lean-seam`, and hands it to a later train.
