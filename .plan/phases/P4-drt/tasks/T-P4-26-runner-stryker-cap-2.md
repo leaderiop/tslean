@@ -3,9 +3,9 @@ id: T-P4-26
 title: "The mutation runner's own Stryker cap follows §14: 3 -> 2"
 phase: P4
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf76-impl-T-P4-26
+claimed_at: 2026-12-14T16:18:32Z
 size: S
 priority: critical-path
 depends_on: [T-P4-25]
