@@ -3,7 +3,7 @@ id: T-P2-126
 title: "Front mutation area adapters-effect: 3 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 5 of 14)"
 phase: P2
 lane: front
-status: blocked
+status: dropped
 owner: wf73-impl-T-P2-126
 claimed_at: 2026-12-13T17:04:45Z
 size: L
@@ -20,7 +20,7 @@ evidence: []
 
 # T-P2-126 — Front mutation area `adapters-effect`
 
-> **Status:** `todo` · **Size:** L · **Lane:** front · **Priority:** normal
+> **Status:** `dropped` · **Size:** L · **Lane:** front · **Priority:** normal
 > **Decision:** [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) Decisions 1, 8, 9, 10. Filed by wf49-impl-T-P2-64 (T-P2-64 instruction 1, PROTOCOL §6 step 5) from T-P2-64's census; T-P2-64 depends on it.
 
 ## Goal
@@ -89,3 +89,6 @@ T-P2-64's census (`node scripts/mutation-enumerate.mjs --package front --json --
 - Deviations: 1. The overlap warning `T-P2-126 and T-P2-64` (`packages/front/test/mutation-*.test.ts`) is T-P2-64's umbrella glob over its own filed area tasks; T-P2-64 depends on this task, so no conflict in practice (as T-P2-125 noted). 2. The orchestration prompt said cold narrowed runs of this area are now affordable after T-P2-121; the measurement says otherwise (static count 1,680 → 142 confirmed, but dynamic coverage breadth remains), so instruction 1's stop line governs.
 - **Blocked** (§10), same root as T-P2-125. Unblocking condition, either: (a) an owner/orchestrator decision to accept a run of about 132 machine-h for this area (at Stryker concurrency 8 about 16 h wall, one of the 3 §14 Stryker slots for that time) and to raise instruction 1's stop line for it; or (b) a cost-reduction task (T-P2-64 / D-15 Decision 13 territory) that brings the projection under 100 machine-h, re-measured with the command above. For this area (b) has a concrete first step: make the registry's module-level load lazy (the `libraryRegistry` promise built on first use inside a test, as T-P2-121 did for test-side extractions), which would turn most of the 97 registry static mutants (about 29 machine-h of the bound) into dynamic ones covered only by the tests that read the registry; that is a `packages/front/src` change, out of this task's scope (Out of scope: `src` changes). With it, the projection would sit near or under the stop line (about 98 machine-h for the non-static part today, plus the re-classified mutants' far smaller covering sets). Recommendation: (b), filed by T-P2-64's owner together with T-P2-125's, since the breadth of dynamic coverage will also stop the other front areas.
 - Next: after unblocking, re-run instruction 1 at the new head (re-measure; do not reuse this projection), then instructions 2 to 5. The worktree and branch stay for the next agent (remove them if the task is re-planned).
+
+### 2026-12-14 · orchestrator · blocked → dropped
+- Split (PROTOCOL §1 dropped, owner-delegated orchestrator decision): T-P2-146 (adapters/effect.ts; about 100 machine-h (128.4 bound); stop line 140 machine-h); T-P2-147 (registry/effect.ts, registry/index.ts; about 31 machine-h (19.2 + 21.0 bound); stop line 100 machine-h). The area is split along file lines (unblocking option (c) where the handoff named it). T-P2-64 now depends on T-P2-146, T-P2-147 instead. This branch carries no implementation; its worktree may be removed.

@@ -3,7 +3,7 @@ id: T-P2-127
 title: "Front mutation area mono-tsapi: 2 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 6 of 14)"
 phase: P2
 lane: front
-status: blocked
+status: dropped
 owner: wf73-impl-T-P2-127
 claimed_at: 2026-12-13T17:27:51Z
 size: L
@@ -20,7 +20,7 @@ evidence: []
 
 # T-P2-127 — Front mutation area `mono-tsapi`
 
-> **Status:** `todo` · **Size:** L · **Lane:** front · **Priority:** normal
+> **Status:** `dropped` · **Size:** L · **Lane:** front · **Priority:** normal
 > **Decision:** [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) Decisions 1, 8, 9, 10. Filed by wf49-impl-T-P2-64 (T-P2-64 instruction 1, PROTOCOL §6 step 5) from T-P2-64's census; T-P2-64 depends on it.
 
 ## Goal
@@ -89,3 +89,6 @@ T-P2-64's census (`node scripts/mutation-enumerate.mjs --package front --json --
 - Deviations: 1. §3 rule 4: T-P2-64 (claimed, wf49-impl-T-P2-64) holds the umbrella touches `packages/front/test/mutation-*.test.ts` and `packages/front/test/fixtures/mutation-*/**`, which overlap this task's touches (check-plan warning `T-P2-127 and T-P2-64`). As for T-P2-123..126, T-P2-64 filed these area tasks with these touches and depends on them, so this was treated as no conflict in practice; the claim went ahead. The orchestrator should confirm or have T-P2-64 narrow its globs.
 - **Blocked** (§10), the same cause as T-P2-123 (about 243 machine-h) and T-P2-125 (about 185 machine-h): after T-P2-121 the cost is the breadth of dynamic coverage, not static mutants. `tsapi.ts` is the checker adapter nearly every front test goes through (median about 1,000 covering tests per `tsapi.ts` mutant), at about 129 ms per test (1,041 s / 8,073 tests). Unblocking condition, either: (a) an owner/orchestrator decision to accept a run of about 148 machine-h for this area (about 18.5 h wall at Stryker concurrency 8, one of the 3 §14 Stryker slots) and raise instruction 1's stop line; or (b) a cost-reduction task (T-P2-64 / D-15 territory: narrower per-test coverage, or cheaper per-test setup under Stryker, e.g. a shared checker program across tests) that brings the projection under 100 machine-h, re-measured with the command above. Recommendation: (b), filed once by T-P2-64's owner for every front area, since each area task carries the same 100 machine-h line.
 - Next: after unblocking, re-run instruction 1 at the new head (re-measure, do not reuse this projection), then instructions 2 to 5.
+
+### 2026-12-14 · orchestrator · blocked → dropped
+- Split (PROTOCOL §1 dropped, owner-delegated orchestrator decision): T-P2-148 (mono.ts; about 39 machine-h (about 50 bound: 317,638 of the area's 1,216,928 mutant-test pairs); stop line 100 machine-h); T-P2-149 (tsapi.ts; about 110 machine-h (about 141 bound: 899,290 of 1,216,928 pairs); stop line 150 machine-h). The area is split along file lines (unblocking option (c) where the handoff named it). T-P2-64 now depends on T-P2-148, T-P2-149 instead. This branch carries no implementation; its worktree may be removed.

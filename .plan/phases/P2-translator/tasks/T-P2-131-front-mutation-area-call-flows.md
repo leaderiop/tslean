@@ -3,7 +3,7 @@ id: T-P2-131
 title: "Front mutation area call-flows: lower/call-flows.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 10 of 14)"
 phase: P2
 lane: front
-status: blocked
+status: dropped
 owner: wf73-impl-T-P2-131
 claimed_at: "2026-12-13T17:46:54Z"
 size: L
@@ -20,7 +20,7 @@ evidence: []
 
 # T-P2-131 — Front mutation area `call-flows`
 
-> **Status:** `todo` · **Size:** L · **Lane:** front · **Priority:** normal
+> **Status:** `dropped` · **Size:** L · **Lane:** front · **Priority:** normal
 > **Decision:** [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) Decisions 1, 8, 9, 10. Filed by wf49-impl-T-P2-64 (T-P2-64 instruction 1, PROTOCOL §6 step 5) from T-P2-64's census; T-P2-64 depends on it.
 
 ## Goal
@@ -89,3 +89,6 @@ T-P2-64's census (`node scripts/mutation-enumerate.mjs --package front --json --
 - Deviations: 1. The orchestration prompt framed this as a fix round after a review ("a reviewer requested changes") and said cold narrowed runs are now affordable after T-P2-121; no review finding exists in this log and the branch carries no work to fix. The measurement confirms the static reduction (1,501 → 31) but leaves the projection above the stop line, so instruction 1 governs, as for T-P2-126, T-P2-127 and T-P2-129. 2. The status change is recorded as a plan commit on `main` under the §5 lock (as T-P2-126 and T-P2-129 did), not as `review` on the branch: there is no implementation to review. 3. Disk: `/home` had 5.6 to 5.7 GiB free during the run, just above the §14 5 GiB stop line; the orchestrator should free space before any area run starts.
 - **Blocked** (§10), same root as T-P2-125, T-P2-126, T-P2-127 and T-P2-129 (breadth of dynamic coverage in front: `lower/call-flows.ts` lies on the lowering path of most front tests, about 137 ms per test). The area is a single file, so the file-line split fallback (T-P2-129's option (c)) does not apply. Unblocking condition, either: (a) an owner/orchestrator decision to accept a run of about 115 machine-h for this area (about 14 h wall at Stryker concurrency 8, one of the 3 §14 Stryker slots) and raise instruction 1's stop line for it; or (b) a cost-reduction task (T-P2-64 / D-15 territory: narrower per-mutant test selection for front) that brings the projection under 100 machine-h, re-measured with the command above. Recommendation: (b), filed once for every front area by T-P2-64's owner; this area is the closest to the line, so it is the first candidate if (a) is chosen for any area.
 - Next: after unblocking, re-run instruction 1 at the new head (re-measure; do not reuse this projection), then instructions 2 to 5. The worktree and branch stay for the next agent (remove them if the task is re-planned).
+
+### 2026-12-14 · orchestrator · blocked → dropped
+- Split (PROTOCOL §1 dropped, owner-delegated orchestrator decision): T-P2-153 (lower/call-flows.ts; about 115 machine-h (147.3 bound); stop line 160 machine-h). The area is a single file and cannot be split along file lines (D-15 Findings), so it is re-filed with a stop line raised to its projection plus margin (unblocking option (a)). T-P2-64 now depends on T-P2-153 instead. This branch carries no implementation; its worktree may be removed.

@@ -3,7 +3,7 @@ id: T-P2-125
 title: "Front mutation area module-lower: lower/module.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 4 of 14)"
 phase: P2
 lane: front
-status: blocked
+status: dropped
 owner: wf73-impl-T-P2-125
 claimed_at: 2026-12-13T17:03:53Z
 size: L
@@ -20,7 +20,7 @@ evidence: []
 
 # T-P2-125 — Front mutation area `module-lower`
 
-> **Status:** `todo` · **Size:** L · **Lane:** front · **Priority:** normal
+> **Status:** `dropped` · **Size:** L · **Lane:** front · **Priority:** normal
 > **Decision:** [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) Decisions 1, 8, 9, 10. Filed by wf49-impl-T-P2-64 (T-P2-64 instruction 1, PROTOCOL §6 step 5) from T-P2-64's census; T-P2-64 depends on it.
 
 ## Goal
@@ -88,3 +88,6 @@ T-P2-64's census (`node scripts/mutation-enumerate.mjs --package front --json --
 - Deviations: 1. The overlap warning `T-P2-125 and T-P2-64` (`packages/front/test/mutation-*.test.ts`) is T-P2-64's umbrella glob over its own filed area tasks; T-P2-64 depends on this task and filed these touches, so no conflict in practice.
 - **Blocked** (§10). The cost after T-P2-121 is no longer static mutants but the breadth of dynamic coverage: each non-static mutant is covered by hundreds of front tests at about 127 ms each (908 s / 7,151 tests), so the area costs about 185 machine-h, above the task's ~100 machine-h stop line. Unblocking condition, either: (a) an owner/orchestrator decision to accept a run of about 185 machine-h for this area (at Stryker concurrency 8 about 23 h wall, one of the 3 §14 Stryker slots for that time) and to raise instruction 1's stop line accordingly; or (b) a cost-reduction task (T-P2-64 / D-15 Decision 13 territory: narrower per-test coverage for `lower/module.ts`, i.e. fewer front tests reaching its module-level paths, or cheaper per-test setup under Stryker) that brings the projection under 100 machine-h, re-measured with the command above. Recommendation: (b) first, since the same breadth will block the other front areas (every front area task carries the same 100 machine-h stop line); T-P2-64's owner should file it.
 - Next: after unblocking, re-run instruction 1 at the new head (the projection is load-dependent; re-measure, do not reuse this one), then instructions 2 to 5.
+
+### 2026-12-14 · orchestrator · blocked → dropped
+- Split (PROTOCOL §1 dropped, owner-delegated orchestrator decision): T-P2-145 (lower/module.ts; about 185 machine-h (237.0 bound); stop line 250 machine-h). The area is a single file and cannot be split along file lines (D-15 Findings), so it is re-filed with a stop line raised to its projection plus margin (unblocking option (a)). T-P2-64 now depends on T-P2-145 instead. This branch carries no implementation; its worktree may be removed.

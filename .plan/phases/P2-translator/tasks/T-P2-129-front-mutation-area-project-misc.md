@@ -3,7 +3,7 @@ id: T-P2-129
 title: "Front mutation area project-misc: 11 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 8 of 14)"
 phase: P2
 lane: front
-status: blocked
+status: dropped
 owner: wf73-impl-T-P2-129
 claimed_at: 2026-12-13T17:48:04Z
 size: L
@@ -20,7 +20,7 @@ evidence: []
 
 # T-P2-129 — Front mutation area `project-misc`
 
-> **Status:** `todo` · **Size:** L · **Lane:** front · **Priority:** normal
+> **Status:** `dropped` · **Size:** L · **Lane:** front · **Priority:** normal
 > **Decision:** [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) Decisions 1, 8, 9, 10. Filed by wf49-impl-T-P2-64 (T-P2-64 instruction 1, PROTOCOL §6 step 5) from T-P2-64's census; T-P2-64 depends on it.
 
 ## Goal
@@ -89,3 +89,6 @@ T-P2-64's census (`node scripts/mutation-enumerate.mjs --package front --json --
 - Deviations: 1. The orchestration prompt said cold narrowed runs are now affordable after T-P2-121 and framed this as a fix round after a review; no review finding exists in this log, and the branch carries no work to fix. The measurement confirms the static reduction (1,395 → 16) but leaves the projection above the stop line, so instruction 1 governs, as it did for T-P2-126. 2. The status change is recorded as a plan commit on `main` under the §5 lock (as T-P2-126 did), not as `review` on the branch: there is no implementation to review.
 - **Blocked** (§10), same root as T-P2-125 and T-P2-126 (breadth of dynamic coverage in front). Unblocking condition, any one of: (a) an owner/orchestrator decision to accept a run of about 140 machine-h for this area (at Stryker concurrency 8 about 17 h wall, one of the 3 §14 Stryker slots for that time) and to raise instruction 1's stop line for it; (b) a cost-reduction task (T-P2-64 / D-15 Decision 13 territory: narrower per-mutant test selection for front, such as running only the tests of the mutated file's own suite plus a sampled end-to-end set) that brings the projection under 100 machine-h, re-measured with the command above; (c) a re-plan that splits the area along file lines (not line ranges, D-15 Findings) into runs that each sit under the stop line, for example {`project.ts`, `value-sources.ts`, `extract.ts`} (90.3 machine-h bound, about 70 at k = 0.78) and the other 8 files (89.7 bound, about 70). (c) does not lower the total cost. Recommendation: (b), with (c) as the fallback if (b) is not planned. The other front areas will hit the same wall.
 - Next: after unblocking, re-run instruction 1 at the new head (re-measure; do not reuse this projection), then instructions 2 to 5. The worktree and branch stay for the next agent (remove them if the task is re-planned).
+
+### 2026-12-14 · orchestrator · blocked → dropped
+- Split (PROTOCOL §1 dropped, owner-delegated orchestrator decision): T-P2-150 (project.ts, value-sources.ts, extract.ts; about 70 machine-h (33.1 + 31.4 + 25.8 = 90.3 bound); stop line 100 machine-h); T-P2-151 (origin.ts, trust.ts, tsir-scope.ts, span.ts, literal-range.ts, nesting.ts, diagnostics.ts, write.ts; about 70 machine-h (89.7 bound); stop line 100 machine-h). The area is split along file lines (unblocking option (c) where the handoff named it). T-P2-64 now depends on T-P2-150, T-P2-151 instead. This branch carries no implementation; its worktree may be removed.
