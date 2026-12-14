@@ -3,7 +3,7 @@ id: T-P2-135
 title: "Front mutation area ownership-local: ownership/local.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 14 of 14)"
 phase: P2
 lane: front
-status: claimed
+status: blocked
 owner: wf73-impl-T-P2-135
 claimed_at: 2026-12-14T02:27:48Z
 size: L
@@ -75,3 +75,17 @@ T-P2-64's census (`node scripts/mutation-enumerate.mjs --package front --json --
 
 ### 2026-12-12 · wf49-impl-T-P2-64 · created
 - Filed by T-P2-64 instruction 1 from its census (area 14 of 14, by mutant count).
+
+### 2026-12-14T02:55Z · wf73-impl-T-P2-135 · claimed → blocked
+- Did: claimed (`745969a29`); worktree `../tsl-T-P2-135`, branch `tsl/T-P2-135-front-mutation-area-ownership-local` (one commit, `c6901d72b`, the `in-progress` flip of this file, on `main` `987b42669`; no code, test or config change; `packages/front` equal to `main`). Ran instruction 1 only.
+- Instruction 1 (cost projection before any run): `node scripts/mutation-enumerate.mjs --package front --mutate packages/front/src/ownership/local.ts --json --timing` at `c6901d72b7c509f0dbf8b44008a80d4a5a92ab83` → **exit 0**. Started 02:28Z at 1-minute load 20.6 with no long Stryker run live (`pgrep -xc stryker` 0; the only Stryker-class processes were T-P4-25's short-lived vitest fixture runs), so this was the only one. Dry run green: 6,887 tests in 16 min 36 s (net 976 s, about 142 ms per test).
+  - **1,409 mutants** (census: 1,409), **7 static** (7 hybrid, 0 only-static; census: 1,230; T-P2-121's reduction confirmed; lines 149, 153, 158, 232 ×2, 334 ×2, each covered by 2 tests, so negligible cost), plan `Run` for all 1,409; **17 with no covering test** (NoCoverage in a run: lines 165 ×4, 312, 752, 1093 ×4, 1095, 1097 ×5, 1188), so the strict score is bounded above by 98.8 % before any new test.
+  - Covering tests per mutant: median 1,162, p90 3,263, max 3,866; 730 mutants are covered by more than 1,000 tests; 1,935,261 (mutant, test) pairs.
+  - Summed covering-test time (`netTime`): 505,797,020 ms = **140.5 machine-h** (survivor bound); with T-P2-99's k = 0.78, **about 110 machine-h** for one cold run (low k = 0.36: about 51, not the planning figure). Load-dependent clock (1-minute load 20 to 38 during the dry run).
+  - Output: `.tmp/enum1/enumeration.json` in the worktree (scratch, not committed), sha256 `59a929dbd0e384dc69e2beb4334b3c9346c4ddd1966892bdd3a2a453fcef30a4`; log `.tmp/enum1/log.txt`.
+- Acceptance: none ticked; no Stryker run started (instruction 1: above about 100 machine-h, stop and report instead of starting). `pnpm check` exits 0: not applicable (no change; would be deferred to §9 step 5).
+- Cheap gates: `node scripts/check-plan.mjs` run in this status commit. No source or test diff, so no vitest, typecheck or check-step input changed.
+- Probes / mutations: none (no implementation). Flakes: none. Regenerated artifacts: unchanged.
+- Deviations: 1. The orchestration prompt framed this as a fix round after a review ("a reviewer requested changes") on an existing worktree; no branch, worktree or review finding existed, so this was a fresh claim (the prompt's own "NEW CLAIM" line), as for T-P2-131 and T-P2-133. 2. §3 rule 4: `check-plan` warns of an active touch overlap with T-P2-64 (`packages/front/test/mutation-*.test.ts` and `fixtures/mutation-*/**`), the umbrella task that filed this area and depends on it; every sibling area (T-P2-123, 124, 128, 132, 134, 147) carries the same warning, and no file was written under it. 3. The status change is recorded as a plan commit on `main` under the §5 lock (as T-P2-126, T-P2-129 and T-P2-131 did), not as `review` on the branch: there is no implementation to review.
+- **Blocked** (§10), same root as T-P2-125, T-P2-127, T-P2-130 and T-P2-131 (breadth of dynamic coverage in front: `ownership/local.ts` runs on the ownership path of most front tests, median about 1,160 covering tests per mutant). The area is a single file, so the file-line split does not apply (D-15 Findings). Unblocking condition, either: (a) an owner/orchestrator decision to accept a run of about 110 machine-h for this area (about 14 h wall at Stryker concurrency 8, one of the 3 §14 Stryker slots) and raise instruction 1's stop line for it (precedent: T-P2-131 → T-P2-153, stop line 160 for about 115 machine-h; here a stop line of about 150 machine-h would match); or (b) a cost-reduction task (D-15 Decision 13: narrower per-mutant test selection for front) that brings the projection under 100 machine-h, re-measured with the command above. Recommendation: (a), re-filed as T-P2-131 was, since this area is just above the line and its NoCoverage ceiling (98.8 %) leaves room to reach 80.
+- Next: after unblocking, re-run instruction 1 at the new head (re-measure; do not reuse this projection), then instructions 2 to 5. The worktree and branch stay for the next agent (remove them if the task is re-planned).

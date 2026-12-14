@@ -7,9 +7,9 @@
 | Status | Count |
 |---|---|
 | `todo` | 58 |
-| `claimed` | 13 |
+| `claimed` | 12 |
 | `in-progress` | 0 |
-| `blocked` | 2 |
+| `blocked` | 3 |
 | `needs-human` | 0 |
 | `review` | 0 |
 | `done` | 359 |
@@ -313,7 +313,7 @@ Sizes: S = 160, M = 205, L = 79 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-132](phases/P2-translator/tasks/T-P2-132-front-mutation-area-specs-effects.md) | Front mutation area specs-effects: 3 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 11 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `claimed` | wf73-impl-T-P2-132 |
 | [T-P2-133](phases/P2-translator/tasks/T-P2-133-front-mutation-area-ownership-params.md) | Front mutation area ownership-params: 6 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 12 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `claimed` | wf73-impl-T-P2-133 |
 | [T-P2-134](phases/P2-translator/tasks/T-P2-134-front-mutation-area-lower-uses.md) | Front mutation area lower-uses: 4 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 13 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `claimed` | wf73-impl-T-P2-134 |
-| [T-P2-135](phases/P2-translator/tasks/T-P2-135-front-mutation-area-ownership-local.md) | Front mutation area ownership-local: ownership/local.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 14 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `claimed` | wf73-impl-T-P2-135 |
+| [T-P2-135](phases/P2-translator/tasks/T-P2-135-front-mutation-area-ownership-local.md) | Front mutation area ownership-local: ownership/local.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 14 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `blocked` | wf73-impl-T-P2-135 |
 | [T-P2-136](phases/P2-translator/tasks/T-P2-136-mutation-skip-list-template-titles.md) | Step 65's skip-list consistency check accepts the exact names of tests whose title is a template literal with substitutions | process | S |  | — |  | `done` | wf51-impl-T-P2-136 |
 | [T-P2-137](phases/P2-translator/tasks/T-P2-137-scale-sweep-bound-under-instrumentation.md) | The 10,000-interface scale-sweep test holds its linearity bound in front's instrumented mutation dry run | process | S |  | — |  | `done` | wf51-impl-T-P2-137 |
 | [T-P2-138](phases/P2-translator/tasks/T-P2-138-map-get-interpreted.md) | Interpret Map#get through the library instead of an opaque external, and drop the MapGetSpec hypothesis of the GroupByHead theorems | translate | S |  | T-P2-31 |  | `todo` | — |
