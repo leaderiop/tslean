@@ -12,6 +12,9 @@ import { withProject } from "../src/project.ts"
 import { SyntaxKind } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
 
+/** The structural node the scans take (`captures.ts` reads only kind, text, positions, parent and children). */
+type ScanNode = Parameters<typeof lateCapturedWrite>[0]
+
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
 }
@@ -21,7 +24,7 @@ const TSCONFIG = "packages/front/test/fixtures/mutation-ownership-params-capture
 type Named = Node & { readonly name?: { readonly text?: string }; readonly initializer?: Node }
 
 /** Runs `use` with the declaration `name` of the fixture: the initializer of an `export const`, or the function itself. */
-function withCase<A>(name: string, use: (root: Node) => A): A {
+function withCase<A>(name: string, use: (root: ScanNode) => A): A {
   return withProject({ repoRoot: repositoryRoot(), tsconfig: TSCONFIG }, ({ sourceFiles }) => {
     const sf = sourceFiles.find((file) => file.fileName.endsWith("/mutation-ownership-params-captures/input.ts"))
     if (sf === undefined) throw new Error("fixture input.ts not found")
@@ -34,7 +37,7 @@ function withCase<A>(name: string, use: (root: Node) => A): A {
       else node.forEachChild(visit)
     })
     if (found === undefined) throw new Error(`fixture case ${name} not found`)
-    return use(found)
+    return use(found as unknown as ScanNode)
   })
 }
 
@@ -125,21 +128,21 @@ describe("assignedIdentifiers (the targets an assignment binds)", () => {
 
 describe("lateCapturedWrite with the default mayCapture", () => {
   /** Resolves an identifier by name to the variable declaration of the same name inside `root` (the fixture shadows nothing). */
-  const symbols = (root: Node) => {
-    const declarations = new Map<string, Node>()
-    root.forEachChild(function visit(node: Node) {
-      const named = node as Named
+  const symbols = (root: ScanNode) => {
+    const declarations = new Map<string, ScanNode>()
+    root.forEachChild(function visit(node: ScanNode) {
+      const named = node as ScanNode & { readonly name?: { readonly text?: string } }
       if (node.kind === SyntaxKind.VariableDeclaration && named.name?.text !== undefined) declarations.set(named.name.text, node)
       node.forEachChild(visit)
     })
-    return (node: Node): BindingRef | undefined => {
+    return (node: ScanNode): BindingRef | undefined => {
       const declaration = declarations.get(node.text ?? "")
       return declaration === undefined ? undefined : { id: declaration.pos, declaration }
     }
   }
-  const lambdaIn = (root: Node): Node => {
-    let lambda: Node | undefined
-    root.forEachChild(function visit(node: Node) {
+  const lambdaIn = (root: ScanNode): ScanNode => {
+    let lambda: ScanNode | undefined
+    root.forEachChild(function visit(node: ScanNode) {
       if (lambda === undefined && node.kind === SyntaxKind.ArrowFunction) lambda = node
       else node.forEachChild(visit)
     })
