@@ -3,7 +3,7 @@ id: T-P2-147
 title: "Front mutation area registry: 2 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-126)"
 phase: P2
 lane: front
-status: in-progress
+status: review
 owner: wf75-impl-T-P2-147
 claimed_at: 2026-12-14T02:27:46Z
 size: L
@@ -20,7 +20,7 @@ evidence: []
 
 # T-P2-147 — Front mutation area `registry`
 
-> **Status:** `todo` · **Size:** L · **Lane:** front · **Priority:** normal
+> **Status:** `review` · **Size:** L · **Lane:** front · **Priority:** normal
 > **Decision:** [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) Decisions 1, 8, 9, 10. Filed 2026-12-14 by the orchestrator, splitting T-P2-126 (dropped) with T-P2-146 along file lines; T-P2-64 depends on it.
 
 ## Goal
@@ -53,10 +53,10 @@ T-P2-126's cost projection (its handoff log, 2026-12-13, after T-P2-121's static
 
 ## Acceptance criteria
 
-- [ ] the final **cold, non-incremental** run at the branch head reaches a strict full-denominator score ≥ 80 over the enumerated mutants; cite the head commit, the command, the standard and the strict score, the Killed/Survived/NoCoverage/RuntimeError/Timeout (Hit-limit vs time-based) counts, the report path and sha256
-- [ ] every report source and test file is byte-equal to `git show <head>:<path>`, and the mutant set equals the enumeration at the head (cite both results)
-- [ ] `npx vitest run packages/front` green
-- [ ] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
+- [x] the final **cold, non-incremental** run at the branch head reaches a strict full-denominator score ≥ 80 over the enumerated mutants; cite the head commit, the command, the standard and the strict score, the Killed/Survived/NoCoverage/RuntimeError/Timeout (Hit-limit vs time-based) counts, the report path and sha256
+- [x] every report source and test file is byte-equal to `git show <head>:<path>`, and the mutant set equals the enumeration at the head (cite both results)
+- [x] `npx vitest run packages/front` green
+- [x] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -76,3 +76,22 @@ T-P2-126's cost projection (its handoff log, 2026-12-13, after T-P2-121's static
 
 ### 2026-12-14 · orchestrator · created
 - Split from T-P2-126 (above the 100 machine-h stop line). Area: `packages/front/src/registry/effect.ts`, `packages/front/src/registry/index.ts`. Projection: about 31 machine-h (19.2 + 21.0 bound). Stop line: about 100 machine-h.
+
+### 2026-12-14T04:40Z · wf75-impl-T-P2-147 · in-progress → review
+- Did: claimed (`5a3395df3`, 1-minute load 22.92 at claim); worktree `../tsl-T-P2-147`, branch `tsl/T-P2-147-front-mutation-area-registry`. Added `packages/front/test/mutation-registry.test.ts` (15 in-process tests, no spawned process; temporary area modules in a `mkdtemp` directory, removed after each case): the ten `EFFECT_ROWS` rows (arity, data-first call, label) and `areaEntries` as the adapter's tables; `effectModelLabel` (port forms, `Module.export`, the anchored prefix); `modelIdForOrigin` per origin kind; `LibraryRegistry` lookup/get/entries (a non-ES `lib:` id answered from the area, the iterator family catalogued without an owner row, placement kinds, an area entry under an ES id replacing the derived one), the duplicate and contract refusals by their exact text; `discoverAreaFiles` (name filter, `index.ts` excluded, sorted full paths, the default directory), `importAreaEntries` (entries, and the refusal naming the file for a missing and a non-array `areaEntries`), `discoverAreaEntries`/`loadLibraryRegistry` over a directory and the module-level `libraryRegistry`. Commit `d963fbceb`.
+- Instruction 1 (projection): `node scripts/mutation-enumerate.mjs --package front --mutate packages/front/src/registry/effect.ts,packages/front/src/registry/index.ts --json --timing` at `64c8e67bd` → exit 0 (load 20.61 at start; dry run 7,338 tests, 16 min 43 s). **198 mutants** (`effect.ts` 77, `index.ts` 121), 97 static (62 + 35), 0 only-static. `netTime` 129,000,696 ms = 35.8 machine-h bound (62.8 M + 66.2 M ms per file), about 28 machine-h at k = 0.78: under the 100 machine-h stop line, so the run started. Output `.tmp/enum1/enumeration.json`, sha256 `32ea472bf07b4b2983fc934708777847818057c1319e43829f661fef68eff87c`.
+- Instruction 2 (cold run at the head `d963fbceb58bf1d521e127376cf7d7cc4a5431b1`): `env -u TSL_STRYKER_INCREMENTAL TSL_STRYKER_PACKAGE=front TSL_STRYKER_MUTATE=packages/front/src/registry/effect.ts,packages/front/src/registry/index.ts npx stryker run stryker.config.mjs`, detached (nohup, exit file, `timeout 540` polls); no `.reports/tmp/stryker/front/` existed before (no `incremental.json`); started 02:53:54Z at load 22.95 with 1 Stryker-class run live (cap 3), /home 634 GiB free; dry run 7,353 tests in 17 min 38 s; done in 60 min 39 s, exit 0 (load rose to about 73 during the run from other agents; no Timeout resulted). Report copied to `.tmp/run1/mutation.json` in the worktree, sha256 `78a8600d8f9f3ae18ce6564c5a40d2baa88d7b8aa2f7a3f5b3c47b330cbf26da`; log `.tmp/run1/log.txt`.
+- Instruction 3: every `files[*].source` and `testFiles[*].source` equals `git show d963fbceb:<path>` → **125/125 equal** (2 files, 123 test files). Mutant set (keys by `mutantKey`): report 198, enumeration 198, only-in-report 0, only-in-enumeration 0. Script: `.tmp/score.mjs` in the worktree.
+- Instruction 4: `fullDenominatorScore(report, { enumerated, register })` with the committed `.plan/mutation-equivalents.json` (0 entries) → **standard 97.98, strict 97.98** (194/198). Killed 194, Survived 4, NoCoverage 0, RuntimeError 0, CompileError 0, Timeout 0 (Hit-limit 0, time-based 0, none to re-confirm), missing 0, extra 0, equivalent 0. Per file: `effect.ts` 77/77, `index.ts` 117/121.
+- Instruction 5: not needed (strict ≥ 80 on the first run). The 4 survivors are all in `index.ts` and are, by reading, equivalent on every typed input (handoff-only, so they adjust nothing, D-15 Decision 10; not registered): 39:10 `case "local"` → `case ""` (a local origin then matches no case and the function returns `undefined` anyway); 92:9 `if (id === undefined)` → `false` (only a local origin has no id, `origin.k !== "lib"` and `#entries.has(undefined)` is false); 93:9 `origin.k === "lib"` → `true` (`builtinRefOfOrigin` is `undefined` for every non-`lib` origin); 125:10 `.sort()` removed (Node's `readdirSync` already returns names in byte order via libuv's sorted `scandir`).
+- Acceptance:
+  - [x] cold, non-incremental run at the head `d963fbceb` ≥ 80 strict: standard 97.98, strict 97.98, counts above, report `.tmp/run1/mutation.json` sha256 `78a8600d…cbf26da`
+  - [x] byte-equality 125/125; mutant set equals the enumeration (198 = 198, 0/0 differences)
+  - [x] `npx vitest run packages/front` → 137/138 files, 8,264/8,265 tests passed (547 s, load about 39 to 45); the one failure was `lower-panic.test.ts` "every contained read and certain wrap of the swept files is reached by the fixtures" timing out at 30 s under load; re-run alone (§11.10, load 36.56 at start, 22.94 at end): `npx vitest run packages/front/test/lower-panic.test.ts` → 315/315 passed. Load flake, not a regression (the diff adds one test file).
+  - [x] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` → empty (0 bytes)
+  - [ ] `pnpm check` exits 0 → deferred to §9 step 5 (the merge train)
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`, exit 0; `node scripts/check-plan.mjs` → exit 0 (702 tasks valid; warnings: the stale tracker on a branch by design, and the active-overlap warnings including T-P2-147/T-P2-64's umbrella glob). Check-steps 71 to 76: none run, a test-only diff changes none of their inputs. No generator output can change.
+- Implementer mutations (the diff adds no guard; each mutant applied alone to `src`, the new file run, source restored with `git checkout`): `label` template → `""` → killed (EFFECT_ROWS table test); `effectModelLabel` regex `^` dropped → killed (prefixed-id case); `row()` status `adapter` → `opaque` → killed (areaEntries test); `entries()` filter `!has` → `has` → killed (2 tests); `ref.family !== undefined` → `===` → killed (iterator-family test); file-name regex admits `_` → killed (discovery filter test); `name !== "index.ts"` → `true` → killed (4 tests); `!Array.isArray(areaEntries)` → `=== undefined` → killed (non-array refusal); `placement === "instance"` → `!== "static"` → killed (constructor kind). Plus the whole Stryker run above (194 of 198 killed, the 4 survivors justified).
+- Deviations: 1. The tests were written before the first cold run, not after it (instruction 5 reads "if the strict score is below 80"); the one cold run is at the final head, so it is the acceptance run and no second run was needed (it saves one ~1 h, 4-worker Stryker slot). Without the new file the score would likely have been under 80 (174 of the 194 kills were first detected by it; `killedBy` records only the first failing test, so this is no counterfactual). 2. The enumeration ran at `64c8e67bd` (the in-progress flip), not at the final head `d963fbceb`: `git diff --stat 64c8e67bd d963fbceb` lists only `packages/front/test/mutation-registry.test.ts`, so the mutated sources and the config are identical and the mutant set cannot differ (the report at the head lists exactly the 198 enumerated keys). A re-enumeration at the head was not run because 3 Stryker runs (T-P2-128, T-P2-132, T-P2-133) held the §14 cap for over 20 min at load 37 to 59; a reviewer can re-run the step-1 command at the head.
+- Flakes: the `lower-panic.test.ts` timeout above (load ~39 to 45). Regenerated artifacts: unchanged.
+- Open: none. Next: reviewer (§9), then the merge train.
