@@ -3333,8 +3333,8 @@ function collectTypeDeclsOnce(
   progress.current = undefined
   const services = serviceTable(ctx.adapter, ctx.sourceFiles)
   const recordClasses = new Map<Node, RecordClassShape>()
-  // Each cached class refusal and the class's id: an alias whose target maps to one is refused at the alias (pass 5).
-  const classRefusals = new Map<Diagnostic, TypeId>()
+  // Each cached class refusal and its class: an alias whose target maps to one is refused at the alias (pass 5).
+  const classRefusals = new Map<Diagnostic, { readonly id: TypeId; readonly name: string }>()
   // Declaration merging joins the declarations of one name in one module scope: an interface of the class's name in its file.
   const interfaceNames = new Set(gathered.filter((entry) => entry.kind === SyntaxKind.InterfaceDeclaration).map((entry) => `${entry.file.fileName}#${entry.name}`))
   for (const entry of gathered) {
@@ -3354,7 +3354,7 @@ function collectTypeDeclsOnce(
       const refusal = typeDiagnostic(ctx, "TSL-E107", entry.declaration, `class ${entry.name}: ${cause}`)
       caches(ctx).aliases.set(entry.name, refusal)
       caches(ctx).diagnostics.push(refusal)
-      classRefusals.set(refusal, entry.id)
+      classRefusals.set(refusal, { id: entry.id, name: entry.name })
       continue
     }
     caches(ctx).ids.set(entry.name, entry.id)
@@ -3377,7 +3377,8 @@ function collectTypeDeclsOnce(
     if (refusedClass !== undefined) {
       // The target re-refuses with a refused class's own diagnostic, located at the class: the alias is refused at its own
       // statement, as an alias of a refused record is (the transitive refusal below), so its outcome is not `typeOnly`.
-      const derived = typeDiagnostic(ctx, "TSL-E107", entry.declaration, `type alias ${entry.name} is refused because it depends on ${refusedClass}, which is refused (TSL-E107)`)
+      // Worded so the census groups every such alias as one construct (`type <name> depends on the refused class <name>`).
+      const derived = typeDiagnostic(ctx, "TSL-E107", entry.declaration, `type ${entry.name} depends on the refused class ${refusedClass.name} (${refusedClass.id})`)
       caches(ctx).diagnostics.push(derived)
       caches(ctx).aliases.set(entry.name, derived)
     } else if (mapped !== undefined) {

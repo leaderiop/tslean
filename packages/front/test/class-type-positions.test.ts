@@ -171,7 +171,7 @@ describe("a class outside the shape's reach keeps its declaration-level refusal;
       expect(outcomes.find((o) => o.decl === `t:${SHAPES_REL}#${cls}`)).toMatchObject({ status: "refused", codes: [code] })
       expect(outcomes.find((o) => o.decl === `t:${SHAPES_REL}#${alias}`)).toMatchObject({ status: "refused", codes: ["TSL-E107"] })
       const refusal = program.diagnostics.find((d) => d.code === "TSL-E107" && d.span?.file === SHAPES_REL && d.span.line === shapesLine(`export type ${alias}`))
-      expect(refusal?.message).toContain(`type alias ${alias} is refused because it depends on t:${SHAPES_REL}#${cls}, which is refused (TSL-E107)`)
+      expect(refusal?.message).toContain(`type ${alias} depends on the refused class ${cls} (t:${SHAPES_REL}#${cls})`)
     })
   }
 
