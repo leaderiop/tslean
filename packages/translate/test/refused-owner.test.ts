@@ -12,10 +12,12 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
  * elaborates in the real Lean compiler and agrees with FRESH Node; what it cannot emit is refused with a located,
  * registered code.
  *
- * 1. A method of a class types pass 4 refuses (TSL-E107: every class that is not an Effect data or service class) was
- *    emitted against `self : Record_<Class>`, a record no module declares. The translator refuses it (TSL-E507, located
- *    at the method), and the rest of the module elaborates; a function that reads a value of the class's instance type
- *    (`useNamed`, structural) is emitted and agrees with Node.
+ * 1. A method of a class types pass 4 refused was emitted against `self : Record_<Class>`, a record no module declares.
+ *    The translator refuses it (TSL-E507, located at the method), and the rest of the module elaborates. Since T-P6-05
+ *    the type mapper and the class lowering read one shape predicate, so the front end no longer lowers a method of a
+ *    class whose record it does not declare: the standalone class `Named` is the record of its fields, `Named.m` and
+ *    `useNamed` (a parameter of the class type) are emitted and agree with Node, and the translator guard is exercised
+ *    on the module with the record's declaration removed.
  * 2. A `switch` (or a ternary) on a data-class union's `_tag` narrows the value to the CLASS record (`Plain`: `_tag` and
  *    the data fields), not the union's variant record, and `e.n` was projected from the union (`Invalid field 'n'`).
  *    The value is narrowed through the variant and rebuilt as the class record, so field reads, the tag read, a call
@@ -54,22 +56,34 @@ const boomNText = (mod: TsirModule, edit: (decl: TsirTypeDecl) => TsirTypeDecl):
 }
 
 describe("emissions that did not elaborate are emitted or refused, located (T-P2-54)", () => {
-  it("refuses a method of a refused class, located at the method, and emits no `def` against an undeclared record", async () => {
+  it("emits an admitted class's method over its record, and refuses, located at the method, a method whose record no module declares", async () => {
     const { moduleOf, status, located } = await fixture()
-    // The front end lowers the method (the TSIR class contract of T-P0-70/T-P0-71: a record plus methods with `self`);
-    // the class itself is refused by types pass 4, so no module declares `self`'s record.
+    // The front end lowers the class (the TSIR class contract of T-P0-70/T-P0-71: a record plus methods with `self`), and
+    // the type mapper declares the record the lowering admits (T-P6-05): nothing in the module is refused.
+    expect(status.get("classes.ts#Named")).toEqual({ status: "extracted", codes: [] })
     expect(status.get("classes.ts#Named.m")).toEqual({ status: "extracted", codes: [] })
-    expect(located.filter(([file]) => file === "classes.ts")).toEqual([["classes.ts", "TSL-E107", 3, 1]])
-    const translation = translate([moduleOf(CLASSES)])
+    expect(located.filter(([file]) => file === "classes.ts")).toEqual([])
+    const mod = moduleOf(CLASSES)
+    const admitted = translate([mod])
+    expect(admitted.declarations.get(`v:${CLASSES}#Named.m`)?.status).toBe("emitted")
+    const admittedText = moduleText(mod).join("\n")
+    expect(admittedText).toContain("abbrev Record_Named :=")
+    expect(admittedText).toMatch(/^def «Named\.m» \{ε : Type\} \(self : [^)]*\.Record_Named\)/m)
+    // The translator guard (T-P2-54): the same module with the class's record undeclared, as a module whose class types
+    // pass 4 refused was before T-P6-05.
+    const recordId = `t:${CLASSES}#Named`
+    expect(mod.types.some((d) => d.id === recordId)).toBe(true)
+    const undeclared: TsirModule = { ...mod, types: mod.types.filter((d) => d.id !== recordId) }
+    const translation = translate([undeclared])
     const m = translation.declarations.get(`v:${CLASSES}#Named.m`)
     expect(m?.status === "refused" ? { code: m.code, line: m.span?.line, column: m.span?.column, detail: m.detail } : m?.status).toEqual({
       code: "TSL-E507",
-      line: 5,
+      line: 7,
       column: 3,
       detail: "uses the type Named, which is not a declaration of the translated program",
     })
-    const text = moduleText(moduleOf(CLASSES)).join("\n")
-    expect(text).not.toContain("Record_Named")
+    const text = moduleText(undeclared).join("\n")
+    expect(text).not.toContain("Record_Named :=")
     expect(text).not.toMatch(/^def «?Named\.m/m)
     expect(text).toContain("-- TSL-E507: function Named.m: uses the type Named")
   })
@@ -97,14 +111,17 @@ describe("emissions that did not elaborate are emitted or refused, located (T-P2
     expect(status.get("classes.ts#useNamed")).toEqual({ status: "extracted", codes: [] })
     const modules = [moduleOf(CLASSES), moduleOf(TAGGED)]
     const translation = translate(modules)
-    expect([...translation.declarations.values()].filter((d) => d.status !== "emitted").map((d) => d.id)).toEqual([`v:${CLASSES}#Named.m`])
+    expect([...translation.declarations.values()].filter((d) => d.status !== "emitted").map((d) => d.id)).toEqual([])
     const tagged = (await import(pathToFileURL(join(REPO, TAGGED)).href)) as Record<string, unknown> & {
       readonly Plain: new (a: { readonly n: number }) => unknown
       readonly Other: new (a: { readonly n: number }) => unknown
       readonly Left: new (a: { readonly n: number }) => unknown
       readonly Right: new (a: { readonly m: number }) => unknown
     }
-    const classes = (await import(pathToFileURL(join(REPO, CLASSES)).href)) as { readonly useNamed: (x: unknown) => number }
+    const classes = (await import(pathToFileURL(join(REPO, CLASSES)).href)) as {
+      readonly useNamed: (x: unknown) => number
+      readonly Named: new () => { m(): number }
+    }
     const guards: string[] = []
     const guard = (label: string, call: string, node: unknown): void => {
       guards.push(`-- ${lineCommentText(label)} — Node: ${lineCommentText(JSON.stringify(node))}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${term(node)}) | _ => false)`)
@@ -124,13 +141,15 @@ describe("emissions that did not elaborate are emitted or refused, located (T-P2
         guard(`${fn}(new Left({ n: ${n} }))`, `(${ns}.${fn} (ε := Empty) (.L ⟨${num(n)}⟩))`, (tagged[fn] as (e: unknown) => unknown)(new tagged.Left({ n })))
         guard(`${fn}(new Right({ m: ${n} }))`, `(${ns}.${fn} (ε := Empty) (.R ⟨${num(n)}⟩))`, (tagged[fn] as (e: unknown) => unknown)(new tagged.Right({ m: n })))
       }
-      // `useNamed` reads a field of a value of the class's instance type (structural; the class itself is refused).
-      guard(`useNamed({ a: ${n}, m: () => 2 })`, `(${namespacePrefix(CLASSES)}.useNamed (ε := Empty) ⟨${num(n)}, fun () => pure ${num(2)}⟩)`, classes.useNamed({ a: n, m: () => 2 }))
+      // `useNamed` reads a field of a value of the class type, which is the class's record of its fields (T-P6-05), and the
+      // method `Named.m` takes `self` of that record.
+      guard(`useNamed({ a: ${n} })`, `(${namespacePrefix(CLASSES)}.useNamed (ε := Empty) ⟨${num(n)}⟩)`, classes.useNamed({ a: n }))
+      guard(`Named.m on { a: ${n} }`, `(${namespacePrefix(CLASSES)}.«Named.m» (ε := Empty) ⟨${num(n)}⟩)`, new classes.Named().m())
     }
     guard("optN(undefined)", `(${ns}.optN (ε := Empty) none)`, (tagged.optN as (e: unknown) => unknown)(undefined))
-    expect(guards.length).toBe(3 * (2 * (TAGGED_FNS.length + 2) + 2 * LR_FNS.length + 1) + 1)
+    expect(guards.length).toBe(3 * (2 * (TAGGED_FNS.length + 2) + 2 * LR_FNS.length + 2) + 1)
     const emitted = modules.flatMap((m) => moduleText(m)).join("\n")
-    expect(emitted.match(/-- TSL-E5\d\d: function [^:]*/g)).toEqual(["-- TSL-E507: function Named.m"])
+    expect(emitted.match(/-- TSL-E5\d\d: function [^:]*/g)).toBeNull()
     const result = await lean(`${HEADER(modules)}\n${emitted}\n${guards.join("\n")}\n`)
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)

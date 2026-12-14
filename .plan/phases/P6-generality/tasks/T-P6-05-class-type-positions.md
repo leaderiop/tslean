@@ -3,7 +3,7 @@ id: T-P6-05
 title: "A class the lowering admits as a record maps to that record where its type is used (TSL-E107 refuses every non-adapter class type today)"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf54-impl-T-P6-05
 claimed_at: 2026-12-13T17:14:39Z
 size: M
@@ -22,6 +22,8 @@ touches:
   - "packages/front/test/lower-module.test.ts"
   - "packages/front/test/lower-panic.test.ts"
   - ".reports/tsl/census/generality/**"
+  - "packages/translate/test/refused-owner.test.ts"
+  - "packages/front/test/fixtures/refused-owner/classes.ts"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-012]
 evidence: []
@@ -184,3 +186,24 @@ train: ready
 - Main moved during the gate (`f27cd7877` → `688552e83`: T-P4-25/T-P4-26 on `scripts/mutation-*` and `tests/mutation-*`), which does not affect the verdict.
 - Flakes: `14-determinism` once, as above (load at the full-check start 20.92, at the rerun 28.27).
 - Next: the implementer fixes T2 and sets status review. The reviewer re-runs §9 steps 1–4 on the new diff plus `npx vitest run packages/translate`, then hands it to a later train.
+
+### 2026-12-14T18:25Z · wf54-impl-T-P6-05 · in-progress → review
+- Touches amended (PROTOCOL §6.3): `packages/translate/test/refused-owner.test.ts` and `packages/front/test/fixtures/refused-owner/classes.ts`. Reason: T2, T-P2-54's test pinned the pass-4 refusal of every user class that this task removes. §3 rule 4: no claimed, in-progress or review task lists either path (T-P6-07 lists other `packages/translate/test` files only).
+- T2 fixed. Since T-P6-05 the type mapper and `lowerClass` read one predicate (`recordClassShape`). An ambient class is not lowered, and a merged class is declared through its interface (probed: `Record_Merged` declared, no E507). So the front end can no longer lower a method whose `self` record no module declares, and the fixture cannot be made to reproduce that case honestly. T-P2-54's intent is kept at the translator, where the guard lives:
+  - Test 1 ("emits an admitted class's method over its record, and refuses, located at the method, a method whose record no module declares") asserts the T-P6-05 behaviour: `Named` and `Named.m` are extracted, no diagnostic in `classes.ts`, `abbrev Record_Named` is emitted, and `def «Named.m»` takes `self : …Record_Named`. It then removes the `t:…#Named` declaration from the module and asserts T-P2-54's guard: `Named.m` is refused TSL-E507 at 7:3 with the same detail, no `def`, and the E507 comment is emitted.
+  - Test 3 (DRT, real Lean): no declaration of the two modules is refused, and no E5xx comment appears. `useNamed` now takes the record of the fields (`⟨n⟩`, no `m` function field) and agrees with Node. A new guard per value shows `Named.m` agrees with Node `new Named().m()`. The guard count is `3 * (2 * 7 + 2 * 2 + 2) + 1`.
+  - The fixture's comment is updated. The class lines moved, so the method is now at 7:3.
+- Sweep: `rg -l 'TSL-E107' packages/*/test` covers front (class-type-positions, lower-panic, types, callable-object-types, adapter-effect, numeric-literal-range, default-parameter-values fixture), translate (module-statements, literal-node-text, refused-owner) and the tsir fixture manifests. All suites below pass. The train failed only refused-owner.
+- Implementer mutations (test-only fix, applied and restored, tree clean):
+  - M1: drop the translator's undeclared-type branch (`program.ts` closeOverUses: `?? mentioned.filter(t: …)[0]` → `?? undefined`). Killed by refused-owner test 1 (`expected 'emitted' to deeply equal { code: 'TSL-E507', line: 7, … }`).
+  - M2: force types pass 4 to refuse every user class (`if (true || isRecordClassRefusal(shape) …`). Killed by refused-owner tests 1 and 3 (`[["classes.ts","TSL-E107",5,1]]` vs `[]`; `classes.ts#useNamed` refused).
+- Pre-review gate:
+  - `npx vitest run packages/translate/test/refused-owner.test.ts --reporter=verbose` → exit 0, 4 passed. All 4 ran under `spawning`, including the real-Lean DRT.
+  - `npx vitest run packages/translate` → exit 0 (177 files, 3197 tests).
+  - `npx vitest run packages/front` → exit 0 (139 files, 8291 tests).
+  - `npx vitest run packages/cli` → exit 0 (32 files, 881 tests).
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>`, one at a time, all exit 0: 12-fixture-types, 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 88-census-generality-fresh.
+- Cheap gates: `pnpm typecheck:packages` → exit 0. `node scripts/check-front-hygiene.mjs` → ok. `node scripts/check-plan.mjs` → exit 0, 702 tasks valid. Its 8 warnings: the tracker is stale on the branch (expected), the existing T-P2-6x mutation-glob overlaps, and the known T-P6-07 overlap on `types.ts` and the census. No warning names the new touches.
+- `pnpm check`: deferred to §9 step 5 (the train). The source, census and other fixtures are unchanged since `7891950f5`, and the base is still main `f27cd7877`. Main has since moved to `688552e83` (only `scripts/mutation-*`/`tests/mutation-*`).
+- Flakes: none. Load during the runs: 10–34.
+- Next: the reviewer re-runs §9 steps 1–4 on this diff plus `npx vitest run packages/translate`, then hands it to a later train.
