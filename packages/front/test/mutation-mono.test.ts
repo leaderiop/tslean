@@ -65,6 +65,8 @@ const root = decodeURIComponent(new URL("../../..", import.meta.url).pathname.re
 const DIR = "packages/front/test/fixtures/mutation-mono"
 const INPUT = `${DIR}/input.ts`
 const OTHER = `${DIR}/other.ts`
+const UNIFY = `${DIR}/unify.ts`
+const CONTEXT = `${DIR}/context.ts`
 
 /** The plan, read back by declaration name: what each generic was given (instances, refusal, why no tuple resolved). */
 interface PlanView {
@@ -133,16 +135,12 @@ const STR: TsirType = { k: "str" }
 const BOOL: TsirType = { k: "bool" }
 const id = (file: string, name: string): string => `v:${file}#${name}`
 
-/** Planned on first use inside a test, never while the suite is collected: work done at collection time is covered by no
- * test, so a mutation run would count every planner line it reaches as static and re-run it against the whole suite. */
-const lazily = <A,>(compute: () => A): (() => A) => {
-  let value: { readonly v: A } | undefined
-  return () => (value ??= { v: compute() }).v
-}
-
+/* Each test plans the fixture itself (about 0.1 s). Planning at collection time is covered by no test, so a mutation run would
+ * count every planner line it reaches as static; a plan cached across tests is covered only by the first test that computes
+ * it, so a mutant would run against that test alone and the assertions of the others would never see it. */
 describe("planMonomorphization over the mutation-mono fixture", () => {
-  const cappedPlan = lazily(() => planFixture(2))
-  const roomyPlan = lazily(() => planFixture(3))
+  const cappedPlan = (): PlanView => planFixture(2)
+  const roomyPlan = (): PlanView => planFixture(3)
 
   it("instances are sorted by name, carry the id `v:<rel>#<base>__<key>`, and bind each type parameter", () => {
     const roomy = roomyPlan()
@@ -187,7 +185,15 @@ describe("planMonomorphization over the mutation-mono fixture", () => {
   it("the generic declaration ids are exactly those of the generics with instances", () => {
     const roomy = roomyPlan()
     expect(roomy.genericDeclIds).toEqual(
-      ["arw", "dflt", "fex", "pair", "srt", "th", "two", "wide"].map((name) => id(INPUT, name)).concat([id(OTHER, "imp")]).sort(),
+      ["arw", "dflt", "fex", "pair", "srt", "th", "two", "wide"]
+        .map((name) => id(INPUT, name))
+        .concat(
+          ["caller"].map((name) => id(INPUT, name)),
+          [id(OTHER, "imp")],
+          ["arrOr", "d16", "either", "rec"].map((name) => id(UNIFY, name)),
+          ["dz", "ga", "gb", "gn", "gt"].map((name) => id(CONTEXT, name)),
+        )
+        .sort(),
     )
   })
 
@@ -240,7 +246,158 @@ describe("planMonomorphization over the mutation-mono fixture", () => {
   it("only generics are planned: the wrappers and the clashing declarations get no entry", () => {
     const roomy = roomyPlan()
     const named = new Set([...roomy.instances.keys(), ...roomy.refusals.keys(), ...roomy.unresolved.keys()])
-    expect([...named].sort()).toEqual(["arw", "cl", "dflt", "ds", "en", "fex", "imp", "nothing", "outer", "pair", "poly", "srt", "th", "two", "wide"])
+    expect([...named].sort()).toEqual([
+      "arrOr", "arw", "caller", "cl", "cr", "d16", "d17", "dflt", "ds", "dz", "either", "en", "fex", "ga", "gb", "gn", "gt", "imp", "nothing",
+      "outer", "outerDecl", "outerExpr", "pair", "poly", "rec", "srt", "th", "two", "wide",
+    ])
+  })
+})
+
+describe("planner scope and first-reason rules", () => {
+  it("non-generic callees (a function declaration, an arrow, a variable with no initializer) get no instance and no entry", () => {
+    const plan = planFixture(3)
+    for (const name of ["plain", "plainArrow", "later"]) {
+      expect(plan.instances.has(name), name).toBe(false)
+      expect(plan.unresolved.has(name), name).toBe(false)
+    }
+    expect(plan.calls.filter((call) => call.includes("#plain"))).toEqual([])
+  })
+
+  it("an unresolvable call from another generic's body is not polymorphic recursion of the callee", () => {
+    const plan = planFixture(3)
+    expect(plan.refusals.has("nothing")).toBe(false)
+    expect(plan.instances.get("caller")?.map((i) => i.name)).toEqual(["caller__num"])
+  })
+
+  it("self-calls from a nested function declaration or function expression are no recursion refusal", () => {
+    const plan = planFixture(3)
+    for (const name of ["outerDecl", "outerExpr"]) {
+      expect(plan.refusals.has(name), name).toBe(false)
+      expect(plan.unresolved.get(name), name).toBe("a type argument is not inferable or does not map to a verified type")
+    }
+  })
+
+  it("a polymorphically recursive generic gets no instance even when an outside call resolves a tuple", () => {
+    const plan = planFixture(3)
+    expect(plan.instances.has("poly")).toBe(false)
+    expect(plan.genericDeclIds).not.toContain(id(INPUT, "poly"))
+    expect(plan.calls).toContain(id(INPUT, "poly__num"))
+  })
+
+  it("of two clashing instances of one generic, the refusal names the first call's", () => {
+    expect(planFixture(3).refusals.get("cl")).toContain("its instance cl__str would take the id")
+  })
+})
+
+describe("a default checked against the call's context (returnTypeAgrees)", () => {
+  it("a literal the context gives agrees with the default's primitive, at top level and below it", () => {
+    const plan = planFixture(3)
+    expect(plan.instances.get("gn")).toEqual([{ name: "gn__num", id: id(CONTEXT, "gn__num"), bindings: { T: NUM }, under: [] }])
+    expect(plan.instances.get("ga")).toEqual([{ name: "ga__num", id: id(CONTEXT, "ga__num"), bindings: { T: NUM }, under: [] }])
+    expect(plan.instances.get("gt")).toEqual([{ name: "gt__str", id: id(CONTEXT, "gt__str"), bindings: { T: STR }, under: [] }])
+    expect(plan.instances.get("gb")).toEqual([{ name: "gb__bool", id: id(CONTEXT, "gb__bool"), bindings: { T: BOOL }, under: [] }])
+  })
+
+  it("a context that names another type refuses the default, naming the defaulted parameter", () => {
+    const plan = planFixture(3)
+    expect(plan.instances.has("cr")).toBe(false)
+    expect(plan.unresolved.get("cr")).toBe(
+      "the type of this call under the defaults of T is not the type TypeScript gave it (TypeScript inferred the parameter from the call's context)",
+    )
+  })
+
+  it("a default that names no earlier parameter is mapped with no substitution", () => {
+    expect(planFixture(3).instances.get("dz")).toEqual([{ name: "dz__str", id: id(CONTEXT, "dz__str"), bindings: { T: STR }, under: [] }])
+  })
+})
+
+describe("structural unification (unifyAgainst) over the fixture's unify.ts", () => {
+  it("a type parameter nested 16 type arguments deep is bound; one level more exceeds the walk's depth bound and no tuple resolves", () => {
+    const plan = planFixture(3)
+    expect(plan.instances.get("d16")).toEqual([{ name: "d16__num", id: id(UNIFY, "d16__num"), bindings: { T: NUM }, under: [] }])
+    expect(plan.instances.has("d17")).toBe(false)
+    expect(plan.unresolved.get("d17")).toBe("a type argument is not inferable or does not map to a verified type")
+    expect(plan.refusals.has("d17")).toBe(false)
+  })
+
+  it("a record formal binds its type parameter through the property of the same name", () => {
+    expect(planFixture(3).instances.get("rec")).toEqual([{ name: "rec__bool", id: id(UNIFY, "rec__bool"), bindings: { T: BOOL }, under: [] }])
+  })
+
+  it("a union formal binds through the member that names the parameter (`T[] | undefined`, `T | readonly T[]`)", () => {
+    const plan = planFixture(3)
+    expect(plan.instances.get("arrOr")).toEqual([{ name: "arrOr__str", id: id(UNIFY, "arrOr__str"), bindings: { T: STR }, under: [] }])
+    expect(plan.instances.get("either")).toEqual([{ name: "either__num", id: id(UNIFY, "either__num"), bindings: { T: NUM }, under: [] }])
+  })
+})
+
+describe("candidate merging (mergeCandidates), through a mapper that keeps the arguments' literal types", () => {
+  /** Plans `pair` (`<T>(a: T, b: T)`, called `pair(n, 0)`) with the mapper answering each argument node by its text. */
+  const planPair = (answers: Record<string, TsirType | null>): PlanView =>
+    withProject({ repoRoot: root, tsconfig: `${DIR}/tsconfig.json` }, (project) => {
+      const plan = planMonomorphization({
+        adapter: project.adapter,
+        sourceFiles: project.sourceFiles.filter((file) => file.fileName.endsWith("/input.ts")),
+        cap: 3,
+        relOf: (file) => file.fileName.slice(root.length + 1),
+        mapArg: (_file, _type, at) => {
+          const text = project.adapter.nodeText(at)
+          return text in answers ? answers[text]! : { k: "num" }
+        },
+      })
+      const pair = [...plan.instancesByDecl].find(([node]) => (node as unknown as { name?: { text?: string } }).name?.text === "pair")
+      const unresolved = [...plan.unresolvedByDecl].find(([node]) => (node as unknown as { name?: { text?: string } }).name?.text === "pair")
+      return {
+        instances: new Map(pair === undefined ? [] : [["pair", pair[1].map((i) => ({ name: i.name, id: i.id, bindings: Object.fromEntries([...i.bindings].map(([k, b]) => [k, b.encoded])), under: [] }))]]),
+        refusals: new Map(),
+        unresolved: new Map(unresolved === undefined ? [] : [["pair", unresolved[1]]]),
+        genericDeclIds: [],
+        calls: [],
+      }
+    })
+
+  it("a literal candidate merges into the primitive candidate it widens to, and the primitive is the binding", () => {
+    const plan = planPair({ n: NUM, "0": { k: "lit", value: 0 } })
+    expect(plan.instances.get("pair")?.map((i) => [i.name, i.bindings])).toEqual([["pair__num", { T: NUM }]])
+  })
+
+  it("the primitive is kept whichever argument brings it", () => {
+    const plan = planPair({ n: { k: "lit", value: 7 }, "0": NUM })
+    expect(plan.instances.get("pair")?.map((i) => [i.name, i.bindings])).toEqual([["pair__num", { T: NUM }]])
+  })
+
+  it("equal literal candidates are one candidate: the literal is the binding", () => {
+    const plan = planPair({ n: { k: "lit", value: 0 }, "0": { k: "lit", value: 0 } })
+    expect(plan.instances.get("pair")?.map((i) => [i.name, i.bindings])).toEqual([["pair__lit(0)", { T: { k: "lit", value: 0 } }]])
+  })
+
+  it("distinct literals alone, or candidates that widen to different primitives, resolve no tuple", () => {
+    for (const answers of [
+      { n: { k: "lit", value: 1 }, "0": { k: "lit", value: 0 } },
+      { n: { k: "lit", value: "a" }, "0": { k: "lit", value: 0 } },
+      { n: STR, "0": { k: "lit", value: 0 } },
+      { n: STR, "0": NUM },
+      { n: { k: "lit", value: true }, "0": NUM },
+    ] as const) {
+      const plan = planPair(answers as Record<string, TsirType>)
+      expect(plan.instances.has("pair"), JSON.stringify(answers)).toBe(false)
+      expect(plan.unresolved.get("pair")).toBe("a type argument is not inferable or does not map to a verified type")
+    }
+  })
+
+  it("a boolean literal widens to bool and merges with a bool candidate", () => {
+    const plan = planPair({ n: BOOL, "0": { k: "lit", value: false } })
+    expect(plan.instances.get("pair")?.map((i) => [i.name, i.bindings])).toEqual([["pair__bool", { T: BOOL }]])
+  })
+
+  it("a string literal widens to str and merges with a str candidate", () => {
+    const plan = planPair({ n: { k: "lit", value: "s" }, "0": STR })
+    expect(plan.instances.get("pair")?.map((i) => [i.name, i.bindings])).toEqual([["pair__str", { T: STR }]])
+  })
+
+  it("an argument the mapper cannot map resolves no tuple", () => {
+    const plan = planPair({ n: null, "0": NUM })
+    expect(plan.instances.has("pair")).toBe(false)
   })
 })
 

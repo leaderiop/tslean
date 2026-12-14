@@ -91,3 +91,40 @@ export function th<T>(this: void, x: T): T {
   return x
 }
 export const useTh = (s: string): string => th(s)
+
+// Non-generic callees are never planned: a function declaration, an arrow, and a variable with no initializer.
+export function plain(x: number): number {
+  return x
+}
+export const plainArrow = (x: number): number => x
+export let later: number | undefined
+export const usePlain = (n: number): number => plain(n) + plainArrow(n)
+
+// A generic called with no tuple from another generic's body is not polymorphic recursion.
+export function caller<T>(x: T): number {
+  return x === undefined ? nothing().length : 0
+}
+export const useCaller = (n: number): number => caller(n)
+
+// Self-calls from a nested function declaration or function expression are not self-calls of the generic.
+export function outerDecl<T>(x: T): number {
+  function inner(): number {
+    outerDecl<[T]>([x])
+    return 0
+  }
+  return inner()
+}
+export function outerExpr<T>(x: T): number {
+  const inner = function (): number {
+    outerExpr<[T]>([x])
+    return 0
+  }
+  return inner()
+}
+
+// A polymorphically recursive generic with a resolvable outside call still gets no instance.
+export const usePoly = (n: number): number => poly(n)
+
+// The first clash is the one named.
+export const cl__num = 0
+export const useCl2 = (n: number): number => cl(n)
