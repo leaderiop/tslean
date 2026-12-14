@@ -165,6 +165,16 @@ describe("a class outside the shape's reach keeps its declaration-level refusal;
     expect(outcomes.find((o) => o.decl === `v:${SHAPES_REL}#getterX`)).toMatchObject({ status: "refused", codes: ["TSL-E107"] })
   })
 
+  for (const { alias, cls, code } of [{ alias: "GetterAlias", cls: "WithGetter", code: "TSL-E121" }, { alias: "HolderOfNumber", cls: "Holder", code: "TSL-E122" }] as const) {
+    it(`${alias}: an alias of the refused class ${cls} is refused TSL-E107 at the alias, naming the class it depends on`, { timeout: 60000 }, async () => {
+      const { program, outcomes } = await extraction()
+      expect(outcomes.find((o) => o.decl === `t:${SHAPES_REL}#${cls}`)).toMatchObject({ status: "refused", codes: [code] })
+      expect(outcomes.find((o) => o.decl === `t:${SHAPES_REL}#${alias}`)).toMatchObject({ status: "refused", codes: ["TSL-E107"] })
+      const refusal = program.diagnostics.find((d) => d.code === "TSL-E107" && d.span?.file === SHAPES_REL && d.span.line === shapesLine(`export type ${alias}`))
+      expect(refusal?.message).toContain(`type alias ${alias} is refused because it depends on t:${SHAPES_REL}#${cls}, which is refused (TSL-E107)`)
+    })
+  }
+
   it("AnyField: a field whose type the mapper refuses refuses the class with that code, in the lowering and the type mapper", { timeout: 60000 }, async () => {
     const { program, outcomes } = await extraction()
     expect(outcomes.find((o) => o.decl === `t:${SHAPES_REL}#AnyField`)).toMatchObject({ status: "refused", codes: ["TSL-E100"] })

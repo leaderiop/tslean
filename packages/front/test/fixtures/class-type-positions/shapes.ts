@@ -39,3 +39,13 @@ export function getterX(w: WithGetter): number {
 export class AnyField {
   readonly v!: any
 }
+
+/** An alias of a refused class is refused with it, at the alias (as an alias of a refused record is). */
+export type GetterAlias = WithGetter
+
+/** Refused TSL-E122 (generic); an alias of one of its instances is refused with it. */
+export class Holder<T> {
+  readonly held!: T
+}
+
+export type HolderOfNumber = Holder<number>
