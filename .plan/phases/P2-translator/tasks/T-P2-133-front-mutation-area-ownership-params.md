@@ -3,9 +3,9 @@ id: T-P2-133
 title: "Front mutation area ownership-params: 6 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 12 of 14)"
 phase: P2
 lane: front
-status: blocked
+status: claimed
 owner: wf73-impl-T-P2-133
-claimed_at: "2026-12-13T18:48:26Z"
+claimed_at: "2026-12-14T02:28:04Z"
 size: L
 priority: normal
 depends_on: [T-P2-95, T-P2-109, T-P2-120, T-P2-121]
@@ -90,3 +90,6 @@ T-P2-64's census (`node scripts/mutation-enumerate.mjs --package front --json --
 - Deviations: 1. The orchestration prompt framed this as a reviewer change request on an existing branch; no branch, worktree or reviewer finding existed, so this was a fresh claim (the prompt's own "NEW CLAIM" line). 2. My launch script counted Stryker runs with `pgrep -f 'node[^ ]* [^ ]*stryker[^ ]* run'`, which misses a run whose process title is `stryker` (Stryker renames itself); at my start the real count was 2 (ledger worker + T-P2-128's `stryker`), so the cap of 3 held, but the count printed in the start line (`runs=1`) understated it. The protocol's own `pgrep -fc 'exec stryker run'` also misses these and matches waiting shell wrappers instead; `pgrep -xc stryker` plus the worker pattern counts them. Recommendation: amend §14's counting command (T-P2-64 or the runner task's scope).
 - **Blocked** (§10/§14): unblocking condition: (a) at least 5 GiB free on `/home` (currently 3.9 GiB; an owner action, outside this task), and (b) the 1-minute load back at or below 24 with fewer than 3 Stryker runs live at start. Then re-run instruction 1 at the new head (cheap check of the mutant set; the projection above stays valid only if front `src` and tests are unchanged) and instructions 2 to 5. Budget about 8-10 h wall per cold run at concurrency 4.
 - Next: the worktree and branch stay for the next agent (scratch in `.tmp/enum1/` and `.tmp/run1/`).
+
+### 2026-12-14T02:28Z · wf73-impl-T-P2-133 · blocked → claimed
+- Unblocked by the owner of the block: condition (a) holds (`df -h /home`: 574G free, at least 5 GiB) and (b) the 1-minute load is 20.05 (at most 24) with no Stryker run live (`pgrep -xc stryker` 0). Re-claimed by the same owner; front `src`, tests and `stryker.config.*` are unchanged between `b2f784c20` and `main` (`git diff --stat` empty), so the instruction-1 projection stands.
