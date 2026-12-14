@@ -3,7 +3,7 @@ id: T-P6-05
 title: "A class the lowering admits as a record maps to that record where its type is used (TSL-E107 refuses every non-adapter class type today)"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf54-impl-T-P6-05
 claimed_at: 2026-12-13T17:14:39Z
 size: M
@@ -16,6 +16,7 @@ touches:
   - "packages/front/src/adapters/effect.ts"
   - "packages/front/src/ownership/exact.ts"
   - "packages/front/test/class-type-positions.test.ts"
+  - "packages/cli/test/drt-class-type-positions.test.ts"
   - "packages/front/test/fixtures/class-type-positions/**"
   - "packages/front/test/types.test.ts"
   - "packages/front/test/lower-module.test.ts"
@@ -150,3 +151,12 @@ train: ready
   - [ ] **T1 (blocking).** The F1 end-to-end test ("the module still builds in real Lean" / DRT on `readN`, `readNOpt`, `destrN`) imports `packages/cli/src/pipeline/drt-corpus.ts` and `packages/cli/src/pipeline/oracle-build.ts` from `packages/front/test`, which check-step 82 rule (c) forbids. Move that end-to-end check under `packages/cli/test/` (a touches amendment per §6.3, and its `SPAWNING_TESTS` classification), or reach Lean only through `packages/cli/src/lean/index.ts`; then re-run `82-lean-seam` with the §7 pre-review gate.
 - Baseline-only: n/a (red on the task's own diff). Flakes: none. Load at the rerun: 24.55 27.26 27.11.
 - Next: implementer fixes T1, status review; the reviewer re-runs §9 steps 1–4 on the new diff plus `82-lean-seam`, and hands it to a later train.
+
+### 2026-12-14T16:45Z · wf54-impl-T-P6-05 · in-progress → review (T1 fixed)
+- Did: T1 — the two end-to-end checks that build the fixture in real Lean and run DRT ("the methods module still builds in real Lean, and its field reads agree with Node", review F1; "DRT agrees with Node on class-typed values in real Lean") moved unchanged in substance from `packages/front/test/class-type-positions.test.ts` to the new `packages/cli/test/drt-class-type-positions.test.ts`, which imports `../src/lean/index.ts`, `../src/pipeline/drt-corpus.ts` and `../src/pipeline/oracle-build.ts` from inside packages/cli (as `drt-literal-tag-unions.test.ts` does). The front test no longer imports `packages/cli/src` or `packages/drt/src` (its front-end assertions, 25 tests, are unchanged; a comment points to the cli file). `vitest.config.ts` (`SPAWNING_TESTS` membership only, §8): the cli file is added; the front file is removed, since it no longer reaches a child-process API (rule (d) green without it).
+- Scope amendment (§6.3): touches += `packages/cli/test/drt-class-type-positions.test.ts` (a new file; check-step 82 rule (c) puts a test reaching the CLI pipeline under packages/cli). No claimed, in-progress or review task lists `packages/cli/test` (checked on main `f27cd7877`).
+- Commands: `node --input-type=module -e '…' ./scripts/check-steps/82-lean-seam.mjs` → exit 0, "check-lean-seam: ok (1876 source files; 1 frozen exemptions)" (exit 1 on the bounced head `7ad07f3e9`); `npx vitest run tests/vitest-projects.test.ts packages/front/test/class-type-positions.test.ts packages/cli/test/drt-class-type-positions.test.ts` → exit 0, 3 files, 34 passed (7 + 25 + 2); pre-review gate: `npx vitest run packages/front` → exit 0 (139 files, 8291 tests), `npx vitest run packages/cli` → exit 0 (32 files, 881 tests); cheap gates: `pnpm typecheck:packages` → exit 0, `node scripts/check-front-hygiene.mjs` → ok, `node scripts/check-plan.mjs` → exit 0, 702 valid (8 warnings: stale trackers on the branch, the expected overlap with T-P6-07 on `types.ts`/census). No source, fixture, generator input or census changed by this fix, so 71/72/73/74/88 are not re-run; `pnpm check` deferred to §9 step 5 (train).
+- Mutation (the moved test still guards F1): M21 again (record-class member refusal in `refuseDataClassMember` disabled) → killed by `packages/cli/test/drt-class-type-positions.test.ts` "the methods module still builds in real Lean…" (`oracle unavailable: lake build tsl-oracle failed (exit 1)`); restored.
+- Findings: [x] T1 fixed (above).
+- Baseline-only: n/a (no full check by the implementer, §7). Flakes: none. Load during the runs: 26.5–27.1.
+- Next: reviewer re-runs §9 steps 1–4 on the new diff plus `82-lean-seam`, then a later train.

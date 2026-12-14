@@ -1,13 +1,7 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
-import { afterAll, describe, expect, it } from "vitest"
+import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { runDrt } from "../../drt/src/index.ts"
-import type { OracleCommand } from "../../drt/src/index.ts"
-import { processToolchain, resolveLake } from "../../cli/src/lean/index.ts"
-import { corpusFunctions } from "../../cli/src/pipeline/drt-corpus.ts"
-import { buildProgramOracle } from "../../cli/src/pipeline/oracle-build.ts"
 import { extractTypeValid } from "../src/extract.ts"
 import { probeNativeReads } from "../src/tsapi.ts"
 import { memoInTests } from "./support/extract-cache.ts"
@@ -15,9 +9,9 @@ import { memoInTests } from "./support/extract-cache.ts"
 /* T-P6-05: a class the class lowering admits (`recordClassShape`, the one predicate `lowerClass` and the type mapper read)
  * maps to the record of its fields, `t:<file>#<Class>`, wherever its type is used: a parameter, a field and a return type.
  * A class the lowering refuses is refused at every use with TSL-E107 naming the lowering's own code, never mapped
- * structurally. The DRT part runs the fixture's functions in Node and, translated and BUILT by the real Lean toolchain, in
- * the oracle: an instance is built by the DRT's generator (a record value; `new` is outside the registry, TSL-E205),
- * passed and read on both sides. */
+ * structurally. The DRT part (the fixture's functions run in Node and, translated and BUILT by the real Lean toolchain, in
+ * the oracle) is packages/cli/test/drt-class-type-positions.test.ts: only a test under packages/cli may reach the CLI
+ * pipeline (check-step 82, rule (c)). */
 
 const REPO = resolve(import.meta.dirname, "../../..")
 const REL = "packages/front/test/fixtures/class-type-positions/input.ts"
@@ -215,11 +209,6 @@ describe("a method of an admitted class is not a field of its record (T-P6-05 re
     const outcome = (name: string) => outcomes.find((o) => o.decl === `v:${METHODS_REL}#${name}` || o.decl === `t:${METHODS_REL}#${name}`)
     return { program, module, outcome }
   }
-  let dir = ""
-  afterAll(() => {
-    if (dir !== "") rmSync(dir, { recursive: true, force: true })
-  })
-
   it("a field read, through `?.` and destructured, extracts; the record holds the fields only", { timeout: 60000 }, async () => {
     const { module, outcome } = await methods()
     for (const name of ["Tag", "readN", "readNOpt", "destrN"]) expect(outcome(name)?.status, name).toBe("extracted")
@@ -249,54 +238,6 @@ describe("a method of an admitted class is not a field of its record (T-P6-05 re
     expect(outcome("kPlain")?.status).toBe("extracted")
   })
 
-  it("the module still builds in real Lean, and its field reads agree with Node (0 divergences)", { timeout: 1800000 }, async () => {
-    const { module } = await methods()
-    dir = mkdtempSync(join(tmpdir(), "tsl-class-type-methods-"))
-    const built = buildProgramOracle(processToolchain(resolveLake()), { modules: [module], repository: REPO }, dir)
-    if ("unavailable" in built) throw new Error(built.unavailable)
-    const names = ["readN", "readNOpt", "destrN"]
-    const corpus = corpusFunctions([module], REPO)
-    const functions = corpus.functions.filter((f) => names.includes(f.name))
-    expect(functions.map((f) => f.name).sort()).toEqual([...names].sort())
-    const report = await runDrt({
-      functions, codec: corpus.codec, literals: corpus.literals, oracle: built, modules: [{ path: METHODS_REL, tsirHash: "0".repeat(64) }],
-      seed: 0x7e0f0605, casesPerFunction: 50, timeoutMs: 8000, profile: "test", maxShrinks: 60,
-    })
-    expect(report.notRun).toEqual([])
-    expect(report.divergences).toEqual([])
-    expect(report.verdict).toBe("pass")
-  })
-})
-
-describe("DRT agrees with Node on class-typed values in real Lean (T-P6-05)", () => {
-  let dir = ""
-  let oracle: OracleCommand | undefined
-  afterAll(() => {
-    if (dir !== "") rmSync(dir, { recursive: true, force: true })
-  })
-
-  it("an instance built by the generator, passed and read, gives the same result: 0 divergences, every function run", { timeout: 1800000 }, async () => {
-    const { module } = await fixture()
-    dir = mkdtempSync(join(tmpdir(), "tsl-class-type-positions-"))
-    const built = buildProgramOracle(processToolchain(resolveLake()), { modules: [module], repository: REPO }, dir)
-    if ("unavailable" in built) throw new Error(built.unavailable)
-    oracle = built
-    const names = ["sumXY", "start", "width", "labelOf", "sumOfStart"]
-    const corpus = corpusFunctions([module], REPO)
-    const functions = corpus.functions.filter((f) => names.includes(f.name))
-    expect(functions.map((f) => f.name).sort()).toEqual([...names].sort())
-    const report = await runDrt({
-      functions, codec: corpus.codec, literals: corpus.literals, oracle, modules: [{ path: REL, tsirHash: "0".repeat(64) }],
-      seed: 0x7e0f0605, casesPerFunction: 100, timeoutMs: 8000, profile: "test", maxShrinks: 60,
-    })
-    expect(report.notRun).toEqual([])
-    expect(report.divergences).toEqual([])
-    expect(report.totals.harness).toBe(0)
-    expect(report.verdict).toBe("pass")
-    // A fractional number is the one input the model refuses to compute on; most cases complete on both sides.
-    for (const f of report.functions) {
-      expect(f.ok + f.throw, f.key).toBeGreaterThan(25)
-      expect(f.distinctInputs, f.key).toBeGreaterThan(1)
-    }
-  })
+  // The module still builds in real Lean and its field reads agree with Node: packages/cli/test/drt-class-type-positions.test.ts
+  // (only a test under packages/cli may reach the CLI pipeline, check-step 82 rule (c)).
 })
