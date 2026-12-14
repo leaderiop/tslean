@@ -3,7 +3,7 @@ id: T-P2-123
 title: "Front mutation area expr: lower/expr.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 2 of 14)"
 phase: P2
 lane: front
-status: claimed
+status: dropped
 owner: wf73-impl-T-P2-123
 claimed_at: 2026-12-13T17:04:19Z
 size: L
@@ -20,7 +20,7 @@ evidence: []
 
 # T-P2-123 — Front mutation area `expr`
 
-> **Status:** `todo` · **Size:** L · **Lane:** front · **Priority:** normal
+> **Status:** `dropped` ([D-16](../../../../.tasks/decisions/D-16-mutation-gate-scope.md): front-rest, advisory) · **Size:** L · **Lane:** front · **Priority:** normal
 > **Decision:** [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) Decisions 1, 8, 9, 10. Filed by wf49-impl-T-P2-64 (T-P2-64 instruction 1, PROTOCOL §6 step 5) from T-P2-64's census; T-P2-64 depends on it.
 
 ## Goal
@@ -75,3 +75,25 @@ T-P2-64's census (`node scripts/mutation-enumerate.mjs --package front --json --
 
 ### 2026-12-12 · wf49-impl-T-P2-64 · created
 - Filed by T-P2-64 instruction 1 from its census (area 2 of 14, by mutant count).
+
+### 2026-12-13T17:21Z · wf73-impl-T-P2-123 · in-progress → blocked
+- Did: claimed (plan commit 8bfc1d2eb on `main`), worktree `../tsl-T-P2-123`, branch `tsl/T-P2-123-front-mutation-area-expr`; ran Instruction 1 (the cost projection) and stopped there as it requires (§10). No test, fixture, `src` or config change; no Stryker mutation run started.
+- Instruction 1: `TMPDIR=$PWD/.tmp node scripts/mutation-enumerate.mjs --package front --mutate packages/front/src/lower/expr.ts --json --timing` at head 8f008a501 (= `main` 8bfc1d2eb + this task's status commit; `src` identical to `main` 8360fead0) → exit 0, dry run green (7330 tests, 15 min 39 s, one runner, load 5-9 at start). Output `.tmp/enum.json` in the worktree (gitignored scratch, sha256 `9e0c79f08cc8f1f8def7745315b59a9d0f7f1b0fbdbaeeb9b497668d41c9ecd5`).
+  - Counts: **4063 mutants** (census at c641b568 said 3834), **47 static** (47 hybrid, 0 only-static; census 3458: T-P2-121 removed the static load as intended), 4016 non-static, **235 with no covering test** (NoCoverage; census said 0), all planned `Run`.
+  - Covering tests per mutant: min 0, p25 33, p50 188, p75 700, p90 1035, max 1724; 1,506,849 (mutant, test) pairs in all; the top 10 % of mutants hold 35 % of them.
+  - Summed covering-test time (`netTime`, survivor bound): 1,121,813,585 ms = **311.6 machine-h**; mean covering test 744 ms (the dry-run mean is 128 ms: the tests that reach `lower/expr.ts` are the heavy end-to-end lowering tests).
+  - Projection with T-P2-99's k = 0.78: **about 243 machine-h** for one cold run, about 61 h wall at the configured concurrency 4 (one of the 3 machine-wide Stryker slots for 2.5 days), before the D-15 Decision 9 time-out re-confirmation and the repeat run Instruction 5 asks for.
+- Verdict: above the "about 100 machine-h" stop line of Instruction 1, by 2.4×. T-P2-121 removed the static mutants (3458 → 47), which takes the projection from about 990 to 243 machine-h, not under 100: the remaining cost is per-mutant covering-test time, not static activation. Status `blocked` per Instruction 1 and §10.
+- Unblocking condition: either (a) a cost-at-root change (D-15 Decision 13: front harness caching, or fewer or cheaper covering tests per `lower/expr.ts` mutant, gated on identical mutant statuses) that brings this enumeration's projected cost to ≤ about 100 machine-h, or (b) a plan decision (orchestrator / agent panel, not this agent) that raises Instruction 1's stop line for the front areas. Proposed correction (§10, not filed by me, so the orchestrator can merge it with whatever T-P2-124/T-P2-125 measure for their areas): one front task "cut the covering-test time of the front lowering tests" measured by this same enumerator command (target: `lower/expr.ts` netTime ≤ about 128 machine-h, i.e. ≤ 100 machine-h at k = 0.78).
+- Side finding: 235 NoCoverage mutants cap the strict score of this area at 3828/4063 = 94.2 %; a later implementer needs tests reaching them (first keys: `expr.ts:55:43-55:94 StringLiteral`, `expr.ts:182:5-183:74 ConditionalExpression "case SyntaxKind.TaggedTemplateExpression:"`).
+- Conflict report (§3 rule 4): T-P2-64 (`claimed`, wf49-impl-T-P2-64) lists `packages/front/test/mutation-*.test.ts` and `packages/front/test/fixtures/mutation-*/**`, which contain this task's touches; `node scripts/check-plan.mjs` reports it as an active-overlap warning. T-P2-64 filed this task as its area work unit and waits on it (its Instruction 1), and the same-wave siblings T-P2-124 and T-P2-125 claimed under the same overlap, so I claimed; the umbrella should be `blocked` per its own Instruction 1, which would clear the warning.
+- Acceptance: none ticked (no run made). `npx vitest run packages/front`: not run, the diff touches no package. `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` → empty. `pnpm check`: n/a (blocked).
+- Gates: `node scripts/check-plan.mjs` on the branch → exit 0, 690 tasks valid, 3 warnings (the stale tracker, by design on a branch, and the T-P2-64 overlaps above).
+- Baseline-only: n/a. Probes: none. Regenerated artifacts: unchanged. Flakes: none.
+- Next: do not start the cold run (Instruction 2) until the unblocking condition holds; re-run Instruction 1's command at the new head first.
+
+### 2026-12-15 · orchestrator · claimed → dropped (D-16: lower/expr.ts is front-rest, advisory; release of wf73-impl-T-P2-123)
+- The entry above is copied verbatim from the branch `tsl/T-P2-123-front-mutation-area-expr` (commit f06e14add), where the agent set the task `blocked`; `main` still said `claimed`. The agent has finished; this commit releases its claim and drops the task.
+- Reason: under [D-16](../../../../.tasks/decisions/D-16-mutation-gate-scope.md) decision 2(c), `lower/expr.ts` is front-rest. front-rest is measured by the runner only in idle slots and reported as advisory; it never gates a merge, an exit or a release. Its admission guards are covered at 100 % by the T-P2-155 refusal-guard census. The projected 243 machine-h cold run is therefore not scheduled.
+- The 235 NoCoverage mutants and the 94.2 % strict ceiling measured above are recorded as an advisory note in T-P2-64's census table (D-16 Transition). T-P2-64's depends_on no longer lists this task (same commit).
+- The branch carries no non-plan diff (`git diff main...tsl/T-P2-123-front-mutation-area-expr -- . ':!.plan' ':!.tasks'` → empty); the orchestrator may remove the worktree `../tsl-T-P2-123` and the branch (D-16 Transition, Cleanup).

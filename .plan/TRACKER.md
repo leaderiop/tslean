@@ -6,14 +6,14 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 57 |
-| `claimed` | 6 |
+| `todo` | 59 |
+| `claimed` | 3 |
 | `in-progress` | 0 |
 | `blocked` | 3 |
 | `needs-human` | 0 |
 | `review` | 0 |
 | `done` | 368 |
-| `dropped` | 15 |
+| `dropped` | 16 |
 | **total** | **449** |
 
 Sizes: S = 162, M = 208, L = 79 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
@@ -242,7 +242,7 @@ Sizes: S = 162, M = 208, L = 79 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-61](phases/P2-translator/tasks/T-P2-61-carried-try-followups.md) | Carried `try` follow-ups: ADR-EL-010 and the E505 title state the narrowed refusal; carry a `Loop.run` loop inside a carrying `try` | translate | M |  | T-P2-33 |  | `done` | wf23-impl-T-P2-61 |
 | [T-P2-62](phases/P2-translator/tasks/T-P2-62-schema-nested-record-identity.md) | A Schema.Union alias mapped by declaration text gives a nested Struct/TaggedStruct field a record that the checker path does not reuse: functions that narrow the alias get a second same-shape union and fail in Lean | front | S |  | T-P2-52 |  | `done` | wf30-impl-T-P2-62 |
 | [T-P2-63](phases/P2-translator/tasks/T-P2-63-stryker-score-tsir.md) | Raise the Stryker mutation score of @ts-lean/tsir to ≥ 80 (DoD merge-gate 45) | process | L |  | T-P2-16 |  | `done` | wf26-impl-T-P2-63 |
-| [T-P2-64](phases/P2-translator/tasks/T-P2-64-stryker-score-front.md) | Raise the Stryker mutation score of @ts-lean/front to ≥ 80: census, per-file areas, audit attestation (DoD merge-gate 45) | front | L |  | T-P2-16, T-P2-94, T-P2-96, T-P2-100, T-P2-101, T-P2-102, T-P2-109, T-P2-120, T-P2-121, T-P2-122, T-P2-123, T-P2-124, T-P2-128, T-P2-132, T-P2-133, T-P2-134, T-P2-135, T-P2-145, T-P2-146, T-P2-147, T-P2-148, T-P2-149, T-P2-150, T-P2-151, T-P2-152, T-P2-153 |  | `claimed` | wf49-impl-T-P2-64 |
+| [T-P2-64](phases/P2-translator/tasks/T-P2-64-stryker-score-front.md) | front mutation gate per D-16: front-core attestation ≥ 80, guard census 100 %, front-rest advisory | front | L |  | T-P2-16, T-P2-94, T-P2-96, T-P2-100, T-P2-101, T-P2-102, T-P2-109, T-P2-120, T-P2-121, T-P2-124, T-P2-132, T-P2-133, T-P2-134, T-P2-135, T-P2-146, T-P2-147, T-P2-150, T-P2-151, T-P2-152, T-P2-153, T-P2-154, T-P2-155, T-P2-156 |  | `todo` | — |
 | [T-P2-65](phases/P2-translator/tasks/T-P2-65-stryker-score-translate.md) | First file of the translate Stryker raise: type-decls.ts ≥ 80 and the package measurement | translate | S |  | T-P2-16 |  | `done` | wf30-impl-T-P2-65 |
 | [T-P2-66](phases/P2-translator/tasks/T-P2-66-stryker-pr-gate-ci.md) | Step 65 PR mode as a runner-executed, diff-scoped early-warning survey after a merge touches tsir, translate or front-core src: enumerator overlap selection plus killedBy-relied tests, run through the seeded primitive as a T-P2-156 job (D-16; no CI) | process | M |  | T-P2-16, T-P2-63, T-P2-64, T-P2-65, T-P2-94, T-P2-96, T-P2-97, T-P2-154, T-P2-156 |  | `todo` | — |
 | [T-P2-67](phases/P2-translator/tasks/T-P2-67-dod-row-47-el-comp-006.md) | DoD merge-gate 47 names EL-COMP-006 §4 as the fourth specification source of the built-in id gate | process | S |  | T-P2-26, T-P2-16, T-TRK-40 |  | `done` | wf29-impl-T-P2-67 |
@@ -301,8 +301,8 @@ Sizes: S = 162, M = 208, L = 79 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-120](phases/P2-translator/tasks/T-P2-120-front-mutation-dry-run-skip-list.md) | Front's mutation run completes its dry run on the committed config: classify the 45 failing tests, list the source-text ones in stryker.config.skip.json | process | S |  | T-P2-103, T-P2-136, T-P2-137 |  | `done` | wf50-impl-T-P2-120 |
 | [T-P2-121](phases/P2-translator/tasks/T-P2-121-front-static-mutants-collection-extraction.md) | Front's mutants stop being static: move the extractions front test files make while collected into their tests (T-P2-102 row 1) | front | L |  | T-P2-120, T-P2-141, T-P2-144 |  | `done` | wf57-impl-T-P2-121 |
 | [T-P2-122](phases/P2-translator/tasks/T-P2-122-front-mutation-area-types.md) | Front mutation area types: types.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 1 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `dropped` | — |
-| [T-P2-123](phases/P2-translator/tasks/T-P2-123-front-mutation-area-expr.md) | Front mutation area expr: lower/expr.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 2 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `claimed` | wf73-impl-T-P2-123 |
-| [T-P2-124](phases/P2-translator/tasks/T-P2-124-front-mutation-area-module-init.md) | Front mutation area module-init: lower/module-init.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 3 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `claimed` | wf73-impl-T-P2-124 |
+| [T-P2-123](phases/P2-translator/tasks/T-P2-123-front-mutation-area-expr.md) | Front mutation area expr: lower/expr.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 2 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `dropped` | wf73-impl-T-P2-123 |
+| [T-P2-124](phases/P2-translator/tasks/T-P2-124-front-mutation-area-module-init.md) | Front mutation area module-init (D-16 front-core): lower/module-init.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed runner survey | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121, T-P2-156 |  | `todo` | — |
 | [T-P2-125](phases/P2-translator/tasks/T-P2-125-front-mutation-area-module-lower.md) | Front mutation area module-lower: lower/module.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 4 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `dropped` | wf73-impl-T-P2-125 |
 | [T-P2-126](phases/P2-translator/tasks/T-P2-126-front-mutation-area-adapters-effect.md) | Front mutation area adapters-effect: 3 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 5 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `dropped` | wf73-impl-T-P2-126 |
 | [T-P2-127](phases/P2-translator/tasks/T-P2-127-front-mutation-area-mono-tsapi.md) | Front mutation area mono-tsapi: 2 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 6 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `dropped` | wf73-impl-T-P2-127 |
