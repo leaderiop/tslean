@@ -84,14 +84,16 @@ describe("generic monomorphization (T-P0-19)", () => {
     expect(calleeIdsOf(functions.find((f) => f.name === "sameFromB"))).toContain(target)
   })
 
-  it("generic type declarations keep refusing (v0 scope: functions only)", async () => {
-    const { program } = await extractMonoFixture()
+  it("a generic type declaration maps by named instantiation at its use; a polymorphically recursive function still refuses (T-P6-13)", async () => {
+    const { program, outcomes } = await extractMonoFixture()
     const e122 = program.diagnostics.filter((d) => d.code === "TSL-E122")
-    // The Box interface refuses twice (type collection + declaration
-    // lowering share the refusal code); recur refuses via the recursion
-    // guard instead of emitting instances.
-    expect(e122.length).toBeGreaterThanOrEqual(2)
-    expect(e122.every((d) => d.message.includes("Box") || d.message.includes("recur"))).toBe(true)
+    // The Box interface is no longer refused (T-P6-13): `boxed`'s result is its instantiation `Box__num`.
+    // recur still refuses via the recursion guard instead of emitting instances.
+    expect(e122.length).toBeGreaterThanOrEqual(1)
+    expect(e122.every((d) => d.message.includes("recur"))).toBe(true)
+    expect(outcomes.find((o) => o.decl === "t:packages/front/test/fixtures/mono/input.ts#Box")?.status).toBe("typeOnly")
+    const boxed = program.modules.flatMap((m) => m.functions).find((f) => f.name === "boxed")
+    expect(boxed?.result).toEqual({ k: "ref", decl: "t:packages/front/test/fixtures/mono/input.ts#Box__num" })
   })
 })
 

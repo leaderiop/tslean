@@ -1014,10 +1014,9 @@ function lowerTypeOnly(ctx: LowerContext, statement: Node, rel: string): Declara
     const refused = declarationDiagnostics(ctx.types).find((d) => d.code === "TSL-E218" && sameSpan(d.span, at))
     if (refused !== undefined) return [{ decl: `t:${rel}#${name}`, status: "refused", codes: [refused.code as DiagnosticCode] }]
   }
-  if (hasTypeParameters(statement)) {
-    const diagnostic = refuseStmt(ctx, "TSL-E122", statement, `${name} is generic — monomorphization lands in T-P0-19${typeParameterDefaultsNote(ctx, statement)}`)
-    return [{ decl: `t:${rel}#${name}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
-  }
+  // A generic interface or type alias is no declaration of its own (T-P6-13): each use at concrete type arguments maps to
+  // its named instantiation (`Box<string>` → `t:<module>#Box__str`, the type mapper's `namedInstanceRecord`), and a use
+  // whose arguments do not map refuses at the use. Like any type declaration it has no value, so it is `typeOnly`.
   return [{ decl: `t:${rel}#${name}`, status: "typeOnly", codes: [] }]
 }
 

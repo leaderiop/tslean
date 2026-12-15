@@ -15,6 +15,8 @@ interface TsInterface {
   readonly file: string
   readonly name: string
   readonly fields: readonly { readonly name: string; readonly optional: boolean }[]
+  /** T-P6-13: a generic interface is no record of its own; each instantiation is (`<name>__<key>`). */
+  readonly generic: boolean
 }
 
 /** The interfaces of a project, with their property tables read straight off
@@ -37,6 +39,7 @@ function interfacesOf(repoRoot: string, tsconfig: string, prefix: string): TsInt
         found.push({
           file: rooted,
           name: adapter.symbolName(symbol),
+          generic: ((statement as unknown as { typeParameters?: readonly unknown[] }).typeParameters?.length ?? 0) > 0,
           fields: adapter
             .properties(type)
             .map((p) => ({ name: adapter.symbolName(p), optional: adapter.symbolFacts(p).has("optional") })),
@@ -72,6 +75,7 @@ describe("record field accounting (T-P0-28)", () => {
     const failures: string[] = []
     let emitted = 0
     let refused = 0
+    let instantiated = 0
     for (const iface of interfaces) {
       const id = `t:${iface.file}#${iface.name}`
       const outcome = outcomeById.get(id)
@@ -90,6 +94,18 @@ describe("record field accounting (T-P0-28)", () => {
         if (outcome.codes.length === 0 || !errorAtSite) failures.push(`${id}: refusal has no error diagnostic at the interface`)
         continue
       }
+      if (iface.generic) {
+        // T-P6-13: a generic interface is `typeOnly` and never a declaration itself; every instantiation of it is a
+        // record `<name>__<key>` with exactly the interface's field names (the checker's property table of the generic).
+        if (outcome?.status !== "typeOnly" || decl !== undefined) failures.push(`${id}: a generic interface that is not typeOnly (${outcome?.status}) or is a declaration`)
+        const instances = [...declsById.values()].filter((d) => d.id.startsWith(`${id}__`))
+        for (const instance of instances) {
+          const names = instance.k === "record" ? instance.fields.map((f) => f.name).sort() : []
+          if (JSON.stringify(names) !== JSON.stringify(iface.fields.map((f) => f.name).sort())) failures.push(`${instance.id}: instantiation fields [${names.join(", ")}] differ from the interface`)
+        }
+        instantiated += 1
+        continue
+      }
       if (decl === undefined) {
         failures.push(`${id}: neither a record nor a refusal (vanished)`)
         continue
@@ -106,7 +122,8 @@ describe("record field accounting (T-P0-28)", () => {
       }
     }
     expect(failures).toEqual([])
-    expect(emitted + refused).toBe(interfaces.length)
+    expect(emitted + refused + instantiated).toBe(interfaces.length)
+    expect(instantiated).toBeGreaterThan(0)
     expect(emitted).toBeGreaterThan(15)
   })
 })

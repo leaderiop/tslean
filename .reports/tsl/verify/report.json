@@ -2876,42 +2876,6 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
-      "deps": [],
-      "extraction": {
-        "codes": [
-          "TSL-E122"
-        ],
-        "status": "refused"
-      },
-      "id": "t:apps/iterative-role-names.ts#Role",
-      "kind": "type",
-      "modelFault": "not-determined",
-      "module": "apps/iterative-role-names.ts",
-      "opaques": [],
-      "span": {
-        "column": 1,
-        "end": 3730,
-        "file": "apps/iterative-role-names.ts",
-        "line": 60,
-        "start": 3557
-      },
-      "theorems": [],
-      "translation": {
-        "codes": [],
-        "lean": null,
-        "status": "not-reached"
-      }
-    },
-    {
-      "assumptions": [
-        "a:realm.1",
-        "a:realm.2",
-        "a:realm.3",
-        "a:realm.4",
-        "a:realm.5",
-        "a:realm.6"
-      ],
       "build": "built",
       "deps": [
         "t:apps/iterative-role-names.ts#Permission"
@@ -5167,85 +5131,13 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
-      "deps": [],
-      "extraction": {
-        "codes": [
-          "TSL-E122"
-        ],
-        "status": "refused"
-      },
-      "id": "t:apps/permission-support.ts#Permission",
-      "kind": "type",
-      "modelFault": "not-determined",
-      "module": "apps/permission-support.ts",
-      "opaques": [],
-      "span": {
-        "column": 1,
-        "end": 795,
-        "file": "apps/permission-support.ts",
-        "line": 15,
-        "start": 629
-      },
-      "theorems": [],
-      "translation": {
-        "codes": [],
-        "lean": null,
-        "status": "not-reached"
-      }
-    },
-    {
-      "assumptions": [
-        "a:realm.1",
-        "a:realm.2",
-        "a:realm.3",
-        "a:realm.4",
-        "a:realm.5",
-        "a:realm.6"
-      ],
-      "build": "not-reached",
-      "deps": [],
-      "extraction": {
-        "codes": [
-          "TSL-E122"
-        ],
-        "status": "refused"
-      },
-      "id": "t:apps/permission-support.ts#PermissionKey",
-      "kind": "type",
-      "modelFault": "not-determined",
-      "module": "apps/permission-support.ts",
-      "opaques": [],
-      "span": {
-        "column": 1,
-        "end": 627,
-        "file": "apps/permission-support.ts",
-        "line": 10,
-        "start": 498
-      },
-      "theorems": [],
-      "translation": {
-        "codes": [],
-        "lean": null,
-        "status": "not-reached"
-      }
-    },
-    {
-      "assumptions": [
-        "a:realm.1",
-        "a:realm.2",
-        "a:realm.3",
-        "a:realm.4",
-        "a:realm.5",
-        "a:realm.6"
-      ],
       "build": "built",
       "deps": [],
       "extraction": {
         "codes": [],
         "status": "extracted"
       },
-      "id": "t:apps/permission-support.ts#RecordActionResource-de241a875725",
+      "id": "t:apps/permission-support.ts#Permission__str_str",
       "kind": "type",
       "modelFault": "none",
       "module": "apps/permission-support.ts",
@@ -5254,7 +5146,7 @@
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": "TsLeanCorpus.Apps.PermissionSupport.Record_RecordActionResourceᵤ002Dde241a875725",
+        "lean": "TsLeanCorpus.Apps.PermissionSupport.Record_Permission__str_str",
         "status": "translated"
       }
     },
@@ -12166,7 +12058,7 @@
       "deps": [
         "t:apps/iterative-role-names.ts#Permission",
         "t:apps/iterative-role-names.ts#Role__str",
-        "t:apps/permission-support.ts#RecordActionResource-de241a875725",
+        "t:apps/permission-support.ts#Permission__str_str",
         "v:apps/iterative-role-names.ts#flattenPermissions",
         "v:apps/permission-support.ts#permissionKey__str_str"
       ],
@@ -12223,7 +12115,7 @@
       "deps": [
         "t:apps/iterative-role-names.ts#Permission",
         "t:apps/iterative-role-names.ts#Role__str",
-        "t:apps/permission-support.ts#RecordActionResource-de241a875725",
+        "t:apps/permission-support.ts#Permission__str_str",
         "v:apps/permission-support.ts#permissionKey__str_str"
       ],
       "extraction": {
@@ -15695,7 +15587,7 @@
       ],
       "build": "built",
       "deps": [
-        "t:apps/permission-support.ts#RecordActionResource-de241a875725"
+        "t:apps/permission-support.ts#Permission__str_str"
       ],
       "extraction": {
         "codes": [],
@@ -20160,7 +20052,7 @@
       },
       {
         "path": "apps/permission-support.ts",
-        "tsirHash": "bed5207b9ab141e096bbbf5d42a11a4b53bdf50076dab1e93b7ac36ea348e591"
+        "tsirHash": "436b8622727ad156fe01c67084702794dd70f6504a8a09f5b54dd3dae367688b"
       },
       {
         "path": "apps/policy-field-options.ts",
@@ -20256,7 +20148,7 @@
   },
   "steps": [
     {
-      "detail": "fixtures/tsconfig.json: 51 modules in fixtures/apps, 320 declaration outcomes (57 refused); committed goldens identical",
+      "detail": "fixtures/tsconfig.json: 51 modules in fixtures/apps, 320 declaration outcomes (54 refused); committed goldens identical",
       "failures": [],
       "status": "pass",
       "step": "extract"
@@ -20288,10 +20180,10 @@
   ],
   "summary": {
     "built": 319,
-    "declarations": 376,
+    "declarations": 373,
     "declarationsWithProvenTheorems": 174,
     "extracted": 319,
-    "extractionRefused": 57,
+    "extractionRefused": 54,
     "proven": 775,
     "theorems": 775,
     "theoremsAboutNoDeclaration": 157,

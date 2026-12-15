@@ -15,13 +15,14 @@ export interface UsesMode {
   readonly mode: Mode
 }
 
-// `expanding`: a generic recursive object type has no declaration to refer to,
-// so mapping it expands in place and refuses at the first re-entry (TSL-E118).
-// A type ALIAS: a generic recursive INTERFACE maps by named instantiation
-// (T-P0-31), so it would close instead of refusing.
+// `expanding`: a generic recursive object type whose instantiations never close
+// (polymorphic recursion: `Chain<number>` needs `Chain<number[]>`, and so on)
+// expands in place and refuses at the first re-entry (TSL-E118). A recursion at
+// the same arguments would close instead: a generic interface (T-P0-31) or type
+// alias (T-P6-13) maps by named instantiation.
 export type Chain<T> = {
   readonly head: T
-  readonly rest: Chain<T> | undefined
+  readonly rest: Chain<T[]> | undefined
 }
 export declare const chain: Chain<number>
 

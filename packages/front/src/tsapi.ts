@@ -221,6 +221,9 @@ export interface CheckerAdapter {
   typeSymbol(type: TypeRef): SymbolRef | undefined
   /** The symbol of the type alias the type was named through, when it carries one. */
   aliasSymbol(type: TypeRef): SymbolRef | undefined
+  /** The type arguments of the generic type alias the type was named through (`Pair<number>` → `[number, string]`, defaults
+   * applied by the checker), `[]` for a non-generic alias or none; panic-contained: a read the checker cannot answer is `undefined`. */
+  aliasTypeArguments(type: TypeRef): readonly TypeRef[] | undefined
   /** The checker's own text of a string literal type, lossy: a lone surrogate arrives as U+FFFD (what `literalValue` hides as a typed miss). `undefined` for any other type. */
   stringLiteralText(type: TypeRef): string | undefined
   /** The ids of a literal type and of its fresh and regular twins (a literal expression has the fresh type, a declared member the regular one); `[typeId]` for a type with no twins. */
@@ -281,6 +284,7 @@ interface TypeView {
   getTypes(): readonly Type[] | undefined
   getSymbol(): TsSymbol | undefined
   getAliasSymbol(): (TsSymbol & { readonly declarations?: readonly { resolve(): Node | undefined }[] }) | undefined
+  getAliasTypeArguments?(): readonly (Type | undefined)[]
   getTarget?(): TypeView | undefined
   getFreshType?(): { readonly id: number } | undefined
   getRegularType?(): { readonly id: number } | undefined
@@ -638,6 +642,11 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
       contain(() => view(unwrapType(type)).getAliasSymbol()?.declarations?.[0]?.resolve(), undefined),
     typeSymbol: (type) => wrapSymbol(contain(() => view(unwrapType(type)).getSymbol(), undefined)),
     aliasSymbol: (type) => wrapSymbol(contain(() => view(unwrapType(type)).getAliasSymbol(), undefined)),
+    aliasTypeArguments: (type) => {
+      const args = contain<readonly (Type | undefined)[] | undefined>(() => view(unwrapType(type)).getAliasTypeArguments?.() ?? [], undefined)
+      if (args === undefined || args.some((a) => a === undefined)) return undefined
+      return wrapTypes(args as readonly Type[])
+    },
     stringLiteralText: (ref) => {
       const type = unwrapType(ref)
       if (!contain(() => view(type).isLiteralType(), false)) return undefined

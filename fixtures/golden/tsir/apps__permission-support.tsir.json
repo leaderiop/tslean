@@ -97,7 +97,7 @@
                     "start": 1016
                   },
                   "type": {
-                    "decl": "t:apps/permission-support.ts#RecordActionResource-de241a875725",
+                    "decl": "t:apps/permission-support.ts#Permission__str_str",
                     "k": "ref"
                   }
                 },
@@ -141,7 +141,7 @@
                     "start": 1033
                   },
                   "type": {
-                    "decl": "t:apps/permission-support.ts#RecordActionResource-de241a875725",
+                    "decl": "t:apps/permission-support.ts#Permission__str_str",
                     "k": "ref"
                   }
                 },
@@ -196,7 +196,7 @@
           "id": "l:self",
           "name": "self",
           "type": {
-            "decl": "t:apps/permission-support.ts#RecordActionResource-de241a875725",
+            "decl": "t:apps/permission-support.ts#Permission__str_str",
             "k": "ref"
           }
         }
@@ -236,9 +236,9 @@
           }
         }
       ],
-      "id": "t:apps/permission-support.ts#RecordActionResource-de241a875725",
+      "id": "t:apps/permission-support.ts#Permission__str_str",
       "k": "record",
-      "name": "RecordActionResource-de241a875725",
+      "name": "Permission__str_str",
       "span": {
         "column": 3,
         "end": 939,

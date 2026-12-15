@@ -3,7 +3,7 @@ id: T-P6-13
 title: "Generic type declarations (interfaces, type aliases) map by named instantiation at each use, instead of refusing the declaration"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: wf77-impl-T-P6-13
 claimed_at: 2026-12-15T12:46Z
 size: L
@@ -24,6 +24,21 @@ touches:
   - "packages/translate/test/generic-type-declarations.test.ts"
   - "packages/translate/test/fixtures/generic-type-declarations/**"
   - ".reports/tsl/census/generality/**"
+  - "packages/front/src/tsapi.ts"
+  - "packages/cli/test/drt-generic-type-declarations.test.ts"
+  - "packages/front/test/call-flows.test.ts"
+  - "packages/front/test/lower-panic.test.ts"
+  - "packages/front/test/mono-defaults.test.ts"
+  - "packages/front/test/fixtures/mono-defaults/types.ts"
+  - "packages/front/test/record-field-accounting.test.ts"
+  - "packages/front/test/fixtures/types-detached/input.ts"
+  - "fixtures/golden/tsir/**"
+  - "lean/TsLeanCorpus/**"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/verify/report.json"
+  - ".reports/tsl/drt/pr.json"
+  - ".reports/tsl/census/qadi.json"
+  - "packages/translate/test/sourcemap.test.ts"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
 evidence: []
@@ -32,7 +47,7 @@ ccr: null
 
 # T-P6-13 — Generic type declarations (interfaces, type aliases) map by named instantiation at each use, instead of refusing the declaration
 
-> **Status:** `todo` · **Size:** L · **Lane:** front · **Priority:** normal
+> **Status:** `review` · **Size:** L · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-02](T-P6-02-generality-census.md), [T-P0-31](../../P0-front-end/tasks/T-P0-31-generic-recursive-interfaces.md)
 > **Filed by:** T-P6-02, generality census construct gap **#2** — `TSL-E122` *<name> is generic*: 87 declarations in 1 library (zod 87) (`.reports/tsl/census/generality/report.md`, `census.json` `gaps[]`).
 
@@ -72,11 +87,13 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 
 ## Acceptance criteria
 
-- [ ] tests: a generic interface and a generic type alias used at two distinct argument tuples give two declarations with no cross-talk; a default type argument is applied; a use at a type parameter of an uninstantiated generic refuses at the use — `pnpm vitest run packages/front/test/<the generic-type test>` → exit 0
-- [ ] DRT agreement with Node on a function whose parameter is a generic record instantiated at `string` and at `number`
-- [ ] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the group's declaration count before and after, per library, and every other group that moved
+- [x] tests: a generic interface and a generic type alias used at two distinct argument tuples give two declarations with no cross-talk; a default type argument is applied; a use at a type parameter of an uninstantiated generic refuses at the use — `pnpm vitest run packages/front/test/<the generic-type test>` → exit 0
+- [x] DRT agreement with Node on a function whose parameter is a generic record instantiated at `string` and at `number`
+- [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the group's declaration count before and after, per library, and every other group that moved
 - [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
+- [x] (amendment, §8 R1–R3) TSIR goldens regenerated: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs`, then `--check` → byte-identical (check-step 72); Lean corpus regenerated: `node --experimental-strip-types scripts/gen-corpus-lean.mjs`, then `--check` → byte-identical (check-steps 74, 77); digest regenerated: `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` (`packages/cli/test/verify.test.ts`), every change of its claims part justified in the handoff
+- [x] (amendment) `.reports/tsl/drt/pr.json` re-pinned after the generators (EL-COMP-009 §8.6): `pnpm ts-lean drt --profile pr --out .tmp/drt-repin`, copy only `pr.json`; check-step 80 (`80-drt-pr`) → exit 0; and `.reports/tsl/census/qadi.json` regenerated (`node --experimental-strip-types scripts/tsl-census.mjs`), check-step `71-census-freshness` → exit 0
 
 ## Pitfalls
 
@@ -100,3 +117,43 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 - Released without work: not eligible while T-P6-07 is active. T-P6-07 (status claimed, owner wf54-impl-T-P6-07, branch `tsl/T-P6-07-regex-literal` mid-review) lists `packages/front/src/types.ts` (added by its 2026-12-13 §6.3 amendment) and `packages/translate/src/**`, both in this task's touches; `check-plan` reports the overlap as a warning at claim time.
 - The overlap is not avoidable by narrowing touches: generic interfaces are expanded inline at each use by the type mapper (`packages/front/src/types.ts`, gather pass "A generic interface is not one record", `genericInterfaceInstance`/`genericInstanceId` of T-P0-31), so registering named instantiations (Instructions 1–3) changes `types.ts`, besides the `lowerTypeOnly` TSL-E122 site in `lower/module.ts`.
 - Re-claimable once T-P6-07 is done (or its touches no longer list `types.ts`/`packages/translate/src/**`); scheduling should treat T-P6-07 → T-P6-13 as an order.
+
+### 2026-12-15T13:55Z · wf77-impl-T-P6-13 · claimed → review
+- Claim: fresh claim from `main` 27f684b2 (`plan(claim)` c4f3a4199, lock taken and released by script; T-P6-07 is done, so the 2026-12-14 overlap is gone; no claimed/in-progress/review task lists any path of the amended touches). The orchestrator prompt called this a re-review fix ("a reviewer requested changes", worktree existing); on disk there was no branch, worktree or review entry, the task was `todo`, so this is a first implementation (reported).
+- Did:
+  - `packages/front/src/types.ts`: `genericInstance` = the generic-interface instance of T-P0-31 or a new `genericAliasInstance` (a generic type alias of the module being mapped, its alias type arguments with the checker's defaults). `mapObject`: a non-recursive instance of a generic declared by the module being mapped is the record `t:<module>#<generic>__<key>` (`namedInstanceRecord`, the T-P0-31 name: `encodeTypeInstance` of each mapped argument joined by `_`; registered through `genericInstanceDeclaration`, cached in `instances`), unless a collected tagged union claims the fields as its variant (then the variant, T-P0-29), the generic is another module's (structural record of the using module, as before: only the home module declares its instantiations), or an argument does not map (structural record; the attempt is rolled back). `genericInstanceId` split into `instanceName` + `instanceDeclId` (a name the module spells is TSL-E108). Recursive generic aliases now close by named instantiation like interfaces (`Chain__num`); polymorphic recursion is still TSL-E118. The alias pass of `collectTypeDecls` skips generic aliases (their body maps only at a use; mapping it at the declaration only refused unbound parameters TSL-E111).
+  - `packages/front/src/tsapi.ts` (touches amended): `aliasTypeArguments(type)` on the checker adapter (panic-contained, `getAliasTypeArguments`).
+  - `packages/front/src/lower/module.ts`: `lowerTypeOnly` no longer refuses a generic interface/alias TSL-E122; it is `typeOnly`. A generic class keeps its TSL-E122 (Pitfall 3; `typeParameterDefaultsNote` now only words the class refusal).
+  - Tests: `packages/front/test/generic-type-declarations.test.ts` (15) over `fixtures/generic-type-declarations/{input,refusals,uses,variants}.ts`; `packages/translate/test/generic-type-declarations.test.ts` (2, real Lean); `packages/cli/test/drt-generic-type-declarations.test.ts` (DRT, real Lean). Both new spawning files added to `SPAWNING_TESTS` (membership-only, §8).
+  - Tests updated for the new behaviour (touches amended, §6.3; no active task lists any of them): `mono.test.ts` (Box is `Box__num`, recur still E122), `mono-defaults.test.ts` + `fixtures/mono-defaults/types.ts` (class still refused naming its default; `Pair` → `Pair__str_str`, new `Duo<number>` → `Duo__num_num`; the fixture also makes the lower-panic sweep reach `aliasTypeArguments`), `call-flows.test.ts` (2 messages name `Sliceable__arr(num)`/`Box__roarr(num)` instead of a digest record), `record-field-accounting.test.ts` (a generic interface is accounted by its instantiations), `fixtures/types-detached/input.ts` (`Chain<T>` made polymorphically recursive, `rest: Chain<T[]>`, so the rollback tests still observe a refusal mid-expansion), `lower-panic.test.ts` (QUERIES += `aliasTypeArguments`; SWEEP: `types` loses `typeParameterDefault`, `panic-survivors` += `sourceFileOf`, `mono-defaults` += `aliasTypeArguments`; module.ts:823/824 entries reached through the generic class `mono-defaults/types.ts#Box`), `translate/test/sourcemap.test.ts` (front refusals 57 → 54).
+- Acceptance:
+  - (1) `npx vitest run packages/front/test/generic-type-declarations.test.ts` → exit 0, 15 passed: `Box<string>`/`Box<number>` → `Box__str`/`Box__num`, `Pair<number>` and `Pair<number, string>` → one `Pair__num_str` (default applied), `Pair<boolean, number>` → `Pair__bool_num`; `unwrap<T>(h: Holder<T>)` with no call site refused TSL-E122 at the use; generic declarations `typeOnly`, never in `module.types`.
+  - (2) `npx vitest run packages/cli/test/drt-generic-type-declarations.test.ts` → exit 0 (7 functions over `Box__str`, `Box__num`, `Pair__num_str`, `Pair__bool_num`, `Box__ref(…Pair__num_str)`, `Chain__num`; 100 cases each, 0 divergences, verdict pass); `npx vitest run packages/translate/test/generic-type-declarations.test.ts` → exit 0, 2 passed (every instance emitted, module compiles in real Lean).
+  - (3)/(5) `node scripts/tsl-census.mjs --corpus generality` then `--check` → exit 0. Group `TSL-E122 <name> is generic`: zod 86 → 8 (the 8 left are generic VALUES with no monomorphic call site, e.g. `v:src/helpers/parseUtil.ts#DIRTY`); tempo, std-semver 0 → 0. Other groups that moved (all zod): `TSL-E105 unresolved conditional type` 20 → 0 (tempo 1 → 1), `TSL-E111 unresolved substitution or type parameter` 10 → 0, `TSL-E111 This type parameter is not instantiated` 3 → 0, `TSL-E106 unresolved mapped type` 4 → 0, `TSL-E116 unresolved indexed-access type` 4 → 0, `TSL-E107 type <name> depends on the refused class <name>` 9 → 5, `TSL-E108 intersection with a non-object member` 6 → 2, `TSL-E108 intersection has no mergeable properties` 1 → 0, `TSL-E103 no common literal tag property` 4 → 3, `TSL-E103 union of intersection members` 3 → 2, `TSL-E115 tuple with a rest member` 2 → 1, `TSL-E123 union of function, null, object, undefined members` 1 → 0. Totals: refused 427 → 349, typeOnly 53 → 131, extracted 45 → 45; TSL-C3 (H-15) 66/525 = 12.57 % → 66/525 = 12.57 % (unchanged: a generic declaration is a `typeOnly` outcome in the denominator, as its refusal was, and has no Lean declaration of its own, so the numerator does not move; no re-baselining, H-15 untouched). Instruction 5: T-P6-15's group (E105) and T-P6-16's (E111) empty at the declaration because each row was a generic alias whose body was conditional on / mentioned its own uninstantiated parameter; they now map (or refuse) at each use.
+  - (4) `pnpm check` exits 0: deferred to §9 step 5 (no §7 (a)/(b) path: `vitest.config.ts` is a `SPAWNING_TESTS` membership change only).
+  - R1–R3: `gen-tsir-goldens.mjs` → `apps__permission-support.tsir.json` (`RecordActionResource-de241a875725` → `Permission__str_str`, same fields) and `manifest.json` (`Permission`, `PermissionKey`, `Role` refused TSL-E122 → `typeOnly`); `--check` → 52 byte-identical. `gen-corpus-lean.mjs` → `Apps/PermissionSupport{.lean,.sourcemap.json,/Oracle.lean}` (the abbrev `Record_Permission__str_str` of the same canonical shape `Shape_action_resource_43287537`), `Apps/IterativeRoleNames.sourcemap.json` (Role's refusal entry gone); `--check` → 148 byte-identical. `pnpm ts-lean verify --gate --report … --digest …` → verdict pass, 775/775 PROVEN, TSL-C3 218/320 (68.13 %, unchanged by the same argument). Claims part main → branch: only `summary.declarations` 376 → 373 and `summary.extractionRefused` 57 → 54 (the three generic type declarations above are no longer refusals); verdict, steps, register, theorems identical.
+  - DRT pin: `pnpm ts-lean drt --profile pr --out .tmp/drt-repin` → PASS, 23204 cases; `pr.json` copied: one line, the `tsirHash` of `apps/permission-support.ts` (no count, no rise). qadi census: `node --experimental-strip-types scripts/tsl-census.mjs` → TSL-E122 105 → 58 (47 generic type declarations of qadi `t:` refused → typeOnly), refused 656 → 609, typeOnly 259 → 306, extracted 71 → 71.
+- Pre-review gate (load 3-12): `npx vitest run packages/front` → 153 files, 8532 passed (a first run had 2 failures, `lower-panic` "every contained read … is reached" and `panic-survivors` "a panic at the enum's initializer read", both because I edited a comment in types.ts during that run (line numbers of the traced source shifted); the rerun on the stable tree is green); `npx vitest run packages/translate` → 181 files, 3208 passed + `sourcemap.test.ts` failing on the expected 57 → 54, fixed, then `sourcemap.test.ts` alone → passed; `npx vitest run packages/cli` → 35 files, 886 passed; `npx vitest run tests/vitest-projects.test.ts` → passed. `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one at a time → ok for 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 77-regeneration, 79-source-maps, 80-drt-pr, 88-census-generality-fresh, 90-report-claims, 70-front-hygiene, 12-fixture-types, 83-builtin-ids, 85-extract-callers.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (710 valid; stale-tracker warning, by design on a branch); generators `--check` as above.
+- Tree: base `main` c4f3a4199 (the claim commit).
+- Baseline-only: n/a (no full run by the implementer, §7).
+- Probes (implementer mutations, each applied alone, `npx vitest run packages/front/test/generic-type-declarations.test.ts` unless noted):
+  - `lowerTypeOnly` refuses a generic declaration again → killed ("the generic declarations themselves are typeOnly", and 2 more)
+  - `genericInstance` without the alias branch → killed ("a generic type alias at two argument tuples", "default type argument", "recursive generic alias")
+  - `genericAliasInstance` without its home-module check → killed ("a recursive instantiation of another module's generic alias refuses …": the message would change)
+  - `genericAliasInstance` without `isGenericDeclaration` → killed ("a non-generic alias of an object type is no instantiation")
+  - `namedInstanceRecord` without its home-module check → killed ("an instantiation of another module's generic keeps the structural record")
+  - `namedInstanceRecord` without the variant check → killed ("an instantiation that is a variant of a collected tagged union …")
+  - no rollback when an argument does not map → killed (`phantom2`: the `{ z }` record of the first argument would stay)
+  - an unmappable argument refuses instead of falling back → killed (`phantom`)
+  - `namedInstanceRecord` returns `undefined` instead of registering → killed (5 tests)
+  - the alias pass maps generic aliases again → killed (TSL-E111 at the declaration)
+  - `instanceDeclId` without the declared-name check → killed (`readWrapString`: `type Wrap__str = string`)
+  - `certain` removed from each of the 4 new reads (`aliasSymbol`, `primaryDeclaration`, `sourceFileOf`, `aliasTypeArguments`) → killed by `lower-panic.test.ts` "every contained read of the swept files is certain"
+  - survivor, equivalent: dropping `caches(ctx).instances.set(handleId, named)` (the cache) — a re-mapping re-registers the same record (`genericInstanceDeclaration` is idempotent by canonical JSON) and notes the same earliest site, so the output is identical on every input; only the work is repeated.
+  - removed as redundant before review: an `aliasArgs.length === 0` guard (equivalent once `isGenericDeclaration` is checked). `tsapi.aliasTypeArguments`'s `undefined`-element guard mirrors `typeArguments` (defensive; the native API returns none).
+- Regenerated artifacts: changed (TSIR goldens, Lean corpus, digest, verify report, DRT pin, both censuses), claims diff above.
+- Flakes: none.
+- Deviations: (1) an instantiation of another module's generic keeps the using module's structural record (T-P0-31's home-module rule, extended from recursive to non-recursive instances): Instruction 1's id `t:<generic's module>#…` would need a program-wide pass registering instances in another module's declaration list; the structural record was already the behaviour and the translator's canonical shapes make the two the same Lean type. Reviewer to accept. (2) A recursive generic ALIAS now closes by named instantiation (as interfaces since T-P0-31) instead of TSL-E118; the `types-detached` fixture was changed to keep a refusing recursion. (3) A nested instance name spells the inner declaration id (`Box__ref(t:…/input.ts%23Pair__num_str)`), the unchanged T-P0-31/T-P0-19 encoding; long but injective. (4) Touches amended (§6.3) for the files listed in Did and the regenerated artifacts (R1); `fixtures/README.md` provenance not added (not in touches; P6 fixture tasks since T-P6-05 did not add one either).
+- Open: none filed. T-P6-15/T-P6-16 should re-measure at uses (their declaration-level groups are empty).
+- Next: reviewer: §9 step 5 runs the full gate (or the train); R4 regenerates goldens → corpus → digest after rebase.

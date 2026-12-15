@@ -72,21 +72,6 @@
     }
   ],
   "module": "apps/iterative-role-names.ts",
-  "refused": [
-    {
-      "codes": [
-        "TSL-E122"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 3730,
-        "file": "apps/iterative-role-names.ts",
-        "line": 60,
-        "start": 3557
-      },
-      "tsirId": "t:apps/iterative-role-names.ts#Role"
-    }
-  ],
+  "refused": [],
   "version": "tsl-map/1"
 }

@@ -830,7 +830,7 @@ describe("a parameter that is a type parameter is related through its constraint
     ["chainTopNever", "takesChainTop", "x", 1, undefined, []],
     // A record shape with a method is a record shape too, as the mapper makes a record of it once bound (`sliceableFixed`, R1).
     ["sliceableTop", "takesSliceableTop", "xs", 1, "(number[]) into its parameter type Sliceable<T> (the constraint of its type parameter `T`): the value there is an array", [[1, 2]]],
-    ["sliceableFixed", "takesSliceableFixed", "xs", 1, "(number[]) into its parameter type RecordSlice-<digest>: the value there is an array", [[1, 2]]],
+    ["sliceableFixed", "takesSliceableFixed", "xs", 1, "(number[]) into its parameter type Sliceable__arr(num): the value there is an array", [[1, 2]]],
     // A property-less shape (`Empty<T>`, a phantom type parameter): no record shape, so an array there is no flow, as in the non-generic
     // `Empty<number>` (the callee reads nothing from the value; T-FLOW-34 review F1 pins `recordShape`'s property guard).
     ["emptyTop", "takesEmpty", "xs", 1, undefined, []],
@@ -917,7 +917,7 @@ describe("a parameter that mentions a constrained type parameter is related thro
     ["nestedPair", "takesNestedPair", "pair", 1, `([Len, number[]]) into its parameter type Len${through("T")} at \`[]\`: the value there is an array`, [lens[0], [1]]],
     ["nestedOption", "takesNestedOption", "xs", 1, `(number[] | undefined) into its parameter type Len${through("T")}: the value there is an array`, [[1, 2]]],
     ["nestedMaker", "takesNestedMaker", "() => xs", 1, `(() => number[]) into its parameter type Len${through("T")} at \`(result)\`: the value there is an array`, [[1, 2]]],
-    ["nestedBox", "takesNestedBox", "b", 1, `(RecordValue-<digest>) into its parameter type Len${through("T")} at \`value\`: the value there is an array`, [[1, 2]]],
+    ["nestedBox", "takesNestedBox", "b", 1, `(Box__roarr(num)) into its parameter type Len${through("T")} at \`value\`: the value there is an array`, [[1, 2]]],
     ["eitherArray", "takesEither", "xs", 1, `(number[]) into its parameter type Len${through("T")}: the value there is an array`, [[1, 2]]],
     ["lenOrHolderArray", "takesLenOrHolder", "xs", 1, `(number[]) into its parameter type Len${through("T")}: the value there is an array`, [[1, 2]]],
     // A Map's values and keys, an index signature's values (`m.values()`, `m.keys()`, `x[k]`): R1's Map comparison in the declared reading.

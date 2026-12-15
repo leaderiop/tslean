@@ -346,7 +346,7 @@ function picks(keys: readonly string[], swept: Set<string>): Map<string, string[
 }
 
 /** Every line of the three swept files that asks the adapter for a contained read or wraps one in `certain`. */
-const QUERIES = "symbolAt|symbolsAt|shorthandValueSymbol|canonicalSymbol|primaryDeclaration|declarationsOf|parentSymbol|typeAt|typesAt|typeOfSymbol|contextualType|nonNullable|typeText|literalValue|unionParts|intersectionParts|properties|typeArguments|tupleElements|indexInfos|referenceName|aliasDeclaration|typeSymbol|aliasSymbol|stringLiteralText|literalTypeIds|isAssignable|callSignatures|constructSignatures|resolvedSignature|parameterType|nodeText|parentOf|sourceFileOf|declaredSignature|baseConstraint|declaresConstraint|typeArgumentsOf|mentionsTypeParameter"
+const QUERIES = "symbolAt|symbolsAt|shorthandValueSymbol|canonicalSymbol|primaryDeclaration|declarationsOf|parentSymbol|typeAt|typesAt|typeOfSymbol|contextualType|nonNullable|typeText|literalValue|unionParts|intersectionParts|properties|typeArguments|tupleElements|indexInfos|referenceName|aliasDeclaration|typeSymbol|aliasSymbol|aliasTypeArguments|stringLiteralText|literalTypeIds|isAssignable|callSignatures|constructSignatures|resolvedSignature|parameterType|nodeText|parentOf|sourceFileOf|declaredSignature|baseConstraint|declaresConstraint|typeArgumentsOf|mentionsTypeParameter"
 /** Lazy reads too: a signature shape's fields and the `tuple`/`array` facts cost a native round trip when first asked for. */
 const LAZY = String.raw`\bshape\.(?:parameters|typeParameters|rest|returnType)\b|\bsignatureShape\([^)]*\)\.(?:parameters|typeParameters|rest|returnType)\b|\.has\("(?:tuple|array)"\)`
 const READ = new RegExp(`\\badapter\\.(?:${QUERIES})\\(|${LAZY}`)
@@ -512,14 +512,14 @@ const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "panic-packages/rest": ["get returnType [as returnType]", "parentOf", "typeText", "unionParts", "tupleElements"],
   "generic-constraint/package": ["symbolAt", "typeText", "declaredSignature", "get typeParameters [as typeParameters]", "mentionsTypeParameter", "tupleElements", "typeArgumentsOf", "properties", "typeOfSymbol", "referenceName", "typeArguments", "indexInfos", "callSignatures", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]", "unionParts", "typeSymbol"],
   "panic-collect": ["symbolAt", "typeAt", "resolveAll", "canonicalSymbol"],
-  "panic-survivors": ["symbolAt", "resolvedSignature", "declaredSignature", "get typeParameters [as typeParameters]", "get parameters [as parameters]", "typeOfSymbol", "typeAt", "unionParts", "properties", "typeSymbol", "typeArguments", "parentSymbol", "callSignatures", "get returnType [as returnType]"],
+  "panic-survivors": ["symbolAt", "resolvedSignature", "declaredSignature", "get typeParameters [as typeParameters]", "get parameters [as parameters]", "typeOfSymbol", "typeAt", "unionParts", "properties", "typeSymbol", "typeArguments", "parentSymbol", "callSignatures", "get returnType [as returnType]", "sourceFileOf"],
   "checker-string-fidelity": ["resolveAll", "sourceFileOf", "stringLiteralText", "typeAt", "shorthandValueSymbol", "nodeText"],
   "literal-node-text": ["typeAt", "properties", "symbolAt", "parentOf", "contextualType", "primaryDeclaration"],
   "expr": ["typeAt", "typeText", "symbolAt", "nonNullable", "callSignatures", "nodeText", "typeSymbol"],
   "hardening": ["typeAt", "symbolAt", "typeOfSymbol", "properties"],
-  "types": ["typeText", "typeParameterDefault"],
+  "types": ["typeText"],
   "module-statements": ["nodeText", "resolveAll", "symbolAt", "typesAt"],
-  "mono-defaults": ["typeParameterDefault", "typeAt", "callSignatures", "get returnType [as returnType]", "symbolAt", "nodeText"],
+  "mono-defaults": ["typeParameterDefault", "typeAt", "callSignatures", "get returnType [as returnType]", "symbolAt", "nodeText", "aliasTypeArguments"],
   "mono-inference": ["nonNullable"],
   "effect-adapter": ["sourceFileOf", "typeAt", "typeText"],
   "adapter-async": ["typeArguments", "typeAt", "callSignatures", "get returnType [as returnType]", "symbolAt", "primaryDeclaration", "unionParts", "typeSymbol"],
@@ -1370,12 +1370,12 @@ const CENSUS_SURVIVORS: readonly CensusWrap[] = [
   },
   {
     key: "module.ts:823", site: "src/lower/module.ts|const defaultNode = certain(() => ctx.adapter.typeParameterDefault(parameter as unknown as Node))", wrap: 1, query: "ctx.adapter.typeParameterDefault(parameter as unknown as Node)", how: "proof",
-    reached: { target: "mono-defaults", decl: "mono-defaults/types.ts#Pair", outcome: "refused:TSL-E122" },
-    text: "`typeParameterDefaultsNote` only words the TSL-E122 message of a generic type declaration, which is refused whole whatever its defaults are (the caller returns `refuseStmt(ctx, \"TSL-E122\", ...)`): a miss leaves a default out of the note",
+    reached: { target: "mono-defaults", decl: "mono-defaults/types.ts#Box", outcome: "refused:TSL-E122" },
+    text: "`typeParameterDefaultsNote` only words the TSL-E122 message of a generic class, which is refused whole whatever its defaults are (the caller returns `refuseStmt(ctx, \"TSL-E122\", ...)`; a generic interface or alias is `typeOnly` since T-P6-13 and never asks): a miss leaves a default out of the note",
   },
   {
     key: "module.ts:824", site: "src/lower/module.ts|if (defaultNode !== undefined) defaulted.push(`${identifierText(parameter.name) ?? \"?\"} = ${certain(() => ctx.adapter.nodeText(defaultNode)).replace(/\\s+/g, \" \")}`)", wrap: 1, query: "ctx.adapter.nodeText(defaultNode)", how: "proof",
-    reached: { target: "mono-defaults", decl: "mono-defaults/types.ts#Pair", outcome: "refused:TSL-E122" },
+    reached: { target: "mono-defaults", decl: "mono-defaults/types.ts#Box", outcome: "refused:TSL-E122" },
     text: "as module.ts:823: the default's text only words the TSL-E122 message of a declaration refused either way",
   },
   {

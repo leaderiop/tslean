@@ -211,11 +211,22 @@ describe("type parameter defaults (T-CHK-14)", () => {
     expect(refusalOf(program, "bare")).toEqual([expect.stringContaining("type parameter T has no inference candidate and no default")])
   })
 
-  it("generic classes and interfaces stay refused (v0 scope), and the refusal names the default it does not read", async () => {
+  it("generic classes stay refused (v0 scope), and the refusal names the default it does not read", async () => {
     const { program } = await extract("tsconfig.json")
     const messages = e122(program)
     expect(messages.some((m) => m.includes("class Box is generic") && m.includes("T = number"))).toBe(true)
-    expect(messages.some((m) => m.includes("Pair is generic") && m.includes("A = string, B = A"))).toBe(true)
+    expect(messages.some((m) => m.includes("Pair is generic") || m.includes("Duo is generic"))).toBe(false)
+  })
+
+  it("a generic interface and a generic type alias map by named instantiation, their defaults applied (T-P6-13)", async () => {
+    const { program, outcomes } = await extract("tsconfig.json")
+    const types = `${DIR}/types.ts`
+    const fn = (name: string) => program.modules.flatMap((m) => m.functions).find((f) => f.name === name)
+    // `Pair` = `Pair<string, string>` (B = A), `Duo<number>` = `Duo<number, number>` (B = A).
+    expect(fn("usePair")?.params[0]?.type).toEqual({ k: "ref", decl: `t:${types}#Pair__str_str` })
+    expect(fn("useDuo")?.params[0]?.type).toEqual({ k: "ref", decl: `t:${types}#Duo__num_num` })
+    for (const name of ["Pair", "Duo"]) expect(outcomes.find((o) => o.decl === `t:${types}#${name}`)?.status, name).toBe("typeOnly")
+    for (const name of ["usePair", "useDuo"]) expect(outcomes.find((o) => o.decl === `v:${types}#${name}`)?.status, name).toBe("extracted")
   })
 
   it("programs TypeScript itself rejects (the pipeline refuses them before extraction): the planner's behaviour is recorded", async () => {

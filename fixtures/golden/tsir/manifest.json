@@ -162,19 +162,6 @@
       }
     },
     {
-      "decl": "t:apps/iterative-role-names.ts#Role",
-      "codes": [
-        "TSL-E122"
-      ],
-      "span": {
-        "file": "apps/iterative-role-names.ts",
-        "start": 3557,
-        "end": 3730,
-        "line": 60,
-        "column": 1
-      }
-    },
-    {
       "decl": "v:apps/ledger-service.ts#transfer",
       "codes": [
         "TSL-E400"
@@ -405,32 +392,6 @@
         "start": 1881,
         "end": 2483,
         "line": 61,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/permission-support.ts#PermissionKey",
-      "codes": [
-        "TSL-E122"
-      ],
-      "span": {
-        "file": "apps/permission-support.ts",
-        "start": 498,
-        "end": 627,
-        "line": 10,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/permission-support.ts#Permission",
-      "codes": [
-        "TSL-E122"
-      ],
-      "span": {
-        "file": "apps/permission-support.ts",
-        "start": 629,
-        "end": 795,
-        "line": 15,
         "column": 1
       }
     },
@@ -1011,6 +972,16 @@
       }
     },
     {
+      "decl": "t:apps/iterative-role-names.ts#Role",
+      "span": {
+        "file": "apps/iterative-role-names.ts",
+        "start": 3557,
+        "end": 3730,
+        "line": 60,
+        "column": 1
+      }
+    },
+    {
       "decl": "t:apps/json-parse.ts#Settings",
       "span": {
         "file": "apps/json-parse.ts",
@@ -1317,6 +1288,26 @@
         "start": 5473,
         "end": 5585,
         "line": 96,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/permission-support.ts#PermissionKey",
+      "span": {
+        "file": "apps/permission-support.ts",
+        "start": 498,
+        "end": 627,
+        "line": 10,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/permission-support.ts#Permission",
+      "span": {
+        "file": "apps/permission-support.ts",
+        "start": 629,
+        "end": 795,
+        "line": 15,
         "column": 1
       }
     },
@@ -2013,16 +2004,6 @@
       }
     },
     {
-      "code": "TSL-E122",
-      "span": {
-        "file": "apps/iterative-role-names.ts",
-        "start": 3557,
-        "end": 3730,
-        "line": 60,
-        "column": 1
-      }
-    },
-    {
       "code": "TSL-E400",
       "span": {
         "file": "apps/ledger-service.ts",
@@ -2200,26 +2181,6 @@
         "end": 2483,
         "line": 61,
         "column": 31
-      }
-    },
-    {
-      "code": "TSL-E122",
-      "span": {
-        "file": "apps/permission-support.ts",
-        "start": 498,
-        "end": 627,
-        "line": 10,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E122",
-      "span": {
-        "file": "apps/permission-support.ts",
-        "start": 629,
-        "end": 795,
-        "line": 15,
-        "column": 1
       }
     },
     {

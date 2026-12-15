@@ -112,18 +112,11 @@
       "source": "Authorized.ts",
       "declared": 1,
       "extracted": 0,
-      "typeOnly": 0,
-      "refused": 1,
+      "typeOnly": 1,
+      "refused": 0,
       "advisory": 0,
       "loc": 20,
-      "refusals": [
-        {
-          "decl": "t:packages/core/src/Authorized.ts#Authorized",
-          "codes": [
-            "TSL-E122"
-          ]
-        }
-      ]
+      "refusals": []
     },
     {
       "source": "AuthSubject.ts",
@@ -347,8 +340,8 @@
       "source": "Decision.ts",
       "declared": 33,
       "extracted": 0,
-      "typeOnly": 8,
-      "refused": 25,
+      "typeOnly": 9,
+      "refused": 24,
       "advisory": 0,
       "loc": 589,
       "refusals": [
@@ -450,12 +443,6 @@
         },
         {
           "decl": "v:packages/core/src/Decision.ts#projectVisible",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/Decision.ts#TraceCases",
           "codes": [
             "TSL-E122"
           ]
@@ -912,8 +899,8 @@
       "source": "Errors.ts",
       "declared": 38,
       "extracted": 8,
-      "typeOnly": 14,
-      "refused": 16,
+      "typeOnly": 17,
+      "refused": 13,
       "advisory": 0,
       "loc": 619,
       "refusals": [
@@ -990,27 +977,9 @@
           ]
         },
         {
-          "decl": "t:packages/core/src/Errors.ts#EnforcementErrorClassTable",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/Errors.ts#EnforcementErrorTagOf",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
           "decl": "t:packages/core/src/Errors.ts#EnforcementDenial",
           "codes": [
             "TSL-E108"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/Errors.ts#CoversExactly",
-          "codes": [
-            "TSL-E122"
           ]
         }
       ]
@@ -1100,8 +1069,8 @@
       "source": "Explanation.ts",
       "declared": 39,
       "extracted": 2,
-      "typeOnly": 5,
-      "refused": 32,
+      "typeOnly": 7,
+      "refused": 30,
       "advisory": 0,
       "loc": 710,
       "refusals": [
@@ -1161,18 +1130,6 @@
         },
         {
           "decl": "v:packages/core/src/Explanation.ts#foldExplanation",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/Explanation.ts#RowResult",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/Explanation.ts#ExplanationCases",
           "codes": [
             "TSL-E122"
           ]
@@ -1719,8 +1676,8 @@
       "source": "Matcher.ts",
       "declared": 72,
       "extracted": 5,
-      "typeOnly": 21,
-      "refused": 46,
+      "typeOnly": 23,
+      "refused": 44,
       "advisory": 0,
       "loc": 779,
       "refusals": [
@@ -1881,21 +1838,9 @@
           ]
         },
         {
-          "decl": "t:packages/core/src/Matcher.ts#MatcherOf",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
           "decl": "t:packages/core/src/Matcher.ts#LeafMatcher",
           "codes": [
             "TSL-E101"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/Matcher.ts#MatcherCases",
-          "codes": [
-            "TSL-E122"
           ]
         },
         {
@@ -2041,29 +1986,11 @@
       "source": "Permission.ts",
       "declared": 13,
       "extracted": 2,
-      "typeOnly": 1,
-      "refused": 10,
+      "typeOnly": 8,
+      "refused": 3,
       "advisory": 0,
       "loc": 143,
       "refusals": [
-        {
-          "decl": "t:packages/core/src/Permission.ts#PermissionKey",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/Permission.ts#Permission",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/Permission.ts#NoColon",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
         {
           "decl": "v:packages/core/src/Permission.ts#permission",
           "codes": [
@@ -2077,33 +2004,9 @@
           ]
         },
         {
-          "decl": "t:packages/core/src/Permission.ts#PermissionGroup",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
           "decl": "v:packages/core/src/Permission.ts#createPermissionGroup",
           "codes": [
             "TSL-E230"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/Permission.ts#InferResource",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/Permission.ts#InferAction",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/Permission.ts#InferKey",
-          "codes": [
-            "TSL-E122"
           ]
         }
       ]
@@ -2112,8 +2015,8 @@
       "source": "Policy.ts",
       "declared": 104,
       "extracted": 7,
-      "typeOnly": 39,
-      "refused": 58,
+      "typeOnly": 42,
+      "refused": 55,
       "advisory": 0,
       "loc": 1372,
       "refusals": [
@@ -2394,27 +2297,9 @@
           ]
         },
         {
-          "decl": "t:packages/core/src/Policy.ts#PolicyOf",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
           "decl": "t:packages/core/src/Policy.ts#LeafPolicy",
           "codes": [
             "TSL-E108"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/Policy.ts#RuleResult",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/Policy.ts#PolicyCases",
-          "codes": [
-            "TSL-E122"
           ]
         },
         {
@@ -2667,33 +2552,15 @@
       "source": "PortDescription.ts",
       "declared": 5,
       "extracted": 0,
-      "typeOnly": 1,
-      "refused": 4,
+      "typeOnly": 4,
+      "refused": 1,
       "advisory": 0,
       "loc": 201,
       "refusals": [
         {
-          "decl": "t:packages/core/src/PortDescription.ts#PortDescription",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/PortDescription.ts#PortReply",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
           "decl": "v:packages/core/src/PortDescription.ts#PortReply",
           "codes": [
             "TSL-E214"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/PortDescription.ts#PortScript",
-          "codes": [
-            "TSL-E122"
           ]
         }
       ]
@@ -2702,17 +2569,11 @@
       "source": "PortDoubles.ts",
       "declared": 4,
       "extracted": 0,
-      "typeOnly": 0,
-      "refused": 4,
+      "typeOnly": 1,
+      "refused": 3,
       "advisory": 0,
       "loc": 143,
       "refusals": [
-        {
-          "decl": "t:packages/core/src/PortDoubles.ts#PortDouble",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
         {
           "decl": "v:packages/core/src/PortDoubles.ts#scriptedPort",
           "codes": [
@@ -2888,8 +2749,8 @@
       "source": "Ports.ts",
       "declared": 26,
       "extracted": 0,
-      "typeOnly": 2,
-      "refused": 24,
+      "typeOnly": 10,
+      "refused": 16,
       "advisory": 0,
       "loc": 327,
       "refusals": [
@@ -2906,57 +2767,9 @@
           ]
         },
         {
-          "decl": "t:packages/core/src/Ports.ts#ServiceOf",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/Ports.ts#ShapeOf",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/Ports.ts#ArgsOf",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/Ports.ts#AnswerOf",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/Ports.ts#SpanOf",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/Ports.ts#ErrorOf",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/Ports.ts#DescriptionOf",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
           "decl": "t:packages/core/src/Ports.ts#PortServices",
           "codes": [
             "TSL-E108"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/Ports.ts#PortVisitor",
-          "codes": [
-            "TSL-E122"
           ]
         },
         {
@@ -3043,17 +2856,11 @@
       "source": "PortServing.ts",
       "declared": 6,
       "extracted": 0,
-      "typeOnly": 1,
-      "refused": 5,
+      "typeOnly": 4,
+      "refused": 2,
       "advisory": 0,
       "loc": 112,
       "refusals": [
-        {
-          "decl": "t:packages/core/src/PortServing.ts#PortServingOf",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
         {
           "decl": "t:packages/core/src/PortServing.ts#LeafOf",
           "codes": [
@@ -3061,21 +2868,9 @@
           ]
         },
         {
-          "decl": "t:packages/core/src/PortServing.ts#AllowlistOf",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
           "decl": "t:packages/core/src/PortServing.ts#ServedLeaves",
           "codes": [
             "TSL-E108"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/PortServing.ts#PortServingFacet",
-          "codes": [
-            "TSL-E122"
           ]
         }
       ]
@@ -3084,45 +2879,15 @@
       "source": "PortSpan.ts",
       "declared": 10,
       "extracted": 0,
-      "typeOnly": 4,
-      "refused": 6,
+      "typeOnly": 9,
+      "refused": 1,
       "advisory": 0,
       "loc": 141,
       "refusals": [
         {
-          "decl": "t:packages/core/src/PortSpan.ts#SpanType",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/PortSpan.ts#SpanStruct",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/PortSpan.ts#PortSpanAttributes",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
           "decl": "t:packages/core/src/PortSpan.ts#PortSpanAttributesLike",
           "codes": [
             "TSL-E107"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/PortSpan.ts#PortSpanRow",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/PortSpan.ts#PortSpanRowOf",
-          "codes": [
-            "TSL-E122"
           ]
         }
       ]
@@ -3189,8 +2954,8 @@
       "source": "PortWire.ts",
       "declared": 10,
       "extracted": 0,
-      "typeOnly": 4,
-      "refused": 6,
+      "typeOnly": 6,
+      "refused": 4,
       "advisory": 0,
       "loc": 157,
       "refusals": [
@@ -3217,18 +2982,6 @@
           "codes": [
             "TSL-E401"
           ]
-        },
-        {
-          "decl": "t:packages/core/src/PortWire.ts#DecodedQuestion",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/PortWire.ts#PortWire",
-          "codes": [
-            "TSL-E122"
-          ]
         }
       ]
     },
@@ -3236,8 +2989,8 @@
       "source": "PortWireEncode.ts",
       "declared": 5,
       "extracted": 0,
-      "typeOnly": 0,
-      "refused": 5,
+      "typeOnly": 1,
+      "refused": 4,
       "advisory": 0,
       "loc": 115,
       "refusals": [
@@ -3245,12 +2998,6 @@
           "decl": "v:packages/core/src/PortWireEncode.ts#WIRE_MAX_DEPTH",
           "codes": [
             "TSL-E213"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/PortWireEncode.ts#PortWireSpec",
-          "codes": [
-            "TSL-E122"
           ]
         },
         {
@@ -3503,8 +3250,8 @@
       "source": "Qadi.ts",
       "declared": 21,
       "extracted": 0,
-      "typeOnly": 0,
-      "refused": 21,
+      "typeOnly": 4,
+      "refused": 17,
       "advisory": 0,
       "loc": 606,
       "refusals": [
@@ -3512,24 +3259,6 @@
           "decl": "t:packages/core/src/Qadi.ts#ObligationDischarge",
           "codes": [
             "TSL-E108"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/Qadi.ts#ObligationHandler",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/Qadi.ts#EnforceOptions",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/Qadi.ts#LoadedEnforceOptions",
-          "codes": [
-            "TSL-E122"
           ]
         },
         {
@@ -3594,12 +3323,6 @@
         },
         {
           "decl": "v:packages/core/src/Qadi.ts#guard",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/Qadi.ts#FilterVerdict",
           "codes": [
             "TSL-E122"
           ]
@@ -3876,17 +3599,11 @@
       "source": "Role.ts",
       "declared": 9,
       "extracted": 1,
-      "typeOnly": 2,
-      "refused": 6,
+      "typeOnly": 3,
+      "refused": 5,
       "advisory": 0,
       "loc": 365,
       "refusals": [
-        {
-          "decl": "t:packages/core/src/Role.ts#Role",
-          "codes": [
-            "TSL-E122"
-          ]
-        },
         {
           "decl": "v:packages/core/src/Role.ts#role",
           "codes": [
@@ -4747,8 +4464,8 @@
     "modules": 73,
     "declaredTotal": 986,
     "extractedTotal": 71,
-    "typeOnlyTotal": 259,
-    "refusedTotal": 656,
+    "typeOnlyTotal": 306,
+    "refusedTotal": 609,
     "advisoryTotal": 0,
     "panicTotal": 0,
     "extractionRate": 0.072,
@@ -4762,16 +4479,16 @@
         "count": 120
       },
       {
-        "code": "TSL-E122",
-        "count": 105
-      },
-      {
         "code": "TSL-E401",
         "count": 103
       },
       {
         "code": "TSL-E213",
         "count": 59
+      },
+      {
+        "code": "TSL-E122",
+        "count": 58
       },
       {
         "code": "TSL-E402",
@@ -4900,9 +4617,7 @@
         "source": "Authorized.ts",
         "legacyExtracted": 0,
         "newExtracted": 0,
-        "newRefusedCodes": [
-          "TSL-E122"
-        ]
+        "newRefusedCodes": []
       },
       {
         "source": "AuthSubject.ts",
@@ -5056,8 +4771,7 @@
         "newExtracted": 8,
         "newRefusedCodes": [
           "TSL-E101",
-          "TSL-E108",
-          "TSL-E122"
+          "TSL-E108"
         ]
       },
       {
@@ -5262,7 +4976,6 @@
         "legacyExtracted": 2,
         "newExtracted": 0,
         "newRefusedCodes": [
-          "TSL-E122",
           "TSL-E214"
         ]
       },
@@ -5328,8 +5041,7 @@
         "legacyExtracted": 0,
         "newExtracted": 0,
         "newRefusedCodes": [
-          "TSL-E108",
-          "TSL-E122"
+          "TSL-E108"
         ]
       },
       {
@@ -5337,8 +5049,7 @@
         "legacyExtracted": 1,
         "newExtracted": 0,
         "newRefusedCodes": [
-          "TSL-E107",
-          "TSL-E122"
+          "TSL-E107"
         ]
       },
       {
@@ -5364,7 +5075,6 @@
         "newExtracted": 0,
         "newRefusedCodes": [
           "TSL-E103",
-          "TSL-E122",
           "TSL-E401"
         ]
       },

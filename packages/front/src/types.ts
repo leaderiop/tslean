@@ -2554,7 +2554,7 @@ function mapObject(
   // itself becomes the declaration (`genericInstanceDeclaration`), so its re-entry is a `ref` to it.
   const expanding = caches(ctx).expanding
   const handleId = ctx.adapter.typeId(type)
-  const instance = genericInterfaceInstance(ctx, type)
+  const instance = genericInstance(ctx, type)
   if (instance !== undefined) {
     const registered = caches(ctx).instances.get(handleId)
     if (registered !== undefined) {
@@ -2618,7 +2618,16 @@ function mapObject(
     return { k: "ref", decl: recursive }
   }
   const key = memberKey(ctx, type)
-  const record = objectRecordOf(ctx, fields, at, key === undefined ? undefined : caches(ctx).memberUnions.get(key))
+  const ownUnions = key === undefined ? undefined : caches(ctx).memberUnions.get(key)
+  if (instance !== undefined) {
+    const named = namedInstanceRecord(ctx, instance, fields, at, depth, ownUnions)
+    if (named !== undefined) {
+      if (isDiagnostic(named)) return named
+      caches(ctx).instances.set(handleId, named)
+      return { k: "ref", decl: named }
+    }
+  }
+  const record = objectRecordOf(ctx, fields, at, ownUnions)
   if (isDiagnostic(record)) return record
   if (dataClass !== undefined) registerDataClassRecord(ctx, record, dataClass)
   return { k: "ref", decl: record }
@@ -2852,8 +2861,29 @@ export interface GenericInstance {
   readonly home: SourceFile | undefined
 }
 
+/** The generic declaration `type` instantiates (T-P6-13): a generic interface (of any module, T-P0-31), or a generic type
+ * alias of an object type declared by the module being mapped (`type Pair<A, B = string> = { … }` met as `Pair<number>`,
+ * its arguments with the defaults applied). `undefined` for any other type: a non-generic declaration, an anonymous
+ * object, a generic alias of another module (it keeps the structural record of the module that maps it). */
+function genericInstance(ctx: TypeMapContext, type: CheckerType): GenericInstance | undefined {
+  return genericInterfaceInstance(ctx, type) ?? genericAliasInstance(ctx, type)
+}
+
+/** The generic type alias of this module that `type` was named through, with the checker's alias type arguments. */
+function genericAliasInstance(ctx: TypeMapContext, type: CheckerType): GenericInstance | undefined {
+  const instanceAlias = certain(() => ctx.adapter.aliasSymbol(type))
+  if (instanceAlias === undefined) return undefined
+  const aliasDeclaration = certain(() => ctx.adapter.primaryDeclaration(instanceAlias))
+  if (aliasDeclaration === undefined || aliasDeclaration.kind !== SyntaxKind.TypeAliasDeclaration || !isGenericDeclaration(aliasDeclaration)) return undefined
+  const aliasHome = certain(() => ctx.adapter.sourceFileOf(aliasDeclaration))
+  if (aliasHome === undefined || aliasHome.fileName.toLowerCase() !== ctx.sourceFile.fileName.toLowerCase()) return undefined
+  const aliasArgs = certain(() => ctx.adapter.aliasTypeArguments(type))
+  if (aliasArgs === undefined) return undefined
+  return { symbolId: ctx.adapter.symbolId(instanceAlias), name: ctx.adapter.symbolName(instanceAlias), args: aliasArgs, home: aliasHome }
+}
+
 /** The generic interface `type` instantiates, or `undefined` for any other type (a non-generic interface, an anonymous
- * object, a generic type alias: those keep their own paths). */
+ * object, a generic type alias: {@link genericAliasInstance}). */
 function genericInterfaceInstance(ctx: TypeMapContext, type: CheckerType): GenericInstance | undefined {
   const symbol = certain(() => ctx.adapter.typeSymbol(type))
   if (symbol === undefined || !ctx.adapter.symbolFacts(symbol).has("interface")) return undefined
@@ -2885,17 +2915,56 @@ function genericInstanceId(ctx: TypeMapContext, instance: GenericInstance, at: N
       `recursive instantiation of the generic ${instance.name} of another module (${where}): only that module declares its recursive instantiations, so this module has no declaration to refer to`,
     )
   }
+  const name = instanceName(ctx, instance, at, depth)
+  return isDiagnostic(name) ? name : instanceDeclId(ctx, name, at)
+}
+
+/** The name of an instantiation: `<generic>__<key>`, the key the monomorphizer's encoding of the mapped type arguments
+ * joined by `_` (T-P0-31), or the refusal of the first argument that does not map. */
+function instanceName(ctx: TypeMapContext, instance: GenericInstance, at: Node, depth: number): string | Diagnostic {
   const keys: string[] = []
   for (const arg of instance.args) {
     const mapped = mapType(ctx, arg, at, depth + 1)
     if (isDiagnostic(mapped)) return mapped
     keys.push(encodeTypeInstance(mapped))
   }
-  const name = `${instance.name}__${keys.join("_")}`
+  return `${instance.name}__${keys.join("_")}`
+}
+
+/** The declaration id of the instantiation `name` in the module being mapped; a name a declaration of the module spells
+ * is refused TSL-E108, never shared. */
+function instanceDeclId(ctx: TypeMapContext, name: string, at: Node): TypeId | Diagnostic {
   if (declaredTypeNames(ctx.sourceFile).has(name)) {
     return typeDiagnostic(ctx, "TSL-E108", at, `the instantiation ${name} is named like a declaration of its module`)
   }
   return declIdOrRefusal(ctx, ctx.sourceFile, name, at)
+}
+
+/** The named declaration of a non-recursive instantiation of a generic declared by the module being mapped (T-P6-13):
+ * `Box<string>` is the record `t:<module>#Box__str`, the way T-P0-31 names a recursive one, so every use of one
+ * instantiation is one declaration and two instantiations never share one. `undefined` (the caller keeps the structural
+ * record) when the generic is another module's (only its own module declares its instantiations, T-P0-31), when a
+ * collected union claims the fields as one of its variants (the variant is the type, T-P0-29), or when a type argument
+ * does not map (an argument the body never reads: the record does not depend on it). */
+function namedInstanceRecord(
+  ctx: TypeMapContext,
+  instance: GenericInstance,
+  fields: readonly TsirField[],
+  at: Node,
+  depth: number,
+  ownUnions: readonly TypeId[] | undefined,
+): TypeId | Diagnostic | undefined {
+  const home = instance.home
+  if (home === undefined || home.fileName.toLowerCase() !== ctx.sourceFile.fileName.toLowerCase()) return undefined
+  if ((variantRecordOf(ctx, fields, ownUnions) ?? pendingVariantRecordOf(ctx, fields)) !== undefined) return undefined
+  const checkpoint = checkpointTypeMap(ctx)
+  const name = instanceName(ctx, instance, at, depth)
+  if (isDiagnostic(name)) {
+    rollbackTypeMap(ctx, checkpoint)
+    return undefined
+  }
+  const id = instanceDeclId(ctx, name, at)
+  return isDiagnostic(id) ? id : genericInstanceDeclaration(ctx, id, fields, at)
 }
 
 /** Polymorphic recursion (T-P0-31): `instance` re-enters a generic whose expansion is in flight at a type argument that
@@ -3479,8 +3548,9 @@ function collectTypeDeclsOnce(
     if (entry.kind === SyntaxKind.InterfaceDeclaration) {
       if (isGenericDeclaration(entry.declaration)) {
         // A generic interface is not one record: every instantiation maps
-        // inline at its use site. Registering the name would make
-        // `Role<"admin">` resolve to the default-constraint shape.
+        // at its use site, to its own named declaration (T-P0-31, T-P6-13).
+        // Registering the name would make `Role<"admin">` resolve to the
+        // default-constraint shape.
         continue
       }
       // An interface with a call or construct signature (its own or inherited through `extends`) is refused by kind (T-CHK-29):
@@ -3637,7 +3707,9 @@ function collectTypeDeclsOnce(
     progress.current = asking
   }
   const pending = caches(ctx).pendingUnionAliases
-  const aliasEntries = gathered.filter((entry) => entry.kind === SyntaxKind.TypeAliasDeclaration)
+  // A generic alias has no one target (T-P6-13): its body maps at each use, with the use's type arguments
+  // (`namedInstanceRecord`), so mapping it here would only refuse its unbound parameters (TSL-E111) at its declaration.
+  const aliasEntries = gathered.filter((entry) => entry.kind === SyntaxKind.TypeAliasDeclaration && !isGenericDeclaration(entry.declaration))
   const unionAliases = new Set(aliasEntries.filter((entry) => {
     progress.current = { statement: entry.declaration, file: entry.file }
     return isUnionAliasTarget(ctx, (entry.declaration as TypeAliasDeclaration).type)

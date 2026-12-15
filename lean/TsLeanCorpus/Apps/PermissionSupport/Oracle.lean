@@ -9,7 +9,7 @@ namespace TsLeanCorpus.Oracle.Apps.PermissionSupport
 /-- `v:apps/permission-support.ts#permissionKey__str_str`. -/
 def entry_0 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
-      let x0 ← TsLeanCorpus.Apps.PermissionSupport.Codec.dec_Record_RecordActionResourceᵤ002Dde241a875725 a0
+      let x0 ← TsLeanCorpus.Apps.PermissionSupport.Codec.dec_Record_Permission__str_str a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PermissionSupport.permissionKey__str_str (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 
