@@ -48,7 +48,7 @@ function messageAt(result: ExtractResult, file: string, line: number): string {
 }
 
 describe("an `unknown` value passed through is extracted (T-P0-46)", () => {
-  it.each(["fieldsKey", "hasCustom", "envelope", "payloadOf", "relabel", "payloadIsNull", "batchOf", "firstPayload", "forward", "identity", "stamp"])("%s is extracted", async (name) => {
+  it.each(["fieldsKey", "hasCustom", "envelope", "payloadOf", "relabel", "payloadIsNull", "batchOf", "firstPayload", "forward", "identity", "stamp", "merged"])("%s is extracted", async (name) => {
     expect(outcomeOf(await extracted(), "input.ts", name)).toEqual({ status: "extracted", codes: [] })
   })
 
@@ -103,6 +103,9 @@ describe("every other use of a passed-through `unknown` value stays refused (T-P
     ["payloadTruthy", "TSL-E101", 42, "a condition (truthiness)"],
     ["unboxEnvelope", "TSL-E101", 45, "`unknown` in field `value` of a generic instance, a class, a built-in or a mapped type"],
     ["Slot.constructor", "TSL-E101", 52, "the field `value` of an object literal (a stored `unknown` value)"],
+    ["FailA", "TSL-E101", 62, "interface FailA is refused, field cause: A value typed `unknown` is used other than by an inspection: `unknown` in field `cause` of a generic instance, a class, a built-in or a mapped type"],
+    ["failTag", "TSL-E101", 70, "member A, field cause: A value typed `unknown` is used other than by an inspection: `unknown` in field `cause` of a generic instance, a class, a built-in or a mapped type"],
+    ["bothCode", "TSL-E101", 72, "`unknown` in field `cause` of a generic instance, a class, a built-in or a mapped type"],
   ] as const)("%s is refused %s at line %i", async (name, code, line, message) => {
     const result = await extracted()
     expect(outcomeOf(result, "refused.ts", name)).toEqual({ status: "refused", codes: [code] })

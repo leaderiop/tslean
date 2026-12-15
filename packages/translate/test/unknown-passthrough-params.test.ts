@@ -66,7 +66,7 @@ describe("an `unknown` value passed through a parameter, a required field and an
     const { outcomes } = await fixture()
     const mine = outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`)).map((o) => [o.decl.slice(`v:${REL}#`.length), o.status])
     expect(mine.sort()).toEqual(
-      ["envelope", "fieldsKey", "forward", "hasCustom", "payloadIsNull", "payloadOf", "relabel", "resourceIdentity", "stamp", "withPresent"].map((name) => [name, "extracted"]),
+      ["envelope", "fieldsKey", "forward", "hasCustom", "merged", "payloadIsNull", "payloadOf", "relabel", "resourceIdentity", "stamp", "withPresent"].map((name) => [name, "extracted"]),
     )
   })
 
@@ -104,6 +104,10 @@ describe("an `unknown` value passed through a parameter, a required field and an
       const relabelled = js.relabel!(js.envelope!(1, v), 2) as { readonly id: number; readonly payload: unknown }
       guards.push(holds(`envelope ${n(1)} ${u} >>= fun e => relabel e ${n(2)}`, `r.id == ${n(relabelled.id)} && r.payload == ${unknownTerm(relabelled.payload)}`))
       guards.push(holds(`envelope ${n(1)} ${u} >>= payloadIsNull`, `r == ${String(js.payloadIsNull!(js.envelope!(1, v)))}`))
+      for (const renumber of [false, true]) {
+        const mergedOut = js.merged!(js.envelope!(1, v), renumber) as { readonly id: number; readonly payload: unknown }
+        guards.push(holds(`envelope ${n(1)} ${u} >>= fun e => merged e ${renumber}`, `r.id == ${n(mergedOut.id)} && r.payload == ${unknownTerm(mergedOut.payload)}`))
+      }
     }
     // Node's values for the shapes the guards pin: an omitted or `undefined` argument leaves the key absent, any other
     // value (`null` included) is stored; a key written with `undefined` is present.
@@ -114,7 +118,7 @@ describe("an `unknown` value passed through a parameter, a required field and an
     const result = await lean(program(mod, guards))
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
-    expect(guards.length).toBe(VALUES.length * (OPTIONS.length + 5))
+    expect(guards.length).toBe(VALUES.length * (OPTIONS.length + 7))
   })
 
   it("control: a guard that contradicts Node fails (an omitted `params` is an absent key, not a stored `undefined`)", { timeout: 600000 }, async () => {

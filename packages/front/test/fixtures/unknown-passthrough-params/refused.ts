@@ -57,3 +57,16 @@ export class Slot {
     return this.n
   }
 }
+
+// A union member and an intersection that carry the ES library's `cause?: unknown`.
+export interface FailA extends Error {
+  readonly _tag: "A"
+}
+
+export interface FailB {
+  readonly _tag: "B"
+}
+
+export const failTag = (f: FailA | FailB): string => f._tag
+
+export const bothCode = (b: Error & { readonly code: number }): number => b.code

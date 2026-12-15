@@ -3,7 +3,7 @@ id: T-P0-46
 title: "`unknown`-typed parameter/field that is only passed through (hasCustom) is refused (TSL-E101): carry it as a `TsLean.Unknown` value (T-P0-45's carrier, option (a)) or keep the refusal with a documented reason"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf77-impl-T-P0-46
 claimed_at: 2026-12-15T18:16Z
 size: M
@@ -71,10 +71,11 @@ Found by T-P2-11d: the three theorems are the only ones of 21 in that task that 
 
 ## Acceptance criteria
 
-- [ ] `hasCustom` extracts and builds in `TsLeanCorpus.Apps.PolicyRelationshipSignature` (or the refusal is documented as final and the three theorems are recorded obsolete)
-- [ ] the three legacy theorems (`hasCustom_params_preserved`, `hasCustom_omitted_params_is_none`, `hasCustom_fields_preserved`) are restated and proved over the emitted `hasCustom` in `proof/TsLeanProofs/PolicyRelationshipSignature.lean` (or recorded obsolete with the final-refusal reason in `.plan/reports/P2-proof-port/T-P2-11d.md`); this task gates T-P2-EXIT (reviewer amendment: it is the counterpart obligation T-P2-11d could not meet)
-- [ ] `~/.elan/bin/lake build TsLeanProofs` and `node scripts/check-lean-axioms.mjs TsLeanProofs` exit 0
+- [x] `hasCustom` extracts and builds in `TsLeanCorpus.Apps.PolicyRelationshipSignature` (or the refusal is documented as final and the three theorems are recorded obsolete)
+- [x] the three legacy theorems (`hasCustom_params_preserved`, `hasCustom_omitted_params_is_none`, `hasCustom_fields_preserved`) are restated and proved over the emitted `hasCustom` in `proof/TsLeanProofs/PolicyRelationshipSignature.lean` (or recorded obsolete with the final-refusal reason in `.plan/reports/P2-proof-port/T-P2-11d.md`); this task gates T-P2-EXIT (reviewer amendment: it is the counterpart obligation T-P2-11d could not meet)
+- [x] `~/.elan/bin/lake build TsLeanProofs` and `node scripts/check-lean-axioms.mjs TsLeanProofs` exit 0
 - [ ] `pnpm check` exits 0
+- [x] (§6.3 amendment, R2) the regenerated artifacts this task lists are reproduced by their generators: TSIR goldens `gen-tsir-goldens.mjs` (check-step 72), Lean corpus `gen-corpus-lean.mjs` (check-steps 74, 77), verify digest `ts-lean verify --gate --report … --digest …` (`packages/cli/test/verify.test.ts`), qadi census `tsl-census.mjs` (check-step 71-census-freshness), generality census `tsl-census.mjs --corpus generality` (check-step 88), DRT pin `ts-lean drt --profile pr` (check-step 80)
 
 ## Out of scope
 
@@ -90,3 +91,67 @@ Found by T-P2-11d: the three theorems are the only ones of 21 in that task that 
 
 ### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
 - touches narrowed (plan, wf-plan-touches): `packages/translate/test/**` → `packages/translate/test/unknown-passthrough-params.test.ts`, `packages/translate/test/fixtures/unknown-passthrough-params/**`
+
+### 2026-12-15T21:30Z · wf77-impl-T-P0-46 · todo → claimed → in-progress → review
+- Context: the orchestrator's "changes requested" findings (scope, a NEW CLAIM from current main, the §14 Stryker cap of 2) met a task that was still `todo` on `main` with no branch or worktree. Claimed from `main` 20094082e (plan commit 2620b12f6, CCR-EL-315 reserved). The claim narrowed `packages/front/test/**` to `unknown-passthrough*` files: the glob made `check-plan --write` fail V10 against T-TRK-15 and T-BLT-22. No Stryker run started (none needed).
+- Decision (Instruction 1): **option (a)**, on T-P0-45's carrier `TsLean.Unknown` (H-14). The carrier expresses `params === undefined` faithfully (`Unknown.isUndef`), and an optional field keeps an absent key (`none`) apart from a key present with `undefined` (`some Unknown.undef`), so option (b) was not needed.
+- Did (commits 9dc0f24f5, 3f796c2ae, 9cee4897a, 288b69792 and this one):
+  - `types.ts#mapPropertyField`: a field typed `unknown` of a plain record of the program (an interface, an alias, an object type), required or optional, maps to the carrier (optional: `Option TsLean.Unknown` under the field flag). Still TSL-E101 at the type: a field the ES library declares (`Error`'s `cause`, so an error class keeps its T-P6-06 refusal), a property no declaration spells (a mapped type's: `Pick<I, 1e999>`, `Record<"a", unknown>`), a generic instance, a data class, a record class (`passthroughField`, `unknownField`).
+  - `lower/unknown-uses.ts`: the PASSTHROUGH shapes (`admittedShape`): the carrier, a list, option, tuple, callback, plain record, union of records, string-keyed map of passthrough shapes. They may be bindings, arguments and results, are built by a record literal, a conditional or plain spread merge, or a spread copy (only when the literal's record resolves: `storesPassthrough`), and are read field by field (unions included) and element by element (tuples included). The read of an OPTIONAL `unknown` field is refused (an absent key and a present `undefined` read alike). Still refused: sets, library types, module constants, map reads/updates, array literals of bare `unknown` values, identity, truthiness.
+  - Proofs: `proof/TsLeanProofs/PolicyRelationshipSignature.lean` restates `hasCustom_params_preserved` (premise `params.isUndef = false`), `hasCustom_omitted_params_is_none` (at `Unknown.undef`) and `hasCustom_fields_preserved` over the emitted `hasCustom`. It adds `hasCustom_eq`, `hasCustom_params_eq` and `hasCustom_null_params_stored`. Divergence D3 (D4 in the T-P2-11d report): the legacy parameter was an `Option Unknown`, but JavaScript passes `undefined`. The T-P2-11d report is amended to 21/21. The `RecordUnknownWidening.lean` docstring records that `stamp` and `resourceIdentity` are now emitted (T-P2-142 ports them).
+  - Spec: CCR-EL-315 in 008 rev 1.80 (E101 row and history), 016 rev 1.14 (`UnknownKeyword` row) and README rev 1.312.
+- Acceptance:
+  1. ticked: `fixtures/golden/tsir/manifest.json` no longer lists `hasCustom`. It is emitted in `lean/TsLeanCorpus/Apps/PolicyRelationshipSignature.lean` (`params : TsLean.Unknown`, field `Option TsLean.Unknown`), and `lake build TsLeanCorpus` and check-step 75 exit 0.
+  2. ticked: the three theorems and three new ones are `PROVEN` in the verify digest (`theorems` 775 → 781).
+  3. ticked: `lake build TsLeanCorpus TsLeanProofs` ok (112 jobs). `node scripts/check-lean-axioms.mjs TsLeanProofs` is clean (8218 declarations), and so is `TsLeanCorpus`.
+  4. `pnpm check` exits 0: deferred to §9 step 5.
+  5. (R2) ticked: every generator `--check` and its step is green (below).
+- Tests (new):
+  - `packages/front/test/unknown-passthrough-params.test.ts`: 38 rows covering the parameter, required, optional and nested field, map, spread copy and spread merge positives, plus 16 refused rows.
+  - `packages/translate/test/unknown-passthrough-params.test.ts`: 5 tests, with Node-vs-Lean `#guard`s over 12 values and 3 option sets. They check key presence via `"params" in r`, a present `undefined`, and two controls that must fail with "did not evaluate to `true`". It is added to `SPAWNING_TESTS` (a membership-only change, §8).
+- Tests (amended, the rows that pinned the old refusal):
+  - `unknown-holder-records` (11 holder rows that leave the function are now extracted; the rest keep their refusal, with two messages updated) and `unknown-inspection` (`Tagged`, `Holder` and `withParams`).
+  - `record-unknown-widening-model` (`Stamped`, `stamp` and `resourceIdentity` are extracted) and `types.test` (`TakesUnknown` is the carrier).
+  - `record-field-accounting` and `destructuring-declarations`: these used `unknown` as an "unmappable type" and now use `symbol` (TSL-E102), which keeps what they test.
+  - `adapter-effect` (documented refusals), translate `oracle.test` (codec-chain refusal reasons) and `sourcemap.test` (totals 165 functions, 194 types, 27 front refusals).
+- Pre-review gate (TMPDIR=$PWD/.tmp, load 9–46):
+  - `npx vitest run packages/front` → 155 files, 8571 passed. `npx vitest run packages/translate` → 183 files, 3217 passed. `npx vitest run packages/cli` → 35 files, 885 passed.
+  - After that run, I added rows to my own new test files and fixtures only: the two files re-run → 40 passed, then 38 passed after the last rows. `npx vitest run tests/vitest-projects.test.ts` passed.
+  - Check-steps, one per command (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step …`), all exit 0: 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 77-regeneration, 79-source-maps, 80-lake-oracle, 80-drt-pr, 88-census-generality-fresh, 89-generality-proofs, 90-report-claims.
+- Cheap gates:
+  - `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` ok.
+  - `node scripts/check-plan.mjs` 0 (only warning: stale tracker on the branch).
+  - `gen-tsir-goldens --check`: 52 byte-identical. `gen-corpus-lean --check`: 152 byte-identical.
+  - spec `check-registries`, `check-links` and `check-ccr` OK (308/308).
+  - `git diff --name-only 2620b12f6..HEAD` is inside touches, plus `vitest.config.ts` (`SPAWNING_TESTS` membership only).
+- Implementer mutations (29; script in the private scratch dir; each run against the targeted front files; killing test named):
+  - Types:
+    - M1 carrier field never mapped → unknown-passthrough-params, unknown-holder-records, unknown-inspection.
+    - M2 no-declaration guard → keyedA row, numeric-literal-range OlderPick.
+    - M3 ES-lib guard → Failure row, class-heritage messageOf.
+    - M4 generic instance → unbox and unboxEnvelope. M5 record class → Slot rows. M6a nested check removed → unboxEnvelope. M6b nested check always → batchOf.
+    - M7 union-member lib guard → failTag. M8 intersection lib guard → bothCode (both rows were added after these mutations first survived).
+  - Uses pass:
+    - Shapes: U1 array → batchOf. U2 option → holder exceedsDepth. U3 tuple → tupleParam. U4 fn → fnParam/fnResult. U5 map → stamp. U7 record → envelope. U9 union → adapter-effect. U10 recursion → adapter-effect (Matcher).
+    - Reads: U11 optional-field read refusal removed → paramsOf, holderOptional. U12 union field read → adapter-effect (matcherKind). U13 tuple index → tupleParam. U20 passthrough `.length` → holder rows.
+    - Literals: U14 literal record must resolve → Slot.constructor. U15 object literal never stores → envelope. U16 spreadUpdate → relabel. U17 spreadMerge → hasCustom. U18 spread source → merged (row added). U19 merge props → hasCustom.
+  - Two survivors, each equivalent on every reachable input:
+    - U6 (map-key guard dropped): a map whose key holds `unknown` is refused TSL-E113 by the type mapper before the uses pass (`ReadonlyMap<unknown, number>` → E113).
+    - U8 (alias case → false): the front end constructs no `alias` declaration (`k: "alias"` built nowhere in `packages/front/src`, none in the goldens). It is kept for parity with `holdsUnknown`.
+- Claims diff (digest vs `main`):
+  - summary: extracted/translated/built 319→366, declarations 373→393, extractionRefused 54→27, theorems 775→781 (all PROVEN), declarationsWithProvenTheorems 174→176.
+  - register: +`a:trust-50`, `a:trust-51` (numberInput of the newly extracted `gte`/`lt`); the other a:trust ids are renumbered, none removed. Verdict pass.
+  - TSL-C3: corpus 76.25 %, generality 12.57 % → 12.76 % (zod 20→21).
+  - Newly extracted value declarations (23): `hasCustom`; twelve of matcher-union.ts (`valueRefKind` moves to its next refusal, TSL-E203 `void`); seven of schema-union-widening.ts; `describeObligation`, `stamp` and `resourceIdentity`.
+  - qadi census: extracted 71→91, typeOnly 306→330, refused 609→565.
+  - DRT pin: tsirHash changes, `notRun` entries for the new functions (no oracle: a record holding the carrier has no codec), and distinctInputs of hasRelationship/hasSignature 191→193/188→187. Check-step 80: 120 held, 0 rises, 0 stale. `.reports/tsl/drt/divergences.json` is left as on main (the PR run rewrites its `profile`).
+- Regenerated artifacts:
+  - fixtures/golden/tsir: 11 goldens and the manifest.
+  - lean/TsLeanCorpus: MatcherUnion, PolicyRelationshipSignature, RecordUnknownWidening, SchemaStructWidening, SchemaUnionWidening (and their new Oracle modules), Oracle.lean, Shapes.lean.
+  - The verify digest and report, `.reports/tsl/census/{qadi.json,generality/*}` and `.reports/tsl/drt/pr.json`.
+- Flakes: none. Baseline-only: none seen.
+- Deviations:
+  1. Scope is broader than `hasCustom`. The passthrough is one rule over shapes, so every corpus declaration that only carries an `unknown` value through extracts with it, as do the holder rows T-P0-79 kept refused "until T-P0-46". This includes the string-keyed map, which T-P2-142 and T-P2-28 wait on.
+  2. Touches amended (§6.3). The tests that pinned the old refusals, `unknown-uses.ts`, the regenerated artifacts and `RecordUnknownWidening.lean` are added (T-P2-142 is `todo`). None overlaps an active task.
+  3. A latent quirk seen, not changed: on `main` a record class with a field typed `unknown` is refused at its type, yet its outcome is `extracted` with a refused constructor. Admitting its literal crashed `flows.ts` ("record slot value not found"); `storesPassthrough` keeps the literal refused as before (Slot rows).
+- Next: T-P2-142 can port the four RecordUnknownWidening theorems (`stamp`/`resourceIdentity` are emitted). For T-P2-28, the `Record<string, unknown>` passthrough is admitted.

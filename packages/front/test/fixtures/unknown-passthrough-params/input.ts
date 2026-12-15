@@ -59,3 +59,6 @@ export interface Stamped {
 }
 
 export const stamp = (id: string, attributes: Bag): Stamped => ({ id, attributes })
+
+// A merge whose first source is a spread of a passthrough record, then a conditional one.
+export const merged = (e: Envelope, renumber: boolean): Envelope => ({ ...e, ...(renumber ? { id: e.id + 1 } : {}) })
