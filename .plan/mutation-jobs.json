@@ -57,6 +57,17 @@
         "packages/front/src/value-sources.ts",
         "packages/front/src/unknown-holders.ts"
       ]
+    },
+    {
+      "id": "T-P2-124-survey-1",
+      "kind": "survey",
+      "package": "front",
+      "commit": "e30cedea9f32e043d802034c089ff8539b80e8b8",
+      "requester": "T-P2-124",
+      "stopLine": 641,
+      "scope": [
+        "packages/front/src/lower/module-init.ts"
+      ]
     }
   ]
 }
