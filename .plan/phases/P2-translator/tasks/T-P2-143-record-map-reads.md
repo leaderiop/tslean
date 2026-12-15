@@ -3,12 +3,12 @@ id: T-P2-143
 title: "A read of a Record-sourced TSIR map (`m[k]`, `m.k`, `m?.[k]`) is emitted as ill-typed Lean, and DRT hands a Record-typed parameter a JS Map: refuse or model the plain-object read"
 phase: P2
 lane: translate
-status: claimed
+status: blocked
 owner: wf85-impl-T-P2-143
 claimed_at: 2026-12-15T21:53Z
 size: M
 priority: normal
-depends_on: [T-P2-25]
+depends_on: [T-P2-25, T-P0-46]
 human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
@@ -19,6 +19,9 @@ touches:
   - "packages/drt/src/tsrunner.ts"
   - "packages/translate/test/record-map-reads.test.ts"
   - "packages/drt/test/record-map-values.test.ts"
+  - "packages/front/test/flag-dependent-types.test.ts"
+  - "packages/front/test/fixtures/panic/schemas.ts"
+  - ".reports/tsl/census/generality/**"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
 kpis: [TSL-S2]
@@ -63,6 +66,7 @@ Other operations on such a value are already refused by the front end: `k in m` 
 
 - [ ] the three reads above are refused at the read with a registered code (spec 008 row or trigger, CCR) or emitted as a modelled own-property read; a translator test pins each
 - [ ] DRT builds a plain object for a `Record`-typed parameter (or names the skip); a test pins it
+- [ ] the censuses the refusal moves are regenerated in this change (R1/R2): `node scripts/tsl-census.mjs --corpus generality` (check-step 88) and, once T-P0-46 releases it, `node --experimental-strip-types scripts/tsl-census.mjs` for `.reports/tsl/census/qadi.json` (check-step 71); extracted counts and TSL-C3 unchanged
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope

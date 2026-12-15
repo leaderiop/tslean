@@ -7,9 +7,9 @@
 | Status | Count |
 |---|---|
 | `todo` | 56 |
-| `claimed` | 11 |
+| `claimed` | 10 |
 | `in-progress` | 0 |
-| `blocked` | 5 |
+| `blocked` | 6 |
 | `needs-human` | 0 |
 | `review` | 0 |
 | `done` | 377 |
@@ -322,7 +322,7 @@ Sizes: S = 166, M = 218, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-140](phases/P2-translator/tasks/T-P2-140-builders-in-lambda-bodies.md) | Admit owned local builders declared inside a lambda body (its own frame), as T-P2-31 admits them in a function body | translate | S |  | T-P2-31, T-P2-139 |  | `todo` | — |
 | [T-P2-141](phases/P2-translator/tasks/T-P2-141-front-dry-run-coverage-transport.md) | Front's mutation dry run hands its per-test coverage to Stryker within V8's JSON limit (T-P2-121 blocker) | front | M |  | — |  | `done` | wf58-impl-T-P2-141 |
 | [T-P2-142](phases/P2-translator/tasks/T-P2-142-record-unknown-widening-port.md) | Port the four RecordUnknownWidening theorems over the emitted stamp/resourceIdentity once T-P0-46 admits the passthrough of an unknown value | translate | S |  | T-P0-46, T-P2-25 |  | `todo` | — |
-| [T-P2-143](phases/P2-translator/tasks/T-P2-143-record-map-reads.md) | A read of a Record-sourced TSIR map (`m[k]`, `m.k`, `m?.[k]`) is emitted as ill-typed Lean, and DRT hands a Record-typed parameter a JS Map: refuse or model the plain-object read | translate | M |  | T-P2-25 |  | `claimed` | wf85-impl-T-P2-143 |
+| [T-P2-143](phases/P2-translator/tasks/T-P2-143-record-map-reads.md) | A read of a Record-sourced TSIR map (`m[k]`, `m.k`, `m?.[k]`) is emitted as ill-typed Lean, and DRT hands a Record-typed parameter a JS Map: refuse or model the plain-object read | translate | M |  | T-P2-25, T-P0-46 |  | `blocked` | wf85-impl-T-P2-143 |
 | [T-P2-144](phases/P2-translator/tasks/T-P2-144-front-src-memo-order.md) | Front's cross-extraction src memos stop crediting their coverage to the first test in file order (T-P2-121 blocker) | front | S |  | — |  | `done` | wf60-impl-T-P2-144 |
 | [T-P2-145](phases/P2-translator/tasks/T-P2-145-front-mutation-area-module-lower.md) | Front mutation area module-lower: lower/module.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-125) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `dropped` | — |
 | [T-P2-146](phases/P2-translator/tasks/T-P2-146-front-mutation-area-adapters-effect-file.md) | Front mutation area adapters-effect-file: adapters/effect.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-126) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121, T-P2-156 |  | `blocked` | wf81-impl-T-P2-146 |
