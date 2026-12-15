@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 57 |
-| `claimed` | 3 |
+| `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 3 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 370 |
+| `done` | 371 |
 | `dropped` | 16 |
 | **total** | **449** |
 
@@ -326,7 +326,7 @@ Sizes: S = 162, M = 208, L = 79 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-145](phases/P2-translator/tasks/T-P2-145-front-mutation-area-module-lower.md) | Front mutation area module-lower: lower/module.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-125) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `dropped` | — |
 | [T-P2-146](phases/P2-translator/tasks/T-P2-146-front-mutation-area-adapters-effect-file.md) | Front mutation area adapters-effect-file: adapters/effect.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-126) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121, T-P2-156 |  | `todo` | — |
 | [T-P2-147](phases/P2-translator/tasks/T-P2-147-front-mutation-area-registry.md) | Front mutation area registry: 2 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-126) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `done` | wf75-impl-T-P2-147 |
-| [T-P2-148](phases/P2-translator/tasks/T-P2-148-front-mutation-area-mono.md) | Front mutation area mono: mono.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-127) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `claimed` | wf75-impl-T-P2-148 |
+| [T-P2-148](phases/P2-translator/tasks/T-P2-148-front-mutation-area-mono.md) | Front mutation area mono: mono.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-127) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `done` | wf75-impl-T-P2-148 |
 | [T-P2-149](phases/P2-translator/tasks/T-P2-149-front-mutation-area-tsapi.md) | Front mutation area tsapi: tsapi.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-127) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `dropped` | — |
 | [T-P2-150](phases/P2-translator/tasks/T-P2-150-front-mutation-area-project-core.md) | Front mutation area project-core: 3 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-129) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `blocked` | wf75-impl-T-P2-150 |
 | [T-P2-151](phases/P2-translator/tasks/T-P2-151-front-mutation-area-project-misc.md) | Front mutation area project-misc (D-16 front-core): trust.ts and lower/visited-set.ts reach a strict full-denominator score ≥ 80 on a cold narrowed runner survey | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121, T-P2-156 |  | `todo` | — |
