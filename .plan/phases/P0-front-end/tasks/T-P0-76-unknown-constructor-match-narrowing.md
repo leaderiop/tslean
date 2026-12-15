@@ -3,7 +3,7 @@ id: T-P0-76
 title: "Narrowed reads of the `unknown` carrier are a match on its constructor, not `(asX v).getDM failModel`"
 phase: P0
 lane: translate
-status: in-progress
+status: review
 owner: wf77-impl-T-P0-76
 claimed_at: 2026-12-15T21:28Z
 size: M
@@ -44,9 +44,9 @@ The H-14 plan amendment of T-P0-45 (2026-12-01) says narrowing by `typeof`, `Arr
 
 ## Acceptance criteria
 
-- [ ] a `typeof` / `Array.isArray` / `=== null` / `=== undefined` guard of an `unknown` local, whose branch reads that local, is emitted as a `match` on the carrier's constructor; a test pins the emitted text and a `#guard`-against-Node test (`packages/translate/test/unknown-inspection.test.ts`) still passes
-- [ ] the `getDM` fallback stays for every narrowing no match expresses (a user predicate), with a test; an implementer mutation that drops it shows a failure
-- [ ] `lake build TsLeanCorpus` exits 0; regenerated Lean corpus → digest (R3), claims-part changes justified
+- [x] a `typeof` / `Array.isArray` / `=== null` / `=== undefined` guard of an `unknown` local, whose branch reads that local, is emitted as a `match` on the carrier's constructor; a test pins the emitted text and a `#guard`-against-Node test (`packages/translate/test/unknown-inspection.test.ts`) still passes
+- [x] the `getDM` fallback stays for every narrowing no match expresses (a user predicate), with a test; an implementer mutation that drops it shows a failure
+- [x] `lake build TsLeanCorpus` exits 0; regenerated Lean corpus → digest (R3), claims-part changes justified
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Handoff log
@@ -57,3 +57,47 @@ The H-14 plan amendment of T-P0-45 (2026-12-01) says narrowing by `typeof`, `Arr
 - Released: §3 rule 4. T-P0-79 (claimed by wf52-impl-T-P0-79 at 2026-12-12T11:45:34Z, before this claim) lists `packages/translate/src/**`, `packages/translate/test/**`, `lean/TsLeanCorpus/**` and the digest, which overlap every touch of this task (`node scripts/check-plan.mjs` warning: active touch overlap T-P0-76 / T-P0-79). The narrowing code (`packages/translate/src/expr.ts`) is the same area T-P0-79 changes for the stored-`unknown` read.
 - No code changed, no branch or worktree created.
 - Next: claimable once T-P0-79 is done (or a plan commit adds `depends_on: [T-P0-79]` to order them).
+
+### 2026-12-15T22:01Z · wf77-impl-T-P0-76 · claimed → in-progress → review
+- Claim: plan commit `210eb1695` on `main` (fresh claim from current `main`, per the orchestrator's "NEW CLAIM"; the 2026-12-12 claim had been released). `packages/translate/test/**` was narrowed in the claim to `unknown-inspection`, `unknown-holder-loop` and `unknown-constructor-match*` files (disjoint from T-P0-46's `unknown-passthrough-params*`). D-19's migration (`0316d43bd`, orchestrator) then narrowed `packages/translate/src/**` on `main` to `expr.ts`, `scope.ts`, `stmt.ts`, `unknown-match.ts` and published `proof/TsLeanProofs/JsonDepthGuard.lean`; the branch was rebased onto `main` and its `touches` block is `main`'s. Hub `packages/translate/src/expr.ts` shared 2/2 with T-P2-143.
+- Did:
+  - `packages/translate/src/unknown-match.ts` (new): `carrierGuard` recognises a constructor test of an `unknown` local (`typeof v === "string" | "number" | "boolean" | "undefined"`, `Array.isArray(v)`, `v === null` / `null === v`, `v === undefined` against a nil constant); `matchable` admits only a local declared `unknown` that the declaration never writes (no `assign` rooted at it anywhere in `names.source`, not `writtenBack`); `readsNarrowed` asks whether the branch reads the local at the guard's kind; `withMatched` binds the arm's payload (`v_kind_N`, nothing for `.null` / `.undef`) for the branch and restores an enclosing match of the same local; `matchedRead` is what `narrow` returns inside the arm. `unknownExtractor` moved there from `expr.ts`.
+  - `stmt.ts` `if`: `match v with | .str v_kind_N => <then> | _ => <else or pure ()>`; `expr.ts` `cond`: `(match v with | .num k => k | _ => d)` when no arm binds, else `let cond_N ← match v with | … => do … | _ => do …`; `narrow`: the payload inside an arm, `getDM` otherwise; `scope.ts`: `DeclarationScope.matched` (shared with lambda scopes, so a closure in the arm reads the payload).
+  - Kept as `(TsLean.Unknown.asX v).getDM failModel`: a user predicate, a narrowing through `&&` / `||`, a negated test (its narrowing reaches the code after the `if`), a local the function writes, a comparison with an operand only typed `undefined` (a call, whose binding is kept), an `else if` ladder of `FLAT_CHAIN_MIN` rungs or more (flat form, unchanged). A branch that never reads the local narrowed keeps the plain `if`.
+  - Equivalence: inside the arm the carrier is `.str v_kind_N`, so `(asStr v).getDM f` is `pure v_kind_N` there; the match computes the same value as the extraction on every input (the Node-agreement probes below check it on every constructor and `other` tag).
+  - `proof/TsLeanProofs/JsonDepthGuard.lean`: `exceedsJsonDepthRec.eq_1` is now the array arm's own equation; `rec_arr` is `rw [exceedsJsonDepthRec.eq_1]` (no `asArr` lemma), the other unfoldings use `eq_def`; module doc updated. 775 theorems still PROVEN.
+  - Tests: `packages/translate/test/unknown-constructor-match.test.ts` + fixture `fixtures/unknown-constructor-match/` (21 functions: one per constructor test, `else if` ladder, pure and monadic conditional, closure in the arm, two locals, the same test nested, and the 6 kept forms), pinned text, `#guard` vs Node on 26 values (every constructor, every `other` tag, a class instance, a Date) and a Lean control; added to `SPAWNING_TESTS` (membership only). `unknown-inspection.test.ts` pins updated to the match forms (`match value with | .arr`, `.null`, `.undef`) plus the kept `(asArr xs).getDM` (`&&`) and `(asStr v).getDM` (user predicate).
+- Acceptance:
+  - match emission pinned + Node agreement: `npx vitest run packages/translate/test/unknown-constructor-match.test.ts packages/translate/test/unknown-inspection.test.ts` → exit 0, 2 files, 7 tests passed (the Lean probes ran; the control guard is rejected)
+  - `getDM` fallback with a test: "every narrowing no match expresses keeps the extraction (`getDM`)" (predLen, andLen, notStr, written; callNil keeps its call); mutation M0 (narrow's `getDM` extraction replaced by the raw carrier) → KILLED by that test, the Node-agreement probe and unknown-inspection's
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs` → 3 corpus modules change (`Apps/JsonDepthGuard`, `Apps/JsonParse`, `Apps/JsonPredicates` + source maps): 6 `if isArray/typeOf … getDM` become matches; a second run is byte-identical. `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 75-lake-corpus` (`lake build TsLeanCorpus`) → exit 0
+  - R3: `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, verdict pass, 775/775 PROVEN, TSL-C3 68.13 % (unchanged); `jq -S '{verdict, steps, summary, register, theorems}'` of `main`'s digest vs the branch's → identical (no claims change). Report-only changes: line numbers of the JsonDepthGuard theorems, kernel replay 2226 → 2235 declarations (the new matchers), and one new row edge `v:apps/json-predicates.ts#lengthOf` deps += `containsValue`: Lean shares the matcher `containsValue.match_1` with `lengthOf`, and the introspection closure counts it as a dependency (an over-approximation, sound). Filed as T-P2-157 (plan commit `9d9f4952b`, depends on T-P0-76).
+  - `pnpm check` exits 0: deferred to §9 step 5 (or the train)
+- Pre-review gate (§7):
+  - `npx vitest run packages/translate` → exit 0, 183 files, 3216 tests passed
+  - `npx vitest run packages/cli` (the digest) → exit 0, 35 files, 885 tests passed
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` for 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 77-regeneration, 78-lean-determinism, 79-source-maps → each exit 0 (run one at a time, after the rebase onto `9d9f4952b`). TSIR goldens/assumptions/census are inputs this diff does not change (translator-only).
+  - `npx vitest run tests/vitest-projects.test.ts` → passed (SPAWNING_TESTS rule (d))
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0 (warnings: active overlaps of other tasks, T-P0-76/T-P2-143 on the hub `expr.ts`, tracker stale on a branch by design); `node scripts/check-lean-axioms.mjs TsLeanProofs` → clean.
+- Diff inside `touches` on `main`: `git diff --name-only main...HEAD` = the task file, the 4 `translate/src` files, the new test + fixture, `unknown-inspection.test.ts`, 3 corpus modules + source maps, `JsonDepthGuard.lean`, digest, report, and `vitest.config.ts` (the `SPAWNING_TESTS` hunk only, counted inside, §8). No tracker change.
+- Hub: `packages/translate/src/expr.ts`: clean — `git merge-tree --write-tree --name-only tsl/T-P2-143-record-map-reads HEAD` → exit 0, no conflicted path (T-P2-143 had no commits yet). Edits are local: a new function (`matchedConditional`), a new early branch in `cond` and in `narrow`, `unknownExtractor` moved to `unknown-match.ts` (same signature, now imported).
+- Implementer mutations (`mutation -> killing test`, runner script in the scratch dir; tests = unknown-constructor-match + unknown-inspection):
+  - M0 getDM fallback dropped -> "keeps the extraction" + both Node probes
+  - M1 stmt match path dropped -> "every guard … is a match" (+ inspection pins)
+  - M2 cond match path dropped -> "every guard … is a match"
+  - M3 payload substitution in `narrow` dropped -> "every guard … is a match"
+  - M4 written-local check dropped -> "keeps the extraction" (`written`)
+  - M6 declared-`unknown` check dropped -> unknown-inspection "every row agrees with Node" (Lean error)
+  - M7 / M7b `readsNarrowed` forced true (stmt / cond) -> "keeps the extraction" (`isStrFlag` / `strFlag`)
+  - M8a-d each `typeof` row dropped (string, number, boolean, undefined) -> "every guard … is a match"; M8e `.str` swapped to `.num` -> both Node probes
+  - M9 `Array.isArray` dropped -> "every guard … is a match" + inspection pins
+  - M12 `eq` branch dropped, M13 `undefined` constant dropped, M20 null/undefined swapped -> "every guard … is a match" + inspection pins
+  - M15 enclosing match not restored -> "every guard … is a match" (`twice`)
+  - M18 inline pure conditional dropped -> "every guard … is a match" (`numOr`)
+  - M19 one-nil-operand check dropped -> "keeps the extraction" (`callNil`)
+  - M21 then block emitted outside the arm's binding -> all three
+  - Survivors, each equivalent on every reachable input: M5 (`writtenBack` check dropped): a write-back or rebinding of an `unknown` local needs a mutation of the narrowed array, which the front refuses (probed: `v.push(1)` / `v.reverse()` under `Array.isArray(v)` → TSL-E313); kept as a guard against a future admission. M14 (`!negate` dropped): the `then` block of `v !== null` never reads `v` at `null` (the checker narrows it away), so `readsNarrowed` is false and no match is written. M16 (`matchedRead` kind check) and M17 (`readsNarrowed` kind check): inside the arm the checker types every narrowed read of the local at the guard's kind or a literal of it, which has the same extractor; kept so a read typed otherwise falls back to the extraction, never to a wrong payload.
+  - Removed as unreachable after probing: the `typeTest` `isNull` / `isUndef` guards (the front lowers `v === null` / `v === undefined` to `eq`, never to those ops: mutations M10/M11 survived) and the both-absent `(none : T)` ascription in the matched conditional (no input reaches it: `v === undefined ? v : undefined` folds before the translator; probed).
+- Deviations: none from the Goal. Touches: `proof/TsLeanProofs/JsonDepthGuard.lean` added (the proof read `eq_1` as the whole body; now published on `main` by D-19's migration `0316d43bd`).
+- Load during gates: 1-min load 9-21 (`cat /proc/loadavg`); no flaky re-runs needed.
+- Open: T-P2-157 (shared-matcher dependency edges in the verify report). Next: T-P0-77 (after T-P0-46 and this task); T-P2-23-style proofs can now read the arms.
