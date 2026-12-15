@@ -4,10 +4,11 @@
 >
 > | Property | Value |
 > | --- | --- |
-> | Revision | 1.4 |
+> | Revision | 1.5 |
 > | Effective Date | 2026-12-02 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.5 (2026-12-15): CCR-EL-311 — T-P6-32 (ADR-EL-008): §4 names the call form `Date.UTC` as a `FormId` of the built-in catalogue: `Date.UTC(…)` over one to seven plain numbers is the UTC time value of the time-value model `lean/TsLean/Lib/Date.lean` (an `int` or `nan`), with the model failures `nonIntegral` (a `frac` argument), `unsafeNumber` (a result of a `MakeTime`/`MakeDay`/`MakeDate` double operation outside the safe range) and `unsupported` (a year or month outside the engine's `MakeDay` range). |
 > | Change History | 1.4 (2026-12-11): CCR-EL-288 — T-P0-62 (TSL-C1): §3 states the `a ** b` / `Math.pow(a, b)` row per step of ECMA-262 Number::exponentiate (§6.1.6.1.3). The special-value steps are exact in ECMAScript and now exact in the model: a `nan` exponent gives `nan`, a zero exponent `int 1` (`NaN ** 0 = 1`), a `nan` base `nan`, an infinite base or exponent the infinity or zero the steps name (`1 ** ±Infinity = NaN`, `2 ** -Infinity = 0`, `(-Infinity) ** 3 = -Infinity`), a negative finite base under a non-integral exponent `nan`, `1 ** x = 1`, `(-1) ** j` by parity (any int `j`, safe or not). A fraction or an erased `frac` value that decides the result fails `nonIntegral` (`2 ** -1`, `4 ** 0.5`), a folded zero under a negative odd exponent fails `signOfZero` (`0 ** -1` is `Infinity`, `-0 ** -1` `-Infinity`), and only the implementation-approximated last step keeps the exact-safe-power engine assumption (`unsupported` otherwise). Before, every shape outside safe non-negative int powers failed `unsupported`. The front end lowers `a ** b` to the `Math.pow` libCall (EL-COMP-005 §6), so both forms share this row. Node-derived grid: `lean/TsLean/Tests/GridNum.lean` (`scripts/grids/num.mjs`, the value cross plus a 14 × 16 cross of small integers and special values); Node-vs-Lean rows: `packages/translate/test/exponentiation.test.ts`. |
 > | Change History | 1.3 (2026-12-02): CCR-EL-280 — T-P6-18: §5 adds the rows of the ES global functions `parseInt` and `parseFloat` (ECMA-262 §19.2.5, §19.2.4) and of `Number(s)`, `Boolean(a)`, `String(b)`, `Number(b)` called without `new` (§21.1.1.1, §20.3.1.1, §22.1.1.1), over the exact parsed value: a safe integer is `int`, a value of at least `2^1024` an infinity, a decimal far from every integer `frac`, one of at most `2^-1076` `int 0`, and the model fails `unsafeNumber` beyond the safe range and `unsupported` where the rounding may land on an integer or on zero. §4 names their call forms `globalThis.parseInt`, `globalThis.parseFloat`, `globalThis.isNaN`, `globalThis.isFinite`, `globalThis.String`, `globalThis.Number`, `globalThis.Boolean` as `FormId`s (the global `isNaN`/`isFinite` over a number are the `Number` predicates of §4). §7 no longer refuses `Number(string)`, `parseInt`, `parseFloat`; unary `+` on strings and implicit coercion stay refused. The grid `lean/TsLean/Tests/GridGlobals.lean` (`scripts/grids/globals.mjs`) checks the rows against Node. |
 > | Change History | 1.2 (2026-12-01): CCR-EL-265 — T-P2-26: §4 names the call forms `Number.isInteger`, `Number.isFinite` and `Number.isNaN` as `FormId`s of the built-in catalogue (`packages/tsir/src/builtins/forms.ts`), which the translator interprets onto the `JsNum` predicates of the §4 rows instead of opaque externals; the safe-integer predicate has no form and stays an opaque external. Check-step 83 (`scripts/check-builtin-ids.mjs`, rule (b)) reads §4 as one of its specification sources. The normative rows are unchanged. |
@@ -200,6 +201,23 @@ argument kinds of its row; `String(o)` and `Number(o)` of an object run its own
 `toString` / `valueOf` and are refused (`TSL-E219`), as is a union of
 primitive members (its conversion depends on the kind it holds), and any other
 argument is refused `TSL-E214`.
+
+The call form `Date.UTC` (CCR-EL-311, T-P6-32; the catalogue area
+`packages/tsir/src/builtins/es/date-regexp.ts`) is a `FormId` of the built-in
+catalogue too: `Date.UTC(year, month?, date?, hours?, minutes?, seconds?, ms?)`
+(ECMA-262 §21.4.3.4) over one to seven plain `number` arguments is the time
+value `TsLean.JsDate.utc` of `lean/TsLean/Lib/Date.lean` computes, the absent
+arguments taking their defaults (month 0, date 1, every time field 0). The
+result is an `int` (at most 8.64e15 in magnitude, TimeClip) or `nan`, never
+`frac`. A `nan` or infinite argument gives `nan`; a `frac` argument fails
+`nonIntegral` (ToIntegerOrInfinity truncates a value the domain erased); the
+result of a `MakeTime`, `MakeDay` or `MakeDate` double operation outside the
+safe range fails `unsafeNumber` (§1: the double operation could round there);
+a year or month outside the engine's `MakeDay` range (V8: a year within
+`10^6`, a month within `10^7`) fails `unsupported`. An argument that may be
+`undefined` is not a plain number (`Date.UTC(2024, undefined)` is NaN, not
+January) and the call stays an opaque external. The call reads no host state;
+`Date.now()` and `Date.parse(s)` do, and are refused `TSL-E214`.
 
 ## 5. Conversion and display
 
