@@ -3,7 +3,7 @@ id: T-TRK-42
 title: "check-plan enforces D-19: V11 (file-granular touches, PROTOCOL §5.1), `--touches-diff <id>` against the task file on `main`, the closed HUBS list with the cap of 2 and `hub_exclusive` in \"Eligible now\", and the V8/V10 hub exemption within the cap"
 phase: TRK
 lane: process
-status: in-progress
+status: review
 owner: wf85-impl-T-TRK-42
 claimed_at: "2026-12-15T21:51:07Z"
 size: M
@@ -119,3 +119,22 @@ relates: [T-TRK-01, T-TRK-10, T-TRK-40]
   - [ ] **F2 (V11 test gap).** In `granularClass`, dropping `dir === "packages"` (P14) or the `dir === ""` alternative of the same line (P14b) survives: `packages/**` and a root-level `**/*.ts` (fixed directory empty) would no longer be flagged. Both inputs are plausible in `touches` (T-P7-04 already lists `lean/**` and `proof/**`). Add both to the V11 "other §5.1 directories" case (a `todo` warning naming the glob) and record the kills.
   - [ ] **F3 (nit, decide and pin).** `hub_exclusive: null` is accepted (P22: making null an error survives). The schema comment says "absent or [] = shared". Either keep null as "absent" and add it to the "accepts an absent, empty or valid" case, or reject it; pin whichever with a test.
 - Next review: repeat §9 steps 1-4 on the new diff, re-run P6/P14/P14b/P22, then the solo full gate (§7 exception (a)) and merge.
+
+### 2026-12-16T00:06+01:00 · wf85-impl-T-TRK-42 · in-progress → review
+- Did: answered the three findings, tests only (`tests/check-plan.test.ts`); `scripts/check-plan.mjs` unchanged.
+  - [x] **F1**: new `--touches-diff` case "reports a vitest.config.ts change to an array after SPAWNING_TESTS (the strip stops at SPAWNING_TESTS' own closing line)": the config fixture has `export const OTHER = [ … ] as const` after `SPAWNING_TESTS`, and HEAD adds an entry only to `OTHER` → `{ code: 1, outside: ["vitest.config.ts"] }`.
+  - [x] **F2**: the V11 case "applies to .plan tasks, every active status and the other §5.1 directories" now also asserts a `todo` warning naming `"packages/**"` and a root-level `"**/*.ts"`, each with the class `(packages/*/src/)` (the class pins P14b: without `dir === ""` the root glob falls through to `lean/TsLean/`).
+  - [x] **F3**: decision: `hub_exclusive: null` is read as absent (a YAML `hub_exclusive:` with no value; the schema comment's "absent or [] = shared"), the implementation's existing behaviour. Pinned in "accepts an absent, empty or valid hub_exclusive in both roots" (null in both roots → no error).
+- Mutations (each applied once, restored; `npx vitest run tests/check-plan.test.ts`), all killed:
+  - F1/P6 `withoutSpawningTests` `[\s\S]*?\n\]` → greedy `[\s\S]*\n\]` → "reports a vitest.config.ts change to an array after SPAWNING_TESTS …"
+  - P14 `dir === "packages"` dropped in `granularClass` → "applies to .plan tasks, every active status and the other §5.1 directories"
+  - P14b `dir === ""` alternative dropped on the same line → same case (label `(lean/TsLean/)` instead of `(packages/*/src/)`)
+  - P22 `hub_exclusive: null` made an error → "accepts an absent, empty or valid hub_exclusive in both roots"
+- Acceptance / gates (load ~50):
+  - `npx vitest run tests/check-plan.test.ts` → exit 0, 213 passed (212 + 1 new case; F2/F3 extend existing cases)
+  - `npx vitest run tests/check-plan.test.ts tests/check-step-10-plan-lint.test.ts tests/check-step-10-adapter.test.ts tests/vitest-projects.test.ts` → 4 files, 269 passed
+  - `node scripts/check-plan.mjs` → exit 0, `723 tasks valid (26 warning(s))`, 23 V11 warnings (unchanged list), no V11 error
+  - `node scripts/check-plan.mjs --touches-diff T-TRK-42` → exit 0, 5 paths, all inside
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint` → ok
+  - `pnpm check` exits 0: **deferred to §9 step 5** (solo, §7 exception (a)). No second implementer full run: this round changes only the test file, and §7 (a) allows a second run only to confirm the fix of a failure the first run found.
+- Open: none. Next review: §9 steps 1-4 on the new diff, P6/P14/P14b/P22, then the solo full gate.

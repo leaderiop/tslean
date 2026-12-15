@@ -1492,6 +1492,8 @@ describe("D-19 (T-TRK-42): hub_exclusive validation", () => {
   it("accepts an absent, empty or valid hub_exclusive in both roots", () => {
     expect(errorsOf(makePlan([{ id: "T-M0-01", touches: [hub], hub_exclusive: [hub] }], own({ id: "T-TRK-01", touches: ["a.ts"], hub_exclusive: [] })))).toEqual([])
     expect(errorsOf(makePlan([], own({ id: "T-TRK-01", touches: [hub], hub_exclusive: [hub] })))).toEqual([])
+    // `hub_exclusive: null` (YAML `hub_exclusive:` with no value) reads as absent: the task holds no hub exclusively.
+    expect(errorsOf(makePlan([{ id: "T-M0-01", touches: [hub], hub_exclusive: null }], own({ id: "T-TRK-01", touches: [hub], hub_exclusive: null })))).toEqual([])
   })
 
   it("rejects a non-array, a non-hub and a hub the task does not touch, in both roots", () => {
@@ -1533,6 +1535,10 @@ describe("D-19 (T-TRK-42): V11 file-granular touches (PROTOCOL §5.1)", () => {
     expect(proof.warnings).toContainEqual(expect.stringContaining("(proof/)"))
     const wide = withDirs(["packages/x/src"], makePlan([{ id: "T-M0-01", touches: ["packages/x/**"] }]))
     expect(wide.warnings).toContainEqual(expect.stringContaining('touches glob "packages/x/**"'))
+    const allPackages = withDirs(["packages/x/src"], makePlan([{ id: "T-M0-01", touches: ["packages/**"] }]))
+    expect(allPackages.warnings).toContainEqual(expect.stringContaining('touches glob "packages/**" in a PROTOCOL §5.1 directory (packages/*/src/)'))
+    const rootGlob = checkPlan({ root: makePlan([{ id: "T-M0-01", touches: ["**/*.ts"] }]) })
+    expect(rootGlob.warnings).toContainEqual(expect.stringContaining('touches glob "**/*.ts" in a PROTOCOL §5.1 directory (packages/*/src/)'))
   })
 
   it("reports nothing for a glob whose fixed directory does not exist (a directory the task creates)", () => {
@@ -1700,6 +1706,15 @@ describe("D-19 (T-TRK-42): --touches-diff <id> against the task file on main", (
     expect(touchesDiff("T-TRK-01", { root: added.root, git: added.git })).toMatchObject({ code: 1, outside: ["vitest.config.ts"] })
     const listed = setup(["vitest.config.ts"], ["vitest.config.ts"], ["vitest.config.ts"])
     expect(touchesDiff("T-TRK-01", { root: listed.root, git: listed.git })).toMatchObject({ code: 0, outside: [] })
+  })
+
+  it("reports a vitest.config.ts change to an array after SPAWNING_TESTS (the strip stops at SPAWNING_TESTS' own closing line)", () => {
+    const tail = (entries: string[]) => `\nexport const OTHER = [\n${entries.map((entry) => `  "${entry}",`).join("\n")}\n] as const\n`
+    const later = setup(["src/a.ts"], ["src/a.ts"], ["vitest.config.ts"], {
+      "show abc123:vitest.config.ts": configWith(["a.test.ts"], tail(["x"])),
+      "show HEAD:vitest.config.ts": configWith(["a.test.ts"], tail(["x", "y"])),
+    })
+    expect(touchesDiff("T-TRK-01", { root: later.root, git: later.git })).toMatchObject({ code: 1, outside: ["vitest.config.ts"] })
   })
 
   it("exits 2 for an unknown id or a task file missing on main, and rejects a missing id argument", () => {
