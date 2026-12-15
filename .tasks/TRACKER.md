@@ -36,7 +36,6 @@ _None._
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
 | T-P5-03b | `todo` | — | T-BLT-22 |
-| T-P6-03a | `claimed` | wf79-impl-T-P6-03a | T-BLT-EXIT |
 
 ## 4. Fulfils ledger
 
