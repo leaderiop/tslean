@@ -10,8 +10,9 @@ import { extractProgram, type ExtractResult } from "../src/extract.ts"
  * included) or a spread copy, and read field by field. `fixtures/apps/policy-relationship-signature.ts#hasCustom`
  * (`params?: unknown` stored in `CustomPolicy.params?: unknown`) is the case that filed the task. What stays refused: the
  * read of an OPTIONAL `unknown` field, a field the ES library declares (`Error`'s `cause`), a property no declaration
- * spells (a mapped type's), a generic instance holding `unknown`, a set, a module constant, a read of the bag, an array
- * literal of bare `unknown` values, identity and truthiness. Tested at `extractProgram`. */
+ * spells (a mapped type's), a generic instance or a data class holding `unknown`, a set (an option or a union holding one
+ * included), a field read through an optional chain, a module constant, a read of the bag, an array literal of bare
+ * `unknown` values, identity and truthiness. Tested at `extractProgram`. */
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -106,10 +107,30 @@ describe("every other use of a passed-through `unknown` value stays refused (T-P
     ["FailA", "TSL-E101", 62, "interface FailA is refused, field cause: A value typed `unknown` is used other than by an inspection: `unknown` in field `cause` of a generic instance, a class, a built-in or a mapped type"],
     ["failTag", "TSL-E101", 70, "member A, field cause: A value typed `unknown` is used other than by an inspection: `unknown` in field `cause` of a generic instance, a class, a built-in or a mapped type"],
     ["bothCode", "TSL-E101", 72, "`unknown` in field `cause` of a generic instance, a class, a built-in or a mapped type"],
+    // `admittedShape`'s union case asks EVERY variant to be a passthrough record, not one of them.
+    ["suTag", "TSL-E101", 85, "the parameter `x` holds an `unknown` value inside a ref type"],
+    // A field read is admitted on a passthrough record, not on an option of one (`e?.id`, `e?.payload`).
+    ["envelopeId", "TSL-E101", 89, "an `unknown` value used as the object of the property read `.id`"],
+    ["envelopePayload", "TSL-E101", 91, "an `unknown` value used as the object of the property read `.payload`"],
+    // An option is a passthrough shape only when its `some` is one: as a parameter, and as a `let` (the local's own check).
+    ["optionalHasSet", "TSL-E101", 94, "the parameter `h` holds an `unknown` value inside a option type"],
+    ["localHasSet", "TSL-E101", 97, "the local `h` holds an `unknown` value inside a option type"],
+    // A spread update's base is admitted only when the literal stores a passthrough record.
+    ["makeHasSet", "TSL-E101", 103, "the result holds an `unknown` value inside a ref type"],
+    ["spreadHasSet", "TSL-E101", 105, "an `unknown` value used as a spread base"],
   ] as const)("%s is refused %s at line %i", async (name, code, line, message) => {
     const result = await extracted()
     expect(outcomeOf(result, "refused.ts", name)).toEqual({ status: "refused", codes: [code] })
     expect(messageAt(result, "refused.ts", line)).toContain(message)
+  })
+
+  it("a tagged data class's field typed `unknown` refuses the class's type, in its own module and where it is imported (`mapObject`)", async () => {
+    const result = await extracted()
+    expect(outcomeOf(result, "data-class.ts", "Held")).toEqual({ status: "refused", codes: ["TSL-E101"] })
+    expect(messageAt(result, "data-class.ts", 4)).toContain("class Held is refused, field value: A value typed `unknown` is used other than by an inspection: `unknown` in field `value` of a generic instance, a class")
+    expect(outcomeOf(result, "data-class.ts", "heldN")).toEqual({ status: "refused", codes: ["TSL-E101"] })
+    expect(outcomeOf(result, "data-class-use.ts", "importedHeldN")).toEqual({ status: "refused", codes: ["TSL-E101"] })
+    expect(messageAt(result, "data-class-use.ts", 4)).toContain("`unknown` in field `value` of a generic instance, a class, a built-in or a mapped type")
   })
 
   it("a record class's field typed `unknown` refuses the class's type (the record class is no plain record)", async () => {

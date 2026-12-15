@@ -3,7 +3,7 @@ id: T-P0-46
 title: "`unknown`-typed parameter/field that is only passed through (hasCustom) is refused (TSL-E101): carry it as a `TsLean.Unknown` value (T-P0-45's carrier, option (a)) or keep the refusal with a documented reason"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf77-impl-T-P0-46
 claimed_at: 2026-12-15T18:16Z
 size: M
@@ -194,4 +194,27 @@ Found by T-P2-11d: the three theorems are the only ones of 21 in that task that 
   - `check-plan` 0: 719 tasks valid, 1 warning (the branch's stale tracker).
   - spec `check-registries`, `check-links` and `check-ccr` OK (308/308).
 - Step 5 not run (no approval).
+
+### 2026-12-15T21:20Z · wf77-impl-T-P0-46 · in-progress → review (reviewer findings F1-F4 fixed)
+- Fixes, all inside touches (`packages/front/test/fixtures/unknown-passthrough*/**`, `packages/front/test/unknown-passthrough*.test.ts`). No source change: every survivor was reachable, and each now has a killing row. No equivalence justification was needed.
+  - [x] F1 (R10, `admittedShape` union `every` → `some`): `refused.ts` adds `HasSet` (a `ReadonlySet<unknown>` field), `HasU` (an `unknown` field) and `suTag = (x: HasSet | HasU) => x._tag`, refused TSL-E101 "the parameter `x` holds an `unknown` value inside a ref type".
+  - [x] F2 (R2, the `unaliased(obj).k === "ref"` conjunct): `envelopeId = (e: Envelope | undefined) => e?.id ?? 0` and `envelopePayload = (e: Envelope | undefined): unknown => e?.payload` are pinned as refused TSL-E101 at the property read. This is deliberately conservative: a field read is admitted on the passthrough record, not through an optional chain on an option of one.
+  - [x] F3 (R11, R9): `optionalHasSet = (h: HasSet | undefined) => …` (an option of a non-passthrough record, as a parameter) and `localHasSet` (`const h: HasSet | undefined = undefined`, as a `let`). Both are refused TSL-E101 "… inside a option type". The set-based probes were masked by TSL-E304; a record holding a set is not.
+  - [x] F4 (R4): `makeHasSet` (refused: result) and `spreadHasSet = (): { readonly _tag: string } => ({ ...makeHasSet(), _tag: "S" })`. The result type holds no `unknown`, but the literal (and its base, a call result) holds a set, so `storesPassthrough` is false. The branch refuses it TSL-E101 "an `unknown` value used as a spread base". Under R4 it falls through to TSL-E217 (it depends on the refused `makeHasSet`), so the TSL-E101 code pin kills it.
+  - [x] F4 (R5, `mapObject`'s `dataClass === undefined`): new fixture files `data-class.ts` (`class Held extends Data.TaggedClass("Held")<{ readonly value: unknown; readonly n: number }>`, `heldN`) and `data-class-use.ts` (`importedHeldN = (h: Held) => h.n`, the data class imported from another module, so it maps in place through `mapObject`), both listed in the fixture tsconfig. The new test pins `Held` refused at its declaration, `heldN` refused, and `importedHeldN` refused TSL-E101 "`unknown` in field `value` of a generic instance, a class…". Under R5, `importedHeldN` is `extracted`.
+- Mutations (script `mutate.sh` in the private scratch dir; each applied to the source line, run against `packages/front/test/unknown-passthrough-params.test.ts`, then restored; `git status packages/front/src` clean afterwards):
+  - R10 unknown-uses.ts:128 `every` → `some` → `suTag is refused TSL-E101 at line 85`.
+  - R2 unknown-uses.ts:307 `unaliased(obj).k === "ref" &&` dropped → `envelopeId … line 89`, `envelopePayload … line 91`.
+  - R11 unknown-uses.ts:107 `option` → `true` → `optionalHasSet … line 94`, `localHasSet … line 97`.
+  - R9 unknown-uses.ts:198 `let` check → `if (false)` → `localHasSet … line 97`.
+  - R4 unknown-uses.ts:381 spread base always ADMITTED → `spreadHasSet is refused TSL-E101 at line 105`.
+  - R5 types.ts:2600 `&& dataClass === undefined` dropped → "a tagged data class's field typed `unknown` refuses the class's type, in its own module and where it is imported (`mapObject`)".
+- Tests (TMPDIR=$PWD/.tmp, load 8.9-12):
+  - `npx vitest run packages/front/test/unknown-passthrough-params.test.ts packages/translate/test/unknown-passthrough-params.test.ts tests/vitest-projects.test.ts` → 3 files, 58 passed. The front file has 46 tests (38 + 7 refused rows + 1 data-class test).
+  - `npx vitest run packages/front` → 155 files, 8583 passed.
+- Cheap gates:
+  - `pnpm typecheck:packages` 0. `node scripts/check-front-hygiene.mjs` → front hygiene: ok.
+  - `node scripts/check-plan.mjs` 0: 719 tasks valid, 1 warning (stale tracker on the branch).
+  - `gen-tsir-goldens --check` → 52 byte-identical. Only front test fixtures changed, so no other generator input changed.
+- Acceptance unchanged from the previous entry. `pnpm check` exits 0: deferred to §9 step 5.
 

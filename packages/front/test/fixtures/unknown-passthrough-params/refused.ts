@@ -70,3 +70,36 @@ export interface FailB {
 export const failTag = (f: FailA | FailB): string => f._tag
 
 export const bothCode = (b: Error & { readonly code: number }): number => b.code
+
+// A union with one variant that holds `unknown` in a shape that is no passthrough (a set) and one that is.
+export interface HasSet {
+  readonly _tag: "S"
+  readonly s: ReadonlySet<unknown>
+}
+
+export interface HasU {
+  readonly _tag: "U"
+  readonly u: unknown
+}
+
+export const suTag = (x: HasSet | HasU): string => x._tag
+
+// The field read of an option of a passthrough record (an optional chain): conservative, the read is admitted only on
+// the record itself.
+export const envelopeId = (e: Envelope | undefined): number => e?.id ?? 0
+
+export const envelopePayload = (e: Envelope | undefined): unknown => e?.payload
+
+// An option of a shape that is no passthrough (a record holding a set), as a parameter and as a local.
+export const optionalHasSet = (h: HasSet | undefined): number => (h === undefined ? 0 : 1)
+
+export const localHasSet = (): number => {
+  const h: HasSet | undefined = undefined
+  return h === undefined ? 0 : 1
+}
+
+// A spread update whose literal holds `unknown` in a shape that is no passthrough (its base, a call's result, holds a set)
+// under a result type that holds none: the base is refused at the spread, not only where it is made.
+export const makeHasSet = (): HasSet => ({ _tag: "S", s: new Set<unknown>() })
+
+export const spreadHasSet = (): { readonly _tag: string } => ({ ...makeHasSet(), _tag: "S" })
