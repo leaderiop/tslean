@@ -3,16 +3,17 @@ id: T-P0-46
 title: "`unknown`-typed parameter/field that is only passed through (hasCustom) is refused (TSL-E101): carry it as a `TsLean.Unknown` value (T-P0-45's carrier, option (a)) or keep the refusal with a documented reason"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf77-impl-T-P0-46
+claimed_at: 2026-12-15T18:16Z
 size: M
 priority: normal
 depends_on: [T-P0-45, T-P0-79]
 human_gate: null
 touches:
   - "packages/front/src/types.ts"
-  - "packages/front/test/**"
+  - "packages/front/test/unknown-passthrough*.test.ts"
+  - "packages/front/test/fixtures/unknown-passthrough*/**"
   - "packages/translate/test/unknown-passthrough-params.test.ts"
   - "packages/translate/test/fixtures/unknown-passthrough-params/**"
   - "spec/components/008-tsl-diagnostics.md"
@@ -23,6 +24,7 @@ touches:
 kpis: [TSL-S2]
 adrs: [ADR-EL-001]
 evidence: []
+ccr: CCR-EL-315
 ---
 
 # T-P0-46 — `unknown`-typed passthrough parameter (`hasCustom`) is refused
