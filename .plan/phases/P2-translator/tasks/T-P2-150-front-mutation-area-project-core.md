@@ -1,14 +1,14 @@
 ---
 id: T-P2-150
-title: "Front mutation area project-core: 3 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-129)"
+title: "Front mutation area project-core (D-16 front-core): value-sources.ts and unknown-holders.ts reach a strict full-denominator score ≥ 80 on a cold narrowed runner survey"
 phase: P2
 lane: front
-status: blocked
-owner: wf75-impl-T-P2-150
-claimed_at: 2026-12-14T18:06:32Z
+status: todo
+owner: null
+claimed_at: null
 size: L
 priority: normal
-depends_on: [T-P2-95, T-P2-109, T-P2-120, T-P2-121]
+depends_on: [T-P2-95, T-P2-109, T-P2-120, T-P2-121, T-P2-156]
 human_gate: null
 touches:
   - "packages/front/test/mutation-project-core*.test.ts"
@@ -22,10 +22,11 @@ evidence: []
 
 > **Status:** `todo` · **Size:** L · **Lane:** front · **Priority:** normal
 > **Decision:** [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) Decisions 1, 8, 9, 10. Filed 2026-12-14 by the orchestrator, splitting T-P2-129 (dropped) with T-P2-151 along file lines; T-P2-64 depends on it.
+> **Rescoped by [D-16](../../../../.tasks/decisions/D-16-mutation-gate-scope.md) (2026-12-15):** front-core area (binding): `value-sources.ts` and `unknown-holders.ts` (TSL-S4 trust points and unknown holders). `project.ts` and `extract.ts` are front-rest (advisory, covered by the T-P2-155 refusal-guard census). Its run is a runner **survey job** (T-P2-156), never an agent-started Stryker run; acceptance is progress evidence, the claim is T-P2-64's scoped front-core attestation.
 
 ## Goal
 
-The area `packages/front/src/project.ts`, `packages/front/src/value-sources.ts`, `packages/front/src/extract.ts` reaches a **strict full-denominator** score ≥ 80 over its enumerated mutants, measured by a **cold, non-incremental** run narrowed to the area at the branch's own head (D-15 Decision 1). This is a work unit: its acceptance is progress evidence, not a claim about the file or the package. The package claim is T-P2-64's attestation.
+The area `packages/front/src/value-sources.ts`, `packages/front/src/unknown-holders.ts` reaches a **strict full-denominator** score ≥ 80 over its enumerated mutants, measured by a **cold, non-incremental** run narrowed to the area at the branch's own head (D-15 Decision 1). This is a work unit: its acceptance is progress evidence, not a claim about the file or the package. The package claim is T-P2-64's attestation.
 
 ## Why (measured)
 
@@ -45,16 +46,17 @@ T-P2-129's cost projection (its handoff log, 2026-12-13, after T-P2-121's static
 
 ## Instructions
 
-1. Re-run the enumerator narrowed to the area at the head (`node scripts/mutation-enumerate.mjs --package front --mutate packages/front/src/project.ts,packages/front/src/value-sources.ts,packages/front/src/extract.ts --json --timing`) and project the run's cost from its covering-test time before starting. If it is above about 100 machine-h, stop and report (§10) instead of starting.
-2. Run `TSL_STRYKER_PACKAGE=front TSL_STRYKER_MUTATE=packages/front/src/project.ts,packages/front/src/value-sources.ts,packages/front/src/extract.ts npx stryker run stryker.config.mjs` with `TSL_STRYKER_INCREMENTAL` unset and no `incremental.json` present (a cold run), detached (nohup, exit file, repeated foreground `timeout 540` polls), under the §14 load guard and the Stryker cap of 3. Copy the JSON report to `.tmp/` in the worktree and record its sha256.
+1. Request a **survey job** on the runner's spool (T-P2-156; D-16; PROTOCOL §14): profile `iterate`, cold and non-incremental, mutate scope `packages/front/src/value-sources.ts,packages/front/src/unknown-holders.ts`, at the branch head commit, stop line about **100 machine-h** (value-sources.ts was about 31 machine-h in the T-P2-129 split projection; unknown-holders.ts is not yet measured). The runner enumerates at the head narrowed to the scope and projects the cost from covering-test time; above the stop line it publishes a projection record and does not run, and this task stops and reports (§10). No agent starts `stryker run` or `mutation-enumerate.mjs` (D-16). **Interim, only until T-P2-156 lands:** the orchestrator may start this task's run as the single interim agent run PROTOCOL §14 allows (front-core only; combined Stryker-class count below 2; 1-minute load ≤ 24), with `node scripts/mutation-enumerate.mjs --package front --mutate packages/front/src/value-sources.ts,packages/front/src/unknown-holders.ts --json --timing` (same stop line) and then `TSL_STRYKER_PACKAGE=front TSL_STRYKER_MUTATE=packages/front/src/value-sources.ts,packages/front/src/unknown-holders.ts npx stryker run stryker.config.mjs` (cold; detached with nohup, an exit file and repeated foreground `timeout 540` polls).
+2. Take the survey report from `mutation-ledger` (marked non-attestation; cite the job and its sha256) or, for the interim run, copy the JSON report to `.tmp/` in the worktree and record its sha256.
 3. Check the report: every `files[*].source` and `testFiles[*].source` equals `git show <head>:<path>`; the mutant set equals step 1's enumeration.
 4. Compute the strict full-denominator score with `fullDenominatorScore`: detected = Killed + `Hit limit reached` Timeouts + time-based Timeouts re-confirmed at 1-minute load ≤ 24 with `timeoutFactor` ×2 (D-15 Decision 9); denominator = every enumerated mutant. Equivalents adjust nothing unless they are entries of the committed register (T-P2-109).
-5. If the strict score is below 80, kill survivors in the new files above (assert behaviour the spec or a model states, not the mutant's text; a data row of a built-in or adapter table is killed by a test that reads that row's observable effect; spawn no process; check each kill by applying the mutant alone and restoring the source), then repeat steps 2 to 4 once at the new head.
+5. If the strict score is below 80, kill survivors in the new files above (assert behaviour the spec or a model states, not the mutant's text; a data row of a built-in or adapter table is killed by a test that reads that row's observable effect; spawn no process; check each kill by applying the mutant alone and restoring the source, and list it as `mutation -> killing test`), then request one more survey at the new head and repeat steps 2 to 4.
 
 ## Acceptance criteria
 
-- [ ] the final **cold, non-incremental** run at the branch head reaches a strict full-denominator score ≥ 80 over the enumerated mutants; cite the head commit, the command, the standard and the strict score, the Killed/Survived/NoCoverage/RuntimeError/Timeout (Hit-limit vs time-based) counts, the report path and sha256
+- [ ] the final **cold, non-incremental** runner survey (or the §14 interim run, instruction 1) at the branch head reaches a strict full-denominator score ≥ 80 over the enumerated mutants; cite the head commit, the survey job (or the command), the standard and the strict score, the Killed/Survived/NoCoverage/RuntimeError/Timeout (Hit-limit vs time-based) counts, the report path and sha256
 - [ ] every report source and test file is byte-equal to `git show <head>:<path>`, and the mutant set equals the enumeration at the head (cite both results)
+- [ ] every kill added by this task is verified by hand-applying the mutant alone and running the targeted vitest file, and is listed in the handoff as `mutation -> killing test`
 - [ ] `npx vitest run packages/front` green
 - [ ] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
@@ -68,7 +70,7 @@ T-P2-129's cost projection (its handoff log, 2026-12-13, after T-P2-121's static
 
 ## Out of scope
 
-- `src` and Stryker config changes; the other areas; the package attestation (T-P2-64). The sibling split T-P2-151.
+- `src` and Stryker config changes; the other areas; the package attestation (T-P2-64). The sibling split T-P2-151. `project.ts` and `extract.ts` (front-rest under D-16, advisory).
 
 ## Handoff log
 
@@ -86,3 +88,8 @@ T-P2-129's cost projection (its handoff log, 2026-12-13, after T-P2-121's static
 - Deviations: 1. The orchestration prompt framed this as a fix round after a review ("a reviewer requested changes"); no review exists in this log and no worktree existed, so the prompt's own "NEW CLAIM" finding governed and the task was claimed fresh. 2. The prompt's Stryker cap of 3 conflicted with PROTOCOL §14 (cap 2 since `ace99e9ac`); the protocol was followed. 3. This status change is a plan commit on `main` under the §5 lock (as T-P2-129 did), not a branch commit: there is nothing to review.
 - **Blocked** (§10). Unblocking condition: the orchestrator applies D-16's amendment for T-P2-150 (area `packages/front/src/value-sources.ts`, `packages/front/src/unknown-holders.ts`; `depends_on` += T-P2-156), and then either T-P2-156 lands and the survey job for the area runs on the runner's spool, or the orchestrator starts the §14 interim single narrowed cold run for this area. Survivors are then killed in `packages/front/test/mutation-project-core*.test.ts` (or renamed touches) from that report, each kill verified by a hand-applied mutant (`mutation -> killing test`).
 - Next: the worktree and branch stay for the next agent (plan-only diff; remove them if the orchestrator releases and re-claims with a new slug).
+
+### 2026-12-15 · orchestrator · blocked → todo (rescoped and released, D-16)
+- The agent (wf75-impl-T-P2-150) has finished; this commit releases its claim (`owner: null`, `claimed_at: null`), since the task cannot proceed before T-P2-156, which is exactly the unblocking condition its entry above names.
+- §6.3 amendment per [D-16](../../../../.tasks/decisions/D-16-mutation-gate-scope.md) Transition: the area becomes `packages/front/src/value-sources.ts` + `packages/front/src/unknown-holders.ts` (both front-core); `project.ts` and `extract.ts` become front-rest (advisory, census-covered). The run is a T-P2-156 runner survey job (or the §14 interim single front-core run until T-P2-156 lands), never an agent-started Stryker run; stop line about 100 machine-h; acceptance is strict ≥ 80 on the survey report at the head, with each kill hand-applied and listed as `mutation -> killing test`. T-P2-156 added to depends_on. Touches keep the `mutation-project-core*` file names.
+- The branch `tsl/T-P2-150-front-mutation-area-project-core` carries no non-plan diff; the next agent starts fresh from `main`.
