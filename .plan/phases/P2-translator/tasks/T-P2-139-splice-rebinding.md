@@ -3,9 +3,9 @@ id: T-P2-139
 title: "Rebind Array#splice on an owned local builder: a Lean model of splice's clamping, a REBINDINGS row, TSL-E313 narrowed"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf85-impl-T-P2-139
+claimed_at: 2026-12-15T21:51Z
 size: M
 priority: normal
 depends_on: [T-P2-31]
@@ -23,6 +23,7 @@ touches:
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]
 evidence: []
+ccr: CCR-EL-316
 ---
 
 # T-P2-139 — `splice` on an owned local builder

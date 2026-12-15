@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 57 |
-| `claimed` | 8 |
+| `todo` | 56 |
+| `claimed` | 9 |
 | `in-progress` | 0 |
 | `blocked` | 5 |
 | `needs-human` | 0 |
@@ -318,7 +318,7 @@ Sizes: S = 165, M = 218, L = 81 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-136](phases/P2-translator/tasks/T-P2-136-mutation-skip-list-template-titles.md) | Step 65's skip-list consistency check accepts the exact names of tests whose title is a template literal with substitutions | process | S |  | — |  | `done` | wf51-impl-T-P2-136 |
 | [T-P2-137](phases/P2-translator/tasks/T-P2-137-scale-sweep-bound-under-instrumentation.md) | The 10,000-interface scale-sweep test holds its linearity bound in front's instrumented mutation dry run | process | S |  | — |  | `done` | wf51-impl-T-P2-137 |
 | [T-P2-138](phases/P2-translator/tasks/T-P2-138-map-get-interpreted.md) | Interpret Map#get through the library instead of an opaque external, and drop the MapGetSpec hypothesis of the GroupByHead theorems | translate | S |  | T-P2-31 |  | `todo` | — |
-| [T-P2-139](phases/P2-translator/tasks/T-P2-139-splice-rebinding.md) | Rebind Array#splice on an owned local builder: a Lean model of splice's clamping, a REBINDINGS row, TSL-E313 narrowed | translate | M |  | T-P2-31 |  | `todo` | — |
+| [T-P2-139](phases/P2-translator/tasks/T-P2-139-splice-rebinding.md) | Rebind Array#splice on an owned local builder: a Lean model of splice's clamping, a REBINDINGS row, TSL-E313 narrowed | translate | M |  | T-P2-31 |  | `claimed` | wf85-impl-T-P2-139 |
 | [T-P2-140](phases/P2-translator/tasks/T-P2-140-builders-in-lambda-bodies.md) | Admit owned local builders declared inside a lambda body (its own frame), as T-P2-31 admits them in a function body | translate | S |  | T-P2-31, T-P2-139 |  | `todo` | — |
 | [T-P2-141](phases/P2-translator/tasks/T-P2-141-front-dry-run-coverage-transport.md) | Front's mutation dry run hands its per-test coverage to Stryker within V8's JSON limit (T-P2-121 blocker) | front | M |  | — |  | `done` | wf58-impl-T-P2-141 |
 | [T-P2-142](phases/P2-translator/tasks/T-P2-142-record-unknown-widening-port.md) | Port the four RecordUnknownWidening theorems over the emitted stamp/resourceIdentity once T-P0-46 admits the passthrough of an unknown value | translate | S |  | T-P0-46, T-P2-25 |  | `todo` | — |
