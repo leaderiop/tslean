@@ -7,6 +7,8 @@ import { run as runTrackerShim, main as trackerShimMain } from "../.tasks/tracke
 import {
   APPEND_ONLY,
   EPIC_ORDER,
+  HUBS,
+  HUB_CAP,
   REGENERATED,
   checkPlan,
   compareTasks,
@@ -14,6 +16,7 @@ import {
   main as checkPlanMain,
   renderTasksTracker,
   renderTracker,
+  touchesDiff,
   validatePlan,
 } from "../scripts/check-plan.mjs"
 import { lintSnippets } from "../scripts/lib/plan-lint-snippets.mjs"
@@ -1453,5 +1456,260 @@ describe("snippet lint, quoting and spellings (T-TRK-32)", () => {
         expect(large).toBeLessThan(8 * small + 50)
       })
     }
+  })
+})
+
+describe("D-19 (T-TRK-42): PROTOCOL §8.1 shared hubs and the exported list", () => {
+  const protocol = readFileSync(path.join(repoRoot, ".plan", "PROTOCOL.md"), "utf8")
+  const section81 = protocol.slice(protocol.indexOf("### 8.1"), protocol.indexOf("## 9. "))
+
+  it("HUBS equals the backticked paths of §8.1's closed list, in order", () => {
+    expect(section81.length).toBeGreaterThan(500)
+    const listLines = section81.split("\n").filter((line) => /^`[^`]+`(?: · `[^`]+`)+\.$/.test(line.trim()))
+    expect(listLines).toHaveLength(1)
+    const listed = [...listLines[0]!.matchAll(/`([^`]+)`/g)].map((match) => match[1])
+    expect(listed).toHaveLength(5)
+    expect(HUBS).toEqual(listed)
+  })
+
+  it("HUB_CAP equals the cap §8.1 rule 1 states", () => {
+    const cap = /\*\*Cap\.\*\* At most \*\*(\d+)\*\* active tasks may hold a hub shared/.exec(section81)
+    expect(cap).not.toBeNull()
+    expect(HUB_CAP).toBe(Number(cap![1]))
+    expect(HUB_CAP).toBe(2)
+  })
+
+  it("keeps the §8.1 hubs out of APPEND_ONLY and out of the §8 append-only paragraph", () => {
+    for (const hub of HUBS) expect(APPEND_ONLY, hub).not.toContain(hub)
+    expect(section81).not.toContain("**Append-only files**")
+    expect(section81).not.toContain("**Regenerated artifacts**")
+  })
+})
+
+describe("D-19 (T-TRK-42): hub_exclusive validation", () => {
+  const hub = "packages/front/src/types.ts"
+
+  it("accepts an absent, empty or valid hub_exclusive in both roots", () => {
+    expect(errorsOf(makePlan([{ id: "T-M0-01", touches: [hub], hub_exclusive: [hub] }], own({ id: "T-TRK-01", touches: ["a.ts"], hub_exclusive: [] })))).toEqual([])
+    expect(errorsOf(makePlan([], own({ id: "T-TRK-01", touches: [hub], hub_exclusive: [hub] })))).toEqual([])
+  })
+
+  it("rejects a non-array, a non-hub and a hub the task does not touch, in both roots", () => {
+    const planNotArray = errorsOf(makePlan([{ id: "T-M0-01", touches: [hub], hub_exclusive: hub }]))
+    expect(planNotArray).toContainEqual(expect.stringContaining("T-M0-01-fixture.md: hub_exclusive must be an array of strings"))
+    const ownNotArray = errorsOf(makePlan([], own({ id: "T-TRK-01", touches: [hub], hub_exclusive: [1] })))
+    expect(ownNotArray).toContainEqual(expect.stringContaining("T-TRK-01-fixture.md: hub_exclusive must be an array of strings"))
+    const notHub = errorsOf(makePlan([{ id: "T-M0-01", touches: ["src/a.ts"], hub_exclusive: ["src/a.ts"] }]))
+    expect(notHub).toContainEqual(expect.stringContaining('hub_exclusive lists "src/a.ts", which is not a PROTOCOL §8.1 hub'))
+    const notTouched = errorsOf(makePlan([], own({ id: "T-TRK-01", touches: ["src/a.ts"], hub_exclusive: [hub] })))
+    expect(notTouched).toContainEqual(expect.stringContaining(`hub_exclusive lists "${hub}", which is not in its touches`))
+  })
+})
+
+describe("D-19 (T-TRK-42): V11 file-granular touches (PROTOCOL §5.1)", () => {
+  const active = { status: "claimed", owner: "o", claimed_at: "2026-12-15" }
+  const withDirs = (dirs: string[], root: string) => {
+    for (const dir of dirs) mkdirSync(path.join(root, dir), { recursive: true })
+    return checkPlan({ root })
+  }
+
+  it("warns on a todo task with a glob under packages/*/src/ and fails the same task when active", () => {
+    const todo = withDirs(["packages/x/src"], makePlan([], own({ id: "T-TRK-01", touches: ["packages/x/src/**"] })))
+    expect(todo.errors).toEqual([])
+    expect(todo.warnings).toContainEqual(expect.stringContaining('touches glob "packages/x/src/**" in a PROTOCOL §5.1 directory (packages/*/src/)'))
+    const claimed = withDirs(["packages/x/src"], makePlan([], own({ id: "T-TRK-01", touches: ["packages/x/src/**"], ...active })))
+    expect(claimed.errors).toContainEqual(expect.stringContaining('touches glob "packages/x/src/**" in a PROTOCOL §5.1 directory (packages/*/src/)'))
+    expect(claimed.warnings.filter((warning: string) => warning.includes("§5.1"))).toEqual([])
+  })
+
+  it("applies to .plan tasks, every active status and the other §5.1 directories", () => {
+    for (const status of ["in-progress", "review"]) {
+      const root = makePlan([{ id: "T-M0-01", touches: ["scripts/lib/*.mjs"], status, owner: "o", claimed_at: "2026-12-15" }])
+      expect(withDirs(["scripts/lib"], root).errors).toContainEqual(expect.stringContaining('touches glob "scripts/lib/*.mjs" in a PROTOCOL §5.1 directory (scripts/)'))
+    }
+    const lean = withDirs(["lean/TsLean/Json"], makePlan([{ id: "T-M0-01", touches: ["lean/TsLean/Json/**"] }]))
+    expect(lean.warnings).toContainEqual(expect.stringContaining("(lean/TsLean/)"))
+    const proof = withDirs(["proof/TsLeanProofs"], makePlan([{ id: "T-M0-01", touches: ["proof/TsLeanProofs/*.lean"] }]))
+    expect(proof.warnings).toContainEqual(expect.stringContaining("(proof/)"))
+    const wide = withDirs(["packages/x/src"], makePlan([{ id: "T-M0-01", touches: ["packages/x/**"] }]))
+    expect(wide.warnings).toContainEqual(expect.stringContaining('touches glob "packages/x/**"'))
+  })
+
+  it("reports nothing for a glob whose fixed directory does not exist (a directory the task creates)", () => {
+    const result = checkPlan({ root: makePlan([], own({ id: "T-TRK-01", touches: ["packages/x/src/newdir/**"], ...active })) })
+    expect(result.errors).toEqual([])
+    expect(result.warnings).toEqual([])
+  })
+
+  it("reports nothing for a glob under packages/x/test/, a file path, or a non-active non-todo task", () => {
+    const test = withDirs(["packages/x/test", "packages/x/src"], makePlan([], own({ id: "T-TRK-01", touches: ["packages/x/test/t-trk-01*.test.ts", "packages/x/src/a.ts"], ...active })))
+    expect(test.errors).toEqual([])
+    expect(test.warnings).toEqual([])
+    const blocked = withDirs(["packages/x/src"], makePlan([], own({ id: "T-TRK-01", touches: ["packages/x/src/**"], status: "blocked", owner: "o" })))
+    expect(blocked.errors).toEqual([])
+    expect(blocked.warnings).toEqual([])
+  })
+})
+
+describe("D-19 (T-TRK-42): shared hubs in eligibility, V8 and V10", () => {
+  const hub = "packages/translate/src/expr.ts"
+  const active = (owner: string) => ({ status: "in-progress", owner, claimed_at: "2026-12-15" })
+  const eligibleNow = (root: string) => tasksTrackerSection(renderTasksTracker(loadPlan(root)), "2. Eligible now")
+
+  it("lets a second holder share a hub but not a third (cap of 2, across both roots)", () => {
+    const one = makePlan([{ id: "T-M0-01", touches: [hub, "a.ts"], ...active("p") }], own({ id: "T-TRK-01", touches: [hub, "b.ts"] }))
+    expect(errorsOf(one)).toEqual([])
+    expect(eligibleNow(one)).toContain("[T-TRK-01]")
+    const two = makePlan([{ id: "T-M0-01", touches: [hub, "a.ts"], ...active("p") }], own({ id: "T-TRK-01", touches: [hub, "b.ts"], ...active("q") }, { id: "T-TRK-02", touches: [hub, "c.ts"] }))
+    expect(errorsOf(two)).toEqual([])
+    expect(eligibleNow(two)).not.toContain("[T-TRK-02]")
+  })
+
+  it("an active holder with hub_exclusive keeps every other candidate out", () => {
+    // The active holder depends on the candidate (V8 orders the pair) so that only the hub rule can keep the candidate out.
+    const root = makePlan([], own({ id: "T-TRK-01", touches: [hub] }, { id: "T-TRK-02", touches: [hub], hub_exclusive: [hub], depends_on: ["T-TRK-01"], ...active("p") }, { id: "T-TRK-03", touches: ["z.ts"] }))
+    expect(errorsOf(root)).toEqual([])
+    const section = eligibleNow(root)
+    expect(section).toContain("[T-TRK-03]")
+    expect(section).not.toContain("[T-TRK-01]")
+    const shared = makePlan([], own({ id: "T-TRK-01", touches: [hub] }, { id: "T-TRK-02", touches: [hub], depends_on: ["T-TRK-01"], ...active("p") }))
+    expect(eligibleNow(shared)).toContain("[T-TRK-01]")
+  })
+
+  it("a candidate with hub_exclusive is not eligible beside one active holder, and is eligible with none", () => {
+    const held = makePlan([], own({ id: "T-TRK-01", touches: [hub], hub_exclusive: [hub] }, { id: "T-TRK-02", touches: [hub], depends_on: ["T-TRK-01"], ...active("p") }))
+    expect(errorsOf(held)).toEqual([])
+    expect(eligibleNow(held)).not.toContain("[T-TRK-01]")
+    const free = makePlan([{ id: "T-M0-01", touches: [hub] }], own({ id: "T-TRK-01", touches: [hub], hub_exclusive: [hub] }))
+    expect(eligibleNow(free)).toContain("[T-TRK-01]")
+  })
+
+  it("a non-hub overlap still blocks, with or without a hub beside it, and a glob over a hub is not a hub overlap", () => {
+    const both = makePlan([], own({ id: "T-TRK-01", touches: [hub, "a.ts"] }, { id: "T-TRK-02", touches: [hub, "a.ts"], depends_on: ["T-TRK-01"], ...active("p") }))
+    expect(errorsOf(both)).toEqual([])
+    expect(eligibleNow(both)).not.toContain("[T-TRK-01]")
+    const glob = makePlan([], own({ id: "T-TRK-01", touches: [hub] }, { id: "T-TRK-02", touches: ["packages/translate/src/**"], depends_on: ["T-TRK-01"], status: "in-progress", owner: "p" }))
+    expect(eligibleNow(glob)).not.toContain("[T-TRK-01]")
+  })
+
+  it("names each hub's active holders as k/2 or exclusive", () => {
+    const root = makePlan(
+      [{ id: "T-M0-01", touches: [hub], ...active("p") }, { id: "T-M0-02", touches: ["packages/front/src/types.ts"], hub_exclusive: ["packages/front/src/types.ts"], ...active("r") }],
+      own({ id: "T-TRK-01", touches: [hub], ...active("q") }),
+    )
+    const section = eligibleNow(root)
+    expect(section).toContain(`- \`${hub}\`: 2/${HUB_CAP} (T-M0-01, T-TRK-01)`)
+    expect(section).toContain("- `packages/front/src/types.ts`: exclusive (T-M0-02)")
+    expect(section).toContain(`- \`packages/front/src/lower/expr.ts\`: 0/${HUB_CAP}`)
+  })
+
+  it("V8: two open .tasks tasks sharing only a hub pass; a hub plus a non-hub file, or an exclusive hub, fail", () => {
+    const only = makePlan([], own({ id: "T-TRK-01", touches: [hub, "a.ts"] }, { id: "T-TRK-02", touches: [hub, "b.ts"] }))
+    expect(errorsOf(only)).toEqual([])
+    const plus = makePlan([], own({ id: "T-TRK-01", touches: [hub, "a.ts"] }, { id: "T-TRK-02", touches: [hub, "a.ts"] }))
+    expect(errorsOf(plus)).toContainEqual(expect.stringContaining("unordered overlap: T-TRK-01 and T-TRK-02 both touch a.ts"))
+    const exclusive = makePlan([], own({ id: "T-TRK-01", touches: [hub], hub_exclusive: [hub] }, { id: "T-TRK-02", touches: [hub] }))
+    expect(errorsOf(exclusive)).toContainEqual(expect.stringContaining(`unordered overlap: T-TRK-01 and T-TRK-02 both touch ${hub}`))
+  })
+
+  it("V10: sharing only a hub with an in-flight .plan task passes; a non-hub file or an exclusive hub fails", () => {
+    const only = makePlan([{ id: "T-M0-01", touches: [hub, "a.ts"], ...active("p") }], own({ id: "T-TRK-01", touches: [hub, "b.ts"] }))
+    expect(errorsOf(only)).toEqual([])
+    const plus = makePlan([{ id: "T-M0-01", touches: [hub, "a.ts"], ...active("p") }], own({ id: "T-TRK-01", touches: [hub, "a.ts"] }))
+    expect(errorsOf(plus)).toContainEqual(expect.stringContaining("touches a.ts of in-flight T-M0-01 (p); add it to depends_on (D-01 V10)"))
+    const exclusive = makePlan([{ id: "T-M0-01", touches: [hub], hub_exclusive: [hub], ...active("p") }], own({ id: "T-TRK-01", touches: [hub] }))
+    expect(errorsOf(exclusive)).toContainEqual(expect.stringContaining(`touches ${hub} of in-flight T-M0-01 (p)`))
+  })
+
+  it("V9 still warns about an active hub overlap", () => {
+    const root = makePlan([], own({ id: "T-TRK-01", touches: [hub], ...active("p") }, { id: "T-TRK-02", touches: [hub], ...active("q") }))
+    const result = checkPlan({ root })
+    expect(result.errors).toEqual([])
+    expect(result.warnings).toContainEqual(`active overlap: T-TRK-01 and T-TRK-02: ${hub}`)
+  })
+})
+
+describe("D-19 (T-TRK-42): --touches-diff <id> against the task file on main", () => {
+  const taskFile = ".tasks/epics/TRK/tasks/T-TRK-01-fixture.md"
+  const frontMatter = (touches: string[]) => `---\nid: "T-TRK-01"\ntouches: ${JSON.stringify(touches)}\n---\n`
+  const configWith = (entries: string[], tail = "") =>
+    `import x from "y"\nexport const SPAWNING_TESTS = [\n${entries.map((entry) => `  "${entry}",`).join("\n")}\n]\nexport default 1${tail}\n`
+
+  function fakeGit(responses: Record<string, string>) {
+    const calls: string[] = []
+    const git = (args: string[]) => {
+      const key = args.join(" ")
+      calls.push(key)
+      if (!(key in responses)) throw new Error(`fatal: unexpected git ${key}`)
+      return responses[key]!
+    }
+    return { git, calls }
+  }
+
+  const setup = (branchTouches: string[], mainTouches: string[], changed: string[], extra: Record<string, string> = {}) => {
+    const root = makePlan([], own({ id: "T-TRK-01", touches: branchTouches }))
+    return {
+      root,
+      ...fakeGit({
+        [`show main:${taskFile}`]: frontMatter(mainTouches),
+        "diff --name-only --no-renames main...HEAD": changed.map((file) => `${file}\n`).join(""),
+        "merge-base main HEAD": "abc123\n",
+        ...extra,
+      }),
+    }
+  }
+
+  it("exits 0 when every changed path is inside the touches on main (paths and globs)", () => {
+    const { root, git } = setup(["src/a.ts", "test/t-trk-01*.test.ts"], ["src/a.ts", "test/t-trk-01*.test.ts"], ["src/a.ts", "test/t-trk-01-x.test.ts"])
+    const result = touchesDiff("T-TRK-01", { root, git })
+    expect(result).toMatchObject({ code: 0, outside: [] })
+    const cli = capture(() => checkPlanMain(["--touches-diff", "T-TRK-01"], root, { git }))
+    expect(cli.code).toBe(0)
+    expect(cli.out).toEqual(["log check-plan: touches-diff: T-TRK-01: 2 changed path(s), all inside its touches on main"])
+  })
+
+  it("exits 1 and prints each path outside", () => {
+    const { root, git } = setup(["src/a.ts"], ["src/a.ts"], ["src/a.ts", "src/b.ts"])
+    expect(touchesDiff("T-TRK-01", { root, git })).toMatchObject({ code: 1, outside: ["src/b.ts"] })
+    const cli = capture(() => checkPlanMain(["--touches-diff", "T-TRK-01"], root, { git }))
+    expect(cli.code).toBe(1)
+    expect(cli.out).toEqual(["error check-plan: error: touches-diff: src/b.ts is outside the touches of T-TRK-01 on main"])
+  })
+
+  it("ignores a branch-side touches edit: only the task file on main counts", () => {
+    const { root, git, calls } = setup(["src/a.ts", "src/b.ts"], ["src/a.ts"], ["src/a.ts", "src/b.ts"])
+    expect(touchesDiff("T-TRK-01", { root, git })).toMatchObject({ code: 1, outside: ["src/b.ts"] })
+    expect(calls).toContain(`show main:${taskFile}`)
+  })
+
+  it("ignores both TRACKERs, the task's own file and a SPAWNING_TESTS-only vitest.config.ts change", () => {
+    const { root, git } = setup(["src/a.ts"], ["src/a.ts"], [".plan/TRACKER.md", ".tasks/TRACKER.md", taskFile, "vitest.config.ts", "src/a.ts"], {
+      "show abc123:vitest.config.ts": configWith(["a.test.ts"]),
+      "show HEAD:vitest.config.ts": configWith(["a.test.ts", "t-trk-01.test.ts"]),
+    })
+    expect(touchesDiff("T-TRK-01", { root, git })).toMatchObject({ code: 0, outside: [] })
+  })
+
+  it("reports any other vitest.config.ts change, and one it cannot read on both sides", () => {
+    const other = setup(["src/a.ts"], ["src/a.ts"], ["vitest.config.ts"], {
+      "show abc123:vitest.config.ts": configWith(["a.test.ts"]),
+      "show HEAD:vitest.config.ts": configWith(["a.test.ts", "b.test.ts"], "\nexport const more = 2"),
+    })
+    expect(touchesDiff("T-TRK-01", { root: other.root, git: other.git })).toMatchObject({ code: 1, outside: ["vitest.config.ts"] })
+    const added = setup(["src/a.ts"], ["src/a.ts"], ["vitest.config.ts"], { "show HEAD:vitest.config.ts": configWith([]) })
+    expect(touchesDiff("T-TRK-01", { root: added.root, git: added.git })).toMatchObject({ code: 1, outside: ["vitest.config.ts"] })
+    const listed = setup(["vitest.config.ts"], ["vitest.config.ts"], ["vitest.config.ts"])
+    expect(touchesDiff("T-TRK-01", { root: listed.root, git: listed.git })).toMatchObject({ code: 0, outside: [] })
+  })
+
+  it("exits 2 for an unknown id or a task file missing on main, and rejects a missing id argument", () => {
+    const { root, git } = setup(["src/a.ts"], ["src/a.ts"], [])
+    expect(touchesDiff("T-TRK-77", { root, git }).code).toBe(2)
+    const cli = capture(() => checkPlanMain(["--touches-diff", "T-TRK-77"], root, { git }))
+    expect(cli).toEqual({ code: 2, out: ["error check-plan: touches-diff: unknown task id T-TRK-77"] })
+    const notOnMain = fakeGit({}).git
+    expect(touchesDiff("T-TRK-01", { root, git: notOnMain }).code).toBe(2)
+    expect(capture(() => checkPlanMain(["--touches-diff"], root, { git })).code).toBe(1)
+    expect(capture(() => checkPlanMain(["--touches-diff", "T-TRK-01", "--write"], root, { git })).code).toBe(1)
   })
 })

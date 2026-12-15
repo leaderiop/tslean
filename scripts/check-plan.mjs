@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process"
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
@@ -40,6 +41,29 @@ export const REGENERATED = [
   { glob: ".plan/TRACKER.md", generator: "node scripts/check-plan.mjs --write", gate: "check-step 10 (`--check-trackers` on `main`)" },
   { glob: ".tasks/TRACKER.md", generator: "node scripts/check-plan.mjs --write", gate: "check-step 10 (`--check-trackers` on `main`)" },
   { glob: ".reports/tsl/census/generality/**", generator: "node scripts/tsl-census.mjs --corpus generality", gate: "check-step 88" },
+]
+
+/** PROTOCOL §8.1 shared hubs (D-19), in §8.1 order: source files that many independent features extend. The list is
+ * closed (a plan commit changes it, with PROTOCOL §8.1); `tests/check-plan.test.ts` pins it to §8.1. A hub is a third
+ * class beside APPEND_ONLY and REGENERATED, not an exempt file: at most HUB_CAP active tasks hold one shared, and a task
+ * that lists it in `hub_exclusive` holds it alone (§8.1 rule 1). An overlap beyond the cap blocks like any other. */
+export const HUBS = [
+  "packages/front/src/types.ts",
+  "packages/front/src/lower/expr.ts",
+  "packages/translate/src/expr.ts",
+  "packages/tsir/src/builtins/forms.ts",
+  "packages/translate/src/facade.ts",
+]
+/** PROTOCOL §8.1 rule 1 (D-19): at most this many active tasks hold one hub shared. */
+export const HUB_CAP = 2
+
+/** PROTOCOL §5.1 (D-19): under these directories `touches` names files; a glob is allowed only for a directory the task
+ * creates. V11 reports such a glob (warning on `todo`, error on an active task). */
+const GRANULAR_DIRS = [
+  { label: "packages/*/src/", re: /^packages\/[^/]+\/src\// },
+  { label: "lean/TsLean/", re: /^lean\/TsLean\// },
+  { label: "proof/", re: /^proof\// },
+  { label: "scripts/", re: /^scripts\// },
 ]
 
 const TASKS_ID = new RegExp(`^T-(${EPIC_ORDER.join("|")})-(\\d{2}[a-z]?|EXIT)$`)
@@ -328,15 +352,59 @@ const EXEMPT_RE = [...APPEND_ONLY, ...REGENERATED.map((entry) => entry.glob)].ma
 const isExempt = (file) => EXEMPT_RE.some((re) => re.test(file))
 
 function touchOverlaps(left, right) {
-  const out = []
+  return splitOverlaps(left, right).all
+}
+
+/** The overlap of two tasks' `touches` (exempt files skipped), split into the §8.1 hubs both list by name (`hubs`) and
+ * everything else (`other`, rendered like `touchOverlaps`). A glob that covers a hub is not a hub overlap: it is judged
+ * like any other path, so it blocks. */
+function splitOverlaps(left, right) {
+  const all = []
+  const hubs = []
+  const other = []
   for (const a of left.touches ?? []) {
     if (isExempt(a)) continue
     for (const b of right.touches ?? []) {
       if (isExempt(b)) continue
-      if (pathsOverlap(a, b)) out.push(a === b ? a : `${a} <> ${b}`)
+      if (!pathsOverlap(a, b)) continue
+      const label = a === b ? a : `${a} <> ${b}`
+      all.push(label)
+      if (a === b && HUBS.includes(a)) hubs.push(a)
+      else other.push(label)
     }
   }
-  return out
+  return { all, hubs, other }
+}
+
+const exclusiveHubs = (task) => (Array.isArray(task.hub_exclusive) ? task.hub_exclusive : [])
+
+/** V8/V10 (PROTOCOL §8.1 rule 7): the part of a static pair's overlap that orders the pair. A hub the pair may hold
+ * shared, i.e. the pair fits the cap (2 <= HUB_CAP) and neither task holds it exclusively, does not; every other path
+ * does. How many tasks hold a hub at once is judged at claim time, by `eligible` (§3 rule 4). */
+function orderingOverlaps(left, right, overlap) {
+  const beyondCap = overlap.hubs.filter((hub) => HUB_CAP < 2 || exclusiveHubs(left).includes(hub) || exclusiveHubs(right).includes(hub))
+  return [...beyondCap, ...overlap.other]
+}
+
+/** The fixed directory of a glob: its path up to the last `/` before the first wildcard. */
+function fixedDirectory(pattern) {
+  const wildcard = pattern.search(/[*?]/)
+  const head = wildcard === -1 ? pattern : pattern.slice(0, wildcard)
+  const slash = head.lastIndexOf("/")
+  return slash === -1 ? "" : head.slice(0, slash)
+}
+
+/** The PROTOCOL §5.1 directory class a `touches` glob reaches, or undefined. A glob inside one (`packages/x/src/**`,
+ * `packages/<pkg>/src/a*.ts`) reaches it, and so does a `**` glob whose fixed directory is above one (`packages/x/**`). */
+function granularClass(pattern) {
+  if (!/[*?]/.test(pattern) || isExempt(pattern)) return undefined
+  const inside = GRANULAR_DIRS.find((entry) => entry.re.test(pattern))
+  if (inside !== undefined) return inside.label
+  const dir = fixedDirectory(pattern)
+  if (!pattern.slice(dir === "" ? 0 : dir.length + 1).startsWith("**")) return undefined
+  const above = (root) => dir === "" || root === dir || root.startsWith(`${dir}/`)
+  if (dir === "" || dir === "packages" || /^packages\/[^/]+$/.test(dir)) return "packages/*/src/"
+  return GRANULAR_DIRS.find((entry) => entry.label !== "packages/*/src/" && above(entry.label.slice(0, -1)))?.label
 }
 
 function tasksKey(id) {
@@ -391,6 +459,37 @@ export function validatePlan(plan) {
     }
   }
 
+  // `hub_exclusive` (PROTOCOL §2, §8.1; D-19), both roots: optional; an array of §8.1 hubs the task also touches.
+  const checkHubExclusive = (task, report) => {
+    if (task.hub_exclusive === undefined || task.hub_exclusive === null) return
+    if (!Array.isArray(task.hub_exclusive) || task.hub_exclusive.some((value) => typeof value !== "string")) {
+      report("hub_exclusive must be an array of strings")
+      return
+    }
+    for (const hub of task.hub_exclusive) {
+      if (!HUBS.includes(hub)) report(`hub_exclusive lists ${JSON.stringify(hub)}, which is not a PROTOCOL §8.1 hub`)
+      else if (!(Array.isArray(task.touches) && task.touches.includes(hub))) report(`hub_exclusive lists ${JSON.stringify(hub)}, which is not in its touches`)
+    }
+  }
+
+  // V11 (PROTOCOL §5.1; D-19), both roots: a glob in a file-granular directory is a warning on a `todo` task and an
+  // error on an active one, unless its fixed directory does not exist (a directory the task creates).
+  const checkGranularTouches = (task, reportError, reportWarning) => {
+    const active = ACTIVE_STATUSES.has(task.status)
+    if (!active && task.status !== "todo") return
+    if (!Array.isArray(task.touches)) return
+    for (const entry of task.touches) {
+      if (typeof entry !== "string") continue
+      const label = granularClass(entry)
+      if (label === undefined) continue
+      const dir = fixedDirectory(entry)
+      if (plan.root !== undefined && dir !== "" && !existsSync(path.join(plan.root, dir))) continue
+      const message = `touches glob ${JSON.stringify(entry)} in a PROTOCOL §5.1 directory (${label}); list its files${active ? "" : " at claim time (touches narrowed)"} (D-19 V11)`
+      if (active) reportError(message)
+      else reportWarning(message)
+    }
+  }
+
   // ── `.plan` tasks: schema, ids, CCRs (unchanged rules) ──
   for (const task of planTasks) {
     for (const field of REQUIRED_FIELDS) {
@@ -429,6 +528,8 @@ export function validatePlan(plan) {
       planErrors.push(errorFor(task, "needs-human tasks must have a human_gate"))
     }
     checkCcr(task, (message) => planErrors.push(errorFor(task, message)))
+    checkHubExclusive(task, (message) => planErrors.push(errorFor(task, message)))
+    checkGranularTouches(task, (message) => planErrors.push(errorFor(task, message)), (message) => planWarnings.push(errorFor(task, message)))
   }
 
   // ── `.tasks` tasks: V1 schema · V2 unique ids and CCRs ──
@@ -459,6 +560,8 @@ export function validatePlan(plan) {
     const isExit = typeof task.id === "string" && task.id.endsWith("-EXIT")
     if (Array.isArray(task.findings) && task.findings.length === 0 && !isExit) at("findings must name at least one finding (only EXIT tasks may be empty)")
     checkCcr(task, at)
+    checkHubExclusive(task, at)
+    checkGranularTouches(task, at, (message) => tasksWarnings.push(`${task.file}: ${message}`))
   }
 
   const union = new Map([...planById, ...own])
@@ -578,7 +681,8 @@ export function validatePlan(plan) {
   const open = [...own.values()].filter((task) => task.status !== "done" && task.status !== "dropped").sort(byId)
   for (let i = 0; i < open.length; i += 1) {
     for (let j = i + 1; j < open.length; j += 1) {
-      const overlaps = touchOverlaps(open[i], open[j])
+      // PROTOCOL §8.1 rule 7: a hub the pair may hold shared needs no edge.
+      const overlaps = orderingOverlaps(open[i], open[j], splitOverlaps(open[i], open[j]))
       if (overlaps.length > 0 && !ordered(open[i].id, open[j].id)) {
         tasksErrors.push(`unordered overlap: ${open[i].id} and ${open[j].id} both touch ${overlaps.join(", ")}; add a depends_on edge (D-01 V8)`)
       }
@@ -597,7 +701,8 @@ export function validatePlan(plan) {
   for (const task of open) {
     if (ACTIVE_STATUSES.has(task.status)) continue
     for (const inFlight of activePlan) {
-      const overlaps = touchOverlaps(task, inFlight)
+      // PROTOCOL §8.1 rule 7: a hub the pair may hold shared is not a wait.
+      const overlaps = orderingOverlaps(task, inFlight, splitOverlaps(task, inFlight))
       // A .plan task claimed through `fulfils` is delivered by its (active) .tasks fulfiller: waiting for the fulfiller waits for it.
       const waitsForFulfiller = activeOwn.some((fulfiller) => (fulfiller.fulfils ?? []).includes(inFlight.id) && closure(task.id).has(fulfiller.id))
       if (overlaps.length > 0 && !(task.depends_on ?? []).includes(inFlight.id) && !waitsForFulfiller) {
@@ -688,6 +793,30 @@ function criticalPath(own) {
   return top
 }
 
+/** The active holders (both roots) of each §8.1 hub: tasks that list it by name, and whether one holds it exclusively. */
+function hubHolders(activeAll) {
+  return HUBS.map((hub) => {
+    const holders = activeAll.filter((task) => (task.touches ?? []).includes(hub)).sort((a, b) => a.id.localeCompare(b.id))
+    return { hub, holders, exclusive: holders.filter((task) => exclusiveHubs(task).includes(hub)) }
+  })
+}
+
+/** PROTOCOL §3 rule 4 (D-19): no overlap with an active task outside the append-only and regenerated files, except a
+ * §8.1 hub with fewer than HUB_CAP active holders that neither an active holder nor the candidate holds exclusively. */
+function touchesFree(task, activeAll) {
+  const hubs = new Map(hubHolders(activeAll).map((entry) => [entry.hub, entry]))
+  for (const other of activeAll) {
+    if (other === task) continue
+    const overlap = splitOverlaps(task, other)
+    if (overlap.other.length > 0) return false
+    for (const hub of overlap.hubs) {
+      const { holders, exclusive } = hubs.get(hub)
+      if (holders.length >= HUB_CAP || exclusive.length > 0 || exclusiveHubs(task).includes(hub)) return false
+    }
+  }
+  return true
+}
+
 function eligible(plan, result) {
   const { own, union } = result
   const activeAll = [...union.values()].filter((task) => ACTIVE_STATUSES.has(task.status))
@@ -696,7 +825,7 @@ function eligible(plan, result) {
     if (task.status !== "todo") continue
     if ((task.depends_on ?? []).some((dependency) => union.get(dependency)?.status !== "done")) continue
     if (task.human_gate && !plan.resolvedGates.has(task.human_gate)) continue
-    if (activeAll.some((other) => touchOverlaps(task, other).length > 0)) continue
+    if (!touchesFree(task, activeAll)) continue
     if ((task.fulfils ?? []).some((target) => !["todo", "done"].includes(union.get(target)?.status))) continue
     if ((task.decision ?? []).some((id) => plan.decisions.get(id)?.status !== "decided")) continue
     out.push(task)
@@ -753,12 +882,17 @@ export function renderTasksTracker(plan, result = validatePlan(plan)) {
   const remaining = tasks.filter((task) => !["done", "dropped"].includes(task.status)).reduce((sum, task) => sum + weight(task), 0)
   lines.push("", `Sizes: ${sizes} · remaining effort ≈ ${remaining} agent-days (S = ½, M = 1½, L = 4).`)
 
-  lines.push("", "## 2. Eligible now", "", "> `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.", "")
+  lines.push("", "## 2. Eligible now", "", "> `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root) outside the append-only and regenerated files (PROTOCOL §8) and the shared hubs within their cap (§8.1: fewer than " + HUB_CAP + " active holders, none of them and not the candidate listing it in `hub_exclusive`), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.", "")
   const ready = eligible(plan, result)
   if (ready.length === 0) lines.push("_None._")
   else {
     lines.push("| ID | Task | Pri | Size | Lane | Fulfils |", "|---|---|---|---|---|---|")
     for (const task of ready) lines.push(`| [${task.id}](${task.file.replace(/^\.tasks\//, "")}) | ${cell(task.title)} | ${task.priority === "critical-path" ? "soundness" : ""} | ${task.size} | ${task.lane} | ${list(task.fulfils)} |`)
+  }
+  lines.push("", "Shared hubs (PROTOCOL §8.1), active holders in either root:", "")
+  for (const { hub, holders, exclusive } of hubHolders([...union.values()].filter((task) => ACTIVE_STATUSES.has(task.status)))) {
+    const count = exclusive.length > 0 ? "exclusive" : `${holders.length}/${HUB_CAP}`
+    lines.push(`- \`${hub}\`: ${count}${holders.length > 0 ? ` (${holders.map((task) => task.id).join(", ")})` : ""}`)
   }
 
   lines.push("", "## 3. External waits", "", "> `.plan` tasks that `.tasks` work depends on and that are not done.", "")
@@ -940,7 +1074,75 @@ export function checkPlan({ root = process.cwd(), write = false } = {}) {
   return { ...plan, ...validation, stale, snippetErrors }
 }
 
-export function main(argv = process.argv.slice(2), root = process.cwd()) {
+/** The git runner `--touches-diff` reads through: `git <args>` in `root`, stdout as a string; throws on a non-zero exit. */
+export function gitRunner(root) {
+  return (args) => execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] })
+}
+
+/** The paths a `touches-diff` never counts (PROTOCOL §5, §7): the two TRACKERs. The task's own file is added per task. */
+const TOUCHES_DIFF_IGNORED = [".plan/TRACKER.md", ".tasks/TRACKER.md"]
+const VITEST_CONFIG = "vitest.config.ts"
+
+/** `source` with the body of `export const SPAWNING_TESTS = [ … ]` removed (up to the first line that is only `]`). */
+function withoutSpawningTests(source) {
+  return source.replace(/(export const SPAWNING_TESTS\b[^\n]*\[)[\s\S]*?\n\][^\n]*/, "$1]")
+}
+
+/** PROTOCOL §8: a `vitest.config.ts` change that only adds or removes `SPAWNING_TESTS` entries counts as inside. The
+ * file is compared at the merge base and at HEAD with that array's body removed; a side git cannot show is a change. */
+function spawningTestsOnly(git) {
+  try {
+    const base = git(["merge-base", "main", "HEAD"]).trim()
+    const before = git(["show", `${base}:${VITEST_CONFIG}`])
+    const after = git(["show", `HEAD:${VITEST_CONFIG}`])
+    return /export const SPAWNING_TESTS\b/.test(after) && withoutSpawningTests(before) === withoutSpawningTests(after)
+  } catch {
+    return false
+  }
+}
+
+/** `--touches-diff <id>` (PROTOCOL §7, D-19): every path of `git diff --name-only main...HEAD` must match a `touches`
+ * entry of the task file **as it is on `main`** (`git show main:<task-file>`): a branch-side `touches` edit is void
+ * (§6 step 3). The TRACKERs, the task's own file and a `SPAWNING_TESTS`-only `vitest.config.ts` change are ignored.
+ * `git` is injectable (`gitRunner(root)` by default). Returns `{ code, outside, changed, message }`: code 0 when every
+ * path is inside, 1 when one is not, 2 for an unknown id or a task file `main` does not have. */
+export function touchesDiff(id, { root = process.cwd(), git = gitRunner(root) } = {}) {
+  const task = loadPlan(root).tasks.find((candidate) => candidate.id === id)
+  if (task === undefined) return { code: 2, outside: [], changed: [], message: `unknown task id ${id}` }
+  let touches
+  try {
+    const onMain = parseFrontMatter(`main:${task.file}`, git(["show", `main:${task.file}`]))
+    touches = Array.isArray(onMain.touches) ? onMain.touches.filter((entry) => typeof entry === "string") : []
+  } catch (error) {
+    return { code: 2, outside: [], changed: [], message: `${id}: cannot read ${task.file} on main (${String(error?.message ?? error).split("\n")[0]})` }
+  }
+  const changed = git(["diff", "--name-only", "--no-renames", "main...HEAD"]).split("\n").filter((line) => line.length > 0)
+  const ignored = new Set([...TOUCHES_DIFF_IGNORED, task.file])
+  const matchers = touches.map((entry) => (/[*?]/.test(entry) ? (file) => globRegex(entry).test(file) : (file) => file === entry))
+  const inside = (file) => matchers.some((matches) => matches(file))
+  const outside = changed.filter((file) => !ignored.has(file) && !inside(file) && !(file === VITEST_CONFIG && spawningTestsOnly(git)))
+  const message = outside.length === 0 ? `${id}: ${changed.length} changed path(s), all inside its touches on main` : `${id}: ${outside.length} path(s) outside its touches on main`
+  return { code: outside.length === 0 ? 0 : 1, outside, changed, message }
+}
+
+export function main(argv = process.argv.slice(2), root = process.cwd(), { git } = {}) {
+  const diffAt = argv.indexOf("--touches-diff")
+  if (diffAt !== -1) {
+    const id = argv[diffAt + 1]
+    const rest = argv.filter((_, index) => index !== diffAt && index !== diffAt + 1)
+    if (id === undefined || id.startsWith("--") || rest.length > 0) {
+      console.error("check-plan: usage: node scripts/check-plan.mjs --touches-diff <task-id> (no other argument)")
+      return 1
+    }
+    const result = touchesDiff(id, { root, git: git ?? gitRunner(root) })
+    if (result.code === 2) {
+      console.error(`check-plan: touches-diff: ${result.message}`)
+      return 2
+    }
+    for (const file of result.outside) console.error(`check-plan: error: touches-diff: ${file} is outside the touches of ${id} on main`)
+    if (result.code === 0) console.log(`check-plan: touches-diff: ${result.message}`)
+    return result.code
+  }
   const unknown = argv.filter((argument) => argument !== "--write" && argument !== "--check-trackers")
   if (unknown.length > 0) {
     console.error(`check-plan: unknown argument(s): ${unknown.join(" ")}`)
