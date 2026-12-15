@@ -75,8 +75,266 @@
   ],
   "constants": [],
   "externals": [],
-  "functions": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "var",
+            "ref": "l:self",
+            "span": {
+              "column": 63,
+              "end": 1528,
+              "file": "apps/record-unknown-widening.ts",
+              "line": 32,
+              "start": 1524
+            },
+            "type": {
+              "k": "map",
+              "key": {
+                "k": "str"
+              },
+              "value": {
+                "k": "opaque",
+                "origin": {
+                  "k": "lib",
+                  "name": "unknown"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/record-unknown-widening.ts#resourceIdentity",
+      "name": "resourceIdentity",
+      "ownership": {
+        "borrowedLocals": [
+          "l:self"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:self",
+          "name": "self",
+          "type": {
+            "k": "map",
+            "key": {
+              "k": "str"
+            },
+            "value": {
+              "k": "opaque",
+              "origin": {
+                "k": "lib",
+                "name": "unknown"
+              }
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "map",
+        "key": {
+          "k": "str"
+        },
+        "value": {
+          "k": "opaque",
+          "origin": {
+            "k": "lib",
+            "name": "unknown"
+          }
+        }
+      },
+      "span": {
+        "column": 33,
+        "end": 1528,
+        "file": "apps/record-unknown-widening.ts",
+        "line": 32,
+        "start": 1494
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "decl": "t:apps/record-unknown-widening.ts#Stamped",
+            "fields": [
+              {
+                "name": "id",
+                "value": {
+                  "k": "var",
+                  "ref": "l:id",
+                  "span": {
+                    "column": 97,
+                    "end": 1445,
+                    "file": "apps/record-unknown-widening.ts",
+                    "line": 30,
+                    "start": 1443
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                }
+              },
+              {
+                "name": "attributes",
+                "value": {
+                  "k": "var",
+                  "ref": "l:attributes",
+                  "span": {
+                    "column": 101,
+                    "end": 1457,
+                    "file": "apps/record-unknown-widening.ts",
+                    "line": 30,
+                    "start": 1447
+                  },
+                  "type": {
+                    "k": "map",
+                    "key": {
+                      "k": "str"
+                    },
+                    "value": {
+                      "k": "opaque",
+                      "origin": {
+                        "k": "lib",
+                        "name": "unknown"
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "k": "object",
+            "span": {
+              "column": 95,
+              "end": 1459,
+              "file": "apps/record-unknown-widening.ts",
+              "line": 30,
+              "start": 1441
+            },
+            "type": {
+              "decl": "t:apps/record-unknown-widening.ts#Stamped",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/record-unknown-widening.ts#stamp",
+      "name": "stamp",
+      "ownership": {
+        "borrowedLocals": [
+          "l:id"
+        ],
+        "escapingLocals": [
+          "l:attributes"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:id",
+          "name": "id",
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "id": "l:attributes",
+          "name": "attributes",
+          "type": {
+            "k": "map",
+            "key": {
+              "k": "str"
+            },
+            "value": {
+              "k": "opaque",
+              "origin": {
+                "k": "lib",
+                "name": "unknown"
+              }
+            }
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/record-unknown-widening.ts#Stamped",
+        "k": "ref"
+      },
+      "span": {
+        "column": 22,
+        "end": 1460,
+        "file": "apps/record-unknown-widening.ts",
+        "line": 30,
+        "start": 1368
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
   "path": "apps/record-unknown-widening.ts",
-  "types": []
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "id",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "attributes",
+          "optional": false,
+          "type": {
+            "k": "map",
+            "key": {
+              "k": "str"
+            },
+            "value": {
+              "k": "opaque",
+              "origin": {
+                "k": "lib",
+                "name": "unknown"
+              }
+            }
+          }
+        }
+      ],
+      "id": "t:apps/record-unknown-widening.ts#Stamped",
+      "k": "record",
+      "name": "Stamped",
+      "span": {
+        "column": 1,
+        "end": 1345,
+        "file": "apps/record-unknown-widening.ts",
+        "line": 25,
+        "start": 1238
+      }
+    }
+  ]
 }
 

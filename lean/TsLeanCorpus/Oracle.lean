@@ -19,6 +19,7 @@ import TsLeanCorpus.Apps.LabelLattice.Oracle
 import TsLeanCorpus.Apps.LedgerService.Oracle
 import TsLeanCorpus.Apps.MatcherEval.Oracle
 import TsLeanCorpus.Apps.MatcherRefs.Oracle
+import TsLeanCorpus.Apps.MatcherUnion.Oracle
 import TsLeanCorpus.Apps.NumberGuardErasure.Oracle
 import TsLeanCorpus.Apps.PaymentPort.Oracle
 import TsLeanCorpus.Apps.PaymentService.Oracle
@@ -31,8 +32,11 @@ import TsLeanCorpus.Apps.PolicyRelationshipSignature.Oracle
 import TsLeanCorpus.Apps.PolicyTrees.Oracle
 import TsLeanCorpus.Apps.PredicateAgreement.Oracle
 import TsLeanCorpus.Apps.PredicateTree.Oracle
+import TsLeanCorpus.Apps.RecordUnknownWidening.Oracle
 import TsLeanCorpus.Apps.RolePermissions.Oracle
 import TsLeanCorpus.Apps.RulePolicyMutual.Oracle
+import TsLeanCorpus.Apps.SchemaStructWidening.Oracle
+import TsLeanCorpus.Apps.SchemaUnionWidening.Oracle
 import TsLeanCorpus.Apps.SecurityLabel.Oracle
 import TsLeanCorpus.Apps.ServicePort.Oracle
 import TsLeanCorpus.Apps.SimplifyPolicy.Oracle
@@ -70,6 +74,7 @@ def table : List (String × TsLean.Oracle.Entry) :=
   ++ TsLeanCorpus.Oracle.Apps.LedgerService.table
   ++ TsLeanCorpus.Oracle.Apps.MatcherEval.table
   ++ TsLeanCorpus.Oracle.Apps.MatcherRefs.table
+  ++ TsLeanCorpus.Oracle.Apps.MatcherUnion.table
   ++ TsLeanCorpus.Oracle.Apps.NumberGuardErasure.table
   ++ TsLeanCorpus.Oracle.Apps.PaymentPort.table
   ++ TsLeanCorpus.Oracle.Apps.PaymentService.table
@@ -82,8 +87,11 @@ def table : List (String × TsLean.Oracle.Entry) :=
   ++ TsLeanCorpus.Oracle.Apps.PolicyTrees.table
   ++ TsLeanCorpus.Oracle.Apps.PredicateAgreement.table
   ++ TsLeanCorpus.Oracle.Apps.PredicateTree.table
+  ++ TsLeanCorpus.Oracle.Apps.RecordUnknownWidening.table
   ++ TsLeanCorpus.Oracle.Apps.RolePermissions.table
   ++ TsLeanCorpus.Oracle.Apps.RulePolicyMutual.table
+  ++ TsLeanCorpus.Oracle.Apps.SchemaStructWidening.table
+  ++ TsLeanCorpus.Oracle.Apps.SchemaUnionWidening.table
   ++ TsLeanCorpus.Oracle.Apps.SecurityLabel.table
   ++ TsLeanCorpus.Oracle.Apps.ServicePort.table
   ++ TsLeanCorpus.Oracle.Apps.SimplifyPolicy.table

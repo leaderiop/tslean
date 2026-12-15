@@ -21,6 +21,8 @@ abbrev Enum_EnumAnyResource := TsLean.JsString
 abbrev Record_SignatureOptions := TsLeanCorpus.Shapes.Shape_fields_scope_signerRole_298257f8
 /-- `SignaturePolicy`: the canonical shape `Shape_tag_fields_meaning_scope_signerRole_53809835` (structural identity, T-P2-09-F4). -/
 abbrev Record_SignaturePolicy := TsLeanCorpus.Shapes.Shape_tag_fields_meaning_scope_signerRole_53809835
+/-- `CustomPolicy`: the canonical shape `Shape_tag_fields_name_params_7af434e0` (structural identity, T-P2-09-F4). -/
+abbrev Record_CustomPolicy := TsLeanCorpus.Shapes.Shape_tag_fields_name_params_7af434e0
 /-- `RecordDepth-ecd88799b936`: the canonical shape `Shape_depth_839b7232` (structural identity, T-P2-09-F4). -/
 abbrev Record_RecordDepthᵤ002Decd88799b936 := TsLeanCorpus.Shapes.Shape_depth_839b7232
 /-- `RecordFields-f15a707a244b`: the canonical shape `Shape_fields_9e3e1efa` (structural identity, T-P2-09-F4). -/
@@ -35,6 +37,7 @@ end TsLeanCorpus.Apps.PolicyRelationshipSignature
 
 namespace TsLeanCorpus.Apps.PolicyRelationshipSignature.Codec
   -- codecs of apps/policy-relationship-signature.ts's records and unions (T-VAL-05) — do not edit
+  -- no codec for CustomPolicy: the field `params` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
   /-- `FieldOptions` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_FieldOptions (x : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_FieldOptions) : TsLean.TslValue :=
     TsLean.TslValue.recV (TsLean.Oracle.optEnc "fields" (TsLean.Oracle.encList TsLean.Oracle.encStr) x.fields)
@@ -148,22 +151,31 @@ def fieldsKey {ε : Type} (fields : (Option (List TsLean.JsString))) : TsLean.Js
         let fields_some_3 ← fields.getDM (TsLean.failModel TsLean.ModelError.unsupported)
         pure (let x := ({ fields := fields_some_3 } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_RecordFieldsᵤ002Df15a707a244b); ({ fields := (some x.fields) } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_FieldOptions))
     return cond_4
+def hasCustom {ε : Type} (name : TsLean.JsString) (params : TsLean.Unknown) (options : (Option TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_FieldOptions)) : TsLean.JsResult ε TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_CustomPolicy :=
+  do
+    let merge_7 ← if (TsLean.Unknown.isUndef params) then do
+        let fieldsKey_5 ← TsLeanCorpus.Apps.PolicyRelationshipSignature.fieldsKey (_root_.Option.bind options (fun o => o.fields))
+        pure (({ _tag := (TsLean.JsString.ofUtf16 "HasCustom"), name := name, params := none, fields := fieldsKey_5.fields } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_CustomPolicy))
+      else do
+        let fieldsKey_6 ← TsLeanCorpus.Apps.PolicyRelationshipSignature.fieldsKey (_root_.Option.bind options (fun o => o.fields))
+        pure (({ _tag := (TsLean.JsString.ofUtf16 "HasCustom"), name := name, params := (some params), fields := fieldsKey_6.fields } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_CustomPolicy))
+    return merge_7
 def hasRelationship {ε : Type} (relation : TsLean.JsString) (options : (Option TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_MergedDepthFieldsᵤ002D49419af40a50)) : TsLean.JsResult ε TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_RelationshipPolicy :=
   do
-    let depthKey_5 ← TsLeanCorpus.Apps.PolicyRelationshipSignature.depthKey (_root_.Option.bind options (fun o => o.depth))
-    let fieldsKey_6 ← TsLeanCorpus.Apps.PolicyRelationshipSignature.fieldsKey (_root_.Option.bind options (fun o => o.fields))
-    return (({ _tag := (TsLean.JsString.ofUtf16 "HasRelationship"), relation := relation, depth := depthKey_5.depth, fields := fieldsKey_6.fields } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_RelationshipPolicy))
+    let depthKey_8 ← TsLeanCorpus.Apps.PolicyRelationshipSignature.depthKey (_root_.Option.bind options (fun o => o.depth))
+    let fieldsKey_9 ← TsLeanCorpus.Apps.PolicyRelationshipSignature.fieldsKey (_root_.Option.bind options (fun o => o.fields))
+    return (({ _tag := (TsLean.JsString.ofUtf16 "HasRelationship"), relation := relation, depth := depthKey_8.depth, fields := fieldsKey_9.fields } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_RelationshipPolicy))
 def hasSignature {ε : Type} (meaning : TsLean.JsString) (options : (Option TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_SignatureOptions)) : TsLean.JsResult ε TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_SignaturePolicy :=
   do
-    let merge_11 ← if ((_root_.Option.bind options (fun o => o.signerRole))).isNone then do
-        let fieldsKey_7 ← TsLeanCorpus.Apps.PolicyRelationshipSignature.fieldsKey (_root_.Option.bind options (fun o => o.fields))
-        pure (({ fields := fieldsKey_7.fields, _tag := (TsLean.JsString.ofUtf16 "HasSignature"), meaning := meaning, scope := (TsLean.Logic.nullish (_root_.Option.bind options (fun o => o.scope)) (fun () => (TsLean.JsString.ofUtf16 "Resource"))), signerRole := none } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Record_tagFieldsMeaningScopeSignerRoleᵤ002Dcc054b5f2128))
-      else do
-        let options_some_8 ← options.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-        let signerRole_some_9 ← options_some_8.signerRole.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    let merge_14 ← if ((_root_.Option.bind options (fun o => o.signerRole))).isNone then do
         let fieldsKey_10 ← TsLeanCorpus.Apps.PolicyRelationshipSignature.fieldsKey (_root_.Option.bind options (fun o => o.fields))
-        pure (({ fields := fieldsKey_10.fields, _tag := (TsLean.JsString.ofUtf16 "HasSignature"), meaning := meaning, scope := (TsLean.Logic.nullish (_root_.Option.bind options (fun o => o.scope)) (fun () => (TsLean.JsString.ofUtf16 "Resource"))), signerRole := (some signerRole_some_9) } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Record_tagFieldsMeaningScopeSignerRoleᵤ002Dcc054b5f2128))
-    return merge_11
+        pure (({ fields := fieldsKey_10.fields, _tag := (TsLean.JsString.ofUtf16 "HasSignature"), meaning := meaning, scope := (TsLean.Logic.nullish (_root_.Option.bind options (fun o => o.scope)) (fun () => (TsLean.JsString.ofUtf16 "Resource"))), signerRole := none } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Record_tagFieldsMeaningScopeSignerRoleᵤ002Dcc054b5f2128))
+      else do
+        let options_some_11 ← options.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+        let signerRole_some_12 ← options_some_11.signerRole.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+        let fieldsKey_13 ← TsLeanCorpus.Apps.PolicyRelationshipSignature.fieldsKey (_root_.Option.bind options (fun o => o.fields))
+        pure (({ fields := fieldsKey_13.fields, _tag := (TsLean.JsString.ofUtf16 "HasSignature"), meaning := meaning, scope := (TsLean.Logic.nullish (_root_.Option.bind options (fun o => o.scope)) (fun () => (TsLean.JsString.ofUtf16 "Resource"))), signerRole := (some signerRole_some_12) } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Record_tagFieldsMeaningScopeSignerRoleᵤ002Dcc054b5f2128))
+    return merge_14
 end TsLeanCorpus.Apps.PolicyRelationshipSignature
 
 namespace TsLeanCorpus.Apps.PolicyRelationshipSignature

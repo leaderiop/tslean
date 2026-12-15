@@ -95,11 +95,11 @@
     },
     {
       "path": "apps/matcher-union.ts",
-      "tsirHash": "14f250677d1203683f5d4a6f89a30b8e1a36132ff2c348e4b7b33f10a29f1922"
+      "tsirHash": "7295f49df3dbe06ccc0cadb675433e02a33fcfadee48e932307ac27a6803e01b"
     },
     {
       "path": "apps/number-guard-erasure.ts",
-      "tsirHash": "b28ee50ee264591b4b24be5000e7e3813dc33eb38475c822322ebd06fc2fd58c"
+      "tsirHash": "aaf872ef8b984d09a03c5921e24268509142ec5511ebcfede306fc7924f740c7"
     },
     {
       "path": "apps/payment-port.ts",
@@ -107,7 +107,7 @@
     },
     {
       "path": "apps/payment-service.ts",
-      "tsirHash": "519377b1250b150aa5a21c9ed1cd603a438cfa8c4e7ed678755cbbcddb902861"
+      "tsirHash": "052c233d22a98455a92666a6605a2c1a9fbe2288400df1e0351876f391b84af2"
     },
     {
       "path": "apps/permission-key.ts",
@@ -131,23 +131,23 @@
     },
     {
       "path": "apps/policy-relationship-signature.ts",
-      "tsirHash": "f133ca673b4b6ebc8358f4fcab347ce659c6b9251ec64293c528d9f76ab9a47d"
+      "tsirHash": "472c1fe412d76c4ed85e97116d7aeef6b8921dce7315f85c0e2e737d75203aa5"
     },
     {
       "path": "apps/policy-trees.ts",
-      "tsirHash": "815ad5824515803c8e3bbc3845bdab9ed654cc098bb71117bcbcda8b3bf243d6"
+      "tsirHash": "19391d121f1e42dc74f13c521c7a131a389475b1c0d21b150d0e21daacae446f"
     },
     {
       "path": "apps/predicate-agreement.ts",
-      "tsirHash": "95419b7d0e92f3e3ae32d72fbcfb54ea930ece0277a94d03751edcb6dde8d919"
+      "tsirHash": "33726f815024b500ea6c2bc4943b4ad4f9a14e8e119cdda5086e6146bd388662"
     },
     {
       "path": "apps/predicate-tree.ts",
-      "tsirHash": "43e171f719f9303acdc05d4227dc151d2ed228b0729cc2b460ecdea505cb01ca"
+      "tsirHash": "d2807927db5edd9a2f8ce1f385b78d6a1e56fa8c4b967bd23b75a9ad199af8e3"
     },
     {
       "path": "apps/record-unknown-widening.ts",
-      "tsirHash": "50b008eba677d803ba5fa0f4efb08bb47809266fee3b59debe20bbb7ae1a57e3"
+      "tsirHash": "05d4352b4844856fd5c594f00430774a2d7d2afba0551237eaf0e7bffbeba553"
     },
     {
       "path": "apps/role-permissions.ts",
@@ -163,11 +163,11 @@
     },
     {
       "path": "apps/schema-struct-widening.ts",
-      "tsirHash": "53d3d63eb4ae5893b975aae5cb4bc6dc27ebfca8bf0882b6a548eb4ff834f045"
+      "tsirHash": "2b13bfdff3fc72463577a0c3ad14f3d7c04bf4341d4ac3380eed3179877f52e6"
     },
     {
       "path": "apps/schema-union-widening.ts",
-      "tsirHash": "a46b66fffc7d88774e3073ea5070cdd803f77e3107112e80968dcf727bd4e428"
+      "tsirHash": "93c8e3c76ef14117bc7cf6b151938ff782c16bd9b0b7b6f542e1c274464957fd"
     },
     {
       "path": "apps/security-label.ts",
@@ -203,7 +203,7 @@
     },
     {
       "path": "apps/volume-quote.ts",
-      "tsirHash": "0b471f954c36b25073775c4690472d4ed30ad8f8907cd06eaf9b898cc243f509"
+      "tsirHash": "8572fea4503dfd798d620aa6d84eb63820f8b49aeeba10fa86f96171fcf08acf"
     }
   ],
   "profile": "pr",
@@ -1206,7 +1206,7 @@
       "key": "v:apps/policy-relationship-signature.ts#hasRelationship",
       "seed": 1430484660,
       "cases": 200,
-      "distinctInputs": 191,
+      "distinctInputs": 193,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -1219,7 +1219,7 @@
       "key": "v:apps/policy-relationship-signature.ts#hasSignature",
       "seed": 1471464180,
       "cases": 200,
-      "distinctInputs": 188,
+      "distinctInputs": 187,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -1986,6 +1986,54 @@
       "reason": "no oracle: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
     },
     {
+      "key": "v:apps/matcher-union.ts#eq",
+      "reason": "no oracle: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+    },
+    {
+      "key": "v:apps/matcher-union.ts#everyMatch",
+      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+    },
+    {
+      "key": "v:apps/matcher-union.ts#exists",
+      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+    },
+    {
+      "key": "v:apps/matcher-union.ts#fieldMatch",
+      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+    },
+    {
+      "key": "v:apps/matcher-union.ts#fieldMatchField",
+      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+    },
+    {
+      "key": "v:apps/matcher-union.ts#gte",
+      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+    },
+    {
+      "key": "v:apps/matcher-union.ts#isLeafMatcher",
+      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+    },
+    {
+      "key": "v:apps/matcher-union.ts#lt",
+      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+    },
+    {
+      "key": "v:apps/matcher-union.ts#matcherDepth",
+      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+    },
+    {
+      "key": "v:apps/matcher-union.ts#matcherKind",
+      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+    },
+    {
+      "key": "v:apps/matcher-union.ts#neq",
+      "reason": "no oracle: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+    },
+    {
+      "key": "v:apps/matcher-union.ts#someMatch",
+      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+    },
+    {
       "key": "v:apps/permission-provenance.ts#visit",
       "reason": "not exported: Node cannot call it (reached through the exported functions)"
     },
@@ -2004,6 +2052,50 @@
     {
       "key": "v:apps/policy-relationship-signature.ts#fieldsKey",
       "reason": "not exported: Node cannot call it (reached through the exported functions)"
+    },
+    {
+      "key": "v:apps/policy-relationship-signature.ts#hasCustom",
+      "reason": "no oracle: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
+    },
+    {
+      "key": "v:apps/record-unknown-widening.ts#resourceIdentity",
+      "reason": "no oracle: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
+    },
+    {
+      "key": "v:apps/record-unknown-widening.ts#stamp",
+      "reason": "no oracle: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
+    },
+    {
+      "key": "v:apps/schema-struct-widening.ts#describeObligation",
+      "reason": "no oracle: type RecordAdvisoryAttributesId-fd7d62be5bda has no codec: the field `attributes` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+    },
+    {
+      "key": "v:apps/schema-union-widening.ts#action",
+      "reason": "no oracle: type UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728 has no codec: variant LiteralRef of UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+    },
+    {
+      "key": "v:apps/schema-union-widening.ts#isPathRef",
+      "reason": "no oracle: type UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728 has no codec: variant LiteralRef of UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+    },
+    {
+      "key": "v:apps/schema-union-widening.ts#literal",
+      "reason": "no oracle: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
+    },
+    {
+      "key": "v:apps/schema-union-widening.ts#refText",
+      "reason": "no oracle: type UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728 has no codec: variant LiteralRef of UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+    },
+    {
+      "key": "v:apps/schema-union-widening.ts#resource",
+      "reason": "no oracle: type UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728 has no codec: variant LiteralRef of UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+    },
+    {
+      "key": "v:apps/schema-union-widening.ts#subject",
+      "reason": "no oracle: type UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728 has no codec: variant LiteralRef of UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+    },
+    {
+      "key": "v:apps/schema-union-widening.ts#subjectId",
+      "reason": "no oracle: type UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728 has no codec: variant LiteralRef of UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
     },
     {
       "key": "v:apps/security-label.ts#covers",

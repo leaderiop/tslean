@@ -18,15 +18,17 @@ def entry_1 : TsLean.Oracle.Entry
       let x0 ← (TsLean.Oracle.decOption (TsLean.Oracle.decList TsLean.Oracle.decStr)) a0
       pure (TsLean.Oracle.observe TsLeanCorpus.Apps.PolicyRelationshipSignature.Codec.enc_Record_FieldOptions TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PolicyRelationshipSignature.fieldsKey (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/policy-relationship-signature.ts#hasCustom`: no oracle — a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45) -/
+def entry_2 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/policy-relationship-signature.ts#hasCustom: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
 /-- `v:apps/policy-relationship-signature.ts#hasRelationship`. -/
-def entry_2 : TsLean.Oracle.Entry
+def entry_3 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decStr a0
       let x1 ← (TsLean.Oracle.decOption TsLeanCorpus.Apps.PolicyRelationshipSignature.Codec.dec_Record_MergedDepthFieldsᵤ002D49419af40a50) a1
       pure (TsLean.Oracle.observe TsLeanCorpus.Apps.PolicyRelationshipSignature.Codec.enc_Record_RelationshipPolicy TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PolicyRelationshipSignature.hasRelationship (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/policy-relationship-signature.ts#hasSignature`. -/
-def entry_3 : TsLean.Oracle.Entry
+def entry_4 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decStr a0
       let x1 ← (TsLean.Oracle.decOption TsLeanCorpus.Apps.PolicyRelationshipSignature.Codec.dec_Record_SignatureOptions) a1
@@ -37,8 +39,9 @@ def entry_3 : TsLean.Oracle.Entry
 def table : List (String × TsLean.Oracle.Entry) := [
   ("v:apps/policy-relationship-signature.ts#depthKey", entry_0),
   ("v:apps/policy-relationship-signature.ts#fieldsKey", entry_1),
-  ("v:apps/policy-relationship-signature.ts#hasRelationship", entry_2),
-  ("v:apps/policy-relationship-signature.ts#hasSignature", entry_3)
+  ("v:apps/policy-relationship-signature.ts#hasCustom", entry_2),
+  ("v:apps/policy-relationship-signature.ts#hasRelationship", entry_3),
+  ("v:apps/policy-relationship-signature.ts#hasSignature", entry_4)
 ]
 
 end TsLeanCorpus.Oracle.Apps.PolicyRelationshipSignature

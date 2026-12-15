@@ -73,6 +73,11 @@ structure Shape_active_id_name_69775fb3 where
   name : TsLean.JsString
   deriving Repr, BEq
 
+structure Shape_advisory_attributes_id_5a27e42a where
+  advisory : Bool
+  attributes : (TsLean.JsMap TsLean.Unknown)
+  id : TsLean.JsString
+
 structure Shape_allowed_key_ace7e277 where
   allowed : Bool
   key : TsLean.JsString
@@ -86,6 +91,10 @@ structure Shape_applies_effect_1e7f5995 where
 structure Shape_attribute_0aa36796 where
   «attribute» : TsLean.JsString
   deriving Repr, BEq
+
+structure Shape_attributes_id_60d6f2bd where
+  attributes : (TsLean.JsMap TsLean.Unknown)
+  id : TsLean.JsString
 
 structure Shape_authCode_bdf0ab41 where
   authCode : TsLean.JsString
@@ -239,6 +248,10 @@ structure Shape_op_value_3f08a928 where
   value : TsLean.JsNum
   deriving Repr, BEq
 
+structure Shape_path_447c30cb where
+  path : TsLean.JsString
+  deriving Repr, BEq
+
 structure Shape_path_reach_c86a7ff3 where
   path : (List TsLean.JsString)
   reach : TsLean.JsNum
@@ -273,10 +286,6 @@ structure Shape_role_78e75285 where
 
 structure Shape_score_5378f8b1 where
   score : (Option TsLean.JsNum)
-  deriving Repr, BEq
-
-structure Shape_tag_807ba3e2 where
-  _tag : TsLean.JsString
   deriving Repr, BEq
 
 structure Shape_tag_accounts_error_079954d2 where
@@ -331,15 +340,17 @@ structure Shape_tag_fields_meaning_scope_signerRole_53809835 where
   signerRole : (Option TsLean.JsString)
   deriving Repr, BEq
 
+structure Shape_tag_fields_name_params_7af434e0 where
+  _tag : TsLean.JsString
+  fields : (Option (List TsLean.JsString))
+  name : TsLean.JsString
+  params : (Option TsLean.Unknown)
+  deriving Repr, BEq
+
 structure Shape_tag_fields_role_d716c316 where
   _tag : TsLean.JsString
   fields : (Option (List TsLean.JsString))
   role : TsLean.JsString
-  deriving Repr, BEq
-
-structure Shape_tag_path_f11b7eb6 where
-  _tag : TsLean.JsString
-  path : TsLean.JsString
   deriving Repr, BEq
 
 structure Shape_tag_permits_f065f5f6 where
@@ -353,13 +364,11 @@ structure Shape_tag_reason_subjectId_f0de425c where
   subjectId : TsLean.JsString
   deriving Repr, BEq
 
-structure Shape_tag_value_24b2d5d1 where
-  _tag : TsLean.JsString
+structure Shape_value_b0489c83 where
   value : TsLean.Unknown
   deriving Repr, BEq
 
-structure Shape_tag_value_47794f9a where
-  _tag : TsLean.JsString
+structure Shape_value_ef5b2e46 where
   value : TsLean.JsNum
   deriving Repr, BEq
 

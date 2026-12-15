@@ -2,54 +2,247 @@
   "entries": [
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_Record_tagValueᵤ002D8ddf97767c64",
-      "leanLine": 13,
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Enum_EnumActionRefLiteralRefResourceRefSubjectIdRefSubjectRef",
+      "leanLine": 117,
       "spanSource": "tsir",
       "ts": {
-        "column": 49,
-        "end": 3399,
+        "column": 11,
+        "end": 6327,
         "file": "apps/matcher-union.ts",
-        "line": 60,
-        "start": 3377
+        "line": 141,
+        "start": 6321
       },
-      "tsirId": "t:apps/matcher-union.ts#Record_tagValue-8ddf97767c64"
+      "tsirId": "t:apps/matcher-union.ts#EnumActionRefLiteralRefResourceRefSubjectIdRefSubjectRef"
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_Record_tagValueᵤ002Da0b096392a82",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Enum_EnumEqEveryMatchExistsFieldMatchGteLtNeqSomeMatch",
+      "leanLine": 111,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 7,
+        "end": 4114,
+        "file": "apps/matcher-union.ts",
+        "line": 71,
+        "start": 4108
+      },
+      "tsirId": "t:apps/matcher-union.ts#EnumEqEveryMatchExistsFieldMatchGteLtNeqSomeMatch"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Enum_EnumEqEveryMatchExistsGteLtNeq",
+      "leanLine": 115,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 14,
+        "end": 4227,
+        "file": "apps/matcher-union.ts",
+        "line": 75,
+        "start": 4221
+      },
+      "tsirId": "t:apps/matcher-union.ts#EnumEqEveryMatchExistsGteLtNeq"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Enum_EnumEqEveryMatchExistsGteLtNeqSomeMatch",
+      "leanLine": 113,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 14,
+        "end": 4171,
+        "file": "apps/matcher-union.ts",
+        "line": 73,
+        "start": 4165
+      },
+      "tsirId": "t:apps/matcher-union.ts#EnumEqEveryMatchExistsGteLtNeqSomeMatch"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_MatcherEq",
+      "leanLine": 48,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 5,
+        "end": 2729,
+        "file": "apps/matcher-union.ts",
+        "line": 48,
+        "start": 2682
+      },
+      "tsirId": "t:apps/matcher-union.ts#MatcherEq"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_MatcherEveryMatch",
+      "leanLine": 64,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 5,
+        "end": 3131,
+        "file": "apps/matcher-union.ts",
+        "line": 55,
+        "start": 3073
+      },
+      "tsirId": "t:apps/matcher-union.ts#MatcherEveryMatch"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_MatcherExists",
+      "leanLine": 53,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 5,
+        "end": 2814,
+        "file": "apps/matcher-union.ts",
+        "line": 50,
+        "start": 2787
+      },
+      "tsirId": "t:apps/matcher-union.ts#MatcherExists"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_MatcherFieldMatch",
+      "leanLine": 59,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 5,
+        "end": 3006,
+        "file": "apps/matcher-union.ts",
+        "line": 53,
+        "start": 2924
+      },
+      "tsirId": "t:apps/matcher-union.ts#MatcherFieldMatch"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_MatcherGte",
+      "leanLine": 55,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 5,
+        "end": 2867,
+        "file": "apps/matcher-union.ts",
+        "line": 51,
+        "start": 2819
+      },
+      "tsirId": "t:apps/matcher-union.ts#MatcherGte"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_MatcherLt",
+      "leanLine": 57,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 5,
+        "end": 2919,
+        "file": "apps/matcher-union.ts",
+        "line": 52,
+        "start": 2872
+      },
+      "tsirId": "t:apps/matcher-union.ts#MatcherLt"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_MatcherNeq",
+      "leanLine": 50,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 5,
+        "end": 2782,
+        "file": "apps/matcher-union.ts",
+        "line": 49,
+        "start": 2734
+      },
+      "tsirId": "t:apps/matcher-union.ts#MatcherNeq"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_MatcherSomeMatch",
+      "leanLine": 62,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 5,
+        "end": 3068,
+        "file": "apps/matcher-union.ts",
+        "line": 54,
+        "start": 3011
+      },
+      "tsirId": "t:apps/matcher-union.ts#MatcherSomeMatch"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_RecordActionRefᵤ002D2d9b305be449",
+      "leanLine": 17,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 3131,
+        "file": "apps/matcher-union.ts",
+        "line": 47,
+        "start": 2656
+      },
+      "tsirId": "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_RecordLiteralRefᵤ002Daf1ad33ac32d",
+      "leanLine": 19,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 3131,
+        "file": "apps/matcher-union.ts",
+        "line": 47,
+        "start": 2656
+      },
+      "tsirId": "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_RecordResourceRefᵤ002D376040968c75",
       "leanLine": 15,
       "spanSource": "tsir",
       "ts": {
-        "column": 48,
-        "end": 3469,
+        "column": 1,
+        "end": 3131,
         "file": "apps/matcher-union.ts",
-        "line": 61,
-        "start": 3448
+        "line": 47,
+        "start": 2656
       },
-      "tsirId": "t:apps/matcher-union.ts#Record_tagValue-a0b096392a82"
+      "tsirId": "t:apps/matcher-union.ts#RecordResourceRef-376040968c75"
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_Record_tagᵤ002D9795504c5970",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_RecordSubjectIdRefᵤ002D2d9b305be449",
+      "leanLine": 13,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 3131,
+        "file": "apps/matcher-union.ts",
+        "line": 47,
+        "start": 2656
+      },
+      "tsirId": "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_RecordSubjectRefᵤ002D376040968c75",
       "leanLine": 11,
       "spanSource": "tsir",
       "ts": {
-        "column": 39,
-        "end": 3327,
+        "column": 1,
+        "end": 3131,
         "file": "apps/matcher-union.ts",
-        "line": 59,
-        "start": 3309
+        "line": 47,
+        "start": 2656
       },
-      "tsirId": "t:apps/matcher-union.ts#Record_tag-9795504c5970"
-    }
-  ],
-  "module": "apps/matcher-union.ts",
-  "refused": [
+      "tsirId": "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75"
+    },
     {
-      "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Union_Matcher",
+      "leanLine": 67,
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 3131,
@@ -59,6 +252,191 @@
       },
       "tsirId": "t:apps/matcher-union.ts#Matcher"
     },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Union_UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRefᵤ002D8de93bb06d19",
+      "leanLine": 21,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 3131,
+        "file": "apps/matcher-union.ts",
+        "line": 47,
+        "start": 2656
+      },
+      "tsirId": "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.eq",
+      "leanLine": 187,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 19,
+        "end": 3200,
+        "file": "apps/matcher-union.ts",
+        "line": 57,
+        "start": 3151
+      },
+      "tsirId": "v:apps/matcher-union.ts#eq"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.everyMatch",
+      "leanLine": 190,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 27,
+        "end": 3763,
+        "file": "apps/matcher-union.ts",
+        "line": 64,
+        "start": 3699
+      },
+      "tsirId": "v:apps/matcher-union.ts#everyMatch"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.fieldMatch",
+      "leanLine": 196,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 27,
+        "end": 3583,
+        "file": "apps/matcher-union.ts",
+        "line": 62,
+        "start": 3497
+      },
+      "tsirId": "v:apps/matcher-union.ts#fieldMatch"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.fieldMatchField",
+      "leanLine": 199,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 32,
+        "end": 4601,
+        "file": "apps/matcher-union.ts",
+        "line": 85,
+        "start": 4493
+      },
+      "tsirId": "v:apps/matcher-union.ts#fieldMatchField"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.gte",
+      "leanLine": 206,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 20,
+        "end": 3400,
+        "file": "apps/matcher-union.ts",
+        "line": 60,
+        "start": 3348
+      },
+      "tsirId": "v:apps/matcher-union.ts#gte"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.isLeafMatcher",
+      "leanLine": 209,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 30,
+        "end": 4297,
+        "file": "apps/matcher-union.ts",
+        "line": 70,
+        "start": 4075
+      },
+      "tsirId": "v:apps/matcher-union.ts#isLeafMatcher"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.lt",
+      "leanLine": 221,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 19,
+        "end": 3470,
+        "file": "apps/matcher-union.ts",
+        "line": 61,
+        "start": 3419
+      },
+      "tsirId": "v:apps/matcher-union.ts#lt"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.matcherDepth",
+      "leanLine": 224,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 29,
+        "end": 5169,
+        "file": "apps/matcher-union.ts",
+        "line": 97,
+        "start": 4885
+      },
+      "tsirId": "v:apps/matcher-union.ts#matcherDepth"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.matcherKind",
+      "leanLine": 246,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 28,
+        "end": 5853,
+        "file": "apps/matcher-union.ts",
+        "line": 113,
+        "start": 5495
+      },
+      "tsirId": "v:apps/matcher-union.ts#matcherKind"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.neq",
+      "leanLine": 286,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 20,
+        "end": 3270,
+        "file": "apps/matcher-union.ts",
+        "line": 58,
+        "start": 3220
+      },
+      "tsirId": "v:apps/matcher-union.ts#neq"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.someMatch",
+      "leanLine": 289,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 26,
+        "end": 3672,
+        "file": "apps/matcher-union.ts",
+        "line": 63,
+        "start": 3609
+      },
+      "tsirId": "v:apps/matcher-union.ts#someMatch"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.«exists»",
+      "leanLine": 193,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 23,
+        "end": 3328,
+        "file": "apps/matcher-union.ts",
+        "line": 59,
+        "start": 3293
+      },
+      "tsirId": "v:apps/matcher-union.ts#exists"
+    }
+  ],
+  "module": "apps/matcher-union.ts",
+  "refused": [
     {
       "codes": [
         "TSL-E103"
@@ -75,175 +453,7 @@
     },
     {
       "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 3200,
-        "file": "apps/matcher-union.ts",
-        "line": 57,
-        "start": 3133
-      },
-      "tsirId": "v:apps/matcher-union.ts#eq"
-    },
-    {
-      "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 3763,
-        "file": "apps/matcher-union.ts",
-        "line": 64,
-        "start": 3673
-      },
-      "tsirId": "v:apps/matcher-union.ts#everyMatch"
-    },
-    {
-      "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 3328,
-        "file": "apps/matcher-union.ts",
-        "line": 59,
-        "start": 3271
-      },
-      "tsirId": "v:apps/matcher-union.ts#exists"
-    },
-    {
-      "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 3583,
-        "file": "apps/matcher-union.ts",
-        "line": 62,
-        "start": 3471
-      },
-      "tsirId": "v:apps/matcher-union.ts#fieldMatch"
-    },
-    {
-      "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 4601,
-        "file": "apps/matcher-union.ts",
-        "line": 85,
-        "start": 4462
-      },
-      "tsirId": "v:apps/matcher-union.ts#fieldMatchField"
-    },
-    {
-      "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 3400,
-        "file": "apps/matcher-union.ts",
-        "line": 60,
-        "start": 3329
-      },
-      "tsirId": "v:apps/matcher-union.ts#gte"
-    },
-    {
-      "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 4297,
-        "file": "apps/matcher-union.ts",
-        "line": 70,
-        "start": 4046
-      },
-      "tsirId": "v:apps/matcher-union.ts#isLeafMatcher"
-    },
-    {
-      "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 3470,
-        "file": "apps/matcher-union.ts",
-        "line": 61,
-        "start": 3401
-      },
-      "tsirId": "v:apps/matcher-union.ts#lt"
-    },
-    {
-      "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 5169,
-        "file": "apps/matcher-union.ts",
-        "line": 97,
-        "start": 4857
-      },
-      "tsirId": "v:apps/matcher-union.ts#matcherDepth"
-    },
-    {
-      "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 5853,
-        "file": "apps/matcher-union.ts",
-        "line": 113,
-        "start": 5468
-      },
-      "tsirId": "v:apps/matcher-union.ts#matcherKind"
-    },
-    {
-      "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 3270,
-        "file": "apps/matcher-union.ts",
-        "line": 58,
-        "start": 3201
-      },
-      "tsirId": "v:apps/matcher-union.ts#neq"
-    },
-    {
-      "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 3672,
-        "file": "apps/matcher-union.ts",
-        "line": 63,
-        "start": 3584
-      },
-      "tsirId": "v:apps/matcher-union.ts#someMatch"
-    },
-    {
-      "codes": [
-        "TSL-E101"
+        "TSL-E203"
       ],
       "reporter": "front",
       "ts": {

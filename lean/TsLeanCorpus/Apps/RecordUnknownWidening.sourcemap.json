@@ -1,12 +1,10 @@
 {
-  "entries": [],
-  "module": "apps/record-unknown-widening.ts",
-  "refused": [
+  "entries": [
     {
-      "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.RecordUnknownWidening.Record_Stamped",
+      "leanLine": 11,
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 1345,
@@ -17,33 +15,35 @@
       "tsirId": "t:apps/record-unknown-widening.ts#Stamped"
     },
     {
-      "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.RecordUnknownWidening.resourceIdentity",
+      "leanLine": 21,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
+        "column": 33,
         "end": 1528,
         "file": "apps/record-unknown-widening.ts",
         "line": 32,
-        "start": 1462
+        "start": 1494
       },
       "tsirId": "v:apps/record-unknown-widening.ts#resourceIdentity"
     },
     {
-      "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.RecordUnknownWidening.stamp",
+      "leanLine": 24,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
+        "column": 22,
         "end": 1460,
         "file": "apps/record-unknown-widening.ts",
         "line": 30,
-        "start": 1347
+        "start": 1368
       },
       "tsirId": "v:apps/record-unknown-widening.ts#stamp"
     }
   ],
+  "module": "apps/record-unknown-widening.ts",
+  "refused": [],
   "version": "tsl-map/1"
 }

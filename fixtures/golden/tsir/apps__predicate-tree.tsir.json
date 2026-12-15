@@ -1,7 +1,7 @@
 {
   "assumptions": [
     {
-      "id": "a:trust-42",
+      "id": "a:trust-44",
       "k": "numberInput",
       "note": "evalTree: numeric inputs range over all JS numbers",
       "span": {
@@ -13,7 +13,7 @@
       }
     },
     {
-      "id": "a:trust-43",
+      "id": "a:trust-45",
       "k": "numberInput",
       "note": "evalTreeDirect: numeric inputs range over all JS numbers",
       "span": {

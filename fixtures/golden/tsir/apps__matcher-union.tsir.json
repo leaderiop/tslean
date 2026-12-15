@@ -1,6 +1,42 @@
 {
   "assumptions": [
     {
+      "id": "a:cast.1",
+      "k": "cast",
+      "note": "`as` cast recorded for TSL-S4",
+      "span": {
+        "column": 33,
+        "end": 6622,
+        "file": "apps/matcher-union.ts",
+        "line": 153,
+        "start": 6612
+      }
+    },
+    {
+      "id": "a:trust-28",
+      "k": "numberInput",
+      "note": "gte: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 20,
+        "end": 3400,
+        "file": "apps/matcher-union.ts",
+        "line": 60,
+        "start": 3348
+      }
+    },
+    {
+      "id": "a:trust-29",
+      "k": "numberInput",
+      "note": "lt: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 19,
+        "end": 3470,
+        "file": "apps/matcher-union.ts",
+        "line": 61,
+        "start": 3419
+      }
+    },
+    {
       "id": "a:realm.1",
       "k": "realm",
       "note": "builtins unmodified",
@@ -75,43 +111,2095 @@
   ],
   "constants": [],
   "externals": [],
-  "functions": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "decl": "t:apps/matcher-union.ts#MatcherEq",
+            "fields": [
+              {
+                "name": "_tag",
+                "value": {
+                  "k": "lit",
+                  "span": {
+                    "column": 56,
+                    "end": 3192,
+                    "file": "apps/matcher-union.ts",
+                    "line": 57,
+                    "start": 3188
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "Eq"
+                  },
+                  "value": "Eq"
+                }
+              },
+              {
+                "name": "ref",
+                "value": {
+                  "k": "var",
+                  "ref": "l:ref",
+                  "span": {
+                    "column": 62,
+                    "end": 3197,
+                    "file": "apps/matcher-union.ts",
+                    "line": 57,
+                    "start": 3194
+                  },
+                  "type": {
+                    "decl": "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19",
+                    "k": "ref"
+                  }
+                }
+              }
+            ],
+            "k": "object",
+            "span": {
+              "column": 48,
+              "end": 3199,
+              "file": "apps/matcher-union.ts",
+              "line": 57,
+              "start": 3180
+            },
+            "type": {
+              "decl": "t:apps/matcher-union.ts#MatcherEq",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/matcher-union.ts#eq",
+      "name": "eq",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:ref"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:ref",
+          "name": "ref",
+          "type": {
+            "decl": "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/matcher-union.ts#Matcher",
+        "k": "ref"
+      },
+      "span": {
+        "column": 19,
+        "end": 3200,
+        "file": "apps/matcher-union.ts",
+        "line": 57,
+        "start": 3151
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "decl": "t:apps/matcher-union.ts#MatcherEveryMatch",
+            "fields": [
+              {
+                "name": "_tag",
+                "value": {
+                  "k": "lit",
+                  "span": {
+                    "column": 67,
+                    "end": 3751,
+                    "file": "apps/matcher-union.ts",
+                    "line": 64,
+                    "start": 3739
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "EveryMatch"
+                  },
+                  "value": "EveryMatch"
+                }
+              },
+              {
+                "name": "matcher",
+                "value": {
+                  "k": "var",
+                  "ref": "l:matcher",
+                  "span": {
+                    "column": 81,
+                    "end": 3760,
+                    "file": "apps/matcher-union.ts",
+                    "line": 64,
+                    "start": 3753
+                  },
+                  "type": {
+                    "decl": "t:apps/matcher-union.ts#Matcher",
+                    "k": "ref"
+                  }
+                }
+              }
+            ],
+            "k": "object",
+            "span": {
+              "column": 59,
+              "end": 3762,
+              "file": "apps/matcher-union.ts",
+              "line": 64,
+              "start": 3731
+            },
+            "type": {
+              "decl": "t:apps/matcher-union.ts#MatcherEveryMatch",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/matcher-union.ts#everyMatch",
+      "name": "everyMatch",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:matcher"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:matcher",
+          "name": "matcher",
+          "type": {
+            "decl": "t:apps/matcher-union.ts#Matcher",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/matcher-union.ts#Matcher",
+        "k": "ref"
+      },
+      "span": {
+        "column": 27,
+        "end": 3763,
+        "file": "apps/matcher-union.ts",
+        "line": 64,
+        "start": 3699
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "decl": "t:apps/matcher-union.ts#MatcherExists",
+            "fields": [
+              {
+                "name": "_tag",
+                "value": {
+                  "k": "lit",
+                  "span": {
+                    "column": 47,
+                    "end": 3325,
+                    "file": "apps/matcher-union.ts",
+                    "line": 59,
+                    "start": 3317
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "Exists"
+                  },
+                  "value": "Exists"
+                }
+              }
+            ],
+            "k": "object",
+            "span": {
+              "column": 39,
+              "end": 3327,
+              "file": "apps/matcher-union.ts",
+              "line": 59,
+              "start": 3309
+            },
+            "type": {
+              "decl": "t:apps/matcher-union.ts#MatcherExists",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/matcher-union.ts#exists",
+      "name": "exists",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [],
+      "result": {
+        "decl": "t:apps/matcher-union.ts#Matcher",
+        "k": "ref"
+      },
+      "span": {
+        "column": 23,
+        "end": 3328,
+        "file": "apps/matcher-union.ts",
+        "line": 59,
+        "start": 3293
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "decl": "t:apps/matcher-union.ts#MatcherFieldMatch",
+            "fields": [
+              {
+                "name": "_tag",
+                "value": {
+                  "k": "lit",
+                  "span": {
+                    "column": 82,
+                    "end": 3564,
+                    "file": "apps/matcher-union.ts",
+                    "line": 62,
+                    "start": 3552
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "FieldMatch"
+                  },
+                  "value": "FieldMatch"
+                }
+              },
+              {
+                "name": "field",
+                "value": {
+                  "k": "var",
+                  "ref": "l:field",
+                  "span": {
+                    "column": 96,
+                    "end": 3571,
+                    "file": "apps/matcher-union.ts",
+                    "line": 62,
+                    "start": 3566
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                }
+              },
+              {
+                "name": "matcher",
+                "value": {
+                  "k": "var",
+                  "ref": "l:matcher",
+                  "span": {
+                    "column": 103,
+                    "end": 3580,
+                    "file": "apps/matcher-union.ts",
+                    "line": 62,
+                    "start": 3573
+                  },
+                  "type": {
+                    "decl": "t:apps/matcher-union.ts#Matcher",
+                    "k": "ref"
+                  }
+                }
+              }
+            ],
+            "k": "object",
+            "span": {
+              "column": 74,
+              "end": 3582,
+              "file": "apps/matcher-union.ts",
+              "line": 62,
+              "start": 3544
+            },
+            "type": {
+              "decl": "t:apps/matcher-union.ts#MatcherFieldMatch",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/matcher-union.ts#fieldMatch",
+      "name": "fieldMatch",
+      "ownership": {
+        "borrowedLocals": [
+          "l:field"
+        ],
+        "escapingLocals": [
+          "l:matcher"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:field",
+          "name": "field",
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "id": "l:matcher",
+          "name": "matcher",
+          "type": {
+            "decl": "t:apps/matcher-union.ts#Matcher",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/matcher-union.ts#Matcher",
+        "k": "ref"
+      },
+      "span": {
+        "column": 27,
+        "end": 3583,
+        "file": "apps/matcher-union.ts",
+        "line": 62,
+        "start": 3497
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "cond": {
+            "arg": {
+              "k": "var",
+              "ref": "l:m",
+              "span": {
+                "column": 7,
+                "end": 4526,
+                "file": "apps/matcher-union.ts",
+                "line": 86,
+                "start": 4525
+              },
+              "type": {
+                "decl": "t:apps/matcher-union.ts#Matcher",
+                "k": "ref"
+              }
+            },
+            "k": "typeTest",
+            "op": "tagEq",
+            "span": {
+              "column": 18,
+              "end": 4548,
+              "file": "apps/matcher-union.ts",
+              "line": 86,
+              "start": 4536
+            },
+            "type": {
+              "k": "bool"
+            },
+            "value": "FieldMatch"
+          },
+          "else": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 4595,
+                  "file": "apps/matcher-union.ts",
+                  "line": 89,
+                  "start": 4593
+                },
+                "type": {
+                  "k": "lit",
+                  "value": ""
+                },
+                "value": ""
+              }
+            }
+          ],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "field",
+                "name": "field",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:m",
+                  "span": {
+                    "column": 12,
+                    "end": 4564,
+                    "file": "apps/matcher-union.ts",
+                    "line": 87,
+                    "start": 4563
+                  },
+                  "type": {
+                    "decl": "t:apps/matcher-union.ts#MatcherFieldMatch",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 12,
+                  "end": 4570,
+                  "file": "apps/matcher-union.ts",
+                  "line": 87,
+                  "start": 4563
+                },
+                "type": {
+                  "k": "str"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/matcher-union.ts#fieldMatchField",
+      "name": "fieldMatchField",
+      "ownership": {
+        "borrowedLocals": [
+          "l:m"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:m",
+          "name": "m",
+          "type": {
+            "decl": "t:apps/matcher-union.ts#Matcher",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 32,
+        "end": 4601,
+        "file": "apps/matcher-union.ts",
+        "line": 85,
+        "start": 4493
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "decl": "t:apps/matcher-union.ts#MatcherGte",
+            "fields": [
+              {
+                "name": "_tag",
+                "value": {
+                  "k": "lit",
+                  "span": {
+                    "column": 57,
+                    "end": 3390,
+                    "file": "apps/matcher-union.ts",
+                    "line": 60,
+                    "start": 3385
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "Gte"
+                  },
+                  "value": "Gte"
+                }
+              },
+              {
+                "name": "value",
+                "value": {
+                  "k": "var",
+                  "ref": "l:value",
+                  "span": {
+                    "column": 64,
+                    "end": 3397,
+                    "file": "apps/matcher-union.ts",
+                    "line": 60,
+                    "start": 3392
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              }
+            ],
+            "k": "object",
+            "span": {
+              "column": 49,
+              "end": 3399,
+              "file": "apps/matcher-union.ts",
+              "line": 60,
+              "start": 3377
+            },
+            "type": {
+              "decl": "t:apps/matcher-union.ts#MatcherGte",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/matcher-union.ts#gte",
+      "name": "gte",
+      "ownership": {
+        "borrowedLocals": [
+          "l:value"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:value",
+          "name": "value",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/matcher-union.ts#Matcher",
+        "k": "ref"
+      },
+      "span": {
+        "column": 20,
+        "end": 3400,
+        "file": "apps/matcher-union.ts",
+        "line": 60,
+        "start": 3348
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "cond": {
+            "arg": {
+              "k": "var",
+              "ref": "l:m",
+              "span": {
+                "column": 7,
+                "end": 4109,
+                "file": "apps/matcher-union.ts",
+                "line": 71,
+                "start": 4108
+              },
+              "type": {
+                "decl": "t:apps/matcher-union.ts#Matcher",
+                "k": "ref"
+              }
+            },
+            "k": "typeTest",
+            "op": "tagEq",
+            "span": {
+              "column": 18,
+              "end": 4131,
+              "file": "apps/matcher-union.ts",
+              "line": 71,
+              "start": 4119
+            },
+            "type": {
+              "k": "bool"
+            },
+            "value": "FieldMatch"
+          },
+          "else": [
+            {
+              "cond": {
+                "arg": {
+                  "k": "var",
+                  "ref": "l:m",
+                  "span": {
+                    "column": 14,
+                    "end": 4166,
+                    "file": "apps/matcher-union.ts",
+                    "line": 73,
+                    "start": 4165
+                  },
+                  "type": {
+                    "decl": "t:apps/matcher-union.ts#Matcher",
+                    "k": "ref"
+                  }
+                },
+                "k": "typeTest",
+                "op": "tagEq",
+                "span": {
+                  "column": 25,
+                  "end": 4187,
+                  "file": "apps/matcher-union.ts",
+                  "line": 73,
+                  "start": 4176
+                },
+                "type": {
+                  "k": "bool"
+                },
+                "value": "SomeMatch"
+              },
+              "else": [
+                {
+                  "cond": {
+                    "arg": {
+                      "k": "var",
+                      "ref": "l:m",
+                      "span": {
+                        "column": 14,
+                        "end": 4222,
+                        "file": "apps/matcher-union.ts",
+                        "line": 75,
+                        "start": 4221
+                      },
+                      "type": {
+                        "decl": "t:apps/matcher-union.ts#Matcher",
+                        "k": "ref"
+                      }
+                    },
+                    "k": "typeTest",
+                    "op": "tagEq",
+                    "span": {
+                      "column": 25,
+                      "end": 4244,
+                      "file": "apps/matcher-union.ts",
+                      "line": 75,
+                      "start": 4232
+                    },
+                    "type": {
+                      "k": "bool"
+                    },
+                    "value": "EveryMatch"
+                  },
+                  "else": [
+                    {
+                      "k": "return",
+                      "value": {
+                        "k": "lit",
+                        "span": {
+                          "column": 12,
+                          "end": 4291,
+                          "file": "apps/matcher-union.ts",
+                          "line": 78,
+                          "start": 4287
+                        },
+                        "type": {
+                          "k": "lit",
+                          "value": true
+                        },
+                        "value": true
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "then": [
+                    {
+                      "k": "return",
+                      "value": {
+                        "k": "lit",
+                        "span": {
+                          "column": 12,
+                          "end": 4264,
+                          "file": "apps/matcher-union.ts",
+                          "line": 76,
+                          "start": 4259
+                        },
+                        "type": {
+                          "k": "lit",
+                          "value": false
+                        },
+                        "value": false
+                      }
+                    }
+                  ]
+                }
+              ],
+              "k": "if",
+              "then": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "lit",
+                    "span": {
+                      "column": 12,
+                      "end": 4207,
+                      "file": "apps/matcher-union.ts",
+                      "line": 74,
+                      "start": 4202
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": false
+                    },
+                    "value": false
+                  }
+                }
+              ]
+            }
+          ],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 4151,
+                  "file": "apps/matcher-union.ts",
+                  "line": 72,
+                  "start": 4146
+                },
+                "type": {
+                  "k": "lit",
+                  "value": false
+                },
+                "value": false
+              }
+            }
+          ]
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/matcher-union.ts#isLeafMatcher",
+      "name": "isLeafMatcher",
+      "ownership": {
+        "borrowedLocals": [
+          "l:m"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:m",
+          "name": "m",
+          "type": {
+            "decl": "t:apps/matcher-union.ts#Matcher",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 30,
+        "end": 4297,
+        "file": "apps/matcher-union.ts",
+        "line": 70,
+        "start": 4075
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "decl": "t:apps/matcher-union.ts#MatcherLt",
+            "fields": [
+              {
+                "name": "_tag",
+                "value": {
+                  "k": "lit",
+                  "span": {
+                    "column": 56,
+                    "end": 3460,
+                    "file": "apps/matcher-union.ts",
+                    "line": 61,
+                    "start": 3456
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "Lt"
+                  },
+                  "value": "Lt"
+                }
+              },
+              {
+                "name": "value",
+                "value": {
+                  "k": "var",
+                  "ref": "l:value",
+                  "span": {
+                    "column": 62,
+                    "end": 3467,
+                    "file": "apps/matcher-union.ts",
+                    "line": 61,
+                    "start": 3462
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              }
+            ],
+            "k": "object",
+            "span": {
+              "column": 48,
+              "end": 3469,
+              "file": "apps/matcher-union.ts",
+              "line": 61,
+              "start": 3448
+            },
+            "type": {
+              "decl": "t:apps/matcher-union.ts#MatcherLt",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/matcher-union.ts#lt",
+      "name": "lt",
+      "ownership": {
+        "borrowedLocals": [
+          "l:value"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:value",
+          "name": "value",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/matcher-union.ts#Matcher",
+        "k": "ref"
+      },
+      "span": {
+        "column": 19,
+        "end": 3470,
+        "file": "apps/matcher-union.ts",
+        "line": 61,
+        "start": 3419
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "cond": {
+            "arg": {
+              "k": "var",
+              "ref": "l:m",
+              "span": {
+                "column": 7,
+                "end": 4918,
+                "file": "apps/matcher-union.ts",
+                "line": 98,
+                "start": 4917
+              },
+              "type": {
+                "decl": "t:apps/matcher-union.ts#Matcher",
+                "k": "ref"
+              }
+            },
+            "k": "typeTest",
+            "op": "tagEq",
+            "span": {
+              "column": 18,
+              "end": 4940,
+              "file": "apps/matcher-union.ts",
+              "line": 98,
+              "start": 4928
+            },
+            "type": {
+              "k": "bool"
+            },
+            "value": "FieldMatch"
+          },
+          "else": [
+            {
+              "cond": {
+                "arg": {
+                  "k": "var",
+                  "ref": "l:m",
+                  "span": {
+                    "column": 14,
+                    "end": 4997,
+                    "file": "apps/matcher-union.ts",
+                    "line": 100,
+                    "start": 4996
+                  },
+                  "type": {
+                    "decl": "t:apps/matcher-union.ts#Matcher",
+                    "k": "ref"
+                  }
+                },
+                "k": "typeTest",
+                "op": "tagEq",
+                "span": {
+                  "column": 25,
+                  "end": 5018,
+                  "file": "apps/matcher-union.ts",
+                  "line": 100,
+                  "start": 5007
+                },
+                "type": {
+                  "k": "bool"
+                },
+                "value": "SomeMatch"
+              },
+              "else": [
+                {
+                  "cond": {
+                    "arg": {
+                      "k": "var",
+                      "ref": "l:m",
+                      "span": {
+                        "column": 14,
+                        "end": 5075,
+                        "file": "apps/matcher-union.ts",
+                        "line": 102,
+                        "start": 5074
+                      },
+                      "type": {
+                        "decl": "t:apps/matcher-union.ts#Matcher",
+                        "k": "ref"
+                      }
+                    },
+                    "k": "typeTest",
+                    "op": "tagEq",
+                    "span": {
+                      "column": 25,
+                      "end": 5097,
+                      "file": "apps/matcher-union.ts",
+                      "line": 102,
+                      "start": 5085
+                    },
+                    "type": {
+                      "k": "bool"
+                    },
+                    "value": "EveryMatch"
+                  },
+                  "else": [
+                    {
+                      "k": "return",
+                      "value": {
+                        "k": "lit",
+                        "span": {
+                          "column": 12,
+                          "end": 5163,
+                          "file": "apps/matcher-union.ts",
+                          "line": 105,
+                          "start": 5162
+                        },
+                        "type": {
+                          "k": "lit",
+                          "value": 0
+                        },
+                        "value": 0
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "then": [
+                    {
+                      "k": "return",
+                      "value": {
+                        "args": [
+                          {
+                            "k": "lit",
+                            "span": {
+                              "column": 12,
+                              "end": 5113,
+                              "file": "apps/matcher-union.ts",
+                              "line": 103,
+                              "start": 5112
+                            },
+                            "type": {
+                              "k": "lit",
+                              "value": 1
+                            },
+                            "value": 1
+                          },
+                          {
+                            "args": [
+                              {
+                                "k": "field",
+                                "name": "matcher",
+                                "obj": {
+                                  "k": "var",
+                                  "ref": "l:m",
+                                  "span": {
+                                    "column": 29,
+                                    "end": 5130,
+                                    "file": "apps/matcher-union.ts",
+                                    "line": 103,
+                                    "start": 5129
+                                  },
+                                  "type": {
+                                    "decl": "t:apps/matcher-union.ts#MatcherEveryMatch",
+                                    "k": "ref"
+                                  }
+                                },
+                                "optionalChain": false,
+                                "span": {
+                                  "column": 29,
+                                  "end": 5138,
+                                  "file": "apps/matcher-union.ts",
+                                  "line": 103,
+                                  "start": 5129
+                                },
+                                "type": {
+                                  "decl": "t:apps/matcher-union.ts#Matcher",
+                                  "k": "ref"
+                                }
+                              }
+                            ],
+                            "callee": "v:apps/matcher-union.ts#matcherDepth",
+                            "k": "call",
+                            "span": {
+                              "column": 16,
+                              "end": 5139,
+                              "file": "apps/matcher-union.ts",
+                              "line": 103,
+                              "start": 5116
+                            },
+                            "type": {
+                              "k": "num"
+                            }
+                          }
+                        ],
+                        "k": "num",
+                        "op": "add",
+                        "span": {
+                          "column": 12,
+                          "end": 5139,
+                          "file": "apps/matcher-union.ts",
+                          "line": 103,
+                          "start": 5112
+                        },
+                        "type": {
+                          "k": "num"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ],
+              "k": "if",
+              "then": [
+                {
+                  "k": "return",
+                  "value": {
+                    "args": [
+                      {
+                        "k": "lit",
+                        "span": {
+                          "column": 12,
+                          "end": 5034,
+                          "file": "apps/matcher-union.ts",
+                          "line": 101,
+                          "start": 5033
+                        },
+                        "type": {
+                          "k": "lit",
+                          "value": 1
+                        },
+                        "value": 1
+                      },
+                      {
+                        "args": [
+                          {
+                            "k": "field",
+                            "name": "matcher",
+                            "obj": {
+                              "k": "var",
+                              "ref": "l:m",
+                              "span": {
+                                "column": 29,
+                                "end": 5051,
+                                "file": "apps/matcher-union.ts",
+                                "line": 101,
+                                "start": 5050
+                              },
+                              "type": {
+                                "decl": "t:apps/matcher-union.ts#MatcherSomeMatch",
+                                "k": "ref"
+                              }
+                            },
+                            "optionalChain": false,
+                            "span": {
+                              "column": 29,
+                              "end": 5059,
+                              "file": "apps/matcher-union.ts",
+                              "line": 101,
+                              "start": 5050
+                            },
+                            "type": {
+                              "decl": "t:apps/matcher-union.ts#Matcher",
+                              "k": "ref"
+                            }
+                          }
+                        ],
+                        "callee": "v:apps/matcher-union.ts#matcherDepth",
+                        "k": "call",
+                        "span": {
+                          "column": 16,
+                          "end": 5060,
+                          "file": "apps/matcher-union.ts",
+                          "line": 101,
+                          "start": 5037
+                        },
+                        "type": {
+                          "k": "num"
+                        }
+                      }
+                    ],
+                    "k": "num",
+                    "op": "add",
+                    "span": {
+                      "column": 12,
+                      "end": 5060,
+                      "file": "apps/matcher-union.ts",
+                      "line": 101,
+                      "start": 5033
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "k": "lit",
+                    "span": {
+                      "column": 12,
+                      "end": 4956,
+                      "file": "apps/matcher-union.ts",
+                      "line": 99,
+                      "start": 4955
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": 1
+                    },
+                    "value": 1
+                  },
+                  {
+                    "args": [
+                      {
+                        "k": "field",
+                        "name": "matcher",
+                        "obj": {
+                          "k": "var",
+                          "ref": "l:m",
+                          "span": {
+                            "column": 29,
+                            "end": 4973,
+                            "file": "apps/matcher-union.ts",
+                            "line": 99,
+                            "start": 4972
+                          },
+                          "type": {
+                            "decl": "t:apps/matcher-union.ts#MatcherFieldMatch",
+                            "k": "ref"
+                          }
+                        },
+                        "optionalChain": false,
+                        "span": {
+                          "column": 29,
+                          "end": 4981,
+                          "file": "apps/matcher-union.ts",
+                          "line": 99,
+                          "start": 4972
+                        },
+                        "type": {
+                          "decl": "t:apps/matcher-union.ts#Matcher",
+                          "k": "ref"
+                        }
+                      }
+                    ],
+                    "callee": "v:apps/matcher-union.ts#matcherDepth",
+                    "k": "call",
+                    "span": {
+                      "column": 16,
+                      "end": 4982,
+                      "file": "apps/matcher-union.ts",
+                      "line": 99,
+                      "start": 4959
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "k": "num",
+                "op": "add",
+                "span": {
+                  "column": 12,
+                  "end": 4982,
+                  "file": "apps/matcher-union.ts",
+                  "line": 99,
+                  "start": 4955
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/matcher-union.ts#matcherDepth",
+      "name": "matcherDepth",
+      "ownership": {
+        "borrowedLocals": [
+          "l:m"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:m",
+          "name": "m",
+          "type": {
+            "decl": "t:apps/matcher-union.ts#Matcher",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 29,
+        "end": 5169,
+        "file": "apps/matcher-union.ts",
+        "line": 97,
+        "start": 4885
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "cases": [
+            {
+              "body": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "lit",
+                    "span": {
+                      "column": 14,
+                      "end": 5573,
+                      "file": "apps/matcher-union.ts",
+                      "line": 116,
+                      "start": 5569
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": "eq"
+                    },
+                    "value": "eq"
+                  }
+                }
+              ],
+              "fallsThrough": false,
+              "match": {
+                "k": "literal",
+                "values": [
+                  "Eq"
+                ]
+              }
+            },
+            {
+              "body": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "lit",
+                    "span": {
+                      "column": 14,
+                      "end": 5608,
+                      "file": "apps/matcher-union.ts",
+                      "line": 118,
+                      "start": 5603
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": "neq"
+                    },
+                    "value": "neq"
+                  }
+                }
+              ],
+              "fallsThrough": false,
+              "match": {
+                "k": "literal",
+                "values": [
+                  "Neq"
+                ]
+              }
+            },
+            {
+              "body": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "lit",
+                    "span": {
+                      "column": 14,
+                      "end": 5649,
+                      "file": "apps/matcher-union.ts",
+                      "line": 120,
+                      "start": 5641
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": "exists"
+                    },
+                    "value": "exists"
+                  }
+                }
+              ],
+              "fallsThrough": false,
+              "match": {
+                "k": "literal",
+                "values": [
+                  "Exists"
+                ]
+              }
+            },
+            {
+              "body": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "lit",
+                    "span": {
+                      "column": 14,
+                      "end": 5684,
+                      "file": "apps/matcher-union.ts",
+                      "line": 122,
+                      "start": 5679
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": "gte"
+                    },
+                    "value": "gte"
+                  }
+                }
+              ],
+              "fallsThrough": false,
+              "match": {
+                "k": "literal",
+                "values": [
+                  "Gte"
+                ]
+              }
+            },
+            {
+              "body": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "lit",
+                    "span": {
+                      "column": 14,
+                      "end": 5717,
+                      "file": "apps/matcher-union.ts",
+                      "line": 124,
+                      "start": 5713
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": "lt"
+                    },
+                    "value": "lt"
+                  }
+                }
+              ],
+              "fallsThrough": false,
+              "match": {
+                "k": "literal",
+                "values": [
+                  "Lt"
+                ]
+              }
+            },
+            {
+              "body": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "lit",
+                    "span": {
+                      "column": 14,
+                      "end": 5761,
+                      "file": "apps/matcher-union.ts",
+                      "line": 126,
+                      "start": 5754
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": "field"
+                    },
+                    "value": "field"
+                  }
+                }
+              ],
+              "fallsThrough": false,
+              "match": {
+                "k": "literal",
+                "values": [
+                  "FieldMatch"
+                ]
+              }
+            },
+            {
+              "body": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "lit",
+                    "span": {
+                      "column": 14,
+                      "end": 5803,
+                      "file": "apps/matcher-union.ts",
+                      "line": 128,
+                      "start": 5797
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": "some"
+                    },
+                    "value": "some"
+                  }
+                }
+              ],
+              "fallsThrough": false,
+              "match": {
+                "k": "literal",
+                "values": [
+                  "SomeMatch"
+                ]
+              }
+            },
+            {
+              "body": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "lit",
+                    "span": {
+                      "column": 14,
+                      "end": 5847,
+                      "file": "apps/matcher-union.ts",
+                      "line": 130,
+                      "start": 5840
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": "every"
+                    },
+                    "value": "every"
+                  }
+                }
+              ],
+              "fallsThrough": false,
+              "match": {
+                "k": "literal",
+                "values": [
+                  "EveryMatch"
+                ]
+              }
+            }
+          ],
+          "default": null,
+          "k": "switch",
+          "scrutinee": {
+            "k": "field",
+            "name": "_tag",
+            "obj": {
+              "k": "var",
+              "ref": "l:m",
+              "span": {
+                "column": 11,
+                "end": 5532,
+                "file": "apps/matcher-union.ts",
+                "line": 114,
+                "start": 5531
+              },
+              "type": {
+                "decl": "t:apps/matcher-union.ts#Matcher",
+                "k": "ref"
+              }
+            },
+            "optionalChain": false,
+            "span": {
+              "column": 11,
+              "end": 5537,
+              "file": "apps/matcher-union.ts",
+              "line": 114,
+              "start": 5531
+            },
+            "type": {
+              "decl": "t:apps/matcher-union.ts#EnumEqEveryMatchExistsFieldMatchGteLtNeqSomeMatch",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/matcher-union.ts#matcherKind",
+      "name": "matcherKind",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:m"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:m",
+          "name": "m",
+          "type": {
+            "decl": "t:apps/matcher-union.ts#Matcher",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 28,
+        "end": 5853,
+        "file": "apps/matcher-union.ts",
+        "line": 113,
+        "start": 5495
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "decl": "t:apps/matcher-union.ts#MatcherNeq",
+            "fields": [
+              {
+                "name": "_tag",
+                "value": {
+                  "k": "lit",
+                  "span": {
+                    "column": 57,
+                    "end": 3262,
+                    "file": "apps/matcher-union.ts",
+                    "line": 58,
+                    "start": 3257
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "Neq"
+                  },
+                  "value": "Neq"
+                }
+              },
+              {
+                "name": "ref",
+                "value": {
+                  "k": "var",
+                  "ref": "l:ref",
+                  "span": {
+                    "column": 64,
+                    "end": 3267,
+                    "file": "apps/matcher-union.ts",
+                    "line": 58,
+                    "start": 3264
+                  },
+                  "type": {
+                    "decl": "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19",
+                    "k": "ref"
+                  }
+                }
+              }
+            ],
+            "k": "object",
+            "span": {
+              "column": 49,
+              "end": 3269,
+              "file": "apps/matcher-union.ts",
+              "line": 58,
+              "start": 3249
+            },
+            "type": {
+              "decl": "t:apps/matcher-union.ts#MatcherNeq",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/matcher-union.ts#neq",
+      "name": "neq",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:ref"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:ref",
+          "name": "ref",
+          "type": {
+            "decl": "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/matcher-union.ts#Matcher",
+        "k": "ref"
+      },
+      "span": {
+        "column": 20,
+        "end": 3270,
+        "file": "apps/matcher-union.ts",
+        "line": 58,
+        "start": 3220
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "decl": "t:apps/matcher-union.ts#MatcherSomeMatch",
+            "fields": [
+              {
+                "name": "_tag",
+                "value": {
+                  "k": "lit",
+                  "span": {
+                    "column": 66,
+                    "end": 3660,
+                    "file": "apps/matcher-union.ts",
+                    "line": 63,
+                    "start": 3649
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "SomeMatch"
+                  },
+                  "value": "SomeMatch"
+                }
+              },
+              {
+                "name": "matcher",
+                "value": {
+                  "k": "var",
+                  "ref": "l:matcher",
+                  "span": {
+                    "column": 79,
+                    "end": 3669,
+                    "file": "apps/matcher-union.ts",
+                    "line": 63,
+                    "start": 3662
+                  },
+                  "type": {
+                    "decl": "t:apps/matcher-union.ts#Matcher",
+                    "k": "ref"
+                  }
+                }
+              }
+            ],
+            "k": "object",
+            "span": {
+              "column": 58,
+              "end": 3671,
+              "file": "apps/matcher-union.ts",
+              "line": 63,
+              "start": 3641
+            },
+            "type": {
+              "decl": "t:apps/matcher-union.ts#MatcherSomeMatch",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/matcher-union.ts#someMatch",
+      "name": "someMatch",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:matcher"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:matcher",
+          "name": "matcher",
+          "type": {
+            "decl": "t:apps/matcher-union.ts#Matcher",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/matcher-union.ts#Matcher",
+        "k": "ref"
+      },
+      "span": {
+        "column": 26,
+        "end": 3672,
+        "file": "apps/matcher-union.ts",
+        "line": 63,
+        "start": 3609
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
   "path": "apps/matcher-union.ts",
   "types": [
     {
       "exact": true,
       "fields": [
         {
-          "name": "_tag",
+          "name": "path",
           "optional": false,
           "type": {
-            "k": "lit",
-            "value": "Exists"
+            "k": "str"
           }
         }
       ],
-      "id": "t:apps/matcher-union.ts#Record_tag-9795504c5970",
+      "id": "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
       "k": "record",
-      "name": "Record_tag-9795504c5970",
+      "name": "RecordSubjectRef-376040968c75",
       "span": {
-        "column": 39,
-        "end": 3327,
+        "column": 1,
+        "end": 3131,
         "file": "apps/matcher-union.ts",
-        "line": 59,
-        "start": 3309
+        "line": 47,
+        "start": 2656
+      }
+    },
+    {
+      "exact": true,
+      "fields": [],
+      "id": "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
+      "k": "record",
+      "name": "RecordSubjectIdRef-2d9b305be449",
+      "span": {
+        "column": 1,
+        "end": 3131,
+        "file": "apps/matcher-union.ts",
+        "line": 47,
+        "start": 2656
       }
     },
     {
       "exact": true,
       "fields": [
         {
-          "name": "_tag",
+          "name": "path",
           "optional": false,
           "type": {
-            "k": "lit",
-            "value": "Gte"
+            "k": "str"
           }
+        }
+      ],
+      "id": "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
+      "k": "record",
+      "name": "RecordResourceRef-376040968c75",
+      "span": {
+        "column": 1,
+        "end": 3131,
+        "file": "apps/matcher-union.ts",
+        "line": 47,
+        "start": 2656
+      }
+    },
+    {
+      "exact": true,
+      "fields": [],
+      "id": "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
+      "k": "record",
+      "name": "RecordActionRef-2d9b305be449",
+      "span": {
+        "column": 1,
+        "end": 3131,
+        "file": "apps/matcher-union.ts",
+        "line": 47,
+        "start": 2656
+      }
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "value",
+          "optional": false,
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "id": "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
+      "k": "record",
+      "name": "RecordLiteralRef-af1ad33ac32d",
+      "span": {
+        "column": 1,
+        "end": 3131,
+        "file": "apps/matcher-union.ts",
+        "line": 47,
+        "start": 2656
+      }
+    },
+    {
+      "id": "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19",
+      "k": "union",
+      "name": "UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19",
+      "span": {
+        "column": 1,
+        "end": 3131,
+        "file": "apps/matcher-union.ts",
+        "line": 47,
+        "start": 2656
+      },
+      "tagField": "_tag",
+      "variants": [
+        {
+          "record": "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
+          "tag": "SubjectRef"
         },
+        {
+          "record": "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
+          "tag": "SubjectIdRef"
+        },
+        {
+          "record": "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
+          "tag": "ResourceRef"
+        },
+        {
+          "record": "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
+          "tag": "ActionRef"
+        },
+        {
+          "record": "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
+          "tag": "LiteralRef"
+        }
+      ]
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "ref",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19",
+            "k": "ref"
+          }
+        }
+      ],
+      "id": "t:apps/matcher-union.ts#MatcherEq",
+      "k": "record",
+      "name": "MatcherEq",
+      "span": {
+        "column": 5,
+        "end": 2729,
+        "file": "apps/matcher-union.ts",
+        "line": 48,
+        "start": 2682
+      }
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "ref",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19",
+            "k": "ref"
+          }
+        }
+      ],
+      "id": "t:apps/matcher-union.ts#MatcherNeq",
+      "k": "record",
+      "name": "MatcherNeq",
+      "span": {
+        "column": 5,
+        "end": 2782,
+        "file": "apps/matcher-union.ts",
+        "line": 49,
+        "start": 2734
+      }
+    },
+    {
+      "exact": true,
+      "fields": [],
+      "id": "t:apps/matcher-union.ts#MatcherExists",
+      "k": "record",
+      "name": "MatcherExists",
+      "span": {
+        "column": 5,
+        "end": 2814,
+        "file": "apps/matcher-union.ts",
+        "line": 50,
+        "start": 2787
+      }
+    },
+    {
+      "exact": true,
+      "fields": [
         {
           "name": "value",
           "optional": false,
@@ -120,28 +2208,20 @@
           }
         }
       ],
-      "id": "t:apps/matcher-union.ts#Record_tagValue-8ddf97767c64",
+      "id": "t:apps/matcher-union.ts#MatcherGte",
       "k": "record",
-      "name": "Record_tagValue-8ddf97767c64",
+      "name": "MatcherGte",
       "span": {
-        "column": 49,
-        "end": 3399,
+        "column": 5,
+        "end": 2867,
         "file": "apps/matcher-union.ts",
-        "line": 60,
-        "start": 3377
+        "line": 51,
+        "start": 2819
       }
     },
     {
       "exact": true,
       "fields": [
-        {
-          "name": "_tag",
-          "optional": false,
-          "type": {
-            "k": "lit",
-            "value": "Lt"
-          }
-        },
         {
           "name": "value",
           "optional": false,
@@ -150,15 +2230,220 @@
           }
         }
       ],
-      "id": "t:apps/matcher-union.ts#Record_tagValue-a0b096392a82",
+      "id": "t:apps/matcher-union.ts#MatcherLt",
       "k": "record",
-      "name": "Record_tagValue-a0b096392a82",
+      "name": "MatcherLt",
       "span": {
-        "column": 48,
-        "end": 3469,
+        "column": 5,
+        "end": 2919,
         "file": "apps/matcher-union.ts",
-        "line": 61,
-        "start": 3448
+        "line": 52,
+        "start": 2872
+      }
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "field",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "matcher",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/matcher-union.ts#Matcher",
+            "k": "ref"
+          }
+        }
+      ],
+      "id": "t:apps/matcher-union.ts#MatcherFieldMatch",
+      "k": "record",
+      "name": "MatcherFieldMatch",
+      "span": {
+        "column": 5,
+        "end": 3006,
+        "file": "apps/matcher-union.ts",
+        "line": 53,
+        "start": 2924
+      }
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "matcher",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/matcher-union.ts#Matcher",
+            "k": "ref"
+          }
+        }
+      ],
+      "id": "t:apps/matcher-union.ts#MatcherSomeMatch",
+      "k": "record",
+      "name": "MatcherSomeMatch",
+      "span": {
+        "column": 5,
+        "end": 3068,
+        "file": "apps/matcher-union.ts",
+        "line": 54,
+        "start": 3011
+      }
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "matcher",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/matcher-union.ts#Matcher",
+            "k": "ref"
+          }
+        }
+      ],
+      "id": "t:apps/matcher-union.ts#MatcherEveryMatch",
+      "k": "record",
+      "name": "MatcherEveryMatch",
+      "span": {
+        "column": 5,
+        "end": 3131,
+        "file": "apps/matcher-union.ts",
+        "line": 55,
+        "start": 3073
+      }
+    },
+    {
+      "id": "t:apps/matcher-union.ts#Matcher",
+      "k": "union",
+      "name": "Matcher",
+      "span": {
+        "column": 1,
+        "end": 3131,
+        "file": "apps/matcher-union.ts",
+        "line": 47,
+        "start": 2656
+      },
+      "tagField": "_tag",
+      "variants": [
+        {
+          "record": "t:apps/matcher-union.ts#MatcherEq",
+          "tag": "Eq"
+        },
+        {
+          "record": "t:apps/matcher-union.ts#MatcherNeq",
+          "tag": "Neq"
+        },
+        {
+          "record": "t:apps/matcher-union.ts#MatcherExists",
+          "tag": "Exists"
+        },
+        {
+          "record": "t:apps/matcher-union.ts#MatcherGte",
+          "tag": "Gte"
+        },
+        {
+          "record": "t:apps/matcher-union.ts#MatcherLt",
+          "tag": "Lt"
+        },
+        {
+          "record": "t:apps/matcher-union.ts#MatcherFieldMatch",
+          "tag": "FieldMatch"
+        },
+        {
+          "record": "t:apps/matcher-union.ts#MatcherSomeMatch",
+          "tag": "SomeMatch"
+        },
+        {
+          "record": "t:apps/matcher-union.ts#MatcherEveryMatch",
+          "tag": "EveryMatch"
+        }
+      ]
+    },
+    {
+      "id": "t:apps/matcher-union.ts#EnumEqEveryMatchExistsFieldMatchGteLtNeqSomeMatch",
+      "k": "enum",
+      "members": [
+        "Eq",
+        "EveryMatch",
+        "Exists",
+        "FieldMatch",
+        "Gte",
+        "Lt",
+        "Neq",
+        "SomeMatch"
+      ],
+      "name": "EnumEqEveryMatchExistsFieldMatchGteLtNeqSomeMatch",
+      "span": {
+        "column": 7,
+        "end": 4114,
+        "file": "apps/matcher-union.ts",
+        "line": 71,
+        "start": 4108
+      }
+    },
+    {
+      "id": "t:apps/matcher-union.ts#EnumEqEveryMatchExistsGteLtNeqSomeMatch",
+      "k": "enum",
+      "members": [
+        "Eq",
+        "EveryMatch",
+        "Exists",
+        "Gte",
+        "Lt",
+        "Neq",
+        "SomeMatch"
+      ],
+      "name": "EnumEqEveryMatchExistsGteLtNeqSomeMatch",
+      "span": {
+        "column": 14,
+        "end": 4171,
+        "file": "apps/matcher-union.ts",
+        "line": 73,
+        "start": 4165
+      }
+    },
+    {
+      "id": "t:apps/matcher-union.ts#EnumEqEveryMatchExistsGteLtNeq",
+      "k": "enum",
+      "members": [
+        "Eq",
+        "EveryMatch",
+        "Exists",
+        "Gte",
+        "Lt",
+        "Neq"
+      ],
+      "name": "EnumEqEveryMatchExistsGteLtNeq",
+      "span": {
+        "column": 14,
+        "end": 4227,
+        "file": "apps/matcher-union.ts",
+        "line": 75,
+        "start": 4221
+      }
+    },
+    {
+      "id": "t:apps/matcher-union.ts#EnumActionRefLiteralRefResourceRefSubjectIdRefSubjectRef",
+      "k": "enum",
+      "members": [
+        "ActionRef",
+        "LiteralRef",
+        "ResourceRef",
+        "SubjectIdRef",
+        "SubjectRef"
+      ],
+      "name": "EnumActionRefLiteralRefResourceRefSubjectIdRefSubjectRef",
+      "span": {
+        "column": 11,
+        "end": 6327,
+        "file": "apps/matcher-union.ts",
+        "line": 141,
+        "start": 6321
       }
     }
   ]
