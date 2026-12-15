@@ -3,7 +3,7 @@ id: T-P2-150
 title: "Front mutation area project-core (D-16 front-core): value-sources.ts and unknown-holders.ts reach a strict full-denominator score ≥ 80 on a cold narrowed runner survey"
 phase: P2
 lane: front
-status: claimed
+status: in-progress
 owner: wf81-impl-T-P2-150
 claimed_at: 2026-12-15T15:23:45Z
 size: L
@@ -20,7 +20,7 @@ evidence: []
 
 # T-P2-150 — Front mutation area `project-core`
 
-> **Status:** `todo` · **Size:** L · **Lane:** front · **Priority:** normal
+> **Status:** `in-progress` · **Size:** L · **Lane:** front · **Priority:** normal
 > **Decision:** [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) Decisions 1, 8, 9, 10. Filed 2026-12-14 by the orchestrator, splitting T-P2-129 (dropped) with T-P2-151 along file lines; T-P2-64 depends on it.
 > **Rescoped by [D-16](../../../../.tasks/decisions/D-16-mutation-gate-scope.md) (2026-12-15):** front-core area (binding): `value-sources.ts` and `unknown-holders.ts` (TSL-S4 trust points and unknown holders). `project.ts` and `extract.ts` are front-rest (advisory, covered by the T-P2-155 refusal-guard census). Its run is a runner **survey job** (T-P2-156), never an agent-started Stryker run; acceptance is progress evidence, the claim is T-P2-64's scoped front-core attestation.
 
