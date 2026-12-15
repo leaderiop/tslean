@@ -64,6 +64,10 @@ export interface FacadeRow {
   readonly elementResult?: true
 }
 
+/** The `Date.UTC` arguments' defaults, by position (ECMA-262 §21.4.3.4 steps 2-8); the year is never absent (the form takes
+ * one to seven arguments). */
+const DATE_UTC_DEFAULTS: readonly string[] = ["(TsLean.JsNum.int 0)", "(TsLean.JsNum.int 0)", "(TsLean.JsNum.int 1)", "(TsLean.JsNum.int 0)", "(TsLean.JsNum.int 0)", "(TsLean.JsNum.int 0)", "(TsLean.JsNum.int 0)"]
+
 const JS_KEY_NUM = "TsLean.JsKey.num"
 const JS_KEY_BOOL = "TsLean.JsKey.bool"
 const JS_KEY_STR = "TsLean.JsKey.str"
@@ -259,6 +263,14 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
       const name = jsStringTerm(owner)
       return call.args.length === 0 ? { fn: "TsLean.JsError.constructEmpty", monadic: false, args: [name] } : { fn: "TsLean.JsError.construct", monadic: false, args: [name, call.args[0]!] }
     },
+  },
+  // `Date.UTC(y, m?, d?, h?, min?, s?, ms?)` (ECMA-262 §21.4.3.4, T-P6-32): the time-value model of
+  // `lean/TsLean/Lib/Date.lean`, `utc (y m dt h min s ms : JsNum)`, an absent argument filled in by its default (step 2-8:
+  // month 0, date 1, every time field 0). Fallible: a non-integral argument fails `nonIntegral`, an unsafe intermediate
+  // `unsafeNumber`, a year or month outside the engine's `MakeDay` range `unsupported`.
+  "Date.UTC": {
+    names: ["TsLean.JsDate.utc", "TsLean.JsNum.int"],
+    emit: (call) => ({ fn: "TsLean.JsDate.utc", monadic: true, args: DATE_UTC_DEFAULTS.map((fallback, i) => call.args[i] ?? fallback) }),
   },
   // `JSON.stringify(v)`: the JSON adapter's row (`adapters/json.ts`, T-P5-06), the encoder spelled from `v`'s type.
   "JSON.stringify": JSON_STRINGIFY_ROW,

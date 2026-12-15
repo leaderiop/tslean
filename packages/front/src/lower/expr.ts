@@ -1345,6 +1345,15 @@ function unknownCallbackParam(ctx: LowerContext, lambda: Node, parameter: { read
   return yieldsUnknownElements(ctx, (view.expression as unknown as { expression: Node }).expression) ? UNKNOWN_TYPE : undefined
 }
 
+/** The `Date` statics that read host state (T-P6-32), with the reason each is refused: `Date.now` reads the clock
+ * (ECMA-262 §21.4.3.1), and `Date.parse` reads the host time zone for a date-time string without an offset (§21.4.3.2,
+ * §21.4.1.32: such a string is local time) and is implementation-defined off the ISO format. `Date.UTC` is the form
+ * `Date.UTC`, which reads neither. */
+const DATE_HOST_STATICS: ReadonlyMap<string, string> = new Map([
+  ["now", "`Date.now()` reads the host clock: two calls can differ, so no model value stands for it (T-P6-32)"],
+  ["parse", "`Date.parse(s)` reads the host time zone (a date-time string without an offset is local time) and is implementation-defined off the ISO format, so no model value stands for it (T-P6-32)"],
+])
+
 function lowerCall(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as { expression: Node; arguments: readonly Node[] }
   const callee = view.expression
@@ -1390,6 +1399,12 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
   if (ref !== undefined && builtinRow(ref).facts.realm === "refused") {
     return refuseExpr(ctx, "TSL-E310", node, realmOperationRefusal(ref))
   }
+
+  // A `Date` static that reads host state is refused, never an opaque external (T-P6-32): an external is one fixed
+  // function of its arguments, so `Date.now() - Date.now()` would be `0` in the model while the clock moves between the two
+  // reads. By resolved origin, like the realm rows.
+  const hostRead = ref !== undefined && ref.owner === "Date" && ref.placement === "static" ? DATE_HOST_STATICS.get(ref.member) : undefined
+  if (hostRead !== undefined) return refuseExpr(ctx, "TSL-E214", node, hostRead)
 
   const model = origin === undefined ? undefined : ctx.registry.lookup(origin)
 

@@ -74,6 +74,7 @@ export const FORM_IDS = [
   "globalThis.Number",
   "globalThis.Boolean",
   "Error.new",
+  "Date.UTC",
 ] as const
 
 export type FormId = (typeof FORM_IDS)[number]
@@ -980,6 +981,10 @@ const FORMS: Record<FormId, CallForm> = {
   // code and never throws (ToString of a string is the string, §20.5.1.1 step 3.a). Every other call is refused, located:
   // a message that is not a string (ToString of an object runs its own `toString`), and an `options` argument (`cause`,
   // §20.5.8.1 InstallErrorCause, reads the `cause` property: a getter runs user code).
+  // `Date.UTC(year, month?, date?, hours?, minutes?, seconds?, ms?)` (ECMA-262 §21.4.3.4; T-P6-32): the UTC time value of
+  // a calendar date, `TsLean.JsDate.utc` over the time-value model of `lean/TsLean/Lib/Date.lean`. It reads no host
+  // state (no clock, no time zone). Every argument is a plain number: `ToNumber` of an object would run its `valueOf`.
+  "Date.UTC": { id: "Date.UTC", args: { min: 1, max: 7 }, accepts: (call) => (call.args.every(isNumType) ? undefined : "a `Date.UTC` argument that is not a plain number") },
   "Error.new": {
     id: "Error.new",
     args: { min: 0, max: 2 },
