@@ -17,6 +17,8 @@ touches:
   - "packages/translate/test/splice-rebinding*.test.ts"
   - "packages/translate/test/fixtures/splice-rebinding*/**"
   - "packages/front/test/receiver-mutation.test.ts"
+  - "packages/translate/test/local-builder-rebinding.test.ts"
+  - "packages/translate/test/fixtures/local-builder-rebinding/input.ts"
   - "spec/components/007-ownership-tier1.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
