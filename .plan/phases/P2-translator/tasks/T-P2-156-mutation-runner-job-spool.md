@@ -3,7 +3,7 @@ id: T-P2-156
 title: "The mutation runner serves a job spool: narrowed cold survey jobs and guard-census jobs in the second §14 slot, so no agent starts Stryker (D-16)"
 phase: P2
 lane: process
-status: review
+status: done
 owner: wf78-impl-T-P2-156
 claimed_at: 2026-12-14T23:51:19Z
 size: M
@@ -59,7 +59,7 @@ D-16: on 2026-12-14 three Stryker-class processes were live against the §14 cap
 - [x] tests show the job slot and the attestation slot are independent and their sum never exceeds 2 under the combined `pgrep` count, and that a job waits at load > 24 — `npx vitest run tests/mutation-runner.test.ts`
 - [x] tests show a survey above its stop line publishes a projection record and starts no run, and a survey report is marked non-attestation and is rejected by the attestation verifier
 - [ ] one real survey job for a front-core area runs end to end on the runner after the merge (orchestrator-scheduled), and an area task's handoff cites its report sha256 (recorded in this task's handoff by the orchestrator; it does not block the merge)
-- [ ] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -137,3 +137,28 @@ D-16: on 2026-12-14 three Stryker-class processes were live against the §14 cap
 - Baseline-only: n/a this round (no full run; previous implementer run: yes)
 - Flakes: none
 - Next: reviewer: repeat §9 1-4 on the new diff and probes R6/R14/R16/R19, then §9 step 5 (solo merge, §7 exception (a)).
+
+### 2026-12-15T14:30Z · wf78-rev-T-P2-156 · review → done (approved, solo: §7 exception (a), scripts/**)
+- Reviewed head db06e0de5 (fix round for F1-F4 of the entry above), then rebased onto main twice (573098b9b, then c4f3a4199); final branch tree before this entry: ea9164b67.
+- §9.1: new diff since 984a50c05 read (tests/mutation-runner.test.ts +73, scripts/mutation-ledger.mjs comment-only move of `LEDGER_CAS_ATTEMPTS` above `casUpdateRef`'s JSDoc); whole branch diff still inside `touches`; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Implementer deviation "no full check this round" accepted: §7 exception (a) allows two implementer runs, both used; this round's only script change is a comment move, and the reviewer's full run below covers it.
+- F1-F4 checked against the code: [x] F1 census slot-wait test asserts the exact load/job/sleep/stage order for both census stages and the census run's concurrency; [x] F2 publish throws after exactly LEDGER_CAS_ATTEMPTS lost swaps; [x] F3 nested-owner table (500 → 510 → 511) in both owner assignments; [x] F4 constant above the JSDoc.
+- §9.2 acceptance: `npx vitest run tests/mutation-runner.test.ts` → exit 0, 92 passed (acceptance 1 and 2). Acceptance 3 (real survey job after the merge) stays the orchestrator's, post-merge, by its own text.
+- §9.3 reviewer mutations (independent; each applied alone, `npx vitest run tests/mutation-runner.test.ts -t T-P2-156`, reverted; driver probe-r2.py in the reviewer's private scratch dir): 9 run, 9 killed, 0 survivors.
+  - R6 publish bound `>=` → `>` → "an attestation publish that loses its compare-and-swap to a job record…"
+  - R14 census `const concurrency = await admit()` → `= 4` → "a guard-census job waits for the job slot before its enumeration and before its seeded run"
+  - R19 census enumeration `await admit()` removed → same census test
+  - R16 nearest → farthest owner → "classifies the runs by the lock holder…"
+  - N1 census admitted but concurrency fixed at 8 → census test
+  - N2 publish bound one short (`>= LEDGER_CAS_ATTEMPTS - 1`) → publish CAS test
+  - N3 publish never retries → publish CAS test
+  - N4 a Stryker process that is itself an owner not classified (`let slot = null`) → "classifies the runs…"
+  - N5 census enumeration admitted after the enumeration instead of before → census test
+- §9.4 cheap gates (rebased tree): `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` exit 0 (710 tasks valid; stale-tracker warning only, by design on a branch).
+- Pre-merge gate (rebased on 573098b9b): `npx vitest run tests/mutation-runner.test.ts tests/mutation-scope.test.ts tests/mutation-incremental.test.ts tests/nightly-workflow.test.ts tests/mutation-gate.test.ts tests/mutation-timeouts.test.ts tests/mutation-ledger.test.ts tests/run-check.test.ts` exit 0, 8 files, 357 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 65-mutation 66-mutation-attestation 67-mutation-policy 68-test-time-budget 10-plan-lint` → `run-check: all steps passed`. No package under packages/ changed.
+- R4: no regenerated artifact listed in touches; nothing to regenerate.
+- Full gate (solo, §9 step 5, §7 exception (a)): `pnpm check` on tree d8d8e9d7b (branch rebased on 573098b9b), started detached, load at start 11.47 (peaked ~40 mid-run from other agents) → exit 0; vitest 1 file failed | 512 passed, 3 tests failed | 16554 passed, the 3 = the known evaluate-decision.differential KNOWN-FAILURE baseline; every check-step ok, `run-check: all steps passed`. This ticks acceptance 4.
+- Main moved during the run (573098b9b → c4f3a4199: T-P6-09 in packages/front, packages/cli, vitest.config.ts, the generality census; plan commits). None touches this task's files or packages; re-ran what they can affect here on the re-rebased tree: `pnpm typecheck:packages` exit 0, `node scripts/check-plan.mjs` exit 0, `npx vitest run tests/mutation-runner.test.ts tests/mutation-ledger.test.ts tests/run-check.test.ts tests/vitest-projects.test.ts` exit 0, 4 files, 177 passed.
+- baseline-only: yes
+- Flakes: none.
+- train: solo (§7 exception (a))
+- Verdict: approved; status done; merge by the .tasks/README.md snippet from the primary checkout.
