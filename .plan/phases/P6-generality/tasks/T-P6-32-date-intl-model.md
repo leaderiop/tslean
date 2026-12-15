@@ -3,9 +3,9 @@ id: T-P6-32
 title: "A pure `Date` (and the `Intl` members @formkit/tempo uses) library model: time-value arithmetic over a modelled time value, host-dependent reads behind explicit realm assumptions, no facade added to raise TSL-C3"
 phase: P6
 lane: lean
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf77-impl-T-P6-32
+claimed_at: 2026-12-15T15:58Z
 size: L
 priority: normal
 depends_on: [T-P6-01b]
@@ -32,7 +32,7 @@ touches:
 kpis: [TSL-C3, TSL-S3]
 adrs: [ADR-EL-001, ADR-EL-008]
 evidence: []
-ccr: null
+ccr: CCR-EL-311
 ---
 
 # T-P6-32 — `Date`/`Intl` library model for @formkit/tempo
