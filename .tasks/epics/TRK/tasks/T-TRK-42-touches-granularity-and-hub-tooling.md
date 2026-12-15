@@ -3,9 +3,9 @@ id: T-TRK-42
 title: "check-plan enforces D-19: V11 (file-granular touches, PROTOCOL §5.1), `--touches-diff <id>` against the task file on `main`, the closed HUBS list with the cap of 2 and `hub_exclusive` in \"Eligible now\", and the V8/V10 hub exemption within the cap"
 phase: TRK
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf85-impl-T-TRK-42
+claimed_at: "2026-12-15T21:51:07Z"
 size: M
 priority: critical-path
 depends_on: []
