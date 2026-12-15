@@ -18,6 +18,7 @@ import TsLean.Loop
 import TsLean.Backward
 import TsLean.Global
 import TsLean.Regex
+import TsLean.Lib.Date
 
 /-!
 The root module for the TsLean foundational library.
