@@ -298,3 +298,37 @@ export class Visible {
 export function visibleSum(a: number, b: number): number {
   return new Visible(a, b).sum
 }
+
+/** The constructor (implicit) is refused: an initialiser reads `this`. */
+export class InitThis {
+  readonly a = 1
+  readonly b = this.a + 1
+}
+
+/** Admitted: a `return` inside a nested function of the constructor is that function's, not the constructor's. */
+export class Totals {
+  readonly total: number
+  constructor(xs: readonly number[]) {
+    const sum = xs.reduce((acc, x) => {
+      return acc + x
+    }, 0)
+    this.total = sum
+  }
+}
+export function totalOf(a: number, b: number): number {
+  return new Totals([a, b]).total
+}
+
+/** A derived class whose every field is initialised still has no constructor function: its construction runs its base's
+ * (through the implicit `super(...args)`), which is not modelled. */
+export class InitBase {
+  readonly a = 1
+}
+export class InitDerived extends InitBase {
+  readonly b = 2
+}
+
+/** A parameter holding the class: its static call is not the class's (the value may be a subclass that overrides it). */
+export function viaParameter(k: typeof Maker): number {
+  return k.one()
+}
