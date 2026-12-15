@@ -3,7 +3,7 @@ id: T-P4-27
 title: "The runner's jobs pass re-reads the spool at refs/heads/main before each job, so a withdrawn or retargeted job never runs"
 phase: P4
 lane: drt
-status: review
+status: done
 owner: wf83-impl-T-P4-27
 claimed_at: "2026-12-15T22:30:06+01:00"
 size: S
@@ -43,7 +43,7 @@ On 2026-12-15 the jobs pass started at 15:30 with the spool as it stood then and
 
 ## Acceptance criteria
 - [x] `npx vitest run tests/mutation-runner.test.ts` passes, including the four new tests (each fails on the current snapshot behaviour)
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5; solo merge, `scripts/**`)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5; solo merge, `scripts/**`)
 
 ## Pitfalls
 - Keep the attestation path, the slot accounting and the load guard unchanged.
@@ -73,3 +73,14 @@ On 2026-12-15 the jobs pass started at 15:30 with the spool as it stood then and
 - Deviations: 1. the committed-spool assertion of the T-P2-156 test changed (above), inside touches; accepted by the implementer, reviewer to confirm.
 - Open: the T-P2-156 test file's beforeAll runs small real Stryker runs over the demo fixture (pre-existing, not added here; the new tests use fake stages only).
 - Next: solo merge (§7 exception (a)); the orchestrator restarts tsl-mutation-jobs after the merge (live units and ~/.local/state/tsl-mutation-runner untouched).
+
+### 2026-12-16T01:10Z · wf83-rev-T-P4-27 · review → done
+- Verdict: approved, train: solo (§7 exception (a): the diff touches `scripts/**`; the task's acceptance names the solo merge).
+- Step 1 (diff): files changed vs main are the task file, `scripts/mutation-runner.mjs`, `tests/mutation-runner.test.ts`, all in `touches` on main (checked by hand; `check-plan.mjs` has no `--touches-diff` mode yet). `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Deliverables 1-4 met: `runJobs` re-pins and re-reads before each job after the first; next job = first in current request order with no record and not attempted in this pass; running job not stopped, withdrawn/changed logged; header comment and JSDoc state the rule. Attestation path (`runOnce`), `slotOf` and the load guard unchanged. No Stryker in the new tests (fake stages, throwaway repos).
+- Deviation 1 confirmed: with main's `tests/mutation-runner.test.ts`, `npx vitest run tests/mutation-runner.test.ts -t 'jobProblem and parseJobs'` → 1 failed (`expected [ …(10) ] to deeply equal []`): the committed spool has 10 jobs. The replacement (parses, no job has a `jobProblem`) is accepted. Deviations 2 and 3: accepted (no findings existed; the pnpm check box is the reviewer's).
+- Step 2 (acceptance): `npx vitest run tests/mutation-runner.test.ts` → exit 0, 97 passed. With main's `scripts/mutation-runner.mjs`: `-t T-P4-27` → 5 failed (each fails on the snapshot behaviour).
+- Step 3 (reviewer mutations, `-t "T-P4-27|survey|jobs"`), 8/8 killed: R1 drop `attempted.add` → "a job changed while it runs … unpublished job is not retried …"; R2 re-read error breaks without `outcome.error` → same test; R3 changed-detection `false` → same test; R4 re-pin log condition inverted → (a); R5 next job = last of queue → (d) and "refuses a job the spool names wrongly …"; R6 re-read error ignored (continue with an empty spool) → "a job changed …"; R7 withdrawn log off → (d); R8 first pick ignores records only before the first job → (d) and "a survey runs cold …". Test probes: the pre-change runner fails all 5 new tests. Survivors: none. (One R1 rerun at load 38 ran the file's pre-existing beforeAll fixture Stryker runs above the load guard; noted, no effect on results.)
+- Step 4 (cheap gates): `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (720 tasks valid; stale-tracker warning only, by design on a branch). No package, generator input or check-step input changed (no pre-review package suite applies beyond the full run).
+- Step 5: rebased onto main 1541df812 (plan commits only since eeba1baa5, no conflict). R4: the task lists no regenerated artifacts; nothing to regenerate. `pnpm check` once, detached, started at load 23.29 (tree 9750191b41eed34eb13c575e70d0a29f41bdc7e9): exit 0, "run-check: all steps passed"; Tests 3 failed | 16653 passed (16656), the 3 failures are the known KNOWN-FAILURE `evaluate-decision.differential` tests only.
+- Baseline-only: yes
+- Flakes: none.
