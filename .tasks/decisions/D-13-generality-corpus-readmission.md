@@ -118,6 +118,8 @@ Registered before any census run of the admitted libraries. T-P6-03a/b/c prove a
 3. `sameDay(d, d)` holds, and `sameDay(d, addDay(d, 1))` does not ("can determine two dates are the exact same", "evaluates false for two adjacent days", `sameDay.spec.ts`).
 4. `diffDays(addDay(d, n), d) = n` for whole `n` away from a DST change ("difference is 3 days", `diffDays.spec.ts`; `addDay.spec.ts`).
 
+> **Note (2026-12-15, [D-17](D-17-date-realm-assumptions.md); appended, the text above is unchanged).** "Away from a DST change" is formalised as "the target wall-clock time is not in a gap of the Zone" (an instant-level hypothesis, never a zone-restricting one). The realm assumptions these properties rest on are `a:realm.7` (Date objects) and `a:realm.8` (time zone, a parametric lawful `Zone`). The clock (`new Date()` / `Date.now()`, reached through `date()` on falsy input) is governed by H-18.
+
 **zod (T-P6-03c).** Core: `ZodType.safeParse` → `_parse` of `ZodString`, `ZodNumber`, `ZodBoolean`, `ZodLiteral` (`src/types.ts`), with `parseUtil`'s `OK`/`INVALID`.
 
 1. `z.string().safeParse(x).success ↔ typeof x === "string"`, and on success `data = x` (`primitive.test.ts`, `string.test.ts`).

@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: L
 priority: normal
-depends_on: [T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-04, T-P6-01b, T-P6-26, T-P6-27, T-P6-31, T-P6-32]
+depends_on: [T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-04, T-P6-01b, T-P6-26, T-P6-27, T-P6-31, T-P6-32, T-P6-44, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-60]
 human_gate: null
 touches:
   - "proof/TsLeanProofs/Generality/B/**"
@@ -21,7 +21,7 @@ evidence: []
 # T-P6-03b — Demo properties on generality library B
 
 > **Status:** `todo` · **Size:** L · **Lane:** translate · **Priority:** normal
-> **Depends on:** [T-P6-02](T-P6-02-generality-census.md), [T-P4-05](../../P4-drt/tasks/T-P4-05-drt-gate.md), [T-PS-07](../../PS-smt/tasks/T-PS-07-claim-levels.md), [T-P5-05](../../P5-adapters/tasks/T-P5-05-async-adapter.md), [T-P5-06](../../P5-adapters/tasks/T-P5-06-json-adapter.md), [T-P6-04](T-P6-04-any-typed-boundaries.md); the D-13 re-admission (library B = **@formkit/tempo@e80e7f2**, expected, confirmed by [T-P6-01b](T-P6-01b-generality-readmission.md)), [T-P6-26](T-P6-26-per-flag-strict-gate.md) and [T-P6-27](T-P6-27-clause-e-flag-dependent-types.md) (scheduled before any scoring), [T-P6-31](T-P6-31-default-parameter-values.md) (default parameters: tempo's most frequent refusal), [T-P6-32](T-P6-32-date-intl-model.md) (the `Date`/`Intl` model)
+> **Depends on:** [T-P6-02](T-P6-02-generality-census.md), [T-P4-05](../../P4-drt/tasks/T-P4-05-drt-gate.md), [T-PS-07](../../PS-smt/tasks/T-PS-07-claim-levels.md), [T-P5-05](../../P5-adapters/tasks/T-P5-05-async-adapter.md), [T-P5-06](../../P5-adapters/tasks/T-P5-06-json-adapter.md), [T-P6-04](T-P6-04-any-typed-boundaries.md); the D-13 re-admission (library B = **@formkit/tempo@e80e7f2**, expected, confirmed by [T-P6-01b](T-P6-01b-generality-readmission.md)), [T-P6-26](T-P6-26-per-flag-strict-gate.md) and [T-P6-27](T-P6-27-clause-e-flag-dependent-types.md) (scheduled before any scoring), [T-P6-31](T-P6-31-default-parameter-values.md) (default parameters: tempo's most frequent refusal), [T-P6-32](T-P6-32-date-intl-model.md) (the `Date`/`Intl` model); per [D-17](../../../../.tasks/decisions/D-17-date-realm-assumptions.md) (H-17, H-18): [T-P6-52](T-P6-52-date-objects-realm-7.md) (Date objects, realm.7), [T-P6-53](T-P6-53-date-setters-on-a-local-receiver.md) (setters on a local), [T-P6-54](T-P6-54-local-time-parametric-zone-realm-8.md) (parametric Zone, realm.8), [T-P6-55](T-P6-55-date-time-string-format-parse.md) (§21.4.1.32 parse), [T-P6-56](T-P6-56-optional-parameter-including-null.md) (`x?: T | null`), [T-P6-57](T-P6-57-string-or-date-instanceof-union.md) (`string | Date`), [T-P6-58](T-P6-58-math-member-over-literal-union-key.md) (`Math[method]`), [T-P6-44](T-P6-44-regex-match-results.md) (`fromISO`'s `match`), [T-P6-60](T-P6-60-clock-reads-per-h18.md) (clock reads, H-18 (a))
 > **Unblocks:** [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
 
 ## Goal
@@ -36,6 +36,7 @@ The generality claim needs proofs, not only extraction rates (KPI-GATES P6 row 3
 
 - the library docs/tests
 - `lean/TsLean/Spec.lean`
+- [D-17](../../../../.tasks/decisions/D-17-date-realm-assumptions.md) (realm.7, realm.8, the Zone posture, H-18 clock reads)
 
 ## Deliverables
 
@@ -44,6 +45,9 @@ The generality claim needs proofs, not only extraction rates (KPI-GATES P6 row 3
 ## Instructions
 
 1. Prove at least 3 of the properties pre-registered in [D-13 §6](../../../../.tasks/decisions/D-13-generality-corpus-readmission.md) for @formkit/tempo (`monthDays` of February, `yearDays` and leap years, `sameDay`, `diffDays` after `addDay`), or other properties taken from the same upstream tests (name the test). Every claim states the realm assumptions it rests on (T-P6-32); never add a facade to make a property provable.
+2. (D-17) Each theorem quantifies over every lawful `TsLean.JsDate.Zone`, names `a:realm.7` / `a:realm.8` and the located `a:realm.7.<name>.<n>` / `a:realm.8.<name>.<n>` reliances it rests on, and carries only instant-level hypotheses, each justified from the upstream test wording: for property 4, the wall-clock time `addDay` produces is not in a gap of `off` (D-13's own "away from a DST change"); for property 1, `monthEnd`'s wall time is not in a gap; for property 3, `d`'s time value is not NaN.
+3. (D-17) Properties take explicit `Date` inputs. A path through `date()`'s clock read (`new Date()` on falsy input) is modelled per H-18 (a) by T-P6-60: every read is a fresh, unconstrained value; never state a property that relies on two reads being equal.
+4. Run the unblocking measurement first (the 2026-12-01 handoff below) and list each D-13 §6 core function with its extraction outcome before proving.
 
 ## Acceptance criteria
 
@@ -53,6 +57,8 @@ The generality claim needs proofs, not only extraction rates (KPI-GATES P6 row 3
 ## Pitfalls
 
 - Avoid trivial properties (a reviewer checks meaningfulness).
+- The D-13 §6 properties are NOT zone-independent (D-17, Node-verified): under `TZ=Pacific/Apia`, with `d = new Date(2011, 11, 29, 12)`, copy-then-`setDate(+1)` gives Sat Dec 31 12:00 +14:00 and tempo's `diffDays` formula returns 2, not 1; `new Date(NaN).getDate() === new Date(NaN).getDate()` is false, so `sameDay(d, d)` is false for an invalid `d`.
+- The reviewer rejects any hypothesis that restricts which zones are covered (`off ≡ 0`, UTC-only, a fixed offset, no transitions anywhere) rather than which instants, and any vacuous hypothesis.
 
 ## Out of scope
 
@@ -71,3 +77,8 @@ The generality claim needs proofs, not only extraction rates (KPI-GATES P6 row 3
 - H-14 (owner, 2026-12-01) retires luxon@4262a38 (JavaScript; `allowJs` without `checkJs`) to the census `controls`; library B is now **@formkit/tempo** (`formkit/tempo@e80e7f2`, MIT, 3,424 lines, `tsc` strict 0 errors; 24 with the two clause-(e) flags on, so both stay off and its flag-dependent sites are refused or lowered by T-P6-27). Expected under D-13 and confirmed by T-P6-01b. The luxon measurement above is superseded; it moves to the controls evidence (T-P6-04, T-P6-29).
 - `depends_on`: += T-P6-01b, T-P6-26, T-P6-27 (no D-13 library is scored before them), T-P6-31 (`TSL-E230` default parameters, 34 tempo declarations in the panel's extraction), T-P6-32 (`Date`/`Intl`). T-P6-04 stays (tempo has 2 written `any` sites; their origin is reported). The panel's other tempo refusal groups (`TSL-E123` `undefined | null` 29, `TSL-E103` `string | Date` 25, E104 6, E117 6, E214 5, E115 4) have no task yet: whether they lie on the pre-registered core is measured after T-P6-29, and a refusal on that path is filed then (like T-P6-03a's 2026-12-01 entries).
 - Unblocking condition: every task in `depends_on` is `done`; then run `pnpm -s ts-lean verify --project fixtures/generality/<tempo dir>/tsconfig.ts-lean.json --report .tmp/tempo/report.json --gate` first and check that the D-13 §6 core extracts and translates.
+
+### 2026-12-15T16:51Z · plan-D17 · todo → todo (plan amendment, PROTOCOL §6.3: H-17 / H-18 resolved by D-17)
+- H-17 resolved 2026-12-15 (option (a), amended) and H-18 resolved the same day (option (a)) by the owner-delegated agent panel wf_33cfb128-c40; recorded in `.tasks/decisions/D-17-date-realm-assumptions.md`.
+- `depends_on` += T-P6-44, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58 (the panel's list) and T-P6-60 (the clock-read task of H-18 (a)). No `human_gate`: H-18 is resolved, so this task waits on T-P6-60 instead of on the gate.
+- Instructions 2-4 and two Pitfalls added (all lawful Zones, named realm.7/8 reliances, instant-level hypotheses only, explicit Date inputs; the Apia 2011-12-29 and NaN counterexamples; the reviewer rejects zone-restricting hypotheses). The H-17 row's claim that the four properties are zone-independent is retracted.
