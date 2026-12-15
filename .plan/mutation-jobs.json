@@ -80,6 +80,18 @@
         "packages/front/src/trust.ts",
         "packages/front/src/lower/visited-set.ts"
       ]
+    },
+    {
+      "id": "T-P2-134-survey-1",
+      "kind": "survey",
+      "package": "front",
+      "commit": "b3fc1981216f061bc4ed9b34503bca6d9b16a076",
+      "requester": "T-P2-134",
+      "stopLine": 130,
+      "scope": [
+        "packages/front/src/lower/receiver-mutation.ts",
+        "packages/front/src/lower/unknown-uses.ts"
+      ]
     }
   ]
 }
