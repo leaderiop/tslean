@@ -3,7 +3,7 @@ id: T-P6-51
 title: "The generality proof libraries are gated: a check-step re-runs `verify --project --proofs` for each D-13 library with a proof library"
 phase: P6
 lane: evidence
-status: claimed
+status: in-progress
 owner: wf80-impl-T-P6-51
 claimed_at: 2026-12-15T02:05:11Z
 size: S
