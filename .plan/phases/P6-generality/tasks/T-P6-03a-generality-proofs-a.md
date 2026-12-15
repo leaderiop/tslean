@@ -3,7 +3,7 @@ id: T-P6-03a
 title: "Demo properties on generality library A"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: wf79-impl-T-P6-03a
 claimed_at: 2026-12-15T01:12:32Z
 size: L
@@ -21,7 +21,7 @@ evidence: []
 
 # T-P6-03a — Demo properties on generality library A
 
-> **Status:** `todo` · **Size:** L · **Lane:** translate · **Priority:** critical-path
+> **Status:** `review` · **Size:** L · **Lane:** translate · **Priority:** critical-path
 > **Depends on:** [T-P6-02](T-P6-02-generality-census.md), [T-P4-05](../../P4-drt/tasks/T-P4-05-drt-gate.md), [T-PS-07](../../PS-smt/tasks/T-PS-07-claim-levels.md), [T-P5-05](../../P5-adapters/tasks/T-P5-05-async-adapter.md), [T-P5-06](../../P5-adapters/tasks/T-P5-06-json-adapter.md); the D-13 re-admission (library A = **@std/semver@f834d02**, expected, confirmed by [T-P6-01b](T-P6-01b-generality-readmission.md)) and the type-input work scheduled before any scoring: [T-P6-26](T-P6-26-per-flag-strict-gate.md), [T-P6-27](T-P6-27-clause-e-flag-dependent-types.md); the construct tasks on the path to `compare` and `_shared.ts`: [T-P6-07](T-P6-07-regex-literal.md), [T-P6-08](T-P6-08-primitive-unions.md), [T-P2-31](../../P2-translator/tasks/T-P2-31-local-builder-rebinding.md), [T-P6-17](T-P6-17-error-constructors.md), [T-P6-18](T-P6-18-es-global-functions.md), [T-P6-19](T-P6-19-destructuring-declarations.md), [T-P6-20](T-P6-20-string-relational-comparison.md), [T-P6-21](T-P6-21-number-literal-unions.md), [T-P6-31](T-P6-31-default-parameter-values.md)
 > **Unblocks:** [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
 
@@ -48,7 +48,7 @@ The generality claim needs proofs, not only extraction rates (KPI-GATES P6 row 3
 
 ## Acceptance criteria
 
-- [ ] ≥ 3 PROVEN properties for this library in `report.json`
+- [x] ≥ 3 PROVEN properties for this library in `report.json`
 - [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
@@ -94,3 +94,18 @@ The generality claim needs proofs, not only extraction rates (KPI-GATES P6 row 3
 
 ### 2026-12-01 · orchestrator · touches amended
 - §6.3: added `packages/tsir/test/fixtures/mutation-catalogue/**`. T-P2-63's catalogue golden pins every built-in row; a catalogue change regenerates it with `TSL_UPDATE_CATALOGUE_GOLDEN=1 npx vitest run packages/tsir/test/mutation-catalogue.test.ts` (byte-stable).
+
+### 2026-12-15T05:30Z · wf79-impl-T-P6-03a · claimed → in-progress → review
+- Claim: plan commit 716ce79b (from main 3bcfd0e5, load 5.5). The first claim attempt failed `check-plan` V10 (T-BLT-EXIT touches `packages/tsir/test/fixtures/mutation-catalogue/**` of in-flight T-P6-03a); as in T-P6-07's claim (f33c8984), the claim commit adds T-P6-03a to T-BLT-EXIT's `depends_on`. Branch `tsl/T-P6-03a-generality-proofs-a` moved onto main with `git rebase --onto main fb7e9f33` (its only commit, the 2026-12-01 blocked entry, is already on main); worktree `../tsl-T-P6-03a`.
+- Measured first (the plan entry's unblocking step): `pnpm -s ts-lean verify --project fixtures/generality/std-semver@f834d02/tsconfig.ts-lean.json --report .tmp/semver/report.json --gate` → exit 0, verdict pass, 195 declarations, 140 extracted, 139 translated. In the D-13 §6 core: `compareNumber`, `compareIdentifier` translated; `checkIdentifier` refused by the translator `TSL-E500` (`v1.length && !v2.length`, `&&` over num and bool); `compare` refused `TSL-E303` (`version1 === version2` on two records: the risk the 2026-12-01 entry named, R-Identity kept by H-11); `equals`/`greaterThan`/`lessThan` `TSL-E217` (callers of `compare`). Per that entry, properties are stated on the comparators that extract; fixture unchanged (D-13 C6).
+- Did: `proof/TsLeanProofs/Generality/A/SemverProofs.lean` (library `SemverProofs`, imports the generated `TsLeanProject.Semver.Shared`): `compareNumber_refl`, `compareNumber_antisymm` (no premise), `compareNumber_nan` ("compare() throws on NaN"), `compareIdentifier_refl` (no `frac` element), `compareIdentifier_antisymm` (no premise but `ArrLen`, < 2^32 elements, ECMA-262 §10.4.2), `compareIdentifier_string_above_number` ("handles prerelease", `alpha.0.pr.1` vs `alpha.0.2`), `compareIdentifier_alpha_below_beta` (table row). The emitted `Loop.run` is proved equal to a list recursion (`compareIdentifier_eq`), not re-modelled. Report `.plan/reports/P6-generality-a.md`.
+- Filed (plan commit f7867c7f, under the lock): T-P6-50 (mixed `&&`/`||` read for truthiness: `checkIdentifier`, D-13 §6.4) and T-P6-51 (a check-step that rebuilds the generality proof libraries; nothing in `pnpm check` builds this one, it is outside `TsLeanProofs`). Neither blocks this task; T-P6-EXIT's `depends_on` was not changed (orchestrator's call).
+- Acceptance:
+  - ≥ 3 PROVEN: `pnpm -s ts-lean verify --project fixtures/generality/std-semver@f834d02/tsconfig.ts-lean.json --proofs SemverProofs --proof-dir proof/TsLeanProofs/Generality/A --report .tmp/semver/report.json --gate` → exit 0, verdict pass; `build: pass — lake build TsLeanProject SemverProofs: ok`; `audit: pass — check-lean-axioms TsLeanProject SemverProofs: clean`; `theorems: pass — 27 theorems in SemverProofs, 27 PROVEN, 0 UNPROVEN; kernel replay of 277 declarations ok`; 7 property theorems `about` `v:semver/_shared.ts#compareNumber` (3) / `#compareIdentifier` (4), kernelChecked true, axioms ⊆ {propext, Quot.sound, Classical.choice}; 3 declarations have PROVEN theorems.
+  - `pnpm check` exits 0: deferred to §9 step 5 (no §7 exception: no scripts/package/lake/vitest-config change).
+- Cheap gates (on f7867c7f + this diff): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0 ("front hygiene: ok"); `node scripts/check-plan.mjs` → 0 (710 tasks valid). Pre-review gate: no `packages/*` in the diff (no package suite); check-steps whose input changes: none of 71–75 (no TSIR/translator/census input); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 76-lake-proofs` → 0 (unaffected: the new library is not imported by `TsLeanProofs`). Axiom audit of the new library: the verify `audit` step above (`check-lean-axioms … SemverProofs: clean`).
+- Determinism: the verify command run twice → `report.json` byte-identical (sha256 5bcb0ac3…aeda).
+- Implementer mutations (no guard/branch added; the mutants are of the proven source, scratch copies `.tmp/mutN` of the fixture, same command with `--project .tmp/mutN/tsconfig.ts-lean.json`): M1 `if (a === undefined) return -1` → `return 1` → exit 1, build fails at `SemverProofs.lean:248` [in compareIdentifier_eq] located at `semver/_shared.ts:26:1`; M2 `a < b ? -1 : 1` → `a < b ? -1 : 0` → exit 1, 3 errors [in compareNumber_antisymm] at `_shared.ts:5:1`; M3 delete `if (a > b) return 1` → exit 1 [in compareIdentifier_eq]. No survivor.
+- Not done (reported in the report): D-13 §6.3/§6.5 (refused `compare`, by design), §6.4 (T-P6-50); DRT TESTED / SMT BOUNDED: `ts-lean drt` takes the corpus only (no `--project`), so not applicable to a D-13 library today. No Stryker run (D-16: only the runner starts one).
+- Conflicts reported: the orchestration prompt said a reviewer had requested changes and that the worktree existed; neither held (status was `todo`, no review entry, no worktree), so this is a fresh claim per its NEW CLAIM line. The prompt's Stryker cap (3) is stale against PROTOCOL §14 (2, runner-only since D-16); the protocol was followed.
+- Diff: `git diff --stat main...HEAD` → the task file, `.plan/reports/P6-generality-a.md` (touches), `proof/TsLeanProofs/Generality/A/SemverProofs.lean` (touches); no tracker.
