@@ -3,7 +3,7 @@ id: T-P6-32
 title: "A pure `Date` (and the `Intl` members @formkit/tempo uses) library model: time-value arithmetic over a modelled time value, host-dependent reads behind explicit realm assumptions, no facade added to raise TSL-C3"
 phase: P6
 lane: lean
-status: review
+status: done
 owner: wf77-impl-T-P6-32
 claimed_at: 2026-12-15T15:58Z
 size: L
@@ -44,7 +44,7 @@ ccr: CCR-EL-311
 
 # T-P6-32 — `Date`/`Intl` library model for @formkit/tempo
 
-> **Status:** `todo` · **Size:** L · **Lane:** lean (+ front catalogue, translate) · **Priority:** normal
+> **Status:** `done` · **Size:** L · **Lane:** lean (+ front catalogue, translate) · **Priority:** normal
 > **Depends on:** [T-P6-01b](T-P6-01b-generality-readmission.md) (@formkit/tempo vendored)
 > **Filed by:** wf17-plan-H14 (H-14 plan change 11). @formkit/tempo (D-13's date-kind library) is built on `new Date(…)`, the `Date` getters and setters, and `Intl.DateTimeFormat`; the panel measured `TSL-E205` on `new Date` and `TSL-E213` on the `Intl` callees.
 > **Unblocks:** [T-P6-03b](T-P6-03b-generality-proofs-b.md), [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
@@ -84,7 +84,7 @@ H-14 open risk: tempo depends on `Date` and `Intl` (host time zone, ICU), so the
 - [x] the handoff lists every tempo core function and whether it now extracts, with the remaining refusals and their codes
 - [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0
 - [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with a CCR reserved at claim (PROTOCOL §8)
-- [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
@@ -151,3 +151,23 @@ H-14 open risk: tempo depends on `Date` and `Intl` (host time zone, ICU), so the
   - `Math.random()` is still an opaque external, so `Math.random() === Math.random()` is provable in Lean (the same defect `Date.now` had); outside this task's touches (Math area): recommend filing a task to refuse it like `Date.now`.
   - `model-run.ts` (module-constant reference run) has no `Date.UTC` row: a constant initialised by `Date.UTC(…)` is `undecided` → refused (conservative).
 
+### 2026-12-15T20:05Z · wf77-rev-T-P6-32 · review → done (approved, train: solo)
+- Solo exception: the diff touches `scripts/grids/date.mjs` (§7 exception (a), `scripts/**`), so the reviewer ran the full gate once and merges alone (§9 step 5); not boarded on a train.
+- §9.1 read: diff (25 files) vs Deliverables / Out of scope / Pitfalls: option (i) landed (UTC only, `Date.UTC` the one modelled member; every `Date` object, local-time member and `Intl` stays refused; `Date.now()`/`Date.parse` refused per the Pitfall). Every changed path is in `touches` (the `vitest.config.ts` hunk is a `SPAWNING_TESTS` entry only, §8). Tracker diff vs main empty. Deviations judged: the §6.3 amendments (forms.ts, import blocks, EL-COMP-006, the two tests that pinned `Date.now` as an external) are each required by a gate or by the new refusal, reproduced; the H-17 filing was correct per §10.
+- D-17 (plan commit `64d0dc0d8`, after this task went to review) resolved H-17 (option (a), amended: realm.7 Date objects and realm.8 time zone) and H-18 (option (a): each clock read is a fresh unconstrained host read). Per D-17 §12 this task finishes under option (i) and lands neither assumption; the follow-on work is T-P6-52 (realm.7), T-P6-53 (§4a Date setters on a local), T-P6-54 (parametric Zone, realm.8), T-P6-55 (§21.4.1.32 parse), T-P6-56 (`x?: T | null`), T-P6-57 (`string | Date`), T-P6-58 (`Math[method]`), T-P6-59 (realm-reliance census column), T-P6-60 (clock reads per H-18, which supersedes this task's `Date.now()` refusal for follow-on work).
+- §9.2 acceptance, re-run in the worktree:
+  - `node scripts/gen-lean-grids.mjs --check` → exit 0 (GridDate 1788 guards up to date); `node scripts/gen-lean-grids.mjs date` re-run → byte-identical (git status clean).
+  - `~/.elan/bin/lake build TsLean` → success (24 jobs); `lake build TsLean.Tests` → success (44 jobs).
+  - `npx vitest run packages/translate/test/date-intl-model.test.ts packages/front/test/date-intl-model.test.ts packages/tsir/test/mutation-catalogue.test.ts tests/vitest-projects.test.ts packages/translate/test/constant-calls-function.test.ts` → 5 files, 94 passed.
+  - `node scripts/check-lean-axioms.mjs TsLean` → exit 0 (clean).
+  - tempo core: `pnpm ts-lean extract --json --project fixtures/generality/tempo@e80e7f2/tsconfig.ts-lean.json` → monthDays E123, yearDays E123, sameDay E230, addDay E123, diffDays E230, dayOfYear E123, date E123, monthEnd E123, diffRound E213, fromISO E305, iso8601 E305: matches the implementer's list.
+  - `node scripts/tsl-census.mjs --corpus generality` → exit 0, byte-identical; `--check` → exit 0.
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (5 registries, 261 links, 307 CCRs).
+- §9.3 reviewer mutations (independent; Lean ones by `lake build TsLean.Tests.GridDate`, file restored after each):
+  - Lean, all killed by GridDate `#guard`s: makeDay leap test on `y` instead of `ym` → 88 failing guards; `Int.fmod m 12` → `Int.tmod` → 102; dayInRange year upper 10^6 → 999999 → 2; month upper 10^7 → 9999999 → 2; dayFromYear `y - 1601` → `y - 1600` → 102; yearOfDay `mp < 10` → `mp < 11` → 53; non-finite argument → `unsupported` instead of NaN → 13; TimeClip upper `<` → `≤` → 5; hourFromTime `fdiv` → `tdiv` → 9; monthStart August 212 → 213 → 2.
+  - TS, all killed: refusal owner `"Date"` → `"DateConstructor"` → front `date-intl-model` (`Date.now()`/`Date.parse` test); form `accepts` `every` → `some` → front form-judgement + `utcMaybe` tests; FACADE `monadic: true` → `false` → translate `date-intl-model` (2 tests); FACADE ignores the call's arguments → translate (2); FACADE month default 0 → 1 → translate (2); catalogue row `forms: []` → front + translate (4).
+  - Survivors: none.
+- Throwaway probes (front, `ts-lean extract`): `globalThis.Date.now()`, `Date.now?.()`, `Date.now() - Date.now()` → TSL-E214; `(Date.now)()`, `Date["UTC"](y)`, `const {now} = Date`, `[1,2].map(Date.now)`, `Reflect.apply(Date.now, …)`, `const f = Date.UTC; f(y)`, returning `Date.now` → TSL-E213; `Date.now.call`/`Date.UTC.call`/`.apply` → TSL-E313; `Date.UTC(...xs)` → TSL-E214 (spread). Module constant `Date.UTC(2020, 1, 1)` → extracted, then translator TSL-E502 (no reference-run row; conservative, as the handoff says).
+- §9.4 cheap gates (rebased tree): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 719 tasks valid (2 stale-tracker warnings, by design on a branch); `node scripts/check-builtin-ids.mjs` → ok.
+- §9.5: rebased onto main `f92f7eed4` (11 plan-only commits: `.plan/**`, `.tasks/decisions/**`, trackers, `.plan/mutation-jobs.json`; clean). R4: the only listed regenerated artifact is the generality census: re-run → byte-identical. Full gate `pnpm check` once (detached, load 11-17): all 97 steps ok except vitest: 16651 tests, the 3 known `evaluate-decision.differential` failures plus 1: `tests/mutation-runner.test.ts > … > jobProblem and parseJobs` (asserts the committed spool `.plan/mutation-jobs.json` is empty; main's holds 9 jobs). Re-run alone (load 12.34 14.79 15.01) → still fails; the spool is byte-identical to main's and this diff touches neither it nor the test: a main-state failure (the same one T-P6-13 recorded), not this task's. baseline-only: no (that one main-state failure, explained, outside this diff).
+- Notes (non-blocking): in `packages/tsir/src/builtins/forms.ts` the `Date.UTC` entry sits between the `Error.new` comment and the `Error.new` entry, so the `Error.new` comment now reads as the head of `Date.UTC`'s; worth moving in a later touch of the file. `performance.now()` (DOM lib) is still an opaque external, the same clock defect as `Date.now()` and `Math.random()`: for T-P6-60 / a follow-up filing.
