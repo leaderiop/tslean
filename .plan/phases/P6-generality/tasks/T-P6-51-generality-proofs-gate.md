@@ -3,7 +3,7 @@ id: T-P6-51
 title: "The generality proof libraries are gated: a check-step re-runs `verify --project --proofs` for each D-13 library with a proof library"
 phase: P6
 lane: evidence
-status: in-progress
+status: review
 owner: wf80-impl-T-P6-51
 claimed_at: 2026-12-15T02:05:11Z
 size: S
@@ -42,7 +42,7 @@ T-P6-03a's proofs (`proof/TsLeanProofs/Generality/A/SemverProofs.lean`, about `T
 
 ## Acceptance criteria
 
-- [ ] the step passes on `main` with T-P6-03a's library, and fails (exit ≠ 0, naming the theorem) on a probe copy where one proof is broken — `tests/generality-proofs-step.test.ts`
+- [x] the step passes on `main` with T-P6-03a's library, and fails (exit ≠ 0, naming the theorem) on a probe copy where one proof is broken — `tests/generality-proofs-step.test.ts`
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -51,3 +51,34 @@ T-P6-03a's proofs (`proof/TsLeanProofs/Generality/A/SemverProofs.lean`, about `T
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-15T13:55Z · wf80-impl-T-P6-51 · in-progress → review
+- Context: the orchestrator's "changes requested" prompt carried no code finding (the branch had no commit; its two items were scope and the D-16 rule). Worked the task from the existing claim (573098b9b); no Stryker-class process started (D-16).
+- Did: `scripts/check-steps/89-generality-proofs.mjs` (append-only class, §8): table `LIBRARIES` maps `Generality/A` → `SemverProofs` over `fixtures/generality/std-semver@f834d02/tsconfig.ts-lean.json`; one `node --experimental-strip-types packages/cli/src/main.ts verify --project <tsconfig> --proofs <Lib> --proof-dir <dir> --report .tmp/check-89-generality-proofs/<X>/report.json --gate` per library (workspace next to the report, removed on pass, kept on failure); fails unless exit 0, verdict pass, `theorems` step pass, ≥ 1 theorem and every theorem PROVEN, and names each theorem a step failure blames (verify's failures carry `theorem`). Discovery fails closed: a dir with a top-level `.lean` and no row, a row whose `<Lib>.lean` or dir is missing, a stray top-level `.lean` beside the library. `tests/generality-proofs-step.test.ts` (22 tests; SPAWNING_TESTS entry added, membership-only hunk, §8).
+- Scope amendment (§6.3): `spec/process/definitions-of-done.md` (merge-gate row 53) and `spec/README.md` (Change History) — check-step 11 (`check-dod-table`) requires a DoD row for every check-step module (`check-dod-table: check-step 89-generality-proofs.mjs has no DoD merge-gate row` without it). Both are append-only (§8). CCR-EL-310 reserved and touches amended in plan commit ec02bf6cc on `main` under the lock (the claim commit had `ccr: null`); EL-PROC-02 rev 1.119, spec/README rev 1.310.
+- Acceptance:
+  - step passes on main / fails naming the theorem on a broken probe: `npx vitest run tests/generality-proofs-step.test.ts` → 22 passed (real verify on the committed library: pass, 27 theorems PROVEN; probe copy with `compareNumber_refl`'s statement changed to `pure (JsNum.int 1)`: status 1, lines `build fails in theorem compareNumber_refl: Tactic rfl failed…` and `verdict fail, expected pass`)
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 89-generality-proofs` → exit 0, `A (SemverProofs, …): pass, 27 theorems PROVEN`, 26.2 s
+  - `pnpm check` exits 0: §7 exception (a) (diff touches `scripts/**`), implementer full run once on dfaeed8cb (base ec02bf6cc) → exit 0, `run-check: all steps passed`; vitest 3 failed | 16554 passed, the 3 failures the known `evaluate-decision.differential` KNOWN-FAILUREs; STEP 89-generality-proofs 21755 ms; baseline-only: yes. Left unticked for the reviewer's solo run (§9 step 5).
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (710 tasks valid, stale-tracker warning only, by design on a branch); spec: `check-registries` 0, `check-links` 0, `check-ccr` 0 (306 registered, 306 cited); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 11-dod-table` → ok; `npx vitest run tests/generality-proofs-step.test.ts tests/vitest-projects.test.ts tests/check-dod-table.test.ts tests/run-check.test.ts tests/check-plan.test.ts` → 5 files, 246 passed. No package under `packages/` changed (no package suite owed); no generator output changes.
+- Mutations (each applied alone to the step, `npx vitest run tests/generality-proofs-step.test.ts -t <non-spawning suites>`; all killed):
+  - M1 no-row problem removed → "a directory with a library but no table row is a problem"
+  - M2 missing-lib check off → "a row whose library file is missing is a problem"
+  - M3 stray check off → "a stray top-level .lean beside the library is a problem"
+  - M4 stale-row check off → "a row whose directory is gone is a problem"
+  - M5 no-lean-dir skip removed → "a directory without a top-level .lean holds no library and is ignored"
+  - M6 verdict check off → "fails on a verdict other than pass"
+  - M7 theorems-step check off → "fails when the theorems step did not pass or is missing"
+  - M8 blamed theorems dropped → "names each theorem a step failure blames, once"
+  - M9 zero-theorem check off → "fails on a report with no theorem"
+  - M10 UNPROVEN check off → "fails on an UNPROVEN theorem, naming it"
+  - M11 exit-status check off → "fails on a non-zero verify exit even with a passing report"
+  - M12 exit-0-no-report check off → "fails on exit 0 with no report"
+  - M13 final status always 0 → the three injected-failure run tests
+  - M14 plan problems return 0 → "run returns 1 on a plan problem without spawning anything"
+  - M15 no library returns 1 → "passes with no library at all"
+  - M16 non-object report accepted → "rejects a non-object report"
+  - M17 `--gate` dropped → "runs one verify per library with … --gate"
+  - Not mutated as a survivor candidate: the dedupe guard `if (!blamed.has(key))` — removing it re-sets the same key, so the output differs only in which message of one (step, theorem) pair is kept; equivalent for the gate's verdict.
+- Evidence: none committed (the step writes only under `.tmp/`).
+- Open: none. Next: T-P6-03b/c add a `LIBRARIES` row with their first proof library (the step fails closed until they do).
