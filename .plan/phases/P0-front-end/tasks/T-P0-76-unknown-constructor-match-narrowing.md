@@ -11,12 +11,16 @@ priority: normal
 depends_on: [T-P0-45, T-P0-79]
 human_gate: null
 touches:
-  - "packages/translate/src/**"
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/src/scope.ts"
+  - "packages/translate/src/stmt.ts"
+  - "packages/translate/src/unknown-match.ts"
   - "packages/translate/test/unknown-inspection.test.ts"
   - "packages/translate/test/unknown-holder-loop.test.ts"
   - "packages/translate/test/unknown-constructor-match*.test.ts"
   - "packages/translate/test/fixtures/unknown-constructor-match*/**"
   - "lean/TsLeanCorpus/**"
+  - "proof/TsLeanProofs/JsonDepthGuard.lean"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/verify/report.json"
 kpis: [TSL-S2]
