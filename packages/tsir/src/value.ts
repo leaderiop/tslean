@@ -1042,6 +1042,8 @@ export function valueCodec(types: TypeTable): ValueCodec {
         return items.map((x, i) => decodeChecked(x, ty.k === "array" ? ty.elem : ty.elems[i]!))
       }
       case "option": return v.k === "undef" ? undefined : decodeChecked(v, ty.some)
+      // A `map` is decoded as a JS `Map`, also where its source is a `Record<string, V>` plain object: TSIR does not tell
+      // the two apart (T-P2-158), and the front end refuses every read that would (T-P2-143, `TSL-E214`).
       case "map": return new Map((v as Extract<TslValue, { k: "map" }>).entries.map(([k, x]) => [decodePrimitive(k), decodeChecked(x, ty.value)]))
       case "set": return new Set((v as Extract<TslValue, { k: "set" }>).values.map(decodePrimitive))
       case "lib": case "opaque": return decodeUntypedValue(v)

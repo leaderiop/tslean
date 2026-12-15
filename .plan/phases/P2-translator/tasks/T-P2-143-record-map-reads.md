@@ -3,7 +3,7 @@ id: T-P2-143
 title: "A read of a Record-sourced TSIR map (`m[k]`, `m.k`, `m?.[k]`) is emitted as ill-typed Lean, and DRT hands a Record-typed parameter a JS Map: refuse or model the plain-object read"
 phase: P2
 lane: translate
-status: blocked
+status: in-progress
 owner: wf85-impl-T-P2-143
 claimed_at: 2026-12-15T21:53Z
 size: M

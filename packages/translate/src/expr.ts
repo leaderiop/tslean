@@ -27,6 +27,7 @@ import type { Rebinding } from "./builders.ts"
 import { builtinConstant, builtinRef, declResolver, memberResultOf } from "@ts-lean/tsir/builtins"
 import type { ObjectSource, Place, TsirExpr, TsirStmt, TsirTag, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { TypeResolver } from "@ts-lean/tsir/builtins"
+import { unaliased } from "@ts-lean/tsir"
 
 /** Expression emission: TsirExpr → Lean terms in the `JsResult` carrier via
  * `do` (T-P2-04, ADR-EL-007/008; well-formedness fixes T-P2-09-F3).
@@ -824,6 +825,11 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // its tag is the member's literal, a field of the member is read on the union's own variant, any other is refused.
       const member = memberFieldReceiver(expr, ctx)
       if (member !== undefined && "tag" in member) return member.tag
+      // A `map` is a `Map` (`TsLean.JsMap`): its one property read is `size` (T-P2-143). A property of a string-keyed
+      // plain object (`Record<string, V>`, also a `map`) is refused by the front end (`TSL-E214`); any other is refused here.
+      if (mapReceiver(expr.obj.type, ctx) && expr.name !== "size") {
+        return refuse("TSL-E500", `\`.${expr.name}\` of a \`map\` value has no emission: a \`map\` is modelled as a \`Map\`, whose only property read is \`size\`, and a property of a string-keyed plain object (\`Record<string, V>\`) is an own key or the prototype chain, which the model does not hold`)
+      }
       const obj = member?.receiver ?? emitExpr(expr.obj, ctx)
       // A tuple is a Lean product, not a list or a record: its `length` is the constant arity (a built-in member row,
       // D-03), and it has no other member the model reads (T-CHK-06 audit rows 3, 7).
@@ -1798,6 +1804,11 @@ export function stringPart(term: string, type: TsirType, ctx: DeclarationScope, 
 export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx: DeclarationScope, unwrap: boolean): Emission {
   const tuple = receiverTuple(expr.arr.type, ctx)
   if (tuple !== undefined) return emitTupleRead(expr, tuple, ctx)
+  // `m[k]` on a `map` (T-P2-143): a `Map` has no element read, and a string-keyed plain object (`Record<string, V>`, also
+  // a `map`) reads an own key or the prototype chain; `getIndex` on a `JsMap` does not elaborate.
+  if (mapReceiver(expr.arr.type, ctx)) {
+    return refuse("TSL-E500", "an element read `[…]` of a `map` value has no emission: a `map` is modelled as a `Map`, which has no element read, and a property of a string-keyed plain object (`Record<string, V>`) is an own key or the prototype chain, which the model does not hold")
+  }
   const arr = emitExpr(expr.arr, ctx)
   const idx = emitExpr(expr.index, ctx)
   // `v[k]` of an `unknown` value the checker narrowed to an object, at a string key (T-P0-45): its own property
@@ -1888,6 +1899,13 @@ type TupleType = Extract<TsirType, { readonly k: "tuple" }>
 /** The tuple a type is, looking through aliases (`undefined` when it is not one; an option of a tuple is not). */
 function tupleOf(type: TsirType, ctx: DeclarationScope): TupleType | undefined {
   return tupleOfType(type, declsOf(ctx))
+}
+
+/** Is the receiver a `map` (aliases followed), or an option of one through an optional chain (T-P2-143)? */
+function mapReceiver(type: TsirType, ctx: DeclarationScope): boolean {
+  const decls = declsOf(ctx)
+  const resolved = unaliased(type, decls)
+  return (resolved.k === "option" ? unaliased(resolved.some, decls) : resolved).k === "map"
 }
 
 /** The tuple an optional-chain-aware receiver holds: the tuple itself, or the payload of an option of one. */

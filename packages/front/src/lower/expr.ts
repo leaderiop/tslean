@@ -510,6 +510,8 @@ function lowerPropertyAccess(ctx: LowerContext, node: Node): Lowered {
   if (errorRead !== undefined) return errorRead
   const functionProperty = refuseFunctionProperty(ctx, node, obj, name)
   if (functionProperty !== undefined) return functionProperty
+  const plainRead = refusePlainObjectRead(ctx, node, obj, name, optionalChain)
+  if (plainRead !== undefined) return plainRead
   const accessor = lowerAccessorRead(ctx, node, view.expression, obj, name, optionalChain)
   if (accessor !== undefined) return accessor
   const dataMember = refuseDataClassMember(ctx, node, obj, name)
@@ -562,6 +564,31 @@ function refuseFunctionProperty(ctx: LowerContext, node: Node, obj: TsirExpr, na
   return refuseExpr(ctx, "TSL-E214", node, `${what} read as a property of a function value: the model holds a function as a function, without properties (\`length\`, \`name\` and properties assigned to a function are not modelled)`)
 }
 
+/** A property read of a string-keyed plain object whose TSIR type is a `map` (`Record<string, V>` or an index signature
+ * `{ [k: string]: V }`, T-P2-25): `m[k]`, `m.k`, `m?.[k]`, `m?.k` is refused, located (T-P2-143). JavaScript reads an own
+ * key of the object or, for a key the object does not own (`toString`, `constructor`, `__proto__`, …), the prototype
+ * chain, while the TSIR `map` is modelled as a `Map` (`TsLean.JsMap`), which has neither: the read was emitted as Lean that
+ * does not elaborate (`TsLean.Array.getIndex` on a `JsMap`, a projection `m.k`), and `m.size` elaborated as the entry
+ * count (`TsLean.JsMap.size`) where JavaScript reads the key `"size"`. A read is kept only when its resolved origin is a
+ * built-in instance member (`Map#size` of an ES `Map`): selected by origin, never by spelling. */
+function refusePlainObjectRead(ctx: LowerContext, node: Node, obj: TsirExpr, name: string | undefined, optionalChain: boolean): Diagnostic | undefined {
+  if ("code" in obj.type) return undefined
+  const decls = declarations(ctx.types)
+  const receiver = unaliased(obj.type, decls)
+  const held = receiver.k === "option" ? unaliased(receiver.some, decls) : receiver
+  if (held.k !== "map") return undefined
+  const origin = resolveOrigin(ctx.adapter, ctx.program, node)
+  const ref = origin === undefined ? undefined : builtinRefOfOrigin(origin)
+  if (ref !== undefined && ref.placement === "instance") return undefined
+  const spelled = name === undefined ? (optionalChain ? "`?.[…]`" : "`[…]`") : `\`${optionalChain ? "?." : "."}${name}\``
+  return refuseExpr(
+    ctx,
+    "TSL-E214",
+    node,
+    `${spelled} read as a property of a string-keyed plain object (\`Record<string, V>\`, modelled as a \`Map\`): JavaScript reads an own key or, for a key the object does not own (\`toString\`, \`constructor\`, …), the prototype chain, and the model has no plain-object lookup (of an ES \`Map\` only the built-in members are read)`,
+  )
+}
+
 /** The reason `node` is refused when it names an instance METHOD of the ES library and is read as a value instead of
  * called (`const p = xs.indexOf; p(1)`, `ys.map(xs.indexOf)`), or `undefined` when it is not one. JavaScript binds
  * `this` at the call (`p(1)` throws a `TypeError`: `this` is undefined), the model has no receiver to bind, and the
@@ -599,6 +626,8 @@ function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
   if (errorRead !== undefined) return errorRead
   const functionProperty = refuseFunctionProperty(ctx, node, arr, undefined)
   if (functionProperty !== undefined) return functionProperty
+  const plainRead = refusePlainObjectRead(ctx, node, arr, undefined, view.questionDotToken !== undefined)
+  if (plainRead !== undefined) return plainRead
   const keyed = literalUnionKeyedRead(ctx, node, arr, view.expression, view.argumentExpression, view.questionDotToken !== undefined)
   if (keyed !== undefined) return keyed
   const name = recordElementKey(ctx, node, arr, view.argumentExpression, READ_KEY_ALSO)
