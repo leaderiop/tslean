@@ -1096,8 +1096,8 @@ function lowerFunctionDeclaration(
 /** The checker's own instantiation of the conditional types of a generic declaration's signature at one monomorphized
  * instance (T-P6-15). A conditional on the declaration's type parameter stays deferred in the declaration, and the front
  * end never evaluates one: the checker resolves it at each call site, in the call's resolved signature (its parameter
- * types and its result). Each conditional parameter or result type of the declared signature is paired, by type id, with
- * the type the resolved signature has in its place; a conditional resolves only when every call site of the instance
+ * types and its result). Each parameter and result type of the declared signature is paired, by type id, with the type
+ * the resolved signature has in its place (the mapper asks only for conditional ones); a conditional resolves only when every call site of the instance
  * answers and all answer the same type (`ambiguous` otherwise: the instance key maps their type arguments alike, the
  * checker does not). The table is built on the first conditional the mapper meets, so an instance without one asks the
  * checker nothing more. */
@@ -1127,7 +1127,7 @@ function instanceConditionals(ctx: LowerContext, instance: MonoInstance): Readon
     ])
     pairs.push([certain(() => declaredShape.returnType), certain(() => resolvedShape.returnType)])
     for (const [formal, actual] of pairs) {
-      if (formal === undefined || actual === undefined || !adapter.typeFacts(formal).has("conditional")) continue
+      if (formal === undefined || actual === undefined) continue
       answers.set(adapter.typeId(formal), actual)
     }
     perCall.push(answers)

@@ -652,11 +652,8 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
       if (args === undefined || args.some((a) => a === undefined)) return undefined
       return wrapTypes(args as readonly Type[])
     },
-    conditionalCheckType: (ref) => {
-      const type = unwrapType(ref)
-      if (!has(view(type).flags, TypeFlags.Conditional)) return undefined
-      return wrapType(contain(() => view(type).getCheckType?.(), undefined))
-    },
+    // Only a conditional type carries a check-type handle; any other type answers `undefined` without a native round trip.
+    conditionalCheckType: (ref) => wrapType(contain(() => view(unwrapType(ref)).getCheckType?.(), undefined)),
     stringLiteralText: (ref) => {
       const type = unwrapType(ref)
       if (!contain(() => view(type).isLiteralType(), false)) return undefined

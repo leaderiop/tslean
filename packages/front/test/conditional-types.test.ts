@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import type { TsirType } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
+import { withProject } from "../src/project.ts"
+import { SyntaxKind, type Node } from "../src/tsapi.ts"
 import { memoInTests, type Extraction } from "./support/extract-cache.ts"
 
 function repositoryRoot(): string {
@@ -105,5 +107,32 @@ describe("conditional types resolve where the checker resolves them (T-P6-15)", 
     ])
     expect(outcome(DEFERRED, "selectLow")?.status).toBe("refused")
     expect(outcome(DEFERRED, "selectHigh")?.status).toBe("refused")
+  })
+})
+
+describe("the checker adapter reads a conditional's check type (T-P6-15)", () => {
+  it("`conditionalCheckType` is the check type of a conditional, and `undefined` for any other type", () => {
+    withProject({ repoRoot: repositoryRoot(), tsconfig: `${DIR}/tsconfig.json` }, ({ adapter, sourceFiles, errors }) => {
+      expect(errors).toEqual([])
+      const file = sourceFiles.find(({ fileName }) => fileName.endsWith("/conditional-types/instances.ts"))!
+      const parameters: Node[] = []
+      file.forEachChild(function visit(node) {
+        if (node.kind === SyntaxKind.Parameter && node.getText(file).startsWith("part: T") && parameters.length === 0) {
+          parameters.push(node)
+          return
+        }
+        if (node.kind === SyntaxKind.Parameter && node.getText(file).startsWith("hour: T extends") && parameters.length === 1) {
+          parameters.push(node)
+          return
+        }
+        node.forEachChild(visit)
+      })
+      const [part, hour] = parameters.map((parameter) => adapter.typeAt((parameter as unknown as { name: Node }).name)!)
+      expect(adapter.typeFacts(hour!).has("conditional")).toBe(true)
+      const check = adapter.conditionalCheckType(hour!)
+      expect(check === undefined ? undefined : adapter.typeText(check)).toBe("T")
+      expect(adapter.typeFacts(part!).has("typeParameter")).toBe(true)
+      expect(adapter.conditionalCheckType(part!)).toBeUndefined()
+    })
   })
 })
