@@ -79,6 +79,18 @@
       "scope": [
         "packages/front/src/adapters/effect.ts"
       ]
+    },
+    {
+      "id": "T-P2-151-survey-2",
+      "kind": "survey",
+      "package": "front",
+      "commit": "b5425c68b78d63165ee2976e7e27a6cd26695bdd",
+      "requester": "T-P2-151",
+      "stopLine": 100,
+      "scope": [
+        "packages/front/src/trust.ts",
+        "packages/front/src/lower/visited-set.ts"
+      ]
     }
   ]
 }
