@@ -97,9 +97,11 @@ const UTC_ROWS = [
   [1970, 0, 1, 2501999792], [1970, 0, 1, 0, 0, 0, 2 ** 53], [1970, 0, 1, 0, 0, 0, Number.MAX_SAFE_INTEGER], [1970, 0, 2 ** 53],
   [1970, 0, 104249991], [1970, 0, 1e15], [1970, 0, 1, 1e20], [1970, 0, 1, 0, 1e20], [1970, 0, 1, 0, 0, 0, -(2 ** 53)],
   [1970, 0, 1, -1, 0, 0, 2 ** 53], [1970, 0, 1, 0, -1, 0, -(2 ** 53) + 120000], [1970, 0, 1, -110000000, 0, 0, 2 ** 53],
-  // one row per checked double operation whose unsafe result a LATER operation would bring back into range: the product
-  // `day × msPerDay`, `h × msPerHour`, `min × msPerMinute`, and the final sum `day × msPerDay + time`
+  // one row per checked double operation of MakeTime and MakeDate whose unsafe result a LATER operation would bring back
+  // into range: `day × msPerDay`, `h × msPerHour`, `min × msPerMinute`, `day × msPerDay + time`, `s × msPerSecond`, the
+  // three sums of MakeTime
   [1970, 0, 104249993, -100000], [1970, 0, 1, 2501999793, -1000], [1970, 0, 1, -1, 150119987580], [1970, 0, 104249992, 0, 0, 0, 40000000],
+  [1970, 0, 1, -1, 0, 9007199254741], [1970, 0, 1, 2501999792, 100, -3000], [1970, 0, 1, 2501999792, 0, 4000, -1000000], [1970, 0, -1, 2501999792, 0, 4000],
   ...UTC_YEARS.flatMap((y) => UTC_MONTHS.flatMap((m) => UTC_DATES.map((d) => [y, m, d]))),
 ]
 
