@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { builtinRef, builtinRow, formById, selectForm } from "@ts-lean/tsir/builtins"
+import type { TsirType } from "@ts-lean/tsir"
 import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
 /** T-P6-32: the `Date` and `Intl` members @formkit/tempo reaches (D-13 §6). `Date.UTC(…)` over plain numbers is the
@@ -61,15 +62,15 @@ describe("the Date and Intl members tempo reaches (T-P6-32)", () => {
     const row = builtinRow(builtinRef("lib:es/Date#UTC")!)
     expect(row.forms.map((f) => f.id)).toEqual(["Date.UTC"])
     expect(formById("Date.UTC").args).toEqual({ min: 1, max: 7 })
-    const num = { k: "num" } as const
-    const identity = { resolve: (t: never) => t }
-    const select = (args: readonly object[]) => selectForm(row, { receiver: null, args: args as never, result: num }, identity).k
+    const num: TsirType = { k: "num" }
+    const identity = { resolve: (t: TsirType) => t }
+    const select = (args: readonly TsirType[]) => selectForm(row, { receiver: null, args, result: num }, identity).k
     expect(select([num])).toBe("form")
     expect(select(Array(7).fill(num))).toBe("form")
     expect(select([num, { k: "lit", value: 0 }])).toBe("form")
     expect(select([])).not.toBe("form")
     expect(select(Array(8).fill(num))).not.toBe("form")
-    expect(select([num, { k: "option", inner: num }])).not.toBe("form")
+    expect(select([num, { k: "option", some: num, none: "undef" }])).not.toBe("form")
     expect(select([num, { k: "str" }])).not.toBe("form")
   })
 
