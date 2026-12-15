@@ -386,26 +386,25 @@ const EFFECT_FIXTURES = [
 /** The documented refusals of the 15 Effect fixtures once the encoding is kept:
  * Layer wiring (§5, TSL-E402), a `Schema.Defect()` field typed `unknown`
  * (TSL-E101), and the Schema §6 refusals the type mapper owned before P5
- * (`Schema.Unknown` fields, untagged Schema unions, brands, regex-checked
- * schema builders). No E213 and no unexpected code. */
+ * (untagged Schema unions, brands, regex-checked schema builders). A
+ * `Schema.Unknown` field is the `unknown` carrier passed through since
+ * T-P0-46. No E213 and no unexpected code. */
 const DOCUMENTED: Readonly<Record<string, readonly string[]>> = {
   "t:apps/cross-module-tagged-error.ts#AccessFailure": ["TSL-E101"],
   "v:apps/cross-module-tagged-error.ts#failureSubjectId": ["TSL-E101"],
   "t:apps/matcher-union.ts#ValueRef": ["TSL-E103"],
-  "t:apps/matcher-union.ts#Matcher": ["TSL-E101"],
-  ...Object.fromEntries(["eq", "neq", "exists", "gte", "lt", "fieldMatch", "someMatch", "everyMatch", "isLeafMatcher", "fieldMatchField", "matcherDepth", "matcherKind", "valueRefKind"].map((n) => [`v:apps/matcher-union.ts#${n}`, ["TSL-E101"]])),
+  // T-P0-46: `Matcher` (its `LiteralRef` member's `value: Schema.Unknown`) and its twelve functions pass the `unknown` value
+  // through and extract; `valueRefKind` meets its next refusal, the `void` of its exhaustiveness check.
+  "v:apps/matcher-union.ts#valueRefKind": ["TSL-E203"],
   "v:apps/schema-alias-widening.ts#segmentBrand": ["TSL-E401"],
   "v:apps/schema-alias-widening.ts#RoleName": ["TSL-E107"],
   "t:apps/schema-alias-widening.ts#RoleName": ["TSL-E108"],
   "t:apps/schema-alias-widening.ts#SubjectId": ["TSL-E108"],
   "v:apps/schema-alias-widening.ts#describeRole": ["TSL-E108"],
-  "t:apps/schema-struct-widening.ts#Obligation": ["TSL-E101"],
   "v:apps/schema-struct-widening.ts#segmentBrand": ["TSL-E401"],
   "t:apps/schema-struct-widening.ts#Signature": ["TSL-E108"],
-  "v:apps/schema-struct-widening.ts#describeObligation": ["TSL-E101"],
   "v:apps/schema-struct-widening.ts#describeSignature": ["TSL-E108"],
   "t:apps/schema-union-widening.ts#ValueRef": ["TSL-E103"],
-  ...Object.fromEntries(["subject", "subjectId", "resource", "action", "literal", "refText", "isPathRef"].map((n) => [`v:apps/schema-union-widening.ts#${n}`, ["TSL-E101"]])),
   "v:apps/signature-history.ts#SignatureHistoryNone": ["TSL-E402"],
   "v:apps/signature-history.ts#signatureHistoryFromSignatures": ["TSL-E402"],
 }

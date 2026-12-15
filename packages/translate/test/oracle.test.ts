@@ -8,8 +8,9 @@ import { pathToFileURL } from "node:url"
 import * as fc from "fast-check"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { TsirModule, TsirType, TsirTypeDecl, TslValue, ValueCodec } from "@ts-lean/tsir"
-import { SCHEMA_VERSION, decodeTsirProgram, fromJson, mentionsUnknown, programTypeTable, toJson, valueCodec } from "@ts-lean/tsir"
+import { SCHEMA_VERSION, decodeTsirProgram, fromJson, programTypeTable, toJson, valueCodec } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
+import { holdsUnknown } from "../../front/src/unknown-holders.ts"
 import { argumentDecoder, UNKNOWN_NO_CODEC } from "../src/oracle.ts"
 import { translate } from "../src/translation.ts"
 import type { OracleEntry } from "../src/oracle.ts"
@@ -367,10 +368,14 @@ describe("oracle generation (T-P4-02)", () => {
     const table = translate(modules, { root: DEFAULT_LEAN_ROOT }).oracle
     const expected = modules.flatMap((m) => [...m.functions.map((f) => f.id as string), ...m.constants.map((c) => c.id as string)]).sort()
     expect(table.map((e) => e.key).sort()).toEqual(expected)
-    // The only corpus refusals are the positions typed `unknown` (T-P0-45: no tsl-value/0 codec); each carries its reason.
+    // The only corpus refusals are the positions that hold an `unknown` value (T-P0-45: no tsl-value/0 codec), itself or
+    // in a record field (T-P0-46: the reason names the codec chain down to that field); each carries its reason.
     const refused = table.filter((e) => e.refused !== null)
-    expect(refused.map((e) => e.refused)).toEqual(refused.map(() => UNKNOWN_NO_CODEC))
-    expect(refused.every((e) => [...e.params, e.result].some(mentionsUnknown))).toBe(true)
+    const unknownField = /the field `[^`]+` holds a value typed `unknown`, which has no tsl-value\/0 codec \(T-P0-45\)$/
+    expect(refused.filter((e) => e.refused !== UNKNOWN_NO_CODEC && !unknownField.test(e.refused ?? "")).map((e) => e.key)).toEqual([])
+    const decls = new Map(modules.flatMap((m) => m.types).map((t) => [t.id as string, t]))
+    expect(refused.every((e) => [...e.params, e.result].some((t) => holdsUnknown(t, decls)))).toBe(true)
+    expect(refused.some((e) => e.refused === UNKNOWN_NO_CODEC) && refused.some((e) => unknownField.test(e.refused ?? ""))).toBe(true)
     const byKey = new Map(table.map((e) => [e.key, e]))
     // `Number.isNaN` is interpreted (T-P2-26): `clampDepth` reaches no external; the external witness is the native fixture's `safeOrZero`.
     expect(byKey.get("v:apps/number-guard-erasure.ts#clampDepth")).toMatchObject({ reachesExternal: false, throws: null })

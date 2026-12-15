@@ -44,8 +44,8 @@ export function initFirstD(t: [number, number]): number { const [a] = (t as unkn
 export interface L { readonly "\\uFEFFk": number; readonly "\\uD800": number }
 export function loneD(l: L): number { const { "\\uFEFFk": x, "\\uD800": y } = l; return x + y }
 export function loneH(l: L): number { const pat = l; const x = pat["\\uFEFFk"]; const y = pat["\\uD800"]; return x + y }
-declare const u: unknown
-export function refusedType(): [number, unknown] { return [1, u] }
+declare const u: symbol
+export function refusedType(): [number, symbol] { return [1, u] }
 export function refusedTypeD(): number { const [x] = refusedType(); return x }
 export function formFirstD(t: [number, number]): number { const [a = 1] = (t as unknown as { k: [number] }).k; return a }
 export function letNestedD(m: [[number, number], { readonly k: number }]): number { let [[a, b], { k }] = m; a = a + k; b = b * 2; k = k - 1; return a * 100 + b + k }
@@ -190,7 +190,8 @@ describe("destructuring declarations (T-P6-19)", () => {
   })
 
   it("a value whose type the mapper refuses is refused with the mapper's refusal, not as a receiver that is not an array", () => {
-    expect(outcome(on, "refusedTypeD")).toMatchObject({ status: "refused", codes: ["TSL-E101"] })
+    // A tuple holding `symbol` (TSL-E102); it held `unknown` (TSL-E101) until T-P0-46 made that tuple a passthrough shape.
+    expect(outcome(on, "refusedTypeD")).toMatchObject({ status: "refused", codes: ["TSL-E102"] })
   })
 
   it("with `noUncheckedIndexedAccess` off, an array element is refused TSL-E246 as the hand-written read is; a tuple member is not", () => {

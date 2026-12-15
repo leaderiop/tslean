@@ -59,7 +59,7 @@ export const hasKey = (v: unknown, key: string): boolean => isObject(v) && Objec
 
 export const kindOf = (v: unknown): string => typeof v
 
-// Refused: a record that stores an `unknown` passes it through (TSL-E101 at the field).
+// A record that stores an `unknown` passes it through: refused TSL-E101 at the field until T-P0-46 admitted it.
 export interface Tagged {
   readonly _tag: string
   readonly params?: unknown

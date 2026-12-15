@@ -1,6 +1,6 @@
-import { isUnknownType, mentionsUnknown, recordOf, unaliased } from "@ts-lean/tsir"
+import { isUnknownType, mentionsUnknown, recordOf, recordsOf, unaliased } from "@ts-lean/tsir"
 import { builtinCallOf } from "@ts-lean/tsir/builtins"
-import type { DeclTable } from "@ts-lean/tsir"
+import type { DeclTable, TsirTypeDecl } from "@ts-lean/tsir"
 import type { FormId } from "@ts-lean/tsir/builtins"
 
 import { typeCodeText } from "../types.ts"
@@ -11,32 +11,38 @@ import type { Diagnostic, LocalId, SourceSpan, TsirExpr, TsirParam, TsirStmt, Ts
 /** The uses of `unknown` values a declaration may make (T-P0-45, H-14).
  *
  * The type mapper admits `unknown` as the carrier `TsLean.Unknown` (`UNKNOWN_TYPE`); this pass decides, over the lowered
- * declaration, whether every use of a value whose type mentions it INSPECTS the value. An inspection is a use whose
- * meaning the carrier answers for every JavaScript value: `typeof v`, `Array.isArray(v)`, `v === null` / `v === undefined`
- * (and `!==`), `Object.hasOwn(v, k)` / `Object.keys(v)` / `Object.values(v)` (the `:unknown` forms), `v[k]` on a value
- * narrowed to an object and `xs.length` / `xs[i]` / an element callback on a list of `unknown` values, `xs.includes(v)`
- * (SameValueZero over the carrier), handing the value to a user function (whose own body is judged by this pass) or
- * binding it (`const`, a parameter, a callback parameter), and returning it. A conditional expression is transparent:
- * its arms are judged at its own position.
+ * declaration, whether every use of a value whose type mentions it INSPECTS the value or PASSES IT THROUGH. An inspection
+ * is a use whose meaning the carrier answers for every JavaScript value: `typeof v`, `Array.isArray(v)`, `v === null` /
+ * `v === undefined` (and `!==`), `Object.hasOwn(v, k)` / `Object.keys(v)` / `Object.values(v)` (the `:unknown` forms),
+ * `v[k]` on a value narrowed to an object and `xs.length` / `xs[i]` / an element callback on a list of `unknown` values,
+ * `xs.includes(v)` (SameValueZero over the carrier). A conditional expression is transparent: its arms are judged at its
+ * own position.
  *
- * Every other use is refused TSL-E101, naming the use: storing the value in a record, an array literal, a Map or a Set
- * (a passthrough, T-P0-46), comparing two values by `===` (identity, R-Identity), truthiness, a ToString, a property read
- * of an unnarrowed value, a library call that is no `:unknown` form, a caught value (the thrown-value boundary:
- * T-P0-18/T-P0-33), and a parameter, result or local whose type holds `unknown` other than as itself or as the element
- * of a list.
+ * The PASSTHROUGH (T-P0-46, the passthrough slice of H-14's one construct): a value of a shape that holds `unknown`
+ * values only where the program carries them ({@link admittedShape}: the carrier itself, a list, an option or a tuple of
+ * such shapes, a function type over them, a plain record whose every field is one, a union of such records, a
+ * string-keyed map of them) may be bound (`const`, `let`, a parameter, a callback parameter), handed to a user function
+ * (whose own body is judged by this pass), returned, and stored in a record: a record literal stores its values (`{
+ * params }`, a conditional spread `...(p === undefined ? {} : { p })`), a spread copies a passthrough record, and a field
+ * read takes a value out of one, judged as any other value of its type. `types.ts#mapPropertyField` maps a field typed
+ * `unknown` of a plain record (an interface, an alias, an object type), required or optional, to the carrier; an
+ * optional one is `Option TsLean.Unknown`, `none` for an absent key. The read of an OPTIONAL `unknown` field is refused:
+ * `o.x` is `undefined` for an absent key and for a key present with `undefined` alike, which the option keeps apart, and
+ * no read is modelled on it yet.
  *
- * A HOLDER record (T-P0-79) is a record with a required field typed exactly `unknown` and no other field that holds one
- * (the explicit stack's frame `{ readonly value: unknown; readonly depth: number }`; the type mapper admits the carrier
- * only in a required field of an anonymous object type, `types.ts#mapPropertyField`). A value of it is a slot the
- * function keeps an `unknown` value in between two of its own inspections, so it is admitted only where it stays inside
- * the function: built by an object literal (whose carrier field is then no passthrough), held by a local typed the
- * record, the record or `undefined`, or a list of the record, kept in such a list by an array literal or
- * `push`/`unshift` and taken out by `pop`/`shift` or an element read, tested against `undefined`, and read field by field
- * (the read of its carrier field is an `unknown` value, judged as any other). Every other use refuses it as a stored
- * `unknown` value: a parameter, a result, a module constant, a callback parameter, a call argument, an
- * assignment, a comparison, any other library call, a map, a set, a record or a tuple holding it. A type holds `unknown`
- * through its references too (`unknown-holders.ts#holdsUnknown`). Whether the list updates are admitted at all is the
- * receiver-mutation pass's judgement (`receiver-mutation.ts#admittedLocalBuilders`, TSL-E313). */
+ * Every other use is refused TSL-E101, naming the use: an element of an array literal of bare `unknown` values, an
+ * argument of a library call that is no `:unknown` form (a Map's or a Set's update or read included), comparing two
+ * values by `===` (identity, R-Identity), truthiness, a ToString, a numeric operand, a property read of an unnarrowed
+ * value, a cast, an assignment, a thrown or a caught value (the thrown-value boundary: T-P0-18/T-P0-33), and a binding
+ * whose type holds `unknown` in a shape that is no passthrough (a set, a library type). A module constant holding an
+ * `unknown` value is refused by `module.ts` (`typeHoldsUnknown`).
+ *
+ * A HOLDER record (T-P0-79) is a passthrough record a function keeps an `unknown` value in between two of its own
+ * inspections (the explicit stack's frame `{ readonly value: unknown; readonly depth: number }`). A local list of them
+ * is built by an array literal and kept by `push`/`unshift`, and a record is taken out by `pop`/`shift` or an element
+ * read. A type holds `unknown` through its references too (`unknown-holders.ts#holdsUnknown`). Whether the list updates
+ * are admitted at all is the receiver-mutation pass's judgement (`receiver-mutation.ts#admittedLocalBuilders`,
+ * TSL-E313). */
 
 /** A refused use: the reason and the span of the expression used. */
 export interface UnknownUseRefusal {
@@ -67,13 +73,13 @@ interface Walk {
 /** {@link holdsUnknown} over the walk's declarations. */
 const holds = (type: TsirType, w: Walk): boolean => holdsUnknown(type, w.decls)
 
-/** The holder record `type` names (aliases followed): a record with a required field typed exactly the carrier, every
- * other field holding no `unknown` value; else `undefined`. */
+/** The passthrough record `type` names (aliases followed): a record that holds an `unknown` value and whose every field is
+ * a passthrough shape ({@link admittedShape}); else `undefined`. (T-P0-79's holder record, the explicit stack's frame
+ * `{ readonly value: unknown; readonly depth: number }`, is one.) */
 function holderOf(type: TsirType, w: Walk): ReturnType<typeof recordOf> {
   const record = recordOf(unaliased(type, w.decls), w.decls)
   if (record === undefined) return undefined
-  const slot = (f: { readonly type: TsirType; readonly optional: boolean }): boolean => isUnknownType(f.type) && !f.optional
-  return record.fields.some(slot) && record.fields.every((f) => slot(f) || !holds(f.type, w)) ? record : undefined
+  return holds(type, w) && admittedShape(type, w) ? record : undefined
 }
 
 /** A list of `unknown` values (`List Unknown`, the carrier's own `arr` payload). */
@@ -85,23 +91,71 @@ function isHolderList(type: TsirType, w: Walk): boolean {
   return t.k === "array" && holderOf(t.elem, w) !== undefined
 }
 
-/** Is `type` a shape a binding (a parameter, a result, a callback parameter) may hold an `unknown` value in: the carrier
- * itself, a list of it, a function type over such shapes (a callback), or a type that holds no `unknown` value? */
-function admittedShape(type: TsirType, w: Walk): boolean {
+/** Is `type` a PASSTHROUGH shape, one a binding (a parameter, a result, a local, a callback parameter) may hold an
+ * `unknown` value in (T-P0-46): a type that holds no `unknown` value, the carrier itself, a list, an option or a tuple of
+ * passthrough shapes, a function type over them (a callback), a plain record whose every field is one, a union of such
+ * records, an alias of one, a map whose keys hold no `unknown` value and whose values are one? A reference met again on
+ * the path (a recursive record) adds nothing. A set and a library type that hold an `unknown` value are not. */
+function admittedShape(type: TsirType, w: Walk, visiting: Set<string> = new Set()): boolean {
   if (!holds(type, w)) return true
   if (isUnknownType(type)) return true
-  if (type.k === "array") return isUnknownType(type.elem)
-  if (type.k === "fn") return type.params.every((t) => admittedShape(t, w)) && admittedShape(type.result, w) && type.throws === null
-  return false
+  const shape = (t: TsirType): boolean => admittedShape(t, w, visiting)
+  switch (type.k) {
+    case "array":
+      return shape(type.elem)
+    case "option":
+      return shape(type.some)
+    case "tuple":
+      return type.elems.every(shape)
+    case "fn":
+      return type.params.every(shape) && shape(type.result) && type.throws === null
+    case "map":
+      // A string-keyed bag (`Record<string, unknown>`, T-P2-25's `map`) passed as it is; its keys hold no `unknown` value.
+      // Every read or update of it is a library row with no `unknown` form, refused at its use.
+      return !holds(type.key, w) && shape(type.value)
+    case "ref": {
+      if (visiting.has(type.decl)) return true
+      const decl = "resolve" in w.decls && typeof w.decls.resolve === "function" ? w.decls.resolve(type.decl) : (w.decls as ReadonlyMap<string, TsirTypeDecl>).get(type.decl)
+      if (decl === undefined) return false
+      visiting.add(type.decl)
+      try {
+        switch (decl.k) {
+          case "record":
+            return decl.fields.every((f) => shape(f.type))
+          case "alias":
+            return shape(decl.target)
+          case "union":
+            return decl.variants.every((v) => shape({ k: "ref", decl: v.record }))
+          default:
+            return false
+        }
+      } finally {
+        visiting.delete(type.decl)
+      }
+    }
+    default:
+      return false
+  }
 }
 
-/** The shapes a LOCAL may hold: those of {@link admittedShape}, and (T-P0-79) a holder record, a holder record or
- * `undefined` (what `pop`/`shift` return), and a list of holder records. */
-function admittedLocalShape(type: TsirType, w: Walk): boolean {
-  if (admittedShape(type, w)) return true
+/** The records `type` (aliases followed, an option's `some` too) names: a record, or a union's variant records. */
+function passthroughRecords(type: TsirType, w: Walk): ReturnType<typeof recordsOf> {
   const t = unaliased(type, w.decls)
-  if (t.k === "option") return t.none === "undef" && holderOf(t.some, w) !== undefined
-  return holderOf(t, w) !== undefined || isHolderList(t, w)
+  return recordsOf(t.k === "option" ? unaliased(t.some, w.decls) : t, w.decls)
+}
+
+/** Is `type`, a record literal's own type, a passthrough record the module declares? A literal whose record does not
+ * resolve (a refused declaration, a class whose type is refused) stores its `unknown` values nowhere the model has: each
+ * one is refused as a stored value, as before T-P0-46. */
+function storesPassthrough(type: TsirType, w: Walk): boolean {
+  return passthroughRecords(type, w).length > 0 && admittedShape(type, w)
+}
+
+/** Is `type` a record, a union of records or an option of one with a field `name` that is OPTIONAL and typed the
+ * carrier? Its read is refused (T-P0-46): `o.x` is `undefined` for an absent key and for a key present with `undefined`
+ * alike, which the carrier's option keeps apart. */
+function optionalUnknownField(type: TsirType, name: string, w: Walk): boolean {
+  return passthroughRecords(type, w).some((r) => r.fields.some((f) => f.name === name && f.optional && isUnknownType(f.type)))
 }
 
 /** The position an expression is used in, as the refusal names it. */
@@ -141,7 +195,7 @@ function stmts(list: readonly TsirStmt[], w: Walk): void {
 function stmt(s: TsirStmt, w: Walk): void {
   switch (s.k) {
     case "let":
-      if (!admittedLocalShape(s.type, w)) {
+      if (!admittedShape(s.type, w)) {
         w.out.push({ reason: `the local \`${s.name}\` holds an \`unknown\` value inside a ${s.type.k} type`, span: s.init?.span ?? spanOfFirst(s) })
         return
       }
@@ -241,25 +295,30 @@ function expr(e: TsirExpr, position: Position, w: Walk): void {
     case "var":
       return
     case "field": {
-      // `xs.length` of a list of `unknown` values or of holder records, a field of a holder record (T-P0-79); every other
-      // property read of an `unknown` value is no inspection.
+      // `xs.length` of a list of passthrough values, a field of a passthrough record (T-P0-79, T-P0-46) but an optional
+      // `unknown` one; every other property read of an `unknown` value is no inspection.
       const obj = e.obj.type
+      if (holds(obj, w) && optionalUnknownField(obj, e.name, w)) {
+        w.out.push({ reason: `a read of the optional \`unknown\` field \`.${e.name}\` (an absent key and a key present with \`undefined\` read alike, which the carrier's option keeps apart; T-P0-46 passes the field through, it does not read it)`, span: e.span })
+        return
+      }
       const admitted =
-        (e.name === "length" && obj.k === "array" && (isUnknownType(obj.elem) || isHolderList(obj, w))) ||
-        holderOf(obj, w)?.fields.some((f) => f.name === e.name) === true
+        (e.name === "length" && obj.k === "array" && admittedShape(obj, w)) ||
+        (unaliased(obj, w.decls).k === "ref" && passthroughRecords(obj, w).length > 0 && admittedShape(obj, w))
       sub(e.obj, admitted ? ADMITTED : refused(`the object of the property read \`.${e.name}\``))
       return
     }
     case "index": {
-      // `o[k]` of an `unknown` value narrowed to an object (a string key), `xs[i]` of a list of them or of holder records.
+      // `o[k]` of an `unknown` value narrowed to an object (a string key), `xs[i]` of a list or `t[i]` of a tuple of
+      // passthrough values (T-P0-79, T-P0-46): the element read is judged at its own position.
       const arr = e.arr.type
-      const admitted = (isUnknownType(arr) && e.index.type.k === "str") || (arr.k === "array" && isUnknownType(arr.elem)) || isHolderList(arr, w)
+      const admitted = (isUnknownType(arr) && e.index.type.k === "str") || ((arr.k === "array" || arr.k === "tuple") && admittedShape(arr, w))
       sub(e.arr, admitted ? ADMITTED : refused("the object of an element read"))
       sub(e.index, refused("an element-read key"))
       return
     }
     case "call":
-      // A user function may take the carrier or a list of it (its own body is judged); a holder record leaves the function.
+      // A user function may take a passthrough value (its own body is judged, T-P0-46).
       for (const a of e.args) sub(a, admittedShape(a.type, w) ? ADMITTED : refused("an argument of a call (a stored `unknown` value leaves the function)"))
       return
     case "libCall":
@@ -312,19 +371,22 @@ function expr(e: TsirExpr, position: Position, w: Walk): void {
       sub(e.else, position)
       return
     case "object": {
-      // The literal of a holder record (T-P0-79): its carrier field is the record's slot, and its other fields hold no
-      // `unknown` value. Every other record's stored `unknown` value is a passthrough.
-      const holder = holderOf(e.type, w) !== undefined
-      for (const f of e.fields) sub(f.value, holder ? ADMITTED : refused(`the field \`${f.name}\` of an object literal (a stored \`unknown\` value)`))
+      // The literal of a passthrough record (T-P0-79, T-P0-46): it stores its `unknown` values in their fields.
+      const stored = storesPassthrough(e.type, w)
+      for (const f of e.fields) sub(f.value, stored ? ADMITTED : refused(`the field \`${f.name}\` of an object literal (a stored \`unknown\` value)`))
       return
     }
-    case "spreadUpdate":
-      sub(e.base, refused("a spread base"))
-      for (const f of e.fields) sub(f.value, refused(`the field \`${f.name}\` of an object literal (a stored \`unknown\` value)`))
+    case "spreadUpdate": {
+      const stored = storesPassthrough(e.type, w)
+      sub(e.base, stored ? ADMITTED : refused("a spread base"))
+      for (const f of e.fields) sub(f.value, stored ? ADMITTED : refused(`the field \`${f.name}\` of an object literal (a stored \`unknown\` value)`))
       return
-    case "spreadMerge":
-      for (const source of e.sources) objectSource(source, sub)
+    }
+    case "spreadMerge": {
+      const stored = storesPassthrough(e.type, w)
+      for (const source of e.sources) objectSource(source, stored, sub)
       return
+    }
     case "array": {
       // The holder records of a list literal of them (T-P0-79); a spread copies a list, which is not admitted.
       const holders = isHolderList(e.type, w)
@@ -355,18 +417,20 @@ function expr(e: TsirExpr, position: Position, w: Walk): void {
 
 type ObjectSourceOf = Extract<TsirExpr, { readonly k: "spreadMerge" }>["sources"][number]
 
-function objectSource(source: ObjectSourceOf, sub: (child: TsirExpr, at: Position) => void): void {
+/** A source of a merged record literal; `stored`: the literal's own type is a passthrough record (T-P0-46), so its
+ * sources store their `unknown` values in it. */
+function objectSource(source: ObjectSourceOf, stored: boolean, sub: (child: TsirExpr, at: Position) => void): void {
   switch (source.k) {
     case "props":
-      for (const f of source.fields) sub(f.value, refused(`the field \`${f.name}\` of an object literal (a stored \`unknown\` value)`))
+      for (const f of source.fields) sub(f.value, stored ? ADMITTED : refused(`the field \`${f.name}\` of an object literal (a stored \`unknown\` value)`))
       return
     case "spread":
-      sub(source.value, refused("a spread source"))
+      sub(source.value, stored ? ADMITTED : refused("a spread source"))
       return
     case "when":
       sub(source.test, refused("a condition (truthiness)"))
-      for (const s of source.then) objectSource(s, sub)
-      for (const s of source.else) objectSource(s, sub)
+      for (const s of source.then) objectSource(s, stored, sub)
+      for (const s of source.else) objectSource(s, stored, sub)
       return
   }
 }

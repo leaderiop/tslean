@@ -2,6 +2,7 @@ import { writeFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 
 import type { Diagnostic, TslValue } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE } from "@ts-lean/tsir"
 import type { TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import type { Node } from "../src/tsapi.ts"
 import type { CheckerType, TypeMapContext } from "../src/types.ts"
@@ -387,10 +388,10 @@ describe("mapType intersections and recursion", () => {
 })
 
 describe("mapType refusals", () => {
-  it("refuses any, unknown and symbol (TSL-E100/E101/E102)", () => {
+  it("refuses any and symbol (TSL-E100/E102); an interface field typed unknown is the carrier (T-P0-46, was TSL-E101)", () => {
     typesFixture(({ mapFieldType }) => {
       expect(expectDiag(mapFieldType("TakesAny", "a"), "TSL-E100").message).toBe("interface TakesAny is refused, field a: A value typed `any` cannot be verified: explicit `any`")
-      expectDiag(mapFieldType("TakesUnknown", "a"), "TSL-E101")
+      expect(mapFieldType("TakesUnknown", "a")).toEqual(UNKNOWN_TYPE)
       expectDiag(mapFieldType("TakesSymbol", "s"), "TSL-E102")
     })
   })

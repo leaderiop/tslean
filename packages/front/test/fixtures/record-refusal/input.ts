@@ -9,10 +9,11 @@ export interface Good {
   readonly b: string
 }
 
-/** `unknown` has no v0 mapping (TSL-E101): the whole record is refused. */
+/** `symbol` has no v0 mapping (TSL-E102): the whole record is refused. (It was `unknown`, TSL-E101, until T-P0-46
+ * mapped a field typed `unknown` to the carrier.) */
 export interface Bad {
   readonly ok: number
-  readonly bad: unknown
+  readonly bad: symbol
 }
 
 /** Direct dependency on the refused record. */

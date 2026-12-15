@@ -9,10 +9,11 @@ import { extractProgram, type ExtractResult } from "../src/extract.ts"
  * record, the record or `undefined`, a list of it), kept in a local list by an array literal or `push`/`unshift` and
  * taken out by `pop`/`shift` (`const frame = stack.pop()`, the taking call of an owned local builder), tested against
  * `undefined`, and read field by field (the `unknown` field's read is an `unknown` value, inspected as any other; a
- * `for…of` over it narrowed by `Array.isArray` binds each element as an `unknown` value). Every holder that leaves the
- * function or is otherwise stored stays `TSL-E101` (or the code of the check that sees it first); a named interface or
- * alias with an `unknown` field, an optional one and a nested holder stay refused by the type mapper. Tested at
- * `extractProgram`. */
+ * `for…of` over it narrowed by `Array.isArray` binds each element as an `unknown` value). Since T-P0-46 a holder may
+ * also leave the function (a parameter, a result, a call argument: its passthrough), and a named interface or alias
+ * with an `unknown` field, an optional one and a nested holder map; a holder otherwise stored (a module constant, a map
+ * update, an assignment, a library call) and the read of an optional `unknown` field stay `TSL-E101` (or the code of
+ * the check that sees it first). Tested at `extractProgram`. */
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -94,33 +95,34 @@ describe("a holder record kept inside the function is accepted (T-P0-79)", () =>
   })
 })
 
-describe("a holder record that leaves the function, or another stored `unknown`, stays refused (T-P0-79)", () => {
+describe("a holder record passed through a boundary is admitted since T-P0-46 (it was TSL-E101 under T-P0-79)", () => {
+  // T-P0-46 (the passthrough slice of H-14): a plain record holding an `unknown` value, required or optional, of an
+  // object type, an alias or an interface, may be a parameter, a result, a call argument, a tuple's, an option's or a
+  // callback's element, and may hold another such record.
+  it.each(["holderParam", "holderResult", "holderToCall", "holderNested", "holderAlias", "holderListReturned", "holderInterface", "tupleParam", "fnParam", "fnResult", "holderOptionParam"])(
+    "%s is extracted",
+    async (name) => {
+      expect(outcomeOf(await extracted(), "refused.ts", name)).toEqual({ status: "extracted", codes: [] })
+    },
+  )
+})
+
+describe("a holder record stored or used otherwise, or another stored `unknown`, stays refused (T-P0-79, T-P0-46)", () => {
   it.each([
-    ["holderParam", "TSL-E101", 5, "the parameter `f` holds an `unknown` value inside a ref type"],
-    ["holderResult", "TSL-E101", 7, "the result holds an `unknown` value inside a ref type"],
     ["holderConst", "TSL-E101", 9, "the module constant `holderConst` holds an `unknown` value"],
-    ["holderToCall", "TSL-E101", 13, "an argument of a call (a stored `unknown` value leaves the function)"],
-    ["holderInMap", "TSL-E101", 17, "the local `m` holds an `unknown` value inside a map type"],
+    ["holderInMap", "TSL-E101", 18, "an `unknown` value used as a discarded expression statement"],
     ["holderCompared", "TSL-E303", 25, "identity comparison on non-primitive operand(s)"],
-    ["holderNested", "TSL-E101", 29, "`unknown` in field `inner`"],
-    ["holderOptional", "TSL-E101", 34, "`unknown` in field `value`"],
-    ["holderAlias", "TSL-E101", 41, "`unknown` in field `value`"],
+    ["holderOptional", "TSL-E101", 35, "a read of the optional `unknown` field `.value`"],
     ["holderAssigned", "TSL-E101", 47, "the value of an assignment (a stored `unknown` value)"],
     ["holderMapped", "TSL-E101", 53, "an argument of the library call `lib:es/Array#prototype.map`"],
     ["holderSpread", "TSL-E101", 58, "an element of an array literal (a stored `unknown` value)"],
-    ["holderListReturned", "TSL-E101", 62, "the result holds an `unknown` value inside a array type"],
     ["holderTruthy", "TSL-E101", 69, "a condition (truthiness)"],
     ["stackFromParameter", "TSL-E313", 73, "`Array#pop` mutates its receiver, the parameter `frames`"],
     ["popReturned", "TSL-E313", 79, "`Array#pop` mutates its receiver, the local `stack`"],
     ["popInExpression", "TSL-E313", 84, "`Array#pop` mutates its receiver, the local `stack`"],
     ["popInFinally", "TSL-E313", 93, "`Array#pop` mutates its receiver, the local `stack`"],
     ["popAliased", "TSL-E313", 101, "`Array#pop` mutates its receiver, the local `stack`"],
-    ["holderInterface", "TSL-E101", 105, "interface Slot is refused, field value"],
     ["holderIterated", "TSL-E101", 117, "an `unknown` value used as a `for…of` iterable"],
-    ["tupleParam", "TSL-E101", 122, "the parameter `t` holds an `unknown` value inside a tuple type"],
-    ["fnParam", "TSL-E101", 124, "the parameter `g` holds an `unknown` value inside a fn type"],
-    ["fnResult", "TSL-E101", 126, "the result holds an `unknown` value inside a fn type"],
-    ["holderOptionParam", "TSL-E101", 128, "the parameter `f` holds an `unknown` value inside a option type"],
     ["holderSetParam", "TSL-E101", 130, "the parameter `s` holds an `unknown` value inside a set type"],
     ["holderLib", "TSL-E101", 135, "the parameter `h` holds an `unknown` value inside a lib type"],
     ["unknownListPush", "TSL-E101", 141, "an `unknown` value used as the receiver of the external `x:es/Array#prototype.push`"],

@@ -1,4 +1,4 @@
-// T-P0-45: one use of an `unknown` value per refusal reason; each exported declaration is refused (TSL-E101 unless noted).
+// T-P0-45: one use of an `unknown` value per refusal reason; each exported declaration is refused (TSL-E101 unless noted; `Holder` maps since T-P0-46).
 
 export const stored: unknown = 1
 

@@ -1,4 +1,4 @@
-// T-P0-79: a holder record that leaves the function, or any other stored `unknown`, stays TSL-E101.
+// T-P0-79: a holder record that leaves the function, or any other stored `unknown`, was TSL-E101; T-P0-46 admits its passthrough.
 
 const takes = (x: unknown): boolean => x === null
 

@@ -30,7 +30,7 @@ import { findEmbeddedDiagnostic } from "./lower/context.ts"
 import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessage } from "./literal-range.ts"
 import { cookQuotedLiteral, exactLiteralText, staticPropertyKey } from "./lower/literal-text.ts"
 import { dataClassOf, dataClassOfType, mapEffectType, registerDataClassRecord, serviceTable } from "./adapters/effect.ts"
-import { isEsGlobalAt, isEsLibraryPath } from "./origin.ts"
+import { isEsDeclaration, isEsGlobalAt, isEsLibraryPath } from "./origin.ts"
 import { NATIVE_ERROR_CONSTRUCTORS, REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
 import { accessorRefusal } from "./ownership/realm.ts"
 import { encodeTypeInstance } from "./mono.ts"
@@ -1088,19 +1088,22 @@ function mapPropertyField(
   propType: CheckerType,
   at: Node,
   depth: number,
-  unknownSlot = false,
+  unknownField = true,
 ): TsirType | Diagnostic {
   const optional = prop.optional
-  // A field of `unknown` type, optional or not (`x?: unknown` is `unknown`, whose non-nullable part is `{}`): stored, T-P0-45.
-  // The one exception (T-P0-79) is a REQUIRED field typed exactly `unknown` of an anonymous object type (`unknownSlot`, the
-  // caller's judgement: no interface, no alias names the type): the carrier itself, a slot of a local record such as an
-  // explicit stack's frame `{ readonly value: unknown; readonly depth: number }`. Whether the record is only built, kept
-  // in locals and read back into an inspection is the uses pass's judgement (`lower/unknown-uses.ts`, `holderRecords`):
-  // every other use of it (a parameter, a result, a module constant, a call argument, a stored element of anything but
-  // a local list) is refused TSL-E101 there.
+  // A field typed `unknown`, required or optional (`x?: unknown` is `unknown`, whose non-nullable part is `{}`), is the
+  // carrier `TsLean.Unknown` in that field: the record stores the value and passes it through (T-P0-46, the passthrough
+  // slice of H-14's one construct; T-P0-79 admitted the required field of an anonymous record first). An optional one is
+  // the carrier under the field's own flag (`Option TsLean.Unknown`, `none` = the key is absent): a key present with
+  // `undefined` is `some` of the carrier's `undefined`, so the record keeps the difference that
+  // `exactOptionalPropertyTypes` cannot remove from `unknown` (its value type already admits `undefined`). What the program does with such a record (built, passed,
+  // returned, read field by field) is the uses pass's judgement (`lower/unknown-uses.ts`): a read of an optional
+  // `unknown` field, and every use of the value that does not inspect it, stay TSL-E101 there. `unknownField` is false
+  // where the record is no plain record (a generic instance, a data class, a record class) or the ES library declares
+  // the field or none spells it (`Error`'s `cause`, a mapped type's property, `passthroughField`): TSL-E101 at the type.
   if (ctx.adapter.typeFacts(propType).has("unknown")) {
-    if (unknownSlot && !optional) return UNKNOWN_TYPE
-    return typeDiagnostic(ctx, "TSL-E101", at, `\`unknown\` in field \`${prop.name}\`: a record that stores an \`unknown\` value passes it through, it does not inspect it (only an inspected \`unknown\` is admitted, T-P0-45)`)
+    if (unknownField) return UNKNOWN_TYPE
+    return typeDiagnostic(ctx, "TSL-E101", at, `\`unknown\` in field \`${prop.name}\` of a generic instance, a class, a built-in or a mapped type: a stored \`unknown\` value is passed through only in a field a plain record of the program declares (an interface, an alias or an object type, T-P0-46)`)
   }
   // `x?: T | null` is absent-or-null-or-T: a `null` value and a missing key are
   // different (`o.x === undefined` is false for `null`), but the field flag
@@ -1111,10 +1114,19 @@ function mapPropertyField(
   const declared = optional ? (certain(() => ctx.adapter.nonNullable(propType)) ?? propType) : propType
   const mapped = mapType(ctx, declared, at, depth)
   if (isDiagnostic(mapped)) return mapped
-  // A field that holds an `unknown` value stores it, which is not an inspection (T-P0-45): a passthrough, T-P0-46.
-  // References are followed: a field holding a holder record (T-P0-79) stores an `unknown` value one level down.
-  if (holdsUnknown(mapped, declarations(ctx))) return typeDiagnostic(ctx, "TSL-E101", at, `\`unknown\` in field \`${prop.name}\`: a record that stores an \`unknown\` value passes it through, it does not inspect it (only an inspected \`unknown\` is admitted, T-P0-45)`)
+  // A field that holds an `unknown` value further down (a list of it, a record holding it) is a passthrough too (T-P0-46);
+  // the uses pass judges the shapes a binding may hold. Not in a generic instance or a class (`unknownField` false).
+  if (!unknownField && holdsUnknown(mapped, declarations(ctx))) return typeDiagnostic(ctx, "TSL-E101", at, `\`unknown\` in field \`${prop.name}\` of a generic instance, a class, a built-in or a mapped type: a stored \`unknown\` value is passed through only in a field a plain record of the program declares (an interface, an alias or an object type, T-P0-46)`)
   return optional && mapped.k === "ref" ? { k: "option", some: mapped, none: "undef" } : mapped
+}
+
+/** May the property `prop` hold the `unknown` carrier (T-P0-46)? Only when a declaration spells it and the ES library
+ * declares none of it. A built-in's `unknown` member (`Error`'s `cause?: unknown`) belongs to a value the model builds
+ * natively or not at all (an error value, T-P6-06), never to a plain record the program passes through; a property no
+ * declaration spells is synthesized by a mapped type (`Pick<I, K>` of a key `I` lacks, whose type the checker reports
+ * as `unknown`; `Record<"a", unknown>`), the conservative side (ADR-EL-012): refused. */
+function passthroughField(ctx: TypeMapContext, prop: SymbolRef): boolean {
+  return ctx.adapter.declarationPaths(prop).length > 0 && !isEsDeclaration(ctx.adapter, prop)
 }
 
 /** A string the checker API hands back (a literal type's value, a property
@@ -2162,7 +2174,7 @@ function mapDiscriminatedUnion(
             fields.push({ name: fieldName, type: { k: "ref", decl: namedId }, optional: ctx.adapter.symbolFacts(prop).has("optional") })
             continue
           }
-          const mapped = mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, at, depth + 1)
+          const mapped = mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, at, depth + 1, passthroughField(ctx, prop))
           if (isDiagnostic(mapped)) {
             usable = false
             memberFailure = { ...mapped, message: `union ${name} is refused, member ${memberTag}, field ${fieldName}: ${mapped.message}` }
@@ -2316,7 +2328,7 @@ function mapIntersection(
       if (propType === undefined) {
         return typeDiagnostic(ctx, "TSL-E116", at, `no type found for property ${fieldName}`)
       }
-      const mapped = mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, at, depth + 1)
+      const mapped = mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, at, depth + 1, passthroughField(ctx, prop))
       const optional = ctx.adapter.symbolFacts(prop).has("optional")
       const existing = merged.get(fieldName)
       if (existing === undefined) {
@@ -2583,9 +2595,9 @@ function mapObject(
   }
   expanding.add(handleId)
   if (instance !== undefined) caches(ctx).expandingInstances.set(handleId, instance)
-  // An anonymous object type (no interface, no alias, no generic instance, no data class) may hold the `unknown`
-  // carrier in a required field (T-P0-79, `mapPropertyField`).
-  const unknownSlot = interfaceName === undefined && instance === undefined && dataClass === undefined && certain(() => ctx.adapter.aliasSymbol(type)) === undefined
+  // A plain record (no generic instance, no data class) may hold the `unknown` carrier in a field (T-P0-79, T-P0-46,
+  // `mapPropertyField`).
+  const unknownField = instance === undefined && dataClass === undefined
   const fields: TsirField[] = []
   let recursive: TypeId | undefined
   try {
@@ -2599,7 +2611,7 @@ function mapObject(
       if (propType === undefined) {
         return typeDiagnostic(ctx, "TSL-E116", at, `no type found for property ${fieldName}`)
       }
-      const mapped = mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, at, depth + 1, unknownSlot)
+      const mapped = mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, at, depth + 1, unknownField && passthroughField(ctx, prop))
       if (isDiagnostic(mapped)) return mapped
       fields.push({ name: fieldName, type: mapped, optional: ctx.adapter.symbolFacts(prop).has("optional") })
     }
@@ -3759,7 +3771,7 @@ function collectTypeDeclsOnce(
       const mapped =
         propType === undefined
           ? typeDiagnostic(ctx, "TSL-E116", entry.declaration, `no type found for property ${fieldName}`)
-          : mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, entry.declaration, 1)
+          : mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, entry.declaration, 1, data === undefined && recordClass === undefined && passthroughField(ctx, prop))
       if (isDiagnostic(mapped)) {
         // Located at THIS record: a field type refused at collection (a callable interface, T-CHK-29) comes back from the
         // cache located at its own declaration, which would attribute the record's refusal to the other declaration.

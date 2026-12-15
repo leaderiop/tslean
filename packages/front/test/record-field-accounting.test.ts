@@ -174,18 +174,18 @@ describe("record refusal (T-P0-28)", () => {
     expect(outcome("Good")?.status).toBe("typeOnly")
   })
 
-  it("refuses a record with an unmappable field instead of emitting it without the field (TSL-E101)", () => {
+  it("refuses a record with an unmappable field instead of emitting it without the field (TSL-E102)", () => {
     expect(emitted("Bad")).toBeUndefined()
-    expect(outcome("Bad")).toMatchObject({ status: "refused", codes: ["TSL-E101"] })
-    const site = program.diagnostics.filter((d) => d.category === "error" && d.span.file === rel && d.span.line === 13)
-    expect(site.map((d) => d.code)).toEqual(["TSL-E101"])
+    expect(outcome("Bad")).toMatchObject({ status: "refused", codes: ["TSL-E102"] })
+    const site = program.diagnostics.filter((d) => d.category === "error" && d.span.file === rel && d.span.line === 14)
+    expect(site.map((d) => d.code)).toEqual(["TSL-E102"])
     expect(site[0]?.message).toContain("field bad")
   })
 
   it("refuses everything that depends on the refused record, transitively, with the root cause's code", () => {
     for (const name of ["Holder", "OptionalHolder", "Outer", "ThroughAlias", "HolderAlias"]) {
       expect(emitted(name), `${name} must not be emitted`).toBeUndefined()
-      expect(outcome(name), `${name} outcome`).toMatchObject({ status: "refused", codes: ["TSL-E101"] })
+      expect(outcome(name), `${name} outcome`).toMatchObject({ status: "refused", codes: ["TSL-E102"] })
     }
     for (const name of ["useBad", "useHolder"]) {
       expect(outcome(name, "v")?.status, `${name} must refuse`).toBe("refused")

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE } from "@ts-lean/tsir"
 import { extractProgram, type ExtractResult } from "../src/extract.ts"
 
 /** T-P2-25: a checker-typed `Record<string, V>` (an interface field, a parameter, a result; `Readonly<…>` of one) maps to
@@ -8,8 +9,8 @@ import { extractProgram, type ExtractResult } from "../src/extract.ts"
  * refusal TSL-E106, because the instantiated mapped type carries no property (its one string index signature does).
  * Over `unknown` (`Readonly<Record<string, unknown>>`, the open bag of `fixtures/apps/record-unknown-widening.ts`) the
  * map holds the carrier `TsLean.Unknown` (H-14), and the `unknown` model judges it: a record field that stores it, and a
- * binding that passes it through, are TSL-E101 (only an inspected `unknown` is admitted, T-P0-45; passthrough is
- * T-P0-46's slice). Tested at `extractProgram`. */
+ * binding that passes it through, are its passthrough (T-P0-46; they were TSL-E101 until then), while a read of the bag
+ * stays TSL-E101 (only an inspected `unknown` is admitted, T-P0-45). Tested at `extractProgram`. */
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -92,27 +93,28 @@ describe("a checker-typed Record<string, V> maps to a TSIR map (T-P2-25)", () =>
   })
 })
 
-describe("the open bag Readonly<Record<string, unknown>> is the unknown model's passthrough (T-P2-25)", () => {
+describe("the open bag Readonly<Record<string, unknown>> is the unknown model's passthrough (T-P2-25, T-P0-46)", () => {
   it("maps the alias Resource to a map of the carrier, a type-only declaration", async () => {
     const result = await extracted()
     expect(outcomeOf(result, "Resource")).toEqual({ status: "typeOnly", codes: [] })
   })
 
-  it("refuses the record that stores the bag TSL-E101, naming the field", async () => {
+  it("maps the record that stores the bag, its field the map of the carrier (T-P0-46; was TSL-E101)", async () => {
     const result = await extracted()
-    expect(outcomeOf(result, "Stamped")).toEqual({ status: "refused", codes: ["TSL-E101"] })
-    const [message] = messagesAt(result, "Stamped")
-    expect(message).toContain("TSL-E101 interface Stamped is refused, field attributes")
-    expect(message).toContain("a record that stores an `unknown` value passes it through")
-    expect(message).not.toContain("mapped type")
+    expect(outcomeOf(result, "Stamped")).toEqual({ status: "typeOnly", codes: [] })
+    expect(messagesAt(result, "Stamped")).toEqual([])
+    const stamped = typeDecl(result, "Stamped") as Extract<TsirTypeDecl, { k: "record" }>
+    expect(stamped.fields.find((f) => f.name === "attributes")?.type).toEqual(strMap(UNKNOWN_TYPE))
   })
 
-  it("refuses stamp, which builds that record, and resourceIdentity, which passes the bag through, TSL-E101", async () => {
+  it("extracts stamp, which builds that record, and resourceIdentity, which passes the bag through (T-P0-46; were TSL-E101)", async () => {
     const result = await extracted()
-    expect(outcomeOf(result, "stamp")).toEqual({ status: "refused", codes: ["TSL-E101"] })
-    expect(messagesAt(result, "stamp").join("\n")).toContain("`unknown` in field `attributes`")
-    expect(outcomeOf(result, "resourceIdentity")).toEqual({ status: "refused", codes: ["TSL-E101"] })
-    expect(messagesAt(result, "resourceIdentity")).toEqual(["TSL-E101 A value typed `unknown` is used other than by an inspection: the parameter `self` holds an `unknown` value inside a map type"])
+    expect(outcomeOf(result, "stamp")).toEqual({ status: "extracted", codes: [] })
+    expect(signature(result, "stamp").params[1]).toEqual(strMap(UNKNOWN_TYPE))
+    expect(outcomeOf(result, "resourceIdentity")).toEqual({ status: "extracted", codes: [] })
+    expect(signature(result, "resourceIdentity")).toEqual({ params: [strMap(UNKNOWN_TYPE)], result: strMap(UNKNOWN_TYPE) })
+    expect(messagesAt(result, "stamp")).toEqual([])
+    expect(messagesAt(result, "resourceIdentity")).toEqual([])
   })
 
   it("never reports the unresolved-mapped-type refusal for an open bag", async () => {

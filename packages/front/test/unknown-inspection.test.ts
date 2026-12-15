@@ -146,9 +146,7 @@ describe("an inspected `unknown` value is accepted (T-P0-45)", () => {
 
 describe("every other use of an `unknown` value is refused, naming the use (T-P0-45)", () => {
   it.each([
-    ["input.ts", "Tagged", "TSL-E101", 63, "`unknown` in field `params`: a record that stores an `unknown` value passes it through"],
     ["refused.ts", "stored", "TSL-E101", 3, "the module constant `stored` holds an `unknown` value"],
-    ["refused.ts", "Holder", "TSL-E101", 5, "`unknown` in field `value`"],
     ["refused.ts", "truthy", "TSL-E101", 9, "an `unknown` value used as a condition (truthiness)"],
     ["refused.ts", "negated", "TSL-E101", 11, "an `unknown` value used as the operand of `!` (truthiness)"],
     ["refused.ts", "same", "TSL-E303", 13, "identity comparison on non-primitive operand(s)"],
@@ -184,7 +182,10 @@ describe("every other use of an `unknown` value is refused, naming the use (T-P0
     expect(messageAt(await extracted(), "refused.ts", 9)).toContain("only an inspected `unknown` is admitted (`typeof`, `Array.isArray`, `=== null` / `=== undefined`")
   })
 
-  it("a function returning a record that stores an `unknown` is refused (here at its null-and-undefined field, TSL-E123)", async () => {
-    expect(outcomeOf(await extracted(), "input.ts", "withParams")).toEqual({ status: "refused", codes: ["TSL-E123"] })
+  it("a record that stores an `unknown` value maps and a function returning one is extracted: its passthrough (T-P0-46; were TSL-E101 and TSL-E123)", async () => {
+    const result = await extracted()
+    expect(outcomeOf(result, "input.ts", "Tagged")).toEqual({ status: "typeOnly", codes: [] })
+    expect(outcomeOf(result, "refused.ts", "Holder")).toEqual({ status: "typeOnly", codes: [] })
+    expect(outcomeOf(result, "input.ts", "withParams")).toEqual({ status: "extracted", codes: [] })
   })
 })
