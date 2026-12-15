@@ -3,7 +3,7 @@ id: T-P6-03a
 title: "Demo properties on generality library A"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf79-impl-T-P6-03a
 claimed_at: 2026-12-15T01:12:32Z
 size: L
@@ -21,7 +21,7 @@ evidence: []
 
 # T-P6-03a — Demo properties on generality library A
 
-> **Status:** `review` · **Size:** L · **Lane:** translate · **Priority:** critical-path
+> **Status:** `done` · **Size:** L · **Lane:** translate · **Priority:** critical-path
 > **Depends on:** [T-P6-02](T-P6-02-generality-census.md), [T-P4-05](../../P4-drt/tasks/T-P4-05-drt-gate.md), [T-PS-07](../../PS-smt/tasks/T-PS-07-claim-levels.md), [T-P5-05](../../P5-adapters/tasks/T-P5-05-async-adapter.md), [T-P5-06](../../P5-adapters/tasks/T-P5-06-json-adapter.md); the D-13 re-admission (library A = **@std/semver@f834d02**, expected, confirmed by [T-P6-01b](T-P6-01b-generality-readmission.md)) and the type-input work scheduled before any scoring: [T-P6-26](T-P6-26-per-flag-strict-gate.md), [T-P6-27](T-P6-27-clause-e-flag-dependent-types.md); the construct tasks on the path to `compare` and `_shared.ts`: [T-P6-07](T-P6-07-regex-literal.md), [T-P6-08](T-P6-08-primitive-unions.md), [T-P2-31](../../P2-translator/tasks/T-P2-31-local-builder-rebinding.md), [T-P6-17](T-P6-17-error-constructors.md), [T-P6-18](T-P6-18-es-global-functions.md), [T-P6-19](T-P6-19-destructuring-declarations.md), [T-P6-20](T-P6-20-string-relational-comparison.md), [T-P6-21](T-P6-21-number-literal-unions.md), [T-P6-31](T-P6-31-default-parameter-values.md)
 > **Unblocks:** [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
 
@@ -49,7 +49,7 @@ The generality claim needs proofs, not only extraction rates (KPI-GATES P6 row 3
 ## Acceptance criteria
 
 - [x] ≥ 3 PROVEN properties for this library in `report.json`
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -130,3 +130,8 @@ The generality claim needs proofs, not only extraction rates (KPI-GATES P6 row 3
 - Observations, non-blocking: (a) no `pnpm check` step builds this library, so a translator change could break it silently until T-P6-51 lands; (b) the verify error localisation lists `compareIdentifier` as well as `compareNumber` for a `compareNumber_nan` failure (both names reach the theorem's environment); cosmetic, not filed.
 - baseline-only: n/a (no full gate run by the reviewer; the train's run decides).
 train: ready
+
+### 2026-12-15T02:55Z · wf79-train-1 · review → done (merge train, PROTOCOL §9.1)
+- Board: `.git/tsl-train` = train wf79-train-1, T-P6-03a at 0b32f287 (main f7867c7f). Stack: detached worktree `../tsl-train-wf79-1`; the branch already sits on main f7867c7f (no rebase needed, applies cleanly). R4: no regenerated artifact listed or changed, nothing to regenerate.
+- full gate: train wf79-train-1, `pnpm check` on stack top 0b32f287 (detached, load 19.3 at start) → exit 0, `run-check: all steps passed`; vitest 513 files, 16532 passed, 3 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests only. baseline-only: yes. Ticks the "`pnpm check` exits 0" acceptance line.
+- main did not move during the gate (f7867c7f before and after).
