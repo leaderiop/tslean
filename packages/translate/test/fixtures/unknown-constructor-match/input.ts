@@ -98,6 +98,27 @@ export const undefOrNone = (v: unknown): number | undefined => (v === undefined 
 
 const isStr = (v: unknown): v is string => typeof v === "string"
 
+// The payload is scoped to its arm: a user-predicate re-narrowing of the matched local in the `else` branch, after
+// the `if` and in the conditional's `else` arm reads the extraction, never the arm's payload name.
+export const elsePred = (v: unknown): number => {
+  if (typeof v === "string") {
+    return v.length
+  } else {
+    if (isStr(v)) return v.length + 1
+  }
+  return 0
+}
+
+export const afterIf = (v: unknown): number => {
+  if (typeof v === "string") {
+    if (v.length > 5) return 1
+  }
+  if (isStr(v)) return v.length + 2
+  return 0
+}
+
+export const condElsePred = (v: unknown): number => (typeof v === "string" ? v.length : isStr(v) ? v.length + 1 : 0)
+
 // A user predicate.
 export const predLen = (v: unknown): number => (isStr(v) ? v.length : -1)
 

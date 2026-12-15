@@ -42,6 +42,9 @@ const RESULTS: Readonly<Record<string, Result>> = {
   isStrFlag: "num",
   callNil: "optNum",
   strFlag: "num",
+  elsePred: "num",
+  afterIf: "num",
+  condElsePred: "num",
 }
 
 /** Each function's emitted body (from its `def` line to the next `def` or `end`). */
@@ -74,7 +77,7 @@ interface Row {
   readonly args: readonly unknown[]
 }
 
-const ONE_ARG = ["strLen", "numPlus", "boolNot", "arrLen", "nullIs", "nullFirst", "undefIs", "typeofUndef", "ladder", "strLenOr", "arrSelf", "twice", "undefOrNone", "predLen", "notStr", "written", "isStrFlag", "strFlag"]
+const ONE_ARG = ["strLen", "numPlus", "boolNot", "arrLen", "nullIs", "nullFirst", "undefIs", "typeofUndef", "ladder", "strLenOr", "arrSelf", "twice", "undefOrNone", "predLen", "notStr", "written", "isStrFlag", "strFlag", "elsePred", "afterIf", "condElsePred"]
 
 const ROWS: readonly Row[] = [
   ...ONE_ARG.flatMap((fn) => VALUES.map((v) => ({ fn, args: [v] }))),
@@ -163,6 +166,16 @@ describe("a constructor test of an `unknown` local is a match on the carrier (T-
     expect(body("isStrFlag")).toContain("if ((TsLean.Unknown.typeOf v) == (TsLean.JsString.ofUtf16 \"string\")) then")
     expect(body("strFlag")).toContain("return (if ((TsLean.Unknown.typeOf v) == (TsLean.JsString.ofUtf16 \"string\")) then")
     for (const fn of ["isStrFlag", "strFlag"]) expect(body(fn), fn).not.toContain("match")
+    // The payload is scoped to its arm: a re-narrowing in the `else` branch, after the `if` and in the conditional's
+    // `else` arm is the extraction, and no payload name bound by the match is read outside its arm.
+    for (const fn of ["elsePred", "afterIf", "condElsePred"]) {
+      const text = body(fn)
+      expect(text, fn).toMatch(/match v with\n *\| \.str v_kind_\d+ =>/)
+      expect(text, fn).toMatch(extraction)
+      const bound = (/\| \.str (v_kind_\d+) =>/.exec(text) as RegExpExecArray)[1] as string
+      const armEnd = text.indexOf("| _ =>")
+      expect(text.slice(armEnd), fn).not.toContain(bound)
+    }
   })
 
   it("every row agrees with Node", { timeout: 600000 }, async () => {

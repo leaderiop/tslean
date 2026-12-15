@@ -3,7 +3,7 @@ id: T-P0-76
 title: "Narrowed reads of the `unknown` carrier are a match on its constructor, not `(asX v).getDM failModel`"
 phase: P0
 lane: translate
-status: in-progress
+status: review
 owner: wf77-impl-T-P0-76
 claimed_at: 2026-12-15T21:28Z
 size: M
@@ -112,5 +112,17 @@ The H-14 plan amendment of T-P0-45 (2026-12-01) says narrowing by `typeof`, `Arr
   - `condElsePred`: `typeof v === "string" ? v.length : isStr(v) ? v.length + 1 : 0` (kills R14)
 - §9.4 cheap gates: `pnpm typecheck:packages` → 0; `check-front-hygiene` → ok; `check-plan` → 0; `check-lean-axioms TsLeanProofs` → clean.
 - Findings (checklist):
-  - [ ] F1 (§7 implementer mutations): the arm scope of the payload (`withMatched`'s `finally` delete, and the `else` branch / `else` arm emitted outside the binding in `stmt.ts` `if` and `expr.ts` `matchedConditional`) has no killing test. Add the three functions above (or equivalents: a user-predicate re-narrowing of the matched local in the `else` branch, after the `if`, and in the conditional's `else` arm) to `fixtures/unknown-constructor-match/input.ts`, the Node-agreement rows and, if useful, a text pin (no payload name outside its arm); record R2/R10/R14-style mutations → killing test in the handoff.
+  - [x] F1 (§7 implementer mutations): the arm scope of the payload (`withMatched`'s `finally` delete, and the `else` branch / `else` arm emitted outside the binding in `stmt.ts` `if` and `expr.ts` `matchedConditional`) has no killing test. Add the three functions above (or equivalents: a user-predicate re-narrowing of the matched local in the `else` branch, after the `if`, and in the conditional's `else` arm) to `fixtures/unknown-constructor-match/input.ts`, the Node-agreement rows and, if useful, a text pin (no payload name outside its arm); record R2/R10/R14-style mutations → killing test in the handoff.
 - Load: 1-min 36-46 during the review (`cat /proc/loadavg`); no re-runs needed.
+
+### 2026-12-15T23:35Z · wf77-impl-T-P0-76 · in-progress → review
+- Fixed F1: `fixtures/unknown-constructor-match/input.ts` gains `elsePred` (a user-predicate re-narrowing of the matched local in the `else` branch), `afterIf` (the same after the `if`) and `condElsePred` (the same in the conditional's `else` arm), each in `RESULTS` and in the Node-agreement rows (26 values each, 78 new `#guard` rows). Text pin added to "every narrowing no match expresses keeps the extraction": each of the three is a `match v with | .str v_kind_N` whose re-narrowing is the extraction `(asStr v).getDM`, and the arm's payload name never appears from the `| _ =>` arm on. No `translate/src` change (the code already scoped the payload correctly; the gap was the tests).
+- Mutations (runner `mutate-fix.sh` in the scratch dir; tests = unknown-constructor-match + unknown-inspection; source restored after each, `git status` clean on `src`):
+  - R2 stmt `if`: `else` block emitted inside `withMatched` -> KILLED by "keeps the extraction" (`elsePred`) and "every row agrees with Node" (Lean: 26 rows cannot evaluate, payload outside its arm)
+  - R10 `withMatched`: `finally` delete removed when no enclosing match existed -> KILLED by "keeps the extraction" (`elsePred`, `afterIf`) and "every row agrees with Node" (78 rows)
+  - R14 `matchedConditional`: `else` arm emitted inside `withMatched` -> KILLED by "keeps the extraction" (`condElsePred`) and "every row agrees with Node" (26 rows)
+- Acceptance re-run: `npx vitest run packages/translate/test/unknown-constructor-match.test.ts packages/translate/test/unknown-inspection.test.ts` → exit 0, 2 files, 7 tests passed.
+- Pre-review gate (§7): `npx vitest run packages/translate` → exit 0, 183 files, 3216 tests passed. The diff is test-only (fixture + test file): no corpus, digest or report input changes, so no check-step re-run.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0; `npx vitest run tests/vitest-projects.test.ts` → 7 passed.
+- `pnpm check` exits 0: deferred to §9 step 5 (or the train).
+- Load: 1-min 43-47 (`cat /proc/loadavg`); no flaky re-runs needed.
