@@ -3,7 +3,7 @@ id: T-P6-32
 title: "A pure `Date` (and the `Intl` members @formkit/tempo uses) library model: time-value arithmetic over a modelled time value, host-dependent reads behind explicit realm assumptions, no facade added to raise TSL-C3"
 phase: P6
 lane: lean
-status: claimed
+status: in-progress
 owner: wf77-impl-T-P6-32
 claimed_at: 2026-12-15T15:58Z
 size: L
@@ -29,6 +29,9 @@ touches:
   - "spec/README.md"
   - ".reports/tsl/census/generality/**"
   - "packages/tsir/test/fixtures/mutation-catalogue/**"
+  - "packages/tsir/src/builtins/forms.ts"
+  - "lean/TsLean.lean"
+  - "lean/TsLean/Tests.lean"
 kpis: [TSL-C3, TSL-S3]
 adrs: [ADR-EL-001, ADR-EL-008]
 evidence: []
@@ -99,3 +102,8 @@ H-14 open risk: tempo depends on `Date` and `Intl` (host time zone, ICU), so the
 
 ### 2026-12-01 · orchestrator · touches amended
 - §6.3: added `packages/tsir/test/fixtures/mutation-catalogue/**`. T-P2-63's catalogue golden pins every built-in row; a catalogue change regenerates it with `TSL_UPDATE_CATALOGUE_GOLDEN=1 npx vitest run packages/tsir/test/mutation-catalogue.test.ts` (byte-stable).
+
+### 2026-12-15 · wf77-impl-T-P6-32 · claimed → in-progress (touches amended, PROTOCOL §6.3)
+- Claimed from main (499ec0219, CCR-EL-311 reserved); the claim commit adds T-P6-32 to T-BLT-EXIT's depends_on (D-01 V10: T-BLT-EXIT touches the catalogue golden), as the T-P6-07/T-P6-17/T-P6-03a claims did.
+- touches +`packages/tsir/src/builtins/forms.ts`: a modelled member is a call form, and every form id is declared there (`FORM_IDS`, the `CallForm` table); T-P0-78, T-P6-07 and T-P6-17 touched it for the same reason. +`lean/TsLean.lean`, +`lean/TsLean/Tests.lean`: the append-only import blocks (PROTOCOL §8) that make `lake build TsLean` / `TsLean.Tests` build the new `TsLean.Lib.Date` and its grid. No claimed, in-progress or review task touches any of the three (§3 rule 4 checked against the six active P2 mutation-survey tasks).
+
