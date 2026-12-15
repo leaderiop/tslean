@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 59 |
-| `claimed` | 2 |
+| `todo` | 58 |
+| `claimed` | 3 |
 | `in-progress` | 0 |
 | `blocked` | 2 |
 | `needs-human` | 0 |
@@ -464,7 +464,7 @@ Sizes: S = 163, M = 210, L = 79 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-07](phases/P6-generality/tasks/T-P6-07-regex-literal.md) | Regular-expression literals: a RegExp value and its `test`/`exec` (and the string methods that take one) through the built-in catalogue | front | L |  | T-P6-02 |  | `done` | wf54-impl-T-P6-07 |
 | [T-P6-08](phases/P6-generality/tasks/T-P6-08-primitive-unions.md) | Unions of primitive types (`string \| number`, `string \| boolean`) map to a Lean sum discriminated by `typeof` | front | M |  | T-P6-02 |  | `done` | wf33-impl-T-P6-08 |
 | [T-P6-09](phases/P6-generality/tasks/T-P6-09-class-member-kinds.md) | Class members beyond readonly fields and methods: constructors, accessors and field initialisers lower into the record+methods model | front | L |  | T-P6-02 |  | `done` | wf77-impl-T-P6-09 |
-| [T-P6-13](phases/P6-generality/tasks/T-P6-13-generic-type-declarations.md) | Generic type declarations (interfaces, type aliases) map by named instantiation at each use, instead of refusing the declaration | front | L |  | T-P6-02, T-P0-31 |  | `todo` | — |
+| [T-P6-13](phases/P6-generality/tasks/T-P6-13-generic-type-declarations.md) | Generic type declarations (interfaces, type aliases) map by named instantiation at each use, instead of refusing the declaration | front | L |  | T-P6-02, T-P0-31 |  | `claimed` | wf77-impl-T-P6-13 |
 | [T-P6-14](phases/P6-generality/tasks/T-P6-14-literal-tag-unions.md) | A union of object types discriminated by any common literal-typed property (not only `_tag`/`kind`/`type`; string or boolean literals) maps to a tagged sum | front | M |  | T-P6-02 |  | `done` | wf36-impl-T-P6-14 |
 | [T-P6-15](phases/P6-generality/tasks/T-P6-15-conditional-types.md) | Conditional types resolve where the checker can resolve them (at concrete instantiations); a deferred conditional is refused, located, with its check type named | front | M |  | T-P6-02, T-P6-13 |  | `todo` | — |
 | [T-P6-16](phases/P6-generality/tasks/T-P6-16-type-parameters-in-bodies.md) | A type parameter inside a type body maps through the instantiation's binding; an unbound one is refused at the use, naming the parameter and its generic | front | S |  | T-P6-02, T-P6-13 |  | `todo` | — |
