@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 57 |
-| `claimed` | 7 |
+| `todo` | 56 |
+| `claimed` | 8 |
 | `in-progress` | 0 |
 | `blocked` | 5 |
 | `needs-human` | 0 |
@@ -390,7 +390,7 @@ Sizes: S = 165, M = 216, L = 81 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P4-24](phases/P4-drt/tasks/T-P4-24-qadi-pin-on-main.md) | Move the qadi pin from the PR-only commit a3ac039a to its squash-merge e0365e0d on qadi's main (same tree) | drt | S |  | T-P4-22 |  | `done` | wf70-impl-T-P4-24 |
 | [T-P4-25](phases/P4-drt/tasks/T-P4-25-phase-b-string-length.md) | The runner's Phase B dies on 'Invalid string length' after a 27 h translate Phase A: stream the seed, keep Phase A's result, log the stack | drt | M | ★ | — |  | `done` | wf72-impl-T-P4-25 |
 | [T-P4-26](phases/P4-drt/tasks/T-P4-26-runner-stryker-cap-2.md) | The mutation runner's own Stryker cap follows §14: 3 -> 2 | drt | S | ★ | T-P4-25 |  | `done` | wf76-impl-T-P4-26 |
-| [T-P4-27](phases/P4-drt/tasks/T-P4-27-runner-jobs-reread-spool.md) | The runner's jobs pass re-reads the spool at refs/heads/main before each job, so a withdrawn or retargeted job never runs | drt | S | ★ | T-P2-156 |  | `todo` | — |
+| [T-P4-27](phases/P4-drt/tasks/T-P4-27-runner-jobs-reread-spool.md) | The runner's jobs pass re-reads the spool at refs/heads/main before each job, so a withdrawn or retargeted job never runs | drt | S | ★ | T-P2-156 |  | `claimed` | wf83-impl-T-P4-27 |
 | [T-P4-EXIT](phases/P4-drt/tasks/T-P4-EXIT-p4-exit.md) | P4 exit: DRT gates, ADR-EL-014 Accepted | drt | S |  | T-P4-06, T-P4-07, T-P4-09, T-P4-15, T-P2-EXIT, T-VAL-EXIT |  | `todo` | — |
 
 ## PS — SMT Analyzer (Z3): counterexamples and bounded checks

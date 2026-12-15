@@ -3,9 +3,9 @@ id: T-P4-27
 title: "The runner's jobs pass re-reads the spool at refs/heads/main before each job, so a withdrawn or retargeted job never runs"
 phase: P4
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf83-impl-T-P4-27
+claimed_at: "2026-12-15T22:30:06+01:00"
 size: S
 priority: critical-path
 depends_on: [T-P2-156]
