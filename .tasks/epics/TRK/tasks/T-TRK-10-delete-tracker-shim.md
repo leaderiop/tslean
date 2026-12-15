@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-TRK-17, T-TRK-11, T-TRK-12, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-27, T-TRK-28, T-TRK-30, T-TRK-32, T-TRK-39, T-TRK-40, T-P2-96, T-P2-101]
+depends_on: [T-TRK-17, T-TRK-11, T-TRK-12, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-27, T-TRK-28, T-TRK-30, T-TRK-32, T-TRK-39, T-TRK-40, T-P2-96, T-P2-101, T-TRK-42]
 human_gate: null
 touches:
   - ".tasks/tracker.mjs"
@@ -101,3 +101,6 @@ In `scripts/check-plan.mjs`, a rule **V11 "stale shim citation"** (error, active
 
 ### 2026-12-01T04:48Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
 - `depends_on` gains T-TRK-40 (filed with D-14): it edits `scripts/check-plan.mjs` (`REGENERATED`), `tests/check-plan.test.ts` and `.plan/PROTOCOL.md` §8, all in this task's `touches` (V8). T-TRK-40 lands first.
+
+### 2026-12-15T21:48Z · orchestrator (plan editor, D-19) · todo → todo (ordered after T-TRK-42)
+- `depends_on` += T-TRK-42 (D-01 V8): T-TRK-42 (filed by [D-19](../../../decisions/D-19-touch-granularity-and-hubs.md)) also edits `scripts/check-plan.mjs`, `tests/check-plan.test.ts` and `.plan/PROTOCOL.md`, and it is critical path while this task waits on every epic exit. T-TRK-20 and T-TRK-21 already depend on this task.
