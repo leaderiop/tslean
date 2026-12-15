@@ -3,7 +3,7 @@ id: T-P0-46
 title: "`unknown`-typed parameter/field that is only passed through (hasCustom) is refused (TSL-E101): carry it as a `TsLean.Unknown` value (T-P0-45's carrier, option (a)) or keep the refusal with a documented reason"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf77-impl-T-P0-46
 claimed_at: 2026-12-15T18:16Z
 size: M
@@ -218,3 +218,31 @@ Found by T-P2-11d: the three theorems are the only ones of 21 in that task that 
   - `gen-tsir-goldens --check` → 52 byte-identical. Only front test fixtures changed, so no other generator input changed.
 - Acceptance unchanged from the previous entry. `pnpm check` exits 0: deferred to §9 step 5.
 
+
+### 2026-12-15T22:05Z · wf77-rev-T-P0-46 · review → in-progress (changes requested, round 2)
+- Step 1 (diff of 88cd268e1): test fixtures and the front test file only, inside touches (`packages/front/test/fixtures/unknown-passthrough*/**`, `packages/front/test/unknown-passthrough*.test.ts`). Tracker diff vs `main` empty. `main` has not moved since the claim (`git log HEAD..main` empty). Not a solo exception.
+- Step 2: `npx vitest run packages/front/test/unknown-passthrough-params.test.ts packages/translate/test/unknown-passthrough-params.test.ts tests/vitest-projects.test.ts` → 3 files, 58 passed (TMPDIR=$PWD/.tmp, load 10.5).
+- Step 3, round-1 findings re-checked with my own script (`rev2-mutate.sh`, private scratch dir), each run against `unknown-passthrough-params.test.ts`, tree restored:
+  - R10 (union `every` → `some`) killed by `suTag`. R2 (`unaliased(obj).k === "ref"` dropped) killed by `envelopeId`, `envelopePayload`. R11 (`option` → `true`) killed by `optionalHasSet`, `localHasSet`. R9 (`let` check → `if (false)`) killed by `localHasSet`. R4 (spread base always ADMITTED) killed by `spreadHasSet`. R5 (`dataClass === undefined` dropped) killed by the data-class test. F1 to F4 are resolved.
+- Step 3, new independent probes on `admittedShape` (unknown-uses.ts:100-135), the same class of guard as R10/R11:
+  - Mutations run against the whole front suite plus the translate passthrough test (`rev2-front-suite.sh`, `npx vitest run packages/front packages/translate/test/unknown-passthrough-params.test.ts`). Each one passes all 8588 tests, so each SURVIVES:
+    - X1: the `tuple` case uses `elems.some(shape)` in place of `every`.
+    - X3: the `fn` case uses `params.some(shape)` in place of `every`.
+    - X6: the `array` case returns `true` in place of `shape(type.elem)`.
+    - X7: the `fn` case drops `&& shape(type.result)`.
+    - X8: the `map` case drops `&& shape(type.value)`.
+  - Each is reachable. I appended a throwaway fixture to `refused.ts` (since restored) that uses `HasSet` (a record with a `ReadonlySet<unknown>` field). Every row below is refused TSL-E101 on the branch, and its mutation turns it into `extracted`:
+    - X1: `(t: readonly [HasSet, unknown]) => 1`.
+    - X3: `(f: (h: HasSet, u: unknown) => number) => 1`.
+    - X7: `(f: (u: unknown) => HasSet) => 1`.
+    - X6: `(xs: readonly HasSet[]) => xs.length`, and a local `const xs: readonly HasSet[] = []`.
+    - X8: `(m: Readonly<Record<string, HasSet>>) => 1`.
+  - X2 (the `spreadUpdate` field refusal → always ADMITTED) also survives the whole front suite. On my probes it is masked: the result check ("the result holds … inside a ref type") or the parameter check refuses first. Not counted as a finding. A row or a one-line equivalence note would still be welcome.
+- Findings (§7: a guard this task adds needs a killing test or an equivalence justification on every reachable input):
+  - [ ] F5 (X1): add a refused row for a tuple with one passthrough element and one non-passthrough element (for example `readonly [HasSet, unknown]`). It must fail under `elems.some`.
+  - [ ] F6 (X3, X7): add refused rows for a callback parameter whose parameter (X3) or result (X7) holds `unknown` in a non-passthrough shape (`(h: HasSet, u: unknown) => number`, `(u: unknown) => HasSet`).
+  - [ ] F7 (X6): add a refused row for a list of a non-passthrough shape (`readonly HasSet[]`), as a parameter or as a local.
+  - [ ] F8 (X8): add a refused row for a string-keyed map whose value is a non-passthrough shape (`Readonly<Record<string, HasSet>>`).
+  - Then re-run the front test file and record each mutation → killing test.
+- Step 4 (cheap gates, green): `pnpm typecheck:packages` 0. `node scripts/check-front-hygiene.mjs` → ok. `node scripts/check-plan.mjs` 0: 719 tasks valid, 1 warning (the branch's stale tracker).
+- Step 5 not run (no approval). Baseline-only: n/a.
