@@ -12,6 +12,17 @@
         "packages/front/src/trust.ts",
         "packages/front/src/lower/visited-set.ts"
       ]
+    },
+    {
+      "id": "T-P2-135-survey-1",
+      "kind": "survey",
+      "package": "front",
+      "commit": "5165de382041b1472e8c129d4c1196158e67392c",
+      "requester": "T-P2-135",
+      "stopLine": 130,
+      "scope": [
+        "packages/front/src/ownership/local.ts"
+      ]
     }
   ]
 }
