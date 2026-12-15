@@ -10,6 +10,7 @@ import { FLAT_CHAIN_MIN, emitExpr, flatChains, emitIndex, indentBlock, declsOf, 
 import { isNilType, isOptionType } from "./types.ts"
 import { declaredIndexKeepsOption, keptIndexConversion, siteOf } from "./convert.ts"
 import { mangleIdent } from "./names.ts"
+import { carrierGuard, readsNarrowed, withMatched } from "./unknown-match.ts"
 import { assignedOuterLocals, declaredName } from "./loops.ts"
 import { assertNever, refuse } from "./refusal.ts"
 import { flatLadderFits } from "./funs.ts"
@@ -469,6 +470,14 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow, rest: reado
     case "if": {
       const ladder = ladderOf(stmt)
       if (flatChains.enabled && ladder.rungs.length >= FLAT_CHAIN_MIN && flow.frame.carry === null) return emitLadder(ladder, ctx, flow)
+      // A constructor test of an `unknown` local whose `then` block reads it at that kind: a match on the carrier
+      // (T-P0-76, `unknown-match.ts`), the `then` block in the constructor's arm, the `else` block (or nothing) in `_`.
+      const guard = carrierGuard(stmt.cond, ctx)
+      if (guard !== undefined && readsNarrowed(stmt.then, guard.id, guard.extractor)) {
+        const { pattern, value: thenLines } = withMatched(guard, ctx, () => emitBlock(stmt.then, ctx, flow).lines)
+        const elseLines = stmt.else.length === 0 ? [] : emitBlock(stmt.else, ctx, flow).lines
+        return [`match ${ctx.lean.ref(guard.id)} with`, `| ${pattern} =>`, ...block(thenLines), "| _ =>", ...block(elseLines)]
+      }
       const tested = emitExpr(stmt.cond, ctx)
       const cond: Emission = { bindings: tested.bindings, doc: testDoc(tested.doc, stmt.cond.type, ctx) }
       const thenLines = emitBlock(stmt.then, ctx, flow).lines

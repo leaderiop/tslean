@@ -21,6 +21,8 @@ import { backwardCallee, postTerm, thrownErrName, writeBacksOf } from "./backwar
 import { FACADE, facadeMonadic, setKey } from "./facade.ts"
 import type { FacadeEmission } from "./facade.ts"
 import { localWriteOf, rebindingRow, takenElementFn, takenReadOf } from "./builders.ts"
+import { carrierGuard, matchedRead, readsNarrowed, unknownExtractor, withMatched } from "./unknown-match.ts"
+import type { CarrierGuard } from "./unknown-match.ts"
 import type { Rebinding } from "./builders.ts"
 import { builtinConstant, builtinRef, declResolver, memberResultOf } from "@ts-lean/tsir/builtins"
 import type { ObjectSource, Place, TsirExpr, TsirStmt, TsirTag, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
@@ -262,23 +264,6 @@ function assertCalleeApplicable(id: string, unwrapped: boolean, ctx: Declaration
 }
 
 /** Local variables narrowed from an option: `x : Option T` used at `T`. */
-/** The `TsLean.Unknown` extractor of the kind a narrowed `unknown` read is typed at (T-P0-45), or `undefined`. */
-function unknownExtractor(useType: TsirType): string | undefined {
-  switch (useType.k) {
-    case "str": return "TsLean.Unknown.asStr"
-    case "num": return "TsLean.Unknown.asNum"
-    case "bool": return "TsLean.Unknown.asBool"
-    case "array": return isUnknownType(useType.elem) ? "TsLean.Unknown.asArr" : undefined
-    // `v === null` / `v === undefined` held: the unit of that kind, extracted only when the carrier is that constructor.
-    case "null": return "TsLean.Unknown.asNull"
-    case "undef": return "TsLean.Unknown.asUndef"
-    // A literal kind (a user predicate `v is "a"`): the value of its base kind, the carrier's own (a wrong narrowing of
-    // the kind is a model failure; the value read is the one the program holds, never the literal substituted for it).
-    case "lit": return typeof useType.value === "string" ? "TsLean.Unknown.asStr" : typeof useType.value === "number" ? "TsLean.Unknown.asNum" : "TsLean.Unknown.asBool"
-    default: return undefined
-  }
-}
-
 function narrow(id: string, useType: TsirType, ctx: DeclarationScope): Emission | null {
   const declared = localType(id, ctx)
   const name = ctx.lean.local(id)
@@ -289,11 +274,15 @@ function narrow(id: string, useType: TsirType, ctx: DeclarationScope): Emission 
   // The variant may be one of ANOTHER union's records (a member shared by declaration, T-P6-41): the value is still the
   // declared union's, narrowed through its own variant of that tag (`variantNarrowing`).
   // An `unknown` local read where the checker narrowed it (`x` inside `if (typeof x === "string")`, T-P0-45): the
-  // carrier's constructor of that kind is extracted (`TsLean.Unknown.asStr` & co., a match on the constructor), a wrong
-  // narrowing a model failure. A read at the carrier itself (an object narrowing) is the carrier.
+  // carrier's constructor of that kind is extracted (`TsLean.Unknown.asStr` & co.), a wrong narrowing a model failure;
+  // inside the arm of a match the guard was emitted as (T-P0-76), it is the arm's payload. A read at the carrier itself
+  // (an object narrowing) is the carrier.
   if (declared !== undefined && isUnknownType(declared) && !isUnknownType(useType)) {
     const extractor = unknownExtractor(useType)
     if (extractor === undefined) throw new TranslatorRefusal("TSL-E500", `an \`unknown\` value read at \`${useType.k}\` has no narrowing of the carrier`)
+    // Inside the arm of a match on the carrier's constructor (T-P0-76, `unknown-match.ts`): the arm's payload.
+    const matched = matchedRead(id, extractor, ctx)
+    if (matched !== undefined) return pure(raw(matched))
     const bound = bindMonadic(`${name}_kind`, `(${extractor} ${ctx.lean.ref(id)}).getDM (${NARROW_FAIL})`, ctx)
     return { bindings: [bound.binding], doc: ident(bound.name) }
   }
@@ -497,6 +486,31 @@ function narrowedVariant(name: string, read: string, narrowing: VariantNarrowing
 }
 
 /** `let x ← if <test> then do … else do …` as relative-indented lines. */
+/** `test ? a : b` where `test` is the constructor test `guard` of an `unknown` local (T-P0-76): a match on the carrier,
+ * `a` in the arm of the constructor (where a read of the local at its kind is the payload), `b` in the wildcard arm. With
+ * no bindings in either arm it is the term `(match v with | .str s => a | _ => b)`; otherwise a monadic match bound like
+ * {@link conditionalBinding}'s `if`. */
+function matchedConditional(expr: Extract<TsirExpr, { readonly k: "cond" }>, guard: CarrierGuard, ctx: DeclarationScope): Emission {
+  const { pattern, value: arm0 } = withMatched(guard, ctx, () => emitExpr(expr.then, ctx))
+  const arm1 = emitExpr(expr.else, ctx)
+  // Both arms absent: the result type is ascribed, as `cond`'s `if` does (T-FLOW-17).
+  const absent = (e: Emission): boolean => render(e.doc) === "none"
+  const anchored = (e: Emission): Emission =>
+    absent(arm0) && absent(arm1) && declResolver(declsOf(ctx)).resolve(expr.type).k === "option" ? { bindings: e.bindings, doc: raw(`(none : ${tyOf(expr.type, ctx)})`) } : e
+  const a = anchored(arm0)
+  const b = anchored(arm1)
+  const subject = ctx.lean.ref(guard.id)
+  if (a.bindings.length === 0 && b.bindings.length === 0) {
+    return pure(raw(`(match ${subject} with | ${pattern} => ${arg(a.doc)} | _ => ${arg(b.doc)})`))
+  }
+  const bound = bindMonadic("cond", "", ctx)
+  const branch = (e: Emission): string[] => [...e.bindings, `pure ${arg(e.doc)}`]
+  return {
+    bindings: [`${bound.binding}match ${subject} with`, `  | ${pattern} => do`, ...indentBlock(branch(a), 4), "  | _ => do", ...indentBlock(branch(b), 4)],
+    doc: ident(bound.name),
+  }
+}
+
 function conditionalBinding(bound: { readonly binding: string }, test: string, thenLines: readonly string[], elseLines: readonly string[]): readonly string[] {
   return [
     `${bound.binding}if ${test} then do`,
@@ -763,6 +777,9 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       return boolLogic(expr.op, l, r, ctx)
     }
     case "cond": {
+      // A constructor test of an `unknown` local whose `then` arm reads it at that kind: a match (T-P0-76).
+      const guard = carrierGuard(expr.test, ctx)
+      if (guard !== undefined && readsNarrowed(expr.then, guard.id, guard.extractor)) return matchedConditional(expr, guard, ctx)
       const tested = emitExpr(expr.test, ctx)
       const t: Emission = { bindings: tested.bindings, doc: testDoc(tested.doc, expr.test.type, ctx) }
       // Each branch is a value of the conditional's type: its flow site converts it (`emitExpr`).

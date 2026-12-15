@@ -45,7 +45,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.JsonPredicates.isObject",
-      "leanLine": 41,
+      "leanLine": 43,
       "spanSource": "tsir",
       "ts": {
         "column": 25,
@@ -59,7 +59,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.JsonPredicates.isPlainObject",
-      "leanLine": 44,
+      "leanLine": 46,
       "spanSource": "tsir",
       "ts": {
         "column": 30,
@@ -73,7 +73,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.JsonPredicates.lengthOf",
-      "leanLine": 47,
+      "leanLine": 49,
       "spanSource": "tsir",
       "ts": {
         "column": 25,

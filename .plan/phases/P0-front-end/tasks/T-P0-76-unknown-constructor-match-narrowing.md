@@ -3,7 +3,7 @@ id: T-P0-76
 title: "Narrowed reads of the `unknown` carrier are a match on its constructor, not `(asX v).getDM failModel`"
 phase: P0
 lane: translate
-status: claimed
+status: in-progress
 owner: wf77-impl-T-P0-76
 claimed_at: 2026-12-15T21:28Z
 size: M

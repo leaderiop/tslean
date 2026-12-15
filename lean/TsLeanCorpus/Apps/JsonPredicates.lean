@@ -28,10 +28,12 @@ namespace TsLeanCorpus.Apps.JsonPredicates
 -- generated from apps/json-predicates.ts — do not edit
 def containsValue {ε : Type} (value : TsLean.Unknown) (needle : TsLean.Unknown) : TsLean.JsResult ε Bool :=
   do
-    if (TsLean.Unknown.isArray value) then
-      let value_kind_1 ← (TsLean.Unknown.asArr value).getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    match value with
+    | .arr value_kind_1 =>
       let includes_2 ← TsLean.Unknown.includes value_kind_1 needle
       return includes_2
+    | _ =>
+      pure ()
     if (((TsLean.Unknown.typeOf value) == (TsLean.JsString.ofUtf16 "string")) && ((TsLean.Unknown.typeOf needle) == (TsLean.JsString.ofUtf16 "string"))) then
       let value_kind_3 ← (TsLean.Unknown.asStr value).getDM (TsLean.failModel TsLean.ModelError.unsupported)
       let needle_kind_4 ← (TsLean.Unknown.asStr needle).getDM (TsLean.failModel TsLean.ModelError.unsupported)
@@ -46,12 +48,16 @@ def isPlainObject {ε : Type} (value : TsLean.Unknown) : TsLean.JsResult ε Bool
     return ((((TsLean.Unknown.typeOf value) == (TsLean.JsString.ofUtf16 "object")) && (!(TsLean.Unknown.isNull value))) && (!(TsLean.Unknown.isArray value)))
 def lengthOf {ε : Type} (value : TsLean.Unknown) : TsLean.JsResult ε (Option TsLean.JsNum) :=
   do
-    if (TsLean.Unknown.isArray value) then
-      let value_kind_6 ← (TsLean.Unknown.asArr value).getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    match value with
+    | .arr value_kind_6 =>
       return (some (TsLean.Array.length value_kind_6))
-    if ((TsLean.Unknown.typeOf value) == (TsLean.JsString.ofUtf16 "string")) then
-      let value_kind_7 ← (TsLean.Unknown.asStr value).getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    | _ =>
+      pure ()
+    match value with
+    | .str value_kind_7 =>
       return (some (TsLean.JsString.length value_kind_7))
+    | _ =>
+      pure ()
     return none
 end TsLeanCorpus.Apps.JsonPredicates
 

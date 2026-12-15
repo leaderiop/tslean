@@ -11,8 +11,10 @@ refused (TSL-E101) and T-P0-45 brought into the corpus over the `unknown` carrie
 ## What is emitted (read first)
 
 * `exceedsJsonDepthRec` is a `partial_fixpoint` over `JsResult ε Bool`: Lean exposes its unfolding equation
-  (`exceedsJsonDepthRec.eq_1`) and fixpoint induction, no computation rule and no termination proof. Everything here is
+  (`exceedsJsonDepthRec.eq_def`) and fixpoint induction, no computation rule and no termination proof. Everything here is
   derived from the unfolding equation and from strong induction on the size of the (finite, hence acyclic) Lean value.
+  The `Array.isArray(value)` guard is a `match` on the carrier's constructor (T-P0-76), so the array arm has an equation
+  of its own (`exceedsJsonDepthRec.eq_1`, read by `rec_arr`), with no `asArr` extraction to discharge.
 * `depth > maxDepth` is `JsNum.gt depth maxDepth` (= `JsNum.lt maxDepth depth`), a JS comparison: `false` when either
   side is NaN, a model fault for an erased `frac` against an integer. No trichotomy or `omega` on `JsNum`; the budget
   premises are JS outcomes (`... = pure true|false`).
@@ -98,17 +100,17 @@ abbrev child {ε : Type} (m d : JsNum) (c : Unknown) : JsResult ε Bool :=
 theorem rec_arr {ε : Type} (xs : List Unknown) (m d : JsNum) :
     (exceedsJsonDepthRec (.arr xs) m d : JsResult ε Bool) =
       (JsNum.gt d m >>= fun g => if g then pure true else Array.someM (child m d) xs) := by
-  rw [exceedsJsonDepthRec.eq_1]; rfl
+  rw [exceedsJsonDepthRec.eq_1]
 
 theorem rec_obj {ε : Type} (fs : List (JsString × Unknown)) (m d : JsNum) :
     (exceedsJsonDepthRec (.obj fs) m d : JsResult ε Bool) =
       (JsNum.gt d m >>= fun g => if g then pure true else Array.someM (child m d) (fs.map (·.2))) := by
-  rw [exceedsJsonDepthRec.eq_1]; rfl
+  rw [exceedsJsonDepthRec.eq_def]; rfl
 
 theorem rec_other_object {ε : Type} (m d : JsNum) :
     (exceedsJsonDepthRec (.other .object) m d : JsResult ε Bool) =
       (JsNum.gt d m >>= fun g => if g then pure true else failModel .unsupported) := by
-  rw [exceedsJsonDepthRec.eq_1]; rfl
+  rw [exceedsJsonDepthRec.eq_def]; rfl
 
 /-- A value that is neither an array nor an object (null, undefined, a boolean, a number, a string, a function, a
 symbol, a bigint): the result is exactly the depth test. -/
@@ -117,7 +119,7 @@ theorem rec_leaf {ε : Type} (v : Unknown) (m d : JsNum)
     (exceedsJsonDepthRec v m d : JsResult ε Bool) = JsNum.gt d m := by
   have hk : (fun g : Bool => (if g then pure true else pure false : JsResult ε Bool)) = pure := by
     funext g; cases g <;> rfl
-  rw [exceedsJsonDepthRec.eq_1]
+  rw [exceedsJsonDepthRec.eq_def]
   cases v with
   | arr xs => exact absurd rfl (hv.1 xs)
   | obj fs => exact absurd rfl (hv.2.1 fs)
@@ -379,11 +381,11 @@ theorem exceedsJsonDepthRec_mono {ε : Type} (v : Unknown) (m1 m2 d : JsNum)
     | nan => cases m1 <;> simp [JsNum.le] at hle <;> cases hle
     | int k =>
       exfalso
-      rw [exceedsJsonDepthRec.eq_1] at h2
+      rw [exceedsJsonDepthRec.eq_def] at h2
       exact absurd h2 (by intro h; cases h)
     | frac =>
       exfalso
-      rw [exceedsJsonDepthRec.eq_1] at h2
+      rw [exceedsJsonDepthRec.eq_def] at h2
       exact absurd h2 (by intro h; cases h)
   obtain ⟨b', h1, himp⟩ := rec_mono_core m1 m2 hm1 hle v d hd true h2
   rw [h1, himp rfl]

@@ -75,9 +75,9 @@
     "h:TsLeanProofs.GroupByHead.MapGetSpec": "external-hypothesis"
   },
   "report": {
-    "bytes": 1359700,
+    "bytes": 1359380,
     "format": "tsl-report/1",
-    "sha256": "6e6f828238c0e808558b89126d890f67d7904a838e46069c2b10d2398b656a6f"
+    "sha256": "9891a6b3cde1ae9827e8a00fd598ef387976e6773f164e1191896862e4b16cac"
   },
   "steps": {
     "audit": "pass",

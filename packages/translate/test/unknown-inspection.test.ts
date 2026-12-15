@@ -197,14 +197,19 @@ describe("inspected `unknown` values agree with Node in the real Lean compiler (
     const emitted = moduleText(mod).join("\n")
     expect(emitted).toContain("(value : TsLean.Unknown)")
     expect(emitted).toContain("TsLean.Unknown.typeOf value")
-    expect(emitted).toContain("(TsLean.Unknown.asArr value).getDM")
+    // A constructor test of the local whose branch reads it is a match on the carrier (T-P0-76); a narrowing through
+    // `&&` keeps the extraction.
+    expect(emitted).toContain("match value with\n    | .arr value_kind_")
+    expect(emitted).toContain("(TsLean.Unknown.asArr xs).getDM")
     expect(emitted).toContain("TsLean.Unknown.getProp current part")
     // `containsValue`'s string branch is the facade search, never the opaque external (T-P0-78).
     expect(emitted).toContain("TsLean.JsString.includes value_kind_")
     expect(emitted).not.toContain("ext_es_String_prototype_includes")
-    // Reads narrowed to `null` / `undefined` / a literal string are extracted from the carrier, never assumed.
-    expect(emitted).toContain("(TsLean.Unknown.asNull v).getDM")
-    expect(emitted).toContain("(TsLean.Unknown.asUndef v).getDM")
+    // Reads narrowed to `null` / `undefined` / a literal string are read from the carrier, never assumed: a match on
+    // its constructor under `=== null` / `=== undefined` (T-P0-76), an extraction under a user predicate.
+    expect(emitted).toContain("match v with\n    | .null =>")
+    expect(emitted).toContain("match v with\n    | .undef =>")
+    expect(emitted).toContain("(TsLean.Unknown.asStr v).getDM")
     // A comparison of the carrier (or of an option) with an operand typed `null` / `undefined` is its nil test, never a
     // comparison with `Unit` (review F9).
     expect(emitted).toContain("def nullParam {ε : Type} (v : TsLean.Unknown) (n : Unit) : TsLean.JsResult ε Bool :=\n  do\n    return (TsLean.Unknown.isNull v)")

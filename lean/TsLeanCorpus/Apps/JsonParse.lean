@@ -48,9 +48,11 @@ def entryCount (text : TsLean.JsString) : TsLean.JsResult TsLean.TslValue TsLean
         (do
             let parse_1 ← TsLean.Json.parse TsLean.Json.syntaxError text
             let value := parse_1
-            if (TsLean.Unknown.isArray value) then
-              let value_kind_2 ← (TsLean.Unknown.asArr value).getDM (TsLean.failModel TsLean.ModelError.unsupported)
+            match value with
+            | .arr value_kind_2 =>
               return (TsLean.Loop.Ctl.ret (TsLean.Array.length value_kind_2))
+            | _ =>
+              pure ()
             if (((TsLean.Unknown.typeOf value) == (TsLean.JsString.ofUtf16 "object")) && (!(TsLean.Unknown.isNull value))) then
               let keys_3 ← TsLean.Unknown.keys value
               return (TsLean.Loop.Ctl.ret (TsLean.Array.length keys_3))
@@ -88,10 +90,10 @@ def retryCount (text : TsLean.JsString) : TsLean.JsResult TsLean.TslValue TsLean
         (do
             let parse_11 ← TsLean.Json.parse TsLean.Json.syntaxError text
             let value := parse_11
-            let cond_14 ← if ((TsLean.Unknown.typeOf value) == (TsLean.JsString.ofUtf16 "number")) then do
-                let value_kind_12 ← (TsLean.Unknown.asNum value).getDM (TsLean.failModel TsLean.ModelError.unsupported)
+            let cond_14 ← match value with
+              | .num value_kind_12 => do
                 pure value_kind_12
-              else do
+              | _ => do
                 let neg_13 ← TsLean.JsNum.neg (TsLean.JsNum.int 2)
                 pure neg_13
             return (TsLean.Loop.Ctl.ret cond_14)

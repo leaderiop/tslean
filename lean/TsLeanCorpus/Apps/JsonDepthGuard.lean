@@ -31,13 +31,15 @@ def exceedsJsonDepthRec {ε : Type} (value : TsLean.Unknown) (maxDepth : TsLean.
     let gt_1 ← TsLean.JsNum.gt depth maxDepth
     if gt_1 then
       return true
-    if (TsLean.Unknown.isArray value) then
-      let value_kind_2 ← (TsLean.Unknown.asArr value).getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    match value with
+    | .arr value_kind_2 =>
       let someM_5 ← TsLean.Array.someM (fun (c : TsLean.Unknown) => do
           let add_3 ← TsLean.JsNum.add depth (TsLean.JsNum.int 1)
           let exceedsJsonDepthRec_4 ← TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec c maxDepth add_3
           pure exceedsJsonDepthRec_4) value_kind_2
       return someM_5
+    | _ =>
+      pure ()
     if ((((TsLean.Unknown.typeOf value) == (TsLean.JsString.ofUtf16 "object")) && (!(TsLean.Unknown.isNull value))) && (!(TsLean.Unknown.isArray value))) then
       let values_6 ← TsLean.Unknown.values value
       let someM_9 ← TsLean.Array.someM (fun (v : TsLean.Unknown) => do

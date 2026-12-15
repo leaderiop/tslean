@@ -7,6 +7,7 @@ import { backwardModeOf, callsOf, placeRootId, writeBacksOf } from "./backward-m
 import type { BackwardState } from "./backward-mode.ts"
 import { localBuilderRebindings } from "./builders.ts"
 import type { Rebinding } from "./builders.ts"
+import type { MatchedCarrier } from "./unknown-match.ts"
 import { leanType } from "./types.ts"
 
 /** Everything the emission of ONE declaration (a function or a module constant) reads (D-05 Decision 6).
@@ -50,6 +51,10 @@ export interface DeclarationScope {
    * converts a value to the target of its site, once (`convert.ts`). Built over the declaration's emission source
    * (`names.source`), whose nodes are the ones emitted. */
   readonly flows: DeclFlows
+  /** The `unknown` locals a match arm holds at one constructor (T-P0-76, `unknown-match.ts`), by local id: inside the arm
+   * a read of the local at that constructor's kind is the arm's payload. Shared by a lambda's scope (the arm is in its
+   * lexical scope); set and undone only by `withMatched`. */
+  readonly matched: Map<string, MatchedCarrier>
 }
 
 /** What a function's `JsResult` is parameterised by: `generic` (the function never throws: `{ε : Type}`), `opaque`
@@ -107,7 +112,7 @@ export function declarationScope(names: DeclarationNames, program: ProgramIndex,
   if (!("params" in source)) {
     const constant = source as TsirConst
     const errName = program.fixedError(constant.id as string) ? "TsLean.TslValue" : "ε"
-    return { program, lean, names, errName, backward: null, writtenBack: new Set(), rebindings: new Map(), thrownType: null, resultType: { k: "void" }, locals: new Map(), flows: constantFlows(constant, flowContext, BUILTIN_FLOW_FACTS) }
+    return { program, lean, names, errName, backward: null, writtenBack: new Set(), rebindings: new Map(), thrownType: null, resultType: { k: "void" }, locals: new Map(), flows: constantFlows(constant, flowContext, BUILTIN_FLOW_FACTS), matched: new Map() }
   }
   const fn = source as TsirFunction
   const mode = backwardModeOf(fn)
@@ -135,5 +140,6 @@ export function declarationScope(names: DeclarationNames, program: ProgramIndex,
     resultType: fn.result,
     locals: new Map(),
     flows: functionFlows(fn, flowContext, BUILTIN_FLOW_FACTS),
+    matched: new Map(),
   }
 }

@@ -13601,7 +13601,9 @@
         "a:realm.6"
       ],
       "build": "built",
-      "deps": [],
+      "deps": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
       "extraction": {
         "codes": [],
         "status": "extracted"
@@ -20172,7 +20174,7 @@
       "step": "audit"
     },
     {
-      "detail": "775 theorems in TsLeanProofs, 775 PROVEN, 0 UNPROVEN; kernel replay of 2226 declarations ok",
+      "detail": "775 theorems in TsLeanProofs, 775 PROVEN, 0 UNPROVEN; kernel replay of 2235 declarations ok",
       "failures": [],
       "status": "pass",
       "step": "theorems"
@@ -28488,7 +28490,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 70,
+      "line": 72,
       "name": "TsLeanProofs.JsonDepthGuard.add_one_ne_frac",
       "statement": "∀ {ε : Type} (d d' : TsLean.JsNum),\n  d ≠ TsLean.JsNum.frac → d.add (TsLean.JsNum.int 1) = pure d' → d' ≠ TsLean.JsNum.frac",
       "status": "PROVEN"
@@ -28522,7 +28524,7 @@
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 139,
+      "line": 141,
       "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepthRec_leaf_bool",
       "statement": "∀ {ε : Type} (b : Bool) (m d : TsLean.JsNum),\n  TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec (TsLean.Unknown.bool b) m d = d.gt m",
       "status": "PROVEN"
@@ -28556,7 +28558,7 @@
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 134,
+      "line": 136,
       "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepthRec_leaf_null",
       "statement": "∀ {ε : Type} (m d : TsLean.JsNum), TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec TsLean.Unknown.null m d = d.gt m",
       "status": "PROVEN"
@@ -28590,7 +28592,7 @@
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 144,
+      "line": 146,
       "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepthRec_leaf_num",
       "statement": "∀ {ε : Type} (n m d : TsLean.JsNum),\n  TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec (TsLean.Unknown.num n) m d = d.gt m",
       "status": "PROVEN"
@@ -28624,7 +28626,7 @@
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 149,
+      "line": 151,
       "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepthRec_leaf_str",
       "statement": "∀ {ε : Type} (s : TsLean.JsString) (m d : TsLean.JsNum),\n  TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec (TsLean.Unknown.str s) m d = d.gt m",
       "status": "PROVEN"
@@ -28658,7 +28660,7 @@
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 154,
+      "line": 156,
       "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepthRec_leaf_undef",
       "statement": "∀ {ε : Type} (m d : TsLean.JsNum),\n  TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec TsLean.Unknown.undef m d = d.gt m",
       "status": "PROVEN"
@@ -28709,7 +28711,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 363,
+      "line": 365,
       "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepthRec_mono",
       "statement": "∀ {ε : Type} (v : TsLean.Unknown) (m1 m2 d : TsLean.JsNum),\n  m1.le m2 = pure true →\n    TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec v m2 d = pure true →\n      TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec v m1 d = pure true",
       "status": "PROVEN"
@@ -28753,7 +28755,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 166,
+      "line": 168,
       "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_arr_empty",
       "statement": "∀ {ε : Type} (m : TsLean.JsNum),\n  (TsLean.JsNum.int 0).gt m = pure false →\n    TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepth (TsLean.Unknown.arr []) m = pure false",
       "status": "PROVEN"
@@ -28788,7 +28790,7 @@
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 193,
+      "line": 195,
       "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_arr_empty_nan",
       "statement": "∀ {ε : Type}, TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepth (TsLean.Unknown.arr []) TsLean.JsNum.nan = pure false",
       "status": "PROVEN"
@@ -28823,7 +28825,7 @@
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 178,
+      "line": 180,
       "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_arr_empty_nat",
       "statement": "∀ {ε : Type} (k : Nat),\n  TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepth (TsLean.Unknown.arr []) (TsLean.JsNum.int ↑k) = pure false",
       "status": "PROVEN"
@@ -28858,7 +28860,7 @@
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 183,
+      "line": 185,
       "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_arr_empty_neg",
       "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepth (TsLean.Unknown.arr []) (TsLean.JsNum.int (-1)) = pure true",
       "status": "PROVEN"
@@ -28894,7 +28896,7 @@
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 161,
+      "line": 163,
       "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_eq",
       "statement": "∀ {ε : Type} (root : TsLean.Unknown) (m : TsLean.JsNum),\n  TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepth root m =\n    TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec root m (TsLean.JsNum.int 0)",
       "status": "PROVEN"
@@ -28946,7 +28948,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 391,
+      "line": 393,
       "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_mono",
       "statement": "∀ {ε : Type} (root : TsLean.Unknown) (m1 m2 : TsLean.JsNum),\n  m1.le m2 = pure true →\n    TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepth root m2 = pure true →\n      TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepth root m1 = pure true",
       "status": "PROVEN"
@@ -28981,7 +28983,7 @@
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 205,
+      "line": 207,
       "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_nested_zero",
       "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepth (TsLean.Unknown.arr [TsLean.Unknown.arr []]) (TsLean.JsNum.int 0) =\n    pure true",
       "status": "PROVEN"
@@ -29025,7 +29027,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 172,
+      "line": 174,
       "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_obj_empty",
       "statement": "∀ {ε : Type} (m : TsLean.JsNum),\n  (TsLean.JsNum.int 0).gt m = pure false →\n    TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepth (TsLean.Unknown.obj []) m = pure false",
       "status": "PROVEN"
@@ -29060,7 +29062,7 @@
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 188,
+      "line": 190,
       "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_obj_empty_neg",
       "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepth (TsLean.Unknown.obj []) (TsLean.JsNum.int (-1)) = pure true",
       "status": "PROVEN"
@@ -29104,7 +29106,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 198,
+      "line": 200,
       "name": "TsLeanProofs.JsonDepthGuard.exceedsJsonDepth_other_fails",
       "statement": "∀ {ε : Type} (m : TsLean.JsNum),\n  (TsLean.JsNum.int 0).gt m = pure false →\n    TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepth (TsLean.Unknown.other TsLean.UnknownTag.object) m =\n      TsLean.failModel TsLean.ModelError.unsupported",
       "status": "PROVEN"
@@ -29118,7 +29120,7 @@
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 49,
+      "line": 51,
       "name": "TsLeanProofs.JsonDepthGuard.failModel_ne_pure",
       "statement": "∀ {ε α : Type} (e : TsLean.ModelError) (a : α), TsLean.failModel e ≠ pure a",
       "status": "PROVEN"
@@ -29143,7 +29145,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 82,
+      "line": 84,
       "name": "TsLeanProofs.JsonDepthGuard.frac_le_true",
       "statement": "∀ {ε : Type} (m : TsLean.JsNum), TsLean.JsNum.frac.le m = pure true → m = TsLean.JsNum.posInf",
       "status": "PROVEN"
@@ -29168,7 +29170,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 87,
+      "line": 89,
       "name": "TsLeanProofs.JsonDepthGuard.le_negInf_true",
       "statement": "∀ {ε : Type} (m : TsLean.JsNum), m.le TsLean.JsNum.negInf = pure true → m = TsLean.JsNum.negInf",
       "status": "PROVEN"
@@ -29202,7 +29204,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 53,
+      "line": 55,
       "name": "TsLeanProofs.JsonDepthGuard.lt_of_le_lt",
       "statement": "∀ {ε : Type} (a b c : TsLean.JsNum), a.le b = pure true → b.lt c = pure true → a.lt c = pure true",
       "status": "PROVEN"
@@ -29235,7 +29237,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 65,
+      "line": 67,
       "name": "TsLeanProofs.JsonDepthGuard.lt_ok",
       "statement": "∀ {ε : Type} (a b : TsLean.JsNum), a ≠ TsLean.JsNum.frac → b ≠ TsLean.JsNum.frac → ∃ x, a.lt b = pure x",
       "status": "PROVEN"
@@ -29269,7 +29271,7 @@
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 98,
+      "line": 100,
       "name": "TsLeanProofs.JsonDepthGuard.rec_arr",
       "statement": "∀ {ε : Type} (xs : List TsLean.Unknown) (m d : TsLean.JsNum),\n  TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec (TsLean.Unknown.arr xs) m d = do\n    let g ← d.gt m\n    if g = true then pure true else TsLean.Array.someM (TsLeanProofs.JsonDepthGuard.child m d) xs",
       "status": "PROVEN"
@@ -29312,7 +29314,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 113,
+      "line": 115,
       "name": "TsLeanProofs.JsonDepthGuard.rec_leaf",
       "statement": "∀ {ε : Type} (v : TsLean.Unknown) (m d : TsLean.JsNum),\n  (∀ (xs : List TsLean.Unknown), v ≠ TsLean.Unknown.arr xs) ∧\n      (∀ (fs : List (TsLean.JsString × TsLean.Unknown)), v ≠ TsLean.Unknown.obj fs) ∧\n        v ≠ TsLean.Unknown.other TsLean.UnknownTag.object →\n    TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec v m d = d.gt m",
       "status": "PROVEN"
@@ -29379,7 +29381,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 298,
+      "line": 300,
       "name": "TsLeanProofs.JsonDepthGuard.rec_mono_core",
       "statement": "∀ {ε : Type} (m1 m2 : TsLean.JsNum),\n  m1 ≠ TsLean.JsNum.frac →\n    m1.le m2 = pure true →\n      ∀ (v : TsLean.Unknown) (d : TsLean.JsNum),\n        d ≠ TsLean.JsNum.frac →\n          ∀ (b : Bool),\n            TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec v m2 d = pure b →\n              ∃ b', TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec v m1 d = pure b' ∧ (b = true → b' = true)",
       "status": "PROVEN"
@@ -29413,7 +29415,7 @@
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 103,
+      "line": 105,
       "name": "TsLeanProofs.JsonDepthGuard.rec_obj",
       "statement": "∀ {ε : Type} (fs : List (TsLean.JsString × TsLean.Unknown)) (m d : TsLean.JsNum),\n  TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec (TsLean.Unknown.obj fs) m d = do\n    let g ← d.gt m\n    if g = true then pure true\n      else TsLean.Array.someM (TsLeanProofs.JsonDepthGuard.child m d) (List.map (fun x => x.snd) fs)",
       "status": "PROVEN"
@@ -29447,7 +29449,7 @@
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 108,
+      "line": 110,
       "name": "TsLeanProofs.JsonDepthGuard.rec_other_object",
       "statement": "∀ {ε : Type} (m d : TsLean.JsNum),\n  TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec (TsLean.Unknown.other TsLean.UnknownTag.object) m d = do\n    let g ← d.gt m\n    if g = true then pure true else TsLean.failModel TsLean.ModelError.unsupported",
       "status": "PROVEN"
@@ -29481,7 +29483,7 @@
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 274,
+      "line": 276,
       "name": "TsLeanProofs.JsonDepthGuard.rec_posInf_never_true",
       "statement": "∀ {ε : Type} (v : TsLean.Unknown) (d : TsLean.JsNum),\n  TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec v TsLean.JsNum.posInf d ≠ pure true",
       "status": "PROVEN"
@@ -29507,7 +29509,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 227,
+      "line": 229,
       "name": "TsLeanProofs.JsonDepthGuard.sizeOf_arr_mem",
       "statement": "∀ {c : TsLean.Unknown} {xs : List TsLean.Unknown}, c ∈ xs → sizeOf c < sizeOf (TsLean.Unknown.arr xs)",
       "status": "PROVEN"
@@ -29533,7 +29535,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 231,
+      "line": 233,
       "name": "TsLeanProofs.JsonDepthGuard.sizeOf_obj_mem",
       "statement": "∀ {c : TsLean.Unknown} {fs : List (TsLean.JsString × TsLean.Unknown)},\n  c ∈ List.map (fun x => x.snd) fs → sizeOf c < sizeOf (TsLean.Unknown.obj fs)",
       "status": "PROVEN"
@@ -29567,7 +29569,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 238,
+      "line": 240,
       "name": "TsLeanProofs.JsonDepthGuard.someM_mono",
       "statement": "∀ {ε α : Type} (f1 f2 : α → TsLean.JsResult ε Bool) (xs : List α),\n  (∀ (c : α), c ∈ xs → ∀ (b : Bool), f2 c = pure b → ∃ b', f1 c = pure b' ∧ (b = true → b' = true)) →\n    ∀ (b : Bool), TsLean.Array.someM f2 xs = pure b → ∃ b', TsLean.Array.someM f1 xs = pure b' ∧ (b = true → b' = true)",
       "status": "PROVEN"
@@ -29593,7 +29595,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 259,
+      "line": 261,
       "name": "TsLeanProofs.JsonDepthGuard.someM_never_true",
       "statement": "∀ {ε α : Type} (f : α → TsLean.JsResult ε Bool) (xs : List α),\n  (∀ (c : α), c ∈ xs → f c ≠ pure true) → TsLean.Array.someM f xs ≠ pure true",
       "status": "PROVEN"
@@ -29620,7 +29622,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 216,
+      "line": 218,
       "name": "TsLeanProofs.JsonDepthGuard.unknown_size_ind",
       "statement": "∀ (P : TsLean.Unknown → Prop),\n  (∀ (v : TsLean.Unknown), (∀ (w : TsLean.Unknown), sizeOf w < sizeOf v → P w) → P v) → ∀ (v : TsLean.Unknown), P v",
       "status": "PROVEN"
@@ -31253,8 +31255,6 @@
         "a:realm.6"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -31311,8 +31311,6 @@
         "a:realm.6"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -31340,7 +31338,6 @@
         "a:realm.6"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -31369,8 +31366,6 @@
         "a:realm.6"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -31398,8 +31393,6 @@
         "a:realm.6"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -31427,8 +31420,6 @@
         "a:realm.6"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -31456,8 +31447,6 @@
         "a:realm.6"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -31485,8 +31474,6 @@
         "a:realm.6"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
