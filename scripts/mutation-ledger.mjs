@@ -1599,13 +1599,13 @@ const git = (root, args, input, env) =>
 const gitBuffer = (root, args) => execFileSync("git", args, { cwd: root, maxBuffer: 256 * 1024 * 1024 })
 const writeBlob = (root, data) => execFileSync("git", ["hash-object", "-w", "--stdin"], { cwd: root, input: data, encoding: "utf8" }).trim()
 
+/** How many times a ledger write is rebuilt after losing a compare-and-swap to another writer (T-P2-156). */
+export const LEDGER_CAS_ATTEMPTS = 5
+
 /**
  * Moves `ref` to `next` only if it still points at `expected` (a full sha, or 40 zeros for "must not exist"): git's
  * compare-and-swap, so a concurrent ledger writer makes this throw instead of being overwritten.
  */
-/** How many times a ledger write is rebuilt after losing a compare-and-swap to another writer (T-P2-156). */
-export const LEDGER_CAS_ATTEMPTS = 5
-
 export function casUpdateRef(root, ref, next, expected) {
   git(root, ["update-ref", ref, next, expected])
 }

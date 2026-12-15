@@ -36,6 +36,7 @@ import {
   LEDGER_PUSH_TIMEOUT_S,
   LEDGER_SSH_OPTIONS,
   concurrencyFor,
+  MAX_CONCURRENCY,
   filingRequests,
   isStrykerProcess,
   liveness,
@@ -1530,6 +1531,14 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       expect(strykerRunsByOwner(table, { attestation: 101, job: 201 })).toEqual({ attestation: 1, job: 1, other: 1 })
       expect(strykerRunsByOwner(table)).toEqual({ attestation: 0, job: 0, other: 3 })
       expect(strykerRunning(table)).toBe(3)
+      // Nested owners: a run belongs to its nearest owner ancestor, not a farther one.
+      const nested = [
+        { pid: 500, ppid: 1, argv: ["node", "/r/scripts/mutation-runner.mjs", "run"] },
+        { pid: 510, ppid: 500, argv: ["node", "/r/scripts/mutation-runner.mjs", "jobs"] },
+        { pid: 511, ppid: 510, argv: ["node", "/w/scripts/mutation-ledger.mjs", "--worker", "cold", "c.mjs"] },
+      ]
+      expect(strykerRunsByOwner(nested, { attestation: 500, job: 510 })).toEqual({ attestation: 0, job: 1, other: 0 })
+      expect(strykerRunsByOwner(nested, { attestation: 510, job: 500 })).toEqual({ attestation: 1, job: 0, other: 0 })
     })
 
     it("an attestation never waits behind a job, a job leaves the attestation slot free, and no admission takes the sum above 2", () => {
@@ -1601,6 +1610,53 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       expect(events).toEqual(["load 30", "sleep", "load 5", "enumerate", "load 26", "sleep", "load 5", "cold"])
       // While the job runs, the slot counter sees its own lock holder as the job slot.
       expect(lockHolder(state, JOBS_LOCK)).toBeNull()
+    })
+
+    it("a guard-census job waits for the job slot before its enumeration and before its seeded run", async () => {
+      const report = reportOf(["Killed", "Survived", "Killed", "Killed"])
+      const keys = keysOf(report)
+      const { repo, state } = spoolRepo((at) => [survey(at), { id: "C-1", kind: "guard-census", package: "front", commit: at, requester: "T-P2-155", stopLine: 5, mutants: [keys[1]], seed: ["jobs/S-1"] }])
+      const calls: Json[] = []
+      const events: string[] = []
+      // The survey (seed of the census) is admitted at once; then the census enumeration is held back once by a running
+      // job and the census run once by the load.
+      const loads = [5, 5, 5, 5, 26, 20]
+      const counts = [{ job: 0 }, { job: 0 }, { job: 1 }, { job: 0 }, { job: 0 }]
+      const slot = {
+        sampleLoad: () => {
+          const load = loads.shift() as number
+          events.push(`load ${load}`)
+          return load
+        },
+        countRunning: () => {
+          const { job } = counts.shift() as { job: number }
+          events.push(`job ${job}`)
+          return { attestation: 1, job, other: 0 }
+        },
+        sleep: async () => void events.push("sleep"),
+      }
+      const seeded = (seed: Json, targets: string[], options: Json) => ({ id: options.id, kind: "seeded", scope: "full", dryRun: "green", report, seedFrom: options.seedFrom, targets, executed: [...targets], sampledLoad: [1, 1] })
+      const stages = fakeStages(calls, { report, seeded })
+      const traced = {
+        ...stages,
+        enumerate: (pkg: string, options: Json) => (events.push("enumerate"), stages.enumerate(pkg, options)),
+        cold: (options: Json) => (events.push("cold"), stages.cold(options)),
+        seeded: (seed: Json, targets: string[], options: Json) => (events.push("seeded"), stages.seeded(seed, targets, options)),
+      }
+      const outcome = await jobsRun(repo, state, traced, { slot })
+      expect(outcome.results.map((r: Json) => [r.id, r.outcome])).toEqual([
+        ["S-1", "published"],
+        ["C-1", "published"],
+      ])
+      expect(events).toEqual([
+        ...["load 5", "job 0", "enumerate", "load 5", "job 0", "cold"],
+        ...["load 5", "job 1", "sleep", "load 5", "job 0", "enumerate"],
+        ...["load 26", "sleep", "load 20", "job 0", "seeded"],
+      ])
+      expect([loads, counts]).toEqual([[], []])
+      // The census run is at the concurrency of the load that admitted it (20), not a fixed one.
+      expect(calls[3].options.env.TSL_STRYKER_CONCURRENCY).toBe(String(concurrencyFor(20)))
+      expect(concurrencyFor(20)).not.toBe(MAX_CONCURRENCY)
     })
 
     it("runOnce and runJobs hold separate locks: a job run is not busy while an attestation run holds its lock", async () => {
@@ -1997,6 +2053,23 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
         rmSync(lock, { force: true })
       }
       expect(tries).toBe(1)
+      // A publish that keeps losing to another writer gives up after exactly LEDGER_CAS_ATTEMPTS swaps.
+      const contended = mkdtempSync(path.join(tmpdir(), "tsl-runner-jobs-clone-"))
+      dirs.push(contended)
+      git(contended, "clone", "-q", "--no-checkout", root, ".")
+      let lost = 0
+      expect(() =>
+        publishAttestation(evidence, {
+          root: contended,
+          date: "2026-12-15",
+          beforeSwap: (attempt: number) => {
+            lost++
+            publishJob(contended, { format: JOB_RECORD_FORMAT, attestation: false, id: `S-${attempt}`, kind: "survey", package: "demo", commit: C1, requester: "T-P2-124", outcome: "refused", reason: "r" })
+          },
+        }),
+      ).toThrow(/cannot lock ref/)
+      expect(lost).toBe(LEDGER_CAS_ATTEMPTS)
+      expect(git(contended, "ls-tree", "-r", "--name-only", LEDGER_REF).split("\n").filter((file) => file.startsWith(dir))).toEqual([])
     })
 
     it("a ledger write that loses its compare-and-swap to the other runner process is rebuilt on the new head", () => {

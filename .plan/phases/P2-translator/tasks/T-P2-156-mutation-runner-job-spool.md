@@ -3,7 +3,7 @@ id: T-P2-156
 title: "The mutation runner serves a job spool: narrowed cold survey jobs and guard-census jobs in the second §14 slot, so no agent starts Stryker (D-16)"
 phase: P2
 lane: process
-status: in-progress
+status: review
 owner: wf78-impl-T-P2-156
 claimed_at: 2026-12-14T23:51:19Z
 size: M
@@ -114,3 +114,26 @@ D-16: on 2026-12-14 three Stryker-class processes were live against the §14 cap
   - [ ] F4 (nit): in scripts/mutation-ledger.mjs the new `LEDGER_CAS_ATTEMPTS` declaration was inserted between `casUpdateRef`'s JSDoc ("Moves `ref` to `next` only if…") and `casUpdateRef`, so that doc now sits above the constant's own doc comment, detached from its function; move the constant above the JSDoc.
 - Note (not a finding): a ref-lock contention ("cannot lock ref … File exists") while the other writer is mid-update can see an unmoved head and throw at once instead of retrying; the window is milliseconds and the attestation run's failure is reported, so it is left to the implementer's judgement.
 - Full check: not run (outcome is changes requested; §9 step 5 runs only on approval). baseline-only: n/a.
+
+### 2026-12-15T03:10Z · wf78-impl-T-P2-156 · in-progress → review (fixes for wf78-rev-T-P2-156 F1-F4)
+- Did (tests/mutation-runner.test.ts, scripts/mutation-ledger.mjs; inside touches):
+  - [x] F1: new test "a guard-census job waits for the job slot before its enumeration and before its seeded run": a survey (the census seed) then a census in one `runJobs`; a load/counter sequence holds the census enumeration back once with the job slot taken (`job 1`) and the census seeded run once at load 26; the test asserts the exact event order (`load`, `job`, `sleep`, stage) of all four stages, that both sequences are consumed, and that the census run's concurrency is `concurrencyFor(20)` (1, not MAX_CONCURRENCY), so a fixed concurrency is caught too.
+  - [x] F2: "an attestation publish that loses its compare-and-swap…" gained the bounded case: a `beforeSwap` that publishes a job record on every attempt makes `publish` throw (`cannot lock ref`) after exactly LEDGER_CAS_ATTEMPTS swaps, with no attestation file on the ledger.
+  - [x] F3: test added instead of a justification: "classifies the runs by the lock holder…" gained a nested-owner table (runner `run` 500 → runner `jobs` 510 → worker 511): the worker counts for its nearest owner in both owner assignments.
+  - [x] F4: `LEDGER_CAS_ATTEMPTS` moved above `casUpdateRef`'s JSDoc, which documents its function again (comment-only move, no logic change).
+- Reviewer mutations re-applied (driver probe-fix.py in the private scratch dir; each applied alone, `npx vitest run tests/mutation-runner.test.ts -t T-P2-156`, reverted), mutation -> killing test:
+  - R19 census enumeration `await admit()` removed -> "a guard-census job waits for the job slot before its enumeration and before its seeded run"
+  - R14 census `const concurrency = await admit()` -> `const concurrency = 4` -> same test
+  - R6 `attempt >= LEDGER_CAS_ATTEMPTS` -> `attempt > LEDGER_CAS_ATTEMPTS` in `publish` -> "an attestation publish that loses its compare-and-swap to a job record is rebuilt on the new head, not lost"
+  - R16 `slot ??= slotOf(parent)` -> `slot = slotOf(parent) ?? slot` -> "classifies the runs by the lock holder above them; their sum is the combined pgrep count"
+  - 4 applied, 4 killed, 0 survivors.
+- Reviewer note (ref-lock contention seen as an unmoved head): left as is; the window is milliseconds, the throw is reported and the job stays queued / the attestation run reports its failure.
+- Acceptance:
+  - [x] acceptance 1 and 2: `npx vitest run tests/mutation-runner.test.ts` (in the gate below) exit 0, 92 passed (was 91: +1 census slot test; F2/F3 extend existing tests)
+  - [ ] one real survey job end to end: orchestrator's, post-merge (unchanged)
+  - [ ] `pnpm check` exits 0: not re-run. §7 exception (a) allows the implementer one full run plus one confirming run, both already used (run 2 exit 0, baseline-only, entry above); this round changes tests and one comment position in scripts/mutation-ledger.mjs only. Deferred to §9 step 5 (the reviewer's run).
+  - cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` exit 0 (707 tasks valid; stale-tracker warning only, by design on a branch)
+  - pre-review gate: `npx vitest run tests/mutation-runner.test.ts tests/mutation-scope.test.ts tests/mutation-incremental.test.ts tests/nightly-workflow.test.ts tests/mutation-gate.test.ts tests/mutation-timeouts.test.ts tests/mutation-ledger.test.ts tests/run-check.test.ts` exit 0, 8 files, 357 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 65-mutation 66-mutation-attestation 67-mutation-policy 68-test-time-budget 10-plan-lint` exit 0 (`run-check: all steps passed`); no package under packages/ changed. Load at start 7.37.
+- Baseline-only: n/a this round (no full run; previous implementer run: yes)
+- Flakes: none
+- Next: reviewer: repeat §9 1-4 on the new diff and probes R6/R14/R16/R19, then §9 step 5 (solo merge, §7 exception (a)).
