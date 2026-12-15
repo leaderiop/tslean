@@ -25,17 +25,6 @@
       ]
     },
     {
-      "id": "T-P2-146-survey-1",
-      "kind": "survey",
-      "package": "front",
-      "commit": "fd20fce5ab5d07425112c895a7dd3fa65e940644",
-      "requester": "T-P2-146",
-      "stopLine": 140,
-      "scope": [
-        "packages/front/src/adapters/effect.ts"
-      ]
-    },
-    {
       "id": "T-P2-152-survey-1",
       "kind": "survey",
       "package": "front",
