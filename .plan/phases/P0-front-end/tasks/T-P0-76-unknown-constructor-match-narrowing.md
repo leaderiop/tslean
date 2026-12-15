@@ -126,3 +126,16 @@ The H-14 plan amendment of T-P0-45 (2026-12-01) says narrowing by `typeof`, `Arr
 - Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0; `npx vitest run tests/vitest-projects.test.ts` → 7 passed.
 - `pnpm check` exits 0: deferred to §9 step 5 (or the train).
 - Load: 1-min 43-47 (`cat /proc/loadavg`); no flaky re-runs needed.
+
+### 2026-12-15T23:59Z · wf77-rev-T-P0-76 · review (approved (train))
+- Re-review of F1 (commit `2be36835e`, test-only: fixture `elsePred` / `afterIf` / `condElsePred`, their `RESULTS` and Node rows, the arm-scope text pin). §9.1: every path inside `main`'s `touches`; `vitest.config.ts` is the `SPAWNING_TESTS` membership hunk only (not §7 exception (b)); tracker diff empty. F1 closed.
+- §9.2 acceptance re-run: `npx vitest run packages/translate/test/unknown-constructor-match.test.ts packages/translate/test/unknown-inspection.test.ts` → exit 0, 7 passed (Lean probes ran).
+- §9.3 reviewer mutations (own runner, tests = the two files above), each restored after: R2 stmt `else` block emitted inside `withMatched` → KILLED ("keeps the extraction" + "every row agrees with Node"); R10 `finally` delete removed → KILLED (same two); R14 `matchedConditional` `else` arm inside `withMatched` → KILLED (same two); R16 `finally` re-sets the entry instead of deleting it → KILLED (same two). Survivors: none. The new pin and the Node probe kill each independently of the other's assertions (both fail on every mutation).
+- §9.4 cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0; `node scripts/check-lean-axioms.mjs TsLeanProofs` → clean; `npx vitest run tests/vitest-projects.test.ts` → 7 passed.
+- §9.5 rebased onto `main` `5dbeb987f` (3 new commits, plan-only). R4: `gen-corpus-lean.mjs --check` → 148 files byte-identical; `pnpm ts-lean verify --gate --report … --digest …` → exit 0, verdict pass, 775/775 PROVEN, TSL-C3 68.13 %, no file changed; digest claims part vs `main` → identical (the implementer's report-only changes stand: JsonDepthGuard line numbers, kernel replay 2235, the `lengthOf` deps edge filed as T-P2-157).
+- Pre-merge gate: `npx vitest run packages/translate` → exit 0, 183 files, 3216 passed; `npx vitest run packages/cli` → exit 0, 35 files, 885 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 77-regeneration, 78-lean-determinism, 79-source-maps → each exit 0 (one at a time).
+- Hub `packages/translate/src/expr.ts`: clean — `git merge-tree --write-tree --name-only tsl/T-P2-143-record-map-reads HEAD` → exit 0, no conflicted path.
+- `pnpm check` exits 0: left to the merge train (§9.1). baseline-only: n/a (no full run by the reviewer).
+- Load: 1-min 23-43 (`cat /proc/loadavg`, last 48.36); no re-runs needed.
+- Verdict: approved (train)
+- train: ready
