@@ -2,7 +2,7 @@
 export type LoneTag = { readonly _tag: "\uD800"; readonly a: number } | { readonly _tag: "b"; readonly a: number }
 
 export type Nested = { readonly inner: { readonly [k: string]: number } }
-export const useNested = (n: Nested): number => n.inner["a"] ?? 0
+export const useNested = (n: Nested): Nested["inner"] => n.inner
 
 export const emptyObj = (x: {}): {} => x
 export const objObj = (x: object): object => x

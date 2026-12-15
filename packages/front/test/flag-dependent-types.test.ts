@@ -97,9 +97,6 @@ const REFUSED_OFF: Readonly<Record<string, readonly [line: number, onCodes: read
   // Two more observations of which keys exist (review F2): extracted with the flag on (an exact P), refused with it off.
   namesOfOptional: [45, []],
   propertyIsEnumerableOfOptional: [47, []],
-  // An index-signature read lowers as a map read through the same element access (review F4): refused where the use
-  // needs the value.
-  mapNeedsValue: [48, []],
   // A contextual type that admits `undefined` does not reach an item of an enclosing literal or a conditional branch
   // (review F5): the checker types the enclosing expression from the weakened element (`[xs[i]]` is `number[]`), so an
   // option-typed item would sit inside a weakened TSIR type. Refused at the read instead.
@@ -124,7 +121,6 @@ const SAME_AS_ON = [
   "valueRead",
   "keysOfRequired",
   "spreadUpdate",
-  "mapOption",
   "arrowBodyOption",
 ]
 
@@ -208,6 +204,17 @@ describe("clause (e): the construct x flag matrix (T-P6-27)", () => {
     for (const name of SAME_AS_ON) {
       expect(outcome(omitted, name), name).toMatchObject({ status: "extracted", codes: [] })
       expect(JSON.stringify(fn(omitted, name)?.body), name).toBe(JSON.stringify(fn(off, name)?.body))
+    }
+  })
+
+  // An index-signature read (review F4: `mapNeedsValue` was refused TSL-E246 with the flag off, `mapOption` lowered from the
+  // model) reads a string-keyed plain object, an own key or the prototype chain: refused TSL-E214 at the read under every
+  // flag, before the flag's own refusal (T-P2-143).
+  it.each([["mapNeedsValue", 48], ["mapOption", 49]] as const)("%s: an index-signature read is refused TSL-E214 at the read, flag off, on or omitted (T-P2-143)", async (name, line) => {
+    const omitted = await extract(undefined)
+    for (const result of [off, on, omitted]) {
+      expect(outcome(result, name)).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
+      expect(located(result, "TSL-E214").filter((d) => d.span.file === "index.ts" && d.span.line === line && d.message.includes("string-keyed plain object"))).toHaveLength(1)
     }
   })
 
