@@ -3,7 +3,7 @@ id: T-P6-13
 title: "Generic type declarations (interfaces, type aliases) map by named instantiation at each use, instead of refusing the declaration"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf77-impl-T-P6-13
 claimed_at: 2026-12-15T12:46Z
 size: L
@@ -47,7 +47,7 @@ ccr: null
 
 # T-P6-13 — Generic type declarations (interfaces, type aliases) map by named instantiation at each use, instead of refusing the declaration
 
-> **Status:** `review` · **Size:** L · **Lane:** front · **Priority:** normal
+> **Status:** `in-progress` · **Size:** L · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-02](T-P6-02-generality-census.md), [T-P0-31](../../P0-front-end/tasks/T-P0-31-generic-recursive-interfaces.md)
 > **Filed by:** T-P6-02, generality census construct gap **#2** — `TSL-E122` *<name> is generic*: 87 declarations in 1 library (zod 87) (`.reports/tsl/census/generality/report.md`, `census.json` `gaps[]`).
 
@@ -157,3 +157,26 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 - Deviations: (1) an instantiation of another module's generic keeps the using module's structural record (T-P0-31's home-module rule, extended from recursive to non-recursive instances): Instruction 1's id `t:<generic's module>#…` would need a program-wide pass registering instances in another module's declaration list; the structural record was already the behaviour and the translator's canonical shapes make the two the same Lean type. Reviewer to accept. (2) A recursive generic ALIAS now closes by named instantiation (as interfaces since T-P0-31) instead of TSL-E118; the `types-detached` fixture was changed to keep a refusing recursion. (3) A nested instance name spells the inner declaration id (`Box__ref(t:…/input.ts%23Pair__num_str)`), the unchanged T-P0-31/T-P0-19 encoding; long but injective. (4) Touches amended (§6.3) for the files listed in Did and the regenerated artifacts (R1); `fixtures/README.md` provenance not added (not in touches; P6 fixture tasks since T-P6-05 did not add one either).
 - Open: none filed. T-P6-15/T-P6-16 should re-measure at uses (their declaration-level groups are empty).
 - Next: reviewer: §9 step 5 runs the full gate (or the train); R4 regenerates goldens → corpus → digest after rebase.
+
+### 2026-12-15T15:20Z · wf77-rev-T-P6-13 · review → in-progress (changes requested)
+- Tree: branch rebased onto `main` a1d8972ca before the review runs (clean, no conflict; the 14 new `main` commits touch only `scripts/`, mutation-runner tests, check-step 89 and plan files); new head of the implementation commit 48824af52.
+- §9.1 diff: deliverables met for same-module generics; tracker diff `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty; every changed path is inside the amended touches (`vitest.config.ts`: `SPAWNING_TESTS` membership only, not §7 (b)); no spec change, no CCR needed.
+- Deviations judged: (1) another module's generic keeps the user's structural record → accepted: a reviewer Lean probe (`swap(p: NumPair): Pair<number>`, `back`, `anon(b: {value: number}): Box<number>`) translates and compiles (`lean` status 0), so the structural record and the named instance are interchangeable in Lean; (2) recursive generic alias by named instantiation → accepted (T-P0-31's rule, DRT-covered by `Chain__num`); (3) nested names spell the inner id → accepted (existing encoding); (4) touches amendments → accepted; (5) no `fixtures/README.md` row → **rejected**, see finding 2.
+- §9.2 acceptance re-run (rebased tree, load 2-14): `npx vitest run packages/front/test/generic-type-declarations.test.ts packages/translate/test/generic-type-declarations.test.ts packages/cli/test/drt-generic-type-declarations.test.ts` → exit 0, 18 passed (real Lean and DRT ran: 978 ms, 3386 ms); `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; `gen-tsir-goldens.mjs --check` → 52 byte-identical; `gen-corpus-lean.mjs --check` → 148 byte-identical; R4 digest regeneration `pnpm ts-lean verify --gate --report … --digest …` → verdict pass, 775/775 PROVEN, TSL-C3 218/320 (68.13 %), files byte-identical to the branch; claims part `main` → branch: only `summary.declarations` 376 → 373 and `summary.extractionRefused` 57 → 54 (as the handoff says).
+- Pre-review gate (rebased tree): `npx vitest run packages/front` → 153 files, 8532 passed; `packages/translate` → 181 files, 3209 passed; `packages/cli` → 35 files, 886 passed; `tests/vitest-projects.test.ts` → passed. `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one at a time → ok: 12-fixture-types, 70-front-hygiene, 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 77-regeneration, 79-source-maps, 80-lake-oracle, 80-drt-pr, 83-builtin-ids, 85-extract-callers, 88-census-generality-fresh, 89-generality-proofs (new on `main`), 90-report-claims.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (stale-tracker warning, by design); `node scripts/check-lean-axioms.mjs TsLeanCorpus` → clean.
+- §9.3 reviewer mutations (independent; `generic-type-declarations.test.ts` unless noted):
+  - R1 `namedInstanceRecord` without `?? pendingVariantRecordOf(ctx, fields)` (types.ts:2959) → **SURVIVED** the new test file AND the whole `packages/front` suite + `translate/test/alias-variant-order.test.ts` + both new Lean tests (8538 passed). Not equivalent: probe module `type H = { readonly r: Ok<number> }` declared BEFORE `interface Ok<T> { _tag: "ok"; v: T }`, `interface Err {…}`, `type Res = Ok<number> | Err`, with `fromH(h: H)` and `toRes(h: H): Res { return h.r }`: on the branch `H.r` is the variant `ResOk`; under R1 it is a separate record `Ok__num` (with the `_tag` field) and `toRes` returns it as a `Res` — the T-P2-77 pending-union path is reachable and untested.
+  - R2 without `variantRecordOf(ctx, fields, ownUnions) ??` → killed ("an instantiation that is a variant of a collected tagged union …")
+  - R3 instance key joined with `""` instead of `_` → killed (3 tests)
+  - R4 `aliasTypeArguments` always `[]` → killed (5 tests)
+  - R5 `aliasTypeArguments` without its `undefined`-element guard → survived (`generic-type-declarations` + `lower-panic`, 343 passed): defensive, mirrors `typeArguments`; the native API returns no `undefined` element. Accepted as equivalent on reachable inputs.
+  - R6 `genericAliasInstance` without its home-module check → killed ("a recursive instantiation of another module's generic alias refuses …")
+  - Test strength: `types.ts` and `lower/module.ts` reverted to `main` → 11 of 15 new tests fail; `module.ts` alone reverted → 3 fail.
+- Probes (throwaway, removed): a generic union alias (`Opt<number>`, `Opt<string>`) maps to two distinct structural unions, extracted; a generic intersection alias maps; a non-generic alias of an instantiation (`NumPair = Pair<number>`) keeps the structural record while `Pair<number>` is `Pair__num_str`, both compile in Lean together.
+- Baseline-only: n/a (no full run: changes requested before §9 step 5).
+- Flakes: none.
+- Findings (to fix, then re-review repeats §9 steps 1-4, these mutations and the pre-merge gate):
+  - [ ] 1. Kill R1: add a test (fixture in `fixtures/generic-type-declarations/`, e.g. the `H`/`Ok`/`Err`/`Res` order above in its own file or in `variants.ts`) where a generic instantiation is first met while its tagged union alias is still pending in the alias pass, asserting the field is the union's variant record (`ResOk`-style) and no `Ok__…` record is registered; show the R1 mutation fails it (`mutation → killing test` line).
+  - [ ] 2. Add the `fixtures/README.md` provenance row for `packages/front/test/fixtures/generic-type-declarations/**` (§8 Fixtures register; the file is append-only, add it to touches per §6.3). The handoff's justification does not hold: T-P6-38 (`merged-declaration-outcome`) and T-P0-31 (`generic-recursive-interfaces`) both added rows.
+  - [ ] 3. (optional, nit) A non-recursive instantiation whose name a declaration of its module spells (`Wrap<number>` beside `interface Wrap__num`) now refuses TSL-E108 where `main` extracted it with a structural record; falling back to the structural record (as for an unmappable argument) would avoid the regression. Either change it or justify keeping the refusal in the handoff.
