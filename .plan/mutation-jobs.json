@@ -103,6 +103,17 @@
       "scope": [
         "packages/front/src/lower/call-flows.ts"
       ]
+    },
+    {
+      "id": "T-P2-135-survey-2",
+      "kind": "survey",
+      "package": "front",
+      "commit": "ab838c1185588651ca0dde2ff6a4e5a0d92b1ca6",
+      "requester": "T-P2-135",
+      "stopLine": 260,
+      "scope": [
+        "packages/front/src/ownership/local.ts"
+      ]
     }
   ]
 }
