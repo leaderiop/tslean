@@ -15,7 +15,7 @@ years, the year 0, negative years and both ends of the time range against the
 UTC getters; the year functions against `setUTCFullYear`; `JsDate.utc` against
 `Date.UTC` with one to seven arguments, NaN and infinite arguments (NaN dates),
 carried months and dates, and TimeClip. A non-integral argument, a year or month
-outside the engine's MakeDay range, and an unsafe intermediate are model
+outside the engine's MakeDay range, and an unsafe intermediate result are model
 failures, each justified on the JavaScript side by the generator.
 -/
 
@@ -845,6 +845,9 @@ open TsLean
 #guard (JsDate.utc (.int 1970) (.int 0) (.int 1) (.int 100000000000000000000) (.int 0) (.int 0) (.int 0) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- Date.UTC(1970, 0, 1, 100000000000000000000)
 #guard (JsDate.utc (.int 1970) (.int 0) (.int 1) (.int 0) (.int 100000000000000000000) (.int 0) (.int 0) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- Date.UTC(1970, 0, 1, 0, 100000000000000000000)
 #guard (JsDate.utc (.int 1970) (.int 0) (.int 1) (.int 0) (.int 0) (.int 0) (.int (-9007199254740992)) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- Date.UTC(1970, 0, 1, 0, 0, 0, -9007199254740992)
+#guard (JsDate.utc (.int 1970) (.int 0) (.int 1) (.int (-1)) (.int 0) (.int 0) (.int 9007199254740992) : JsResult Unit JsNum).run = some (.ok .nan) -- Date.UTC(1970, 0, 1, -1, 0, 0, 9007199254740992)
+#guard (JsDate.utc (.int 1970) (.int 0) (.int 1) (.int 0) (.int (-1)) (.int 0) (.int (-9007199254620992)) : JsResult Unit JsNum).run = some (.ok .nan) -- Date.UTC(1970, 0, 1, 0, -1, 0, -9007199254620992)
+#guard (JsDate.utc (.int 1970) (.int 0) (.int 1) (.int (-110000000)) (.int 0) (.int 0) (.int 9007199254740992) : JsResult Unit JsNum).run = some (.ok (.int 8611199254740992)) -- Date.UTC(1970, 0, 1, -110000000, 0, 0, 9007199254740992)
 #guard (JsDate.utc (.int 1970) (.int 0) (.int 1) (.int 0) (.int 0) (.int 0) (.int 0) : JsResult Unit JsNum).run = some (.ok (.int 0)) -- Date.UTC(1970, 0, 1)
 #guard (JsDate.utc (.int 1970) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) : JsResult Unit JsNum).run = some (.ok (.int (-86400000))) -- Date.UTC(1970, 0, 0)
 #guard (JsDate.utc (.int 1970) (.int 0) (.int 28) (.int 0) (.int 0) (.int 0) (.int 0) : JsResult Unit JsNum).run = some (.ok (.int 2332800000)) -- Date.UTC(1970, 0, 28)

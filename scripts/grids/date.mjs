@@ -9,8 +9,8 @@
 //  - `nonIntegral`: every argument is finite and one is not an integer (ToIntegerOrInfinity truncates an erased value);
 //  - `unsupported`: the year (after MakeFullYear) or the month is outside the engine's MakeDay range, and Node answers
 //    NaN there;
-//  - `unsafeNumber`: an operand or an intermediate of MakeTime / MakeDay / MakeDate, computed exactly with BigInt, is
-//    outside the safe-integer range, where the double operation can round.
+//  - `unsafeNumber`: the result of a double operation of MakeTime / MakeDay / MakeDate, computed exactly with BigInt, is
+//    outside the safe-integer range, where the operation can round.
 // Every row the model answers is also recomputed exactly with BigInt and compared with Node, so the classification
 // above and the engine agree on every value row.
 
@@ -93,9 +93,10 @@ const UTC_ROWS = [
   [-0.5], [99.9], [2024, -0.5],
   // the engine's MakeDay range (|year| ≤ 10^6, |month| ≤ 10^7): outside it the answer is the engine's (unsupported)
   [1000000], [1000001], [-1000000], [-1000001], [2000, 10000001], [2000, -10000001], [1e20], [10000000, 0, -3652059000],
-  // an operand or an intermediate past 2^53 - 1 (unsafeNumber)
+  // an intermediate result past 2^53 - 1 (unsafeNumber); an unsafe OPERAND whose result is safe is exact (the last two)
   [1970, 0, 1, 2501999792], [1970, 0, 1, 0, 0, 0, 2 ** 53], [1970, 0, 1, 0, 0, 0, Number.MAX_SAFE_INTEGER], [1970, 0, 2 ** 53],
   [1970, 0, 104249991], [1970, 0, 1e15], [1970, 0, 1, 1e20], [1970, 0, 1, 0, 1e20], [1970, 0, 1, 0, 0, 0, -(2 ** 53)],
+  [1970, 0, 1, -1, 0, 0, 2 ** 53], [1970, 0, 1, 0, -1, 0, -(2 ** 53) + 120000], [1970, 0, 1, -110000000, 0, 0, 2 ** 53],
   ...UTC_YEARS.flatMap((y) => UTC_MONTHS.flatMap((m) => UTC_DATES.map((d) => [y, m, d]))),
 ]
 
@@ -124,7 +125,9 @@ function exactUtc(args) {
   const ss = s * 1000n
   const time = hh + mm + ss + ms
   const dm = day * BigInt(MS_PER_DAY)
-  const steps = [ym, first, dt, first + dt, day, h, min, s, ms, hh, mm, ss, hh + mm, hh + mm + ss, time, dm, dm + time]
+  // The result of every double operation (an operand is an integral Number, exact; a correctly rounded operation whose
+  // exact result is a safe integer returns it).
+  const steps = [ym, first, first + dt, day, hh, mm, ss, hh + mm, hh + mm + ss, time, dm, dm + time]
   const unsafe = steps.find((n) => !safe(n))
   if (unsafe !== undefined) return { unsafe }
   return { value: dm + time }
@@ -223,7 +226,7 @@ export function generate() {
       "UTC getters; the year functions against `setUTCFullYear`; `JsDate.utc` against",
       "`Date.UTC` with one to seven arguments, NaN and infinite arguments (NaN dates),",
       "carried months and dates, and TimeClip. A non-integral argument, a year or month",
-      "outside the engine's MakeDay range, and an unsafe intermediate are model",
+      "outside the engine's MakeDay range, and an unsafe intermediate result are model",
       "failures, each justified on the JavaScript side by the generator.",
     ],
     guards,

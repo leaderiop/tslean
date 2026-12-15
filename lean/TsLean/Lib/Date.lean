@@ -27,10 +27,11 @@ now against Node by `lean/TsLean/Tests/GridDate.lean`
 
 **Arithmetic.** The specification computes `MakeTime`, `MakeDay` and
 `MakeDate` with IEEE 754 operations on Numbers. This model computes them
-exactly over `Int` and fails `unsafeNumber` when an operand or an
-intermediate result leaves the safe-integer range (EL-COMP-006 §1), where the
-double operation could round: inside that range each double operation is
-exact, so the two agree. A NaN or infinite argument makes the result NaN
+exactly over `Int` and fails `unsafeNumber` when the result of one of those
+operations leaves the safe-integer range (EL-COMP-006 §1), where the double
+operation could round. Its operands are integral Numbers, whose values are
+exact, and an operation is correctly rounded, so a result inside that range
+is the exact one: the two agree. A NaN or infinite argument makes the result NaN
 (every `Make*` operation checks finiteness first, and `ToNumber` of a Number
 runs no code); a finite non-integral argument fails `nonIntegral`, because
 `ToIntegerOrInfinity` truncates a value the JsNum domain has erased.
@@ -166,18 +167,17 @@ def dayInRange (y m : Int) : Bool :=
 variable {ε : Type}
 
 /-- `n`, or `unsafeNumber` when it is outside the safe-integer range (the
-double operation that produced it could have rounded). -/
+double operation that produced it could have rounded). Only RESULTS are
+checked: every operand is an integral Number, so its value is exact, and a
+correctly rounded operation whose exact result is a safe integer returns that
+integer. -/
 def checked (n : Int) : JsResult ε Int :=
   if JsNum.safeInt n then pure n else failModel .unsafeNumber
 
 /-- `MakeTime(hour, min, sec, ms)` (§21.4.1.27) on integral arguments:
-`((h × msPerHour + m × msPerMinute) + s × msPerSecond) + ms`, each double
-operation checked. -/
+`((h × msPerHour + m × msPerMinute) + s × msPerSecond) + ms`, the result of
+each double operation checked. -/
 def makeTime (h m s ms : Int) : JsResult ε Int := do
-  let h ← checked h
-  let m ← checked m
-  let s ← checked s
-  let ms ← checked ms
   let hh ← checked (h * msPerHour)
   let mm ← checked (m * msPerMinute)
   let ss ← checked (s * msPerSecond)
@@ -195,7 +195,6 @@ def makeDay (y m dt : Int) : JsResult ε Int := do
     let ym ← checked (y + Int.fdiv m 12)
     let mn := Int.fmod m 12
     let first ← checked (dayFromYear ym + monthStart mn (daysInYear ym == 366))
-    let dt ← checked dt
     let d ← checked (first + dt)
     checked (d - 1)
 
