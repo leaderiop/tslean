@@ -79,6 +79,21 @@ export const bothStr = (a: unknown, b: unknown): string => {
   return ""
 }
 
+// The same test again inside the arm: the inner match ends, the outer arm's payload is read after it.
+export const twice = (v: unknown): number => {
+  if (typeof v === "string") {
+    if (typeof v === "string") {
+      const n = v.length
+      if (n > 1) return n
+    }
+    return v.length + 10
+  }
+  return 0
+}
+
+// Both arms absent.
+export const undefOrNone = (v: unknown): number | undefined => (v === undefined ? v : undefined)
+
 // --- Kept as the extraction ---
 
 const isStr = (v: unknown): v is string => typeof v === "string"
@@ -105,6 +120,17 @@ export const written = (input: unknown): number => {
   }
   return 0
 }
+
+// An operand only typed `undefined` (a call): its call stays, so the test is the carrier's `isUndef`.
+const nothing = (s: string): undefined => (s.length > 3 ? undefined : undefined)
+
+export const callNil = (v: unknown, s: string): number | undefined => {
+  if (v === nothing(s)) return v
+  return 5
+}
+
+// A conditional whose arm never reads the narrowed local: the plain test.
+export const strFlag = (v: unknown): number => (typeof v === "string" ? 1 : 0)
 
 // A branch that never reads the narrowed local: the plain test.
 export const isStrFlag = (v: unknown): number => {

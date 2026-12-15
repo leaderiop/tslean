@@ -46,26 +46,27 @@ interface Ctor {
   readonly extractor: string
 }
 
+const ARR: Ctor = { ctor: ".arr", payload: true, extractor: "TsLean.Unknown.asArr" }
+const NULL: Ctor = { ctor: ".null", payload: false, extractor: "TsLean.Unknown.asNull" }
+const UNDEF: Ctor = { ctor: ".undef", payload: false, extractor: "TsLean.Unknown.asUndef" }
+
 const CTOR_OF_TYPEOF: Readonly<Record<string, Ctor>> = {
   string: { ctor: ".str", payload: true, extractor: "TsLean.Unknown.asStr" },
   number: { ctor: ".num", payload: true, extractor: "TsLean.Unknown.asNum" },
   boolean: { ctor: ".bool", payload: true, extractor: "TsLean.Unknown.asBool" },
-  undefined: { ctor: ".undef", payload: false, extractor: "TsLean.Unknown.asUndef" },
+  undefined: UNDEF,
 }
-const ARR: Ctor = { ctor: ".arr", payload: true, extractor: "TsLean.Unknown.asArr" }
-const NULL: Ctor = { ctor: ".null", payload: false, extractor: "TsLean.Unknown.asNull" }
-const UNDEF: Ctor = { ctor: ".undef", payload: false, extractor: "TsLean.Unknown.asUndef" }
 
 /** A guard the match expresses: the tested local and the constructor the guard holds on. */
 export interface CarrierGuard extends Ctor {
   readonly id: string
 }
 
-/** The local a match may be written on: an `unknown` local of the declaration, read at the carrier itself, that the
- * declaration never writes (a write in the branch, or in a closure the branch calls, would make the arm's payload
+/** The local a match may be written on: a local of the declaration declared `unknown` (whatever the checker narrowed
+ * the tested read to, the Lean value is the carrier), that the declaration never writes (a write in the branch, or in a closure the branch calls, would make the arm's payload
  * stale where the extraction reads the current value). */
 function matchable(e: TsirExpr, ctx: DeclarationScope): string | undefined {
-  if (e.k !== "var" || !isUnknownType(e.type)) return undefined
+  if (e.k !== "var") return undefined
   const id = String(e.ref)
   const declared = ctx.locals.get(id)
   if (declared === undefined || !isUnknownType(declared)) return undefined
@@ -82,7 +83,8 @@ function writes(node: unknown, id: string): boolean {
   return Object.entries(o).some(([key, v]) => key !== "span" && key !== "type" && writes(v, id))
 }
 
-/** A nil constant (`null`, `undefined`): an operand with no bindings of its own, so the test is the constructor alone. */
+/** A nil constant (`null`, `undefined`): an operand with no bindings of its own, so the test is the constructor alone (an
+ * operand only TYPED `null` / `undefined`, a call, keeps its own emission and the extraction). */
 function nilConst(e: TsirExpr): "null" | "undef" | undefined {
   if (e.k === "libConst" && builtinConstant(e.model)?.value === "undefined") return "undef"
   if (e.k === "lit" && e.value === null) return "null"
@@ -98,10 +100,8 @@ export function carrierGuard(test: TsirExpr, ctx: DeclarationScope): CarrierGuar
   }
   if (test.k === "typeTest") {
     if (test.op === "typeof") return test.value === null ? undefined : on(test.arg, CTOR_OF_TYPEOF[test.value])
-    if (test.op === "isArray") return on(test.arg, ARR)
-    if (test.op === "isNull") return on(test.arg, NULL)
-    if (test.op === "isUndef") return on(test.arg, UNDEF)
-    return undefined
+    // `v === null` / `v === undefined` reach the translator as `eq` (below), never as a `typeTest` of the front-end.
+    return test.op === "isArray" ? on(test.arg, ARR) : undefined
   }
   if (test.k === "eq" && !test.negate) {
     const lNil = nilConst(test.l)
@@ -125,25 +125,23 @@ export function readsNarrowed(node: unknown, id: string, extractor: string): boo
 }
 
 /** What a read of a matched local at the arm's kind is: the arm's payload name (`null` for a unit constructor, whose read
- * is `()`), and whether a read used it (an unused payload is bound as `_`). */
+ * is `()`). */
 export interface MatchedCarrier {
   readonly extractor: string
   readonly name: string | null
-  used: boolean
 }
 
 /** Emit `arm` (one branch's emission) with the local `guard.id` matched: inside it a read of the local at the guard's
- * kind is the payload. Returns the arm's pattern (`.str v_kind_N`, `.str _` when nothing read it, `.null`) and what
- * `arm` returned. The binding is undone when the arm ends, whatever it throws. */
+ * kind is the payload. Returns the arm's pattern (`.str v_kind_N`, `.null`) and what `arm` returned. The binding is
+ * undone when the arm ends (an enclosing match of the same local is restored), whatever it throws. */
 export function withMatched<T>(guard: CarrierGuard, ctx: DeclarationScope, arm: () => T): { readonly pattern: string; readonly value: T } {
   const name = guard.payload ? ctx.names.fresh(`${ctx.lean.local(guard.id)}_kind`) : null
-  const entry: MatchedCarrier = { extractor: guard.extractor, name, used: false }
+  const entry: MatchedCarrier = { extractor: guard.extractor, name }
   const saved = ctx.matched.get(guard.id)
   ctx.matched.set(guard.id, entry)
   try {
     const value = arm()
-    const pattern = name === null ? guard.ctor : `${guard.ctor} ${entry.used ? name : "_"}`
-    return { pattern, value }
+    return { pattern: name === null ? guard.ctor : `${guard.ctor} ${name}`, value }
   } finally {
     if (saved === undefined) ctx.matched.delete(guard.id)
     else ctx.matched.set(guard.id, saved)
@@ -155,6 +153,5 @@ export function withMatched<T>(guard: CarrierGuard, ctx: DeclarationScope, arm: 
 export function matchedRead(id: string, extractor: string, ctx: DeclarationScope): string | undefined {
   const entry = ctx.matched.get(id)
   if (entry === undefined || entry.extractor !== extractor) return undefined
-  entry.used = true
   return entry.name ?? "()"
 }

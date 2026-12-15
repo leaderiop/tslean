@@ -33,11 +33,15 @@ const RESULTS: Readonly<Record<string, Result>> = {
   strLenOr: "num",
   arrSelf: "bool",
   bothStr: "str",
+  twice: "num",
+  undefOrNone: "optNum",
   predLen: "num",
   andLen: "num",
   notStr: "num",
   written: "num",
   isStrFlag: "num",
+  callNil: "optNum",
+  strFlag: "num",
 }
 
 /** Each function's emitted body (from its `def` line to the next `def` or `end`). */
@@ -70,12 +74,13 @@ interface Row {
   readonly args: readonly unknown[]
 }
 
-const ONE_ARG = ["strLen", "numPlus", "boolNot", "arrLen", "nullIs", "nullFirst", "undefIs", "typeofUndef", "ladder", "strLenOr", "arrSelf", "predLen", "notStr", "written", "isStrFlag"]
+const ONE_ARG = ["strLen", "numPlus", "boolNot", "arrLen", "nullIs", "nullFirst", "undefIs", "typeofUndef", "ladder", "strLenOr", "arrSelf", "twice", "undefOrNone", "predLen", "notStr", "written", "isStrFlag", "strFlag"]
 
 const ROWS: readonly Row[] = [
   ...ONE_ARG.flatMap((fn) => VALUES.map((v) => ({ fn, args: [v] }))),
   ...VALUES.flatMap((v) => [{ fn: "numOr", args: [v, 9] }, { fn: "andLen", args: [v, true] }, { fn: "andLen", args: [v, false] }]),
   ...VALUES.flatMap((a) => ["x", 1, null].map((b) => ({ fn: "bothStr", args: [a, b] }))),
+  ...VALUES.flatMap((v) => ["ab", "abcd"].map((t) => ({ fn: "callNil", args: [v, t] }))),
   ...["", "ab"].flatMap((a) => VALUES.map((b) => ({ fn: "bothStr", args: [a, b] }))),
 ]
 
@@ -100,6 +105,7 @@ function resultTerm(kind: Result, v: unknown): string {
 function argTerm(fn: string, k: number, v: unknown): string {
   if (fn === "numOr" && k === 1) return leanNum(v as number)
   if (fn === "andLen" && k === 1) return String(v as boolean)
+  if (fn === "callNil" && k === 1) return leanStr(v as string)
   return leanUnknown(v)
 }
 
@@ -133,7 +139,9 @@ describe("a constructor test of an `unknown` local is a match on the carrier (T-
     // A closure in the arm reads the payload; two locals nest two matches.
     expect(body("arrSelf")).toMatch(/\| \.arr (v_kind_\d+) =>\n[^]*TsLean\.Array\.length \1/)
     expect(body("bothStr")).toMatch(/match a with\n {4}\| \.str (a_kind_\d+) =>\n {6}match b with\n {6}\| \.str (b_kind_\d+) =>\n {8}return \(TsLean\.JsString\.append \1 \2\)/)
-    for (const fn of ["strLen", "numPlus", "boolNot", "arrLen", "nullIs", "nullFirst", "undefIs", "typeofUndef", "ladder", "numOr", "strLenOr", "arrSelf", "bothStr"]) {
+    // The same test nested in its own arm: the inner arm's payload inside, the outer arm's restored after it.
+    expect(body("twice")).toMatch(/\| \.str (v_kind_\d+) =>\n {6}match v with\n {6}\| \.str (v_kind_\d+) =>\n {8}let n := \(TsLean\.JsString\.length \2\)[^]*\n {6}let add_\d+ ← TsLean\.JsNum\.add \(TsLean\.JsString\.length \1\)/)
+    for (const fn of ["strLen", "numPlus", "boolNot", "arrLen", "nullIs", "nullFirst", "undefIs", "typeofUndef", "ladder", "numOr", "strLenOr", "arrSelf", "bothStr", "twice"]) {
       expect(body(fn), fn).not.toContain("getDM")
     }
   })
@@ -148,9 +156,13 @@ describe("a constructor test of an `unknown` local is a match on the carrier (T-
       expect(body(fn), fn).toMatch(extraction)
       expect(body(fn), fn).not.toContain("match v with")
     }
-    // A branch that never reads the local narrowed: the plain test, no match and no extraction.
+    // An operand only typed `undefined` (a call): the call is kept, the test is the carrier's `isUndef`.
+    expect(body("callNil")).toMatch(/let nothing_\d+ ← [A-Za-z.]*\.nothing s\n {4}if \(TsLean\.Unknown\.isUndef v\) then/)
+    expect(body("callNil")).not.toContain("match v with")
+    // A branch or an arm that never reads the local narrowed: the plain test, no match and no extraction.
     expect(body("isStrFlag")).toContain("if ((TsLean.Unknown.typeOf v) == (TsLean.JsString.ofUtf16 \"string\")) then")
-    expect(body("isStrFlag")).not.toContain("match")
+    expect(body("strFlag")).toContain("return (if ((TsLean.Unknown.typeOf v) == (TsLean.JsString.ofUtf16 \"string\")) then")
+    for (const fn of ["isStrFlag", "strFlag"]) expect(body(fn), fn).not.toContain("match")
   })
 
   it("every row agrees with Node", { timeout: 600000 }, async () => {

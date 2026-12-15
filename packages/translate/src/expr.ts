@@ -485,20 +485,13 @@ function narrowedVariant(name: string, read: string, narrowing: VariantNarrowing
   return { bindings: [...before, bound.binding], doc: raw(recordTerm(fields, tyOf({ k: "ref", decl: as.decl.id }, ctx))) }
 }
 
-/** `let x ← if <test> then do … else do …` as relative-indented lines. */
 /** `test ? a : b` where `test` is the constructor test `guard` of an `unknown` local (T-P0-76): a match on the carrier,
  * `a` in the arm of the constructor (where a read of the local at its kind is the payload), `b` in the wildcard arm. With
  * no bindings in either arm it is the term `(match v with | .str s => a | _ => b)`; otherwise a monadic match bound like
  * {@link conditionalBinding}'s `if`. */
 function matchedConditional(expr: Extract<TsirExpr, { readonly k: "cond" }>, guard: CarrierGuard, ctx: DeclarationScope): Emission {
-  const { pattern, value: arm0 } = withMatched(guard, ctx, () => emitExpr(expr.then, ctx))
-  const arm1 = emitExpr(expr.else, ctx)
-  // Both arms absent: the result type is ascribed, as `cond`'s `if` does (T-FLOW-17).
-  const absent = (e: Emission): boolean => render(e.doc) === "none"
-  const anchored = (e: Emission): Emission =>
-    absent(arm0) && absent(arm1) && declResolver(declsOf(ctx)).resolve(expr.type).k === "option" ? { bindings: e.bindings, doc: raw(`(none : ${tyOf(expr.type, ctx)})`) } : e
-  const a = anchored(arm0)
-  const b = anchored(arm1)
+  const { pattern, value: a } = withMatched(guard, ctx, () => emitExpr(expr.then, ctx))
+  const b = emitExpr(expr.else, ctx)
   const subject = ctx.lean.ref(guard.id)
   if (a.bindings.length === 0 && b.bindings.length === 0) {
     return pure(raw(`(match ${subject} with | ${pattern} => ${arg(a.doc)} | _ => ${arg(b.doc)})`))
@@ -511,6 +504,7 @@ function matchedConditional(expr: Extract<TsirExpr, { readonly k: "cond" }>, gua
   }
 }
 
+/** `let x ← if <test> then do … else do …` as relative-indented lines. */
 function conditionalBinding(bound: { readonly binding: string }, test: string, thenLines: readonly string[], elseLines: readonly string[]): readonly string[] {
   return [
     `${bound.binding}if ${test} then do`,
