@@ -119,12 +119,13 @@ def concat (xs ys : List α) : List α := xs ++ ys
 
 /-- The `splice` delete count (ECMA-262 §23.1.3.31 step 10.c, T-P2-139):
 `ToIntegerOrInfinity` first — `nan` is `+0`, the infinities clamp — then the
-count saturates to `[0, room]`, `room` being the elements after the start. A
+count saturates to `[0, room]`, `room` being the elements after the start (a
+negative count is `0`: `Int.toNat` of a negative is `0`). A
 `frac` count fails `nonIntegral`: JavaScript truncates it, but the model erased
 its value. -/
 def clampedCount (room : Nat) (n : JsNum) : JsResult ε Nat :=
   match n with
-  | .int k => pure (min (max k 0) room).toNat
+  | .int k => pure (min k room).toNat
   | .nan => pure 0
   | .frac => failModel .nonIntegral
   | .posInf => pure room
