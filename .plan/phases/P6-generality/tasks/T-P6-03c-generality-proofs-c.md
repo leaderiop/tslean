@@ -3,9 +3,9 @@ id: T-P6-03c
 title: "Demo properties on generality library C"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf84-impl-T-P6-03c
+claimed_at: 2026-12-15T21:31Z
 size: L
 priority: normal
 depends_on: [T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-04, T-P6-05, T-P6-06, T-P6-08, T-P6-13, T-P6-14, T-P6-18, T-P6-01b, T-P6-26, T-P6-27]
