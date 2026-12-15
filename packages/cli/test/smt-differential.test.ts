@@ -340,7 +340,8 @@ export function sumIdx(xs: readonly number[]): number {
   for (let i = 0; i <= xs.length; i = i + 1) s = s + xs[i]!
   return s
 }
-// Unsupported forms end unknown: try/finally, Math.random, Date.now, Math.floor.
+// Unsupported forms end unknown: try/finally, Math.random, Math.floor (Date.now() reads the clock and is refused at
+// extraction since T-P6-32, TSL-E214: it has no verdict to pin).
 //@ ensures __result > 0
 export function tryFinally(a: number): number {
   try { if (a === 3) return -1 } finally { a = a + 1 }
@@ -349,10 +350,6 @@ export function tryFinally(a: number): number {
 //@ ensures __result > 0
 export function randomUse(a: number): number {
   return Math.random() < 2 ? 1 : -1
-}
-//@ ensures __result > 0
-export function dateUse(a: number): number {
-  return Date.now() > 0 ? 1 : -1
 }
 //@ ensures __result <= x
 export function floorX(x: number): number {
@@ -778,7 +775,6 @@ const CASES: Readonly<Record<string, Case>> = {
   sumIdx: { pinned: { spec: "unknown", "no-fail": "unknown" } },
   tryFinally: { pinned: { spec: "unknown", "no-fail": "unknown" } },
   randomUse: { pinned: { spec: "unknown", "no-fail": "unknown" } },
-  dateUse: { pinned: { spec: "unknown", "no-fail": "unknown" } },
   // T-PS-15: Math.floor(x) is encoded; x = NaN violates __result <= x.
   floorX: { pinned: { spec: "exact", "no-fail": "exact" } },
   eqLe: { pinned: { spec: "bounded", "no-fail": "bounded" } },

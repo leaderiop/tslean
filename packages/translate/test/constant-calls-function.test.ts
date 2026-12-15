@@ -557,7 +557,6 @@ describe("a constant that calls a module function using a modelled, pure library
     const of = (name: string): Outcome => outcomeOf(mod, name, impure)
     for (const [name, detail] of [
       ["ROLL", /calls `roll`, which reaches an external library operation that has no model: `es\/Math#random`/],
-      ["STAMP", /calls `stamp`, which reaches an external library operation that has no model: `es\/DateConstructor#now`/],
       ["VIA_ROLL", /calls `viaRoll`, which reaches an external library operation that has no model: `es\/Math#random`/],
       ["DIRECT", /its initialiser calls an external library operation that has no model: `es\/Math#random`/],
       ["FRAC", /leaves the verified model when the module loads: `Math\.floor\(<a non-integral number>\)`/],
@@ -565,14 +564,17 @@ describe("a constant that calls a module function using a modelled, pure library
       ["DIRECT_SORTED", /leaves the verified model when the module loads: `sort\(compare\)` of 3 elements/],
       // the walk naming the external ends on a cycle (a self-recursive callee, a mutually recursive pair)
       ["RC", /calls `rec`, which reaches an external library operation that has no model: `es\/Math#random`/],
-      ["PP", /calls `pong`, which reaches an external library operation that has no model: `es\/DateConstructor#now`/],
+      ["PP", /calls `pong`, which reaches an external library operation that has no model: `es\/Math#random`/],
       // an impure function passed as a value is reached over the value edge, and named
       ["VV", /calls `viaValue`, which reaches an external library operation that has no model: `es\/Math#random`/],
     ] as const) {
       expect({ name, status: of(name).status, code: of(name).code }).toEqual({ name, status: "refused", code: "TSL-E502" })
       expect(of(name).detail, name).toMatch(detail)
     }
-    for (const name of ["roll", "stamp", "viaRoll", "floorHalf", "sorted"]) expect({ name, status: of(name).status }).toEqual({ name, status: "emitted" })
+    for (const name of ["roll", "viaRoll", "floorHalf", "sorted"]) expect({ name, status: of(name).status }).toEqual({ name, status: "emitted" })
+    // `Date.now()` reads the clock: the front end refuses `stamp` (TSL-E214, T-P6-32) and `STAMP` with it, so neither is a
+    // translator outcome (an external would be one fixed value, the clock is not)
+    for (const name of ["stamp", "STAMP"]) expect({ name, outcome: of(name) }).toEqual({ name, outcome: undefined })
     // Node loads it: the refusals are coverage (no value Lean can compute, or one the model erases), not a defect of the source.
     expect((await nodeLoad(impure)).status).toBe(0)
   })

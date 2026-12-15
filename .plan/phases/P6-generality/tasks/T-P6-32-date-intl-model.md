@@ -33,6 +33,9 @@ touches:
   - "lean/TsLean.lean"
   - "lean/TsLean/Tests.lean"
   - "spec/components/006-jsnum-semantics.md"
+  - "packages/translate/test/constant-calls-function.test.ts"
+  - "packages/translate/test/fixtures/constant-calls-function/library-impure/input.ts"
+  - "packages/cli/test/smt-differential.test.ts"
 kpis: [TSL-C3, TSL-S3]
 adrs: [ADR-EL-001, ADR-EL-008]
 evidence: []
@@ -108,4 +111,5 @@ H-14 open risk: tempo depends on `Date` and `Intl` (host time zone, ICU), so the
 - Claimed from main (499ec0219, CCR-EL-311 reserved); the claim commit adds T-P6-32 to T-BLT-EXIT's depends_on (D-01 V10: T-BLT-EXIT touches the catalogue golden), as the T-P6-07/T-P6-17/T-P6-03a claims did.
 - touches +`packages/tsir/src/builtins/forms.ts`: a modelled member is a call form, and every form id is declared there (`FORM_IDS`, the `CallForm` table); T-P0-78, T-P6-07 and T-P6-17 touched it for the same reason. +`lean/TsLean.lean`, +`lean/TsLean/Tests.lean`: the append-only import blocks (PROTOCOL §8) that make `lake build TsLean` / `TsLean.Tests` build the new `TsLean.Lib.Date` and its grid. No claimed, in-progress or review task touches any of the three (§3 rule 4 checked against the six active P2 mutation-survey tasks).
 - touches +`spec/components/006-jsnum-semantics.md` (§6.3, during the implementer's §7(a) full run): check-step 83 (`check-builtin-ids`, rule (b)) requires every `FormId` to be named in EL-COMP-006 §4, EL-COMP-012 §6, EL-COMP-014 §6.3 or EL-COMP-015; `Date.UTC` is numeric, so §4 of EL-COMP-006 names it (revision 1.5, CCR-EL-311). No active task touches the file.
+- touches +`packages/translate/test/constant-calls-function.test.ts`, +`packages/translate/test/fixtures/constant-calls-function/library-impure/input.ts`, +`packages/cli/test/smt-differential.test.ts` (§6.3, found by the implementer's second §7(a) full run): both tests pinned `Date.now()` as an opaque external (a TSL-E502 constant `STAMP`/`PP` naming `es/DateConstructor#now`; an SMT `unknown` verdict for `dateUse`). `Date.now()` is now refused at extraction (TSL-E214), so: `stamp`/`STAMP` are asserted absent from the translator's outcomes (front-refused), the mutual-recursion row `PP` keeps its cycle walk with `Math.random()` in `ping`, and `dateUse` leaves the SMT fixture (it has no verdict to pin). No active task touches the three files.
 
