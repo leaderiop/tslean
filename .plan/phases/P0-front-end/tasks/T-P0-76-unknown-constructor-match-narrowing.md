@@ -3,7 +3,7 @@ id: T-P0-76
 title: "Narrowed reads of the `unknown` carrier are a match on its constructor, not `(asX v).getDM failModel`"
 phase: P0
 lane: translate
-status: review
+status: in-progress
 owner: wf77-impl-T-P0-76
 claimed_at: 2026-12-15T21:28Z
 size: M
@@ -101,3 +101,16 @@ The H-14 plan amendment of T-P0-45 (2026-12-01) says narrowing by `typeof`, `Arr
 - Deviations: none from the Goal. Touches: `proof/TsLeanProofs/JsonDepthGuard.lean` added (the proof read `eq_1` as the whole body; now published on `main` by D-19's migration `0316d43bd`).
 - Load during gates: 1-min load 9-21 (`cat /proc/loadavg`); no flaky re-runs needed.
 - Open: T-P2-157 (shared-matcher dependency edges in the verify report). Next: T-P0-77 (after T-P0-46 and this task); T-P2-23-style proofs can now read the arms.
+
+### 2026-12-15T23:30Z · wf77-rev-T-P0-76 · review → in-progress (changes requested)
+- §9.1 diff: every path inside `main`'s `touches` (checked by hand; `check-plan --touches-diff` is not implemented); `vitest.config.ts` is the `SPAWNING_TESTS` membership hunk only; tracker diff empty. Deliverables met; hub `packages/translate/src/expr.ts` edits are local (new function, new early branches, `unknownExtractor` moved with its signature).
+- §9.2 acceptance re-run: `npx vitest run packages/translate/test/unknown-constructor-match.test.ts packages/translate/test/unknown-inspection.test.ts` → exit 0, 7 passed; `gen-corpus-lean.mjs --check` → 148 files byte-identical; digest claims part (`jq -S '{verdict, steps, summary, register, theorems}'`) `main` vs branch → identical.
+- §9.3 probes: a throwaway fixture (loops, `while`, a `break` in the arm inside a `for`, `try`/`catch`, `switch`, a mutable outer local, a stored closure, a lambda parameter shadowing the local, nested conditionals, `else` ladders of conditionals) emitted as matches and agreed with Node on 208 `#guard` rows in real Lean. Pre-existing, not this task (reproduced with `main`'s `translate/src`): `const v: unknown = input[0]; if (typeof v === "number") return v` emits `let v_some_2 ← v.getDM …; return v_some_2` with `v_some_2 : Unknown` where `JsNum` is expected (Lean type error).
+- Reviewer mutations (killed by the task's tests unless noted): R1 payload name dropped from the pattern → killed; R5 `writes` not descending into arrays → killed; R6 term-conditional arms swapped → killed; R8 stmt `readsNarrowed` on the `else` block → killed; R11 `Array.isArray` → `.obj` → killed; R12 monadic conditional `_` arm given the `then` emission → killed; R13 two non-nil operands accepted → killed. **Survivors (non-equivalent, reachable):** R2 stmt `else` block emitted inside `withMatched`; R10 `withMatched` never deletes the entry when no enclosing match existed (`finally` delete removed); R14 `matchedConditional` `else` arm emitted inside `withMatched`. Each emits the arm's payload name outside its arm on a reachable input (Lean "unknown identifier"), and my probe killed each with:
+  - `elsePred`: `if (typeof v === "string") { return v.length } else { if (isStr(v)) return v.length + 1 }; return 0` (kills R2)
+  - `afterIf`: `if (typeof v === "string") { if (v.length > 5) return 1 }; if (isStr(v)) return v.length + 2; return 0` (kills R10)
+  - `condElsePred`: `typeof v === "string" ? v.length : isStr(v) ? v.length + 1 : 0` (kills R14)
+- §9.4 cheap gates: `pnpm typecheck:packages` → 0; `check-front-hygiene` → ok; `check-plan` → 0; `check-lean-axioms TsLeanProofs` → clean.
+- Findings (checklist):
+  - [ ] F1 (§7 implementer mutations): the arm scope of the payload (`withMatched`'s `finally` delete, and the `else` branch / `else` arm emitted outside the binding in `stmt.ts` `if` and `expr.ts` `matchedConditional`) has no killing test. Add the three functions above (or equivalents: a user-predicate re-narrowing of the matched local in the `else` branch, after the `if`, and in the conditional's `else` arm) to `fixtures/unknown-constructor-match/input.ts`, the Node-agreement rows and, if useful, a text pin (no payload name outside its arm); record R2/R10/R14-style mutations → killing test in the handoff.
+- Load: 1-min 36-46 during the review (`cat /proc/loadavg`); no re-runs needed.
