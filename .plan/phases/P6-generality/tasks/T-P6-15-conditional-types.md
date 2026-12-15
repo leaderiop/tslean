@@ -3,7 +3,7 @@ id: T-P6-15
 title: "Conditional types resolve where the checker can resolve them (at concrete instantiations); a deferred conditional is refused, located, with its check type named"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf85-impl-T-P6-15
 claimed_at: 2026-12-15T21:54Z
 size: M
