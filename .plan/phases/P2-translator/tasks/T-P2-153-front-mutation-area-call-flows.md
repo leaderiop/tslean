@@ -3,9 +3,9 @@ id: T-P2-153
 title: "Front mutation area call-flows: lower/call-flows.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-131)"
 phase: P2
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf82-impl-T-P2-153
+claimed_at: 2026-12-15T16:39:31Z
 size: L
 priority: normal
 depends_on: [T-P2-95, T-P2-109, T-P2-120, T-P2-121, T-P2-156]
