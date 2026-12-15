@@ -6,19 +6,23 @@ import TsLeanCorpus.Apps.PolicyRelationshipSignature
 # PolicyRelationshipSignature — proofs over the GENERATED corpus (T-P2-11d)
 
 Theorems about the emitted
-`TsLeanCorpus.Apps.PolicyRelationshipSignature.{depthKey, fieldsKey, hasRelationship, hasSignature}`
+`TsLeanCorpus.Apps.PolicyRelationshipSignature.{depthKey, fieldsKey, hasRelationship, hasSignature, hasCustom}`
 (INV-PILOT-010/012; fixtures/apps/policy-relationship-signature.ts).
 
 ## What is emitted (read first)
 
-* All four are non-recursive `JsResult ε` programs, generic in the fault type `ε`; no
+* All five are non-recursive `JsResult ε` programs, generic in the fault type `ε`; no
   external and no callback, so no external hypothesis is used in this file.
-* **`hasCustom` is NOT in the corpus.**  `fixtures/golden/tsir/manifest.json` lists
-  `v:apps/policy-relationship-signature.ts#hasCustom` under `refused` with code
-  `TSL-E101` ("a value typed `unknown` cannot be verified in v0"): its `params?: unknown`
-  parameter and the `CustomPolicy.params` field are refused, and no Lean definition
-  exists to state a theorem about.  The three legacy `hasCustom_*` theorems are
-  therefore NOT ported (see the T-P2-11d report; nothing here fakes them).
+* **`hasCustom`** (T-P0-46, the passthrough of an `unknown` value on T-P0-45's carrier
+  `TsLean.Unknown`): its `params?: unknown` parameter is a `TsLean.Unknown` (an omitted
+  argument is the carrier's `undef`, as JavaScript passes `undefined`), and the
+  `CustomPolicy.params?: unknown` field is an `Option TsLean.Unknown`, `none` for an
+  absent key.  The conditional spread `...(params === undefined ? {} : { params })` is
+  an `isUndef` test: the key is absent exactly for `undefined`, and every other value,
+  `null` included, is stored as it is.  The three legacy `hasCustom_*` theorems, stated
+  over the legacy `Option Unknown` PARAMETER (an uninterpreted `axiom Unknown`), are
+  restated over this emitted signature (divergence D3).  The proofs never look inside
+  the carrier beyond `isUndef`, the one inspection the function makes.
 * `depth` is a `JsNum` that is only ever passed through (`depth === undefined` is an
   `isNone` test on the `Option`), so every statement holds for ARBITRARY `JsNum`
   including `nan`, infinities and the erased `frac`: `depthKey`/`hasRelationship`
@@ -33,6 +37,11 @@ Theorems about the emitted
   and fault-free), the legacy projection form is kept as `∃ r, _ = pure r ∧ _`.
 * D2: `JsString`/`JsNum` replace Lean `String`/`Nat` in the statements; `depth` may be
   any `JsNum`, which the legacy `Nat`/opaque model hid.
+* D3 (`hasCustom`): the legacy parameter `params : Option Unknown` conflated "omitted" with
+  an `Option`; JavaScript has no such parameter, it passes `undefined`.  The emitted
+  parameter is the carrier, so `hasCustom_params_preserved` holds for every value that is
+  not `undefined` (`r.params = some params`), `hasCustom_omitted_params_is_none` is stated
+  at the carrier's `undef`, and `hasCustom_params_eq` gives the whole map.
 -/
 
 namespace TsLeanProofs.PolicyRelationshipSignature
@@ -184,5 +193,61 @@ theorem hasSignature_any_scope_witness {ε : Type} (meaning role : JsString) :
   refine ⟨_, hasSignature_eq _ _, rfl, ?_, rfl⟩
   show JsString.ofUtf16 "Any" ≠ JsString.ofUtf16 "Resource"
   decide
+
+/-! ## hasCustom (SUB-R-158, INV-PILOT-012; T-P0-46) -/
+
+/-- `hasCustom` computes: never faults; `params` is absent exactly when the argument is
+`undefined` and is the argument itself otherwise; `fields` is the caller's own. -/
+theorem hasCustom_eq {ε : Type} (name : JsString) (params : Unknown)
+    (options : Option Record_FieldOptions) :
+    (hasCustom name params options : JsResult ε Record_CustomPolicy) =
+      pure { _tag := JsString.ofUtf16 "HasCustom", name := name,
+             params := if params.isUndef then none else some params,
+             fields := options.bind (fun o => o.fields) } := by
+  cases h : params.isUndef <;> simp [hasCustom, fieldsKey_eq, h]
+
+/-- INV-PILOT-012: `hasCustom`'s `params` is exactly the caller's own value, for EVERY
+value that is not `undefined` (`null`, an object, a function's `other` tag alike), and the
+proof never inspects what the value is. -/
+theorem hasCustom_params_preserved {ε : Type} (name : JsString) (params : Unknown)
+    (options : Option Record_FieldOptions) (h : params.isUndef = false) :
+    ∃ r : Record_CustomPolicy,
+      (hasCustom name params options : JsResult ε Record_CustomPolicy) = pure r ∧
+      r.params = some params :=
+  ⟨_, hasCustom_eq name params options, by simp [h]⟩
+
+/-- The whole map of `params`: absent for `undefined`, the value itself otherwise. -/
+theorem hasCustom_params_eq {ε : Type} (name : JsString) (params : Unknown)
+    (options : Option Record_FieldOptions) :
+    ∃ r : Record_CustomPolicy,
+      (hasCustom name params options : JsResult ε Record_CustomPolicy) = pure r ∧
+      r.params = if params.isUndef then none else some params :=
+  ⟨_, hasCustom_eq name params options, rfl⟩
+
+/-- An omitted `params` (JavaScript passes `undefined`) leaves the key absent. -/
+theorem hasCustom_omitted_params_is_none {ε : Type} (name : JsString)
+    (options : Option Record_FieldOptions) :
+    ∃ r : Record_CustomPolicy,
+      (hasCustom name Unknown.undef options : JsResult ε Record_CustomPolicy) = pure r ∧
+      r.params = none :=
+  ⟨_, hasCustom_eq name Unknown.undef options, rfl⟩
+
+/-- `fields` survives independently of whatever `params` is: the two optional fields
+don't interfere. -/
+theorem hasCustom_fields_preserved {ε : Type} (name : JsString) (params : Unknown)
+    (options : Option Record_FieldOptions) :
+    ∃ r : Record_CustomPolicy,
+      (hasCustom name params options : JsResult ε Record_CustomPolicy) = pure r ∧
+      r.fields = options.bind (fun o => o.fields) :=
+  ⟨_, hasCustom_eq name params options, rfl⟩
+
+/-- Witness (the premise of `hasCustom_params_preserved` is satisfiable by a nullish
+value): `null` is stored, not conflated with an absent key. -/
+theorem hasCustom_null_params_stored {ε : Type} (name : JsString)
+    (options : Option Record_FieldOptions) :
+    ∃ r : Record_CustomPolicy,
+      (hasCustom name Unknown.null options : JsResult ε Record_CustomPolicy) = pure r ∧
+      r.params = some Unknown.null :=
+  hasCustom_params_preserved name Unknown.null options rfl
 
 end TsLeanProofs.PolicyRelationshipSignature

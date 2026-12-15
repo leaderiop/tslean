@@ -20,10 +20,11 @@ The module then meets the `unknown` model of T-P0-45, which admits only an INSPE
 | `v:…#stamp` | `TSL-E101` | builds `Stamped`: stores the bag in the field `attributes` |
 | `v:…#resourceIdentity` | `TSL-E101` | "the parameter `self` holds an `unknown` value inside a map type": returned as it is |
 
-Passthrough of an `unknown` value is T-P0-46's slice of the construct. Until it admits one, the generated module is
-empty and the four legacy theorems of `proof/Proof/RecordUnknownWidening.lean` (`resourceIdentity_id`, `stamp_id`,
-`stamp_attributes`, `stamp_concrete_id`) stay BLOCKED by design, not faked and not hand-derived: see
-`.plan/reports/P2-proof-port/T-P2-25.md`. T-P2-142 ports them over the emitted definitions if T-P0-46 admits the
-passthrough. The import keeps this file building against the emitted module, so a change of its emission is noticed
-here.
+Passthrough of an `unknown` value is T-P0-46's slice of the construct. **T-P0-46 admits it (2026-12-15):** `Stamped`
+maps (its `attributes` field the map of the carrier), and `stamp` and `resourceIdentity` are extracted and emitted
+(`TsLeanCorpus.Apps.RecordUnknownWidening.{stamp, resourceIdentity}`, over `TsLean.JsMap TsLean.Unknown`); the table
+above is the state before it. The four legacy theorems of `proof/Proof/RecordUnknownWidening.lean`
+(`resourceIdentity_id`, `stamp_id`, `stamp_attributes`, `stamp_concrete_id`) are T-P2-142's to port over the emitted
+definitions, not faked and not hand-derived here: see `.plan/reports/P2-proof-port/T-P2-25.md`. The import keeps this
+file building against the emitted module, so a change of its emission is noticed here.
 -/
