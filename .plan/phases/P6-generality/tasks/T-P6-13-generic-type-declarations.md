@@ -199,3 +199,25 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 - Flakes: none.
 - Deviations: none new; touches += `fixtures/README.md` (§6.3, finding 2).
 - Next: reviewer re-review (§9 steps 1-4, R1 and the finding-3 mutation, then §9 step 5 / train).
+
+### 2026-12-15T15:12Z · wf77-rev-T-P6-13 · review (re-review, approved (train))
+- Tree: branch head 99c6f398d on `main` a1d8972ca (merge-base = `main`, 0 behind: the rebase is a no-op); `git status` clean before and after every run.
+- §9.1 diff (fix commit 1f5691531..99c6f398d and the whole `main...HEAD`): every path inside the amended touches (`fixtures/README.md` added per §6.3, append-only row; `vitest.config.ts` still `SPAWNING_TESTS` membership only, not §7 (b); no §7 (a) path); tracker diff `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty; no spec change, no CCR.
+- Findings of 2026-12-15T15:20Z, verified:
+  - [x] 1. R1 killed: `namedInstanceRecord` without `?? pendingVariantRecordOf(ctx, fields)` → 2 failed ("an instantiation first met while its tagged union alias is still pending …", "an instantiation that is a variant of a collected tagged union …").
+  - [x] 2. `fixtures/README.md` row for `packages/front/test/fixtures/generic-type-declarations/**` present, lists all six files including `pending.ts`.
+  - [x] 3. Fallback taken: a colliding instantiation name keeps the structural record (`RecordW-…`), `readWrap`/`readWrapString` extracted, no TSL-E108 in `refusals.ts`; the recursive collision (`Tree__num`) still refuses TSL-E108 (`generic-recursive-interfaces.test.ts`, in the `packages/front` run below). Accepted: it restores `main`'s behaviour for a non-recursive collision.
+- §9.2 acceptance re-run: `npx vitest run packages/front/test/generic-type-declarations.test.ts packages/translate/test/generic-type-declarations.test.ts packages/cli/test/drt-generic-type-declarations.test.ts` → exit 0, 19 passed (real Lean and DRT); census `--check`, goldens, Lean corpus and digest staleness through steps 88, 72, 74/77 and `packages/cli/test/verify.test.ts` below (unchanged since the first review's R4 regeneration on the same `main`: byte-identical).
+- §9.3 reviewer mutations (new code, `generic-type-declarations.test.ts`):
+  - M1 = R1 above → killed (2 tests).
+  - M2 collision guard `|| declaredTypeNames(ctx.sourceFile).has(name)` removed → killed ("an instantiation named like a declaration of its module keeps the structural record …").
+  - M3 collision check against a name no declaration spells (`has(name + "_")`) → killed (same test).
+  - M4 collision path returns `undefined` WITHOUT `rollbackTypeMap` → survived; equivalent on every reachable input: a module declaration can spell an instance name only when every argument encodes to a bare identifier, i.e. a primitive keyword (`encodeTypeInstance`: `num`/`str`/`bool`/`bigint`/`undef`/`null`/`void`; every other encoding contains `(`), and mapping a primitive argument registers nothing, so the rollback has nothing to undo. Agrees with the implementer's note.
+- Pre-merge gate (§9 step 5, train; load 6-53, high from other waves): `npx vitest run packages/front` → 153 files, 8533 passed; `npx vitest run packages/translate` → 181 files, 3209 passed; `npx vitest run packages/cli tests/vitest-projects.test.ts` → 36 files, 893 passed. `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one module per command → exit 0 each: 12-fixture-types, 70-front-hygiene, 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 77-regeneration, 79-source-maps, 80-lake-oracle, 80-drt-pr, 83-builtin-ids, 85-extract-callers, 88-census-generality-fresh, 89-generality-proofs, 90-report-claims.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (710 valid; stale-tracker warning, by design on a branch); `node scripts/check-lean-axioms.mjs TsLeanCorpus` → clean.
+- R4: no regeneration commit needed (`main` unchanged since the first review's R4 run; generator `--check` steps green, tree clean). Claims part `main` → branch unchanged from the first review: only `summary.declarations` 376 → 373 and `summary.extractionRefused` 57 → 54, justified in the implementer handoff.
+- Full gate: not run (merge train, §9.1; not a solo exception: normal priority, no §7 (a)/(b) diff, not an exit task). The "`pnpm check` exits 0" line stays for the train's `full gate:` line.
+- Baseline-only: n/a (no full run by the reviewer under the train).
+- Flakes: none.
+- Verdict: approved (train)
+train: ready
