@@ -12,6 +12,7 @@ depends_on: [T-P2-25]
 human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
+  - "packages/front/src/lower/expr.ts"
   - "packages/translate/src/refusal.ts"
   - "packages/tsir/src/value.ts"
   - "packages/drt/src/arbitrary.ts"
