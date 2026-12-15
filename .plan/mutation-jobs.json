@@ -1,4 +1,17 @@
 {
   "format": "tsl-mutation-jobs/1",
-  "jobs": []
+  "jobs": [
+    {
+      "id": "T-P2-151-survey-1",
+      "kind": "survey",
+      "package": "front",
+      "commit": "ee7bf9f12c9fe00a14972d0885e8a93b694cd277",
+      "requester": "T-P2-151",
+      "stopLine": 100,
+      "scope": [
+        "packages/front/src/trust.ts",
+        "packages/front/src/lower/visited-set.ts"
+      ]
+    }
+  ]
 }
