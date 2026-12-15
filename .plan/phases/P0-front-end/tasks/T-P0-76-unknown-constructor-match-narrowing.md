@@ -3,16 +3,19 @@ id: T-P0-76
 title: "Narrowed reads of the `unknown` carrier are a match on its constructor, not `(asX v).getDM failModel`"
 phase: P0
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf77-impl-T-P0-76
+claimed_at: 2026-12-15T21:28Z
 size: M
 priority: normal
 depends_on: [T-P0-45, T-P0-79]
 human_gate: null
 touches:
   - "packages/translate/src/**"
-  - "packages/translate/test/**"
+  - "packages/translate/test/unknown-inspection.test.ts"
+  - "packages/translate/test/unknown-holder-loop.test.ts"
+  - "packages/translate/test/unknown-constructor-match*.test.ts"
+  - "packages/translate/test/fixtures/unknown-constructor-match*/**"
   - "lean/TsLeanCorpus/**"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/verify/report.json"
