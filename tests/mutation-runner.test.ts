@@ -1902,11 +1902,19 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       dirs.push(state)
       const never = async () => expect.unreachable()
       const exit = (outcome: Json) => main(["jobs", "--state-dir", state], io() as Json, never as Json, (async () => outcome) as Json)
-      expect(await exit({ busy: true })).toBe(0)
-      expect(await exit({ commit: "c", results: [{ outcome: "published" }, { outcome: "failed" }, { outcome: "refused" }] })).toBe(0)
-      expect(await exit({ commit: "c", results: [{ outcome: "unpublished" }] })).toBe(1)
-      expect(await exit({ commit: "c", error: "spool" })).toBe(1)
-      expect(await exit({ commit: "c", results: [], pushError: "x" })).toBe(1)
+      // main points TMPDIR at the state directory (removed after this file): restore it for the files after this one.
+      const saved = process.env.TMPDIR
+      try {
+        expect(await exit({ busy: true })).toBe(0)
+        expect(await exit({ commit: "c", results: [{ outcome: "published" }, { outcome: "failed" }, { outcome: "refused" }] })).toBe(0)
+        expect(await exit({ commit: "c", results: [{ outcome: "unpublished" }] })).toBe(1)
+        expect(await exit({ commit: "c", error: "spool" })).toBe(1)
+        expect(await exit({ commit: "c", results: [], pushError: "x" })).toBe(1)
+        expect(process.env.TMPDIR).toBe(path.join(state, "tmp"))
+      } finally {
+        if (saved === undefined) delete process.env.TMPDIR
+        else process.env.TMPDIR = saved
+      }
     })
 
     it("the jobs units run `jobs` as a nice, idle-class guest under their own timer", () => {
