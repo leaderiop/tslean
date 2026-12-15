@@ -35,8 +35,9 @@ size: M                     # S ≤ ½ day · M 1–2 days · L 3–5 days (spli
 priority: critical-path     # critical-path | normal
 depends_on: [T-P0-03]       # all must be `done` before claiming
 human_gate: null            # H-n if a human decision is required first
-touches:                    # every path the task is expected to create/modify (globs allowed)
+touches:                    # every path the task is expected to create/modify (globs allowed outside the §5.1 directories)
   - packages/front/src/origin.ts
+hub_exclusive: []           # §8.1 hubs this task holds exclusively (renames, moves, signature changes); absent or [] = shared
 kpis: [TSL-M3]              # KPIs this task moves (see KPI-GATES.md / .research/09-kpis.md)
 adrs: [ADR-EL-005]          # ADRs this task implements
 evidence: [EV-18]           # evidence-log entries that justify it
@@ -51,7 +52,7 @@ A task is **eligible** when **all** of these hold:
 1. `status: todo`;
 2. every id in `depends_on` has `status: done`;
 3. `human_gate` is `null` or the gate is marked **Resolved** in [DECISIONS-NEEDED.md](DECISIONS-NEEDED.md);
-4. none of its `touches` paths overlaps a `touches` path of any task currently `claimed` / `in-progress` / `review`. Overlap is allowed only for the **append-only files** listed in §8, which are merged by rebasing.
+4. none of its `touches` paths overlaps a `touches` path of any task currently `claimed` / `in-progress` / `review`, judged on the task files **as they are on `main`**. Those are the only authoritative `touches` (§5.1, §6 step 3). The exceptions are: (a) the **append-only files** of §8, merged by rebasing; (b) the **regenerated artifacts** of §8; (c) a **shared hub** of §8.1 while its holder count stays within the cap. A `todo` task whose `touches` still holds a glob in a §5.1 directory is judged on the files its claim will name: the orchestrator may start its claim, and the claim fails if the narrowed list overlaps outside (a)-(c). (Amended 2026-12-15, [D-19](../.tasks/decisions/D-19-touch-granularity-and-hubs.md).)
 
 Among eligible tasks, prefer: (a) `priority: critical-path`, then (b) the lowest phase, then (c) the lane you already worked in (context reuse).
 
@@ -112,6 +113,18 @@ Every shell snippet in this protocol and in `.tasks/README.md` is run as a scrip
 - **Stale claims:** re-claimable only if the task branch `tsl/<id>-*` has had **no commit** for `max(48 h, 2 × size)` (S = ½ d, M = 2 d, L = 5 d), checked with `git log -1 --format=%ct tsl/<id>-*`, or if no branch exists 48 h after `claimed_at`. Append a handoff entry `stale-claim released by <id>` on `main` first, as a plan commit under the lock with the snippet above: edit the task file (the entry, and `status: todo`, `owner: null`, `claimed_at: null`; a reclaimed `.tasks` task is edited the same way), run `node scripts/check-plan.mjs --write`, commit the task file plus `.plan/TRACKER.md` and `.tasks/TRACKER.md` by path (`plan(release): <task-id> stale-claim released by <id>`), and check `node scripts/check-plan.mjs --check-trackers` exits 0; then claim it with the snippet above.
 - Claim **one task at a time** per agent, unless a task says it must be paired with another.
 
+### 5.1 Touches granularity (owner-delegated panel decision, 2026-12-15, [D-19](../.tasks/decisions/D-19-touch-granularity-and-hubs.md))
+
+- Under `packages/*/src/`, `lean/TsLean/`, `proof/` and `scripts/`, `touches` names **files**. A glob there is allowed only for a directory the task creates. A new file is listed by its intended path. Outside those directories, globs remain allowed for task-prefixed tests and fixtures (`packages/<pkg>/test/<slug>*.test.ts`, `packages/<pkg>/test/fixtures/<slug>*/**`) and for the §8 append-only and regenerated classes.
+- New tests go into task-prefixed files. An edit to a shared test file (`types.test.ts`, `lower-expr.test.ts`, `local-builder-rebinding.test.ts`, …) is listed by name and counts as overlap.
+- The filer derives the list from: (i) the files named in *Read first*, *Deliverables* and *Instructions*; (ii) the `packages/*/src` files changed by the nearest `done` precedent (`git diff --name-only` over its merged commits); (iii) the fan-out of a form change. A new TSIR kind or form adds `packages/tsir/src/schema.ts`, `version.ts` and `value.ts`, plus every consumer found by `grep -rln '<kind>' packages/*/src`.
+- **Claim-time narrowing.** The claim commit replaces every remaining glob in those directories with its file list and says `touches narrowed` in its message. It also lists in `hub_exclusive:` any §8.1 hub the task will hold exclusively. §3 rule 4 is judged on the narrowed list. Narrowing needs no other approval.
+- `node scripts/check-plan.mjs` V11 enforces this: such a glob is a warning on a `todo` task and an error on a `claimed`, `in-progress` or `review` task. Until V11 lands, the orchestrator checks it before starting a claim.
+- **One-time migration (D-19).** The orchestrator, under the §5 lock, in a single `plan(amend)` commit before any claim under these rules:
+  - for every task currently `claimed` / `in-progress` / `review`, sets its `touches` on `main` to the union of its `main` list, its branch task file's list, and `git diff --name-only main...tsl/<id>-*`. The two TRACKERs are excluded, and so is a `vitest.config.ts` change that only touches `SPAWNING_TESTS`;
+  - at the same time, replaces an active task's §5.1 glob with concrete files only when the branch diff and the task's Instructions show the narrowed list covers the remaining work. T-P0-76: `packages/translate/src/{expr,scope,stmt,unknown-match}.ts`;
+  - the reviewer prompt of each narrowed task names its narrowed list.
+
 ## 6. Doing the work
 
 1. Create an isolated worktree and branch named after the task:
@@ -128,7 +141,11 @@ Every shell snippet in this protocol and in `.tasks/README.md` is run as a scrip
    **Never run `pnpm check` in the primary checkout.** It rewrites tracked files (e.g. `.reports/data/extraction-dashboard.json`), which dirties `main` and blocks claims. Run it in your worktree.
 
 2. Set `status: in-progress` in the task file on your branch. It's merged later.
-3. Follow the task's **Instructions**. Stay inside `touches`. If you must touch another path, first check §3 rule 4 against in-progress tasks, then add the path to `touches` and say why in the handoff log.
+3. Follow the task's **Instructions**. Stay inside `touches` as they are **on `main`**. **Before the first edit** of a path P that is not in them, work from the primary checkout:
+   (a) take the §5 lock and check P against the `touches` (on `main`) of every task currently `claimed` / `in-progress` / `review`, with the exemptions of §3 rule 4;
+   (b) if P is free, or is a §8.1 hub within its cap: add P to the task file on `main`, run `node scripts/check-plan.mjs --write`, commit `plan(amend): <id> touches +P (<reason>) [<your-id>]` with the task file and both trackers by path, check that `node scripts/check-plan.mjs --check-trackers` exits 0, release the lock, and only then edit P on the branch;
+   (c) if an active task X holds P (and P is not a hub within its cap): do not edit P. Choose one: finish without it; or, in the same kind of plan commit, add X to `depends_on`, set `status: blocked` (unblocking condition: X `done`) and resume by rebasing onto `main` after X merges; or file a follow-up task that depends on both (§6 step 5).
+   A `touches` edit made only on the task branch is void. On a rebase conflict in the `touches` block, `main`'s block wins. If a run of amendments adds more than 3 `src` files or a second package, log it as `estimate miss` in the handoff. If more than 30 % of a wave's tasks amend into a file another task holds, the orchestrator files wider in the next wave. (Amended 2026-12-15, D-19: `main` is the only authority for `touches`.)
 4. Commit early and often, with messages `T-P0-04: <imperative summary>`.
 5. If you discover missing work, **don't silently expand scope**. File it, add it to your `depends_on` if it blocks you, and log it. Filing is a plan commit on `main`, taken under the §5 lock from the primary checkout (never on your task branch, where a tracker must not change), and, like every plan commit on `main` (§5, §8), it regenerates and commits both trackers:
 
@@ -159,7 +176,8 @@ A task may move to `review` only when **all** of the following are true, **and**
 - [ ] `node scripts/check-plan.mjs` exits 0 (once T-M0-12 has landed);
 - [ ] if any file under `spec/` changed: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0, and a **CCR-EL row** was added (§8);
 - [ ] new user-visible behaviour has a test that fails if it regresses (repo DoD: "done when a test would fail if the behaviour regressed");
-- [ ] no files changed outside `touches` (check with `git diff --stat main...HEAD`); the two TRACKER files never count as `touches`: they do not change on a branch (§5);
+- [ ] no files changed outside the task's `touches` **on `main`**: `node scripts/check-plan.mjs --touches-diff <id>` exits 0. Until that mode lands, compare `git diff --name-only main...HEAD` by hand with `git show main:<task-file>`. The two TRACKER files never count (§5); the `SPAWNING_TESTS` hunk counts as inside (§8);
+- [ ] for each §8.1 hub the task holds shared, the handoff records `hub <file>: clean | conflict with T-…`, from `git merge-tree --write-tree --name-only <co-holder branch> HEAD` run after rebasing onto `main`;
 - [ ] no `axiom`, `sorry`, `admit`, `native_decide` in Lean library, generated or proof code: `node scripts/check-lean-axioms.mjs <Lib>` exits 0 (from T-P1-01 on; it ignores comments, unlike a plain grep);
 - [ ] deterministic outputs: re-running the task's generator twice produces byte-identical files;
 - [ ] the handoff entry is appended (template: [templates/HANDOFF-ENTRY.md](templates/HANDOFF-ENTRY.md)).
@@ -198,11 +216,24 @@ Both TRACKER files are regenerated artifacts of every plan commit on `main`: a c
 - **R4.** The reviewer duty is in §9.
 - **R5.** Never hand-edit a regenerated artifact: a diff its generator does not reproduce fails its gate.
 
+### 8.1 Shared hubs (owner-delegated panel decision, 2026-12-15, [D-19](../.tasks/decisions/D-19-touch-granularity-and-hubs.md))
+
+A **shared hub** is a source file that many independent features extend. The list is **closed** and is changed only by a plan commit. A file joins only if it appears in the `touches` of 3 or more open tasks and has 10 or more commits in the last 30 days (`git log --since=30.days --oneline -- <file> | wc -l`):
+`packages/front/src/types.ts` · `packages/front/src/lower/expr.ts` · `packages/translate/src/expr.ts` · `packages/tsir/src/builtins/forms.ts` · `packages/translate/src/facade.ts`.
+
+1. **Cap.** At most **2** active tasks may hold a hub shared. A task that lists the hub in `hub_exclusive` excludes every other holder. The cap may rise to 3, by plan commit, after 10 hub-shared merges if rule 6 has not tripped.
+2. **Local edits only.** A shared holder adds new functions, new cases, new branches and new table rows. It does not rename, move or reformat an existing exported or dispatching symbol of the hub, and does not change its signature. A task that must do so holds the hub exclusively. The reviewer bounces an undeclared structural edit.
+3. **Same-function pairs are ordered, not shared.** When two open tasks are known to change the same function of a hub, the plan gives them a `depends_on` edge.
+4. **Who resolves.** The task that lands second resolves a hub conflict on its own branch; the train never does. The reviewer of the rebased branch reads every resolved hunk (`git range-diff`), re-runs the pre-merge gate (§9 step 5), and re-applies its §9 step-3 mutations to each function a resolved hunk changed. The handoff records `hub conflict resolved: <file>, <functions>, mutations <k>/<n> killed`.
+5. **Train.** A §9.1 stack carries at most one shared holder of a given hub, unless the holders were rebased onto each other and passed the pre-merge gate together.
+6. **Kill switch.** That hub's cap drops to 1 by plan commit, and the owner is told, if either happens: more than 1 in 4 hub-shared merges needs a hub-conflict bounce; or a train red bisects to the interaction of two hub co-holders that are each green alone.
+7. **Tracker rules.** Hub overlap within the cap is exempt from the `.tasks` V8 and V10 edges (§15); V9 still warns. Until `scripts/check-plan.mjs` enforces the cap, the orchestrator does: every claim commit message that takes a hub says `hub <file> shared <k>/2` (or `exclusive`).
+
 ## 9. Review and merge
 
 1. The implementer sets `status: review` and pushes nothing. The branch stays local; the reviewer uses the same machine or clone.
 2. A **different** agent reviews, in this order, so a bounce never wastes a full check:
-   1. reads the diff against *Deliverables*, *Out of scope* and *Pitfalls*, and checks §7; `git diff --name-only main...<branch> -- .plan/TRACKER.md .tasks/TRACKER.md` must print nothing, and a tracker edit on the branch is a bounce (restore with `git checkout main -- .plan/TRACKER.md .tasks/TRACKER.md`, commit, and let the merge snippet regenerate them on `main`);
+   1. reads the diff against *Deliverables*, *Out of scope* and *Pitfalls*, and checks §7; `git diff --name-only main...<branch> -- .plan/TRACKER.md .tasks/TRACKER.md` must print nothing, and a tracker edit on the branch is a bounce (restore with `git checkout main -- .plan/TRACKER.md .tasks/TRACKER.md`, commit, and let the merge snippet regenerate them on `main`); and a path outside the task's `touches` on `main` is a bounce, even if the branch's own task file lists it (§6 step 3);
    2. re-runs **every** acceptance command from a clean checkout of the branch (never trusts the implementer's log);
    3. runs independent probes: mutation of the implementation and of its new tests (record mutations run and survivors), throwaway probes at the task's public interface, and for generators a comparison against a clean `main` worktree;
    4. runs the cheap gate set from §7 as a gate. A failure here is a bounce;
@@ -240,7 +271,7 @@ Both TRACKER files are regenerated artifacts of every plan commit on `main`: a c
 The orchestrator runs at most one **train agent** at a time; it counts against the §14 cap and is never the reviewer of a task it carries.
 
 1. **Board.** Take the branches whose handoff ends with `train: ready`, oldest first, at most **4**. Under the §5 lock (seconds), write the train (ids and branch heads) to `.git/tsl-train`; no reviewer merges a boarded branch alone.
-2. **Stack.** In a detached worktree at `main`, rebase each branch in order onto the previous one. A branch that does not apply cleanly leaves the train and goes back to its reviewer as *changes requested: rebase conflict with T-…*. Apply **R4** once on the top of the stack (TSIR goldens → Lean corpus → digest); the regeneration commit goes on the last task's branch and is named in its handoff.
+2. **Stack.** In a detached worktree at `main`, rebase each branch in order onto the previous one. A rebase stop whose conflicted paths are **all** §8 append-only files is resolved by the train. It keeps both entries in stack order, renumbers the boarding task's entry and revision, runs `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` (all exit 0), commits the resolution on that task's branch as `<id>: train <train id> resolves append-only conflict (<files>)`, and names it in the task's handoff. A stop with any other conflicted path takes the branch off the train, and the branch goes back to its reviewer as *changes requested: rebase conflict with T-…* (amended 2026-12-15, D-19). Apply **R4** once on the top of the stack (TSIR goldens → Lean corpus → digest); the regeneration commit goes on the last task's branch and is named in its handoff.
 3. **One full gate.** Run `pnpm check` once on the top of the stack, detached, under the §14 load guard.
 4. **Green.** Under the §5 lock, merge the branches into `main` in stack order, one `git merge --ff-only` per task. Each task gets `status: done` and a reviewer handoff line `full gate: train <train id>, <pnpm check result>`, which ticks its "`pnpm check` exits 0" acceptance line. Regenerate both trackers once at the end (§5) and commit them, then remove the worktrees and `.git/tsl-train`.
 5. **Red.** Bisect with targeted reruns of the failing check-step or vitest file (not full gates) on stack prefixes. The first task whose prefix turns red goes back to its implementer (*changes requested*, the failure attached); the green prefix below it boards the next train. A failure that reproduces on `main` alone is not the train's: handle it by §11 rule 10 and continue.
