@@ -3,7 +3,7 @@ id: T-P0-46
 title: "`unknown`-typed parameter/field that is only passed through (hasCustom) is refused (TSL-E101): carry it as a `TsLean.Unknown` value (T-P0-45's carrier, option (a)) or keep the refusal with a documented reason"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf77-impl-T-P0-46
 claimed_at: 2026-12-15T18:16Z
 size: M
@@ -155,3 +155,43 @@ Found by T-P2-11d: the three theorems are the only ones of 21 in that task that 
   2. Touches amended (§6.3). The tests that pinned the old refusals, `unknown-uses.ts`, the regenerated artifacts and `RecordUnknownWidening.lean` are added (T-P2-142 is `todo`). None overlaps an active task.
   3. A latent quirk seen, not changed: on `main` a record class with a field typed `unknown` is refused at its type, yet its outcome is `extracted` with a refused constructor. Admitting its literal crashed `flows.ts` ("record slot value not found"); `storesPassthrough` keeps the literal refused as before (Slot rows).
 - Next: T-P2-142 can port the four RecordUnknownWidening theorems (`stamp`/`resourceIdentity` are emitted). For T-P2-28, the `Record<string, unknown>` passthrough is admitted.
+
+### 2026-12-15T20:50Z · wf77-rev-T-P0-46 · review → in-progress (changes requested)
+- Step 1 (diff): Deliverables met (option (a) on `TsLean.Unknown`, hasCustom emitted, three legacy theorems restated plus three new, T-P2-11d report 21/21, CCR-EL-315). Tracker diff vs `main` empty. Diff inside touches plus the `vitest.config.ts` `SPAWNING_TESTS` membership-only hunk (§8). Deviations 1 to 6 accepted: the wider scope is one shape rule, and the §6.3 amendments and the R2 line are in order. Not a solo exception: the diff has no `scripts/**` or `package.json`, and the vitest.config hunk is membership-only.
+- Step 2 (acceptance, re-run from the branch, TMPDIR=$PWD/.tmp, load 9-15):
+  - `lake build TsLeanCorpus TsLeanProofs` → Build completed successfully (112 jobs).
+  - `node scripts/check-lean-axioms.mjs TsLeanProofs` → clean (8218 declarations). The `TsLeanCorpus` run is also clean (6307).
+  - `gen-tsir-goldens --check` → 52 byte-identical. `gen-corpus-lean --check` → 152 byte-identical.
+  - `npx vitest run packages/front` → 155 files, 8575 passed. `npx vitest run packages/translate` → 183 files, 3217 passed.
+- Step 3 (independent probes):
+  - Node-vs-Lean probe at the translate interface (throwaway, since deleted). `{ ...a }` and `{ ...a, params: p }` over a `CustomPolicy` with `params` absent, `undefined`, `null` or `1`: every `#guard` agrees with Node, including a present `undefined`. `{ ...a, ...b }` and `{ ...a, ...(c ? b : {}) }` are refused TSL-E216 (conservative).
+  - Reviewer mutations (script `rev-mutate.sh` in the private scratch dir). Targeted files: unknown-passthrough-params, unknown-holder-records, unknown-inspection, record-unknown-widening-model, adapter-effect, types, class-heritage.
+    - Killed:
+      - R1 `f.optional` dropped in `optionalUnknownField` → holder exceedsDepth/countStrings.
+      - R3 the `tuple` case dropped in the index read → tupleParam.
+      - R6 the record-class guard dropped in `collectTypeDeclsOnce` → Slot rows.
+      - R7 `mapDiscriminatedUnion` passes `true` → failTag.
+      - R8 `mapIntersection` passes `true` → bothCode.
+    - SURVIVED:
+      - R2 (unknown-uses.ts:307, `unaliased(obj).k === "ref"` dropped).
+      - R4 (:381, spread base always ADMITTED).
+      - R5 (types.ts:2600, `dataClass === undefined` dropped).
+      - R9 (:198, the `let` shape check removed).
+      - R10 (:128, union `variants.every` → `some`).
+      - R11 (:107, `option` → `true`).
+    - Throwaway fixture run against the survivors:
+      - R10 turns `suTag = (x: HasSet | HasU) => x._tag` into `extracted`. Here `HasSet` holds `ReadonlySet<unknown>` and `HasU` holds `u: unknown`; on the branch it is refused TSL-E101.
+      - R2 turns `(e: Envelope | undefined) => e?.id ?? 0` and `=> e?.payload` into `extracted`; on the branch they are refused TSL-E101.
+      - R9 and R11 are masked on those probes by TSL-E304.
+- Findings (changes requested; §7: a new or changed guard needs a killing test or an equivalence justification):
+  - [ ] F1 (R10): add a refused row for a union whose one variant holds `unknown` in a non-passthrough shape (for example a `ReadonlySet<unknown>` field) and whose other variant is a passthrough record. It must fail when `admittedShape`'s union case uses `some` in place of `every`.
+  - [ ] F2 (R2): add a row pinning the field read of an OPTION of a passthrough record (`e?.id` and `e?.payload` with `e: Envelope | undefined`). It must fail when the `unaliased(obj).k === "ref"` conjunct is dropped. If that read is meant to be admitted, admit it deliberately and test it Node-vs-Lean instead.
+  - [ ] F3 (R11, R9): give a killing row, or an equivalence justification on every reachable input, for the `option` case of `admittedShape` (an option of a non-passthrough shape) and for the `let` shape check.
+  - [ ] F4 (R4, R5): the same for the spread-update base under a non-passthrough literal type, and for `mapObject`'s `dataClass === undefined` (a data class type reached through `mapObject`, not through `collectTypeDeclsOnce`).
+  - Then re-run the two new test files and the front suite, and record each mutation → killing test.
+- Step 4 (cheap gates, green):
+  - `pnpm typecheck:packages` 0. `check-front-hygiene` ok.
+  - `check-plan` 0: 719 tasks valid, 1 warning (the branch's stale tracker).
+  - spec `check-registries`, `check-links` and `check-ccr` OK (308/308).
+- Step 5 not run (no approval).
+
