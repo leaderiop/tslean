@@ -127,6 +127,10 @@ const FIXTURES: readonly Target[] = [
   // `new`, the refused bases), so a lost read of an `extends` target or of a forwarded argument never admits a class whose
   // base or constructor the model does not hold.
   { fixture: "class-heritage" },
+  // T-P6-09: class member kinds (constructors and their refusals, get accessors read through `this`, a fresh instance and a
+  // value, static calls through the class's name and through other values), so a lost read of `this`'s enclosing member, of a
+  // `const`'s initialiser or of a static method's class never admits a call the class does not make.
+  { fixture: "class-member-kinds" },
 ]
 const nameOf = (target: Target): string => `${target.fixture}${target.package === undefined ? "" : `/${target.package}`}${target.only === undefined ? "" : `[${target.only.split("/").pop()}]`}`
 const tsconfigOf = (fixture: string): string => `packages/front/test/fixtures/${fixture}/tsconfig.json`
@@ -514,7 +518,7 @@ const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "expr": ["typeAt", "typeText", "symbolAt", "nonNullable", "callSignatures", "nodeText", "typeSymbol"],
   "hardening": ["typeAt", "symbolAt", "typeOfSymbol", "properties"],
   "types": ["typeText", "typeParameterDefault"],
-  "module-statements": ["nodeText", "resolveAll", "symbolAt", "typesAt", "primaryDeclaration", "sourceFileOf"],
+  "module-statements": ["nodeText", "resolveAll", "symbolAt", "typesAt"],
   "mono-defaults": ["typeParameterDefault", "typeAt", "callSignatures", "get returnType [as returnType]", "symbolAt", "nodeText"],
   "mono-inference": ["nonNullable"],
   "effect-adapter": ["sourceFileOf", "typeAt", "typeText"],
@@ -528,6 +532,7 @@ const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "default-parameter-values": ["typeAt", "callSignatures", "parameterType"],
   "regex-literal": ["symbolAt", "primaryDeclaration", "canonicalSymbol"],
   "class-heritage": ["canonicalSymbol", "symbolsAt", "shorthandValueSymbol"],
+  "class-member-kinds": ["parentOf", "symbolAt", "primaryDeclaration", "sourceFileOf"],
 }
 
 afterAll(() => {

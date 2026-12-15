@@ -82,8 +82,9 @@ export enum Color2 {
   Green = "green",
 }
 
+/** Refused TSL-E107: a mutable field is outside the record+methods shape (T-P6-09 admits `readonly tag = "x"`). */
 export class WithHeritage {
-  readonly tag = "x"
+  tag = "x"
 }
 
 export interface TakesAny {

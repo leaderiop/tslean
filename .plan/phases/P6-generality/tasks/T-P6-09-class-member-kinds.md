@@ -28,6 +28,8 @@ touches:
   - "packages/cli/test/drt-class-member-kinds.test.ts"
   - "packages/cli/src/corpus.ts"
   - "packages/cli/test/verify.test.ts"
+  - "packages/front/test/fixtures/types/input.ts"
+  - "packages/front/test/lower-panic.test.ts"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-012]
 evidence: []
