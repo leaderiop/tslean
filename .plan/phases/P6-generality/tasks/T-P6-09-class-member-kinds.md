@@ -3,7 +3,7 @@ id: T-P6-09
 title: "Class members beyond readonly fields and methods: constructors, accessors and field initialisers lower into the record+methods model"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf77-impl-T-P6-09
 claimed_at: 2026-12-14T23:49:44Z
 size: L
@@ -81,7 +81,7 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 
 - [x] tests for each admitted kind and each refused one — `pnpm vitest run packages/front/test/<the class-member test>` → exit 0
 - [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the group's declaration count before and after, per library, and every other group that moved
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
@@ -168,3 +168,9 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 - Nits (no bounce): `fixtures/README.md` has no provenance row for `packages/front/test/fixtures/class-member-kinds/**` (§8; outside touches, and the sibling class fixtures of T-P6-05/T-P6-06 have none either); `RecordClassMember.inherited` is dead data.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-15T13:05Z · wf77-train-3 · review → done
+- full gate: train wf77-train-3, `pnpm check` on the stack top 5da9bc6a2 (T-P6-09 alone, on main 573098b9b) → exit 0, "run-check: all steps passed"; vitest 3 failed | 16575 passed (16578), the 3 failures being the known baseline KNOWN-FAILURE `tests/differential/evaluate-decision.differential.test.ts` (INV-QD-018) only: baseline-only. Load 9.8 at start, up to 40.6 (1-min) during the run.
+- R4 on the stack top: `node scripts/tsl-census.mjs --corpus generality` → exit 0, byte-identical (no regeneration commit). The task lists no TSIR golden, Lean corpus or digest.
+- Main moved during the gate by ec02bf6cc (plan commit, `.plan/phases/P6-generality/tasks/T-P6-51-generality-proofs-gate.md` only; no package this train touches): per §9 step 3, re-ran only what it can affect, `node scripts/check-plan.mjs` on the rebased branch (below). The branch was rebased onto ec02bf6cc cleanly; its tree differs from the gated stack top by that one plan file only.
+- Ticks the "`pnpm check` exits 0" acceptance line. Status done.
