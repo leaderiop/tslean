@@ -43,7 +43,7 @@ On 2026-12-15 the jobs pass started at 15:30 with the spool as it stood then and
 
 ## Acceptance criteria
 - [x] `npx vitest run tests/mutation-runner.test.ts` passes, including the four new tests (each fails on the current snapshot behaviour)
-- [x] `pnpm check` exits 0 (reviewer §9 step 5; solo merge, `scripts/**`)
+- [ ] `pnpm check` exits 0 (reviewer §9 step 5; solo merge, `scripts/**`)
 
 ## Pitfalls
 - Keep the attestation path, the slot accounting and the load guard unchanged.
@@ -62,7 +62,7 @@ On 2026-12-15 the jobs pass started at 15:30 with the spool as it stood then and
 - Did: `tests/mutation-runner.test.ts`: new describe "T-P4-27" (5 tests, throwaway git repos, fake stages, no Stryker; a fake enumeration commits a new spool on main while a job runs): (a) withdrawn job skipped, no record; (b) retargeted job runs at its new commit and stop line; (c) appended job runs in the same pass; (d) request order unchanged, appended jobs after queued ones in their order, a second pass runs nothing recorded, a job withdrawn while it runs is published and logged; plus changed-while-running log, unpublished not retried in the pass, unreadable re-read ends the pass.
 - Did (in touches, deviation 1): the existing "jobProblem and parseJobs" test asserted the committed spool `.plan/mutation-jobs.json` is empty; plan commits have filed jobs since (e.g. 6e07dad22, 055988bf4), so it failed on main. It now asserts the committed spool parses and no job in it has a jobProblem.
 - Acceptance: `npx vitest run tests/mutation-runner.test.ts -t T-P4-27` on the pre-change runner (implementation stashed): 5 failed (each fails on the snapshot behaviour); with the change: 5 passed. `npx vitest run tests/mutation-runner.test.ts` exit 0 (97 passed, inside the full run below).
-- Acceptance: `pnpm check` (§7 exception (a), scripts/**; implementer's single full run, detached in the worktree) exit 0, "run-check: all steps passed"; Tests 3 failed | 16653 passed: the 3 known KNOWN-FAILURE evaluate-decision.differential tests only.
+- Acceptance: `pnpm check` box left for the reviewer (deferred to §9 step 5); `pnpm check` (§7 exception (a), scripts/**; implementer's single full run, detached in the worktree) exit 0, "run-check: all steps passed"; Tests 3 failed | 16653 passed: the 3 known KNOWN-FAILURE evaluate-decision.differential tests only.
 - Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (720 tasks valid). No package and no generator input changed (no pre-review package suite or check-step applies beyond the full run).
 - Tree: b175d31c33f83a916bc435c31e9ebe20b8cae6a8 (commit 9f20b3eed) for the full run; base eeba1baa5.
 - Baseline-only: yes
