@@ -1,0 +1,12 @@
+# Continuous mode of the job spool (T-P2-156): a new run 10 minutes after the previous one ends. A run with no queued
+# job does no Stryker work and writes nothing.
+[Unit]
+Description=ts-lean mutation runner: run the job spool continuously (T-P2-156)
+
+[Timer]
+OnBootSec=20min
+OnUnitInactiveSec=10min
+Unit=tsl-mutation-jobs.service
+
+[Install]
+WantedBy=timers.target

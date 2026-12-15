@@ -1,0 +1,20 @@
+# The job spool of the mutation runner (T-P2-156, D-16 decision 3): runs the queued jobs of .plan/mutation-jobs.json at
+# refs/heads/main (narrowed cold surveys, guard-census runs) in the second PROTOCOL §14 slot, beside the attestation
+# run of tsl-mutation-runner.service, and publishes non-attestation records to mutation-ledger. Install, start, stop,
+# status and logs: the header of scripts/mutation-runner.mjs. Same environment file as the attestation runner.
+[Unit]
+Description=ts-lean mutation runner: run the job spool into the mutation-ledger branch (T-P2-156, D-16)
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/tsl-mutation-runner.env
+ExecStart=/bin/sh -c 'exec node "$TSL_REPO/scripts/mutation-runner.mjs" jobs'
+# A guest on a shared machine, like the attestation runner; it also backs off while the 1-minute load is above 24, and
+# leaves one of the 2 Stryker slots to attestations (PROTOCOL §14).
+Nice=19
+IOSchedulingClass=idle
+CPUSchedulingPolicy=batch
+# A survey can take hours, a census more: no start timeout.
+TimeoutStartSec=infinity
+# Stop kills the whole group (Stryker's workers included); the next run removes the job worktree left behind.
+KillMode=control-group

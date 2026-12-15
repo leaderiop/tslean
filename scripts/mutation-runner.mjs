@@ -58,10 +58,31 @@
 // front-rest (D-16 decision 2c) is advisory: never attested, never in liveness, never a filing request. It is measured
 // only in an idle slot: after a run whose every exit unit was skipped as already attested, when the operator opted in
 // with TSL_RUNNER_ADVISORY=1 (a front-rest cold run takes days and would hold the runner, so the next attestation of a
-// new main, until the T-P2-156 job spool gives it a slot of its own), or when named in `--packages`. The measurement
+// new main; a front-rest survey can instead be a spool job, T-P2-156), or when named in `--packages`. The measurement
 // is one cold run over the committed front-rest list, scored against the enumeration restricted to it, and posted as a
 // non-attestation summary `advisory/<unit>/<commit>/<input hash>/summary.json`, logged as "front-rest: N at <sha>
 // (advisory, D-16)".
+//
+// The job spool (T-P2-156, D-16 decision 3): only this runner starts Stryker-class processes, so the area surveys and
+// the guard census that agents used to start themselves are jobs it runs. The request format is a committed spool,
+// JOBS_PATH (`.plan/mutation-jobs.json`, `{ "format": "tsl-mutation-jobs/1", "jobs": [ … ] }`), appended only by
+// §5-locked plan commits on `main` (the orchestrator files a job like a task): chosen over a filing request on the
+// ledger because agents then never write the ledger, a job is reviewed and ordered like any plan change, and the
+// runner still never writes `main` (it reads the spool at refs/heads/main). A job names `id`, `kind` (`survey` |
+// `guard-census`), `package`, `commit` (any commit in the repository's object store, e.g. an area branch head: the
+// runner never fetches), `requester` (a task id) and `stopLine` (machine-hours); a survey adds `scope` (the source
+// files it mutates), a census `mutants` (T-P2-155's selection) and `seed` (ledger reports at the same commit).
+// `jobs` (the second systemd unit, tsl-mutation-jobs) takes its own lock `<state>/jobs.lock` and runs each job without a
+// record, in request order, in a detached worktree `<state>/job-worktrees/<id>`: a survey enumerates the scope with
+// covering-test time, publishes a projection record and runs nothing when the projection is above the stop line, else
+// runs it cold (profile iterate) and checks byte-equality and the mutant set; a census runs the seeded primitive at
+// full scope. Each job publishes `jobs/<id>/manifest.json` (`attestation: false`, `kind`, the outcome, the score or the
+// census outcomes, the report sha256) with `report.json.gz` and `evidence.json.gz` on the ledger, never under
+// `attestations/`: a job record is progress evidence only (D-15 decision 1), the verifier refuses it (its `format`
+// clause) and steps 66 and 67 never count it. Slots: of the §14 cap of 2, one is the attestation run's and one the job
+// run's (slotAdmits over strykerRunsByOwner, the runs under each lock holder's pid plus everyone else's): an
+// attestation stage never waits for a job, and a job stage leaves a slot free for attestations, both with the load-24
+// back-off. `status` lists the jobs: queued, running, finished with their report sha256.
 //
 // Incremental reuse (D-15 decision 7, T-P2-97) is limited to what the T-P2-96 verifier accepts: an identical input hash
 // (the package is already attested: skipped). A seed from an earlier commit is not a run of the evidence at C, so the
@@ -70,8 +91,8 @@
 // Install (systemd --user, timer-driven continuous mode; units in scripts/mutation-runner/):
 //   printf 'TSL_REPO=%s\nPATH=%s\n' "$PWD" "$PATH" > ~/.config/tsl-mutation-runner.env     # from the primary checkout
 //   mkdir -p ~/.config/systemd/user
-//   ln -sf "$PWD"/scripts/mutation-runner/tsl-mutation-runner.{service,timer} ~/.config/systemd/user/
-//   systemctl --user daemon-reload && systemctl --user enable --now tsl-mutation-runner.timer
+//   ln -sf "$PWD"/scripts/mutation-runner/tsl-mutation-{runner,jobs}.{service,timer} ~/.config/systemd/user/
+//   systemctl --user daemon-reload && systemctl --user enable --now tsl-mutation-runner.timer tsl-mutation-jobs.timer
 // Push access (step 5): the user service pushes mutation-ledger to origin without a prompt, so it needs an SSH key it
 //   can use with no passphrase prompt: add GIT_SSH_COMMAND (e.g. `ssh -i ~/.ssh/<key> -o BatchMode=yes`) or
 //   SSH_AUTH_SOCK (a running agent's socket) to ~/.config/tsl-mutation-runner.env. The runner's GIT_SSH_COMMAND default
@@ -81,9 +102,10 @@
 //   journalctl --user -u tsl-mutation-runner | grep 'ledger push'   (`ledger push: <old>..<new>` or `up to date`;
 //   `ledger push failed: …` means no access or a diverged remote ledger: the run exits 1 until it is fixed).
 // Start now:   systemctl --user start tsl-mutation-runner.service   (or by hand: nice -n 19 ionice -c3 node scripts/mutation-runner.mjs run)
+//              systemctl --user start tsl-mutation-jobs.service     (the spool; by hand: nice -n 19 ionice -c3 node scripts/mutation-runner.mjs jobs)
 // Stop:        systemctl --user stop tsl-mutation-runner.service    (kills its Stryker workers; disable the timer to stop for good:
 //              systemctl --user disable --now tsl-mutation-runner.timer); by hand: kill the pid in <state>/runner.lock/owner
-// Status:      node scripts/mutation-runner.mjs status   (lock holder, latest attestation per package, filing requests)
+// Status:      node scripts/mutation-runner.mjs status   (lock holders, latest attestation per package, filing requests, jobs)
 //              systemctl --user status tsl-mutation-runner.service tsl-mutation-runner.timer
 // Logs:        <state>/runner.log (the runner's own lines) and journalctl --user -u tsl-mutation-runner (everything,
 //              Stryker's output included). <state> is $TSL_MUTATION_RUNNER_STATE, else $XDG_STATE_HOME/tsl-mutation-runner,
@@ -92,40 +114,50 @@
 // PROTOCOL §14: a run counts as one of the agent slots while it holds the runner lock, and its Stryker workers
 // (`mutation-ledger.mjs --worker`, `mutation-enumerate.mjs --worker`) count against the machine-wide cap of 2 runs.
 // Before each Stryker stage (the enumeration, each audit phase run A, B and C, and the attest stage with its
-// re-confirmation run) it waits until the 1-minute load is at most 24 and fewer than 2 Stryker runs are on the machine
-// (strykerRunning: runs, not the shells that wrap them or the workers they start). Every Phase B and C run is a Stryker
-// run of its own under that cap.
+// re-confirmation run; a job's enumeration and run) it waits until the 1-minute load is at most 24 and its slot is
+// free (slotAdmits; strykerRunsByOwner counts runs, not the shells that wrap them or the workers they start, and the
+// sum of its counts is the combined `pgrep` count of PROTOCOL §14). Every Phase B and C run is a Stryker run of its own
+// under that cap.
 import { execFileSync, spawnSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { homedir, loadavg, tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { gunzipSync, gzipSync } from "node:zlib"
 import { canonicalJson, enumerate as enumeratePackage } from "./mutation-enumerate.mjs"
 import { currentVersions } from "./mutation-incremental.mjs"
 import { ADVISORY_PACKAGES, EXIT_PACKAGES, unitOf } from "./mutation-policy.mjs"
 import {
   EVIDENCE_FORMAT,
+  JOB_KINDS,
   LEDGER_BRANCH,
+  LEDGER_CAS_ATTEMPTS,
   LEDGER_REF,
   LOAD_LIMIT,
+  MUTATE_ENV,
   SCOPE_ENV,
   scopeMutate,
   attest as attestEvidence,
   auditRuns,
   casUpdateRef,
   coldRun,
+  gitSource,
   inputHash,
   isFlakyOnlyKill,
   isResumablePhaseA,
   latestAttestations,
   ledgerHead,
+  mergeReports,
+  normalizeReport,
+  parseJson,
   readAttestation,
   readJsonFile,
   seededRerun,
   stackFrames,
   writeJsonFile,
 } from "./mutation-ledger.mjs"
-import { BREAK, HIT_LIMIT_REASON, formatScore, fullDenominatorScore } from "../stryker.config.gate.mjs"
+import { BREAK, HIT_LIMIT_REASON, PACKAGES, formatScore, fullDenominatorScore } from "../stryker.config.gate.mjs"
 
 const SELF = fileURLToPath(import.meta.url)
 const ROOT = path.resolve(path.dirname(SELF), "..")
@@ -171,23 +203,58 @@ export function processTable(proc = "/proc") {
  * ancestors is one, so a run and the worker it started count once, and wrapper shells not at all.
  */
 export function strykerRunning(table = processTable()) {
+  const { attestation, job, other } = strykerRunsByOwner(table)
+  return attestation + job + other
+}
+
+/**
+ * The Stryker runs on the machine (as strykerRunning counts them) by slot (T-P2-156, D-16 decision 3): `attestation`,
+ * the runs under the process `owners.attestation` (the pid holding the runner lock), `job`, the runs under
+ * `owners.job` (the pid holding the job lock), and `other`, every other run (an agent's). A run belongs to the owner
+ * that is the run itself or its nearest owner ancestor. Returns `{ attestation, job, other }`; their sum is the
+ * combined count of `pgrep -fc 'exec stryker run'` and `pgrep -fc 'mutation-(ledger|enumerate)\.mjs --worker'`, a
+ * run and the worker it started counted once.
+ */
+export function strykerRunsByOwner(table = processTable(), owners = {}) {
   const byPid = new Map(table.map((entry) => [entry.pid, entry]))
   const matches = new Set(table.filter((entry) => isStrykerProcess(entry.argv)).map((entry) => entry.pid))
-  let runs = 0
+  const slotOf = (pid) => (pid === owners.attestation ? "attestation" : pid === owners.job ? "job" : null)
+  const runs = { attestation: 0, job: 0, other: 0 }
   for (const pid of matches) {
     let parent = byPid.get(pid)?.ppid
     let nested = false
+    let slot = slotOf(pid)
     for (let depth = 0; parent !== undefined && parent > 1 && depth < 64; depth++) {
       if (matches.has(parent)) {
         nested = true
         break
       }
+      slot ??= slotOf(parent)
       parent = byPid.get(parent)?.ppid
     }
-    if (!nested) runs++
+    if (!nested) runs[slot ?? "other"]++
   }
   return runs
 }
+
+/**
+ * Whether a Stryker stage of slot `kind` (`attestation` or `job`) may start with `running` Stryker runs on the machine
+ * (PROTOCOL §14 cap `cap`, D-16 decision 3: one slot for attestations, one for spool jobs). `running` is a number (the
+ * plain count: fewer than `cap`) or strykerRunsByOwner's `{ attestation, job, other }`, whose sum must stay below
+ * `cap` in both slots. An attestation stage needs no attestation run of its own live; it never waits for a job, which
+ * holds at most the other slot. A job stage needs no job run live and leaves one slot free for attestations: the job
+ * runs plus every run of neither slot (an agent's) must stay below `cap - 1`, so a job never takes the slot an
+ * attestation would wait for.
+ */
+export function slotAdmits(kind, running, cap = STRYKER_CAP) {
+  if (typeof running === "number") return running < cap
+  const total = running.attestation + running.job + running.other
+  if (total >= cap) return false
+  if (kind === "job") return running.job === 0 && running.job + running.other < cap - 1
+  return running.attestation === 0
+}
+
+const describeRunning = (running) => (typeof running === "number" ? `${running} Stryker run(s)` : `${running.attestation + running.job + running.other} Stryker run(s) (attestation ${running.attestation}, job ${running.job}, other ${running.other})`)
 
 /** The concurrency of a cold run at load 0 (stryker.config.mjs's default). */
 export const MAX_CONCURRENCY = 4
@@ -219,18 +286,19 @@ export function concurrencyFor(load, { max = MAX_CONCURRENCY, limit = LOAD_LIMIT
 }
 
 /**
- * Waits, with no time limit, until the 1-minute load is at most `limit` (24) and fewer than `cap` (2) Stryker runs are
- * on the machine, re-checking every `interval` ms (PROTOCOL §14: wait rather than start anyway). Returns the samples
+ * Waits, with no time limit, until the 1-minute load is at most `limit` (24) and slotAdmits admits a stage of slot
+ * `kind` (`attestation`, the default, or `job`) under the cap `cap` (2) with the runs `countRunning()` returns,
+ * re-checking every `interval` ms (PROTOCOL §14: wait rather than start anyway). Returns the samples
  * `[{ load, running }]`, the last one admitting the run.
  */
-export async function waitForSlot({ limit = LOAD_LIMIT, cap = STRYKER_CAP, sampleLoad = () => loadavg()[0], countRunning = strykerRunning, sleep = pause, interval = 60_000, log = () => {} } = {}) {
+export async function waitForSlot({ limit = LOAD_LIMIT, cap = STRYKER_CAP, kind = "attestation", sampleLoad = () => loadavg()[0], countRunning = strykerRunning, sleep = pause, interval = 60_000, log = () => {} } = {}) {
   const samples = []
   for (;;) {
     const load = sampleLoad()
     const running = load > limit ? null : countRunning()
     samples.push({ load, running })
-    if (load <= limit && running < cap) return samples
-    log(`backing off: 1-minute load ${load}${running === null ? "" : `, ${running} Stryker run(s)`} (limit ${limit}, cap ${cap})`)
+    if (load <= limit && slotAdmits(kind, running, cap)) return samples
+    log(`backing off${kind === "job" ? " (job slot)" : ""}: 1-minute load ${load}${running === null ? "" : `, ${describeRunning(running)}`} (limit ${limit}, cap ${cap})`)
     await sleep(interval)
   }
 }
@@ -270,10 +338,16 @@ const pidAlive = (pid) => {
   }
 }
 
-/** The holder of the runner lock, `{ pid, since, alive }`, or null when it is free. */
-export function lockHolder(stateDir) {
-  const owner = path.join(stateDir, "runner.lock", "owner")
-  if (!existsSync(path.join(stateDir, "runner.lock"))) return null
+/** The lock of the attestation runs (`run`). */
+export const RUNNER_LOCK = "runner.lock"
+
+/** The lock of the job spool runs (`jobs`, T-P2-156): a second process, independent of the attestation run. */
+export const JOBS_LOCK = "jobs.lock"
+
+/** The holder of the runner lock (or of the lock `name`), `{ pid, since, alive }`, or null when it is free. */
+export function lockHolder(stateDir, name = RUNNER_LOCK) {
+  const owner = path.join(stateDir, name, "owner")
+  if (!existsSync(path.join(stateDir, name))) return null
   const [pid, since] = (existsSync(owner) ? readFileSync(owner, "utf8") : "").trim().split(" ")
   return { pid: Number(pid), since: since ?? null, alive: Number(pid) > 0 && pidAlive(Number(pid)) }
 }
@@ -282,8 +356,8 @@ export function lockHolder(stateDir) {
  * Takes the runner lock (a directory, created atomically) and returns its release function, or null when a live run
  * holds it. A lock whose pid is dead (a killed run) is the runner's own and is replaced.
  */
-export function takeLock(stateDir, pid = process.pid) {
-  const dir = path.join(stateDir, "runner.lock")
+export function takeLock(stateDir, pid = process.pid, name = RUNNER_LOCK) {
+  const dir = path.join(stateDir, name)
   mkdirSync(stateDir, { recursive: true })
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -292,7 +366,7 @@ export function takeLock(stateDir, pid = process.pid) {
       return () => rmSync(dir, { recursive: true, force: true })
     } catch (error) {
       if (error.code !== "EEXIST") throw error
-      const holder = lockHolder(stateDir)
+      const holder = lockHolder(stateDir, name)
       if (holder?.alive) return null
       rmSync(dir, { recursive: true, force: true })
     }
@@ -303,9 +377,12 @@ export function takeLock(stateDir, pid = process.pid) {
 /** The pinned commit: refs/heads/main of `repo` (the local ref; the runner never fetches). */
 export const pinnedMain = (repo, ref = "refs/heads/main") => git(repo, ["rev-parse", "--verify", `${ref}^{commit}`])
 
-/** Adds a detached worktree of `repo` at `commit` under `<stateDir>/worktrees/<commit>`; returns its path. */
-export function addWorktree(repo, stateDir, commit) {
-  const dir = path.join(stateDir, "worktrees", commit)
+/**
+ * Adds a detached worktree of `repo` at `commit` under `<stateDir>/<base>/<name>` (default `worktrees/<commit>`; a
+ * job's is `job-worktrees/<job id>`, so the two runs never remove each other's); returns its path.
+ */
+export function addWorktree(repo, stateDir, commit, base = "worktrees", name = commit) {
+  const dir = path.join(stateDir, base, name)
   mkdirSync(path.dirname(dir), { recursive: true })
   git(repo, ["worktree", "add", "--detach", dir, commit])
   return dir
@@ -321,9 +398,9 @@ export function removeWorktree(repo, dir) {
   git(repo, ["worktree", "prune"])
 }
 
-/** Removes every worktree a killed run left under `<stateDir>/worktrees`. Returns the removed paths. */
-export function removeStaleWorktrees(repo, stateDir) {
-  const base = path.join(stateDir, "worktrees")
+/** Removes every worktree a killed run left under `<stateDir>/<sub>` (default `worktrees`). Returns the removed paths. */
+export function removeStaleWorktrees(repo, stateDir, sub = "worktrees") {
+  const base = path.join(stateDir, sub)
   if (!existsSync(base)) return []
   const removed = readdirSync(base).map((name) => path.join(base, name))
   for (const dir of removed) removeWorktree(repo, dir)
@@ -448,24 +525,35 @@ export function appendRequest(root, dir, request, files = {}) {
 }
 
 /**
- * One ledger commit on top of `parent` writing `entries` (ledger path => JSON value, added or replaced), through git
- * plumbing on a private index and a compare-and-swap ref update. `wanted(env)`, asked with the parent's tree in the
- * private index, may refuse the commit (returns null). Never touches HEAD, the index, the working tree or `main`.
+ * One ledger commit on top of `parent` writing `entries` (ledger path => JSON value, or a Buffer written as is; added
+ * or replaced), through git plumbing on a private index and a compare-and-swap ref update. `wanted(env)`, asked with
+ * the parent's tree in the private index, may refuse the commit (returns null). When the compare-and-swap loses to
+ * another ledger writer (the attestation run and the job run write from two processes, T-P2-156), the commit is
+ * rebuilt on the new head, at most LEDGER_CAS_ATTEMPTS times; a ref that did not move is a real failure, thrown at
+ * once. `beforeSwap(attempt)` is called just before each compare-and-swap (a test moves the ledger there). Never
+ * touches HEAD, the index, the working tree or `main`.
  */
-function commitToLedger(root, parent, entries, message, wanted = () => true) {
+export function commitToLedger(root, parent, entries, message, wanted = () => true, beforeSwap = () => {}) {
   const scratch = mkdtempSync(path.join(tmpdir(), "tsl-runner-index-"))
   const env = { GIT_INDEX_FILE: path.join(scratch, "index") }
   try {
-    git(root, ["read-tree", parent], { env })
-    if (!wanted(env)) return null
-    for (const [file, value] of Object.entries(entries)) {
-      const blob = git(root, ["hash-object", "-w", "--stdin"], { input: canonicalJson(value) })
-      git(root, ["update-index", "--add", "--cacheinfo", `100644,${blob},${file}`], { env })
+    for (let attempt = 1, base = parent; ; attempt++, base = ledgerHead(root)) {
+      git(root, ["read-tree", base], { env })
+      if (!wanted(env)) return null
+      for (const [file, value] of Object.entries(entries)) {
+        const blob = git(root, ["hash-object", "-w", "--stdin"], { input: Buffer.isBuffer(value) ? value : canonicalJson(value) })
+        git(root, ["update-index", "--add", "--cacheinfo", `100644,${blob},${file}`], { env })
+      }
+      const tree = git(root, ["write-tree"], { env })
+      const commit = git(root, ["commit-tree", tree, "-p", base, "-m", message])
+      beforeSwap(attempt)
+      try {
+        casUpdateRef(root, LEDGER_REF, commit, base)
+        return commit
+      } catch (error) {
+        if (attempt >= LEDGER_CAS_ATTEMPTS || ledgerHead(root) === base) throw error
+      }
     }
-    const tree = git(root, ["write-tree"], { env })
-    const commit = git(root, ["commit-tree", tree, "-p", parent, "-m", message])
-    casUpdateRef(root, LEDGER_REF, commit, parent)
-    return commit
   } finally {
     rmSync(scratch, { recursive: true, force: true })
   }
@@ -964,6 +1052,8 @@ export async function runOnce(options = {}) {
     await stages.install(worktree)
     const results = []
     const env = options.env ?? process.env
+    // The attestation slot (D-16 decision 3): its stages never wait for a spool job, which holds at most the other one.
+    const slot = { ...slotOf(stateDir, options.slot), kind: "attestation" }
     // The idle slot (D-16 decision 2c): every exit unit already attested, and the operator opted in.
     const idle = (done) => options.packages === undefined && env.TSL_RUNNER_ADVISORY === "1" && done.length > 0 && done.every((result) => result.outcome === "skipped")
     const units = [...packages]
@@ -971,8 +1061,8 @@ export async function runOnce(options = {}) {
     for (let index = 0; index < units.length; index++) {
       const pkg = units[index]
       const result = ADVISORY_PACKAGES.includes(pkg)
-        ? await measureAdvisory({ root: worktree, pkg, commit, stages, slot: options.slot, log, now: options.now })
-        : await attestPackage({ root: worktree, pkg, commit, stages, slot: options.slot, log, now: options.now, stateDir })
+        ? await measureAdvisory({ root: worktree, pkg, commit, stages, slot, log, now: options.now })
+        : await attestPackage({ root: worktree, pkg, commit, stages, slot, log, now: options.now, stateDir })
       log(`${pkg}: ${result.outcome}${result.verdict ? ` ${result.verdict} (strict ${formatScore(result.strict)} %) ${result.dir}` : ""}${result.reason ? `: ${result.reason}` : ""}${result.error ? `: ${result.error}` : ""}${result.request ? `; filing request ${result.request}` : ""}${result.heartbeat ? `; heartbeat ${result.heartbeat.slice(0, 12)}` : ""}${result.heartbeatError ? `; heartbeat failed: ${result.heartbeatError}` : ""}`)
       results.push(result)
       if (index === requested - 1 && idle(results)) {
@@ -1002,7 +1092,497 @@ export async function runOnce(options = {}) {
   }
 }
 
-/** The status lines: the lock holder, the latest attestation of each package, the filing requests, the log. */
+// ---------------------------------------------------------------------------------------------------------------
+// The job spool (T-P2-156, D-16 decision 3): narrowed cold surveys and guard-census runs, in the second §14 slot.
+
+/** The committed spool: appended only by §5-locked plan commits on `main`; the runner reads it at refs/heads/main. */
+export const JOBS_PATH = ".plan/mutation-jobs.json"
+
+/** The format tag of the spool file. */
+export const JOBS_FORMAT = "tsl-mutation-jobs/1"
+
+/** The format tag of a job record on the ledger (`jobs/<id>/manifest.json`): never an attestation manifest. */
+export const JOB_RECORD_FORMAT = "tsl-mutation-job/1"
+
+/** The ledger directory of a job's record: outside `attestations/`, so no attestation reader ever lists it. */
+export const jobDir = (id) => `jobs/${id}`
+
+/** The directory, under the state directory, of the job worktrees (`<id>`): apart from the attestation run's. */
+export const JOB_WORKTREES = "job-worktrees"
+
+/**
+ * The machine-hours of a run per millisecond of covering-test time the enumeration's dry run measured (Stryker's
+ * `netTime`): each mutant runs its covering tests once, plus the sandbox reload, the instrumented-code overhead and
+ * the timeout margin, taken as the same again. A projection, never a measurement: it only decides whether a survey
+ * starts under its stop line.
+ */
+export const SURVEY_COST_FACTOR = 2
+
+const JOB_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
+const TASK_ID = /^T-[A-Z][A-Z0-9]*-(?:EXIT|\d+[a-z]?)(?:-F\d+)?$/
+const SEED_DIR = /^(?:attestations\/[a-z][a-z0-9-]*\/[0-9a-f]{40}\/[0-9a-f]{64}|jobs\/[A-Za-z0-9][A-Za-z0-9._-]{0,63})$/
+const isPlainObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value)
+const sha256Of = (bytes) => createHash("sha256").update(bytes).digest("hex")
+const firstLine = (error) => String(error?.message ?? error).split("\n")[0]
+
+/**
+ * The jobs of a spool file's text, in request order. Throws when the file is not a JOBS_FORMAT spool, or a job has no
+ * usable id (a record is keyed by it) or repeats one; a job that is wrong in any other way is returned as it is, and
+ * the runner records it as refused (jobProblem).
+ */
+export function parseJobs(text) {
+  let spool
+  try {
+    spool = JSON.parse(text)
+  } catch (error) {
+    throw new Error(`${JOBS_PATH} does not parse (${firstLine(error)})`)
+  }
+  if (!isPlainObject(spool) || spool.format !== JOBS_FORMAT) throw new Error(`${JOBS_PATH} is not a ${JOBS_FORMAT} spool`)
+  if (!Array.isArray(spool.jobs)) throw new Error(`${JOBS_PATH}: jobs must be an array`)
+  const seen = new Set()
+  for (const job of spool.jobs) {
+    if (!isPlainObject(job) || typeof job.id !== "string" || !JOB_ID.test(job.id)) throw new Error(`${JOBS_PATH}: every job needs an id matching ${JOB_ID} (got ${JSON.stringify(job?.id)})`)
+    if (seen.has(job.id)) throw new Error(`${JOBS_PATH}: job id ${job.id} is listed twice`)
+    seen.add(job.id)
+  }
+  return spool.jobs
+}
+
+/**
+ * Why a job of the spool cannot run, or null. Every job names its `kind` (JOB_KINDS), `package` (a measured package),
+ * `commit` (a full sha), `requester` (a task id) and `stopLine` (machine-hours, > 0). A survey names its `scope`: the
+ * source files it mutates, each `packages/<package>/src/….ts`, no glob. A guard census names its `mutants` (the
+ * T-P2-155 selection, mutant keys) and its `seed` (ledger directories of reports at the same commit, merged into the
+ * seed of the seeded primitive). `packages`: the measured packages (default PACKAGES; a test passes its fixture's).
+ */
+export function jobProblem(job, packages = PACKAGES) {
+  if (!JOB_KINDS.includes(job.kind)) return `kind must be one of ${JOB_KINDS.join(", ")}; got ${JSON.stringify(job.kind)}`
+  if (!packages.includes(job.package)) return `package must be one of ${packages.join(", ")}; got ${JSON.stringify(job.package)}`
+  if (typeof job.commit !== "string" || !/^[0-9a-f]{40}$/.test(job.commit)) return `commit must be a full sha; got ${JSON.stringify(job.commit)}`
+  if (typeof job.requester !== "string" || !TASK_ID.test(job.requester)) return `requester must be a task id; got ${JSON.stringify(job.requester)}`
+  if (typeof job.stopLine !== "number" || !Number.isFinite(job.stopLine) || job.stopLine <= 0) return `stopLine must be a positive number of machine-hours; got ${JSON.stringify(job.stopLine)}`
+  if (job.kind === "survey") {
+    if (!Array.isArray(job.scope) || job.scope.length === 0) return "a survey needs a non-empty scope (the source files it mutates)"
+    for (const file of job.scope) {
+      if (typeof file !== "string" || !file.startsWith(`packages/${job.package}/src/`) || !file.endsWith(".ts") || file.endsWith(".d.ts") || /[*?[\]{}!,]|\.\.|\/\//.test(file)) return `scope entry ${JSON.stringify(file)} is not a source file packages/${job.package}/src/….ts (no glob, no ..)`
+    }
+    if (new Set(job.scope).size !== job.scope.length) return "the scope lists a file twice"
+  } else {
+    if (!Array.isArray(job.mutants) || job.mutants.length === 0 || job.mutants.some((key) => typeof key !== "string" || key === "")) return "a guard census needs a non-empty list of mutant keys (mutants)"
+    if (new Set(job.mutants).size !== job.mutants.length) return "mutants lists a key twice"
+    if (!Array.isArray(job.seed) || job.seed.length === 0 || job.seed.some((dir) => typeof dir !== "string" || !SEED_DIR.test(dir))) return "a guard census needs its seed: ledger directories (attestations/<pkg>/<commit>/<hash> or jobs/<id>) of reports at its commit"
+  }
+  return null
+}
+
+/** The jobs of the spool at `commit` of `repo` (`[]` when the commit has no spool); throws as parseJobs does. */
+export function readSpool(repo, commit) {
+  let text
+  try {
+    text = git(repo, ["show", `${commit}:${JOBS_PATH}`])
+  } catch {
+    return []
+  }
+  return parseJobs(text)
+}
+
+/** The job records on the ledger: a Map id => manifest (a manifest that does not parse maps to null). */
+export function jobRecords(root) {
+  const records = new Map()
+  if (ledgerHead(root) === null) return records
+  const listing = git(root, ["ls-tree", "-r", "--name-only", LEDGER_REF, "--", "jobs/"])
+  for (const line of listing.split("\n")) {
+    const match = /^jobs\/([^/]+)\/manifest\.json$/.exec(line)
+    if (match === null) continue
+    try {
+      records.set(match[1], JSON.parse(git(root, ["show", `${LEDGER_REF}:${line}`])))
+    } catch {
+      records.set(match[1], null)
+    }
+  }
+  return records
+}
+
+/** Creates the ledger (an empty-tree root commit, compare-and-swap from nothing) when there is none; returns its head. */
+function ensureLedger(root) {
+  const head = ledgerHead(root)
+  if (head !== null) return head
+  const empty = git(root, ["mktree"], { input: "" })
+  const created = git(root, ["commit-tree", empty, "-m", "mutation-ledger: created (D-15 evidence store, T-P2-96)"])
+  // A concurrent creation makes this throw: the job is then unpublished and stays queued for the next run.
+  casUpdateRef(root, LEDGER_REF, created, "0".repeat(40))
+  return created
+}
+
+/**
+ * Publishes a job record: `jobs/<id>/manifest.json`, plus `report.json.gz` (the run's report) and `evidence.json.gz`
+ * (the non-attestation evidence) when the job ran, as one ledger commit; the manifest carries both sha256. A record is
+ * immutable: one already on the ledger for the id is not written again (returns null). Returns the ledger commit.
+ */
+export function publishJob(root, manifest, { report, evidence } = {}) {
+  const dir = jobDir(manifest.id)
+  const files = {}
+  const record = { ...manifest, reportSha256: null, evidenceSha256: null }
+  if (report !== undefined) {
+    files[`${dir}/report.json.gz`] = gzipSync(Buffer.from(canonicalJson(report)))
+    record.reportSha256 = sha256Of(files[`${dir}/report.json.gz`])
+  }
+  if (evidence !== undefined) {
+    files[`${dir}/evidence.json.gz`] = gzipSync(Buffer.from(canonicalJson(evidence)))
+    record.evidenceSha256 = sha256Of(files[`${dir}/evidence.json.gz`])
+  }
+  const parent = ensureLedger(root)
+  const what = record.outcome === "published" ? `${record.kind === "survey" ? `strict ${formatScore(record.score?.strict ?? null)} %` : `${record.census?.detected}/${record.census?.targets} detected`}` : record.outcome
+  return commitToLedger(
+    root,
+    parent,
+    { [`${dir}/manifest.json`]: record, ...files },
+    `job ${manifest.id}: ${manifest.kind} ${manifest.package} at ${String(manifest.commit).slice(0, 12)} for ${manifest.requester}: ${what}\n\nNot an attestation (D-15 decision 1, D-16 decision 3, T-P2-156).`,
+    (env) => git(root, ["ls-files", "--", `${dir}/manifest.json`], { env }) === "",
+  )
+}
+
+/**
+ * The projected cost of a survey from its enumeration (with `timing`): the scope's mutants and the summed covering-test
+ * time Stryker's dry run measured for them (`netTime`, ms), times `factor` (SURVEY_COST_FACTOR), in machine-hours.
+ * With `targets` (a guard census), only those mutants: each file's time is shared evenly among its mutants. Throws when
+ * the enumeration has no covering-test time (it was made without `timing`).
+ */
+export function costProjection(enumeration, { files, targets, factor = SURVEY_COST_FACTOR } = {}) {
+  const members = files === undefined ? null : new Set(files)
+  const wanted = targets === undefined ? null : new Set(targets)
+  let mutants = 0
+  let netTimeMs = 0
+  for (const [file, slot] of Object.entries(enumeration?.files ?? {})) {
+    if (members !== null && !members.has(file)) continue
+    const all = slot?.mutants ?? []
+    const counted = wanted === null ? all.length : all.filter((mutant) => wanted.has(mutant.key)).length
+    if (counted === 0) continue
+    if (typeof slot.netTime !== "number" || !Number.isFinite(slot.netTime)) throw new Error(`the enumeration has no covering-test time for ${file} (enumerate with timing)`)
+    mutants += counted
+    netTimeMs += (slot.netTime * counted) / all.length
+  }
+  return { mutants, netTimeMs, factor, machineH: (netTimeMs * factor) / 3_600_000 }
+}
+
+/**
+ * The checks of a job's run against its commit: a green dry run, a cold run that was not incremental (survey), every
+ * mutated source and every test file byte-equal to `git show <commit>:<file>` (`readSource(commit, file)`, null when
+ * absent), and, with `files`, no source mutated outside them. Returns the failures (empty when it passes).
+ */
+export function runFailures(run, commit, readSource, { files, cold = false } = {}) {
+  const failures = []
+  if (run?.dryRun !== "green") failures.push(`dry-run: the dry run is ${JSON.stringify(run?.dryRun)}, not green`)
+  if (cold && run?.report?.config?.incremental === true) failures.push("cold: the survey run was incremental")
+  const members = files === undefined ? null : new Set(files)
+  for (const [file, slot] of Object.entries(run?.report?.files ?? {})) {
+    if (members !== null && !members.has(file)) failures.push(`scope: ${file} was mutated but is not in the job's scope`)
+    const atC = readSource(commit, file)
+    if (atC === null) failures.push(`source: ${file} does not exist at ${commit}`)
+    else if (slot?.source !== atC) failures.push(`source: ${file} differs from git show ${commit}:${file}`)
+  }
+  for (const [file, slot] of Object.entries(run?.report?.testFiles ?? {})) {
+    if (file === "") {
+      failures.push("source: the report has tests without a test file, which cannot be compared with the commit")
+      continue
+    }
+    const atC = readSource(commit, file)
+    if (atC === null) failures.push(`source: test file ${file} does not exist at ${commit}`)
+    else if (slot?.source !== atC) failures.push(`source: test file ${file} differs from git show ${commit}:${file}`)
+  }
+  return failures
+}
+
+/** The keys of an enumeration's mutants in `files` (all files when omitted). */
+const enumeratedIn = (enumeration, files) => {
+  const members = files === undefined ? null : new Set(files)
+  return Object.entries(enumeration?.files ?? {})
+    .filter(([file]) => members === null || members.has(file))
+    .flatMap(([, slot]) => (slot?.mutants ?? []).map((mutant) => mutant.key))
+}
+
+/** The report of a ledger directory (an attestation, or a published job) at `commit`, for a census seed. */
+function seedReport(root, dir, commit) {
+  let manifest
+  try {
+    manifest = JSON.parse(git(root, ["show", `${LEDGER_REF}:${dir}/manifest.json`]))
+  } catch {
+    throw new Error(`seed ${dir}: no manifest on ${LEDGER_BRANCH}`)
+  }
+  if (manifest?.commit !== commit) throw new Error(`seed ${dir} is of commit ${manifest?.commit}, not the job's ${commit}`)
+  if (manifest.format === JOB_RECORD_FORMAT && manifest.outcome !== "published") throw new Error(`seed ${dir} is a job record with no report (${manifest.outcome})`)
+  const bytes = execFileSync("git", ["show", `${LEDGER_REF}:${dir}/report.json.gz`], { cwd: root, maxBuffer: 1024 * 1024 * 1024 })
+  return parseJson(gunzipSync(bytes))
+}
+
+/**
+ * Runs one job (`job`, already checked by jobProblem) in the job worktree `root` checked out at its commit; returns the
+ * fields of its record and the files to publish: `{ record, report?, evidence? }`. Every Stryker stage (the
+ * enumeration and the run) first waits for the job slot (waitForSlot, kind `job`).
+ *
+ * survey: the enumeration at the commit narrowed to the scope, with covering-test time; its cost projection; a
+ * projection above the stop line is the record (`projection-above-stop-line`) and no run starts. Otherwise one cold,
+ * non-incremental run of profile iterate (Phase A settings) mutating exactly the scope (MUTATE_ENV), checked
+ * (runFailures: byte-equality, scope) and compared with the enumeration (no mutant missing, none extra), scored strict
+ * full-denominator against the enumeration (fullDenominatorScore).
+ *
+ * guard-census: the enumeration at full scope (every target must be one of its mutants), the projection of the
+ * targets' share of covering-test time against the stop line, then the seeded primitive over the merged seed minus
+ * the targets, at full scope with ignoreStatic off (profile audit, phase C): each target's status, detected when
+ * Killed (not by known-flaky tests only) or a Hit-limit Timeout. A target the run did not re-execute is a failure.
+ */
+export async function executeJob({ root, repo = root, job, stages = DEFAULT_STAGES, slot = {}, log = () => {} }) {
+  const admit = async () => {
+    const samples = await waitForSlot({ ...slot, kind: "job", log })
+    return concurrencyFor(samples[samples.length - 1].load)
+  }
+  const readSource = gitSource(root)
+  const versions = currentVersions(root)
+  const hash = inputHash(root, job.commit, job.package, versions)
+  const base = { versions, inputHash: hash }
+  if (job.kind === "survey") {
+    const files = job.scope
+    const absent = files.filter((file) => readSource(job.commit, file) === null)
+    if (absent.length > 0) return { record: { ...base, outcome: "refused", reason: `the scope names file(s) absent at ${job.commit}: ${absent.join(", ")}` } }
+    await admit()
+    log(`job ${job.id}: enumerating ${files.length} file(s) of ${job.package} at ${job.commit.slice(0, 12)}`)
+    const enumeration = await stages.enumerate(job.package, { root, mutate: files.join(","), timing: true })
+    const projection = costProjection(enumeration, { files })
+    if (projection.machineH > job.stopLine) {
+      return { record: { ...base, outcome: "projection-above-stop-line", projection, reason: `projected ${projection.machineH.toFixed(1)} machine-h for ${projection.mutants} mutant(s), above the stop line of ${job.stopLine} machine-h: no run started` } }
+    }
+    const concurrency = await admit()
+    log(`job ${job.id}: cold survey run at concurrency ${concurrency} (projected ${projection.machineH.toFixed(1)} machine-h)`)
+    const run = await stages.cold({ root, id: "survey", env: { TSL_STRYKER_PACKAGE: job.package, [MUTATE_ENV]: files.join(","), TSL_STRYKER_PROFILE: "iterate", TSL_STRYKER_PHASE: "A", TSL_STRYKER_CONCURRENCY: String(concurrency) } })
+    const enumerated = enumeratedIn(enumeration, files)
+    const score = fullDenominatorScore(run.report, { enumerated })
+    const failures = runFailures(run, job.commit, readSource, { files, cold: true })
+    if (score.counts.missing > 0 || score.counts.extra > 0) failures.push(`enumeration: the run's mutants are not the enumeration's (${score.counts.missing} missing, ${score.counts.extra} extra)`)
+    if (failures.length > 0) return { record: { ...base, outcome: "failed", projection, concurrency, failures, reason: failures[0] } }
+    const evidence = { format: EVIDENCE_FORMAT, attestation: false, kind: "survey", package: job.package, commit: job.commit, profile: "iterate", versions, inputHash: hash, enumeration, runs: [run], scope: { name: `job:${job.id}`, files } }
+    return {
+      record: { ...base, outcome: "published", projection, concurrency, enumerated: enumerated.length, score: { strict: score.strict, standard: score.standard, break: BREAK }, statusCounts: score.counts, timeouts: score.timeouts },
+      report: run.report,
+      evidence,
+    }
+  }
+  // guard-census
+  const seed = mergeReports(job.seed.map((dir) => seedReport(repo, dir, job.commit)))
+  await admit()
+  log(`job ${job.id}: enumerating ${job.package} at ${job.commit.slice(0, 12)} for a census of ${job.mutants.length} mutant(s)`)
+  const enumeration = await stages.enumerate(job.package, { root, timing: true })
+  const known = new Set(enumeratedIn(enumeration))
+  const unknown = job.mutants.filter((key) => !known.has(key))
+  if (unknown.length > 0) return { record: { ...base, outcome: "refused", reason: `${unknown.length} census mutant(s) are not mutants of ${job.package} at ${job.commit}: ${unknown.slice(0, 5).join(", ")}` } }
+  const projection = costProjection(enumeration, { targets: job.mutants })
+  if (projection.machineH > job.stopLine) {
+    return { record: { ...base, outcome: "projection-above-stop-line", projection, reason: `projected ${projection.machineH.toFixed(1)} machine-h for ${projection.mutants} census mutant(s), above the stop line of ${job.stopLine} machine-h: no run started` } }
+  }
+  const concurrency = await admit()
+  log(`job ${job.id}: seeded census run of ${job.mutants.length} mutant(s) at concurrency ${concurrency}`)
+  const run = await stages.seeded(seed, job.mutants, { root, id: "guard-census", seedFrom: job.seed, env: { TSL_STRYKER_PACKAGE: job.package, TSL_STRYKER_PROFILE: "audit", TSL_STRYKER_PHASE: "C", TSL_STRYKER_CONCURRENCY: String(concurrency) } })
+  const failures = runFailures(run, job.commit, readSource)
+  const executed = new Set(run.executed ?? [])
+  const stale = job.mutants.filter((key) => !executed.has(key))
+  if (stale.length > 0) failures.push(`seeded: ${stale.length} census mutant(s) were not re-run (their result is the seed's): ${stale.slice(0, 5).join(", ")}`)
+  if (failures.length > 0) return { record: { ...base, outcome: "failed", projection, concurrency, failures, reason: failures[0] } }
+  const results = normalizeReport(run.report).mutants
+  const outcomes = job.mutants.map((key) => {
+    const mutant = results.get(key)?.mutant
+    const status = mutant?.status ?? "Missing"
+    const hitLimit = status === "Timeout" && typeof mutant.statusReason === "string" && mutant.statusReason.startsWith(HIT_LIMIT_REASON)
+    return { key, status, statusReason: mutant?.statusReason ?? null, detected: (status === "Killed" && !isFlakyOnlyKill(mutant)) || hitLimit }
+  })
+  const detected = outcomes.filter((outcome) => outcome.detected).length
+  const evidence = { format: EVIDENCE_FORMAT, attestation: false, kind: "guard-census", package: job.package, commit: job.commit, profile: "audit", versions, inputHash: hash, enumeration, runs: [run] }
+  return {
+    record: { ...base, outcome: "published", projection, concurrency, census: { targets: outcomes.length, detected, undetected: outcomes.length - detected, outcomes } },
+    report: run.report,
+    evidence,
+  }
+}
+
+/**
+ * Runs one job of the spool and publishes its record: a job jobProblem refuses, or whose commit is not in the
+ * repository's object store (the runner never fetches), is recorded `refused` without a worktree; otherwise the job
+ * runs (executeJob) in `<stateDir>/job-worktrees/<id>`, a detached worktree at its commit, removed afterwards. A
+ * failure of the job (Stryker, a check) is recorded `failed`. Returns `{ id, outcome, … }`; `outcome: "unpublished"`
+ * (with `error`) when even the record could not be written: the job stays queued for the next run.
+ */
+export async function runJob({ repo, stateDir, job, stages = DEFAULT_STAGES, slot = {}, log = () => {}, now = () => new Date(), packages = PACKAGES }) {
+  const manifest = {
+    format: JOB_RECORD_FORMAT,
+    attestation: false,
+    decision: "D-16",
+    id: job.id,
+    kind: job.kind,
+    package: job.package,
+    commit: job.commit,
+    requester: job.requester,
+    stopLine: job.stopLine,
+    ...(job.kind === "survey" ? { scope: job.scope } : { mutants: job.mutants, seed: job.seed }),
+  }
+  let outcome
+  const problem = jobProblem(job, packages)
+  let known = false
+  if (problem === null) {
+    try {
+      git(repo, ["cat-file", "-e", `${job.commit}^{commit}`])
+      known = true
+    } catch {
+      // absent from the object store
+    }
+  }
+  if (problem !== null) outcome = { record: { outcome: "refused", reason: problem } }
+  else if (!known) outcome = { record: { outcome: "refused", reason: `commit ${job.commit} is not in the repository's object store (the runner never fetches)` } }
+  else {
+    let worktree
+    try {
+      worktree = addWorktree(repo, stateDir, job.commit, JOB_WORKTREES, job.id)
+      await stages.install(worktree)
+      outcome = await executeJob({ root: worktree, repo, job, stages, slot, log })
+    } catch (error) {
+      const stack = stackFrames(error)
+      log(`job ${job.id}: error: ${firstLine(error)}${stack === "" ? "" : `\n${stack.trimEnd()}`}`)
+      outcome = { record: { outcome: "failed", reason: firstLine(error) } }
+    } finally {
+      if (worktree !== undefined) removeWorktree(repo, worktree)
+    }
+  }
+  const record = { ...manifest, ...outcome.record, date: now().toISOString().slice(0, 10) }
+  try {
+    const ledgerCommit = publishJob(repo, record, { report: outcome.report, evidence: outcome.evidence })
+    return { id: job.id, outcome: record.outcome, reason: record.reason, ledgerCommit, strict: record.score?.strict }
+  } catch (error) {
+    return { id: job.id, outcome: "unpublished", error: firstLine(error) }
+  }
+}
+
+/** The pids holding the attestation and the job locks (alive only), for strykerRunsByOwner. */
+export function slotOwners(stateDir) {
+  const pidOf = (name) => {
+    const holder = lockHolder(stateDir, name)
+    return holder?.alive ? holder.pid : null
+  }
+  return { attestation: pidOf(RUNNER_LOCK), job: pidOf(JOBS_LOCK) }
+}
+
+/**
+ * The slot options of a run: the classified counter (strykerRunsByOwner under the two locks) unless `given` (a test's)
+ * replaces it. The slot kind is set by the caller: runOnce's stages wait in the attestation slot, executeJob's in the
+ * job slot.
+ */
+const slotOf = (stateDir, given = {}) => ({ countRunning: () => strykerRunsByOwner(processTable(), slotOwners(stateDir)), ...given })
+
+/**
+ * One run of the job spool (`jobs`, T-P2-156): takes the job lock `<state>/jobs.lock` (independent of the attestation
+ * run's lock, so the two run at once, one §14 slot each), pins refs/heads/main, reads the spool JOBS_PATH there, and
+ * runs every job without a record on the ledger, in request order, one at a time (runJob); the running job's id is in
+ * `<state>/jobs.lock/job`. Then pushes the ledger as `run` does, when a record was written. `options` as for runOnce,
+ * except `packages`: the measured packages a job may name (default PACKAGES). Returns `{ commit, results, push | pushError }`, `{ busy: true }` when another job run holds the
+ * lock, or `{ error }` when the spool cannot be read.
+ */
+export async function runJobs(options = {}) {
+  const repo = options.repo ?? ROOT
+  const stateDir = options.stateDir ?? stateDirOf()
+  const stages = { ...DEFAULT_STAGES, ...options.stages }
+  mkdirSync(stateDir, { recursive: true })
+  const logFile = path.join(stateDir, "jobs.log")
+  const log = (line) => {
+    const stamped = `${new Date().toISOString()} mutation-runner jobs: ${line}`
+    appendFileSync(logFile, `${stamped}\n`)
+    ;(options.log ?? ((text) => process.stderr.write(`${text}\n`)))(stamped)
+  }
+  const release = takeLock(stateDir, process.pid, JOBS_LOCK)
+  if (release === null) {
+    log(`another job run holds ${path.join(stateDir, JOBS_LOCK)}; nothing to do`)
+    return { busy: true }
+  }
+  try {
+    for (const dir of removeStaleWorktrees(repo, stateDir, JOB_WORKTREES)) log(`removed a job worktree a killed run left: ${dir}`)
+    const commit = pinnedMain(repo, options.ref)
+    let jobs
+    try {
+      jobs = readSpool(repo, commit)
+    } catch (error) {
+      log(`the spool at ${commit.slice(0, 12)} cannot be read: ${firstLine(error)}`)
+      return { commit, error: firstLine(error) }
+    }
+    const records = jobRecords(repo)
+    const queue = jobs.filter((job) => !records.has(job.id))
+    log(`pinned ${options.ref ?? "refs/heads/main"} at ${commit}: ${jobs.length} job(s) in ${JOBS_PATH}, ${queue.length} queued`)
+    const slot = slotOf(stateDir, options.slot)
+    const results = []
+    const current = path.join(stateDir, JOBS_LOCK, "job")
+    for (const job of queue) {
+      writeFileSync(current, `${job.id}\n`)
+      const result = await runJob({ repo, stateDir, job, stages, slot, log, now: options.now, packages: options.packages })
+      rmSync(current, { force: true })
+      log(`job ${job.id}: ${result.outcome}${result.strict !== undefined ? ` (strict ${formatScore(result.strict)} %)` : ""}${result.reason ? `: ${result.reason}` : ""}${result.error ? `: ${result.error}` : ""}`)
+      results.push(result)
+    }
+    const outcome = { commit, results }
+    const env = options.env ?? process.env
+    if (!results.some((result) => result.ledgerCommit !== undefined)) return outcome
+    if (env.TSL_LEDGER_PUSH === "0") {
+      outcome.push = "disabled"
+      log("ledger push: disabled")
+    } else {
+      try {
+        outcome.push = await stages.push(repo, env.TSL_LEDGER_REMOTE || "origin", env)
+        log(outcome.push === null ? `ledger push: no ${LEDGER_BRANCH} branch to push` : `ledger push: ${outcome.push}`)
+      } catch (error) {
+        outcome.pushError = firstLine(error)
+        log(`ledger push failed: ${outcome.pushError}`)
+      }
+    }
+    return outcome
+  } finally {
+    release()
+  }
+}
+
+/**
+ * The status lines of the job spool: the job lock, then every job of the spool at refs/heads/main as `queued`,
+ * `running` (the id in the live job lock) or its record's outcome, date, score and report sha256.
+ */
+export function jobStatusLines({ repo = ROOT, stateDir = stateDirOf(), ref = "refs/heads/main" } = {}) {
+  const lines = []
+  const holder = lockHolder(stateDir, JOBS_LOCK)
+  let running = null
+  if (holder?.alive) {
+    const file = path.join(stateDir, JOBS_LOCK, "job")
+    running = existsSync(file) ? readFileSync(file, "utf8").trim() : null
+  }
+  lines.push(holder === null ? "jobs: idle" : `jobs: ${holder.alive ? `running${running === null ? "" : ` ${running}`}` : "stale lock"} (pid ${holder.pid} since ${holder.since})`)
+  let jobs
+  try {
+    jobs = readSpool(repo, pinnedMain(repo, ref))
+  } catch (error) {
+    lines.push(`jobs: the spool cannot be read: ${firstLine(error)}`)
+    return lines
+  }
+  const records = jobRecords(repo)
+  for (const job of jobs) {
+    const what = `${job.kind} ${job.package} at ${String(job.commit).slice(0, 12)} for ${job.requester}`
+    const record = records.get(job.id)
+    if (record === undefined) {
+      lines.push(`job ${job.id}: ${job.id === running ? "running" : "queued"} (${what})`)
+      continue
+    }
+    if (record === null) {
+      lines.push(`job ${job.id}: finished, record unreadable (${what})`)
+      continue
+    }
+    const score = record.score !== undefined ? `, strict ${formatScore(record.score.strict)} % (not an attestation)` : ""
+    const census = record.census !== undefined ? `, ${record.census.detected}/${record.census.targets} detected` : ""
+    const sha = record.reportSha256 ? `, report sha256 ${record.reportSha256}` : ""
+    lines.push(`job ${job.id}: ${record.outcome} ${record.date} (${what})${score}${census}${sha}${record.outcome === "published" ? "" : `: ${record.reason}`}`)
+  }
+  return lines
+}
+
+/** The status lines: the lock holder, the latest attestation of each package, the filing requests, the job spool, the logs. */
 export function statusLines({ repo = ROOT, stateDir = stateDirOf() } = {}) {
   const lines = []
   const holder = lockHolder(stateDir)
@@ -1022,14 +1602,15 @@ export function statusLines({ repo = ROOT, stateDir = stateDirOf() } = {}) {
     lines.push(summary === null ? `${pkg}: not measured (advisory, D-16)` : advisoryLine(summary))
   }
   for (const { dir, request } of filingRequests(repo)) lines.push(`filing request: ${dir} (${request.date}): ${request.reason}`)
-  lines.push(`log: ${path.join(stateDir, "runner.log")}; journalctl --user -u tsl-mutation-runner`)
+  lines.push(...jobStatusLines({ repo, stateDir }))
+  lines.push(`log: ${path.join(stateDir, "runner.log")}, ${path.join(stateDir, "jobs.log")}; journalctl --user -u tsl-mutation-runner -u tsl-mutation-jobs`)
   return lines
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // CLI.
 
-const USAGE = "usage: node scripts/mutation-runner.mjs run [--packages tsir,translate,front-core[,front-rest]] [--state-dir <dir>] [--repo <dir>] | status [--state-dir <dir>] [--repo <dir>]"
+const USAGE = "usage: node scripts/mutation-runner.mjs run [--packages tsir,translate,front-core[,front-rest]] [--state-dir <dir>] [--repo <dir>] | jobs [--state-dir <dir>] [--repo <dir>] | status [--state-dir <dir>] [--repo <dir>]"
 
 export function parseArgs(argv) {
   const [command, ...rest] = argv
@@ -1044,8 +1625,8 @@ export function parseArgs(argv) {
     else throw new Error(`unknown argument "${flag}"`)
     i++
   }
-  if (command !== "run" && command !== "status") throw new Error(`unknown command ${JSON.stringify(command)}`)
-  if (command === "status" && args.packages !== undefined) throw new Error("--packages is an option of run")
+  if (command !== "run" && command !== "jobs" && command !== "status") throw new Error(`unknown command ${JSON.stringify(command)}`)
+  if (command !== "run" && args.packages !== undefined) throw new Error("--packages is an option of run")
   const units = [...EXIT_PACKAGES, ...ADVISORY_PACKAGES]
   for (const pkg of args.packages ?? []) {
     if (pkg === "front") throw new Error(`--packages: front is attested as front-core (a scoped attestation, D-16); front-rest is measured advisory`)
@@ -1058,8 +1639,11 @@ export function parseArgs(argv) {
  * The CLI. Exit status (systemd and the operator read it): 2 for a bad command line; for `run`, 1 when a package failed,
  * a heartbeat could not be posted, the ledger push failed or the run threw, 0 when another run holds the lock or every
  * package was attested or skipped and the ledger push did not fail. `run` is the one-run function (default runOnce; a test passes its own).
+ * For `jobs` (T-P2-156), 1 when the spool cannot be read, a job record could not be written (the job stays queued),
+ * the ledger push failed or the run threw, else 0: a job recorded `failed`, `refused` or above its stop line is a
+ * finished job, shown by `status`. `jobs` is its one-run function (default runJobs).
  */
-export async function main(argv, io = { stdout: process.stdout, stderr: process.stderr }, run = runOnce) {
+export async function main(argv, io = { stdout: process.stdout, stderr: process.stderr }, run = runOnce, jobs = runJobs) {
   let args
   try {
     args = parseArgs(argv)
@@ -1077,6 +1661,11 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
     const tmp = path.join(stateDir, "tmp")
     mkdirSync(tmp, { recursive: true })
     process.env.TMPDIR = tmp
+    if (args.command === "jobs") {
+      const outcome = await jobs({ repo: args.repo, stateDir })
+      if (outcome.busy) return 0
+      return outcome.error === undefined && outcome.pushError === undefined && outcome.results.every((r) => r.outcome !== "unpublished") ? 0 : 1
+    }
     const outcome = await run({ repo: args.repo, stateDir, packages: args.packages })
     if (outcome.busy) return 0
     return outcome.pushError === undefined && outcome.results.every((r) => r.outcome !== "failed" && r.heartbeatError === undefined) ? 0 : 1

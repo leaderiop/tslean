@@ -13,6 +13,7 @@
  * the runs are given an environment with no TSL_LEDGER_* variable, so they push to that origin.
  */
 import { execFileSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { gunzipSync } from "node:zlib"
@@ -57,8 +58,26 @@ import {
   takeLock,
   undetectedOf,
   waitForSlot,
+  JOBS_FORMAT,
+  JOBS_LOCK,
+  JOBS_PATH,
+  JOB_RECORD_FORMAT,
+  JOB_WORKTREES,
+  SURVEY_COST_FACTOR,
+  commitToLedger,
+  costProjection,
+  jobDir,
+  jobProblem,
+  jobStatusLines,
+  parseJobs,
+  publishJob,
+  runJobs,
+  slotAdmits,
+  slotOwners,
+  strykerRunsByOwner,
 } from "../scripts/mutation-runner.mjs"
-import { LEDGER_REF, SCOPE_ENV, auditTargets, coldRun, inputHash, latestAttestations, readAttestation, readJsonFile, reportKeys, seededRerun } from "../scripts/mutation-ledger.mjs"
+import { LEDGER_CAS_ATTEMPTS, LEDGER_REF, MUTATE_ENV, workerEnv as ledgerWorkerEnv, workerMutate, SCOPE_ENV, auditTargets, coldRun, inputHash, latestAttestations, publish as publishAttestation, readAttestation, readJsonFile, reportKeys, seededRerun, verify } from "../scripts/mutation-ledger.mjs"
+import { mutantKey } from "../scripts/mutation-enumerate.mjs"
 import { currentVersions } from "../scripts/mutation-incremental.mjs"
 import { STATIC_REASON } from "../stryker.config.gate.mjs"
 import { run as runStep } from "../scripts/check-steps/66-mutation-attestation.mjs"
@@ -1429,5 +1448,576 @@ describe("D-16 (T-P2-154): the runner's units are tsir, translate and front-core
     const { repo: partial, commit: c } = unitsRepo()
     ledgerOf(partial, c, [["tsir", {}], ["front", CORE]], "2026-12-14")
     expect(liveness(partial, { now: NOW() }).lines).toContain("translate: MISSING: no attestation on mutation-ledger")
+  })
+})
+
+describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census runs in the second §14 slot", () => {
+  // No Stryker run: every Stryker stage is a fake; the repository is a throwaway one with front source a.ts, a test
+  // file and the spool .plan/mutation-jobs.json committed on main.
+  const A = "packages/front/src/a.ts"
+  const B = "packages/front/src/b.ts"
+  const T = "packages/front/test/a.test.ts"
+  const FLAKY = "packages/front/test/scale-sweep.test.ts"
+  const SOURCES: Record<string, string> = { [A]: "export const a = (x: number) => x > 0\n", [B]: "export const b = 2\n", [T]: 'it("a", () => {})\n', [FLAKY]: 'it("sweep", () => {})\n' }
+  const dirs: string[] = []
+  afterAll(() => {
+    for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
+  })
+  const mutant = (line: number, status: string, extra: Json = {}) => ({ id: String(line), mutatorName: "BooleanLiteral", replacement: "false", location: { start: { line, column: 1 }, end: { line, column: 5 } }, status, ...extra })
+  /** A fake Stryker report over a.ts: `statuses` per mutant (line 1, 2, …), the sources as given (default: the commit's). */
+  const reportOf = (statuses: string[], sources: Record<string, string> = {}) => ({
+    schemaVersion: "1",
+    thresholds: { high: 80, low: 60 },
+    config: { incremental: false },
+    files: { [A]: { language: "typescript", source: sources[A] ?? SOURCES[A], mutants: statuses.map((status, index) => mutant(index + 1, status, status === "Killed" ? { killedBy: ["t1"], coveredBy: ["t1"] } : {})) } },
+    testFiles: { [T]: { source: sources[T] ?? SOURCES[T], tests: [{ id: "t1", name: "a" }] } },
+  })
+  const keysOf = (report: Json) => Object.entries(report.files).flatMap(([file, slot]: [string, Json]) => slot.mutants.map((m: Json) => mutantKey(file, m)))
+  const planOf = (keys: string[], netTime: number) => ({ format: "tsl-mutation-plan/1", package: "front", files: { [A]: { mutants: keys.map((key) => ({ key })), netTime } } })
+  const spoolRepo = (jobs: (commit: string) => Json[]): { repo: string; state: string; commit: string } => {
+    const repo = mkdtempSync(path.join(tmpdir(), "tsl-runner-jobs-"))
+    const state = mkdtempSync(path.join(tmpdir(), "tsl-runner-jobs-state-"))
+    dirs.push(repo, state)
+    for (const [file, text] of Object.entries(SOURCES)) {
+      mkdirSync(path.dirname(path.join(repo, file)), { recursive: true })
+      writeFileSync(path.join(repo, file), text)
+    }
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "config", "user.name", "t")
+    git(repo, "config", "user.email", "t@t")
+    const area = commitAll(repo, "area")
+    mkdirSync(path.join(repo, ".plan"), { recursive: true })
+    writeFileSync(path.join(repo, JOBS_PATH), JSON.stringify({ format: JOBS_FORMAT, jobs: jobs(area) }, null, 2))
+    commitAll(repo, "plan: jobs")
+    return { repo, state, commit: area }
+  }
+  const survey = (commit: string, extra: Json = {}) => ({ id: "S-1", kind: "survey", package: "front", scope: [A], commit, requester: "T-P2-124", stopLine: 10, ...extra })
+  /** Fake stages: the enumeration and the cold and seeded runs are recorded in `calls` and never start Stryker. */
+  const fakeStages = (calls: Json[], { report = reportOf(["Killed", "Survived", "Killed", "Killed"]), plan, netTime = 1000, seeded }: Json = {}) => ({
+    install: () => {},
+    enumerate: (pkg: string, options: Json) => {
+      calls.push({ stage: "enumerate", pkg, options })
+      return plan ?? planOf(keysOf(report), netTime)
+    },
+    cold: (options: Json) => {
+      calls.push({ stage: "cold", options })
+      return { id: options.id, kind: "cold", scope: "full", dryRun: "green", report, sampledLoad: [1, 1] }
+    },
+    seeded: (seed: Json, targets: string[], options: Json) => {
+      calls.push({ stage: "seeded", seed, targets, options })
+      return seeded(seed, targets, options)
+    },
+    push: () => "up to date",
+  })
+  const quietJobs = { sampleLoad: () => 0, countRunning: () => ({ attestation: 0, job: 0, other: 0 }), sleep: async () => {} }
+  const jobsRun = (repo: string, state: string, stages: Json, extra: Json = {}) => runJobs({ repo, stateDir: state, stages, slot: quietJobs, log: () => {}, now: () => new Date("2026-12-15T12:00:00Z"), env: { TSL_LEDGER_PUSH: "0" }, ...extra })
+  const ledgerFile = (repo: string, file: string) => execFileSync("git", ["show", `${LEDGER_REF}:${file}`], { cwd: repo, maxBuffer: 64 * 1024 * 1024 })
+  const manifestOf = (repo: string, id: string) => JSON.parse(ledgerFile(repo, `${jobDir(id)}/manifest.json`).toString("utf8"))
+
+  describe("slots: one for attestations, one for jobs, their sum never above the cap of 2", () => {
+    it("classifies the runs by the lock holder above them; their sum is the combined pgrep count", () => {
+      const table = [
+        { pid: 100, ppid: 1, argv: ["node", "/r/scripts/mutation-runner.mjs", "run"] },
+        { pid: 101, ppid: 100, argv: ["node", "/w/scripts/mutation-ledger.mjs", "--worker", "cold", "c.mjs"] },
+        { pid: 102, ppid: 101, argv: ["node", "/w/node_modules/@stryker-mutator/core/dist/src/child-proxy/child-process-proxy-worker.js"] },
+        { pid: 200, ppid: 1, argv: ["node", "/r/scripts/mutation-runner.mjs", "jobs"] },
+        { pid: 201, ppid: 200, argv: ["node", "/w/scripts/mutation-enumerate.mjs", "--worker", "/tmp/p.json"] },
+        { pid: 300, ppid: 1, argv: ["exec stryker run T-1 x"] },
+        { pid: 301, ppid: 300, argv: ["node", "/w/scripts/mutation-ledger.mjs", "--worker", "seeded", "c.mjs"] },
+      ]
+      expect(strykerRunsByOwner(table, { attestation: 100, job: 200 })).toEqual({ attestation: 1, job: 1, other: 1 })
+      expect(strykerRunsByOwner(table, { attestation: 100, job: null })).toEqual({ attestation: 1, job: 0, other: 2 })
+      expect(strykerRunsByOwner(table, { attestation: 101, job: 201 })).toEqual({ attestation: 1, job: 1, other: 1 })
+      expect(strykerRunsByOwner(table)).toEqual({ attestation: 0, job: 0, other: 3 })
+      expect(strykerRunning(table)).toBe(3)
+    })
+
+    it("an attestation never waits behind a job, a job leaves the attestation slot free, and no admission takes the sum above 2", () => {
+      // The independence of the two slots.
+      expect(slotAdmits("attestation", { attestation: 0, job: 1, other: 0 })).toBe(true)
+      expect(slotAdmits("job", { attestation: 1, job: 0, other: 0 })).toBe(true)
+      expect(slotAdmits("attestation", { attestation: 0, job: 0, other: 0 })).toBe(true)
+      expect(slotAdmits("job", { attestation: 0, job: 0, other: 0 })).toBe(true)
+      // One run per slot; a job never takes the slot an attestation would wait for (an agent's run holds the other).
+      expect(slotAdmits("attestation", { attestation: 1, job: 0, other: 0 })).toBe(false)
+      expect(slotAdmits("job", { attestation: 0, job: 1, other: 0 })).toBe(false)
+      expect(slotAdmits("job", { attestation: 0, job: 0, other: 1 })).toBe(false)
+      expect(slotAdmits("attestation", { attestation: 0, job: 0, other: 1 })).toBe(true)
+      expect(slotAdmits("attestation", { attestation: 0, job: 1, other: 1 })).toBe(false)
+      // Exhaustively: whatever is live, an admitted stage keeps the sum at most 2, and each slot at most 1.
+      for (let a = 0; a <= 2; a++) {
+        for (let j = 0; j <= 2; j++) {
+          for (let o = 0; o <= 3; o++) {
+            const running = { attestation: a, job: j, other: o }
+            if (slotAdmits("attestation", running)) expect([a + j + o + 1 <= STRYKER_CAP, a]).toEqual([true, 0])
+            if (slotAdmits("job", running)) expect([a + j + o + 1 <= STRYKER_CAP, j, o]).toEqual([true, 0, 0])
+            // A job alone (with no agent run) never blocks an attestation.
+            if (a === 0 && o === 0 && j <= 1) expect(slotAdmits("attestation", running)).toBe(true)
+          }
+        }
+      }
+      // Under a larger cap a job still needs its own slot free and leaves one for attestations.
+      expect([slotAdmits("job", { attestation: 0, job: 1, other: 0 }, 3), slotAdmits("job", { attestation: 0, job: 0, other: 1 }, 3), slotAdmits("job", { attestation: 1, job: 0, other: 1 }, 3)]).toEqual([false, true, true])
+      expect(slotAdmits("job", { attestation: 0, job: 0, other: 2 }, 3)).toBe(false)
+      // A plain count keeps the old rule (fewer than the cap).
+      expect([slotAdmits("job", 1), slotAdmits("job", 2)]).toEqual([true, false])
+    })
+
+    it("a job waits at load above 24 and while its slot is taken, and never gives up", async () => {
+      const loads = [30, 24.5, 10, 10, 10]
+      const running = [
+        { attestation: 0, job: 0, other: 1 },
+        { attestation: 1, job: 0, other: 1 },
+        { attestation: 1, job: 0, other: 0 },
+      ]
+      const logged: string[] = []
+      let slept = 0
+      const samples = await waitForSlot({ kind: "job", sampleLoad: () => loads.shift() as number, countRunning: () => running.shift() as Json, sleep: async () => void slept++, log: (line: string) => void logged.push(line) })
+      expect(samples.map((sample: Json) => sample.load)).toEqual([30, 24.5, 10, 10, 10])
+      expect(samples[0].running).toBeNull()
+      expect(slept).toBe(4)
+      expect(logged[0]).toBe("backing off (job slot): 1-minute load 30 (limit 24, cap 2)")
+      expect(logged[2]).toBe("backing off (job slot): 1-minute load 10, 1 Stryker run(s) (attestation 0, job 0, other 1) (limit 24, cap 2)")
+    })
+
+    it("runJobs waits for the job slot before the enumeration and before the run; the attestation run's slot is the other one", async () => {
+      const { repo, state } = spoolRepo((commit) => [survey(commit)])
+      const calls: Json[] = []
+      const loads = [30, 5, 26, 5]
+      const events: string[] = []
+      const slot = {
+        sampleLoad: () => {
+          const load = loads.shift() as number
+          events.push(`load ${load}`)
+          return load
+        },
+        countRunning: () => ({ attestation: 1, job: 0, other: 0 }),
+        sleep: async () => void events.push("sleep"),
+      }
+      const stages = fakeStages(calls)
+      const traced = { ...stages, enumerate: (pkg: string, options: Json) => (events.push("enumerate"), stages.enumerate(pkg, options)), cold: (options: Json) => (events.push("cold"), stages.cold(options)) }
+      const outcome = await jobsRun(repo, state, traced, { slot })
+      expect(outcome.results.map((r: Json) => r.outcome)).toEqual(["published"])
+      expect(events).toEqual(["load 30", "sleep", "load 5", "enumerate", "load 26", "sleep", "load 5", "cold"])
+      // While the job runs, the slot counter sees its own lock holder as the job slot.
+      expect(lockHolder(state, JOBS_LOCK)).toBeNull()
+    })
+
+    it("runOnce and runJobs hold separate locks: a job run is not busy while an attestation run holds its lock", async () => {
+      const { repo, state } = spoolRepo(() => [])
+      const release = takeLock(state) as () => void
+      try {
+        expect(slotOwners(state)).toEqual({ attestation: process.pid, job: null })
+        const outcome = await jobsRun(repo, state, fakeStages([]))
+        expect(outcome.busy).toBeUndefined()
+        expect(outcome.results).toEqual([])
+      } finally {
+        release()
+      }
+      const jobLock = takeLock(state, process.pid, JOBS_LOCK) as () => void
+      try {
+        expect(await jobsRun(repo, state, fakeStages([]))).toEqual({ busy: true })
+      } finally {
+        jobLock()
+      }
+    })
+  })
+
+  describe("surveys", () => {
+    it("a survey above its stop line publishes a projection record and starts no run", async () => {
+      const { repo, state, commit } = spoolRepo((at) => [survey(at, { stopLine: 1 })])
+      const calls: Json[] = []
+      // 4 mutants whose covering tests take 1 h in all: 2 machine-h at SURVEY_COST_FACTOR 2, above the stop line of 1.
+      const outcome = await jobsRun(repo, state, fakeStages(calls, { netTime: 3_600_000 }))
+      expect(outcome.results).toMatchObject([{ id: "S-1", outcome: "projection-above-stop-line" }])
+      expect(calls.map((call) => call.stage)).toEqual(["enumerate"])
+      expect(calls[0].options).toMatchObject({ mutate: A, timing: true })
+      const record = manifestOf(repo, "S-1")
+      expect(record).toMatchObject({ format: JOB_RECORD_FORMAT, attestation: false, kind: "survey", outcome: "projection-above-stop-line", commit, requester: "T-P2-124", stopLine: 1, reportSha256: null })
+      expect(record.projection).toEqual({ mutants: 4, netTimeMs: 3_600_000, factor: SURVEY_COST_FACTOR, machineH: 2 })
+      expect(record.reason).toMatch(/projected 2\.0 machine-h for 4 mutant\(s\), above the stop line of 1 machine-h: no run started/)
+      expect(git(repo, "ls-tree", "-r", "--name-only", LEDGER_REF)).toBe(`${jobDir("S-1")}/manifest.json`)
+      // At the stop line exactly, the run starts.
+      const { repo: at, state: atState } = spoolRepo((c) => [survey(c, { stopLine: 2 })])
+      const atCalls: Json[] = []
+      expect((await jobsRun(at, atState, fakeStages(atCalls, { netTime: 3_600_000 }))).results[0].outcome).toBe("published")
+      expect(atCalls.map((call) => call.stage)).toEqual(["enumerate", "cold"])
+    })
+
+    it("a survey runs cold over exactly its scope, publishes the gzipped report with a non-attestation manifest and its sha256, and the attestation verifier refuses it", async () => {
+      const { repo, state, commit } = spoolRepo((at) => [survey(at)])
+      const before = { refs: git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/main"), status: git(repo, "status", "--porcelain"), head: git(repo, "rev-parse", "HEAD") }
+      const calls: Json[] = []
+      const outcome = await jobsRun(repo, state, fakeStages(calls))
+      expect(outcome.results).toMatchObject([{ id: "S-1", outcome: "published", strict: 75 }])
+      expect(outcome.push).toBe("disabled")
+      const cold = calls.find((call) => call.stage === "cold")
+      // The job worktree is apart from the attestation run's worktrees/, which runOnce clears at its start.
+      expect([JOB_WORKTREES, cold.options.root]).toEqual(["job-worktrees", path.join(state, "job-worktrees", "S-1")])
+      expect(cold.options.env).toEqual({ TSL_STRYKER_PACKAGE: "front", [MUTATE_ENV]: A, TSL_STRYKER_PROFILE: "iterate", TSL_STRYKER_PHASE: "A", TSL_STRYKER_CONCURRENCY: "4" })
+      const record = manifestOf(repo, "S-1")
+      expect(record).toMatchObject({ format: JOB_RECORD_FORMAT, attestation: false, decision: "D-16", kind: "survey", package: "front", scope: [A], commit, outcome: "published", date: "2026-12-15", enumerated: 4 })
+      expect(record.score).toEqual({ strict: 75, standard: 75, break: 80 })
+      const gz = ledgerFile(repo, `${jobDir("S-1")}/report.json.gz`)
+      expect(record.reportSha256).toBe(createHash("sha256").update(gz).digest("hex"))
+      expect(JSON.parse(gunzipSync(gz).toString("utf8")).files[A].source).toBe(SOURCES[A])
+      const evidenceGz = ledgerFile(repo, `${jobDir("S-1")}/evidence.json.gz`)
+      expect(record.evidenceSha256).toBe(createHash("sha256").update(evidenceGz).digest("hex"))
+      const evidence = JSON.parse(gunzipSync(evidenceGz).toString("utf8"))
+      expect(evidence).toMatchObject({ attestation: false, kind: "survey", commit })
+      // The attestation verifier refuses it, so publish never turns it into an attestation; the readers never list it.
+      const verdict = verify(evidence, commit, { root: repo })
+      expect(verdict.verdict).toBe("refused")
+      expect(verdict.failures).toEqual([`format: a survey record is not an attestation (attestation: false, D-16, T-P2-156)`])
+      expect(verify({ ...evidence, kind: undefined }, commit, { root: repo }).failures).toEqual([`format: a non-attestation record is not an attestation (attestation: false, D-16, T-P2-156)`])
+      expect(verify({ ...evidence, attestation: undefined }, commit, { root: repo }).failures).toEqual([`format: a survey record is not an attestation (attestation: undefined, D-16, T-P2-156)`])
+      expect(() => publishAttestation(evidence, { root: repo })).toThrow(/refused evidence is not published:\n {2}format: a survey record is not an attestation/)
+      expect(readAttestation(repo, jobDir("S-1")).integrity).toContain(`${jobDir("S-1")}/manifest.json is not a tsl-mutation-attestation/1 manifest`)
+      expect(latestAttestations(repo).size).toBe(0)
+      // main, HEAD and the working tree are untouched; the job worktree is gone.
+      expect({ refs: git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/main"), status: git(repo, "status", "--porcelain"), head: git(repo, "rev-parse", "HEAD") }).toEqual(before)
+      expect(existsSync(path.join(state, JOB_WORKTREES, "S-1"))).toBe(false)
+      // A second run finds the record and runs nothing.
+      const again: Json[] = []
+      const ledger = git(repo, "rev-parse", LEDGER_REF)
+      const idle = await jobsRun(repo, state, { ...fakeStages(again), push: () => expect.unreachable() }, { env: {} })
+      expect(idle).toEqual({ commit: git(repo, "rev-parse", "main"), results: [] })
+      expect([again, git(repo, "rev-parse", LEDGER_REF)]).toEqual([[], ledger])
+    })
+
+    it("a survey whose run is not byte-equal to its commit, mutates outside its scope, was incremental or misses mutants is recorded failed, with no report", async () => {
+      const cases: [string, Json, RegExp][] = [
+        ["source", { report: reportOf(["Killed"], { [A]: "export const a = 1\n" }) }, new RegExp(`^source: ${A} differs from git show [0-9a-f]{40}:${A}$`)],
+        ["test", { report: reportOf(["Killed"], { [T]: "it.skip()\n" }) }, new RegExp(`^source: test file ${T} differs`)],
+        ["missing", { report: reportOf(["Killed"]), plan: planOf([...keysOf(reportOf(["Killed"])), "packages/front/src/a.ts:9:1-9:5 BooleanLiteral \"false\""], 1000) }, /^enumeration: the run's mutants are not the enumeration's \(1 missing, 0 extra\)$/],
+        ["extra", { report: reportOf(["Killed", "Killed"]), plan: planOf(keysOf(reportOf(["Killed"])), 1000) }, /^enumeration: the run's mutants are not the enumeration's \(0 missing, 1 extra\)$/],
+        ["incremental", { report: { ...reportOf(["Killed"]), config: { incremental: true } } }, /^cold: the survey run was incremental$/],
+        ["outside", { report: { ...reportOf(["Killed"]), files: { ...reportOf(["Killed"]).files, [B]: { source: SOURCES[B], mutants: [] } } } }, new RegExp(`^scope: ${B} was mutated but is not in the job's scope$`)],
+      ]
+      for (const [name, options, failure] of cases) {
+        const { repo, state } = spoolRepo((at) => [survey(at)])
+        const outcome = await jobsRun(repo, state, fakeStages([], options))
+        expect([name, outcome.results[0].outcome]).toEqual([name, "failed"])
+        const record = manifestOf(repo, "S-1")
+        expect(record.failures.some((line: string) => failure.test(line))).toBe(true)
+        expect([name, record.reportSha256, git(repo, "ls-tree", "-r", "--name-only", LEDGER_REF)]).toEqual([name, null, `${jobDir("S-1")}/manifest.json`])
+      }
+      // A dry run that is not green.
+      const { repo, state } = spoolRepo((at) => [survey(at)])
+      const stages = fakeStages([])
+      await jobsRun(repo, state, { ...stages, cold: (options: Json) => ({ ...stages.cold(options), dryRun: "not green (error)" }) })
+      expect(manifestOf(repo, "S-1").failures[0]).toBe('dry-run: the dry run is "not green (error)", not green')
+    })
+
+    it("refuses a job the spool names wrongly, or at a commit outside the object store, without a worktree; a Stryker failure is recorded failed", async () => {
+      const { repo, state } = spoolRepo((at) => [
+        survey(at, { id: "bad-requester", requester: "someone" }),
+        survey(at, { id: "bad-scope", scope: ["packages/front/src/*.ts"] }),
+        survey(at, { id: "bad-stop", stopLine: 0 }),
+        survey(at, { id: "bad-kind", kind: "attest" }),
+        survey(at, { id: "absent-commit", commit: "f".repeat(40) }),
+        survey(at, { id: "absent-file", scope: ["packages/front/src/zz.ts"] }),
+        survey(at, { id: "boom" }),
+      ])
+      const calls: Json[] = []
+      const stages = { ...fakeStages(calls), cold: () => Promise.reject(new Error("Stryker failed (boom)")) }
+      const outcome = await jobsRun(repo, state, stages)
+      expect(outcome.results.map((r: Json) => [r.id, r.outcome])).toEqual([
+        ["bad-requester", "refused"],
+        ["bad-scope", "refused"],
+        ["bad-stop", "refused"],
+        ["bad-kind", "refused"],
+        ["absent-commit", "refused"],
+        ["absent-file", "refused"],
+        ["boom", "failed"],
+      ])
+      expect(manifestOf(repo, "bad-requester").reason).toBe('requester must be a task id; got "someone"')
+      expect(manifestOf(repo, "bad-kind").reason).toBe('kind must be one of survey, guard-census; got "attest"')
+      expect(manifestOf(repo, "bad-scope").reason).toMatch(/is not a source file packages\/front\/src\/….ts \(no glob, no \.\.\)/)
+      expect(manifestOf(repo, "absent-commit").reason).toBe(`commit ${"f".repeat(40)} is not in the repository's object store (the runner never fetches)`)
+      expect(manifestOf(repo, "absent-file").reason).toMatch(/^the scope names file\(s\) absent at [0-9a-f]{40}: packages\/front\/src\/zz.ts$/)
+      expect(manifestOf(repo, "boom").reason).toBe("Stryker failed (boom)")
+      // Only the last job reached a Stryker stage.
+      expect(calls.map((call) => call.stage)).toEqual(["enumerate"])
+      expect(existsSync(path.join(state, JOB_WORKTREES))).toBe(true)
+      expect(readdirSync(path.join(state, JOB_WORKTREES))).toEqual([])
+    })
+
+    it("jobProblem and parseJobs", () => {
+      const ok = survey("a".repeat(40))
+      expect(jobProblem(ok)).toBeNull()
+      expect(jobProblem({ ...ok, package: "demo" })).toBe('package must be one of tsir, front, translate; got "demo"')
+      expect(jobProblem({ ...ok, package: "demo", scope: ["packages/demo/src/x.ts"] }, ["demo"])).toBeNull()
+      expect(jobProblem({ ...ok, commit: "abc" })).toBe('commit must be a full sha; got "abc"')
+      expect(jobProblem({ ...ok, stopLine: Number.POSITIVE_INFINITY })).toMatch(/^stopLine must be a positive number/)
+      expect(jobProblem({ ...ok, stopLine: "5" })).toMatch(/^stopLine must be a positive number/)
+      expect(jobProblem({ ...ok, scope: [] })).toBe("a survey needs a non-empty scope (the source files it mutates)")
+      expect(jobProblem({ ...ok, scope: [A, A] })).toBe("the scope lists a file twice")
+      for (const bad of ["packages/tsir/src/a.ts", "packages/front/src/../x.ts", "packages/front/src/a.d.ts", "packages/front/src/a.js", "packages/front/src/a.ts,b.ts", 7]) expect(jobProblem({ ...ok, scope: [bad] })).toMatch(/^scope entry/)
+      const census = { id: "C-1", kind: "guard-census", package: "front", commit: "a".repeat(40), requester: "T-P2-155", stopLine: 5, mutants: ["k1"], seed: [`attestations/front/${"a".repeat(40)}/${"b".repeat(64)}`] }
+      expect(jobProblem(census)).toBeNull()
+      expect(jobProblem({ ...census, seed: ["jobs/S-1"] })).toBeNull()
+      expect(jobProblem({ ...census, mutants: [] })).toMatch(/needs a non-empty list of mutant keys/)
+      expect(jobProblem({ ...census, mutants: ["k1", "k1"] })).toBe("mutants lists a key twice")
+      expect(jobProblem({ ...census, seed: [] })).toMatch(/needs its seed/)
+      expect(jobProblem({ ...census, seed: ["heartbeat/front.json"] })).toMatch(/needs its seed/)
+      expect(parseJobs(JSON.stringify({ format: JOBS_FORMAT, jobs: [ok] }))).toEqual([ok])
+      expect(() => parseJobs("{")).toThrow(/does not parse/)
+      expect(() => parseJobs(JSON.stringify({ format: "x", jobs: [] }))).toThrow(/is not a tsl-mutation-jobs\/1 spool/)
+      expect(() => parseJobs(JSON.stringify({ format: JOBS_FORMAT }))).toThrow(/jobs must be an array/)
+      expect(() => parseJobs(JSON.stringify({ format: JOBS_FORMAT, jobs: [ok, ok] }))).toThrow(/job id S-1 is listed twice/)
+      expect(() => parseJobs(JSON.stringify({ format: JOBS_FORMAT, jobs: [{ ...ok, id: "../x" }] }))).toThrow(/every job needs an id/)
+      // The committed spool of this repository is a valid, empty spool.
+      expect(parseJobs(readFileSync(path.join(REPO, JOBS_PATH), "utf8"))).toEqual([])
+    })
+
+    it("costProjection: the scope's covering-test time times the factor; a census counts its targets' share; no timing is an error", () => {
+      const plan = { files: { [A]: { mutants: [{ key: "a1" }, { key: "a2" }, { key: "a3" }, { key: "a4" }], netTime: 7_200_000 }, [B]: { mutants: [{ key: "b1" }], netTime: 3_600_000 } } }
+      expect(costProjection(plan, { files: [A] })).toEqual({ mutants: 4, netTimeMs: 7_200_000, factor: 2, machineH: 4 })
+      expect(costProjection(plan)).toEqual({ mutants: 5, netTimeMs: 10_800_000, factor: 2, machineH: 6 })
+      expect(costProjection(plan, { targets: ["a1", "b1"] })).toEqual({ mutants: 2, netTimeMs: 5_400_000, factor: 2, machineH: 3 })
+      expect(() => costProjection({ files: { [A]: { mutants: [{ key: "a1" }] } } }, { files: [A] })).toThrow(/has no covering-test time for packages\/front\/src\/a.ts \(enumerate with timing\)/)
+    })
+  })
+
+  describe("guard-census jobs, request order and status", () => {
+    it("runs the census mutants through the seeded primitive at full scope over the seed at its commit, and records each one's outcome", async () => {
+      const report = reportOf(["Killed", "Survived", "Killed", "Timeout", "Timeout", "Killed"])
+      const keys = keysOf(report)
+      const { repo, state, commit } = spoolRepo((at) => [
+        survey(at),
+        { id: "C-1", kind: "guard-census", package: "front", commit: at, requester: "T-P2-155", stopLine: 5, mutants: [keys[0], keys[1], keys[3], keys[4], keys[5]], seed: ["jobs/S-1"] },
+      ])
+      const calls: Json[] = []
+      const census = reportOf(["Killed", "Survived", "Killed", "Timeout", "Timeout", "Killed"])
+      census.files[A].mutants[3].statusReason = "Hit limit reached (5/5)"
+      census.files[A].mutants[4].statusReason = "timed out"
+      // Killed only by a known-flaky test (FLAKY_TESTS): not detected.
+      census.testFiles[FLAKY] = { source: SOURCES[FLAKY], tests: [{ id: "f1", name: "sweep" }] }
+      census.files[A].mutants[5].killedBy = ["f1"]
+      const seeded = (seed: Json, targets: string[], options: Json) => ({ id: options.id, kind: "seeded", scope: "full", dryRun: "green", report: census, seedFrom: options.seedFrom, targets, executed: [...targets], sampledLoad: [1, 1] })
+      const outcome = await jobsRun(repo, state, fakeStages(calls, { report, seeded }))
+      expect(outcome.results.map((r: Json) => [r.id, r.outcome])).toEqual([
+        ["S-1", "published"],
+        ["C-1", "published"],
+      ])
+      // Request order: the survey first, then the census, which seeds from the survey's report.
+      expect(calls.map((call) => call.stage)).toEqual(["enumerate", "cold", "enumerate", "seeded"])
+      expect(calls[2].options).toEqual({ root: path.join(state, JOB_WORKTREES, "C-1"), timing: true })
+      const run = calls[3]
+      expect(run.targets).toEqual([keys[0], keys[1], keys[3], keys[4], keys[5]])
+      expect(keysOf(run.seed)).toEqual(keys)
+      expect(run.options).toMatchObject({ id: "guard-census", seedFrom: ["jobs/S-1"], env: { TSL_STRYKER_PACKAGE: "front", TSL_STRYKER_PROFILE: "audit", TSL_STRYKER_PHASE: "C" } })
+      expect(run.options.env[MUTATE_ENV]).toBeUndefined()
+      const record = manifestOf(repo, "C-1")
+      expect(record).toMatchObject({ format: JOB_RECORD_FORMAT, attestation: false, kind: "guard-census", commit, outcome: "published", seed: ["jobs/S-1"] })
+      expect(record.census).toEqual({
+        targets: 5,
+        detected: 2,
+        undetected: 3,
+        outcomes: [
+          { key: keys[0], status: "Killed", statusReason: null, detected: true },
+          { key: keys[1], status: "Survived", statusReason: null, detected: false },
+          { key: keys[3], status: "Timeout", statusReason: "Hit limit reached (5/5)", detected: true },
+          { key: keys[4], status: "Timeout", statusReason: "timed out", detected: false },
+          { key: keys[5], status: "Killed", statusReason: null, detected: false },
+        ],
+      })
+      expect(record.reportSha256).toBe(createHash("sha256").update(ledgerFile(repo, `${jobDir("C-1")}/report.json.gz`)).digest("hex"))
+      const evidence = JSON.parse(gunzipSync(ledgerFile(repo, `${jobDir("C-1")}/evidence.json.gz`)).toString("utf8"))
+      expect(verify(evidence, commit, { root: repo }).failures).toEqual(["format: a guard-census record is not an attestation (attestation: false, D-16, T-P2-156)"])
+    })
+
+    it("refuses a census whose mutants are not mutants at its commit or whose seed is of another commit; fails one whose targets were not re-run", async () => {
+      const report = reportOf(["Killed", "Survived"])
+      const keys = keysOf(report)
+      const census = (at: string, extra: Json) => ({ id: "C-1", kind: "guard-census", package: "front", commit: at, requester: "T-P2-155", stopLine: 5, mutants: [keys[0]], seed: ["jobs/S-1"], ...extra })
+      const seeded = (executed: (targets: string[]) => string[]) => (seed: Json, targets: string[], options: Json) => ({ id: options.id, kind: "seeded", scope: "full", dryRun: "green", report, seedFrom: options.seedFrom, targets, executed: executed(targets), sampledLoad: [1, 1] })
+      const unknown = spoolRepo((at) => [survey(at), census(at, { mutants: ["packages/front/src/a.ts:9:9-9:9 X \"y\""] })])
+      await jobsRun(unknown.repo, unknown.state, fakeStages([], { report, seeded: seeded((t) => t) }))
+      expect(manifestOf(unknown.repo, "C-1")).toMatchObject({ outcome: "refused", reason: expect.stringMatching(/^1 census mutant\(s\) are not mutants of front at/) })
+      const stale = spoolRepo((at) => [survey(at), census(at, {})])
+      await jobsRun(stale.repo, stale.state, fakeStages([], { report, seeded: seeded(() => []) }))
+      expect(manifestOf(stale.repo, "C-1")).toMatchObject({ outcome: "failed", reason: `seeded: 1 census mutant(s) were not re-run (their result is the seed's): ${keys[0]}` })
+      const other = spoolRepo((at) => [census(at, { seed: [`attestations/front/${"a".repeat(40)}/${"b".repeat(64)}`] })])
+      await jobsRun(other.repo, other.state, fakeStages([], { report, seeded: seeded((t) => t) }))
+      expect(manifestOf(other.repo, "C-1")).toMatchObject({ outcome: "failed", reason: expect.stringMatching(/^seed attestations\/front\/a+\/b+: no manifest on mutation-ledger$/) })
+      const elsewhere = spoolRepo((at) => [survey(at, { id: "S-0", commit: "f".repeat(40) }), census(at, { seed: ["jobs/S-0"] })])
+      await jobsRun(elsewhere.repo, elsewhere.state, fakeStages([], { report, seeded: seeded((t) => t) }))
+      expect(manifestOf(elsewhere.repo, "C-1")).toMatchObject({ outcome: "failed", reason: `seed jobs/S-0 is of commit ${"f".repeat(40)}, not the job's ${elsewhere.commit}` })
+      const empty = spoolRepo((at) => [survey(at, { id: "S-0", requester: "x" }), census(at, { seed: ["jobs/S-0"] })])
+      await jobsRun(empty.repo, empty.state, fakeStages([], { report, seeded: seeded((t) => t) }))
+      expect(manifestOf(empty.repo, "C-1")).toMatchObject({ outcome: "failed", reason: "seed jobs/S-0 is a job record with no report (refused)" })
+      const above = spoolRepo((at) => [survey(at), census(at, { stopLine: 0.001 })])
+      const calls: Json[] = []
+      await jobsRun(above.repo, above.state, fakeStages(calls, { report, netTime: 3_600_000, seeded: seeded((t) => t) }))
+      expect(manifestOf(above.repo, "C-1")).toMatchObject({ outcome: "projection-above-stop-line", projection: { mutants: 1, machineH: 1 } })
+      expect(calls.map((call) => call.stage)).toEqual(["enumerate", "cold", "enumerate"])
+    })
+
+    it("status lists queued, running and finished jobs with the report sha256", async () => {
+      const { repo, state, commit } = spoolRepo((at) => [survey(at), survey(at, { id: "S-2", stopLine: 0.0001 }), survey(at, { id: "S-3" })])
+      expect(jobStatusLines({ repo, stateDir: state })).toEqual([
+        "jobs: idle",
+        `job S-1: queued (survey front at ${commit.slice(0, 12)} for T-P2-124)`,
+        `job S-2: queued (survey front at ${commit.slice(0, 12)} for T-P2-124)`,
+        `job S-3: queued (survey front at ${commit.slice(0, 12)} for T-P2-124)`,
+      ])
+      // Run S-1 and S-2 only (S-3 is filed after them on main).
+      const spool = JSON.parse(readFileSync(path.join(repo, JOBS_PATH), "utf8"))
+      const [, , third] = spool.jobs
+      writeFileSync(path.join(repo, JOBS_PATH), JSON.stringify({ ...spool, jobs: spool.jobs.slice(0, 2) }))
+      commitAll(repo, "plan: S-3 not yet")
+      await jobsRun(repo, state, fakeStages([], { netTime: 3_600_000 / 4 }))
+      writeFileSync(path.join(repo, JOBS_PATH), JSON.stringify({ ...spool, jobs: [...spool.jobs.slice(0, 2), third] }))
+      commitAll(repo, "plan: S-3")
+      const release = takeLock(state, process.pid, JOBS_LOCK) as () => void
+      writeFileSync(path.join(state, JOBS_LOCK, "job"), "S-3\n")
+      try {
+        const sha = manifestOf(repo, "S-1").reportSha256
+        const lines = jobStatusLines({ repo, stateDir: state })
+        expect(lines[0]).toMatch(new RegExp(`^jobs: running S-3 \\(pid ${process.pid} since `))
+        expect(lines.slice(1)).toEqual([
+          `job S-1: published 2026-12-15 (survey front at ${commit.slice(0, 12)} for T-P2-124), strict 75.00 % (not an attestation), report sha256 ${sha}`,
+          `job S-2: projection-above-stop-line 2026-12-15 (survey front at ${commit.slice(0, 12)} for T-P2-124): projected 0.5 machine-h for 4 mutant(s), above the stop line of 0.0001 machine-h: no run started`,
+          `job S-3: running (survey front at ${commit.slice(0, 12)} for T-P2-124)`,
+        ])
+        expect(statusLines({ repo, stateDir: state })).toEqual(expect.arrayContaining([`job S-3: running (survey front at ${commit.slice(0, 12)} for T-P2-124)`]))
+      } finally {
+        release()
+      }
+      // An unreadable spool is reported, not thrown.
+      writeFileSync(path.join(repo, JOBS_PATH), "{")
+      commitAll(repo, "plan: broken spool")
+      expect(jobStatusLines({ repo, stateDir: state })[1]).toMatch(/^jobs: the spool cannot be read: .*does not parse/)
+      const broken = await jobsRun(repo, state, fakeStages([]))
+      expect(broken.error).toMatch(/does not parse/)
+    })
+
+    it("the CLI runs the spool with `jobs`; its exit status", async () => {
+      expect(parseArgs(["jobs", "--state-dir", "/x"])).toEqual({ command: "jobs", stateDir: "/x" })
+      expect(() => parseArgs(["jobs", "--packages", "tsir"])).toThrow("--packages is an option of run")
+      const io = () => ({ out: "", err: "", stdout: { write(this: Json, s: string) { this.out += s } }, stderr: { write(s: string) { void s } } })
+      const state = mkdtempSync(path.join(tmpdir(), "tsl-runner-jobs-cli-"))
+      dirs.push(state)
+      const never = async () => expect.unreachable()
+      const exit = (outcome: Json) => main(["jobs", "--state-dir", state], io() as Json, never as Json, (async () => outcome) as Json)
+      expect(await exit({ busy: true })).toBe(0)
+      expect(await exit({ commit: "c", results: [{ outcome: "published" }, { outcome: "failed" }, { outcome: "refused" }] })).toBe(0)
+      expect(await exit({ commit: "c", results: [{ outcome: "unpublished" }] })).toBe(1)
+      expect(await exit({ commit: "c", error: "spool" })).toBe(1)
+      expect(await exit({ commit: "c", results: [], pushError: "x" })).toBe(1)
+    })
+
+    it("the jobs units run `jobs` as a nice, idle-class guest under their own timer", () => {
+      const unit = (name: string) => parseUnit(readFileSync(path.join(REPO, "scripts/mutation-runner", name), "utf8"))
+      const { Service } = unit("tsl-mutation-jobs.service")
+      expect(Service.ExecStart).toEqual([`/bin/sh -c 'exec node "$TSL_REPO/scripts/mutation-runner.mjs" jobs'`])
+      expect(Service).toMatchObject({ Type: ["oneshot"], Nice: ["19"], IOSchedulingClass: ["idle"], TimeoutStartSec: ["infinity"], KillMode: ["control-group"], EnvironmentFile: ["%h/.config/tsl-mutation-runner.env"] })
+      const { Timer, Install } = unit("tsl-mutation-jobs.timer")
+      expect(Timer.Unit).toEqual(["tsl-mutation-jobs.service"])
+      expect(Install.WantedBy).toEqual(["timers.target"])
+    })
+
+    it("a job whose record cannot be written is unpublished and stays queued", async () => {
+      const { repo, state } = spoolRepo((at) => [survey(at, { stopLine: 0.0001 })])
+      const lock = path.join(repo, ".git", `${LEDGER_REF}.lock`)
+      mkdirSync(path.dirname(lock), { recursive: true })
+      writeFileSync(lock, "")
+      let outcome: Json
+      try {
+        outcome = await jobsRun(repo, state, fakeStages([]))
+      } finally {
+        rmSync(lock, { force: true })
+      }
+      expect(outcome.results).toMatchObject([{ id: "S-1", outcome: "unpublished", error: expect.stringMatching(/^Command failed: git update-ref refs\/heads\/mutation-ledger /) }])
+      expect(outcome.push).toBeUndefined()
+      expect((await jobsRun(repo, state, fakeStages([]))).results).toMatchObject([{ id: "S-1", outcome: "projection-above-stop-line" }])
+    })
+
+    it("runOnce's stages wait in the attestation slot: a running job never holds them back", async () => {
+      const state = mkdtempSync(path.join(tmpdir(), "tsl-runner-jobs-att-"))
+      dirs.push(state)
+      // Even a slot option naming the job kind cannot move the attestation run into the job slot.
+      const slot = { kind: "job", sampleLoad: () => 1, countRunning: () => ({ attestation: 0, job: 1, other: 0 }), sleep: async () => Promise.reject(new Error("waited behind a job")) }
+      const outcome = await runOnce({ repo: root, stateDir: state, packages: ["demo"], stages: stages({ cold: () => Promise.reject(new Error("boom")) }), slot, log: () => {}, now: day("2026-02-16"), env: { ...RUN_ENV, TSL_LEDGER_PUSH: "0" } })
+      expect(outcome.results).toMatchObject([{ package: "demo", outcome: "failed", error: "boom" }])
+    })
+
+    it("a worker's mutate: the scoped list, the survey list, never both; the caller's shell never sets either", () => {
+      expect(workerMutate({ [MUTATE_ENV]: `${A},${B}` }, "/nowhere")).toEqual([A, B])
+      expect(workerMutate({ [MUTATE_ENV]: "" }, "/nowhere")).toBeUndefined()
+      expect(workerMutate({}, "/nowhere")).toBeUndefined()
+      expect(() => workerMutate({ [MUTATE_ENV]: A, [SCOPE_ENV]: "front-core" }, "/nowhere")).toThrow(/are exclusive/)
+      const { repo } = spoolRepo(() => [])
+      writeFileSync(path.join(repo, ".plan/mutation-scope.json"), JSON.stringify({ "front-core": [A], "front-rest": [B] }))
+      expect(workerMutate({ [SCOPE_ENV]: "front-core", [MUTATE_ENV]: "" }, repo)).toEqual([A])
+      expect(ledgerWorkerEnv({ [MUTATE_ENV]: A, KEEP: "1" })).toEqual({ KEEP: "1" })
+      expect(ledgerWorkerEnv({ [MUTATE_ENV]: A }, { [MUTATE_ENV]: B })).toEqual({ [MUTATE_ENV]: B })
+    })
+
+    it("an attestation publish that loses its compare-and-swap to a job record is rebuilt on the new head, not lost", () => {
+      // The fixture's real green attestation at C1 (beforeAll), published again into a clone with no ledger.
+      const dir = outcomes.green.results[0].dir as string
+      const evidence = JSON.parse(gunzipSync(execFileSync("git", ["show", `${LEDGER_REF}:${dir}/evidence.json.gz`], { cwd: root, maxBuffer: 64 * 1024 * 1024 })).toString("utf8"))
+      const clone = mkdtempSync(path.join(tmpdir(), "tsl-runner-jobs-clone-"))
+      dirs.push(clone)
+      git(clone, "clone", "-q", "--no-checkout", root, ".")
+      let job: string | undefined
+      let swaps = 0
+      const published = publishAttestation(evidence, {
+        root: clone,
+        date: "2026-12-15",
+        beforeSwap: (attempt: number) => {
+          swaps++
+          if (attempt === 1) job = publishJob(clone, { format: JOB_RECORD_FORMAT, attestation: false, id: "S-9", kind: "survey", package: "demo", commit: C1, requester: "T-P2-124", outcome: "refused", reason: "r" }) as string
+        },
+      })
+      expect(swaps).toBe(2)
+      expect(git(clone, "rev-parse", LEDGER_REF)).toBe(published.ledgerCommit)
+      expect(git(clone, "rev-parse", `${published.ledgerCommit}^`)).toBe(job)
+      expect(git(clone, "ls-tree", "-r", "--name-only", LEDGER_REF).split("\n").sort()).toEqual([`${dir}/evidence.json.gz`, `${dir}/manifest.json`, `${dir}/report.json.gz`, "jobs/S-9/manifest.json"].sort())
+      // A swap on a ledger nobody moved (its ref locked) is a real failure, thrown at once.
+      const locked = mkdtempSync(path.join(tmpdir(), "tsl-runner-jobs-clone-"))
+      dirs.push(locked)
+      git(locked, "clone", "-q", "--no-checkout", root, ".")
+      let tries = 0
+      const lock = path.join(locked, ".git", `${LEDGER_REF}.lock`)
+      try {
+        expect(() => publishAttestation(evidence, { root: locked, beforeSwap: () => void (tries++, writeFileSync(lock, "")) })).toThrow(/cannot lock ref/)
+      } finally {
+        rmSync(lock, { force: true })
+      }
+      expect(tries).toBe(1)
+    })
+
+    it("a ledger write that loses its compare-and-swap to the other runner process is rebuilt on the new head", () => {
+      const { repo, commit } = spoolRepo(() => [])
+      const head = publishJob(repo, { format: JOB_RECORD_FORMAT, attestation: false, id: "X-0", kind: "survey", package: "front", commit, requester: "T-P2-1", outcome: "refused", reason: "r" }) as string
+      // Another writer moves the ledger just before the swap of the first attempt.
+      let moved: string | undefined
+      const written = commitToLedger(repo, head, { "jobs/X-1/manifest.json": { id: "X-1" } }, "x-1", () => true, (attempt: number) => {
+        if (attempt === 1) moved = commitToLedger(repo, head, { "heartbeat/front.json": { id: "beat" } }, "beat")
+      })
+      expect(git(repo, "rev-parse", LEDGER_REF)).toBe(written)
+      expect(git(repo, "rev-parse", `${written}^`)).toBe(moved)
+      expect(git(repo, "ls-tree", "-r", "--name-only", LEDGER_REF).split("\n")).toEqual(["heartbeat/front.json", "jobs/X-0/manifest.json", "jobs/X-1/manifest.json"])
+      // A swap that fails on a ledger nobody moved (here: its ref is locked) is a real failure, not retried.
+      const current = git(repo, "rev-parse", LEDGER_REF)
+      const refLock = path.join(repo, ".git", `${LEDGER_REF}.lock`)
+      let attempts = 0
+      try {
+        expect(() => commitToLedger(repo, current, { "jobs/X-2/manifest.json": { id: "X-2" } }, "x-2", () => true, () => void (attempts++, writeFileSync(refLock, "")))).toThrow(/cannot lock ref/)
+      } finally {
+        rmSync(refLock, { force: true })
+      }
+      expect([attempts, git(repo, "rev-parse", LEDGER_REF)]).toEqual([1, current])
+      // A writer that keeps losing gives up after LEDGER_CAS_ATTEMPTS swaps.
+      let lost = 0
+      expect(() => commitToLedger(repo, current, { "jobs/X-3/manifest.json": { id: "X-3" } }, "x-3", () => true, () => void (lost++, commitToLedger(repo, git(repo, "rev-parse", LEDGER_REF), { [`heartbeat/n${lost}.json`]: {} }, "beat")))).toThrow(/cannot lock ref/)
+      expect(lost).toBe(LEDGER_CAS_ATTEMPTS)
+      // A record is immutable: the same id is not written twice.
+      expect(publishJob(repo, { format: JOB_RECORD_FORMAT, attestation: false, id: "X-0", kind: "survey", package: "front", commit, requester: "T-P2-1", outcome: "refused", reason: "again" })).toBeNull()
+    })
   })
 })

@@ -975,6 +975,12 @@ export function verify(evidence, commit, options = {}) {
     fail("format", `the evidence is not ${EVIDENCE_FORMAT}`)
     return refused()
   }
+  // A runner job record (T-P2-156: a survey or a guard census) is progress evidence only, never an attestation (D-15
+  // decision 1, D-16 decision 3), whatever its runs would score.
+  if (evidence.attestation === false || JOB_KINDS.includes(evidence.kind)) {
+    fail("format", `a ${JOB_KINDS.includes(evidence.kind) ? evidence.kind : "non-attestation"} record is not an attestation (attestation: ${JSON.stringify(evidence.attestation)}, D-16, T-P2-156)`)
+    return refused()
+  }
   const pkg = evidence.package
   if (typeof pkg !== "string" || !/^[a-z][a-z0-9-]*$/.test(pkg)) fail("format", "package must be a package name")
   if (typeof commit !== "string" || !/^[0-9a-f]{40}$/.test(commit)) fail("format", `the commit to verify at must be a full sha; got ${JSON.stringify(commit)}`)
@@ -1277,6 +1283,20 @@ export function seededOptions(base, configFile, seedFile, pluginPath, timeoutFac
 export const SCOPE_ENV = "TSL_LEDGER_SCOPE"
 
 /**
+ * The environment variable naming the explicit `mutate` list (comma-separated repository paths) of a runner job's cold
+ * survey run (T-P2-156, D-16 decision 3): set only from a run's `env`, never from the caller's shell (workerEnv), and
+ * never together with SCOPE_ENV. A run it narrows is a survey, never attestation evidence: the verifier's `scope`
+ * clause refuses any run that is neither full scope nor the committed scoped list.
+ */
+export const MUTATE_ENV = "TSL_LEDGER_MUTATE"
+
+/**
+ * The kinds of a runner job record (T-P2-156): evidence that carries one of them, or `attestation: false`, is a
+ * non-attestation record, and verify refuses it before any other clause (D-15 decision 1: progress evidence only).
+ */
+export const JOB_KINDS = Object.freeze(["survey", "guard-census"])
+
+/**
  * The `mutate` of a scoped run: the committed list SCOPE_PATH#`name` in the checkout `root` (the worktree at C, so
  * the verifier's `git show C:` reads the same bytes), exactly as listed. Throws on an unknown scope, an unreadable
  * file or an empty list (a run that mutates nothing is no measurement).
@@ -1298,6 +1318,7 @@ export function workerEnv(base, extra = {}) {
   delete env.TSL_STRYKER_PROFILE
   delete env.TSL_STRYKER_PHASE
   delete env[SCOPE_ENV]
+  delete env[MUTATE_ENV]
   Object.assign(env, extra)
   delete env.TSL_STRYKER_MUTATE
   delete env.TSL_STRYKER_INCREMENTAL
@@ -1418,13 +1439,27 @@ export function coldOptions(base, configFile, pluginPath, mutate) {
   return options
 }
 
+/**
+ * The `mutate` a worker's run overrides, from its environment `env` in the checkout `root`: the committed scoped list
+ * of SCOPE_ENV (scopeMutate), the survey list of MUTATE_ENV (T-P2-156), or undefined (the package's full scope).
+ * Throws when both are set: a run is an attestation scope or a survey list, never both.
+ */
+export function workerMutate(env, root) {
+  const scope = env[SCOPE_ENV]
+  const listed = env[MUTATE_ENV]
+  const hasScope = scope !== undefined && scope !== ""
+  const hasList = listed !== undefined && listed !== ""
+  if (hasScope && hasList) throw new Error(`${SCOPE_ENV} and ${MUTATE_ENV} are exclusive: a run is an attestation scope or a survey list, never both`)
+  if (hasScope) return scopeMutate(root, scope)
+  return hasList ? listed.split(",") : undefined
+}
+
 /** The worker: Stryker in-process over `configFile` with the ledger reporter (and the seed); writes what it recorded. */
 async function worker(mode, configFile, seedFile, out, timeoutFactor) {
   const base = (await import(pathToFileURL(path.resolve(configFile)).href)).default
   const { Stryker } = await import("@stryker-mutator/core")
   const factor = timeoutFactor === undefined || timeoutFactor === "-" ? undefined : Number(timeoutFactor)
-  const scope = process.env[SCOPE_ENV]
-  const mutate = scope === undefined || scope === "" ? undefined : scopeMutate(process.cwd(), scope)
+  const mutate = workerMutate(process.env, process.cwd())
   const options = mode === "seeded" ? seededOptions(base, configFile, seedFile, SELF, factor, mutate) : coldOptions(base, configFile, SELF, mutate)
   await runStryker(() => new Stryker(options).runMutationTest(), mode)
   if (recorded.plans === undefined || recorded.report === undefined) throw new Error("Stryker announced no plan or no report (the ledger reporter did not run)")
@@ -1568,6 +1603,9 @@ const writeBlob = (root, data) => execFileSync("git", ["hash-object", "-w", "--s
  * Moves `ref` to `next` only if it still points at `expected` (a full sha, or 40 zeros for "must not exist"): git's
  * compare-and-swap, so a concurrent ledger writer makes this throw instead of being overwritten.
  */
+/** How many times a ledger write is rebuilt after losing a compare-and-swap to another writer (T-P2-156). */
+export const LEDGER_CAS_ATTEMPTS = 5
+
 export function casUpdateRef(root, ref, next, expected) {
   git(root, ["update-ref", ref, next, expected])
 }
@@ -1623,7 +1661,9 @@ export function manifestOf(evidence, result, blobs, date) {
  * orphan branch `mutation-ledger`, creating the branch from an empty-tree root commit when it does not exist. Only git
  * plumbing on a private index: `main`, HEAD, the index and the working tree are untouched. The ref moves with a
  * compare-and-swap, so a concurrent writer fails instead of being overwritten. An attestation already on the ledger at
- * the same path is refused (evidence is immutable). Also writes the local cache under CACHE_DIR.
+ * the same path is refused (evidence is immutable). A compare-and-swap lost to another ledger writer (the runner's job
+ * spool, T-P2-156) rebuilds the commit on the new head, at most LEDGER_CAS_ATTEMPTS times; `options.beforeSwap(attempt)`
+ * is called just before each swap (a test moves the ledger there). Also writes the local cache under CACHE_DIR.
  * Returns `{ ledgerCommit, dir, manifest }`.
  */
 export function publish(evidence, options = {}) {
@@ -1638,24 +1678,36 @@ export function publish(evidence, options = {}) {
   const dir = attestationDir(evidence.package, evidence.commit, evidence.inputHash)
   const files = { "manifest.json": Buffer.from(canonicalJson(manifest)), "report.json.gz": report, "evidence.json.gz": evidenceGz }
 
-  let parent = ledgerHead(root)
   const scratch = mkdtempSync(path.join(tmpdir(), "tsl-ledger-index-"))
   const env = { GIT_INDEX_FILE: path.join(scratch, "index") }
   try {
-    if (parent === null) {
-      const empty = git(root, ["mktree"], "")
-      const created = git(root, ["commit-tree", empty, "-m", "mutation-ledger: created (D-15 evidence store, T-P2-96)"])
-      casUpdateRef(root, LEDGER_REF, created, "0".repeat(40))
-      parent = created
+    let ledgerCommit
+    // The runner's job spool (T-P2-156) writes the ledger from a second process: a compare-and-swap that lost to
+    // another writer is rebuilt on the new head (at most LEDGER_CAS_ATTEMPTS times), so a day-long attestation is not
+    // lost to a job record written at the same moment. A ref that did not move is a real failure, thrown at once.
+    for (let attempt = 1; ; attempt++) {
+      let parent = ledgerHead(root)
+      try {
+        if (parent === null) {
+          const empty = git(root, ["mktree"], "")
+          const created = git(root, ["commit-tree", empty, "-m", "mutation-ledger: created (D-15 evidence store, T-P2-96)"])
+          casUpdateRef(root, LEDGER_REF, created, "0".repeat(40))
+          parent = created
+        }
+        git(root, ["read-tree", parent], undefined, env)
+        const existing = git(root, ["ls-files", "--", `${dir}/manifest.json`], undefined, env)
+        if (existing !== "") throw new Error(`${LEDGER_BRANCH} already holds an attestation at ${dir}`)
+        for (const [name, data] of Object.entries(files)) git(root, ["update-index", "--add", "--cacheinfo", `100644,${writeBlob(root, data)},${dir}/${name}`], undefined, env)
+        const tree = git(root, ["write-tree"], undefined, env)
+        const message = `attest ${evidence.package} at ${evidence.commit.slice(0, 12)}: ${result.verdict}, strict ${formatScore(result.score.strict)} %\n\ninput hash ${evidence.inputHash}`
+        ledgerCommit = git(root, ["commit-tree", tree, "-p", parent, "-m", message])
+        options.beforeSwap?.(attempt)
+        casUpdateRef(root, LEDGER_REF, ledgerCommit, parent)
+        break
+      } catch (error) {
+        if (attempt >= LEDGER_CAS_ATTEMPTS || ledgerHead(root) === parent) throw error
+      }
     }
-    git(root, ["read-tree", parent], undefined, env)
-    const existing = git(root, ["ls-files", "--", `${dir}/manifest.json`], undefined, env)
-    if (existing !== "") throw new Error(`${LEDGER_BRANCH} already holds an attestation at ${dir}`)
-    for (const [name, data] of Object.entries(files)) git(root, ["update-index", "--add", "--cacheinfo", `100644,${writeBlob(root, data)},${dir}/${name}`], undefined, env)
-    const tree = git(root, ["write-tree"], undefined, env)
-    const message = `attest ${evidence.package} at ${evidence.commit.slice(0, 12)}: ${result.verdict}, strict ${formatScore(result.score.strict)} %\n\ninput hash ${evidence.inputHash}`
-    const ledgerCommit = git(root, ["commit-tree", tree, "-p", parent, "-m", message])
-    casUpdateRef(root, LEDGER_REF, ledgerCommit, parent)
     const cache = path.join(root, CACHE_DIR, dir)
     mkdirSync(cache, { recursive: true })
     for (const [name, data] of Object.entries(files)) writeFileSync(path.join(cache, name), data)

@@ -3,7 +3,7 @@ id: T-P2-156
 title: "The mutation runner serves a job spool: narrowed cold survey jobs and guard-census jobs in the second §14 slot, so no agent starts Stryker (D-16)"
 phase: P2
 lane: process
-status: claimed
+status: in-progress
 owner: wf78-impl-T-P2-156
 claimed_at: 2026-12-14T23:51:19Z
 size: M
