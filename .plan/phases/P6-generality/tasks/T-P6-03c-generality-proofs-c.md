@@ -3,13 +3,13 @@ id: T-P6-03c
 title: "Demo properties on generality library C"
 phase: P6
 lane: translate
-status: claimed
+status: needs-human
 owner: wf84-impl-T-P6-03c
 claimed_at: 2026-12-15T21:31Z
 size: L
 priority: normal
 depends_on: [T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-04, T-P6-05, T-P6-06, T-P6-08, T-P6-13, T-P6-14, T-P6-18, T-P6-01b, T-P6-26, T-P6-27]
-human_gate: null
+human_gate: H-19
 touches:
   - "proof/TsLeanProofs/Generality/C/**"
   - ".plan/reports/P6-generality-c.md"
@@ -72,3 +72,15 @@ The generality claim needs proofs, not only extraction rates (KPI-GATES P6 row 3
 - H-14 (owner, 2026-12-01) keeps zod@ca42965: it meets every approved criterion (D-13 §5: 6,338 lines by the D-13 count, MIT, `tsc` strict 0 errors; 87 with the two clause-(e) flags on, so both stay off). Its source is unchanged; its `TSL-E100` refusals and its clause-(e) site refusals stay in the denominator as honest refusals. No "any-free core" criterion was adopted.
 - `depends_on`: += T-P6-01b (zod's D-13 gate config is recorded there), T-P6-26 and T-P6-27 (no D-13 library is scored before them; clause (e) decides what zod's index reads and optional-key observations mean with both flags off).
 - Not settled by H-14, recorded so the scheduler sees it: the previous entry's finding stands. `ParseInput.data` is written `any`, every `_parse` reads it, and the amended ADR-EL-006 (clause (d)) keeps written `any` refused, so the parse core may still not extract after every task above; the D-13 §6 properties are stated on `safeParse` → `_parse`. If the re-measurement after T-P6-29 confirms it, the case goes to the owner (PROTOCOL §10; hard KPI-GATES P6 row 3), not to a soundness relaxation.
+
+### 2026-12-15T21:55Z · wf84-impl-T-P6-03c · claimed → needs-human (H-19: zod's D-13 §6 core cannot extract under ADR-EL-006 clause (d))
+- Did: claimed (`824ab2933`, every `depends_on` done, load 6.8); worktree `../tsl-T-P6-03c`, branch `tsl/T-P6-03c-generality-proofs-c`. Measured before writing any proof, as the 2026-12-01 entries required after T-P6-29:
+  - `pnpm -s ts-lean extract --project fixtures/generality/zod@ca42965/tsconfig.ts-lean.json --json` → exit 1, `extract: 303 declarations, 6 extracted, 176 refused, 214 error diagnostics`. Extracted: `OK__null`, `OK__str`, `OK__undef`, `_emojiRegex`, `dateRegexSource`, type `Class`; none in the D-13 §6 core.
+  - Every core declaration refused (table in `.plan/reports/P6-generality-c.md`): `ParseInput` and `getParsedType` TSL-E100 (written `any`, ADR-EL-006 clause (d)); `ParseInputLazyPath`, `ParseStatus` TSL-E121 (mutable fields); `addIssueToContext` TSL-E103; `INVALID` TSL-E244; `DIRTY`, `isValid` TSL-E122; `ZodType` TSL-E122/E107 (generic abstract base, defaults `Output = any`); `ZodString`/`ZodNumber`/`ZodBoolean`/`ZodLiteral` TSL-E121 (generic heritage); `stringType`/`numberType`/`booleanType`/`literalType` TSL-E213 (consequences).
+- Finding: confirms the 2026-12-01 entries. `ParseInput.data: any` is read by every `_parse`; clause (d) keeps it refused by design, so no construct task makes the core extract, and the remaining constructs (generic base instantiation with defaulted parameters, mutable-field classes, shared-context mutation) would not suffice alone. The only extracted values give definitional properties (`OK` read back), which the Pitfall forbids, and D-13 §6 forbids replacing the registered properties after seeing extraction results. KPI-GATES P6 row 3 (≥ 3 PROVEN per library) is hard; only the owner can waive it (§13).
+- Filed: H-19 in `.plan/DECISIONS-NEEDED.md` (options and recommendation), as a §5-locked plan commit on `main` together with this status (task file byte-equal to the branch's, as T-P2-146/T-P2-153 did).
+- Deliverable written: `.plan/reports/P6-generality-c.md` (measurement, causes, what is not proven). No proof file: `proof/TsLeanProofs/Generality/C/**` stays empty.
+- Acceptance: [ ] ≥ 3 PROVEN properties: not reachable (H-19); [ ] `pnpm check` exits 0: deferred to §9 step 5.
+- Cheap gates: `node scripts/check-plan.mjs` → exit 0 (720 tasks valid; the stale-tracker warning is the branch's by design); `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `pnpm typecheck:packages` → exit 0; `git diff --stat main...HEAD` → only the task file and `.plan/reports/P6-generality-c.md` (both in touches or the task's own file). No code, test, generator input or check-step input changed (only the report and this task file), so the pre-review gate and the mutation list are empty.
+- Unblocking condition: the owner resolves H-19. Under (b) or (c) this task is rewritten by a plan commit; under (a) the construct and clause-(d) tasks are filed and added to `depends_on`.
+- Deviations: 1. Status `needs-human` instead of the requested `review`: no acceptance line can be met, and §10 routes a decision blocker to `needs-human`. 2. The orchestration prompt framed this as a fix round after a review; the task was `todo` with no review in its log, so it was claimed fresh per its NEW CLAIM finding.
