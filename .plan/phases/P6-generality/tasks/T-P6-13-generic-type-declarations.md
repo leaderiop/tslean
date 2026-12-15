@@ -3,7 +3,7 @@ id: T-P6-13
 title: "Generic type declarations (interfaces, type aliases) map by named instantiation at each use, instead of refusing the declaration"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf77-impl-T-P6-13
 claimed_at: 2026-12-15T12:46Z
 size: L
@@ -91,7 +91,7 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 - [x] tests: a generic interface and a generic type alias used at two distinct argument tuples give two declarations with no cross-talk; a default type argument is applied; a use at a type parameter of an uninstantiated generic refuses at the use — `pnpm vitest run packages/front/test/<the generic-type test>` → exit 0
 - [x] DRT agreement with Node on a function whose parameter is a generic record instantiated at `string` and at `number`
 - [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the group's declaration count before and after, per library, and every other group that moved
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 - [x] (amendment, §8 R1–R3) TSIR goldens regenerated: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs`, then `--check` → byte-identical (check-step 72); Lean corpus regenerated: `node --experimental-strip-types scripts/gen-corpus-lean.mjs`, then `--check` → byte-identical (check-steps 74, 77); digest regenerated: `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` (`packages/cli/test/verify.test.ts`), every change of its claims part justified in the handoff
 - [x] (amendment) `.reports/tsl/drt/pr.json` re-pinned after the generators (EL-COMP-009 §8.6): `pnpm ts-lean drt --profile pr --out .tmp/drt-repin`, copy only `pr.json`; check-step 80 (`80-drt-pr`) → exit 0; and `.reports/tsl/census/qadi.json` regenerated (`node --experimental-strip-types scripts/tsl-census.mjs`), check-step `71-census-freshness` → exit 0
@@ -221,3 +221,10 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 - Flakes: none.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-15T16:25Z · wf77-train-4 · review → done (merge train §9.1)
+- Train wf77-train-4 (board: `.git/tsl-train`, main a1d8972ca, T-P6-13 at 971e1be68; the only carried task). Stack: detached worktree `../tsl-train-wf77-4`; the branch was already on `main`, so the stack top was the branch head.
+- R4 on the stack top (TSIR goldens → Lean corpus → digest): `gen-tsir-goldens.mjs` 52 goldens, `gen-corpus-lean.mjs` 148 files, `pnpm ts-lean verify --gate --report … --digest …` verdict pass, TSL-C3 218/320 (68.13 %); `git status` clean: no regeneration commit.
+- full gate: train wf77-train-4, `pnpm check` exit 0 on 971e1be68 (run-check: all steps passed, 97 steps; vitest 16640 passed, 3 failed = the 3 known `evaluate-decision.differential` baseline tests; load 15-52, other waves). baseline-only: yes.
+- Main moved during the gate (a1d8972ca → 9be1bc04e: plan(claim)/plan(jobs) commits only, `.plan/**` task files, trackers, `.plan/mutation-jobs.json`; no package this task touches): §9 step 3 rule applied: rebased onto 9be1bc04e (clean), then `node scripts/check-plan.mjs` → exit 0 (stale-tracker warning, by design); `gen-tsir-goldens.mjs --check` → 52 byte-identical; `gen-corpus-lean.mjs --check` → 148 byte-identical; `pnpm typecheck:packages` → exit 0; `npx vitest run tests/mutation-runner.test.ts` (reads `.plan/mutation-jobs.json`) → 1 failed, 91 passed: "jobProblem and parseJobs" expects the committed spool to be empty and the new plan(jobs) commits queue 7 jobs. Reproduces on `main` 9be1bc04e alone (`-t "jobProblem and parseJobs"` → 1 failed; load 12.86): not the train's (§9.1 step 5, §11 rule 10), reported to the orchestrator.
+- Flakes: none.
