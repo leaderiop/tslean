@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-P6-05, T-P6-06]
+depends_on: [T-P6-05, T-P6-06, T-P6-47]
 human_gate: null
 touches:
   - "packages/front/src/types.ts"
@@ -59,3 +59,6 @@ T-P6-05 caches the class refusal under the class's NAME in the type mapper (`cac
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-15T21:48Z · orchestrator (plan editor, D-19) · todo → todo (re-filed, D-19)
+- Re-filed by [D-19](../../../../.tasks/decisions/D-19-touch-granularity-and-hubs.md) (owner-delegated panel, 2026-12-15: file-granular touches and shared hubs): `depends_on` += T-P6-47 (§8.1 rule 3: same-function overlap, ordered, not shared). Reason (judge): Unchanged list. Add `depends_on` T-P6-47: both decide the class verdict at the same `mapType` and class-refusal cache lookup (`caches(ctx).aliases`), a same-function overlap that §8.1 rule 3 orders and does not share.

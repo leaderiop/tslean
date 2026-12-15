@@ -14,8 +14,8 @@ touches:
   - "lean/TsLean/Array.lean"
   - "packages/translate/src/builders.ts"
   - "packages/front/src/lower/receiver-mutation.ts"
-  - "packages/translate/test/local-builder-rebinding.test.ts"
-  - "packages/translate/test/fixtures/local-builder-rebinding/**"
+  - "packages/translate/test/splice-rebinding*.test.ts"
+  - "packages/translate/test/fixtures/splice-rebinding*/**"
   - "packages/front/test/receiver-mutation.test.ts"
   - "spec/components/007-ownership-tier1.md"
   - "spec/components/008-tsl-diagnostics.md"
@@ -42,7 +42,7 @@ evidence: []
 - spec 007 §4a and the spec 008 `TSL-E313` row narrowed, with a CCR.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/local-builder-rebinding.test.ts` exit 0 with splice builders extracted and `#guard`ed against Node; a kept `splice` result stays `TSL-E313`
+- [ ] `npx vitest run packages/translate/test/splice-rebinding.test.ts` exit 0 with splice builders extracted and `#guard`ed against Node; a kept `splice` result stays `TSL-E313`
 - [ ] `node scripts/check-lean-axioms.mjs TsLean` clean; `lake build` exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
@@ -54,3 +54,6 @@ evidence: []
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-15T21:48Z · orchestrator (plan editor, D-19) · todo → todo (re-filed, D-19)
+- Re-filed by [D-19](../../../../.tasks/decisions/D-19-touch-granularity-and-hubs.md) (owner-delegated panel, 2026-12-15: file-granular touches and shared hubs): `touches` set to the file-granular list of PROTOCOL §5.1; acceptance test path moved to the task-prefixed file. Reason (judge): Its new tests move from the shared `local-builder-rebinding.test.ts` and its fixtures to task-prefixed files. The same plan commit updates the task body's test paths. Then only T-P2-138 edits the shared rebinding test, so T-P2-138 and T-P2-139 run in parallel.

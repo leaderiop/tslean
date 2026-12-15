@@ -11,10 +11,12 @@ priority: normal
 depends_on: [T-P2-25]
 human_gate: null
 touches:
-  - "packages/translate/src/**"
-  - "packages/translate/test/record-map-reads.test.ts"
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/src/refusal.ts"
   - "packages/tsir/src/value.ts"
-  - "packages/drt/src/**"
+  - "packages/drt/src/arbitrary.ts"
+  - "packages/drt/src/tsrunner.ts"
+  - "packages/translate/test/record-map-reads.test.ts"
   - "packages/drt/test/record-map-values.test.ts"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
@@ -67,3 +69,6 @@ Other operations on such a value are already refused by the front end: `k in m` 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-15T21:48Z · orchestrator (plan editor, D-19) · todo → todo (re-filed, D-19)
+- Re-filed by [D-19](../../../../.tasks/decisions/D-19-touch-granularity-and-hubs.md) (owner-delegated panel, 2026-12-15: file-granular touches and shared hubs): `touches` set to the file-granular list of PROTOCOL §5.1. Reason (judge): The reads are index and field emission in `translate/expr.ts`, which is a hub, so it can share with T-P0-76 at cap 2. A translator refusal is a `TRANSLATOR_CODES` row in `refusal.ts`. DRT Map construction is `value.ts` decode plus `drt/arbitrary.ts`, with `tsrunner.ts` when the TS type decides. The globs `translate/src/**` and `drt/src/**` are dropped.

@@ -13,8 +13,10 @@ human_gate: null
 touches:
   - "packages/drt/src/compare.ts"
   - "packages/drt/src/run.ts"
-  - "packages/drt/test/**"
   - "packages/translate/src/oracle.ts"
+  - "packages/drt/test/compare.test.ts"
+  - "packages/drt/test/run.test.ts"
+  - "packages/drt/test/record-class*.test.ts"
   - "packages/translate/test/oracle*.test.ts"
   - "packages/cli/test/drt-class-member-kinds.test.ts"
 kpis: [TSL-C3]
@@ -71,3 +73,6 @@ Two failures, both reproduced by wf77-rev-T-P6-09 on the T-P6-09 branch (577863f
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-15T21:48Z · orchestrator (plan editor, D-19) · todo → todo (re-filed, D-19)
+- Re-filed by [D-19](../../../../.tasks/decisions/D-19-touch-granularity-and-hubs.md) (owner-delegated panel, 2026-12-15: file-granular touches and shared hubs): `touches` set to the file-granular list of PROTOCOL §5.1. Reason (judge): Read first names `compare.ts`, `run.ts` and `oracle.ts`. `packages/drt/test/**` is replaced by the files it edits plus a task-prefixed new test. It becomes eligible as soon as T-P0-76 is narrowed.

@@ -12,9 +12,6 @@ depends_on: [T-P6-23]
 human_gate: null
 touches:
   - "packages/front/src/lower/expr.ts"
-  - "packages/tsir/src/builtins/**"
-  - "packages/tsir/test/fixtures/mutation-catalogue/**"
-  - "packages/translate/src/**"
   - "packages/front/test/math-computed-member.test.ts"
   - "packages/translate/test/math-computed-member.test.ts"
   - "packages/translate/test/fixtures/math-computed-member/**"
@@ -64,3 +61,6 @@ D-17: needed for D-13 §6 property 4 (`diffDays` rounds through `diffRound`); no
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-15T21:48Z · orchestrator (plan editor, D-19) · todo → todo (re-filed, D-19)
+- Re-filed by [D-19](../../../../.tasks/decisions/D-19-touch-granularity-and-hubs.md) (owner-delegated panel, 2026-12-15: file-granular touches and shared hubs): `touches` set to the file-granular list of PROTOCOL §5.1. Reason (judge): The Math floor, ceil, trunc and round rows already exist in `es/math.ts` (verified). `Math[m](v)` over a literal union lowers in the front end to a `cond` chain of existing `Math.*` libCalls, the same way `**` lowers to `MATH_POW`. The globs `tsir/src/builtins/**` and `translate/src/**` and the mutation-catalogue fixture are dropped. If a new form turns out to be needed, that is a §6.3 amendment on main (`forms.ts` is a hub).

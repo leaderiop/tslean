@@ -11,12 +11,13 @@ priority: normal
 depends_on: [T-P6-19, T-P6-31]
 human_gate: null
 touches:
-  - "packages/front/src/lower/**"
+  - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/lower/stmt.ts"
+  - "packages/front/src/lower/default-params.ts"
+  - "packages/front/src/lower/context.ts"
   - "packages/front/test/destructuring-parameters.test.ts"
   - "packages/front/test/fixtures/destructuring-parameters/**"
-  - "packages/front/test/lower-expr.test.ts"
-  - "packages/front/test/lower-module.test.ts"
-  - "packages/front/test/lower-panic.test.ts"
   - "packages/translate/test/destructuring-parameters.test.ts"
   - "packages/translate/test/fixtures/destructuring-parameters/**"
   - "fixtures/golden/tsir/**"
@@ -107,3 +108,6 @@ A parameter whose name is an array or object binding pattern, of a lambda (`pack
 ### 2026-12-13 · wf73-impl-T-P2-28 · created
 - Filed by T-P2-28 (PROTOCOL §6 step 5): first refusal of `apps/field-path-project.ts#projectRec` on main 01b83a29c,
   `TSL-E230` at offset 5517 ("a destructuring lambda parameter binds several names — take the value, then read its fields").
+
+### 2026-12-15T21:48Z · orchestrator (plan editor, D-19) · todo → todo (re-filed, D-19)
+- Re-filed by [D-19](../../../../.tasks/decisions/D-19-touch-granularity-and-hubs.md) (owner-delegated panel, 2026-12-15: file-granular touches and shared hubs): `touches` set to the file-granular list of PROTOCOL §5.1. Reason (judge): The goal names these files: `lowerLambda` in `expr.ts`, declaration parameters in `module.ts`, T-P6-19's pattern reads in `stmt.ts`, and T-P6-31's head binding in `default-params.ts` and `context.ts`. The `front/src/lower/**` glob and the shared `lower-expr`, `lower-module` and `lower-panic` tests are dropped; a moved row is a §6.3 amendment.

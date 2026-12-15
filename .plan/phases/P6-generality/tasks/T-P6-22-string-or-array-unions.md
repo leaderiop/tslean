@@ -8,21 +8,29 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-P6-02, T-P6-07, T-P6-08]
+depends_on: [T-P6-02, T-P6-07, T-P6-08, T-P6-56]
 human_gate: null
 touches:
   - "packages/front/src/types.ts"
   - "packages/front/src/lower/expr.ts"
-  - "packages/translate/src/**"
+  - "packages/tsir/src/schema.ts"
+  - "packages/tsir/src/version.ts"
+  - "packages/tsir/src/value.ts"
+  - "packages/translate/src/typeof-unions.ts"
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/src/convert.ts"
+  - "packages/translate/src/codec.ts"
+  - "packages/translate/src/oracle.ts"
+  - "packages/translate/src/type-decls.ts"
+  - "packages/drt/src/arbitrary.ts"
   - "packages/front/test/string-or-array-unions.test.ts"
   - "packages/front/test/fixtures/string-or-array-unions/**"
-  - "packages/front/test/types.test.ts"
-  - "packages/front/test/lower-expr.test.ts"
-  - "packages/front/test/union-capability.test.ts"
   - "packages/translate/test/string-or-array-unions.test.ts"
   - "packages/translate/test/fixtures/string-or-array-unions/**"
-  - "lean/TsLean/**"
+  - "fixtures/golden/tsir/**"
+  - "spec/components/005-tsir-v0.md"
   - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
   - ".reports/tsl/census/generality/**"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-009]
@@ -94,3 +102,6 @@ Evidence (`ts-lean extract --project … --json`; probes in a scratch copy under
 
 ### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
 - touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/string-or-array-unions.test.ts`, `packages/front/test/fixtures/string-or-array-unions/**`, `packages/front/test/types.test.ts`, `packages/front/test/lower-expr.test.ts`, `packages/front/test/union-capability.test.ts`; `packages/translate/test/**` → `packages/translate/test/string-or-array-unions.test.ts`, `packages/translate/test/fixtures/string-or-array-unions/**`
+
+### 2026-12-15T21:48Z · orchestrator (plan editor, D-19) · todo → todo (re-filed, D-19)
+- Re-filed by [D-19](../../../../.tasks/decisions/D-19-touch-granularity-and-hubs.md) (owner-delegated panel, 2026-12-15: file-granular touches and shared hubs): `touches` set to the file-granular list of PROTOCOL §5.1; `depends_on` += T-P6-56 (§8.1 rule 3: same-function overlap, ordered, not shared); now touches `packages/tsir/src/schema.ts`: a TSIR form change, §7 exception (a), solo review. Reason (judge): The current list is incomplete. `typeofTagOfMember` is in tsir `schema.ts` and is consumed by `typeof-unions.ts`, `drt/arbitrary.ts` and `tsir/value.ts`. An array member is therefore a TSIR form change, which brings in `schema.ts` and `version.ts`, a spec 005 bump, and §7 exception (a) solo review. T-P6-08's precedent also changed `codec.ts`, `oracle.ts` and `type-decls.ts`. The globs `translate/src/**` and `lean/TsLean/**` are dropped, and so are the shared `types.test.ts`, `lower-expr.test.ts` and `union-capability.test.ts`. Add `depends_on` T-P6-56: both change the typeof and option sum and bump the TSIR minor, and D-17's tempo path goes first.

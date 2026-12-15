@@ -8,13 +8,12 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-P6-02, T-P6-13]
+depends_on: [T-P6-02, T-P6-13, T-P6-15]
 human_gate: null
 touches:
   - "packages/front/src/types.ts"
   - "packages/front/test/type-parameters-in-bodies.test.ts"
   - "packages/front/test/fixtures/type-parameters-in-bodies/**"
-  - "packages/front/test/types.test.ts"
   - ".reports/tsl/census/generality/**"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
@@ -80,3 +79,6 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 
 ### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
 - touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/type-parameters-in-bodies.test.ts`, `packages/front/test/fixtures/type-parameters-in-bodies/**`, `packages/front/test/types.test.ts`
+
+### 2026-12-15T21:48Z · orchestrator (plan editor, D-19) · todo → todo (re-filed, D-19)
+- Re-filed by [D-19](../../../../.tasks/decisions/D-19-touch-granularity-and-hubs.md) (owner-delegated panel, 2026-12-15: file-granular touches and shared hubs): `touches` set to the file-granular list of PROTOCOL §5.1; `depends_on` += T-P6-15 (§8.1 rule 3: same-function overlap, ordered, not shared). Reason (judge): Drops the shared `types.test.ts`. Add `depends_on` T-P6-15: substitution types are the checker's form inside the conditional branches that T-P6-15 starts mapping, so both change the same mapper path.

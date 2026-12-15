@@ -8,13 +8,13 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-P2-31]
+depends_on: [T-P2-31, T-P2-139]
 human_gate: null
 touches:
   - "packages/front/src/lower/receiver-mutation.ts"
   - "packages/translate/src/builders.ts"
-  - "packages/translate/test/local-builder-rebinding.test.ts"
-  - "packages/translate/test/fixtures/local-builder-rebinding/**"
+  - "packages/translate/test/lambda-builders*.test.ts"
+  - "packages/translate/test/fixtures/lambda-builders*/**"
   - "spec/components/007-ownership-tier1.md"
   - "spec/README.md"
 kpis: [TSL-S2]
@@ -38,7 +38,7 @@ evidence: []
 - spec 007 §4a updated, with a CCR.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/local-builder-rebinding.test.ts` exit 0; the frame-check mutation is killed by `readByClosure`
+- [ ] `npx vitest run packages/translate/test/lambda-builders.test.ts` exit 0; the frame-check mutation is killed by `readByClosure`
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -49,3 +49,6 @@ evidence: []
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-15T21:48Z · orchestrator (plan editor, D-19) · todo → todo (re-filed, D-19)
+- Re-filed by [D-19](../../../../.tasks/decisions/D-19-touch-granularity-and-hubs.md) (owner-delegated panel, 2026-12-15: file-granular touches and shared hubs): `touches` set to the file-granular list of PROTOCOL §5.1; `depends_on` += T-P2-139 (§8.1 rule 3: same-function overlap, ordered, not shared); acceptance test path moved to the task-prefixed file. Reason (judge): Gets a task-prefixed test file. Add `depends_on` T-P2-139: both change the same `REBINDINGS` functions in `builders.ts` and `receiver-mutation.ts`, a genuine same-function overlap.

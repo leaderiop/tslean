@@ -8,15 +8,17 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-P0-45, T-P0-79]
+depends_on: [T-P0-45, T-P0-79, T-P0-46, T-P0-76]
 human_gate: null
 touches:
-  - "packages/front/src/lower/**"
+  - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/lower/unknown-uses.ts"
+  - "packages/tsir/src/builtins/forms.ts"
+  - "packages/tsir/src/builtins/es/object.ts"
+  - "packages/translate/src/facade.ts"
   - "packages/front/test/unknown-inspection.test.ts"
   - "packages/front/test/fixtures/unknown-inspection/**"
-  - "packages/translate/src/**"
   - "packages/translate/test/unknown-inspection.test.ts"
-  - "packages/tsir/src/**"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
   - "packages/cli/test/golden/corpus.report.digest.json"
@@ -57,3 +59,6 @@ T-P0-45 built the model of `k in v` over the carrier (`TsLean.Unknown.hasPropert
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-15T21:48Z · orchestrator (plan editor, D-19) · todo → todo (re-filed, D-19)
+- Re-filed by [D-19](../../../../.tasks/decisions/D-19-touch-granularity-and-hubs.md) (owner-delegated panel, 2026-12-15: file-granular touches and shared hubs): `touches` set to the file-granular list of PROTOCOL §5.1; `depends_on` += T-P0-46, T-P0-76 (shares `unknown-uses.ts` and the front `unknown-inspection` tests with T-P0-46, and the translate `unknown-inspection.test.ts` with T-P0-76). Reason (judge): Follows T-P0-45's `Object.hasOwn:unknown` pattern. The `in` refusal is in `front/lower/expr.ts`, admission is in `unknown-uses.ts`, the form goes in `forms.ts` with its row in `es/object.ts`, and a facade row calls `TsLean.Unknown.hasProperty`. The globs `front/src/lower/**`, `translate/src/**` and `tsir/src/**` are dropped. Add `depends_on` T-P0-46 and T-P0-76: it shares `unknown-uses.ts` and the front `unknown-inspection` tests with T-P0-46 (hidden on main until the migration), and the translate `unknown-inspection.test.ts` with T-P0-76.

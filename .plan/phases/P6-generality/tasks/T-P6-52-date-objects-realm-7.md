@@ -12,19 +12,25 @@ depends_on: [T-P6-32]
 human_gate: null
 touches:
   - "packages/tsir/src/builtins/es/date-regexp.ts"
+  - "packages/tsir/src/builtins/forms.ts"
   - "packages/tsir/src/builtins/es/index.ts"
   - "packages/tsir/test/fixtures/mutation-catalogue/**"
   - "packages/front/src/lower/expr.ts"
   - "packages/front/src/types.ts"
   - "packages/front/src/ownership/realm.ts"
   - "packages/front/src/extract.ts"
+  - "packages/translate/src/facade.ts"
+  - "packages/translate/src/types.ts"
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/src/codec.ts"
+  - "packages/translate/src/oracle.ts"
+  - "lean/TsLean/Lib/Date.lean"
+  - "lean/TsLean/Tests/GridDateObjects.lean"
+  - "lean/TsLean/Tests.lean"
   - "packages/front/test/date-objects.test.ts"
   - "packages/front/test/fixtures/date-objects/**"
-  - "packages/translate/src/**"
   - "packages/translate/test/date-objects.test.ts"
   - "packages/translate/test/fixtures/date-objects/**"
-  - "lean/TsLean/Lib/**"
-  - "lean/TsLean/Tests/**"
   - "scripts/grids/date.mjs"
   - "spec/components/007-ownership-tier1.md"
   - "spec/components/008-tsl-diagnostics.md"
@@ -112,3 +118,6 @@ Update `spec/README.md` (Change History), and run check-registries, check-links 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-15T21:48Z · orchestrator (plan editor, D-19) · todo → todo (re-filed, D-19)
+- Re-filed by [D-19](../../../../.tasks/decisions/D-19-touch-granularity-and-hubs.md) (owner-delegated panel, 2026-12-15: file-granular touches and shared hubs): `touches` set to the file-granular list of PROTOCOL §5.1. Reason (judge): Follows T-P6-32's precedent: `date-regexp.ts`, `forms.ts` (missing from today's list), `front/lower/expr.ts`, `facade.ts`, `Lib/Date.lean` and a grid test. Adds the Date cell type (`translate/types.ts`, `front/types.ts`), number-hint operators (`translate/expr.ts`) and DRT encoding (`codec.ts`, `oracle.ts`). The globs `translate/src/**`, `lean/TsLean/Lib/**` and `Tests/**` become these files plus the append-only `Tests.lean`. It holds 5 hubs, so it is scheduled when they have free slots.

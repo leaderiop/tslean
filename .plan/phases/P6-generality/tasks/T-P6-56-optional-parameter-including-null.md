@@ -14,13 +14,21 @@ touches:
   - "packages/front/src/types.ts"
   - "packages/front/src/lower/expr.ts"
   - "packages/front/src/lower/stmt.ts"
-  - "packages/tsir/src/**"
-  - "packages/translate/src/**"
+  - "packages/tsir/src/schema.ts"
+  - "packages/tsir/src/value.ts"
+  - "packages/tsir/src/version.ts"
+  - "packages/translate/src/types.ts"
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/src/stmt.ts"
+  - "packages/translate/src/convert.ts"
+  - "packages/translate/src/codec.ts"
+  - "packages/translate/src/oracle.ts"
   - "packages/drt/src/arbitrary.ts"
   - "packages/front/test/null-and-undefined-option.test.ts"
   - "packages/front/test/fixtures/null-and-undefined-option/**"
   - "packages/translate/test/null-and-undefined-option.test.ts"
   - "packages/translate/test/fixtures/null-and-undefined-option/**"
+  - "fixtures/golden/tsir/**"
   - "spec/components/005-tsir-v0.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/016-construct-coverage.md"
@@ -72,3 +80,6 @@ D-17 (panel measurement, confirmed by grepping the plan): `TSL-E123` (null with 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-15T21:48Z · orchestrator (plan editor, D-19) · todo → todo (re-filed, D-19)
+- Re-filed by [D-19](../../../../.tasks/decisions/D-19-touch-granularity-and-hubs.md) (owner-delegated panel, 2026-12-15: file-granular touches and shared hubs): `touches` set to the file-granular list of PROTOCOL §5.1; now touches `packages/tsir/src/schema.ts`: a TSIR form change, §7 exception (a), solo review. Reason (judge): The two-nil option is a TSIR form change: `schema.ts`, `value.ts` and `version.ts`, with §7 exception (a) solo review. It also covers the translate option consumers (`types.ts`; `expr.ts` and `stmt.ts` for `??` and truthiness; `convert.ts`; `codec.ts` and `oracle.ts`) and `drt/arbitrary.ts`. `tsir/src/**` and `translate/src/**` are replaced by these files. It still waits for T-P0-76 on `translate/stmt.ts`, which is not a hub, and it goes before T-P6-22.

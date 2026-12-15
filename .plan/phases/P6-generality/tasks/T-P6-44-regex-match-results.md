@@ -19,7 +19,11 @@ touches:
   - "packages/tsir/src/builtins/es/string.ts"
   - "packages/tsir/src/builtins/es/date-regexp.ts"
   - "packages/tsir/test/fixtures/mutation-catalogue/**"
-  - "packages/translate/src/**"
+  - "packages/translate/src/facade.ts"
+  - "packages/translate/src/regex-term.ts"
+  - "packages/translate/src/types.ts"
+  - "packages/translate/src/codec.ts"
+  - "packages/translate/src/oracle.ts"
   - "lean/TsLean/Regex.lean"
   - "lean/TsLean/Tests/Regex.lean"
   - "packages/front/test/regex-match.test.ts"
@@ -89,3 +93,6 @@ reads `RegExp#test` on a `const` literal without `g` as the non-writing call T-P
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-15T21:48Z · orchestrator (plan editor, D-19) · todo → todo (re-filed, D-19)
+- Re-filed by [D-19](../../../../.tasks/decisions/D-19-touch-granularity-and-hubs.md) (owner-delegated panel, 2026-12-15: file-granular touches and shared hubs): `touches` set to the file-granular list of PROTOCOL §5.1. Reason (judge): Follows T-P6-07's precedent: facade rows, `regex-term.ts`, `types.ts` and `codec.ts` for the match-result carrier, and `oracle.ts` for DRT. `translate/src/**` is replaced by these files. It holds 4 hubs, so the orchestrator claims it when all 4 have a free slot.
