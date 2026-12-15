@@ -3,9 +3,9 @@ id: T-P2-135
 title: "Front mutation area ownership-local: ownership/local.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 14 of 14)"
 phase: P2
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf81-impl-T-P2-135
+claimed_at: 2026-12-15T15:23:39Z
 size: L
 priority: normal
 depends_on: [T-P2-95, T-P2-109, T-P2-120, T-P2-121, T-P2-156]
