@@ -103,3 +103,28 @@ export const localHasSet = (): number => {
 export const makeHasSet = (): HasSet => ({ _tag: "S", s: new Set<unknown>() })
 
 export const spreadHasSet = (): { readonly _tag: string } => ({ ...makeHasSet(), _tag: "S" })
+
+// `admittedShape` asks EVERY part of a tuple, a callback and a map, and the element of a list, to be a passthrough shape:
+// one passthrough part (the carrier) beside one that is not (a record holding a set) refuses the whole.
+export const tupleHasSet = (_t: readonly [HasSet, unknown]): number => 1
+
+export const callbackParamHasSet = (_f: (h: HasSet, u: unknown) => number): number => 1
+
+export const callbackResultHasSet = (_f: (u: unknown) => HasSet): number => 1
+
+export const listHasSet = (xs: readonly HasSet[]): number => xs.length
+
+export const localListHasSet = (): number => {
+  const xs: readonly HasSet[] = []
+  return xs.length
+}
+
+export const mapHasSet = (_m: Readonly<Record<string, HasSet>>): number => 1
+
+// A spread update whose literal is no passthrough record (it holds a set) under an inspection (`typeof`), over a base
+// that holds no `unknown`: the field holding `unknown` is refused at the field, which nothing else refuses first.
+export interface Plain {
+  readonly id: number
+}
+
+export const spreadFieldHasSet = (p: Plain, u: unknown): boolean => typeof { ...p, payload: u, s: new Set<unknown>() } === "object"

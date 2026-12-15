@@ -118,6 +118,16 @@ describe("every other use of a passed-through `unknown` value stays refused (T-P
     // A spread update's base is admitted only when the literal stores a passthrough record.
     ["makeHasSet", "TSL-E101", 103, "the result holds an `unknown` value inside a ref type"],
     ["spreadHasSet", "TSL-E101", 105, "an `unknown` value used as a spread base"],
+    // `admittedShape` asks every element of a tuple, every parameter and the result of a callback, the element of a list
+    // and the value of a map to be a passthrough shape: the carrier beside a record holding a set refuses the whole.
+    ["tupleHasSet", "TSL-E101", 109, "the parameter `_t` holds an `unknown` value inside a tuple type"],
+    ["callbackParamHasSet", "TSL-E101", 111, "the parameter `_f` holds an `unknown` value inside a fn type"],
+    ["callbackResultHasSet", "TSL-E101", 113, "the parameter `_f` holds an `unknown` value inside a fn type"],
+    ["listHasSet", "TSL-E101", 115, "the parameter `xs` holds an `unknown` value inside a array type"],
+    ["localListHasSet", "TSL-E101", 118, "the local `xs` holds an `unknown` value inside a array type"],
+    ["mapHasSet", "TSL-E101", 122, "the parameter `_m` holds an `unknown` value inside a map type"],
+    // A spread update's field is admitted only when the literal stores a passthrough record (here, under `typeof`).
+    ["spreadFieldHasSet", "TSL-E101", 130, "an `unknown` value used as the field `payload` of an object literal (a stored `unknown` value)"],
   ] as const)("%s is refused %s at line %i", async (name, code, line, message) => {
     const result = await extracted()
     expect(outcomeOf(result, "refused.ts", name)).toEqual({ status: "refused", codes: [code] })

@@ -3,7 +3,7 @@ id: T-P0-46
 title: "`unknown`-typed parameter/field that is only passed through (hasCustom) is refused (TSL-E101): carry it as a `TsLean.Unknown` value (T-P0-45's carrier, option (a)) or keep the refusal with a documented reason"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf77-impl-T-P0-46
 claimed_at: 2026-12-15T18:16Z
 size: M
@@ -246,3 +246,27 @@ Found by T-P2-11d: the three theorems are the only ones of 21 in that task that 
   - Then re-run the front test file and record each mutation → killing test.
 - Step 4 (cheap gates, green): `pnpm typecheck:packages` 0. `node scripts/check-front-hygiene.mjs` → ok. `node scripts/check-plan.mjs` 0: 719 tasks valid, 1 warning (the branch's stale tracker).
 - Step 5 not run (no approval). Baseline-only: n/a.
+
+### 2026-12-15T21:55Z · wf77-impl-T-P0-46 · in-progress → review (reviewer findings F5-F8 and the optional X2 fixed)
+- Fixes, all inside touches (`packages/front/test/fixtures/unknown-passthrough*/**`, `packages/front/test/unknown-passthrough*.test.ts`). No source change: each survivor is reachable and now has a killing row in `refused.ts` (lines 107-130) and in the refused table of `unknown-passthrough-params.test.ts`.
+  - [x] F5 (X1, tuple `every` → `some`): `tupleHasSet = (_t: readonly [HasSet, unknown]) => 1`, refused TSL-E101 "the parameter `_t` holds an `unknown` value inside a tuple type" (line 109).
+  - [x] F6 (X3, fn `params.every` → `some`): `callbackParamHasSet = (_f: (h: HasSet, u: unknown) => number) => 1`, refused TSL-E101 "… inside a fn type" (line 111).
+  - [x] F6 (X7, fn `&& shape(type.result)` dropped): `callbackResultHasSet = (_f: (u: unknown) => HasSet) => 1`, refused TSL-E101 "… inside a fn type" (line 113).
+  - [x] F7 (X6, array → `true`): `listHasSet = (xs: readonly HasSet[]) => xs.length` (parameter, line 115) and `localListHasSet` (`const xs: readonly HasSet[] = []`, local, line 118), both refused TSL-E101 "… inside a array type".
+  - [x] F8 (X8, map `&& shape(type.value)` dropped): `mapHasSet = (_m: Readonly<Record<string, HasSet>>) => 1`, refused TSL-E101 "… inside a map type" (line 122).
+  - [x] Optional X2 (spreadUpdate field refusal → always ADMITTED): a row, not an equivalence note. The masking the reviewer saw comes from the result, local, argument or base checks. An inspection position (`typeof`) admits the literal without a shape check, and a base that holds no `unknown` avoids the base refusal: `spreadFieldHasSet = (p: Plain, u: unknown): boolean => typeof { ...p, payload: u, s: new Set<unknown>() } === "object"` (`Plain` = `{ readonly id: number }`), refused TSL-E101 "an `unknown` value used as the field `payload` of an object literal (a stored `unknown` value)" (line 130). Probes that did not reach the field refusal: a return or a local of such a literal (result/local check first), `.id` of it (property-read check first), and literals over an `Envelope` base with an `unknown` field (an anonymous record that is a passthrough, so `stored` is true and the row is extracted).
+- Mutations (script `mutate-r3.sh` in the private scratch dir; each applied as an exact single-occurrence replacement in `packages/front/src/lower/unknown-uses.ts`, run against `packages/front/test/unknown-passthrough-params.test.ts`, then the file restored; `git status packages/front/src` clean afterwards):
+  - X1 `type.elems.every(shape)` → `some` → `tupleHasSet is refused TSL-E101 at line 109`.
+  - X3 `type.params.every(shape)` → `some` → `callbackParamHasSet … line 111`.
+  - X7 `&& shape(type.result)` dropped → `callbackResultHasSet … line 113`.
+  - X6 array case `return shape(type.elem)` → `return true` → `listHasSet … line 115`, `localListHasSet … line 118`.
+  - X8 `&& shape(type.value)` dropped → `mapHasSet … line 122`.
+  - X2 spreadUpdate field `stored ? ADMITTED : refused(…)` → `ADMITTED` → `spreadFieldHasSet … line 130`.
+- Tests (TMPDIR=$PWD/.tmp, load 11.2):
+  - `npx vitest run packages/front/test/unknown-passthrough-params.test.ts` → 53 passed (46 + 7 new rows).
+  - `npx vitest run packages/front packages/translate/test/unknown-passthrough-params.test.ts tests/vitest-projects.test.ts` → 157 files, 8602 passed.
+- Cheap gates:
+  - `pnpm typecheck:packages` 0. `node scripts/check-front-hygiene.mjs` → front hygiene: ok.
+  - `node scripts/check-plan.mjs` 0: 719 tasks valid, 1 warning (the branch's stale tracker).
+  - `gen-tsir-goldens --check` → 52 byte-identical. Only front test fixtures changed, so no other generator or check-step input changed.
+- Acceptance unchanged from the previous entries. `pnpm check` exits 0: deferred to §9 step 5.
