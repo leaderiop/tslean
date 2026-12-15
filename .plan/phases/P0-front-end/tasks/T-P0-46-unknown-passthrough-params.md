@@ -3,7 +3,7 @@ id: T-P0-46
 title: "`unknown`-typed parameter/field that is only passed through (hasCustom) is refused (TSL-E101): carry it as a `TsLean.Unknown` value (T-P0-45's carrier, option (a)) or keep the refusal with a documented reason"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf77-impl-T-P0-46
 claimed_at: 2026-12-15T18:16Z
 size: M
@@ -270,3 +270,19 @@ Found by T-P2-11d: the three theorems are the only ones of 21 in that task that 
   - `node scripts/check-plan.mjs` 0: 719 tasks valid, 1 warning (the branch's stale tracker).
   - `gen-tsir-goldens --check` → 52 byte-identical. Only front test fixtures changed, so no other generator or check-step input changed.
 - Acceptance unchanged from the previous entries. `pnpm check` exits 0: deferred to §9 step 5.
+
+### 2026-12-15T22:35Z · wf77-rev-T-P0-46 · review → in-progress (changes requested, round 3)
+- Step 1 (diff of 699981f1d): `refused.ts` (+25 lines) and the refused table of `unknown-passthrough-params.test.ts` (+10 lines) only, inside touches. Tracker diff vs `main` empty. `main` has not moved (`git log HEAD..main` empty). Not a solo exception.
+- Step 2: `npx vitest run packages/front/test/unknown-passthrough-params.test.ts packages/translate/test/unknown-passthrough-params.test.ts tests/vitest-projects.test.ts` → 3 files, 65 passed (TMPDIR=$PWD/.tmp, load 11.4).
+- Step 3, round-2 findings re-checked with my own script (`rev3-mutate.mjs` + `rev3-run.sh`, private scratch dir; exact single-occurrence replacements in `unknown-uses.ts`, run against `unknown-passthrough-params.test.ts`, file restored, `git status packages/front/src` clean):
+  - X1 tuple `every` → `some` → `tupleHasSet`. X3 fn `params.every` → `some` → `callbackParamHasSet`. X7 `&& shape(type.result)` dropped → `callbackResultHasSet`. X6 array → `true` → `listHasSet`, `localListHasSet`. X8 `&& shape(type.value)` dropped → `mapHasSet`. X2 spreadUpdate field → `ADMITTED` → `spreadFieldHasSet`. F5 to F8 and X2 are resolved.
+- Step 3, new independent probes (Y1 to Y8). Killed on the targeted file: Y3 (record `fields.every` → `some`) by `optionalHasSet` and three more; Y5 (outer `default: return false` → `true`) by `setSize`, `suTag`; Y8 (`isUnknownType` → `false`) by `hasCustom`, `envelope`. Survivors of the whole front suite plus the translate passthrough test (8595 passed under each):
+  - Y1 (`&& type.throws === null` dropped): equivalent. Every front `fn` type is built with `throws: null` (`types.ts:3106`, `lower/gen.ts:79`, `lower/expr.ts:2973`).
+  - Y2 (`decl === undefined` → `return true`) and Y4 (the inner `default: return false` → `true`): equivalent. `admittedShape` first returns `true` when `!holds(type)`. `holdsUnknown` (`unknown-holders.ts`) resolves with the same resolver and returns `false` for an unresolved ref and for any decl kind other than record, alias or union. Neither branch is reachable.
+  - Y7 (alias → `false`): the implementer's U8, equivalent (no `alias` decl is built).
+  - **Y6** (`objectSource` `spread` case: `stored ? ADMITTED : refused("a spread source")` → `ADMITTED`, `unknown-uses.ts:428`): REACHABLE, no killing test. Throwaway probe, appended to `refused.ts` and since restored: `probeA = (e: Envelope, c: boolean): boolean => typeof { ...e, ...(c ? { s: new Set<unknown>() } : {}) } === "object"`. On the branch it is refused TSL-E101 "an `unknown` value used as a spread source". Under Y6 it is still refused TSL-E101, but the message becomes "an `unknown` value used as the field `s` of an object literal". The guard decides which refusal is reported, which is user-visible diagnostic behaviour, so it needs a pinned row. The implementer's U18 mutated the other polarity (always refused), which the `merged` row kills.
+- Finding (§7: a guard this task adds needs a killing test or an equivalence justification on every reachable input):
+  - [ ] F9 (Y6): add a refused row for a merged literal (`spreadMerge`) that is no passthrough record, whose spread source holds `unknown` (for example `probeA` above), pinned with the message "an `unknown` value used as a spread source". It must fail when line 428 always passes `ADMITTED`. Then re-run the front test file and record the mutation → killing test.
+  - Optional: record Y1, Y2 and Y4 as equivalent in your mutation list (reasons above), so the §7 list is complete.
+- Step 4 (cheap gates, green): `pnpm typecheck:packages` 0. `node scripts/check-front-hygiene.mjs` → ok. `node scripts/check-plan.mjs` 0: 719 tasks valid, 1 warning (the branch's stale tracker). `gen-tsir-goldens --check` → 52 byte-identical.
+- Step 5 not run (no approval). Baseline-only: n/a.
