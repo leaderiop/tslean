@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: L
 priority: normal
-depends_on: [T-P2-143]
+depends_on: [T-P2-143, T-P2-158]
 human_gate: null
 touches:
   - "packages/front/src/lower/expr.ts"

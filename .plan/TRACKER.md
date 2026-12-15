@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 55 |
+| `todo` | 56 |
 | `claimed` | 11 |
 | `in-progress` | 0 |
 | `blocked` | 5 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 377 |
 | `dropped` | 17 |
-| **total** | **465** |
+| **total** | **466** |
 
-Sizes: S = 166, M = 218, L = 81 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 166, M = 218, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -337,6 +337,7 @@ Sizes: S = 166, M = 218, L = 81 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-155](phases/P2-translator/tasks/T-P2-155-front-refusal-guard-census.md) | Front refusal-guard mutation census: every mutant that removes, inverts or empties a TSL-E emission guard in front is detected or registered equivalent (100 %, KPI-GATES P2 row 11, D-16) | front | M | ★ | T-P2-94, T-P2-96, T-P2-109, T-P2-154, T-P2-156 |  | `todo` | — |
 | [T-P2-156](phases/P2-translator/tasks/T-P2-156-mutation-runner-job-spool.md) | The mutation runner serves a job spool: narrowed cold survey jobs and guard-census jobs in the second §14 slot, so no agent starts Stryker (D-16) | process | M | ★ | T-P2-96, T-P2-101, T-P4-26, T-P2-154 |  | `done` | wf78-impl-T-P2-156 |
 | [T-P2-157](phases/P2-translator/tasks/T-P2-157-verify-shared-matcher-deps.md) | `ts-lean verify` dependency closure: a Lean matcher shared by two declarations (`<decl>.match_N`) is not a corpus dependency of the declaration that reuses it | evidence | S |  | T-P0-76 |  | `todo` | — |
+| [T-P2-158](phases/P2-translator/tasks/T-P2-158-record-plain-object-map.md) | TSIR tells a `Record<string, V>` plain object from an ES `Map` (a marker on the `map` type): DRT decodes and encodes it as a plain object, and the translator models its own-property reads (a prototype-chain key a model failure) | translate | L |  | T-P2-143 |  | `todo` | — |
 | [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32, T-P2-50, T-P2-56, T-BUG-04, T-P2-61, T-P2-63, T-P2-64, T-P2-65, T-P2-68, T-P2-69, T-P2-70, T-P2-71, T-P2-72, T-P2-73, T-P2-74, T-P2-75, T-P2-76, T-P2-83, T-P2-84, T-P2-85, T-P2-86, T-P2-87, T-P2-88, T-P2-89, T-P2-90, T-P2-91, T-P2-92, T-P2-100, T-P2-107, T-P2-108, T-P2-119, T-P2-154, T-P2-155 |  | `todo` | — |
 
 ## P3 — Tier-1 ownership, identity and exactness
@@ -500,7 +501,7 @@ Sizes: S = 166, M = 218, L = 81 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-43](phases/P6-generality/tasks/T-P6-43-drt-error-throws.md) | The DRT compares a Node-thrown `Error` (its constructor name and message) with the Lean error record `{ name, message }` that `new Error(m)` builds, instead of calling every such case a divergence | drt | S |  | T-P6-17 |  | `done` | wf73-impl-T-P6-43 |
 | [T-P6-44](phases/P6-generality/tasks/T-P6-44-regex-match-results.md) | Regular-expression match results: `RegExp#exec`, `String#match`/`matchAll`/`search`, `replaceAll` and a function replacement through the modelled engine, and the `lastIndex`-free module-state scan | front | L |  | T-P6-07 |  | `todo` | — |
 | [T-P6-45](phases/P6-generality/tasks/T-P6-45-destructuring-parameters.md) | Destructuring parameters (`([key, child]) => …`, `({ a, b }) => …`, and a declaration's `function f([a, b]: T)`) lower through T-P6-19's pattern binding at the body head instead of TSL-E230 | front | M |  | T-P6-19, T-P6-31 |  | `todo` | — |
-| [T-P6-46](phases/P6-generality/tasks/T-P6-46-object-entries-fromentries-records.md) | `Object.entries(m)` and `Object.fromEntries(xs)` over a string-keyed plain object (`Record<string, V>`, a TSIR `map`) run with the ECMA-262 own-key order, and the empty literal of `Object.fromEntries([])` (checker type `never[]`, TSL-E116) is typed from the call | front | L |  | T-P2-143 |  | `todo` | — |
+| [T-P6-46](phases/P6-generality/tasks/T-P6-46-object-entries-fromentries-records.md) | `Object.entries(m)` and `Object.fromEntries(xs)` over a string-keyed plain object (`Record<string, V>`, a TSIR `map`) run with the ECMA-262 own-key order, and the empty literal of `Object.fromEntries([])` (checker type `never[]`, TSL-E116) is typed from the call | front | L |  | T-P2-143, T-P2-158 |  | `todo` | — |
 | [T-P6-47](phases/P6-generality/tasks/T-P6-47-imported-class-types.md) | A class type used from another module maps to the class lowering's verdict (its record, or TSL-E107 naming the lowering's code), never to its instance type's structure | front | M |  | T-P6-05 |  | `todo` | — |
 | [T-P6-48](phases/P6-generality/tasks/T-P6-48-refused-class-type-across-modules.md) | A class the lowering refuses is refused where another module names its type, not mapped structurally | front | S |  | T-P6-05, T-P6-06, T-P6-47 |  | `todo` | — |
 | [T-P6-49](phases/P6-generality/tasks/T-P6-49-drt-record-class-members.md) | The DRT runs programs with admitted record classes: an instance compared by its record, class members not run as Node exports | drt | M | ★ | T-P6-09 |  | `todo` | — |
