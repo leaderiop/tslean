@@ -3,7 +3,7 @@ id: T-P2-148
 title: "Front mutation area mono: mono.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-127)"
 phase: P2
 lane: front
-status: review
+status: done
 owner: wf75-impl-T-P2-148
 claimed_at: 2026-12-14T14:08:25Z
 size: L
@@ -20,7 +20,7 @@ evidence: []
 
 # T-P2-148 — Front mutation area `mono`
 
-> **Status:** `review` · **Size:** L · **Lane:** front · **Priority:** normal
+> **Status:** `done` · **Size:** L · **Lane:** front · **Priority:** normal
 > **Decision:** [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) Decisions 1, 8, 9, 10. Filed 2026-12-14 by the orchestrator, splitting T-P2-127 (dropped) with T-P2-149 along file lines; T-P2-64 depends on it.
 
 ## Goal
@@ -59,7 +59,7 @@ T-P2-127's cost projection (its handoff log, 2026-12-13, after T-P2-121's static
 - [x] each survivor the new tests kill is listed as `mutation -> killing test`, each checked by hand-applying that mutant alone to `packages/front/src/mono.ts`, running `packages/front/test/mutation-mono.test.ts`, and restoring the source
 - [x] `npx vitest run packages/front` green
 - [x] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
-- [ ] `pnpm check` exits 0 (the merge train §9.1)
+- [x] `pnpm check` exits 0 (the merge train §9.1): full gate, train wf75-train-3
 - ~~the final **cold, non-incremental** run at the branch head reaches a strict full-denominator score ≥ 80 over the enumerated mutants; cite the head commit, the command, the standard and the strict score, the Killed/Survived/NoCoverage/RuntimeError/Timeout (Hit-limit vs time-based) counts, the report path and sha256~~ (removed by D-16)
 - ~~every report source and test file is byte-equal to `git show <head>:<path>`, and the mutant set equals the enumeration at the head (cite both results)~~ (removed by D-16 with the score criterion; reported for the progress run)
 
@@ -141,3 +141,8 @@ T-P2-127's cost projection (its handoff log, 2026-12-13, after T-P2-121's static
 - Full gate: deferred to the merge train (§9.1); "`pnpm check` exits 0" stays unticked until the train's line.
 - Verdict: approved (train).
 train: ready
+
+### 2026-12-15T02:30Z · wf75-train-3 · review → done
+- Merge train §9.1, train `wf75-train-3`, carried alone: T-P2-148 (handoff ended `train: ready`, verified). Boarded at branch head `9123b0eb4` on main `2732c4162`; stack = a detached worktree at main, fast-forwarded to `9123b0eb4` (clean, no rebase needed). R4: no regenerated artifact listed, nothing regenerated.
+- full gate: train wf75-train-3, `pnpm check` exit 0 on `9123b0eb4` ("run-check: all steps passed"; vitest 513 files, 16,532 passed, 3 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` baseline tests, ratchet OK, 0 unexpected; 1,455 s vitest, load 7 to 55 during the run). Baseline-only.
+- Main did not move during the gate (`2732c4162` before and after). Status done; "`pnpm check` exits 0" ticked from this line.
