@@ -3,7 +3,7 @@ id: T-P2-156
 title: "The mutation runner serves a job spool: narrowed cold survey jobs and guard-census jobs in the second §14 slot, so no agent starts Stryker (D-16)"
 phase: P2
 lane: process
-status: review
+status: in-progress
 owner: wf78-impl-T-P2-156
 claimed_at: 2026-12-14T23:51:19Z
 size: M
@@ -98,3 +98,19 @@ D-16: on 2026-12-14 three Stryker-class processes were live against the §14 cap
 - Open: PROTOCOL §14's interim single agent-run allowance ends when this lands (text says "until T-P2-156 lands"; not edited here, plan text). The live tsl-mutation-runner unit and state dir were not touched; the orchestrator installs and enables tsl-mutation-jobs.timer after the merge.
 - Next: reviewer: solo merge (§7 exception (a), scripts/**); the first real survey job is the orchestrator's (acceptance 3).
 
+
+### 2026-12-15T03:10Z · wf78-rev-T-P2-156 · review → in-progress (changes requested)
+- Reviewed head 9da5a322d (base 2732c4162; main has since moved by plan commits and T-P2-148 only, none touching these files).
+- §9.1: diff vs Deliverables / Out of scope / Pitfalls read; files all inside `touches`; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Deviations 1-3 (second oneshot unit pair, verify refusal + bounded CAS retry, census `seed`) judged sound: each is inside touches and needed (two ledger writers; the seeded primitive needs a seed at the commit).
+- §9.2 acceptance: `npx vitest run tests/mutation-runner.test.ts` → exit 0, 91 passed (acceptance 1 and 2 reproduce).
+- §9.4 cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0 (`front hygiene: ok`); `node scripts/check-plan.mjs` exit 0 (707 tasks valid; stale-tracker warning only, by design on a branch).
+- §9.3 reviewer mutation probes (independent of the implementer list; each applied alone, `npx vitest run tests/mutation-runner.test.ts -t T-P2-156`, reverted): 21 run, 16 killed, 5 survived.
+  - killed: R1 job slot `cap - 1` → `cap`; R2 verify refuses only by kind (not `attestation: false`); R3 test-file byte-equality dropped; R4 census cost not prorated; R5 `.d.ts` scope accepted; R7 census detected = not Survived; R8 `jobs` exit ignores a spool error; R9 job-record seed without report accepted; R10 extra mutants unchecked; R11 stopLine 0 accepted; R12 requester any string; R13 survey run not admitted; R15 attestation slot ignores its own run; R17 commitToLedger retries on the stale parent; R18 unknown commit not refused; R20 survey enumeration not admitted.
+  - SURVIVED: R14 census seeded run not admitted (`const concurrency = await admit()` before the census run → `const concurrency = 4`); R19 census enumeration not admitted (the `await admit()` before the census enumeration removed); R6 `publish` retry bound `attempt >= LEDGER_CAS_ATTEMPTS` → `>` (6 attempts); R16 `strykerRunsByOwner` nearest owner → farthest owner (`slot ??= slotOf(parent)` → `slot = slotOf(parent) ?? slot`).
+- Findings (fix, then the next review repeats §9 1-4 for the new diff and these probes):
+  - [ ] F1 (blocking, §14 cap, Deliverable 4 "every Stryker stage first waits for the job slot"): nothing tests that a **guard-census** job waits for the job slot. Removing either `admit()` of the census path in `executeJob` (before `stages.enumerate(job.package, { root, timing: true })` and before `stages.seeded(...)`) keeps every test green (R19, R14), so a census could start its enumeration or its seeded Stryker run with the job slot taken or at load > 24 and no test would notice. Add a test like "runJobs waits for the job slot before the enumeration and before the run" for a guard-census job (a counter/load sequence that blocks each stage until the slot frees, asserting the wait order of both stages), and record R14/R19 as `mutation → killing test`.
+  - [ ] F2 (minor): `publish`'s retry bound in scripts/mutation-ledger.mjs is untested at its limit (R6 survives: 6 attempts pass). The runner's `commitToLedger` bound is covered (implementer M35); add the same bounded case for `publish` (a `beforeSwap` that moves the ledger on every attempt must throw after exactly LEDGER_CAS_ATTEMPTS attempts).
+  - [ ] F3 (nit, may be justified instead): R16 survives. A run is classified by its farthest rather than nearest owner with no failing test. On reachable inputs the two lock holders are separate systemd units, so neither is an ancestor of the other and the mutant is equivalent there; either add a nested-owner case to "classifies the runs by the lock holder…" or record the equivalence justification in the handoff.
+  - [ ] F4 (nit): in scripts/mutation-ledger.mjs the new `LEDGER_CAS_ATTEMPTS` declaration was inserted between `casUpdateRef`'s JSDoc ("Moves `ref` to `next` only if…") and `casUpdateRef`, so that doc now sits above the constant's own doc comment, detached from its function; move the constant above the JSDoc.
+- Note (not a finding): a ref-lock contention ("cannot lock ref … File exists") while the other writer is mid-update can see an unmoved head and throw at once instead of retrying; the window is milliseconds and the attestation run's failure is reported, so it is left to the implementer's judgement.
+- Full check: not run (outcome is changes requested; §9 step 5 runs only on approval). baseline-only: n/a.
