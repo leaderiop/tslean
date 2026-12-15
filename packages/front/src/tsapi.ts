@@ -54,13 +54,15 @@
  *   typeAt / typesAt              lower/stmt.ts, lower/gen.ts, lower/module.ts typeAt/returnTypeAt, trust.ts, lower/module-init.ts
  *   typeSymbol / aliasSymbol / stringLiteralText / literalTypeIds / intersectionParts   the type mapper (types.ts, T-CHK-03): a type's own and alias symbols,
  *                                 the lossy checker text of a string literal and the ids of its fresh/regular twins (exact string recovery)
+ *   conditionalCheckType          the type mapper (types.ts, T-P6-15): the check type a TSL-E105 refusal names
  *   typeOfSymbol / contextualType / nonNullable / typeText / aliasDeclaration / isAssignable / properties /
  *   unionParts / typeArguments / tupleElements / indexInfos / referenceName / literalValue / typeFacts / typeId
  *                                 the type mapper (types.ts, T-CHK-03), lower/expr.ts (T-CHK-04), adapters/effect.ts and mono.ts (T-CHK-05)
  *   callSignatures / constructSignatures  lower/module.ts returnTypeAt, lower/module-init.ts (computed keys), types.ts function types
- *   resolvedSignature             lower/module.ts external declarations, lower/call-flows.ts
+ *   resolvedSignature             lower/module.ts external declarations and generic instances' conditionals (T-P6-15), lower/call-flows.ts
  *   signatureShape / parameterType  lower/module.ts external declarations, mono.ts, types.ts
  *   declaredSignature / baseConstraint / declaresConstraint  lower/call-flows.ts (T-FLOW-22): the opaque-site relation reads a type-parameter parameter through its constraint
+ *                                 (`declaredSignature`, `signatureShape`, `parameterType` also: lower/module.ts, a generic instance's conditionals, T-P6-15)
  *   typeArgumentsOf / mentionsTypeParameter  lower/call-flows.ts (T-FLOW-29): the opaque-site relation reads a parameter that mentions a constrained type parameter through a substitution
  *   nodeText / parentOf / sourceFileOf  lower/context.ts, lower/module-init.ts
  *   typeParameterDefault          mono.ts (T-CHK-14): a type parameter's declared default (the AST names it `defaultType`)
@@ -224,6 +226,8 @@ export interface CheckerAdapter {
   /** The type arguments of the generic type alias the type was named through (`Pair<number>` → `[number, string]`, defaults
    * applied by the checker), `[]` for a non-generic alias or none; panic-contained: a read the checker cannot answer is `undefined`. */
   aliasTypeArguments(type: TypeRef): readonly TypeRef[] | undefined
+  /** The check type of a conditional type (`T` of `T extends U ? X : Y`, T-P6-15), `undefined` for any other type and for a panic. */
+  conditionalCheckType(type: TypeRef): TypeRef | undefined
   /** The checker's own text of a string literal type, lossy: a lone surrogate arrives as U+FFFD (what `literalValue` hides as a typed miss). `undefined` for any other type. */
   stringLiteralText(type: TypeRef): string | undefined
   /** The ids of a literal type and of its fresh and regular twins (a literal expression has the fresh type, a declared member the regular one); `[typeId]` for a type with no twins. */
@@ -285,6 +289,7 @@ interface TypeView {
   getSymbol(): TsSymbol | undefined
   getAliasSymbol(): (TsSymbol & { readonly declarations?: readonly { resolve(): Node | undefined }[] }) | undefined
   getAliasTypeArguments?(): readonly (Type | undefined)[]
+  getCheckType?(): Type | undefined
   getTarget?(): TypeView | undefined
   getFreshType?(): { readonly id: number } | undefined
   getRegularType?(): { readonly id: number } | undefined
@@ -646,6 +651,11 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
       const args = contain<readonly (Type | undefined)[] | undefined>(() => view(unwrapType(type)).getAliasTypeArguments?.() ?? [], undefined)
       if (args === undefined || args.some((a) => a === undefined)) return undefined
       return wrapTypes(args as readonly Type[])
+    },
+    conditionalCheckType: (ref) => {
+      const type = unwrapType(ref)
+      if (!has(view(type).flags, TypeFlags.Conditional)) return undefined
+      return wrapType(contain(() => view(type).getCheckType?.(), undefined))
     },
     stringLiteralText: (ref) => {
       const type = unwrapType(ref)

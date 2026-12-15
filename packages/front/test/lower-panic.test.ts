@@ -131,6 +131,10 @@ const FIXTURES: readonly Target[] = [
   // value, static calls through the class's name and through other values), so a lost read of `this`'s enclosing member, of a
   // `const`'s initialiser or of a static method's class never admits a call the class does not make.
   { fixture: "class-member-kinds" },
+  // T-P6-15: conditional types (resolved by the checker at a concrete use; a generic function's conditional parameters and
+  // result resolved through the resolved signatures of its instance's call sites; the deferred and ambiguous refusals), so a
+  // lost read of a call's signature never resolves a conditional the checker did not answer.
+  { fixture: "conditional-types" },
 ]
 const nameOf = (target: Target): string => `${target.fixture}${target.package === undefined ? "" : `/${target.package}`}${target.only === undefined ? "" : `[${target.only.split("/").pop()}]`}`
 const tsconfigOf = (fixture: string): string => `packages/front/test/fixtures/${fixture}/tsconfig.json`
@@ -346,7 +350,7 @@ function picks(keys: readonly string[], swept: Set<string>): Map<string, string[
 }
 
 /** Every line of the three swept files that asks the adapter for a contained read or wraps one in `certain`. */
-const QUERIES = "symbolAt|symbolsAt|shorthandValueSymbol|canonicalSymbol|primaryDeclaration|declarationsOf|parentSymbol|typeAt|typesAt|typeOfSymbol|contextualType|nonNullable|typeText|literalValue|unionParts|intersectionParts|properties|typeArguments|tupleElements|indexInfos|referenceName|aliasDeclaration|typeSymbol|aliasSymbol|aliasTypeArguments|stringLiteralText|literalTypeIds|isAssignable|callSignatures|constructSignatures|resolvedSignature|parameterType|nodeText|parentOf|sourceFileOf|declaredSignature|baseConstraint|declaresConstraint|typeArgumentsOf|mentionsTypeParameter"
+const QUERIES = "symbolAt|symbolsAt|shorthandValueSymbol|canonicalSymbol|primaryDeclaration|declarationsOf|parentSymbol|typeAt|typesAt|typeOfSymbol|contextualType|nonNullable|typeText|literalValue|unionParts|intersectionParts|properties|typeArguments|tupleElements|indexInfos|referenceName|aliasDeclaration|typeSymbol|aliasSymbol|aliasTypeArguments|stringLiteralText|literalTypeIds|isAssignable|callSignatures|constructSignatures|resolvedSignature|parameterType|nodeText|parentOf|sourceFileOf|declaredSignature|baseConstraint|declaresConstraint|typeArgumentsOf|mentionsTypeParameter|conditionalCheckType"
 /** Lazy reads too: a signature shape's fields and the `tuple`/`array` facts cost a native round trip when first asked for. */
 const LAZY = String.raw`\bshape\.(?:parameters|typeParameters|rest|returnType)\b|\bsignatureShape\([^)]*\)\.(?:parameters|typeParameters|rest|returnType)\b|\.has\("(?:tuple|array)"\)`
 const READ = new RegExp(`\\badapter\\.(?:${QUERIES})\\(|${LAZY}`)
@@ -514,7 +518,7 @@ const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "panic-collect": ["symbolAt", "typeAt", "resolveAll", "canonicalSymbol"],
   "panic-survivors": ["symbolAt", "resolvedSignature", "declaredSignature", "get typeParameters [as typeParameters]", "get parameters [as parameters]", "typeOfSymbol", "typeAt", "unionParts", "properties", "typeSymbol", "typeArguments", "parentSymbol", "callSignatures", "get returnType [as returnType]", "sourceFileOf"],
   "checker-string-fidelity": ["resolveAll", "sourceFileOf", "stringLiteralText", "typeAt", "shorthandValueSymbol", "nodeText"],
-  "literal-node-text": ["typeAt", "properties", "symbolAt", "parentOf", "contextualType", "primaryDeclaration"],
+  "literal-node-text": ["typeAt", "properties", "symbolAt", "parentOf", "contextualType", "primaryDeclaration", "aliasSymbol", "conditionalCheckType", "typeText"],
   "expr": ["typeAt", "typeText", "symbolAt", "nonNullable", "callSignatures", "nodeText", "typeSymbol"],
   "hardening": ["typeAt", "symbolAt", "typeOfSymbol", "properties"],
   "types": ["typeText"],
@@ -533,6 +537,7 @@ const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "regex-literal": ["symbolAt", "primaryDeclaration", "canonicalSymbol"],
   "class-heritage": ["canonicalSymbol", "symbolsAt", "shorthandValueSymbol"],
   "class-member-kinds": ["parentOf", "symbolAt", "primaryDeclaration", "sourceFileOf"],
+  "conditional-types": ["resolvedSignature", "declaredSignature", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]"],
 }
 
 afterAll(() => {

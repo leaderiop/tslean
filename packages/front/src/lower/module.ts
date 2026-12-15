@@ -26,8 +26,8 @@ import { resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
 import { libraryRegistry, modelIdForOrigin, type LibraryRegistry } from "../registry/index.ts"
 import { ProjectRefusal, withProject, type LoadedProject, type ProjectError } from "../project.ts"
-import { checkpointTypeMap, collectTypeDecls, createTypeMapContext, declarationDiagnostics, declarationSpan, declarations, isErrorClassShape, isRecordClassRefusal, mapType, recordClassShape, type RecordClassMethod, type RecordClassShape, rollbackTypeMap, typeCodeText, type CheckerType, type TypeMapContext, restListOf } from "../types.ts"
-import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe, type MonoBinding } from "../mono.ts"
+import { checkpointTypeMap, collectTypeDecls, createTypeMapContext, declarationDiagnostics, declarationSpan, declarations, isErrorClassShape, isRecordClassRefusal, mapType, recordClassShape, type RecordClassMethod, type RecordClassShape, rollbackTypeMap, typeCodeText, type CheckerType, type ConditionalInstantiation, type TypeMapContext, restListOf } from "../types.ts"
+import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe, type MonoBinding, type MonoInstance } from "../mono.ts"
 import { refuseUnknownUse, typeHoldsUnknown, unknownUseRefusal } from "./unknown-uses.ts"
 import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, freshSynthesizedLocal, makeLowerContext, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestParameter, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
 import { assertWellScoped } from "../tsir-scope.ts"
@@ -1093,6 +1093,57 @@ function lowerFunctionDeclaration(
   return [{ decl: `v:${rel}#${name}`, status: "extracted", codes }]
 }
 
+/** The checker's own instantiation of the conditional types of a generic declaration's signature at one monomorphized
+ * instance (T-P6-15). A conditional on the declaration's type parameter stays deferred in the declaration, and the front
+ * end never evaluates one: the checker resolves it at each call site, in the call's resolved signature (its parameter
+ * types and its result). Each conditional parameter or result type of the declared signature is paired, by type id, with
+ * the type the resolved signature has in its place; a conditional resolves only when every call site of the instance
+ * answers and all answer the same type (`ambiguous` otherwise: the instance key maps their type arguments alike, the
+ * checker does not). The table is built on the first conditional the mapper meets, so an instance without one asks the
+ * checker nothing more. */
+function conditionalInstantiations(ctx: LowerContext, instance: MonoInstance): (type: CheckerType) => ConditionalInstantiation {
+  let table: ReadonlyMap<number, ConditionalInstantiation> | undefined
+  return (type) => {
+    table ??= instanceConditionals(ctx, instance)
+    return table.get(ctx.adapter.typeId(type))
+  }
+}
+
+function instanceConditionals(ctx: LowerContext, instance: MonoInstance): ReadonlyMap<number, ConditionalInstantiation> {
+  const adapter = ctx.adapter
+  const calls = [...(ctx.mono?.instanceByCall ?? [])].filter(([, at]) => at.id === instance.id).map(([call]) => call)
+  const perCall: Map<number, TypeRef>[] = []
+  for (const call of calls) {
+    const resolved = certain(() => adapter.resolvedSignature(call))
+    const declared = resolved === undefined ? undefined : certain(() => adapter.declaredSignature(resolved))
+    // A call site the checker does not answer leaves every conditional of the instance unresolved.
+    if (resolved === undefined || declared === undefined) return new Map()
+    const answers = new Map<number, TypeRef>()
+    const declaredShape = adapter.signatureShape(declared)
+    const resolvedShape = adapter.signatureShape(resolved)
+    const pairs: [TypeRef | undefined, TypeRef | undefined][] = certain(() => declaredShape.parameters).map((_, index) => [
+      certain(() => adapter.parameterType(declared, index)),
+      certain(() => adapter.parameterType(resolved, index)),
+    ])
+    pairs.push([certain(() => declaredShape.returnType), certain(() => resolvedShape.returnType)])
+    for (const [formal, actual] of pairs) {
+      if (formal === undefined || actual === undefined || !adapter.typeFacts(formal).has("conditional")) continue
+      answers.set(adapter.typeId(formal), actual)
+    }
+    perCall.push(answers)
+  }
+  const table = new Map<number, ConditionalInstantiation>()
+  const [first, ...rest] = perCall
+  for (const [key, type] of first ?? []) {
+    const agreed = rest.every((answers) => {
+      const other = answers.get(key)
+      return other !== undefined && adapter.typeId(other) === adapter.typeId(type)
+    })
+    table.set(key, agreed ? { k: "resolved", type } : { k: "ambiguous" })
+  }
+  return table
+}
+
 /** Lower a generic declaration's monomorphic instances (T-P0-19). When the
  * plan holds no instances for the declaration — no resolvable call sites,
  * polymorphic recursion, or the instance cap — the declaration keeps its
@@ -1165,7 +1216,14 @@ function lowerGenericInstances(
       outcomes.push({ decl: instance.id, status: "refused", codes: [diagnostic.code as DiagnosticCode] })
       continue
     }
-    const lowered = lower(node, instance.name, mappedBindings)
+    const outerConditional = ctx.types.instantiateConditional
+    ctx.types.instantiateConditional = conditionalInstantiations(ctx, instance)
+    let lowered: ReturnType<typeof lowerFunctionLike>
+    try {
+      lowered = lower(node, instance.name, mappedBindings)
+    } finally {
+      ctx.types.instantiateConditional = outerConditional
+    }
     if ("code" in lowered) {
       ctx.diagnostics.push(lowered)
       outcomes.push({ decl: instance.id, status: "refused", codes: [lowered.code as DiagnosticCode] })

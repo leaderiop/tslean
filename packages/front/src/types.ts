@@ -59,8 +59,21 @@ export interface TypeMapContext {
    * must not replace. Mutable: lowerFunctionLike swaps it for the duration of
    * an instance body and restores it afterwards. */
   typeBindings?: ReadonlyMap<number, TsirType> | undefined
+  /** The checker's own instantiation of a conditional type of the monomorphized instance being lowered (T-P6-15): a
+   * conditional in the generic declaration's signature stays deferred on its type parameter, and only the checker's
+   * resolved signature at the instance's call sites holds what it resolves to. Set beside `typeBindings` for the duration
+   * of one instance body; `undefined` outside an instance. */
+  instantiateConditional?: ((type: CheckerType) => ConditionalInstantiation) | undefined
   readonly maxDepth?: number
 }
+
+/** What the checker resolves a deferred conditional type to at one monomorphized instance (T-P6-15): the type its call
+ * sites agree on; `ambiguous` when two call sites of the instance resolve it to different types (the instance key maps
+ * their type arguments alike, the checker does not); `undefined` when the instance's signature does not hold it. */
+export type ConditionalInstantiation =
+  | { readonly k: "resolved"; readonly type: CheckerType }
+  | { readonly k: "ambiguous" }
+  | undefined
 
 /** One step back in the mapper's undo journal. */
 type Undo = () => void
@@ -1727,9 +1740,7 @@ export function mapType(
   if (facts.has("indexedAccess")) {
     return typeDiagnostic(ctx, "TSL-E116", at, "unresolved indexed-access type")
   }
-  if (facts.has("conditional")) {
-    return typeDiagnostic(ctx, "TSL-E105", at, "unresolved conditional type")
-  }
+  if (facts.has("conditional")) return mapConditional(ctx, type, at, depth, nameHint)
   if (facts.has("substitution") || facts.has("typeParameter")) {
     const symbolId = typeSymbol === undefined ? undefined : adapter.symbolId(typeSymbol)
     const bound = symbolId === undefined ? undefined : ctx.typeBindings?.get(symbolId)
@@ -1800,6 +1811,30 @@ export function mapType(
   }
 
   return mapObject(ctx, type, at, depth)
+}
+
+/** A conditional type the checker left deferred (T-P6-15, ADR-EL-001). A conditional whose check type is concrete never
+ * reaches here: the checker resolves it to its branch, distributing over a union member by member, and the mapper maps that
+ * branch. A deferred one is resolved only by the checker's own instantiation at the monomorphized instance being lowered
+ * (`instantiateConditional`); the front end never evaluates one. Otherwise it is refused TSL-E105, naming its check type. */
+function mapConditional(ctx: TypeMapContext, type: CheckerType, at: Node, depth: number, nameHint?: string): TsirType | Diagnostic {
+  const instantiated = ctx.instantiateConditional?.(type)
+  if (instantiated?.k === "ambiguous") {
+    return typeDiagnostic(ctx, "TSL-E105", at, `unresolved conditional type: the call sites of this instance resolve it to different types (check type ${checkTypeText(ctx, type, at)})`)
+  }
+  if (instantiated !== undefined && !ctx.adapter.typeFacts(instantiated.type).has("conditional")) {
+    return mapType(ctx, instantiated.type, at, depth + 1, nameHint)
+  }
+  const deferred = instantiated?.type ?? type
+  const alias = certain(() => ctx.adapter.aliasSymbol(deferred))
+  const within = alias === undefined ? "" : ` of type alias \`${ctx.adapter.symbolName(alias)}\``
+  return typeDiagnostic(ctx, "TSL-E105", at, `unresolved conditional type${within}: deferred on its check type ${checkTypeText(ctx, deferred, at)}`)
+}
+
+/** The check type of a conditional, as the checker prints it (`T`), for a refusal's detail. */
+function checkTypeText(ctx: TypeMapContext, type: CheckerType, at: Node): string {
+  const check = certain(() => ctx.adapter.conditionalCheckType(type))
+  return check === undefined ? "(unreadable)" : `\`${certain(() => ctx.adapter.typeText(check, at))}\``
 }
 
 function mapUnion(
