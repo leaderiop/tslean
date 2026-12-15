@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 57 |
+| `todo` | 58 |
 | `claimed` | 3 |
 | `in-progress` | 0 |
 | `blocked` | 2 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 371 |
 | `dropped` | 16 |
-| **total** | **449** |
+| **total** | **450** |
 
-Sizes: S = 162, M = 208, L = 79 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 162, M = 209, L = 79 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -500,6 +500,7 @@ Sizes: S = 162, M = 208, L = 79 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-46](phases/P6-generality/tasks/T-P6-46-object-entries-fromentries-records.md) | `Object.entries(m)` and `Object.fromEntries(xs)` over a string-keyed plain object (`Record<string, V>`, a TSIR `map`) run with the ECMA-262 own-key order, and the empty literal of `Object.fromEntries([])` (checker type `never[]`, TSL-E116) is typed from the call | front | L |  | T-P2-143 |  | `todo` | — |
 | [T-P6-47](phases/P6-generality/tasks/T-P6-47-imported-class-types.md) | A class type used from another module maps to the class lowering's verdict (its record, or TSL-E107 naming the lowering's code), never to its instance type's structure | front | M |  | T-P6-05 |  | `todo` | — |
 | [T-P6-48](phases/P6-generality/tasks/T-P6-48-refused-class-type-across-modules.md) | A class the lowering refuses is refused where another module names its type, not mapped structurally | front | S |  | T-P6-05, T-P6-06 |  | `todo` | — |
+| [T-P6-49](phases/P6-generality/tasks/T-P6-49-drt-record-class-members.md) | The DRT runs programs with admitted record classes: an instance compared by its record, class members not run as Node exports | drt | M | ★ | T-P6-09 |  | `todo` | — |
 | [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-03c, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33, T-P6-37 |  | `todo` | — |
 
 ## P7 — Cutover, legacy deletion, rename
