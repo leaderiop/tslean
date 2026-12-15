@@ -124,6 +124,8 @@ A phase exit task (`T-<phase>-EXIT`) measures every row of its gate, writes the 
 
 H-14/H-15 (owner, 2026-12-01): row 1 is unchanged and stays **hard** (H-15: not re-baselined). The generality corpus is the one D-13 selects (`.tasks/decisions/D-13-generality-corpus-readmission.md`; vendored by T-P6-01b); luxon@4262a38 and compare-versions@497a7e0 are a non-scored `controls` group, and their last scored rows (3.08 % at `11abcc5b`) are frozen in `.reports/tsl/census/generality/retired.md` (T-P6-29). The TSL-C3 counting definition is written by T-P6-33 (H-15) below; a stricter definition never moves the 60 % threshold. Row 5 (refusal transparency) is hard (H-14 plan change 12).
 
+H-19 ([D-18](../.tasks/decisions/D-18-zod-row3-waiver.md), owner-delegated agent panel wf_c500faeb-881, 2026-12-15, open to the human owner's veto): row 3 is **waived for zod@ca42965 only**, at the P6 exit, because zod's parse core is refused by design under ADR-EL-006 clause (d) (written `any`) and also needs out-of-subset constructs. The waiver lapses if any D-13 §6 zod core declaration extracts at the exit commit (T-P6-EXIT re-measures). The row-3 threshold (≥ 3 PROVEN) is unchanged for @std/semver and @formkit/tempo. Row 1 is not affected: zod stays scored with every refusal in the TSL-C3 denominator, and H-19 is never cited as a waiver or re-baseline of row 1.
+
 ### TSL-C3 counting definition (H-15)
 
 T-P6-33 (owner ruling H-15, 2026-12-01). One definition, implemented once in `packages/cli/src/tsl-c3.ts` (`tslC3`) and used by both `node scripts/tsl-census.mjs --corpus generality` and `ts-lean verify` (its `verify: TSL-C3 (H-15)` summary line), so the two report the same numerator and denominator on the same library (the census fails when they differ, check-step 88).

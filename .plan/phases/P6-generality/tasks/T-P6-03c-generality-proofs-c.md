@@ -3,13 +3,13 @@ id: T-P6-03c
 title: "Demo properties on generality library C"
 phase: P6
 lane: translate
-status: needs-human
-owner: wf84-impl-T-P6-03c
-claimed_at: 2026-12-15T21:31Z
+status: dropped
+owner: null
+claimed_at: null
 size: L
 priority: normal
 depends_on: [T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-04, T-P6-05, T-P6-06, T-P6-08, T-P6-13, T-P6-14, T-P6-18, T-P6-01b, T-P6-26, T-P6-27]
-human_gate: H-19
+human_gate: null
 touches:
   - "proof/TsLeanProofs/Generality/C/**"
   - ".plan/reports/P6-generality-c.md"
@@ -20,9 +20,9 @@ evidence: []
 
 # T-P6-03c — Demo properties on generality library C
 
-> **Status:** `todo` · **Size:** L · **Lane:** translate · **Priority:** normal
+> **Status:** `dropped` (H-19 (b), [D-18](../../../../.tasks/decisions/D-18-zod-row3-waiver.md)) · **Size:** L · **Lane:** translate · **Priority:** normal
 > **Depends on:** [T-P6-02](T-P6-02-generality-census.md), [T-P4-05](../../P4-drt/tasks/T-P4-05-drt-gate.md), [T-PS-07](../../PS-smt/tasks/T-PS-07-claim-levels.md), [T-P5-05](../../P5-adapters/tasks/T-P5-05-async-adapter.md), [T-P5-06](../../P5-adapters/tasks/T-P5-06-json-adapter.md); the construct tasks on the path to zod's parse core (library C = zod@ca42965): [T-P6-04](T-P6-04-any-typed-boundaries.md), [T-P6-05](T-P6-05-class-type-positions.md), [T-P6-06](T-P6-06-class-heritage.md), [T-P6-08](T-P6-08-primitive-unions.md), [T-P6-13](T-P6-13-generic-type-declarations.md), [T-P6-14](T-P6-14-literal-tag-unions.md), [T-P6-18](T-P6-18-es-global-functions.md); [T-P6-01b](T-P6-01b-generality-readmission.md) (records zod's D-13 gate config: both clause-(e) flags off), [T-P6-26](T-P6-26-per-flag-strict-gate.md) and [T-P6-27](T-P6-27-clause-e-flag-dependent-types.md) (scheduled before any scoring; zod runs with both flags off) (see the 2026-12-01 handoff entries before scheduling)
-> **Unblocks:** [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
+> **Unblocks:** nothing (removed from [T-P6-EXIT](T-P6-EXIT-p6-exit.md)'s `depends_on` by D-18)
 
 ## Goal
 
@@ -84,3 +84,9 @@ The generality claim needs proofs, not only extraction rates (KPI-GATES P6 row 3
 - Cheap gates: `node scripts/check-plan.mjs` → exit 0 (720 tasks valid; the stale-tracker warning is the branch's by design); `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `pnpm typecheck:packages` → exit 0; `git diff --stat main...HEAD` → only the task file and `.plan/reports/P6-generality-c.md` (both in touches or the task's own file). No code, test, generator input or check-step input changed (only the report and this task file), so the pre-review gate and the mutation list are empty.
 - Unblocking condition: the owner resolves H-19. Under (b) or (c) this task is rewritten by a plan commit; under (a) the construct and clause-(d) tasks are filed and added to `depends_on`.
 - Deviations: 1. Status `needs-human` instead of the requested `review`: no acceptance line can be met, and §10 routes a decision blocker to `needs-human`. 2. The orchestration prompt framed this as a fix round after a review; the task was `todo` with no review in its log, so it was claimed fresh per its NEW CLAIM finding.
+
+### 2026-12-15T21:45Z · plan-D18 · needs-human → dropped (H-19 resolved, option (b) amended: [D-18](../../../../.tasks/decisions/D-18-zod-row3-waiver.md))
+- Reason: H-19 (b), amended, decided by the owner-delegated agent panel wf_c500faeb-881 (open to the human owner's veto). KPI-GATES P6 row 3 is waived for zod@ca42965 only, at the P6 exit: zod's D-13 §6 core is refused by design under ADR-EL-006 clause (d) (written `any`) and also needs out-of-subset constructs. The task is `dropped`, not `done`: no property was proven, and none may be substituted (D-13 §6 unchanged; the extracted `OK__*` instances and regex constants are never demo properties).
+- Record: the measurement [`.plan/reports/P6-generality-c.md`](../../../reports/P6-generality-c.md), brought to `main` from this task's branch commit `5a334b399` with the panel's substitution appendix (retyping the four written-`any` sites of the parse input as `unknown`: `tsc` 0 → 85 errors, 76 in `types.ts`, 9 in `util.ts`).
+- Re-planned dependents (PROTOCOL §4): T-P6-EXIT's `depends_on` no longer lists this task; T-P6-EXIT re-measures zod's core at the exit commit, and the waiver lapses (≥ 3 PROVEN owed) if any core declaration extracts by then. zod stays scored in TSL-C3 with every refusal counted; row 1 is not affected by H-19.
+- `owner`, `claimed_at` cleared; `human_gate: null`. The worktree `../tsl-T-P6-03c` and branch `tsl/T-P6-03c-generality-proofs-c` are kept (not removed by this plan commit). No proof file exists (`proof/TsLeanProofs/Generality/C/**` stays empty).

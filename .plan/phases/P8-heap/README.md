@@ -12,4 +12,5 @@
 |---|---|---|---|---|---|
 | [T-P8-01](tasks/T-P8-01-heap-memo.md) | Research memo: Tier-2 heap model options | lean | M | normal | T-P3-EXIT |
 | [T-P8-02](tasks/T-P8-02-heap-prototype.md) | Prototype: verify three refused aliasing examples | lean | L | normal | T-P8-01 |
+| [T-P8-03](tasks/T-P8-03-tag-correlated-any-narrowing-memo.md) | Research memo (ADR candidate): tag-correlated narrowing of written `any` (zod `getParsedType` pattern; filed by D-18, H-19; not heap work, post-P6) | front | M | normal | T-P6-EXIT |
 | [T-P8-EXIT](tasks/T-P8-EXIT-p8-exit.md) | P8 research exit memo | lean | S | normal | T-P8-02 |

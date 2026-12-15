@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: critical-path
-depends_on: [T-P6-03a, T-P6-03b, T-P6-03c, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33, T-P6-37, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-59, T-P6-60]
+depends_on: [T-P6-03a, T-P6-03b, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33, T-P6-37, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-59, T-P6-60]
 human_gate: null
 touches:
   - ".plan/reports/P6-exit.md"
@@ -20,12 +20,12 @@ evidence: []
 # T-P6-EXIT — P6 exit: generality gates
 
 > **Status:** `todo` · **Size:** S · **Lane:** process · **Priority:** critical-path
-> **Depends on:** [T-P6-03a](T-P6-03a-generality-proofs-a.md), [T-P6-03b](T-P6-03b-generality-proofs-b.md), [T-P6-03c](T-P6-03c-generality-proofs-c.md), and the ten construct-gap tasks T-P6-04 … T-P6-09 and T-P6-13 … T-P6-16 (filed by T-P6-02; ids T-P6-10 … T-P6-12 were never merged), and the eight construct tasks T-P6-17 … T-P6-24 filed by wf17-plan-P6 from the end-to-end measurement of library A (2026-12-01), and the ten H-14/H-15 tasks filed by wf17-plan-H14 (2026-12-01): [T-P6-01b](T-P6-01b-generality-readmission.md), T-P6-25 … T-P6-33, and the nine D-17 tasks (H-17, H-18; 2026-12-15) [T-P6-52](T-P6-52-date-objects-realm-7.md) … [T-P6-60](T-P6-60-clock-reads-per-h18.md)
+> **Depends on:** [T-P6-03a](T-P6-03a-generality-proofs-a.md), [T-P6-03b](T-P6-03b-generality-proofs-b.md) ([T-P6-03c](T-P6-03c-generality-proofs-c.md) is `dropped` by [D-18](../../../../.tasks/decisions/D-18-zod-row3-waiver.md), H-19), and the ten construct-gap tasks T-P6-04 … T-P6-09 and T-P6-13 … T-P6-16 (filed by T-P6-02; ids T-P6-10 … T-P6-12 were never merged), and the eight construct tasks T-P6-17 … T-P6-24 filed by wf17-plan-P6 from the end-to-end measurement of library A (2026-12-01), and the ten H-14/H-15 tasks filed by wf17-plan-H14 (2026-12-01): [T-P6-01b](T-P6-01b-generality-readmission.md), T-P6-25 … T-P6-33, and the nine D-17 tasks (H-17, H-18; 2026-12-15) [T-P6-52](T-P6-52-date-objects-realm-7.md) … [T-P6-60](T-P6-60-clock-reads-per-h18.md)
 > **Unblocks:** [T-P7-01](../../P7-cutover/tasks/T-P7-01-cutover-readiness.md)
 
 ## Goal
 
-The P6 gates pass (TSL-C3 ≥ 60 %, hard, measured under the H-15 counting definition of T-P6-33 on the D-13 corpus; demo properties; the refusal-transparency row) and the exit report is written.
+The P6 gates pass (TSL-C3 ≥ 60 %, hard, measured under the H-15 counting definition of T-P6-33 on the D-13 corpus; demo properties, waived for zod@ca42965 only by H-19 / D-18 unless the waiver lapses; the refusal-transparency row) and the exit report is written.
 
 ## Why
 
@@ -44,10 +44,13 @@ PROTOCOL §13.
 1. Include the construct-gap tasks created and their status.
 2. Report TSL-C3 on the scored D-13 corpus only; report the `controls` group (luxon, compare-versions) and `retired.md` separately (T-P6-29). The 60 % threshold is hard and is not re-baselined (H-15).
 3. (D-17) State, per library, the extraction counts conditional on located realm.7/realm.8 reliances (T-P6-59's column, next to the score), the TZ matrix the DRT covered (T-P6-54), and tempo's outcome whatever it is, with no facade. Note that tempo's share of the TSL-C3 denominator is about 148 of about 525 declarations (zod dominates the 60 % figure).
+4. (D-18, H-19) **Re-measure zod's D-13 §6 core at the exit commit.** Run `pnpm -s ts-lean extract --project fixtures/generality/zod@ca42965/tsconfig.ts-lean.json --json` on the exit commit and put the core table in the exit report, in the form of `.plan/reports/P6-generality-c.md` (`ParseInput`, `getParsedType`, `ParseInputLazyPath`, `ParseStatus`, `addIssueToContext`, `OK`/`INVALID`, `DIRTY`, `isValid`, `ZodType`/`safeParse`, `ZodString`/`ZodNumber`/`ZodBoolean`/`ZodLiteral` and their `_parse`, with each outcome and first diagnostic). **Lapse condition:** if any D-13 §6 core declaration (`safeParse`/`_parse` of `ZodString`/`ZodNumber`/`ZodBoolean`/`ZodLiteral`, `OK`/`INVALID`) extracts by then, the H-19 waiver lapses and ≥ 3 PROVEN zod properties are owed before this task can pass.
+5. (D-18, H-19) **Report row 3 per library.** For zod@ca42965, report row 3 as "waived by owner (H-19)", not as a pass, with the reason: zod's parse core is refused by design under ADR-EL-006 clause (d) (written `any`), and the core also needs out-of-subset constructs; link [D-18](../../../../.tasks/decisions/D-18-zod-row3-waiver.md) and `.plan/reports/P6-generality-c.md`. Report row 3 normally (≥ 3 PROVEN, threshold unchanged) for @std/semver (T-P6-03a) and @formkit/tempo (T-P6-03b). Never count the extracted `OK__null`/`OK__str`/`OK__undef` instances or the regex-source constants as demo properties.
+6. (D-18, H-19) **State zod's weight on row 1, with the arithmetic.** zod stays scored with every refusal in the denominator: at the H-19 measurement zod was 288 of 525 denominator declarations (about 55 %), 20 end to end (6.94 %); std-semver is 89 and tempo 148. Row 1 needs 60 % × 525 = 315 end-to-end declarations. Even at 100 % end to end for std-semver (89) and tempo (148), that is 237, so zod must reach at least 315 − 237 = **78/288 (about 27 %)**; with realistic coverage of the other two it needs about 50-60 %. Report zod's measured share and this floor (recomputed on the exit commit's denominators) next to the score. H-19 does not waive or re-baseline row 1: if row 1 fails at exit, file a new owner gate for it (PROTOCOL §10), separately, not folded into H-19.
 
 ## Acceptance criteria
 
-- [ ] every hard P6 row ✅
+- [ ] every hard P6 row ✅ or owner-waived with recorded reason (PROTOCOL §13); today the only waiver is row 3 for zod@ca42965 (H-19, D-18), valid only if instruction 4 finds no core declaration extracted
 - [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
@@ -68,3 +71,7 @@ PROTOCOL §13.
 
 ### 2026-12-15T16:51Z · plan-D17 · todo → todo (plan amendment, PROTOCOL §6.3: H-17 / H-18 resolved by D-17)
 - `depends_on` += T-P6-52 … T-P6-59 (the H-17 panel's tasks) and T-P6-60 (clock reads, H-18 (a)); instruction 3 added (realm.7/8-conditional counts per library, the DRT's TZ matrix, tempo's outcome with no facade, tempo ≈ 148 of ≈ 525 denominator declarations). Recorded in `.tasks/decisions/D-17-date-realm-assumptions.md`.
+
+### 2026-12-15T21:45Z · plan-D18 · todo → todo (plan amendment, PROTOCOL §6.3: H-19 resolved by D-18)
+- `depends_on` −= T-P6-03c (`dropped` by [D-18](../../../../.tasks/decisions/D-18-zod-row3-waiver.md), H-19 option (b) amended, owner-delegated agent panel wf_c500faeb-881, open to the human owner's veto; PROTOCOL §4: dependents are re-planned). Its measurement, `.plan/reports/P6-generality-c.md`, is on `main` as the record.
+- Instructions 4-6 added: re-measure zod's D-13 §6 core at the exit commit (the waiver lapses if any core declaration extracts); report row 3 for zod as "waived by owner (H-19)" with the reason, and normally for std-semver and tempo; state zod's row-1 share and the 78/288 floor (315/525 needed; 89 + 148 = 237 at best from the other two). The acceptance line now reads "✅ or owner-waived with recorded reason (PROTOCOL §13)". Row 1 is not affected by H-19; a row-1 failure at exit is a new owner gate.

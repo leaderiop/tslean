@@ -6,17 +6,17 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 55 |
+| `todo` | 56 |
 | `claimed` | 8 |
 | `in-progress` | 0 |
 | `blocked` | 5 |
-| `needs-human` | 1 |
+| `needs-human` | 0 |
 | `review` | 0 |
 | `done` | 377 |
-| `dropped` | 16 |
-| **total** | **462** |
+| `dropped` | 17 |
+| **total** | **463** |
 
-Sizes: S = 165, M = 216, L = 81 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 165, M = 217, L = 81 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -458,7 +458,7 @@ Sizes: S = 165, M = 216, L = 81 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-02](phases/P6-generality/tasks/T-P6-02-generality-census.md) | Generality census and construct-gap ranking | front | M |  | T-P6-01, T-P2-12 |  | `done` | wf9-impl-T-P6-02 |
 | [T-P6-03a](phases/P6-generality/tasks/T-P6-03a-generality-proofs-a.md) | Demo properties on generality library A | translate | L | ★ | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-01b, T-P6-26, T-P6-27, T-P6-07, T-P6-08, T-P2-31, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-31 |  | `done` | wf79-impl-T-P6-03a |
 | [T-P6-03b](phases/P6-generality/tasks/T-P6-03b-generality-proofs-b.md) | Demo properties on generality library B | translate | L |  | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-04, T-P6-01b, T-P6-26, T-P6-27, T-P6-31, T-P6-32, T-P6-44, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-60 |  | `todo` | — |
-| [T-P6-03c](phases/P6-generality/tasks/T-P6-03c-generality-proofs-c.md) | Demo properties on generality library C | translate | L |  | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-04, T-P6-05, T-P6-06, T-P6-08, T-P6-13, T-P6-14, T-P6-18, T-P6-01b, T-P6-26, T-P6-27 | H-19 | `needs-human` | wf84-impl-T-P6-03c |
+| [T-P6-03c](phases/P6-generality/tasks/T-P6-03c-generality-proofs-c.md) | Demo properties on generality library C | translate | L |  | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-04, T-P6-05, T-P6-06, T-P6-08, T-P6-13, T-P6-14, T-P6-18, T-P6-01b, T-P6-26, T-P6-27 |  | `dropped` | — |
 | [T-P6-04](phases/P6-generality/tasks/T-P6-04-any-typed-boundaries.md) | Split TSL-E100 by origin (explicit `any` vs an untyped JavaScript binding) and verify JavaScript sources only under `checkJs` | front | M |  | T-P6-02, T-P6-25, T-P6-26 |  | `done` | wf25-impl-T-P6-04 |
 | [T-P6-05](phases/P6-generality/tasks/T-P6-05-class-type-positions.md) | A class the lowering admits as a record maps to that record where its type is used (TSL-E107 refuses every non-adapter class type today) | front | M |  | T-P6-02 |  | `done` | wf54-impl-T-P6-05 |
 | [T-P6-06](phases/P6-generality/tasks/T-P6-06-class-heritage.md) | Class heritage: a class that extends a program class, and a class that extends `Error`, lower to records with the inherited members | front | L |  | T-P6-02 |  | `done` | wf77-impl-T-P6-06 |
@@ -513,7 +513,7 @@ Sizes: S = 165, M = 216, L = 81 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-58](phases/P6-generality/tasks/T-P6-58-math-member-over-literal-union-key.md) | Computed `Math` member call over a literal-union key (`Math[method](value)` in tempo's `diffRound`) | front | M |  | T-P6-23 |  | `todo` | — |
 | [T-P6-59](phases/P6-generality/tasks/T-P6-59-realm-reliance-census-column.md) | Per-library realm-reliance column (follow-up to T-P6-33): the census and the `ts-lean verify` summary count extracted declarations with located realm.6/7/8 reliances, next to the score; the TSL-C3 definition and threshold are unchanged | evidence | S |  | T-P6-33, T-P6-52, T-P6-54 |  | `todo` | — |
 | [T-P6-60](phases/P6-generality/tasks/T-P6-60-clock-reads-per-h18.md) | Clock reads per H-18 (a): each `new Date()` / `Date.now()` is a fresh, unconstrained, TimeClip-valid host read threaded in evaluation order; no shared `now`, no monotonicity; the DRT excludes clock-path inputs (PROVEN-only) | translate | M |  | T-P6-52 |  | `todo` | — |
-| [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-03c, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33, T-P6-37, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-59, T-P6-60 |  | `todo` | — |
+| [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33, T-P6-37, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-59, T-P6-60 |  | `todo` | — |
 
 ## P7 — Cutover, legacy deletion, rename
 
@@ -533,4 +533,5 @@ Sizes: S = 165, M = 216, L = 81 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 |---|---|---|---|---|---|---|---|---|
 | [T-P8-01](phases/P8-heap/tasks/T-P8-01-heap-memo.md) | Research memo: Tier-2 heap model options | lean | M |  | T-P3-EXIT |  | `todo` | — |
 | [T-P8-02](phases/P8-heap/tasks/T-P8-02-heap-prototype.md) | Prototype: verify three refused aliasing examples | lean | L |  | T-P8-01 |  | `todo` | — |
+| [T-P8-03](phases/P8-heap/tasks/T-P8-03-tag-correlated-any-narrowing-memo.md) | Research memo (ADR candidate): tag-correlated narrowing of written any (zod getParsedType pattern) | front | M |  | T-P6-EXIT |  | `todo` | — |
 | [T-P8-EXIT](phases/P8-heap/tasks/T-P8-EXIT-p8-exit.md) | P8 research exit memo | lean | S |  | T-P8-02 |  | `todo` | — |

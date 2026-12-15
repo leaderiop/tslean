@@ -29,4 +29,4 @@ P5 exit (or at least T-P5-05/06 for async and JSON). H-4 resolved.
 | [T-P6-31](tasks/T-P6-31-default-parameter-values.md) | Default parameter values | front | M | normal | T-P6-02 |
 | [T-P6-32](tasks/T-P6-32-date-intl-model.md) | `Date`/`Intl` library model for @formkit/tempo | lean | L | normal | T-P6-01b |
 | [T-P6-33](tasks/T-P6-33-tsl-c3-counting-definition.md) | TSL-C3 counting definition (H-15) | evidence | M | critical-path | T-P6-29 |
-| [T-P6-EXIT](tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | critical-path | T-P6-03a, T-P6-03b, T-P6-03c |
+| [T-P6-EXIT](tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | critical-path | T-P6-03a, T-P6-03b (T-P6-03c dropped, D-18) |

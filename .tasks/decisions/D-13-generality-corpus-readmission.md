@@ -127,6 +127,8 @@ Registered before any census run of the admitted libraries. T-P6-03a/b/c prove a
 3. `z.literal(c).safeParse(x).success ↔ x === c` for a primitive `c` ("literal string correct / incorrect", `primitive.test.ts`).
 4. `z.boolean().safeParse(x).success ↔ typeof x === "boolean"` (`primitive.test.ts`).
 
+> **Note (2026-12-15, [D-18](D-18-zod-row3-waiver.md); appended, the text above is unchanged).** The zod core above was measured after T-P6-29 and does not extract: every `_parse` reads written `any` (`ParseInput.data`, `getParsedType(data: any)`), refused by ADR-EL-006 clause (d) ([report](../../.plan/reports/P6-generality-c.md)). H-19 was resolved as option (b), amended: KPI-GATES P6 row 3 is waived for zod@ca42965 only, at the P6 exit, and the waiver lapses if any core declaration above extracts at the exit commit. This section stays as registered: no substitute property is chosen after seeing extraction results, and the extracted `OK__*` instances and regex-source constants are never demo properties. zod stays scored, every refusal counted. Any future attempt at properties 1 and 4 states its hypotheses openly: as written they are false in real JS for an object input whose `then` is a throwing getter or a Proxy (`getParsedType` reads `data.then`), and the failure path calls user and global error maps; the hypotheses needed are a plain-data input and error maps that do not throw.
+
 ### 7. Controls
 
 luxon@4262a38 and compare-versions@497a7e0 stay vendored, in a non-scored `controls` group of the census (T-P6-29). The hard expectation for the group is **0 declarations extracted from unchecked input**. Their last scored rows (TSL-C3 3.08 % for the corpus at `11abcc5b`) are frozen in `.reports/tsl/census/generality/retired.md`.
