@@ -160,7 +160,8 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
       ["enums.ts#enumVal", ["TSL-E213"]],
       ["enums.ts#nmVal", ["TSL-E217"]],
       ["enums.ts#top-level@5", ["TSL-E242"]],
-      ["fresh.ts#B7", ["TSL-E121"]],
+      // T-P6-09: the class (no fields) is admitted; its constructor, which returns another object, is refused.
+      ["fresh.ts#B7.constructor", ["TSL-E121"]],
       ["fresh.ts#D7", ["TSL-E121"]],
       ["fresh.ts#F1", ["TSL-E244"]],
       ["fresh.ts#F11", ["TSL-E244"]],
@@ -172,7 +173,8 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
       ["fresh.ts#F7", ["TSL-E244"]],
       ["fresh.ts#F8", ["TSL-E244"]],
       ["fresh.ts#F9", ["TSL-E244"]],
-      ["fresh.ts#K6", ["TSL-E121"]],
+      // T-P6-09: the class (no fields) is admitted; its constructor, which returns another object, is refused.
+      ["fresh.ts#K6.constructor", ["TSL-E121"]],
       ["fresh.ts#f11Val", ["TSL-E217"]],
       ["fresh.ts#f1Val", ["TSL-E217"]],
       ["fresh.ts#f2Val", ["TSL-E217"]],

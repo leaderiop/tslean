@@ -30,6 +30,7 @@ touches:
   - "packages/cli/test/verify.test.ts"
   - "packages/front/test/fixtures/types/input.ts"
   - "packages/front/test/lower-panic.test.ts"
+  - "packages/translate/test/module-statements.test.ts"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-012]
 evidence: []
