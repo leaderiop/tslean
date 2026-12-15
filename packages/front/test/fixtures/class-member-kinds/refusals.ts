@@ -134,3 +134,167 @@ export class NestedFunction {
     return f.call({ x: 1 })
   }
 }
+
+/** An admitted base with a constructor. */
+export class Base0 {
+  readonly a: number
+  constructor(a: number) {
+    this.a = a
+  }
+}
+
+/** Refused TSL-E121: a derived class's constructor calls `super`, which is not modelled. */
+export class Derived0 extends Base0 {
+  readonly b!: number
+  constructor(a: number) {
+    super(a)
+  }
+}
+
+/** Admitted (the record { a, b }), without a constructor function: `new` is refused TSL-E205. */
+export class Derived1 extends Base0 {
+  readonly b = 1
+}
+export function newDerived(a: number): number {
+  return new Derived1(a).b
+}
+
+/** Refused TSL-E121: a static method whose function would share the instance field's name. */
+export class StaticClash {
+  readonly x!: number
+  static x(): number {
+    return 1
+  }
+}
+
+/** Refused TSL-E121: an overloaded constructor. */
+export class OverloadedCtor {
+  readonly a: number
+  constructor(a: number)
+  constructor(a: string)
+  constructor(a: number | string) {
+    this.a = typeof a === "number" ? a : 0
+  }
+}
+
+/** Admitted, but `new` is refused TSL-E205: a rest parameter's arguments are not packed by `new`. */
+export class RestCtor {
+  readonly n: number
+  constructor(...xs: number[]) {
+    this.n = xs.length
+  }
+}
+export function restCtor(): number {
+  return new RestCtor(1, 2).n
+}
+
+/** The constructor is refused: it returns. */
+export class Returns {
+  readonly a: number
+  constructor(a: number) {
+    this.a = a
+    if (a > 0) return
+  }
+}
+
+/** The constructor is refused: it assigns a method, which is not a readonly field. */
+export class AssignsMethod {
+  readonly a: number
+  constructor(a: number) {
+    this.a = a
+    this.m = () => 0
+  }
+  m(): number {
+    return 1
+  }
+}
+
+/** The constructor is refused: an optional field. */
+export class WithOptional {
+  readonly a?: number
+  constructor(a: number) {
+    this.a = a
+  }
+}
+
+/** The constructor is refused: a `declare` field. */
+export class WithDeclare {
+  declare readonly a: number
+  constructor(a: number) {
+    this.a = a
+  }
+}
+
+/** Admitted: a static method called through the class's name; through another value it is not the class's call. */
+export class Maker {
+  readonly v!: number
+  static one(): number {
+    return 1
+  }
+}
+export function viaName(): number {
+  return Maker.one()
+}
+export function viaAlias(): number {
+  const K = Maker
+  return K.one()
+}
+
+/** A static method with a rest parameter: its call is refused TSL-E214. */
+export class RestStatic {
+  readonly v!: number
+  static count(...xs: number[]): number {
+    return xs.length
+  }
+}
+export function restStatic(): number {
+  return RestStatic.count(1, 2)
+}
+
+/** A class of the program whose accessor reads are judged below. */
+export class Sq {
+  readonly s: number
+  constructor(s: number) {
+    this.s = s
+  }
+  get area(): number {
+    return this.s * this.s
+  }
+  static unit(): Sq {
+    return new Sq(1)
+  }
+}
+
+/** Refused TSL-E310: an optional chain on a fresh instance is not judged fresh. */
+export function areaOptional(s: number): number | undefined {
+  return new Sq(s)?.area
+}
+
+/** Refused TSL-E310: a `let` may be reassigned (here to a static method's result). */
+export function areaLet(s: number): number {
+  let q = new Sq(s)
+  q = Sq.unit()
+  return q.area
+}
+
+/** Refused TSL-E310: a static method's result is not a fresh instance of the class (it could build a subclass). */
+export function areaStatic(): number {
+  return Sq.unit().area
+}
+
+/** Admitted since T-P6-09: fields are judged by their modifiers, so a TypeScript visibility or `override` modifier beside
+ * `readonly` is a readonly field. */
+export class Visible {
+  public readonly a: number
+  private readonly b: number
+  constructor(a: number, b: number) {
+    this.a = a
+    this.b = b
+  }
+  get sum(): number {
+    return this.a + this.b
+  }
+}
+export function visibleSum(a: number, b: number): number {
+  return new Visible(a, b).sum
+}

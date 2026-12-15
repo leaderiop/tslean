@@ -334,6 +334,31 @@ describe("ts-lean verify --project: any project, in a generated Lake workspace (
     expect(manifest.typeSpans.map((d) => d.decl)).toEqual(["t:index.ts#Pair"])
   }, 900000)
 
+  it("counts an admitted record class's type as the census does: its `t:` outcome (extracted) has a type span (T-P6-09)", async () => {
+    // A class the record+methods shape admits has the outcome `t:<file>#<Class>` with status `extracted` (T-P6-05), not
+    // `typeOnly`. The census counts every `t:` outcome (`outcomeDeclarations`); before T-P6-09 `verify` read only the
+    // type-only spans, so the census and `verify` disagreed on a library with such a class (zod's `Class`, H-15).
+    const project = tsProject({ "index.ts": `${DOUBLE}export class Pt {\n  readonly x: number\n  constructor(x: number) {\n    this.x = x\n  }\n}\nexport function px(x: number): number {\n  return new Pt(x).x\n}\n` })
+    const out = tempDir("tsl-verify-out-")
+    const real = processToolchain(resolveLake())
+    checkToolchainVersion(real, REPO)
+    const r = await verifyInProcess(["--gate", "--root", REPO, "--project", join(project, "tsconfig.json"), "--workspace", join(out, "ws"), "--report", join(out, "a.json")], real)
+    const manifest = JSON.parse(readFileSync(join(out, "ws/tsir/manifest.json"), "utf8")) as { typeSpans: { decl: string }[] }
+    expect(manifest.typeSpans.map((d) => d.decl)).toEqual(["t:index.ts#Pt"])
+    const report = JSON.parse(readFileSync(join(out, "a.json"), "utf8")) as Report
+    const outcomes = report.declarations.filter((d) => ["t:index.ts#Pt", "v:index.ts#Pt.constructor", "v:index.ts#px", "v:index.ts#double"].includes(d.id))
+    // The one count (`tslC3`) of the front end's outcomes, as the census reads them, is the line `verify` prints.
+    const census = tslC3(outcomeDeclarations([
+      { decl: "v:index.ts#double", status: "extracted" },
+      { decl: "t:index.ts#Pt", status: "extracted" },
+      { decl: "v:index.ts#Pt.constructor", status: "extracted" },
+      { decl: "v:index.ts#px", status: "extracted" },
+    ], report.declarations))
+    expect(outcomes.map((d) => d.build).every((b) => b === "built"), JSON.stringify(outcomes)).toBe(true)
+    expect(census.types).toMatchObject({ declarations: 1, typeOnly: 1, endToEnd: 1 })
+    expect(r.stdout.split("\n").find((l) => l.startsWith("verify: TSL-C3")), r.stdout).toBe(`verify: ${tslC3Line(census)}`)
+  }, 900000)
+
   it("an ill-typed project is refused: exit 2, the TSL-E001 diagnostic at its TypeScript location, nothing translated", () => {
     const project = tsProject({ "index.ts": `${DOUBLE}export const broken: number = "not a number"\n` })
     const out = tempDir("tsl-verify-out-")

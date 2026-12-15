@@ -98,10 +98,14 @@ export function tsirGoldenFiles(
     .filter((o) => o.status === "refused" && inScope(o.decl))
     .map((o) => ({ decl: o.decl, codes: o.codes.map((c) => String(c)), span: o.span }))
   // The statement spans of the type-only declarations (named types and type
-  // aliases): TSL-C3 counts them (`tsl-c3.ts`). The source maps read a type's
+  // aliases) and of the admitted record classes, whose `t:` outcome is
+  // `extracted` (T-P6-05; T-P6-09 admits their constructors, so a library's
+  // class reaches it): TSL-C3 counts every `t:` outcome of the front end, and
+  // `verify` reads them from here (`tsl-c3.ts`), so a class left out was
+  // counted by the census and not by `verify`. The source maps read a type's
   // span from its TSIR declaration (tsir/0.10, T-P0-27), not from here.
   const typeSpans = result.outcomes
-    .filter((o) => o.status === "typeOnly" && o.span !== undefined && inScope(o.decl))
+    .filter((o) => (o.status === "typeOnly" || (o.status === "extracted" && o.decl.startsWith("t:"))) && o.span !== undefined && inScope(o.decl))
     .map((o) => ({ decl: o.decl, span: o.span! }))
   const errorDiagnostics = result.program.diagnostics
     .filter((d) => d.category === "error")

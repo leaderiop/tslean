@@ -37,6 +37,15 @@ function lineOf(rel: string, text: string): number {
   return index + 1
 }
 
+/** The 1-based line of the first line containing `text` after the line containing `anchor`. */
+function lineAfter(rel: string, anchor: string, text: string): number {
+  const lines = readFileSync(join(REPO, rel), "utf8").split("\n")
+  const start = lines.findIndex((line) => line.includes(anchor))
+  const offset = lines.slice(start + 1).findIndex((line) => line.includes(text))
+  if (start < 0 || offset < 0) throw new Error(`no line of ${rel} contains ${text} after ${anchor}`)
+  return start + offset + 2
+}
+
 const ref = (rel: string, cls: string): TsirType => ({ k: "ref", decl: `t:${rel}#${cls}` })
 
 /** Every `call` callee in a body. */
@@ -217,5 +226,70 @@ describe("where class fields are not defined, the fields' definitions must follo
   it("where they are defined (ES2022), the same out-of-order constructor is admitted: every key is defined in declaration order first", { timeout: 60000 }, async () => {
     const { outcome } = await fixture()
     expect(outcome(REFUSALS, "OutOfOrder.constructor")?.status).toBe("extracted")
+  })
+})
+
+describe("the remaining guards of the shape, the constructor, `new`, static calls and accessor reads (T-P6-09)", () => {
+  it("a derived class's constructor refuses the class TSL-E121 (`super` is not modelled); a derived class without one has no constructor function", { timeout: 60000 }, async () => {
+    const { outcome, at } = await fixture()
+    expect(outcome(REFUSALS, "Base0.constructor")?.status).toBe("extracted")
+    expect(outcome(REFUSALS, "Derived0")).toMatchObject({ status: "refused", codes: ["TSL-E121"] })
+    expect(at("TSL-E121", REFUSALS, lineAfter(REFUSALS, "export class Derived0", "constructor("))[0]?.message).toContain("class Derived0 member is a constructor of a derived class")
+    expect(outcome(REFUSALS, "Derived1")?.status).toBe("extracted")
+    expect(outcome(REFUSALS, "Derived1.constructor")).toBeUndefined()
+    expect(outcome(REFUSALS, "newDerived")).toMatchObject({ status: "refused", codes: ["TSL-E205"] })
+    expect(at("TSL-E205", REFUSALS, lineOf(REFUSALS, "return new Derived1(a).b"))[0]?.message).toContain("Derived1 extends a program class")
+  })
+
+  it("a static method whose function would share an instance member's name, and an overloaded constructor, refuse the class TSL-E121", { timeout: 60000 }, async () => {
+    const { outcome, at } = await fixture()
+    expect(outcome(REFUSALS, "StaticClash")).toMatchObject({ status: "refused", codes: ["TSL-E121"] })
+    expect(at("TSL-E121", REFUSALS, lineOf(REFUSALS, "static x(): number"))[0]?.message).toContain("has a static method x whose function `StaticClash.x` would share its name with an instance member's")
+    expect(outcome(REFUSALS, "OverloadedCtor")).toMatchObject({ status: "refused", codes: ["TSL-E121"] })
+    expect(at("TSL-E121", REFUSALS, lineAfter(REFUSALS, "export class OverloadedCtor", "constructor("))[0]?.message).toContain("member is a constructor with overload signatures")
+  })
+
+  it("`new` of a constructor with a rest parameter, and a call of a static method with one, are refused (their arguments are not packed)", { timeout: 60000 }, async () => {
+    const { outcome } = await fixture()
+    expect(outcome(REFUSALS, "RestCtor.constructor")?.status).toBe("extracted")
+    expect(outcome(REFUSALS, "restCtor")).toMatchObject({ status: "refused", codes: ["TSL-E205"] })
+    expect(outcome(REFUSALS, "RestStatic.count")?.status).toBe("extracted")
+    expect(outcome(REFUSALS, "restStatic")).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
+  })
+
+  const constructors = [
+    { cls: "Returns", detail: "returns" },
+    { cls: "AssignsMethod", detail: "assigns m, which is not a readonly field of the class" },
+    { cls: "WithOptional", detail: "cannot build the optional field a" },
+    { cls: "WithDeclare", detail: "cannot build the `declare` field a" },
+  ] as const
+  for (const { cls, detail } of constructors) {
+    it(`${cls}: the constructor is refused TSL-E121 (${detail}); the class stands`, { timeout: 60000 }, async () => {
+      const { outcome, program } = await fixture()
+      expect(outcome(REFUSALS, cls)?.status).toBe("extracted")
+      expect(outcome(REFUSALS, `${cls}.constructor`)).toMatchObject({ status: "refused", codes: ["TSL-E121"] })
+      expect(program.diagnostics.some((d) => d.code === "TSL-E121" && d.span?.file === REFUSALS && d.message.includes(`class ${cls} constructor ${detail}`)), cls).toBe(true)
+    })
+  }
+
+  it("a static call through the class's own name is the module function; through another value of the class it is not", { timeout: 60000 }, async () => {
+    const { outcome, fn } = await fixture()
+    expect(outcome(REFUSALS, "viaName")?.status).toBe("extracted")
+    expect(callees(fn(REFUSALS, "viaName")?.body)).toEqual([`v:${REFUSALS}#Maker.one`])
+    expect(outcome(REFUSALS, "viaAlias")?.status).toBe("refused")
+    expect(callees(fn(REFUSALS, "viaAlias")?.body ?? [])).toEqual([])
+  })
+
+  it("an accessor read through an optional chain, a `let`, or a static method's result is refused TSL-E310: none is a fresh instance", { timeout: 60000 }, async () => {
+    const { outcome } = await fixture()
+    for (const name of ["areaOptional", "areaLet", "areaStatic"]) expect(outcome(REFUSALS, name), name).toMatchObject({ status: "refused", codes: ["TSL-E310"] })
+  })
+
+  it("a field is judged by its modifiers: `public readonly` and `private readonly` are readonly fields of the record", { timeout: 60000 }, async () => {
+    const { program, outcome } = await fixture()
+    expect(outcome(REFUSALS, "Visible")?.status).toBe("extracted")
+    const record = program.modules.find((m) => m.path === REFUSALS)?.types.find((t) => t.id === `t:${REFUSALS}#Visible`)
+    expect(record?.k === "record" ? record.fields.map((f) => f.name) : record).toEqual(["a", "b"])
+    expect(outcome(REFUSALS, "visibleSum")?.status).toBe("extracted")
   })
 })

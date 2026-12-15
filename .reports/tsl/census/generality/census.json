@@ -120,40 +120,40 @@
       "name": "zod@ca42965",
       "project": "fixtures/generality/zod@ca42965/tsconfig.ts-lean.json",
       "problem": null,
-      "declarations": 302,
-      "extracted": 5,
+      "declarations": 303,
+      "extracted": 6,
       "typeOnly": 28,
       "reexport": 15,
       "refused": 254,
       "tslC3": {
         "definition": "H-15",
-        "declarations": 287,
-        "endToEnd": 19,
-        "rate": 0.0662,
+        "declarations": 288,
+        "endToEnd": 20,
+        "rate": 0.0694,
         "reexports": 15,
         "values": {
-          "declarations": 91,
+          "declarations": 92,
           "extracted": 5,
           "translated": 5,
           "endToEnd": 5,
-          "frontRefused": 86,
+          "frontRefused": 87,
           "translatorRefused": 0
         },
         "types": {
           "declarations": 196,
-          "typeOnly": 28,
-          "translated": 14,
-          "endToEnd": 14,
-          "refused": 168
+          "typeOnly": 29,
+          "translated": 15,
+          "endToEnd": 15,
+          "refused": 167
         }
       },
       "verifyAgrees": true,
-      "errorDiagnostics": 347,
+      "errorDiagnostics": 346,
       "unattributedDiagnostics": 0,
       "translation": {
         "values": {
-          "extracted": 5,
-          "emitted": 5,
+          "extracted": 6,
+          "emitted": 6,
           "refused": 0
         },
         "types": {
@@ -168,14 +168,14 @@
   "summary": {
     "libraries": 3,
     "measured": 3,
-    "declarations": 636,
-    "extracted": 44,
+    "declarations": 637,
+    "extracted": 45,
     "typeOnly": 53,
     "reexport": 112,
     "refused": 427,
     "values": {
-      "extracted": 44,
-      "emitted": 43,
+      "extracted": 45,
+      "emitted": 44,
       "refused": 1
     },
     "types": {
@@ -185,28 +185,28 @@
     },
     "tslC3": {
       "definition": "H-15",
-      "declarations": 524,
-      "endToEnd": 65,
-      "rate": 0.124,
+      "declarations": 525,
+      "endToEnd": 66,
+      "rate": 0.1257,
       "reexports": 112,
       "values": {
-        "declarations": 295,
+        "declarations": 296,
         "extracted": 44,
         "translated": 43,
         "endToEnd": 43,
-        "frontRefused": 251,
+        "frontRefused": 252,
         "translatorRefused": 1
       },
       "types": {
         "declarations": 229,
-        "typeOnly": 53,
-        "translated": 22,
-        "endToEnd": 22,
-        "refused": 176
+        "typeOnly": 54,
+        "translated": 23,
+        "endToEnd": 23,
+        "refused": 175
       }
     },
     "endToEndLibraries": 3,
-    "valueTranslationRate": 0.9773,
+    "valueTranslationRate": 0.9778,
     "codeRanking": [
       {
         "code": "TSL-E122",
@@ -225,19 +225,19 @@
         }
       },
       {
-        "code": "TSL-E121",
-        "declarations": 39,
-        "libraries": {
-          "zod@ca42965": 39
-        }
-      },
-      {
         "code": "TSL-E100",
-        "declarations": 38,
+        "declarations": 39,
         "libraries": {
           "std-semver@f834d02": 3,
           "tempo@e80e7f2": 2,
-          "zod@ca42965": 33
+          "zod@ca42965": 34
+        }
+      },
+      {
+        "code": "TSL-E121",
+        "declarations": 38,
+        "libraries": {
+          "zod@ca42965": 38
         }
       },
       {
@@ -471,10 +471,10 @@
       "code": "TSL-E107",
       "construct": "class <name>",
       "class": "construct",
-      "declarations": 44,
-      "diagnostics": 44,
+      "declarations": 43,
+      "diagnostics": 43,
       "libraries": {
-        "zod@ca42965": 44
+        "zod@ca42965": 43
       },
       "examples": {
         "zod@ca42965": {
@@ -689,6 +689,24 @@
     },
     {
       "stage": "extract",
+      "code": "TSL-E100",
+      "construct": "explicit `any`",
+      "class": "construct",
+      "declarations": 9,
+      "diagnostics": 9,
+      "libraries": {
+        "zod@ca42965": 9
+      },
+      "examples": {
+        "zod@ca42965": {
+          "decl": "t:src/ZodError.ts#ErrorMapCtx",
+          "message": "A value typed `any` cannot be verified: explicit `any`"
+        }
+      },
+      "rank": 11
+    },
+    {
+      "stage": "extract",
       "code": "TSL-E107",
       "construct": "type <name> depends on the refused class <name>",
       "class": "construct",
@@ -703,7 +721,7 @@
           "message": "Class types are outside the verified subset: type AnyZodObject depends on the refused class ZodObject (t:src/types.ts#ZodObject)"
         }
       },
-      "rank": 11
+      "rank": 12
     },
     {
       "stage": "extract",
@@ -724,24 +742,6 @@
         "zod@ca42965": {
           "decl": "t:src/ZodError.ts#StringValidation",
           "message": "This union mixes literal and object members: union mixes literal and object members"
-        }
-      },
-      "rank": 12
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E100",
-      "construct": "explicit `any`",
-      "class": "construct",
-      "declarations": 8,
-      "diagnostics": 8,
-      "libraries": {
-        "zod@ca42965": 8
-      },
-      "examples": {
-        "zod@ca42965": {
-          "decl": "t:src/ZodError.ts#ErrorMapCtx",
-          "message": "A value typed `any` cannot be verified: explicit `any`"
         }
       },
       "rank": 13
@@ -1201,7 +1201,7 @@
     {
       "stage": "extract",
       "code": "TSL-E121",
-      "construct": "class <name> member must be a readonly field declaration or a method",
+      "construct": "class <name> member is a mutable field",
       "class": "construct",
       "declarations": 2,
       "diagnostics": 2,
@@ -1211,7 +1211,7 @@
       "examples": {
         "zod@ca42965": {
           "decl": "t:src/helpers/parseUtil.ts#ParseStatus",
-          "message": "Class is outside the v0 record+methods shape: class ParseStatus member must be a readonly field declaration or a method"
+          "message": "Class is outside the v0 record+methods shape: class ParseStatus member is a mutable field (value): a write to it mutates the instance (TSL-E311), which a record value does not model"
         }
       },
       "rank": 35
@@ -1416,24 +1416,6 @@
     },
     {
       "stage": "extract",
-      "code": "TSL-E121",
-      "construct": "class <name> member is neither a readonly field nor a method",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "zod@ca42965": 1
-      },
-      "examples": {
-        "zod@ca42965": {
-          "decl": "t:src/types.ts#Class",
-          "message": "Class is outside the v0 record+methods shape: class Class member is neither a readonly field nor a method"
-        }
-      },
-      "rank": 47
-    },
-    {
-      "stage": "extract",
       "code": "TSL-E123",
       "construct": "union of array, null, primitive, undefined members",
       "class": "construct",
@@ -1448,7 +1430,7 @@
           "message": "A type that admits both null and undefined is outside the verified subset: undefined | null | string | number | bigint | symbol | false | true | Primitive[]"
         }
       },
-      "rank": 48
+      "rank": 47
     },
     {
       "stage": "extract",
@@ -1466,7 +1448,7 @@
           "message": "A type that admits both null and undefined is outside the verified subset: undefined | null | (value: SyncParseReturnType<T>) => TResult1 | PromiseLike<TResult1>"
         }
       },
-      "rank": 49
+      "rank": 48
     },
     {
       "stage": "extract",
@@ -1484,7 +1466,7 @@
           "message": "The `in` operator is outside the verified subset: `in` operator"
         }
       },
-      "rank": 50
+      "rank": 49
     },
     {
       "stage": "extract",
@@ -1502,7 +1484,7 @@
           "message": "Identifier does not resolve to a local or a collected declaration: callee Symbol names an ambient declaration (a .d.ts value the host provides): its value is not in the program"
         }
       },
-      "rank": 51
+      "rank": 50
     },
     {
       "stage": "extract",
@@ -1520,7 +1502,7 @@
           "message": "This expression form is outside the verified subset: callee ZodString.create reads a function-typed record field, and a call names a declaration or a local only: read the field into a local first (`const f = ZodString.create; f(…)`)"
         }
       },
-      "rank": 52
+      "rank": 51
     },
     {
       "stage": "extract",
@@ -1538,7 +1520,7 @@
           "message": "Assignment or update whose value is used, or on a non-number place: `++`/`--` whose value is used here: only the whole initializer of a declaration, the whole returned value or the whole right-hand side of an assignment statement is hoisted before its statement (T-P0-61); write the update as its own statement"
         }
       },
-      "rank": 53
+      "rank": 52
     },
     {
       "stage": "extract",
@@ -2066,7 +2048,7 @@
           "message": "Implicit ToString of a non-primitive operand: the implicit ToString of a union of primitive members depends on the kind of value it holds: narrow it to one kind with `typeof` first"
         }
       },
-      "rank": 54
+      "rank": 53
     },
     {
       "stage": "extract",
@@ -2084,7 +2066,7 @@
           "message": "This statement form is outside the verified subset: destructuring for…of bindings are outside the verified subset — bind the element, then pick fields"
         }
       },
-      "rank": 55
+      "rank": 54
     },
     {
       "stage": "extract",
@@ -2119,7 +2101,7 @@
           "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: `Object.keys` observes key presence on a value whose optional property `years` may hold an explicit undefined, with `exactOptionalPropertyTypes` off (indistinguishable from an absent key in the model)"
         }
       },
-      "rank": 56
+      "rank": 55
     },
     {
       "stage": "extract",
@@ -2137,7 +2119,7 @@
           "message": "A regular expression uses a construct the modelled engine does not carry: a lookbehind assertion, at offset 1 of `/(?<=[<>=~^])(\\s+)/g`"
         }
       },
-      "rank": 57
+      "rank": 56
     },
     {
       "stage": "extract",
@@ -2155,7 +2137,7 @@
           "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `Array#push` mutates its receiver, the local `values`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call"
         }
       },
-      "rank": 58
+      "rank": 57
     },
     {
       "stage": "extract",
@@ -2173,7 +2155,7 @@
           "message": "An interior assignment (`o.f = v`, `xs[i] = v`, `xs.length = n`) updates a value other names may hold: `part.value` is assigned in place; the emitted Lean rebinds only the root name, so another name, an element or a closure holding the same value would keep the value from before the assignment"
         }
       },
-      "rank": 59
+      "rank": 58
     },
     {
       "stage": "translate",
@@ -2191,7 +2173,7 @@
           "message": "`&&` over a `num` and a `bool` value with a `ref` result has no single Lean carrier"
         }
       },
-      "rank": 60
+      "rank": 59
     }
   ],
   "typeInput": [
@@ -2293,7 +2275,7 @@
       "anyByOrigin": {
         "A value typed `any` cannot be verified": 23,
         "`any` reached through another declaration": 2,
-        "explicit `any`": 8
+        "explicit `any`": 9
       },
       "clauseE": {
         "exactOptionalPropertyTypes": 0,

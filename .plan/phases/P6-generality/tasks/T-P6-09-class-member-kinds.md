@@ -26,6 +26,8 @@ touches:
   - "packages/front/test/fixtures/class-type-positions/shapes.ts"
   - "packages/front/test/class-heritage.test.ts"
   - "packages/cli/test/drt-class-member-kinds.test.ts"
+  - "packages/cli/src/corpus.ts"
+  - "packages/cli/test/verify.test.ts"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-012]
 evidence: []

@@ -3247,7 +3247,8 @@ export function recordClassShape(sf: SourceFile, statement: Node, env: ClassShap
       continue
     }
     if (member.kind === SyntaxKind.PropertyDeclaration && !isStatic && !modifiers.has(SyntaxKind.AccessorKeyword)) {
-      const memberView = member as unknown as { readonly name: Node; readonly initializer?: Node; readonly questionToken?: Node }
+      // The native AST holds a field's `?` (or `!`) as its postfix token.
+      const memberView = member as unknown as { readonly name: Node; readonly initializer?: Node; readonly postfixToken?: Node }
       const key = staticPropertyKey(sf, memberView.name)
       if (key === undefined) return { code: "TSL-E121", node: member, detail: "has a field whose name is not a static key (a computed or non-canonical numeric name)" }
       if (!modifiers.has(SyntaxKind.ReadonlyKeyword)) {
@@ -3259,7 +3260,7 @@ export function recordClassShape(sf: SourceFile, statement: Node, env: ClassShap
       if (base?.fields.some((field) => field.key === key) === true) {
         return { code: "TSL-E121", node: member, detail: `redeclares the inherited field ${key}` }
       }
-      fields.push({ name: memberView.name, key, optional: memberView.questionToken !== undefined, initializer: memberView.initializer })
+      fields.push({ name: memberView.name, key, optional: memberView.postfixToken?.kind === SyntaxKind.QuestionToken, initializer: memberView.initializer })
       continue
     }
     return { code: "TSL-E121", node: member, detail: `member is ${memberKindPhrase(member, isStatic)}` }
