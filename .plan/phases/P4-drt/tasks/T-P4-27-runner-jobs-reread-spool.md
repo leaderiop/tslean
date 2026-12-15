@@ -3,7 +3,7 @@ id: T-P4-27
 title: "The runner's jobs pass re-reads the spool at refs/heads/main before each job, so a withdrawn or retargeted job never runs"
 phase: P4
 lane: drt
-status: in-progress
+status: review
 owner: wf83-impl-T-P4-27
 claimed_at: "2026-12-15T22:30:06+01:00"
 size: S
@@ -42,8 +42,8 @@ On 2026-12-15 the jobs pass started at 15:30 with the spool as it stood then and
 2. Never run Stryker in tests.
 
 ## Acceptance criteria
-- [ ] `npx vitest run tests/mutation-runner.test.ts` passes, including the four new tests (each fails on the current snapshot behaviour)
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5; solo merge, `scripts/**`)
+- [x] `npx vitest run tests/mutation-runner.test.ts` passes, including the four new tests (each fails on the current snapshot behaviour)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5; solo merge, `scripts/**`)
 
 ## Pitfalls
 - Keep the attestation path, the slot accounting and the load guard unchanged.
@@ -56,3 +56,20 @@ On 2026-12-15 the jobs pass started at 15:30 with the spool as it stood then and
 
 ### 2026-12-15 orchestrator: filed
 - Filed after the jobs pass started the withdrawn `T-P2-146-survey-1` (see Why).
+
+### 2026-12-15T23:40Z · wf83-impl-T-P4-27 · in-progress → review
+- Did: `scripts/mutation-runner.mjs` `runJobs`: the pass re-pins refs/heads/main and re-reads the spool before every job after the first (`spoolNow`); the next job is the first in the current spool's request order with no ledger record that has not run in this pass (an `attempted` set: an unpublished job is retried next pass, never looped in this one). A job withdrawn or changed while it ran is not stopped; the log names it ("was withdrawn from … while it ran" / "was changed in … while it ran"). A re-pin that moved main logs "re-pinned … N job(s), M queued". A spool that stops parsing mid-pass ends the pass with `error` (records already written stay and are pushed; CLI exit 1 as for any `error`). Return shape unchanged (`commit` = first pin). Header comment and the `runJobs` JSDoc state the re-read rule. Attestation path, slot accounting and load guard untouched.
+- Did: `tests/mutation-runner.test.ts`: new describe "T-P4-27" (5 tests, throwaway git repos, fake stages, no Stryker; a fake enumeration commits a new spool on main while a job runs): (a) withdrawn job skipped, no record; (b) retargeted job runs at its new commit and stop line; (c) appended job runs in the same pass; (d) request order unchanged, appended jobs after queued ones in their order, a second pass runs nothing recorded, a job withdrawn while it runs is published and logged; plus changed-while-running log, unpublished not retried in the pass, unreadable re-read ends the pass.
+- Did (in touches, deviation 1): the existing "jobProblem and parseJobs" test asserted the committed spool `.plan/mutation-jobs.json` is empty; plan commits have filed jobs since (e.g. 6e07dad22, 055988bf4), so it failed on main. It now asserts the committed spool parses and no job in it has a jobProblem.
+- Acceptance: `npx vitest run tests/mutation-runner.test.ts -t T-P4-27` on the pre-change runner (implementation stashed): 5 failed (each fails on the snapshot behaviour); with the change: 5 passed. `npx vitest run tests/mutation-runner.test.ts` exit 0 (97 passed, inside the full run below).
+- Acceptance: `pnpm check` (§7 exception (a), scripts/**; implementer's single full run, detached in the worktree) exit 0, "run-check: all steps passed"; Tests 3 failed | 16653 passed: the 3 known KNOWN-FAILURE evaluate-decision.differential tests only.
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (720 tasks valid). No package and no generator input changed (no pre-review package suite or check-step applies beyond the full run).
+- Tree: b175d31c33f83a916bc435c31e9ebe20b8cae6a8 (commit 9f20b3eed) for the full run; base eeba1baa5.
+- Baseline-only: yes
+- Probes (mutation → killing test): M1 drop `!attempted.has` → "a job changed while it runs … unpublished job is not retried …" (attempts 2 → loop; before the bound it hung, killed by timeout); M2 drop `!records.has` → "(d) …" (second pass) and the T-P2-156 survey test; M3 no re-read in the loop → all 5 T-P4-27 tests; M4 withdrawn log off → (d); M5 changed log off → "a job changed …"; M6 re-read error not handled → "a job changed … unreadable re-read ends the pass"; M7 re-pinned log off → (a); M8 first job from the unfiltered spool → (d). Survivors: none.
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Evidence: commit 9f20b3eed; full-check log in the worktree `.tmp/full-check.log` (scratch).
+- Deviations: 1. the committed-spool assertion of the T-P2-156 test changed (above), inside touches; accepted by the implementer, reviewer to confirm.
+- Open: the T-P2-156 test file's beforeAll runs small real Stryker runs over the demo fixture (pre-existing, not added here; the new tests use fake stages only).
+- Next: solo merge (§7 exception (a)); the orchestrator restarts tsl-mutation-jobs after the merge (live units and ~/.local/state/tsl-mutation-runner untouched).
