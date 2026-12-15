@@ -15,6 +15,10 @@ touches:
   - "packages/front/test/conditional-types.test.ts"
   - "packages/front/test/fixtures/conditional-types/**"
   - ".reports/tsl/census/generality/**"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/tsapi.ts"
+  - "packages/front/test/lower-panic.test.ts"
+  - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
 evidence: []
@@ -84,3 +88,7 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 
 ### 2026-12-15T21:48Z · orchestrator (plan editor, D-19) · todo → todo (re-filed, D-19)
 - Re-filed by [D-19](../../../../.tasks/decisions/D-19-touch-granularity-and-hubs.md) (owner-delegated panel, 2026-12-15: file-granular touches and shared hubs): `touches` set to the file-granular list of PROTOCOL §5.1. Reason (judge): Drops the shared `types.test.ts`: new rows go in `conditional-types.test.ts`, and a row that moves becomes a §6.3 amendment. This also avoids T-P0-46's branch-held `types.test.ts`. It can be the second shared holder of the `types.ts` hub beside T-P0-46.
+
+### 2026-12-15T21:56Z · wf85-impl-T-P6-15 · claimed (plan amendment, PROTOCOL §6.3)
+- touches += `packages/front/src/lower/module.ts` (a generic function instance's conditional parameter and result types resolve through the checker's resolved signature at the instance's call sites: the only place the checker instantiates them; census row tempo `guessPattern__ref(…)`), `packages/front/src/tsapi.ts` (adapter read of a conditional's check type, to name it in the TSL-E105 refusal), `packages/front/test/lower-panic.test.ts` (the panic sweep's source scan: the new contained reads are listed or reached), `fixtures/README.md` (append-only provenance row for `packages/front/test/fixtures/conditional-types/**`). No active task holds any of them (checked under the lock).
+
