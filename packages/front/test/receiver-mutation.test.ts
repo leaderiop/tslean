@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { FIELD_SHAPES, type TsirExpr, type TsirStmt } from "@ts-lean/tsir"
 import { catalogueRows } from "@ts-lean/tsir/builtins"
 import { WRITERS, writerOf, type Writer } from "./support/writers.ts"
-import { admittedInteriorAssignments, findInteriorAssignments, findReceiverMutations, refuseReceiverMutation } from "../src/lower/receiver-mutation.ts"
+import { admittedInteriorAssignments, admittedLocalBuilders, findInteriorAssignments, findReceiverMutations, refuseReceiverMutation } from "../src/lower/receiver-mutation.ts"
 import { localSourceName } from "../src/lower/context.ts"
 import { extractProgram } from "../src/extract.ts"
 import { extractCached, memoInTests, type Extraction } from "./support/extract-cache.ts"
@@ -39,17 +39,17 @@ describe("T-P0-47 receiver mutation: the fixture", () => {
   }
 
   it("refuses every mutating member on a LOCAL receiver that is not an owned local builder (failing before T-P0-47: all extracted)", () => {
-    // T-P2-31: `splice`, `sort`, `reverse`, `fill`, `copyWithin` and `Object.assign` have no rebinding, and a kept result
-    // (`const n = out.push(1)`, `const sorted = tmp.sort()`) is not a statement update.
-    for (const name of ["localSplice", "localSort", "localReverse", "localFill", "localCopyWithin", "localAssign", "localPushLength", "localSortResult"]) {
+    // T-P2-31: `sort`, `reverse`, `fill`, `copyWithin` and `Object.assign` have no rebinding, and a kept result
+    // (`const n = out.push(1)`, `const sorted = tmp.sort()`) is not a statement update (`splice` has one since T-P2-139).
+    for (const name of ["localSort", "localReverse", "localFill", "localCopyWithin", "localAssign", "localPushLength", "localSortResult"]) {
       expect(status(name), name).toMatchObject({ status: "refused", codes: ["TSL-E313"] })
       expect(message(name), name).toContain("the local `")
     }
   })
 
-  it("admits the owned local builders (T-P2-31): a push/unshift/pop/shift, Map#set/delete/clear or Set#add/delete/clear statement on a fresh local", () => {
+  it("admits the owned local builders (T-P2-31): a push/unshift/pop/shift/splice (T-P2-139), Map#set/delete/clear or Set#add/delete/clear statement on a fresh local", () => {
     for (const name of [
-      "localPush", "localUnshift", "localPop", "localShift", "localMapSet", "localMapDelete", "localMapClear", "localSetAdd", "localSetDelete", "localSetClear",
+      "localPush", "localUnshift", "localPop", "localShift", "localSplice", "localMapSet", "localMapDelete", "localMapClear", "localSetAdd", "localSetDelete", "localSetClear",
     ]) {
       expect(status(name), name).toMatchObject({ status: "extracted", codes: [] })
       expect(message(name), name).toBe("")
@@ -668,5 +668,50 @@ describe("T-OUT-09 a numbered local is named by its source name", () => {
     expect(localSourceName("l:x#0")).toBe("x")
     expect(localSourceName("l:out#12")).toBe("out")
     expect(localSourceName("l:x")).toBe("x")
+  })
+})
+
+// --- T-P2-139: the argument shapes the splice rebinding takes -------------------------------------------------
+
+describe("T-P2-139 `out.splice(…)` on an owned local builder: admitted only with the arguments `TsLean.Array.splice` takes", () => {
+  const str: TsirExpr = { k: "lit", value: "a", type: { k: "str" }, span: meta.span }
+  const numLit: TsirExpr = { k: "lit", value: 1, type: { k: "lit", value: 1 }, span: meta.span }
+  const strLit: TsirExpr = { k: "lit", value: "a", type: { k: "lit", value: "a" }, span: meta.span }
+  const maybe: TsirExpr = { k: "var", ref: "l:n" as never, type: { k: "option", some: { k: "num" }, none: "undef" }, span: meta.span }
+  const splice = (args: readonly TsirExpr[]): TsirExpr => ({ k: "extCall", ext: "x:es/Array#prototype.splice" as never, receiver: varOf("l:out"), args, ...container })
+  const admitted = (args: readonly TsirExpr[]): boolean => {
+    const update = splice(args)
+    const body: TsirStmt[] = [
+      { k: "let", id: "l:out" as never, name: "out", type: container.type, mutable: false, init: freshArray },
+      { k: "expr", expr: update },
+      { k: "return", value: varOf("l:out") },
+    ]
+    return admittedLocalBuilders(body).has(update)
+  }
+
+  it("admits a `number` or numeric-literal start and delete count, with or without items, and the omitted count", () => {
+    expect(admitted([lit(1)])).toBe(true)
+    expect(admitted([lit(1), lit(2)])).toBe(true)
+    expect(admitted([lit(1), numLit, lit(7), lit(8)])).toBe(true)
+    expect(admitted([numLit, lit(0)])).toBe(true)
+  })
+
+  it("refuses a missing start, a non-number start, a delete count that may be `undefined`, or a non-number count", () => {
+    expect(admitted([])).toBe(false)
+    expect(admitted([str])).toBe(false)
+    expect(admitted([strLit, lit(1)])).toBe(false)
+    expect(admitted([lit(0), maybe])).toBe(false)
+    expect(admitted([lit(0), str])).toBe(false)
+    expect(admitted([lit(0), strLit])).toBe(false)
+  })
+
+  it("the guard is splice's own: a push of a string item on the same builder is admitted", () => {
+    const update: TsirExpr = { k: "extCall", ext: "x:es/Array#prototype.push" as never, receiver: varOf("l:out"), args: [str], ...container }
+    const body: TsirStmt[] = [
+      { k: "let", id: "l:out" as never, name: "out", type: container.type, mutable: false, init: freshArray },
+      { k: "expr", expr: update },
+      { k: "return", value: varOf("l:out") },
+    ]
+    expect(admittedLocalBuilders(body).has(update)).toBe(true)
   })
 })

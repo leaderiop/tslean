@@ -147,7 +147,8 @@ export const stored = (): number => {
   return holder[0]!.length
 }
 
-/** `splice` has no rebinding (relative-index clamping has no Lean model): it stays refused. */
+/** `splice` is a rebinding since T-P2-139 (`TsLean.Array.splice` models its relative-index clamping; its own tests are
+ * `splice-rebinding.test.ts`). */
 export const spliced = (): number[] => {
   const out = [1, 2, 3]
   out.splice(0, 1)

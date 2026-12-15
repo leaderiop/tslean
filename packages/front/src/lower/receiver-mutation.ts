@@ -304,15 +304,30 @@ export function refuseInPlaceMutation(
 
 /** The receiver-mutating members a local builder may be updated by (T-P2-31), by the catalogue's canonical owner. The translator emits each as a functional update of the local it rebinds
  * (`packages/translate/src/builders.ts`, `REBINDINGS`; `local-builder-rebinding.test.ts` pins that the two tables
- * agree). `splice` is not here: the Lean library has no model of its relative-index clamping, so it stays `TSL-E313`;
- * neither are the sorts and the slot writers (`sort`, `reverse`, `fill`, `copyWithin`), which keep their refusal. */
+ * agree). `splice` is here since T-P2-139 (`TsLean.Array.splice` models its relative-index clamping), for the argument
+ * shapes {@link rebindableArgs} admits; the sorts and the slot writers (`sort`, `reverse`, `fill`, `copyWithin`) are not,
+ * and keep their refusal. */
 export const REBINDABLE_MEMBERS: { readonly [owner: string]: readonly string[] } = {
-  Array: ["push", "unshift", "pop", "shift"],
+  Array: ["push", "unshift", "pop", "shift", "splice"],
   Map: ["set", "delete", "clear"],
   Set: ["add", "delete", "clear"],
 }
 
 const isRebindable = (owner: string, member: string): boolean => Object.hasOwn(REBINDABLE_MEMBERS, owner) && REBINDABLE_MEMBERS[owner]!.includes(member)
+
+/** Whether a rebindable call's arguments have the shape its rebinding row takes (T-P2-139). `Array#splice(start,
+ * deleteCount?, ...items)` is rebound to `TsLean.Array.splice out start deleteCount items`, whose `start` and
+ * `deleteCount` are `JsNum`s: both must be typed `number` or a numeric literal (a `deleteCount` that may be `undefined` is `+0` when
+ * present but deletes to the end when omitted, ECMA-262 §23.1.3.31 steps 8-10, so a `number | undefined` is not
+ * admitted), and `start` must be given (TypeScript requires it). Every other member takes its arguments as they are. */
+function rebindableArgs(call: CallNode, owner: string, member: string): boolean {
+  if (owner !== "Array" || member !== "splice") return true
+  const [start, deleteCount] = call.args
+  return start !== undefined && isNumber(start) && (deleteCount === undefined || isNumber(deleteCount))
+}
+
+/** A `number` or a numeric literal (`out.splice(i, 1)`): a value the Lean side carries as a `JsNum`. */
+const isNumber = (expr: TsirExpr): boolean => expr.type.k === "num" || (expr.type.k === "lit" && typeof expr.type.value === "number")
 
 type CallNode = Extract<TsirExpr, { readonly k: "extCall" | "libCall" }>
 
@@ -325,7 +340,7 @@ function rebindableStatement(s: TsirStmt): { readonly call: CallNode; readonly l
   const write = writeCallOf(s.expr)
   if (write === undefined || write.indirect === true || write.target !== "receiver") return undefined
   const local = localOf(write.operand)
-  if (local === undefined || !isRebindable(write.ref.owner, write.ref.member)) return undefined
+  if (local === undefined || !isRebindable(write.ref.owner, write.ref.member) || !rebindableArgs(s.expr as CallNode, write.ref.owner, write.ref.member)) return undefined
   return { call: s.expr as CallNode, local }
 }
 

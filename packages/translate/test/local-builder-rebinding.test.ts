@@ -20,8 +20,8 @@ const DIR = "packages/translate/test/fixtures/local-builder-rebinding"
 const REL = `${DIR}/input.ts`
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
-const EXTRACTED = ["groupByHead", "groupByParity", "doubled", "reversed", "trimmed", "upTo", "countWords", "lastIndexByValue", "distinct", "distinctNums", "cleared"]
-const REFUSED_E313 = ["aliased", "captured", "keptResult", "onParameter", "stored", "spliced", "pushedInFinally", "liveIteration", "pushedTwice", "pushedAfterSet", "pushedShared", "handedToCallback", "pushedWithoutSet", "fromParameter", "readByClosure", "insideLambda", "viewThenPush", "keyReassigned", "pushedInLoop", "entryReadAfter", "savedByGet", "savedByGetLen", "savedByIteration2", "savedByForEach"]
+const EXTRACTED = ["groupByHead", "groupByParity", "doubled", "reversed", "trimmed", "upTo", "countWords", "lastIndexByValue", "distinct", "distinctNums", "cleared", "spliced"]
+const REFUSED_E313 = ["aliased", "captured", "keptResult", "onParameter", "stored", "pushedInFinally", "liveIteration", "pushedTwice", "pushedAfterSet", "pushedShared", "handedToCallback", "pushedWithoutSet", "fromParameter", "readByClosure", "insideLambda", "viewThenPush", "keyReassigned", "pushedInLoop", "entryReadAfter", "savedByGet", "savedByGetLen", "savedByIteration2", "savedByForEach"]
 
 type Outcome = { readonly decl: string; readonly status: string; readonly codes?: readonly string[] }
 
@@ -106,7 +106,7 @@ describe("local builders are rebindings (T-P2-31)", () => {
     const members = (table: { readonly [owner: string]: Iterable<string> | object }): string[] =>
       Object.entries(table).flatMap(([owner, ms]) => (Array.isArray(ms) ? ms : Object.keys(ms)).map((m) => `${owner}.${m}`)).sort()
     expect(members(REBINDABLE_MEMBERS)).toEqual(members(REBINDINGS))
-    expect(members(REBINDINGS)).toHaveLength(10)
+    expect(members(REBINDINGS)).toHaveLength(11)
   })
 
   it("type-checks with the real compiler and evaluates to the Node results", { timeout: 600000 }, async () => {

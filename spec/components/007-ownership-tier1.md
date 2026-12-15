@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.23 |
+> | Revision | 1.24 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.24 (2026-12-15): CCR-EL-316 — T-P2-139 narrows `TSL-E313` (§4a, *The owned local builder*, *The splice rebinding*): `Array#splice(start, deleteCount, ...items)` as a statement on an owned local builder is admitted and emitted as the fallible rebinding `out ← TsLean.Array.splice out start deleteCount items` (`lean/TsLean/Array.lean`), whose clamping of a negative, NaN, infinite or out-of-range `start` and `deleteCount` is ECMA-262 §23.1.3.31's (`#guard`ed against Node; an omitted `deleteCount` deletes to the end; a fractional bound, which the model erased, is a model failure `nonIntegral`, never a value). Admitted only when `start` is given and `start` and `deleteCount` are typed `number` or a numeric literal: a `deleteCount` that may be `undefined` (`+0` when passed, to-the-end when omitted) stays `TSL-E313`, as does a kept result (`const removed = out.splice(0, 1)`). `sort`, `reverse`, `fill`, `copyWithin` and every other writer stay `TSL-E313`. No new diagnostic code. |
 > | Change History | 1.23 (2026-12-12): CCR-EL-304 — T-P0-75 narrows `TSL-E304` (§5a, *The visited set of an explicit-stack walk*): in a last-in-first-out walk `while (stack.length > 0) { const current = stack.pop(); if (current === undefined) continue; if (seen.has(current)) continue; seen.add(current); <visit> }` whose visit only adds string or boolean values computed from `current` to result sets and pushes strict sub-values of `current`, the identity-keyed `seen` changes nothing the function returns on an acyclic argument graph, so the lowering drops it (`packages/front/src/lower/visited-set.ts`). `iterative-role-names.ts#roleNames`, `#flattenPermissions` and `#flattenAll` extract. A cyclic argument graph is outside the contract (the model has no cyclic value; the introduction's statement that an admitted declaration cannot observe argument aliasing gains this one bounded exception). Every other `Map` key or `Set` element of a non-primitive type stays `TSL-E304`. No new code. |
 > | Change History | 1.22 (2026-12-12): CCR-EL-301 — T-P0-79 narrows `TSL-E313` (§4a, *The taking call*): a `pop()` or `shift()` on an owned local builder whose result is the whole initialiser of a `let`/`const` (`const frame = stack.pop()`) is admitted like the statement form, and emitted as the element read (`List.getLast?` / `List.head?` of the builder's value, an option) followed by the rebinding. `fixtures/apps/iterative-json-depth-guard.ts#exceedsJsonDepth` extracts; the explicit stacks of `iterative-role-names.ts` now stop at their identity-keyed `Set<Role>` (`TSL-E304`, §5). Every other use of the result of a writer stays `TSL-E313`. No new diagnostic code. |
 > | Change History | 1.21 (2026-12-12): CCR-EL-302 — T-P2-31 narrows `TSL-E313` (§4a, *The owned local builder*): a receiver-mutating call statement (`push`, `unshift`, `pop`, `shift`, `Map#set`/`delete`/`clear`, `Set#add`/`delete`/`clear`) on a local of the function's own body, initialised with fresh storage, never assigned, and otherwise only read (field/element reads, value-returning built-in receivers, spread items, a `for…of` it does not update, `return`), is admitted and emitted as a rebinding of the local; the get-then-push idiom over such a `Map` builder (`const e = m.get(k); … e.push(v)`) is lowered to `m.set(k, [...e, v])` under the stated path and holder conditions (no other `get` local, iteration or callback can hold a stored array). `fixtures/apps/group-by-head.ts#groupByHead` and its copy in `field-path-project.ts` extract. Every other operand, `splice` and the other writers stay `TSL-E313`. No new diagnostic code. |
@@ -213,9 +214,9 @@ admitted, and emitted as a rebinding of that local (`out.push(x)` is `out := out
 or a `try`'s state like any assigned local), when all of these hold:
 
 - the call is a statement (its result is not used) and its member is one of `Array#push`,
-  `unshift`, `pop`, `shift`, `Map#set`, `delete`, `clear`, `Set#add`, `delete`, `clear` (the
-  members whose update the value model has: `splice`, `sort`, `reverse`, `fill`, `copyWithin` and
-  every other writer stay `TSL-E313`);
+  `unshift`, `pop`, `shift`, `splice` (T-P2-139, with the arguments *The splice rebinding* states),
+  `Map#set`, `delete`, `clear`, `Set#add`, `delete`, `clear` (the members whose update the value
+  model has: `sort`, `reverse`, `fill`, `copyWithin` and every other writer stay `TSL-E313`);
 - the local is declared in the function's own body (not in a lambda or a generator block), by a
   `let`/`const` initialised with fresh storage (§1), and is never assigned;
 - every other occurrence of the local only READS it without holding it: a field or element read
@@ -225,6 +226,18 @@ or a `try`'s state like any assigned local), when all of these hold:
   which moves it out. A bare use as a value (`const alias = out`, `f(out)`, `[out]`), a capture by
   a lambda, and an update inside a `finally` (which runs after `return out` handed the value to
   the caller) keep the call `TSL-E313`.
+
+*The splice rebinding (T-P2-139).* `out.splice(start, deleteCount, ...items)` on such a builder is
+the fallible rebinding `out ← TsLean.Array.splice out start deleteCount items`
+(`lean/TsLean/Array.lean`): `start` is clamped like a `slice` bound (`ToIntegerOrInfinity`, `NaN`
+is `+0`, a negative value counts from the end, the result saturates to `[0, len]`), `deleteCount`
+to `[0, len - start]` (ECMA-262 §23.1.3.31), and the items replace the deleted run. An omitted
+`deleteCount` deletes to the end (step 9); the emission passes `+∞`. A fractional `start` or
+`deleteCount`, which JavaScript truncates but the model's `JsNum` erased, is a model failure
+(`nonIntegral`), never a value. The call is admitted only when `start` is given and `start` and
+`deleteCount` are typed `number` or a numeric literal: a `deleteCount` that may be `undefined`
+(`+0` when passed, to-the-end when omitted, steps 8-10) keeps the call `TSL-E313`, as does any use
+of its result (the removed elements: `const removed = out.splice(0, 1)`).
 
 *The write-back of a map entry.* `const e = m.get(k); … e.push(v)` writes the array STORED in
 `m`. It is admitted, and lowered to the update of the map, `m.set(k, [...e, v])` (`[v, ...e]`

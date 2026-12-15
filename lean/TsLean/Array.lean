@@ -117,6 +117,82 @@ def slice (xs : List α) (b e : JsNum) : JsResult ε (List α) := do
 arguments are refused (§10). -/
 def concat (xs ys : List α) : List α := xs ++ ys
 
+/-- The `splice` delete count (ECMA-262 §23.1.3.31 step 10.c, T-P2-139):
+`ToIntegerOrInfinity` first — `nan` is `+0`, the infinities clamp — then the
+count saturates to `[0, room]`, `room` being the elements after the start. A
+`frac` count fails `nonIntegral`: JavaScript truncates it, but the model erased
+its value. -/
+def clampedCount (room : Nat) (n : JsNum) : JsResult ε Nat :=
+  match n with
+  | .int k => pure (min (max k 0) room).toNat
+  | .nan => pure 0
+  | .frac => failModel .nonIntegral
+  | .posInf => pure room
+  | .negInf => pure 0
+
+/-- The receiver after JS `a.splice(start, deleteCount, ...items)` (ECMA-262
+§23.1.3.31, T-P2-139): `start` is clamped like a `slice` bound
+(`clampedBound`), `deleteCount` to the elements after it (`clampedCount`), and
+`items` replace the deleted run. This is the update a local builder's
+`splice` statement rebinds the local to (spec 007 §4a); the removed elements
+the call returns are not modelled (a kept result is refused, `TSL-E313`). An
+omitted `deleteCount` deletes to the end, which the translator passes as
+`posInf` (step 9: `len - actualStart`); `items` is `[]` when none are given. -/
+def splice (xs : List α) (start deleteCount : JsNum) (items : List α) :
+    JsResult ε (List α) := do
+  let s := (← clampedBound xs.length start).toNat
+  let d ← clampedCount (xs.length - s) deleteCount
+  pure (xs.take s ++ items ++ xs.drop (s + d))
+
+/-- `splice` keeps every element before the clamped start: the prefix
+`a.slice(0, start)` is untouched (ECMA-262 §23.1.3.31 steps 11-15). -/
+theorem splice_int_prefix (xs items : List α) (k d : Nat) (hk : k ≤ xs.length) :
+    (splice xs (.int k) (.int d) items : JsResult ε (List α)) =
+      pure (xs.take k ++ items ++ xs.drop (k + min d (xs.length - k))) := by
+  have h1 : ¬ ((k : Int) < 0) := by omega
+  have h2 : min (k : Int) xs.length = k := by omega
+  have h3 : (min (d : Int) ((xs.length - k : Nat) : Int)).toNat =
+      min d (xs.length - k) := by omega
+  simp [splice, clampedBound, clampedCount, h1, h2, h3]
+
+/-! Node's values for the clamping edges (`[1, 2, 3, 4, 5]` spliced in place,
+the receiver read after the call), so a drift of the model fails the build. -/
+section SpliceGuards
+private def sp (start dc : JsNum) (items : List Int := []) : Option (List Int) :=
+  match (splice [1, 2, 3, 4, 5] start dc items : JsResult Unit (List Int)).run with
+  | some (.ok v) => some v
+  | _ => none
+-- a = [1,2,3,4,5]; a.splice(1, 2); a  ⇒ [1,4,5]
+#guard sp (.int 1) (.int 2) = some [1, 4, 5]
+-- a.splice(-2, 1) ⇒ [1,2,3,5]  (negative start counts from the end)
+#guard sp (.int (-2)) (.int 1) = some [1, 2, 3, 5]
+-- a.splice(-9, 2) ⇒ [3,4,5]    (a start before the beginning clamps to 0)
+#guard sp (.int (-9)) (.int 2) = some [3, 4, 5]
+-- a.splice(9, 2, 7) ⇒ [1,2,3,4,5,7]  (a start past the end appends)
+#guard sp (.int 9) (.int 2) [7] = some [1, 2, 3, 4, 5, 7]
+-- a.splice(NaN, 1) ⇒ [2,3,4,5]  (NaN start is +0)
+#guard sp .nan (.int 1) = some [2, 3, 4, 5]
+-- a.splice(1, NaN, 9) ⇒ [1,9,2,3,4,5]  (NaN count is +0)
+#guard sp (.int 1) .nan [9] = some [1, 9, 2, 3, 4, 5]
+-- a.splice(Infinity, 1, 8) ⇒ [1,2,3,4,5,8]
+#guard sp .posInf (.int 1) [8] = some [1, 2, 3, 4, 5, 8]
+-- a.splice(-Infinity, 1) ⇒ [2,3,4,5]
+#guard sp .negInf (.int 1) = some [2, 3, 4, 5]
+-- a.splice(2, Infinity) ⇒ [1,2]   (also the omitted-count form a.splice(2))
+#guard sp (.int 2) .posInf = some [1, 2]
+-- a.splice(2, -Infinity, 6) ⇒ [1,2,6,3,4,5]
+#guard sp (.int 2) .negInf [6] = some [1, 2, 6, 3, 4, 5]
+-- a.splice(1, -3) ⇒ [1,2,3,4,5]  (a negative count deletes nothing)
+#guard sp (.int 1) (.int (-3)) = some [1, 2, 3, 4, 5]
+-- a.splice(3, 99, 0, 0) ⇒ [1,2,3,0,0]  (a count past the end deletes to the end)
+#guard sp (.int 3) (.int 99) [0, 0] = some [1, 2, 3, 0, 0]
+-- a.splice(5, 0, 6) ⇒ [1,2,3,4,5,6]  (start at the length)
+#guard sp (.int 5) (.int 0) [6] = some [1, 2, 3, 4, 5, 6]
+-- a fractional start or count is a model failure (`nonIntegral`), never a value
+#guard sp .frac (.int 1) = none
+#guard sp (.int 1) .frac = none
+end SpliceGuards
+
 /-! ## Element comparisons and search -/
 
 /-- SameValueZero on `JsNum` elements (ECMA-262 §7.2.11; §5): NaN equals NaN

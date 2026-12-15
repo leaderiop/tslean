@@ -3,7 +3,7 @@ id: T-P2-139
 title: "Rebind Array#splice on an owned local builder: a Lean model of splice's clamping, a REBINDINGS row, TSL-E313 narrowed"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: wf85-impl-T-P2-139
 claimed_at: 2026-12-15T21:51Z
 size: M

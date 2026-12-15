@@ -53,6 +53,10 @@ const keyed = (pure: string, fallible: string, valueArgs: number): RebindingRow 
  *
  * - `push(…items)` appends the items in order (§23.1.3.23), `unshift(…items)` prepends them in order (§23.1.3.37);
  * - `pop()` removes the last element (§23.1.3.22), `shift()` the first (§23.1.3.27), and an empty array stays empty;
+ * - `splice(start, deleteCount, …items)` replaces the clamped run by the items (§23.1.3.31, T-P2-139):
+ *   `TsLean.Array.splice` (`lean/TsLean/Array.lean`) clamps `start` and `deleteCount` like Node, and fails `nonIntegral`
+ *   on a fractional one the model erased, so the update is fallible; an omitted `deleteCount` deletes to the end
+ *   (`posInf`, step 9). The front end admits only a `number` `start` and `deleteCount` (`rebindableArgs`);
  * - `Map#set(k, v)` / `delete(k)` / `clear()` (§24.1.3) and `Set#add(v)` / `delete(v)` / `clear()` (§24.2.4) are the
  *   `JsMap` / `JsSet` functional updates (`lean/TsLean/Map.lean`, `Set.lean`): an existing key keeps its position, a new
  *   one is appended, so insertion order is JavaScript's. */
@@ -62,6 +66,11 @@ export const REBINDINGS: { readonly [owner: string]: { readonly [member: string]
     unshift: (call) => ({ fn: "TsLean.Array.concat", monadic: false, args: [listOf(call.bareArgs), call.receiver] }),
     pop: (call) => ({ fn: "_root_.List.dropLast", monadic: false, args: [call.receiver] }),
     shift: (call) => ({ fn: "_root_.List.tail", monadic: false, args: [call.receiver] }),
+    splice: (call) => ({
+      fn: "TsLean.Array.splice",
+      monadic: true,
+      args: [call.receiver, call.args[0] ?? "(TsLean.JsNum.int 0)", call.args[1] ?? (call.args.length === 0 ? "(TsLean.JsNum.int 0)" : "TsLean.JsNum.posInf"), listOf(call.bareArgs.slice(2))],
+    }),
   },
   Map: {
     set: keyed("TsLean.JsMap.set", "TsLean.JsMap.setM", 1),
@@ -113,6 +122,9 @@ export const REBINDING_NAMES: readonly string[] = [
   "TsLean.Array.concat",
   "_root_.List.dropLast",
   "_root_.List.tail",
+  "TsLean.Array.splice",
+  "TsLean.JsNum.int",
+  "TsLean.JsNum.posInf",
   "TsLean.JsMap.set",
   "TsLean.JsMap.setM",
   "TsLean.JsMap.delete",
