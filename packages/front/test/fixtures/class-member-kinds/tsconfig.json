@@ -12,5 +12,5 @@
     "types": [],
     "lib": ["es2022"]
   },
-  "files": ["admitted.ts", "refusals.ts"]
+  "files": ["admitted.ts", "refusals.ts", "inherited.ts"]
 }

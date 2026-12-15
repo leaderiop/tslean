@@ -1,6 +1,7 @@
-import { readFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/extract.ts"
 import { memoInTests } from "./support/extract-cache.ts"
@@ -18,6 +19,7 @@ const DIR = "packages/front/test/fixtures/class-member-kinds"
 const ADMITTED = `${DIR}/admitted.ts`
 const REFUSALS = `${DIR}/refusals.ts`
 const NO_DEFINE = `${DIR}/no-define/input.ts`
+const INHERITED = `${DIR}/inherited.ts`
 
 const extraction = memoInTests(() => extractTypeValid(`${REPO}/${DIR}/tsconfig.json`, { repoRoot: REPO }))
 const noDefine = memoInTests(() => extractTypeValid(`${REPO}/${DIR}/no-define/tsconfig.json`, { repoRoot: REPO }))
@@ -304,5 +306,67 @@ describe("the remaining guards of the shape, the constructor, `new`, static call
     const { outcome } = await fixture()
     expect(outcome(REFUSALS, "Totals.constructor")?.status).toBe("extracted")
     expect(outcome(REFUSALS, "totalOf")?.status).toBe("extracted")
+  })
+})
+
+describe("a derived class inherits its base's get accessors like its methods (T-P6-09)", () => {
+  it("Tripler.dbl is the base's accessor over Tripler's record, Tripler.tri its own override, and `this.key` in Tripler calls Tripler's", { timeout: 60000 }, async () => {
+    const { outcome, fn } = await fixture()
+    for (const name of ["Doubler", "Doubler.dbl", "Doubler.tri", "Tripler", "Tripler.dbl", "Tripler.tri", "Tripler.sum"]) expect(outcome(INHERITED, name)?.status, name).toBe("extracted")
+    const self = (name: string) => fn(INHERITED, name)?.params.map((p) => [p.name, p.type])
+    expect(self("Tripler.dbl")).toEqual([["self", ref(INHERITED, "Tripler")]])
+    expect(self("Tripler.tri")).toEqual([["self", ref(INHERITED, "Tripler")]])
+    // The inherited accessor has the base's body (it reads `a`, at the base's span); the override reads `b`.
+    const reads = (name: string) => {
+      const found: string[] = []
+      const walk = (value: unknown): void => {
+        if (Array.isArray(value)) value.forEach(walk)
+        else if (value !== null && typeof value === "object") {
+          const node = value as { k?: string; name?: string }
+          if (node.k === "field" && typeof node.name === "string") found.push(node.name)
+          Object.values(value).forEach(walk)
+        }
+      }
+      walk(fn(INHERITED, name)?.body)
+      return found
+    }
+    expect(reads("Tripler.dbl")).toEqual(["a"])
+    expect(fn(INHERITED, "Tripler.dbl")?.body).toEqual(JSON.parse(JSON.stringify(fn(INHERITED, "Doubler.dbl")?.body).replaceAll(`t:${INHERITED}#Doubler`, `t:${INHERITED}#Tripler`)))
+    expect(reads("Tripler.tri")).toEqual(["b"])
+    expect(callees(fn(INHERITED, "Tripler.sum")?.body)).toEqual([`v:${INHERITED}#Tripler.dbl`, `v:${INHERITED}#Tripler.tri`])
+  })
+})
+
+/* A static method declared in a class outside the program's source files (a package's declaration file), reached through
+ * the name of a program class that extends it: not the module function of a class of the program (there is none to call),
+ * so the call is lowered as the package's own member. The package lives under a temporary `node_modules` (ignored by git). */
+const tempDirs: string[] = []
+afterAll(() => {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true })
+})
+
+describe("a static call whose method is declared outside the program is not a program function (T-P6-09)", () => {
+  it("`Sub.twice(n)`, `twice` inherited from a package class: the package external, never `v:node_modules/…#Base.twice`", { timeout: 60000 }, async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tsl-static-external-"))
+    tempDirs.push(dir)
+    const pkg = join(dir, "node_modules/tsl-base")
+    mkdirSync(pkg, { recursive: true })
+    writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "tsl-base", version: "1.0.0", types: "index.d.ts" }))
+    writeFileSync(join(pkg, "index.d.ts"), "export declare class Base {\n  static twice(n: number): number\n}\n")
+    writeFileSync(join(dir, "input.ts"), [
+      'import { Base } from "tsl-base"',
+      "export class Sub extends Base {}",
+      "export function viaSub(n: number): number {",
+      "  return Sub.twice(n)",
+      "}",
+      "",
+    ].join("\n"))
+    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", skipLibCheck: true, types: [], lib: ["es2022"] }, files: ["input.ts"] }))
+    const { program, outcomes } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+    expect(outcomes.find((o) => o.decl === "v:input.ts#viaSub")?.status).toBe("extracted")
+    const viaSub = program.modules.find((m) => m.path === "input.ts")?.functions.find((f) => f.name === "viaSub")
+    expect(callees(viaSub?.body)).toEqual([])
+    expect(JSON.stringify(viaSub?.body)).toContain(`"k":"extCall","ext":"x:tsl-base/`)
+    expect(JSON.stringify(program)).not.toContain("node_modules")
   })
 })

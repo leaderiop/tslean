@@ -13,7 +13,10 @@ import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
  * packages/cli may reach the CLI pipeline (check-step 82, rule (c)). The front end's fixture is extracted, translated and
  * its oracle BUILT by the real Lean toolchain; the DRT runs the functions in Node and in the oracle. A class with a
  * constructor (that computes a field and, in `Positive`, throws), a field initialiser, get accessors and a static method:
- * each function builds an instance with `new` or the static method, and reads its fields and accessors (Instruction 5). */
+ * each function builds an instance with `new` or the static method, and reads its fields and accessors (Instruction 5).
+ * The corpus is filtered to these module functions (NAMES) until T-P6-49: the class member functions (`Rect.constructor`,
+ * `Rect.area`, `Rect.square`, …) are oracle entries Node cannot call as module exports (harness failures), and a function
+ * that returns an instance diverges (`shape`: an instance, the model has plain values only). */
 
 const REPO = resolve(import.meta.dirname, "../../..")
 const FIXTURE = "packages/front/test/fixtures/class-member-kinds"
