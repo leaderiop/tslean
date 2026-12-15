@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 53 |
-| `claimed` | 6 |
+| `todo` | 52 |
+| `claimed` | 7 |
 | `in-progress` | 0 |
 | `blocked` | 2 |
 | `needs-human` | 0 |
@@ -302,7 +302,7 @@ Sizes: S = 163, M = 210, L = 79 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-121](phases/P2-translator/tasks/T-P2-121-front-static-mutants-collection-extraction.md) | Front's mutants stop being static: move the extractions front test files make while collected into their tests (T-P2-102 row 1) | front | L |  | T-P2-120, T-P2-141, T-P2-144 |  | `done` | wf57-impl-T-P2-121 |
 | [T-P2-122](phases/P2-translator/tasks/T-P2-122-front-mutation-area-types.md) | Front mutation area types: types.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 1 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `dropped` | — |
 | [T-P2-123](phases/P2-translator/tasks/T-P2-123-front-mutation-area-expr.md) | Front mutation area expr: lower/expr.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 2 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `dropped` | wf73-impl-T-P2-123 |
-| [T-P2-124](phases/P2-translator/tasks/T-P2-124-front-mutation-area-module-init.md) | Front mutation area module-init (D-16 front-core): lower/module-init.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed runner survey | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121, T-P2-156 |  | `todo` | — |
+| [T-P2-124](phases/P2-translator/tasks/T-P2-124-front-mutation-area-module-init.md) | Front mutation area module-init (D-16 front-core): lower/module-init.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed runner survey | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121, T-P2-156 |  | `claimed` | wf81-impl-T-P2-124 |
 | [T-P2-125](phases/P2-translator/tasks/T-P2-125-front-mutation-area-module-lower.md) | Front mutation area module-lower: lower/module.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 4 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `dropped` | wf73-impl-T-P2-125 |
 | [T-P2-126](phases/P2-translator/tasks/T-P2-126-front-mutation-area-adapters-effect.md) | Front mutation area adapters-effect: 3 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 5 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `dropped` | wf73-impl-T-P2-126 |
 | [T-P2-127](phases/P2-translator/tasks/T-P2-127-front-mutation-area-mono-tsapi.md) | Front mutation area mono-tsapi: 2 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 6 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `dropped` | wf73-impl-T-P2-127 |

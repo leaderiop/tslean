@@ -3,9 +3,9 @@ id: T-P2-124
 title: "Front mutation area module-init (D-16 front-core): lower/module-init.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed runner survey"
 phase: P2
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf81-impl-T-P2-124
+claimed_at: 2026-12-15T15:24Z
 size: L
 priority: normal
 depends_on: [T-P2-95, T-P2-109, T-P2-120, T-P2-121, T-P2-156]
