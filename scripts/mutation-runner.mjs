@@ -73,7 +73,11 @@
 // runner never fetches), `requester` (a task id) and `stopLine` (machine-hours); a survey adds `scope` (the source
 // files it mutates), a census `mutants` (T-P2-155's selection) and `seed` (ledger reports at the same commit).
 // `jobs` (the second systemd unit, tsl-mutation-jobs) takes its own lock `<state>/jobs.lock` and runs each job without a
-// record, in request order, in a detached worktree `<state>/job-worktrees/<id>`: a survey enumerates the scope with
+// record, in request order, in a detached worktree `<state>/job-worktrees/<id>`. Before each job it re-pins
+// refs/heads/main and re-reads the spool (T-P4-27): the next job is the first one in request order that is in the spool
+// as it stands then, has no record and has not run in this pass, so a job withdrawn during a pass never runs, a
+// retargeted job (commit, scope, stop line) runs only in its current form, and a job appended during a pass runs in it.
+// A job that is withdrawn or changed while it runs is not stopped; the log names it. A survey enumerates the scope with
 // covering-test time, publishes a projection record and runs nothing when the projection is above the stop line, else
 // runs it cold (profile iterate) and checks byte-equality and the mutant set; a census runs the seeded primitive at
 // full scope. Each job publishes `jobs/<id>/manifest.json` (`attestation: false`, `kind`, the outcome, the score or the
@@ -1477,10 +1481,13 @@ const slotOf = (stateDir, given = {}) => ({ countRunning: () => strykerRunsByOwn
 /**
  * One run of the job spool (`jobs`, T-P2-156): takes the job lock `<state>/jobs.lock` (independent of the attestation
  * run's lock, so the two run at once, one §14 slot each), pins refs/heads/main, reads the spool JOBS_PATH there, and
- * runs every job without a record on the ledger, in request order, one at a time (runJob); the running job's id is in
- * `<state>/jobs.lock/job`. Then pushes the ledger as `run` does, when a record was written. `options` as for runOnce,
- * except `packages`: the measured packages a job may name (default PACKAGES). Returns `{ commit, results, push | pushError }`, `{ busy: true }` when another job run holds the
- * lock, or `{ error }` when the spool cannot be read.
+ * runs every job without a record on the ledger, in request order, one at a time (runJob); before each job after the
+ * first it re-pins refs/heads/main and re-reads the spool (T-P4-27), so the next job is the first of the spool as it
+ * stands then with no record that has not run in this pass. The running job's id is in `<state>/jobs.lock/job`. Then
+ * pushes the ledger as `run` does, when a record was written. `options` as for runOnce, except `packages`: the measured
+ * packages a job may name (default PACKAGES). Returns `{ commit, results, push | pushError }` (`commit`: the first pin;
+ * with `error` too when a re-read spool cannot be read, which ends the pass), `{ busy: true }` when another job run
+ * holds the lock, or `{ commit, error }` when the spool cannot be read at the first pin.
  */
 export async function runJobs(options = {}) {
   const repo = options.repo ?? ROOT
@@ -1500,28 +1507,55 @@ export async function runJobs(options = {}) {
   }
   try {
     for (const dir of removeStaleWorktrees(repo, stateDir, JOB_WORKTREES)) log(`removed a job worktree a killed run left: ${dir}`)
-    const commit = pinnedMain(repo, options.ref)
-    let jobs
-    try {
-      jobs = readSpool(repo, commit)
-    } catch (error) {
-      log(`the spool at ${commit.slice(0, 12)} cannot be read: ${firstLine(error)}`)
-      return { commit, error: firstLine(error) }
+    const ref = options.ref ?? "refs/heads/main"
+    // The spool as it stands now: re-pinned and re-read before every job (T-P4-27), so a job withdrawn or retargeted
+    // by a plan commit during the pass runs only in its current form, and a job appended during the pass runs in it.
+    const spoolNow = () => {
+      const at = pinnedMain(repo, options.ref)
+      try {
+        return { at, jobs: readSpool(repo, at) }
+      } catch (error) {
+        log(`the spool at ${at.slice(0, 12)} cannot be read: ${firstLine(error)}`)
+        return { at, error: firstLine(error) }
+      }
     }
-    const records = jobRecords(repo)
-    const queue = jobs.filter((job) => !records.has(job.id))
-    log(`pinned ${options.ref ?? "refs/heads/main"} at ${commit}: ${jobs.length} job(s) in ${JOBS_PATH}, ${queue.length} queued`)
+    let spool = spoolNow()
+    const commit = spool.at
+    if (spool.error !== undefined) return { commit, error: spool.error }
+    const queuedIn = (jobs, attempted) => {
+      const records = jobRecords(repo)
+      return jobs.filter((job) => !records.has(job.id) && !attempted.has(job.id))
+    }
+    const first = queuedIn(spool.jobs, new Set())
+    log(`pinned ${ref} at ${commit}: ${spool.jobs.length} job(s) in ${JOBS_PATH}, ${first.length} queued`)
     const slot = slotOf(stateDir, options.slot)
     const results = []
+    const outcome = { commit, results }
+    // A job runs at most once per pass (an unpublished one stays queued for the next pass, not this one).
+    const attempted = new Set()
     const current = path.join(stateDir, JOBS_LOCK, "job")
-    for (const job of queue) {
+    let job = first[0]
+    while (job !== undefined) {
+      attempted.add(job.id)
       writeFileSync(current, `${job.id}\n`)
       const result = await runJob({ repo, stateDir, job, stages, slot, log, now: options.now, packages: options.packages })
       rmSync(current, { force: true })
       log(`job ${job.id}: ${result.outcome}${result.strict !== undefined ? ` (strict ${formatScore(result.strict)} %)` : ""}${result.reason ? `: ${result.reason}` : ""}${result.error ? `: ${result.error}` : ""}`)
       results.push(result)
+      const ran = job
+      const before = spool.at
+      spool = spoolNow()
+      if (spool.error !== undefined) {
+        outcome.error = spool.error
+        break
+      }
+      const now = spool.jobs.find((entry) => entry.id === ran.id)
+      if (now === undefined) log(`job ${ran.id} was withdrawn from ${JOBS_PATH} while it ran (a running job is not stopped)`)
+      else if (canonicalJson(now) !== canonicalJson(ran)) log(`job ${ran.id} was changed in ${JOBS_PATH} while it ran (a running job is not stopped; its record is of the form it ran in)`)
+      const queue = queuedIn(spool.jobs, attempted)
+      if (spool.at !== before) log(`re-pinned ${ref} at ${spool.at}: ${spool.jobs.length} job(s) in ${JOBS_PATH}, ${queue.length} queued`)
+      job = queue[0]
     }
-    const outcome = { commit, results }
     const env = options.env ?? process.env
     if (!results.some((result) => result.ledgerCommit !== undefined)) return outcome
     if (env.TSL_LEDGER_PUSH === "0") {

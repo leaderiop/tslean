@@ -1823,8 +1823,11 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       expect(() => parseJobs(JSON.stringify({ format: JOBS_FORMAT }))).toThrow(/jobs must be an array/)
       expect(() => parseJobs(JSON.stringify({ format: JOBS_FORMAT, jobs: [ok, ok] }))).toThrow(/job id S-1 is listed twice/)
       expect(() => parseJobs(JSON.stringify({ format: JOBS_FORMAT, jobs: [{ ...ok, id: "../x" }] }))).toThrow(/every job needs an id/)
-      // The committed spool of this repository is a valid, empty spool.
-      expect(parseJobs(readFileSync(path.join(REPO, JOBS_PATH), "utf8"))).toEqual([])
+      // The committed spool of this repository parses, and every job in it is runnable (no job would be refused).
+      // (It was empty when T-P2-156 landed; plan commits have filed jobs into it since, T-P4-27.)
+      const committed = parseJobs(readFileSync(path.join(REPO, JOBS_PATH), "utf8"))
+      expect(Array.isArray(committed)).toBe(true)
+      expect(committed.map((job: Json) => [job.id, jobProblem(job)]).filter(([, problem]: Json) => problem !== null)).toEqual([])
     })
 
     it("costProjection: the scope's covering-test time times the factor; a census counts its targets' share; no timing is an error", () => {
@@ -2099,6 +2102,125 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       expect(lost).toBe(LEDGER_CAS_ATTEMPTS)
       // A record is immutable: the same id is not written twice.
       expect(publishJob(repo, { format: JOB_RECORD_FORMAT, attestation: false, id: "X-0", kind: "survey", package: "front", commit, requester: "T-P2-1", outcome: "refused", reason: "again" })).toBeNull()
+    })
+  })
+
+  describe("T-P4-27: the jobs pass re-reads the spool at refs/heads/main before each job", () => {
+    /** Commits a new spool on main: `edit` maps the jobs of the committed spool to the new list. */
+    const respool = (repo: string, edit: (jobs: Json[]) => Json[]) => {
+      const spool = JSON.parse(readFileSync(path.join(repo, JOBS_PATH), "utf8"))
+      writeFileSync(path.join(repo, JOBS_PATH), JSON.stringify({ ...spool, jobs: edit(spool.jobs) }, null, 2))
+      return commitAll(repo, "plan: jobs changed")
+    }
+    /** Fake stages whose enumeration calls `during(id)` while the job `id` runs (a plan commit lands mid-pass). */
+    const duringStages = (calls: Json[], during: (id: string) => void) => {
+      const stages = fakeStages(calls)
+      return {
+        ...stages,
+        enumerate: (pkg: string, options: Json) => {
+          during(path.basename(options.root))
+          return stages.enumerate(pkg, options)
+        },
+      }
+    }
+    const ranIds = (outcome: Json) => outcome.results.map((r: Json) => [r.id, r.outcome])
+
+    it("(a) a job withdrawn between two jobs is skipped and gets no record", async () => {
+      const { repo, state } = spoolRepo((at) => [survey(at), survey(at, { id: "S-2" }), survey(at, { id: "S-3" })])
+      const lines: string[] = []
+      const outcome = await jobsRun(repo, state, duringStages([], (id) => id === "S-1" && respool(repo, (jobs) => jobs.filter((job) => job.id !== "S-2"))), { log: (line: string) => lines.push(line) })
+      expect(ranIds(outcome)).toEqual([
+        ["S-1", "published"],
+        ["S-3", "published"],
+      ])
+      expect(() => manifestOf(repo, "S-2")).toThrow()
+      expect(lines.some((line) => / re-pinned refs\/heads\/main at [0-9a-f]{40}: 2 job\(s\) in \.plan\/mutation-jobs\.json, 1 queued$/.test(line))).toBe(true)
+    })
+
+    it("(b) a retargeted job runs at its new commit with its new stop line, never in the form the pass began with", async () => {
+      const { repo, state, commit } = spoolRepo((at) => [survey(at), survey(at, { id: "S-2" })])
+      const target = git(repo, "rev-parse", "HEAD")
+      expect(target).not.toBe(commit)
+      const calls: Json[] = []
+      const outcome = await jobsRun(repo, state, duringStages(calls, (id) => id === "S-1" && respool(repo, (jobs) => jobs.map((job) => (job.id === "S-2" ? { ...job, commit: target, stopLine: 0.0001 } : job)))))
+      expect(ranIds(outcome)).toEqual([
+        ["S-1", "published"],
+        ["S-2", "projection-above-stop-line"],
+      ])
+      expect(manifestOf(repo, "S-2")).toMatchObject({ commit: target, stopLine: 0.0001, outcome: "projection-above-stop-line" })
+      expect(manifestOf(repo, "S-1")).toMatchObject({ commit })
+    })
+
+    it("(c) a job appended during the pass runs in the same pass", async () => {
+      const { repo, state, commit } = spoolRepo((at) => [survey(at)])
+      const outcome = await jobsRun(repo, state, duringStages([], (id) => id === "S-1" && respool(repo, (jobs) => [...jobs, survey(commit, { id: "S-2" })])))
+      expect(ranIds(outcome)).toEqual([
+        ["S-1", "published"],
+        ["S-2", "published"],
+      ])
+      expect(outcome.commit).not.toBe(git(repo, "rev-parse", "HEAD"))
+    })
+
+    it("(d) request order is unchanged otherwise; a job withdrawn while it runs is not stopped and the log names it", async () => {
+      const { repo, state } = spoolRepo((at) => [survey(at), survey(at, { id: "S-2" }), survey(at, { id: "S-3" })])
+      const order: string[] = []
+      const quiet = await jobsRun(repo, state, duringStages([], (id) => void order.push(id)))
+      expect(ranIds(quiet).map(([id]: string[]) => id)).toEqual(["S-1", "S-2", "S-3"])
+      expect(order).toEqual(["S-1", "S-2", "S-3"])
+      // A second pass starts at the first job with no record: here none, so it runs nothing.
+      expect((await jobsRun(repo, state, duringStages([], (id) => void order.push(id)))).results).toEqual([])
+      expect(order).toEqual(["S-1", "S-2", "S-3"])
+      // Appended jobs run after the queued ones, in their request order; S-4 is withdrawn while it runs.
+      const again = spoolRepo((at) => [survey(at), survey(at, { id: "S-2" })])
+      const lines: string[] = []
+      const appended = await jobsRun(
+        again.repo,
+        again.state,
+        duringStages([], (id) => {
+          if (id === "S-1") respool(again.repo, (jobs) => [...jobs, survey(again.commit, { id: "S-4" }), survey(again.commit, { id: "S-3" })])
+          if (id === "S-4") respool(again.repo, (jobs) => jobs.filter((job) => job.id !== "S-4"))
+        }),
+        { log: (line: string) => lines.push(line) },
+      )
+      expect(ranIds(appended).map(([id]: string[]) => id)).toEqual(["S-1", "S-2", "S-4", "S-3"])
+      expect(manifestOf(again.repo, "S-4")).toMatchObject({ outcome: "published" })
+      expect(lines.filter((line) => line.includes("while it ran"))).toEqual([expect.stringMatching(/job S-4 was withdrawn from \.plan\/mutation-jobs\.json while it ran \(a running job is not stopped\)$/)])
+    })
+
+    it("a job changed while it runs is logged; an unpublished job is not retried in the same pass; an unreadable re-read ends the pass", async () => {
+      const changed = spoolRepo((at) => [survey(at), survey(at, { id: "S-2" })])
+      const lines: string[] = []
+      await jobsRun(changed.repo, changed.state, duringStages([], (id) => id === "S-1" && respool(changed.repo, (jobs) => jobs.map((job) => (job.id === "S-1" ? { ...job, stopLine: 3 } : job)))), { log: (line: string) => lines.push(line) })
+      expect(lines.filter((line) => line.includes("while it ran"))).toEqual([expect.stringMatching(/job S-1 was changed in \.plan\/mutation-jobs\.json while it ran/)])
+      // The ledger ref is locked for the whole pass: S-1 is unpublished once, not retried in a loop; S-2 too.
+      const locked = spoolRepo((at) => [survey(at, { stopLine: 0.0001 }), survey(at, { id: "S-2", stopLine: 0.0001 })])
+      const lock = path.join(locked.repo, ".git", `${LEDGER_REF}.lock`)
+      mkdirSync(path.dirname(lock), { recursive: true })
+      writeFileSync(lock, "")
+      let outcome: Json
+      let attempts = 0
+      try {
+        // A pass that retried an unpublished job would loop while the lock stays: after two attempts it is removed.
+        outcome = await jobsRun(locked.repo, locked.state, duringStages([], () => void (++attempts > 2 && rmSync(lock, { force: true }))))
+      } finally {
+        rmSync(lock, { force: true })
+      }
+      expect(ranIds(outcome).map(([id, result]: string[]) => `${id} ${result}`)).toEqual(["S-1 unpublished", "S-2 unpublished"])
+      expect(attempts).toBe(2)
+      // A spool that stops parsing mid-pass ends it with the error; the records already written stay.
+      const broken = spoolRepo((at) => [survey(at), survey(at, { id: "S-2" })])
+      const ended = await jobsRun(
+        broken.repo,
+        broken.state,
+        duringStages([], (id) => {
+          if (id !== "S-1") return
+          writeFileSync(path.join(broken.repo, JOBS_PATH), "{")
+          commitAll(broken.repo, "plan: broken spool")
+        }),
+      )
+      expect(ranIds(ended)).toEqual([["S-1", "published"]])
+      expect(ended.error).toMatch(/does not parse/)
+      expect(ended.commit).toBe(git(broken.repo, "rev-parse", "HEAD~1"))
     })
   })
 })
