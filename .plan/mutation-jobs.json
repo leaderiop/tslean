@@ -45,6 +45,18 @@
       "scope": [
         "packages/front/src/ownership/exact.ts"
       ]
+    },
+    {
+      "id": "T-P2-150-s1",
+      "kind": "survey",
+      "package": "front",
+      "commit": "7a10c6e29f43b2668c35091c5e48e7b091936510",
+      "requester": "T-P2-150",
+      "stopLine": 100,
+      "scope": [
+        "packages/front/src/value-sources.ts",
+        "packages/front/src/unknown-holders.ts"
+      ]
     }
   ]
 }
