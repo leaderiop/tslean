@@ -34,6 +34,17 @@
       "scope": [
         "packages/front/src/adapters/effect.ts"
       ]
+    },
+    {
+      "id": "T-P2-152-survey-1",
+      "kind": "survey",
+      "package": "front",
+      "commit": "8d547a0da8b81b84092e02eae3e75372cd37f127",
+      "requester": "T-P2-152",
+      "stopLine": 230,
+      "scope": [
+        "packages/front/src/ownership/exact.ts"
+      ]
     }
   ]
 }
