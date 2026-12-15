@@ -92,6 +92,17 @@
         "packages/front/src/lower/receiver-mutation.ts",
         "packages/front/src/lower/unknown-uses.ts"
       ]
+    },
+    {
+      "id": "T-P2-153-survey-1",
+      "kind": "survey",
+      "package": "front",
+      "commit": "8abe33697a93e1b78e9c5137a440de3991c3bc8c",
+      "requester": "T-P2-153",
+      "stopLine": 160,
+      "scope": [
+        "packages/front/src/lower/call-flows.ts"
+      ]
     }
   ]
 }
