@@ -28,7 +28,7 @@
       "id": "T-P2-146-survey-1",
       "kind": "survey",
       "package": "front",
-      "commit": "a996b5b821406d5fda08e54efb9659cd018f46b8",
+      "commit": "fd20fce5ab5d07425112c895a7dd3fa65e940644",
       "requester": "T-P2-146",
       "stopLine": 140,
       "scope": [
@@ -67,6 +67,17 @@
       "stopLine": 641,
       "scope": [
         "packages/front/src/lower/module-init.ts"
+      ]
+    },
+    {
+      "id": "T-P2-146-survey-2",
+      "kind": "survey",
+      "package": "front",
+      "commit": "a996b5b821406d5fda08e54efb9659cd018f46b8",
+      "requester": "T-P2-146",
+      "stopLine": 140,
+      "scope": [
+        "packages/front/src/adapters/effect.ts"
       ]
     }
   ]
