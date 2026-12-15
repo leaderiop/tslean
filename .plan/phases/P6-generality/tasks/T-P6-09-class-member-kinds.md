@@ -3,7 +3,7 @@ id: T-P6-09
 title: "Class members beyond readonly fields and methods: constructors, accessors and field initialisers lower into the record+methods model"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf77-impl-T-P6-09
 claimed_at: 2026-12-14T23:49:44Z
 size: L
@@ -21,6 +21,11 @@ touches:
   - "packages/translate/test/class-member-kinds.test.ts"
   - "packages/translate/test/fixtures/class-member-kinds/**"
   - ".reports/tsl/census/generality/**"
+  - "packages/front/src/types.ts"
+  - "packages/front/test/class-type-positions.test.ts"
+  - "packages/front/test/fixtures/class-type-positions/shapes.ts"
+  - "packages/front/test/class-heritage.test.ts"
+  - "packages/cli/test/drt-class-member-kinds.test.ts"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-012]
 evidence: []

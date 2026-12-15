@@ -23,7 +23,7 @@ export function ambientX(a: Ambient): number {
   return a.x
 }
 
-/** Refused TSL-E121: an accessor is neither a readonly field nor a method. */
+/** Admitted since T-P6-09: a get accessor is the function `WithGetter.double` over `self`. */
 export class WithGetter {
   readonly x!: number
   get double(): number {
@@ -40,7 +40,7 @@ export class AnyField {
   readonly v!: any
 }
 
-/** An alias of a refused class is refused with it, at the alias (as an alias of a refused record is). */
+/** An alias of an admitted class (T-P6-09: WithGetter is admitted). */
 export type GetterAlias = WithGetter
 
 /** Refused TSL-E122 (generic); an alias of one of its instances is refused with it. */

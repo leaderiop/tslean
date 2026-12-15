@@ -66,9 +66,12 @@ describe("an admitted class maps to its record at every type position (T-P6-05)"
   })
 
   it("a method's `self` is that record, so the lowering's self type names a declared type", { timeout: 60000 }, async () => {
-    const { module } = await fixture()
-    // `Point.sum` reads `this` (TSL-E211 today, outside this task); the self type every method gets is the record's id.
+    const { module, outcome, fn } = await fixture()
     expect(module.types.map((t) => t.id)).toContain(POINT)
+    // T-P6-09: `this` in a method is its `self`, so `Point.sum` (`this.x + this.y`) reads the record's fields.
+    expect(outcome("Point.sum")?.status).toBe("extracted")
+    expect(fn("Point.sum")?.params[0]).toMatchObject({ name: "self", type: POINT_REF })
+    expect(JSON.stringify(fn("Point.sum")?.body)).toContain('"ref":"l:self"')
   })
 
   it("identity on two instances stays refused TSL-E303: the record does not make two instances equal by value", { timeout: 60000 }, async () => {
@@ -104,7 +107,7 @@ describe("a class the lowering refuses is refused at every use, naming the lower
   const cases = [
     { cls: "Point3", user: "readZ", code: "TSL-E121", detail: "has heritage" },
     { cls: "Box", user: "unbox", code: "TSL-E122", detail: "is generic" },
-    { cls: "Counter", user: "countOf", code: "TSL-E121", detail: "member must be a readonly field declaration or a method" },
+    { cls: "Counter", user: "countOf", code: "TSL-E121", detail: "member is a mutable field (count)" },
     { cls: "Secret", user: "shownOf", code: "TSL-E121", detail: "has a private member" },
   ] as const
   for (const { cls, user, code, detail } of cases) {
@@ -151,15 +154,16 @@ describe("a class outside the shape's reach keeps its declaration-level refusal;
     })
   }
 
-  it("WithGetter: an accessor refuses the class TSL-E121, and its type TSL-E107 naming it", { timeout: 60000 }, async () => {
+  it("WithGetter: a get accessor is admitted since T-P6-09 (the function `WithGetter.double` over `self`); its type is its record", { timeout: 60000 }, async () => {
     const { program, outcomes } = await extraction()
-    expect(outcomes.find((o) => o.decl === `t:${SHAPES_REL}#WithGetter`)).toMatchObject({ status: "refused", codes: ["TSL-E121"] })
-    const refusal = program.diagnostics.find((d) => d.code === "TSL-E107" && d.span?.file === SHAPES_REL && d.span.line === shapesLine("export class WithGetter"))
-    expect(refusal?.message).toContain("class WithGetter: TSL-E121 member is neither a readonly field nor a method")
-    expect(outcomes.find((o) => o.decl === `v:${SHAPES_REL}#getterX`)).toMatchObject({ status: "refused", codes: ["TSL-E107"] })
+    expect(outcomes.find((o) => o.decl === `t:${SHAPES_REL}#WithGetter`)?.status).toBe("extracted")
+    expect(outcomes.find((o) => o.decl === `v:${SHAPES_REL}#WithGetter.double`)?.status).toBe("extracted")
+    expect(program.diagnostics.filter((d) => d.code === "TSL-E107" && d.span?.file === SHAPES_REL && d.span.line === shapesLine("export class WithGetter"))).toEqual([])
+    expect(outcomes.find((o) => o.decl === `v:${SHAPES_REL}#getterX`)?.status).toBe("extracted")
+    expect(outcomes.find((o) => o.decl === `t:${SHAPES_REL}#GetterAlias`)?.status).not.toBe("refused")
   })
 
-  for (const { alias, cls, code } of [{ alias: "GetterAlias", cls: "WithGetter", code: "TSL-E121" }, { alias: "HolderOfNumber", cls: "Holder", code: "TSL-E122" }] as const) {
+  for (const { alias, cls, code } of [{ alias: "HolderOfNumber", cls: "Holder", code: "TSL-E122" }] as const) {
     it(`${alias}: an alias of the refused class ${cls} is refused TSL-E107 at the alias, naming the class it depends on`, { timeout: 60000 }, async () => {
       const { program, outcomes } = await extraction()
       expect(outcomes.find((o) => o.decl === `t:${SHAPES_REL}#${cls}`)).toMatchObject({ status: "refused", codes: [code] })

@@ -26,12 +26,12 @@ import { resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
 import { libraryRegistry, modelIdForOrigin, type LibraryRegistry } from "../registry/index.ts"
 import { ProjectRefusal, withProject, type LoadedProject, type ProjectError } from "../project.ts"
-import { checkpointTypeMap, collectTypeDecls, createTypeMapContext, declarationDiagnostics, declarationSpan, declarations, isErrorClassShape, isRecordClassRefusal, mapType, recordClassShape, rollbackTypeMap, typeCodeText, type CheckerType, type TypeMapContext, restListOf } from "../types.ts"
+import { checkpointTypeMap, collectTypeDecls, createTypeMapContext, declarationDiagnostics, declarationSpan, declarations, isErrorClassShape, isRecordClassRefusal, mapType, recordClassShape, type RecordClassMethod, type RecordClassShape, rollbackTypeMap, typeCodeText, type CheckerType, type TypeMapContext, restListOf } from "../types.ts"
 import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe, type MonoBinding } from "../mono.ts"
 import { refuseUnknownUse, typeHoldsUnknown, unknownUseRefusal } from "./unknown-uses.ts"
-import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, makeLowerContext, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestParameter, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
+import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, freshSynthesizedLocal, makeLowerContext, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestParameter, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
 import { assertWellScoped } from "../tsir-scope.ts"
-import { lowerExpr } from "./expr.ts"
+import { SELF_ID, lowerExpr, unbuiltFields, withClassReceiver } from "./expr.ts"
 import { lowerDefaultParameter, prependDefaultBindings, type LoweredDefaultParameter } from "./default-params.ts"
 import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessage } from "../literal-range.ts"
 import { desugarMapWriteBacks, refuseInPlaceMutation } from "./receiver-mutation.ts"
@@ -1187,13 +1187,14 @@ function lowerFunctionLike(
   self: { selfId: LocalId; selfType: TsirType } | undefined,
   exported: boolean,
   bindings?: ReadonlyMap<string, TsirType> | undefined,
+  hooks?: FunctionHooks,
 ): LoweredFunction | Diagnostic {
   // The function's own lexical scope: its parameters and locals end with it
   // (T-P0-54: they used to stay bound for every later declaration).
   // Local ids are unique per lowered function (T-P0-58): each instance and
   // each method numbers its bindings afresh.
   beginDeclaration(ctx)
-  if (bindings === undefined) return withLocalScope(ctx, () => lowerFunctionLikeBound(ctx, node, name, rel, self, exported))
+  if (bindings === undefined) return withLocalScope(ctx, () => lowerFunctionLikeBound(ctx, node, name, rel, self, exported, hooks))
   // Monomorphized instance (T-P0-19): the declaration's own type parameters
   // resolve through the instance's bindings for the duration of this body
   // only, identified by the checker's symbol of each type parameter (T-P0-54:
@@ -1210,10 +1211,18 @@ function lowerFunctionLike(
   const previous = ctx.types.typeBindings
   ctx.types.typeBindings = bySymbol
   try {
-    return withLocalScope(ctx, () => lowerFunctionLikeBound(ctx, node, name, rel, self, exported))
+    return withLocalScope(ctx, () => lowerFunctionLikeBound(ctx, node, name, rel, self, exported, hooks))
   } finally {
     ctx.types.typeBindings = previous
   }
+}
+
+/** What a function lowered from a class's construction replaces (T-P6-09): its body (the constructor's statements turned
+ * into the field values and the record they build) and its result (the record). Its `node` is the constructor, or the
+ * class itself for an implicit constructor (no parameters). */
+interface FunctionHooks {
+  readonly body: () => LoweredStatements
+  readonly result: TsirType
 }
 
 function lowerFunctionLikeBound(
@@ -1223,6 +1232,7 @@ function lowerFunctionLikeBound(
   rel: string,
   self: { selfId: LocalId; selfType: TsirType } | undefined,
   exported: boolean,
+  hooks?: FunctionHooks,
 ): LoweredFunction | Diagnostic {
   const view = node as unknown as {
     parameters: readonly { name: Node; initializer?: Node; dotDotDotToken?: unknown }[]
@@ -1238,7 +1248,7 @@ function lowerFunctionLikeBound(
     params.push({ id: self.selfId, name: "self", type: self.selfType })
     paramIds.push(self.selfId)
   }
-  for (const parameter of view.parameters) {
+  for (const parameter of view.parameters ?? []) {
     const parameterName = identifierText(parameter.name)
     // A `this` parameter (`function f(this: void, x) {..}`, a method's `m(this: C, k)`; `this` is a reserved word, so a
     // parameter of that name is always this one) is a type annotation, not an argument: JS never passes it, and the
@@ -1276,7 +1286,7 @@ function lowerFunctionLikeBound(
     params.push({ id, name: parameterName, type: mapped })
     paramIds.push(id)
   }
-  if (view.body === undefined) {
+  if (view.body === undefined && hooks === undefined) {
     return refuseExpr(ctx, "TSL-E230", node, `function ${name} has no body`)
   }
   // An async generator or an async method is outside the async adapter's sequential semantics (T-P5-05, TSL-E406).
@@ -1293,7 +1303,7 @@ function lowerFunctionLikeBound(
   const before = ctx.diagnostics.length
   const body = view.body
   // The async frame: `await` is admitted inside it, and a function that awaits is checked for shared state (T-P5-05).
-  const loweredBody = withAsyncFrame(ctx, node, () => lowerFunctionBody(ctx, body))
+  const loweredBody = hooks !== undefined ? hooks.body() : withAsyncFrame(ctx, node, () => lowerFunctionBody(ctx, body!))
   if (isDiagnostic(loweredBody)) return loweredBody
   const lowered = prependDefaultBindings(defaults, loweredBody)
   // The get-then-push idiom over a local map builder is an update of the map (T-P2-31): rewritten before the
@@ -1318,7 +1328,7 @@ function lowerFunctionLikeBound(
   // at the node is the function's own type; T-P5-02 found it on the
   // unannotated service accessors, `static readonly op = (id) => Tag.use(…)`).
   // An async function's result is the awaited type of its Promise (T-P5-05, EL-COMP-011 §11).
-  const declaredResult = isAsyncFunction(node) ? undefined : view.type === undefined ? returnTypeAt(ctx, node) : typeAt(ctx, view.type)
+  const declaredResult = hooks !== undefined ? hooks.result : isAsyncFunction(node) ? undefined : view.type === undefined ? returnTypeAt(ctx, node) : typeAt(ctx, view.type)
   const loweredResult = asyncResultType(ctx, node, name, declaredResult)
   if ("code" in loweredResult) return loweredResult
   const result: TsirType = loweredResult
@@ -1638,48 +1648,216 @@ function lowerClass(
   // An error class (T-P6-06) adds nothing to the instance: `new C(m)` lowers to the modelled error value of its native base
   // (`lowerCall`), and the class itself puts no record and no function in the program.
   if (isErrorClassShape(shape)) return [{ decl: typeId, status: "extracted", codes: [] }]
-  const selfId: LocalId = "l:self"
+  const selfId: LocalId = SELF_ID
+  const selfType: TsirType = { k: "ref", decl: typeId }
   // A field whose type the mapper refuses refuses the class with the field type's code (the type mapper refuses the record
   // with it too).
   for (const field of shape.fields) {
     const fieldType = typeAt(ctx, field.name)
     if ("code" in fieldType) return [{ decl: typeId, status: "refused", codes: [fieldType.code as DiagnosticCode] }]
   }
-  const methods = shape.methods.map((method) => ({ node: method.node, name: method.key, file: method.file }))
   const classExported = isExported(statement)
-  // Each method is its own declaration `Class.method` with its own outcome (T-P0-70, like the generic instances and the
-  // service accessors): a refused method is located and the others are still lowered, so every function the class puts in
-  // the program has an outcome. A caller of the refused method is refused with it (`closeOverRefusedDependencies`,
+  // Each member is its own declaration `Class.member` with its own outcome (T-P0-70, like the generic instances and the
+  // service accessors): a refused member is located and the others are still lowered, so every function the class puts in
+  // the program has an outcome. A caller of the refused member is refused with it (`closeOverRefusedDependencies`,
   // TSL-E217), and a class with a refused outcome at its span is unmodelled code for the module-state pass (T-P2-56).
-  const methodOutcomes: DeclarationOutcome[] = []
-  const methodNodes = methods.map((method) => method.node)
-  for (let index = 0; index < methods.length; index++) {
-    const method = methods[index]!
-    // An overloaded method is one declaration `Class.method`, refused once at its first signature (T-CHK-46, C09.49);
-    // its later signatures and its implementation are consumed with it.
-    const overloads = overloadRun(methodNodes, index, (node) => methods.find((m) => m.node === node)?.name, () => false)
-    if (overloads.length > 1) {
-      index += overloads.length - 1
-      const diagnostic = overloadRefusal(ctx, `method ${name}.${method.name}`, overloads)
-      methodOutcomes.push({ decl: `v:${rel}#${name}.${method.name}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] })
-      continue
+  // T-P6-09: a method and a get accessor are functions over `self`, whose `this` is `self`; a static method is a module
+  // function whose `this` (the class) is refused; the constructor is the function `Class.constructor` returning the record.
+  const memberOutcomes: DeclarationOutcome[] = []
+  const lowerMembers = (members: readonly RecordClassMethod[], instance: boolean): void => {
+    const nodes = members.map((member) => member.node)
+    for (let index = 0; index < members.length; index++) {
+      const member = members[index]!
+      const decl = `v:${rel}#${name}.${member.key}` as const
+      // An overloaded method is one declaration `Class.method`, refused once at its first signature (T-CHK-46, C09.49);
+      // its later signatures and its implementation are consumed with it.
+      const overloads = overloadRun(nodes, index, (node) => members.find((m) => m.node === node)?.key, () => false)
+      if (overloads.length > 1) {
+        index += overloads.length - 1
+        const diagnostic = overloadRefusal(ctx, `method ${name}.${member.key}`, overloads)
+        memberOutcomes.push({ decl, status: "refused", codes: [diagnostic.code as DiagnosticCode] })
+        continue
+      }
+      // An inherited member (T-P6-06) is the base's member over this class's record: its body is lowered again with `self` of
+      // this record, read in the file that declares it (its spans and checker reads are that file's).
+      const memberCtx = member.file === ctx.sf ? ctx : { ...ctx, sf: member.file }
+      const lowered = instance
+        ? withClassReceiver(memberCtx, { k: "instance", node: member.node, selfType }, () => lowerFunctionLike(memberCtx, member.node, `${name}.${member.key}`, rel, { selfId, selfType }, classExported))
+        : withClassReceiver(memberCtx, { k: "static", node: member.node, className: name }, () => lowerFunctionLike(memberCtx, member.node, `${name}.${member.key}`, rel, undefined, classExported))
+      if ("code" in lowered) {
+        // The refusal surfaces in program.diagnostics, located, like a refused function's (the program dedupes a refusal
+        // lowering already pushed).
+        ctx.diagnostics.push(lowered)
+        memberOutcomes.push({ decl, status: "refused", codes: [lowered.code as DiagnosticCode] })
+        continue
+      }
+      functions.push(lowered.function)
+      pushAll(externals, lowered.externals)
+      memberOutcomes.push({ decl, status: "extracted", codes: uniqueCodes(lowered.diagnostics) })
     }
-    // An inherited method (T-P6-06) is the base's method over this class's record: its body is lowered again with `self` of
-    // this record, read in the file that declares it (its spans and checker reads are that file's).
-    const methodCtx = method.file === ctx.sf ? ctx : { ...ctx, sf: method.file }
-    const lowered = lowerFunctionLike(methodCtx, method.node, `${name}.${method.name}`, rel, { selfId, selfType: { k: "ref", decl: typeId } }, classExported)
-    if ("code" in lowered) {
-      // The refusal surfaces in program.diagnostics, located, like a refused function's (the program dedupes a refusal
-      // lowering already pushed).
-      ctx.diagnostics.push(lowered)
-      methodOutcomes.push({ decl: `v:${rel}#${name}.${method.name}`, status: "refused", codes: [lowered.code as DiagnosticCode] })
-      continue
-    }
-    functions.push(lowered.function)
-    pushAll(externals, lowered.externals)
-    methodOutcomes.push({ decl: `v:${rel}#${name}.${method.name}`, status: "extracted", codes: uniqueCodes(lowered.diagnostics) })
   }
-  return [{ decl: typeId, status: "extracted", codes: [] }, ...methodOutcomes]
+  lowerMembers(shape.methods, true)
+  lowerMembers(shape.getters, true)
+  lowerMembers(shape.statics, false)
+  const constructed = lowerClassConstructor(ctx, statement, shape, name, typeId, rel, classExported)
+  if (constructed !== undefined) {
+    const decl = `v:${rel}#${name}.constructor` as const
+    if ("code" in constructed) {
+      ctx.diagnostics.push(constructed)
+      memberOutcomes.push({ decl, status: "refused", codes: [constructed.code as DiagnosticCode] })
+    } else {
+      functions.push(constructed.function)
+      pushAll(externals, constructed.externals)
+      memberOutcomes.push({ decl, status: "extracted", codes: uniqueCodes(constructed.diagnostics) })
+    }
+  }
+  return [{ decl: typeId, status: "extracted", codes: [] }, ...memberOutcomes]
+}
+
+/** The constructor function `Class.constructor` of an admitted record class (T-P6-09): its parameters are the
+ * constructor's, its result the record `typeId`. It runs what `new` runs: each field initialiser in declaration order
+ * (`readonly k = e`, before the body, ECMA-262 §10.2.1.3 InitializeInstanceElements), then the body, whose top-level
+ * `this.<field> = <value>` statements give the other fields their values; it returns the record of those values. The body
+ * must assign every field exactly once (an initialiser counts), before any other read of `this`, and must not let `this`
+ * escape: `this` anywhere else (a read, a call, an assignment inside a branch, a closure), a `return`, an optional field,
+ * a `declare` field, or an order of the fields' first definitions other than their declaration order (the instance's key
+ * order would then depend on `useDefineForClassFields`) refuses the constructor TSL-E121, located; the class and its
+ * other members stand, and a `new` of it is refused with it (TSL-E217). `undefined` when the class has no constructor
+ * function: a derived class (construction through `super` is not modelled) and a class with neither a constructor nor an
+ * initialiser for every field (`new` is refused TSL-E205 for both). */
+function lowerClassConstructor(
+  ctx: LowerContext,
+  statement: Node,
+  shape: RecordClassShape,
+  name: string,
+  typeId: `t:${string}#${string}`,
+  rel: string,
+  exported: boolean,
+): LoweredFunction | Diagnostic | undefined {
+  if (shape.derived) return undefined
+  if (shape.ctor === undefined && unbuiltFields(shape).length > 0) return undefined
+  const node = shape.ctor ?? statement
+  const refused = (at: Node, detail: string): Diagnostic => refuseExpr(ctx, "TSL-E121", at, `class ${name} constructor ${detail}`)
+  for (const field of shape.fields) {
+    if (field.optional) return refused(field.name, `cannot build the optional field ${field.key}: every construction defines it (with \`undefined\` when unassigned), which an absent optional field is not`)
+    const declaration = certain(() => ctx.adapter.parentOf(field.name))
+    if (((declaration as unknown as { readonly modifiers?: readonly Node[] } | undefined)?.modifiers ?? []).some((m) => m.kind === SyntaxKind.DeclareKeyword)) {
+      return refused(field.name, `cannot build the \`declare\` field ${field.key}: it has no definition of its own, so its key's place depends on \`useDefineForClassFields\``)
+    }
+  }
+  const body = (): LoweredStatements => {
+    const out: TsirStmt[] = []
+    const values = new Map<string, { readonly id: LocalId; readonly type: TsirType }>()
+    // The order of the fields' first definitions: initialised fields first (declaration order), then the assignments.
+    const order: string[] = []
+    const bind = (key: string, nameNode: Node, valueNode: Node): Diagnostic | undefined => {
+      const field = shape.fields.find((f) => f.key === key)!
+      const type = typeAt(ctx, field.name)
+      if ("code" in type) return type
+      const value = lowerExpr(ctx, valueNode)
+      if ("code" in value) return value
+      const id = freshSynthesizedLocal(ctx, /^[A-Za-z_$][\w$]*$/.test(key) ? key : "field")
+      out.push({ k: "let", id, name: key, type, mutable: false, init: value })
+      values.set(key, { id, type })
+      order.push(key)
+      void nameNode
+      return undefined
+    }
+    for (const field of shape.fields) {
+      if (field.initializer === undefined) continue
+      const use = firstThisUse(field.initializer)
+      if (use !== undefined) return refused(use, `reads \`this\` in the initialiser of ${field.key}: the instance is not built until every field has its value`)
+      const failure = bind(field.key, field.name, field.initializer)
+      if (failure !== undefined) return failure
+    }
+    const statements = shape.ctor === undefined ? [] : ((shape.ctor as unknown as { readonly body?: { readonly statements: readonly Node[] } }).body?.statements ?? [])
+    for (const current of statements) {
+      const assignment = thisFieldAssignment(current)
+      if (assignment !== undefined) {
+        if (!shape.fields.some((f) => f.key === assignment.key)) return refused(current, `assigns ${assignment.key}, which is not a readonly field of the class`)
+        if (values.has(assignment.key)) return refused(current, `assigns the field ${assignment.key} twice (an initialiser counts): the record holds one value per field`)
+        const use = firstThisUse(assignment.value)
+        if (use !== undefined) return refused(use, `reads \`this\` in the value of ${assignment.key}: the instance is not built until every field has its value`)
+        const failure = bind(assignment.key, assignment.name, assignment.value)
+        if (failure !== undefined) return failure
+        continue
+      }
+      const use = firstThisUse(current)
+      if (use !== undefined) return refused(use, "uses `this` outside a top-level `this.<field> = <value>` statement: the instance is not built until every field has its value, and it must not escape")
+      const returned = firstReturn(current)
+      if (returned !== undefined) return refused(returned, "returns: a constructor that returns ends before its fields are all assigned, or replaces the instance")
+      const lowered = lowerStmtList(ctx, [current])
+      if ("code" in lowered) return lowered
+      pushAll(out, lowered)
+    }
+    const missing = shape.fields.find((f) => !values.has(f.key))
+    if (missing !== undefined) return refused(node, `does not assign the field ${missing.key}: the instance would not hold the key its record declares`)
+    // Where class fields are defined (`useDefineForClassFields`, the default from ES2022 on), every field is defined in
+    // declaration order before the body runs, so the instance's keys are in the record's order. Otherwise a field is
+    // created by its initialiser or its assignment, in the order `order` records; where the options do not say which, the
+    // two orders must agree.
+    if (classFieldsDefined(ctx) !== true && order.some((key, index) => key !== shape.fields[index]!.key)) {
+      return refused(node, `defines its fields in the order ${order.join(", ")}, not their declaration order ${shape.fields.map((f) => f.key).join(", ")}: where class fields are not defined (\`useDefineForClassFields\` off, or a target before ES2022), the instance's keys follow the definitions, not the record`)
+    }
+    const at = span(ctx, node)
+    const fields = shape.fields.map((f) => {
+      const value = values.get(f.key)!
+      return { name: f.key, value: { k: "var" as const, ref: value.id, type: value.type, span: at } }
+    })
+    out.push({ k: "return", value: { k: "object", decl: typeId, fields, type: { k: "ref", decl: typeId }, span: at } })
+    return out
+  }
+  return lowerFunctionLike(ctx, node, `${name}.constructor`, rel, undefined, exported, undefined, { body, result: { k: "ref", decl: typeId } })
+}
+
+/** Whether the program defines class fields (ECMA-262 class fields, `useDefineForClassFields`): its explicit value, else
+ * `true` from the target ES2022 on (TypeScript's default); `undefined` when the options set neither (T-P6-09). */
+function classFieldsDefined(ctx: LowerContext): boolean | undefined {
+  const options = ctx.program.getCompilerOptions() as { readonly useDefineForClassFields?: boolean; readonly target?: number }
+  if (options.useDefineForClassFields !== undefined) return options.useDefineForClassFields
+  // ScriptTarget.ES2022 is 9.
+  return options.target !== undefined && options.target >= 9 ? true : undefined
+}
+
+/** `this.<name> = <value>;` as a statement of its own (no compound operator, no element key, no parentheses): the
+ * assignment of the field `<name>` a constructor's body may make (T-P6-09). */
+function thisFieldAssignment(statement: Node): { readonly key: string; readonly name: Node; readonly value: Node } | undefined {
+  if (statement.kind !== SyntaxKind.ExpressionStatement) return undefined
+  const expression = (statement as unknown as { readonly expression: Node }).expression
+  if (expression.kind !== SyntaxKind.BinaryExpression) return undefined
+  const binary = expression as unknown as { readonly left: Node; readonly operatorToken: Node; readonly right: Node }
+  if (binary.operatorToken.kind !== SyntaxKind.EqualsToken || binary.left.kind !== SyntaxKind.PropertyAccessExpression) return undefined
+  const target = binary.left as unknown as { readonly expression: Node; readonly name: Node; readonly questionDotToken?: unknown }
+  if (target.expression.kind !== SyntaxKind.ThisKeyword || target.name.kind !== SyntaxKind.Identifier || target.questionDotToken !== undefined) return undefined
+  return { key: (target.name as unknown as { readonly text: string }).text, name: target.name, value: binary.right }
+}
+
+/** The first `this` or `super` in `node`, through every nested function (a closure would let `this` escape). */
+function firstThisUse(node: Node): Node | undefined {
+  if (node.kind === SyntaxKind.ThisKeyword || node.kind === SyntaxKind.SuperKeyword) return node
+  let found: Node | undefined
+  node.forEachChild((child) => {
+    if (found === undefined) found = firstThisUse(child)
+  })
+  return found
+}
+
+/** The first `return` statement of a constructor body's statement `node`, outside nested functions and classes. */
+function firstReturn(node: Node): Node | undefined {
+  if (node.kind === SyntaxKind.ReturnStatement) return node
+  switch (node.kind) {
+    case SyntaxKind.FunctionDeclaration:
+    case SyntaxKind.FunctionExpression:
+    case SyntaxKind.ArrowFunction:
+    case SyntaxKind.ClassDeclaration:
+    case SyntaxKind.ClassExpression:
+      return undefined
+  }
+  let found: Node | undefined
+  node.forEachChild((child) => {
+    if (found === undefined) found = firstReturn(child)
+  })
+  return found
 }
 
 /** A class-form Context.Service (EL-COMP-011 §5): the class is a port (no

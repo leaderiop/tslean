@@ -3,6 +3,7 @@ import type { BuiltinRef, BuiltinRow, CallShapeFacts, FormCall, FormId, TypeReso
 import { compileRegex, isRegexRefusal, isRegExpValueType, REGEXP_LITERAL_MODEL, REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
 import type {
   ArrayItem,
+  DeclId,
   Diagnostic,
   ExprField,
   ExternalId,
@@ -21,7 +22,7 @@ import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { Node, SourceFile, SymbolRef, TypeFact } from "../tsapi.ts"
 import { isEsGlobalAt, resolveOrigin } from "../origin.ts"
 import { modelIdForOrigin } from "../registry/index.ts"
-import { declarations, exactStringLiteralOf, isErrorClassShape, mapType, programClassOf, recordClassShape, restListOf, variantTagFields, type CheckerType } from "../types.ts"
+import { declarations, exactStringLiteralOf, isErrorClassShape, isRecordClassRefusal, mapType, programClassOf, recordClassOf, recordClassShape, restListOf, variantTagFields, type CheckerType } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { assignedIdentifiers, lateCapturedWrite, type BindingRef } from "../ownership/captures.ts"
 import { checkIdentityEquality, isPrimitiveIdentityType } from "../ownership/identity.ts"
@@ -33,7 +34,7 @@ import { lowerEffectCall, lowerTagReference, lowerYieldStar, refuseDataClassMemb
 import { realmOperationRefusal } from "../ownership/realm.ts"
 import { jsonParseCallType } from "../adapters/json.ts"
 import { asyncLambdaRefusal, awaitedCallType, awaitedContextualType, crossAwaitStateRefusal, lowerAwait, schedulingRefusal } from "../adapters/async.ts"
-import { bindLocal, findEmbeddedDiagnostic, flagEvidence, freshAssumption, localOf, localSourceName, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestCall, refuseTupleRestParameter, resolveModuleDecl, withLocalScope, type LowerContext } from "./context.ts"
+import { bindLocal, findEmbeddedDiagnostic, flagEvidence, freshAssumption, localOf, localSourceName, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestCall, refuseTupleRestParameter, resolveModuleDecl, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
 import { refuseUnknownUse, unknownUseReason } from "./unknown-uses.ts"
 import { lowerDefaultParameter, prependDefaultBindings, type LoweredDefaultParameter } from "./default-params.ts"
 
@@ -186,7 +187,7 @@ export function lowerExpr(ctx: LowerContext, node: Node): Lowered {
     case 115: // SyntaxKind.VoidKeyword — the keyword token kind, not the expression
       return refuseExpr(ctx, "TSL-E203", node, "void operator")
     case SyntaxKind.ThisKeyword:
-      return refuseExpr(ctx, "TSL-E211", node, "`this` outside a method")
+      return lowerThis(ctx, node)
     case SyntaxKind.SuperKeyword:
       return refuseExpr(ctx, "TSL-E211", node, "`super` outside a method")
     case SyntaxKind.RegularExpressionLiteral:
@@ -509,6 +510,8 @@ function lowerPropertyAccess(ctx: LowerContext, node: Node): Lowered {
   if (errorRead !== undefined) return errorRead
   const functionProperty = refuseFunctionProperty(ctx, node, obj, name)
   if (functionProperty !== undefined) return functionProperty
+  const accessor = lowerAccessorRead(ctx, node, view.expression, obj, name, optionalChain)
+  if (accessor !== undefined) return accessor
   const dataMember = refuseDataClassMember(ctx, node, obj, name)
   if (dataMember !== undefined) return dataMember
   // The carrier field of a holder record (T-P0-79, `frame.value` of `{ readonly value: unknown; … }`) is read like a
@@ -945,6 +948,188 @@ function esConstructorOrigin(ctx: LowerContext, target: Node): { readonly k: "li
   return name === undefined ? undefined : { k: "lib", name: constructorOriginName(name) }
 }
 
+// --- class members (T-P6-09) ------------------------------------------------
+
+/** The `self` local of every method and get accessor of a record class (`lowerClass`): reserved, so no source binding
+ * takes it. */
+export const SELF_ID: LocalId = "l:self"
+
+/** Whose `this` a class member's body reads (T-P6-09): an instance member's (a method or a get accessor, lowered as a
+ * function over `self` of the record `selfType`), or a static method's, whose `this` is the class itself (not a value of
+ * the model). `node` is the member: a `this` inside a nested `function` (its own `this`) is not the member's. */
+export type ClassReceiver =
+  | { readonly k: "instance"; readonly node: Node; readonly selfType: TsirType }
+  | { readonly k: "static"; readonly node: Node; readonly className: string }
+
+/** The receiver of the member being lowered, per context (kept off `LowerContext`, like `stmt.ts`'s label state). */
+const classReceivers = new WeakMap<LowerContext, ClassReceiver>()
+
+/** Lower `body` with `receiver` as the member whose `this` the lowering reads; the previous receiver is restored on exit. */
+export function withClassReceiver<A>(ctx: LowerContext, receiver: ClassReceiver, body: () => A): A {
+  const previous = classReceivers.get(ctx)
+  classReceivers.set(ctx, receiver)
+  try {
+    return body()
+  } finally {
+    if (previous === undefined) classReceivers.delete(ctx)
+    else classReceivers.set(ctx, previous)
+  }
+}
+
+/** The nearest enclosing node that binds `this` for `node`: arrow functions do not (they read their enclosing `this`). */
+function thisContainer(ctx: LowerContext, node: Node): Node | undefined {
+  let current = certain(() => ctx.adapter.parentOf(node))
+  while (current !== undefined) {
+    switch (current.kind) {
+      case SyntaxKind.FunctionDeclaration:
+      case SyntaxKind.FunctionExpression:
+      case SyntaxKind.MethodDeclaration:
+      case SyntaxKind.GetAccessor:
+      case SyntaxKind.SetAccessor:
+      case SyntaxKind.Constructor:
+      case SyntaxKind.ClassStaticBlockDeclaration:
+      case SyntaxKind.PropertyDeclaration:
+      case SyntaxKind.ClassDeclaration:
+      case SyntaxKind.ClassExpression:
+      case SyntaxKind.SourceFile:
+        return current
+    }
+    current = certain(() => ctx.adapter.parentOf(current!))
+  }
+  return undefined
+}
+
+/** `this` (T-P6-09): inside an instance member of a record class (a method or a get accessor, through any arrow function)
+ * it is the member's `self`; anywhere else it is refused, located (TSL-E211): a static method's `this` is the class, and
+ * a nested `function` or a function outside a class has its own. */
+function lowerThis(ctx: LowerContext, node: Node): Lowered {
+  const receiver = classReceivers.get(ctx)
+  const container = receiver === undefined ? undefined : thisContainer(ctx, node)
+  if (receiver !== undefined && container !== undefined && sameNode(container, receiver.node)) {
+    if (receiver.k === "instance") return { k: "var", ref: SELF_ID, type: receiver.selfType, span: ctxSpan(ctx, node) }
+    return refuseExpr(ctx, "TSL-E211", node, `\`this\` in a static method of class ${receiver.className} is the class itself, which is not a value of the model`)
+  }
+  return refuseExpr(ctx, "TSL-E211", node, "`this` outside a method")
+}
+
+/** A read of a `get` accessor of an admitted record class (T-P6-09): the accessor is the function `Class.key` over the
+ * record. Only a read that runs the class's own accessor is that call: `this.key` in a member of the class being lowered
+ * (whose accessor, own or inherited, is that class's `Class.key`), and a read of a FRESH instance, `new C(…).key` or a
+ * `const` bound to `new C(…)`. A value of the class type may be an object literal of that type, whose `key` is a plain
+ * own field, or an instance of a subclass that overrides the accessor: such a read is refused TSL-E310 (the model would
+ * run the class's accessor where JavaScript reads the value's own member). `undefined` when `name` is no accessor of the
+ * receiver's record class. */
+function lowerAccessorRead(ctx: LowerContext, node: Node, objNode: Node, obj: TsirExpr, name: string, optionalChain: boolean): Lowered | undefined {
+  const receiver = obj.type.k === "option" ? obj.type.some : obj.type
+  if (receiver.k !== "ref") return undefined
+  const recordClass = recordClassOf(ctx.types, receiver.decl)
+  if (recordClass === undefined || !recordClass.getters.has(name)) return undefined
+  const ownAccessor = !optionalChain && obj.type.k === "ref" && ((obj.k === "var" && obj.ref === SELF_ID) || freshInstanceOf(ctx, objNode, receiver.decl))
+  if (!ownAccessor) {
+    return refuseExpr(ctx, "TSL-E310", node, `the get accessor ${recordClass.name}.${name} read through a value of the class type: the value may be an object literal of the type, whose \`${name}\` is a plain field, or an instance of a subclass that overrides the accessor; only \`this.${name}\` in the class and a read of a fresh instance (\`new ${recordClass.name}(…)\` or a \`const\` bound to one) run the class's own accessor`)
+  }
+  const callee = `v:${receiver.decl.slice("t:".length)}.${name}` as DeclId
+  return { k: "call", callee, args: [obj], type: deferredType(typeAt(ctx, node)), span: ctxSpan(ctx, node) }
+}
+
+/** Is `node` a fresh instance of the record class `typeId`: `new C(…)` of that class (through parentheses), or a read
+ * of a `const` declared with such an initialiser? Its accessors are then the class's own (T-P6-09). */
+function freshInstanceOf(ctx: LowerContext, node: Node, typeId: string): boolean {
+  let current = node
+  while (current.kind === SyntaxKind.ParenthesizedExpression) current = (current as unknown as { readonly expression: Node }).expression
+  if (current.kind === SyntaxKind.Identifier) {
+    const symbol = certain(() => ctx.adapter.symbolAt(current))
+    const declaration = symbol === undefined ? undefined : certain(() => ctx.adapter.primaryDeclaration(symbol))
+    if (declaration === undefined || declaration.kind !== SyntaxKind.VariableDeclaration) return false
+    const list = certain(() => ctx.adapter.parentOf(declaration))
+    const initializer = (declaration as unknown as { readonly initializer?: Node }).initializer
+    if (list === undefined || bindingKind(list) !== "const" || initializer === undefined) return false
+    if ((declaration as unknown as { readonly name: Node }).name.kind !== SyntaxKind.Identifier) return false
+    current = initializer
+    while (current.kind === SyntaxKind.ParenthesizedExpression) current = (current as unknown as { readonly expression: Node }).expression
+  }
+  if (current.kind !== SyntaxKind.NewExpression) return false
+  const target = constructedRecordClass(ctx, (current as unknown as { readonly expression: Node }).expression)
+  return target !== undefined && `t:${target.rel}#${target.name}` === typeId
+}
+
+/** The admitted record class of the program a `new` callee names by an identifier, with its shape and its module; or
+ * `undefined` (a refused class, an error class, a library class, a callee that is not the class's own name). */
+function constructedRecordClass(ctx: LowerContext, callee: Node) {
+  if (callee.kind !== SyntaxKind.Identifier) return undefined
+  const symbol = certain(() => ctx.adapter.symbolAt(callee))
+  if (symbol === undefined) return undefined
+  const program = programClassOf(ctx, certain(() => ctx.adapter.canonicalSymbol(symbol)))
+  if (program === undefined) return undefined
+  const shape = recordClassShape(program.file, program.declaration, ctx)
+  if (isRecordClassRefusal(shape) || isErrorClassShape(shape)) return undefined
+  const name = (program.declaration as unknown as { readonly name?: { readonly text?: string } }).name?.text
+  if (name === undefined) return undefined
+  const rel = valueDeclId(ctx.repoRoot, program.file.fileName, name).slice("v:".length).split("#")[0]!
+  return { shape, name, rel, file: program.file, declaration: program.declaration }
+}
+
+/** The fields an implicit constructor cannot build (T-P6-09): every field without an initialiser. A class with one and
+ * no constructor builds an instance without that key, which its record says it holds. */
+export function unbuiltFields(shape: { readonly fields: readonly { readonly key: string; readonly initializer: Node | undefined }[] }): readonly string[] {
+  return shape.fields.filter((field) => field.initializer === undefined).map((field) => field.key)
+}
+
+/** `new C(…)` of an admitted record class of the program (T-P6-09): the call of its constructor function
+ * `C.constructor`, which returns the record (`lowerClass`). Refused TSL-E205, located, when the class has no constructor
+ * function: a derived class (its construction runs the base's through `super`), or a class without a constructor whose
+ * fields are not all initialised. A constructor the lowering refused refuses its callers (TSL-E217). `undefined` for any
+ * other `new`. */
+function lowerClassConstruction(ctx: LowerContext, node: Node, callee: Node, args: readonly TsirExpr[]): Lowered | undefined {
+  const target = constructedRecordClass(ctx, callee)
+  if (target === undefined) return undefined
+  const { shape, name } = target
+  if (shape.derived) return refuseExpr(ctx, "TSL-E205", node, `new ${name}: ${name} extends a program class, and the construction of its base's part (\`super\`) is not modelled`)
+  if (shape.ctor === undefined && unbuiltFields(shape).length > 0) {
+    return refuseExpr(ctx, "TSL-E205", node, `new ${name}: class ${name} has no constructor and its field ${unbuiltFields(shape)[0]} has no initialiser, so the instance would not hold the field its record declares`)
+  }
+  const rest = shape.ctor === undefined ? undefined : (shape.ctor as unknown as { readonly parameters: readonly { readonly dotDotDotToken?: unknown }[] }).parameters.find((p) => p.dotDotDotToken !== undefined)
+  if (rest !== undefined) return refuseExpr(ctx, "TSL-E205", node, `new ${name}: its constructor has a rest parameter, whose arguments a \`new\` does not pack`)
+  const typed = userCallType(ctx, node)
+  if ("refusal" in typed) return typed.refusal
+  // The constructor function returns the class's record; where the instance type maps to anything else (a class imported
+  // from another module is mapped structurally until T-P6-47), the call would not have the type of its callee.
+  const record = `t:${target.rel}#${name}`
+  if (typed.type.k !== "ref" || typed.type.decl !== record) {
+    return refuseExpr(ctx, "TSL-E205", node, `new ${name}: the instance type does not map to the record ${record} here (a class type imported from another module is not its record yet)`)
+  }
+  return { k: "call", callee: valueDeclId(ctx.repoRoot, target.file.fileName, `${name}.constructor`), args: [...args], type: typed.type, span: ctxSpan(ctx, node) }
+}
+
+/** `C.m(…)` where `C` names a class of the program by its own identifier and `m` resolves to a `static` method declared in
+ * a class of the program (T-P6-09): the call of the module function `D.m` of the declaring class `D` (`C` itself, or a
+ * base it inherits the static from: a static method reads no `this`, so the inherited one is the base's). A class value
+ * read through anything but the class's name (`const K = C; K.m()`, a parameter of type `typeof C`) may be a subclass
+ * that overrides `m`: not this form. A method the lowering refused (or a refused class, which has none) refuses its
+ * callers (TSL-E217). `undefined` for any other call. */
+function lowerStaticMethodCall(ctx: LowerContext, node: Node, callee: Node, args: readonly TsirExpr[]): Lowered | undefined {
+  if (callee.kind !== SyntaxKind.PropertyAccessExpression) return undefined
+  const view = callee as unknown as { readonly expression: Node; readonly name: Node; readonly questionDotToken?: unknown }
+  if (view.expression.kind !== SyntaxKind.Identifier || view.questionDotToken !== undefined) return undefined
+  const classSymbol = certain(() => ctx.adapter.symbolAt(view.expression))
+  if (classSymbol === undefined || programClassOf(ctx, certain(() => ctx.adapter.canonicalSymbol(classSymbol))) === undefined) return undefined
+  const memberSymbol = certain(() => ctx.adapter.symbolAt(view.name))
+  const member = memberSymbol === undefined ? undefined : certain(() => ctx.adapter.primaryDeclaration(memberSymbol))
+  if (member === undefined || member.kind !== SyntaxKind.MethodDeclaration) return undefined
+  if (!((member as unknown as { readonly modifiers?: readonly Node[] }).modifiers ?? []).some((m) => m.kind === SyntaxKind.StaticKeyword)) return undefined
+  const owner = certain(() => ctx.adapter.parentOf(member))
+  const ownerName = owner === undefined ? undefined : (owner as unknown as { readonly name?: { readonly text?: string } }).name?.text
+  const ownerFile = owner === undefined ? undefined : certain(() => ctx.adapter.sourceFileOf(owner))
+  if (owner === undefined || owner.kind !== SyntaxKind.ClassDeclaration || ownerName === undefined || ownerFile === undefined || !ctx.sourceFiles.includes(ownerFile)) return undefined
+  const key = staticPropertyKey(ownerFile, (member as unknown as { readonly name: Node }).name)
+  if (key === undefined) return undefined
+  const rest = (member as unknown as { readonly parameters: readonly { readonly dotDotDotToken?: unknown }[] }).parameters.find((p) => p.dotDotDotToken !== undefined)
+  if (rest !== undefined) return refuseExpr(ctx, "TSL-E214", node, `the static method ${ownerName}.${key} has a rest parameter, whose arguments a member call does not pack`)
+  const typed = userCallType(ctx, node)
+  if ("refusal" in typed) return typed.refusal
+  return { k: "call", callee: valueDeclId(ctx.repoRoot, ownerFile.fileName, `${ownerName}.${key}`), args: [...args], type: typed.type, span: ctxSpan(ctx, node) }
+}
+
 /** The constructor row `new C(…)` runs when `C` is an error class of the program (T-P6-06, `recordClassShape`): a class that
  * extends `Error` or a NativeError, directly or through other such classes, and adds nothing to the instance. Its
  * implicit (or only forwarding) constructor runs the native constructor's steps with the native prototype's `name`
@@ -1245,6 +1430,11 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
   // built by `lowerOpaqueCall`, which relates the arguments to the resolved
   // signature (T-FLOW-08).
   const calleeName = origin?.k === "lib" ? origin.name : origin?.k === "package" ? `${origin.pkg}/${origin.module}#${origin.export}` : qualifiedText(callee) ?? "a library constructor"
+
+  // T-P6-09: `new C(…)` of an admitted record class of the program is the call of its constructor function, and
+  // `C.m(…)` of a static method of one is the call of the module function `C.m`.
+  const classCall = isNew ? lowerClassConstruction(ctx, node, callee, args) : lowerStaticMethodCall(ctx, node, callee, args)
+  if (classCall !== undefined) return classCall
 
   // Only an ES constructor row is a `new` target the lowering models or names; every other `new` refuses.
   if (isNew && ref?.placement !== "constructor") {

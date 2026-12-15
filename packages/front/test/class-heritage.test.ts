@@ -91,7 +91,7 @@ describe("a subclass's methods are its own and every base method it does not ove
         expect(fn(RECORDS, `${cls}.${method}`)?.params[0], `${cls}.${method}`).toMatchObject({ name: "self", type: ref(RECORDS, cls) })
       }
     }
-    // The override is the subclass's own body, the inherited method the base's (both read no `this`, TSL-E211).
+    // The override is the subclass's own body, the inherited method the base's (both read no `this`).
     const returned = (name: string) => JSON.stringify(fn(RECORDS, name)?.body)
     expect(returned("Point3.norm1")).toContain('"value":3')
     expect(returned("Point4.norm1")).toContain('"value":3')
@@ -120,7 +120,7 @@ describe("every other `extends` is refused TSL-E121 at its heritage clause, and 
     { cls: "Mixed", detail: "it extends an expression (a call, a member or a mixin)" },
     { cls: "Stamp", detail: "it extends the built-in Date, which only Error and the NativeErrors are modelled for" },
     { cls: "GenericStamp", detail: "it extends the built-in Date, which only Error and the NativeErrors are modelled for" },
-    { cls: "Counter2", detail: "its base Counter is outside the record+methods shape (TSL-E121: class Counter member must be a readonly field declaration or a method)" },
+    { cls: "Counter2", detail: "its base Counter is outside the record+methods shape (TSL-E121: class Counter member is a mutable field (count)" },
     { cls: "FromAlias", detail: "its base PointAlias is not a class of the program" },
     { cls: "FromAmbient", detail: "its base Ambient is not a class of the program" },
     { cls: "FromLibrary", detail: "its base LibraryBase is not a class of the program" },

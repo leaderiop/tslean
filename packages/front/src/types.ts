@@ -470,6 +470,8 @@ export function variantTagFields(ctx: TypeMapContext, record: string): ReadonlyS
 export interface RecordClassMembers {
   readonly name: string
   readonly fields: ReadonlySet<string>
+  /** T-P6-09: the keys of its `get` accessors (each the function `Class.key` over `self`, not a field). */
+  readonly getters: ReadonlySet<string>
 }
 
 /** The admitted record class whose record `decl` names, or `undefined` when `decl` names no such record (T-P6-05). A
@@ -3144,12 +3146,30 @@ export interface RecordClassMethod {
   readonly inherited: boolean
 }
 
+/** A readonly data field of a record class: its name node, its JavaScript key, whether it is optional, and its initialiser
+ * (`readonly k = e`, T-P6-09: part of the constructor's assignments), `undefined` without one. */
+export interface RecordClassField {
+  readonly name: Node
+  readonly key: string
+  readonly optional: boolean
+  readonly initializer: Node | undefined
+}
+
 /** A class inside the record+methods shape: its readonly data fields (the record) and its methods (each a function
  * `Class.method` over `self`), keyed by their JavaScript keys. A class that extends an admitted program class (T-P6-06)
- * holds its base's fields first, then its own; its methods are its own, then every base method it does not override. */
+ * holds its base's fields first, then its own; its methods are its own, then every base method it does not override.
+ * T-P6-09: its `get` accessors are functions `Class.key` over `self` too (own, then every base accessor it does not
+ * override); its `static` methods are module functions `Class.key` without `self` (own only: an inherited static is the
+ * base's declaration, which the checker resolves a call to); `ctor` is its own constructor's implementation (the function
+ * `Class.constructor` returning the record), `undefined` when the class declares none; `derived` says it extends a program
+ * class, whose construction (`super(...)`) is not modelled. */
 export interface RecordClassShape {
-  readonly fields: readonly { readonly name: Node; readonly key: string; readonly optional: boolean }[]
+  readonly fields: readonly RecordClassField[]
   readonly methods: readonly RecordClassMethod[]
+  readonly getters: readonly RecordClassMethod[]
+  readonly statics: readonly RecordClassMethod[]
+  readonly ctor: Node | undefined
+  readonly derived: boolean
 }
 
 /** T-P6-06: a class whose heritage reaches the built-in `Error` or a NativeError (`class E extends Error {}`, through any
@@ -3193,26 +3213,45 @@ export function recordClassShape(sf: SourceFile, statement: Node, env: ClassShap
     return { code: "TSL-E122", node: statement, detail: "is generic — monomorphization lands in T-P0-19" }
   }
   if (base !== undefined && "error" in base) return errorClassShape(statement, base, env.adapter)
-  const fields: { name: Node; key: string; optional: boolean }[] = []
+  const fields: RecordClassField[] = []
   const methods: RecordClassMethod[] = []
+  const getters: RecordClassMethod[] = []
+  const statics: RecordClassMethod[] = []
+  const constructors: Node[] = []
   for (const member of view.members) {
     if ((member as unknown as { readonly name?: Node }).name?.kind === SyntaxKind.PrivateIdentifier) {
       return { code: "TSL-E121", node: member, detail: "has a private member — a record value has no private slot" }
     }
+    const modifiers = new Set(((member as unknown as { readonly modifiers?: readonly Node[] }).modifiers ?? []).map((m) => m.kind))
+    const isStatic = modifiers.has(SyntaxKind.StaticKeyword)
+    if (member.kind === SyntaxKind.SemicolonClassElement) continue
     if (member.kind === SyntaxKind.MethodDeclaration) {
       // A member's name is its JavaScript key: a quoted name's exact value (the API's text drops a leading U+FEFF), never a
       // computed name's text (T-P2-50).
       const key = staticPropertyKey(sf, (member as unknown as { readonly name: Node }).name)
       if (key === undefined) return { code: "TSL-E121", node: member, detail: "has a method whose name is not a static key (a computed or non-canonical numeric name)" }
-      methods.push({ node: member, key, file: sf, inherited: false })
+      // T-P6-09: a static method is a module function `Class.key` without `self`. Its id shares the namespace of the
+      // instance members' and of the constructor's (`Class.constructor`), so a static of one of those keys is refused.
+      if (isStatic) statics.push({ node: member, key, file: sf, inherited: false })
+      else methods.push({ node: member, key, file: sf, inherited: false })
       continue
     }
-    if (member.kind === SyntaxKind.PropertyDeclaration) {
+    if (member.kind === SyntaxKind.GetAccessor && !isStatic) {
+      const key = staticPropertyKey(sf, (member as unknown as { readonly name: Node }).name)
+      if (key === undefined) return { code: "TSL-E121", node: member, detail: "has a get accessor whose name is not a static key (a computed or non-canonical numeric name)" }
+      getters.push({ node: member, key, file: sf, inherited: false })
+      continue
+    }
+    if (member.kind === SyntaxKind.Constructor) {
+      constructors.push(member)
+      continue
+    }
+    if (member.kind === SyntaxKind.PropertyDeclaration && !isStatic && !modifiers.has(SyntaxKind.AccessorKeyword)) {
       const memberView = member as unknown as { readonly name: Node; readonly initializer?: Node; readonly questionToken?: Node }
       const key = staticPropertyKey(sf, memberView.name)
-      const isReadonly = member.getText().trimStart().startsWith("readonly")
-      if (key === undefined || !isReadonly || memberView.initializer !== undefined) {
-        return { code: "TSL-E121", node: member, detail: "member must be a readonly field declaration or a method" }
+      if (key === undefined) return { code: "TSL-E121", node: member, detail: "has a field whose name is not a static key (a computed or non-canonical numeric name)" }
+      if (!modifiers.has(SyntaxKind.ReadonlyKeyword)) {
+        return { code: "TSL-E121", node: member, detail: `member is a mutable field (${key}): a write to it mutates the instance (TSL-E311), which a record value does not model` }
       }
       // A redeclared field may narrow the base's type (the checker admits it where class fields are not defined, TS2612
       // otherwise), so the record would disagree with the base's: refused. A field over an inherited method, or a method
@@ -3220,15 +3259,53 @@ export function recordClassShape(sf: SourceFile, statement: Node, env: ClassShap
       if (base?.fields.some((field) => field.key === key) === true) {
         return { code: "TSL-E121", node: member, detail: `redeclares the inherited field ${key}` }
       }
-      fields.push({ name: memberView.name, key, optional: memberView.questionToken !== undefined })
+      fields.push({ name: memberView.name, key, optional: memberView.questionToken !== undefined, initializer: memberView.initializer })
       continue
     }
-    return { code: "TSL-E121", node: member, detail: "member is neither a readonly field nor a method" }
+    return { code: "TSL-E121", node: member, detail: `member is ${memberKindPhrase(member, isStatic)}` }
   }
-  if (base === undefined) return { fields, methods }
-  const own = new Set(methods.map((method) => method.key))
+  // T-P6-09: the constructor. Its body is judged by the lowering (`Class.constructor`, refused alone and located); what the
+  // record cannot hold is judged here: a parameter property declares a field outside the class body, an overloaded
+  // constructor is several signatures of one function, and a derived class's constructor must call `super(...)`, which
+  // builds the base's part of the instance (not modelled).
+  const ctor = constructors.find((c) => (c as unknown as { readonly body?: Node }).body !== undefined)
+  if (constructors.length > 1) return { code: "TSL-E121", node: constructors[0]!, detail: "member is a constructor with overload signatures" }
+  if (ctor !== undefined) {
+    const parameters = (ctor as unknown as { readonly parameters: readonly Node[] }).parameters
+    const property = parameters.find((p) => ((p as unknown as { readonly modifiers?: readonly Node[] }).modifiers ?? []).length > 0)
+    if (property !== undefined) return { code: "TSL-E121", node: property, detail: "member is a constructor with a parameter property: the field it declares is outside the class body" }
+    if (base !== undefined) return { code: "TSL-E121", node: ctor, detail: "member is a constructor of a derived class: its `super(...)` call builds the base's part of the instance, which is not modelled" }
+  }
+  const instanceKeys = new Set([...fields, ...methods, ...getters].map((member) => member.key))
+  for (const fn of statics) {
+    if (fn.key === "constructor" || instanceKeys.has(fn.key)) {
+      return { code: "TSL-E121", node: fn.node, detail: `has a static method ${fn.key} whose function \`${(statement as unknown as { readonly name?: { readonly text?: string } }).name?.text ?? "<anonymous>"}.${fn.key}\` would share its name with ${fn.key === "constructor" ? "the constructor's" : "an instance member's"}` }
+    }
+  }
+  if (base === undefined) return { fields, methods, getters, statics, ctor, derived: false }
+  const own = new Set([...methods, ...getters].map((method) => method.key))
   const inherited = base.methods.filter((method) => !own.has(method.key)).map((method) => ({ ...method, inherited: true }))
-  return { fields: [...base.fields, ...fields], methods: [...methods, ...inherited] }
+  const inheritedGetters = base.getters.filter((getter) => !own.has(getter.key)).map((getter) => ({ ...getter, inherited: true }))
+  return { fields: [...base.fields, ...fields], methods: [...methods, ...inherited], getters: [...getters, ...inheritedGetters], statics, ctor, derived: true }
+}
+
+/** The member kind a class member outside the record+methods shape is (T-P6-09), named so the refusal says which kind:
+ * the census groups refusals by their message, so each kind is its own group. */
+function memberKindPhrase(member: Node, isStatic: boolean): string {
+  switch (member.kind) {
+    case SyntaxKind.SetAccessor:
+      return "a set accessor: a write through it runs code, which a record value does not hold"
+    case SyntaxKind.GetAccessor:
+      return "a static get accessor: it runs code on the class, which is not a value of the model"
+    case SyntaxKind.ClassStaticBlockDeclaration:
+      return "a static block: it runs when the class is defined, as module state"
+    case SyntaxKind.IndexSignature:
+      return "an index signature: a record has a fixed set of keys"
+    case SyntaxKind.PropertyDeclaration:
+      return isStatic ? "a static field: it is module state, not a field of the instance" : "an auto-accessor field: its storage is private and reached through an accessor"
+    default:
+      return "neither a readonly field, a method, a get accessor nor a constructor"
+  }
 }
 
 /** The shape a class's `extends` clause contributes: `undefined` without one, the base's record shape or error shape, or the
@@ -3525,7 +3602,7 @@ function collectTypeDeclsOnce(
       continue
     }
     caches(ctx).ids.set(entry.name, entry.id)
-    caches(ctx).recordClasses.set(entry.id, { name: entry.name, fields: new Set(shape.fields.map((field) => field.key)) })
+    caches(ctx).recordClasses.set(entry.id, { name: entry.name, fields: new Set(shape.fields.map((field) => field.key)), getters: new Set(shape.getters.map((getter) => getter.key)) })
     recordClasses.set(entry.declaration, shape)
   }
 
