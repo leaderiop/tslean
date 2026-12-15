@@ -3,7 +3,7 @@ id: T-P6-51
 title: "The generality proof libraries are gated: a check-step re-runs `verify --project --proofs` for each D-13 library with a proof library"
 phase: P6
 lane: evidence
-status: review
+status: done
 owner: wf80-impl-T-P6-51
 claimed_at: 2026-12-15T02:05:11Z
 size: S
@@ -43,7 +43,7 @@ T-P6-03a's proofs (`proof/TsLeanProofs/Generality/A/SemverProofs.lean`, about `T
 ## Acceptance criteria
 
 - [x] the step passes on `main` with T-P6-03a's library, and fails (exit ≠ 0, naming the theorem) on a probe copy where one proof is broken — `tests/generality-proofs-step.test.ts`
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 
@@ -82,3 +82,16 @@ T-P6-03a's proofs (`proof/TsLeanProofs/Generality/A/SemverProofs.lean`, about `T
   - Not mutated as a survivor candidate: the dedupe guard `if (!blamed.has(key))` — removing it re-sets the same key, so the output differs only in which message of one (step, theorem) pair is kept; equivalent for the gate's verdict.
 - Evidence: none committed (the step writes only under `.tmp/`).
 - Open: none. Next: T-P6-03b/c add a `LIBRARIES` row with their first proof library (the step fails closed until they do).
+
+### 2026-12-15T14:45Z · wf80-rev-T-P6-51 · review → done
+- Verdict: **approved (solo, §7 exception (a): the diff touches `scripts/**`)**; train: solo. Reviewer is a different agent from the implementer (wf80-impl-T-P6-51).
+- Step 1 (diff): rebased onto `main` twice (main moved: T-P6-09 train, then T-P2-156 + the §14 protocol commit 9cd68c223); clean, no conflict. `git diff --stat main...HEAD`: the step, its test, the task file, `spec/process/definitions-of-done.md` (row 53, rev 1.119), `spec/README.md` (CCR-EL-310, rev 1.310), and one `SPAWNING_TESTS` entry in `vitest.config.ts` (membership-only, §8). All inside `touches`; tracker diff vs main empty. Deviations judged: (1) the DoD/spec scope amendment is required — `check-dod-table` (step 11) demands a merge-gate row per check-step module; both files append-only; accepted. (2) CCR-EL-310 reserved in plan commit ec02bf6cc on main, unique (`grep '^ccr: CCR-EL-310'` → this task only), check-ccr 0; accepted. (3) no second claim: correct, the task was not `todo`. (4) acceptance "pnpm check" left to the reviewer: correct for the solo case. Out of scope respected (no new properties).
+- Step 2 (acceptance, on the rebased tree 1bf10119a):
+  - `npx vitest run tests/generality-proofs-step.test.ts` → 22 passed (real verify pass; probe copy of `compareNumber_refl` → "build fails in theorem compareNumber_refl", "verdict fail, expected pass")
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 89-generality-proofs` → all steps passed, `A (SemverProofs, …): pass, 27 theorems PROVEN`, ~19 s
+- Step 3 (independent probes at the public interface `run()` on probe copies of `Generality/A`): `sorry` in `compareNumber_refl` → status 1, names `SemverProofs.compareNumber_refl` UNPROVEN and the audit's `sorryAx`; `axiom cheat : False` added → status 1 (audit: forbidden token "axiom" in `cheat`; note the theorems step still passes, the verdict and verify's exit catch it); stray `Extra.lean` beside the library → status 1, named; unlisted `B/X.lean` → status 1, "has no row in LIBRARIES".
+- Step 3 (reviewer mutations of the step, each alone, whole test file): R2 exit-0-no-report check off → killed ("fails on exit 0 with no report"); R3 blamed theorems dropped → killed (judge test + real probe test); R4 `--gate` dropped → killed; R5 stray check off → killed; R6 theorems step `skipped` accepted → killed; R7 non-zero exit not reported → killed; R8 non-object report accepted → killed; R9 stale-row check off → killed. Survivors, both judged equivalent: R1 the pre-verify `rmSync(work)` removed — verify itself removes stale TSIR (`staleTsirFiles`) and no-longer-generated Lean files (`writeLeanTree(...).removed`) in a reused workspace, and a stale report can only be a failing one (a pass removes the work dir), so the gate's outcome does not change; R10 `--proof-dir` passed absolute instead of root-relative — verify resolves it either way.
+- Step 4 (cheap gates): `pnpm install --offline --frozen-lockfile` 0; `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0; `node scripts/check-plan.mjs` 0 (710 tasks valid, stale-tracker warning only, by design on a branch); `check-registries` 0, `check-links` 0, `check-ccr` 0; `--step 11-dod-table` passed; `npx vitest run tests/generality-proofs-step.test.ts tests/vitest-projects.test.ts tests/check-dod-table.test.ts tests/run-check.test.ts tests/check-plan.test.ts` → 5 files, 246 passed. No package under `packages/` changed; no regenerated artifact listed (R4: nothing to regenerate).
+- Step 5 (full gate, once, solo, on 1bf10119a = rebased onto 9cd68c223; load 13.1 at start): `pnpm check` → exit 0, `run-check: all steps passed`; vitest 3 failed | 16619 passed (517 files), the 3 failures the known `evaluate-decision.differential` KNOWN-FAILUREs; `89-generality-proofs` 19071 ms ok. baseline-only: yes.
+- full gate: solo, pnpm check exit 0 (baseline-only).
+
