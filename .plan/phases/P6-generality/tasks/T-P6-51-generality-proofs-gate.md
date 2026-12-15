@@ -13,10 +13,12 @@ human_gate: null
 touches:
   - "scripts/check-steps/89-generality-proofs.mjs"
   - "tests/generality-proofs-step.test.ts"
+  - "spec/process/definitions-of-done.md"
+  - "spec/README.md"
 kpis: [TSL-E1]
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-310
 ---
 
 # T-P6-51 — The generality proof libraries are gated
