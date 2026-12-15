@@ -124,3 +124,27 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 - Flakes: none.
 - Deviations: touches amended once on `main` (44248e40a, §6.3, before the edits): two `src` files of the same package and one shared test file; not an estimate miss (≤ 3 `src` files, one package). The panic sweep (`lower-panic.test.ts`, about 9 min) was re-run inside the whole `packages/front` suite on the final tree.
 - Next: reviewer (§9 steps 1-4; train). Follow-up candidate (not filed, the census will rank it): the tempo instance's next refusal, TSL-E115 *tuple with an optional member*.
+
+### 2026-12-16T00:35Z · wf85-rev-T-P6-15 (reviewer) · review → review (approved (train))
+- Tree: branch rebased onto `main` 1541df812 (the commits since the base 44248e40a are plan-only: task files and trackers). Review head before this entry: cc37cf3e7. Train applies (§9.1): no §7 (a)/(b) path, not an exit task, priority normal.
+- §9 step 1: diff read against Deliverables, Instructions 1-4, Pitfalls and Out of scope. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` prints nothing. Every path of `git diff --name-only main...HEAD` is inside the touches on `main` (compared by hand with `git show main:<task file>`). Hub `packages/front/src/types.ts`: local additions only (`mapConditional`, `checkTypeText`, the type `ConditionalInstantiation`, one optional `TypeMapContext` field; the `conditional` branch of `mapType` now delegates), so no rename, move or signature change. Deviations judged against reproduced evidence. (a) Scope of 1 row: the census on `main` shows group TSL-E105 with 1 row (tempo 1, zod 0), and the branch's report removes it. (b) The amendment of `lower/module.ts`, `tsapi.ts`, `lower-panic.test.ts` and `fixtures/README.md` is on `main` (44248e40a) and predates the edits. (c) The fresh claim (the prompt-vs-repo mismatch) agrees with the plan history (claim 7e5b67d6a). (d) "Not reached" is confirmed by a throwaway probe: a conditional nested in a parameter type (`readonly (T extends … )[]`) is refused TSL-E105 naming `T`. So is a conditional written in a body cast (`as T extends "hour" ? number : string`), which the checker types apart from the declared result. Both are sound.
+- §9 step 2 (acceptance, re-run): `npx vitest run packages/front/test/conditional-types.test.ts` → exit 0, 11 passed. `node scripts/tsl-census.mjs --corpus generality` → exit 0, no diff after the rebase. Then `--check` → exit 0. `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 88-census-generality-fresh` → exit 0. The "`pnpm check` exits 0" line is the train's (§9.1 step 4).
+- §9 step 3 (independent probes):
+  - Throwaway fixture (removed after use): one aliased conditional `HourOf<T>` at two instances (`"hour"` → `num`, `"minute"` → `undef`); the body's `const again: HourOf<T>` maps per instance. Three positions share one conditional (two parameters and the result); each instance resolves all three (`lit 12` and `lit "x"`). No cross-instance cache leak.
+  - Mutations, run with `npx vitest run packages/front/test/conditional-types.test.ts`:
+    - R1: resolved parameter read at index 0 instead of `index` → killed (3 tests).
+    - R2: the agreement result ignored, so the first call site always resolves → killed (the ambiguous test).
+    - R6: `conditionalCheckType` reads another handle → killed (3 tests, including the adapter test).
+    - R7: instance filter inverted (other instances' calls) → killed (5).
+    - R11: check-type text always unreadable → killed (2).
+    - R12: formal and actual swapped in the pair table → killed (5).
+    - R14: the ambiguous branch in `mapConditional` disabled → killed (1).
+    - R13 (test/fixture mutation): `selectHigh` no longer calls `select`, so the instance has one call site → killed (the ambiguous test). The test therefore depends on the second call site.
+    - Survivor R3: `depth + 1` → `depth` on the resolved re-map. Equivalent on every reachable input: the re-mapped type is non-conditional by the guard just before it, so it cannot loop back through `mapConditional`. Any recursion below it is still bounded by the ordinary depth increments.
+- §9 step 4 (cheap gates): `pnpm typecheck:packages` → exit 0. `node scripts/check-front-hygiene.mjs` → exit 0. `node scripts/check-plan.mjs` → exit 0 (the stale-tracker warning is by design on a branch).
+- Pre-merge gate on the rebased tree: `npx vitest run packages/front` → 155 files, 8558 passed. Each step run as `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one command per step, each exit 0: 12-fixture-types, 70-front-hygiene, 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 88-census-generality-fresh. `git status` is clean afterwards.
+- R4: the listed regenerated artifact `.reports/tsl/census/generality/**` was regenerated after the rebase and is byte-identical. No golden, Lean corpus or digest is listed or changed.
+- hub packages/front/src/types.ts: clean. `git merge-tree --write-tree --name-only tsl/T-P0-46-unknown-passthrough-params tsl/T-P6-15-conditional-types` (T-P0-46 at a3c1c6563) auto-merges `types.ts`. The only conflicts are the regenerated `.reports/tsl/census/generality/{census.json,report.md}`, which whichever lands second resolves by regenerating (§8.1 rule 4; T-P0-46 is not train-ready).
+- Load during the gates: 1-minute 24-50 (other waves). No flakes. Baseline-only: n/a (no full run; the train runs it).
+- Verdict: approved (train)
+train: ready
