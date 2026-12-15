@@ -12,5 +12,5 @@
     "types": [],
     "erasableSyntaxOnly": false
   },
-  "files": ["input.ts", "refusals.ts", "uses.ts", "variants.ts"]
+  "files": ["input.ts", "refusals.ts", "uses.ts", "variants.ts", "pending.ts"]
 }

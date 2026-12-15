@@ -3,7 +3,7 @@ id: T-P6-13
 title: "Generic type declarations (interfaces, type aliases) map by named instantiation at each use, instead of refusing the declaration"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf77-impl-T-P6-13
 claimed_at: 2026-12-15T12:46Z
 size: L
@@ -39,6 +39,7 @@ touches:
   - ".reports/tsl/drt/pr.json"
   - ".reports/tsl/census/qadi.json"
   - "packages/translate/test/sourcemap.test.ts"
+  - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
 evidence: []
@@ -47,7 +48,7 @@ ccr: null
 
 # T-P6-13 — Generic type declarations (interfaces, type aliases) map by named instantiation at each use, instead of refusing the declaration
 
-> **Status:** `in-progress` · **Size:** L · **Lane:** front · **Priority:** normal
+> **Status:** `review` · **Size:** L · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-02](T-P6-02-generality-census.md), [T-P0-31](../../P0-front-end/tasks/T-P0-31-generic-recursive-interfaces.md)
 > **Filed by:** T-P6-02, generality census construct gap **#2** — `TSL-E122` *<name> is generic*: 87 declarations in 1 library (zod 87) (`.reports/tsl/census/generality/report.md`, `census.json` `gaps[]`).
 
@@ -180,3 +181,21 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
   - [ ] 1. Kill R1: add a test (fixture in `fixtures/generic-type-declarations/`, e.g. the `H`/`Ok`/`Err`/`Res` order above in its own file or in `variants.ts`) where a generic instantiation is first met while its tagged union alias is still pending in the alias pass, asserting the field is the union's variant record (`ResOk`-style) and no `Ok__…` record is registered; show the R1 mutation fails it (`mutation → killing test` line).
   - [ ] 2. Add the `fixtures/README.md` provenance row for `packages/front/test/fixtures/generic-type-declarations/**` (§8 Fixtures register; the file is append-only, add it to touches per §6.3). The handoff's justification does not hold: T-P6-38 (`merged-declaration-outcome`) and T-P0-31 (`generic-recursive-interfaces`) both added rows.
   - [ ] 3. (optional, nit) A non-recursive instantiation whose name a declaration of its module spells (`Wrap<number>` beside `interface Wrap__num`) now refuses TSL-E108 where `main` extracted it with a structural record; falling back to the structural record (as for an unmappable argument) would avoid the regression. Either change it or justify keeping the refusal in the handoff.
+
+### 2026-12-15T16:05Z · wf77-impl-T-P6-13 · in-progress → review (review fixes)
+- Tree: branch head 1f5691531 (already on `main` a1d8972ca, 0 commits behind).
+- Did:
+  - Finding 1 (R1): new fixture `packages/front/test/fixtures/generic-type-declarations/pending.ts` (the reviewer's probe: `type H = { readonly r: Ok<number> }` declared before `interface Ok<T>`, `Err`, `type Res = Ok<number> | Err`; `fromH`, `toRes(h: H): Res { return h.r }`), added to the fixture `tsconfig.json`; new test "an instantiation first met while its tagged union alias is still pending is that union's variant record (T-P2-77)": `H.r` is `ref ResOk`, `toRes` returns `ref Res`, both extracted, no `t:…/pending.ts#Ok__*` declaration.
+  - Finding 2: `fixtures/README.md` provenance row for `packages/front/test/fixtures/generic-type-declarations/**` appended (after the T-P0-31 row); touches amended (§6.3: the register is append-only, §8 Fixtures requires the row; no active task conflicts on an append-only file).
+  - Finding 3 (taken, my recommendation): `namedInstanceRecord` (types.ts) now falls back to the structural record, with the argument-mapping attempt rolled back, when a declaration of the module spells the instantiation's name (`Wrap<number>` beside `interface Wrap__num`, `Wrap<string>` beside `type Wrap__str = string`), as `main` did; no TSL-E108. A RECURSIVE instantiation has no structural record, so `genericInstanceId` keeps its TSL-E108 (T-P0-31, `generic-recursive-interfaces.test.ts` `Tree__num`). The test "an instantiation named like a declaration of its module …" now asserts both uses are extracted with `RecordW-…` records, `Wrap__num` keeps its own fields, no `Wrap__str` record, no TSL-E108 in `refusals.ts`.
+- Acceptance: `npx vitest run packages/front/test/generic-type-declarations.test.ts` → exit 0, 16 passed. Regenerated artifacts unchanged by these fixes (no corpus/census/golden input spells a colliding instance name): 71-census-freshness, 72-tsir-goldens, 74-corpus-lean, 77-regeneration, 80-drt-pr, 88-census-generality-fresh, 90-report-claims ok, `git status` shows no artifact change. `pnpm check` exits 0: deferred to §9 step 5.
+- Pre-review gate (load 6-12): `npx vitest run packages/front` → 153 files, 8533 passed; `npx vitest run packages/translate` → 181 files, 3209 passed; `npx vitest run packages/cli` → 35 files, 886 passed; `npx vitest run tests/vitest-projects.test.ts` → 7 passed. `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one at a time → ok: 12-fixture-types, 70-front-hygiene, 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 77-regeneration, 79-source-maps, 80-drt-pr, 88-census-generality-fresh, 90-report-claims.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (710 valid; stale-tracker warning, by design on a branch).
+- Baseline-only: n/a (no full run by the implementer, §7).
+- Mutations (`npx vitest run packages/front/test/generic-type-declarations.test.ts`):
+  - R1 `namedInstanceRecord` without `?? pendingVariantRecordOf(ctx, fields)` → killing test: "an instantiation first met while its tagged union alias is still pending is that union's variant record (T-P2-77)" (also "an instantiation that is a variant of a collected tagged union …", whose `#Ok__` filter now sees `pending.ts`); 2 failed.
+  - finding-3 guard `|| declaredTypeNames(ctx.sourceFile).has(name)` removed → killing test: "an instantiation named like a declaration of its module keeps the structural record, never shares the name" (TSL-E108 refusal returns).
+  - the rollback on that new path is the statement already shared with an unmappable argument (killed by `phantom2`); on a name collision it is equivalent for the fixture's primitive arguments, kept so the fallback leaves nothing behind for a record argument.
+- Flakes: none.
+- Deviations: none new; touches += `fixtures/README.md` (§6.3, finding 2).
+- Next: reviewer re-review (§9 steps 1-4, R1 and the finding-3 mutation, then §9 step 5 / train).

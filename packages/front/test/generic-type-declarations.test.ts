@@ -12,6 +12,7 @@ const INPUT = `${DIR}/input.ts`
 const REFUSALS = `${DIR}/refusals.ts`
 const USES = `${DIR}/uses.ts`
 const VARIANTS = `${DIR}/variants.ts`
+const PENDING = `${DIR}/pending.ts`
 const id = (name: string, rel = INPUT): `t:${string}#${string}` => `t:${rel}#${name}`
 const refTo = (name: string, rel = INPUT): TsirType => ({ k: "ref", decl: id(name, rel) })
 const str: TsirType = { k: "str" }
@@ -105,12 +106,22 @@ describe("generic type declarations map by named instantiation (T-P6-13)", () =>
     expect(diagnostic(REFUSALS, "TSL-E118").map((d) => d.message)).toEqual([expect.stringContaining("polymorphic recursion: Nest re-enters itself")])
   })
 
-  it("an instantiation named like a declaration of its module refuses at the use, never shares it", () => {
-    expect(outcome(`v:${REFUSALS}#readWrap`)).toMatchObject({ status: "refused", codes: ["TSL-E108"] })
+  it("an instantiation named like a declaration of its module keeps the structural record, never shares the name", () => {
+    // As on `main` before T-P6-13: the declaration keeps its name, the instantiation its structural record; no refusal.
+    const wrapNum = fn("readWrap", REFUSALS)?.params[0]?.type
+    const numDecl = wrapNum?.k === "ref" ? decls.get(wrapNum.decl) : undefined
+    expect(numDecl).toMatchObject({ k: "record", fields: [field("w", num)] })
+    expect(numDecl?.id.startsWith(`t:${REFUSALS}#RecordW-`)).toBe(true)
+    expect(outcome(`v:${REFUSALS}#readWrap`)?.status).toBe("extracted")
     expect(record("Wrap__num", REFUSALS)).toEqual([field("other", str)])
     // A type alias spells the name too: no record takes it.
-    expect(outcome(`v:${REFUSALS}#readWrapString`)).toMatchObject({ status: "refused", codes: ["TSL-E108"] })
+    const wrapStr = fn("readWrapString", REFUSALS)?.params[0]?.type
+    const strDecl = wrapStr?.k === "ref" ? decls.get(wrapStr.decl) : undefined
+    expect(strDecl).toMatchObject({ k: "record", fields: [field("w", str)] })
+    expect(strDecl?.id.startsWith(`t:${REFUSALS}#RecordW-`)).toBe(true)
+    expect(outcome(`v:${REFUSALS}#readWrapString`)?.status).toBe("extracted")
     expect(decls.has(id("Wrap__str", REFUSALS))).toBe(false)
+    expect(diagnostic(REFUSALS, "TSL-E108")).toEqual([])
   })
 
   it("an instantiation of another module's generic keeps the structural record of the module that maps it", () => {
@@ -133,6 +144,18 @@ describe("generic type declarations map by named instantiation (T-P6-13)", () =>
     expect(outcome(`v:${VARIANTS}#fromOk`)?.status).toBe("extracted")
     expect(outcome(`v:${VARIANTS}#fromRes`)?.status).toBe("extracted")
     expect([...decls.keys()].filter((key) => key.includes("#Ok__"))).toEqual([])
+  })
+
+  it("an instantiation first met while its tagged union alias is still pending is that union's variant record (T-P2-77)", () => {
+    // `H` (declared before `Ok`, `Err`, `Res`) is mapped by the alias pass while `Res` is still pending: its field asks the
+    // pending union, which claims `Ok<number>` as its variant.
+    const h = fn("fromH", PENDING)?.params[0]?.type
+    const hDecl = h?.k === "ref" ? decls.get(h.decl) : undefined
+    expect(hDecl).toMatchObject({ k: "record", fields: [field("r", refTo("ResOk", PENDING))] })
+    expect(fn("toRes", PENDING)?.result).toEqual(refTo("Res", PENDING))
+    expect(outcome(`v:${PENDING}#fromH`)?.status).toBe("extracted")
+    expect(outcome(`v:${PENDING}#toRes`)?.status).toBe("extracted")
+    expect([...decls.keys()].filter((key) => key.startsWith(`t:${PENDING}#Ok__`))).toEqual([])
   })
 
   it("a non-generic alias of an object type is no instantiation: its record is the structural one, wherever it is met", () => {

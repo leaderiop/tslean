@@ -2944,8 +2944,9 @@ function instanceDeclId(ctx: TypeMapContext, name: string, at: Node): TypeId | D
  * `Box<string>` is the record `t:<module>#Box__str`, the way T-P0-31 names a recursive one, so every use of one
  * instantiation is one declaration and two instantiations never share one. `undefined` (the caller keeps the structural
  * record) when the generic is another module's (only its own module declares its instantiations, T-P0-31), when a
- * collected union claims the fields as one of its variants (the variant is the type, T-P0-29), or when a type argument
- * does not map (an argument the body never reads: the record does not depend on it). */
+ * collected union claims the fields as one of its variants (the variant is the type, T-P0-29), when a type argument
+ * does not map (an argument the body never reads: the record does not depend on it), or when a declaration of the module
+ * spells the instantiation's name (the name is never shared). */
 function namedInstanceRecord(
   ctx: TypeMapContext,
   instance: GenericInstance,
@@ -2959,7 +2960,9 @@ function namedInstanceRecord(
   if ((variantRecordOf(ctx, fields, ownUnions) ?? pendingVariantRecordOf(ctx, fields)) !== undefined) return undefined
   const checkpoint = checkpointTypeMap(ctx)
   const name = instanceName(ctx, instance, at, depth)
-  if (isDiagnostic(name)) {
+  // A name a declaration of the module spells (`Wrap<number>` beside `interface Wrap__num`) is never shared: the
+  // instantiation keeps its structural record, as before T-P6-13 (a recursive one has no structural record and refuses).
+  if (isDiagnostic(name) || declaredTypeNames(ctx.sourceFile).has(name)) {
     rollbackTypeMap(ctx, checkpoint)
     return undefined
   }
