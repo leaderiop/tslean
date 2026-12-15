@@ -3,7 +3,7 @@ id: T-P2-139
 title: "Rebind Array#splice on an owned local builder: a Lean model of splice's clamping, a REBINDINGS row, TSL-E313 narrowed"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf85-impl-T-P2-139
 claimed_at: 2026-12-15T21:51Z
 size: M
@@ -45,8 +45,8 @@ ccr: CCR-EL-316
 - spec 007 §4a and the spec 008 `TSL-E313` row narrowed, with a CCR.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/splice-rebinding.test.ts` exit 0 with splice builders extracted and `#guard`ed against Node; a kept `splice` result stays `TSL-E313`
-- [ ] `node scripts/check-lean-axioms.mjs TsLean` clean; `lake build` exit 0
+- [x] `npx vitest run packages/translate/test/splice-rebinding.test.ts` exit 0 with splice builders extracted and `#guard`ed against Node; a kept `splice` result stays `TSL-E313`
+- [x] `node scripts/check-lean-axioms.mjs TsLean` clean; `lake build` exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -60,3 +60,41 @@ ccr: CCR-EL-316
 
 ### 2026-12-15T21:48Z · orchestrator (plan editor, D-19) · todo → todo (re-filed, D-19)
 - Re-filed by [D-19](../../../../.tasks/decisions/D-19-touch-granularity-and-hubs.md) (owner-delegated panel, 2026-12-15: file-granular touches and shared hubs): `touches` set to the file-granular list of PROTOCOL §5.1; acceptance test path moved to the task-prefixed file. Reason (judge): Its new tests move from the shared `local-builder-rebinding.test.ts` and its fixtures to task-prefixed files. The same plan commit updates the task body's test paths. Then only T-P2-138 edits the shared rebinding test, so T-P2-138 and T-P2-139 run in parallel.
+
+### 2026-12-15T23:35Z · wf85-impl-T-P2-139 · todo → claimed → in-progress → review
+- Claim: `2a3bc37f6` (CCR-EL-316 reserved), §6.3 amendment `f62fb2189` (touches + `packages/translate/test/local-builder-rebinding.test.ts`, + `packages/translate/test/fixtures/local-builder-rebinding/input.ts`: the shared test pins `REBINDINGS` at 10 rows and lists its fixture's `spliced` as `TSL-E313`, and both change with the splice row). No §8.1 hub held. The `cat /proc/loadavg` reading just before the claim script ran was 24.76, 0.76 over the guard; the earlier reading was 21.33. I record it as a deviation.
+- Did:
+  - `lean/TsLean/Array.lean`: `clampedCount` (the step 10.c delete count: `nan` is 0, `posInf` is the room, `negInf` and a negative count are 0, `frac` fails `nonIntegral`) and `splice xs start deleteCount items` (start clamped by the existing `clampedBound`, then `take s ++ items ++ drop (s + d)`). Theorem `splice_int_prefix`. 15 `#guard`s on the clamping edges, each value checked against Node (`node -e` on `[1,2,3,4,5]`).
+  - `packages/front/src/lower/receiver-mutation.ts`: `splice` added to `REBINDABLE_MEMBERS`. A new `rebindableArgs` admits it only when `start` is given and `start`/`deleteCount` are typed `num` or a numeric literal. A `number | undefined` count stays `TSL-E313`: passed `undefined` means 0, but an omitted count means delete to the end.
+  - `packages/translate/src/builders.ts`: an `Array.splice` row, fallible (`monadic: true`), with arguments `out start (deleteCount | posInf when omitted | int 0 with no start) (List.ofArray items)`. `REBINDING_NAMES` gains `TsLean.Array.splice`, `TsLean.JsNum.int` and `TsLean.JsNum.posInf`.
+  - Tests: new `packages/translate/test/splice-rebinding.test.ts` and fixture `fixtures/splice-rebinding/` (6 extracted, 4 `TSL-E313`: kept result, maybe-undefined count, parameter, alias). The file pins the emitted rebinding, has 194 `#guard`s computed by running the fixture in Node (12 bounds: 0, 1, 2, 4, 5, 9, -1, -2, -9, NaN, ±Infinity; four functions × 12 plus `replaceRun` × 12 × 12, plus 4 `dropEveryOther` and 2 `frac` → `nonIntegral` guards), a control guard that contradicts Node and must fail, and a unit test of the row. It is classified in `SPAWNING_TESTS` (membership-only hunk). In `receiver-mutation.test.ts`, `localSplice` moves to the admitted list, and a new describe block covers the argument guard on synthetic TSIR. In `local-builder-rebinding.test.ts`, `spliced` moves to EXTRACTED, the row count is 11, and the fixture comment is updated.
+  - Spec: EL-COMP-007 1.24 (§4a bullet and new paragraph *The splice rebinding*), EL-COMP-008 1.80 (`TSL-E313` row narrowed, examples replaced), spec/README 1.312 with CCR-EL-316.
+- Acceptance:
+  - `npx vitest run packages/translate/test/splice-rebinding.test.ts` → exit 0, 5 passed (splice builders extracted and `#guard`ed against Node; `keptResult` stays `TSL-E313`)
+  - `node scripts/check-lean-axioms.mjs TsLean` → clean (2939 declarations); `lake build` → exit 0 ("Nothing to build" after `lake build TsLean.Array` succeeded)
+  - `pnpm check` exits 0 → deferred to §9 step 5 (no §7 exception applies: the `vitest.config.ts` hunk only adds a `SPAWNING_TESTS` entry)
+- Cheap gates: `pnpm typecheck:packages` → exit 0. `node scripts/check-front-hygiene.mjs` → "front hygiene: ok". `node scripts/check-plan.mjs` → exit 0 (723 tasks valid; warnings are stale trackers on the branch, by design, and append-only spec overlaps with T-P0-46). `node spec/scripts/check-registries.mjs && check-links.mjs && check-ccr.mjs` → exit 0 (308 registered, 308 cited). `npx vitest run tests/vitest-projects.test.ts packages/translate/test/splice-rebinding.test.ts` → exit 0, 12 passed. Touches diff: `--touches-diff` has not landed, so I compared `git diff --name-only main...HEAD` with `git show main:<task file>` by hand. Every path is inside, the task file aside, and the vitest.config.ts hunk is `SPAWNING_TESTS` only.
+- Pre-review gate: `npx vitest run packages/front` → exit 0, 154 files / 8542 tests. `npx vitest run packages/translate` → exit 0, 183 files / 3217 tests. `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one at a time, for 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus and 76-lake-proofs → each "all steps passed". The tree was clean afterwards, so no regenerated artifact changed (no corpus file has a `splice` statement on a builder). After the final Lean edit I re-ran 76-lake-proofs (passed), check-lean-axioms (clean) and the three affected test files. The first of those runs reported 1 failed of 68 at 1-minute load 25.8 (5-minute 37.6). The output was not kept, so the failing test is unknown. Two re-runs straight after, at load 25.6 and 26.4, passed 68/68 (§11.10). I record it as a load flake and do not claim to know which test it was.
+- Implementer mutations (mutation → killing test):
+  - M1 drop `rebindableArgs` from `rebindableStatement` → splice-rebinding "statement form … stay TSL-E313" (`maybeCount`), receiver-mutation "refuses a missing start …"
+  - M2 `owner !== "Array" || member !== "splice"` → `&&` → receiver-mutation "the guard is splice's own" and "admits the owned local builders"
+  - M3 missing start admitted → receiver-mutation "refuses a missing start …"
+  - M4 any deleteCount admitted → receiver-mutation "refuses … a delete count that may be `undefined`", splice-rebinding "statement form"
+  - M5 numeric literal not a number → receiver-mutation "admits a `number` or numeric-literal start …", splice-rebinding "statement form" (`removeAt`)
+  - M6 any literal is a number → receiver-mutation "refuses … a non-number start"
+  - M7 `num` type not a number → receiver-mutation "admits a `number` …"
+  - M8 `splice` removed from `REBINDABLE_MEMBERS` → splice-rebinding "statement form" and "type-checks … Node results"
+  - M9 row `monadic: false` → splice-rebinding "the row", "each splice is a fallible rebinding", Lean type-check
+  - M10 omitted count `posInf` → `int 0` → splice-rebinding "the row" and the `truncateFrom` Node guards
+  - M11 zero-arg count condition inverted → splice-rebinding "the row" and the Node guards
+  - M12 missing-start fallback → splice-rebinding "the row"
+  - M13 items `slice(2)` → `slice(1)` → splice-rebinding "the row" and the Node guards
+  - M14b negative count by `natAbs` → `#guard sp (.int 1) (.int (-3))` (lake build of TsLean.Array fails)
+  - M15 `nan` count → room, M16 `+inf` count → 0, M17 `-inf` count → room, M18 `frac` count → 0, M21 start not counted from the end (`clampedCount` in place of `clampedBound`) → each killed by its `#guard` (lake build fails)
+  - M19 `drop d` in place of `drop (s + d)`, M20 items first → `splice_int_prefix` (and the guards)
+  - Equivalent: the first M14, `min (max k 0) room` → `min k room`, survived because `Int.toNat` already sends a negative to 0, so I removed the redundant `max` (commit 25333dbdd). The second M14, no upper clamp (`k.toNat`), is killed only by `splice_int_prefix`. On outputs it is equivalent, since `List.drop` past the end is `[]`. I kept the clamp to match step 10.c, and the theorem pins it.
+- Open:
+  - `spec/components/014-jsarray-semantics.md` (outside touches) has no `splice` row yet. A follow-up could add one.
+  - `lean/TsLean/**` changed, so per the task's Pitfalls and §9 the reviewer runs the DRT mutation run. The file I changed already existed, so §9's exception calls for the full command, not a sample.
+  - T-P2-140 (`depends_on` T-P2-139) can proceed once this merges.
+
