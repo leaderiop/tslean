@@ -3,7 +3,7 @@ id: T-P6-64
 title: "A `const` holding a fallible `&&`/`||` VALUE over a union, tested later (`const u = x && (s || f(n)); if (u)`), builds in Lean"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: wf94-impl-T-P6-64
 claimed_at: "2026-12-16T10:47:43Z"
 size: S
@@ -44,7 +44,7 @@ Found by the T-P6-61 implementer (wf89-impl-T-P6-61). The value form binds `let 
 2. Fixture rows: the stored `&&` and `||` shapes, a `while` test over the stored value, each built in real Lean and agreeing with Node on a grid over every union member and the throwing path.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/union-value-binding-type.test.ts` passes, with the Lean probe running; it fails on main.
+- [x] `npx vitest run packages/translate/test/union-value-binding-type.test.ts` passes, with the Lean probe running; it fails on main.
 - [ ] `pnpm check` exits 0 (merge train §9.1).
 
 ## Pitfalls
@@ -55,3 +55,24 @@ Found by the T-P6-61 implementer (wf89-impl-T-P6-61). The value form binds `let 
 
 ### 2026-12-16 wf89-impl-T-P6-61: filed
 - Filed from the T-P6-61 implementer's probe (`pValueLet`, reproduced after T-P6-61's fix: `Decidable (match u with …)`).
+
+### 2026-12-16T11:55Z · wf94-impl-T-P6-64 · claimed → in-progress → review
+- Did: `packages/translate/src/expr.ts` `valueLogic`: the fallible value form's `←` binding now carries the result's Lean type, `let and_N : <tyOf(expr.type)> ← if … then do … else do …` (both arms are values of it; the optional left of `a || b` is unwrapped by `getDM`). Root cause confirmed by probe: `const u = x && (s || boomN(n)); if (u)` emits `let u := and_N` and `if (match u with …) then`, which Lean elaborated before it had inferred `and_N`'s type and failed `Decidable (match u with …)`. Nothing else changes: the pure value form (`(if … then … else …)`), `boolLogic`'s boolean binding, the flat chains, `nullish` and T-P6-61's `: Bool` ascription of a bound test are untouched (that ascription is now redundant for the value form but is kept, per Pitfalls).
+- New test `packages/translate/test/union-value-binding-type.test.ts` (in `SPAWNING_TESTS`, membership only, §8), fixture `packages/translate/test/fixtures/union-value-binding-type/` (`input.ts`, `tsconfig.json`): `storedAnd` (the reported shape), `storedOr` (`||` dual), `storedTerm` (`u ? 1 : 0`), `storedWhile` (`let u = …; while (u) { …; u = k > 2 ? "" : u }`), `storedEq` (`u === 0` then `if (u)`), `numberStored` (numbers), `storedValue` (the stored value returned: its value, not only its truthiness). Grid: `x`, `s` in `"", "a", 0, 3, NaN`, `n` in `2, 0, 1000` (throws past 100) per union function, numbers `3, 0, NaN` × same × same; 783 Node-vs-Lean `#guard` rows; per function a throwing row and a skipped-throw row are asserted to exist; `storedWhile` has 3-iteration and 0-iteration rows; a control guard contradicting Node is rejected.
+- Text amendments (Deliverable 1, `touches` amended on main by plan commits 6fd52e6dc and a5daf5470 under the §5 lock): the binding's new `: <T>` in `mutation-expr-s03.test.ts` (1 line), `mutation-expr-s07.test.ts` (5 lines), `option-truthiness-if.test.ts` (regex + doc), `truthiness.test.ts` (`CONTROLS_ON_MAIN` `optOrBool`, `let or_N : Bool ←`), `union-logical-if-decidable.test.ts` (the value form's own-binding regex + comment; T-P6-61's `: Bool` ascription rows unchanged). `mutation-expr-s0{3,7}` fall under the glob of T-P2-69, which is `blocked` (not claimed/in-progress/review, so free under §3 rule 4 / §6.3 (a)); its branch has no commits beyond main.
+- Acceptance:
+  - [x] `npx vitest run packages/translate/test/union-value-binding-type.test.ts` → exit 0, 4 passed (Lean probe ran). On main's `expr.ts` (before the fix, same worktree): 2 failed, the text test and "every row agrees with Node" (`cannot evaluate code because '…storedAnd' uses 'sorry'`, from `Decidable (match u with …)`).
+  - [ ] `pnpm check` exits 0: deferred to §9 step 5 (merge train §9.1).
+- Cheap gates: `pnpm -s typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (736 tasks valid, 23 warnings; trackers stale on the branch by design); `node scripts/check-plan.mjs --touches-diff T-P6-64` → 0 (10 changed paths, all inside its touches on main; `vitest.config.ts` hunk is `SPAWNING_TESTS` only). Tracker diff on the branch: empty.
+- Pre-review gate: `npx vitest run packages/translate tests/vitest-projects.test.ts` → exit 0, 190 files, 3254 passed. `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one at a time: 74-corpus-lean ok (152 corpus files byte-identical: no corpus function has a fallible value form), 75-lake-corpus ok, 88-census-generality-fresh ok, 71-census-freshness FAILED in the sequence at 1-min load ~120 (`DecisionLog.ts` / `HydrationMetrics.ts` degraded, extraction-failed: front extraction timeouts, the diff touches no front input), re-run alone once at load 24.49 → ok (88 s) (§11.10).
+- Implementer mutations:
+  - M1 the type dropped (`bound = untyped`, main's text) → killed: `union-value-binding-type.test.ts` text test + "every row agrees with Node" (Decidable/sorry), and 5 text tests in `mutation-expr-s07.test.ts` / `mutation-expr-s03.test.ts`
+  - M2 the left operand's type instead of the result's (`tyOf(expr.l.type)`) → killed: 4 text tests in `mutation-expr-s07.test.ts` / `mutation-expr-s03.test.ts` (the optional `a` of `a || b`, `Option` vs payload)
+- Hub: `hub packages/translate/src/expr.ts shared 2/2` (beside T-P2-143, blocked); local edit inside `valueLogic`, no signature change. `git merge-tree --write-tree --name-only tsl/T-P2-143-record-map-reads HEAD` after rebasing onto main a5daf5470 → exit 0, clean.
+- Tree: code tree `7a48da2b` (commit 8d118d3de) on base main a5daf5470.
+- Baseline-only: n/a (implementer runs no full check, §7).
+- Regenerated artifacts: unchanged (74, 88 byte-identical; corpus digest inputs unchanged).
+- Flakes: 71-census-freshness extraction-failed at load ~120, passed alone at 24.49 (above).
+- Deviations: 1. The prompt said "a reviewer requested changes" and that the worktree/branch existed: the task was `todo` with no branch and no review; claimed fresh under §5 (f8c8dc869, `hub packages/translate/src/expr.ts shared 2/2`). 2. `packages/translate/src/stmt.ts` is in touches but unchanged: the root fix is the binding's type, so the `const` declaration needs no ascription. 3. Touches amended (+5 test files) by plan commits on main before editing them (§6.3); 1 src file, 1 package: no estimate miss.
+- Open: none.
+- Next: reviewer: the change is one binding line plus 5 one-line text amendments; the Lean corpus is byte-identical.
