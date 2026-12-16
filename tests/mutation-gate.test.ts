@@ -1597,13 +1597,17 @@ describe("the main-line mutation policy, check-step 67 (T-P2-108, D-15 decisions
       expect(result.lines).toContain(`mutation policy: T-P2-EXIT: the front refusal-guard census is complete at ${pgit(repo.root, ["rev-parse", "HEAD"]).slice(0, 12)} (D-16)`)
     })
 
-    it("exit-census: until T-P2-155 lands the census is missing, so an exit with every attestation green still fails", () => {
+    it("exit-census: with no census record on the ledger the census is missing, so an exit with every attestation green still fails", () => {
       const repo = policyRepo()
       attestAll(repo, pgit(repo.root, ["rev-parse", "HEAD"]))
       pgit(repo.root, ["checkout", "-q", "-b", "tsl/T-P2-EXIT-p2-exit"])
       const result = policy(repo)
       expect(result.status).toBe(1)
-      expect(result.errors).toEqual([`mutation policy: T-P2-EXIT: the front refusal-guard census is missing: its record and reader are ${CENSUS_TASK}'s, which has not landed (D-16 decision 2b)`])
+      // T-P2-155's reader (scripts/mutation-guard-census.mjs) looks for a published guard-census record at HEAD's front input hash.
+      expect(CENSUS_TASK).toBe("T-P2-155")
+      expect(result.errors).toEqual([
+        expect.stringMatching(/^mutation policy: T-P2-EXIT: the front refusal-guard census is missing: no published guard-census record of front on mutation-ledger at the input hash [0-9a-f]{12} \(T-P2-155; file a census job at this commit\)$/),
+      ])
       expect(censused(repo, { census: () => "3 guard mutants survive" }).errors).toEqual(["mutation policy: T-P2-EXIT: 3 guard mutants survive"])
       // Not an exit: no census is asked for.
       pgit(repo.root, ["checkout", "-q", "main"])

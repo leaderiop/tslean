@@ -71,7 +71,9 @@
 // runner still never writes `main` (it reads the spool at refs/heads/main). A job names `id`, `kind` (`survey` |
 // `guard-census`), `package`, `commit` (any commit in the repository's object store, e.g. an area branch head: the
 // runner never fetches), `requester` (a task id) and `stopLine` (machine-hours); a survey adds `scope` (the source
-// files it mutates), a census `mutants` (T-P2-155's selection) and `seed` (ledger reports at the same commit).
+// files it mutates); a census may add `mutants` (else the runner selects them at the job's commit with T-P2-155's
+// selector, scripts/mutation-guard-census.mjs) and `seed` (ledger reports at the same commit; without one, every
+// mutant of the package runs, and the projection counts them).
 // `jobs` (the second systemd unit, tsl-mutation-jobs) takes its own lock `<state>/jobs.lock` and runs each job without a
 // record, in request order, in a detached worktree `<state>/job-worktrees/<id>`. Before each job it re-pins
 // refs/heads/main and re-reads the spool (T-P4-27): the next job is the first one in request order that is in the spool
@@ -137,6 +139,7 @@ import { gunzipSync, gzipSync } from "node:zlib"
 import { canonicalJson, enumerate as enumeratePackage } from "./mutation-enumerate.mjs"
 import { currentVersions } from "./mutation-incremental.mjs"
 import { ADVISORY_PACKAGES, EXIT_PACKAGES, unitOf } from "./mutation-policy.mjs"
+import { CENSUS_PACKAGE, censusVerdict, equivalentKeys, registerAt, selectGuardMutants, sourcesAt } from "./mutation-guard-census.mjs"
 import {
   EVIDENCE_FORMAT,
   JOB_KINDS,
@@ -162,6 +165,7 @@ import {
   parseJson,
   readAttestation,
   readJsonFile,
+  reportKeys,
   seededRerun,
   stackFrames,
   writeJsonFile,
@@ -1229,9 +1233,11 @@ export function parseJobs(text) {
 /**
  * Why a job of the spool cannot run, or null. Every job names its `kind` (JOB_KINDS), `package` (a measured package),
  * `commit` (a full sha), `requester` (a task id) and `stopLine` (machine-hours, > 0). A survey names its `scope`: the
- * source files it mutates, each `packages/<package>/src/….ts`, no glob. A guard census names its `mutants` (the
- * T-P2-155 selection, mutant keys) and its `seed` (ledger directories of reports at the same commit, merged into the
- * seed of the seeded primitive). `packages`: the measured packages (default PACKAGES; a test passes its fixture's).
+ * source files it mutates, each `packages/<package>/src/….ts`, no glob. A guard census may name its `mutants` (mutant
+ * keys; absent, the runner selects them at the job's commit with T-P2-155's selector, which only a census of front
+ * can) and its `seed` (ledger directories of reports at the same commit, merged into the seed of the seeded
+ * primitive; absent, there is no seed). `packages`: the measured packages (default PACKAGES; a test passes its
+ * fixture's).
  */
 export function jobProblem(job, packages = PACKAGES) {
   if (!JOB_KINDS.includes(job.kind)) return `kind must be one of ${JOB_KINDS.join(", ")}; got ${JSON.stringify(job.kind)}`
@@ -1246,9 +1252,13 @@ export function jobProblem(job, packages = PACKAGES) {
     }
     if (new Set(job.scope).size !== job.scope.length) return "the scope lists a file twice"
   } else {
-    if (!Array.isArray(job.mutants) || job.mutants.length === 0 || job.mutants.some((key) => typeof key !== "string" || key === "")) return "a guard census needs a non-empty list of mutant keys (mutants)"
-    if (new Set(job.mutants).size !== job.mutants.length) return "mutants lists a key twice"
-    if (!Array.isArray(job.seed) || job.seed.length === 0 || job.seed.some((dir) => typeof dir !== "string" || !SEED_DIR.test(dir))) return "a guard census needs its seed: ledger directories (attestations/<pkg>/<commit>/<hash> or jobs/<id>) of reports at its commit"
+    if (job.mutants === undefined) {
+      if (job.package !== CENSUS_PACKAGE) return `a guard census without mutants is selected by T-P2-155's selector, which selects in ${CENSUS_PACKAGE} only; got ${JSON.stringify(job.package)}`
+    } else {
+      if (!Array.isArray(job.mutants) || job.mutants.length === 0 || job.mutants.some((key) => typeof key !== "string" || key === "")) return "a guard census needs a non-empty list of mutant keys (mutants), or none (the selector chooses them)"
+      if (new Set(job.mutants).size !== job.mutants.length) return "mutants lists a key twice"
+    }
+    if (job.seed !== undefined && (!Array.isArray(job.seed) || job.seed.length === 0 || job.seed.some((dir) => typeof dir !== "string" || !SEED_DIR.test(dir)))) return "a guard census needs its seed: ledger directories (attestations/<pkg>/<commit>/<hash> or jobs/<id>) of reports at its commit"
   }
   return null
 }
@@ -1513,10 +1523,15 @@ function seedReport(root, dir, commit) {
  * (runFailures: byte-equality, scope) and compared with the enumeration (no mutant missing, none extra), scored strict
  * full-denominator against the enumeration (fullDenominatorScore).
  *
- * guard-census: the enumeration at full scope (every target must be one of its mutants), the projection of the
- * targets' share of covering-test time against the stop line, then the seeded primitive over the merged seed minus
- * the targets, at full scope with ignoreStatic off (profile audit, phase C): each target's status, detected when
- * Killed (not by known-flaky tests only) or a Hit-limit Timeout. A target the run did not re-execute is a failure.
+ * guard-census: the enumeration at full scope; the targets R are the job's `mutants`, or else the T-P2-155 selection
+ * at the job's commit over that enumeration (selectGuardMutants; R empty is refused), and every target must be one of
+ * its mutants; the projection of what the run will execute (R plus every enumerated mutant the seed does not hold:
+ * the seeded primitive runs those too) against the stop line, recorded with R's own share (`targetsProjection`);
+ * then the seeded primitive over the merged seed (none without `seed`) minus R, at full scope with ignoreStatic off
+ * (profile audit, phase C): each target's status, detected when Killed (not by known-flaky tests only) or a Hit-limit
+ * Timeout. A target the run did not re-execute is a failure. The record carries R (`mutants`), the selection's
+ * per-site table and its sites with no guard mutant (`selection`), and the T-P2-155 verdict (`verdict`: complete,
+ * detected, registered equivalents applicable at the commit, survivors by key, per-site counts).
  */
 export async function executeJob({ root, repo = root, job, stages = DEFAULT_STAGES, slot = {}, log = () => {}, meter = workMeter({ now: slot.now }), records = jobRecords(repo) }) {
   const admit = async () => {
@@ -1561,28 +1576,50 @@ export async function executeJob({ root, repo = root, job, stages = DEFAULT_STAG
       }
     }
     // guard-census
-    const seed = mergeReports(job.seed.map((dir) => seedReport(repo, dir, job.commit)))
+    const seedDirs = job.seed ?? []
+    const seed = mergeReports(seedDirs.map((dir) => seedReport(repo, dir, job.commit)))
     await admit()
-    log(`job ${job.id}: enumerating ${job.package} at ${job.commit.slice(0, 12)} for a census of ${job.mutants.length} mutant(s)`)
+    log(`job ${job.id}: enumerating ${job.package} at ${job.commit.slice(0, 12)} for a census of ${job.mutants === undefined ? "the selected" : job.mutants.length} mutant(s)`)
     const enumeration = await metered(1, "enumeration", (signal) => stages.enumerate(job.package, { root, timing: true, signal }))
+    let selection = null
+    let targets = job.mutants
+    if (targets === undefined) {
+      selection = selectGuardMutants({ enumeration, sources: sourcesAt(root, job.commit, readSource) })
+      targets = selection.mutants
+      if (targets.length === 0) return { record: { ...base, outcome: "refused", reason: `the selector chose no guard mutant of ${job.package} at ${job.commit}`, selection } }
+    }
+    const census = { mutants: targets, ...(selection === null ? {} : { selection }) }
     const known = new Set(enumeratedIn(enumeration))
-    const unknown = job.mutants.filter((key) => !known.has(key))
-    if (unknown.length > 0) return { record: { ...base, outcome: "refused", reason: `${unknown.length} census mutant(s) are not mutants of ${job.package} at ${job.commit}: ${unknown.slice(0, 5).join(", ")}` } }
-    projection = costProjection(enumeration, { targets: job.mutants, k, kSource })
+    const unknown = targets.filter((key) => !known.has(key))
+    if (unknown.length > 0) return { record: { ...base, ...census, outcome: "refused", reason: `${unknown.length} census mutant(s) are not mutants of ${job.package} at ${job.commit}: ${unknown.slice(0, 5).join(", ")}` } }
+    // The seeded primitive re-runs R and runs every mutant its seed does not hold: the projection counts both.
+    const seeded = new Set(reportKeys(seed))
+    const runs = [...new Set([...targets, ...[...known].filter((key) => !seeded.has(key))])]
+    projection = costProjection(enumeration, { targets: runs, k, kSource })
+    const targetsProjection = costProjection(enumeration, { targets, k, kSource })
     meter.netTimeMs = projection.netTimeMs
     if (projection.machineH > job.stopLine) {
-      return { record: { ...base, outcome: "projection-above-stop-line", projection, reason: `projected ${projection.machineH.toFixed(1)} machine-h for ${projection.mutants} census mutant(s), above the stop line of ${job.stopLine} machine-h: no run started` } }
+      return {
+        record: {
+          ...base,
+          ...census,
+          outcome: "projection-above-stop-line",
+          projection,
+          targetsProjection,
+          reason: `projected ${projection.machineH.toFixed(1)} machine-h for ${projection.mutants} mutant(s) (${targets.length} census mutant(s), ${targetsProjection.machineH.toFixed(1)} machine-h of them, and ${projection.mutants - targets.length} the seed does not hold), above the stop line of ${job.stopLine} machine-h: no run started`,
+        },
+      }
     }
     concurrency = await admit()
-    log(`job ${job.id}: seeded census run of ${job.mutants.length} mutant(s) at concurrency ${concurrency}`)
-    const run = await metered(concurrency, "census run", (signal) => stages.seeded(seed, job.mutants, { root, id: "guard-census", seedFrom: job.seed, env: { TSL_STRYKER_PACKAGE: job.package, TSL_STRYKER_PROFILE: "audit", TSL_STRYKER_PHASE: "C", TSL_STRYKER_CONCURRENCY: String(concurrency) }, signal }))
+    log(`job ${job.id}: seeded census run of ${targets.length} mutant(s) at concurrency ${concurrency}`)
+    const run = await metered(concurrency, "census run", (signal) => stages.seeded(seed, targets, { root, id: "guard-census", seedFrom: seedDirs, env: { TSL_STRYKER_PACKAGE: job.package, TSL_STRYKER_PROFILE: "audit", TSL_STRYKER_PHASE: "C", TSL_STRYKER_CONCURRENCY: String(concurrency) }, signal }))
     const failures = runFailures(run, job.commit, readSource)
     const executed = new Set(run.executed ?? [])
-    const stale = job.mutants.filter((key) => !executed.has(key))
+    const stale = targets.filter((key) => !executed.has(key))
     if (stale.length > 0) failures.push(`seeded: ${stale.length} census mutant(s) were not re-run (their result is the seed's): ${stale.slice(0, 5).join(", ")}`)
-    if (failures.length > 0) return { record: { ...base, outcome: "failed", projection, concurrency, failures, reason: failures[0] } }
+    if (failures.length > 0) return { record: { ...base, ...census, outcome: "failed", projection, targetsProjection, concurrency, failures, reason: failures[0] } }
     const results = normalizeReport(run.report).mutants
-    const outcomes = job.mutants.map((key) => {
+    const outcomes = targets.map((key) => {
       const mutant = results.get(key)?.mutant
       const status = mutant?.status ?? "Missing"
       const hitLimit = status === "Timeout" && typeof mutant.statusReason === "string" && mutant.statusReason.startsWith(HIT_LIMIT_REASON)
@@ -1590,8 +1627,10 @@ export async function executeJob({ root, repo = root, job, stages = DEFAULT_STAG
     })
     const detected = outcomes.filter((outcome) => outcome.detected).length
     const evidence = { format: EVIDENCE_FORMAT, attestation: false, kind: "guard-census", package: job.package, commit: job.commit, profile: "audit", versions, inputHash: hash, enumeration, runs: [run] }
+    // The T-P2-155 verdict, when the selector chose R: step 67 re-derives it at the exit commit (censusProblem).
+    const verdict = selection === null ? undefined : censusVerdict({ selection, results: new Map([...results].map(([key, entry]) => [key, entry.mutant])), equivalents: equivalentKeys(registerAt(readSource, job.commit), job.commit, readSource) })
     return {
-      record: { ...base, outcome: "published", projection, concurrency, census: { targets: outcomes.length, detected, undetected: outcomes.length - detected, outcomes } },
+      record: { ...base, ...census, outcome: "published", projection, targetsProjection, concurrency, census: { targets: outcomes.length, detected, undetected: outcomes.length - detected, outcomes }, ...(verdict === undefined ? {} : { verdict }) },
       report: run.report,
       evidence,
     }

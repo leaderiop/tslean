@@ -55,8 +55,10 @@
 //     audit profile, with intact ledger blobs, and not older than the bound when one is bound. front-core is a scoped
 //     front attestation whose recorded scope is the committed front-core list at C (the verifier) and at HEAD (here: a
 //     plan-only commit can change `.plan/mutation-scope.json` without changing the input hash); a whole-package front
-//     measurement is not one. Then the front refusal-guard census (D-16 decision 2b) must be complete at HEAD: its
-//     record and reader are T-P2-155's, so until it lands the census is reported missing and the exit fails. A missing
+//     measurement is not one. Then the front refusal-guard census (D-16 decision 2b) must be complete at HEAD
+//     (censusProblem, scripts/mutation-guard-census.mjs, T-P2-155): a published guard-census job record of front on
+//     the ledger at HEAD's front input hash, intact, whose census set is the selector's at HEAD and whose every mutant
+//     is detected or a registered equivalent applicable at HEAD (100 %, KPI-GATES P2 row 11). A missing
 //     attestation fails the step and prints a re-attestation filing request. front-rest (ADVISORY_PACKAGES) never
 //     gates an exit, a release or a merge.
 //
@@ -72,6 +74,7 @@ import { readFileSync } from "node:fs"
 import path from "node:path"
 import { PACKAGES, formatScore } from "../stryker.config.gate.mjs"
 import { REGISTER_PATH } from "./mutation-equivalents.mjs"
+import { CENSUS_PACKAGE, censusProblem as readCensus } from "./mutation-guard-census.mjs"
 import { currentVersions } from "./mutation-incremental.mjs"
 import {
   ATTESTED_SCOPE,
@@ -118,10 +121,11 @@ export const CENSUS_TASK = "T-P2-155"
 
 /**
  * The front refusal-guard census at an exit or release (D-16 decision 2b): null when the census is complete at `head`,
- * else why not. Its record and reader are CENSUS_TASK's; until that lands no record can be read, so the census is
- * missing and every exit and release fails on it (a failing exit, never a pass).
+ * else why not. The reader is CENSUS_TASK's (scripts/mutation-guard-census.mjs `censusProblem`): a missing, broken,
+ * stale-selection or incomplete record fails every exit and release (a failing exit, never a pass). `options` reach
+ * the reader (`versions`, `hash`, `readSource`).
  */
-export const censusProblem = () => `the front refusal-guard census is missing: its record and reader are ${CENSUS_TASK}'s, which has not landed (D-16 decision 2b)`
+export const censusProblem = (root, head, options = {}) => readCensus(root, head, options)
 
 /** T-P2-EXIT and every later phase exit, in the PROTOCOL §2 phase order (M0 P0 P1 P2 P3 P4 PS P5 P6 P7 P8). */
 export const EXIT_PHASES = Object.freeze(["P2", "P3", "P4", "PS", "P5", "P6", "P7", "P8"])
@@ -658,7 +662,7 @@ export function evaluate(root, options = {}) {
       errors.push(`mutation policy: ${context}: ${name} has no green audit attestation at the exit's input hash ${hash.slice(0, 12)}${problems.length > 0 ? ` (${problems.join("; ")})` : ""}`)
       lines.push(reattestRequest(name, head, hash, `${context} needs it (frozen-input exit procedure)`))
     }
-    const census = (options.census ?? censusProblem)(root, head)
+    const census = (options.census ?? ((at, commit) => censusProblem(at, commit, { versions, hash: hashOf(CENSUS_PACKAGE), readSource })))(root, head)
     if (census === null) lines.push(`mutation policy: ${context}: the front refusal-guard census is complete at ${head.slice(0, 12)} (D-16)`)
     else errors.push(`mutation policy: ${context}: ${census}`)
   }

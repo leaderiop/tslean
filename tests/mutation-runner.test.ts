@@ -77,6 +77,7 @@ import {
   slotOwners,
   strykerRunsByOwner,
 } from "../scripts/mutation-runner.mjs"
+import { censusProblem, censusRecords, lineStarts, positionOf, recordProblem } from "../scripts/mutation-guard-census.mjs"
 import { LEDGER_CAS_ATTEMPTS, LEDGER_REF, MUTATE_ENV, workerEnv as ledgerWorkerEnv, workerMutate, SCOPE_ENV, auditTargets, coldRun, inputHash, latestAttestations, publish as publishAttestation, readAttestation, readJsonFile, reportKeys, seededRerun, verify } from "../scripts/mutation-ledger.mjs"
 import { mutantKey } from "../scripts/mutation-enumerate.mjs"
 import { currentVersions } from "../scripts/mutation-incremental.mjs"
@@ -1917,6 +1918,121 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       await jobsRun(above.repo, above.state, fakeStages(calls, { report, netTime: 3_600_000, seeded: seeded((t) => t) }))
       expect(manifestOf(above.repo, "C-1")).toMatchObject({ outcome: "projection-above-stop-line", projection: { mutants: 1, machineH: 0.5 * modelK() } })
       expect(calls.map((call) => call.stage)).toEqual(["enumerate", "cold", "enumerate"])
+    })
+
+    it("T-P2-155: a census naming no mutants and no seed selects R at its commit, projects every unseeded mutant, records the per-site verdict, and step 67's reader re-derives it", async () => {
+      const C = "packages/front/src/census.ts"
+      const text = 'export function census(x: number): string | undefined {\n  if (x > 1) {\n    return "TSL-E101"\n  }\n  return undefined\n}\n'
+      const at = (snippet: string) => {
+        const index = text.indexOf(snippet)
+        const starts = lineStarts(text)
+        return { start: positionOf(starts, index), end: positionOf(starts, index + snippet.length) }
+      }
+      const mutantAt = (snippet: string, mutatorName: string, replacement: string) => ({ mutatorName, replacement, location: at(snippet) })
+      const cond = mutantAt("x > 1", "ConditionalExpression", "false")
+      const block = mutantAt('{\n    return "TSL-E101"\n  }', "BlockStatement", "{}")
+      const string = mutantAt('"TSL-E101"', "StringLiteral", '""')
+      const R = [mutantKey(C, block), mutantKey(C, cond)].sort()
+      const all = [cond, block, string].map((x) => mutantKey(C, x))
+      const enumeration = { format: "tsl-mutation-plan/1", package: "front", files: { [C]: { mutants: [cond, block, string].map((x) => ({ key: mutantKey(C, x), mutator: x.mutatorName, replacement: x.replacement, location: x.location })), netTime: 3 * 3_600_000 } } }
+      /** A census run: the block mutant Killed only when `kills` (its one killing test is present), the condition always Killed. */
+      const runReport = (kills: boolean) => ({
+        schemaVersion: "1",
+        thresholds: { high: 80, low: 60 },
+        config: { incremental: true },
+        files: {
+          [C]: {
+            language: "typescript",
+            source: text,
+            mutants: [
+              { id: "1", ...cond, status: "Killed", killedBy: ["t1"], coveredBy: ["t1"] },
+              { id: "2", ...block, status: kills ? "Killed" : "Survived", ...(kills ? { killedBy: ["t1"] } : {}), coveredBy: ["t1"] },
+              { id: "3", ...string, status: "Survived", coveredBy: ["t1"] },
+            ],
+          },
+        },
+        testFiles: { [T]: { source: SOURCES[T], tests: [{ id: "t1", name: "a" }] } },
+      })
+      const censusRepo = (stopLine: number) => {
+        const made = spoolRepo(() => [])
+        writeFileSync(path.join(made.repo, C), text)
+        const commit = commitAll(made.repo, "census source")
+        writeFileSync(path.join(made.repo, JOBS_PATH), JSON.stringify({ format: JOBS_FORMAT, jobs: [{ id: "C-1", kind: "guard-census", package: "front", commit, requester: "T-P2-155", stopLine }] }, null, 2))
+        commitAll(made.repo, "plan: census job")
+        return { ...made, commit }
+      }
+      const seededFake = (kills: boolean) => (seed: Json, targets: string[], options: Json) => ({ id: options.id, kind: "seeded", scope: "full", dryRun: "green", report: runReport(kills), seedFrom: options.seedFrom, targets, executed: [...all], sampledLoad: [1, 1] })
+      const versions = { node: process.version, stryker: null }
+
+      // The census with the killing test: R selected, the run seeded with nothing, the verdict complete.
+      const green = censusRepo(1000)
+      const calls: Json[] = []
+      await jobsRun(green.repo, green.state, fakeStages(calls, { plan: enumeration, seeded: seededFake(true) }))
+      expect(calls.map((call) => call.stage)).toEqual(["enumerate", "seeded"])
+      expect(calls[1].targets).toEqual(R)
+      expect(reportKeys(calls[1].seed)).toEqual([])
+      expect(calls[1].options.seedFrom).toEqual([])
+      const record = manifestOf(green.repo, "C-1")
+      expect(record).toMatchObject({ kind: "guard-census", outcome: "published", mutants: R, census: { targets: 2, detected: 2, undetected: 0 } })
+      expect(record.seed).toBeUndefined()
+      // With no seed every enumerated mutant runs: the projection counts all three, R's own share two.
+      expect(record.projection).toMatchObject({ mutants: 3, netTimeMs: 3 * 3_600_000 })
+      expect(record.targetsProjection).toMatchObject({ mutants: 2, netTimeMs: 2 * 3_600_000 })
+      expect(record.selection.sites).toEqual([{ id: `${C}:3:12 TSL-E101`, file: C, line: 3, column: 12, code: "TSL-E101", function: "census", mutants: R }])
+      expect(record.selection.failures).toEqual([])
+      expect(record.verdict).toMatchObject({ complete: true, targets: 2, detected: 2, equivalent: 0, survivors: [], failures: [] })
+      expect(censusProblem(green.repo, green.commit, { versions })).toBeNull()
+      // The reader re-verifies the record: its blobs' sha256, its evidence, its census set against the selection at HEAD.
+      const [entry] = censusRecords(green.repo)
+      expect(entry).toMatchObject({ dir: "jobs/C-1", manifest: { id: "C-1" } })
+      const read = (commit: string, file: string) => {
+        try {
+          return execFileSync("git", ["show", `${commit}:${file}`], { cwd: green.repo, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
+        } catch {
+          return null
+        }
+      }
+      const problem = (manifest: Json) => recordProblem(green.repo, { dir: entry.dir, manifest }, green.commit, read)
+      expect(problem(entry.manifest)).toBeNull()
+      expect(problem({ ...entry.manifest, reportSha256: "0".repeat(64) })).toBe("jobs/C-1: report.json.gz does not hash to the record's reportSha256")
+      expect(problem({ ...entry.manifest, evidenceSha256: "0".repeat(64) })).toBe("jobs/C-1: evidence.json.gz does not hash to the record's evidenceSha256")
+      expect(problem({ ...entry.manifest, commit: "f".repeat(40) })).toBe(`jobs/C-1: its evidence is not the guard-census evidence of front at ${"f".repeat(40)}`)
+      expect(problem({ ...entry.manifest, mutants: [mutantKey(C, cond)] })).toBe(`jobs/C-1: its census set (1 mutant(s)) is not the selection at ${green.commit.slice(0, 12)} (2; 1 selected mutant(s) not censused, e.g. ${mutantKey(C, block)})`)
+      expect(problem({ ...entry.manifest, mutants: [...R, mutantKey(C, string)] })).toMatch(/its census set \(3 mutant\(s\)\) is not the selection at [0-9a-f]{12} \(2; 0 selected mutant\(s\) not censused\)$/)
+      expect(censusRecords(green.state)).toEqual([])
+      // A later commit that changes the census package's input is not covered by the record.
+      writeFileSync(path.join(green.repo, B), "export const b = 3\n")
+      const later = commitAll(green.repo, "change front")
+      expect(censusProblem(green.repo, later, { versions })).toMatch(/^the front refusal-guard census is missing: no published guard-census record of front on mutation-ledger at the input hash [0-9a-f]{12}/)
+
+      // The planted test deletion: the block mutant survives, the census and step 67's reader fail on it.
+      const red = censusRepo(1000)
+      await jobsRun(red.repo, red.state, fakeStages([], { plan: enumeration, seeded: seededFake(false) }))
+      expect(manifestOf(red.repo, "C-1").verdict).toMatchObject({ complete: false, survivors: [mutantKey(C, block)] })
+      expect(censusProblem(red.repo, red.commit, { versions })).toBe(
+        `the front refusal-guard census is not complete at the input hash ${inputHash(red.repo, red.commit, "front", versions).slice(0, 12)}: jobs/C-1: the census at ${red.commit.slice(0, 12)} is 1/2, not 100 %: guard mutant ${mutantKey(C, block)} is neither detected nor a registered equivalent`,
+      )
+
+      // The projection of everything the unseeded run executes stops the job above its stop line, R recorded.
+      const above = censusRepo(2.5 * modelK())
+      const aboveCalls: Json[] = []
+      await jobsRun(above.repo, above.state, fakeStages(aboveCalls, { plan: enumeration, seeded: seededFake(true) }))
+      expect(aboveCalls.map((call) => call.stage)).toEqual(["enumerate"])
+      expect(manifestOf(above.repo, "C-1")).toMatchObject({ outcome: "projection-above-stop-line", mutants: R, projection: { mutants: 3 }, targetsProjection: { mutants: 2 } })
+      expect(manifestOf(above.repo, "C-1").reason).toMatch(/^projected [0-9.]+ machine-h for 3 mutant\(s\) \(2 census mutant\(s\), [0-9.]+ machine-h of them, and 1 the seed does not hold\), above the stop line/)
+    })
+
+    it("T-P2-155: a census naming no mutants refuses a package the selector does not cover, and one whose selection is empty", async () => {
+      expect(jobProblem({ id: "C-1", kind: "guard-census", package: "translate", commit: "a".repeat(40), requester: "T-P2-155", stopLine: 5 }, ["front", "translate"])).toBe(
+        'a guard census without mutants is selected by T-P2-155\'s selector, which selects in front only; got "translate"',
+      )
+      expect(jobProblem({ id: "C-1", kind: "guard-census", package: "front", commit: "a".repeat(40), requester: "T-P2-155", stopLine: 5 })).toBeNull()
+      // a.ts emits no TSL-E code: the selector chooses nothing, and the census is refused before any run.
+      const { repo, state, commit } = spoolRepo((at) => [{ id: "C-1", kind: "guard-census", package: "front", commit: at, requester: "T-P2-155", stopLine: 5 }])
+      const calls: Json[] = []
+      await jobsRun(repo, state, fakeStages(calls))
+      expect(calls.map((call) => call.stage)).toEqual(["enumerate"])
+      expect(manifestOf(repo, "C-1")).toMatchObject({ outcome: "refused", reason: `the selector chose no guard mutant of front at ${commit}` })
     })
 
     it("status lists queued, running and finished jobs with the report sha256", async () => {
