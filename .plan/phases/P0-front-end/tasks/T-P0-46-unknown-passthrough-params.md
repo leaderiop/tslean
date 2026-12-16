@@ -3,7 +3,7 @@ id: T-P0-46
 title: "`unknown`-typed parameter/field that is only passed through (hasCustom) is refused (TSL-E101): carry it as a `TsLean.Unknown` value (T-P0-45's carrier, option (a)) or keep the refusal with a documented reason"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf77-impl-T-P0-46
 claimed_at: 2026-12-15T18:16Z
 size: M
@@ -305,3 +305,59 @@ Found by T-P2-11d: the three theorems are the only ones of 21 in that task that 
 - Cheap gates: `pnpm typecheck:packages` 0. `node scripts/check-front-hygiene.mjs` → front hygiene: ok. `node scripts/check-plan.mjs` 0: 728 tasks valid, 5 warnings (stale tracker on the branch; active-overlap warnings of other tasks). `gen-tsir-goldens --check` → 52 byte-identical; `gen-corpus-lean --check` → 152 byte-identical. spec `check-registries` (5 OK), `check-links` (261 OK), `check-ccr` (308/308) exit 0.
 - Touches: `git diff --name-only main...HEAD` is inside the `touches` on `main`, plus `vitest.config.ts` (one `SPAWNING_TESTS` line, §8). `--touches-diff` has not landed (unknown argument). No tracker diff.
 - Acceptance unchanged from the previous entries. `pnpm check` exits 0: deferred to §9 step 5. Baseline-only: n/a (no full check run by the implementer, §7).
+
+### 2026-12-16T03:10Z · wf86-rev-T-P0-46 · review → in-progress (changes requested, round 4)
+- Rebase: the branch was rebased onto `main` 9cbaae9de (T-TRK-42 and plan commits only: `scripts/check-plan.mjs`, `tests/check-plan.test.ts`, PROTOCOL, `vitest.config.ts`). No conflict. No generator input changed, so R4 was not needed. `gen-corpus-lean --check` reports 152 files byte-identical, and `gen-tsir-goldens --check` reports 52.
+- Step 1 (diff):
+  - Deliverables met: option (a) on `TsLean.Unknown`, `hasCustom` emitted, the three legacy theorems restated plus three new ones, CCR-EL-315.
+  - The tracker diff against `main` is empty.
+  - `node scripts/check-plan.mjs --touches-diff T-P0-46` (now on `main`): 67 changed paths, all inside its touches, exit 0.
+  - hub `packages/front/src/types.ts`: clean with T-P6-15. `git merge-tree --write-tree --name-only tsl/T-P6-15-conditional-types HEAD` auto-merges `types.ts`; the only conflicts are the regenerated generality census files.
+  - Append-only spec conflicts (`spec/README.md`, `008`) exist with T-P2-139 and T-P6-50. These are for the train to resolve.
+  - Not a solo exception: the only `vitest.config.ts` change is a one-line `SPAWNING_TESTS` membership hunk.
+- Step 2 (acceptance, TMPDIR=$PWD/.tmp, load 19-23):
+  - `lake build TsLeanCorpus TsLeanProofs` → Build completed successfully (112 jobs).
+  - `check-lean-axioms TsLeanProofs` → clean (8239 decls). `TsLeanCorpus` → clean (6321).
+  - The `hasCustom_*` theorems are read and match the restatement.
+  - `npx vitest run packages/front/test/unknown-passthrough-params.test.ts packages/translate/test/unknown-passthrough-params.test.ts tests/vitest-projects.test.ts` → 3 files, 66 passed.
+- Step 3, throwaway probes at `extractProgram`, appended to `refused.ts` and since restored:
+  - Refused as expected:
+    - destructuring of the optional `params` (E101 optional read), `c.params ?? null` (E101), `JSON.stringify(e)` (E101), template / `String(e.payload)` (E101)
+    - `"params" in c` (E201), `Object.keys/entries/hasOwn(c)` (E305), `e.payload === e.payload` (E303), `Object.assign` (E214), array literal `[e.payload]` (E101), `es.map((e) => e.payload)` (E101), `for…in` (E233), destructuring default (E230)
+  - Extracted:
+    - `({ ...c, params: undefined })`: its Node-vs-Lean meaning was probed in round 1.
+    - `({ ...c })` to `{ readonly params?: unknown }`.
+- Step 3, reviewer mutations. Script `rev-mut.mjs` + `rev-run.sh` in the private scratch dir `wf86-rev-T-P0-46`; each is an exact single-occurrence replacement, and `packages/front/src` was restored clean after each.
+  - Killed:
+    - Mc (`collectTypeDeclsOnce` drops `data === undefined`) → the data-class test.
+    - Md (`visiting.has` → `return false`) → the two adapter-effect fixture tests.
+    - Me (`passthroughField` drops `declarationPaths(prop).length > 0`) → `keyedA`.
+  - SURVIVED all of these:
+    - the whole front suite plus `packages/translate/test/unknown-passthrough-params.test.ts` (8596 passed under each)
+    - `gen-tsir-goldens --check` (52 identical)
+    - `run-check --step 71-census-freshness` and `--step 88-census-generality-fresh` (Ma and Mf; both ok)
+  - The survivors, with the probe that shows each is reachable:
+    - **Ma** (`optionalUnknownField`: `f.optional && isUnknownType(f.type)` → `f.optional`, unknown-uses.ts:158).
+      - Probe: `probeFieldsLen = (c: CustomPolicy): number => (c.fields === undefined ? 0 : c.fields.length)`.
+      - On the branch it is `extracted`. Under Ma it is refused TSL-E101 "a read of the optional `unknown` field `.fields`".
+      - So no test pins that an optional field which is NOT `unknown`, on a passthrough record, may still be read.
+    - **Mf** (`spreadUpdate`: fields `stored ? ADMITTED : refused(…)` → always refused, unknown-uses.ts:384).
+      - Probe: `probeSetPayload = (e: Envelope, p: unknown): Envelope => ({ ...e, payload: p })`.
+      - On the branch it is `extracted`. Under Mf it is refused TSL-E101 "an `unknown` value used as the field `payload` of an object literal".
+      - So the admitted half of the spread update (overwriting a passthrough field with an `unknown` value) is untested. `relabel` overwrites only `id: number`.
+    - **Mb** (`field` case: `.length` drops `&& admittedShape(obj, w)`, unknown-uses.ts:306).
+      - Probe: `probeMakeList = (): readonly HasSet[] => []` and `probeListLen = (): number => probeMakeList().length`.
+      - On the branch `probeListLen` is refused TSL-E101 (`.length` of a non-passthrough list). Under Mb it is refused only TSL-E217, the dependency refusal.
+      - The guard decides the reported refusal: the same class as R4/`spreadHasSet`, which was pinned by its code.
+- Findings (§7: a guard this task adds needs a killing test or an equivalence justification on every reachable input):
+  - [ ] F10 (Ma): add an extracted row that reads an optional field which is NOT `unknown` on a passthrough record, for example `probeFieldsLen` above over `CustomPolicy.fields`. It must fail under Ma.
+  - [ ] F11 (Mf): add an extracted row for a spread update that overwrites a passthrough field with an `unknown` value, for example `probeSetPayload` above. It must fail under Mf.
+    - Preferably also add a Node-vs-Lean `#guard` row for it in `packages/translate/test/unknown-passthrough-params.test.ts`: payload `undefined`, `null` and a number.
+  - [ ] F12 (Mb): add a refused row pinned to TSL-E101 at the `.length` read of a list of a non-passthrough shape that is reached through a call result, for example `probeListLen` above. It must fail under Mb.
+  - Then re-run the front test file (and the translate one, if it changed) and record each mutation → killing test.
+- Step 4 (cheap gates, green):
+  - `pnpm typecheck:packages` → 0.
+  - `node scripts/check-front-hygiene.mjs` → ok.
+  - `node scripts/check-plan.mjs` → 0: 728 tasks valid, warnings only (the stale tracker on the branch, active overlaps).
+  - spec `check-registries`, `check-links` and `check-ccr` (308/308) → OK.
+- Step 5 not run (no approval). Baseline-only: n/a.
