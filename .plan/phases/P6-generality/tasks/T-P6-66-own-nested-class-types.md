@@ -3,7 +3,7 @@ id: T-P6-66
 title: "A class type of the module's own namespace or function maps by its declaration, never to the top-level class record of the same name"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf93-impl-T-P6-66
 claimed_at: "2026-12-16T12:57:23Z"
 size: S
@@ -23,7 +23,7 @@ evidence: []
 
 # T-P6-66 — A nested class of the module's own scope maps by its declaration, never by its name
 
-> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-47](T-P6-47-imported-class-types.md) (same function: `mapType`'s class lookup in `packages/front/src/types.ts`, §8.1 rule 3)
 > **Filed by:** T-P6-47 (wf88-impl-T-P6-47, 2026-12-16), from its reviewer's finding (wf88-rev-T-P6-47), PROTOCOL §6 step 5. Pre-existing on `main`, not T-P6-47's change.
 
@@ -68,8 +68,8 @@ this task fixes the module's own path.
 
 ## Acceptance criteria
 
-- [ ] `pnpm vitest run packages/front/test/own-nested-class-types.test.ts` → exit 0
-- [ ] `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88); the handoff lists every group that moved
+- [x] `pnpm vitest run packages/front/test/own-nested-class-types.test.ts` → exit 0
+- [x] `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88); the handoff lists every group that moved
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -87,3 +87,36 @@ this task fixes the module's own path.
 
 ### 2026-12-16 · wf88-impl-T-P6-47 · created (filed, PROTOCOL §6 step 5)
 - Filed from T-P6-47's review (wf88-rev-T-P6-47, finding 3): the own-module name-keyed path maps a nested class to the top-level record of the same name, pre-existing on `main`.
+
+### 2026-12-16 · wf93-impl-T-P6-66 · in-progress → review
+- Claim: `24bae587e` on `main` (`hub packages/front/src/types.ts shared 1/2`; T-P6-48, the other wave holder, was already `done` at claim time). No touches amendment; no glob in a §5.1 directory to narrow.
+- Did (`packages/front/src/types.ts`, local edits only: three new functions, guards added to four existing conditions, no signature/rename):
+  - `isOwnTopLevel(ctx, symbol)`: whether a declaration of the symbol (an enum member: of its enum) is a top-level statement of `ctx.sourceFile`, the only declarations the module's name caches (`ids`, `aliases`, `refusedEnums`, `namedAliases`, `unreadable`) are filled from (every `collectTypeDecls` caller passes `[ctx.sourceFile]`). Statement identity, as T-P6-47's top-level test; a per-file `WeakMap` set of the statements.
+  - `ownsNameKey(ctx, name, symbol)`: asks the checker only when some cache holds the name, then `isOwnTopLevel`.
+  - `ownNestedClassType`: a class of THIS module that is not a top-level statement is refused TSL-E107 "class Point of this module is declared inside a function or a namespace: a class record is a top-level class of its module, which this class is not" (T-P6-47's cross-module wording, adapted). Excluded as in `importedClassType`: `typeof C` (construct signatures) and a tagged data class (mapped as the record of its data fields). The service exclusion was not copied: the service table holds top-level declarations only, so it cannot hold a nested class.
+  - guards: the name-keyed block at the top of `mapType` (`ownsNameKey`), the union alias-name path (`ownsNameKey` on the alias symbol), the set-aside (`unreadable`) alias path, and the alias-target `TypeReference` path of `mapAliasTargetNode` (`isOwnTopLevel`).
+- Second deliverable (other name-keyed declared types): all collided on `main` and are fixed, each tested: `Inner.Shape` (interface) mapped to the top-level `Shape` record, `Inner.Color` (two-member enum) to the top-level enum `Color`, `Inner.Msg` (tagged union alias) to the top-level union `Msg`, and `Tones.Tone.Low` was refused TSL-E114 because a refused top-level enum `Level` has a member `Low` (an over-refusal, now its literal). `Inner.Pair` (object alias) and `Inner.Mode` (literal union alias) did not collide (they map structurally); tested at a field anyway. A namespace alias named like a set-aside top-level alias (`unreadable`) was refused with it; tested by an injected checker panic (`probeNativeReads`, as `panic-survivors.test.ts`).
+- Tests: `packages/front/test/own-nested-class-types.test.ts` (14 tests), fixtures `packages/front/test/fixtures/own-nested-class-types/` (`owner.ts`: the reviewer's probe `ownNs`, the function-local class `ownLocal`, fields `HolderNs`/`HolderLocal`, alias target `AliasNs`/`viaAlias`, `typeof NS.Point`; `shadows.ts`; programs `unreadable/` and `data/`); provenance row in `fixtures/README.md`. Before the fix (probe on the claim commit): `ownNs`, `ownLocal`, `viaAlias` params/results and `HolderNs.p`/`HolderLocal.p` were `{ k: "ref", decl: "t:…/owner.ts#Point" }`.
+- Acceptance:
+  - `pnpm vitest run packages/front/test/own-nested-class-types.test.ts` → exit 0, 14 passed
+  - `node scripts/tsl-census.mjs --corpus generality` → exit 0, no file changed (`git status` clean); `node scripts/tsl-census.mjs --corpus generality --check` → exit 0. Groups moved: none (the corpus has no type whose symbol is a nested namesake of a top-level declaration).
+  - `pnpm check` exits 0: deferred to §9 step 5 (§7; the diff touches no `scripts/**`, `package.json`, lockfile, `lakefile.toml`, `lean-toolchain`, `schema.ts` or `vitest.config.*`).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0 (736 tasks valid, 25 warnings, none on T-P6-66 except the expected V9 census overlap with T-P6-45 on a regenerated artifact); `node scripts/check-plan.mjs --touches-diff T-P6-66` → exit 0 (11 paths, all inside touches on `main`); `npx vitest run tests/vitest-projects.test.ts` → 7 passed (the new test spawns nothing beyond `extract.ts`, like `imported-class-types.test.ts`; unit project).
+- Pre-review gate:
+  - `npx vitest run packages/front` (only package touched) → on `4b6b9206c`: 162 files, 8760 passed; on `6d6dc8850` + the helper move: 1 failure, `lower-panic.test.ts` "every contained read and certain wrap … is reached", caused by my moving the helpers in `types.ts` while that run was going (the sweep matches stack lines against the file on disk); re-run alone on the final tree → 340 passed (load 26.04). Final tree (`9a71a726b`): `npx vitest run packages/front` → exit 0, 162 files, 8763 passed.
+  - check-steps, one module at a time (`node --input-type=module -e '…m.run()…' ./scripts/check-steps/<NN>.mjs`): `71-census-freshness` exit 0 (qadi.json fresh, 91/986); `71-tsir-determinism` exit 0; `72-tsir-goldens` exit 0 (52 goldens byte-identical); `73-assumptions` exit 0 (373 assumptions, 0 undeclared); `74-corpus-lean` exit 0 (152 corpus files byte-identical); `88-census-generality-fresh` exit 0. `75-lake-corpus`/`76-lake-proofs` not run: goldens and Lean corpus are byte-identical, so their inputs are unchanged.
+- Implementer mutations (each applied alone to `types.ts`, `own-nested-class-types.test.ts` run; script in the agent scratch dir):
+  - M1 `ownNestedClassType` result ignored → killed (namespace class, function-local class, alias, no-record tests)
+  - M2 top-level exemption in `ownNestedClassType` inverted → killed (top-level class test, and the nested ones)
+  - M3 `ownsNameKey` guard removed from the `mapType` name block → killed (`Inner.Shape`, `Inner.Color`)
+  - M4 `ownsNameKey` guard removed from the union alias path → killed (`Inner.Color`, `Inner.Msg`)
+  - M5 `isOwnTopLevel` guard removed from `mapAliasTargetNode` → killed (alias `AliasNs` test)
+  - M6 `isOwnTopLevel` guard removed from the `unreadable` path → killed (set-aside alias test)
+  - M7 enum member judged by itself instead of its enum → killed (`Level.Low` stays TSL-E114)
+  - M8 `isOwnTopLevel` always true → killed (5 tests)
+  - M9 construct-signature exclusion removed → killed (`typeof NS.Point` message)
+  - M10 data-class exclusion removed → killed (`NS.Fault` data record test)
+  - M11 `ownsNameKey`'s "no cache holds the name" short-circuit removed → survives, equivalent: with no cache entry for the name every guarded block reads only misses (`ids.get`, `aliases.get` undefined, `refusedEnums.has`/`namedAliases.has` false), so the short-circuit only saves a checker read.
+  - M12 `program.file !== ctx.sourceFile` dropped → survives, equivalent: a class of another module reaches `ownNestedClassType` only when `importedClassType` returned `undefined`, i.e. a top-level class (returned undefined by the next line), a data class or a `typeof C` (both excluded here too).
+- Hub: `hub packages/front/src/types.ts: clean` (no active co-holder: T-P6-48 merged before the claim, `383f4d0b1`; branch is on `main` HEAD `24bae587e`, so no merge-tree is needed).
+- Open: none. Out of scope kept: nested classes get no record.
