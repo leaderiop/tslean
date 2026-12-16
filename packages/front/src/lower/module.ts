@@ -32,7 +32,7 @@ import { refuseUnknownUse, typeHoldsUnknown, unknownUseRefusal } from "./unknown
 import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, freshSynthesizedLocal, makeLowerContext, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestParameter, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
 import { assertWellScoped } from "../tsir-scope.ts"
 import { SELF_ID, lowerExpr, unbuiltFields, withClassReceiver } from "./expr.ts"
-import { lowerDefaultParameter, prependDefaultBindings, type LoweredDefaultParameter } from "./default-params.ts"
+import { lowerDefaultParameter, lowerPatternParameter, prependHeadBindings } from "./default-params.ts"
 import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessage } from "../literal-range.ts"
 import { desugarMapWriteBacks, refuseInPlaceMutation } from "./receiver-mutation.ts"
 import { elideVisitedSets } from "./visited-set.ts"
@@ -74,7 +74,7 @@ function isDiagnostic(value: LoweredFunction | LoweredStatements | Diagnostic): 
 }
 
 
-import { lowerFunctionBody, lowerStmtList, resetLabelState } from "./stmt.ts"
+import { isBindingPattern, lowerFunctionBody, lowerStmtList, resetLabelState } from "./stmt.ts"
 
 /** Per-declaration census record (TSL-C1 counts declarations). All-or-nothing
  * per declaration: a declaration either lowers fully or is omitted from the
@@ -1298,7 +1298,8 @@ function lowerFunctionLikeBound(
   }
   const params: { id: LocalId; name: string; type: TsirType; rest?: true }[] = []
   const paramIds: LocalId[] = []
-  const defaults: LoweredDefaultParameter[] = []
+  // The parameters' head bindings, in parameter order: a default's `x := x' ?? e` (T-P6-31), a pattern's names (T-P6-45).
+  const head: Extract<TsirStmt, { k: "let" }>[] = []
   let nextPosition = 0
   if (self !== undefined) {
     reserveLocalId(ctx, self.selfId)
@@ -1316,7 +1317,14 @@ function lowerFunctionLikeBound(
     // The parameter's index in the checker's signature, which omits `this`.
     const position = nextPosition++
     if (parameterName === undefined) {
-      return refuseExpr(ctx, "TSL-E230", parameter.name, `parameter of ${name} has no simple name`)
+      // T-P6-45: `function f([a, b]: T)` is one parameter `l:pat'` of type `T` and the head `const [a, b] = pat'`.
+      if (!isBindingPattern(parameter.name)) return refuseExpr(ctx, "TSL-E230", parameter.name, `parameter of ${name} has no simple name`)
+      const destructured = lowerPatternParameter(ctx, node, position, parameter)
+      if ("code" in destructured) return destructured
+      params.push(destructured.param)
+      paramIds.push(destructured.param.id)
+      head.push(...destructured.head)
+      continue
     }
     if (parameter.initializer !== undefined) {
       // T-P6-31: `x: T = e` is a `T | undefined` parameter and a head binding `x := x' ?? e` (`default-params.ts`).
@@ -1324,7 +1332,7 @@ function lowerFunctionLikeBound(
       if ("code" in defaulted) return defaulted
       params.push(defaulted.param)
       paramIds.push(defaulted.param.id)
-      defaults.push(defaulted)
+      head.push(defaulted.binding)
       continue
     }
     const id = bindLocal(ctx, parameter.name, parameterName)
@@ -1362,7 +1370,7 @@ function lowerFunctionLikeBound(
   // The async frame: `await` is admitted inside it, and a function that awaits is checked for shared state (T-P5-05).
   const loweredBody = hooks !== undefined ? hooks.body() : withAsyncFrame(ctx, node, () => lowerFunctionBody(ctx, body!))
   if (isDiagnostic(loweredBody)) return loweredBody
-  const lowered = prependDefaultBindings(defaults, loweredBody)
+  const lowered = prependHeadBindings(head, loweredBody)
   // The get-then-push idiom over a local map builder is an update of the map (T-P2-31): rewritten before the
   // receiver-mutation check and every pass, which then see the `set` it is. The `set` is built by the one constructor
   // of opaque call nodes, at a synthesized site (its arguments are the source's `get` key and a copy of the entry).

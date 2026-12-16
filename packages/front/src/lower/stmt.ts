@@ -1,5 +1,5 @@
 import { pushAll } from "@ts-lean/tsir"
-import type { Diagnostic, LocalId, Place, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
+import type { Diagnostic, LocalId, Place, SourceSpan, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { certain, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { BindingKind, Node, SymbolRef, VariableDeclaration, VariableDeclarationList } from "../tsapi.ts"
 import type { DiagnosticCode } from "../diagnostics.ts"
@@ -272,7 +272,8 @@ function lowerDeclarationList(ctx: LowerContext, list: Node, node: Node): Lowere
 
 // --- destructuring declarations (T-P6-19) -----------------------------------
 
-function isBindingPattern(node: Node): boolean {
+/** Whether a declaration's or a parameter's name is an array or object binding pattern (T-P6-19, T-P6-45). */
+export function isBindingPattern(node: Node): boolean {
   return node.kind === SyntaxKind.ArrayBindingPattern || node.kind === SyntaxKind.ObjectBindingPattern
 }
 
@@ -319,24 +320,24 @@ function lowerPatternDeclaration(ctx: LowerContext, declaration: VariableDeclara
  * (`[a = 1]`, `{ a = 1 }`: it applies only when the read is `undefined`), a rest element (`[a, ...rest]` copies the
  * tail; `{ a, ...rest }` copies the other own properties, which R-Exact does not let the model enumerate) and a
  * computed or numeric key (`{ [k]: v }`, `{ 0: v }`: not a declared field name). */
-function refusePatternForms(ctx: LowerContext, pattern: Node): Diagnostic | undefined {
+export function refusePatternForms(ctx: LowerContext, pattern: Node, site: "declaration" | "parameter" = "declaration"): Diagnostic | undefined {
   for (const element of patternElements(pattern)) {
     const view = element as unknown as BindingElementView
     if (view.name === undefined) continue
     if (view.dotDotDotToken !== undefined) {
       const detail = pattern.kind === SyntaxKind.ArrayBindingPattern
-        ? "a rest element in a destructuring declaration copies the remaining elements — read the elements you need, or `slice` the rest"
+        ? `a rest element in a destructuring ${site} copies the remaining elements — read the elements you need, or \`slice\` the rest`
         : "a rest element in an object destructuring copies the other own properties, which the model cannot enumerate (R-Exact) — read the fields you need"
       return refuseStmt(ctx, "TSL-E230", element, detail)
     }
     if (view.propertyName !== undefined && view.propertyName.kind !== SyntaxKind.Identifier && view.propertyName.kind !== SyntaxKind.StringLiteral) {
-      return refuseStmt(ctx, "TSL-E230", view.propertyName, "a computed or numeric key in a destructuring declaration — read the field by name")
+      return refuseStmt(ctx, "TSL-E230", view.propertyName, `a computed or numeric key in a destructuring ${site} — read the field by name`)
     }
     if (view.initializer !== undefined) {
-      return refuseStmt(ctx, "TSL-E230", element, "a default value in a destructuring declaration applies only when the read is `undefined` — read the element, then apply the default with `??`")
+      return refuseStmt(ctx, "TSL-E230", element, `a default value in a destructuring ${site} applies only when the read is \`undefined\` — read the element, then apply the default with \`??\``)
     }
     if (isBindingPattern(view.name)) {
-      const inner = refusePatternForms(ctx, view.name)
+      const inner = refusePatternForms(ctx, view.name, site)
       if (inner !== undefined) return inner
     }
   }
@@ -346,14 +347,27 @@ function refusePatternForms(ctx: LowerContext, pattern: Node): Diagnostic | unde
 /** Bind every name of `pattern` to its read of `value`, after holding `value` in a synthesized immutable temp (every
  * read is its own node: a TSIR node stands at one flow position only). */
 function destructure(ctx: LowerContext, pattern: Node, value: TsirExpr, mutable: boolean): LoweredStatements {
-  // A value whose type the mapper refused (a deferred refusal, `expr.ts` `deferredType`) is refused with that
-  // refusal, as the declaration-level guard refuses the hand-written `const t = e` (not as a non-array receiver).
-  if ("code" in value.type) {
-    const refusal = value.type as unknown as Diagnostic
+  const receiver = refusePatternReceiver(ctx, pattern, value.type)
+  if (receiver !== undefined) return receiver
+  const id = freshSynthesizedLocal(ctx, PATTERN_TEMP_BASE)
+  const out: TsirStmt[] = [ { k: "let", id, name: `${PATTERN_TEMP_BASE}'`, type: value.type, mutable: false, init: value } ]
+  const names = bindPatternNames(ctx, pattern, { id, type: value.type, span: value.span }, mutable)
+  if (isDiagnostic(names)) return names
+  pushAll(out, names)
+  return out
+}
+
+/** The refusal of `pattern` over a value of type `type`, `undefined` when the pattern reads it: a value whose type the
+ * mapper refused (a deferred refusal, `expr.ts` `deferredType`) is refused with that refusal, as the declaration-level
+ * guard refuses the hand-written `const t = e` (not as a non-array receiver); an array pattern needs an array or a
+ * tuple, an object pattern a record. */
+function refusePatternReceiver(ctx: LowerContext, pattern: Node, type: TsirType): Diagnostic | undefined {
+  if ("code" in type) {
+    const refusal = type as unknown as Diagnostic
     ctx.diagnostics.push(refusal)
     return refusal
   }
-  const receiver = patternReceiver(ctx, value.type)
+  const receiver = patternReceiver(ctx, type)
   const isArray = pattern.kind === SyntaxKind.ArrayBindingPattern
   if (isArray && receiver !== "array" && receiver !== "tuple") {
     return refuseStmt(ctx, "TSL-E230", pattern, "an array destructuring of a value that is not an array or a tuple runs its iterator (a string yields code points, not code units) — read the elements by index")
@@ -361,9 +375,16 @@ function destructure(ctx: LowerContext, pattern: Node, value: TsirExpr, mutable:
   if (!isArray && receiver !== "record") {
     return refuseStmt(ctx, "TSL-E230", pattern, "an object destructuring of a value that is not a record reads properties the model does not declare — read the property with `.name`")
   }
-  const id = freshSynthesizedLocal(ctx, PATTERN_TEMP_BASE)
-  const out: TsirStmt[] = [ { k: "let", id, name: `${PATTERN_TEMP_BASE}'`, type: value.type, mutable: false, init: value } ]
-  const read = (): TsirExpr => ({ k: "var", ref: id, type: value.type, span: value.span })
+  return undefined
+}
+
+/** One binding per name of `pattern`, in source order, each reading the value held by the local `held` (a temp, or a
+ * destructuring parameter, T-P6-45): by index for an array pattern (a hole advances it), by key for an object pattern,
+ * a nested pattern through a temp of its own. */
+function bindPatternNames(ctx: LowerContext, pattern: Node, held: { readonly id: LocalId; readonly type: TsirType; readonly span: SourceSpan }, mutable: boolean): LoweredStatements {
+  const isArray = pattern.kind === SyntaxKind.ArrayBindingPattern
+  const out: TsirStmt[] = []
+  const read = (): TsirExpr => ({ k: "var", ref: held.id, type: held.type, span: held.span })
   let index = 0
   for (const element of patternElements(pattern)) {
     const view = element as unknown as BindingElementView
@@ -386,6 +407,15 @@ function destructure(ctx: LowerContext, pattern: Node, value: TsirExpr, mutable:
     out.push({ k: "let", id: bindLocal(ctx, name, text), name: text, type: typeAt(ctx, name), mutable, init: lowered })
   }
   return out
+}
+
+/** The head bindings of a destructuring parameter (T-P6-45): the names of `pattern`, each bound immutable to its read of
+ * the parameter's value `held` exactly as `const <pattern> = held` binds them (T-P6-19), with `held` itself standing for
+ * the temp (it is already a local evaluated once). The caller makes a name mutable when the body assigns it. */
+export function bindPatternParameter(ctx: LowerContext, pattern: Node, held: { readonly id: LocalId; readonly type: TsirType; readonly span: SourceSpan }): LoweredStatements {
+  const receiver = refusePatternReceiver(ctx, pattern, held.type)
+  if (receiver !== undefined) return receiver
+  return bindPatternNames(ctx, pattern, held, false)
 }
 
 /** The property an object pattern element reads: its key (`key: name`, a string-literal key by its exact value, never

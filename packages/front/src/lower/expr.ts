@@ -36,7 +36,7 @@ import { jsonParseCallType } from "../adapters/json.ts"
 import { asyncLambdaRefusal, awaitedCallType, awaitedContextualType, crossAwaitStateRefusal, lowerAwait, schedulingRefusal } from "../adapters/async.ts"
 import { bindLocal, findEmbeddedDiagnostic, flagEvidence, freshAssumption, localOf, localSourceName, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestCall, refuseTupleRestParameter, resolveModuleDecl, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
 import { refuseUnknownUse, unknownUseReason } from "./unknown-uses.ts"
-import { lowerDefaultParameter, prependDefaultBindings, type LoweredDefaultParameter } from "./default-params.ts"
+import { lowerDefaultParameter, lowerPatternParameter, prependHeadBindings } from "./default-params.ts"
 
 /** The result of lowering one expression: a typed TSIR expression, or the
  * recorded refusal diagnostic (also pushed into the context's sink). */
@@ -2902,20 +2902,31 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
   if (view.asteriskToken !== undefined) {
     return refuseExpr(ctx, "TSL-E251", node, "generator function outside a registered block owner")
   }
-  // A binding pattern binds the names inside it, not one parameter named by
-  // its text (T-P2-50): refused, as a declaration's pattern is (TSL-E230).
-  const patterned = view.parameters.find((parameter) => parameter.name.kind !== SyntaxKind.Identifier)
-  if (patterned !== undefined) {
-    return refuseExpr(ctx, "TSL-E230", patterned.name, "a destructuring lambda parameter binds several names — take the value, then read its fields")
-  }
   const blockBody = view.body.kind === SyntaxKind.Block
   const params: { id: LocalId; name: string; type: TsirType; rest?: true }[] = []
-  // T-P6-31: a parameter with a default value is a `T | undefined` parameter and a head binding (`default-params.ts`).
-  const defaults: LoweredDefaultParameter[] = []
+  // The head bindings, in parameter order: T-P6-31's default (a `T | undefined` parameter and `x := x' ?? e`,
+  // `default-params.ts`) and T-P6-45's pattern names (a parameter `l:pat'` and the reads of `const <pattern> = pat'`).
+  const head: Extract<TsirStmt, { k: "let" }>[] = []
+  // The head bindings that stand for the source's parameters: a default's name (any write into or through it is a write
+  // into the lambda's parameter) and a pattern's names, not its temps (`foreignWrite`).
+  const boundAsParameter = new Set<LocalId>()
+  const patternNames = new Set<LocalId>()
   let nextPosition = 0
   // The lambda's own scope: its parameters and locals end with it.
   const body = withLocalScope(ctx, (): TsirExpr | readonly TsirStmt[] | Diagnostic => {
     for (const parameter of view.parameters) {
+      // T-P6-45: a binding pattern binds the names inside it: one parameter `l:pat'` of the parameter's type, and a head
+      // that reads each name from it as `const <pattern> = pat'` does (T-P6-19). It is never `this`.
+      if (parameter.name.kind !== SyntaxKind.Identifier) {
+        const destructured = lowerPatternParameter(ctx, node, nextPosition++, parameter)
+        if ("code" in destructured) return destructured
+        params.push(destructured.param)
+        for (const binding of destructured.head) {
+          head.push(binding)
+          if (!binding.name.endsWith("'")) patternNames.add(binding.id)
+        }
+        continue
+      }
       const name = (parameter.name as unknown as { readonly text: string }).text
       // A `this` parameter (`function (this: void, x) {..}`; `this` is a reserved word, so a parameter of that name is
       // always this one, and the checker allows it only first) is a type annotation, not an argument: JS never passes
@@ -2929,7 +2940,8 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
         const defaulted = lowerDefaultParameter(ctx, node, position, { name: parameter.name, initializer: parameter.initializer }, name)
         if ("code" in defaulted) return defaulted
         params.push(defaulted.param)
-        defaults.push(defaulted)
+        head.push(defaulted.binding)
+        boundAsParameter.add(defaulted.binding.id)
         continue
       }
       const id = bindLocal(ctx, parameter.name, name)
@@ -3002,7 +3014,7 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
     // one rooted at the lambda's own parameter is a write through a borrowed
     // argument. Neither is an effect the function summary could carry.
     // A defaulted parameter's binding is the parameter (it may be the caller's value): its writes are refused alike.
-    const foreign = foreignWrite(body as readonly TsirStmt[], new Set([...params.map((p) => p.id), ...defaults.map((d) => d.binding.id)]))
+    const foreign = foreignWrite(body as readonly TsirStmt[], new Set([...params.map((p) => p.id), ...boundAsParameter]), patternNames)
     if (foreign !== undefined) {
       const name = localSourceName(foreign.root)
       return foreign.viaParameter
@@ -3016,9 +3028,9 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
   // typed as the carrier; the lambda's type is its own parameters' and the checker's result.
   const type = "refusal" in typed && params.some((p) => isUnknownType(p.type)) ? (unknownLambdaType(ctx, node, params) ?? deferredType(typed)) : deferredType(typed)
   // The default bindings run first, in parameter order; an expression body becomes the block that returns it.
-  const withDefaults: TsirExpr | readonly TsirStmt[] = defaults.length === 0
+  const withDefaults: TsirExpr | readonly TsirStmt[] = head.length === 0
     ? (body as TsirExpr | TsirStmt[])
-    : prependDefaultBindings(defaults, blockBody ? (body as readonly TsirStmt[]) : [{ k: "return", value: body as TsirExpr }])
+    : prependHeadBindings(head, blockBody ? (body as readonly TsirStmt[]) : [{ k: "return", value: body as TsirExpr }])
   return { k: "lambda", params, body: withDefaults, captures, type, span: ctxSpan(ctx, node) }
 }
 
@@ -3069,10 +3081,13 @@ function consumedInPlace(ctx: LowerContext, node: Node): boolean {
 
 /** The first `assign` statement under `body` (nested lambdas included) whose
  * place is rooted at a local that is not declared under `body` (a capture) or
- * at one of the lambda's own parameters. */
-function foreignWrite(body: readonly TsirStmt[], own: ReadonlySet<LocalId>): { readonly root: LocalId; readonly viaParameter: boolean } | undefined {
+ * at one of the lambda's own parameters. A name of a destructuring parameter
+ * (`names`, T-P6-45) is a parameter for a write INTO it (`a = …`) and a local of
+ * the lambda for a write THROUGH it (`o.f = …`): that one is left to the passes
+ * that refuse it for any destructured name (`TSL-E313`/`TSL-E314`, T-P6-19). */
+function foreignWrite(body: readonly TsirStmt[], own: ReadonlySet<LocalId>, names: ReadonlySet<LocalId> = new Set()): { readonly root: LocalId; readonly viaParameter: boolean } | undefined {
   const declared = new Set<string>()
-  const writes: LocalId[] = []
+  const writes: { readonly root: LocalId; readonly into: boolean }[] = []
   const walk = (value: unknown): void => {
     if (value === null || typeof value !== "object") return
     if (Array.isArray(value)) return value.forEach(walk)
@@ -3082,14 +3097,19 @@ function foreignWrite(body: readonly TsirStmt[], own: ReadonlySet<LocalId>): { r
     if (node["k"] === "try" && node["catchBinding"] !== null && node["catchBinding"] !== undefined) declared.add(String(node["catchBinding"]))
     if (node["k"] === "assign") {
       let place = node["target"] as { k: string; base?: unknown; local?: LocalId }
+      const into = place.k === "local"
       while (place.k !== "local") place = place.base as typeof place
-      writes.push(place.local!)
+      writes.push({ root: place.local!, into })
     }
     for (const key of Object.keys(node)) walk(node[key])
   }
   walk(body)
-  for (const root of writes) {
+  for (const { root, into } of writes) {
     if (own.has(root)) return { root, viaParameter: true }
+    if (names.has(root)) {
+      if (into) return { root, viaParameter: true }
+      continue
+    }
     if (!declared.has(String(root))) return { root, viaParameter: false }
   }
   return undefined
