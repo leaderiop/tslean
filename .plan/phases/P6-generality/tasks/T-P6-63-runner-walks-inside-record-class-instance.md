@@ -3,7 +3,7 @@ id: T-P6-63
 title: "The DRT runner looks inside an instance of a class for erased facts (an accessor, symbol keys, a hole, a nested instance), so an instance compared by its record hides none"
 phase: P6
 lane: drt
-status: review
+status: in-progress
 owner: wf95-impl-T-P6-63
 claimed_at: 2026-12-16T13:46:15Z
 size: S
@@ -96,3 +96,11 @@ Since T-P6-49 an `instance` fact is dropped where the declared type reads the re
 - Full gate: train (§9.1). Baseline-only: n/a until the train's run.
 - Flakes: none. Loads: 59.7 at gates, 62.4 at the drt suite, 51.4 after step 80.
 - train: ready
+
+### 2026-12-16T16:25Z · wf95-train-1 · review → in-progress (changes requested, train red)
+- Train wf95-train-1 (stack on main 37bf095dd: T-P6-63 then T-P6-62, clean cherry-picks, no R4 artifact). Full gate on the stack top 3f4657115: `pnpm check` exit 1, 5 failed / 17011 passed; 3 are the known evaluate-decision.differential baseline, 2 are new.
+- Bisect (targeted reruns, `npx vitest run tests/vitest-projects.test.ts packages/tsir/test/spread-calls.test.ts`): main 37bf095dd green (16/16); prefix T-P6-63 (stack e66bd7a99) red.
+- Changes requested:
+  - [ ] `tests/vitest-projects.test.ts` rule (d) fails: "packages/drt/test/instance-walk.test.ts (reaches a child-process API via packages/drt/src/run.ts): add it to SPAWNING_TESTS in vitest.config.ts". Classify the new test as spawning (an `SPAWNING_TESTS`-only change needs no touches amendment, §8), re-run tests/vitest-projects.test.ts and packages/drt, then back to review.
+- Load at bisect: 29.38 29.30 32.94. Not a flake: deterministic static classification.
+- train: bounced (wf95-train-1)
