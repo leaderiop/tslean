@@ -21,7 +21,7 @@ const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN
 
 /** The functions this task makes translatable: each was refused `TSL-E500` before (one per test site, plus the nested
  * operand, the short circuit and std-semver's `checkIdentifier`). */
-const NEWLY_EMITTED = ["andNumNotBool", "boolAndMixed", "checkIdentifier", "condNumAndStr", "doWhileStrAndNum", "ladder", "nestedMixed", "notStrAndNum", "shortAnd", "whileNumAndStr"]
+const NEWLY_EMITTED = ["andNumNotBool", "boolAndMixed", "checkIdentifier", "condNumAndStr", "doWhileStrAndNum", "ladder", "nestedMixed", "nestedOptional", "notStrAndNum", "numAndFallible", "shortAnd", "unionAndFallible", "unionOrFallible", "whileNumAndStr"]
 
 type Arg = number | string | boolean | undefined | readonly (string | number)[]
 
@@ -51,6 +51,11 @@ const ROWS: readonly Row[] = [
   // The short circuit: `boom(x)` throws past 100, so each row shows whether the right operand ran.
   ...pairs(STRS, [2, 0, 1000]).map(([s, n]) => ({ fn: "shortAnd", args: [s, n] })),
   ...pairs([3, 0, NaN], [2, 0, 1000]).map(([n, m]) => ({ fn: "shortOr", args: [n, m] })),
+  // Review F1: a union-typed (or number) left operand, whose truthiness is a `match`, before a fallible right operand.
+  ...pairs<Arg, Arg>(["", "a", 3, 0, NaN], [2, 0, 1000]).map(([x, n]) => ({ fn: "unionAndFallible", args: [x, n] })),
+  ...pairs<Arg, Arg>(["", "a", 3, 0, NaN], [2, 0, 1000]).map(([x, n]) => ({ fn: "unionOrFallible", args: [x, n] })),
+  ...pairs([3, 0, NaN], [2, 0, 1000]).map(([n, m]) => ({ fn: "numAndFallible", args: [n, m] })),
+  ...triples<Arg, Arg, Arg>(STRS, [3, 0], [undefined, "", "a"]).map(([s, n, o]) => ({ fn: "nestedOptional", args: [s, n, o] })),
   // std-semver `checkIdentifier`: the default (`undefined`), an empty and a non-empty array on each side.
   ...pairs<Arg, Arg>([undefined, [], [1], ["rc"]], [undefined, [], ["rc", 1]]).map(([a, b]) => ({ fn: "checkIdentifier", args: [a, b] })),
 ]
@@ -70,8 +75,21 @@ function identifiers(v: Arg): string {
   return `(some ([${items.join(", ")}] : List Sum_StringOrNumber))`
 }
 
+/** A `string | number` parameter: its `Sum_StringOrNumber` constructor. */
+const union = (v: Arg): string => `(Sum_StringOrNumber.${typeof v} ${term(v)})`
+/** An optional parameter: `none` for `undefined`, else `some` of the value. */
+const optional = (v: Arg): string => (v === undefined ? "none" : `(some ${term(v)})`)
+
+/** The Lean argument terms of a row: per function, the parameters that are not plain numbers, strings or booleans. */
+function argTerms(row: Row): string[] {
+  if (row.fn === "checkIdentifier") return row.args.map(identifiers)
+  if (row.fn === "unionAndFallible" || row.fn === "unionOrFallible") return [union(row.args[0]), term(row.args[1])]
+  if (row.fn === "nestedOptional") return [term(row.args[0]), term(row.args[1]), optional(row.args[2])]
+  return row.args.map(term)
+}
+
 function guardFor(row: Row, node: { readonly ok: true; readonly value: unknown } | { readonly ok: false }, generic: ReadonlySet<string>): string {
-  const args = row.fn === "checkIdentifier" ? row.args.map(identifiers) : row.args.map(term)
+  const args = argTerms(row)
   const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${args.join(" ")})`
   const head = `-- ${row.fn}(${row.args.map((a) => (Object.is(a, -0) ? "-0" : JSON.stringify(a) ?? "undefined")).join(", ")}) — Node: ${node.ok ? JSON.stringify(node.value) : "throws"}`
   if (!node.ok) return `${head}\n#guard (match ${call}.run with | some (.ok _) => false | _ => true)`
@@ -105,7 +123,11 @@ describe("a mixed `&&` / `||` read only for its truthiness translates (T-P6-50)"
     // A boolean left operand that is a flow site of its `&&` is tested as the `Bool` it is, not as the union it lands at.
     expect(body("boolAndMixed")).toContain("if (b && ((match n with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true) && (!s.units.isEmpty))) then")
     // A fallible right operand runs only on the path that reaches it (`boolLogic`).
-    expect(body("shortAnd")).toMatch(/let and_\d+ ← if \(!s\.units\.isEmpty\) then do\n\s+let boom_\d+ ← /)
+    expect(body("shortAnd")).toMatch(/let and_\d+ ← if \(\(!s\.units\.isEmpty\) : Bool\) then do\n\s+let boom_\d+ ← /)
+    // There the left test sits in a term-mode `if`: a `match` (a union's or a number's truthiness) is ascribed `Bool`,
+    // else Lean elaborates it against `Prop` and fails `Decidable (match …)` (review F1).
+    expect(body("unionAndFallible")).toMatch(/let and_\d+ ← if \(\(match x with \| \.string v => .* : Bool\) then do\n/)
+    expect(body("numAndFallible")).toMatch(/let and_\d+ ← if \(\(match n with \| TsLean\.JsNum\.int 0 => false .* : Bool\) then do\n/)
   })
 
   it("every row agrees with Node, in the real Lean compiler", { timeout: 600000 }, async () => {

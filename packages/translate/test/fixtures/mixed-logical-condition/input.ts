@@ -84,6 +84,31 @@ export function shortOr(n: number, m: number): number {
   return 0
 }
 
+/** A union-typed left operand (its truthiness is a `match` on the `Sum_…` carrier) before a fallible right operand: the
+ * `&&` binds `boom(n)` under a term-mode `if` whose test must be a Lean `Bool` (review F1). */
+export function unionAndFallible(x: string | number, n: number): number {
+  if (x && boom(n)) return 1
+  return 0
+}
+
+/** The `||` counterpart: `boom(n)` runs only when `x` is falsy. */
+export function unionOrFallible(x: string | number, n: number): number {
+  if (x || boom(n)) return 1
+  return 0
+}
+
+/** A number left operand (its truthiness is a `match` too) before a fallible right operand, in the condition form. */
+export function numAndFallible(n: number, m: number): number {
+  if (n && boom(m)) return 1
+  return 0
+}
+
+/** Nested: `(o || n) && !(s || n)` over an optional string, each `||` mixed, the right operand of `&&` fallible. */
+export function nestedOptional(s: string, n: number, o?: string): number {
+  if ((o || n) && !(s || n)) return 1
+  return 0
+}
+
 /** An `else if` ladder of mixed tests, long enough for the flat ladder emission (`FLAT_CHAIN_MIN`, eight rungs). */
 export function ladder(n: number, b: boolean, s: string): number {
   if (n && b) return 1

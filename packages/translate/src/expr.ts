@@ -1472,7 +1472,11 @@ export function emitTest(expr: TsirExpr, ctx: DeclarationScope, override: Conver
   }
   const l = emitTest(expr.l, ctx, { to: expr.l.type })
   const r = emitTest(expr.r, ctx, { to: expr.r.type })
-  return boolLogic(expr.op, l, r, ctx)
+  // A fallible right operand puts the left test in a term-mode `if` (`boolLogic`'s `conditionalBinding`), where Lean
+  // elaborates a bare `match` (a number's or a union's truthiness) against `Prop` and fails `Decidable (match …)`: the
+  // ascription keeps it the `Bool` it is (review F1). An `&&` / `||` of two terms needs none (its arguments are `Bool`).
+  const left: Emission = r.bindings.length === 0 ? l : { bindings: l.bindings, doc: raw(`(${render(l.doc)} : Bool)`) }
+  return boolLogic(expr.op, left, r, ctx)
 }
 
 /** A `filter` whose callback is a type predicate removing the absent value: the receiver's elements are `W | undefined`
