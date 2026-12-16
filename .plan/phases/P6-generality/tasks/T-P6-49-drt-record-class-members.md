@@ -3,7 +3,7 @@ id: T-P6-49
 title: "The DRT runs programs with admitted record classes: an instance compared by its record, class members not run as Node exports"
 phase: P6
 lane: drt
-status: review
+status: in-progress
 owner: wf88-impl-T-P6-49
 claimed_at: "2026-12-16T02:37:08Z"
 size: M
@@ -144,3 +144,21 @@ Two failures, both reproduced by wf77-rev-T-P6-09 on the T-P6-09 branch (577863f
 - Pre-review gate after the rebase (load 18-30): `npx vitest run packages/drt` → 16 files, 415 passed; `packages/translate` → 186 files, 3229 passed; `packages/cli` → 35 files, 886 passed; `packages/front` → 155 files, 8594 passed; `npx vitest run packages/cli/test/report.test.ts` (reads `009-drt-encoding.md`) passed inside a 19-file, 488-test run with drt, the CLI drt-class-member-kinds test and oracle-class-members. No code under `src/` changed in this round, so no check-step input changed (step results of the previous entry stand; the reviewer's §9 step 5 re-runs them).
 - Cheap gates: `pnpm typecheck:packages` → exit 0 (after typing the tuple as `readonly: true`); `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (732 tasks valid, warnings only); `node scripts/check-plan.mjs --touches-diff T-P6-49` → all inside touches on main (re-run after the commit below).
 - `pnpm check` exits 0 → deferred to §9 step 5.
+
+### 2026-12-16T05:00Z · wf88-rev-T-P6-49 · review → in-progress (changes requested, round 2)
+- Review of `86e17ea34`, rebased onto main `a1a8b00e5` (plan-only commits, clean) → `da4bdacd6`. §9 steps 1-4; step 5 not run (the outcome is not approve). Load 18-24.
+- Step 1: `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty; `node scripts/check-plan.mjs --touches-diff T-P6-49` → 13 paths, all inside touches on main. F1 spec diff read: EL-COMP-009 §8 / §8.3 / §8.6, EL-BEH-006 BEH-EL-021 (bucket + not-run) and BEH-EL-024 blind spots state the rule exactly as `recordClassInstance`/`recordClassPaths`/`classMember` implement it (path spelling, roots, name check, reason strings `a class member (C.m)` / `the constructor of C`), and match the two `BLIND_SPOTS` lines. **F1 resolved.** Deviation 1 (BEH-EL-021 rather than BEH-EL-024): accepted, the bucket requirement is indeed in BEH-EL-021. Deviations 2-4: accepted. `node spec/scripts/check-registries.mjs` → 5 OK; `check-links.mjs` → 261 OK; `check-ccr.mjs` → 310 registered, 310 cited, OK.
+- Step 2: `npx vitest run packages/cli/test/drt-class-member-kinds.test.ts packages/drt/test/record-class-instances.test.ts packages/translate/test/oracle-class-members.test.ts packages/drt/test/run.test.ts` → 4 files, 57 passed.
+- Step 3 (reviewer mutations, `mutation → result`):
+  - P5 (`compare.ts` l.532 `else if (r.k === "tuple")` → `else if (false)`) → killed, 2 tests. **F2 resolved for the branch itself.**
+  - **P9 `r.elems[i]` → `r.elems[0]` (l.532) → SURVIVED** (record-class-instances, compare, run: 96 passed).
+  - **P10 path `${at}[${i}]` → `${at}[0]` (l.532) → SURVIVED** (96 passed).
+  - Throwaway probe (not committed): `recordClassPaths([3, init()], tuple [NUM, ref(INIT)])` expects `[["$[1]","Init"]]` → passes on the branch, fails under P9 and under P10: both survivors are non-equivalent. The new tuple test puts the instance at index 0 only, where element index and position 0 coincide.
+  - **P13 `run.ts` `recordClassInstance`: `fn.params[i]` → `fn.params[0]` → SURVIVED** (record-class-instances + run.test: 53 passed). Every `$arg<i>` test uses `$arg0`; a declaration whose record-class parameter is not the first would accept or reject on the wrong parameter type.
+  - P11 `e.detail === undefined` guard dropped → survived; judged **equivalent on reachable inputs** (`tsrunner.ts` l.181 always sets `detail` on an `instance` fact: `ctor || "an anonymous class"`). No action required.
+  - P14 `$` root on a throw read at `fn.result` → killed (1 test).
+- Step 4 cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0.
+- **Findings (changes requested):**
+  - [ ] **F3: tuple element index untested (P9, P10 survivors).** In `packages/drt/test/record-class-instances.test.ts`, add a tuple whose record-class element is NOT at index 0, e.g. `recordClassPaths([3, init()], { k: "tuple", elems: [NUM, ref(INIT)], readonly: true }, types)` → `[["$[1]", "Init"]]`, and a captureNode case with result `[number, Init]`: fact `$[1]` accepted, fact `$[0]` (if crafted) diverges. Show P9 and P10 killed.
+  - [ ] **F4: argument index untested (P13 survivor).** Add a captureNode case for a declaration with params `[NUM, ref(INIT)]` (or `[ref(OTHER), ref(INIT)]`) where the fact is at `$arg1` (accepted) and, for contrast, an `Init` instance fact at `$arg0` diverges. Show P13 (`fn.params[i]` → `fn.params[0]`) killed.
+- baseline-only: n/a (no full run; changes requested).
