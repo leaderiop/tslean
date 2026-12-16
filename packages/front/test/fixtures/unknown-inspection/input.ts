@@ -183,3 +183,9 @@ export const localHasA = (o: unknown): boolean => {
   const v: unknown = o
   return typeof v === "object" && v !== null && "a" in v
 }
+
+// A value a predicate narrowed to a union of object kinds is read as the carrier by its `in` (an array among them: a model
+// failure where the carrier erased the answer).
+const isObjOrList = (v: unknown): v is { readonly a: number } | readonly unknown[] => typeof v === "object" && v !== null
+
+export const unionIn = (v: unknown): boolean => isObjOrList(v) && "a" in v

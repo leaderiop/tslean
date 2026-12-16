@@ -70,6 +70,7 @@ const RESULTS: Readonly<Record<string, Result>> = {
   keysIfA: "strs",
   hasAParen: "bool",
   localHasA: "bool",
+  unionIn: "bool",
 }
 
 class Point {
@@ -122,7 +123,7 @@ const ROWS: readonly Row[] = [
   // `k in v` over the carrier narrowed to an object (T-P0-77): every value, every key; a model failure only where the
   // carrier erased the answer.
   ...VALUES.flatMap((v) => IN_KEYS.map((k) => ({ fn: "hasKeyIn", args: [v, k], ...(inErased(v) ? { orModelFailure: true as const } : {}) }))),
-  ...[...VALUES, { b: 1 }].flatMap((v) => ["hasA", "hasAParen", "localHasA", "keysIfA"].map((fn) => ({ fn, args: [v], ...(inErased(v) ? { orModelFailure: true as const } : {}) }))),
+  ...[...VALUES, { b: 1 }].flatMap((v) => ["hasA", "hasAParen", "localHasA", "unionIn", "keysIfA"].map((fn) => ({ fn, args: [v], ...(inErased(v) ? { orModelFailure: true as const } : {}) }))),
   // Reads narrowed to `null`, `undefined` and the literal `"a"` (a user predicate): the value the program holds.
   ...[...VALUES, "a", "b"].flatMap((v) => ["nullBack", "undefBack", "litBack"].map((fn) => ({ fn, args: [v] }))),
   // Reads narrowed to the number literal `1` and the boolean literal `true` (`v is 1`, `v is true`): extracted at the

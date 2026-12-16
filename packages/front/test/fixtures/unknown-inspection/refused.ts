@@ -126,3 +126,9 @@ export const boxedHasA = (b: Boxed): boolean => typeof b.value === "object" && b
 
 // The key of an `in` over a value that is not the carrier is not lowered: TSL-E201 alone, never its own refusal too.
 export const objectKeyIn = (r: { readonly a?: number }, o: object): boolean => String(o) in r
+
+// A carrier `in` whose key refuses keeps the key's own refusal alone (TSL-E219); `in` over a global is no local read
+// (TSL-E201).
+export const refusedKeyIn = (v: unknown, o: object): boolean => typeof v === "object" && v !== null && String(o) in v
+
+export const globalIn = (): boolean => "a" in globalThis

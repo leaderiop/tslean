@@ -60,7 +60,7 @@ describe("an inspected `unknown` value is accepted (T-P0-45)", () => {
     "oneBack", "tBack", "strOrNumLen", "strOrNull", "isStrOrNum", "snKind", "snParen", "snUndef", "snIsArray", "snPlain", "snFound", "snOrNull",
     "isNumList", "numListKind", "isDateList", "dateListKind", "snNotNull", "snNotUndef", "nullParam", "nullParamFirst", "undefParam",
     "nullConst", "nullVarPlain", "optCmp", "nullVar", "optUndefParam", "optUndefParamFirst", "nilPair",
-    "hasA", "hasKeyIn", "keysIfA", "hasAParen", "localHasA",
+    "hasA", "hasKeyIn", "keysIfA", "hasAParen", "localHasA", "isObjOrList", "unionIn",
   ])("%s is extracted", async (name) => {
     expect(outcomeOf(await extracted(), "input.ts", name)).toEqual({ status: "extracted", codes: [] })
   })
@@ -142,7 +142,7 @@ describe("an inspected `unknown` value is accepted (T-P0-45)", () => {
 
   it("`k in v` over the carrier narrowed to an object is the `Reflect.has:unknown` form, object first, key second (T-P0-77)", async () => {
     const result = await extracted()
-    for (const name of ["hasA", "hasKeyIn", "keysIfA", "hasAParen", "localHasA"]) {
+    for (const name of ["hasA", "hasKeyIn", "keysIfA", "hasAParen", "localHasA", "unionIn"]) {
       const calls = exprsOf(fn(result, name)).filter((e) => e.k === "libCall") as Extract<TsirExpr, { k: "libCall" }>[]
       const has = calls.filter((c) => c.form === "Reflect.has:unknown")
       expect(has.map((c) => [c.model, c.receiver, isUnknownType(c.args[0]!.type), c.args[1]!.type.k, c.type]), name).toEqual([["lib:es/Reflect#has", null, true, name === "hasKeyIn" ? "str" : "lit", { k: "bool" }]])
@@ -190,6 +190,8 @@ describe("every other use of an `unknown` value is refused, naming the use (T-P0
     ["refused.ts", "reflectHasA", "TSL-E310", 118, "`Reflect.has` is refused"],
     ["refused.ts", "boxedHasA", "TSL-E201", 125, "`in` operator"],
     ["refused.ts", "objectKeyIn", "TSL-E201", 128, "`in` operator"],
+    ["refused.ts", "refusedKeyIn", "TSL-E219", 132, "`String(…)` of a record"],
+    ["refused.ts", "globalIn", "TSL-E201", 134, "`in` operator"],
   ] as const)("%s#%s is refused %s: %s", async (file, name, code, line, reason) => {
     const result = await extracted()
     expect(outcomeOf(result, file, name)).toEqual({ status: "refused", codes: [code] })
