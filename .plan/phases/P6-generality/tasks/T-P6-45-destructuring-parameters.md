@@ -3,7 +3,7 @@ id: T-P6-45
 title: "Destructuring parameters (`([key, child]) => …`, `({ a, b }) => …`, and a declaration's `function f([a, b]: T)`) lower through T-P6-19's pattern binding at the body head instead of TSL-E230"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf91-impl-T-P6-45
 claimed_at: 2026-12-16T12:03Z
 size: M
@@ -232,3 +232,13 @@ A parameter whose name is an array or object binding pattern, of a lambda (`pack
 - Tree: rebased branch over main 37bf095dd.
 - verdict: approved (train)
 train: ready
+
+### 2026-12-16T15:21Z · wf91-train-2 · review → in-progress (changes requested)
+- Did: carried the branch on merge train wf91-train-2 (§9.1; stack = main 37bf095dd + this branch at 9f7b79ce1, no rebase needed). R4 on the stack top (TSIR goldens → Lean corpus → digest) left the tree clean (verdict pass, TSL-C3 244/320, 76.25 %).
+- Full gate: train wf91-train-2, `pnpm check` exit 1 on the stack top. Failures: the 3 KNOWN-FAILURE `evaluate-decision.differential` tests (baseline) and 1 unexpected failure:
+  `packages/tsir/test/spread-calls.test.ts > no input-sized array is spread into a call in a package source (T-CHK-16, C09.14) > every call that still spreads an array is listed as bounded, and every listed call still exists`
+  `expected [ "packages/front/src/lower/module.ts:1326: head.push(...destructured.head)" ] to deeply equal []`
+- Bisect: the test re-run alone fails on the stack top (1 failed, 8 passed) and passes on main 37bf095dd alone (9 passed); deterministic, not a load flake (load 1-min 41.4).
+- Changes requested:
+  - [ ] 1. `packages/front/src/lower/module.ts:1326` spreads an array into a call (`head.push(...destructured.head)`), which T-CHK-16's guard forbids unless listed as bounded. Replace the spread (for example a `for … of` push, or `head = head.concat(…)` if the binding allows it), or, if the spread is bounded, list it in `BOUNDED` of `packages/tsir/test/spread-calls.test.ts` (outside this task's touches: a §6.3 scope amendment). Check the other new code of this diff for the same pattern.
+  - [ ] 2. Re-run `npx vitest run packages/tsir/test/spread-calls.test.ts` and the front suite, then return to review.
