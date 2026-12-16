@@ -15,6 +15,8 @@ touches:
   - "scripts/mutation-runner.mjs"
   - "scripts/mutation-policy.mjs"
   - "tests/mutation-guard-census.test.ts"
+  - "tests/mutation-gate.test.ts"
+  - "tests/mutation-runner.test.ts"
   - "tests/fixtures/mutation-guard-census/**"
   - "packages/front/test/mutation-guard-*.test.ts"
 kpis: []
