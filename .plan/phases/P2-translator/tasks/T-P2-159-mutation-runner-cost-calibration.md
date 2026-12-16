@@ -3,7 +3,7 @@ id: T-P2-159
 title: "Mutation runner cost calibration (D-20): a measured cost model replaces SURVEY_COST_FACTOR = 2, a hard in-run worker-h budget, measured manifest fields, concurrency up to 6 at load ≤ 6, and job use of an idle attestation slot"
 phase: P2
 lane: process
-status: in-progress
+status: review
 owner: wf87-impl-T-P2-159
 claimed_at: 2026-12-16T00:15:27Z
 size: M
@@ -23,7 +23,7 @@ ccr: null
 
 # T-P2-159 — Mutation runner cost calibration, in-run budget and throughput
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** process · **Priority:** critical-path
+> **Status:** `review` · **Size:** M · **Lane:** process · **Priority:** critical-path
 > **Decision:** [D-20](../../../../.tasks/decisions/D-20-front-core-cost-calibration.md) decisions 1 and 2. **§7 exception (a):** the diff touches `scripts/**`, so this is a solo merge with the implementer's one full check. After it lands the orchestrator re-queues the refused surveys T-P2-150, T-P2-152 and T-P2-124 under their existing stop lines (D-20, Consequences).
 
 ## Goal
@@ -134,3 +134,18 @@ D-20 facts: T-P2-151's survey projected 78.17 machine-h at `SURVEY_COST_FACTOR =
   - [ ] F1 (R18 survivor): in `tests/mutation-runner-calibration.test.ts`, the "floor below the model" case asserts `k` too (`expect(admissionK([...]).k).toBe(modelK())`), so returning the floor below the model fails a test. Re-run R18 and record `mutation -> killing test`.
   - [ ] F2 (R3 survivor): add the boundary case: one observed k of exactly 0.45 triggers the floor (k = 0.5625, rule `max-observed-x1.25`). Re-run R3 and record `mutation -> killing test`.
   - [ ] F3 (optional, no change required): `observedKs` leaves out `aborted-over-budget` records. Their partial k is a lower bound of the true k (the run stopped at its stop line, so it is at least the admission k), so counting them would only raise the floor. D-20 says "when a k ≥ 0.45 is observed"; the task says "a published manifest". Either keep the current reading and state it in the handoff, or count aborted surveys' k as a floor input; do not count them toward the "3 surveys measured" p90 threshold.
+
+### 2026-12-16T04:20Z · wf87-impl-T-P2-159 · in-progress → review
+- Did: answered the review (test-only change; `scripts/**` unchanged since the reviewed commit, so no new full check is due under §7 (a): the implementer's one full run stands).
+  - F1: in "the observed-k floor …" the floor-below-the-model case (observed `[0.46, 0.1 × 10]`, p90 0.1) now asserts `k` equals `modelK()` as well as `source` (`rule: "model", floor: 0.1`).
+  - F2: added the boundary case: one observed k of exactly 0.45 → `rule: "max-observed-x1.25"`, `k` and `source.floor` 0.5625 (`toBeCloseTo`, 12 digits).
+  - F3 (optional): kept the "published manifest" reading. `observedKs` counts only published surveys' measured k, as the deliverable says ("when a published manifest records a measured k ≥ 0.45"); an `aborted-over-budget` record is already bounded by the in-run budget and its partial k is not a survey measurement (Pitfalls: "an aborted or paused run is not a survey result"). Counting aborted k as a floor-only input remains a possible follow-up; not done here.
+- Mutations (each applied alone to `scripts/mutation-runner.mjs`, then restored; `npx vitest run tests/mutation-runner-calibration.test.ts`):
+  - R18 `if (floor <= model) return { k: model, source }` → `return { k: floor, source }` → killed by "the observed-k floor: one k of 0.5 admits at 0.625; three measured surveys admit at their p90; below 0.45 the model stands" (1 failed / 14 passed)
+  - R3 `k >= OBSERVED_K_TRIGGER` → `k > OBSERVED_K_TRIGGER` → killed by the same test (1 failed / 14 passed)
+- Acceptance / gates:
+  - `npx vitest run tests/mutation-runner.test.ts tests/mutation-runner-calibration.test.ts` → exit 0, 2 files, 112 passed (load 12.51)
+  - `npx vitest run tests/vitest-projects.test.ts tests/mutation-ledger.test.ts` → exit 0, 65 passed
+  - `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (728 valid, 29 warnings; stale-tracker warning expected on a branch)
+  - `pnpm check` exits 0: deferred to §9 step 5 (the implementer's exception (a) run is recorded in the 03:20Z entry, baseline-only: yes).
+- Open: none. PROTOCOL §14 wording removal stays the orchestrator's post-merge plan edit (see the 03:20Z entry).

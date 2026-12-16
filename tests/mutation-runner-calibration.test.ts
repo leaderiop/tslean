@@ -173,8 +173,15 @@ describe("the calibrated cost model (D-20 decision 1)", () => {
     expect(three).toMatchObject({ k: 0.5, source: { rule: "p90-observed", floor: 0.5 } })
     const ten = admissionK([0.1, 0.2, 0.3, 0.46, 0.5, 0.6, 0.7, 0.8, 0.9, 1].map((k, i) => ({ id: `j${i}`, k })))
     expect(ten).toMatchObject({ k: 0.9, source: { rule: "p90-observed", floor: 0.9 } })
-    // A floor below the model keeps the model.
-    expect(admissionK([{ id: "a", k: 0.46 }, { id: "b", k: 0.1 }, { id: "c", k: 0.1 }, { id: "d", k: 0.1 }, { id: "e", k: 0.1 }, { id: "f", k: 0.1 }, { id: "g", k: 0.1 }, { id: "h", k: 0.1 }, { id: "i", k: 0.1 }, { id: "j", k: 0.1 }, { id: "k", k: 0.1 }]).source).toMatchObject({ rule: "model", floor: 0.1 })
+    // A floor below the model keeps the model: admission is max(model k, p90), never the lower floor.
+    const below = admissionK([{ id: "a", k: 0.46 }, { id: "b", k: 0.1 }, { id: "c", k: 0.1 }, { id: "d", k: 0.1 }, { id: "e", k: 0.1 }, { id: "f", k: 0.1 }, { id: "g", k: 0.1 }, { id: "h", k: 0.1 }, { id: "i", k: 0.1 }, { id: "j", k: 0.1 }, { id: "k", k: 0.1 }])
+    expect(below.source).toMatchObject({ rule: "model", floor: 0.1 })
+    expect(below.k).toBe(modelK())
+    // The trigger is inclusive (D-20: "k >= 0.45"): an observed k of exactly 0.45 sets the floor at 0.45 x 1.25.
+    const boundary = admissionK([{ id: "b", k: 0.45 }])
+    expect(boundary.source).toMatchObject({ rule: "max-observed-x1.25" })
+    expect(boundary.k).toBeCloseTo(0.5625, 12)
+    expect(boundary.source.floor).toBeCloseTo(0.5625, 12)
     expect([p90([]), p90([3, 1, 2]), p90([5])]).toEqual([null, 3, 5])
   })
 
