@@ -3,7 +3,7 @@ id: T-P6-61
 title: "A statement or term `if` whose test is a fallible `&&`/`||` value over a union or number builds in Lean (`Decidable (match and_N ...)` failure)"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf89-impl-T-P6-61
 claimed_at: 2026-12-16T02:45:14Z
 size: S
@@ -39,7 +39,7 @@ Found by the T-P6-50 reviewer (wf86-rev-T-P6-50; the observation is in T-P6-50's
 
 ## Acceptance criteria
 - [x] `npx vitest run packages/translate/test/union-logical-if-decidable.test.ts` passes, with the Lean probe running; it fails on main.
-- [ ] `pnpm check` exits 0 (merge train §9.1).
+- [x] `pnpm check` exits 0 (merge train §9.1): full gate: train wf89-train-1, exit 0, baseline-only.
 
 ## Pitfalls
 - Don't change the truthiness form T-P6-50 landed; its rows must stay byte-identical.
@@ -95,3 +95,9 @@ Found by the T-P6-50 reviewer (wf86-rev-T-P6-50; the observation is in T-P6-50's
 - Baseline-only: n/a (no full gate; train). Flakes: none. Load: 21-34 (1-min) during the gates.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-16T07:12Z · wf89-train-1 · review → done
+- Train wf89-train-1 (§9.1), carried alone: boarded at main 3edad067c; stacked by cherry-pick onto 3edad067c without conflict (stack top 3837ee190). R4: no regenerated artifact listed; none regenerated.
+- full gate: train wf89-train-1, `pnpm check` → exit 0 (`run-check: all steps passed`; vitest 3 failed | 16809 passed of 16812, the 3 failures are the known `evaluate-decision.differential` KNOWN-FAILURE baseline). baseline-only: yes. Load during the gate: 1-min 20-45.
+- Main moved during the gate by plan-only commits (9878da069, e54b6fb78: T-P6-47 task file and both trackers); branch rebased onto e54b6fb78, code tree identical to the gated stack top (`git diff 3837ee190 HEAD -- . ':!.plan' ':!.tasks'` empty); §9 step 3 rule: only check-plan affected, re-run below.
+- Flakes: none.
