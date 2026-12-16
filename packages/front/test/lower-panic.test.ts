@@ -135,6 +135,10 @@ const FIXTURES: readonly Target[] = [
   // result resolved through the resolved signatures of its instance's call sites; the deferred and ambiguous refusals), so a
   // lost read of a call's signature never resolves a conditional the checker did not answer.
   { fixture: "conditional-types" },
+  // T-P6-16: type parameters in instantiated bodies (a field, a union member, a function type's parameter, an instance's body) and the
+  // TSL-E111 refusals that name an unbound parameter, its generic, or a substitution type, so a lost read of the parameter's declaration
+  // or of its owner never maps an unbound parameter.
+  { fixture: "type-parameters-in-bodies" },
 ]
 const nameOf = (target: Target): string => `${target.fixture}${target.package === undefined ? "" : `/${target.package}`}${target.only === undefined ? "" : `[${target.only.split("/").pop()}]`}`
 const tsconfigOf = (fixture: string): string => `packages/front/test/fixtures/${fixture}/tsconfig.json`
@@ -512,7 +516,7 @@ const pickedRuns: readonly (() => Promise<Picked>)[] = TARGETS.map((target, k) =
 const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "panic": ["symbolAt", "canonicalSymbol", "typeAt", "aliasSymbol", "typeSymbol", "nodeText", "stringLiteralText", "literalValue", "?", "typeArguments", "parentOf", "callSignatures", "constructSignatures", "indexInfos", "properties", "typeOfSymbol", "unionParts", "nonNullable", "sourceFileOf", "referenceName", "get rest [as rest]", "get parameters [as parameters]", "get returnType [as returnType]", "primaryDeclaration", "parameterType", "parentSymbol", "resolvedSignature", "declaredSignature", "get typeParameters [as typeParameters]", "baseConstraint", "declaresConstraint", "resolveAll", "isAssignable", "typeText", "tupleElements", "intersectionParts", "shorthandValueSymbol", "typesAt", "literalTypeIds", "contextualType"],
   "panic[state.ts]": ["symbolAt", "canonicalSymbol", "primaryDeclaration", "sourceFileOf"],
-  "panic-packages": ["symbolAt", "typeOfSymbol", "sourceFileOf", "typeAt", "unionParts", "canonicalSymbol", "isAssignable", "referenceName", "properties", "indexInfos", "callSignatures", "typeText", "get returnType [as returnType]"],
+  "panic-packages": ["symbolAt", "typeOfSymbol", "sourceFileOf", "typeAt", "unionParts", "canonicalSymbol", "isAssignable", "referenceName", "properties", "indexInfos", "callSignatures", "typeText", "get returnType [as returnType]", "primaryDeclaration", "parentOf", "nodeText"],
   "panic-packages/rest": ["get returnType [as returnType]", "parentOf", "typeText", "unionParts", "tupleElements"],
   "generic-constraint/package": ["symbolAt", "typeText", "declaredSignature", "get typeParameters [as typeParameters]", "mentionsTypeParameter", "tupleElements", "typeArgumentsOf", "properties", "typeOfSymbol", "referenceName", "typeArguments", "indexInfos", "callSignatures", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]", "unionParts", "typeSymbol"],
   "panic-collect": ["symbolAt", "typeAt", "resolveAll", "canonicalSymbol"],
@@ -538,6 +542,7 @@ const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "class-heritage": ["canonicalSymbol", "symbolsAt", "shorthandValueSymbol"],
   "class-member-kinds": ["parentOf", "symbolAt", "primaryDeclaration", "sourceFileOf"],
   "conditional-types": ["resolvedSignature", "declaredSignature", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]"],
+  "type-parameters-in-bodies": ["typeText"],
 }
 
 afterAll(() => {

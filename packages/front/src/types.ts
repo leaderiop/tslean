@@ -1817,23 +1817,17 @@ export function mapType(
  * reaches here: the checker resolves it to its branch, distributing over a union member by member, and the mapper maps that
  * branch. A deferred one is resolved only by the checker's own instantiation at the monomorphized instance being lowered
  * (`instantiateConditional`); the front end never evaluates one. Otherwise it is refused TSL-E105, naming its check type. */
-/** The declaration kinds a type parameter belongs to, as a TSL-E111 detail names them (T-P6-16). */
+/** The declarations whose own type parameter can reach `mapType` unbound, as a TSL-E111 detail names them (T-P6-16). A generic
+ * type alias, interface or class has its parameters bound at each instantiation (T-P6-13) and its body is never mapped alone; a
+ * call or construct signature, a constructor type, a mapped type and an `infer` clause are refused or resolved before their
+ * parameter is mapped. A parameter of any other owner is named without its generic. */
 const TYPE_PARAMETER_OWNERS: ReadonlyMap<SyntaxKind, string> = new Map([
-  [SyntaxKind.TypeAliasDeclaration, "type alias"],
-  [SyntaxKind.InterfaceDeclaration, "interface"],
-  [SyntaxKind.ClassDeclaration, "class"],
-  [SyntaxKind.ClassExpression, "class"],
   [SyntaxKind.FunctionDeclaration, "function"],
   [SyntaxKind.FunctionExpression, "function"],
   [SyntaxKind.ArrowFunction, "function"],
   [SyntaxKind.MethodDeclaration, "method"],
   [SyntaxKind.MethodSignature, "method"],
-  [SyntaxKind.CallSignature, "call signature"],
-  [SyntaxKind.ConstructSignature, "construct signature"],
   [SyntaxKind.FunctionType, "function type"],
-  [SyntaxKind.ConstructorType, "constructor type"],
-  [SyntaxKind.MappedType, "mapped type"],
-  [SyntaxKind.InferType, "infer clause"],
 ])
 
 /** The most source text a TSL-E111 detail quotes for an anonymous generic. */

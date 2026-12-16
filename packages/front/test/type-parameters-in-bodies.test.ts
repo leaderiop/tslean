@@ -94,6 +94,23 @@ describe("type parameters in bodies (T-P6-16)", () => {
     ])
   })
 
+  it("each generic form names its parameter and itself: a function and a class method by name, an anonymous one quoted and cut", () => {
+    for (const name of ["useIdentity", "applyMany", "Box.pick", "useArrow", "useFexpr"]) {
+      expect(outcome(UNBOUND, name), name).toMatchObject({ status: "refused", codes: ["TSL-E111"] })
+    }
+    const prefix = "This type parameter is not instantiated: "
+    expect(e111(UNBOUND).filter((d) => d.line !== 4 && d.line !== 9)).toEqual([
+      { line: 20, message: `${prefix}type parameter \`T\` of function \`identity\` is not bound here` },
+      {
+        line: 25,
+        message: `${prefix}type parameter \`T\` of function type \`<T>(first: T, second: T, third: T, fourth: T, fifth: T, sixth: T) => readonly T[…\` is not bound here`,
+      },
+      { line: 31, message: `${prefix}type parameter \`U\` of method \`pick\` is not bound here` },
+      { line: 41, message: `${prefix}type parameter \`T\` of function \`<T>(x: T): T => x\` is not bound here` },
+      { line: 47, message: `${prefix}type parameter \`T\` of function \`function <T>(x: T): T { return x }\` is not bound here` },
+    ])
+  })
+
   it("a substitution type is refused TSL-E111 naming it, never mapped through its constraint", () => {
     expect(outcome(INPUT, "keep__lit(3)")).toMatchObject({ status: "refused", codes: ["TSL-E111"] })
     expect(outcome(INPUT, "keepNumber")).toMatchObject({ status: "refused", codes: ["TSL-E217"] })
