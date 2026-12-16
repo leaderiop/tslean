@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.17 |
+> | Revision | 1.18 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.18 (2026-12-16): CCR-EL-320 — T-P6-49 (ADR-EL-014, TSL-C3): programs with classes the front end admits as records (T-P6-05, T-P6-09) run under DRT. §8.3: an instance of a class is still a `divergence`, except where the declared type, walked along the Node value with the runner's own path spelling, reads a record whose name is the instance's constructor name (the root of the result, of a thrown value at its declared thrown type, or of an argument after the call at its parameter type): there the instance is the model's record and is compared by its own enumerable data properties under §8.2; an extra own property is still an undeclared field, the prototype is checked by the class name only, and every other instance (another class name, an anonymous class, a position typed by another record, a non-record, opaque or unguided position) still diverges. §8: a declaration named `Class.member` (the constructor, a method, a get accessor or a static of a class) is not a module export: its oracle entry says `exported: false` even when the class is exported, and it is listed as not run with a reason naming the member; it runs through the module functions that use the class. §8.6: two blind spots are added (class members not run on their own; an admitted-record instance compared by its own data properties, its prototype by name, with no erased-fact walk inside it). Before this, every returned instance of an admitted record class was a spurious `shape` divergence and every class member a harness failure. No input, count or verdict of the PR profile changes (no corpus declaration is a class member or returns an instance). |
 > | Change History | 1.17 (2026-12-12): CCR-EL-300 — T-P4-18 (EL-COMP-005 revision 1.30, `tsir/0.12`; ADR-EL-014, TSL-S3): §8 states that Node calls a plain function declared `export default function f(..)` (a TSIR function with `defaultExport`) through the module's `default` export, its oracle entry's `exportName`. The runner looked up an export named `f`, which such a module does not have, so every case would have been a harness failure. No input, count or verdict of the PR profile changes (no corpus function is default-exported). |
 > | Change History | 1.16 (2026-12-12): CCR-EL-297 — T-P4-17 (EL-COMP-005 revision 1.29, `tsir/0.11`; ADR-EL-014, TSL-S3): §8 states what Node calls for a monomorphized instance `f__<key>` (a TSIR function with `instanceOf`): the module's export of its generic (`f`, or `default` for a default-exported generic) with the instance's arguments, compared with the instance's oracle entry; type arguments are erased at run time, so that call is the instance. The runner looked up an export named `f__<key>`, which no module has, and every case was a harness failure. The oracle entry carries the export name (`exportName`); a plain function and a constant keep their own name. No input, count or verdict of the PR profile changes (no corpus function is an instance yet). |
 > | Change History | 1.15 (2026-12-03): CCR-EL-284 — T-P4-15 (ADR-EL-014 amended by the same CCR, TSL-S3): §8.7 states that the inputs are trees (no case holds two references to one object; a tie copies a structure, never shares it) and why no shared reference is drawn (under EL-COMP-007 a runnable declaration cannot observe argument aliasing within its contract), and that a declaration with a function-typed parameter is not run (a function value has no form, §7.3) and is listed under `notRun`; §8.6 names the two blind spots every report now states ("argument aliasing: …", "function-typed parameters: …"); §5 says the envelope is not a generator shape. The uncalled array-aliasing generator (`heapShapedFor`) is deleted. No input, count or verdict of the PR profile changes: `.reports/tsl/drt/pr.json` is regenerated and differs in `blindSpots` only. |
@@ -349,7 +350,14 @@ every exported declaration that has an oracle entry on seeded inputs, in
 Node (the real TypeScript module) and in the `tsl-oracle`, and puts each case
 in exactly one bucket. A declaration that is not exported, has no oracle
 entry (§7.3) or no generator is listed as not run, with the reason; it is
-never counted.
+never counted. A member of a class (the front end names it `Class.member`: the
+constructor `Class.constructor`, a method, a get accessor or a static, T-P6-09)
+is not a module export, even when its class is exported: the module exports
+the class, and no export name holds a dot. Its oracle entry says
+`exported: false`, and the run lists it as not run with a reason that names
+the member (`a class member (C.m)`, or `the constructor of C`), whatever the
+flag it is given; it runs through the module functions that use the class
+(CCR-EL-320).
 
 Node calls a declaration through the module export named by its oracle entry's
 `exportName`: its own name, except for a plain function declared `export default
@@ -417,7 +425,26 @@ The model's records are exact and its values plain. A Node value (result,
 thrown value, or argument after the call) that holds an own field its
 declared record does not declare, an instance of a class, a function, a
 symbol key, an accessor or an array hole is a `divergence` even when the
-encoded values agree. Every argument the effect summary does **not** declare
+encoded values agree. The one exception is an instance of a class the front
+end admitted as a record (CCR-EL-320): where the declared type, walked along
+the value with the runner's own path spelling (`$`, `.<field>`, `[i]`,
+`<key #i>`, `<value #i>`, `{#i}`, through options, arrays, tuples, maps, sets,
+record fields and the variant a union's tag names), reads a record whose name
+is the instance's constructor name, the instance is the model's record, and
+it is compared by its own enumerable data properties (what the structured
+clone keeps; a getter or a method lives on the prototype, which the record
+never holds) under §8.2. The walk starts at the result (`$`) on a return, at
+the thrown value (`$<thrown>`) only at a declared thrown type, and at each
+argument after the call (`$arg<i>`) at its parameter type. An extra own
+property of such an instance is still an undeclared field, its prototype is
+checked by the class name only, and the runner does not look inside it for
+further erased facts (a blind spot, §8.6). Any other instance (another class
+name, an anonymous class, a position typed by a record of another name, by a
+non-record or opaque type, or not guided by the type) is still a `shape`
+divergence. The front end maps a class type to a record exactly when it
+admits the class, and translated code builds an instance only through an
+admitted class's constructor, so the model's value at such a position is that
+record. Every argument the effect summary does **not** declare
 mutated must be unchanged by the call (compared kind-exactly): the model has no
 post-state for it, so a mutation of it is a `shape` divergence, as it always
 was. A parameter the summary declares mutated is not unchanged by design: its
@@ -518,8 +545,11 @@ agreement at all) and the blind spots (among them: "post-state is compared only
 for the parameters the effect summary declares mutated; any other argument
 mutation is a shape divergence", since a backward-mode declaration's post-state is
 compared and nothing else of an argument is; "argument aliasing", since the
-inputs are trees; and "function-typed parameters", since such a declaration is
-not run, §8.7); `divergences.json` lists each
+inputs are trees; "function-typed parameters", since such a declaration is
+not run, §8.7; "class members are not run on their own", §8; and "an instance
+of a class admitted as a record is compared by its own enumerable data
+properties … the prototype is checked by the class name, and the runner does
+not look inside the instance for erased facts", §8.3); `divergences.json` lists each
 divergence with its kind, status, occurrences, first input, minimal input,
 both sides' outcomes and a replay command (the run seed, the cases per
 declaration and the declaration: a declaration's cases per profile are

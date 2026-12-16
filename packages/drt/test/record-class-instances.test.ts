@@ -55,6 +55,8 @@ describe("recordClassPaths: the paths where the declared type reads a record, an
     expect([...recordClassPaths(new Map([[init(), init()]]), { k: "map", key: ref(INIT), value: ref(INIT) } as TsirType, types, "$arg2")]).toEqual([["$arg2<key #0>", "Init"], ["$arg2<value #0>", "Init"]])
     expect([...recordClassPaths(new Set([init()]), { k: "set", elem: ref(INIT) } as TsirType, types)]).toEqual([["${#0}", "Init"]])
     expect([...recordClassPaths(init(), { k: "option", some: ref(INIT) } as TsirType, types)]).toEqual([["$", "Init"]])
+    // A tuple: each element is read at its own position's type, so only the record-typed position is a record path.
+    expect([...recordClassPaths([init(), 3], { k: "tuple", elems: [ref(INIT), NUM], readonly: true } as TsirType, types)]).toEqual([["$[0]", "Init"]])
     expect([...recordClassPaths({ kind: "circle", r: 1 }, ref(SHAPE), types)]).toEqual([["$", "Circle"]])
   })
 
@@ -81,6 +83,12 @@ describe("captureNode: an instance of an admitted record class is its record (T-
   it("nested instances: a record field, array elements", () => {
     expect(capture(fn(ref(OUTER)), returned({ inner: init(), n: 1 }, [instance("$.inner")])).violations).toEqual([])
     expect(capture(fn({ k: "array", elem: ref(INIT), readonly: true } as TsirType), returned([init(), init()], [instance("$[0]"), instance("$[1]")])).violations).toEqual([])
+  })
+
+  it("a tuple element: result [Init, number], the instance at $[0] is its record; at $[1] (a number position) it still diverges", () => {
+    const pair = fn({ k: "tuple", elems: [ref(INIT), NUM], readonly: true } as TsirType)
+    expect(capture(pair, returned([init(), 3], [instance("$[0]")])).violations).toEqual([])
+    expect(capture(pair, returned([init(), 3], [instance("$[1]")])).violations).toEqual(["$[1]: an instance of Init (the model has plain values only)"])
   })
 
   it("a thrown instance read at the declared thrown record, and an argument after the call read at its parameter type", () => {

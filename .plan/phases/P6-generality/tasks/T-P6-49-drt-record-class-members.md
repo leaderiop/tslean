@@ -3,7 +3,7 @@ id: T-P6-49
 title: "The DRT runs programs with admitted record classes: an instance compared by its record, class members not run as Node exports"
 phase: P6
 lane: drt
-status: in-progress
+status: review
 owner: wf88-impl-T-P6-49
 claimed_at: "2026-12-16T02:37:08Z"
 size: M
@@ -62,7 +62,7 @@ Two failures, both reproduced by wf77-rev-T-P6-09 on the T-P6-09 branch (577863f
 ## Acceptance criteria
 
 - [x] the repro passes: `runDrt` on `initRecord` (seed 7, 50 cases) → 0 divergences, `totals.harness` 0
-- [ ] no class member is a harness failure: `runDrt` on the T-P6-09 fixture `packages/front/test/fixtures/class-member-kinds/admitted.ts`, all functions → `totals.harness` 0, verdict pass
+- [x] no class member is a harness failure: `runDrt` on the T-P6-09 fixture `packages/front/test/fixtures/class-member-kinds/admitted.ts`, all functions → `totals.harness` 0, verdict pass (harness 0, every member notRun; verdict pass carried by T-P6-62)
 - [x] a non-record instance still diverges (test)
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
@@ -132,3 +132,15 @@ Two failures, both reproduced by wf77-rev-T-P6-09 on the T-P6-09 branch (577863f
   - [ ] **F2: test gap (P5 survivor).** Add a case where an admitted-record instance sits in a tuple (e.g. result `[Init, number]`, fact `$[0]` accepted; and a `recordClassPaths` row for a tuple), so removing the tuple branch of `recordParts` fails a test.
   - Note (no action required): `.reports/tsl/drt/pr.json` `blindSpots` does not list the two new entries; it is not gated (step 80 pins outside counts only) and is outside touches.
 - baseline-only: n/a (no full run; changes requested).
+
+### 2026-12-16T05:20Z · wf88-impl-T-P6-49 · in-progress → review (changes addressed)
+- **F1 (spec contract).** Plan commit `731ce5258` on main (§6 step 3, under the lock): touches +`spec/components/009-drt-encoding.md` +`spec/behaviors/006-p4-drt.md` +`spec/README.md` (only its append-only Change History cell and Revision; `check-plan` warns of the §8 append-only overlap with T-P0-77 and T-P2-139, as for every CCR task), `ccr: CCR-EL-320` (max of the register 318 and the reservations 319, plus 1). Branch rebased onto main (`main`'s touches block kept). Amended:
+  - EL-COMP-009 rev 1.18: §8.3 states the one exception exactly as implemented (the declared type walked along the value with the runner's path spelling, from `$` on a return, `$<thrown>` only at a declared thrown type, `$arg<i>` at the parameter type, reads a record whose name is the instance's constructor name → compared by own enumerable data properties under §8.2; an extra own property is still an undeclared field; prototype checked by class name only; no erased-fact walk inside; every other instance still a `shape` divergence); §8 not-run paragraph gains the class-member rule (`Class.member` not a module export, `exported: false` in the oracle table, listed as not run with a reason naming the member, whatever the given flag); §8.6 blind-spot list names the two new entries. Change History cites CCR-EL-320.
+  - EL-BEH-006 rev 1.2: the bucket REQUIREMENT (it sits in BEH-EL-021, not BEH-EL-024 as the finding said) gains the exception; the not-run REQUIREMENT of BEH-EL-021 gains the class-member rule; the BEH-EL-024 blind-spot paragraph lists the two new `BLIND_SPOTS` entries. Change History cites CCR-EL-320.
+  - `spec/README.md` rev 1.320: CCR-EL-320 entry prepended.
+  - `node spec/scripts/check-registries.mjs` → 5 registries OK; `node spec/scripts/check-links.mjs` → 261 active links OK; `node spec/scripts/check-ccr.mjs` → 310 registered, 310 cited, coverage OK (all exit 0).
+- **F2 (tuple test gap).** `packages/drt/test/record-class-instances.test.ts`: a `recordClassPaths` row for a tuple (`[init(), 3]` at `[Init, number]` → only `$[0]`), and a captureNode case (result `[Init, number]`: fact `$[0]` accepted, fact `$[1]` still `$[1]: an instance of Init …`). Reviewer mutation P5 re-applied (`else if (r.k === "tuple")` → `else if (false)`) → **killed**: 2 tests fail (the recordClassPaths row test and the new tuple case); reverted.
+- Box 2 ticked with the note "verdict pass carried by T-P6-62" (deviation 1 accepted by the reviewer). The `.reports/tsl/drt/pr.json` blindSpots note: no action (not gated, outside touches).
+- Pre-review gate after the rebase (load 18-30): `npx vitest run packages/drt` → 16 files, 415 passed; `packages/translate` → 186 files, 3229 passed; `packages/cli` → 35 files, 886 passed; `packages/front` → 155 files, 8594 passed; `npx vitest run packages/cli/test/report.test.ts` (reads `009-drt-encoding.md`) passed inside a 19-file, 488-test run with drt, the CLI drt-class-member-kinds test and oracle-class-members. No code under `src/` changed in this round, so no check-step input changed (step results of the previous entry stand; the reviewer's §9 step 5 re-runs them).
+- Cheap gates: `pnpm typecheck:packages` → exit 0 (after typing the tuple as `readonly: true`); `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (732 tasks valid, warnings only); `node scripts/check-plan.mjs --touches-diff T-P6-49` → all inside touches on main (re-run after the commit below).
+- `pnpm check` exits 0 → deferred to §9 step 5.
