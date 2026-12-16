@@ -7358,7 +7358,24 @@
         "line": 25,
         "start": 1238
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.RecordUnknownWidening.stamp_attributes",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.RecordUnknownWidening.stamp_concrete_id",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.RecordUnknownWidening.stamp_eq",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.RecordUnknownWidening.stamp_id",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.RecordUnknownWidening.Record_Stamped",
@@ -18164,7 +18181,12 @@
         "line": 32,
         "start": 1494
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.RecordUnknownWidening.resourceIdentity_id",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.RecordUnknownWidening.resourceIdentity",
@@ -18200,7 +18222,24 @@
         "line": 30,
         "start": 1368
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.RecordUnknownWidening.stamp_attributes",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.RecordUnknownWidening.stamp_concrete_id",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.RecordUnknownWidening.stamp_eq",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.RecordUnknownWidening.stamp_id",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.RecordUnknownWidening.stamp",
@@ -21155,7 +21194,7 @@
       "step": "audit"
     },
     {
-      "detail": "781 theorems in TsLeanProofs, 781 PROVEN, 0 UNPROVEN; kernel replay of 2249 declarations ok",
+      "detail": "786 theorems in TsLeanProofs, 786 PROVEN, 0 UNPROVEN; kernel replay of 2261 declarations ok",
       "failures": [],
       "status": "pass",
       "step": "theorems"
@@ -21164,11 +21203,11 @@
   "summary": {
     "built": 366,
     "declarations": 393,
-    "declarationsWithProvenTheorems": 176,
+    "declarationsWithProvenTheorems": 179,
     "extracted": 366,
     "extractionRefused": 27,
-    "proven": 781,
-    "theorems": 781,
+    "proven": 786,
+    "theorems": 786,
     "theoremsAboutNoDeclaration": 157,
     "theoremsWithExternalHypotheses": 6,
     "translated": 366,
@@ -42758,6 +42797,139 @@
       "line": 208,
       "name": "TsLeanProofs.PredicateTree.someM_pure_id",
       "statement": "∀ {ε : Type} (xs : List Bool), TsLean.Array.someM (fun r => pure r) xs = pure (xs.any fun r => r)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/record-unknown-widening.ts#resourceIdentity"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/RecordUnknownWidening.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 39,
+      "name": "TsLeanProofs.RecordUnknownWidening.resourceIdentity_id",
+      "statement": "∀ {ε : Type} (self : TsLean.JsMap TsLean.Unknown),\n  TsLeanCorpus.Apps.RecordUnknownWidening.resourceIdentity self = pure self",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/record-unknown-widening.ts#Stamped",
+        "v:apps/record-unknown-widening.ts#stamp"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/RecordUnknownWidening.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 53,
+      "name": "TsLeanProofs.RecordUnknownWidening.stamp_attributes",
+      "statement": "∀ {ε : Type} (id : TsLean.JsString) (attributes : TsLean.JsMap TsLean.Unknown),\n  ∃ r, TsLeanCorpus.Apps.RecordUnknownWidening.stamp id attributes = pure r ∧ r.attributes = attributes",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/record-unknown-widening.ts#Stamped",
+        "v:apps/record-unknown-widening.ts#stamp"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/RecordUnknownWidening.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 59,
+      "name": "TsLeanProofs.RecordUnknownWidening.stamp_concrete_id",
+      "statement": "∀ {ε : Type},\n  ∃ r,\n    TsLeanCorpus.Apps.RecordUnknownWidening.stamp (TsLean.JsString.ofUtf16 \"s1\")\n          { entries := [(TsLean.JsKey.str (TsLean.JsString.ofUtf16 \"k\"), TsLean.Unknown.null)] } =\n        pure r ∧\n      r.id = TsLean.JsString.ofUtf16 \"s1\"",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/record-unknown-widening.ts#Stamped",
+        "v:apps/record-unknown-widening.ts#stamp"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/RecordUnknownWidening.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 44,
+      "name": "TsLeanProofs.RecordUnknownWidening.stamp_eq",
+      "statement": "∀ {ε : Type} (id : TsLean.JsString) (attributes : TsLean.JsMap TsLean.Unknown),\n  TsLeanCorpus.Apps.RecordUnknownWidening.stamp id attributes = pure { attributes := attributes, id := id }",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/record-unknown-widening.ts#Stamped",
+        "v:apps/record-unknown-widening.ts#stamp"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/RecordUnknownWidening.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 48,
+      "name": "TsLeanProofs.RecordUnknownWidening.stamp_id",
+      "statement": "∀ {ε : Type} (id : TsLean.JsString) (attributes : TsLean.JsMap TsLean.Unknown),\n  ∃ r, TsLeanCorpus.Apps.RecordUnknownWidening.stamp id attributes = pure r ∧ r.id = id",
       "status": "PROVEN"
     },
     {
