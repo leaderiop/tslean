@@ -3,7 +3,7 @@ id: T-P6-62
 title: "An object literal of a record class type that carries members beyond the record's fields is refused, not silently narrowed to the record"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf95-impl-T-P6-62
 claimed_at: "2026-12-16T13:46Z"
 size: M
@@ -118,3 +118,19 @@ T-P6-49 runs the DRT over the whole module `packages/front/test/fixtures/class-m
   - [ ] **F1 (blocking, §7 survivor):** add a test that kills M1: a record class with an optional method (e.g. `m?(): number`) and a literal whose member key comes only from the **else** branch of a conditional spread (`{ a: 1, ...(b ? {} : { m: () => 2 }) }` → TSL-E214), and preferably the mirror with the key only in the then branch. Record it as `mutation → killing test` in the next handoff.
   - [ ] F2 (nit, not blocking): over-refusal in a union with a non-class part that declares the member's key as a field: `export interface Wide { readonly w: number; readonly area: number }` + `function unionOther(): Rect | Wide { return { w: 1, area: 2 } }` is refused TSL-E214 (judged by `Rect`'s getter `area`) though the literal is a `Wide`. Completeness only, no unsoundness; either pin it in a test with a comment, or note it in the handoff as accepted.
 - Baseline-only: n/a (no full gate: outcome is changes requested).
+
+### 2026-12-16T16:20Z · wf95-impl-T-P6-62 · in-progress → review
+- Did: answered the review findings; tests only, `packages/front/src/lower/expr.ts` unchanged since 0a3d46815.
+  - F1 (fixed): `packages/front/test/record-class-literal-extra-members.test.ts` adds a record class `Opt { readonly a: number = 0; m?(): number }`. It also adds `condElse` (`{ a: 1, ...(b ? {} : { m: () => 2 }) }`, where `m` comes only from the else branch) and its mirror `condThen` (`m` only from the then branch). Both are asserted refused TSL-E214 at the literal, with the message "object literal of class type Opt with its own property `m`, a member that is not a field (a method)".
+  - F2 (pinned, accepted): same file adds `interface Wide { readonly w: number; readonly area: number }` and `unionOther(): Rect | Wide { return { w: 1, area: 2 } }`. It is asserted refused TSL-E214 at `area: 2` (judged by `Rect`'s getter), with a comment that marks it as an accepted over-refusal: it costs completeness only and is sound, because every class part of the contextual type judges the keys.
+- Mutations (each applied alone to `ownKeysOf`, run against the three front test files: record-class-literal-extra-members, class-member-kinds, class-type-positions):
+  - M1, else branch of a `when` source dropped (`...ownKeysOf(source.then)` only) → killed: 1 failed / 70 passed, "at every contextual position" (`condElse: expected … to match { status: 'refused' }`)
+  - mirror, then branch dropped (`...ownKeysOf(source.else)` only) → killed: 1 failed / 70 passed, same test (`condThen`)
+  - M2/M3 (reviewer): equivalent, as the reviewer recorded; no action.
+- Acceptance: `npx vitest run packages/front/test/record-class-literal-extra-members.test.ts` → exit 0, 5 passed; with class-member-kinds and class-type-positions → 71 passed. The earlier acceptance lines are unchanged (no source change). `pnpm check` exits 0: deferred to §9 step 5.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0; `node scripts/check-plan.mjs --touches-diff T-P6-62` → exit 0.
+- Pre-review gate: `npx vitest run packages/front` → exit 0, 162 files, 8754 passed. This fix changes no check-step input (only a front test file) and no cli file, so the earlier runs of steps 71/72/73/74/75/88 and of `packages/cli` stand.
+- Hubs: unchanged since the last entry (`expr.ts` not edited in this fix).
+- Baseline-only: n/a (no full check by the implementer, §7)
+- Flakes: none.
+- Next: reviewer: §9 step 5 (full gate or train).

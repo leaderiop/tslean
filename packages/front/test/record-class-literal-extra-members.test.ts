@@ -153,6 +153,23 @@ export function computed(): Rect {
 export function iface(x: number): IPt {
   return { x, y: 2 }
 }
+export class Opt {
+  readonly a: number = 0
+  m?(): number
+}
+export function condElse(b: boolean): Opt {
+  return { a: 1, ...(b ? {} : { m: () => 2 }) }
+}
+export function condThen(b: boolean): Opt {
+  return { a: 1, ...(b ? { m: () => 2 } : {}) }
+}
+export interface Wide {
+  readonly w: number
+  readonly area: number
+}
+export function unionOther(): Rect | Wide {
+  return { w: 1, area: 2 }
+}
 `
 
 const FLAGS = { strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", skipLibCheck: true, types: [], lib: ["es2022"] }
@@ -213,7 +230,7 @@ describe("a literal of a record class type with an own member that is not a fiel
 
   it("at every contextual position: a return, an annotation, an option, an array element, an argument, a field, a spread, an async result, a conditional spread of literals", { timeout: 120000 }, async () => {
     const { outcome, e214 } = await fixture()
-    const refusedInSourceOrder = ["imported", "returned", "methodFirst", "annotated", "optional", "element", "argument", "nested", "spread", "awaited", "conditionalSpread", "secondPart", "shorthand", "spreadFirst", "inheritedMember", "computed"]
+    const refusedInSourceOrder = ["imported", "returned", "methodFirst", "annotated", "optional", "element", "argument", "nested", "spread", "awaited", "conditionalSpread", "secondPart", "shorthand", "spreadFirst", "inheritedMember", "computed", "condElse", "condThen", "unionOther"]
     for (const name of refusedInSourceOrder) expect(outcome(name), name).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
     // Each refusal sits at the first own property that is a member of the class and not a field, in source order.
     const sites = [
@@ -239,6 +256,13 @@ describe("a literal of a record class type with an own member that is not a fiel
       // A member the class inherits from a record class it extends.
       siteOf(SRC, "function inheritedMember", "dbl: 4"),
       siteOf(SRC, "function computed", "{ w: 1"),
+      // An optional method given by one branch of a conditional spread only: each branch's keys are read, the else
+      // branch's (`condElse`) as well as the then branch's (`condThen`); the refusal sits at the literal.
+      siteOf(SRC, "function condElse", "{ a: 1"),
+      siteOf(SRC, "function condThen", "{ a: 1"),
+      // Accepted over-refusal (completeness only, sound): every class part of the contextual type judges the keys, so a
+      // literal of the non-class part `Wide`, whose field `area` is the getter `area` of `Rect`, is refused by `Rect`.
+      siteOf(SRC, "function unionOther", "area: 2"),
     ]
     expect(e214.map((d) => ({ line: d.span?.line, column: d.span?.column }))).toEqual(sites)
     const messageAt = (name: string) => e214[refusedInSourceOrder.indexOf(name)]?.message
@@ -246,7 +270,9 @@ describe("a literal of a record class type with an own member that is not a fiel
     expect(messageAt("methodFirst")).toContain("own property `scaled`, a member that is not a field (a method) of the class")
     expect(messageAt("secondPart")).toContain("object literal of class type TagC with its own property `half`, a get accessor of the class")
     expect(messageAt("inheritedMember")).toContain("object literal of class type Derived with its own property `dbl`, a get accessor of the class")
-    for (const name of refusedInSourceOrder.filter((n) => n !== "imported" && n !== "secondPart" && n !== "inheritedMember")) expect(messageAt(name), name).toContain("build the value with `new Rect(…)`")
+    for (const name of ["condElse", "condThen"]) expect(messageAt(name), name).toContain("object literal of class type Opt with its own property `m`, a member that is not a field (a method) of the class")
+    expect(messageAt("unionOther")).toContain("object literal of class type Rect with its own property `area`, a get accessor of the class")
+    for (const name of refusedInSourceOrder.filter((n) => !["imported", "secondPart", "inheritedMember", "condElse", "condThen"].includes(n))) expect(messageAt(name), name).toContain("build the value with `new Rect(…)`")
   })
 
   it("a literal with exactly the record's fields, a literal of another union part and an interface literal are admitted", { timeout: 120000 }, async () => {
