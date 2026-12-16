@@ -3,9 +3,9 @@ id: T-P2-159
 title: "Mutation runner cost calibration (D-20): a measured cost model replaces SURVEY_COST_FACTOR = 2, a hard in-run worker-h budget, measured manifest fields, concurrency up to 6 at load ≤ 6, and job use of an idle attestation slot"
 phase: P2
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf87-impl-T-P2-159
+claimed_at: 2026-12-16T00:15:27Z
 size: M
 priority: critical-path
 depends_on: [T-P2-156]
