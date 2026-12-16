@@ -14,10 +14,13 @@ touches:
   - "packages/drt/src/tsrunner.ts"
   - "packages/drt/src/run.ts"
   - "packages/drt/test/instance-walk*.test.ts"
+  - "spec/components/009-drt-encoding.md"
+  - "spec/behaviors/006-p4-drt.md"
+  - "spec/README.md"
 kpis: [TSL-C3]
 adrs: [ADR-EL-014]
 evidence: []
-ccr: null
+ccr: CCR-EL-323
 ---
 
 # T-P6-63 — The DRT runner looks inside an instance of a class for erased facts, so an instance compared by its record hides none
