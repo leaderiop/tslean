@@ -12,7 +12,9 @@ depends_on: []
 human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
+  - "packages/translate/src/stmt.ts"
   - "packages/translate/test/mixed-logical-condition.test.ts"
+  - "packages/translate/test/fixtures/mixed-logical-condition*/**"
   - "spec/components/008-tsl-diagnostics.md"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
