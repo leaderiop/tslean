@@ -231,6 +231,9 @@ describe("T-P2-155: the front refusal-guard census selector (D-16 decision 2b)",
       "  for (const x of xs) {",
       '    out.push(x > 0 ? "a" : "TSL-E113")',
       "  }",
+      "  for (let i = 0; i < k; i++) {",
+      '    out.push("TSL-E118")',
+      "  }",
       '  const v = ok && "TSL-E114"',
       "  try {",
       '    out.push("TSL-E115")',
@@ -251,6 +254,7 @@ describe("T-P2-155: the front refusal-guard census selector (D-16 decision 2b)",
     expect(regionsOf("TSL-E112")).toEqual(expect.arrayContaining([["condition", at("k > 0")], ["block", at('{\n    out.push("TSL-E112")\n    k--\n  }')]]))
     expect(regionsOf("TSL-E113")).toEqual(expect.arrayContaining([["condition", at("x > 0")], ["block", at('{\n    out.push(x > 0 ? "a" : "TSL-E113")\n  }')]]))
     expect(regionsOf("TSL-E114")).toEqual(expect.arrayContaining([["condition", at("ok", "const v")], ["logical", at('ok && "TSL-E114"')]]))
+    expect(regionsOf("TSL-E118")).toEqual(expect.arrayContaining([["condition", at("i < k")], ["block", at('{\n    out.push("TSL-E118")\n  }')]]))
     expect(regionsOf("TSL-E115")).toContainEqual(["block", at('{\n    out.push("TSL-E115")\n  }')])
     expect(regionsOf("TSL-E116")).toContainEqual(["block", at('{\n    out.push("TSL-E116")\n  }')])
     // Only files under packages/front/src are read.

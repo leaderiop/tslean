@@ -39,7 +39,9 @@ export function earlyReturn(x: number): string {
 const isEmpty = (s: string): boolean => s.length === 0
 
 function isOdd(n: number): boolean {
-  const helper = (): boolean => n === 77
+  const helper = (): boolean => {
+    return n === 77
+  }
   return n % 2 === 1 || helper()
 }
 
