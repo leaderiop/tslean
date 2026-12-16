@@ -15,7 +15,6 @@ touches:
   - "scripts/mutation-ledger.mjs"
   - "tests/mutation-runner.test.ts"
   - "tests/mutation-runner-calibration*.test.ts"
-  - ".plan/PROTOCOL.md"
 kpis: []
 adrs: []
 evidence: []
@@ -83,3 +82,7 @@ D-20 facts: T-P2-151's survey projected 78.17 machine-h at `SURVEY_COST_FACTOR =
 
 ### 2026-12-16 · plan-editor-d20 · created
 - Filed from [D-20](../../../../.tasks/decisions/D-20-front-core-cost-calibration.md) decisions 1 and 2 (owner-delegated agent panel, 2026-12-16).
+
+### 2026-12-16 · orchestrator · touches amended (D-19 §6.3)
+- Removed `.plan/PROTOCOL.md` from touches: T-TRK-42 holds it, and this task's only PROTOCOL change is removing the "from T-P2-159's merge" transition wording in §14. The orchestrator makes that plan edit itself after the merge. Do not edit PROTOCOL.md on the branch; name the wording to remove in your handoff.
+
