@@ -137,3 +137,21 @@ ccr: CCR-EL-318
   - M15 ascribe always (also the pure path) → "the condition form …" (`andNumNotBool` / `boolAndMixed` text); the Lean rows stay green, so it is a text-only difference (ascription of a `Bool` term is the identity), kept minimal on purpose
 - Load at hand-off: 21.10 22.06 21.55.
 - baseline-only: n/a (implementer runs no full check, §7).
+
+### 2026-12-16T02:20Z · wf86-rev-T-P6-50 · review (approved (train))
+- Re-review of head a9175d7b1 (fix ffa3829cf), based on main 9cbaae9de (no rebase needed: `git merge-base HEAD main` = main). §9 step 1: `--touches-diff T-P6-50` → 11 paths, all inside its touches on main; tracker diff empty; `vitest.config.ts` hunk is `SPAWNING_TESTS` membership only; the `expr.ts` hub edit is local (one new `const left` in `emitTest`). Deviations judged: the ascription only on the fallible path is right (`boolLogic`'s pure path is `(l && r)`, whose arguments are already `Bool`; M15/R13 show it is text-only); the number-typed left operand is covered (`numAndFallible` rows); skipping the std-semver re-verify was harmless, re-run below.
+- F1 [x] fixed: reproduced with the review's shapes, now rows (`unionAndFallible`, `unionOrFallible`, `nestedOptional`). F2 [x] answered by those rows and `numAndFallible`.
+- Acceptance re-run:
+  - `npx vitest run packages/translate/test/mixed-logical-condition.test.ts` → exit 0, 6 passed (Lean probe ran)
+  - `pnpm -s ts-lean verify --project fixtures/generality/std-semver@f834d02/tsconfig.ts-lean.json --report .tmp/semver-rev2/report.json --gate` → exit 0, verdict pass; `v:semver/_shared.ts#checkIdentifier` translated; TSL-C3 29/89 (32.58 %), 0 refused by the translator
+  - R4: `node scripts/tsl-census.mjs --corpus generality` → byte-identical (no diff); `--check` → exit 0
+  - [ ] `pnpm check` exits 0: the merge train's full gate (§9.1)
+- Reviewer probes (throwaway fixture functions through the real Lean compiler, Node-vs-Lean, not committed): `b && boomN(m)` (right operand a fallible number whose test is a `match` under `pure`), `s || boomN(m)`, `boomN(m) && boom(n)` (fallible left AND right), `boom(n) || x` (union right), `!(x && boom(n))`, `x || boom(n) ? 1 : 0`, `while (x && boom(n) && k < 3)`, an 8-rung ladder with `x && boom(n)` and `b || boomN(n)` rungs: all emitted, every row agrees with Node.
+  - Observation, pre-existing on main (not this diff): `if (x && (s || boomN(n)))` with `x: string | number` is emitted by the VALUE form (both operands are the same union) on main and on the branch alike (same text, fresh-name numbers aside), and the statement `if (match and_N with …)` over the `←`-bound union fails `Decidable (match and_N …)`. `emitTest` returns the value form unchanged there, by design. Reported to the orchestrator for filing.
+- Reviewer mutations (against `mixed-logical-condition.test.ts`): R12 ascribed left drops `l.bindings` → killed (rows); R13 `(… = true)` instead of `(… : Bool)` → killed (form text; semantically equivalent in an `if`); R14 gate on `l.bindings` instead of `r.bindings` → killed (form, rows); R15 ascription moved to the right operand → killed (form, rows). 0 survivors.
+- Cheap gates: `pnpm -s typecheck:packages` 0; `check-front-hygiene` 0; `check-plan` 0 (728 valid, 29 warnings); spec `check-registries`, `check-links`, `check-ccr` 0 (308/308).
+- Pre-merge gate (on main 9cbaae9de): `npx vitest run packages/translate tests/vitest-projects.test.ts` → exit 0, 185 files, 3229 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` one at a time: 71-census-freshness ok, 74-corpus-lean ok, 75-lake-corpus ok, 88-census-generality-fresh ok.
+- Hub: `hub packages/translate/src/expr.ts: clean` (`git merge-tree --write-tree --name-only tsl/T-P2-143-record-map-reads HEAD`: `expr.ts` auto-merges; conflicts only in the regenerated census and the append-only spec cells).
+- baseline-only: n/a (full gate is the train's).
+- Load: 18.96 21.09 21.37.
+- train: ready
