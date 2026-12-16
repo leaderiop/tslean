@@ -3,7 +3,7 @@ id: T-P6-50
 title: "A mixed `&&`/`||` read only for its truthiness (an `if` test, `!`, another condition) translates: std-semver `checkIdentifier`"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf86-impl-T-P6-50
 claimed_at: 2026-12-16T00:06:19Z
 size: M
@@ -105,3 +105,17 @@ ccr: CCR-EL-318
 - Load at hand-off: 21.78 20.99 23.90.
 - baseline-only: n/a (implementer runs no full check, §7).
 - Open: none. / Next: T-P6-03a's property 4 can now be proved on `checkIdentifier`.
+
+### 2026-12-16T00:44Z · wf86-rev-T-P6-50 · review → in-progress (changes requested)
+- Reviewed head c2e674fa4 (already on main 9cbaae9de). §9 step 1: diff inside `touches` on main (`--touches-diff T-P6-50` → 11 paths, all inside); tracker diff empty; `vitest.config.ts` hunk is `SPAWNING_TESTS` membership only; hub `expr.ts` edit is local (new `emitTest`, call sites switched), no structural change.
+- Acceptance re-run (clean branch checkout):
+  - `npx vitest run packages/translate/test/mixed-logical-condition.test.ts` → exit 0, 6 passed (Lean probe ran)
+  - `pnpm -s ts-lean verify --project fixtures/generality/std-semver@f834d02/tsconfig.ts-lean.json --report .tmp/semver-rev/report.json --gate` → exit 0, verdict pass; `v:semver/_shared.ts#checkIdentifier` translated, built; TSL-C3 29/89
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (67/525, 12.76 %)
+- Cheap gates: `pnpm -s typecheck:packages` 0; `check-front-hygiene` 0; `check-plan` 0 (warnings only); spec `check-registries && check-links && check-ccr` 0 (308/308).
+- Reviewer mutations (each against `mixed-logical-condition.test.ts`): R1 operands swapped in `boolLogic(expr.op, r, l)` → killed (form + rows); R3 guard `op === "nullish"` → `op === "and"` → killed (4 tests); R7 value form skipped for every `&&`/`||` → killed (rows); R8 `||` emitted as `&&` → killed (rows); R9 left operand negated → killed (form, rows, control); R10 right operand at the parent's override → killed (form, rows); test mutation: throw-row guard inverted → killed (rows). 0 survivors.
+- Findings:
+  - [ ] **F1 (bounce): the condition form emits ill-typed Lean when its left operand tests a union value and its right operand is fallible.** `boolLogic` then goes through `conditionalBinding`, whose `if <l.doc> then` is a term-mode `if`; when `l.doc` is the bare `match` of a union's truthiness (`testDoc` of a `Sum_…` value), Lean elaborates the `match` against `Prop`, pushes `= true` into each arm and fails `failed to synthesize instance of type class Decidable (match x with | Sum_StringOrNumber.string v => (!v.units.isEmpty) = true | …)` (the same Bool-vs-Prop trap `optionTest`'s comment documents). Reproduced by appending to the fixture `export function probeU(x: string | number, n: number): number { if (x && boom(n)) return 1; return 0 }`: on main it is refused located `TSL-E500` ("`&&` over a `ref` and a `bool` value with a `ref` result has no single Lean carrier"); on the branch it is `emitted`, and the module fails to elaborate (`every row agrees with Node` fails at `Probe.lean:341:17`). Same failure for `if ((o || n) && !(s || n))` with `o?: string` (the right operand has a `let` binding, `or_l_…`). So a function that was a located refusal becomes a module-wide elaboration error: in a real project the module stops building. Fix: make the left operand's test a `Bool` term in the condition form (e.g. ascribe it, `((…) : Bool)`, at least where `boolLogic` takes the fallible path; a quick probe with the ascription on the left operand made both shapes compile and every row pass, only the text assertions of the form test change), or emit the union's truthiness through a Bool-returning helper; and add both shapes (`x && boom(n)` over a `string | number` parameter, and a nested `(o || n) && !(s || n)`) as Node-vs-Lean rows, plus the `||` counterpart (`x || boom(n)`).
+  - [ ] **F2: add a mutation-style check** that the fallback's operand test is a `Bool` in term-mode `if` position (the rows above suffice if they include a fallible right operand after a union-typed left operand).
+- Pre-merge gate / full gate: not run (changes requested, §9 step 5 only on approve).
+- Load: 14.91 18.02 21.28.
