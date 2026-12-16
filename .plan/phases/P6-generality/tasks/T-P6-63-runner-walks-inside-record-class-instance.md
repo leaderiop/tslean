@@ -114,3 +114,14 @@ Since T-P6-49 an `instance` fact is dropped where the declared type reads the re
 - `pnpm check` exits 0: deferred to §9 step 5 / the merge train. Baseline-only: n/a.
 - Flakes: none. Load: 24.03 26.57 31.33.
 - Open: none.
+
+### 2026-12-16T17:40Z · wf95-rev-T-P6-63 · review → approved (train)
+- Verdict: approved (train), re-review after the wf95-train-1 change request. Not a solo exception: the `vitest.config.ts` hunk only adds one `SPAWNING_TESTS` entry (§7 exception (b) excluded, §8), no `scripts/**`/package/lock/lakefile/schema change, not an exit task.
+- Step 1 (diff): new commit 3562e3c35 adds `"packages/drt/test/instance-walk.test.ts"` to `SPAWNING_TESTS` (sorted position after `error-throws.test.ts`) plus this task file; source diff unchanged from the first review (`visit` reports the instance, returns only for `ArrayBuffer.isView`, else enters it). Tracker diff vs main empty. `node scripts/check-plan.mjs --touches-diff T-P6-63` exit 0 (8 paths, all inside touches on main). Train finding checklist item ticked and fixed.
+- Step 2 (finding + acceptance, re-run): `npx vitest run tests/vitest-projects.test.ts packages/drt/test/instance-walk.test.ts packages/tsir/test/spread-calls.test.ts` exit 0, 3 files, 23/23 (spread-calls green on this branch alone: the train's second failure is not reproduced here; left to the train's bisect of T-P6-62). `npx vitest run packages/drt` exit 0, 18 files, 429/429.
+- Step 3 (mutations): R1 the `SPAWNING_TESTS` entry removed → `tests/vitest-projects.test.ts` rule (d) fails naming instance-walk.test.ts (1 failed / 6 passed), restored; R2 `if (isView(v)) return` replaced by `return` (no descent) → 4 of 7 instance-walk tests fail, restored. Survivors: none.
+- Step 4 (cheap gates): `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` "front hygiene: ok"; `node scripts/check-plan.mjs` exit 0; spec registries/links/ccr exit 0 (315 registered, 315 cited).
+- Step 5 (pre-merge gate): branch already on main b3ae67868 (merge-base = main); R4: no regenerated artifact listed. `npx vitest run packages/drt` 429/429; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 80-drt-pr` exit 0 ("all steps passed"). Steps 71–76 not affected.
+- Full gate: train (§9.1). Baseline-only: n/a until the train's run.
+- Flakes: none. Loads: 35.9 at the targeted run, 34.3 at the drt suite, 48.7 at step 80.
+- train: ready
