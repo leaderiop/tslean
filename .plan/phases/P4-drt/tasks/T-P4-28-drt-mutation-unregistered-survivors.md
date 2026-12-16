@@ -3,7 +3,7 @@ id: T-P4-28
 title: "The full DRT mutation run exits 0 on main again: kill or register the 7 unregistered survivors"
 phase: P4
 lane: drt
-status: in-progress
+status: review
 owner: wf90-impl-T-P4-28
 claimed_at: "2026-12-16T05:24:22Z"
 size: S
@@ -48,7 +48,7 @@ PROTOCOL §9 has reviewers sample the DRT mutation run. A red full run hides new
 3. A test that pins each kill, or that each `EQUIVALENT` claim is still needed (the existing stale-claim seam).
 
 ## Acceptance criteria
-- [ ] `node scripts/drt-mutation.mjs` exits 0
+- [x] `node scripts/drt-mutation.mjs` exits 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5; solo merge, `scripts/**`)
 
 ## Pitfalls
@@ -76,3 +76,17 @@ PROTOCOL §9 has reviewers sample the DRT mutation run. A red full run hides new
 ### 2026-12-16T16:00Z · wf96-impl-T-P4-28 · blocked → in-progress
 - Unblocked: T-P6-49 is `done`.
 - The spec amendment planned in the previous entry is not possible now: `spec/components/009-drt-encoding.md`, `spec/behaviors/006-p4-drt.md` and `spec/README.md` are in the touches of **T-P6-63** (claimed, wf95-impl-T-P6-63, amended in 5260fa41c). PROTOCOL §6.3(c) forbids editing them; of its three options this task takes "file a follow-up task that depends on both": **T-P4-29** (spec text for the nightly escalation and the declaration-level `uncompared`), depends on T-P4-28 and T-P6-63, filed in this commit. Blocking again on T-P6-63 would hold T-RUN-07 and T-PIPE-11 (the RUN, PIPE and TRK epics). T-P4-28's acceptance does not need the spec text, so no CCR is reserved here.
+
+### 2026-12-16T21:50Z · wf96-impl-T-P4-28 · in-progress → review
+- Did: rebased `tsl/T-P4-28-drt-mutation-survivors` onto main `b3ae67868` (clean, no conflict; code unchanged from `e6d24c7d1`/`8fa1fb2bf`, now `c1732e82e`/`38d1e29c7`); regenerated `.reports/tsl/drt/mutation.json` by one full run on the rebased tree (`088c0f0c3`).
+- **Deviation from the previous entry's plan (recorded in plan commit `b3ae67868`):** the spec text (EL-COMP-009 §8.7, EL-BEH-006) is not written here. The three spec files are held by T-P6-63 (claimed); PROTOCOL §6.3(c) forbids the edit, so this task took the option "file a follow-up task that depends on both": **T-P4-29** (depends on T-P4-28, T-P6-63; T-P4-EXIT depends on it). No CCR reserved (no spec change in this task).
+- Acceptance:
+  - [x] `node scripts/drt-mutation.mjs --jobs 3` (full run, profile pr, ~4.5 h at load 22–79) → **exit 0**: `499 mutants: killed 361 (4 by the nightly profile), survived 0, equivalent 9, uncompared 122, outside-only 5, unreachable 2, stillborn 0, errors 0; score 100 %, kill rate 73.98 %`; `wrongEquivalenceClaims` 0, `staleEquivalenceClaims` 0. Nightly escalation of the 13 PR survivors: the 4 targets killed (`entryCount:drop-right-and:0` outside-drift `fail:unsupported` 0 → 20; `scoreOf:const±1:0` ok/ok case 334; `isBoundedValue:drop-left-and:0` ok/ok case 315); the 9 registered equivalences (3 `groupByHead` from this task, 6 older) survive the nightly run too. `hasCustom:if-negate:0` is `uncompared` (declaration level).
+  - [ ] `pnpm check` exits 0 — reviewer's line (§9 step 5, solo). Implementer run under §7 exception (a) (`scripts/**`), once: `pnpm check` (worktree, load 22 at start) → **exit 0**, `run-check: all steps passed`; vitest `3 failed | 17015 passed (17018)`, the 3 failures are the known `evaluate-decision.differential` baseline tests. **baseline-only: yes.**
+- Pre-review gate / cheap gates (rebased tree):
+  - `npx vitest run tests/drt-mutation-survivors.test.ts tests/drt-mutation-post-state.test.ts packages/drt/test/mutation.test.ts tests/vitest-projects.test.ts` → before the report: 76/77 (only the committed-report pin fails, as expected); after it: **77/77**.
+  - The diff touches no `packages/*`; no check-step reads `.reports/tsl/drt/mutation.json` (`grep -l 'drt/mutation\|drt-mutation' scripts/check-steps/*.mjs` → none).
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0 (738 tasks valid, 27 warnings, none for T-P4-28); `node scripts/check-plan.mjs --touches-diff T-P4-28` → exit 0 (3 changed paths besides this file, all inside touches on main; the `vitest.config.ts` hunk is a `SPAWNING_TESTS` entry only, §8).
+- Implementer mutations: unchanged from the 09:45Z entry (9 mutations, each with its killing test in `tests/drt-mutation-survivors.test.ts`); the rebase changed no code.
+- Reviewer notes: §9 DRT-mutation sampling exception applies (the diff changes `scripts/drt-mutation.mjs`), so the reviewer re-runs the full command. Solo merge (§7 exception (a)).
+- Open: T-P4-29 (spec text). Next: T-RUN-07, T-PIPE-11 can proceed once this merges.
