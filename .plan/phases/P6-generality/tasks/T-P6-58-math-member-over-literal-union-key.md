@@ -120,3 +120,13 @@ D-17: needed for D-13 §6 property 4 (`diffDays` rounds through `diffRound`); no
 - verdict: approved (train)
 
 train: ready
+
+### 2026-12-17T00:50Z · wf97-impl-T-P6-58 · in-progress → review (train wf97-train-1 bounce fixed)
+- Findings (train wf97-train-1, reboard):
+  - [x] no full gate ran on exactly this task's prefix (it ran on the stack top): not a code finding; the branch goes back to review so the next train boards it and gates it.
+  - [x] stack conflict in `spec/README.md`: rebased onto main `19de8e7b7` (T-P6-63's CCR-EL-323 is Change History 1.326 there). Resolved the append-only cell per §8: both entries kept in merge order, CCR-EL-324 renumbered to **1.327** and placed above 1.326, Revision bumped to **1.327**. No other conflict (hub `packages/front/src/lower/expr.ts` rebased clean over T-P6-62/T-P6-66). Branch head before: `9e49399ce`.
+- Pre-review gate on the rebased tree (load 40-127): `npx vitest run packages/front` → exit 0 (165 files, 8813 passed); `npx vitest run packages/translate` → exit 0 (193 files, 3263 passed); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one at a time → exit 0 for 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 88-census-generality-fresh.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0; `node scripts/check-plan.mjs --touches-diff T-P6-58` → 0 (12 paths inside touches on main); `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → 0 (317 registered, 317 cited); `node scripts/check-lean-axioms.mjs TsLean` → clean; `node scripts/tsl-census.mjs --corpus generality --check` → 0 (census byte-identical after the rebase, no regeneration needed).
+- hub packages/front/src/lower/expr.ts: clean (`git merge-tree --write-tree --name-only tsl/T-P6-67-record-class-wider-value HEAD` → exit 0; T-P6-62 is merged).
+- Implementer mutations: none new (no code changed; the earlier list stands).
+- `pnpm check` exits 0: deferred to §9 step 5 / the merge train's full gate.
