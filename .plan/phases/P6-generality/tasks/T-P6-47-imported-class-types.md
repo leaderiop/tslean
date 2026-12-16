@@ -3,7 +3,7 @@ id: T-P6-47
 title: "A class type used from another module maps to the class lowering's verdict (its record, or TSL-E107 naming the lowering's code), never to its instance type's structure"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf88-impl-T-P6-47
 claimed_at: 2026-12-16T06:28:04Z
 size: M
@@ -124,3 +124,23 @@ not for a class (methods, private slots, identity: ADR-EL-012).
   - [ ] Open item kept: `packages/front/src/lower/expr.ts:1096-1099` "until T-P6-47" wording (outside touches; a follow-up, not blocking).
 - Cheap gates: plan, touches-diff and front hygiene above green; typecheck and §9 step 5 not run (bounce).
 - Verdict: changes requested.
+
+### 2026-12-16T09:20Z · wf88-impl-T-P6-47 · in-progress → review (changes requested by wf88-rev-T-P6-47, addressed)
+- Did (findings):
+  - [x] **Name-keyed owner lookup (soundness).** `importedClassType` now admits a class of another module only when its declaration is a top-level statement of its module (`file.statements.some((statement) => statement === declaration)`), the only declarations the module's collection makes records of (`collectTypeDeclsOnce` gathers `file.statements`, one name per top-level class, a merged class refused). A class declared in a function or a namespace of that module, whatever its name, is refused TSL-E107 at the use: `class Point of another module is declared inside a function or a namespace there: a class record is a top-level class of its module, which this class is not`; it is never mapped to the record of the top-level class of the same name. Fixture `imported-class-types/nested.ts` (a top-level `Point {x,y}`, a `Point {label}` local to `makeLocal()`, `namespace NS { export class Point {q} }`) and `nested-use.ts`: `passTop(p: Point): Point` → `ref t:<nested.ts>#Point` (param and result); `passNs(p: NS.Point): NS.Point` and `passLocal(p: ReturnType<typeof makeLocal>): ReturnType<typeof makeLocal>` (parameter and return) and `interface HolderNs/HolderLocal { readonly p: … }` (field) refused TSL-E107 with that message; `nested-use.ts` declares no type. (Before this fix all four extracted as `ref t:owner.ts#Point`, the reviewer's probe.)
+  - [x] **Survivor R5 (service exclusion).** Not equivalent: a READABLE class-form port never reaches `importedClassType` (`mapEffectType` runs first in `mapType` and refuses its instance type TSL-E403, the same identity `byIdentity` holds), but a port the checker cannot read (`class Bad extends Context.Service<Bad, 1e999>()("app/Bad") {}`) is absent from `byIdentity`, so it does reach it, and `byDeclaration.has` throws its contained `CheckerPanicError` for that declaration (T-CHK-13). With the guard the use is refused for the port's own cause, TSL-E218 ("useBad: it depends on `Bad`, which spells `1e999` …"); without it, the owner collection runs and the class is refused TSL-E107 "class Bad of another module …: TSL-E121 has heritage", a wrong cause. New program `imported-class-types/services/` (own tsconfig, so the unreadable port meets no other case): `useClock(c: Clock)` stays the adapter's TSL-E403; `useBad(b: Bad)` refused TSL-E218, not TSL-E107. Two tests.
+  - [x] **Pre-existing own-module collision** filed per §6 step 5 as T-P6-66 (plan commit 843362698 on main, `depends_on: [T-P6-47]`, same function of the hub, §8.1 rule 3).
+  - [ ] **Open (non-blocking, outside touches):** `packages/front/src/lower/expr.ts:1096-1099` "until T-P6-47" wording, unchanged; a one-line follow-up for the hub's next holder (as in the previous entry).
+- Commits: 227280a9e (fix, fixtures, tests, provenance row), 385248a8a (identity comparison, typecheck).
+- Mutations (→ killing test, `imported-class-types.test.ts`): N1 top-level check removed (`if (false)`) → 2 fail ("a class of a namespace sharing …", "a class local to a function sharing …"); R5 `|| serviceTable(...).byDeclaration.has(declaration)` removed → 1 fails ("a port the checker cannot read is refused for its own cause (TSL-E218), never TSL-E107 …"). Earlier mutations M1-M19 unaffected by this change.
+- Acceptance:
+  - `pnpm vitest run packages/front/test/imported-class-types.test.ts` → exit 0, 18 passed
+  - `node scripts/tsl-census.mjs --corpus generality --check` via check-step 88 → exit 0 (no group moved: no generality or qadi module names a nested class of another module)
+  - `pnpm check` exits 0: deferred to §9 step 5 (reviewer / merge train)
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0 (front hygiene: ok); `node scripts/check-plan.mjs` exit 0 (735 valid, 26 warnings); `node scripts/check-plan.mjs --touches-diff T-P6-47` exit 0 (22 paths, all inside); no tracker on the branch.
+- Pre-review gate: `npx vitest run packages/front` exit 0, 157 files, 8649 tests. `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one at a time: 71-census-freshness 0, 88-census-generality-fresh 0, 71-tsir-determinism 0, 72-tsir-goldens 0, 73-assumptions 0, 74-corpus-lean 0, 75-lake-corpus 0. The new fixtures have no consumer outside `imported-class-types.test.ts` (grep).
+- Regenerated artifacts: none changed by this round (qadi and generality census fresh).
+- Hub: `packages/front/src/types.ts` shared: the change is a new branch inside `importedClassType` (this task's own function); no exported symbol touched. Branch not rebased (main moved by plan commits only: 843362698 and others); the reviewer's §9 step 5 rebases.
+- Load: 1-minute load 43-54 throughout (above 24; no claim or full check started, §14).
+- Baseline-only: n/a (no full check, §7).
+- Next: reviewer: re-run the two findings' tests and mutations, then §9 step 5 / train.
