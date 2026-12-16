@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.24 |
+> | Revision | 1.25 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.25 (2026-12-16): CCR-EL-321 — T-P2-140 narrows `TSL-E313` (§4a, *The owned local builder*, *A lambda's own builder*): a builder declared, updated and returned inside one lambda block body is judged in the lambda's own frame, with the same conditions as a function body's, and emitted as a `let mut` rebinding inside the lambda's `do` block (`xs.map((x) => { const out = []; out.push(x); return out })` extracts, `#guard`ed against Node). A builder of an enclosing frame that a lambda updates, reads or captures stays `TSL-E313` (the lambda may run any number of times, or never), as do a lambda's own builder read by a nested closure or stored, the map write-back inside a lambda, and a generator block's locals. No new diagnostic code. |
 > | Change History | 1.24 (2026-12-15): CCR-EL-316 — T-P2-139 narrows `TSL-E313` (§4a, *The owned local builder*, *The splice rebinding*): `Array#splice(start, deleteCount, ...items)` as a statement on an owned local builder is admitted and emitted as the fallible rebinding `out ← TsLean.Array.splice out start deleteCount items` (`lean/TsLean/Array.lean`), whose clamping of a negative, NaN, infinite or out-of-range `start` and `deleteCount` is ECMA-262 §23.1.3.31's (`#guard`ed against Node; an omitted `deleteCount` deletes to the end; a fractional bound, which the model erased, is a model failure `nonIntegral`, never a value). Admitted only when `start` is given and `start` and `deleteCount` are typed `number` or a numeric literal: a `deleteCount` that may be `undefined` (`+0` when passed, to-the-end when omitted) stays `TSL-E313`, as does a kept result (`const removed = out.splice(0, 1)`). `sort`, `reverse`, `fill`, `copyWithin` and every other writer stay `TSL-E313`. No new diagnostic code. |
 > | Change History | 1.23 (2026-12-12): CCR-EL-304 — T-P0-75 narrows `TSL-E304` (§5a, *The visited set of an explicit-stack walk*): in a last-in-first-out walk `while (stack.length > 0) { const current = stack.pop(); if (current === undefined) continue; if (seen.has(current)) continue; seen.add(current); <visit> }` whose visit only adds string or boolean values computed from `current` to result sets and pushes strict sub-values of `current`, the identity-keyed `seen` changes nothing the function returns on an acyclic argument graph, so the lowering drops it (`packages/front/src/lower/visited-set.ts`). `iterative-role-names.ts#roleNames`, `#flattenPermissions` and `#flattenAll` extract. A cyclic argument graph is outside the contract (the model has no cyclic value; the introduction's statement that an admitted declaration cannot observe argument aliasing gains this one bounded exception). Every other `Map` key or `Set` element of a non-primitive type stays `TSL-E304`. No new code. |
 > | Change History | 1.22 (2026-12-12): CCR-EL-301 — T-P0-79 narrows `TSL-E313` (§4a, *The taking call*): a `pop()` or `shift()` on an owned local builder whose result is the whole initialiser of a `let`/`const` (`const frame = stack.pop()`) is admitted like the statement form, and emitted as the element read (`List.getLast?` / `List.head?` of the builder's value, an option) followed by the rebinding. `fixtures/apps/iterative-json-depth-guard.ts#exceedsJsonDepth` extracts; the explicit stacks of `iterative-role-names.ts` now stop at their identity-keyed `Set<Role>` (`TSL-E304`, §5). Every other use of the result of a writer stays `TSL-E313`. No new diagnostic code. |
@@ -217,15 +218,30 @@ or a `try`'s state like any assigned local), when all of these hold:
   `unshift`, `pop`, `shift`, `splice` (T-P2-139, with the arguments *The splice rebinding* states),
   `Map#set`, `delete`, `clear`, `Set#add`, `delete`, `clear` (the members whose update the value
   model has: `sort`, `reverse`, `fill`, `copyWithin` and every other writer stay `TSL-E313`);
-- the local is declared in the function's own body (not in a lambda or a generator block), by a
-  `let`/`const` initialised with fresh storage (§1), and is never assigned;
+- the local is declared in a frame's own body, by a `let`/`const` initialised with fresh storage
+  (§1), and is never assigned. A frame is the function's body or the block body of a lambda
+  (T-P2-140, *A lambda's own builder*); a generator block is none;
 - every other occurrence of the local only READS it without holding it: a field or element read
   (`out.length`, `out[0]`), the receiver of a built-in that returns a value, a fresh copy or a part
   (`m.get(k)`, `m.has(k)`, `xs.slice()`), an array spread item (`[...out]`), the iterable of a
   `for…of` whose body does not update it (JavaScript's iteration is live, §7), and `return out`,
-  which moves it out. A bare use as a value (`const alias = out`, `f(out)`, `[out]`), a capture by
-  a lambda, and an update inside a `finally` (which runs after `return out` handed the value to
-  the caller) keep the call `TSL-E313`.
+  which moves it out, all in the local's own frame. A bare use as a value (`const alias = out`,
+  `f(out)`, `[out]`), a capture by a lambda, any occurrence in another frame, and an update inside
+  a `finally` (which runs after `return out` handed the value to the caller) keep the call
+  `TSL-E313`.
+
+*A lambda's own builder (T-P2-140).* A lambda's block body is judged as a function body is, in its
+own frame: `xs.map((x) => { const out = []; out.push(x); return out })` admits the push, and the
+lambda's emitted `do` block declares `let mut out` and rebinds it there (`out := out ++ [x]`; a loop
+or a `try` in the lambda carries it in its state, a `return out` is the lambda's own). Each call of
+the lambda evaluates the initialiser again, so each call owns a fresh builder, and running the
+lambda any number of times, or never, changes nothing. A builder of an enclosing frame stays
+refused whatever the lambda does with it: an update (`xs.forEach((x) => { out.push(x) })`), a read
+(`() => out.length`, `[...out]`) or a capture keeps the enclosing builder's calls `TSL-E313`, since
+the lambda may run any number of times, or never, or after the update; likewise a lambda's own
+builder that a closure nested in it reads, or that is stored. The write-back of a map entry below
+is lowered in the function's own body only (in a lambda its push keeps `TSL-E313`), and a
+generator block's (`Effect.gen`) locals are no frame of this rule.
 
 *The splice rebinding (T-P2-139).* `out.splice(start, deleteCount, ...items)` on such a builder is
 the fallible rebinding `out ← TsLean.Array.splice out start deleteCount items`
@@ -255,7 +271,7 @@ write-back inside a loop, a `switch` or a `try` is not admitted). Every other sh
 `TSL-E313`.
 
 *The taking call (T-P0-79).* `const x = b.pop()` and `const x = b.shift()`, where `b` is such a
-builder and the call is the whole initialiser of a `let`/`const` of the function's own body, are
+builder and the call is the whole initialiser of a `let`/`const` of the builder's own frame, are
 admitted under the same conditions as the statement form, the call counting as one of the
 builder's updates. The result is the element the call removes (the last or the first one, or
 `undefined` on an empty array, ECMA-262 §23.1.3.22 and §23.1.3.27): the local takes it over and

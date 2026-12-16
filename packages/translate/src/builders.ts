@@ -1,5 +1,5 @@
 import { builtinCallOf } from "@ts-lean/tsir/builtins"
-import type { TsirExpr, TsirFunction, TsirStmt, TsirType } from "@ts-lean/tsir"
+import { exprParts, FIELD_ROLES, stmtParts, type TsirExpr, type TsirFunction, type TsirStmt, type TsirType } from "@ts-lean/tsir"
 import type { FacadeEmission } from "./facade.ts"
 import { setKey } from "./facade.ts"
 
@@ -179,12 +179,41 @@ function frameBlocks(s: TsirStmt): readonly (readonly TsirStmt[])[] {
   }
 }
 
+/** The block bodies of the lambdas that statement `s` holds outside its own {@link frameBlocks} (T-P2-140): in its
+ * expressions, and anywhere in a `genBlock` it is or holds, but not inside another lambda (whose body is the frame that
+ * reaches its own lambdas). An expression-bodied lambda declares no local; the lambdas in its body are searched. A node
+ * kind the schema does not have is not searched: the emitter refuses it by name (`refusal.ts`, D-05 Decision 1). */
+function lambdaBlocks(s: TsirStmt): readonly (readonly TsirStmt[])[] {
+  const out: (readonly TsirStmt[])[] = []
+  const inExpr = (e: TsirExpr): void => {
+    if (!Object.hasOwn(FIELD_ROLES.expr, e.k)) return
+    if (e.k === "lambda") {
+      if (Array.isArray(e.body)) out.push(e.body as readonly TsirStmt[])
+      else inExpr(e.body as TsirExpr)
+      return
+    }
+    for (const part of exprParts(e)) if (!Array.isArray(part)) inExpr(part as TsirExpr)
+  }
+  const inStmt = (st: TsirStmt, inGen: boolean): void => {
+    if (!Object.hasOwn(FIELD_ROLES.stmt, st.k)) return
+    const gen = inGen || st.k === "genBlock"
+    for (const part of stmtParts(st)) {
+      if (!Array.isArray(part)) inExpr(part as TsirExpr)
+      // A block of the frame is visited as the frame; a `genBlock`'s is no frame of a rebinding, only searched.
+      else if (gen) for (const inner of part as readonly TsirStmt[]) inStmt(inner, true)
+    }
+  }
+  inStmt(s, false)
+  return out
+}
+
 /** The rebindings of `fn`: each receiver-mutating STATEMENT (`out.push(x);`, its result discarded) of a member of
  * {@link REBINDINGS}, and each TAKING call that is the whole initialiser of a `let` (`const frame = stack.pop()`, a member
- * of {@link TAKEN_ELEMENTS}, T-P0-79), whose receiver is a bare local declared by a `let` of the function body itself
- * (not of a lambda or a `genBlock`, and not a parameter), keyed by the call. That the local is owned and never aliased is the front end's
- * judgement (`admittedLocalBuilders`), which this reads off the program it extracted: such a call reaches the
- * translator only when it was admitted. */
+ * of {@link TAKEN_ELEMENTS}, T-P0-79), whose receiver is a bare local declared by a `let` of the same frame, keyed by the
+ * call. A frame is the function body or the block body of a lambda (T-P2-140: the lambda's emission rebinds its own
+ * locals, `rebindStatements` over its body), never a `genBlock`, and a parameter is no such local. That the local is
+ * owned, never aliased and used only in its own frame is the front end's judgement (`admittedLocalBuilders`), which this
+ * reads off the program it extracted: such a call reaches the translator only when it was admitted. */
 export function localBuilderRebindings(fn: Pick<TsirFunction, "body">): ReadonlyMap<TsirExpr, Rebinding> {
   const declared = new Set<string>()
   const found = new Map<TsirExpr, Rebinding>()
@@ -200,6 +229,7 @@ export function localBuilderRebindings(fn: Pick<TsirFunction, "body">): Readonly
         if (write !== undefined && rebindingRow(write.owner, write.member) !== undefined) found.set(s.expr, write)
       }
       for (const block of frameBlocks(s)) visit(block)
+      for (const block of lambdaBlocks(s)) visit(block)
     }
   }
   visit(fn.body)
@@ -211,7 +241,7 @@ export function localBuilderRebindings(fn: Pick<TsirFunction, "body">): Readonly
  * assigned value, and `emitExpr` emits it as the update ({@link REBINDINGS}). A taking `let` (`const frame =
  * stack.pop()`, T-P0-79) becomes the `let` of the element read (a copy of the call, {@link takenReadOf}) followed by the
  * assignment: JavaScript reads the element, then removes it. Pure; the blocks of a lambda or a `genBlock` are left as
- * they are (no rebinding lies in them). */
+ * they are: a lambda's emission applies this to its own body (T-P2-140), and no rebinding lies in a `genBlock`. */
 export function rebindStatements(body: readonly TsirStmt[], rebindings: ReadonlyMap<TsirExpr, Rebinding>): readonly TsirStmt[] {
   if (rebindings.size === 0) return body
   const block = (stmts: readonly TsirStmt[]): TsirStmt[] => stmts.flatMap(statement)

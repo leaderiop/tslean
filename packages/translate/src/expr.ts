@@ -20,7 +20,7 @@ import { assignedOuterLocals } from "./loops.ts"
 import { backwardCallee, postTerm, thrownErrName, writeBacksOf } from "./backward-mode.ts"
 import { FACADE, facadeMonadic, setKey } from "./facade.ts"
 import type { FacadeEmission } from "./facade.ts"
-import { localWriteOf, rebindingRow, takenElementFn, takenReadOf } from "./builders.ts"
+import { localWriteOf, rebindingRow, rebindStatements, takenElementFn, takenReadOf } from "./builders.ts"
 import { carrierGuard, matchedRead, readsNarrowed, unknownExtractor, withMatched } from "./unknown-match.ts"
 import type { CarrierGuard } from "./unknown-match.ts"
 import type { Rebinding } from "./builders.ts"
@@ -1152,7 +1152,8 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
           refuse("TSL-E500", `a call of a backward function inside a lambda writes back to ${captured.map((n) => `\`${n}\``).join(", ")}, a local of the enclosing scope or a parameter of the lambda (a closure cannot assign the first; the update to the second would not reach the lambda's caller)`)
         }
         pushAll(lines, names.filter((n) => reassigned.has(n)).map((n) => `let mut ${mangleIdent(n)} := ${mangleIdent(n)}`))
-        pushAll(lines, emitStmts(body, inner).lines)
+        // An owned builder the lambda body declares is rebound in that body (T-P2-140, `localBuilderRebindings`).
+        pushAll(lines, emitStmts(rebindStatements(body, ctx.rebindings), inner).lines)
         pushAll(lines, unreachableEnd(body, result))
       } else {
         const body = expr.body as TsirExpr

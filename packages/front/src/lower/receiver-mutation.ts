@@ -381,10 +381,14 @@ function isReceiverRead(expr: TsirExpr): boolean {
  * `groups := JsMap.set groups k v`). A call is admitted when it is a STATEMENT (its result is discarded) of a member of
  * {@link REBINDABLE_MEMBERS} whose receiver is a bare local `x` that is
  *
- * - declared in the function body itself (not in a lambda or a `genBlock`) by a `let` or `const` whose initialiser is
- *   fresh storage (`isFreshStorage`: `[]`, `new Map()`, `[...xs]`, `xs.slice()`): the function allocated it and owns it;
+ * - declared in the function body itself, or in the block body of a lambda (T-P2-140: each lambda body is its own frame,
+ *   judged exactly as the function body is; not in a `genBlock`), by a `let` or `const` whose initialiser is fresh
+ *   storage (`isFreshStorage`: `[]`, `new Map()`, `[...xs]`, `xs.slice()`): the function (or that call of the lambda)
+ *   allocated it and owns it;
  * - never assigned, as a whole or in a place below it;
- * - used only in that body (no lambda captures it, no occurrence lies in another lambda or a `genBlock`);
+ * - used only in that body (no lambda captures it, no occurrence lies in another lambda, an enclosing frame or a
+ *   `genBlock`): a builder of an outer frame that a lambda captures stays refused, since the lambda may run any number of
+ *   times, or never;
  * - otherwise used only as the receiver of another such statement (not inside a `finally` block, which runs after a
  *   `return x` has handed the value out), as the receiver of a call that only reads it ({@link isReceiverRead}), as the
  *   base of a field or index read (`x.length`, `x[i]`), as a spread item of an array literal (`[...x]`, a copy), as the
@@ -403,6 +407,9 @@ function isReceiverRead(expr: TsirExpr): boolean {
 export function admittedLocalBuilders(body: readonly TsirStmt[]): ReadonlySet<TsirExpr> {
   type Frame = object
   const root: Frame = {}
+  /** The frames whose builders the translator rebinds (T-P2-140): the function body and each lambda's block body. A
+   * `genBlock` body is a frame too, but no rebinding is emitted in it. */
+  const owned = new Set<Frame>([root])
   const declared = new Map<string, Frame>()
   const occurrences: { readonly local: string; readonly frame: Frame }[] = []
   const candidates: { readonly call: TsirExpr; readonly local: string; readonly frame: Frame }[] = []
@@ -497,10 +504,13 @@ export function admittedLocalBuilders(body: readonly TsirStmt[]): ReadonlySet<Ts
     }
     if (e.k === "lambda") {
       // A lambda body is its own frame: every occurrence of a capture in it (a bare use, a read, an update) is outside
-      // the local's frame, which rejects the local below.
+      // the local's frame, which rejects the local below. A builder the block body itself declares is that frame's own
+      // (T-P2-140): each call of the lambda allocates it afresh, so the lambda running any number of times is harmless.
       const body: Frame = {}
-      if (Array.isArray(e.body)) visitStmts(e.body as readonly TsirStmt[], body, false)
-      else visitExpr(e.body as TsirExpr, body)
+      if (Array.isArray(e.body)) {
+        owned.add(body)
+        visitStmts(e.body as readonly TsirStmt[], body, false)
+      } else visitExpr(e.body as TsirExpr, body)
       return
     }
     for (const part of exprParts(e)) {
@@ -516,7 +526,11 @@ export function admittedLocalBuilders(body: readonly TsirStmt[]): ReadonlySet<Ts
   for (const { local, body: loop } of iterated) {
     if (candidates.some((c) => c.local === local && containsNode(loop, c.call))) bad.add(local)
   }
-  return new Set(candidates.filter((c) => declared.get(c.local) === root && !bad.has(c.local)).map((c) => c.call))
+  const inOwnedFrame = (local: string): boolean => {
+    const frame = declared.get(local)
+    return frame !== undefined && owned.has(frame)
+  }
+  return new Set(candidates.filter((c) => inOwnedFrame(c.local) && !bad.has(c.local)).map((c) => c.call))
 }
 
 /** Whether `node` occurs in the statements `stmts` (lambda bodies included). */

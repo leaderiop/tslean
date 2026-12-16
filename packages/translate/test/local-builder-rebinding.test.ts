@@ -21,7 +21,8 @@ const REL = `${DIR}/input.ts`
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
 const EXTRACTED = ["groupByHead", "groupByParity", "doubled", "reversed", "trimmed", "upTo", "countWords", "lastIndexByValue", "distinct", "distinctNums", "cleared", "spliced"]
-const REFUSED_E313 = ["aliased", "captured", "keptResult", "onParameter", "stored", "pushedInFinally", "liveIteration", "pushedTwice", "pushedAfterSet", "pushedShared", "handedToCallback", "pushedWithoutSet", "fromParameter", "readByClosure", "insideLambda", "viewThenPush", "keyReassigned", "pushedInLoop", "entryReadAfter", "savedByGet", "savedByGetLen", "savedByIteration2", "savedByForEach"]
+// A builder of a lambda's own frame (`insideLambda`) extracts since T-P2-140: `lambda-builders.test.ts`.
+const REFUSED_E313 = ["aliased", "captured", "keptResult", "onParameter", "stored", "pushedInFinally", "liveIteration", "pushedTwice", "pushedAfterSet", "pushedShared", "handedToCallback", "pushedWithoutSet", "fromParameter", "readByClosure", "viewThenPush", "keyReassigned", "pushedInLoop", "entryReadAfter", "savedByGet", "savedByGetLen", "savedByIteration2", "savedByForEach"]
 
 type Outcome = { readonly decl: string; readonly status: string; readonly codes?: readonly string[] }
 

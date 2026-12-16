@@ -237,14 +237,6 @@ export const readByClosure = (): number => {
   return size()
 }
 
-/** A builder declared in a lambda body is not admitted (the rebinding is emitted for a function body's own locals). */
-export const insideLambda = (xs: readonly number[]): number[][] =>
-  xs.map((x) => {
-    const out: number[] = []
-    out.push(x)
-    return out
-  })
-
 /** A live view of the builder (`values()`) sees the later push. */
 export const viewThenPush = (): number[] => {
   const out: number[] = [1]
