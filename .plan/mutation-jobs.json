@@ -159,6 +159,18 @@
         "packages/front/src/trust.ts",
         "packages/front/src/lower/visited-set.ts"
       ]
+    },
+    {
+      "id": "T-P2-160-equiv-1",
+      "kind": "survey",
+      "package": "front",
+      "commit": "820c0e19abde6c2cd0dcb18ab60e2b79a74e8634",
+      "requester": "T-P2-160",
+      "stopLine": 15,
+      "scope": [
+        "packages/front/src/trust.ts",
+        "packages/front/src/lower/visited-set.ts"
+      ]
     }
   ]
 }
