@@ -3,9 +3,9 @@ id: T-P2-160
 title: "Front per-test cost (D-20): filter default-library file names before getSourceFile in project.ts and reuse one tsgo API session per worker in tsapi.ts, admitted only on identical mutant statuses (D-15 decision 13)"
 phase: P2
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf90-impl-T-P2-160
+claimed_at: 2026-12-16T05:24:15Z
 size: M
 priority: normal
 depends_on: []
