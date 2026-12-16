@@ -3,7 +3,7 @@ id: T-P2-159
 title: "Mutation runner cost calibration (D-20): a measured cost model replaces SURVEY_COST_FACTOR = 2, a hard in-run worker-h budget, measured manifest fields, concurrency up to 6 at load ≤ 6, and job use of an idle attestation slot"
 phase: P2
 lane: process
-status: review
+status: in-progress
 owner: wf87-impl-T-P2-159
 claimed_at: 2026-12-16T00:15:27Z
 size: M
@@ -23,7 +23,7 @@ ccr: null
 
 # T-P2-159 — Mutation runner cost calibration, in-run budget and throughput
 
-> **Status:** `review` · **Size:** M · **Lane:** process · **Priority:** critical-path
+> **Status:** `in-progress` · **Size:** M · **Lane:** process · **Priority:** critical-path
 > **Decision:** [D-20](../../../../.tasks/decisions/D-20-front-core-cost-calibration.md) decisions 1 and 2. **§7 exception (a):** the diff touches `scripts/**`, so this is a solo merge with the implementer's one full check. After it lands the orchestrator re-queues the refused surveys T-P2-150, T-P2-152 and T-P2-124 under their existing stop lines (D-20, Consequences).
 
 ## Goal
@@ -149,3 +149,17 @@ D-20 facts: T-P2-151's survey projected 78.17 machine-h at `SURVEY_COST_FACTOR =
   - `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (728 valid, 29 warnings; stale-tracker warning expected on a branch)
   - `pnpm check` exits 0: deferred to §9 step 5 (the implementer's exception (a) run is recorded in the 03:20Z entry, baseline-only: yes).
 - Open: none. PROTOCOL §14 wording removal stays the orchestrator's post-merge plan edit (see the 03:20Z entry).
+
+### 2026-12-16T05:10Z · wf87-rev-T-P2-159 · review → in-progress (changes requested)
+- §9 step 1: new diff `d4d8ba5d4` is test-only (`tests/mutation-runner-calibration.test.ts` and the handoff). F1 and F2 are answered as asked. F3 (optional) kept as published-only with a reason: accepted. Tracker diff vs main is empty. `node scripts/check-plan.mjs --touches-diff T-P2-159` → exit 0 (6 paths, all inside touches on main).
+- §9 step 2: `npx vitest run tests/mutation-runner.test.ts tests/mutation-runner-calibration.test.ts` → exit 0, 2 files, 112 passed.
+- §9 step 3, finding-specific and new reviewer mutation probes, each applied alone to `scripts/mutation-runner.mjs` and run against the same two files: 12 run, 6 killed, **2 real survivors**, 4 judged equivalent or out of reach.
+  - killed: R18 (floor below the model returned): 2 failed. R3 (`>=` → `>` on the trigger): 1 failed. R23 (p90 rank `ceil` → `floor`): 1 failed. R28 (`slotCounts` idle always true): 1 failed. R29 (meter ignores concurrency): 3 failed.
+  - **survived R20**: `admissionK`, `Math.max(...ks) * OBSERVED_K_MARGIN` → `ks[0] * OBSERVED_K_MARGIN`. All 112 pass. Every "few" test has one observed k, or the max first. This can happen in real use: two published surveys sorted by id as `[0.3, 0.5]` admit at 0.375 instead of 0.625, under the "max observed k × 1.25" in deliverable 1. That admission is anti-conservative.
+  - **survived R26**: `meteredStage`'s `finally` without `meter.end()`. All 112 pass. The worker time from the last periodic sample to the end of the stage is never added. The next `begin` overwrites `current`, and `wallMs` falls back to `now()`. This happens on every run whose stage does not end on a sample tick. Example: a 90 s stage at concurrency 6 with 60 s samples records 0.10 worker-h, not 0.15. The k fed back into the observed-k floor is then understated, which is anti-conservative (deliverable 2). The fake clocks in the tests end every stage exactly on a sample, so the tail is never measured.
+  - judged equivalent or out of reach (no change asked): R24 (borrow without `attestation === 0`): `slotCounts` gives attestation 0 whenever `attestationIdle` is true. R25 (pre-stage budget `>=` → `>`): differs only at exact float equality, and the first in-stage sample still stops it. R21 (`k > 0` filter dropped): a published survey always has positive worker-h. R27 (`netTimeMs > 0` dropped): k becomes Infinity or NaN rather than null, which serialises to the same JSON `null`, and `observedKs` drops it because of `Number.isFinite`.
+- §9 step 4, cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (728 valid, 29 warnings, the stale-tracker warning expected on a branch); `npx vitest run tests/vitest-projects.test.ts tests/mutation-ledger.test.ts` → 0, 65 passed.
+- Not run: §9 step 5 (rebase, full gate), because the outcome is not approve.
+- Findings (checklist):
+  - [ ] F4 (R20 survivor): add an admission case with two observed k values where the largest is not first by id (for example `[{ id: "a", k: 0.3 }, { id: "b", k: 0.5 }]` → k 0.625, rule `max-observed-x1.25`). Re-run R20 and record `mutation -> killing test`.
+  - [ ] F5 (R26 survivor): add a `workMeter`/`meteredStage` test whose stage ends between two sample ticks (for example a 90 s stage at concurrency 6 with `sampleEvery` 60 s). It asserts `measured.workerH` 0.15 and `wallMs` 90 000, and a second stage that follows starts from the first stage's full total. Re-run R26 (`meter.end()` removed from the `finally`) and record `mutation -> killing test`.
