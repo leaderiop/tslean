@@ -1745,7 +1745,7 @@ export function mapType(
     const symbolId = typeSymbol === undefined ? undefined : adapter.symbolId(typeSymbol)
     const bound = symbolId === undefined ? undefined : ctx.typeBindings?.get(symbolId)
     if (bound !== undefined) return bound
-    return typeDiagnostic(ctx, "TSL-E111", at, unboundTypeParameterDetail(ctx, type, facts.has("substitution") ? undefined : typeSymbol, at))
+    return typeDiagnostic(ctx, "TSL-E111", at, unboundTypeParameterDetail(ctx, type, typeSymbol, at))
   }
 
   if (facts.has("literal")) {
@@ -1838,7 +1838,8 @@ const OWNER_TEXT_LIMIT = 80
  * (`type parameter \`U\` of method \`map\``; an anonymous generic is quoted, `of function type \`<T>(a: T) => T\``), so a
  * user sees which binding is missing. A substitution type (`NoInfer<T>`; the checker's form of `T` in a conditional's true
  * branch) has no symbol of its own: it is named by its text, and refused, never mapped through its constraint, which would
- * widen it (the task's pitfall). `symbol` is the type parameter's own symbol, `undefined` for a substitution.
+ * widen it (the task's pitfall). `symbol` is the type's own symbol: a type parameter's, and `undefined` for a substitution
+ * (the checker gives a substitution type none).
  */
 function unboundTypeParameterDetail(ctx: TypeMapContext, type: CheckerType, symbol: SymbolRef | undefined, at: Node): string {
   const adapter = ctx.adapter
