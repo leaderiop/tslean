@@ -3,7 +3,7 @@ id: T-P6-47
 title: "A class type used from another module maps to the class lowering's verdict (its record, or TSL-E107 naming the lowering's code), never to its instance type's structure"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf88-impl-T-P6-47
 claimed_at: 2026-12-16T06:28:04Z
 size: M
@@ -111,3 +111,16 @@ not for a class (methods, private slots, identity: ADR-EL-012).
 - Deviations: 1. Touches amended three times on main (see Did), each a §6.3 plan commit; accepted. 2. An anonymous imported class is refused rather than mapped structurally (the task names no case; "never its instance type's structure" decides it); accepted.
 - Open: `packages/front/src/lower/expr.ts:1096-1099` still says a class imported from another module "is mapped structurally until T-P6-47" in a comment and in its TSL-E205 message; the branch now fires only where an instance type maps to something other than the class's record, so the wording is stale (expr.ts is a shared hub outside this task's touches; a one-line follow-up for its next holder). T-P6-48 (depends on this task) asked for the same cross-module refusal; most of it is delivered here (a refused record class and an error class of another module are refused TSL-E107 naming the code), its own fixture and test under `class-type-positions/` remain.
 - Next: reviewer: §9 step 5 (or the train) runs `pnpm check`; `fixtures/README.md` conflicts with T-P6-16 as an append-only file only.
+
+### 2026-12-16T08:55Z · wf88-rev-T-P6-47 · review → in-progress (changes requested)
+- Step 1 (diff vs Deliverables/Pitfalls, §7): tracker diff on the branch empty; `node scripts/check-plan.mjs --touches-diff T-P6-47` exit 0 (17 paths inside); `node scripts/check-plan.mjs` exit 0 (735 valid, 26 warnings); `node scripts/check-front-hygiene.mjs` ok. Deviations 1-3 (fresh claim, co-holder T-P6-16, three §6.3 amendments) checked on main: accepted. Deviation 4 (anonymous imported class refused): accepted.
+- Step 2: `pnpm vitest run packages/front/test/imported-class-types.test.ts` exit 0, 13 passed.
+- Step 3 probes (reviewer, independent): R1 drop `ownerCaches.decls.has(id)` → 3 fail (killed); R2 mark only the owner `cyclic` → 1 fail (killed); R3 drop the error-class branch → 1 fail (killed); R4 drop the `dataClassOf` exclusion → adapter-effect.test.ts 3 fail (killed); R5 drop the `serviceTable(...).byDeclaration.has(declaration)` exclusion → SURVIVES (imported-class-types, class-member-kinds, class-type-positions and all 9 Effect/service front test files: 491 passed).
+- Throwaway probe at the public interface (two modules, `extractTypeValid`, fixture deleted after): `owner.ts` declares a top-level `class Point { readonly x!: number; readonly y!: number }`, a function-local `class Point { readonly label!: string }` returned by `makeLocal()`, and `namespace NS { export class Point { readonly q!: boolean } }`; `user.ts` has `passNs(p: NS.Point): NS.Point`, `passLocal(p: ReturnType<typeof makeLocal>)` and `interface Holder { readonly p: NS.Point }`. On the branch all three EXTRACT with `{ k: "ref", decl: "t:owner.ts#Point" }`, the record `{ x: num, y: num }` of an unrelated class; on main (main's types.ts swapped in) they map to the structural records `{ q: bool }` and `{ label: str }`. A silent wrong translation this change introduces.
+- Findings (fix, then re-request review):
+  - [ ] **Name-keyed owner lookup maps a different class to the top-level record (soundness, Pitfall "key a cross-module lookup by declaration, not name").** `importedClassType` builds `id = declIdOrRefusal(ctx, file, name, at)` from the class's NAME and admits when `ownerCaches.recordClasses.get(id)` exists, without checking that the owner's record is THIS declaration. A class nested in a function or a namespace of the other module, sharing the name of a top-level record class there, maps to that record (probe above). Fix: admit only when the owner's record was made from `declaration` itself (e.g. the declaration is a top-level statement of `file`, or compare the record's declaration/span), else refuse TSL-E107 naming why; add the namespace class and the function-local class to the fixture with tests at a parameter, a field and a return type.
+  - [ ] **Survivor R5: the Effect service exclusion is untested.** Removing `serviceTable(adapter, ctx.sourceFiles).byDeclaration.has(declaration)` passes every front test run above. Add a test where a service class (`Context.Tag`) declared in one module is named by type in another and is still handled by the Effect adapter, not refused TSL-E107; or justify the guard as equivalent on every reachable input.
+  - [ ] Pre-existing, not this task's to fix (file it per §6 step 5 if not already filed): the own-module name-keyed path has the same collision: in `owner.ts`, `ownNs(p: NS.Point): NS.Point` maps to `t:owner.ts#Point` on main and on the branch.
+  - [ ] Open item kept: `packages/front/src/lower/expr.ts:1096-1099` "until T-P6-47" wording (outside touches; a follow-up, not blocking).
+- Cheap gates: plan, touches-diff and front hygiene above green; typecheck and §9 step 5 not run (bounce).
+- Verdict: changes requested.
