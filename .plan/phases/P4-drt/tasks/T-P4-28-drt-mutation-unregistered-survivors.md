@@ -3,9 +3,9 @@ id: T-P4-28
 title: "The full DRT mutation run exits 0 on main again: kill or register the 7 unregistered survivors"
 phase: P4
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf90-impl-T-P4-28
+claimed_at: "2026-12-16T05:24:22Z"
 size: S
 priority: critical-path
 depends_on: []
