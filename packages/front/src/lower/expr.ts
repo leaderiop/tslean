@@ -2403,7 +2403,7 @@ function recordClassMemberProperty(ctx: LowerContext, node: Node, sources: reado
 }
 
 /** The own keys an object literal's explicit properties give, in source order (both branches of a conditional spread of a
- * literal); a spread of a value gives the keys of its type, which the record check of the spread covers. */
+ * literal); a spread of a value gives the keys of its type, which the record check of the spread judges. */
 function ownKeysOf(sources: readonly ObjectSource[]): string[] {
   const keys: string[] = []
   for (const source of sources) {
