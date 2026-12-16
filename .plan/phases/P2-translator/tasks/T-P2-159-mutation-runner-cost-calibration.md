@@ -3,7 +3,7 @@ id: T-P2-159
 title: "Mutation runner cost calibration (D-20): a measured cost model replaces SURVEY_COST_FACTOR = 2, a hard in-run worker-h budget, measured manifest fields, concurrency up to 6 at load ≤ 6, and job use of an idle attestation slot"
 phase: P2
 lane: process
-status: in-progress
+status: review
 owner: wf87-impl-T-P2-159
 claimed_at: 2026-12-16T00:15:27Z
 size: M
@@ -23,7 +23,7 @@ ccr: null
 
 # T-P2-159 — Mutation runner cost calibration, in-run budget and throughput
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** process · **Priority:** critical-path
+> **Status:** `review` · **Size:** M · **Lane:** process · **Priority:** critical-path
 > **Decision:** [D-20](../../../../.tasks/decisions/D-20-front-core-cost-calibration.md) decisions 1 and 2. **§7 exception (a):** the diff touches `scripts/**`, so this is a solo merge with the implementer's one full check. After it lands the orchestrator re-queues the refused surveys T-P2-150, T-P2-152 and T-P2-124 under their existing stop lines (D-20, Consequences).
 
 ## Goal
@@ -163,3 +163,18 @@ D-20 facts: T-P2-151's survey projected 78.17 machine-h at `SURVEY_COST_FACTOR =
 - Findings (checklist):
   - [ ] F4 (R20 survivor): add an admission case with two observed k values where the largest is not first by id (for example `[{ id: "a", k: 0.3 }, { id: "b", k: 0.5 }]` → k 0.625, rule `max-observed-x1.25`). Re-run R20 and record `mutation -> killing test`.
   - [ ] F5 (R26 survivor): add a `workMeter`/`meteredStage` test whose stage ends between two sample ticks (for example a 90 s stage at concurrency 6 with `sampleEvery` 60 s). It asserts `measured.workerH` 0.15 and `wallMs` 90 000, and a second stage that follows starts from the first stage's full total. Re-run R26 (`meter.end()` removed from the `finally`) and record `mutation -> killing test`.
+
+### 2026-12-16T06:00Z · wf87-impl-T-P2-159 · in-progress → review
+- Did: answered the review F4 and F5 (test-only change in `tests/mutation-runner-calibration.test.ts`; `scripts/**` unchanged since the reviewed commit, so no new full check is due under §7 (a): the implementer's one full run in the 03:20Z entry stands).
+  - F4: in "the observed-k floor …", added `admissionK([{ id: "a", k: 0.3 }, { id: "b", k: 0.5 }])` → `k` 0.625, `source.rule` `max-observed-x1.25`, `source.floor` 0.625 (largest k not first by id).
+  - F5: new test "meteredStage: a stage that ends between two sample ticks counts its tail, and the next stage starts from the full total". Its clock fires the periodic tick only on whole 60 s samples: a 90 s stage at concurrency 6 → `workerH` 0.15 and `measured.wallMs` 90 000; a following stage at stop line 0.15 is not started (from 0.10 it would be); a later 30 s stage at concurrency 2 runs on from the full total (0.15 + 1/60 worker-h, wallMs 120 000).
+- Mutations (each applied alone to `scripts/mutation-runner.mjs`, then restored, `git diff` empty; `npx vitest run tests/mutation-runner-calibration.test.ts`):
+  - R20 `Math.max(...ks) * OBSERVED_K_MARGIN` → `ks[0] * OBSERVED_K_MARGIN` → killed by "the observed-k floor: one k of 0.5 admits at 0.625; three measured surveys admit at their p90; below 0.45 the model stands" (1 failed / 15 passed)
+  - R26 `meter.end()` removed from `meteredStage`'s `finally` → killed by "meteredStage: a stage that ends between two sample ticks counts its tail, and the next stage starts from the full total" (1 failed / 15 passed)
+- Acceptance / gates:
+  - `npx vitest run tests/mutation-runner-calibration.test.ts` → exit 0, 16 passed (load 17.97)
+  - `npx vitest run tests/mutation-runner.test.ts tests/mutation-runner-calibration.test.ts` → exit 0, 2 files, 113 passed (112 + the F5 test)
+  - `npx vitest run tests/mutation-runner.test.ts tests/mutation-runner-calibration.test.ts tests/mutation-ledger.test.ts tests/vitest-projects.test.ts` → exit 0, 4 files, 178 passed (load 19.42)
+  - `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (728 valid, 29 warnings; stale-tracker warning expected on a branch); `node scripts/check-plan.mjs --touches-diff T-P2-159` → 0 (6 paths, all inside touches on main)
+  - `pnpm check` exits 0: deferred to §9 step 5 (the implementer's exception (a) run is recorded in the 03:20Z entry, baseline-only: yes).
+- Open: none. PROTOCOL §14 wording removal stays the orchestrator's post-merge plan edit (see the 03:20Z entry).

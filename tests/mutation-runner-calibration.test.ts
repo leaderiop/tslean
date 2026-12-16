@@ -168,6 +168,11 @@ describe("the calibrated cost model (D-20 decision 1)", () => {
     expect(one.k).toBeCloseTo(0.625, 10)
     expect(one.source).toMatchObject({ rule: "max-observed-x1.25", floor: 0.5 * OBSERVED_K_MARGIN })
     expect(admissionK([{ id: "a", k: 0.5 }, { id: "b", k: 0.27 }]).k).toBeCloseTo(0.625, 10)
+    // The largest observed k sets the floor wherever it sorts (by id): [0.3, 0.5] admits at 0.5 x 1.25, not 0.3 x 1.25.
+    const later = admissionK([{ id: "a", k: 0.3 }, { id: "b", k: 0.5 }])
+    expect(later.k).toBeCloseTo(0.625, 12)
+    expect(later.source).toMatchObject({ rule: "max-observed-x1.25" })
+    expect(later.source.floor).toBeCloseTo(0.625, 12)
     // Three measured: their p90 (nearest rank), no margin.
     const three = admissionK([{ id: "a", k: 0.3 }, { id: "b", k: 0.5 }, { id: "c", k: 0.4 }])
     expect(three).toMatchObject({ k: 0.5, source: { rule: "p90-observed", floor: 0.5 } })
@@ -293,6 +298,33 @@ describe("measured fields and the hard in-run budget (D-20 decision 1)", () => {
     // An error that is not the budget's passes through.
     await expect(meteredStage(workMeter({ now: clock.now }), { concurrency: 1, stage: "d", budgetH: 1, every: clock.every, start: async () => Promise.reject(new Error("stryker failed")) })).rejects.toThrow("stryker failed")
     expect(workMeter().measured(undefined)).toEqual({ wallMs: 0, concurrencySamples: [], workerH: 0, k: null })
+  })
+
+  it("meteredStage: a stage that ends between two sample ticks counts its tail, and the next stage starts from the full total", async () => {
+    // A clock whose periodic tick fires only on whole 60 s samples, so the stage's last 30 s are measured by end() alone.
+    let t = 0
+    const ticks = new Set<() => void>()
+    const every = (_ms: number, tick: () => void) => (ticks.add(tick), () => void ticks.delete(tick))
+    const run = (ms: number) => {
+      for (let left = ms; left > 0; left -= 60_000) {
+        t += Math.min(60_000, left)
+        if (left >= 60_000) for (const tick of [...ticks]) tick()
+      }
+    }
+    const meter = workMeter({ now: () => t })
+    // 90 s at concurrency 6 with 60 s samples: 90 × 6 = 540 worker-s = 0.15 worker-h (0.10 if the 30 s tail were lost).
+    expect(await meteredStage(meter, { concurrency: 6, stage: "a", budgetH: 1, every, sampleEvery: 60_000, start: async () => (run(90_000), "done") })).toBe("done")
+    expect(ticks.size).toBe(0)
+    expect(meter.workerH()).toBeCloseTo(0.15, 12)
+    expect(meter.measured(undefined)).toMatchObject({ wallMs: 90_000, workerH: expect.closeTo(0.15, 12) })
+    // The next stage starts from 0.15: at a stop line of 0.15 it is not started (from 0.10 it would be).
+    let started = false
+    await expect(meteredStage(meter, { concurrency: 6, stage: "b", budgetH: 0.15, every, sampleEvery: 60_000, start: async () => void (started = true) })).rejects.toThrow(/before b/)
+    expect(started).toBe(false)
+    // Under a higher stop line it runs on from the full total: 0.15 + 30 s × 2 = 0.15 + 1/60 worker-h, wall 120 s.
+    expect(await meteredStage(meter, { concurrency: 2, stage: "c", budgetH: 1, every, sampleEvery: 60_000, start: async () => (run(30_000), "ok") })).toBe("ok")
+    expect(meter.workerH()).toBeCloseTo(0.15 + 1 / 60, 12)
+    expect(meter.measured(undefined).wallMs).toBe(120_000)
   })
 
   it("stopWorker signals the worker's whole process group, then kills it unless it exited", () => {
