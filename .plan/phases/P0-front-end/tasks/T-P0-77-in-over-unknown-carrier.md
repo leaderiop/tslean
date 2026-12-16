@@ -3,7 +3,7 @@ id: T-P0-77
 title: "`k in v` over the `unknown` carrier is an inspection (`TsLean.Unknown.hasProperty`), not TSL-E201"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf88-impl-T-P0-77
 claimed_at: 2026-12-16T02:37Z
 size: M
@@ -124,3 +124,13 @@ T-P0-45 built the model of `k in v` over the carrier (`TsLean.Unknown.hasPropert
 - baseline-only: n/a (full gate is the train's).
 - Flakes: none. Load during the gate 10–15 (1-min).
 - train: ready
+
+### 2026-12-16T04:30Z · wf88-train-1 · review → in-progress (changes requested, merge train)
+- Verdict: **changes requested** (merge train wf88-train-1, §9.1 step 5). Train stack: T-P2-142 then T-P0-77 on `main` a1a8b00e5; R4 on the top: TSIR goldens and Lean corpus byte-identical, digest byte-identical, `.reports/tsl/verify/report.json` regenerated (T-P2-142's theorems).
+- Full gate on the top of the stack (f6487603b): `pnpm check` exit 1; the only failing step is `83-builtin-ids`:
+  - `check-builtin-ids: packages/tsir/src/builtins/forms.ts:69: form-id: FormId \`Reflect.has:unknown\` is named in none of spec/components/014-jsarray-semantics.md, spec/components/015-jscollections-semantics.md, spec/components/012-jsstring-semantics.md, spec/components/006-jsnum-semantics.md`
+- Bisect (targeted `node scripts/run-check.mjs --step 83-builtin-ids`): `main` → ok; prefix T-P2-142 → ok; prefix T-P2-142 + T-P0-77 → FAILED; T-P0-77 alone rebased on `main` (`node scripts/check-builtin-ids.mjs`) → 1 finding. The culprit is this task's new form id.
+- Findings:
+  - [ ] F1: name the FormId `Reflect.has:unknown` in one of the semantics specs check-step 83 reads (or extend the step's spec set by a scoped amendment, with evidence), with the CCR citation; re-run `node scripts/check-builtin-ids.mjs` → exit 0 and the pre-merge gate.
+- Branch: rebased back onto `main` alone (T-P2-142's commits removed from this branch); the train's R4 report regeneration was reverted to `main`'s bytes (commit "restore .reports/tsl/verify/report.json to main") because it carried T-P2-142's theorems.
+- Load during the gate: 11–16 (1-min).
