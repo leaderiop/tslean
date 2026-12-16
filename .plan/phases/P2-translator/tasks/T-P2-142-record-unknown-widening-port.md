@@ -3,7 +3,7 @@ id: T-P2-142
 title: "Port the four RecordUnknownWidening theorems over the emitted stamp/resourceIdentity once T-P0-46 admits the passthrough of an unknown value"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf88-impl-T-P2-142
 claimed_at: 2026-12-16T02:37:16Z
 size: S
@@ -48,7 +48,7 @@ design (`.plan/reports/P2-proof-port/T-P2-25.md`), not by a missing mapping.
 
 - [x] the four declarations are absent from `refused` in `fixtures/golden/tsir/manifest.json`, and the four theorems are proved over the emitted definitions (`rfl` is expected: identity and projection facts), or the task is dropped with T-P0-46's final-refusal reason
 - [x] `~/.elan/bin/lake build TsLeanCorpus TsLeanProofs` and `node scripts/check-lean-axioms.mjs TsLeanProofs` exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 
@@ -123,3 +123,9 @@ design (`.plan/reports/P2-proof-port/T-P2-25.md`), not by a missing mapping.
 - Cheap gates: `pnpm typecheck:packages` → exit 0. `node scripts/check-front-hygiene.mjs` → exit 0. `node scripts/check-plan.mjs` → exit 0, with warnings only (stale tracker on the branch by design, and the regenerated-artifact overlap with T-P0-77). `--touches-diff T-P2-142` → exit 0.
 - Load: `cat /proc/loadavg` stayed between 9.5 and 16.2 throughout. baseline-only: n/a (no full run, because the train runs it).
 - train: ready
+
+### 2026-12-16T06:18Z · wf88-train-2 · review → done
+- full gate: train wf88-train-2, `pnpm check` exit 1, baseline-only: yes. Stack (in order): T-P2-142, T-P0-77 on `main` `027a051bd`, top `cadfb2221`. 96/97 steps ok; the vitest step's only failures were the 3 known `evaluate-decision.differential` KNOWN-FAILUREs and one load flake, `packages/cli/test/drt-gate.test.ts > … leakyExit (shared worker, 3 cases)` (`expected 0 to be greater than 0`, 1-min load 30–38 during the run). Re-run alone (§11 rule 10): `npx vitest run packages/cli/test/drt-gate.test.ts -t leakyExit` → exit 0 (2 passed), then the whole file → exit 0, 44/44; load at the re-runs 21.1–22.2. Neither carried task touches the DRT harness.
+- Rebase: this branch applied onto `main` `027a051bd` without conflict. R4 on the top of the stack: TSIR goldens and Lean corpus byte-identical, digest byte-identical (786/786 PROVEN, TSL-C3 244/320 = 76.25 %); the regeneration of `.reports/tsl/verify/report.json` (it gains this task's theorems) is committed on T-P0-77's branch, the last carried task.
+- Main moved during the gate (`027a051bd` → `a932370a7`, plan-only commits: task files, trackers, `.plan/mutation-jobs.json`, `.plan/PROTOCOL.md`). §9.1 step 6: the stack was rebased onto `a932370a7` without conflict (non-plan tree identical) and the affected gates re-run: `node scripts/check-plan.mjs` → exit 0 (735 tasks valid); `npx vitest run tests/check-plan.test.ts tests/mutation-runner.test.ts tests/mutation-ledger.test.ts` → exit 0, 368 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint` and `--step 67-mutation-policy` → exit 0 each.
+- Status: done. Merged by the train with `git merge --ff-only` in stack order.
