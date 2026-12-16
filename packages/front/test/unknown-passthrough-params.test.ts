@@ -98,7 +98,8 @@ describe("every other use of a passed-through `unknown` value stays refused (T-P
     ["unbox", "TSL-E101", 24, "`unknown` in field `value` of a generic instance, a class, a built-in or a mapped type"],
     ["setSize", "TSL-E101", 27, "the parameter `s` holds an `unknown` value inside a set type"],
     ["defaultEnvelope", "TSL-E101", 30, "the module constant `defaultEnvelope` holds an `unknown` value"],
-    ["attribute", "TSL-E101", 33, "the object of an element read"],
+    // A read of a `Record` bag is a plain-object read, refused at the read before its `unknown` use is judged (T-P2-143).
+    ["attribute", "TSL-E214", 33, "`[…]` read as a property of a string-keyed plain object"],
     ["listed", "TSL-E101", 36, "an element of an array literal (a stored `unknown` value)"],
     ["sameEnvelope", "TSL-E303", 39, "identity comparison on non-primitive operand(s)"],
     ["payloadTruthy", "TSL-E101", 42, "a condition (truthiness)"],
