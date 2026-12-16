@@ -3,7 +3,7 @@ id: T-P6-49
 title: "The DRT runs programs with admitted record classes: an instance compared by its record, class members not run as Node exports"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: wf88-impl-T-P6-49
 claimed_at: "2026-12-16T02:37:08Z"
 size: M
@@ -64,7 +64,7 @@ Two failures, both reproduced by wf77-rev-T-P6-09 on the T-P6-09 branch (577863f
 - [x] the repro passes: `runDrt` on `initRecord` (seed 7, 50 cases) → 0 divergences, `totals.harness` 0
 - [x] no class member is a harness failure: `runDrt` on the T-P6-09 fixture `packages/front/test/fixtures/class-member-kinds/admitted.ts`, all functions → `totals.harness` 0, verdict pass (harness 0, every member notRun; verdict pass carried by T-P6-62)
 - [x] a non-record instance still diverges (test)
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -226,3 +226,7 @@ Two failures, both reproduced by wf77-rev-T-P6-09 on the T-P6-09 branch (577863f
 ### 2026-12-16T11:58Z · wf93-train-1 · review → review (train)
 - Train wf93-train-1 (PROTOCOL §9.1) stacked T-P6-48 then T-P6-49 on main `b28c3bc54`. Replaying `593274cb7` stopped on an append-only conflict in `spec/README.md` (the Change History cell: main's T-P2-143 entry 1.323 / CCR-EL-317 and this task's 1.323 / CCR-EL-320). Train wf93-train-1 resolves append-only conflict (spec/README.md): both entries kept in stack order, this task's entry renumbered to 1.324 and the Revision bumped to 1.324; the resolution is in the replayed commit `32495d752`. `node spec/scripts/check-registries.mjs` → 5 OK; `check-links.mjs` → 261 OK; `check-ccr.mjs` → 314 registered, 314 cited, OK.
 - R4: no carried task lists a regenerated artifact; nothing regenerated.
+
+### 2026-12-16T12:56Z · wf93-train-1 · review → done
+- full gate: train wf93-train-1, `pnpm check` exit 0 on the stack top `cee9f6f00` (main `b28c3bc54` + T-P6-48 + T-P6-49): 17000 tests, 3 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests (baseline); run-check: all steps passed; baseline-only: yes. Main moved during the gate by 4 plan-only commits (task files of T-P6-45/T-P6-64 and both trackers, `d29094934`); nothing they change is an input of this stack, so the stack was replayed onto it without a re-run (§9.1 step 6).
+- Status: done (merged by train wf93-train-1, PROTOCOL §9.1 step 4).
