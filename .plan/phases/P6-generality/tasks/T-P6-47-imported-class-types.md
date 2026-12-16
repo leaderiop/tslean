@@ -15,6 +15,7 @@ touches:
   - "packages/front/test/imported-class-types.test.ts"
   - "packages/front/test/fixtures/imported-class-types/**"
   - ".reports/tsl/census/generality/**"
+  - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-012]
 evidence: []
