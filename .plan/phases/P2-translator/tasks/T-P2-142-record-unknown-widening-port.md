@@ -3,7 +3,7 @@ id: T-P2-142
 title: "Port the four RecordUnknownWidening theorems over the emitted stamp/resourceIdentity once T-P0-46 admits the passthrough of an unknown value"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: wf88-impl-T-P2-142
 claimed_at: 2026-12-16T02:37:16Z
 size: S
