@@ -2469,7 +2469,7 @@ interface WiderRecordFlow {
  * translation would convert `o` to the record of `Pt`, dropping `z`, an own property the JavaScript object keeps (the DRT
  * compares an instance of a record class by its own data properties, T-P6-49). The position is the value's contextual
  * type (a return, an argument, an annotated binding, an assignment, a field, an element, an assertion), so one check
- * covers every syntax site; below it the flow is followed through an option, an array, a tuple, a `Set`, a `Map`'s
+ * judges every syntax site; below it the flow is followed through an option, an array, a tuple, a `Set`, a `Map`'s
  * values, a function's result and a record's fields. Each part of the value's type is related only to the parts of the
  * contextual type it is assignable to (`TagB` is no `TagA` of `TagA | TagB`). The types are mapped in a detached session,
  * so the check registers no declaration. A key beyond the record is a field of the value's record, or the tag of a union
