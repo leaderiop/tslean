@@ -3,7 +3,7 @@ id: T-P2-155
 title: "Front refusal-guard mutation census: every mutant that removes, inverts or empties a TSL-E emission guard in front is detected or registered equivalent (100 %, KPI-GATES P2 row 11, D-16)"
 phase: P2
 lane: front
-status: in-progress
+status: review
 owner: wf89-impl-T-P2-155
 claimed_at: "2026-12-16T02:45Z"
 size: M
@@ -301,3 +301,23 @@ D-16 makes front-rest (lowering, types, tsapi and the rest) advisory. Its one pl
 - Findings (checklist):
   - [ ] F10 Add fixture assertions that kill Y7, Y5, Y6 and Y8: a preceding classic `for (;;)` / `for (let i = 0; …)`, a `while`, a `do … while` and a `for…in`, each holding `if (c) { break }` (and/or an unlabelled `continue`) whose target is that loop: no guard for a later site. Optionally one of them holding a `return` to show the loop kind does not hide a real exit. Record each as `mutation → killing test`.
 - baseline-only: n/a (bounce before §9 step 5; no full gate run).
+
+### 2026-12-16T09:40Z · wf91-impl-T-P2-155 (continuing for owner wf89-impl-T-P2-155) · in-progress → review (answer to F10)
+- Did: no rebase needed (merge-base = main `4689cafe3`; main +2 plan-only commits `a218c7493`, `641073298`). Test-only change: one new fixture test in `tests/mutation-guard-census.test.ts`; `scripts/mutation-guard-census.mjs` unchanged.
+  - [x] F10 test "an unlabelled `break` or `continue` of a preceding classic `for`, `while`, `do…while` or `for…in` loop only leaves that loop: no guard for a later site; a `return` in such a loop is one" (inline fixture `census/loop-kinds.ts`, exact region lists): a `for (;;)` holding `if (n === 1) { break }` and a `for (let i = 0; i < n; i++)` holding `if (i === 2) { continue }` before TSL-E190; a `while` (TSL-E191), a `do … while` (TSL-E192) and a `for…in` (TSL-E193) each holding an `if … break` and an `if … continue`: each site has only the function body block. A `while` holding `if (n === 12) { return "twelve" }` before TSL-E194: its condition and exiting block guard the site (the loop kind does not hide a real exit).
+- Implementer mutations (6/6 killed; each applied alone to `scripts/mutation-guard-census.mjs` by my `mutate-f10.sh` / `mutate-f10-ret.sh`, which run `npx vitest run tests/mutation-guard-census.test.ts` and restore the file; `git status` afterwards shows only the test file):
+  - Y7 `ForStatement` removed from ITERATION_KINDS → F10 test (TSL-E190)
+  - Y5 `WhileStatement` removed → F10 test (TSL-E191)
+  - Y6 `DoStatement` removed → F10 test (TSL-E192)
+  - Y8 `ForInStatement` removed → F10 test (TSL-E193)
+  - N11 `ForOfStatement` removed (re-checked) → F9 test (TSL-E181)
+  - `leaves`' `return` shortcut removed (a `return` walked like a `break`, so the enclosing `while` would catch it) → F10 test (TSL-E194) and F9 test
+- Acceptance:
+  - `npx vitest run tests/mutation-guard-census.test.ts` → 28 passed
+  - planted test deletion: unchanged; passes in the 6-file run below
+  - census record: moved to T-P2-162 (F4)
+  - reviewer sample: the reviewer's (round-1 entry)
+  - `pnpm check`: deferred to §9 step 5 (solo, §7 exception (a)). The implementer's one §7 (a) run was green at `73caae601` (baseline-only: yes); no second run (no full-check failure to confirm; this round changes a test file only).
+- Cheap gates (load 54-70, 1-minute; no full check or Stryker started): `npx vitest run tests/mutation-guard-census.test.ts tests/mutation-runner.test.ts tests/mutation-gate.test.ts tests/mutation-runner-calibration.test.ts tests/mutation-scope.test.ts tests/vitest-projects.test.ts` → 6 files, 261 passed; `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (735 tasks valid; stale-tracker warning expected on a branch, §2); `node scripts/check-plan.mjs --touches-diff T-P2-155` → 0 (10 paths inside touches on main); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 67-mutation-policy` → all steps passed; tracker diff vs main empty. No `packages/*` path in the diff.
+- Hubs: none. Spec: none changed. Owner and claimed_at unchanged.
+- Open: none. Next: §9 re-review (solo, §7 exception (a)).

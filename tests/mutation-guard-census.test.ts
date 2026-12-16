@@ -747,6 +747,93 @@ describe("T-P2-155: the front refusal-guard census selector (D-16 decision 2b)",
     ])
   })
 
+  it("an unlabelled `break` or `continue` of a preceding classic `for`, `while`, `do…while` or `for…in` loop only leaves that loop: no guard for a later site; a `return` in such a loop is one", () => {
+    const F = "packages/front/src/census/loop-kinds.ts"
+    const text = [
+      "export function classicFor(n: number): string {",
+      "  for (;;) {",
+      "    if (n === 1) {",
+      "      break",
+      "    }",
+      "  }",
+      "  for (let i = 0; i < n; i++) {",
+      "    if (i === 2) {",
+      "      continue",
+      "    }",
+      "  }",
+      '  return "TSL-E190"',
+      "}",
+      "",
+      "export function whileLoop(n: number): string {",
+      "  while (n > 3) {",
+      "    if (n === 4) {",
+      "      break",
+      "    }",
+      "    if (n === 5) {",
+      "      continue",
+      "    }",
+      "  }",
+      '  return "TSL-E191"',
+      "}",
+      "",
+      "export function doLoop(n: number): string {",
+      "  do {",
+      "    if (n === 6) {",
+      "      break",
+      "    }",
+      "    if (n === 7) {",
+      "      continue",
+      "    }",
+      "  } while (n > 8)",
+      '  return "TSL-E192"',
+      "}",
+      "",
+      "export function forInLoop(xs: string[]): string {",
+      "  for (const key in xs) {",
+      '    if (key === "9") {',
+      "      break",
+      "    }",
+      '    if (key === "10") {',
+      "      continue",
+      "    }",
+      "  }",
+      '  return "TSL-E193"',
+      "}",
+      "",
+      "export function whileReturn(n: number): string {",
+      "  while (n > 11) {",
+      "    if (n === 12) {",
+      '      return "twelve"',
+      "    }",
+      "  }",
+      '  return "TSL-E194"',
+      "}",
+      "",
+    ].join("\n")
+    const at = (snippet: string, after = "") => {
+      const index = text.indexOf(snippet, text.indexOf(after))
+      if (index < 0) throw new Error(`no ${JSON.stringify(snippet)}`)
+      const starts = lineStarts(text)
+      return { start: positionOf(starts, index), end: positionOf(starts, index + snippet.length) }
+    }
+    const body = (header: string) => at(text.slice(text.indexOf("{", text.indexOf(header)), text.indexOf("\n}\n", text.indexOf(header)) + 2))
+    const found = guardSites(new Map([[F, text]])).sites
+    const regionsOf = (code: string) => found.find((site: Json) => site.code === code)!.regions.map((r: Json) => [r.kind, r.location])
+    expect(found.map((site: Json) => site.code)).toEqual(["TSL-E190", "TSL-E191", "TSL-E192", "TSL-E193", "TSL-E194"])
+    // Each loop kind is the target of its own unlabelled `break` and `continue`: they resume at or before the site
+    // (lower/module-init.ts:1269/1277/1280 rely on this for a `for (;;)` with `if (!grew) break` at 1249).
+    expect(regionsOf("TSL-E190")).toEqual([["block", body("function classicFor")]])
+    expect(regionsOf("TSL-E191")).toEqual([["block", body("function whileLoop")]])
+    expect(regionsOf("TSL-E192")).toEqual([["block", body("function doLoop")]])
+    expect(regionsOf("TSL-E193")).toEqual([["block", body("function forInLoop")]])
+    // The loop kind does not hide a real exit: a `return` in a `while` guards the later site.
+    expect(regionsOf("TSL-E194")).toEqual([
+      ["condition", at("n === 12")],
+      ["block", at('{\n      return "twelve"\n    }')],
+      ["block", body("function whileReturn")],
+    ])
+  })
+
   it("a short-circuit region is selected by its LogicalOperator and its ConditionalExpression mutants exactly at it (the site in a right operand outside any condition)", () => {
     const F = "packages/front/src/census/logical.ts"
     const text = 'export function lazy(ok: boolean): string | false {\n  return ok && "TSL-E131"\n}\n'
