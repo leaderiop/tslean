@@ -4,7 +4,7 @@ import type { TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import { recordClassPaths, undeclaredFields } from "../src/compare.ts"
 import { captureNode } from "../src/run.ts"
 import type { DrtFunction } from "../src/run.ts"
-import type { TsOutcome } from "../src/tsrunner.ts"
+import type { Erased, TsOutcome } from "../src/tsrunner.ts"
 
 /* T-P6-49: an instance of a class the front end admitted as a record (T-P6-05, T-P6-09) is compared by the record the
  * model builds. The runner reports the instance as an erased fact (`what: "instance"`, the constructor's name); the
@@ -45,7 +45,7 @@ const caseOf = (f: DrtFunction, raw: readonly unknown[]) => ({
 })
 const capture = (f: DrtFunction, outcome: TsOutcome, raw: readonly unknown[] = []) =>
   captureNode(f, caseOf(f, raw), outcome, codec) as unknown as { k: string; value: unknown; violations: string[] }
-const returned = (value: unknown, erased: TsOutcome["erased"], argsAfter: unknown[] = []): TsOutcome => ({ k: "returned", value, argsAfter, erased })
+const returned = (value: unknown, erased: readonly Erased[], argsAfter: unknown[] = []): TsOutcome => ({ k: "returned", value, argsAfter, erased })
 
 describe("recordClassPaths: the paths where the declared type reads a record, and its name (T-P6-49)", () => {
   it("the root, a record field, array elements, map keys and values, set members, an option and a union variant", () => {
