@@ -211,3 +211,24 @@ A parameter whose name is an array or object binding pattern, of a lambda (`pack
 - Flakes: none.
 - Deviations: none.
 - Open: none.
+
+### 2026-12-16T15:35Z · wf91-rev-T-P6-45 · review → review (approved (train))
+- Did: re-reviewed the fix round 760aa7fc1 (§9 steps 1 to 4 for the new diff, then the step 5 pre-merge gate). The new diff is one fixture line and one test in `packages/front/test/destructuring-parameters.test.ts`, and the spec 008 `TSL-E230` row, its 1.86 entry and the spec/README 1.325 entry; no source change. Findings 1 to 3 of the 13:23Z entry are fixed. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` is empty. Deviation "check-steps and generators not re-run this round" is accepted: the reviewer re-ran all of them below.
+- Rebased onto main twice while the gate ran: 24bae587e → e4abdca0d (T-P6-64 changes `packages/translate/src/expr.ts`, a package this diff touches; the R4 generators, check-steps and the translate and cli suites were re-run on that tree, below) → 37bf095dd (a plan-only touches amendment of T-P6-62; nothing to re-run). No conflicts.
+- Acceptance (re-run): `npx vitest run packages/front/test/destructuring-parameters.test.ts packages/translate/test/destructuring-parameters.test.ts` exit 0 (2 files, 30 tests); `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0 (315 registered, 315 cited); generators and check-steps per R4 below; each kept refusal: the `REFUSED` table plus the new constructor test.
+- Probes (reviewer mutations, each applied alone, source restored after each, `git diff` clean):
+  - R1 again: the `declared === undefined` refusal of `lowerPatternParameter` deleted → KILLED by "a constructor's pattern parameter stays refused TSL-E230 at the pattern …" (1 failed, 25 passed).
+  - R1b: its detail cut to "belongs to a function" → KILLED by the same test (the detail assertion is live).
+  - Throwaway probe at `extractProgram`: `constructor([a, b]: … = [1, 2])` refused TSL-E230 at 1:50 by T-P6-31's "has a default value, but its function has no single signature" (consistent with the spec row); `constructor({ x }: …)` refused TSL-E230 at the pattern with the new detail, a caller `new B({ x })` TSL-E217; an exported arrow `const` with a tuple pattern extracts.
+- Pre-merge gate (§9 step 5, on the rebased tree over e4abdca0d; the later main commit is plan-only):
+  - R4: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` → `node --experimental-strip-types scripts/gen-corpus-lean.mjs` → `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` each exit 0, verdict pass, TSL-C3 244/320 (76.25 %); the tree stayed clean (no regeneration commit needed); digest claims part (`jq '{verdict, steps, summary, register, theorems}'`) identical to main.
+  - check-steps (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one at a time): 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 77-regeneration, 80-drt-pr, 71-census-freshness, 88-census-generality-fresh → each exit 0.
+  - `npx vitest run packages/translate` exit 0 (192 files, 3260 tests); `npx vitest run packages/cli` exit 0 (36 files, 890 tests); `npx vitest run packages/front` exit 0 (162 files, 8777 tests, on the tree over 24bae587e: the later main commits change no front file); front destructuring-parameters, default-parameter-values, destructuring-declarations, lower-panic and `tests/vitest-projects.test.ts` re-run on the rebased tree: exit 0 (5 files, 417 tests).
+- Cheap gates (rebased tree): `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` exit 0; `node scripts/check-plan.mjs --touches-diff T-P6-45` exit 0 (21 paths, all inside touches on main); `node scripts/check-lean-axioms.mjs TsLeanCorpus` clean.
+- hub packages/front/src/lower/expr.ts: clean (no other active holder on main 37bf095dd).
+- Nit (not blocking): the `it("a parameter type the mapper refuses …"` line after the new test lost its two-space indentation.
+- Baseline-only: n/a (train: the full gate is the train's, §9.1).
+- Flakes: none. Load 1-min 10.7 to 33.7 during the gate.
+- Tree: rebased branch over main 37bf095dd.
+- verdict: approved (train)
+train: ready
