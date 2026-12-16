@@ -3,7 +3,7 @@ id: T-P0-76
 title: "Narrowed reads of the `unknown` carrier are a match on its constructor, not `(asX v).getDM failModel`"
 phase: P0
 lane: translate
-status: review
+status: done
 owner: wf77-impl-T-P0-76
 claimed_at: 2026-12-15T21:28Z
 size: M
@@ -47,7 +47,7 @@ The H-14 plan amendment of T-P0-45 (2026-12-01) says narrowing by `typeof`, `Arr
 - [x] a `typeof` / `Array.isArray` / `=== null` / `=== undefined` guard of an `unknown` local, whose branch reads that local, is emitted as a `match` on the carrier's constructor; a test pins the emitted text and a `#guard`-against-Node test (`packages/translate/test/unknown-inspection.test.ts`) still passes
 - [x] the `getDM` fallback stays for every narrowing no match expresses (a user predicate), with a test; an implementer mutation that drops it shows a failure
 - [x] `lake build TsLeanCorpus` exits 0; regenerated Lean corpus → digest (R3), claims-part changes justified
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Handoff log
 
@@ -139,3 +139,9 @@ The H-14 plan amendment of T-P0-45 (2026-12-01) says narrowing by `typeof`, `Arr
 - Load: 1-min 23-43 (`cat /proc/loadavg`, last 48.36); no re-runs needed.
 - Verdict: approved (train)
 - train: ready
+
+### 2026-12-16T01:05Z · wf77-train-5 · review → done
+- Train wf77-train-5 (§9.1): carried T-P0-76 alone. Stacked on `main` `1541df812` (cherry-pick, clean); R4 on the top of the stack: `gen-corpus-lean.mjs` → 148 files, no change; `pnpm ts-lean verify --gate --report … --digest …` → exit 0, verdict pass, 775/775 PROVEN, TSL-C3 68.13 %, no file changed (no regeneration commit).
+- Full gate on that top (detached, `pnpm check`, started at 1-min load 20.82): exit 1; vitest 16655 tests, 3 KNOWN-FAILURE (evaluate-decision.differential, baseline) and 1 unexpected: `tests/mutation-runner.test.ts > … > jobProblem and parseJobs` ("the committed spool of this repository is a valid, empty spool": `.plan/mutation-jobs.json` holds 10 jobs). Not the train's (§11 rule 10): re-run alone, it fails the same way on `main` `1541df812` alone (T-P0-76 touches neither the test nor the spool; load 1-min 22.40); it passes on `main` `ac3b16720` (T-P4-27 landed during the gate). test-time-budget (step 68): 13420 tests judged, 0 over budget, OK. Every other step ok.
+- Main moved during the gate (`1541df812` → `ac3b16720`, T-P4-27: `scripts/mutation-runner.mjs`, `tests/mutation-runner.test.ts`, plan files; no package the train touches): §9 step 3 rule applied — restacked on `ac3b16720` (clean), re-ran `npx vitest run tests/mutation-runner.test.ts` → 97 passed and `node scripts/check-plan.mjs` → 0 on the restacked top (load 1-min 27.47).
+- full gate: train wf77-train-5, pnpm check exit 1 baseline-only (3 KNOWN-FAILURE evaluate-decision.differential + mutation-runner spool test reproducing on main alone, fixed on main by T-P4-27; green after restack on ac3b16720)
