@@ -3,7 +3,7 @@ id: T-P6-64
 title: "A `const` holding a fallible `&&`/`||` VALUE over a union, tested later (`const u = x && (s || f(n)); if (u)`), builds in Lean"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf94-impl-T-P6-64
 claimed_at: "2026-12-16T10:47:43Z"
 size: S
@@ -45,7 +45,7 @@ Found by the T-P6-61 implementer (wf89-impl-T-P6-61). The value form binds `let 
 
 ## Acceptance criteria
 - [x] `npx vitest run packages/translate/test/union-value-binding-type.test.ts` passes, with the Lean probe running; it fails on main.
-- [ ] `pnpm check` exits 0 (merge train §9.1).
+- [x] `pnpm check` exits 0 (merge train §9.1): train wf94-train-2, baseline-only.
 
 ## Pitfalls
 - Don't change the truthiness form T-P6-50 landed, nor T-P6-61's ascription rows.
@@ -134,3 +134,9 @@ Found by the T-P6-61 implementer (wf89-impl-T-P6-61). The value form binds `let 
 - `pnpm check` exits 0: left to the merge train (§9.1). Baseline-only: n/a until the train's full gate.
 - Verdict: approved (train)
 - train: ready
+
+### 2026-12-16T14:58Z · wf94-train-2 · review → done (merge train §9.1)
+- Train wf94-train-2 carried T-P6-64 alone (board base 383f4d0b1, after train wf93-train-1 merged T-P6-48/T-P6-49); rebased cleanly onto 383f4d0b1, no conflict. R4: no D-11 regenerated artifact listed, nothing to regenerate.
+- full gate: train wf94-train-2, pnpm check baseline-only: exit 0 on stack top ddd72dabc, `run-check: all steps passed`; vitest 17001 passed, 3 failed, the 3 are the KNOWN-FAILURE `tests/differential/evaluate-decision.differential.test.ts` baseline (owner-held, ../qadi effect version). 1-min load 18.13 at start, 14–44 during.
+- Main moved during the gate by 24bae587e (plan claim of T-P6-66: its task file and both trackers only). §9 step 3 rule: rebased onto 24bae587e (clean) and re-ran `node scripts/check-plan.mjs` → 0 (736 tasks valid; trackers stale on the branch by design). No package input changed, so no further rerun.
+- Status: done.
