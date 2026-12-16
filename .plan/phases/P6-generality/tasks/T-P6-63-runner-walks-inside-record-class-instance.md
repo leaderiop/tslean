@@ -3,7 +3,7 @@ id: T-P6-63
 title: "The DRT runner looks inside an instance of a class for erased facts (an accessor, symbol keys, a hole, a nested instance), so an instance compared by its record hides none"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: wf95-impl-T-P6-63
 claimed_at: 2026-12-16T13:46:15Z
 size: S
@@ -25,7 +25,7 @@ ccr: CCR-EL-323
 
 # T-P6-63 — The DRT runner looks inside an instance of a class for erased facts, so an instance compared by its record hides none
 
-> **Status:** `todo` · **Size:** S · **Lane:** drt · **Priority:** critical-path
+> **Status:** `review` · **Size:** S · **Lane:** drt · **Priority:** critical-path
 > **Depends on:** [T-P6-49](T-P6-49-drt-record-class-members.md)
 > **Filed by:** T-P6-49 (wf88-impl-T-P6-49). `packages/drt/src/tsrunner.ts` was held by T-P2-143 when T-P6-49 ran, so T-P6-49 could not change it.
 
@@ -51,8 +51,8 @@ Since T-P6-49 an `instance` fact is dropped where the declared type reads the re
 
 ## Acceptance criteria
 
-- [ ] a test per nested fact kind (nested instance, accessor, symbol keys, hole) inside an accepted instance → a `shape` violation naming its path
-- [ ] the existing `instance` facts keep their wording and order where nothing is nested (packages/drt suite green)
+- [x] a test per nested fact kind (nested instance, accessor, symbol keys, hole) inside an accepted instance → a `shape` violation naming its path
+- [x] the existing `instance` facts keep their wording and order where nothing is nested (packages/drt suite green)
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -66,3 +66,22 @@ Since T-P6-49 an `instance` fact is dropped where the declared type reads the re
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-16T14:30Z · wf95-impl-T-P6-63 · claimed → in-progress → review
+- Did: claimed on main (0d6e3c480). `packages/drt/src/tsrunner.ts` `visit`: an instance that is not an Effect data instance is reported (`instance`, constructor name) and then entered like a plain object (symbol keys, Map/Set entries, array elements and holes, own keys and accessors), bounded as before by depth 64, `MAX_NODES` and `MAX_FACTS`; a typed array or `DataView` (`ArrayBuffer.isView`, read before user code) is reported but not entered (the clone keeps its elements; avoids a per-index walk). The Effect data-class path (`state.isData`) is unchanged. `packages/drt/src/run.ts` `BLIND_SPOTS`: the T-P6-49 line now ends "the prototype is checked by the class name, not by identity; the facts inside the instance (…) are still reported (T-P6-49, T-P6-63)". New `packages/drt/test/instance-walk.test.ts` (7 tests, real runner in a worker thread, no child process, so no SPAWNING_TESTS entry): end to end runner → `captureNode` → `classify` against a Lean answer equal to the record.
+- Scope amendment (§6.3, plan commit 5260fa41c): touches + `spec/components/009-drt-encoding.md`, `spec/behaviors/006-p4-drt.md`, `spec/README.md`, ccr CCR-EL-323. Reason: EL-COMP-009 §8.3/§8.6 and EL-BEH-006 normatively said "the runner does not look inside it for further erased facts", which this task makes false. Spec: EL-COMP-009 1.19 (§8.3 paragraph, §8.6 blind-spot quote), EL-BEH-006 1.3, register 1.325 (CCR-EL-323 entry). `spec/README.md` is also in T-P6-45's touches, but only the append-only Change History cell is edited (§8 exemption).
+- Acceptance:
+  - per nested fact kind → shape violation naming its path: `npx vitest run packages/drt/test/instance-walk.test.ts` → exit 0, 7 passed (nested instance `$.inner: an instance of Point`, accessor `$.a: an accessor property`, symbol keys `$: symbol-keyed properties`, hole `$.xs[1]: an array hole`, each `{bucket: divergence, kind: shape}`)
+  - existing facts keep wording and order where nothing is nested: same file (an admitted instance with a plain field or a dense array: one `instance` fact, verdict agree) and `npx vitest run packages/drt` → exit 0, 18 files, 429 passed (tsrunner.test.ts instance/Date/RegExp/shared-instance rows and run.test.ts deviation 5b unchanged)
+  - `pnpm check` exits 0: deferred to §9 step 5 (no §7 exception (a)/(b): no scripts/, package.json, lockfile, lakefile, schema.ts or vitest.config change)
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0 (front hygiene: ok); `node scripts/check-plan.mjs` exit 0 (warnings only, pre-existing V11/V9); `node scripts/check-plan.mjs --touches-diff T-P6-63` exit 0 (6 paths, all inside touches on main); `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0 (315 registered, 315 cited).
+- Pre-review gate: `npx vitest run packages/drt` exit 0 (429/429); check-step 80-drt-pr run alone (node --input-type=module import of ./scripts/check-steps/80-drt-pr.mjs) exit 0: PASS seed 1592606800, 23204 cases, outside pin 120 held, 0 rises, 0 stale. No TSIR/translator/Lean/refusal input changes, so steps 71–76 are not affected.
+- Tree: 8d09fb9e313b6b797ffa75c4bb7b2e9c49403ec7 (before this handoff commit); base 5260fa41c.
+- Baseline-only: n/a (no full run by the implementer, §7).
+- Probes (implementer mutations): (1) restore the early `return` after the instance fact (no descent) → killed by the 4 nested-fact tests of instance-walk.test.ts; (2) drop the typed-array guard (`false && isView(v)`) → killed by "a typed array and a Date are reported as instances and not entered" (`Bytes extends Uint8Array` with an own `Point` field reports one fact, not two); (3) BLIND_SPOTS line reverted → killed by "the blind spot of T-P6-49 is narrowed". No survivors.
+- Regenerated artifacts: none touched. `.reports/tsl/drt/pr.json` does not carry the T-P6-49/T-P6-63 blind-spot lines and step 80 passes against it unchanged.
+- Flakes: none. Loads: 27.7 at the drt suite, 22.7 at step 80.
+- Evidence: commits 250671846, 250eed5f3, 2dbdcaa09 on tsl/T-P6-63-runner-walks-inside-record-class-instance.
+- Deviations: 1. spec amendment + CCR-EL-323 beyond the task's touches (accepted by plan commit 5260fa41c, reason above).
+- Open: none.
+- Next: reviewer: the prototype is still compared by constructor name (out of scope per the task).
