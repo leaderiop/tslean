@@ -3,7 +3,7 @@ id: T-P0-46
 title: "`unknown`-typed parameter/field that is only passed through (hasCustom) is refused (TSL-E101): carry it as a `TsLean.Unknown` value (T-P0-45's carrier, option (a)) or keep the refusal with a documented reason"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf77-impl-T-P0-46
 claimed_at: 2026-12-15T18:16Z
 size: M
@@ -286,3 +286,22 @@ Found by T-P2-11d: the three theorems are the only ones of 21 in that task that 
   - Optional: record Y1, Y2 and Y4 as equivalent in your mutation list (reasons above), so the §7 list is complete.
 - Step 4 (cheap gates, green): `pnpm typecheck:packages` 0. `node scripts/check-front-hygiene.mjs` → ok. `node scripts/check-plan.mjs` 0: 719 tasks valid, 1 warning (the branch's stale tracker). `gen-tsir-goldens --check` → 52 byte-identical.
 - Step 5 not run (no approval). Baseline-only: n/a.
+
+### 2026-12-16T01:45Z · wf77-impl-T-P0-46 (continued by wf86-impl-T-P0-46) · in-progress → review (reviewer finding F9 fixed, rebased onto main)
+- Fix, inside touches (`packages/front/test/fixtures/unknown-passthrough*/**`, `packages/front/test/unknown-passthrough*.test.ts`), no source change:
+  - [x] F9 (Y6, `objectSource` `spread` case `stored ? ADMITTED : refused("a spread source")` → `ADMITTED`, `unknown-uses.ts`): `mergeSpreadHasSet = (e: Envelope, c: boolean): boolean => typeof { ...e, ...(c ? { s: new Set<unknown>() } : {}) } === "object"` (`refused.ts` line 134, the reviewer's `probeA`), pinned in the refused table as TSL-E101 "an `unknown` value used as a spread source".
+- Mutations (script `mutate-y6.mjs` in the private scratch dir `wf86-impl-T-P0-46-fix`; exact single-occurrence replacement, run against `packages/front/test/unknown-passthrough-params.test.ts`, then restored; `git status packages/front/src` clean afterwards):
+  - Y6 spread source → `ADMITTED` → `mergeSpreadHasSet is refused TSL-E101 at line 134` (1 failed, 53 passed; the message becomes "the field `s` of an object literal").
+  - Equivalent, recorded from the reviewer's round-3 analysis so the §7 list is complete: Y1 (`&& type.throws === null` dropped: every front `fn` type is built with `throws: null`), Y2 (`decl === undefined` → `true`) and Y4 (inner `default: return false` → `true`): unreachable, `admittedShape` returns `true` first when `!holds(type)`, and `holdsUnknown` returns `false` for an unresolved ref and for every decl kind other than record, alias or union. Y7 (alias → `false`) is U8, equivalent (no `alias` decl is built).
+- Rebase onto `main` (`git rebase main`, T-P0-76 and plan commits; now on top of 92cd21ef2):
+  - Conflicts: `vitest.config.ts` (`SPAWNING_TESTS`, both entries kept: T-P0-76's `unknown-constructor-match.test.ts` and this task's `unknown-passthrough-params.test.ts`); `.reports/tsl/verify/report.json` and `packages/cli/test/golden/corpus.report.digest.json` (regenerated artifacts: took `main`'s, then regenerated). The task file's `touches` equals `main`'s block.
+  - Regeneration, in order: `gen-tsir-goldens.mjs` (52, no change), `gen-corpus-lean.mjs` (152, no change), then `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → verdict pass, 781/781 PROVEN, TSL-C3 244/320 (76.25 %). Committed as "regenerate verify digest and report after rebase".
+  - R3 claims part (`jq '{verdict, steps, summary, register, theorems}'`) vs `main`: the same delta as before the rebase (byte-identical claims to the pre-rebase head a3c1c6563): register +`a:trust-50`, `a:trust-51`; summary extracted/translated/built 319 → 366, refused 54 → 27, theorems 775 → 781 (+the six `hasCustom` theorems, PROVEN); verdict pass.
+  - Census qadi and generality and the DRT pin: their freshness steps (71-census-freshness, 88, 80-drt-pr) pass on the rebased tree with no regeneration needed.
+  - hub `packages/front/src/types.ts`: clean with T-P6-15 (`git merge-tree --write-tree --name-only tsl/T-P6-15-conditional-types HEAD` at 16818a800: `types.ts` auto-merges; the only conflicts are the regenerated `.reports/tsl/census/generality/{census.json,report.md}`, resolved by regeneration by whoever lands second).
+- Pre-review gate on the rebased tree (TMPDIR=$PWD/.tmp, load 14-26):
+  - `npx vitest run packages/front` → 155 files, 8591 passed. `npx vitest run packages/translate` → 184 files, 3221 passed. `npx vitest run packages/cli` → 35 files, 885 passed. `npx vitest run tests/vitest-projects.test.ts` → 7 passed.
+  - Check-steps, one per command (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <NN>`), each "all steps passed", exit 0: 71-census-freshness, 88-census-generality-fresh, 80-drt-pr, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 77-regeneration, 79-source-maps, 80-lake-oracle, 89-generality-proofs, 90-report-claims.
+- Cheap gates: `pnpm typecheck:packages` 0. `node scripts/check-front-hygiene.mjs` → front hygiene: ok. `node scripts/check-plan.mjs` 0: 728 tasks valid, 5 warnings (stale tracker on the branch; active-overlap warnings of other tasks). `gen-tsir-goldens --check` → 52 byte-identical; `gen-corpus-lean --check` → 152 byte-identical. spec `check-registries` (5 OK), `check-links` (261 OK), `check-ccr` (308/308) exit 0.
+- Touches: `git diff --name-only main...HEAD` is inside the `touches` on `main`, plus `vitest.config.ts` (one `SPAWNING_TESTS` line, §8). `--touches-diff` has not landed (unknown argument). No tracker diff.
+- Acceptance unchanged from the previous entries. `pnpm check` exits 0: deferred to §9 step 5. Baseline-only: n/a (no full check run by the implementer, §7).
