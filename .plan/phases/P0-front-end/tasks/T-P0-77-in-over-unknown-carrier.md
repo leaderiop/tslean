@@ -3,7 +3,7 @@ id: T-P0-77
 title: "`k in v` over the `unknown` carrier is an inspection (`TsLean.Unknown.hasProperty`), not TSL-E201"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf88-impl-T-P0-77
 claimed_at: 2026-12-16T02:37Z
 size: M
@@ -131,6 +131,22 @@ T-P0-45 built the model of `k in v` over the carrier (`TsLean.Unknown.hasPropert
   - `check-builtin-ids: packages/tsir/src/builtins/forms.ts:69: form-id: FormId \`Reflect.has:unknown\` is named in none of spec/components/014-jsarray-semantics.md, spec/components/015-jscollections-semantics.md, spec/components/012-jsstring-semantics.md, spec/components/006-jsnum-semantics.md`
 - Bisect (targeted `node scripts/run-check.mjs --step 83-builtin-ids`): `main` → ok; prefix T-P2-142 → ok; prefix T-P2-142 + T-P0-77 → FAILED; T-P0-77 alone rebased on `main` (`node scripts/check-builtin-ids.mjs`) → 1 finding. The culprit is this task's new form id.
 - Findings:
-  - [ ] F1: name the FormId `Reflect.has:unknown` in one of the semantics specs check-step 83 reads (or extend the step's spec set by a scoped amendment, with evidence), with the CCR citation; re-run `node scripts/check-builtin-ids.mjs` → exit 0 and the pre-merge gate.
+  - [x] F1: name the FormId `Reflect.has:unknown` in one of the semantics specs check-step 83 reads (or extend the step's spec set by a scoped amendment, with evidence), with the CCR citation; re-run `node scripts/check-builtin-ids.mjs` → exit 0 and the pre-merge gate.
 - Branch: rebased back onto `main` alone (T-P2-142's commits removed from this branch); the train's R4 report regeneration was reverted to `main`'s bytes (commit "restore .reports/tsl/verify/report.json to main") because it carried T-P2-142's theorems.
 - Load during the gate: 11–16 (1-min).
+
+### 2026-12-16T06:15Z · wf88-impl-T-P0-77 · in-progress → review (train finding F1 fixed)
+- F1 (check-step 83-builtin-ids): fixed. Amendment: plan commit `d9cbc1d49` (§6.3 (b), lock taken and released by script): touches += `spec/components/015-jscollections-semantics.md` (no active task held it; EL-COMP-015 §5 already names the sibling carrier forms `Object.hasOwn:unknown` / `keys` / `values` of T-P0-45, so the new FormId belongs there; the step's spec set is unchanged). Branch rebased onto `main` `d9cbc1d49` (plan commits only since the reviewer's base).
+- Did (commit `2763f7df0`): EL-COMP-015 revision 1.6 (Change History entry citing CCR-EL-319): §5 gains a paragraph and a `Form | Source | Emission` row `Reflect.has:unknown` | `k in v`, `k` a string | `TsLean.Unknown.hasProperty v k` (`none` a model failure). The paragraph avoids a backticked `Object.prototype` (the step's reverse check read it as an unknown call form; first draft flagged it, rephrased as "the object prototype (`objectPrototypeKeys`)"). `spec/README.md` 1.320 entry for CCR-EL-319 now also names EL-COMP-015 revision 1.6 (no new CCR).
+- Commands and results:
+  - `node scripts/check-builtin-ids.mjs` → `check-builtin-ids: ok`, exit 0
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 83-builtin-ids` → `run-check: all steps passed`, exit 0
+  - `npx vitest run tests/check-builtin-ids.test.ts tests/check-dod-table.test.ts` → 40 passed
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 each (`310 registered, 310 cited, coverage OK`)
+  - mutation: the `Reflect.has:unknown` row and its two prose mentions removed from EL-COMP-015 → `check-builtin-ids` reports the train's exact finding (`forms.ts:69: form-id: FormId \`Reflect.has:unknown\` is named in none of …`), 1 finding; restored → ok
+- Pre-review gate (final tree): `npx vitest run packages/tsir` → exit 0, 32 files / 2068 tests; `npx vitest run packages/front` → exit 0, 155 files / 8609 tests; `npx vitest run packages/translate` → exit 0, 185 files / 3227 tests. The diff since the train changes only spec text, which is no input of steps 71–75/88 (the reviewer's runs of those on the same code stand); step 83 rerun above.
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → 733 tasks valid (30 warnings, none T-P0-77's beyond the known active-overlap warnings on append-only/regenerated paths), exit 0; `node scripts/check-plan.mjs --touches-diff T-P0-77` → 15 paths, all inside touches on main, exit 0.
+- `pnpm check` exits 0: deferred to §9 step 5 / the merge train (§9.1).
+- Hubs: unchanged since the reviewer's record (no hub file touched by this fix).
+- Tree: `8848fa04639433d2ed496d206f8bb8847337da06` (before this entry). Load during the gate 13–23 (1-min). Flakes: none.
+- Next: reviewer repeats §9 steps 1–4 for the spec diff and the pre-merge gate, then `train: ready`.
