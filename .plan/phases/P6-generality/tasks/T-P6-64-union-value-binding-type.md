@@ -16,6 +16,7 @@ touches:
   - "packages/translate/test/union-value-binding-type.test.ts"
   - "packages/translate/test/fixtures/union-value-binding-type/**"
   - "packages/translate/test/mutation-expr-s03.test.ts"
+  - "packages/translate/test/mutation-expr-s07.test.ts"
   - "packages/translate/test/union-logical-if-decidable.test.ts"
   - "packages/translate/test/truthiness.test.ts"
   - "packages/translate/test/option-truthiness-if.test.ts"
