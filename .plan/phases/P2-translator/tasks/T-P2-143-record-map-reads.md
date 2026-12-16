@@ -22,6 +22,7 @@ touches:
   - "packages/front/test/flag-dependent-types.test.ts"
   - "packages/front/test/fixtures/panic/schemas.ts"
   - ".reports/tsl/census/generality/**"
+  - ".reports/tsl/census/qadi.json"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
 kpis: [TSL-S2]
