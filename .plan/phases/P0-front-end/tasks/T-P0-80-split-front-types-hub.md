@@ -8,12 +8,16 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: []
+depends_on: [T-P6-67]
 human_gate: null
 touches:
   - "packages/front/src/types.ts"
   - "packages/front/src/types/**"
   - ".plan/mutation-scope.json"
+  - "packages/front/test/lower-panic.test.ts"
+  - "packages/front/test/panic-survivors.test.ts"
+  - "stryker.config.skip.json"
+  - "tests/mutation-scope.test.ts"
 hub_exclusive: ["packages/front/src/types.ts"]
 kpis: []
 adrs: [ADR-EL-005]
@@ -43,6 +47,7 @@ This task holds the hub **exclusively** (`hub_exclusive`, §8.1 rule 1): it rena
 4. §8.1's hub list: unchanged by this task. Replacing `types.ts` in the closed list with the new module(s) that meet §8.1's entry test is a separate plan commit after the merge.
 
 ## Instructions
+0. **Site-keyed files (plan amend 2026-12-16, wf100 finding).** Moving code out of `types.ts` changes file-path-keyed site ids. Rewrite them to the new paths, keeping every entry's meaning: `packages/front/test/lower-panic.test.ts` (`src/types.ts|<line>` keys and `#n` ordinals in MESSAGE_ONLY, the justification map, the named-kill list and the census PANIC_SITE), `packages/front/test/panic-survivors.test.ts` (the enum pass-3 `initType` line lookup and the `/src/types\.ts:<n>:/` frame match), `stryker.config.skip.json` (front named-kill site text) and `tests/mutation-scope.test.ts` (the pinned FRONT_REST list, for Deliverable 3). Proposed seams from the wf100 survey (lines of the 4563-line file): context/caches/journal/checkpoint (1-635); type codes and any-origin (635-870); naming, record identity and literal exactness (870-1645); mapType dispatcher with conditional/union/intersection (1645-2450); tuple/object/record/generic/signature (2449-3260); record and error class shapes and owner collections (3301-3742); collectTypeDecls (3743-4142); schema text (4142-4563). Mutual recursion makes function-only ESM cycles: no top-level const may call an imported function at module load.
 1. Move code in small commits, one module at a time, each green on `npx vitest run packages/front`.
 2. Keep `types.ts`'s exported names, signatures and module-level state identical; a cache moved into a module keeps one instance (no duplicated module state).
 3. Do not reformat moved code beyond what the move needs; keep `git log --follow`-friendly moves (`git diff -M`).
