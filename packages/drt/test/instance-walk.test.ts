@@ -69,6 +69,8 @@ afterAll(async () => {
 })
 
 const run = async (exportName: string): Promise<TsOutcome> => (await runner.run([{ exportName, kind: "function", async: false, args: [] }]))[0]!
+/** The erased facts of an outcome (none on a runner fault, a timeout or a stack overflow). */
+const erasedOf = (o: TsOutcome): readonly unknown[] | undefined => ("erased" in o ? o.erased : undefined)
 
 /** Run the export, capture it at the declared result, and classify it against a Lean answer equal to what Node encodes
  * (so only the Node-side observations can make it diverge). */
@@ -108,19 +110,19 @@ describe("the runner enters an instance after reporting it (T-P6-63)", () => {
   it("nothing nested: the accepted instance agrees, and its instance fact is the only fact (wording and order kept)", async () => {
     const plain = await verdictOf("nestedPlain", ref(INIT))
     expect(plain.outcome).toMatchObject({ k: "returned", erased: [{ path: "$", what: "instance", detail: "Init" }] })
-    expect((plain.outcome as { erased: unknown[] }).erased).toHaveLength(1)
+    expect(erasedOf(plain.outcome)).toHaveLength(1)
     expect(plain.verdict).toEqual({ bucket: "agree", outcome: "ok" })
     const dense = await verdictOf("holeFree", ref(HELD))
-    expect((dense.outcome as { erased: unknown[] }).erased).toEqual([{ path: "$", what: "instance", detail: "Held" }])
+    expect(erasedOf(dense.outcome)).toEqual([{ path: "$", what: "instance", detail: "Held" }])
     expect(dense.verdict).toEqual({ bucket: "agree", outcome: "ok" })
   })
 
   it("a typed array and a Date are reported as instances and not entered: one fact each", async () => {
-    expect(((await run("typed")) as { erased: unknown[] }).erased).toEqual([{ path: "$", what: "instance", detail: "Uint8Array" }])
+    expect(erasedOf(await run("typed"))).toEqual([{ path: "$", what: "instance", detail: "Uint8Array" }])
     // The clone keeps a typed array's elements only, and its instance fact is never dropped (no record class is one): its
     // own fields are not walked, so a large typed array costs no per-index walk.
-    expect(((await run("typedWithField")) as { erased: unknown[] }).erased).toEqual([{ path: "$", what: "instance", detail: "Bytes" }])
-    expect(((await run("date")) as { erased: unknown[] }).erased).toEqual([{ path: "$", what: "instance", detail: "Date" }])
+    expect(erasedOf(await run("typedWithField"))).toEqual([{ path: "$", what: "instance", detail: "Bytes" }])
+    expect(erasedOf(await run("date"))).toEqual([{ path: "$", what: "instance", detail: "Date" }])
   })
 
   it("the blind spot of T-P6-49 is narrowed: only the prototype's check by name remains", () => {
