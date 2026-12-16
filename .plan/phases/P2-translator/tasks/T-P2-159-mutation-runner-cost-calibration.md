@@ -3,7 +3,7 @@ id: T-P2-159
 title: "Mutation runner cost calibration (D-20): a measured cost model replaces SURVEY_COST_FACTOR = 2, a hard in-run worker-h budget, measured manifest fields, concurrency up to 6 at load ≤ 6, and job use of an idle attestation slot"
 phase: P2
 lane: process
-status: review
+status: in-progress
 owner: wf87-impl-T-P2-159
 claimed_at: 2026-12-16T00:15:27Z
 size: M
@@ -23,7 +23,7 @@ ccr: null
 
 # T-P2-159 — Mutation runner cost calibration, in-run budget and throughput
 
-> **Status:** `review` · **Size:** M · **Lane:** process · **Priority:** critical-path
+> **Status:** `in-progress` · **Size:** M · **Lane:** process · **Priority:** critical-path
 > **Decision:** [D-20](../../../../.tasks/decisions/D-20-front-core-cost-calibration.md) decisions 1 and 2. **§7 exception (a):** the diff touches `scripts/**`, so this is a solo merge with the implementer's one full check. After it lands the orchestrator re-queues the refused surveys T-P2-150, T-P2-152 and T-P2-124 under their existing stop lines (D-20, Consequences).
 
 ## Goal
@@ -120,3 +120,17 @@ D-20 facts: T-P2-151's survey projected 78.17 machine-h at `SURVEY_COST_FACTOR =
 - Note (§11.10-style): my first run of the two runner test files started at load 25.70 (I read the load but did not gate on it); every later run waited for load ≤ 24 and fewer than 3 Stryker runs.
 - Open: none. Next: after the merge the orchestrator removes the §14 transition wording (above), restarts the runner units, and re-queues T-P2-150, T-P2-152, T-P2-124 (D-20 Consequences).
 
+
+### 2026-12-16T03:55Z · wf87-rev-T-P2-159 · review → in-progress (changes requested)
+- §9 step 1: diff read against Deliverables, Out of scope, Pitfalls and D-20 decisions 1 and 2. Tracker diff vs main empty; `node scripts/check-plan.mjs --touches-diff T-P2-159` → exit 0 (6 paths, all inside touches on main; `vitest.config.ts` is the `SPAWNING_TESTS` hunk only). Deviations accepted: abort-only budget (the deliverable allows abort *or* pause); PROTOCOL §14 left to the orchestrator per amendment `6dc39a89d` (its acceptance line stays open until that plan edit). Existing pinned values in `tests/mutation-runner.test.ts` updated, none deleted or weakened. Score neutrality holds: no status, numerator or denominator path changed; an aborted record carries no report, evidence or score.
+- §9 step 2: `npx vitest run tests/mutation-runner.test.ts tests/mutation-runner-calibration.test.ts` → exit 0, 2 files, 112 passed (load 11.29).
+- §9 step 3, reviewer mutation probes (each alone, same two files): 15 run, 13 killed, **2 survivors**.
+  - killed: R2 observedKs kind filter dropped; R4 `<` → `<=` on OBSERVED_K_P90_AFTER; R5 p90 rank off by one; R6 meter ignores concurrency; R7 budget `>=` → `>`; R8 idle tier `<=` → `<`; R11 executeJob admits at `admissionK([])`; R12 slotCounts idle inverted; R14 BudgetExceeded rethrown (record `failed`); R15 `kill(pid)` instead of the group; R16 `measured` only on published records; R17 floor margin ×1.25 dropped; R19 aborted record given a score.
+  - **survived R18**: `admissionK`, `if (floor <= model) return { k: model, source }` → `return { k: floor, source }`. All 112 pass. The test "A floor below the model keeps the model" asserts only `source` (`rule: "model", floor: 0.1`), never `k`. Reachable: observed `[0.46, 0.1 × 10]` → p90 0.1, the mutant admits at k 0.1, below the model's 0.3545 (anti-conservative admission; the deliverable's max(model k, p90)).
+  - **survived R3**: `k >= OBSERVED_K_TRIGGER` → `k > OBSERVED_K_TRIGGER`. The tests use 0.44, 0.46 and 0.5, never the boundary 0.45 the deliverable names ("k ≥ 0.45").
+- §9 step 4, cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (728 valid, 29 warnings, stale-tracker warning expected on a branch); `npx vitest run tests/vitest-projects.test.ts tests/mutation-ledger.test.ts` → 0, 65 passed.
+- Not run: §9 step 5 (rebase, full gate), since the outcome is not approve.
+- Findings (checklist):
+  - [ ] F1 (R18 survivor): in `tests/mutation-runner-calibration.test.ts`, the "floor below the model" case asserts `k` too (`expect(admissionK([...]).k).toBe(modelK())`), so returning the floor below the model fails a test. Re-run R18 and record `mutation -> killing test`.
+  - [ ] F2 (R3 survivor): add the boundary case: one observed k of exactly 0.45 triggers the floor (k = 0.5625, rule `max-observed-x1.25`). Re-run R3 and record `mutation -> killing test`.
+  - [ ] F3 (optional, no change required): `observedKs` leaves out `aborted-over-budget` records. Their partial k is a lower bound of the true k (the run stopped at its stop line, so it is at least the admission k), so counting them would only raise the floor. D-20 says "when a k ≥ 0.45 is observed"; the task says "a published manifest". Either keep the current reading and state it in the handoff, or count aborted surveys' k as a floor input; do not count them toward the "3 surveys measured" p90 threshold.
