@@ -20,6 +20,7 @@ touches:
   - "packages/translate/test/union-logical-if-decidable.test.ts"
   - "packages/translate/test/truthiness.test.ts"
   - "packages/translate/test/option-truthiness-if.test.ts"
+  - "lean/TsLean/Examples/EmittedLoops.lean"
 kpis: []
 adrs: []
 evidence: []
