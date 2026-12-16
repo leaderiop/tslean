@@ -49,6 +49,8 @@ touches:
   - "packages/translate/test/conversion-point-guard.test.ts"
   - "packages/tsir/test/form-migration.test.ts"
   - "packages/front/test/effect-adapter-golden.test.ts"
+  - ".reports/tsl/census/qadi.json"
+  - ".reports/tsl/verify/report.json"
 kpis: []
 adrs: [ADR-EL-016]
 evidence: []
