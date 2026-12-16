@@ -41,6 +41,8 @@ touches:
   - "packages/translate/test/literal-node-text.test.ts"
   - "packages/front/src/ownership/exact.ts"
   - "packages/front/src/ownership/external.ts"
+  - "packages/translate/src/oracle.ts"
+  - "packages/translate/src/codec.ts"
 kpis: []
 adrs: [ADR-EL-016]
 evidence: []
