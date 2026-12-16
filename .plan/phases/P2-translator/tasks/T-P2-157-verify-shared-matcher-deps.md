@@ -3,7 +3,7 @@ id: T-P2-157
 title: "`ts-lean verify` dependency closure: a Lean matcher shared by two declarations (`<decl>.match_N`) is not a corpus dependency of the declaration that reuses it"
 phase: P2
 lane: evidence
-status: review
+status: done
 owner: wf91-impl-T-P2-157
 claimed_at: 2026-12-16T07:15:01Z
 size: S
@@ -60,7 +60,7 @@ T-P0-76 emits a constructor test of an `unknown` local as `match v with | .arr x
 - [x] `v:apps/json-predicates.ts#lengthOf` has no dependency on `containsValue` in the regenerated report — `jq '.declarations[] | select(.id=="v:apps/json-predicates.ts#lengthOf") | .deps' .reports/tsl/verify/report.json` → `[]`
 - [x] the new test passes, and fails when the matcher filter is removed (implementer mutation)
 - [x] digest regenerated (`pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json`, gate `packages/cli/test/verify.test.ts`), claims-part changes justified
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1): full gate: train wf91-train-1, exit 0 with only the baseline failures (3 KNOWN-FAILURE evaluate-decision.differential), baseline-only
 
 ## Pitfalls
 
@@ -107,3 +107,10 @@ T-P0-76 emits a constructor test of an `unknown` local as `match v with | .arr x
 - Step 5 (pre-merge gate on the rebased tree, base main c4b280277; new main commits are plan-only): R4: digest generator re-run after rebase → exit 0, no change (`git status` clean), claims part identical to main. `npx vitest run packages/cli` → exit 0, 36 files, 889 passed. `npx vitest run tests/vitest-projects.test.ts packages/cli/test/verify-matcher-deps.test.ts` → 11 passed. `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`: 81-lean-scenarios exit 0, 89-generality-proofs exit 0, 90-report-claims exit 0. Load during the gate: 1-min 36-66 (shared machine); no failure, no re-run needed.
 - Baseline-only: n/a (no full run by the reviewer; the train runs it).
 - train: ready
+
+### 2026-12-16T11:56Z · wf91-train-1 · review → done
+- Train wf91-train-1 (§9.1), carrying T-P2-157 then T-P2-143; boarded at main 7d1044d2d (branch head 7bf343c22). Stack in a detached worktree: T-P2-157 cherry-picked onto 7d1044d2d with no stop.
+- R4 on the stack top (bc50a3459): TSIR goldens (check-step 72) and Lean corpus (check-step 74) fresh, no regeneration; digest re-run (`pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json`) → exit 0, verdict pass, TSL-C3 244/320 (76.25 %), no change (`git status` clean). Censuses (generality, qadi) re-run → no change.
+- full gate: train wf91-train-1, `pnpm check` on bc50a3459 → exit 0 (`run-check: all steps passed`); vitest 3 failed | 16975 passed of 16978, the 3 failures being the known `tests/differential/evaluate-decision.differential.test.ts` KNOWN-FAILURE baseline; baseline-only. Load 1-min 15-240 during the gate (shared machine).
+- Main moved during the gate by plan-only commits (e03f816a2..a5daf5470: two claims, two touches amendments, `.plan/mutation-jobs.json`, both trackers); stack rebased onto a5daf5470 cleanly (no file of this train changed); §9 step 3 rule: `node scripts/check-plan.mjs` exit 0 (736 valid), `run-check --step 10-plan-lint` passed; no check-step reads `.plan/mutation-jobs.json`.
+- Flakes: none.
