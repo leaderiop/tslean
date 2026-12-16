@@ -3,7 +3,7 @@ id: T-P6-66
 title: "A class type of the module's own namespace or function maps by its declaration, never to the top-level class record of the same name"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf93-impl-T-P6-66
 claimed_at: "2026-12-16T12:57:23Z"
 size: S
@@ -23,7 +23,7 @@ evidence: []
 
 # T-P6-66 — A nested class of the module's own scope maps by its declaration, never by its name
 
-> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-47](T-P6-47-imported-class-types.md) (same function: `mapType`'s class lookup in `packages/front/src/types.ts`, §8.1 rule 3)
 > **Filed by:** T-P6-47 (wf88-impl-T-P6-47, 2026-12-16), from its reviewer's finding (wf88-rev-T-P6-47), PROTOCOL §6 step 5. Pre-existing on `main`, not T-P6-47's change.
 
@@ -136,3 +136,21 @@ this task fixes the module's own path.
     `export type AliasTone = Tones.Level` → refused TSL-E114 "enum Level".
     `Tones.Level` is a collectable string enum: like `Inner.Color` it must map to its own enum (and the message today names the top-level enum, which is not the type at the site). Two name-keyed sites in `packages/front/src/types.ts` are unguarded: (a) `mapUnion`'s T-CHK-26 loop, `refusedEnums.has(qualified)` with `qualified = <owner>.<member>`: guard it with `isOwnTopLevel(ctx, ownerSymbol)` (or the member symbol, judged by its enum); (b) `mapAliasTargetNode`, the `refusedEnums.has(refName)` check before the `ids` check: guard it with `isOwnTopLevel(ctx, refSymbol!)` as the `ids` check after it already is. Keep the top-level refusal: `lowLevel(l: Level.Low)` and a parameter `Level` stay TSL-E114.
   - [ ] Add the reproducer to `shadows.ts` (or a sibling fixture) with tests at a parameter, a field and an alias target, plus the top-level `Level` still refused; record the two mutations (each guard removed → killing test) in the handoff.
+
+### 2026-12-16 · wf93-impl-T-P6-66 · in-progress → review
+- Findings of wf93-rev-T-P6-66, both fixed (commit `61326849a`):
+  - [x] **A namespace enum named like a refused top-level enum.** Reproduced first (probe `extractTypeValid` on the fixture): `useTone(t: Tones.Level)` refused TSL-E114 "enum member Level.Low", `ToneHolder.t` refused TSL-E114, `AliasTone = Tones.Level` refused TSL-E114 "enum Level". Fixed in `packages/front/src/types.ts`, two local guards, no signature change: (a) `mapUnion`'s T-CHK-26 loop, `refusedEnums.has(qualified) && isOwnTopLevel(ctx, ownerSymbol)`; (b) `mapAliasTargetNode`, `refusedEnums.has(refName) && isOwnTopLevel(ctx, refSymbol!)` (the cache test first, so a name no cache holds asks the checker nothing). Now `Tones.Level` maps to its own enum `{ k: "enum", members: ["high", "low"] }` (synthesized `EnumHighLow`, as `Inner.Color` → `EnumGreenYellow`) at a parameter, a return type, a field (`ToneHolder` typeOnly, record field `t`) and through the alias (`AliasTone` typeOnly; `viaAliasTone` extracted with the same ref). The top-level refusals stay: `topLevel(l: Level)`, `lowLevel(l: Level.Low)`, `AliasLevel = Level` and `optLevel(l: Level | undefined)` are TSL-E114.
+  - [x] **Reproducer and tests.** `shadows.ts` gains `Tones.Level`, `topLevel`, `useTone`, `ToneHolder`, `AliasTone`, `viaAliasTone`, `AliasLevel`, `optLevel`; `own-nested-class-types.test.ts` gains 5 tests (top-level `Level` refused at a parameter; top-level `Level` refused as an alias target and as a union of its member literals; `Tones.Level` at a parameter/return, at a field, as an alias target and through the alias).
+- Acceptance:
+  - `pnpm vitest run packages/front/test/own-nested-class-types.test.ts` → exit 0, 19 passed
+  - `node scripts/tsl-census.mjs --corpus generality` → exit 0, no file changed (`git status` shows only the three edited source/test files before the commit); `node scripts/tsl-census.mjs --corpus generality --check` → exit 0. Groups moved: none.
+  - `pnpm check` exits 0: deferred to §9 step 5 (§7; no `scripts/**`, `package.json`, lockfile, `lakefile.toml`, `lean-toolchain`, `schema.ts` or `vitest.config.*` in the diff).
+- Implementer mutations (script `mut-fix.sh` in the agent scratch dir, each applied alone to `types.ts`, then `own-nested-class-types.test.ts`; file restored after each):
+  - M13 guard (b) removed from `mapAliasTargetNode` → killed ("Tones.Level is its own enum as an alias target, and through the alias")
+  - M14 guard (a) removed from `mapUnion`'s T-CHK-26 loop → killed (3: "Tones.Level … at a parameter and a return type", "… at a field", "… as an alias target")
+  - M15 guard (b) inverted → killed (the alias-target test)
+  - M16 guard (a) inverted → killed (4, including "the refused top-level enum Level stays TSL-E114 as an alias target and as a union of its member literals")
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0 (736 tasks valid, 25 warnings; trackers stale on the branch by design); `node scripts/check-plan.mjs --touches-diff T-P6-66` → exit 0 (11 paths, all inside touches on `main`).
+- Pre-review gate: `npx vitest run packages/front` → exit 0, 162 files, 8768 passed. Check-steps, one module at a time (`node --input-type=module -e '…m.run()…' ./scripts/check-steps/<NN>.mjs`, load 20–27): `71-census-freshness` exit 0 (qadi.json fresh, 91/986); `71-tsir-determinism` exit 0; `72-tsir-goldens` exit 0 (52 byte-identical); `73-assumptions` exit 0 (373, 0 undeclared); `74-corpus-lean` exit 0 (152 byte-identical); `88-census-generality-fresh` exit 0. 75/76 not run: goldens and Lean corpus byte-identical.
+- Hub: `hub packages/front/src/types.ts: clean` against the active co-holder T-P6-62 (`git merge-tree --write-tree --name-only tsl/T-P6-62-record-class-literal-extra-members tsl/T-P6-66-own-nested-class-types` → exit 0, no conflicted path). `main` moved since the branch point (plan commits and T-P6-63/64 merges); the branch is not rebased here, the reviewer rebases at §9 step 5.
+- Open: none.
