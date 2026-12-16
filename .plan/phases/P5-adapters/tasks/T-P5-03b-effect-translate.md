@@ -47,6 +47,8 @@ touches:
   - "packages/translate/test/oracle.test.ts"
   - "packages/translate/test/sourcemap.test.ts"
   - "packages/translate/test/conversion-point-guard.test.ts"
+  - "packages/tsir/test/form-migration.test.ts"
+  - "packages/front/test/effect-adapter-golden.test.ts"
 kpis: []
 adrs: [ADR-EL-016]
 evidence: []
