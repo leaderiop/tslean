@@ -3,9 +3,9 @@ id: T-P6-62
 title: "An object literal of a record class type that carries members beyond the record's fields is refused, not silently narrowed to the record"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf95-impl-T-P6-62
+claimed_at: "2026-12-16T13:46Z"
 size: M
 priority: critical-path
 depends_on: [T-P6-49]
