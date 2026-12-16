@@ -126,7 +126,53 @@ describe("an interface, an enum or a union alias of a namespace never takes the 
     expect(fn(SHADOWS, "lowTone")?.params.map((p) => p.type)).toEqual([{ k: "lit", value: "low" }])
   })
 
-  it("at a field, each nested type maps as at a parameter", { timeout: 120000 }, async () => {
+  it("the refused top-level enum Level stays TSL-E114 at a parameter", { timeout: 120000 }, async () => {
+    const { outcome, fn } = await fixture()
+    expect(outcome(SHADOWS, "topLevel")).toMatchObject({ status: "refused", codes: ["TSL-E114"] })
+    expect(fn(SHADOWS, "topLevel")).toBeUndefined()
+  })
+
+  it("the refused top-level enum Level stays TSL-E114 as an alias target and as a union of its member literals", { timeout: 120000 }, async () => {
+    const { outcome, fn } = await fixture()
+    expect(outcome(SHADOWS, "AliasLevel")).toMatchObject({ status: "refused", codes: ["TSL-E114"] })
+    expect(outcome(SHADOWS, "optLevel")).toMatchObject({ status: "refused", codes: ["TSL-E114"] })
+    expect(fn(SHADOWS, "optLevel")).toBeUndefined()
+  })
+
+  /** The decl id `Tones.Level` maps to at `useTone`'s parameter: the namespace's own enum of its string members. */
+  async function toneLevel() {
+    const { outcome, fn, decl } = await fixture()
+    expect(outcome(SHADOWS, "useTone")?.status).toBe("extracted")
+    const [param] = fn(SHADOWS, "useTone")?.params.map((p) => p.type) ?? []
+    expect(param?.k).toBe("ref")
+    expect(decl(SHADOWS, (param as { decl: string }).decl)).toMatchObject({ k: "enum", members: ["high", "low"] })
+    return param
+  }
+
+  it("Tones.Level, named like the refused top-level enum Level, is its own enum at a parameter and a return type", { timeout: 120000 }, async () => {
+    const { fn } = await fixture()
+    const param = await toneLevel()
+    expect(param).not.toEqual(ref("Level"))
+    expect(fn(SHADOWS, "useTone")?.result).toEqual(param)
+  })
+
+  it("Tones.Level is its own enum at a field", { timeout: 120000 }, async () => {
+    const { outcome, decl } = await fixture()
+    const param = await toneLevel()
+    expect(outcome(SHADOWS, "ToneHolder")).toMatchObject({ status: "typeOnly", codes: [] })
+    expect(decl(SHADOWS, `t:${SHADOWS}#ToneHolder`)).toMatchObject({ k: "record", fields: [{ name: "t", type: param }] })
+  })
+
+  it("Tones.Level is its own enum as an alias target, and through the alias", { timeout: 120000 }, async () => {
+    const { outcome, fn } = await fixture()
+    const param = await toneLevel()
+    expect(outcome(SHADOWS, "AliasTone")).toMatchObject({ status: "typeOnly", codes: [] })
+    expect(outcome(SHADOWS, "viaAliasTone")?.status).toBe("extracted")
+    expect(fn(SHADOWS, "viaAliasTone")?.params.map((p) => p.type)).toEqual([param])
+    expect(fn(SHADOWS, "viaAliasTone")?.result).toEqual(param)
+  })
+
+  it("at a field, each nested type maps as at a parameter",{ timeout: 120000 }, async () => {
     const { fn, decl } = await fixture()
     const holder = decl(SHADOWS, `t:${SHADOWS}#HolderInner`)
     expect(holder?.k).toBe("record")

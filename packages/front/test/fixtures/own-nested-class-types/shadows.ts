@@ -89,6 +89,11 @@ export namespace Tones {
     Low = "low",
     High = "high",
   }
+  /** A string enum of a namespace named like the refused top-level enum Level (and with its member names). */
+  export enum Level {
+    Low = "low",
+    High = "high",
+  }
 }
 
 export function lowLevel(l: Level.Low): Level.Low {
@@ -97,4 +102,28 @@ export function lowLevel(l: Level.Low): Level.Low {
 
 export function lowTone(t: Tones.Tone.Low): Tones.Tone.Low {
   return t
+}
+
+export function topLevel(l: Level): Level {
+  return l
+}
+
+export function useTone(t: Tones.Level): Tones.Level {
+  return t
+}
+
+export interface ToneHolder {
+  readonly t: Tones.Level
+}
+
+export type AliasTone = Tones.Level
+
+export function viaAliasTone(t: AliasTone): AliasTone {
+  return t
+}
+
+export type AliasLevel = Level
+
+export function optLevel(l: Level | undefined): Level | undefined {
+  return l
 }

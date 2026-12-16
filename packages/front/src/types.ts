@@ -1584,7 +1584,8 @@ function mapAliasTargetNode(
     const typeName = reference.typeName
     const refSymbol = typeName === undefined ? undefined : certain(() => ctx.adapter.symbolAt(typeName))
     const refName = refSymbol === undefined ? undefined : ctx.adapter.symbolName(refSymbol)
-    if (refName !== undefined && caches(ctx).refusedEnums.has(refName)) {
+    // Only the module's top-level enum is keyed by its name (T-P6-66): `Tones.Level` is not the refused top-level `Level`.
+    if (refName !== undefined && caches(ctx).refusedEnums.has(refName) && isOwnTopLevel(ctx, refSymbol!)) {
       return typeDiagnostic(ctx, "TSL-E114", at, `enum ${refName}`)
     }
     // The name keys declared types only: an enum member (`Kind.Point`) shares its name with no declaration (T-P6-05).
@@ -1965,7 +1966,8 @@ function mapUnion(
     const ownerSymbol = certain(() => ctx.adapter.parentSymbol(partSymbol))
     if (ownerSymbol === undefined) continue
     const qualified = `${ctx.adapter.symbolName(ownerSymbol)}.${ctx.adapter.symbolName(partSymbol)}`
-    if (caches(ctx).refusedEnums.has(qualified)) {
+    // The key holds the module's top-level enums only (T-P6-66): a member of a namespace's enum `Tones.Level` is not one.
+    if (caches(ctx).refusedEnums.has(qualified) && isOwnTopLevel(ctx, ownerSymbol)) {
       return typeDiagnostic(ctx, "TSL-E114", at, `enum member ${qualified}`)
     }
   }
