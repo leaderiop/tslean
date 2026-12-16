@@ -719,7 +719,7 @@ export const BLIND_SPOTS: readonly string[] = [
   "module-level state: a module's calls share one worker unless its effect summary says a function mutates captured state",
   "only exported declarations run: the rest are reached only through the exported ones",
   "class members (`Class.constructor`, methods, get accessors, statics) are not run on their own: they are reached through the module functions that use the class (T-P6-49)",
-  "an instance of a class admitted as a record is compared by its own enumerable data properties where the declared type reads that class's record; the prototype is checked by the class name, and the runner does not look inside the instance for erased facts (T-P6-49; T-P6-63 removes this)",
+  "an instance of a class admitted as a record is compared by its own enumerable data properties where the declared type reads that class's record; the prototype is checked by the class name, not by identity; the facts inside the instance (a nested instance, an accessor, symbol keys, a hole) are still reported (T-P6-49, T-P6-63)",
   "argument aliasing: inputs are trees, so no case holds two references to one object; under Tier-1 ownership a runnable declaration cannot observe aliasing within its contract (no forward declaration writes a parameter, identity on non-primitives is refused, a backward declaration's written parameter is uniquely owned by its precondition), EL-COMP-009 §8.7, ADR-EL-014",
   "function-typed parameters: a function has no tsl-value/0 form, so a declaration with one is not run and is listed under notRun with the form's refusal (EL-COMP-009 §7.3, ADR-EL-014)",
 ]

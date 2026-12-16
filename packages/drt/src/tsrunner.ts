@@ -155,6 +155,7 @@ const PLAIN = new Set([Object.prototype, Array.prototype, Map.prototype, Set.pro
 const NATIVE_ERRORS = new Map(${JSON.stringify(NATIVE_ERROR_CONSTRUCTORS)}.map((name) => [globalThis[name], name]))
 const MAX_FACTS = 8
 const MAX_NODES = 50000
+const isView = ArrayBuffer.isView
 function describe(failure) {
   try { return failure instanceof Error ? String(failure.message) : String(failure) } catch { return "an unprintable value" }
 }
@@ -164,6 +165,9 @@ function describe(failure) {
 // after MAX_FACTS holes. A hostile value (a throwing trap or getter) makes it
 // throw: the caller turns that into \`runner: uncloneable\`.
 // \`state.isData\` (an Effect run only, T-P5-03c): an instance of a tagged data class is read as the record of its fields, not as an instance fact.
+// Any other instance is reported, then entered like a plain object (T-P6-63): the comparison may drop the instance fact
+// (an admitted record class, T-P6-49), and the facts inside it (an accessor, symbol keys, a hole, a nested instance) must
+// still be seen. A typed array or DataView is not entered: the clone keeps it whole, and its indices hold numbers only.
 function erasedIn(v, path, out, state) {
   if (state.depth > 64 || out.length > MAX_FACTS || state.nodes > MAX_NODES) return
   if (v === null || typeof v !== "object") return
@@ -179,7 +183,7 @@ function visit(v, path, out, state) {
   if (!PLAIN.has(proto) && !data) {
     const ctor = proto && proto.constructor && proto.constructor.name
     out.push({ path, what: "instance", detail: ctor || "an anonymous class" })
-    return
+    if (isView(v)) return
   }
   // A data instance's symbol keys are the runtime's own annotations (a failure's span), not data: its record is its string keys.
   if (!data && Object.getOwnPropertySymbols(v).length > 0) out.push({ path, what: "symbol-keys" })
