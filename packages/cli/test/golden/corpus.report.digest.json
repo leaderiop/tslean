@@ -77,9 +77,9 @@
     "h:TsLeanProofs.GroupByHead.MapGetSpec": "external-hypothesis"
   },
   "report": {
-    "bytes": 1403712,
+    "bytes": 1409025,
     "format": "tsl-report/1",
-    "sha256": "25ce94d31bd480b93b9357ab69261ade6930eef955f37a2ea1c008c8cb626fb6"
+    "sha256": "d7a4410d125c25f5c9464d5f86906465b66019c6a595743b4cab3b3508a61a1f"
   },
   "steps": {
     "audit": "pass",
@@ -91,11 +91,11 @@
   "summary": {
     "built": 366,
     "declarations": 393,
-    "declarationsWithProvenTheorems": 176,
+    "declarationsWithProvenTheorems": 179,
     "extracted": 366,
     "extractionRefused": 27,
-    "proven": 781,
-    "theorems": 781,
+    "proven": 786,
+    "theorems": 786,
     "theoremsAboutNoDeclaration": 157,
     "theoremsWithExternalHypotheses": 6,
     "translated": 366,
@@ -755,6 +755,11 @@
     "TsLeanProofs.PredicateTree.someM_outcome": "PROVEN",
     "TsLeanProofs.PredicateTree.someM_pure": "PROVEN",
     "TsLeanProofs.PredicateTree.someM_pure_id": "PROVEN",
+    "TsLeanProofs.RecordUnknownWidening.resourceIdentity_id": "PROVEN",
+    "TsLeanProofs.RecordUnknownWidening.stamp_attributes": "PROVEN",
+    "TsLeanProofs.RecordUnknownWidening.stamp_concrete_id": "PROVEN",
+    "TsLeanProofs.RecordUnknownWidening.stamp_eq": "PROVEN",
+    "TsLeanProofs.RecordUnknownWidening.stamp_id": "PROVEN",
     "TsLeanProofs.RolePermissions.flattenPermissions_total": "PROVEN",
     "TsLeanProofs.RolePermissions.flatten_inherits_parent": "PROVEN",
     "TsLeanProofs.RolePermissions.flatten_inherits_parent_total": "PROVEN",
