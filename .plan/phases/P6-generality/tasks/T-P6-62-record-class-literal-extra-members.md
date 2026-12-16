@@ -176,3 +176,23 @@ train: ready
 - Hubs: `packages/front/src/lower/expr.ts`: local edit inside this task's own new function `ownKeysOf` only.
 - Baseline-only: n/a (no full check by the implementer, §7). Load during runs: 42–75 (1-min), no flakes seen.
 - Next: reviewer / train: re-board (§9.1).
+
+### 2026-12-16T17:22Z · wf95-rev-T-P6-62 · review → review (approved (train))
+- Reviewed (third pass, §9 after the train bounce wf95-train-1): fix commit changes only `ownKeysOf` in `packages/front/src/lower/expr.ts` (two call spreads → `for … of` loops; the `when` case loops over an array spread) plus this task file. Rebased onto main b3ae67868 (main moved by plan commits only, no package file). Tracker diff on the branch: empty. `node scripts/check-plan.mjs --touches-diff T-P6-62` → exit 0 (7 paths inside touches on main). No call spread left in the task's diff (`git diff main...HEAD -- packages/front/src/lower/expr.ts | grep '\.\.\.'`: only array/Set spreads). Hub `packages/front/src/lower/expr.ts` (only other active holder T-P6-45): `git merge-tree --write-tree --name-only tsl/T-P6-45-destructuring-parameters HEAD` → exit 0, clean; local edit inside this task's own function. `packages/front/src/types.ts`: not edited.
+- Finding: train finding (spread-calls T-CHK-16) fixed: `npx vitest run packages/tsir/test/spread-calls.test.ts` → pass (in the run below).
+- Acceptance re-run (reviewer, rebased tree): `npx vitest run packages/tsir/test/spread-calls.test.ts packages/front/test/record-class-literal-extra-members.test.ts packages/front/test/class-member-kinds.test.ts packages/front/test/class-type-positions.test.ts packages/cli/test/drt-class-member-kinds.test.ts` → exit 0, 5 files, 82 passed (DRT module: 0 divergences, 0 harness, verdict pass).
+- Reviewer mutations (`ownKeysOf`, each alone, against the three front test files; file restored after):
+  - R1 `props` field keys not pushed → killed, 4 failed / 67 passed
+  - R2 `when`: then branch only → killed, 1 failed / 70 passed (`condElse`)
+  - R3 `when`: else branch only → killed, 1 failed / 70 passed (`condThen`)
+  - R4 `when` sources ignored → killed, 1 failed / 70 passed
+  - R5 `props`: first field key only → killed, 4 failed / 67 passed
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0.
+- Pre-merge gate (§9 step 5, rebased HEAD over main b3ae67868): `npx vitest run packages/front` → exit 0, 162 files, 8754 passed; `npx vitest run packages/cli` → exit 0, 36 files, 890 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one at a time, for 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 88-census-generality-fresh → each exit 0 ("all steps passed").
+- R4: no regenerated artifact listed in touches; none changed (72, 74, 75, 88 pass).
+- Implementer deviation (load guard broken on its pre-review runs): noted; the reviewer's own gate runs reproduce green, so no evidence depends on it. Reviewer runs at 1-min load 26–48 (vitest/check-steps, not under the §14 claim/full-check guard); no flakes.
+- Full gate: not run by the reviewer (merge train §9.1; not a solo exception). `pnpm check` exits 0 stays for the train.
+- Baseline-only: n/a (no full gate by the reviewer).
+- Flakes: none.
+- Verdict: approved (train)
+train: ready
