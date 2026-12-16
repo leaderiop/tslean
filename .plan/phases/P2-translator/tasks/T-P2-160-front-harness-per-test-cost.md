@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/project.ts"
   - "packages/front/src/tsapi.ts"
   - "packages/front/test/front-per-test-cost*.test.ts"
+  - "packages/front/test/src-memo-order.test.ts"
 kpis: []
 adrs: []
 evidence: []
