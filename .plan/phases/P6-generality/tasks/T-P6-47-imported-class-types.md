@@ -16,6 +16,7 @@ touches:
   - "packages/front/test/fixtures/imported-class-types/**"
   - ".reports/tsl/census/generality/**"
   - "fixtures/README.md"
+  - ".reports/tsl/census/qadi.json"
   - "packages/front/test/class-member-kinds.test.ts"
   - "packages/front/test/fixtures/class-member-kinds/refusals.ts"
 kpis: [TSL-C3]
