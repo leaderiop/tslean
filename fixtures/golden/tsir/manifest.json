@@ -138,7 +138,7 @@
     {
       "decl": "v:apps/field-path-project.ts#projectRec",
       "codes": [
-        "TSL-E230"
+        "TSL-E116"
       ],
       "span": {
         "file": "apps/field-path-project.ts",
@@ -1673,13 +1673,13 @@
       }
     },
     {
-      "code": "TSL-E230",
+      "code": "TSL-E116",
       "span": {
         "file": "apps/field-path-project.ts",
-        "start": 5517,
-        "end": 5529,
-        "line": 102,
-        "column": 48
+        "start": 5787,
+        "end": 5789,
+        "line": 106,
+        "column": 109
       }
     },
     {
