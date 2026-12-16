@@ -177,6 +177,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/union-helper-names.test.ts",
   "packages/translate/test/union-tag-binder.test.ts",
   "packages/translate/test/union-narrowing-paths.test.ts",
+  "packages/translate/test/union-logical-if-decidable.test.ts",
   "packages/translate/test/variant-cast.test.ts",
   "packages/translate/test/variant-shape-collision.test.ts",
   "packages/translate/test/predicate-intersection-narrowing.test.ts",

@@ -1460,9 +1460,23 @@ export function testDoc(doc: LeanDoc, type: TsirType, ctx: DeclarationScope): Le
  * expression's). A value form that emits is kept as it is (the output of every function that emitted before is
  * unchanged); a read of the value itself (a binding, a return, an argument) never comes here and stays refused. */
 export function emitTest(expr: TsirExpr, ctx: DeclarationScope, override: ConversionOverride = {}): Emission {
+  return conditionOf(expr, ctx, override, true)
+}
+
+/** {@link emitTest} of `expr`; `outer` when the test is the condition of the consumer itself (an `if`, `? :`, a loop
+ * test, `!`), not an operand of the condition form. */
+function conditionOf(expr: TsirExpr, ctx: DeclarationScope, override: ConversionOverride, outer: boolean): Emission {
   const asValue = (): Emission => {
     const e = emitExpr(expr, ctx, override)
-    return { bindings: e.bindings, doc: testDoc(e.doc, expr.type, ctx) }
+    const test = testDoc(e.doc, expr.type, ctx)
+    // An identifier is a name the value's own bindings bind by `←` (a source variable is emitted `raw`): a fallible
+    // `&&` / `||` VALUE over a union (`let and_N ← if …`) may get its type from Lean only after the condition is
+    // elaborated, and a statement or term `if` then elaborates the bare `match` of its truthiness against `Prop` and
+    // fails `Decidable (match and_N …)` (T-P6-61). The ascription keeps it the `Bool` it is, as the condition form's left
+    // operand (T-P6-50 F1). An operand of the condition form is a `Bool` argument of `&&` / `||` or of `pure`, or is
+    // ascribed there (`boolLogic`), so its text is unchanged; a pure value is a term, and its text is unchanged too.
+    const bound = outer && e.doc.k === "ident" && !isBoolType(expr.type)
+    return { bindings: e.bindings, doc: bound ? raw(`(${render(test)} : Bool)`) : test }
   }
   if (expr.k !== "logic" || expr.op === "nullish") return asValue()
   try {
@@ -1470,8 +1484,8 @@ export function emitTest(expr: TsirExpr, ctx: DeclarationScope, override: Conver
   } catch (error) {
     if (!(error instanceof TranslatorRefusal && error.code === "TSL-E500")) throw error
   }
-  const l = emitTest(expr.l, ctx, { to: expr.l.type })
-  const r = emitTest(expr.r, ctx, { to: expr.r.type })
+  const l = conditionOf(expr.l, ctx, { to: expr.l.type }, false)
+  const r = conditionOf(expr.r, ctx, { to: expr.r.type }, false)
   // A fallible right operand puts the left test in a term-mode `if` (`boolLogic`'s `conditionalBinding`), where Lean
   // elaborates a bare `match` (a number's or a union's truthiness) against `Prop` and fails `Decidable (match …)`: the
   // ascription keeps it the `Bool` it is (review F1). An `&&` / `||` of two terms needs none (its arguments are `Bool`).
