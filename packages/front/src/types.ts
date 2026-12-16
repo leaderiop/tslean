@@ -3583,13 +3583,6 @@ function ownerCollection(ctx: TypeMapContext, file: SourceFile): OwnerCollection
   return owner
 }
 
-/** T-P6-47: the type of an instance of a user class declared in ANOTHER module of the program is what the class's own
- * module decides for it, the class lowering's verdict (`recordClassShape`, then its record in pass 5): a reference to the
- * record `t:<file>#<Class>` that module declares, or TSL-E107 naming the code that module refuses the class with. Never a
- * structural record of the instance type, which reads its methods as own data fields (they are on the prototype) and maps
- * a class the lowering refuses. `undefined` for any other type: not a class instance type (`typeof C` has construct
- * signatures), a class of this module (its own collection decides it, pass 4), a library or ambient class, an Effect
- * adapter class (a tagged data class or a service, EL-COMP-011 §5/§6). */
 /** The top-level statements of a module, as a set (T-P6-66): asked once per name-cache hit, so a membership test is a lookup. */
 const topLevelStatementsOf = new WeakMap<SourceFile, ReadonlySet<Node>>()
 
@@ -3634,6 +3627,13 @@ function ownNestedClassType(ctx: TypeMapContext, type: CheckerType, typeSymbol: 
   return typeDiagnostic(ctx, "TSL-E107", at, `class ${name} of this module is declared inside a function or a namespace: a class record is a top-level class of its module, which this class is not`)
 }
 
+/** T-P6-47: the type of an instance of a user class declared in ANOTHER module of the program is what the class's own
+ * module decides for it, the class lowering's verdict (`recordClassShape`, then its record in pass 5): a reference to the
+ * record `t:<file>#<Class>` that module declares, or TSL-E107 naming the code that module refuses the class with. Never a
+ * structural record of the instance type, which reads its methods as own data fields (they are on the prototype) and maps
+ * a class the lowering refuses. `undefined` for any other type: not a class instance type (`typeof C` has construct
+ * signatures), a class of this module (its own collection decides it, pass 4), a library or ambient class, an Effect
+ * adapter class (a tagged data class or a service, EL-COMP-011 §5/§6). */
 function importedClassType(ctx: TypeMapContext, type: CheckerType, typeSymbol: SymbolRef, at: Node): TsirType | Diagnostic | undefined {
   const adapter = ctx.adapter
   if (!adapter.symbolFacts(typeSymbol).has("class")) return undefined
