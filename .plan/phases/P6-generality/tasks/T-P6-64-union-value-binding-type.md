@@ -117,3 +117,20 @@ Found by the T-P6-61 implementer (wf89-impl-T-P6-61). The value form binds `let 
 - `pnpm check` exits 0: deferred to §9 step 5 (merge train §9.1). Baseline-only: n/a (implementer runs no full check, §7).
 - Load: 1-min 18.9–68 during the runs; no flakes seen.
 - Open: none. Next: reviewer re-runs steps 52/53 with the regenerated file.
+
+### 2026-12-16T14:20Z · wf94-rev-T-P6-64 · review → review (approved (train), re-review after train wf94-train-1 bounce)
+- Rebased onto main 57db41210 (one plan commit since 9855e6d90, the T-P6-45 task file only): clean.
+- Step 1 (diff): `expr.ts` `valueLogic` binding typed `: ${tyOf(expr.type)}` (unchanged since the first review); `lean/TsLean/Examples/EmittedLoops.lean`: exactly 5 lines, `let or_N ← if` → `let or_N : TsLean.JsNum ← if` in `optComputedKeyAssign`, `optKeyOrAssign` ×2, `optOrAssign` ×2; `vitest.config.ts` one `SPAWNING_TESTS` entry. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. `node scripts/check-plan.mjs --touches-diff T-P6-64` → 0 (12 paths, all inside touches on main; EmittedLoops amended by plan commit 9855e6d90). Train findings checked: (1) touches amended on main before the branch edit: yes; (2) own search `git grep -lE '\b(or|and)_[0-9]+ ← ' -- . ':!*.md'`: besides EmittedLoops, `lean/TsLeanCorpus/**` (step 74 byte-identical, so not the value form), translate tests (suite green) and `.reports/tsl/drt/mutation{,-outside-only}.json`; the latter are written only by `scripts/drt-mutation.mjs` (owner-machine run) and read by no check-step (`grep` of `scripts/check-steps`): the deviation is accepted, they are not gated artifacts; (3) rebased after T-P2-143/T-P2-157: yes. No active task on main holds `packages/translate/src/expr.ts` or EmittedLoops.
+- Step 2 (acceptance, re-run): `npx vitest run packages/translate/test/union-value-binding-type.test.ts` → exit 0, 4 passed (Lean probe ran); with main's `expr.ts` → 2 failed (text test, "every row agrees with Node"). Generator: `node --experimental-strip-types scripts/gen-loop-examples.mjs` twice → exit 0, committed file byte-identical both times.
+- Step 3 (reviewer probes, new and independent):
+  - P1 binding typed only when `optionL` (untyped otherwise) → killed: `union-value-binding-type` (text + Lean rows), `union-logical-if-decidable` text test, `mutation-expr-s07` (4 failed)
+  - P2 typed `tyOf(landed)` instead of `tyOf(expr.type)` → survived; equivalent on every reachable input: `landed` is `expr.type` for every `||` (`logicLeftFlows` is true for `or`), and an `&&` reaching the binding has `tyOf(landed) === tyOf(expr.type)` by the TSL-E500 guard above it
+  - P3 one EmittedLoops line reverted to the untyped binding → killed: `gen-loop-examples.mjs --check` ("EmittedLoops.lean differs from the emission")
+  - P4 (test probe) the control guard set to Node's own value → killed: the control test fails (the probe discriminates)
+  - survivors: 1 of 4, equivalent (P2).
+- Step 4 (cheap gates): `pnpm -s typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (736 tasks valid, 25 warnings; trackers stale on the branch by design).
+- Step 5 (pre-merge gate, rebased tree on 57db41210): R4: no D-11 regenerated artifact listed. `npx vitest run packages/translate tests/vitest-projects.test.ts` → exit 0, 191 files, 3261 passed. `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one at a time: 52-lake-tslean-examples → 0; 53-loop-examples → 0; 74-corpus-lean → 0; 75-lake-corpus → 0. `node scripts/check-lean-axioms.mjs TsLean` → 0. Load 1-min 46 → 20 over the runs; no flakes.
+- Hub: `hub packages/translate/src/expr.ts: clean` (no co-holder on main, shared 1/2).
+- `pnpm check` exits 0: left to the merge train (§9.1). Baseline-only: n/a until the train's full gate.
+- Verdict: approved (train)
+- train: ready
