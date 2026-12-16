@@ -15,6 +15,7 @@ touches:
   - "packages/front/src/lower/unknown-uses.ts"
   - "packages/tsir/src/builtins/forms.ts"
   - "packages/tsir/src/builtins/es/object.ts"
+  - "packages/tsir/test/fixtures/mutation-catalogue/catalogue.golden.json"
   - "packages/translate/src/facade.ts"
   - "packages/front/test/unknown-inspection.test.ts"
   - "packages/front/test/fixtures/unknown-inspection/**"
