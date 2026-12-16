@@ -15,6 +15,7 @@ touches:
   - "packages/front/test/type-parameters-in-bodies.test.ts"
   - "packages/front/test/fixtures/type-parameters-in-bodies/**"
   - ".reports/tsl/census/generality/**"
+  - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
 evidence: []
