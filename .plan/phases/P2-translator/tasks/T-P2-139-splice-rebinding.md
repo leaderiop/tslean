@@ -3,7 +3,7 @@ id: T-P2-139
 title: "Rebind Array#splice on an owned local builder: a Lean model of splice's clamping, a REBINDINGS row, TSL-E313 narrowed"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf85-impl-T-P2-139
 claimed_at: 2026-12-15T21:51Z
 size: M
@@ -47,7 +47,7 @@ ccr: CCR-EL-316
 ## Acceptance criteria
 - [x] `npx vitest run packages/translate/test/splice-rebinding.test.ts` exit 0 with splice builders extracted and `#guard`ed against Node; a kept `splice` result stays `TSL-E313`
 - [x] `node scripts/check-lean-axioms.mjs TsLean` clean; `lake build` exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 - `lean/TsLean/**` changes trigger the full DRT mutation run for the reviewer (§9 exceptions).
@@ -109,3 +109,9 @@ ccr: CCR-EL-316
 - Pre-merge gate on the rebased tree (final): `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` "front hygiene: ok"; `node scripts/check-plan.mjs` 0 (732 tasks valid; warnings stale trackers by design and active overlaps of other tasks); `check-lean-axioms TsLean` clean; `npx vitest run tests/vitest-projects.test.ts packages/translate/test/splice-rebinding.test.ts` 0 (12 passed); `npx vitest run packages/front` 0 (155 files / 8597 tests); `npx vitest run packages/translate` 0 (186 files / 3232 tests); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one per command, for 50-lake-tslean, 51-lake-tslean-tests, 52-lake-tslean-examples, 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 88-census-generality-fresh → each "all steps passed" (1-min load 11.6-19.0).
 - baseline-only: n/a (no full gate run by the reviewer; the train runs it).
 - train: ready
+
+### 2026-12-16T05:21Z · wf85-train-1 (merge train §9.1) · review → done
+- Train wf85-train-1 carried T-P6-15, T-P2-139 (in that order). T-P2-139 rebased onto T-P6-15 without a stop.
+- R4: T-P2-139 lists no regenerated artifact; the train re-ran the generality census (T-P6-15's listed artifact) on the stack top: byte-identical, so no regeneration commit on this branch. Check-steps 72/74/75 passed in the full gate.
+- full gate: train wf85-train-1, `pnpm check` exit 0 (run-check: all steps passed) on the stack top 4da436b4e = main 72023989a + T-P6-15 + T-P2-139; the only failing tests are the 3 KNOWN-FAILURE `tests/differential/evaluate-decision.differential.test.ts` tests (baseline-only, listed as KNOWN-FAILURE by the run); 1-minute load 8-18 during the gate. `main` moved during the gate by one plan-only commit d9cbc1d49 (the T-P0-77 task file); the stack was rebased onto it (tree diff against the gated top: that file only) and `node scripts/check-plan.mjs` re-run, exit 0 (§9.1 step 6, §9 step 3 rule).
+- `pnpm check` exits 0 ticked from that run. Status: done.
