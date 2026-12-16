@@ -78,15 +78,20 @@
 // as it stands then, has no record and has not run in this pass, so a job withdrawn during a pass never runs, a
 // retargeted job (commit, scope, stop line) runs only in its current form, and a job appended during a pass runs in it.
 // A job that is withdrawn or changed while it runs is not stopped; the log names it. A survey enumerates the scope with
-// covering-test time, publishes a projection record and runs nothing when the projection is above the stop line, else
-// runs it cold (profile iterate) and checks byte-equality and the mutant set; a census runs the seeded primitive at
-// full scope. Each job publishes `jobs/<id>/manifest.json` (`attestation: false`, `kind`, the outcome, the score or the
+// covering-test time, publishes a projection record and runs nothing when the projection (D-20's calibrated cost model,
+// costProjection at admissionK) is above the stop line, else runs it cold (profile iterate) and checks byte-equality
+// and the mutant set; a census runs the seeded primitive at full scope. Every Stryker stage of a job is metered
+// (D-20 decision 1): elapsed time × the stage's concurrency, sampled each minute; when the job's measured worker-h
+// reach its stop line the stage's Stryker worker is killed and the record is `aborted-over-budget`, with no report
+// and no score. Every record carries `measured { wallMs, concurrencySamples, workerH, k }`. Each job publishes `jobs/<id>/manifest.json` (`attestation: false`, `kind`, the outcome, the score or the
 // census outcomes, the report sha256) with `report.json.gz` and `evidence.json.gz` on the ledger, never under
 // `attestations/`: a job record is progress evidence only (D-15 decision 1), the verifier refuses it (its `format`
 // clause) and steps 66 and 67 never count it. Slots: of the §14 cap of 2, one is the attestation run's and one the job
 // run's (slotAdmits over strykerRunsByOwner, the runs under each lock holder's pid plus everyone else's): an
-// attestation stage never waits for a job, and a job stage leaves a slot free for attestations, both with the load-24
-// back-off. `status` lists the jobs: queued, running, finished with their report sha256.
+// attestation stage never waits for a job beyond the job's current stage, and a job stage leaves a slot free for
+// attestations unless no attestation is queued or running (no live holder of the runner lock): then it may borrow the
+// attestation slot (D-20 decision 2), the sum still under the cap; all with the load-24 back-off. `status` lists the
+// jobs: queued, running, finished with their measured worker-h, k and report sha256.
 //
 // Incremental reuse (D-15 decision 7, T-P2-97) is limited to what the T-P2-96 verifier accepts: an identical input hash
 // (the package is already attested: skipped). A seed from an earlier commit is not a run of the evidence at C, so the
@@ -243,25 +248,39 @@ export function strykerRunsByOwner(table = processTable(), owners = {}) {
 
 /**
  * Whether a Stryker stage of slot `kind` (`attestation` or `job`) may start with `running` Stryker runs on the machine
- * (PROTOCOL §14 cap `cap`, D-16 decision 3: one slot for attestations, one for spool jobs). `running` is a number (the
- * plain count: fewer than `cap`) or strykerRunsByOwner's `{ attestation, job, other }`, whose sum must stay below
- * `cap` in both slots. An attestation stage needs no attestation run of its own live; it never waits for a job, which
- * holds at most the other slot. A job stage needs no job run live and leaves one slot free for attestations: the job
- * runs plus every run of neither slot (an agent's) must stay below `cap - 1`, so a job never takes the slot an
- * attestation would wait for.
+ * (PROTOCOL §14 cap `cap`, D-16 decision 3: one slot for attestations, one for spool jobs; D-20 decision 2: a job may
+ * borrow the attestation slot while no attestation is queued or running). `running` is a number (the plain count:
+ * fewer than `cap`) or strykerRunsByOwner's `{ attestation, job, other }`, optionally with `attestationIdle` (true only
+ * when no attestation run holds the runner lock, i.e. none is queued, waiting or running; slotOf sets it), whose sum
+ * must stay below `cap` in both slots. An attestation stage needs no attestation run of its own live; it never waits
+ * for a job beyond the job's current stage, which holds at most one slot. A job stage needs no job run live; it leaves
+ * one slot free for attestations (the job runs plus every run of neither slot, an agent's, stay below `cap - 1`),
+ * unless `attestationIdle` is true and no attestation run is live: then it may take the idle attestation slot, still
+ * under the cap, and a later attestation waits only for that stage to end (the job's next stage sees the runner lock
+ * and stops borrowing).
  */
 export function slotAdmits(kind, running, cap = STRYKER_CAP) {
   if (typeof running === "number") return running < cap
   const total = running.attestation + running.job + running.other
   if (total >= cap) return false
-  if (kind === "job") return running.job === 0 && running.job + running.other < cap - 1
+  if (kind === "job") {
+    if (running.job !== 0) return false
+    if (running.attestationIdle === true && running.attestation === 0) return true
+    return running.job + running.other < cap - 1
+  }
   return running.attestation === 0
 }
 
-const describeRunning = (running) => (typeof running === "number" ? `${running} Stryker run(s)` : `${running.attestation + running.job + running.other} Stryker run(s) (attestation ${running.attestation}, job ${running.job}, other ${running.other})`)
+const describeRunning = (running) => (typeof running === "number" ? `${running} Stryker run(s)` : `${running.attestation + running.job + running.other} Stryker run(s) (attestation ${running.attestation}, job ${running.job}, other ${running.other}${running.attestationIdle === true ? ", attestation slot idle" : ""})`)
 
-/** The concurrency of a cold run at load 0 (stryker.config.mjs's default). */
-export const MAX_CONCURRENCY = 4
+/** The concurrency of a cold run at a 1-minute load of at most IDLE_LOAD (D-20 decision 2). */
+export const MAX_CONCURRENCY = 6
+
+/** The concurrency cap above IDLE_LOAD, up to a load of 12 (stryker.config.mjs's default; D-20 decision 2: "as now"). */
+export const BUSY_CONCURRENCY = 4
+
+/** The 1-minute load at or below which a run may use MAX_CONCURRENCY workers (D-20 decision 2). */
+export const IDLE_LOAD = 6
 
 /** The age (days) after which an attestation that could not be renewed is stale (D-15 decision 12's target; T-P2-108 binds it). */
 export const STALE_DAYS = 7
@@ -281,12 +300,14 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 // Load back-off (PROTOCOL §14).
 
 /**
- * The concurrency of a cold run started at 1-minute load `load`: MAX_CONCURRENCY with headroom, one worker less for
- * every 3 load points above 12, never below 1. A load above `limit` never gets here (waitForSlot waits first).
+ * The concurrency of a cold run started at 1-minute load `load` (D-20 decision 2): up to MAX_CONCURRENCY (6) at a load
+ * of at most IDLE_LOAD (6), up to BUSY_CONCURRENCY (4) above it, and one worker less for every 3 load points above 12,
+ * never below 1. A load above `limit` never gets here (waitForSlot waits first). Loads 0, 6, 6.5, 12, 15, 24 give
+ * 6, 6, 4, 4, 3, 1.
  */
-export function concurrencyFor(load, { max = MAX_CONCURRENCY, limit = LOAD_LIMIT } = {}) {
+export function concurrencyFor(load, { max = MAX_CONCURRENCY, busy = BUSY_CONCURRENCY, idle = IDLE_LOAD, limit = LOAD_LIMIT } = {}) {
   if (!Number.isFinite(load) || load < 0) return 1
-  return Math.max(1, Math.min(max, Math.floor((limit - load) / 3)))
+  return Math.max(1, Math.min(load <= idle ? max : Math.min(busy, max), Math.floor((limit - load) / 3)))
 }
 
 /**
@@ -1115,12 +1136,65 @@ export const jobDir = (id) => `jobs/${id}`
 export const JOB_WORKTREES = "job-worktrees"
 
 /**
- * The machine-hours of a run per millisecond of covering-test time the enumeration's dry run measured (Stryker's
- * `netTime`): each mutant runs its covering tests once, plus the sandbox reload, the instrumented-code overhead and
- * the timeout margin, taken as the same again. A projection, never a measurement: it only decides whether a survey
- * starts under its stop line.
+ * The calibrated cost model of a job run (D-20 decision 1, replacing SURVEY_COST_FACTOR = 2): worker-hours =
+ * netTime-hours × k, with k = base + slope × σ, where netTime is the covering-test time Stryker's dry run measured for the
+ * job's mutants and σ the share of the cost carried by survivors (fitted on T-P2-151's published cold run: 9.66
+ * predicted against 9.57 measured mutant-h). Admission uses σ = 0.3 (k ≈ 0.355). A projection, never a measurement: the
+ * in-run budget (meteredStage) bounds any model error with measured worker-h.
  */
-export const SURVEY_COST_FACTOR = 2
+export const COST_MODEL = Object.freeze({ base: 0.155, slope: 0.665, sigma: 0.3 })
+
+/** The model k at survivor share `sigma` (default COST_MODEL.sigma, admission): base + slope × σ. */
+export const modelK = (sigma = COST_MODEL.sigma) => COST_MODEL.base + COST_MODEL.slope * sigma
+
+/**
+ * The observed-k floor (D-20 decision 1): once a measured survey's k reaches OBSERVED_K_TRIGGER, admission uses at least
+ * the largest observed k × OBSERVED_K_MARGIN while fewer than OBSERVED_K_P90_AFTER surveys are measured, then at least
+ * the p90 of the observed k (nearest rank).
+ */
+export const OBSERVED_K_TRIGGER = 0.45
+export const OBSERVED_K_MARGIN = 1.25
+export const OBSERVED_K_P90_AFTER = 3
+
+/** The p90 of `values` by nearest rank (the value at rank ceil(0.9 n) in ascending order); null when empty. */
+export function p90(values) {
+  if (values.length === 0) return null
+  const sorted = [...values].sort((a, b) => a - b)
+  return sorted[Math.max(0, Math.ceil(0.9 * sorted.length) - 1)]
+}
+
+/**
+ * The measured k of the published surveys among the job records `records` (jobRecords' Map id => manifest): every
+ * survey record with `outcome: "published"` and a finite positive `measured.k`, as `[{ id, k }]` by id. An aborted,
+ * paused, refused or failed record, or a census, is no measurement of a whole survey and is left out.
+ */
+export function observedKs(records) {
+  const observed = []
+  for (const [id, record] of records ?? new Map()) {
+    const k = record?.measured?.k
+    if (record?.kind === "survey" && record.outcome === "published" && typeof k === "number" && Number.isFinite(k) && k > 0) observed.push({ id, k })
+  }
+  return observed.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+}
+
+/**
+ * The k a job is admitted at, and where it came from (D-20 decision 1): the model's k at σ = COST_MODEL.sigma, raised
+ * to the observed-k floor when some observed k (observedKs) is at least OBSERVED_K_TRIGGER: the largest observed k ×
+ * OBSERVED_K_MARGIN with fewer than OBSERVED_K_P90_AFTER measured surveys, else their p90. Returns `{ k, source }`;
+ * `source` names the rule (`model`, `max-observed-x1.25` or `p90-observed`), the model k and σ, the floor (or null) and
+ * the observed values it read.
+ */
+export function admissionK(observed = []) {
+  const model = modelK()
+  const ks = observed.map((entry) => (typeof entry === "number" ? entry : entry.k))
+  const source = { rule: "model", model, sigma: COST_MODEL.sigma, floor: null, observed }
+  if (!ks.some((k) => k >= OBSERVED_K_TRIGGER)) return { k: model, source }
+  const few = ks.length < OBSERVED_K_P90_AFTER
+  const floor = few ? Math.max(...ks) * OBSERVED_K_MARGIN : p90(ks)
+  source.floor = floor
+  if (floor <= model) return { k: model, source }
+  return { k: floor, source: { ...source, rule: few ? "max-observed-x1.25" : "p90-observed" } }
+}
 
 const JOB_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
 const TASK_ID = /^T-[A-Z][A-Z0-9]*-(?:EXIT|\d+[a-z]?)(?:-F\d+)?$/
@@ -1248,11 +1322,13 @@ export function publishJob(root, manifest, { report, evidence } = {}) {
 
 /**
  * The projected cost of a survey from its enumeration (with `timing`): the scope's mutants and the summed covering-test
- * time Stryker's dry run measured for them (`netTime`, ms), times `factor` (SURVEY_COST_FACTOR), in machine-hours.
- * With `targets` (a guard census), only those mutants: each file's time is shared evenly among its mutants. Throws when
- * the enumeration has no covering-test time (it was made without `timing`).
+ * time Stryker's dry run measured for them (`netTime`, ms), times `k` (default the model's admission k, COST_MODEL), in
+ * machine-hours (worker-hours). `kSource` (admissionK's `source`) is recorded with it, so the projection names the k
+ * used and where it came from. With `targets` (a guard census), only those mutants: each file's time is shared evenly
+ * among its mutants. Throws when the enumeration has no covering-test time (it was made without `timing`).
  */
-export function costProjection(enumeration, { files, targets, factor = SURVEY_COST_FACTOR } = {}) {
+export function costProjection(enumeration, { files, targets, k, kSource } = {}) {
+  const admitted = k === undefined ? admissionK() : { k, source: kSource ?? null }
   const members = files === undefined ? null : new Set(files)
   const wanted = targets === undefined ? null : new Set(targets)
   let mutants = 0
@@ -1266,7 +1342,108 @@ export function costProjection(enumeration, { files, targets, factor = SURVEY_CO
     mutants += counted
     netTimeMs += (slot.netTime * counted) / all.length
   }
-  return { mutants, netTimeMs, factor, machineH: (netTimeMs * factor) / 3_600_000 }
+  return { mutants, netTimeMs, k: admitted.k, kSource: admitted.source, machineH: (netTimeMs * admitted.k) / 3_600_000 }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The in-run budget (D-20 decision 1): measured worker-hours, and the stop at the job's stop line.
+
+/** How often a metered stage samples its elapsed worker-hours (ms). */
+export const METER_SAMPLE_MS = 60_000
+
+/** The default periodic timer of a meter: calls `tick` every `ms` until the returned stop function is called. */
+const everyInterval = (ms, tick) => {
+  const timer = setInterval(tick, ms)
+  timer.unref?.()
+  return () => clearInterval(timer)
+}
+
+/**
+ * A work meter of one job: the wall time from its first metered stage to its last, and the worker time of its Stryker
+ * stages (elapsed time × the stage's live concurrency, summed at each sample; a wait for a slot runs no worker and
+ * counts none). `now` is the clock (ms). `begin(concurrency, stage)` starts a stage, `sample()` adds the time since the
+ * last sample, `end()` closes the stage, `workerH()` is the sum so far, `measured(netTimeMs)` the manifest's `measured`
+ * field: `{ wallMs, concurrencySamples, workerH, k }` with k = workerH ÷ netTime-hours (null with no netTime).
+ */
+export function workMeter({ now = Date.now } = {}) {
+  let first = null
+  let lastEnd = null
+  let current = null
+  let workerMs = 0
+  const samples = []
+  const sample = () => {
+    if (current === null) return workerMs / 3_600_000
+    const t = now()
+    workerMs += Math.max(0, t - current.last) * current.concurrency
+    current.last = t
+    samples.push({ atMs: t - first, stage: current.stage, concurrency: current.concurrency })
+    return workerMs / 3_600_000
+  }
+  return {
+    begin(concurrency, stage) {
+      const t = now()
+      first ??= t
+      current = { stage, concurrency, last: t }
+      samples.push({ atMs: t - first, stage, concurrency })
+    },
+    sample,
+    end() {
+      if (current === null) return
+      sample()
+      lastEnd = current.last
+      current = null
+    },
+    workerH: () => workerMs / 3_600_000,
+    measured(netTimeMs) {
+      const workerH = workerMs / 3_600_000
+      const netH = typeof netTimeMs === "number" && Number.isFinite(netTimeMs) && netTimeMs > 0 ? netTimeMs / 3_600_000 : null
+      return { wallMs: first === null ? 0 : (lastEnd ?? now()) - first, concurrencySamples: [...samples], workerH, k: netH === null ? null : workerH / netH }
+    },
+  }
+}
+
+/** The error of a job stage stopped (or not started) because the job's measured worker-hours reached its stop line. */
+export class BudgetExceeded extends Error {
+  constructor(workerH, budgetH, stage, started = true) {
+    super(`measured ${workerH.toFixed(2)} worker-h reached the stop line of ${budgetH} machine-h ${started ? `during ${stage}: the run was stopped` : `before ${stage}: it was not started`}`)
+    this.name = "BudgetExceeded"
+    this.workerH = workerH
+    this.budgetH = budgetH
+    this.stage = stage
+  }
+}
+
+/**
+ * Runs one Stryker stage of a job under the in-run budget (D-20 decision 1): `start(signal)` starts it and returns its
+ * promise; the meter samples every `sampleEvery` ms (`every`, a periodic timer, default setInterval) and, when the job's
+ * measured worker-hours reach `budgetH`, aborts `signal` (the stage's Stryker worker is killed) and throws
+ * BudgetExceeded once the stage settles, whatever it returned: no status of a stopped run is used. A job whose
+ * worker-hours already reached the budget starts no further stage. A stage that settles before a sample reaches the
+ * budget stands.
+ */
+export async function meteredStage(meter, { concurrency, stage, budgetH, start, every = everyInterval, sampleEvery = METER_SAMPLE_MS }) {
+  if (budgetH !== undefined && meter.workerH() >= budgetH) throw new BudgetExceeded(meter.workerH(), budgetH, stage, false)
+  const controller = new AbortController()
+  let over = false
+  meter.begin(concurrency, stage)
+  const stop = every(sampleEvery, () => {
+    const workerH = meter.sample()
+    if (!over && budgetH !== undefined && workerH >= budgetH) {
+      over = true
+      controller.abort(new BudgetExceeded(workerH, budgetH, stage))
+    }
+  })
+  try {
+    const result = await start(controller.signal)
+    if (over) throw controller.signal.reason
+    return result
+  } catch (error) {
+    if (over) throw controller.signal.reason
+    throw error
+  } finally {
+    stop()
+    meter.end()
+  }
 }
 
 /**
@@ -1322,7 +1499,13 @@ function seedReport(root, dir, commit) {
 /**
  * Runs one job (`job`, already checked by jobProblem) in the job worktree `root` checked out at its commit; returns the
  * fields of its record and the files to publish: `{ record, report?, evidence? }`. Every Stryker stage (the
- * enumeration and the run) first waits for the job slot (waitForSlot, kind `job`).
+ * enumeration and the run) first waits for the job slot (waitForSlot, kind `job`), then runs metered (meteredStage,
+ * `meter`, D-20 decision 1): the enumeration's dry run at concurrency 1, the run at the concurrency of the load that
+ * admitted it. When the job's measured worker-hours reach its stop line the stage is stopped and the record is
+ * `aborted-over-budget`, with no report and no score.
+ *
+ * Admission (D-20 decision 1): the projection uses the calibrated k (admissionK over the measured surveys on the
+ * ledger, observedKs of `records`), recorded in the projection with its source.
  *
  * survey: the enumeration at the commit narrowed to the scope, with covering-test time; its cost projection; a
  * projection above the stop line is the record (`projection-above-stop-line`) and no run starts. Otherwise one cold,
@@ -1335,74 +1518,87 @@ function seedReport(root, dir, commit) {
  * the targets, at full scope with ignoreStatic off (profile audit, phase C): each target's status, detected when
  * Killed (not by known-flaky tests only) or a Hit-limit Timeout. A target the run did not re-execute is a failure.
  */
-export async function executeJob({ root, repo = root, job, stages = DEFAULT_STAGES, slot = {}, log = () => {} }) {
+export async function executeJob({ root, repo = root, job, stages = DEFAULT_STAGES, slot = {}, log = () => {}, meter = workMeter({ now: slot.now }), records = jobRecords(repo) }) {
   const admit = async () => {
     const samples = await waitForSlot({ ...slot, kind: "job", log })
     return concurrencyFor(samples[samples.length - 1].load)
   }
+  /** One metered Stryker stage of the job under its stop line. */
+  const metered = (concurrency, stage, start) => meteredStage(meter, { concurrency, stage, budgetH: job.stopLine, start, every: slot.every, sampleEvery: slot.sampleEvery })
+  const { k, source: kSource } = admissionK(observedKs(records))
   const readSource = gitSource(root)
   const versions = currentVersions(root)
   const hash = inputHash(root, job.commit, job.package, versions)
   const base = { versions, inputHash: hash }
-  if (job.kind === "survey") {
-    const files = job.scope
-    const absent = files.filter((file) => readSource(job.commit, file) === null)
-    if (absent.length > 0) return { record: { ...base, outcome: "refused", reason: `the scope names file(s) absent at ${job.commit}: ${absent.join(", ")}` } }
-    await admit()
-    log(`job ${job.id}: enumerating ${files.length} file(s) of ${job.package} at ${job.commit.slice(0, 12)}`)
-    const enumeration = await stages.enumerate(job.package, { root, mutate: files.join(","), timing: true })
-    const projection = costProjection(enumeration, { files })
-    if (projection.machineH > job.stopLine) {
-      return { record: { ...base, outcome: "projection-above-stop-line", projection, reason: `projected ${projection.machineH.toFixed(1)} machine-h for ${projection.mutants} mutant(s), above the stop line of ${job.stopLine} machine-h: no run started` } }
+  let projection
+  let concurrency
+  try {
+    if (job.kind === "survey") {
+      const files = job.scope
+      const absent = files.filter((file) => readSource(job.commit, file) === null)
+      if (absent.length > 0) return { record: { ...base, outcome: "refused", reason: `the scope names file(s) absent at ${job.commit}: ${absent.join(", ")}` } }
+      await admit()
+      log(`job ${job.id}: enumerating ${files.length} file(s) of ${job.package} at ${job.commit.slice(0, 12)}`)
+      const enumeration = await metered(1, "enumeration", (signal) => stages.enumerate(job.package, { root, mutate: files.join(","), timing: true, signal }))
+      projection = costProjection(enumeration, { files, k, kSource })
+      meter.netTimeMs = projection.netTimeMs
+      if (projection.machineH > job.stopLine) {
+        return { record: { ...base, outcome: "projection-above-stop-line", projection, reason: `projected ${projection.machineH.toFixed(1)} machine-h for ${projection.mutants} mutant(s), above the stop line of ${job.stopLine} machine-h: no run started` } }
+      }
+      concurrency = await admit()
+      log(`job ${job.id}: cold survey run at concurrency ${concurrency} (projected ${projection.machineH.toFixed(1)} machine-h at k ${projection.k.toFixed(3)}, ${projection.kSource.rule})`)
+      const run = await metered(concurrency, "survey run", (signal) => stages.cold({ root, id: "survey", env: { TSL_STRYKER_PACKAGE: job.package, [MUTATE_ENV]: files.join(","), TSL_STRYKER_PROFILE: "iterate", TSL_STRYKER_PHASE: "A", TSL_STRYKER_CONCURRENCY: String(concurrency) }, signal }))
+      const enumerated = enumeratedIn(enumeration, files)
+      const score = fullDenominatorScore(run.report, { enumerated })
+      const failures = runFailures(run, job.commit, readSource, { files, cold: true })
+      if (score.counts.missing > 0 || score.counts.extra > 0) failures.push(`enumeration: the run's mutants are not the enumeration's (${score.counts.missing} missing, ${score.counts.extra} extra)`)
+      if (failures.length > 0) return { record: { ...base, outcome: "failed", projection, concurrency, failures, reason: failures[0] } }
+      const evidence = { format: EVIDENCE_FORMAT, attestation: false, kind: "survey", package: job.package, commit: job.commit, profile: "iterate", versions, inputHash: hash, enumeration, runs: [run], scope: { name: `job:${job.id}`, files } }
+      return {
+        record: { ...base, outcome: "published", projection, concurrency, enumerated: enumerated.length, score: { strict: score.strict, standard: score.standard, break: BREAK }, statusCounts: score.counts, timeouts: score.timeouts },
+        report: run.report,
+        evidence,
+      }
     }
-    const concurrency = await admit()
-    log(`job ${job.id}: cold survey run at concurrency ${concurrency} (projected ${projection.machineH.toFixed(1)} machine-h)`)
-    const run = await stages.cold({ root, id: "survey", env: { TSL_STRYKER_PACKAGE: job.package, [MUTATE_ENV]: files.join(","), TSL_STRYKER_PROFILE: "iterate", TSL_STRYKER_PHASE: "A", TSL_STRYKER_CONCURRENCY: String(concurrency) } })
-    const enumerated = enumeratedIn(enumeration, files)
-    const score = fullDenominatorScore(run.report, { enumerated })
-    const failures = runFailures(run, job.commit, readSource, { files, cold: true })
-    if (score.counts.missing > 0 || score.counts.extra > 0) failures.push(`enumeration: the run's mutants are not the enumeration's (${score.counts.missing} missing, ${score.counts.extra} extra)`)
+    // guard-census
+    const seed = mergeReports(job.seed.map((dir) => seedReport(repo, dir, job.commit)))
+    await admit()
+    log(`job ${job.id}: enumerating ${job.package} at ${job.commit.slice(0, 12)} for a census of ${job.mutants.length} mutant(s)`)
+    const enumeration = await metered(1, "enumeration", (signal) => stages.enumerate(job.package, { root, timing: true, signal }))
+    const known = new Set(enumeratedIn(enumeration))
+    const unknown = job.mutants.filter((key) => !known.has(key))
+    if (unknown.length > 0) return { record: { ...base, outcome: "refused", reason: `${unknown.length} census mutant(s) are not mutants of ${job.package} at ${job.commit}: ${unknown.slice(0, 5).join(", ")}` } }
+    projection = costProjection(enumeration, { targets: job.mutants, k, kSource })
+    meter.netTimeMs = projection.netTimeMs
+    if (projection.machineH > job.stopLine) {
+      return { record: { ...base, outcome: "projection-above-stop-line", projection, reason: `projected ${projection.machineH.toFixed(1)} machine-h for ${projection.mutants} census mutant(s), above the stop line of ${job.stopLine} machine-h: no run started` } }
+    }
+    concurrency = await admit()
+    log(`job ${job.id}: seeded census run of ${job.mutants.length} mutant(s) at concurrency ${concurrency}`)
+    const run = await metered(concurrency, "census run", (signal) => stages.seeded(seed, job.mutants, { root, id: "guard-census", seedFrom: job.seed, env: { TSL_STRYKER_PACKAGE: job.package, TSL_STRYKER_PROFILE: "audit", TSL_STRYKER_PHASE: "C", TSL_STRYKER_CONCURRENCY: String(concurrency) }, signal }))
+    const failures = runFailures(run, job.commit, readSource)
+    const executed = new Set(run.executed ?? [])
+    const stale = job.mutants.filter((key) => !executed.has(key))
+    if (stale.length > 0) failures.push(`seeded: ${stale.length} census mutant(s) were not re-run (their result is the seed's): ${stale.slice(0, 5).join(", ")}`)
     if (failures.length > 0) return { record: { ...base, outcome: "failed", projection, concurrency, failures, reason: failures[0] } }
-    const evidence = { format: EVIDENCE_FORMAT, attestation: false, kind: "survey", package: job.package, commit: job.commit, profile: "iterate", versions, inputHash: hash, enumeration, runs: [run], scope: { name: `job:${job.id}`, files } }
+    const results = normalizeReport(run.report).mutants
+    const outcomes = job.mutants.map((key) => {
+      const mutant = results.get(key)?.mutant
+      const status = mutant?.status ?? "Missing"
+      const hitLimit = status === "Timeout" && typeof mutant.statusReason === "string" && mutant.statusReason.startsWith(HIT_LIMIT_REASON)
+      return { key, status, statusReason: mutant?.statusReason ?? null, detected: (status === "Killed" && !isFlakyOnlyKill(mutant)) || hitLimit }
+    })
+    const detected = outcomes.filter((outcome) => outcome.detected).length
+    const evidence = { format: EVIDENCE_FORMAT, attestation: false, kind: "guard-census", package: job.package, commit: job.commit, profile: "audit", versions, inputHash: hash, enumeration, runs: [run] }
     return {
-      record: { ...base, outcome: "published", projection, concurrency, enumerated: enumerated.length, score: { strict: score.strict, standard: score.standard, break: BREAK }, statusCounts: score.counts, timeouts: score.timeouts },
+      record: { ...base, outcome: "published", projection, concurrency, census: { targets: outcomes.length, detected, undetected: outcomes.length - detected, outcomes } },
       report: run.report,
       evidence,
     }
-  }
-  // guard-census
-  const seed = mergeReports(job.seed.map((dir) => seedReport(repo, dir, job.commit)))
-  await admit()
-  log(`job ${job.id}: enumerating ${job.package} at ${job.commit.slice(0, 12)} for a census of ${job.mutants.length} mutant(s)`)
-  const enumeration = await stages.enumerate(job.package, { root, timing: true })
-  const known = new Set(enumeratedIn(enumeration))
-  const unknown = job.mutants.filter((key) => !known.has(key))
-  if (unknown.length > 0) return { record: { ...base, outcome: "refused", reason: `${unknown.length} census mutant(s) are not mutants of ${job.package} at ${job.commit}: ${unknown.slice(0, 5).join(", ")}` } }
-  const projection = costProjection(enumeration, { targets: job.mutants })
-  if (projection.machineH > job.stopLine) {
-    return { record: { ...base, outcome: "projection-above-stop-line", projection, reason: `projected ${projection.machineH.toFixed(1)} machine-h for ${projection.mutants} census mutant(s), above the stop line of ${job.stopLine} machine-h: no run started` } }
-  }
-  const concurrency = await admit()
-  log(`job ${job.id}: seeded census run of ${job.mutants.length} mutant(s) at concurrency ${concurrency}`)
-  const run = await stages.seeded(seed, job.mutants, { root, id: "guard-census", seedFrom: job.seed, env: { TSL_STRYKER_PACKAGE: job.package, TSL_STRYKER_PROFILE: "audit", TSL_STRYKER_PHASE: "C", TSL_STRYKER_CONCURRENCY: String(concurrency) } })
-  const failures = runFailures(run, job.commit, readSource)
-  const executed = new Set(run.executed ?? [])
-  const stale = job.mutants.filter((key) => !executed.has(key))
-  if (stale.length > 0) failures.push(`seeded: ${stale.length} census mutant(s) were not re-run (their result is the seed's): ${stale.slice(0, 5).join(", ")}`)
-  if (failures.length > 0) return { record: { ...base, outcome: "failed", projection, concurrency, failures, reason: failures[0] } }
-  const results = normalizeReport(run.report).mutants
-  const outcomes = job.mutants.map((key) => {
-    const mutant = results.get(key)?.mutant
-    const status = mutant?.status ?? "Missing"
-    const hitLimit = status === "Timeout" && typeof mutant.statusReason === "string" && mutant.statusReason.startsWith(HIT_LIMIT_REASON)
-    return { key, status, statusReason: mutant?.statusReason ?? null, detected: (status === "Killed" && !isFlakyOnlyKill(mutant)) || hitLimit }
-  })
-  const detected = outcomes.filter((outcome) => outcome.detected).length
-  const evidence = { format: EVIDENCE_FORMAT, attestation: false, kind: "guard-census", package: job.package, commit: job.commit, profile: "audit", versions, inputHash: hash, enumeration, runs: [run] }
-  return {
-    record: { ...base, outcome: "published", projection, concurrency, census: { targets: outcomes.length, detected, undetected: outcomes.length - detected, outcomes } },
-    report: run.report,
-    evidence,
+  } catch (error) {
+    if (!(error instanceof BudgetExceeded)) throw error
+    log(`job ${job.id}: ${error.message}`)
+    return { record: { ...base, outcome: "aborted-over-budget", ...(projection === undefined ? {} : { projection }), ...(concurrency === undefined ? {} : { concurrency }), reason: error.message } }
   }
 }
 
@@ -1427,6 +1623,7 @@ export async function runJob({ repo, stateDir, job, stages = DEFAULT_STAGES, slo
     ...(job.kind === "survey" ? { scope: job.scope } : { mutants: job.mutants, seed: job.seed }),
   }
   let outcome
+  const meter = workMeter({ now: slot.now })
   const problem = jobProblem(job, packages)
   let known = false
   if (problem === null) {
@@ -1444,7 +1641,7 @@ export async function runJob({ repo, stateDir, job, stages = DEFAULT_STAGES, slo
     try {
       worktree = addWorktree(repo, stateDir, job.commit, JOB_WORKTREES, job.id)
       await stages.install(worktree)
-      outcome = await executeJob({ root: worktree, repo, job, stages, slot, log })
+      outcome = await executeJob({ root: worktree, repo, job, stages, slot, log, meter })
     } catch (error) {
       const stack = stackFrames(error)
       log(`job ${job.id}: error: ${firstLine(error)}${stack === "" ? "" : `\n${stack.trimEnd()}`}`)
@@ -1453,7 +1650,8 @@ export async function runJob({ repo, stateDir, job, stages = DEFAULT_STAGES, slo
       if (worktree !== undefined) removeWorktree(repo, worktree)
     }
   }
-  const record = { ...manifest, ...outcome.record, date: now().toISOString().slice(0, 10) }
+  // What the job really cost (D-20 decision 1), for every record: published, aborted, failed and refused alike.
+  const record = { ...manifest, ...outcome.record, measured: meter.measured(meter.netTimeMs), date: now().toISOString().slice(0, 10) }
   try {
     const ledgerCommit = publishJob(repo, record, { report: outcome.report, evidence: outcome.evidence })
     return { id: job.id, outcome: record.outcome, reason: record.reason, ledgerCommit, strict: record.score?.strict }
@@ -1472,11 +1670,20 @@ export function slotOwners(stateDir) {
 }
 
 /**
- * The slot options of a run: the classified counter (strykerRunsByOwner under the two locks) unless `given` (a test's)
- * replaces it. The slot kind is set by the caller: runOnce's stages wait in the attestation slot, executeJob's in the
- * job slot.
+ * The runs on the machine by slot (strykerRunsByOwner under the two locks of `stateDir`) with `attestationIdle`: true
+ * when no live process holds the runner lock, so no attestation is queued, waiting for its slot or running (a run holds
+ * the lock from its start to its end), and a job stage may borrow the attestation slot (slotAdmits, D-20 decision 2).
  */
-const slotOf = (stateDir, given = {}) => ({ countRunning: () => strykerRunsByOwner(processTable(), slotOwners(stateDir)), ...given })
+export function slotCounts(stateDir, table = processTable()) {
+  const owners = slotOwners(stateDir)
+  return { ...strykerRunsByOwner(table, owners), attestationIdle: owners.attestation === null }
+}
+
+/**
+ * The slot options of a run: the classified counter (slotCounts) unless `given` (a test's) replaces it. The slot kind
+ * is set by the caller: runOnce's stages wait in the attestation slot, executeJob's in the job slot.
+ */
+const slotOf = (stateDir, given = {}) => ({ countRunning: () => slotCounts(stateDir), ...given })
 
 /**
  * One run of the job spool (`jobs`, T-P2-156): takes the job lock `<state>/jobs.lock` (independent of the attestation
@@ -1576,9 +1783,16 @@ export async function runJobs(options = {}) {
   }
 }
 
+/** A record's measured cost for `status` (D-20 decision 1): `, <worker-h> worker-h, k <k>`; empty for an older record. */
+const measuredText = (measured) => {
+  if (typeof measured?.workerH !== "number") return ""
+  return `, ${measured.workerH.toFixed(2)} worker-h, k ${typeof measured.k === "number" ? measured.k.toFixed(3) : "n/a"}`
+}
+
 /**
  * The status lines of the job spool: the job lock, then every job of the spool at refs/heads/main as `queued`,
- * `running` (the id in the live job lock) or its record's outcome, date, score and report sha256.
+ * `running` (the id in the live job lock) or its record's outcome, date, score, measured worker-h and k (D-20), and report
+ * sha256.
  */
 export function jobStatusLines({ repo = ROOT, stateDir = stateDirOf(), ref = "refs/heads/main" } = {}) {
   const lines = []
@@ -1611,7 +1825,7 @@ export function jobStatusLines({ repo = ROOT, stateDir = stateDirOf(), ref = "re
     const score = record.score !== undefined ? `, strict ${formatScore(record.score.strict)} % (not an attestation)` : ""
     const census = record.census !== undefined ? `, ${record.census.detected}/${record.census.targets} detected` : ""
     const sha = record.reportSha256 ? `, report sha256 ${record.reportSha256}` : ""
-    lines.push(`job ${job.id}: ${record.outcome} ${record.date} (${what})${score}${census}${sha}${record.outcome === "published" ? "" : `: ${record.reason}`}`)
+    lines.push(`job ${job.id}: ${record.outcome} ${record.date} (${what})${score}${census}${measuredText(record.measured)}${sha}${record.outcome === "published" ? "" : `: ${record.reason}`}`)
   }
   return lines
 }

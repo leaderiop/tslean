@@ -1328,17 +1328,63 @@ export function workerEnv(base, extra = {}) {
 const SELF = fileURLToPath(import.meta.url)
 const ROOT = path.resolve(path.dirname(SELF), "..")
 
-/** Runs the worker in `root` and returns what its reporter recorded, plus the load sampled before and after. */
-async function runWorker(mode, root, configFile, seedFile, extraEnv, timeoutFactor) {
+/** The grace (ms) between SIGTERM and SIGKILL of a stopped worker's process group (stopWorker). */
+export const WORKER_KILL_GRACE_MS = 30_000
+
+/**
+ * Stops a worker started in a process group of its own (pid = the group id), Stryker's test runners included: SIGTERM
+ * to the group, then SIGKILL after `grace` ms unless `exited()` says it is gone. `kill` is process.kill (a test's fake).
+ */
+export function stopWorker(pid, { kill = process.kill.bind(process), exited = () => false, grace = WORKER_KILL_GRACE_MS, later = (fn, ms) => setTimeout(fn, ms).unref?.() } = {}) {
+  const signalGroup = (name) => {
+    try {
+      kill(-pid, name)
+    } catch {
+      // the group is already gone
+    }
+  }
+  signalGroup("SIGTERM")
+  later(() => {
+    if (!exited()) signalGroup("SIGKILL")
+  }, grace)
+}
+
+/**
+ * Spawns a worker process (`command` `args`, stdout and stderr to this process's stderr) and resolves its exit status
+ * (1 when a signal ended it). With an AbortSignal `signal` the worker runs in a process group of its own and, when the
+ * signal aborts, the whole group is stopped (`stop`, default stopWorker) and the promise resolves `"aborted"` (at once,
+ * spawning nothing, when the signal is already aborted).
+ */
+export function spawnWorker(command, args, { cwd, env, signal, stop = stopWorker } = {}) {
+  // A signal that is already aborted starts nothing.
+  if (signal?.aborted) return Promise.resolve("aborted")
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { cwd, env, stdio: ["ignore", 2, 2], detached: signal !== undefined })
+    let exited = false
+    const onAbort = () => stop(child.pid, { exited: () => exited })
+    child.on("error", reject)
+    child.on("exit", (code, sig) => {
+      exited = true
+      signal?.removeEventListener("abort", onAbort)
+      resolve(signal?.aborted ? "aborted" : sig ? 1 : code)
+    })
+    signal?.addEventListener("abort", onAbort, { once: true })
+  })
+}
+
+/**
+ * Runs the worker in `root` and returns what its reporter recorded, plus the load sampled before and after. With an
+ * AbortSignal `signal` (the runner's in-run budget, D-20 decision 1) the worker runs in a process group of its own,
+ * stopped as a whole (stopWorker) when the signal aborts, and the run rejects with the signal's reason (spawnWorker; a
+ * signal that is already aborted starts nothing).
+ */
+async function runWorker(mode, root, configFile, seedFile, extraEnv, timeoutFactor, signal) {
   const dir = mkdtempSync(path.join(tmpdir(), "tsl-ledger-"))
   const out = path.join(dir, "out.json")
   try {
     const before = loadavg()[0]
-    const status = await new Promise((resolve, reject) => {
-      const child = spawn(process.execPath, [SELF, "--worker", mode, configFile, seedFile ?? "-", out, timeoutFactor === undefined ? "-" : String(timeoutFactor)], { cwd: root, env: workerEnv(process.env, extraEnv), stdio: ["ignore", 2, 2] })
-      child.on("error", reject)
-      child.on("exit", (code, signal) => resolve(signal ? 1 : code))
-    })
+    const status = await spawnWorker(process.execPath, [SELF, "--worker", mode, configFile, seedFile ?? "-", out, timeoutFactor === undefined ? "-" : String(timeoutFactor)], { cwd: root, env: workerEnv(process.env, extraEnv), signal })
+    if (status === "aborted") throw signal.reason
     if (status !== 0) throw new Error(`the ${mode} run's worker exited ${status}: Stryker failed (see its log above; the dry run must be green)`)
     return { ...readJsonFile(out), sampledLoad: [before, loadavg()[0]] }
   } finally {
@@ -1353,7 +1399,7 @@ const dryRunOf = (status) => (status === "complete" ? "green" : `not green (${st
  * `{ id, kind: "cold", scope: "full", dryRun, report, sampledLoad }`. `options` as for seededRerun.
  */
 export async function coldRun(options = {}) {
-  const raw = await runWorker("cold", options.root ?? ROOT, options.configFile ?? "stryker.config.mjs", undefined, options.env)
+  const raw = await runWorker("cold", options.root ?? ROOT, options.configFile ?? "stryker.config.mjs", undefined, options.env, undefined, options.signal)
   return { id: options.id ?? "cold", kind: "cold", scope: "full", dryRun: dryRunOf(raw.dryRun), report: raw.report, sampledLoad: raw.sampledLoad }
 }
 
@@ -1365,9 +1411,10 @@ export async function coldRun(options = {}) {
  * the new dry run, and `executed` records every mutant whose result is fresh. It never claims to re-test exactly R.
  *
  * `options`: `root`, `configFile` (default stryker.config.mjs), `env` (extra environment, e.g. TSL_STRYKER_PACKAGE),
- * `id`, `seedFrom` (the ids of the runs the seed merges), `timeoutFactor` (Stryker's, when not the config's), `worker`
- * ((mode, root, configFile, seedFile, env, timeoutFactor) => what the worker recorded; default the Stryker worker, tests
- * pass a fake that reads the seed file).
+ * `id`, `seedFrom` (the ids of the runs the seed merges), `timeoutFactor` (Stryker's, when not the config's), `signal`
+ * (an AbortSignal that stops the run, the runner's in-run budget), `worker` ((mode, root, configFile, seedFile, env,
+ * timeoutFactor, signal) => what the worker recorded; default the Stryker worker, tests pass a fake that reads the seed
+ * file).
  */
 export async function seededRerun(seed, targets, options = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), "tsl-ledger-seed-"))
@@ -1375,7 +1422,7 @@ export async function seededRerun(seed, targets, options = {}) {
   const seeded = withoutTargets(seed, targets)
   try {
     writeSeedFile(seedFile, seeded)
-    const raw = await (options.worker ?? runWorker)("seeded", options.root ?? ROOT, options.configFile ?? "stryker.config.mjs", seedFile, options.env, options.timeoutFactor)
+    const raw = await (options.worker ?? runWorker)("seeded", options.root ?? ROOT, options.configFile ?? "stryker.config.mjs", seedFile, options.env, options.timeoutFactor, options.signal)
     return {
       id: options.id ?? "seeded",
       kind: "seeded",

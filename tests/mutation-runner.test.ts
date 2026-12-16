@@ -64,7 +64,7 @@ import {
   JOBS_PATH,
   JOB_RECORD_FORMAT,
   JOB_WORKTREES,
-  SURVEY_COST_FACTOR,
+  modelK,
   commitToLedger,
   costProjection,
   jobDir,
@@ -904,7 +904,7 @@ describe("load back-off (PROTOCOL §14)", () => {
   })
 
   it("lowers the cold run's concurrency as the load rises", () => {
-    expect([0, 12, 12.5, 15, 18, 21, 24, Number.NaN, -1].map((load) => concurrencyFor(load))).toEqual([4, 4, 3, 3, 2, 1, 1, 1, 1])
+    expect([0, 6, 6.5, 12, 12.5, 15, 18, 21, 24, Number.NaN, -1].map((load) => concurrencyFor(load))).toEqual([6, 6, 4, 4, 3, 3, 2, 1, 1, 1, 1])
   })
 })
 
@@ -1510,7 +1510,8 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
     },
     push: () => "up to date",
   })
-  const quietJobs = { sampleLoad: () => 0, countRunning: () => ({ attestation: 0, job: 0, other: 0 }), sleep: async () => {} }
+  // A fixed meter clock (T-P2-159): the measured worker-h of these runs are 0, whatever the test's speed.
+  const quietJobs = { sampleLoad: () => 0, countRunning: () => ({ attestation: 0, job: 0, other: 0 }), sleep: async () => {}, now: () => 0 }
   const jobsRun = (repo: string, state: string, stages: Json, extra: Json = {}) => runJobs({ repo, stateDir: state, stages, slot: quietJobs, log: () => {}, now: () => new Date("2026-12-15T12:00:00Z"), env: { TSL_LEDGER_PUSH: "0" }, ...extra })
   const ledgerFile = (repo: string, file: string) => execFileSync("git", ["show", `${LEDGER_REF}:${file}`], { cwd: repo, maxBuffer: 64 * 1024 * 1024 })
   const manifestOf = (repo: string, id: string) => JSON.parse(ledgerFile(repo, `${jobDir(id)}/manifest.json`).toString("utf8"))
@@ -1683,20 +1684,21 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
     it("a survey above its stop line publishes a projection record and starts no run", async () => {
       const { repo, state, commit } = spoolRepo((at) => [survey(at, { stopLine: 1 })])
       const calls: Json[] = []
-      // 4 mutants whose covering tests take 1 h in all: 2 machine-h at SURVEY_COST_FACTOR 2, above the stop line of 1.
-      const outcome = await jobsRun(repo, state, fakeStages(calls, { netTime: 3_600_000 }))
+      // 4 mutants whose covering tests take 4 h in all: 1.418 machine-h at the model's k (D-20: 0.155 + 0.665 × 0.3),
+      // above the stop line of 1 (T-P2-159: was 1 h, 2 machine-h at the retired SURVEY_COST_FACTOR 2).
+      const outcome = await jobsRun(repo, state, fakeStages(calls, { netTime: 4 * 3_600_000 }))
       expect(outcome.results).toMatchObject([{ id: "S-1", outcome: "projection-above-stop-line" }])
       expect(calls.map((call) => call.stage)).toEqual(["enumerate"])
       expect(calls[0].options).toMatchObject({ mutate: A, timing: true })
       const record = manifestOf(repo, "S-1")
       expect(record).toMatchObject({ format: JOB_RECORD_FORMAT, attestation: false, kind: "survey", outcome: "projection-above-stop-line", commit, requester: "T-P2-124", stopLine: 1, reportSha256: null })
-      expect(record.projection).toEqual({ mutants: 4, netTimeMs: 3_600_000, factor: SURVEY_COST_FACTOR, machineH: 2 })
-      expect(record.reason).toMatch(/projected 2\.0 machine-h for 4 mutant\(s\), above the stop line of 1 machine-h: no run started/)
+      expect(record.projection).toEqual({ mutants: 4, netTimeMs: 4 * 3_600_000, k: modelK(), kSource: { rule: "model", model: modelK(), sigma: 0.3, floor: null, observed: [] }, machineH: 4 * modelK() })
+      expect(record.reason).toMatch(/projected 1\.4 machine-h for 4 mutant\(s\), above the stop line of 1 machine-h: no run started/)
       expect(git(repo, "ls-tree", "-r", "--name-only", LEDGER_REF)).toBe(`${jobDir("S-1")}/manifest.json`)
       // At the stop line exactly, the run starts.
-      const { repo: at, state: atState } = spoolRepo((c) => [survey(c, { stopLine: 2 })])
+      const { repo: at, state: atState } = spoolRepo((c) => [survey(c, { stopLine: 4 * modelK() })])
       const atCalls: Json[] = []
-      expect((await jobsRun(at, atState, fakeStages(atCalls, { netTime: 3_600_000 }))).results[0].outcome).toBe("published")
+      expect((await jobsRun(at, atState, fakeStages(atCalls, { netTime: 4 * 3_600_000 }))).results[0].outcome).toBe("published")
       expect(atCalls.map((call) => call.stage)).toEqual(["enumerate", "cold"])
     })
 
@@ -1710,7 +1712,7 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       const cold = calls.find((call) => call.stage === "cold")
       // The job worktree is apart from the attestation run's worktrees/, which runOnce clears at its start.
       expect([JOB_WORKTREES, cold.options.root]).toEqual(["job-worktrees", path.join(state, "job-worktrees", "S-1")])
-      expect(cold.options.env).toEqual({ TSL_STRYKER_PACKAGE: "front", [MUTATE_ENV]: A, TSL_STRYKER_PROFILE: "iterate", TSL_STRYKER_PHASE: "A", TSL_STRYKER_CONCURRENCY: "4" })
+      expect(cold.options.env).toEqual({ TSL_STRYKER_PACKAGE: "front", [MUTATE_ENV]: A, TSL_STRYKER_PROFILE: "iterate", TSL_STRYKER_PHASE: "A", TSL_STRYKER_CONCURRENCY: "6" })
       const record = manifestOf(repo, "S-1")
       expect(record).toMatchObject({ format: JOB_RECORD_FORMAT, attestation: false, decision: "D-16", kind: "survey", package: "front", scope: [A], commit, outcome: "published", date: "2026-12-15", enumerated: 4 })
       expect(record.score).toEqual({ strict: 75, standard: 75, break: 80 })
@@ -1830,11 +1832,13 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       expect(committed.map((job: Json) => [job.id, jobProblem(job)]).filter(([, problem]: Json) => problem !== null)).toEqual([])
     })
 
-    it("costProjection: the scope's covering-test time times the factor; a census counts its targets' share; no timing is an error", () => {
+    it("costProjection: the scope's covering-test time times k (D-20's model unless given); a census counts its targets' share; no timing is an error", () => {
       const plan = { files: { [A]: { mutants: [{ key: "a1" }, { key: "a2" }, { key: "a3" }, { key: "a4" }], netTime: 7_200_000 }, [B]: { mutants: [{ key: "b1" }], netTime: 3_600_000 } } }
-      expect(costProjection(plan, { files: [A] })).toEqual({ mutants: 4, netTimeMs: 7_200_000, factor: 2, machineH: 4 })
-      expect(costProjection(plan)).toEqual({ mutants: 5, netTimeMs: 10_800_000, factor: 2, machineH: 6 })
-      expect(costProjection(plan, { targets: ["a1", "b1"] })).toEqual({ mutants: 2, netTimeMs: 5_400_000, factor: 2, machineH: 3 })
+      // T-P2-159: k replaces the factor 2 (machine-h were 4, 6 and 3 under it).
+      expect(costProjection(plan, { files: [A] })).toMatchObject({ mutants: 4, netTimeMs: 7_200_000, k: modelK(), machineH: 2 * modelK() })
+      expect(costProjection(plan)).toMatchObject({ mutants: 5, netTimeMs: 10_800_000, k: modelK(), machineH: 3 * modelK() })
+      expect(costProjection(plan, { targets: ["a1", "b1"] })).toMatchObject({ mutants: 2, netTimeMs: 5_400_000, k: modelK(), machineH: 1.5 * modelK() })
+      expect(costProjection(plan, { files: [A], k: 0.5, kSource: { rule: "test" } })).toEqual({ mutants: 4, netTimeMs: 7_200_000, k: 0.5, kSource: { rule: "test" }, machineH: 1 })
       expect(() => costProjection({ files: { [A]: { mutants: [{ key: "a1" }] } } }, { files: [A] })).toThrow(/has no covering-test time for packages\/front\/src\/a.ts \(enumerate with timing\)/)
     })
   })
@@ -1862,7 +1866,8 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       ])
       // Request order: the survey first, then the census, which seeds from the survey's report.
       expect(calls.map((call) => call.stage)).toEqual(["enumerate", "cold", "enumerate", "seeded"])
-      expect(calls[2].options).toEqual({ root: path.join(state, JOB_WORKTREES, "C-1"), timing: true })
+      // T-P2-159: every Stryker stage of a job gets the in-run budget's AbortSignal.
+      expect(calls[2].options).toEqual({ root: path.join(state, JOB_WORKTREES, "C-1"), timing: true, signal: expect.any(AbortSignal) })
       const run = calls[3]
       expect(run.targets).toEqual([keys[0], keys[1], keys[3], keys[4], keys[5]])
       expect(keysOf(run.seed)).toEqual(keys)
@@ -1910,7 +1915,7 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       const above = spoolRepo((at) => [survey(at), census(at, { stopLine: 0.001 })])
       const calls: Json[] = []
       await jobsRun(above.repo, above.state, fakeStages(calls, { report, netTime: 3_600_000, seeded: seeded((t) => t) }))
-      expect(manifestOf(above.repo, "C-1")).toMatchObject({ outcome: "projection-above-stop-line", projection: { mutants: 1, machineH: 1 } })
+      expect(manifestOf(above.repo, "C-1")).toMatchObject({ outcome: "projection-above-stop-line", projection: { mutants: 1, machineH: 0.5 * modelK() } })
       expect(calls.map((call) => call.stage)).toEqual(["enumerate", "cold", "enumerate"])
     })
 
@@ -1937,8 +1942,8 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
         const lines = jobStatusLines({ repo, stateDir: state })
         expect(lines[0]).toMatch(new RegExp(`^jobs: running S-3 \\(pid ${process.pid} since `))
         expect(lines.slice(1)).toEqual([
-          `job S-1: published 2026-12-15 (survey front at ${commit.slice(0, 12)} for T-P2-124), strict 75.00 % (not an attestation), report sha256 ${sha}`,
-          `job S-2: projection-above-stop-line 2026-12-15 (survey front at ${commit.slice(0, 12)} for T-P2-124): projected 0.5 machine-h for 4 mutant(s), above the stop line of 0.0001 machine-h: no run started`,
+          `job S-1: published 2026-12-15 (survey front at ${commit.slice(0, 12)} for T-P2-124), strict 75.00 % (not an attestation), 0.00 worker-h, k 0.000, report sha256 ${sha}`,
+          `job S-2: projection-above-stop-line 2026-12-15 (survey front at ${commit.slice(0, 12)} for T-P2-124), 0.00 worker-h, k 0.000: projected 0.1 machine-h for 4 mutant(s), above the stop line of 0.0001 machine-h: no run started`,
           `job S-3: running (survey front at ${commit.slice(0, 12)} for T-P2-124)`,
         ])
         expect(statusLines({ repo, stateDir: state })).toEqual(expect.arrayContaining([`job S-3: running (survey front at ${commit.slice(0, 12)} for T-P2-124)`]))
@@ -1987,7 +1992,7 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
     })
 
     it("a job whose record cannot be written is unpublished and stays queued", async () => {
-      const { repo, state } = spoolRepo((at) => [survey(at, { stopLine: 0.0001 })])
+      const { repo, state } = spoolRepo((at) => [survey(at, { stopLine: 0.00001 })])
       const lock = path.join(repo, ".git", `${LEDGER_REF}.lock`)
       mkdirSync(path.dirname(lock), { recursive: true })
       writeFileSync(lock, "")
@@ -2142,12 +2147,12 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       const target = git(repo, "rev-parse", "HEAD")
       expect(target).not.toBe(commit)
       const calls: Json[] = []
-      const outcome = await jobsRun(repo, state, duringStages(calls, (id) => id === "S-1" && respool(repo, (jobs) => jobs.map((job) => (job.id === "S-2" ? { ...job, commit: target, stopLine: 0.0001 } : job)))))
+      const outcome = await jobsRun(repo, state, duringStages(calls, (id) => id === "S-1" && respool(repo, (jobs) => jobs.map((job) => (job.id === "S-2" ? { ...job, commit: target, stopLine: 0.00001 } : job)))))
       expect(ranIds(outcome)).toEqual([
         ["S-1", "published"],
         ["S-2", "projection-above-stop-line"],
       ])
-      expect(manifestOf(repo, "S-2")).toMatchObject({ commit: target, stopLine: 0.0001, outcome: "projection-above-stop-line" })
+      expect(manifestOf(repo, "S-2")).toMatchObject({ commit: target, stopLine: 0.00001, outcome: "projection-above-stop-line" })
       expect(manifestOf(repo, "S-1")).toMatchObject({ commit })
     })
 
@@ -2193,7 +2198,7 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       await jobsRun(changed.repo, changed.state, duringStages([], (id) => id === "S-1" && respool(changed.repo, (jobs) => jobs.map((job) => (job.id === "S-1" ? { ...job, stopLine: 3 } : job)))), { log: (line: string) => lines.push(line) })
       expect(lines.filter((line) => line.includes("while it ran"))).toEqual([expect.stringMatching(/job S-1 was changed in \.plan\/mutation-jobs\.json while it ran/)])
       // The ledger ref is locked for the whole pass: S-1 is unpublished once, not retried in a loop; S-2 too.
-      const locked = spoolRepo((at) => [survey(at, { stopLine: 0.0001 }), survey(at, { id: "S-2", stopLine: 0.0001 })])
+      const locked = spoolRepo((at) => [survey(at, { stopLine: 0.00001 }), survey(at, { id: "S-2", stopLine: 0.00001 })])
       const lock = path.join(locked.repo, ".git", `${LEDGER_REF}.lock`)
       mkdirSync(path.dirname(lock), { recursive: true })
       writeFileSync(lock, "")
