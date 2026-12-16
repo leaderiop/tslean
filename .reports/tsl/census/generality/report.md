@@ -25,7 +25,7 @@ The gate config of each library (`tsconfig.ts-lean.json`: the strict family, the
 | compare-versions@497a7e0 | controls | on | off | off | off / off | 0 | 0 | 0 | noUncheckedIndexedAccess: 2 | 0 |
 | luxon@4262a38 | controls | on | off | off | on / off | 0 | TSL-E007: 1 | 0 | 0 | 0 |
 | std-semver@f834d02 | scored | on | on | on | off / off | 0 | 0 | `any` reached through another declaration: 1; implicit `any` of a variable declared without a type <name> an initializer: 2 | 0 | 0 |
-| tempo@e80e7f2 | scored | on | off | off | off / off | 0 | 0 | `any` from a declaration file: 2 | exactOptionalPropertyTypes: 1; noUncheckedIndexedAccess: 3 | 0 |
+| tempo@e80e7f2 | scored | on | off | off | off / off | 0 | 0 | `any` from a declaration file: 2 | exactOptionalPropertyTypes: 1; noUncheckedIndexedAccess: 2 | 0 |
 | zod@ca42965 | scored | on | off | off | off / off | 0 | 0 | A value typed `any` cannot be verified: 23; `any` reached through another declaration: 2; explicit `any`: 9 | noUncheckedIndexedAccess: 1 | 0 |
 
 ## Controls (measured, not scored)
@@ -53,10 +53,10 @@ Controls line: **0 declarations extracted from unchecked input** (expected 0 dec
 | TSL-E107 | 9 | 0 | 0 | 9 |
 | TSL-E205 | 9 | 5 | 3 | 1 |
 | TSL-E117 | 8 | 0 | 6 | 2 |
-| TSL-E214 | 7 | 2 | 4 | 1 |
+| TSL-E214 | 8 | 2 | 5 | 1 |
 | TSL-E305 | 6 | 3 | 3 | 0 |
 | TSL-E115 | 5 | 0 | 3 | 2 |
-| TSL-E246 | 5 | 0 | 4 | 1 |
+| TSL-E246 | 4 | 0 | 3 | 1 |
 | TSL-E235 | 3 | 3 | 0 | 0 |
 | TSL-E242 | 3 | 0 | 0 | 3 |
 | TSL-E303 | 3 | 3 | 0 | 0 |
@@ -94,8 +94,8 @@ Rule: a construct group is a task candidate when it is not a consequence of anot
 | 14 | extract | TSL-E107 | type <name> depends on the refused class <name> | 5 | 5 | 1 | 0 | 0 | 5 |
 | 15 | extract | TSL-E123 | optional field `<name>` also admits null | 4 | 4 | 2 | 0 | 1 | 3 |
 | 16 | extract | TSL-E214 | object literal without a mapped record type | 4 | 4 | 2 | 2 | 2 | 0 |
-| 17 | extract | TSL-E246 | an index read whose use needs the element, with `<name>` off | 4 | 4 | 2 | 0 | 3 | 1 |
-| 18 | extract | TSL-E100 | `any` reached through another declaration | 3 | 3 | 2 | 1 | 0 | 2 |
+| 17 | extract | TSL-E100 | `any` reached through another declaration | 3 | 3 | 2 | 1 | 0 | 2 |
+| 18 | extract | TSL-E246 | an index read whose use needs the element, with `<name>` off | 3 | 3 | 2 | 0 | 2 | 1 |
 | 19 | extract | TSL-E205 | new Date | 3 | 3 | 1 | 0 | 3 | 0 |
 | 20 | extract | TSL-E235 | a switch case label must be a string, boolean, null or integer literal | 3 | 3 | 1 | 3 | 0 | 0 |
 | 21 | extract | TSL-E242 | the namespace <name> runs its body when the module loads, and the model does not run it | 3 | 3 | 1 | 0 | 0 | 3 |
@@ -121,14 +121,15 @@ Rule: a construct group is a task candidate when it is not a consequence of anot
 | 41 | extract | TSL-E123 | union of array, null, primitive, undefined members | 1 | 1 | 1 | 0 | 0 | 1 |
 | 42 | extract | TSL-E201 | `in` operator | 1 | 1 | 1 | 0 | 1 | 0 |
 | 43 | extract | TSL-E213 | callee Symbol names an ambient declaration | 1 | 1 | 1 | 0 | 0 | 1 |
-| 44 | extract | TSL-E214 | callee <name> reads a function-typed record field, and a call names a declaration or a local only | 1 | 1 | 1 | 0 | 0 | 1 |
-| 45 | extract | TSL-E215 | `++`/`--` whose value is used here | 1 | 1 | 1 | 0 | 1 | 0 |
-| 46 | extract | TSL-E219 | the implicit ToString of a union of primitive members depends on the kind of value it holds | 1 | 1 | 1 | 0 | 1 | 0 |
-| 47 | extract | TSL-E230 | destructuring for…of bindings are outside the verified subset | 1 | 1 | 1 | 0 | 1 | 0 |
-| 48 | extract | TSL-E246 | `<name>` observes key presence on a value whose optional property `<name>` may hold an explicit undefined, with `<name>` off | 1 | 1 | 1 | 0 | 1 | 0 |
-| 49 | extract | TSL-E247 | a lookbehind assertion, at offset 1 of `<name>` | 1 | 1 | 1 | 1 | 0 | 0 |
-| 50 | extract | TSL-E313 | `Array#push` mutates its receiver, the local `<name>` | 1 | 1 | 1 | 1 | 0 | 0 |
-| 51 | extract | TSL-E314 | `<name>` is assigned in place | 1 | 1 | 1 | 0 | 1 | 0 |
+| 44 | extract | TSL-E214 | `<name>` read as a property of a string-keyed plain object | 1 | 1 | 1 | 0 | 1 | 0 |
+| 45 | extract | TSL-E214 | callee <name> reads a function-typed record field, and a call names a declaration or a local only | 1 | 1 | 1 | 0 | 0 | 1 |
+| 46 | extract | TSL-E215 | `++`/`--` whose value is used here | 1 | 1 | 1 | 0 | 1 | 0 |
+| 47 | extract | TSL-E219 | the implicit ToString of a union of primitive members depends on the kind of value it holds | 1 | 1 | 1 | 0 | 1 | 0 |
+| 48 | extract | TSL-E230 | destructuring for…of bindings are outside the verified subset | 1 | 1 | 1 | 0 | 1 | 0 |
+| 49 | extract | TSL-E246 | `<name>` observes key presence on a value whose optional property `<name>` may hold an explicit undefined, with `<name>` off | 1 | 1 | 1 | 0 | 1 | 0 |
+| 50 | extract | TSL-E247 | a lookbehind assertion, at offset 1 of `<name>` | 1 | 1 | 1 | 1 | 0 | 0 |
+| 51 | extract | TSL-E313 | `Array#push` mutates its receiver, the local `<name>` | 1 | 1 | 1 | 1 | 0 | 0 |
+| 52 | extract | TSL-E314 | `<name>` is assigned in place | 1 | 1 | 1 | 0 | 1 | 0 |
 
 ### Idiom-shaped (the key names the program's own declarations; not a task, ADR-EL-001)
 
