@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-015 |
-> | Revision | 1.5 |
+> | Revision | 1.6 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.6 (2026-12-16): CCR-EL-319 — T-P0-77 names the call form of the `in` operator over the carrier `TsLean.Unknown` (§5; EL-COMP-008 `TSL-E201`): `k in v`, where `v` is a local read typed `unknown` that the checker narrowed to an object and `k` is a string, is `Reflect.has:unknown` (`TsLean.Unknown.hasProperty`, ECMA-262 §13.10.1 and §28.1.9), a model failure where the carrier erased the answer; a source `Reflect.has(v, k)` call stays realm-refused `TSL-E310`; the other rows are unchanged. |
 > | Change History | 1.5 (2026-12-12): CCR-EL-294 — T-P0-45 names the call forms of §5 over the carrier `TsLean.Unknown` (EL-COMP-008 `TSL-E101`): `Object.hasOwn(v, k)`, `Object.keys(v)` and `Object.values(v)` of a value typed `unknown` that the checker narrowed to an object are `Object.hasOwn:unknown`, `Object.keys:unknown` and `Object.values:unknown` (`TsLean.Unknown.hasOwn` / `keys` / `values`); the exact-record rows are unchanged. |
 > | Change History | 1.4 (2026-10-06): CCR-EL-211 — T-BLT-08 (C03.5, C03.11; D-03 §4; fulfils T-P2-59) models the constructor argument forms (§2, §3): `new Map(m)` is `Map.new:copy` (`JsMap.copy`), `new Map(entries)` over an array of `[K, V]` tuples is `Map.new:entries` (`JsMap.ofEntries`, `ofEntriesM` for number keys), `new Set(s)` is `Set.new:copy` (`JsSet.copy`); every other argument (a string, an iterator, a non-array iterable, a mismatched element type) is refused TSL-E205 with the argument's kind. |
 > | Change History | 1.3 (2026-10-05): CCR-EL-203 — T-BLT-06 (C03.6; D-03 §6) names the call forms of the `Map`, `Set` and `Math` rows (§2–§4): the selected form is recorded on the `libCall` (`libCall.form`, EL-COMP-005 revision 1.15 §6.2, `tsir/0.3`). No modelled shape changes. |
@@ -160,6 +161,17 @@ nor an array is a model failure:
 | `Object.hasOwn:unknown` | `Object.hasOwn(v, k)`, `k` a string | `TsLean.Unknown.hasOwn v k` |
 | `Object.keys:unknown` | `Object.keys(v)` | `TsLean.Unknown.keys v` |
 | `Object.values:unknown` | `Object.values(v)` | `TsLean.Unknown.values v` |
+
+The `in` operator over the same narrowed carrier (`k in v`, `v` a local read, `k` a
+string; T-P0-77) is the call form `Reflect.has:unknown`: HasProperty of the object at
+the key (ECMA-262 §13.10.1, §28.1.9), an own key or a key of the object prototype
+(`objectPrototypeKeys`). Where the carrier erased the answer (an array, an `other`
+object such as a `Date` or a class instance) it is a model failure. Every other `in` stays EL-COMP-008 `TSL-E201`, and a
+source call of the `Reflect` member stays realm-refused `TSL-E310`:
+
+| Form | Source | Emission |
+| --- | --- | --- |
+| `Reflect.has:unknown` | `k in v`, `k` a string | `TsLean.Unknown.hasProperty v k` (`none` a model failure) |
 
 ## 6. Explicitly refused operations
 
