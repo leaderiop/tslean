@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 51 |
-| `claimed` | 9 |
+| `claimed` | 8 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 391 |
+| `done` | 392 |
 | `dropped` | 17 |
 | **total** | **477** |
 
@@ -329,7 +329,7 @@ Sizes: S = 173, M = 222, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-147](phases/P2-translator/tasks/T-P2-147-front-mutation-area-registry.md) | Front mutation area registry: 2 files reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-126) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `done` | wf75-impl-T-P2-147 |
 | [T-P2-148](phases/P2-translator/tasks/T-P2-148-front-mutation-area-mono.md) | Front mutation area mono: mono.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-127) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `done` | wf75-impl-T-P2-148 |
 | [T-P2-149](phases/P2-translator/tasks/T-P2-149-front-mutation-area-tsapi.md) | Front mutation area tsapi: tsapi.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-127) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `dropped` | — |
-| [T-P2-150](phases/P2-translator/tasks/T-P2-150-front-mutation-area-project-core.md) | Front mutation area project-core (D-16 front-core): value-sources.ts and unknown-holders.ts reach a strict full-denominator score ≥ 80 on a cold narrowed runner survey | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121, T-P2-156 |  | `claimed` | wf81-impl-T-P2-150 |
+| [T-P2-150](phases/P2-translator/tasks/T-P2-150-front-mutation-area-project-core.md) | Front mutation area project-core (D-16 front-core): value-sources.ts and unknown-holders.ts reach a strict full-denominator score ≥ 80 on a cold narrowed runner survey | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121, T-P2-156 |  | `done` | wf81-impl-T-P2-150 |
 | [T-P2-151](phases/P2-translator/tasks/T-P2-151-front-mutation-area-project-misc.md) | Front mutation area project-misc (D-16 front-core): trust.ts and lower/visited-set.ts reach a strict full-denominator score ≥ 80 on a cold narrowed runner survey | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121, T-P2-156 |  | `claimed` | wf81-impl-T-P2-151 |
 | [T-P2-152](phases/P2-translator/tasks/T-P2-152-front-mutation-area-ownership-exact.md) | Front mutation area ownership-exact: ownership/exact.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-130) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121, T-P2-156 |  | `claimed` | wf81-impl-T-P2-152 |
 | [T-P2-153](phases/P2-translator/tasks/T-P2-153-front-mutation-area-call-flows.md) | Front mutation area call-flows: lower/call-flows.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-131) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121, T-P2-156 |  | `blocked` | wf82-impl-T-P2-153 |
