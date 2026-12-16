@@ -375,3 +375,39 @@ Found by T-P2-11d: the three theorems are the only ones of 21 in that task that 
 - Pre-review gate (load 19-56, the peak from other agents): `npx vitest run packages/front` → 155 files, 8594 passed. `npx vitest run packages/translate` → 184 files, 3221 passed. `npx vitest run packages/cli` → 35 files, 885 passed. `npx vitest run tests/vitest-projects.test.ts` → 7 passed. `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → all steps passed. This round changes only test fixtures under `packages/{front,translate}/test/`, the input of no other check-step or generator.
 - Cheap gates: `pnpm typecheck:packages` 0. `node scripts/check-front-hygiene.mjs` → front hygiene: ok. `node scripts/check-plan.mjs` 0 (warnings only: the branch's stale tracker, V11 globs and active overlaps of other tasks). `gen-tsir-goldens --check` → 52 byte-identical. `node scripts/check-plan.mjs --touches-diff T-P0-46` → 67 changed paths, all inside its touches on main, exit 0. No tracker diff. `main` has not moved since the reviewer's rebase (9cbaae9de).
 - Acceptance unchanged from the previous entries. `pnpm check` exits 0: deferred to §9 step 5. Baseline-only: n/a (no full check run by the implementer, §7).
+
+### 2026-12-16T03:45Z · wf86-rev-T-P0-46 · review (approved (train), round 5)
+- Rebase: none needed. The branch is on `main` 9cbaae9de, and `main` has not moved (`git merge-base --is-ancestor main HEAD`). R4: no generator input changed since `main`. `gen-tsir-goldens --check` reports 52 byte-identical and `gen-corpus-lean --check` 152. Check-steps 72, 74, 77 and 90 are green (below), and `packages/cli` (`verify.test.ts`, the digest gate) passes.
+- Step 1 (diff of round 5, 9ecd69d7d..c0233b037): only test fixtures and tests changed (`packages/{front,translate}/test/…unknown-passthrough-params…`), plus the task file. No source change. The rows match F10 (`fieldsLen`), F11 (`setPayload`, with the Node-vs-Lean `#guard` row per value of `VALUES`) and F12 (`makeList`/`listLen`, TSL-E101 at line 140).
+  - The tracker diff against `main` is empty.
+  - `node scripts/check-plan.mjs --touches-diff T-P0-46` → 67 paths, all inside its touches on main, exit 0.
+  - hub `packages/front/src/types.ts`: clean with T-P6-15, the only other active holder. `git merge-tree --write-tree --name-only tsl/T-P6-15-conditional-types HEAD` auto-merges `types.ts`; the only conflicts are the regenerated generality census files.
+  - Not a solo exception: the one `vitest.config.ts` hunk is a `SPAWNING_TESTS` line, the task is not an exit task, and its priority is normal.
+- Step 2 (acceptance, TMPDIR=$PWD/.tmp, load 12-19):
+  - `lake build TsLeanCorpus TsLeanProofs` → Build completed successfully (112 jobs).
+  - `check-lean-axioms TsLeanProofs` → clean (8239 decls). `TsLeanCorpus` → clean (6321).
+  - `npx vitest run packages/front/test/unknown-passthrough-params.test.ts packages/translate/test/unknown-passthrough-params.test.ts tests/vitest-projects.test.ts` → 3 files, 69 passed.
+  - `hasCustom` is absent from `manifest.json`. The `hasCustom_*` theorems are present.
+- Step 3, reviewer mutations. Script `r5-mut.sh` in the private scratch dir `wf86-rev-T-P0-46`; each is an exact single-occurrence, line-addressed replacement in `unknown-uses.ts`, restored by a trap (`git status packages/` clean afterwards):
+  - Ma (line 158, `f.optional && isUnknownType(f.type)` → `f.optional`) → killed by `fieldsLen is extracted`.
+  - Mb (line 306, `.length` drops `&& admittedShape(obj, w)`) → killed by `listLen is refused TSL-E101 at line 140`.
+  - Mf (line 382, `spreadUpdate` fields always refused) → killed by `setPayload is extracted` (front), and in translate by `every declaration of the fixture extracts` and `type-checks … Node results`.
+  - Mg (new; line 381, `spreadUpdate` base always refused) → killed by `relabel is extracted` and `setPayload is extracted`.
+  - Test-side Mt (new; the `setPayload` guard expects the base payload `unknownTerm(0)` in place of Node's result) → killed: `type-checks with the real compiler and evaluates to the Node results` fails. So the new `#guard` row tells the overwritten payload apart from the old one.
+  - Survivors: none.
+- Step 4 (cheap gates, green):
+  - `pnpm typecheck:packages` → 0.
+  - `node scripts/check-front-hygiene.mjs` → ok.
+  - `node scripts/check-plan.mjs` → 0.
+  - `gen-tsir-goldens --check` → 52 identical. `gen-corpus-lean --check` → 152 identical.
+  - spec `check-registries` (5 OK), `check-links` (261 OK) and `check-ccr` (308/308) → OK.
+- Step 5, pre-merge gate on the final tree (c0233b037 on `main` 9cbaae9de, load 10-22):
+  - `npx vitest run packages/front` → 155 files, 8594 passed.
+  - `npx vitest run packages/translate` → 184 files, 3221 passed.
+  - `npx vitest run packages/cli` → 35 files, 885 passed.
+  - `tests/vitest-projects.test.ts` → 7 passed.
+  - Each check-step run alone with `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <NN>` printed "all steps passed" and exited 0: 71-census-freshness, 88-census-generality-fresh, 80-drt-pr, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 77-regeneration, 79-source-maps, 80-lake-oracle, 89-generality-proofs, 90-report-claims.
+- The full `pnpm check` is left to the merge train (§9.1), which ticks the "`pnpm check` exits 0" line. Append-only spec conflicts (`spec/README.md`, `008`) with T-P2-139 and T-P6-50 are for the train to resolve. Baseline-only: n/a (no full check run by the reviewer).
+- Verdict: approved (train). Status stays `review`.
+
+train: ready
