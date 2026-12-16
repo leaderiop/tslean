@@ -3,7 +3,7 @@ id: T-P6-62
 title: "An object literal of a record class type that carries members beyond the record's fields is refused, not silently narrowed to the record"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf95-impl-T-P6-62
 claimed_at: "2026-12-16T13:46Z"
 size: M
@@ -160,3 +160,19 @@ train: ready
   - [ ] `packages/tsir/test/spread-calls.test.ts` "every call that still spreads an array is listed as bounded, and every listed call still exists" fails (T-CHK-16, C09.14): unlisted call spreads `packages/front/src/lower/expr.ts:2415: keys.push(...source.fields.map((field) => field.name))` and `:2416: keys.push(...ownKeysOf(source.then), ...ownKeysOf(source.else))` in `ownKeysOf`. Use the bounded-stack helper (`pushAll`) or plain loops rather than listing them, re-run spread-calls.test.ts, the front suite and the reviewer's mutations of `ownKeysOf`, then back to review.
 - Load at bisect: 29.38 29.30 32.94. Not a flake: deterministic static scan.
 - train: bounced (wf95-train-1)
+
+### 2026-12-16T18:05Z · wf95-impl-T-P6-62 · in-progress → review
+- Did: answered the train finding (wf95-train-1, T-CHK-16 / C09.14). `ownKeysOf` in `packages/front/src/lower/expr.ts` no longer spreads into `keys.push(...)`: the `props` case pushes each field name in a `for … of` loop, and the `when` case loops over `[...ownKeysOf(source.then), ...ownKeysOf(source.else)]` (an array spread, not a call spread). Same keys, same order; nothing added to `BOUNDED`.
+- Finding:
+  - [x] spread-calls (T-CHK-16): `npx vitest run packages/tsir/test/spread-calls.test.ts` → exit 0, 9 passed
+- Mutations (each applied alone to `ownKeysOf`, run against record-class-literal-extra-members, class-member-kinds, class-type-positions):
+  - else branch dropped (then only) → killed, 1 failed / 70 passed ("at every contextual position", `condElse`)
+  - then branch dropped (else only) → killed, 1 failed / 70 passed (same test, `condThen`)
+  - `when` sources ignored → killed, 1 failed / 70 passed (same test)
+  - `props` field keys dropped → killed, 4+ failed (record-class-literal "literalRect … at its `area`", "at every contextual position", "an accessor read … TSL-E310"; class-type-positions "build, choose …")
+- Acceptance: `npx vitest run packages/tsir/test/spread-calls.test.ts packages/front/test/record-class-literal-extra-members.test.ts packages/front/test/class-member-kinds.test.ts packages/front/test/class-type-positions.test.ts` → exit 0, 4 files, 80 passed; `npx vitest run packages/cli/test/drt-class-member-kinds.test.ts` → exit 0, 2 passed. `pnpm check` exits 0: deferred to §9 step 5 (train).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0 (737 tasks valid, 28 warnings; stale-tracker warning expected on a branch); `node scripts/check-plan.mjs --touches-diff T-P6-62` → exit 0 (7 paths inside touches on main).
+- Pre-review gate: `npx vitest run packages/front` → exit 0, 162 files, 8754 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one at a time, for 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 88-census-generality-fresh → each exit 0 ("all steps passed").
+- Hubs: `packages/front/src/lower/expr.ts`: local edit inside this task's own new function `ownKeysOf` only.
+- Baseline-only: n/a (no full check by the implementer, §7). Load during runs: 42–75 (1-min), no flakes seen.
+- Next: reviewer / train: re-board (§9.1).

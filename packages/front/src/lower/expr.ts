@@ -2412,8 +2412,8 @@ function recordClassMemberProperty(ctx: LowerContext, node: Node, sources: reado
 function ownKeysOf(sources: readonly ObjectSource[]): string[] {
   const keys: string[] = []
   for (const source of sources) {
-    if (source.k === "props") keys.push(...source.fields.map((field) => field.name))
-    else if (source.k === "when") keys.push(...ownKeysOf(source.then), ...ownKeysOf(source.else))
+    if (source.k === "props") for (const field of source.fields) keys.push(field.name)
+    else if (source.k === "when") for (const key of [...ownKeysOf(source.then), ...ownKeysOf(source.else)]) keys.push(key)
   }
   return keys
 }
