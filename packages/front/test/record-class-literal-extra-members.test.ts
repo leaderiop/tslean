@@ -16,7 +16,23 @@ import { memoInTests } from "./support/extract-cache.ts"
 const REPO = resolve(import.meta.dirname, "../../..")
 const ADMITTED = "packages/front/test/fixtures/class-member-kinds/admitted.ts"
 
-const SRC = `export class Rect {
+/** A record class of another module (T-P6-47): its type reaches the literal through an import. */
+const OTHER = `export class Box {
+  readonly v: number
+  constructor(v: number) {
+    this.v = v
+  }
+  get twice(): number {
+    return this.v * 2
+  }
+}
+`
+
+const SRC = `import { Box } from "./other.ts"
+export function imported(): Box {
+  return { v: 1, twice: 2 }
+}
+export class Rect {
   readonly w: number
   readonly h: number
   constructor(w: number, h: number) {
@@ -119,6 +135,18 @@ export function earlyBoth(): number {
 export function laterBoth(x: ({ readonly s: number } & { readonly t?: number }) | undefined): number {
   return x === undefined ? 0 : x.s
 }
+export class Base {
+  readonly a: number = 0
+  get dbl(): number {
+    return this.a * 2
+  }
+}
+export class Derived extends Base {
+  readonly b: number = 0
+}
+export function inheritedMember(): Derived {
+  return { a: 1, b: 2, dbl: 4 }
+}
 export function computed(): Rect {
   return { w: 1, h: 2, ["area"]: 7, ["scaled"]: () => 0 }
 }
@@ -138,7 +166,8 @@ function project(source: string): string {
   const dir = mkdtempSync(join(tmpdir(), "tsl-record-class-literal-"))
   dirs.push(dir)
   writeFileSync(join(dir, "input.ts"), source)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: FLAGS, files: ["input.ts"] }))
+  writeFileSync(join(dir, "other.ts"), OTHER)
+  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { ...FLAGS, allowImportingTsExtensions: true }, files: ["input.ts", "other.ts"] }))
   return dir
 }
 
@@ -184,10 +213,12 @@ describe("a literal of a record class type with an own member that is not a fiel
 
   it("at every contextual position: a return, an annotation, an option, an array element, an argument, a field, a spread, an async result, a conditional spread of literals", { timeout: 120000 }, async () => {
     const { outcome, e214 } = await fixture()
-    const refused = ["returned", "methodFirst", "annotated", "optional", "element", "argument", "nested", "spread", "awaited", "conditionalSpread", "secondPart", "shorthand", "spreadFirst", "computed"]
-    for (const name of refused) expect(outcome(name), name).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
-    // Each refusal sits at the first own property that is a member of Rect and not a field, in source order.
+    const refusedInSourceOrder = ["imported", "returned", "methodFirst", "annotated", "optional", "element", "argument", "nested", "spread", "awaited", "conditionalSpread", "secondPart", "shorthand", "spreadFirst", "inheritedMember", "computed"]
+    for (const name of refusedInSourceOrder) expect(outcome(name), name).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
+    // Each refusal sits at the first own property that is a member of the class and not a field, in source order.
     const sites = [
+      // A class of another module, through an import.
+      siteOf(SRC, "function imported", "twice: 2"),
       siteOf(SRC, "function returned", "area: 7"),
       siteOf(SRC, "function methodFirst", "scaled: (k"),
       siteOf(SRC, "function annotated", "area: 7"),
@@ -205,12 +236,17 @@ describe("a literal of a record class type with an own member that is not a fiel
       siteOf(SRC, "return { w: 1, h: 2, area, scaled }", "area"),
       // A spread of a value named like the key is not the property.
       siteOf(SRC, "function spreadFirst", "area: 3"),
+      // A member the class inherits from a record class it extends.
+      siteOf(SRC, "function inheritedMember", "dbl: 4"),
       siteOf(SRC, "function computed", "{ w: 1"),
     ]
     expect(e214.map((d) => ({ line: d.span?.line, column: d.span?.column }))).toEqual(sites)
-    expect(e214[1]?.message).toContain("own property `scaled`, a member that is not a field (a method) of the class")
-    expect(e214[10]?.message).toContain("object literal of class type TagC with its own property `half`, a get accessor of the class")
-    for (const d of e214.filter((_, i) => i !== 10)) expect(d.message).toContain("build the value with `new Rect(…)`")
+    const messageAt = (name: string) => e214[refusedInSourceOrder.indexOf(name)]?.message
+    expect(messageAt("imported")).toContain("object literal of class type Box with its own property `twice`, a get accessor of the class: the record of Box holds only its readonly fields (v)")
+    expect(messageAt("methodFirst")).toContain("own property `scaled`, a member that is not a field (a method) of the class")
+    expect(messageAt("secondPart")).toContain("object literal of class type TagC with its own property `half`, a get accessor of the class")
+    expect(messageAt("inheritedMember")).toContain("object literal of class type Derived with its own property `dbl`, a get accessor of the class")
+    for (const name of refusedInSourceOrder.filter((n) => n !== "imported" && n !== "secondPart" && n !== "inheritedMember")) expect(messageAt(name), name).toContain("build the value with `new Rect(…)`")
   })
 
   it("a literal with exactly the record's fields, a literal of another union part and an interface literal are admitted", { timeout: 120000 }, async () => {

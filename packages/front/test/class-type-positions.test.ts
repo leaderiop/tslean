@@ -234,11 +234,15 @@ describe("a method of an admitted class is not a field of its record (T-P6-05 re
     expect(outcome("elemM")).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
   })
 
-  it("k2, kChoose: a literal that must carry the class's methods is not exact at its record, refused TSL-E305; a method-free class's literal is", { timeout: 60000 }, async () => {
+  it("build, choose: a literal that must carry the class's methods is refused TSL-E214 (T-P6-62), so k2 and kChoose are TSL-E217; a method-free class's literal is exact", { timeout: 60000 }, async () => {
     const { outcome } = await methods()
-    expect(outcome("build")?.status).toBe("extracted")
-    expect(outcome("k2")).toMatchObject({ status: "refused", codes: ["TSL-E305"] })
-    expect(outcome("kChoose")).toMatchObject({ status: "refused", codes: ["TSL-E305"] })
+    // The record of Tag would drop the literal's own `m` (T-P6-62, packages/front/test/record-class-literal-extra-members.test.ts):
+    // the literal is refused where it is built, before `Object.keys` could count its keys (it was TSL-E305 at the count).
+    expect(outcome("build")).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
+    expect(outcome("choose")).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
+    expect(outcome("k2")).toMatchObject({ status: "refused", codes: ["TSL-E217"] })
+    expect(outcome("kChoose")).toMatchObject({ status: "refused", codes: ["TSL-E217"] })
+    expect(outcome("mkPlain")?.status).toBe("extracted")
     expect(outcome("kPlain")?.status).toBe("extracted")
   })
 

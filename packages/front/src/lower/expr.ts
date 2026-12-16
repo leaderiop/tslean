@@ -2372,24 +2372,29 @@ function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
 }
 
 /** T-P6-62: an object literal at the type of an admitted record class (T-P6-05, T-P6-09) whose own property is a member of
- * the class that is not a field of its record (a `get` accessor, a method): the class type declares the member, so
- * TypeScript's excess-property check does not fire, and the record of the class would drop the own property JavaScript
- * keeps (`{ w: 1, h: 2, area: 7 }` returned as a `Rect` keeps `area`). Refused TSL-E214, located at the property. The
- * classes are the record-class members of the literal's contextual type (a union part each: `Rect | undefined`, an async
- * result's `Rect | PromiseLike<Rect>`); a key that is no member of the class is the record's own check
- * (`plainObject`). `undefined` when the literal gives no such property. */
+ * the class that is not a field of its record (a `get` accessor, a method, own or inherited): the class type declares the
+ * member, so TypeScript's excess-property check does not fire, and the record of the class would drop the own property
+ * JavaScript keeps (`{ w: 1, h: 2, area: 7 }` returned as a `Rect` keeps `area`). Refused TSL-E214, located at the
+ * property. The classes are the record-class parts of the literal's contextual type (`Rect`, `Rect | undefined`, an async
+ * result's `Rect | PromiseLike<Rect>`, `TagA | TagC`); a key is judged by the members of the class's shape, so a literal
+ * of another part of a union is not refused for a key that class does not declare. `undefined` when the literal gives no
+ * such property. */
 function recordClassMemberProperty(ctx: LowerContext, node: Node, sources: readonly ObjectSource[]): Diagnostic | undefined {
   const contextual = certain(() => ctx.adapter.contextualType(node))
   if (contextual === undefined) return undefined
   const keys = ownKeysOf(sources)
   for (const part of certain(() => ctx.adapter.unionParts(contextual))) {
     const symbol = certain(() => ctx.adapter.typeSymbol(part))
-    if (symbol === undefined || programClassOf(ctx, certain(() => ctx.adapter.canonicalSymbol(symbol))) === undefined) continue
+    // The symbol of a type is its declaration's own (an import binding is an alias of it only at a reference).
+    const program = symbol === undefined ? undefined : programClassOf(ctx, symbol)
+    if (program === undefined) continue
     const mapped = mapType(ctx.types, part, node, 0)
     const recordClass = isTypeDiagnostic(mapped) || mapped.k !== "ref" ? undefined : recordClassOf(ctx.types, mapped.decl)
-    if (recordClass === undefined) continue
-    const members = new Set(certain(() => ctx.adapter.properties(part)).map((property) => ctx.adapter.symbolName(property)))
-    const stray = keys.find((key) => members.has(key) && !recordClass.fields.has(key))
+    const shape = recordClass === undefined ? undefined : recordClassShape(program.file, program.declaration, ctx)
+    if (recordClass === undefined || shape === undefined || isRecordClassRefusal(shape) || isErrorClassShape(shape)) continue
+    // The instance members that are not fields of the record (a field is no method or accessor: TypeScript refuses both).
+    const members = new Set([...shape.methods, ...shape.getters].map((member) => member.key))
+    const stray = keys.find((key) => members.has(key))
     if (stray === undefined) continue
     const kind = recordClass.getters.has(stray) ? "a get accessor" : "a member that is not a field (a method)"
     return refuseExpr(
