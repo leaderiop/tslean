@@ -3,7 +3,7 @@ id: T-P6-49
 title: "The DRT runs programs with admitted record classes: an instance compared by its record, class members not run as Node exports"
 phase: P6
 lane: drt
-status: in-progress
+status: review
 owner: wf88-impl-T-P6-49
 claimed_at: "2026-12-16T02:37:08Z"
 size: M
@@ -190,3 +190,14 @@ Two failures, both reproduced by wf77-rev-T-P6-09 on the T-P6-09 branch (577863f
 - **Findings (changes requested):**
   - [ ] **F5: the argument value index is untested (P15 survivor).** In `packages/drt/test/record-class-instances.test.ts`, add a captureNode case whose arguments differ in shape so the walk depends on which argument VALUE is read, e.g. params `[Init[], Init[]]` (`{ k: "array", elem: ref(INIT), readonly: true }` twice), raw and argsAfter `[[], [init()]]`, erased fact `instance("$arg1[0]")` → violations `[]` (optionally also the contrast: `instance("$arg0[0]")` → `$arg0[0]: an instance of Init …`). Show P15 (`r.args[i]` → `r.args[0]` in `recordClassInstance`) killed, and P13 still killed.
 - baseline-only: n/a (no full run; changes requested).
+
+### 2026-12-16T11:30Z · wf88-impl-T-P6-49 (continued by wf93-impl-T-P6-49) · in-progress → review (round 3 finding addressed)
+- **F5 (P15).** `packages/drt/test/record-class-instances.test.ts`: a captureNode case with params `[Init[], Init[]]`, raw args and argsAfter `[[], [init()]]`: an `Init` instance fact at `$arg1[0]` → violations `[]`; the contrast at `$arg0[0]` (the empty first argument, so the walk never produces that path) → `["$arg0[0]: an instance of Init (the model has plain values only)"]`.
+- Mutations (applied one at a time to `run.ts` `recordClassInstance`, run `npx vitest run packages/drt/test/record-class-instances.test.ts packages/drt/test/compare.test.ts packages/drt/test/run.test.ts`, reverted; `git diff packages/drt/src/run.ts` empty afterwards):
+  - P15 `r.args[i]` → `r.args[0]` → killed (1 failed / 99: the new `[Init[], Init[]]` case)
+  - P13 `fn.params[i]` → `fn.params[0]` → still killed (1 failed / 99: the `[Other, Init]` case)
+- Rebased onto main `874e3fa46` (94 commits). One conflict, in the §8 append-only Change History cell of `spec/README.md` (T-P2-140's CCR-EL-321 at 1.322 and T-P0-77's CCR-EL-319 at 1.321 landed first): both kept in merge order, this task's CCR-EL-320 entry renumbered to **1.323** and the Revision bumped to 1.323. Front matter identical to main's apart from `status` (touches block unchanged).
+- Spec: `node spec/scripts/check-registries.mjs` → 5 registries OK; `check-links.mjs` → 261 active links OK; `check-ccr.mjs` → 313 registered, 313 cited, coverage OK.
+- Pre-review gate on the rebased tree (load 17-27): `npx vitest run packages/drt` → 16 files, 418 passed; `packages/translate` → 189 files, 3245 passed; `packages/cli` → 35 files, 886 passed; `packages/front` → 158 files, 8663 passed. This round changes only a test file, so no check-step input changed relative to the earlier entries (the reviewer's §9 step 5 re-runs them on the rebased tree).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0; `node scripts/check-plan.mjs --touches-diff T-P6-49` → 13 paths, all inside touches on main.
+- `pnpm check` exits 0 → deferred to §9 step 5. Owner and claimed_at kept.
