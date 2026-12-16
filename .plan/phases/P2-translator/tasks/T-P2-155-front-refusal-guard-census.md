@@ -3,7 +3,7 @@ id: T-P2-155
 title: "Front refusal-guard mutation census: every mutant that removes, inverts or empties a TSL-E emission guard in front is detected or registered equivalent (100 %, KPI-GATES P2 row 11, D-16)"
 phase: P2
 lane: front
-status: in-progress
+status: review
 owner: wf89-impl-T-P2-155
 claimed_at: "2026-12-16T02:45Z"
 size: M
@@ -170,3 +170,25 @@ D-16 makes front-rest (lowering, types, tsapi and the rest) advisory. Its one pl
 - Findings (checklist):
   - [ ] F5 Add selector fixture tests that kill V20 (an `if (c) { … } else { return }` before the site: its condition and the else block are regions), V22 (a site inside a ternary's condition is not guarded by that ternary), V25 (a site in the left operand of `&&`/`||`/`??` is not guarded by that short-circuit), V24 (an early-exit `if` earlier in the same `case` clause guards a later site in it), V28 (`export { CONST }` of a TSL-E constant is not a site) and V29 (a class property declared with a TSL-E name/value is handled as the header says). Record each as `mutation → killing test`.
 - baseline-only: n/a (bounce before §9 step 5; no full gate run).
+
+### 2026-12-16T06:55Z · wf89-impl-T-P2-155 · in-progress → review (answers to F5)
+- Did (one test added, no selector logic changed):
+  - [x] F5 `tests/mutation-guard-census.test.ts` gets a new fixture test, "an `if` whose else branch exits guards what follows; a site in a ternary's own condition or a short-circuit's left operand is not guarded by it; a case clause's early exit guards its later statements; export specifiers and class property names are not sites". Its inline fixture `packages/front/src/census/edges.ts` has: `if (x === 1) { x = 2 } else { return "no" }` before a site, whose regions must be exactly the condition, the else block and the function body, not the then block (V20); a site in a ternary's condition, `s === "TSL-E142" ? 1 : 2`, and one in the left operand of `&&`, `s !== "TSL-E143" && ok`, whose only region is the function body (V22, V25); an exiting `if` earlier in a `case 1:` clause, whose condition and block guard a later statement of that clause (V24); an `export { NAMED }` of a TSL-E constant inside a function body (V28); and a class inside a function with a `"TSL-E145"` property name, a property named after the constant and a `"TSL-E146"` field value (V29). The test checks the exact site list, so neither the specifier nor a property name is a site, and the field value is one. On V28: valid TypeScript never puts an `ExportSpecifier` inside a function, so the specifier check is never reached at a type-checked commit. The parser accepts an export declaration in a function body (only the checker refuses it), and that is how the fixture reaches the check.
+- Implementer mutations on F5 (6/6 killed; each applied alone with my script `mutate-f5.py`, which runs `npx vitest run tests/mutation-guard-census.test.ts tests/mutation-runner.test.ts tests/mutation-gate.test.ts` and restores the file; `git status` after it shows only the test file changed):
+  - V20 `[statement.thenStatement, statement.elseStatement]` → `[statement.thenStatement]` → "an `if` whose else branch exits guards what follows; …"
+  - V22 `if (child !== parent.condition)` removed in the ConditionalExpression case → the same test
+  - V24 case/default clause statement lists not scanned for early exits (`: null`) → the same test
+  - V25 `&& child === parent.right` removed in the short-circuit case → the same test
+  - V28 `&& parent?.kind !== K.ExportSpecifier` removed → the same test
+  - V29 `PropertyDeclaration` dropped from the property-name check → the same test
+  - V23 (CatchClause `child === parent.block`): equivalent as the reviewer judged (a catch binding holds no site expression); no test.
+- Acceptance:
+  - `npx vitest run tests/mutation-guard-census.test.ts` → 24 passed
+  - planted test deletion: unchanged; it passes in the 6-file run below
+  - census record: moved to T-P2-162 (F4)
+  - reviewer sample: done by the reviewer (round-1 entry)
+  - `pnpm check`: deferred to §9 step 5. I did not run a full check again: this round changes only a test file, and the §7 exception (a) run (green at `73caae601`, baseline-only: yes) found no failure to confirm.
+- Cheap gates (load 17.49): `npx vitest run tests/mutation-guard-census.test.ts tests/mutation-runner.test.ts tests/mutation-gate.test.ts tests/mutation-runner-calibration.test.ts tests/mutation-scope.test.ts tests/vitest-projects.test.ts` → 6 files, 257 passed; `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (733 tasks valid; the stale-tracker warning is expected on a branch, §2); `node scripts/check-plan.mjs --touches-diff T-P2-155` → 0 (10 paths, all inside touches on main); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 67-mutation-policy` → all steps passed; tracker diff vs main is empty. No `packages/*` path is in the diff, so there is no package suite to run.
+- Branch rebased onto main `d9cbc1d49` (a plan-only amend to T-P0-77).
+- No Stryker-class process started (§14). Hubs: none. Spec: none changed.
+- Open: none. Next: §9 re-review (solo, §7 exception (a)).

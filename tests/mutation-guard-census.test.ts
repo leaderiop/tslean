@@ -376,6 +376,88 @@ describe("T-P2-155: the front refusal-guard census selector (D-16 decision 2b)",
     expect(regionsOf("TSL-E127")).toEqual(expect.arrayContaining([["condition", at("k > 0")], ["block", at('{\n    out.push("TSL-E127")\n    k--\n  }')]]))
   })
 
+  it("an `if` whose else branch exits guards what follows; a site in a ternary's own condition or a short-circuit's left operand is not guarded by it; a case clause's early exit guards its later statements; export specifiers and class property names are not sites", () => {
+    const F = "packages/front/src/census/edges.ts"
+    const text = [
+      'const NAMED = "TSL-E149"',
+      "",
+      "export function elseExits(x: number): string {",
+      "  if (x === 1) {",
+      "    x = 2",
+      "  } else {",
+      '    return "no"',
+      "  }",
+      '  return "TSL-E141"',
+      "}",
+      "",
+      "export function inTernaryCondition(s: string): number {",
+      '  return s === "TSL-E142" ? 1 : 2',
+      "}",
+      "",
+      "export function inLeftOperand(s: string, ok: boolean): boolean {",
+      '  return s !== "TSL-E143" && ok',
+      "}",
+      "",
+      "export function caseExit(k: number, x: number): string[] {",
+      "  const out: string[] = []",
+      "  switch (k) {",
+      "    case 1:",
+      "      if (x === 3) {",
+      "        break",
+      "      }",
+      '      out.push("TSL-E144")',
+      "      break",
+      "  }",
+      "  return out",
+      "}",
+      "",
+      "export function exported(): void {",
+      // The parser accepts an export declaration in a function body (only the checker refuses it): the one way an
+      // ExportSpecifier of a TSL-E constant can sit inside a function.
+      "  export { NAMED }",
+      "}",
+      "",
+      "export function classes(): number {",
+      "  class Fields {",
+      '    "TSL-E145" = 1',
+      "    NAMED = 2",
+      '    value = "TSL-E146"',
+      "  }",
+      "  return new Fields().NAMED",
+      "}",
+      "",
+    ].join("\n")
+    const at = (snippet: string, after = "") => {
+      const index = text.indexOf(snippet, text.indexOf(after))
+      if (index < 0) throw new Error(`no ${JSON.stringify(snippet)}`)
+      const starts = lineStarts(text)
+      return { start: positionOf(starts, index), end: positionOf(starts, index + snippet.length) }
+    }
+    const body = (header: string) => at(text.slice(text.indexOf("{", text.indexOf(header)), text.indexOf("\n}\n", text.indexOf(header)) + 2))
+    const found = guardSites(new Map([[F, text]])).sites
+    const regionsOf = (code: string) => found.find((site: Json) => site.code === code)!.regions.map((r: Json) => [r.kind, r.location])
+    // Neither the `export { NAMED }` specifier nor a class property name (a literal or a constant's name) is a site;
+    // a class field's value inside a function is.
+    expect(found.map((site: Json) => `${site.function} ${site.code}`)).toEqual([
+      "elseExits TSL-E141",
+      "inTernaryCondition TSL-E142",
+      "inLeftOperand TSL-E143",
+      "caseExit TSL-E144",
+      "classes TSL-E146",
+    ])
+    // An `if` whose ELSE branch exits is an early exit: its condition and the exiting else block, not the then block.
+    expect(regionsOf("TSL-E141")).toEqual([
+      ["condition", at("x === 1")],
+      ["block", at('{\n    return "no"\n  }')],
+      ["block", body("function elseExits")],
+    ])
+    // A literal in a ternary's condition, or in the left operand of `&&`, is not guarded by that ternary or `&&`.
+    expect(regionsOf("TSL-E142")).toEqual([["block", body("function inTernaryCondition")]])
+    expect(regionsOf("TSL-E143")).toEqual([["block", body("function inLeftOperand")]])
+    // An early exit earlier in the same `case` clause guards a later statement of that clause.
+    expect(regionsOf("TSL-E144")).toEqual(expect.arrayContaining([["condition", at("x === 3")], ["block", at("{\n        break\n      }")]]))
+  })
+
   it("a short-circuit region is selected by its LogicalOperator and its ConditionalExpression mutants exactly at it (the site in a right operand outside any condition)", () => {
     const F = "packages/front/src/census/logical.ts"
     const text = 'export function lazy(ok: boolean): string | false {\n  return ok && "TSL-E131"\n}\n'
