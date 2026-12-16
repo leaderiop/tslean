@@ -246,7 +246,12 @@ export function verifySourceMap(map: ModuleSourceMap, env: RoundTripEnv): string
       problems.push(`${entry.lean}: span says ${ts.line}:${ts.column} but offset ${ts.start} is ${at.line}:${at.column}`)
     }
     // A monomorphized instance's span is its generic's node: it spells the generic's name (`instanceOf`, T-P4-17).
-    const tsName = entry.instanceOf ?? idName(entry.tsirId).replace(/<.*$/, "")
+    // A class-form service's static accessor `Tag.op` (EL-COMP-011 §10, T-P5-03b) is declared inside the class body: its
+    // span spells the member `op`, the class name sits outside it.
+    const declared = entry.instanceOf ?? idName(entry.tsirId).replace(/<.*$/, "")
+    const dot = declared.lastIndexOf(".")
+    const member = dot > 0 && dot < declared.length - 1 ? declared.slice(dot + 1) : declared
+    const tsName = entry.kind === "type" || entry.instanceOf !== undefined ? declared : member
     // A function bound as `const f = (..) => ..` has the ARROW's span (TSIR
     // records the function node), so the identifier sits before the span on
     // its first line: accept the span's text extended back to that line start.

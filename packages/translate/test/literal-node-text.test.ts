@@ -84,7 +84,12 @@ describe("object-literal keys, element-access keys and literal node texts are Ja
     expect(guards.length).toBe(NUMERIC.length * 3 + 12)
     const modules = [moduleOf(INPUT), moduleOf(EFFECT)]
     const emitted = modules.flatMap((m) => moduleText(m)).join("\n")
-    expect(emitted).not.toMatch(/-- TSL-E5\d\d: function/)
+    // The one translator refusal is `catchBommed` (T-P5-03b): its `catchTag` narrows the error type to `Plain`, which the
+    // model's `catchTag` does not (EL-COMP-011 §4); `readClock` (a port read and a port op) is emitted.
+    expect(emitted.match(/-- TSL-E5\d\d: function \S+/g)).toEqual(["-- TSL-E500: function catchBommed:"])
+    expect(emitted).toContain("-- TSL-E500: function catchBommed: `Effect.catchTag` that narrows the error type")
+    expect(emitted).toMatch(/def readClock : /)
+    expect(emitted).toContain(`.${mangleIdent("\uFEFFapp/Clock")}`)
     // No emitted line (code or comment) carries U+FFFD for a lone surrogate.
     expect(emitted.split("\n").filter((l) => !isWellFormedUtf16(l))).toEqual([])
     // An element access on a record is a field read, never an array index.
@@ -114,9 +119,6 @@ describe("object-literal keys, element-access keys and literal node texts are Ja
     const refused = [...status].filter(([, s]) => s.status === "refused").map(([id, s]) => [id.slice(DIR.length + 1), s.codes] as const).sort()
     expect(refused).toEqual([
       ["classes.ts#Computed", ["TSL-E121"]],
-      // Effect computations are withheld until T-P5-03b (TSL-E400).
-      ["effect.ts#catchBommed", ["TSL-E400"]],
-      ["effect.ts#readClock", ["TSL-E400"]],
       // `o[p] = n` is the interior assignment `o.q = n` (TSL-E314, as `o.q = n` is).
       ["input.ts#ambientElem", ["TSL-E214"]],
       ["input.ts#anyKey", ["TSL-E214"]],
@@ -135,7 +137,7 @@ describe("object-literal keys, element-access keys and literal node texts are Ja
       ["input.ts#protoQuoted", ["TSL-E214"]],
       ["input.ts#unionKey", ["TSL-E214"]],
     ])
-    expect(located.filter(([file, code]) => code !== "TSL-E400" && (file !== "classes.ts" || code !== "TSL-E107"))).toEqual([
+    expect(located.filter(([file, code]) => (file !== "classes.ts" || code !== "TSL-E107"))).toEqual([
       // a method named `[p]`
       ["classes.ts", "TSL-E121", 17, 3],
       // `o[p] = n`: the field write `o.q = n`, refused by the ownership pass

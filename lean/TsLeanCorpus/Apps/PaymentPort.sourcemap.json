@@ -86,6 +86,20 @@
     },
     {
       "kind": "function",
+      "lean": "TsLeanCorpus.Apps.PaymentPort.checkout",
+      "leanLine": 78,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 25,
+        "end": 2680,
+        "file": "apps/payment-port.ts",
+        "line": 63,
+        "start": 1997
+      },
+      "tsirId": "v:apps/payment-port.ts#checkout"
+    },
+    {
+      "kind": "function",
       "lean": "TsLeanCorpus.Apps.PaymentPort.findReceipt",
       "leanLine": 69,
       "spanSource": "tsir",
@@ -100,21 +114,6 @@
     }
   ],
   "module": "apps/payment-port.ts",
-  "refused": [
-    {
-      "codes": [
-        "TSL-E400"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 2680,
-        "file": "apps/payment-port.ts",
-        "line": 63,
-        "start": 1973
-      },
-      "tsirId": "v:apps/payment-port.ts#checkout"
-    }
-  ],
+  "refused": [],
   "version": "tsl-map/1"
 }

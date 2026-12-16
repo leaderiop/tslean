@@ -15,10 +15,10 @@ abbrev Record_PaymentState := TsLeanCorpus.Shapes.Shape_charges_payments_7d05c9c
 abbrev Record_PaymentOutcome := TsLeanCorpus.Shapes.Shape_tag_chargesIssued_receipt_state_c2834ea0
 /-- `GatewayResult`: the canonical shape `Shape_authCode_bdf0ab41` (structural identity, T-P2-09-F4). -/
 abbrev Record_GatewayResult := TsLeanCorpus.Shapes.Shape_authCode_bdf0ab41
-/-- `GatewayService`: the canonical shape `Shape_charge_7d8469bd` (structural identity, T-P2-09-F4). -/
-abbrev Record_GatewayService := TsLeanCorpus.Shapes.Shape_charge_7d8469bd
-/-- `ServicesGateway-2f4efb4dc8c1`: the canonical shape `Shape_Gateway_725416f6` (structural identity, T-P2-09-F4). -/
-abbrev Record_ServicesGatewayᵤ002D2f4efb4dc8c1 := TsLeanCorpus.Shapes.Shape_Gateway_725416f6
+/-- `GatewayService`: the canonical shape `Shape_charge_09a51fef` (structural identity, T-P2-09-F4). -/
+abbrev Record_GatewayService := TsLeanCorpus.Shapes.Shape_charge_09a51fef
+/-- `ServicesGateway-2f4efb4dc8c1`: the canonical shape `Shape_Gateway_b878aa28` (structural identity, T-P2-09-F4). -/
+abbrev Record_ServicesGatewayᵤ002D2f4efb4dc8c1 := TsLeanCorpus.Shapes.Shape_Gateway_b878aa28
 end TsLeanCorpus.Apps.PaymentPort
 
 namespace TsLeanCorpus.Apps.PaymentPort.Codec
@@ -75,6 +75,21 @@ def findReceipt {ε : Type} (state : TsLeanCorpus.Apps.PaymentPort.Record_Paymen
       return none
     let hit_some_2 ← hit.getDM (TsLean.failModel TsLean.ModelError.unsupported)
     return (some hit_some_2.receipt)
+def checkout (id : TsLean.JsString) (state : TsLeanCorpus.Apps.PaymentPort.Record_PaymentState) (amount : TsLean.JsNum) : TsLean.JsResult TsLean.TslValue (TsLean.Lib.Effect.EffM TsLeanCorpus.Apps.PaymentPort.Record_ServicesGatewayᵤ002D2f4efb4dc8c1 TsLean.JsString TsLeanCorpus.Apps.PaymentPort.Record_PaymentOutcome) :=
+  do
+    return ((fun (svc_3 : TsLeanCorpus.Apps.PaymentPort.Record_ServicesGatewayᵤ002D2f4efb4dc8c1) => do
+        let findReceipt_4 ← TsLeanCorpus.Apps.PaymentPort.findReceipt state id
+        let existing := findReceipt_4
+        if (!(existing).isNone) then
+          let existing_some_5 ← existing.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+          return ({ _tag := (TsLean.JsString.ofUtf16 "Stored"), state := state, receipt := existing_some_5, chargesIssued := (TsLean.JsNum.int 0) } : TsLeanCorpus.Apps.PaymentPort.Record_PaymentOutcome)
+        let gw := svc_3.Gateway
+        let op_6 ← TsLean.Lib.Effect.liftJs (gw.charge id amount)
+        let yielded_7 ← (TsLean.Lib.Effect.embed (fun _ => ()) (fun x => x) op_6) svc_3
+        let res := yielded_7
+        let receipt := (TsLean.JsString.append (TsLean.JsString.ofUtf16 "R-") res.authCode)
+        let nextState := ({ charges := (state.charges ++ (TsLean.List.ofArray [({ paymentId := id, receipt := receipt } : TsLeanCorpus.Apps.PaymentPort.Record_Charge)])), payments := (state.payments ++ (TsLean.List.ofArray [({ paymentId := id, receipt := receipt } : TsLeanCorpus.Apps.PaymentPort.Record_Charge)])) } : TsLeanCorpus.Apps.PaymentPort.Record_PaymentState)
+        return ({ _tag := (TsLean.JsString.ofUtf16 "Charged"), state := nextState, receipt := receipt, chargesIssued := (TsLean.JsNum.int 1) } : TsLeanCorpus.Apps.PaymentPort.Record_PaymentOutcome)) : TsLean.Lib.Effect.EffM TsLeanCorpus.Apps.PaymentPort.Record_ServicesGatewayᵤ002D2f4efb4dc8c1 TsLean.JsString TsLeanCorpus.Apps.PaymentPort.Record_PaymentOutcome)
 end TsLeanCorpus.Apps.PaymentPort
 
 namespace TsLeanCorpus.Apps.PaymentPort

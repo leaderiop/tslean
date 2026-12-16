@@ -13,6 +13,7 @@ import { extractTypeValid } from "../../front/src/extract.ts"
 import { holdsUnknown } from "../../front/src/unknown-holders.ts"
 import { argumentDecoder, UNKNOWN_NO_CODEC } from "../src/oracle.ts"
 import { translate } from "../src/translation.ts"
+import { EFFECT_NO_CODEC, mentionsEffect } from "../src/types.ts"
 import type { OracleEntry } from "../src/oracle.ts"
 import { lean, leanBuild, moduleText } from "./support/lean-probe.ts"
 import { arbitraryFor } from "../../drt/src/arbitrary.ts"
@@ -369,12 +370,23 @@ describe("oracle generation (T-P4-02)", () => {
     const expected = modules.flatMap((m) => [...m.functions.map((f) => f.id as string), ...m.constants.map((c) => c.id as string)]).sort()
     expect(table.map((e) => e.key).sort()).toEqual(expected)
     // The only corpus refusals are the positions that hold an `unknown` value (T-P0-45: no tsl-value/0 codec), itself or
-    // in a record field (T-P0-46: the reason names the codec chain down to that field); each carries its reason.
+    // in a record field (T-P0-46: the reason names the codec chain down to that field), and the Effect computations
+    // (T-P5-03b: an `EffM` is no value); each carries its reason.
     const refused = table.filter((e) => e.refused !== null)
     const unknownField = /the field `[^`]+` holds a value typed `unknown`, which has no tsl-value\/0 codec \(T-P0-45\)$/
-    expect(refused.filter((e) => e.refused !== UNKNOWN_NO_CODEC && !unknownField.test(e.refused ?? "")).map((e) => e.key)).toEqual([])
+    expect(refused.filter((e) => e.refused !== UNKNOWN_NO_CODEC && e.refused !== EFFECT_NO_CODEC && !unknownField.test(e.refused ?? "")).map((e) => e.key)).toEqual([])
     const decls = new Map(modules.flatMap((m) => m.types).map((t) => [t.id as string, t]))
-    expect(refused.every((e) => [...e.params, e.result].some((t) => holdsUnknown(t, decls)))).toBe(true)
+    expect(refused.every((e) => [...e.params, e.result].some((t) => (e.refused === EFFECT_NO_CODEC ? mentionsEffect(t) : holdsUnknown(t, decls))))).toBe(true)
+    expect(refused.filter((e) => e.refused === EFFECT_NO_CODEC).map((e) => e.key).sort()).toEqual([
+      "v:apps/authorization-service.ts#authorize",
+      "v:apps/class-service-port.ts#Directory.findUser",
+      "v:apps/class-service-port.ts#lookupName",
+      "v:apps/decisions-fail-closed.ts#resolveAttribute",
+      "v:apps/ledger-service.ts#transfer",
+      "v:apps/payment-port.ts#checkout",
+      "v:apps/payment-service.ts#processPayment",
+      "v:apps/service-port.ts#activate",
+    ])
     expect(refused.some((e) => e.refused === UNKNOWN_NO_CODEC) && refused.some((e) => unknownField.test(e.refused ?? ""))).toBe(true)
     const byKey = new Map(table.map((e) => [e.key, e]))
     // `Number.isNaN` is interpreted (T-P2-26): `clampDepth` reaches no external; the external witness is the native fixture's `safeOrZero`.

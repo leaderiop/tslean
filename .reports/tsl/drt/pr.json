@@ -3,11 +3,11 @@
   "modules": [
     {
       "path": "apps/authorization-service.ts",
-      "tsirHash": "f2ea154ce94e1e8ffb8d5199070aaffe2c8e7a393df77127521a98c2301858ec"
+      "tsirHash": "bab0497419a72c22f9ac7a5d4a1041b659e6b1f4cff95f7de9083dd94675f96c"
     },
     {
       "path": "apps/class-service-port.ts",
-      "tsirHash": "dbdd1a4014ae3e11ec24cf563b6302da9899524280a57393a4ebb14fda43b7ea"
+      "tsirHash": "55d3000e3a251cdf10a9531f3da772d660d2de2d83e35b425ea86fb7aa44dc36"
     },
     {
       "path": "apps/combining-algorithms.ts",
@@ -23,7 +23,7 @@
     },
     {
       "path": "apps/decisions-fail-closed.ts",
-      "tsirHash": "4448b4fb0821f66d6870a4b7143d43c0995d97423fb175adc00766cbd21b0616"
+      "tsirHash": "fc1c31f33860926135af1c293c04d3fe4b7286c8a4cc607cea3d498fba63a481"
     },
     {
       "path": "apps/evaluator-kernels.ts",
@@ -83,7 +83,7 @@
     },
     {
       "path": "apps/ledger-service.ts",
-      "tsirHash": "8ea0a3e2642b6980c4145adb447a01280f082fb94db6081d543863bb1ea0bd56"
+      "tsirHash": "d62da9b7f3fd6a616b79b12bdf34205a7aad483a650310e23073cb2d9b86fee4"
     },
     {
       "path": "apps/matcher-eval.ts",
@@ -95,19 +95,19 @@
     },
     {
       "path": "apps/matcher-union.ts",
-      "tsirHash": "7295f49df3dbe06ccc0cadb675433e02a33fcfadee48e932307ac27a6803e01b"
+      "tsirHash": "ba50ab3b4e9391582d776ca0464694217f0e1cadfdf31c01e77af71d139f7d90"
     },
     {
       "path": "apps/number-guard-erasure.ts",
-      "tsirHash": "aaf872ef8b984d09a03c5921e24268509142ec5511ebcfede306fc7924f740c7"
+      "tsirHash": "dd244d636c7e9e3c2be2cf4de068550323c82ba3555fe04c1712c1ca7d5ad6af"
     },
     {
       "path": "apps/payment-port.ts",
-      "tsirHash": "4a57b32c56a180efb3f8e79796e782b8a9480f9722b5fb781484375ff09c45af"
+      "tsirHash": "d21fdc8ad66c131ae1bd7f29c52761bcd4dee0aae88b738f9fdf4595e0e904ce"
     },
     {
       "path": "apps/payment-service.ts",
-      "tsirHash": "052c233d22a98455a92666a6605a2c1a9fbe2288400df1e0351876f391b84af2"
+      "tsirHash": "2b24f584d78f10ec2bec1c1bd11218b7f8492e9594d89f6a0b7dec450dd3d4e6"
     },
     {
       "path": "apps/permission-key.ts",
@@ -135,15 +135,15 @@
     },
     {
       "path": "apps/policy-trees.ts",
-      "tsirHash": "19391d121f1e42dc74f13c521c7a131a389475b1c0d21b150d0e21daacae446f"
+      "tsirHash": "73f040f6880a3c35646d334d7d5784b94a378467aea371dff595156f9ee190a8"
     },
     {
       "path": "apps/predicate-agreement.ts",
-      "tsirHash": "33726f815024b500ea6c2bc4943b4ad4f9a14e8e119cdda5086e6146bd388662"
+      "tsirHash": "fbb87fd9f9b355fbab73efa675797bd6444e18033ca707d01867a299a578a767"
     },
     {
       "path": "apps/predicate-tree.ts",
-      "tsirHash": "d2807927db5edd9a2f8ce1f385b78d6a1e56fa8c4b967bd23b75a9ad199af8e3"
+      "tsirHash": "05909826ce34f0d452892ac874cf6d3970402736b4cdbfb725e9b548aa6ec5d3"
     },
     {
       "path": "apps/record-unknown-widening.ts",
@@ -175,7 +175,7 @@
     },
     {
       "path": "apps/service-port.ts",
-      "tsirHash": "7588f3de477b6735a330fe465d861f45a682970a511d151916125f512c69f457"
+      "tsirHash": "2e6fdbcfecb043c9b78e4dd74f348f92932920c2d8424408a10ad99134372a7e"
     },
     {
       "path": "apps/signature-history.ts",
@@ -203,7 +203,7 @@
     },
     {
       "path": "apps/volume-quote.ts",
-      "tsirHash": "8572fea4503dfd798d620aa6d84eb63820f8b49aeeba10fa86f96171fcf08acf"
+      "tsirHash": "b609360f0beb8156c71c6dc53099665ecda84a2c52e4b406243697cba47314a0"
     }
   ],
   "profile": "pr",
@@ -1060,7 +1060,7 @@
       "key": "v:apps/payment-port.ts#findReceipt",
       "seed": 2131774709,
       "cases": 200,
-      "distinctInputs": 199,
+      "distinctInputs": 200,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -1918,8 +1918,24 @@
       "reason": "not exported: Node cannot call it (reached through the exported functions)"
     },
     {
+      "key": "v:apps/authorization-service.ts#authorize",
+      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+    },
+    {
+      "key": "v:apps/class-service-port.ts#Directory.findUser",
+      "reason": "a class member (Directory.findUser): Node cannot call it as a module export; it runs through the exported functions that use the class"
+    },
+    {
+      "key": "v:apps/class-service-port.ts#lookupName",
+      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+    },
+    {
       "key": "v:apps/decisions-fail-closed.ts#attributeStoreOutage",
       "reason": "not exported: Node cannot call it (reached through the exported functions)"
+    },
+    {
+      "key": "v:apps/decisions-fail-closed.ts#resolveAttribute",
+      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
     },
     {
       "key": "v:apps/field-path-project.ts#grantsWhole",
@@ -1986,6 +2002,10 @@
       "reason": "no oracle: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
     },
     {
+      "key": "v:apps/ledger-service.ts#transfer",
+      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+    },
+    {
       "key": "v:apps/matcher-union.ts#eq",
       "reason": "no oracle: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
     },
@@ -2032,6 +2052,14 @@
     {
       "key": "v:apps/matcher-union.ts#someMatch",
       "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+    },
+    {
+      "key": "v:apps/payment-port.ts#checkout",
+      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+    },
+    {
+      "key": "v:apps/payment-service.ts#processPayment",
+      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
     },
     {
       "key": "v:apps/permission-provenance.ts#visit",
@@ -2102,6 +2130,10 @@
       "reason": "not exported: Node cannot call it (reached through the exported functions)"
     },
     {
+      "key": "v:apps/service-port.ts#activate",
+      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+    },
+    {
       "key": "v:apps/service-port.ts#inactiveUser",
       "reason": "not exported: Node cannot call it (reached through the exported functions)"
     },
@@ -2134,6 +2166,8 @@
     "outcomes outside the model (Lean fail/none/timeout/crash, Node call-stack RangeError) are counted, not compared",
     "module-level state: a module's calls share one worker unless its effect summary says a function mutates captured state",
     "only exported declarations run: the rest are reached only through the exported ones",
+    "class members (`Class.constructor`, methods, get accessors, statics) are not run on their own: they are reached through the module functions that use the class (T-P6-49)",
+    "an instance of a class admitted as a record is compared by its own enumerable data properties where the declared type reads that class's record; the prototype is checked by the class name, and the runner does not look inside the instance for erased facts (T-P6-49; T-P6-63 removes this)",
     "argument aliasing: inputs are trees, so no case holds two references to one object; under Tier-1 ownership a runnable declaration cannot observe aliasing within its contract (no forward declaration writes a parameter, identity on non-primitives is refused, a backward declaration's written parameter is uniquely owned by its precondition), EL-COMP-009 §8.7, ADR-EL-014",
     "function-typed parameters: a function has no tsl-value/0 form, so a declaration with one is not run and is listed under notRun with the form's refusal (EL-COMP-009 §7.3, ADR-EL-014)"
   ],

@@ -7,12 +7,11 @@ import { extractProgram } from "../src/lower/module.ts"
 
 /** T-BLT-18 — the committed `pkg:` goldens.
  *
- * The verified corpus can never hold a `pkg:effect/` libCall: the gate (`effectComputationUse`, TSL-E400) withholds every
- * declaration that builds one until the translator's Effect adapter exists (T-P5-03b), and the option that keeps them
- * (`keepEffectComputations`) is test-only (`adapter-effect.test.ts` pins that no generator, script or CLI sets it). So the
- * `form: null` rule over `pkg:` calls (D-03 §6, D-10 §5) is proved over real extracted output here: the adapter fixture's
- * modules are extracted with the test-only option and committed as canonical TSIR under
- * `packages/tsir/test/fixtures/effect-adapter/`, which `packages/tsir/test/form-migration.test.ts` reads.
+ * The `form: null` rule over `pkg:` calls (D-03 §6, D-10 §5) is proved over real extracted output: the adapter fixture's
+ * modules, which use every Effect row, are committed as canonical TSIR under `packages/tsir/test/fixtures/effect-adapter/`,
+ * which `packages/tsir/test/form-migration.test.ts` reads with the corpus goldens. (Before T-P5-03b the TSL-E400 gate kept
+ * every `pkg:effect/` libCall out of the corpus, so these were the only ones; the `keepEffectComputations` option they are
+ * extracted with has no effect since.)
  *
  * THIS test is their generator: it byte-compares a fresh extraction to the committed files, and
  * `TSL_UPDATE_EFFECT_GOLDENS=1 pnpm vitest run packages/front/test/effect-adapter-golden.test.ts` rewrites them. */

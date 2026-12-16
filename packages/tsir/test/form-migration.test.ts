@@ -52,10 +52,9 @@ const withoutInstanceLinks = (module: unknown): unknown => ({ ...(module as Json
 const goldens = new Map(goldenNames.map((name) => [name, withoutInstanceLinks(withoutTypeSpans(readJson(new URL(name, GOLDEN_DIR))))] as const))
 const allTypes = [...goldens.values()].flatMap((module) => (module as { readonly types: never[] }).types)
 
-/* T-BLT-18: the verified corpus never holds a `pkg:` libCall (the TSL-E400 gate withholds every Effect computation until
- * T-P5-03b), so the `form: null` rule is proved over the adapter goldens: the effect-adapter fixture extracted with the
- * test-only `keepEffectComputations` option (`packages/front/test/effect-adapter-golden.test.ts` is their generator and checks
- * them byte for byte against a fresh extraction). */
+/* T-BLT-18: the `form: null` rule is proved over the adapter goldens (the effect-adapter fixture, every Effect row;
+ * `packages/front/test/effect-adapter-golden.test.ts` is their generator and checks them byte for byte against a fresh
+ * extraction) and, since T-P5-03b removed the TSL-E400 gate, over the corpus goldens' own Effect computations. */
 const ADAPTER_DIR = new URL("fixtures/effect-adapter/", import.meta.url)
 const adapterNames = modulesIn(ADAPTER_DIR)
 const adapters = new Map(adapterNames.map((name) => [name, withoutTypeSpans(readJson(new URL(name, ADAPTER_DIR)))] as const))
@@ -79,11 +78,16 @@ describe("every golden libCall records its form (tsir/0.3 and later)", () => {
 
   it("an ES model carries a FormId of its row, over every corpus golden module", () => {
     let es = 0
+    let pkg = 0
     for (const module of goldens.values()) {
       for (const call of libCalls(module)) {
         const model = call["model"] as string
         const ref = builtinRef(model)
-        // The corpus holds ES calls only: a `pkg:` call there would be an Effect computation the gate withholds.
+        // A `pkg:` call is an Effect computation (T-P5-03b): the next test holds it to `form: null`.
+        if (isPkg(call)) {
+          pkg += 1
+          continue
+        }
         expect(ref, `${model} is an ES model`).toBeDefined()
         expect(FORM_IDS as readonly unknown[], model).toContain(call["form"])
         expect(builtinRow(ref!).forms.map((f) => f.id), model).toContain(call["form"])
@@ -91,6 +95,8 @@ describe("every golden libCall records its form (tsir/0.3 and later)", () => {
       }
     }
     expect(es).toBeGreaterThan(30)
+    // the corpus Effect computations (authorize, transfer, … since T-P5-03b)
+    expect(pkg).toBeGreaterThan(0)
   })
 
   it("a pkg: model carries null: the committed adapter goldens hold at least 30 pkg: libCalls over every adapter row, and every one has form null", () => {

@@ -28,6 +28,7 @@ import { builtinConstant, builtinRef, declResolver, memberResultOf } from "@ts-l
 import type { ObjectSource, Place, TsirExpr, TsirStmt, TsirTag, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { TypeResolver } from "@ts-lean/tsir/builtins"
 import { unaliased } from "@ts-lean/tsir"
+import { effectCallLift, emitEffectCall, emitYieldStar, isEffectScope } from "./effect.ts"
 
 /** Expression emission: TsirExpr → Lean terms in the `JsResult` carrier via
  * `do` (T-P2-04, ADR-EL-007/008; well-formedness fixes T-P2-09-F3).
@@ -939,6 +940,12 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // A trailing optional parameter the call omits is passed as `none` (T-FLOW-27): the Lean function takes every
       // declared parameter, and a short application is a partial one Lean rejects.
       const omitted = omittedArguments(callee, expr.args.length, ctx)
+      // Inside an Effect computation a JavaScript exception is a defect (EL-COMP-011 §2): the call is lifted, or refused
+      // when its exception could not be routed there (`effect.ts`, T-P5-03b).
+      const effectLift = isEffectScope(ctx) ? effectCallLift(callee, ctx) : null
+      if (isEffectScope(ctx) && backwardCallee(callee, ctx.program) !== undefined) {
+        return refuse("TSL-E500", `a call of the backward function \`${callee}\` inside an Effect computation has no emission (its written-back parameters cannot ride the effect's channels)`)
+      }
       const unit = expr.args.length === 0 && omitted.length === 0 && callee.startsWith("l:") ? ["()"] : []
       const applied = [unwrapped === undefined ? ctx.lean.ref(callee) : unwrapped.name, ...argDocs.map(arg), ...omitted, ...unit].join(" ")
       // A callee emitted in backward mode returns its mutated parameters: settle the call, write them back (T-OUT-03).
@@ -947,11 +954,13 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       }
       // Inside a backward function a forward call that can throw carries the function's post-state on its throw.
       const lifted = ctx.backward !== null && callee.startsWith("v:") && ctx.program.throws(callee)
-      const bound = bindMonadic(name, lifted ? `TsLean.Backward.lift (${applied}) ${postTerm(ctx.backward!, ctx)}` : applied, ctx)
+      const bound = bindMonadic(name, lifted ? `TsLean.Backward.lift (${applied}) ${postTerm(ctx.backward!, ctx)}` : effectLift !== null ? effectLift(applied) : applied, ctx)
       return { bindings: [...bindings, ...calleeBindings, bound.binding], doc: ident(bound.name) }
     }
     case "libCall": {
       refuseDroppedLocalWrite(expr, ctx)
+      // An Effect row (EL-COMP-011 §4, §10): the adapter's emission (`effect.ts`, T-P5-03b).
+      if (expr.model.startsWith("pkg:effect/")) return emitEffectCall(expr, ctx)
       // The form is the front end's recorded decision (`libCall.form`); the translator only looks its row up. `null`
       // is a `pkg:` adapter model, or an ES call no form accepts: no facade row.
       const types = declResolver(declsOf(ctx))
@@ -1035,6 +1044,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       return { bindings: [...allBindings, bound.binding], doc: flattenOption(ident(bound.name), elementOption) }
     }
     case "extCall": {
+      if (isEffectScope(ctx)) return refuse("TSL-E500", `the external call \`${expr.ext}\` inside an Effect computation has no emission: its exception could not be routed to the defect channel (EL-COMP-011 §2)`)
       const rebinding = ctx.rebindings.get(expr)
       if (rebinding !== undefined) return emitRebinding(expr, rebinding, ctx)
       const taken = takenReadOf(expr)
@@ -1240,8 +1250,8 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
     case "rel":
       return emitRel(expr, ctx)
     case "yieldStar":
-      // Generator delegation belongs to a library adapter's block owner (P5).
-      return refuse("TSL-E500", "`yield*` has no emission (library adapters, P5)")
+      // Generator delegation inside an `Effect.gen` block (EL-COMP-011 §3, `effect.ts`, T-P5-03b); anywhere else it refuses.
+      return emitYieldStar(expr, ctx)
     case "assumeCast": {
       // The cast is an ASSUMED input-domain fact: emit the value unchanged
       // and carry the assumption id as a comment marker on the binding.

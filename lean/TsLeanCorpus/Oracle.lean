@@ -1,5 +1,6 @@
 import TsLean.Oracle
 import TsLeanCorpus.Apps.AuthorizationService.Oracle
+import TsLeanCorpus.Apps.ClassServicePort.Oracle
 import TsLeanCorpus.Apps.CombiningAlgorithms.Oracle
 import TsLeanCorpus.Apps.DecisionFold.Oracle
 import TsLeanCorpus.Apps.DecisionsFailClosed.Oracle
@@ -55,6 +56,7 @@ namespace TsLeanCorpus.Oracle
 /-- Every module's dispatch table. -/
 def table : List (String × TsLean.Oracle.Entry) :=
   TsLeanCorpus.Oracle.Apps.AuthorizationService.table
+  ++ TsLeanCorpus.Oracle.Apps.ClassServicePort.table
   ++ TsLeanCorpus.Oracle.Apps.CombiningAlgorithms.table
   ++ TsLeanCorpus.Oracle.Apps.DecisionFold.table
   ++ TsLeanCorpus.Oracle.Apps.DecisionsFailClosed.table

@@ -75,7 +75,541 @@
   ],
   "constants": [],
   "externals": [],
-  "functions": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "args": [
+                  {
+                    "k": "lit",
+                    "span": {
+                      "column": 46,
+                      "end": 1050,
+                      "file": "apps/class-service-port.ts",
+                      "line": 26,
+                      "start": 1041
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": "qadi/Directory"
+                    },
+                    "value": "qadi/Directory"
+                  }
+                ],
+                "form": null,
+                "k": "libCall",
+                "model": "pkg:effect/Context#Service",
+                "receiver": null,
+                "span": {
+                  "column": 46,
+                  "end": 1050,
+                  "file": "apps/class-service-port.ts",
+                  "line": 26,
+                  "start": 1041
+                },
+                "type": {
+                  "args": [
+                    {
+                      "decl": "t:apps/class-service-port.ts#DirectoryShape",
+                      "k": "ref"
+                    },
+                    {
+                      "args": [],
+                      "k": "lib",
+                      "model": "lib:ts/never#type"
+                    },
+                    {
+                      "decl": "t:apps/class-service-port.ts#ServicesQadi_Directory-4831b4de3c9d",
+                      "k": "ref"
+                    }
+                  ],
+                  "k": "lib",
+                  "model": "pkg:effect/Effect#Effect"
+                }
+              },
+              {
+                "body": {
+                  "args": [
+                    {
+                      "k": "var",
+                      "ref": "l:id",
+                      "span": {
+                        "column": 78,
+                        "end": 1075,
+                        "file": "apps/class-service-port.ts",
+                        "line": 26,
+                        "start": 1073
+                      },
+                      "type": {
+                        "k": "str"
+                      }
+                    }
+                  ],
+                  "form": null,
+                  "k": "libCall",
+                  "model": "pkg:effect/Context#Service.op",
+                  "receiver": {
+                    "k": "field",
+                    "name": "findUser",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:r",
+                      "span": {
+                        "column": 67,
+                        "end": 1063,
+                        "file": "apps/class-service-port.ts",
+                        "line": 26,
+                        "start": 1062
+                      },
+                      "type": {
+                        "decl": "t:apps/class-service-port.ts#DirectoryShape",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 67,
+                      "end": 1072,
+                      "file": "apps/class-service-port.ts",
+                      "line": 26,
+                      "start": 1062
+                    },
+                    "type": {
+                      "k": "fn",
+                      "params": [
+                        {
+                          "k": "str"
+                        }
+                      ],
+                      "result": {
+                        "args": [
+                          {
+                            "decl": "t:apps/class-service-port.ts#User",
+                            "k": "ref"
+                          },
+                          {
+                            "k": "str"
+                          },
+                          {
+                            "args": [],
+                            "k": "lib",
+                            "model": "lib:ts/never#type"
+                          }
+                        ],
+                        "k": "lib",
+                        "model": "pkg:effect/Effect#Effect"
+                      },
+                      "throws": null
+                    }
+                  },
+                  "span": {
+                    "column": 67,
+                    "end": 1076,
+                    "file": "apps/class-service-port.ts",
+                    "line": 26,
+                    "start": 1062
+                  },
+                  "type": {
+                    "args": [
+                      {
+                        "decl": "t:apps/class-service-port.ts#User",
+                        "k": "ref"
+                      },
+                      {
+                        "k": "str"
+                      },
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      }
+                    ],
+                    "k": "lib",
+                    "model": "pkg:effect/Effect#Effect"
+                  }
+                },
+                "captures": [
+                  "l:id"
+                ],
+                "k": "lambda",
+                "params": [
+                  {
+                    "id": "l:r",
+                    "name": "r",
+                    "type": {
+                      "decl": "t:apps/class-service-port.ts#DirectoryShape",
+                      "k": "ref"
+                    }
+                  }
+                ],
+                "span": {
+                  "column": 60,
+                  "end": 1076,
+                  "file": "apps/class-service-port.ts",
+                  "line": 26,
+                  "start": 1055
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [
+                    {
+                      "decl": "t:apps/class-service-port.ts#DirectoryShape",
+                      "k": "ref"
+                    }
+                  ],
+                  "result": {
+                    "args": [
+                      {
+                        "decl": "t:apps/class-service-port.ts#User",
+                        "k": "ref"
+                      },
+                      {
+                        "k": "str"
+                      },
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      }
+                    ],
+                    "k": "lib",
+                    "model": "pkg:effect/Effect#Effect"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "form": null,
+            "k": "libCall",
+            "model": "pkg:effect/Effect#flatMap",
+            "receiver": null,
+            "span": {
+              "column": 46,
+              "end": 1077,
+              "file": "apps/class-service-port.ts",
+              "line": 26,
+              "start": 1041
+            },
+            "type": {
+              "args": [
+                {
+                  "decl": "t:apps/class-service-port.ts#User",
+                  "k": "ref"
+                },
+                {
+                  "k": "str"
+                },
+                {
+                  "decl": "t:apps/class-service-port.ts#ServicesQadi_Directory-4831b4de3c9d",
+                  "k": "ref"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "pkg:effect/Effect#flatMap",
+          "pkg:effect/Context#Service",
+          "pkg:effect/Context#Service.op"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/class-service-port.ts#Directory.findUser",
+      "name": "Directory.findUser",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:id",
+          "l:r"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:id",
+          "name": "id",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "args": [
+          {
+            "decl": "t:apps/class-service-port.ts#User",
+            "k": "ref"
+          },
+          {
+            "k": "str"
+          },
+          {
+            "decl": "t:apps/class-service-port.ts#ServicesQadi_Directory-4831b4de3c9d",
+            "k": "ref"
+          }
+        ],
+        "k": "lib",
+        "model": "pkg:effect/Effect#Effect"
+      },
+      "span": {
+        "column": 30,
+        "end": 1077,
+        "file": "apps/class-service-port.ts",
+        "line": 26,
+        "start": 1025
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "body": [
+                  {
+                    "body": [
+                      {
+                        "id": "l:user",
+                        "init": {
+                          "arg": {
+                            "args": [
+                              {
+                                "k": "var",
+                                "ref": "l:id",
+                                "span": {
+                                  "column": 44,
+                                  "end": 1238,
+                                  "file": "apps/class-service-port.ts",
+                                  "line": 31,
+                                  "start": 1236
+                                },
+                                "type": {
+                                  "k": "str"
+                                }
+                              }
+                            ],
+                            "callee": "v:apps/class-service-port.ts#Directory.findUser",
+                            "k": "call",
+                            "span": {
+                              "column": 25,
+                              "end": 1239,
+                              "file": "apps/class-service-port.ts",
+                              "line": 31,
+                              "start": 1217
+                            },
+                            "type": {
+                              "args": [
+                                {
+                                  "decl": "t:apps/class-service-port.ts#User",
+                                  "k": "ref"
+                                },
+                                {
+                                  "k": "str"
+                                },
+                                {
+                                  "decl": "t:apps/class-service-port.ts#ServicesQadi_Directory-4831b4de3c9d",
+                                  "k": "ref"
+                                }
+                              ],
+                              "k": "lib",
+                              "model": "pkg:effect/Effect#Effect"
+                            }
+                          },
+                          "k": "yieldStar",
+                          "span": {
+                            "column": 18,
+                            "end": 1239,
+                            "file": "apps/class-service-port.ts",
+                            "line": 31,
+                            "start": 1210
+                          },
+                          "type": {
+                            "decl": "t:apps/class-service-port.ts#User",
+                            "k": "ref"
+                          }
+                        },
+                        "k": "let",
+                        "mutable": false,
+                        "name": "user",
+                        "type": {
+                          "decl": "t:apps/class-service-port.ts#User",
+                          "k": "ref"
+                        }
+                      },
+                      {
+                        "k": "return",
+                        "value": {
+                          "k": "field",
+                          "name": "name",
+                          "obj": {
+                            "k": "var",
+                            "ref": "l:user",
+                            "span": {
+                              "column": 12,
+                              "end": 1255,
+                              "file": "apps/class-service-port.ts",
+                              "line": 32,
+                              "start": 1251
+                            },
+                            "type": {
+                              "decl": "t:apps/class-service-port.ts#User",
+                              "k": "ref"
+                            }
+                          },
+                          "optionalChain": false,
+                          "span": {
+                            "column": 12,
+                            "end": 1260,
+                            "file": "apps/class-service-port.ts",
+                            "line": 32,
+                            "start": 1251
+                          },
+                          "type": {
+                            "k": "str"
+                          }
+                        }
+                      }
+                    ],
+                    "k": "genBlock",
+                    "lib": "pkg:effect/Effect#gen"
+                  }
+                ],
+                "captures": [
+                  "l:id"
+                ],
+                "k": "lambda",
+                "params": [],
+                "span": {
+                  "column": 14,
+                  "end": 1264,
+                  "file": "apps/class-service-port.ts",
+                  "line": 30,
+                  "start": 1178
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [],
+                  "result": {
+                    "args": [
+                      {
+                        "k": "str"
+                      },
+                      {
+                        "k": "str"
+                      },
+                      {
+                        "decl": "t:apps/class-service-port.ts#ServicesQadi_Directory-4831b4de3c9d",
+                        "k": "ref"
+                      }
+                    ],
+                    "k": "lib",
+                    "model": "pkg:effect/Effect#Effect"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "form": null,
+            "k": "libCall",
+            "model": "pkg:effect/Effect#gen",
+            "receiver": null,
+            "span": {
+              "column": 3,
+              "end": 1265,
+              "file": "apps/class-service-port.ts",
+              "line": 30,
+              "start": 1167
+            },
+            "type": {
+              "args": [
+                {
+                  "k": "str"
+                },
+                {
+                  "k": "str"
+                },
+                {
+                  "decl": "t:apps/class-service-port.ts#ServicesQadi_Directory-4831b4de3c9d",
+                  "k": "ref"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "pkg:effect/Effect#gen"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/class-service-port.ts#lookupName",
+      "name": "lookupName",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:id"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:id",
+          "name": "id",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "args": [
+          {
+            "k": "str"
+          },
+          {
+            "k": "str"
+          },
+          {
+            "decl": "t:apps/class-service-port.ts#ServicesQadi_Directory-4831b4de3c9d",
+            "k": "ref"
+          }
+        ],
+        "k": "lib",
+        "model": "pkg:effect/Effect#Effect"
+      },
+      "span": {
+        "column": 27,
+        "end": 1265,
+        "file": "apps/class-service-port.ts",
+        "line": 29,
+        "start": 1107
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
   "path": "apps/class-service-port.ts",
   "types": [
     {

@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-011 |
-> | Revision | 1.7 |
+> | Revision | 1.8 |
 > | Effective Date | 2026-09-28 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.8 (2026-12-16): CCR-EL-325 — T-P5-03b implements the translator half of §10 and retires the `TSL-E400` gate (EL-COMP-008 revision 1.87). §10 gains the Lean emission of every admitted form: an Effect computation is a pure term of `TsLean.Lib.Effect.EffM R E A` (`never` is `_root_.Empty`, `Unit` as a requirement), an `Effect.gen` block a `fun (r : R) => do …` in `JsResult (EffFault E)`, `yield*` the run of the yielded effect on `r` after `TsLean.Lib.Effect.embed` of its channels, the port read a field of `r`, the port operation `TsLean.Lib.Effect.liftJs` of the operation call, the §4 rows their `TsLean.Lib.Effect` definitions. §2 holds in the emission: a JavaScript exception inside a gen body or a row callback is a defect (`liftJs` routes an opaque thrown value to `EffFault.die`), never a typed failure; a `sync` thunk must be a pure, total term; every other way an exception could reach the typed channel (a `throw`/`try`, a declared thrower, a function value, an external, a backward function) is refused `TSL-E500`. `TsLean.Lib.Effect` gains `liftJs` and `embed` and the rev-1.1 docstring spellings (`Effect.flatMap`, `Effect.catch`, `Effect.result`), no other definition change. §9 retires `TSL-E400`: the code is no longer emitted. The 10 corpus declarations it withheld: `authorize`, `resolveAttribute`, `transfer`, `processPayment`, `lookupName`, `checkout`, `activate` and `Directory.findUser` are extracted and emitted; `SignatureHistory.signaturesFor` is `TSL-E309` (it hands a record to a port operation, EL-COMP-007 R-External) and `signatureCount`, its caller, `TSL-E217`. |
 > | Change History | 1.7 (2026-12-12): CCR-EL-299 — T-P5-09 (H-14; EL-COMP-012 revision 1.5, EL-COMP-007 revision 1.20) replaces §12's refused `JSON.parse` boundary by the call form `JSON.parse` (one string argument, no reviver, thrown error `SyntaxError`), typed at the call site by the front end: the carrier `unknown` where the context takes an `unknown` value (a guarded result, every use a verified inspection, T-P0-45), or the target `T` of the ASSUMED cast `JSON.parse(s) as T` (the `assumeCast` with its located `cast` assumption), which the model decodes and fails where the parsed value is no `T` (`jsonParseShape` decides the decodable targets). Every other site keeps the `any` result and its `TSL-E100`. The parse (`TsLean.Json.parse`) reads UTF-16 code units against the ECMA-404 grammar, throws the `SyntaxError` on a text that is not JSON, decides a number by EL-COMP-006 (a safe integer exact; an unsafe integer `unsafeNumber`; a non-integral value `nonIntegral`, reported only for a text that is JSON throughout), and builds objects by `CreateDataProperty` in [[OwnPropertyKeys]] order. The decoded record keeps its declared fields only and is not exact. Corpus example `fixtures/apps/json-parse.ts` under the DRT gate. No diagnostic code is added. |
 > | Change History | 1.6 (2026-11-30): CCR-EL-254 — T-P5-10 extends §12 to records: `JSON.stringify(v)` of an exact record is the `JSON.stringify` form where the record's RUNTIME key order is known, i.e. the value is an object literal at every nesting level (an array of records: an array literal whose item literals list their keys in one order; a `null`/`undefined` value of a record type, or an empty array literal, is never serialized and takes the declaration order); its members serialize in spelling order, array index keys first in ascending numeric order (`OrdinaryOwnPropertyKeys`), an optional or `T \| undefined` field omitting its absent value, a `T \| null` one printing `null`. A record read from anywhere else (a parameter, a local, a field, a call result), an optional `T \| null` field, a key named twice and a union stay the opaque external. Aliases are followed and a string enum serializes as a string. The catalogue judgement reads the argument expressions (`FormCall.argExprs`) and the record fields (`TypeResolver.fields`); the facade row receives the resolver, the expressions and the Lean names (`FacadeCall.types`/`argExprs`/`lean`) and emits `TsLean.Json.object [TsLean.Json.member … | TsLean.Json.optMember …]`. Corpus: four record exports in `fixtures/apps/json-keys.ts` (DRT). |
 > | Change History | 1.5 (2026-11-30): CCR-EL-248 — T-P5-06 adds §12, the JSON adapter (ADR-EL-016): `JSON.stringify(v)` with one argument is the catalogue form `JSON.stringify` when `v`'s type is built from numbers, strings, booleans, their literals, `null`, arrays, tuples and `T | null` (and, as an element, `undefined` / `T | undefined`), after R-Exact; it is emitted as `TsLean.Json.stringify <encoder> v` (`lean/TsLean/Lib/Json.lean`: EL-COMP-006 §5 numbers, ES2019 well-formed `QuoteJSONString` with lone surrogates as lowercase `\uXXXX`, `null` for an `undefined` element). Records stay the opaque external (their JSON follows a runtime key order the model does not carry), as do a replacer, an indent, a top-level value that may be `undefined`, `bigint`, `Map`/`Set` and named types. `JSON.parse` stays a refused boundary (`TSL-E100`/`TSL-E101`); the guarded-`unknown` and the ASSUMED-cast forms are follow-up work. No diagnostic code is added. Corpus: `fixtures/apps/json-keys.ts` (DRT). |
@@ -365,13 +366,10 @@ nothing Effect-originated becomes an opaque external or an approximation:
   success type is not the protected effect's or whose error type does not
   embed.
 
-`TSL-E400` is not a refusal of the form: it withholds an ADMITTED Effect
-computation (§10) whose Lean emission does not exist yet (T-P5-03b), so the
-corpus never carries an Effect computation the translator would emit as
-something else. A declaration is withheld when its lowered parameters, body
-or result use the adapter's runtime surface (a `pkg:effect/…` row or type,
-`lib:ts/never#type`, a `genBlock`, a `yieldStar`); type declarations are not
-withheld. Code the gen body calls stays extractable on its own.
+`TSL-E400` is retired (revision 1.8, T-P5-03b): it withheld an ADMITTED Effect
+computation (§10) while its Lean emission did not exist. The translator now
+emits every admitted computation (§10 *Lean emission*) or refuses it, located,
+with `TSL-E500`; the code is no longer emitted and stays reserved.
 
 The Schema rows of §6 keep the type mapper's own refusals (`TSL-E1xx`,
 e.g. `TSL-E101` for a `Schema.Unknown` or `Schema.Defect()` field). The matrix
@@ -415,6 +413,42 @@ alias): it is what identifies a port value in an operation call.
 | `port.op(args)` (a port operation) | `libCall pkg:effect/Context#Service.op` whose `receiver` is the `field` read of the operation (a function value) and whose arguments are the call's |
 | `Tag.use(f)` / `Tag.useSync(f)` | `libCall pkg:effect/Effect#flatMap` / `#map` over the port read and `f` (the runtime's `use(f)` is `f` applied to the read service) |
 | `Tag.op(args)` (class-form static accessor) | `call` of the function `v:<module>#Tag.op`, lowered from the accessor's arrow |
+
+**Lean emission** (the translator, `packages/translate/src/effect.ts`; the
+model is `lean/TsLean/Lib/Effect.lean`, `TsLean.Lib.Effect` below `Lib.`).
+An Effect computation is a pure Lean term: a function that returns one keeps
+its own `JsResult` (building the computation evaluates only the row's
+JavaScript arguments) and returns the term.
+
+| TSIR | Lean |
+| --- | --- |
+| `Effect<A, E, R>` | `Lib.EffM R E A`, `never` as `_root_.Empty` (`Unit` as `R`) |
+| `never` (a value of it) | `_root_.Empty`; a flow out of it is `Empty.elim` |
+| `Result<A, E>` / `Option<A>` | `Lib.Either E A` / `Option A` |
+| `Effect.gen` around its `genBlock` | `((fun (r : R) => do body) : EffM R E A)`, the block in `JsResult (EffFault E)` with the services record `r` in scope (`_` when unread) |
+| `yieldStar { arg }` | `let y ← (Lib.embed π ι arg) r`: `π` projects `r` onto the yielded effect's requirement record (`fun _ => ()` when it has none), `ι` injects its error type (`Empty.elim` from `never`; the identity for one Lean type) |
+| `Context#Service` read (`yield* Tag`) | the field `r.<key>`; not `yield*`ed: `Lib.service (fun o => o.<key>)` |
+| `Context#Service.op` | `let op ← Lib.liftJs (receiver args)` (effect scope only) |
+| `succeed(a)` / `fail(e)` | `Lib.succeed a` / `Lib.fail e` |
+| `sync(thunk)` | `Lib.sync (fun _ => t)` where the thunk's body lowers to a pure, total term `t`; a thunk that may fail is refused |
+| `map(ea, f)` / `flatMap(ea, f)` | `Lib.mapM f ea'` (a pure `f`) or `Lib.flatMapM f ea'`, `ea'` the embedded `ea`; `f` an expression-bodied arrow of one parameter, emitted in an effect scope of the row's channels |
+| `catch(ea, h)` | `Lib.catchFail ea' h` (`ea'` keeps its error type) |
+| `catchTag(ea, "T", h)` | `Lib.catchTag Union.tsAs_T h ea'` when the result's error type is the protected effect's and `h` takes the `T` variant's record; a catch that narrows the error type is refused (v0) |
+| `result(ea)` / `option(ea)` | `Lib.either ea'` / `Lib.option ea'` |
+| `all([e1, …, en])` | `fun r => do let a1 ← e1' r; …; pure (a1, …, an)`, left to right |
+| an Effect value at a wider Effect type | `Lib.embed π ι`, its success value converted by the flow-site conversion (`mapM`); a gen block whose inferred success type is a union of object literals rebuilds each variant as the declared record |
+
+The **effect scope** (a gen block, a row callback, and the lambdas inside
+them) runs in `JsResult (EffFault E)`, where a JavaScript exception is a
+defect (§2), never a typed failure: a call of a function that throws an
+opaque value (`TsLean.TslValue`) is `Lib.liftJs (f args)` (its exception
+becomes `EffFault.die`); a function that never throws is generic in its error
+type and applied as it is. Every other way an exception could reach the scope
+is refused `TSL-E500`: a `throw` or `try` (`TSL-E404` at the front end inside
+a gen body), a call of a function with a declared thrown type, of a function
+value, of an external, of a backward function, and a scope inside a backward
+function. An Effect value is no `tsl-value/0` value: the DRT oracle and the
+record codecs refuse a position that holds one, with a reason.
 
 **Declarations.** A const-form `Context.Service` declaration and a class-form
 service class are ports (census `typeOnly`); each `static readonly op = (…) =>

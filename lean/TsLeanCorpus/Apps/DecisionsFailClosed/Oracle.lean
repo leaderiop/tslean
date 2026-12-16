@@ -16,14 +16,16 @@ def entry_1 : TsLean.Oracle.Entry
       let x0 ← TsLean.Oracle.decStr a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.DecisionsFailClosed.evaluate (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/decisions-fail-closed.ts#resolveAttribute`: no oracle — an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b) -/
+def entry_2 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/decisions-fail-closed.ts#resolveAttribute: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
 /-- `v:apps/decisions-fail-closed.ts#resolverAnonymous`. -/
-def entry_2 : TsLean.Oracle.Entry
+def entry_3 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decStr a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.DecisionsFailClosed.resolverAnonymous (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/decisions-fail-closed.ts#resolverNever`. -/
-def entry_3 : TsLean.Oracle.Entry
+def entry_4 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decStr a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.DecisionsFailClosed.resolverNever (ε := Empty) x0))
@@ -33,8 +35,9 @@ def entry_3 : TsLean.Oracle.Entry
 def table : List (String × TsLean.Oracle.Entry) := [
   ("v:apps/decisions-fail-closed.ts#attributeStoreOutage", entry_0),
   ("v:apps/decisions-fail-closed.ts#evaluate", entry_1),
-  ("v:apps/decisions-fail-closed.ts#resolverAnonymous", entry_2),
-  ("v:apps/decisions-fail-closed.ts#resolverNever", entry_3)
+  ("v:apps/decisions-fail-closed.ts#resolveAttribute", entry_2),
+  ("v:apps/decisions-fail-closed.ts#resolverAnonymous", entry_3),
+  ("v:apps/decisions-fail-closed.ts#resolverNever", entry_4)
 ]
 
 end TsLeanCorpus.Oracle.Apps.DecisionsFailClosed

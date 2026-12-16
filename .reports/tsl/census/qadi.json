@@ -3273,7 +3273,7 @@
         {
           "decl": "v:packages/core/src/RenderablePredicate.ts#nullOnRequired",
           "codes": [
-            "TSL-E400"
+            "TSL-E217"
           ]
         },
         {
@@ -4244,7 +4244,7 @@
       },
       {
         "code": "TSL-E217",
-        "count": 14
+        "count": 15
       },
       {
         "code": "TSL-E305",
@@ -4316,10 +4316,6 @@
       },
       {
         "code": "TSL-E309",
-        "count": 1
-      },
-      {
-        "code": "TSL-E400",
         "count": 1
       }
     ]
@@ -4898,9 +4894,9 @@
           "TSL-E118",
           "TSL-E213",
           "TSL-E214",
+          "TSL-E217",
           "TSL-E244",
           "TSL-E251",
-          "TSL-E400",
           "TSL-E401"
         ]
       },

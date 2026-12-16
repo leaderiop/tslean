@@ -251,6 +251,9 @@ export function violationsIn(file: string, source: string): string[] {
 const CONVERT_IMPORTS: Readonly<Record<string, readonly string[]>> = {
   "expr.ts": ["applyConversion", "conversion", "NARROW_FAIL", "siteOf", "spreadReadAt", "ConversionSite"],
   "stmt.ts": ["declaredIndexKeepsOption", "keptIndexConversion", "siteOf"],
+  // T-P5-03b: the Effect adapter asks whether two channels are one Lean type (a type-identity query, not the conversion
+  // API: it embeds a channel only when it is the same type or `never`, and the success value converts at its flow site).
+  "effect.ts": ["leanKey"],
 }
 
 /** Violations of the import closure in one translator source file. */

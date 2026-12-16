@@ -2,10 +2,7 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { assertTypeValid, extractTypeValid } from "../../front/src/extract.ts"
-import { extractProgram as extractKeeping } from "../../front/src/lower/module.ts"
-import { ownershipFindings } from "../../front/src/ownership/integrate.ts"
-import { libraryRegistry } from "../../front/src/registry/index.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
@@ -13,11 +10,11 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
 /** T-FLOW-18 (C01.14, D-02): the success type declared on an `Effect.gen` block is a flow position, decided by the one site
- * relation that decides an ordinary function's declared result. An `Effect.gen` block has no Lean emission yet (the translator
- * refuses it TSL-E500, the library adapters are T-P5-03b), so the real Lean compiler can check only the PLAIN-FUNCTION TWINS
- * (`input.ts`: the same body, the declared type on the function's result) against Node. The gen rows (`blocks.ts`) are then pinned
- * to the twins: the same declarations are accepted, the same ones are refused with the SAME exactness message, and the translator
- * refuses the accepted ones with the located TSL-E500, never emits them as something else. */
+ * relation that decides an ordinary function's declared result. The PLAIN-FUNCTION TWINS (`input.ts`: the same body, the
+ * declared type on the function's result) and the gen rows (`blocks.ts`) are pinned to each other: the same declarations are
+ * accepted, the same ones are refused with the SAME exactness message. Since T-P5-03b the gen rows are emitted too
+ * (EL-COMP-011 §10: the block is an `EffM Unit Empty A`, run on the empty services record), so the real Lean compiler checks
+ * BOTH against Node: the twin's value, and the success value of the block's run (`Effect.runSync`). */
 
 const DIR = "packages/translate/test/fixtures/gen-type-arguments"
 const INPUT = `${DIR}/input.ts`
@@ -39,13 +36,13 @@ async function twins(): Promise<{ readonly mod: TsirModule; readonly status: (na
   }
 }
 
+/** The gen rows, through the production pipeline (no test-only option: T-P5-03b removed the TSL-E400 gate). */
 async function blocks(): Promise<{ readonly mod: TsirModule; readonly status: (name: string) => string | undefined; readonly findings: (name: string) => readonly string[] }> {
-  const { program, outcomes } = await extractKeeping(`${DIR}/tsconfig.json`, { repoRoot: REPO, keepEffectComputations: true, onLoaded: assertTypeValid })
-  const found = ownershipFindings(program, { registry: await libraryRegistry })
+  const { program, outcomes, exactnessFindings } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
   return {
     mod: program.modules.find((m) => m.path === BLOCKS) as TsirModule,
     status: (name) => outcomes.find((o) => o.decl === `v:${BLOCKS}#${name}`)?.status,
-    findings: (name) => found.exactness.filter((f) => f.decl === `v:${BLOCKS}#${name}`).map((f) => f.message),
+    findings: (name) => exactnessFindings.filter((f) => f.decl === `v:${BLOCKS}#${name}`).map((f) => f.message),
   }
 }
 
@@ -129,17 +126,22 @@ describe("a block's declared success type is decided by the relation of an ordin
     expect(b.findings("declaredReturn")).toEqual(t.findings("hole"))
   })
 
-  it("the translator refuses every accepted gen block TSL-E500, located (the block owner has no facade row, no emission yet) and never emits it as something else", async () => {
+  it("the translator emits every accepted gen block as an `EffM Unit Empty A` whose run agrees with Node's `Effect.runSync` in the real Lean compiler (T-P5-03b, the Node-vs-Lean guards of the twins)", { timeout: 900000 }, async () => {
     const b = await blocks()
     const translation = translate([b.mod])
-    for (const name of ACCEPTED) {
-      const declaration = translation.declarations.get(`v:${BLOCKS}#${name}`)
-      expect({ name, status: declaration?.status, code: (declaration as { code?: string } | undefined)?.code }).toEqual({ name, status: "refused", code: "TSL-E500" })
-      // located at the declaration, naming the call that has no emission (the block's owner)
-      expect((declaration as { detail?: string }).detail, name).toContain("`pkg:effect/Effect#gen`")
-      expect((declaration as { span?: { line: number } }).span?.line, name).toBeGreaterThan(0)
-    }
+    for (const name of ACCEPTED) expect({ name, status: translation.declarations.get(`v:${BLOCKS}#${name}`)?.status }).toEqual({ name, status: "emitted" })
     const emitted = moduleText(b.mod).join("\n")
-    for (const name of ACCEPTED) expect(emitted, name).not.toMatch(new RegExp(`def ${name} `))
+    for (const name of ACCEPTED) expect(emitted, name).toMatch(new RegExp(`def ${name} .*: TsLean\\.JsResult ε \\(TsLean\\.Lib\\.Effect\\.EffM Unit _root_\\.Empty `))
+    for (const name of REFUSED) expect(emitted, name).not.toMatch(new RegExp(`def ${name} `))
+    const { Effect } = (await import("effect")) as { Effect: { runSync: (e: unknown) => unknown } }
+    const exports = (await import(pathToFileURL(join(REPO, BLOCKS)).href)) as Record<string, Fn>
+    const guards = ROWS.map((row) => {
+      const value = Effect.runSync((exports[row.fn] as Fn)(...row.args))
+      const run = `match (${row.fn} (ε := Empty) ${row.lean.join(" ")}).run with | some (.ok eff) => (match (eff ()).run with | some (.ok v) => ${row.holds(value)} | _ => false) | _ => false`
+      return `-- Effect.runSync(${row.fn}(${JSON.stringify(row.args)})) — Node: ${JSON.stringify(value)}\n#guard (${run})`
+    })
+    const result = await lean(`${HEADER([b.mod])}\n${emitted}\nopen ${namespacePrefix(BLOCKS)}\n${guards.join("\n")}\n`)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
   })
 })

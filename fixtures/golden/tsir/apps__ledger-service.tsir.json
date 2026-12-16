@@ -13,6 +13,18 @@
       }
     },
     {
+      "id": "a:trust-28",
+      "k": "numberInput",
+      "note": "transfer: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 25,
+        "end": 2411,
+        "file": "apps/ledger-service.ts",
+        "line": 48,
+        "start": 1665
+      }
+    },
+    {
       "id": "a:realm.1",
       "k": "realm",
       "note": "builtins unmodified",
@@ -1058,6 +1070,1097 @@
         "file": "apps/ledger-service.ts",
         "line": 32,
         "start": 1089
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "body": [
+                  {
+                    "body": [
+                      {
+                        "cond": {
+                          "args": [
+                            {
+                              "k": "var",
+                              "ref": "l:amount",
+                              "span": {
+                                "column": 9,
+                                "end": 1816,
+                                "file": "apps/ledger-service.ts",
+                                "line": 55,
+                                "start": 1810
+                              },
+                              "type": {
+                                "k": "num"
+                              }
+                            },
+                            {
+                              "k": "lit",
+                              "span": {
+                                "column": 19,
+                                "end": 1821,
+                                "file": "apps/ledger-service.ts",
+                                "line": 55,
+                                "start": 1820
+                              },
+                              "type": {
+                                "k": "lit",
+                                "value": 0
+                              },
+                              "value": 0
+                            }
+                          ],
+                          "k": "num",
+                          "op": "le",
+                          "span": {
+                            "column": 9,
+                            "end": 1821,
+                            "file": "apps/ledger-service.ts",
+                            "line": 55,
+                            "start": 1810
+                          },
+                          "type": {
+                            "k": "bool"
+                          }
+                        },
+                        "else": [],
+                        "k": "if",
+                        "then": [
+                          {
+                            "k": "return",
+                            "value": {
+                              "decl": "t:apps/ledger-service.ts#RecordFailed-4b8f0081922d",
+                              "fields": [
+                                {
+                                  "name": "_tag",
+                                  "value": {
+                                    "k": "lit",
+                                    "span": {
+                                      "column": 22,
+                                      "end": 1854,
+                                      "file": "apps/ledger-service.ts",
+                                      "line": 56,
+                                      "start": 1846
+                                    },
+                                    "type": {
+                                      "k": "lit",
+                                      "value": "Failed"
+                                    },
+                                    "value": "Failed"
+                                  }
+                                },
+                                {
+                                  "name": "accounts",
+                                  "value": {
+                                    "k": "var",
+                                    "ref": "l:accounts",
+                                    "span": {
+                                      "column": 32,
+                                      "end": 1864,
+                                      "file": "apps/ledger-service.ts",
+                                      "line": 56,
+                                      "start": 1856
+                                    },
+                                    "type": {
+                                      "elem": {
+                                        "decl": "t:apps/ledger-service.ts#Account",
+                                        "k": "ref"
+                                      },
+                                      "k": "array",
+                                      "readonly": true
+                                    }
+                                  }
+                                },
+                                {
+                                  "name": "error",
+                                  "value": {
+                                    "k": "lit",
+                                    "span": {
+                                      "column": 49,
+                                      "end": 1888,
+                                      "file": "apps/ledger-service.ts",
+                                      "line": 56,
+                                      "start": 1873
+                                    },
+                                    "type": {
+                                      "k": "lit",
+                                      "value": "InvalidAmount"
+                                    },
+                                    "value": "InvalidAmount"
+                                  }
+                                }
+                              ],
+                              "k": "object",
+                              "span": {
+                                "column": 14,
+                                "end": 1890,
+                                "file": "apps/ledger-service.ts",
+                                "line": 56,
+                                "start": 1838
+                              },
+                              "type": {
+                                "decl": "t:apps/ledger-service.ts#RecordFailed-4b8f0081922d",
+                                "k": "ref"
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "id": "l:source",
+                        "init": {
+                          "args": [
+                            {
+                              "k": "var",
+                              "ref": "l:accounts",
+                              "span": {
+                                "column": 34,
+                                "end": 1938,
+                                "file": "apps/ledger-service.ts",
+                                "line": 58,
+                                "start": 1930
+                              },
+                              "type": {
+                                "elem": {
+                                  "decl": "t:apps/ledger-service.ts#Account",
+                                  "k": "ref"
+                                },
+                                "k": "array",
+                                "readonly": true
+                              }
+                            },
+                            {
+                              "k": "var",
+                              "ref": "l:from",
+                              "span": {
+                                "column": 44,
+                                "end": 1944,
+                                "file": "apps/ledger-service.ts",
+                                "line": 58,
+                                "start": 1940
+                              },
+                              "type": {
+                                "k": "str"
+                              }
+                            }
+                          ],
+                          "callee": "v:apps/ledger-service.ts#lookupBalance",
+                          "k": "call",
+                          "span": {
+                            "column": 20,
+                            "end": 1945,
+                            "file": "apps/ledger-service.ts",
+                            "line": 58,
+                            "start": 1916
+                          },
+                          "type": {
+                            "k": "option",
+                            "none": "undef",
+                            "some": {
+                              "k": "num"
+                            }
+                          }
+                        },
+                        "k": "let",
+                        "mutable": false,
+                        "name": "source",
+                        "type": {
+                          "k": "option",
+                          "none": "undef",
+                          "some": {
+                            "k": "num"
+                          }
+                        }
+                      },
+                      {
+                        "cond": {
+                          "k": "eq",
+                          "l": {
+                            "k": "var",
+                            "ref": "l:source",
+                            "span": {
+                              "column": 9,
+                              "end": 1960,
+                              "file": "apps/ledger-service.ts",
+                              "line": 59,
+                              "start": 1954
+                            },
+                            "type": {
+                              "k": "option",
+                              "none": "undef",
+                              "some": {
+                                "k": "num"
+                              }
+                            }
+                          },
+                          "negate": false,
+                          "r": {
+                            "k": "libConst",
+                            "model": "lib:es/undefined#value",
+                            "span": {
+                              "column": 20,
+                              "end": 1974,
+                              "file": "apps/ledger-service.ts",
+                              "line": 59,
+                              "start": 1965
+                            },
+                            "type": {
+                              "k": "undef"
+                            }
+                          },
+                          "span": {
+                            "column": 9,
+                            "end": 1974,
+                            "file": "apps/ledger-service.ts",
+                            "line": 59,
+                            "start": 1954
+                          },
+                          "strict": true,
+                          "type": {
+                            "k": "bool"
+                          }
+                        },
+                        "else": [],
+                        "k": "if",
+                        "then": [
+                          {
+                            "k": "return",
+                            "value": {
+                              "decl": "t:apps/ledger-service.ts#RecordFailed-4b8f0081922d",
+                              "fields": [
+                                {
+                                  "name": "_tag",
+                                  "value": {
+                                    "k": "lit",
+                                    "span": {
+                                      "column": 22,
+                                      "end": 2007,
+                                      "file": "apps/ledger-service.ts",
+                                      "line": 60,
+                                      "start": 1999
+                                    },
+                                    "type": {
+                                      "k": "lit",
+                                      "value": "Failed"
+                                    },
+                                    "value": "Failed"
+                                  }
+                                },
+                                {
+                                  "name": "accounts",
+                                  "value": {
+                                    "k": "var",
+                                    "ref": "l:accounts",
+                                    "span": {
+                                      "column": 32,
+                                      "end": 2017,
+                                      "file": "apps/ledger-service.ts",
+                                      "line": 60,
+                                      "start": 2009
+                                    },
+                                    "type": {
+                                      "elem": {
+                                        "decl": "t:apps/ledger-service.ts#Account",
+                                        "k": "ref"
+                                      },
+                                      "k": "array",
+                                      "readonly": true
+                                    }
+                                  }
+                                },
+                                {
+                                  "name": "error",
+                                  "value": {
+                                    "k": "lit",
+                                    "span": {
+                                      "column": 49,
+                                      "end": 2045,
+                                      "file": "apps/ledger-service.ts",
+                                      "line": 60,
+                                      "start": 2026
+                                    },
+                                    "type": {
+                                      "k": "lit",
+                                      "value": "InsufficientFunds"
+                                    },
+                                    "value": "InsufficientFunds"
+                                  }
+                                }
+                              ],
+                              "k": "object",
+                              "span": {
+                                "column": 14,
+                                "end": 2047,
+                                "file": "apps/ledger-service.ts",
+                                "line": 60,
+                                "start": 1991
+                              },
+                              "type": {
+                                "decl": "t:apps/ledger-service.ts#RecordFailed-4b8f0081922d",
+                                "k": "ref"
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "cond": {
+                          "args": [
+                            {
+                              "k": "var",
+                              "ref": "l:source",
+                              "span": {
+                                "column": 9,
+                                "end": 2068,
+                                "file": "apps/ledger-service.ts",
+                                "line": 62,
+                                "start": 2062
+                              },
+                              "type": {
+                                "k": "num"
+                              }
+                            },
+                            {
+                              "k": "var",
+                              "ref": "l:amount",
+                              "span": {
+                                "column": 18,
+                                "end": 2077,
+                                "file": "apps/ledger-service.ts",
+                                "line": 62,
+                                "start": 2071
+                              },
+                              "type": {
+                                "k": "num"
+                              }
+                            }
+                          ],
+                          "k": "num",
+                          "op": "lt",
+                          "span": {
+                            "column": 9,
+                            "end": 2077,
+                            "file": "apps/ledger-service.ts",
+                            "line": 62,
+                            "start": 2062
+                          },
+                          "type": {
+                            "k": "bool"
+                          }
+                        },
+                        "else": [],
+                        "k": "if",
+                        "then": [
+                          {
+                            "k": "return",
+                            "value": {
+                              "decl": "t:apps/ledger-service.ts#RecordFailed-4b8f0081922d",
+                              "fields": [
+                                {
+                                  "name": "_tag",
+                                  "value": {
+                                    "k": "lit",
+                                    "span": {
+                                      "column": 22,
+                                      "end": 2110,
+                                      "file": "apps/ledger-service.ts",
+                                      "line": 63,
+                                      "start": 2102
+                                    },
+                                    "type": {
+                                      "k": "lit",
+                                      "value": "Failed"
+                                    },
+                                    "value": "Failed"
+                                  }
+                                },
+                                {
+                                  "name": "accounts",
+                                  "value": {
+                                    "k": "var",
+                                    "ref": "l:accounts",
+                                    "span": {
+                                      "column": 32,
+                                      "end": 2120,
+                                      "file": "apps/ledger-service.ts",
+                                      "line": 63,
+                                      "start": 2112
+                                    },
+                                    "type": {
+                                      "elem": {
+                                        "decl": "t:apps/ledger-service.ts#Account",
+                                        "k": "ref"
+                                      },
+                                      "k": "array",
+                                      "readonly": true
+                                    }
+                                  }
+                                },
+                                {
+                                  "name": "error",
+                                  "value": {
+                                    "k": "lit",
+                                    "span": {
+                                      "column": 49,
+                                      "end": 2148,
+                                      "file": "apps/ledger-service.ts",
+                                      "line": 63,
+                                      "start": 2129
+                                    },
+                                    "type": {
+                                      "k": "lit",
+                                      "value": "InsufficientFunds"
+                                    },
+                                    "value": "InsufficientFunds"
+                                  }
+                                }
+                              ],
+                              "k": "object",
+                              "span": {
+                                "column": 14,
+                                "end": 2150,
+                                "file": "apps/ledger-service.ts",
+                                "line": 63,
+                                "start": 2094
+                              },
+                              "type": {
+                                "decl": "t:apps/ledger-service.ts#RecordFailed-4b8f0081922d",
+                                "k": "ref"
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "id": "l:debited",
+                        "init": {
+                          "args": [
+                            {
+                              "body": {
+                                "else": {
+                                  "k": "var",
+                                  "ref": "l:a",
+                                  "span": {
+                                    "column": 82,
+                                    "end": 2279,
+                                    "file": "apps/ledger-service.ts",
+                                    "line": 66,
+                                    "start": 2278
+                                  },
+                                  "type": {
+                                    "decl": "t:apps/ledger-service.ts#Account",
+                                    "k": "ref"
+                                  }
+                                },
+                                "k": "cond",
+                                "span": {
+                                  "column": 7,
+                                  "end": 2279,
+                                  "file": "apps/ledger-service.ts",
+                                  "line": 66,
+                                  "start": 2203
+                                },
+                                "test": {
+                                  "k": "eq",
+                                  "l": {
+                                    "k": "field",
+                                    "name": "account",
+                                    "obj": {
+                                      "k": "var",
+                                      "ref": "l:a",
+                                      "span": {
+                                        "column": 7,
+                                        "end": 2204,
+                                        "file": "apps/ledger-service.ts",
+                                        "line": 66,
+                                        "start": 2203
+                                      },
+                                      "type": {
+                                        "decl": "t:apps/ledger-service.ts#Account",
+                                        "k": "ref"
+                                      }
+                                    },
+                                    "optionalChain": false,
+                                    "span": {
+                                      "column": 7,
+                                      "end": 2212,
+                                      "file": "apps/ledger-service.ts",
+                                      "line": 66,
+                                      "start": 2203
+                                    },
+                                    "type": {
+                                      "k": "str"
+                                    }
+                                  },
+                                  "negate": false,
+                                  "r": {
+                                    "k": "var",
+                                    "ref": "l:from",
+                                    "span": {
+                                      "column": 21,
+                                      "end": 2221,
+                                      "file": "apps/ledger-service.ts",
+                                      "line": 66,
+                                      "start": 2217
+                                    },
+                                    "type": {
+                                      "k": "str"
+                                    }
+                                  },
+                                  "span": {
+                                    "column": 7,
+                                    "end": 2221,
+                                    "file": "apps/ledger-service.ts",
+                                    "line": 66,
+                                    "start": 2203
+                                  },
+                                  "strict": true,
+                                  "type": {
+                                    "k": "bool"
+                                  }
+                                },
+                                "then": {
+                                  "decl": "t:apps/ledger-service.ts#Account",
+                                  "fields": [
+                                    {
+                                      "name": "account",
+                                      "value": {
+                                        "k": "field",
+                                        "name": "account",
+                                        "obj": {
+                                          "k": "var",
+                                          "ref": "l:a",
+                                          "span": {
+                                            "column": 39,
+                                            "end": 2236,
+                                            "file": "apps/ledger-service.ts",
+                                            "line": 66,
+                                            "start": 2235
+                                          },
+                                          "type": {
+                                            "decl": "t:apps/ledger-service.ts#Account",
+                                            "k": "ref"
+                                          }
+                                        },
+                                        "optionalChain": false,
+                                        "span": {
+                                          "column": 39,
+                                          "end": 2244,
+                                          "file": "apps/ledger-service.ts",
+                                          "line": 66,
+                                          "start": 2235
+                                        },
+                                        "type": {
+                                          "k": "str"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "name": "balance",
+                                      "value": {
+                                        "args": [
+                                          {
+                                            "k": "field",
+                                            "name": "balance",
+                                            "obj": {
+                                              "k": "var",
+                                              "ref": "l:a",
+                                              "span": {
+                                                "column": 59,
+                                                "end": 2256,
+                                                "file": "apps/ledger-service.ts",
+                                                "line": 66,
+                                                "start": 2255
+                                              },
+                                              "type": {
+                                                "decl": "t:apps/ledger-service.ts#Account",
+                                                "k": "ref"
+                                              }
+                                            },
+                                            "optionalChain": false,
+                                            "span": {
+                                              "column": 59,
+                                              "end": 2264,
+                                              "file": "apps/ledger-service.ts",
+                                              "line": 66,
+                                              "start": 2255
+                                            },
+                                            "type": {
+                                              "k": "num"
+                                            }
+                                          },
+                                          {
+                                            "k": "var",
+                                            "ref": "l:amount",
+                                            "span": {
+                                              "column": 71,
+                                              "end": 2273,
+                                              "file": "apps/ledger-service.ts",
+                                              "line": 66,
+                                              "start": 2267
+                                            },
+                                            "type": {
+                                              "k": "num"
+                                            }
+                                          }
+                                        ],
+                                        "k": "num",
+                                        "op": "sub",
+                                        "span": {
+                                          "column": 59,
+                                          "end": 2273,
+                                          "file": "apps/ledger-service.ts",
+                                          "line": 66,
+                                          "start": 2255
+                                        },
+                                        "type": {
+                                          "k": "num"
+                                        }
+                                      }
+                                    }
+                                  ],
+                                  "k": "object",
+                                  "span": {
+                                    "column": 28,
+                                    "end": 2275,
+                                    "file": "apps/ledger-service.ts",
+                                    "line": 66,
+                                    "start": 2224
+                                  },
+                                  "type": {
+                                    "decl": "t:apps/ledger-service.ts#Account",
+                                    "k": "ref"
+                                  }
+                                },
+                                "type": {
+                                  "decl": "t:apps/ledger-service.ts#Account",
+                                  "k": "ref"
+                                }
+                              },
+                              "captures": [
+                                "l:from",
+                                "l:amount"
+                              ],
+                              "k": "lambda",
+                              "params": [
+                                {
+                                  "id": "l:a",
+                                  "name": "a",
+                                  "type": {
+                                    "decl": "t:apps/ledger-service.ts#Account",
+                                    "k": "ref"
+                                  }
+                                }
+                              ],
+                              "span": {
+                                "column": 34,
+                                "end": 2279,
+                                "file": "apps/ledger-service.ts",
+                                "line": 65,
+                                "start": 2190
+                              },
+                              "type": {
+                                "k": "fn",
+                                "params": [
+                                  {
+                                    "decl": "t:apps/ledger-service.ts#Account",
+                                    "k": "ref"
+                                  }
+                                ],
+                                "result": {
+                                  "decl": "t:apps/ledger-service.ts#Account",
+                                  "k": "ref"
+                                },
+                                "throws": null
+                              }
+                            }
+                          ],
+                          "form": "Array.map",
+                          "k": "libCall",
+                          "model": "lib:es/ReadonlyArray#prototype.map",
+                          "receiver": {
+                            "k": "var",
+                            "ref": "l:accounts",
+                            "span": {
+                              "column": 21,
+                              "end": 2185,
+                              "file": "apps/ledger-service.ts",
+                              "line": 65,
+                              "start": 2177
+                            },
+                            "type": {
+                              "elem": {
+                                "decl": "t:apps/ledger-service.ts#Account",
+                                "k": "ref"
+                              },
+                              "k": "array",
+                              "readonly": true
+                            }
+                          },
+                          "span": {
+                            "column": 21,
+                            "end": 2286,
+                            "file": "apps/ledger-service.ts",
+                            "line": 65,
+                            "start": 2177
+                          },
+                          "type": {
+                            "elem": {
+                              "decl": "t:apps/ledger-service.ts#Account",
+                              "k": "ref"
+                            },
+                            "k": "array",
+                            "readonly": false
+                          }
+                        },
+                        "k": "let",
+                        "mutable": false,
+                        "name": "debited",
+                        "type": {
+                          "elem": {
+                            "decl": "t:apps/ledger-service.ts#Account",
+                            "k": "ref"
+                          },
+                          "k": "array",
+                          "readonly": false
+                        }
+                      },
+                      {
+                        "id": "l:credited",
+                        "init": {
+                          "args": [
+                            {
+                              "k": "var",
+                              "ref": "l:debited",
+                              "span": {
+                                "column": 34,
+                                "end": 2327,
+                                "file": "apps/ledger-service.ts",
+                                "line": 68,
+                                "start": 2320
+                              },
+                              "type": {
+                                "elem": {
+                                  "decl": "t:apps/ledger-service.ts#Account",
+                                  "k": "ref"
+                                },
+                                "k": "array",
+                                "readonly": false
+                              }
+                            },
+                            {
+                              "k": "var",
+                              "ref": "l:to",
+                              "span": {
+                                "column": 43,
+                                "end": 2331,
+                                "file": "apps/ledger-service.ts",
+                                "line": 68,
+                                "start": 2329
+                              },
+                              "type": {
+                                "k": "str"
+                              }
+                            },
+                            {
+                              "k": "var",
+                              "ref": "l:amount",
+                              "span": {
+                                "column": 47,
+                                "end": 2339,
+                                "file": "apps/ledger-service.ts",
+                                "line": 68,
+                                "start": 2333
+                              },
+                              "type": {
+                                "k": "num"
+                              }
+                            }
+                          ],
+                          "callee": "v:apps/ledger-service.ts#applyCredit",
+                          "k": "call",
+                          "span": {
+                            "column": 22,
+                            "end": 2340,
+                            "file": "apps/ledger-service.ts",
+                            "line": 68,
+                            "start": 2308
+                          },
+                          "type": {
+                            "elem": {
+                              "decl": "t:apps/ledger-service.ts#Account",
+                              "k": "ref"
+                            },
+                            "k": "array",
+                            "readonly": true
+                          }
+                        },
+                        "k": "let",
+                        "mutable": false,
+                        "name": "credited",
+                        "type": {
+                          "elem": {
+                            "decl": "t:apps/ledger-service.ts#Account",
+                            "k": "ref"
+                          },
+                          "k": "array",
+                          "readonly": true
+                        }
+                      },
+                      {
+                        "k": "return",
+                        "value": {
+                          "decl": "t:apps/ledger-service.ts#RecordTransferred-4b8f0081922d",
+                          "fields": [
+                            {
+                              "name": "_tag",
+                              "value": {
+                                "k": "lit",
+                                "span": {
+                                  "column": 20,
+                                  "end": 2373,
+                                  "file": "apps/ledger-service.ts",
+                                  "line": 69,
+                                  "start": 2360
+                                },
+                                "type": {
+                                  "k": "lit",
+                                  "value": "Transferred"
+                                },
+                                "value": "Transferred"
+                              }
+                            },
+                            {
+                              "name": "accounts",
+                              "value": {
+                                "k": "var",
+                                "ref": "l:credited",
+                                "span": {
+                                  "column": 45,
+                                  "end": 2393,
+                                  "file": "apps/ledger-service.ts",
+                                  "line": 69,
+                                  "start": 2385
+                                },
+                                "type": {
+                                  "elem": {
+                                    "decl": "t:apps/ledger-service.ts#Account",
+                                    "k": "ref"
+                                  },
+                                  "k": "array",
+                                  "readonly": true
+                                }
+                              }
+                            },
+                            {
+                              "name": "error",
+                              "value": {
+                                "k": "lit",
+                                "span": {
+                                  "column": 62,
+                                  "end": 2404,
+                                  "file": "apps/ledger-service.ts",
+                                  "line": 69,
+                                  "start": 2402
+                                },
+                                "type": {
+                                  "k": "lit",
+                                  "value": ""
+                                },
+                                "value": ""
+                              }
+                            }
+                          ],
+                          "k": "object",
+                          "span": {
+                            "column": 12,
+                            "end": 2406,
+                            "file": "apps/ledger-service.ts",
+                            "line": 69,
+                            "start": 2352
+                          },
+                          "type": {
+                            "decl": "t:apps/ledger-service.ts#RecordTransferred-4b8f0081922d",
+                            "k": "ref"
+                          }
+                        }
+                      }
+                    ],
+                    "k": "genBlock",
+                    "lib": "pkg:effect/Effect#gen"
+                  }
+                ],
+                "captures": [
+                  "l:amount",
+                  "l:accounts",
+                  "l:from",
+                  "l:to"
+                ],
+                "k": "lambda",
+                "params": [],
+                "span": {
+                  "column": 14,
+                  "end": 2410,
+                  "file": "apps/ledger-service.ts",
+                  "line": 54,
+                  "start": 1787
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [],
+                  "result": {
+                    "args": [
+                      {
+                        "decl": "t:apps/ledger-service.ts#UnionFailedTransferred-340a6276913a",
+                        "k": "ref"
+                      },
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      },
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      }
+                    ],
+                    "k": "lib",
+                    "model": "pkg:effect/Effect#Effect"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "form": null,
+            "k": "libCall",
+            "model": "pkg:effect/Effect#gen",
+            "receiver": null,
+            "span": {
+              "column": 3,
+              "end": 2411,
+              "file": "apps/ledger-service.ts",
+              "line": 54,
+              "start": 1776
+            },
+            "type": {
+              "args": [
+                {
+                  "decl": "t:apps/ledger-service.ts#UnionFailedTransferred-340a6276913a",
+                  "k": "ref"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "pkg:effect/Effect#gen",
+          "lib:es/ReadonlyArray#prototype.map"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/ledger-service.ts#transfer",
+      "name": "transfer",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:amount",
+          "l:accounts",
+          "l:from",
+          "l:to",
+          "l:a",
+          "l:debited",
+          "l:credited"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:accounts",
+          "name": "accounts",
+          "type": {
+            "elem": {
+              "decl": "t:apps/ledger-service.ts#Account",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "id": "l:from",
+          "name": "from",
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "id": "l:to",
+          "name": "to",
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "id": "l:amount",
+          "name": "amount",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "args": [
+          {
+            "decl": "t:apps/ledger-service.ts#TransferOutcome",
+            "k": "ref"
+          },
+          {
+            "args": [],
+            "k": "lib",
+            "model": "lib:ts/never#type"
+          },
+          {
+            "args": [],
+            "k": "lib",
+            "model": "lib:ts/never#type"
+          }
+        ],
+        "k": "lib",
+        "model": "pkg:effect/Effect#Effect"
+      },
+      "span": {
+        "column": 25,
+        "end": 2411,
+        "file": "apps/ledger-service.ts",
+        "line": 48,
+        "start": 1665
       },
       "specs": null,
       "throws": null,

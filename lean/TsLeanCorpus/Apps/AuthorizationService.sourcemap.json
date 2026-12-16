@@ -55,24 +55,23 @@
         "start": 716
       },
       "tsirId": "v:apps/authorization-service.ts#authorizationDenied"
-    }
-  ],
-  "module": "apps/authorization-service.ts",
-  "refused": [
+    },
     {
-      "codes": [
-        "TSL-E400"
-      ],
-      "reporter": "front",
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.AuthorizationService.authorize",
+      "leanLine": 52,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
+        "column": 26,
         "end": 1319,
         "file": "apps/authorization-service.ts",
         "line": 31,
-        "start": 950
+        "start": 975
       },
       "tsirId": "v:apps/authorization-service.ts#authorize"
     }
   ],
+  "module": "apps/authorization-service.ts",
+  "refused": [],
   "version": "tsl-map/1"
 }

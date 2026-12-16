@@ -125,15 +125,39 @@ def service (proj : R → S) : EffM R E S := fun r => pure (proj r)
 EL-COMP-011 §4's `lift`) into `EffM`, ignoring the services record. -/
 def ofJs (c : JsResult (EffFault E) A) : EffM R E A := fun _ => c
 
+/-- Run a JavaScript computation inside an effect (T-P5-03b; EL-COMP-011 §2): a
+JavaScript exception it raises becomes a **defect** (`EffFault.die`), never a
+typed failure; a model failure stays a model failure, and success and
+divergence are unchanged. The translator routes every call that can throw
+inside an `Effect.gen` body or a row's callback through it. -/
+def liftJs (c : JsResult TslValue A) : JsResult (EffFault E) A :=
+  ExceptT.mk <| c.run.bind fun result =>
+    match result with
+    | .ok a => some (.ok a)
+    | .error (.thrown v) => some (.error (.thrown (.die v)))
+    | .error (.model m) => some (.error (.model m))
+
+/-- Embed an effect into wider channels (T-P5-03b; EL-COMP-011 §4 "Composition
+widens the channels"): the services record is projected by `π : R → R1` and
+a typed failure is re-tagged by the union injection `ι : E1 → E`. Defects,
+model failures, success and divergence are unchanged. -/
+def embed (π : R → R1) (ι : E1 → E) (ea : EffM R1 E1 A) : EffM R E A :=
+  fun r => ExceptT.mk <| (ea (π r)).run.bind fun result =>
+    match result with
+    | .ok a => some (.ok a)
+    | .error (.thrown (.fail e)) => some (.error (.thrown (.fail (ι e))))
+    | .error (.thrown (.die d)) => some (.error (.thrown (.die d)))
+    | .error (.model m) => some (.error (.model m))
+
 /-! ## Combinators -/
 
 /-- JS `Effect.map(ea, f)`: functor map (EL-COMP-011 §4). -/
 def mapM (f : A → B) (ea : EffM R E A) : EffM R E B :=
   fun r => (ea r) >>= fun a => pure (f a)
 
-/-- JS `Effect.flatMap(f, ea)`: monadic bind, argument order as in the data-
-last Effect call (EL-COMP-011 §4). A typed failure or defect of `ea`
-short-circuits. -/
+/-- JS `Effect.flatMap(ea, f)`: monadic bind (EL-COMP-011 §4; the JavaScript
+spelling is data-first, the Lean arguments keep the model's order). A typed
+failure or defect of `ea` short-circuits. -/
 def flatMapM (f : A → EffM R E B) (ea : EffM R E A) : EffM R E B :=
   fun r => (ea r) >>= fun a => f a r
 
@@ -150,7 +174,7 @@ def catchFail (ea : EffM R E A) (h : E → EffM R E' A) : EffM R E' A :=
     | .error (.thrown (.die d)) => some (.error (.thrown (.die d)))
     | .error (.model m) => some (.error (.model m))
 
-/-- JS `Effect.catchTag(tag, handler, ea)` (EL-COMP-011 §4). `sel` is the tag
+/-- JS `Effect.catchTag(ea, "Tag", handler)` (EL-COMP-011 §4). `sel` is the tag
 discrimination of the mapped error union: it returns the tagged variant's
 payload when the failure carries the tag. The tagged variant runs `handler`;
 every other typed failure is re-raised; defects propagate untouched.
@@ -165,12 +189,14 @@ def catchTag (sel : E → Option T) (handler : T → EffM R E A)
     | some t => handler t
     | none => throwEffect e
 
-/-- JS `Effect.orElse(fst, snd)` (EL-COMP-011 §4): a typed failure of `fst`
-runs `snd`; a defect propagates. -/
+/-- JS `Effect.catch(fst, () => snd)`, the *orElse* row (EL-COMP-011 §4;
+`Effect.orElse` is not an export of the pinned version): a typed failure of
+`fst` runs `snd`; a defect propagates. -/
 def orElse (fst : EffM R E A) (snd : EffM R E' A) : EffM R E' A :=
   catchFail fst fun _ => snd
 
-/-- JS `Effect.either(ea)` (EL-COMP-011 §4): a typed failure becomes
+/-- JS `Effect.result(ea)`, the *either* row (EL-COMP-011 §4; `Effect.either`
+is not an export of the pinned version): a typed failure becomes
 `Either.left`, success `Either.right`; defects propagate. The result cannot
 fail with a typed failure (`either_no_typed_failure`). -/
 def either (ea : EffM R E A) : EffM R E' (Either E A) :=
@@ -311,6 +337,37 @@ theorem mapM_mapM (f : A → B) (g : B → C) (ea : EffM R E A) :
     mapM g (mapM f ea) = mapM (fun a => g (f a)) ea := by
   simp only [mapM_eq_map]
   exact (comp_map f g ea).symm
+
+/-! ## The translator's lift and embedding (T-P5-03b) -/
+
+@[simp] theorem liftJs_pure (a : A) :
+    (liftJs (pure a : JsResult TslValue A) : JsResult (EffFault E) A) = pure a := rfl
+
+/-- A JavaScript exception inside an effect is a defect, never a typed
+failure (EL-COMP-011 §2). -/
+@[simp] theorem liftJs_throwJs (v : TslValue) :
+    (liftJs (throwJs v : JsResult TslValue A) : JsResult (EffFault E) A) = throwJs (.die v) := rfl
+
+@[simp] theorem liftJs_failModel (m : ModelError) :
+    (liftJs (failModel m : JsResult TslValue A) : JsResult (EffFault E) A) = failModel m := rfl
+
+@[simp] theorem embed_succeed (π : R → R1) (ι : E1 → E) (a : A) :
+    embed π ι (succeed a : EffM R1 E1 A) = (succeed a : EffM R E A) := rfl
+
+/-- A typed failure is re-tagged by the injection, and stays a typed failure. -/
+@[simp] theorem embed_throwEffect (π : R → R1) (ι : E1 → E) (e : E1) :
+    embed π ι (throwEffect e : EffM R1 E1 A) = (throwEffect (ι e) : EffM R E A) := rfl
+
+/-- A defect passes the embedding unchanged. -/
+@[simp] theorem embed_die (π : R → R1) (ι : E1 → E) (d : TslValue) :
+    embed π ι (die d : EffM R1 E1 A) = (die d : EffM R E A) := rfl
+
+@[simp] theorem embed_outOfModel (π : R → R1) (ι : E1 → E) (m : ModelError) :
+    embed π ι (outOfModel m : EffM R1 E1 A) = (outOfModel m : EffM R E A) := rfl
+
+/-- Reading a port through the embedding reads the projected record. -/
+@[simp] theorem embed_service (π : R → R1) (ι : E1 → E) (proj : R1 → S) :
+    embed π ι (service proj : EffM R1 E1 S) = (service (fun r => proj (π r)) : EffM R E S) := rfl
 
 /-! ## `catchFail` and the tagged/fallback rows -/
 

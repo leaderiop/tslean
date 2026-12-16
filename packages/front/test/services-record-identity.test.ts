@@ -4,8 +4,8 @@ import { extractProgram } from "../src/lower/module.ts"
 
 /** T-CHK-11: the services record of an Effect requirement set is an anonymous record, so its identity is the
  * full structural key (port keys with their operations records), never the key names alone. Tested through the
- * TEST-ONLY `keepEffectComputations` option (the default path withholds the computations, TSL-E400, but still
- * registers the declarations). */
+ * TEST-ONLY `keepEffectComputations` option, which has no effect since T-P5-03b removed the TSL-E400 gate: the
+ * default path extracts the computations too. */
 
 const REPO = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
 const DIR = "packages/front/test/fixtures/services-identity"
@@ -77,13 +77,13 @@ describe("services records are keyed by their structural identity (T-CHK-11)", (
     expect(await names()).toEqual(await names())
   })
 
-  it("the default path withholds the computations (TSL-E400) but registers each port's own record", async () => {
+  it("the default path extracts the computations (no TSL-E400 since T-P5-03b) and registers each port's own record", async () => {
     const x = await extract("collide", false)
     const codes = x.outcomes
       .filter((o) => o.decl.includes("#use"))
       .sort((p, q) => (p.decl < q.decl ? -1 : 1))
       .map((o) => o.codes)
-    expect(codes).toEqual([["TSL-E400"], ["TSL-E400"]])
+    expect(codes).toEqual([[], []])
     const m = moduleOf(x, "collide")
     const records = servicesRecords(m)
     expect(records.length).toBe(2)

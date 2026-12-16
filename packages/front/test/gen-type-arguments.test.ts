@@ -14,9 +14,9 @@ import { libraryRegistry } from "../src/registry/index.ts"
  * is refused TSL-E305 instead of passing unseen. The error and requirement channels are not data positions: a yielded
  * effect's channels must embed into the block's (TSL-E405, `lowerYieldStar`).
  *
- * The lowering of an Effect computation is withheld in production (TSL-E400, until the translator emits it, T-P5-03b), so
- * the rows run through the TEST-ONLY `keepEffectComputations` option and the exactness analysis is run over the lowered
- * program (`ownershipFindings`, what `extractProgram` of `extract.ts` runs). */
+ * The rows are lowered (the TEST-ONLY `keepEffectComputations` option they pass has no effect since T-P5-03b removed the
+ * TSL-E400 gate) and the exactness analysis is run over the lowered program (`ownershipFindings`, what `extractProgram`
+ * of `extract.ts` runs); the last test runs the production pipeline itself. */
 
 const REPO = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
 const DIR = "packages/front/test/fixtures/gen-type-arguments"
@@ -194,11 +194,13 @@ describe("the success type an author declares on an Effect.gen block is a flow p
     for (const name of ["requirementSubset", "requirementSame"]) expect({ name, status: r.status(name), found: r.exactness(name) }).toEqual({ name, status: "extracted", found: [] })
   })
 
-  it("production extraction withholds every gen row (TSL-E400): the flow check is for the emission that follows (T-P5-03b), never bypassed", async () => {
+  it("the production pipeline withholds no gen row (T-P5-03b removed TSL-E400): the flow check decides them, never bypassed", async () => {
     const result = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
-    for (const name of ["hole", "matching", "widening", "control", "inferred"]) {
-      expect(result.outcomes.find((o) => o.decl === id(name)), name).toMatchObject({ status: "refused", codes: ["TSL-E400"] })
+    expect(result.outcomes.find((o) => o.decl === id("hole"))).toMatchObject({ status: "refused", codes: ["TSL-E305"] })
+    for (const name of ["matching", "widening", "control", "inferred"]) {
+      expect(result.outcomes.find((o) => o.decl === id(name)), name).toMatchObject({ status: "extracted", codes: [] })
     }
+    expect(result.outcomes.filter((o) => o.codes.includes("TSL-E400" as never))).toEqual([])
   })
 })
 

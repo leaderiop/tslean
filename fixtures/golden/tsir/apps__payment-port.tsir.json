@@ -1,6 +1,18 @@
 {
   "assumptions": [
     {
+      "id": "a:trust-35",
+      "k": "numberInput",
+      "note": "checkout: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 25,
+        "end": 2680,
+        "file": "apps/payment-port.ts",
+        "line": 63,
+        "start": 1997
+      }
+    },
+    {
       "id": "a:realm.1",
       "k": "realm",
       "note": "builtins unmodified",
@@ -76,6 +88,1003 @@
   "constants": [],
   "externals": [],
   "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "body": [
+                  {
+                    "body": [
+                      {
+                        "id": "l:existing",
+                        "init": {
+                          "args": [
+                            {
+                              "k": "var",
+                              "ref": "l:state",
+                              "span": {
+                                "column": 34,
+                                "end": 2171,
+                                "file": "apps/payment-port.ts",
+                                "line": 65,
+                                "start": 2166
+                              },
+                              "type": {
+                                "decl": "t:apps/payment-port.ts#PaymentState",
+                                "k": "ref"
+                              }
+                            },
+                            {
+                              "k": "var",
+                              "ref": "l:id",
+                              "span": {
+                                "column": 41,
+                                "end": 2175,
+                                "file": "apps/payment-port.ts",
+                                "line": 65,
+                                "start": 2173
+                              },
+                              "type": {
+                                "k": "str"
+                              }
+                            }
+                          ],
+                          "callee": "v:apps/payment-port.ts#findReceipt",
+                          "k": "call",
+                          "span": {
+                            "column": 22,
+                            "end": 2176,
+                            "file": "apps/payment-port.ts",
+                            "line": 65,
+                            "start": 2154
+                          },
+                          "type": {
+                            "k": "option",
+                            "none": "undef",
+                            "some": {
+                              "k": "str"
+                            }
+                          }
+                        },
+                        "k": "let",
+                        "mutable": false,
+                        "name": "existing",
+                        "type": {
+                          "k": "option",
+                          "none": "undef",
+                          "some": {
+                            "k": "str"
+                          }
+                        }
+                      },
+                      {
+                        "cond": {
+                          "k": "eq",
+                          "l": {
+                            "k": "var",
+                            "ref": "l:existing",
+                            "span": {
+                              "column": 9,
+                              "end": 2193,
+                              "file": "apps/payment-port.ts",
+                              "line": 66,
+                              "start": 2185
+                            },
+                            "type": {
+                              "k": "option",
+                              "none": "undef",
+                              "some": {
+                                "k": "str"
+                              }
+                            }
+                          },
+                          "negate": true,
+                          "r": {
+                            "k": "libConst",
+                            "model": "lib:es/undefined#value",
+                            "span": {
+                              "column": 22,
+                              "end": 2207,
+                              "file": "apps/payment-port.ts",
+                              "line": 66,
+                              "start": 2198
+                            },
+                            "type": {
+                              "k": "undef"
+                            }
+                          },
+                          "span": {
+                            "column": 9,
+                            "end": 2207,
+                            "file": "apps/payment-port.ts",
+                            "line": 66,
+                            "start": 2185
+                          },
+                          "strict": true,
+                          "type": {
+                            "k": "bool"
+                          }
+                        },
+                        "else": [],
+                        "k": "if",
+                        "then": [
+                          {
+                            "k": "return",
+                            "value": {
+                              "decl": "t:apps/payment-port.ts#PaymentOutcome",
+                              "fields": [
+                                {
+                                  "name": "_tag",
+                                  "value": {
+                                    "k": "lit",
+                                    "span": {
+                                      "column": 22,
+                                      "end": 2240,
+                                      "file": "apps/payment-port.ts",
+                                      "line": 67,
+                                      "start": 2232
+                                    },
+                                    "type": {
+                                      "k": "lit",
+                                      "value": "Stored"
+                                    },
+                                    "value": "Stored"
+                                  }
+                                },
+                                {
+                                  "name": "state",
+                                  "value": {
+                                    "k": "var",
+                                    "ref": "l:state",
+                                    "span": {
+                                      "column": 39,
+                                      "end": 2254,
+                                      "file": "apps/payment-port.ts",
+                                      "line": 67,
+                                      "start": 2249
+                                    },
+                                    "type": {
+                                      "decl": "t:apps/payment-port.ts#PaymentState",
+                                      "k": "ref"
+                                    }
+                                  }
+                                },
+                                {
+                                  "name": "receipt",
+                                  "value": {
+                                    "k": "var",
+                                    "ref": "l:existing",
+                                    "span": {
+                                      "column": 55,
+                                      "end": 2273,
+                                      "file": "apps/payment-port.ts",
+                                      "line": 67,
+                                      "start": 2265
+                                    },
+                                    "type": {
+                                      "k": "str"
+                                    }
+                                  }
+                                },
+                                {
+                                  "name": "chargesIssued",
+                                  "value": {
+                                    "k": "lit",
+                                    "span": {
+                                      "column": 80,
+                                      "end": 2291,
+                                      "file": "apps/payment-port.ts",
+                                      "line": 67,
+                                      "start": 2290
+                                    },
+                                    "type": {
+                                      "k": "lit",
+                                      "value": 0
+                                    },
+                                    "value": 0
+                                  }
+                                }
+                              ],
+                              "k": "object",
+                              "span": {
+                                "column": 14,
+                                "end": 2293,
+                                "file": "apps/payment-port.ts",
+                                "line": 67,
+                                "start": 2224
+                              },
+                              "type": {
+                                "decl": "t:apps/payment-port.ts#PaymentOutcome",
+                                "k": "ref"
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "id": "l:gw",
+                        "init": {
+                          "arg": {
+                            "args": [
+                              {
+                                "k": "lit",
+                                "span": {
+                                  "column": 23,
+                                  "end": 2329,
+                                  "file": "apps/payment-port.ts",
+                                  "line": 69,
+                                  "start": 2322
+                                },
+                                "type": {
+                                  "k": "lit",
+                                  "value": "Gateway"
+                                },
+                                "value": "Gateway"
+                              }
+                            ],
+                            "form": null,
+                            "k": "libCall",
+                            "model": "pkg:effect/Context#Service",
+                            "receiver": null,
+                            "span": {
+                              "column": 23,
+                              "end": 2329,
+                              "file": "apps/payment-port.ts",
+                              "line": 69,
+                              "start": 2322
+                            },
+                            "type": {
+                              "args": [
+                                {
+                                  "decl": "t:apps/payment-port.ts#GatewayService",
+                                  "k": "ref"
+                                },
+                                {
+                                  "args": [],
+                                  "k": "lib",
+                                  "model": "lib:ts/never#type"
+                                },
+                                {
+                                  "decl": "t:apps/payment-port.ts#ServicesGateway-2f4efb4dc8c1",
+                                  "k": "ref"
+                                }
+                              ],
+                              "k": "lib",
+                              "model": "pkg:effect/Effect#Effect"
+                            }
+                          },
+                          "k": "yieldStar",
+                          "span": {
+                            "column": 16,
+                            "end": 2329,
+                            "file": "apps/payment-port.ts",
+                            "line": 69,
+                            "start": 2315
+                          },
+                          "type": {
+                            "decl": "t:apps/payment-port.ts#GatewayService",
+                            "k": "ref"
+                          }
+                        },
+                        "k": "let",
+                        "mutable": false,
+                        "name": "gw",
+                        "type": {
+                          "decl": "t:apps/payment-port.ts#GatewayService",
+                          "k": "ref"
+                        }
+                      },
+                      {
+                        "id": "l:res",
+                        "init": {
+                          "arg": {
+                            "args": [
+                              {
+                                "k": "var",
+                                "ref": "l:id",
+                                "span": {
+                                  "column": 34,
+                                  "end": 2365,
+                                  "file": "apps/payment-port.ts",
+                                  "line": 70,
+                                  "start": 2363
+                                },
+                                "type": {
+                                  "k": "str"
+                                }
+                              },
+                              {
+                                "k": "var",
+                                "ref": "l:amount",
+                                "span": {
+                                  "column": 38,
+                                  "end": 2373,
+                                  "file": "apps/payment-port.ts",
+                                  "line": 70,
+                                  "start": 2367
+                                },
+                                "type": {
+                                  "k": "num"
+                                }
+                              }
+                            ],
+                            "form": null,
+                            "k": "libCall",
+                            "model": "pkg:effect/Context#Service.op",
+                            "receiver": {
+                              "k": "field",
+                              "name": "charge",
+                              "obj": {
+                                "k": "var",
+                                "ref": "l:gw",
+                                "span": {
+                                  "column": 24,
+                                  "end": 2355,
+                                  "file": "apps/payment-port.ts",
+                                  "line": 70,
+                                  "start": 2353
+                                },
+                                "type": {
+                                  "decl": "t:apps/payment-port.ts#GatewayService",
+                                  "k": "ref"
+                                }
+                              },
+                              "optionalChain": false,
+                              "span": {
+                                "column": 24,
+                                "end": 2362,
+                                "file": "apps/payment-port.ts",
+                                "line": 70,
+                                "start": 2353
+                              },
+                              "type": {
+                                "k": "fn",
+                                "params": [
+                                  {
+                                    "k": "str"
+                                  },
+                                  {
+                                    "k": "num"
+                                  }
+                                ],
+                                "result": {
+                                  "args": [
+                                    {
+                                      "decl": "t:apps/payment-port.ts#GatewayResult",
+                                      "k": "ref"
+                                    },
+                                    {
+                                      "k": "str"
+                                    },
+                                    {
+                                      "args": [],
+                                      "k": "lib",
+                                      "model": "lib:ts/never#type"
+                                    }
+                                  ],
+                                  "k": "lib",
+                                  "model": "pkg:effect/Effect#Effect"
+                                },
+                                "throws": null
+                              }
+                            },
+                            "span": {
+                              "column": 24,
+                              "end": 2374,
+                              "file": "apps/payment-port.ts",
+                              "line": 70,
+                              "start": 2353
+                            },
+                            "type": {
+                              "args": [
+                                {
+                                  "decl": "t:apps/payment-port.ts#GatewayResult",
+                                  "k": "ref"
+                                },
+                                {
+                                  "k": "str"
+                                },
+                                {
+                                  "args": [],
+                                  "k": "lib",
+                                  "model": "lib:ts/never#type"
+                                }
+                              ],
+                              "k": "lib",
+                              "model": "pkg:effect/Effect#Effect"
+                            }
+                          },
+                          "k": "yieldStar",
+                          "span": {
+                            "column": 17,
+                            "end": 2374,
+                            "file": "apps/payment-port.ts",
+                            "line": 70,
+                            "start": 2346
+                          },
+                          "type": {
+                            "decl": "t:apps/payment-port.ts#GatewayResult",
+                            "k": "ref"
+                          }
+                        },
+                        "k": "let",
+                        "mutable": false,
+                        "name": "res",
+                        "type": {
+                          "decl": "t:apps/payment-port.ts#GatewayResult",
+                          "k": "ref"
+                        }
+                      },
+                      {
+                        "id": "l:receipt",
+                        "init": {
+                          "k": "strConcat",
+                          "parts": [
+                            {
+                              "k": "lit",
+                              "span": {
+                                "column": 21,
+                                "end": 2414,
+                                "file": "apps/payment-port.ts",
+                                "line": 71,
+                                "start": 2395
+                              },
+                              "type": {
+                                "k": "str"
+                              },
+                              "value": "R-"
+                            },
+                            {
+                              "k": "field",
+                              "name": "authCode",
+                              "obj": {
+                                "k": "var",
+                                "ref": "l:res",
+                                "span": {
+                                  "column": 26,
+                                  "end": 2403,
+                                  "file": "apps/payment-port.ts",
+                                  "line": 71,
+                                  "start": 2400
+                                },
+                                "type": {
+                                  "decl": "t:apps/payment-port.ts#GatewayResult",
+                                  "k": "ref"
+                                }
+                              },
+                              "optionalChain": false,
+                              "span": {
+                                "column": 26,
+                                "end": 2412,
+                                "file": "apps/payment-port.ts",
+                                "line": 71,
+                                "start": 2400
+                              },
+                              "type": {
+                                "k": "str"
+                              }
+                            }
+                          ],
+                          "span": {
+                            "column": 21,
+                            "end": 2414,
+                            "file": "apps/payment-port.ts",
+                            "line": 71,
+                            "start": 2395
+                          },
+                          "type": {
+                            "k": "str"
+                          }
+                        },
+                        "k": "let",
+                        "mutable": false,
+                        "name": "receipt",
+                        "type": {
+                          "k": "str"
+                        }
+                      },
+                      {
+                        "id": "l:nextState",
+                        "init": {
+                          "decl": "t:apps/payment-port.ts#PaymentState",
+                          "fields": [
+                            {
+                              "name": "charges",
+                              "value": {
+                                "items": [
+                                  {
+                                    "k": "spread",
+                                    "value": {
+                                      "k": "field",
+                                      "name": "charges",
+                                      "obj": {
+                                        "k": "var",
+                                        "ref": "l:state",
+                                        "span": {
+                                          "column": 20,
+                                          "end": 2463,
+                                          "file": "apps/payment-port.ts",
+                                          "line": 73,
+                                          "start": 2458
+                                        },
+                                        "type": {
+                                          "decl": "t:apps/payment-port.ts#PaymentState",
+                                          "k": "ref"
+                                        }
+                                      },
+                                      "optionalChain": false,
+                                      "span": {
+                                        "column": 20,
+                                        "end": 2471,
+                                        "file": "apps/payment-port.ts",
+                                        "line": 73,
+                                        "start": 2458
+                                      },
+                                      "type": {
+                                        "elem": {
+                                          "decl": "t:apps/payment-port.ts#Charge",
+                                          "k": "ref"
+                                        },
+                                        "k": "array",
+                                        "readonly": false
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "k": "item",
+                                    "value": {
+                                      "decl": "t:apps/payment-port.ts#Charge",
+                                      "fields": [
+                                        {
+                                          "name": "paymentId",
+                                          "value": {
+                                            "k": "var",
+                                            "ref": "l:id",
+                                            "span": {
+                                              "column": 48,
+                                              "end": 2488,
+                                              "file": "apps/payment-port.ts",
+                                              "line": 73,
+                                              "start": 2486
+                                            },
+                                            "type": {
+                                              "k": "str"
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "name": "receipt",
+                                          "value": {
+                                            "k": "var",
+                                            "ref": "l:receipt",
+                                            "span": {
+                                              "column": 61,
+                                              "end": 2506,
+                                              "file": "apps/payment-port.ts",
+                                              "line": 73,
+                                              "start": 2499
+                                            },
+                                            "type": {
+                                              "k": "str"
+                                            }
+                                          }
+                                        }
+                                      ],
+                                      "k": "object",
+                                      "span": {
+                                        "column": 35,
+                                        "end": 2508,
+                                        "file": "apps/payment-port.ts",
+                                        "line": 73,
+                                        "start": 2473
+                                      },
+                                      "type": {
+                                        "decl": "t:apps/payment-port.ts#Charge",
+                                        "k": "ref"
+                                      }
+                                    }
+                                  }
+                                ],
+                                "k": "array",
+                                "span": {
+                                  "column": 16,
+                                  "end": 2509,
+                                  "file": "apps/payment-port.ts",
+                                  "line": 73,
+                                  "start": 2454
+                                },
+                                "type": {
+                                  "elem": {
+                                    "decl": "t:apps/payment-port.ts#Charge",
+                                    "k": "ref"
+                                  },
+                                  "k": "array",
+                                  "readonly": false
+                                }
+                              }
+                            },
+                            {
+                              "name": "payments",
+                              "value": {
+                                "items": [
+                                  {
+                                    "k": "spread",
+                                    "value": {
+                                      "k": "field",
+                                      "name": "payments",
+                                      "obj": {
+                                        "k": "var",
+                                        "ref": "l:state",
+                                        "span": {
+                                          "column": 21,
+                                          "end": 2536,
+                                          "file": "apps/payment-port.ts",
+                                          "line": 74,
+                                          "start": 2531
+                                        },
+                                        "type": {
+                                          "decl": "t:apps/payment-port.ts#PaymentState",
+                                          "k": "ref"
+                                        }
+                                      },
+                                      "optionalChain": false,
+                                      "span": {
+                                        "column": 21,
+                                        "end": 2545,
+                                        "file": "apps/payment-port.ts",
+                                        "line": 74,
+                                        "start": 2531
+                                      },
+                                      "type": {
+                                        "elem": {
+                                          "decl": "t:apps/payment-port.ts#Charge",
+                                          "k": "ref"
+                                        },
+                                        "k": "array",
+                                        "readonly": false
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "k": "item",
+                                    "value": {
+                                      "decl": "t:apps/payment-port.ts#Charge",
+                                      "fields": [
+                                        {
+                                          "name": "paymentId",
+                                          "value": {
+                                            "k": "var",
+                                            "ref": "l:id",
+                                            "span": {
+                                              "column": 50,
+                                              "end": 2562,
+                                              "file": "apps/payment-port.ts",
+                                              "line": 74,
+                                              "start": 2560
+                                            },
+                                            "type": {
+                                              "k": "str"
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "name": "receipt",
+                                          "value": {
+                                            "k": "var",
+                                            "ref": "l:receipt",
+                                            "span": {
+                                              "column": 63,
+                                              "end": 2580,
+                                              "file": "apps/payment-port.ts",
+                                              "line": 74,
+                                              "start": 2573
+                                            },
+                                            "type": {
+                                              "k": "str"
+                                            }
+                                          }
+                                        }
+                                      ],
+                                      "k": "object",
+                                      "span": {
+                                        "column": 37,
+                                        "end": 2582,
+                                        "file": "apps/payment-port.ts",
+                                        "line": 74,
+                                        "start": 2547
+                                      },
+                                      "type": {
+                                        "decl": "t:apps/payment-port.ts#Charge",
+                                        "k": "ref"
+                                      }
+                                    }
+                                  }
+                                ],
+                                "k": "array",
+                                "span": {
+                                  "column": 17,
+                                  "end": 2583,
+                                  "file": "apps/payment-port.ts",
+                                  "line": 74,
+                                  "start": 2527
+                                },
+                                "type": {
+                                  "elem": {
+                                    "decl": "t:apps/payment-port.ts#Charge",
+                                    "k": "ref"
+                                  },
+                                  "k": "array",
+                                  "readonly": false
+                                }
+                              }
+                            }
+                          ],
+                          "k": "object",
+                          "span": {
+                            "column": 23,
+                            "end": 2590,
+                            "file": "apps/payment-port.ts",
+                            "line": 72,
+                            "start": 2437
+                          },
+                          "type": {
+                            "decl": "t:apps/payment-port.ts#PaymentState",
+                            "k": "ref"
+                          }
+                        },
+                        "k": "let",
+                        "mutable": false,
+                        "name": "nextState",
+                        "type": {
+                          "decl": "t:apps/payment-port.ts#PaymentState",
+                          "k": "ref"
+                        }
+                      },
+                      {
+                        "k": "return",
+                        "value": {
+                          "decl": "t:apps/payment-port.ts#PaymentOutcome",
+                          "fields": [
+                            {
+                              "name": "_tag",
+                              "value": {
+                                "k": "lit",
+                                "span": {
+                                  "column": 20,
+                                  "end": 2619,
+                                  "file": "apps/payment-port.ts",
+                                  "line": 76,
+                                  "start": 2610
+                                },
+                                "type": {
+                                  "k": "lit",
+                                  "value": "Charged"
+                                },
+                                "value": "Charged"
+                              }
+                            },
+                            {
+                              "name": "state",
+                              "value": {
+                                "k": "var",
+                                "ref": "l:nextState",
+                                "span": {
+                                  "column": 38,
+                                  "end": 2637,
+                                  "file": "apps/payment-port.ts",
+                                  "line": 76,
+                                  "start": 2628
+                                },
+                                "type": {
+                                  "decl": "t:apps/payment-port.ts#PaymentState",
+                                  "k": "ref"
+                                }
+                              }
+                            },
+                            {
+                              "name": "receipt",
+                              "value": {
+                                "k": "var",
+                                "ref": "l:receipt",
+                                "span": {
+                                  "column": 58,
+                                  "end": 2655,
+                                  "file": "apps/payment-port.ts",
+                                  "line": 76,
+                                  "start": 2648
+                                },
+                                "type": {
+                                  "k": "str"
+                                }
+                              }
+                            },
+                            {
+                              "name": "chargesIssued",
+                              "value": {
+                                "k": "lit",
+                                "span": {
+                                  "column": 82,
+                                  "end": 2673,
+                                  "file": "apps/payment-port.ts",
+                                  "line": 76,
+                                  "start": 2672
+                                },
+                                "type": {
+                                  "k": "lit",
+                                  "value": 1
+                                },
+                                "value": 1
+                              }
+                            }
+                          ],
+                          "k": "object",
+                          "span": {
+                            "column": 12,
+                            "end": 2675,
+                            "file": "apps/payment-port.ts",
+                            "line": 76,
+                            "start": 2602
+                          },
+                          "type": {
+                            "decl": "t:apps/payment-port.ts#PaymentOutcome",
+                            "k": "ref"
+                          }
+                        }
+                      }
+                    ],
+                    "k": "genBlock",
+                    "lib": "pkg:effect/Effect#gen"
+                  }
+                ],
+                "captures": [
+                  "l:state",
+                  "l:id",
+                  "l:amount"
+                ],
+                "k": "lambda",
+                "params": [],
+                "span": {
+                  "column": 14,
+                  "end": 2679,
+                  "file": "apps/payment-port.ts",
+                  "line": 64,
+                  "start": 2118
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [],
+                  "result": {
+                    "args": [
+                      {
+                        "decl": "t:apps/payment-port.ts#PaymentOutcome",
+                        "k": "ref"
+                      },
+                      {
+                        "k": "str"
+                      },
+                      {
+                        "decl": "t:apps/payment-port.ts#ServicesGateway-2f4efb4dc8c1",
+                        "k": "ref"
+                      }
+                    ],
+                    "k": "lib",
+                    "model": "pkg:effect/Effect#Effect"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "form": null,
+            "k": "libCall",
+            "model": "pkg:effect/Effect#gen",
+            "receiver": null,
+            "span": {
+              "column": 3,
+              "end": 2680,
+              "file": "apps/payment-port.ts",
+              "line": 64,
+              "start": 2107
+            },
+            "type": {
+              "args": [
+                {
+                  "decl": "t:apps/payment-port.ts#PaymentOutcome",
+                  "k": "ref"
+                },
+                {
+                  "k": "str"
+                },
+                {
+                  "decl": "t:apps/payment-port.ts#ServicesGateway-2f4efb4dc8c1",
+                  "k": "ref"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "pkg:effect/Effect#gen",
+          "pkg:effect/Context#Service",
+          "pkg:effect/Context#Service.op"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/payment-port.ts#checkout",
+      "name": "checkout",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:state",
+          "l:id",
+          "l:amount",
+          "l:gw",
+          "l:nextState"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:id",
+          "name": "id",
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "id": "l:state",
+          "name": "state",
+          "type": {
+            "decl": "t:apps/payment-port.ts#PaymentState",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:amount",
+          "name": "amount",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "args": [
+          {
+            "decl": "t:apps/payment-port.ts#PaymentOutcome",
+            "k": "ref"
+          },
+          {
+            "k": "str"
+          },
+          {
+            "decl": "t:apps/payment-port.ts#ServicesGateway-2f4efb4dc8c1",
+            "k": "ref"
+          }
+        ],
+        "k": "lib",
+        "model": "pkg:effect/Effect#Effect"
+      },
+      "span": {
+        "column": 25,
+        "end": 2680,
+        "file": "apps/payment-port.ts",
+        "line": 63,
+        "start": 1997
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
     {
       "body": [
         {

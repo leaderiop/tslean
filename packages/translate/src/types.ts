@@ -21,6 +21,8 @@ import type { LeanNames } from "./lean-names.ts"
  *         module (`<Root>.<M>.Record_X`, `<Root>.<M>.Enum_X`…; `LeanNames.ref`)
  *   opaque `unknown` → `TsLean.Unknown` (an inspected `unknown` value, T-P0-45, `lean/TsLean/Value.lean`)
  *   opaque `es/RegExp` → `TsLean.RegExp` (a regular-expression value, T-P6-07, `lean/TsLean/Regex.lean`)
+ *   lib Effect<A, E, R> → `TsLean.Lib.Effect.EffM R E A` (a `never` channel `Empty`, `Unit` as `R`), Result<A, E> →
+ *         `TsLean.Lib.Effect.Either E A`, Option<A> → `Option A` (T-P5-03b, EL-COMP-011 §10)
  *   lib / opaque → `TsLean.TslValue` (uninterpreted in v0; a residual class)
  */
 
@@ -86,12 +88,73 @@ export function leanType(type: TsirType, ctx: TypeContext): string {
       const params = type.params.length === 0 ? ["Unit"] : type.params.map((p) => leanType(p, ctx))
       return `(${[...params, `TsLean.JsResult ${err} ${leanType(type.result, ctx)}`].join(" → ")})`
     }
+    case "lib": {
+      // The Effect adapter's types (T-P5-03b, EL-COMP-011 §2, §4, §10): `Effect<A, E, R>` is `EffM R E A`, a `never`
+      // channel is `Empty` (`Unit` in the requirement position), `Result<A, E>` is the adapter's `Either E A` and
+      // `Option<A>` Lean's `Option A`. Every other library type stays the uninterpreted `TsLean.TslValue`.
+      return effectLeanType(type, ctx) ?? "TsLean.TslValue"
+    }
     default:
       // A regular-expression value (T-P6-07): the modelled `TsLean.RegExp` (`lean/TsLean/Regex.lean`).
       if (isRegExpValueType(type)) return "TsLean.RegExp"
       return isUnknownType(type) ? "TsLean.Unknown" : "TsLean.TslValue"
   }
 }
+
+/** The library model of `Effect<A, E, R>` (EL-COMP-011 §10). */
+export const EFFECT_MODEL = "pkg:effect/Effect#Effect"
+/** The library model of a `never` channel (EL-COMP-011 §10). */
+export const NEVER_MODEL = "lib:ts/never#type"
+
+/** Lean's empty type, the carrier of `never`, spelled from the root: a source local named `Empty` cannot capture it. */
+const EMPTY_TYPE = "_root_.Empty"
+
+/** Is `type` the `never` of an Effect channel? */
+export const isNeverType = (type: TsirType): boolean => type.k === "lib" && type.model === NEVER_MODEL
+
+/** The Lean type of an Effect adapter type (T-P5-03b, EL-COMP-011 §2, §4, §10); `undefined` for another library type. */
+function effectLeanType(type: Extract<TsirType, { readonly k: "lib" }>, ctx: TypeContext): string | undefined {
+  const channel = (t: TsirType, never: string): string => (isNeverType(t) ? never : leanType(t, ctx))
+  if (type.model === NEVER_MODEL && type.args.length === 0) return EMPTY_TYPE
+  if (type.model === EFFECT_MODEL && type.args.length === 3) {
+    const [a, e, r] = type.args as readonly [TsirType, TsirType, TsirType]
+    return `(TsLean.Lib.Effect.EffM ${channel(r, "Unit")} ${channel(e, EMPTY_TYPE)} ${channel(a, EMPTY_TYPE)})`
+  }
+  if (type.model === "pkg:effect/Result#Result" && type.args.length === 2) {
+    const [a, e] = type.args as readonly [TsirType, TsirType]
+    return `(TsLean.Lib.Effect.Either ${channel(e, EMPTY_TYPE)} ${channel(a, EMPTY_TYPE)})`
+  }
+  if (type.model === "pkg:effect/Option#Option" && type.args.length === 1) return `(Option ${channel(type.args[0]!, EMPTY_TYPE)})`
+  return undefined
+}
+
+/** The library models whose Lean type is the adapter's own (`effectLeanType`), not the `TsLean.TslValue` of a library value. */
+const EFFECT_ADAPTER_MODELS: ReadonlySet<string> = new Set([EFFECT_MODEL, NEVER_MODEL, "pkg:effect/Result#Result", "pkg:effect/Option#Option"])
+
+/** Does `type` mention an Effect adapter type anywhere in it (an element, a component, a library type argument, a
+ * function's parameter or result)? References are not followed. Such a value is no `TslValue`, so it has no tsl-value/0
+ * codec (T-P5-03b: the DRT oracle and the record codecs refuse it, as `unknown` and `RegExp`). */
+export function mentionsEffect(type: TsirType): boolean {
+  switch (type.k) {
+    case "lib":
+      return EFFECT_ADAPTER_MODELS.has(type.model) || type.args.some(mentionsEffect)
+    case "array":
+      return mentionsEffect(type.elem)
+    case "tuple":
+      return type.elems.some(mentionsEffect)
+    case "option":
+      return mentionsEffect(type.some)
+    case "map":
+      return mentionsEffect(type.value)
+    case "fn":
+      return type.params.some(mentionsEffect) || mentionsEffect(type.result)
+    default:
+      return false
+  }
+}
+
+/** The refusal reason of a position whose type mentions an Effect adapter type. */
+export const EFFECT_NO_CODEC = "an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
 
 /** Is this TSIR type modelled as `Option _` (a union with undefined/null)? */
 export function isOptionType(type: TsirType): boolean {

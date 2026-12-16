@@ -44,8 +44,22 @@
     },
     {
       "kind": "function",
-      "lean": "TsLeanCorpus.Apps.DecisionsFailClosed.resolverAnonymous",
+      "lean": "TsLeanCorpus.Apps.DecisionsFailClosed.resolveAttribute",
       "leanLine": 22,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 33,
+        "end": 2092,
+        "file": "apps/decisions-fail-closed.ts",
+        "line": 47,
+        "start": 1882
+      },
+      "tsirId": "v:apps/decisions-fail-closed.ts#resolveAttribute"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.DecisionsFailClosed.resolverAnonymous",
+      "leanLine": 29,
       "spanSource": "tsir",
       "ts": {
         "column": 34,
@@ -59,7 +73,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.DecisionsFailClosed.resolverNever",
-      "leanLine": 25,
+      "leanLine": 32,
       "spanSource": "tsir",
       "ts": {
         "column": 30,
@@ -72,21 +86,6 @@
     }
   ],
   "module": "apps/decisions-fail-closed.ts",
-  "refused": [
-    {
-      "codes": [
-        "TSL-E400"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 2092,
-        "file": "apps/decisions-fail-closed.ts",
-        "line": 47,
-        "start": 1850
-      },
-      "tsirId": "v:apps/decisions-fail-closed.ts#resolveAttribute"
-    }
-  ],
+  "refused": [],
   "version": "tsl-map/1"
 }

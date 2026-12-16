@@ -30,27 +30,37 @@ structure Shape_10_2_actor_at_note_reviewer_fd61f944 where
   reviewer : (Option TsLean.JsString)
   deriving Repr, BEq
 
-structure Shape_findUser_bfa2ca86 where
-  findUser : (TsLean.JsString → TsLean.JsResult TsLean.TslValue TsLean.TslValue)
+structure Shape_record_51b4a430 where
+  record : (TsLean.JsString → TsLean.JsResult TsLean.TslValue (TsLean.Lib.Effect.EffM Unit _root_.Empty Bool))
 
-structure Shape_record_c5b397be where
-  record : (TsLean.JsString → TsLean.JsResult TsLean.TslValue TsLean.TslValue)
+structure Shape_Audit_89037d8b where
+  Audit : TsLeanCorpus.Shapes.Shape_record_51b4a430
 
-structure Shape_Audit_Database_ddf5517c where
-  Audit : TsLeanCorpus.Shapes.Shape_record_c5b397be
-  Database : TsLeanCorpus.Shapes.Shape_findUser_bfa2ca86
+structure Shape_active_id_name_69775fb3 where
+  active : Bool
+  id : TsLean.JsString
+  name : TsLean.JsString
+  deriving Repr, BEq
 
-structure Shape_Audit_a1fc5fe7 where
-  Audit : TsLeanCorpus.Shapes.Shape_record_c5b397be
+structure Shape_findUser_9267f284 where
+  findUser : (TsLean.JsString → TsLean.JsResult TsLean.TslValue (TsLean.Lib.Effect.EffM Unit _root_.Empty TsLeanCorpus.Shapes.Shape_active_id_name_69775fb3))
 
-structure Shape_Database_c0e64d95 where
-  Database : TsLeanCorpus.Shapes.Shape_findUser_bfa2ca86
+structure Shape_Audit_Database_cbec654e where
+  Audit : TsLeanCorpus.Shapes.Shape_record_51b4a430
+  Database : TsLeanCorpus.Shapes.Shape_findUser_9267f284
 
-structure Shape_charge_7d8469bd where
-  charge : (TsLean.JsString → TsLean.JsNum → TsLean.JsResult TsLean.TslValue TsLean.TslValue)
+structure Shape_Database_6c1d036c where
+  Database : TsLeanCorpus.Shapes.Shape_findUser_9267f284
 
-structure Shape_Gateway_725416f6 where
-  Gateway : TsLeanCorpus.Shapes.Shape_charge_7d8469bd
+structure Shape_authCode_bdf0ab41 where
+  authCode : TsLean.JsString
+  deriving Repr, BEq
+
+structure Shape_charge_09a51fef where
+  charge : (TsLean.JsString → TsLean.JsNum → TsLean.JsResult TsLean.TslValue (TsLean.Lib.Effect.EffM Unit TsLean.JsString TsLeanCorpus.Shapes.Shape_authCode_bdf0ab41))
+
+structure Shape_Gateway_b878aa28 where
+  Gateway : TsLeanCorpus.Shapes.Shape_charge_09a51fef
 
 structure Shape_account_balance_1104bf93 where
   account : TsLean.JsString
@@ -65,12 +75,6 @@ structure Shape_accounts_error_2e7057a5 where
 structure Shape_action_resource_43287537 where
   action : TsLean.JsString
   resource : TsLean.JsString
-  deriving Repr, BEq
-
-structure Shape_active_id_name_69775fb3 where
-  active : Bool
-  id : TsLean.JsString
-  name : TsLean.JsString
   deriving Repr, BEq
 
 structure Shape_advisory_attributes_id_5a27e42a where
@@ -95,10 +99,6 @@ structure Shape_attribute_0aa36796 where
 structure Shape_attributes_id_60d6f2bd where
   attributes : (TsLean.JsMap TsLean.Unknown)
   id : TsLean.JsString
-
-structure Shape_authCode_bdf0ab41 where
-  authCode : TsLean.JsString
-  deriving Repr, BEq
 
 structure Shape_base_fee_4ae7f271 where
   base : TsLean.JsNum
@@ -197,15 +197,18 @@ structure Shape_fields_scope_signerRole_298257f8 where
   signerRole : (Option TsLean.JsString)
   deriving Repr, BEq
 
+structure Shape_id_name_3fd87da5 where
+  id : TsLean.JsString
+  name : TsLean.JsString
+  deriving Repr, BEq
+
+structure Shape_findUser_93db6179 where
+  findUser : (TsLean.JsString → TsLean.JsResult TsLean.TslValue (TsLean.Lib.Effect.EffM Unit TsLean.JsString TsLeanCorpus.Shapes.Shape_id_name_3fd87da5))
+
 structure Shape_grantedBy_path_permission_db7a450f where
   grantedBy : TsLean.JsString
   path : (List TsLean.JsString)
   permission : TsLean.JsString
-  deriving Repr, BEq
-
-structure Shape_id_name_3fd87da5 where
-  id : TsLean.JsString
-  name : TsLean.JsString
   deriving Repr, BEq
 
 structure Shape_label_4db6d42f where
@@ -239,9 +242,9 @@ structure Shape_resourceId_subjectId_96747652 where
   subjectId : TsLean.JsString
   deriving Repr, BEq
 
-structure Shape_name_signaturesFor_a762628d where
+structure Shape_name_signaturesFor_6309f8de where
   name : (Option TsLean.JsString)
-  signaturesFor : (TsLeanCorpus.Shapes.Shape_resourceId_subjectId_96747652 → TsLean.JsResult TsLean.TslValue TsLean.TslValue)
+  signaturesFor : (TsLeanCorpus.Shapes.Shape_resourceId_subjectId_96747652 → TsLean.JsResult TsLean.TslValue (TsLean.Lib.Effect.EffM Unit TsLean.JsString (List TsLean.JsString)))
 
 structure Shape_op_value_3f08a928 where
   op : TsLean.JsString
@@ -266,11 +269,11 @@ structure Shape_permits_ad727a43 where
   permits : TsLean.JsNum
   deriving Repr, BEq
 
-structure Shape_qadiDirectory_dd1136cc where
-  «qadi/Directory» : TsLeanCorpus.Shapes.Shape_findUser_bfa2ca86
+structure Shape_qadiDirectory_ac6dbb39 where
+  «qadi/Directory» : TsLeanCorpus.Shapes.Shape_findUser_93db6179
 
-structure Shape_qadiSignatureHistory_0ca88b55 where
-  «qadi/SignatureHistory» : TsLeanCorpus.Shapes.Shape_name_signaturesFor_a762628d
+structure Shape_qadiSignatureHistory_83f300c7 where
+  «qadi/SignatureHistory» : TsLeanCorpus.Shapes.Shape_name_signaturesFor_6309f8de
 
 structure Shape_reason_subjectId_58705b84 where
   reason : TsLean.JsString

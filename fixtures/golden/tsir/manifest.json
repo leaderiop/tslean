@@ -58,45 +58,6 @@
   ],
   "refused": [
     {
-      "decl": "v:apps/authorization-service.ts#authorize",
-      "codes": [
-        "TSL-E400"
-      ],
-      "span": {
-        "file": "apps/authorization-service.ts",
-        "start": 950,
-        "end": 1319,
-        "line": 31,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/class-service-port.ts#Directory.findUser",
-      "codes": [
-        "TSL-E400"
-      ],
-      "span": {
-        "file": "apps/class-service-port.ts",
-        "start": 900,
-        "end": 1079,
-        "line": 25,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/class-service-port.ts#lookupName",
-      "codes": [
-        "TSL-E400"
-      ],
-      "span": {
-        "file": "apps/class-service-port.ts",
-        "start": 1081,
-        "end": 1265,
-        "line": 29,
-        "column": 1
-      }
-    },
-    {
       "decl": "t:apps/cross-module-tagged-error.ts#AccessFailure",
       "codes": [
         "TSL-E101"
@@ -119,19 +80,6 @@
         "start": 1755,
         "end": 1834,
         "line": 38,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/decisions-fail-closed.ts#resolveAttribute",
-      "codes": [
-        "TSL-E400"
-      ],
-      "span": {
-        "file": "apps/decisions-fail-closed.ts",
-        "start": 1850,
-        "end": 2092,
-        "line": 47,
         "column": 1
       }
     },
@@ -162,19 +110,6 @@
       }
     },
     {
-      "decl": "v:apps/ledger-service.ts#transfer",
-      "codes": [
-        "TSL-E400"
-      ],
-      "span": {
-        "file": "apps/ledger-service.ts",
-        "start": 1641,
-        "end": 2411,
-        "line": 48,
-        "column": 1
-      }
-    },
-    {
       "decl": "t:apps/matcher-union.ts#ValueRef",
       "codes": [
         "TSL-E103"
@@ -197,32 +132,6 @@
         "start": 6256,
         "end": 6679,
         "line": 140,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/payment-port.ts#checkout",
-      "codes": [
-        "TSL-E400"
-      ],
-      "span": {
-        "file": "apps/payment-port.ts",
-        "start": 1973,
-        "end": 2680,
-        "line": 63,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/payment-service.ts#processPayment",
-      "codes": [
-        "TSL-E400"
-      ],
-      "span": {
-        "file": "apps/payment-service.ts",
-        "start": 1881,
-        "end": 2483,
-        "line": 61,
         "column": 1
       }
     },
@@ -344,22 +253,9 @@
       }
     },
     {
-      "decl": "v:apps/service-port.ts#activate",
-      "codes": [
-        "TSL-E400"
-      ],
-      "span": {
-        "file": "apps/service-port.ts",
-        "start": 1547,
-        "end": 2038,
-        "line": 44,
-        "column": 1
-      }
-    },
-    {
       "decl": "v:apps/signature-history.ts#SignatureHistory.signaturesFor",
       "codes": [
-        "TSL-E400"
+        "TSL-E309"
       ],
       "span": {
         "file": "apps/signature-history.ts",
@@ -398,7 +294,7 @@
     {
       "decl": "v:apps/signature-history.ts#signatureCount",
       "codes": [
-        "TSL-E400"
+        "TSL-E217"
       ],
       "span": {
         "file": "apps/signature-history.ts",
@@ -1623,36 +1519,6 @@
   ],
   "errorDiagnostics": [
     {
-      "code": "TSL-E400",
-      "span": {
-        "file": "apps/authorization-service.ts",
-        "start": 975,
-        "end": 1319,
-        "line": 31,
-        "column": 26
-      }
-    },
-    {
-      "code": "TSL-E400",
-      "span": {
-        "file": "apps/class-service-port.ts",
-        "start": 1025,
-        "end": 1077,
-        "line": 26,
-        "column": 30
-      }
-    },
-    {
-      "code": "TSL-E400",
-      "span": {
-        "file": "apps/class-service-port.ts",
-        "start": 1107,
-        "end": 1265,
-        "line": 29,
-        "column": 27
-      }
-    },
-    {
       "code": "TSL-E101",
       "span": {
         "file": "apps/cross-module-tagged-error.ts",
@@ -1660,16 +1526,6 @@
         "end": 1753,
         "line": 31,
         "column": 1
-      }
-    },
-    {
-      "code": "TSL-E400",
-      "span": {
-        "file": "apps/decisions-fail-closed.ts",
-        "start": 1882,
-        "end": 2092,
-        "line": 47,
-        "column": 33
       }
     },
     {
@@ -1693,16 +1549,6 @@
       }
     },
     {
-      "code": "TSL-E400",
-      "span": {
-        "file": "apps/ledger-service.ts",
-        "start": 1665,
-        "end": 2411,
-        "line": 48,
-        "column": 25
-      }
-    },
-    {
       "code": "TSL-E203",
       "span": {
         "file": "apps/matcher-union.ts",
@@ -1720,26 +1566,6 @@
         "end": 2654,
         "line": 45,
         "column": 1
-      }
-    },
-    {
-      "code": "TSL-E400",
-      "span": {
-        "file": "apps/payment-port.ts",
-        "start": 1997,
-        "end": 2680,
-        "line": 63,
-        "column": 25
-      }
-    },
-    {
-      "code": "TSL-E400",
-      "span": {
-        "file": "apps/payment-service.ts",
-        "start": 1911,
-        "end": 2483,
-        "line": 61,
-        "column": 31
       }
     },
     {
@@ -1833,26 +1659,6 @@
       }
     },
     {
-      "code": "TSL-E400",
-      "span": {
-        "file": "apps/service-port.ts",
-        "start": 1571,
-        "end": 2038,
-        "line": 44,
-        "column": 25
-      }
-    },
-    {
-      "code": "TSL-E400",
-      "span": {
-        "file": "apps/signature-history.ts",
-        "start": 1643,
-        "end": 1725,
-        "line": 40,
-        "column": 35
-      }
-    },
-    {
       "code": "TSL-E402",
       "span": {
         "file": "apps/signature-history.ts",
@@ -1873,7 +1679,17 @@
       }
     },
     {
-      "code": "TSL-E400",
+      "code": "TSL-E309",
+      "span": {
+        "file": "apps/signature-history.ts",
+        "start": 1643,
+        "end": 1725,
+        "line": 40,
+        "column": 35
+      }
+    },
+    {
+      "code": "TSL-E217",
       "span": {
         "file": "apps/signature-history.ts",
         "start": 3253,

@@ -125,24 +125,23 @@
         "start": 1089
       },
       "tsirId": "v:apps/ledger-service.ts#lookupBalance"
-    }
-  ],
-  "module": "apps/ledger-service.ts",
-  "refused": [
+    },
     {
-      "codes": [
-        "TSL-E400"
-      ],
-      "reporter": "front",
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.LedgerService.transfer",
+      "leanLine": 118,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
+        "column": 25,
         "end": 2411,
         "file": "apps/ledger-service.ts",
         "line": 48,
-        "start": 1641
+        "start": 1665
       },
       "tsirId": "v:apps/ledger-service.ts#transfer"
     }
   ],
+  "module": "apps/ledger-service.ts",
+  "refused": [],
   "version": "tsl-map/1"
 }

@@ -39,7 +39,7 @@ import { elideVisitedSets } from "./visited-set.ts"
 import { lowerOpaqueCall } from "./call-flows.ts"
 import { isAmbientStatement, isInstantiatedNamespace, moduleInitRefusals, presentDeclarations } from "./module-init.ts"
 import { paramMutationFacts } from "../effects.ts"
-import { LAYER_TYPE, dataClassOf, effectComputationUse, serviceTable } from "../adapters/effect.ts"
+import { LAYER_TYPE, dataClassOf, serviceTable } from "../adapters/effect.ts"
 import { asyncFunctionRefusal, asyncResultType, isAsyncFunction, withAsyncFrame } from "../adapters/async.ts"
 
 export type LoweredStatements = readonly TsirStmt[] | Diagnostic
@@ -127,11 +127,9 @@ export interface ExtractOptions {
    * IR that mutates a receiver. `receiver-mutation.test.ts` pins that no
    * production source sets it. */
   readonly keepReceiverMutation?: boolean | undefined
-  /** TEST ONLY (T-P5-02). Keep the declarations TSL-E400 withholds: Effect
-   * computations the translator cannot emit yet (T-P5-03b). Nothing that emits
-   * or reports on the program may set this; it exists so the Effect adapter's
-   * TSIR encoding (EL-COMP-011 §10) is tested on the real corpus.
-   * `adapter-effect.test.ts` pins that no production source sets it. */
+  /** TEST ONLY, no effect since T-P5-03b. It kept the declarations TSL-E400 withheld (Effect computations the translator
+   * could not emit, T-P5-02); the translator emits them now (`packages/translate/src/effect.ts`) and the gate is gone, so
+   * every extraction keeps them. Kept so the tests that pass it still type-check; T-BLT-22 retires it with them. */
   readonly keepEffectComputations?: boolean | undefined
 }
 
@@ -1405,12 +1403,6 @@ function lowerFunctionLikeBound(
   // Every use of an `unknown` value inspects it (T-P0-45), or the function is refused naming the first use that does not.
   const unknownUse = unknownUseRefusal(params, statements, result, span(ctx, node), declarations(ctx.types))
   if (unknownUse !== undefined) return refuseUnknownUse(ctx, unknownUse)
-  // An Effect computation has no Lean emission yet (T-P5-03b): withheld, as a
-  // located refusal, never emitted as something else (TSL-E400, T-P5-02).
-  if (ctx.keepEffectComputations !== true) {
-    const use = effectComputationUse([statements, params, result])
-    if (use !== undefined) return refuseExpr(ctx, "TSL-E400", node, `${name} ${use}`)
-  }
   const externals = collectExternals(ctx, node, [params, statements, result])
   if ("code" in externals) return externals
   const effects = effectSummary(statements, paramIds, isAsyncFunction(node))
@@ -1648,13 +1640,6 @@ function lowerConstDeclarator(
   const constType = typeAt(ctx, nameNode)
   // The declarators before this one keep their outcome rows (it used to return this row alone).
   if ("code" in constType) return [{ decl: id, status: "refused", codes: [constType.code as DiagnosticCode] }]
-  if (ctx.keepEffectComputations !== true) {
-    const use = effectComputationUse([lowered, constType])
-    if (use !== undefined) {
-      const diagnostic = refuseStmt(ctx, "TSL-E400", statement, `${name} ${use}`)
-      return [{ decl: id, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
-    }
-  }
   const constExternals = collectExternals(ctx, initializer, lowered)
   if ("code" in constExternals) return [{ decl: id, status: "refused", codes: [constExternals.code as DiagnosticCode] }]
   constants.push({

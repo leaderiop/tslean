@@ -243,6 +243,263 @@
         {
           "k": "return",
           "value": {
+            "args": [
+              {
+                "body": [
+                  {
+                    "body": [
+                      {
+                        "cond": {
+                          "k": "var",
+                          "ref": "l:outage",
+                          "span": {
+                            "column": 9,
+                            "end": 2003,
+                            "file": "apps/decisions-fail-closed.ts",
+                            "line": 52,
+                            "start": 1997
+                          },
+                          "type": {
+                            "k": "bool"
+                          }
+                        },
+                        "else": [],
+                        "k": "if",
+                        "then": [
+                          {
+                            "k": "return",
+                            "value": {
+                              "arg": {
+                                "args": [
+                                  {
+                                    "k": "var",
+                                    "ref": "v:apps/decisions-fail-closed.ts#attributeStoreOutage",
+                                    "span": {
+                                      "column": 33,
+                                      "end": 2059,
+                                      "file": "apps/decisions-fail-closed.ts",
+                                      "line": 53,
+                                      "start": 2039
+                                    },
+                                    "type": {
+                                      "k": "lit",
+                                      "value": "AttributeStoreOutage"
+                                    }
+                                  }
+                                ],
+                                "form": null,
+                                "k": "libCall",
+                                "model": "pkg:effect/Effect#fail",
+                                "receiver": null,
+                                "span": {
+                                  "column": 21,
+                                  "end": 2060,
+                                  "file": "apps/decisions-fail-closed.ts",
+                                  "line": 53,
+                                  "start": 2027
+                                },
+                                "type": {
+                                  "args": [
+                                    {
+                                      "args": [],
+                                      "k": "lib",
+                                      "model": "lib:ts/never#type"
+                                    },
+                                    {
+                                      "k": "lit",
+                                      "value": "AttributeStoreOutage"
+                                    },
+                                    {
+                                      "args": [],
+                                      "k": "lib",
+                                      "model": "lib:ts/never#type"
+                                    }
+                                  ],
+                                  "k": "lib",
+                                  "model": "pkg:effect/Effect#Effect"
+                                }
+                              },
+                              "k": "yieldStar",
+                              "span": {
+                                "column": 14,
+                                "end": 2060,
+                                "file": "apps/decisions-fail-closed.ts",
+                                "line": 53,
+                                "start": 2020
+                              },
+                              "type": {
+                                "args": [],
+                                "k": "lib",
+                                "model": "lib:ts/never#type"
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "k": "return",
+                        "value": {
+                          "k": "lit",
+                          "span": {
+                            "column": 12,
+                            "end": 2087,
+                            "file": "apps/decisions-fail-closed.ts",
+                            "line": 55,
+                            "start": 2078
+                          },
+                          "type": {
+                            "k": "lit",
+                            "value": "Unknown"
+                          },
+                          "value": "Unknown"
+                        }
+                      }
+                    ],
+                    "k": "genBlock",
+                    "lib": "pkg:effect/Effect#gen"
+                  }
+                ],
+                "captures": [
+                  "l:outage"
+                ],
+                "k": "lambda",
+                "params": [],
+                "span": {
+                  "column": 14,
+                  "end": 2091,
+                  "file": "apps/decisions-fail-closed.ts",
+                  "line": 51,
+                  "start": 1974
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [],
+                  "result": {
+                    "args": [
+                      {
+                        "k": "str"
+                      },
+                      {
+                        "k": "lit",
+                        "value": "AttributeStoreOutage"
+                      },
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      }
+                    ],
+                    "k": "lib",
+                    "model": "pkg:effect/Effect#Effect"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "form": null,
+            "k": "libCall",
+            "model": "pkg:effect/Effect#gen",
+            "receiver": null,
+            "span": {
+              "column": 3,
+              "end": 2092,
+              "file": "apps/decisions-fail-closed.ts",
+              "line": 51,
+              "start": 1963
+            },
+            "type": {
+              "args": [
+                {
+                  "k": "str"
+                },
+                {
+                  "k": "lit",
+                  "value": "AttributeStoreOutage"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "pkg:effect/Effect#gen",
+          "pkg:effect/Effect#fail"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/decisions-fail-closed.ts#resolveAttribute",
+      "name": "resolveAttribute",
+      "ownership": {
+        "borrowedLocals": [
+          "l:subject"
+        ],
+        "escapingLocals": [
+          "l:outage"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:subject",
+          "name": "subject",
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "id": "l:outage",
+          "name": "outage",
+          "type": {
+            "k": "bool"
+          }
+        }
+      ],
+      "result": {
+        "args": [
+          {
+            "k": "str"
+          },
+          {
+            "k": "lit",
+            "value": "AttributeStoreOutage"
+          },
+          {
+            "args": [],
+            "k": "lib",
+            "model": "lib:ts/never#type"
+          }
+        ],
+        "k": "lib",
+        "model": "pkg:effect/Effect#Effect"
+      },
+      "span": {
+        "column": 33,
+        "end": 2092,
+        "file": "apps/decisions-fail-closed.ts",
+        "line": 47,
+        "start": 1882
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
             "k": "lit",
             "span": {
               "column": 63,

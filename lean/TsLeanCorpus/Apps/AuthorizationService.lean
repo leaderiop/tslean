@@ -49,6 +49,16 @@ end TsLeanCorpus.Apps.AuthorizationService.Codec
 namespace TsLeanCorpus.Apps.AuthorizationService
 -- generated from apps/authorization-service.ts — do not edit
 def authorizationDenied : TsLean.JsString := (TsLean.JsString.ofUtf16 "AuthorizationDenied")
+def authorize {ε : Type} (grants : (List TsLeanCorpus.Apps.AuthorizationService.Record_Grant)) (user : TsLean.JsString) (permission : TsLean.JsString) : TsLean.JsResult ε (TsLean.Lib.Effect.EffM Unit TsLean.JsString TsLeanCorpus.Apps.AuthorizationService.Record_Execution) :=
+  do
+    return ((fun (svc_1 : Unit) => do
+        let findM_2 ← TsLean.Array.findM (fun (g : TsLeanCorpus.Apps.AuthorizationService.Record_Grant) => do
+            pure ((g.user == user) && (g.permission == permission))) grants
+        let hit := findM_2
+        if (hit).isNone then
+          let yielded_3 ← (TsLean.Lib.Effect.fail TsLeanCorpus.Apps.AuthorizationService.authorizationDenied : (TsLean.Lib.Effect.EffM Unit TsLean.JsString _root_.Empty)) svc_1
+          return (_root_.Empty.elim yielded_3)
+        return ({ user := user, permission := permission } : TsLeanCorpus.Apps.AuthorizationService.Record_RecordPermissionUserᵤ002Da289df7a718b)) : TsLean.Lib.Effect.EffM Unit TsLean.JsString TsLeanCorpus.Apps.AuthorizationService.Record_RecordPermissionUserᵤ002Da289df7a718b)
 end TsLeanCorpus.Apps.AuthorizationService
 
 namespace TsLeanCorpus.Apps.AuthorizationService

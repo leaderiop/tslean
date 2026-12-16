@@ -68,6 +68,8 @@
     "a:trust-5": "numberInput",
     "a:trust-50": "numberInput",
     "a:trust-51": "numberInput",
+    "a:trust-52": "numberInput",
+    "a:trust-53": "numberInput",
     "a:trust-6": "any",
     "a:trust-7": "any",
     "a:trust-8": "any",
@@ -77,9 +79,9 @@
     "h:TsLeanProofs.GroupByHead.MapGetSpec": "external-hypothesis"
   },
   "report": {
-    "bytes": 1408524,
+    "bytes": 1411518,
     "format": "tsl-report/1",
-    "sha256": "fa1e7fd3d4922d88d8f8e5d9f9bcbf934933f9e8de12a06e478fee5b52b648c5"
+    "sha256": "cb8d31dd00e133817089384888c5ba53a599fc42afdaa21493c4b36039c41cdc"
   },
   "steps": {
     "audit": "pass",
@@ -89,16 +91,16 @@
     "translate": "pass"
   },
   "summary": {
-    "built": 366,
+    "built": 374,
     "declarations": 393,
     "declarationsWithProvenTheorems": 179,
-    "extracted": 366,
-    "extractionRefused": 27,
+    "extracted": 374,
+    "extractionRefused": 19,
     "proven": 786,
     "theorems": 786,
     "theoremsAboutNoDeclaration": 157,
     "theoremsWithExternalHypotheses": 6,
-    "translated": 366,
+    "translated": 374,
     "translationRefused": 0,
     "unproven": 0
   },

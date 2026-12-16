@@ -115,6 +115,31 @@ def lookupBalance {ε : Type} (accounts : (List TsLeanCorpus.Apps.LedgerService.
       return none
     let hit_some_6 ← hit.getDM (TsLean.failModel TsLean.ModelError.unsupported)
     return (some hit_some_6.balance)
+def transfer {ε : Type} (accounts : (List TsLeanCorpus.Apps.LedgerService.Record_Account)) («from» : TsLean.JsString) (to : TsLean.JsString) (amount : TsLean.JsNum) : TsLean.JsResult ε (TsLean.Lib.Effect.EffM Unit _root_.Empty TsLeanCorpus.Apps.LedgerService.Record_TransferOutcome) :=
+  do
+    return (TsLean.Lib.Effect.mapM (fun x => (match x with | TsLeanCorpus.Apps.LedgerService.Union_UnionFailedTransferredᵤ002D340a6276913a.Failed v => (let x := v; ({ _tag := (TsLean.JsString.ofUtf16 "Failed"), accounts := x.accounts, error := x.error } : TsLeanCorpus.Apps.LedgerService.Record_TransferOutcome)) | TsLeanCorpus.Apps.LedgerService.Union_UnionFailedTransferredᵤ002D340a6276913a.Transferred v => (let x := v; ({ _tag := (TsLean.JsString.ofUtf16 "Transferred"), accounts := x.accounts, error := x.error } : TsLeanCorpus.Apps.LedgerService.Record_TransferOutcome)))) ((fun (_ : Unit) => do
+        let le_8 ← TsLean.JsNum.le amount (TsLean.JsNum.int 0)
+        if le_8 then
+          return (TsLeanCorpus.Apps.LedgerService.Union_UnionFailedTransferredᵤ002D340a6276913a.Failed ({ accounts := accounts, error := (TsLean.JsString.ofUtf16 "InvalidAmount") } : TsLeanCorpus.Apps.LedgerService.Record_RecordFailedᵤ002D4b8f0081922d))
+        let lookupBalance_9 ← TsLeanCorpus.Apps.LedgerService.lookupBalance accounts «from»
+        let source := lookupBalance_9
+        if (source).isNone then
+          return (TsLeanCorpus.Apps.LedgerService.Union_UnionFailedTransferredᵤ002D340a6276913a.Failed ({ accounts := accounts, error := (TsLean.JsString.ofUtf16 "InsufficientFunds") } : TsLeanCorpus.Apps.LedgerService.Record_RecordFailedᵤ002D4b8f0081922d))
+        let source_some_10 ← source.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+        let lt_11 ← TsLean.JsNum.lt source_some_10 amount
+        if lt_11 then
+          return (TsLeanCorpus.Apps.LedgerService.Union_UnionFailedTransferredᵤ002D340a6276913a.Failed ({ accounts := accounts, error := (TsLean.JsString.ofUtf16 "InsufficientFunds") } : TsLeanCorpus.Apps.LedgerService.Record_RecordFailedᵤ002D4b8f0081922d))
+        let mapM_14 ← TsLean.Array.mapM (fun (a : TsLeanCorpus.Apps.LedgerService.Record_Account) => do
+            let cond_13 ← if (a.account == «from») then do
+                let sub_12 ← TsLean.JsNum.sub a.balance amount
+                pure ({ account := a.account, balance := sub_12 } : TsLeanCorpus.Apps.LedgerService.Record_Account)
+              else do
+                pure a
+            pure cond_13) accounts
+        let debited := mapM_14
+        let applyCredit_15 ← TsLeanCorpus.Apps.LedgerService.applyCredit debited to amount
+        let credited := applyCredit_15
+        return (TsLeanCorpus.Apps.LedgerService.Union_UnionFailedTransferredᵤ002D340a6276913a.Transferred ({ accounts := credited, error := (TsLean.JsString.ofUtf16 "") } : TsLeanCorpus.Apps.LedgerService.Record_RecordTransferredᵤ002D4b8f0081922d))) : TsLean.Lib.Effect.EffM Unit _root_.Empty TsLeanCorpus.Apps.LedgerService.Union_UnionFailedTransferredᵤ002D340a6276913a))
 end TsLeanCorpus.Apps.LedgerService
 
 namespace TsLeanCorpus.Apps.LedgerService

@@ -139,6 +139,19 @@ def makeReceipt {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsStr
   do
     let str_3 ← TsLean.JsNum.toJsString n
     return (TsLean.JsString.append (TsLean.JsString.ofUtf16 "R-") (TsLean.JsString.ofUtf16 str_3))
+def processPayment {ε : Type} (state : TsLeanCorpus.Apps.PaymentService.Record_PaymentState) (paymentId : TsLean.JsString) : TsLean.JsResult ε (TsLean.Lib.Effect.EffM Unit _root_.Empty TsLeanCorpus.Apps.PaymentService.Record_PaymentOutcome) :=
+  do
+    return (TsLean.Lib.Effect.mapM (fun x => (match x with | TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f.Stored v => (let x := v; ({ _tag := (TsLean.JsString.ofUtf16 "Stored"), state := x.state, receipt := x.receipt, chargesIssued := x.chargesIssued } : TsLeanCorpus.Apps.PaymentService.Record_PaymentOutcome)) | TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f.Charged v => (let x := v; ({ _tag := (TsLean.JsString.ofUtf16 "Charged"), state := x.state, receipt := x.receipt, chargesIssued := x.chargesIssued } : TsLeanCorpus.Apps.PaymentService.Record_PaymentOutcome)))) ((fun (_ : Unit) => do
+        let findReceipt_5 ← TsLeanCorpus.Apps.PaymentService.findReceipt state paymentId
+        let existing := findReceipt_5
+        if (!(existing).isNone) then
+          let existing_some_6 ← existing.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+          return (TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f.Stored ({ state := state, receipt := existing_some_6, chargesIssued := (TsLean.JsNum.int 0) } : TsLeanCorpus.Apps.PaymentService.Record_RecordStoredᵤ002D9d33eab881fa))
+        let add_7 ← TsLean.JsNum.add (TsLean.Array.length state.charges) (TsLean.JsNum.int 1)
+        let makeReceipt_8 ← TsLeanCorpus.Apps.PaymentService.makeReceipt add_7
+        let receipt := makeReceipt_8
+        let nextState := ({ charges := (state.charges ++ (TsLean.List.ofArray [({ paymentId := paymentId, receipt := receipt } : TsLeanCorpus.Apps.PaymentService.Record_RecordPaymentIdReceiptᵤ002D2462a52e5fc4)])), payments := (state.payments ++ (TsLean.List.ofArray [({ paymentId := paymentId, receipt := receipt } : TsLeanCorpus.Apps.PaymentService.Record_RecordPaymentIdReceiptᵤ002D2462a52e5fc4)])) } : TsLeanCorpus.Apps.PaymentService.Record_PaymentState)
+        return (TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f.Charged ({ state := nextState, receipt := receipt, chargesIssued := (TsLean.JsNum.int 1) } : TsLeanCorpus.Apps.PaymentService.Record_RecordChargedᵤ002D9d33eab881fa))) : TsLean.Lib.Effect.EffM Unit _root_.Empty TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f))
 def withStoredReceipt {ε : Type} (state : TsLeanCorpus.Apps.PaymentService.Record_PaymentState) (paymentId : TsLean.JsString) (receipt : TsLean.JsString) : TsLean.JsResult ε TsLeanCorpus.Apps.PaymentService.Record_PaymentState :=
   do
     return ({ state with payments := (state.payments ++ (TsLean.List.ofArray [({ paymentId := paymentId, receipt := receipt } : TsLeanCorpus.Apps.PaymentService.Record_RecordPaymentIdReceiptᵤ002D2462a52e5fc4)])) } : TsLeanCorpus.Apps.PaymentService.Record_PaymentState)

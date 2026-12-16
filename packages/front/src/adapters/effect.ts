@@ -20,12 +20,11 @@
  *   adapter block (TSL-E401…E405), never an opaque external or an
  *   approximation.
  *
- * Lean emission of an Effect computation is the translator's (T-P5-03b); until
- * it exists every declaration whose lowered IR uses the adapter's runtime
- * surface is withheld with TSL-E400 (`effectComputationUse`), exactly as
- * T-P0-47 withholds a receiver mutation the emitter would drop. A TEST-ONLY
- * extraction option (`lower/module.ts`) keeps them so the encoding stays
- * tested. */
+ * Lean emission of an Effect computation is the translator's
+ * (`packages/translate/src/effect.ts`, EL-COMP-011 §10). Since T-P5-03b no
+ * declaration is withheld for using the adapter's runtime surface: the TSL-E400
+ * gate is gone, and the translator emits each lowered computation or refuses
+ * it, located (TSL-E500), never as something else. */
 import type { Diagnostic, LibModelId, SourceSpan, TsirExpr, TsirField, TsirType, TypeId } from "@ts-lean/tsir"
 import { CheckerPanicError, certain, SyntaxKind } from "../tsapi.ts"
 import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "../tsapi.ts"
@@ -36,7 +35,7 @@ import type { LowerContext } from "../lower/context.ts"
 import { localOf, refuseExpr, valueDeclId } from "../lower/context.ts"
 import { lowerExpr, qualifiedText, type Lowered } from "../lower/expr.ts"
 import { lowerOpaqueCall } from "../lower/call-flows.ts"
-import { EFFECT_ROWS, effectModelLabel } from "../registry/effect.ts"
+import { EFFECT_ROWS } from "../registry/effect.ts"
 import { exactLiteralText, staticPropertyKey } from "../lower/literal-text.ts"
 
 // --- model ids (EL-COMP-011 §10) --------------------------------------------
@@ -587,42 +586,6 @@ export function mapEffectType(ctx: TypeMapContext, type: CheckerType, at: Node, 
   }
   if (RUNTIME_MODULES.has(name.module)) {
     return typeRefusal(ctx, "TSL-E401", at, `the Effect type ${name.module}.${name.name} (${certain(() => ctx.adapter.typeText(type))})`)
-  }
-  return undefined
-}
-
-// --- the gate (TSL-E400) ----------------------------------------------------
-
-/** The first use of the adapter's runtime surface in a lowered value (a
- * declaration's params, body and result), described for the TSL-E400 message;
- * undefined when there is none. Type declarations are never withheld. */
-export function effectComputationUse(value: unknown): string | undefined {
-  // Callers pass `[body, params, result]`-ordered values: the message names a
-  // construct of the body first.
-  if (value === null || typeof value !== "object") return undefined
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      const hit = effectComputationUse(item)
-      if (hit !== undefined) return hit
-    }
-    return undefined
-  }
-  const node = value as Record<string, unknown>
-  const at = (): string => {
-    const span = node["span"] as SourceSpan | undefined
-    return span === undefined ? "" : ` (line ${span.line})`
-  }
-  if (node["k"] === "genBlock") return "runs an Effect.gen block"
-  if (node["k"] === "yieldStar") return `binds an effect with yield*${at()}`
-  if (node["k"] === "libCall" && typeof node["model"] === "string" && node["model"].startsWith("pkg:effect/")) {
-    return `builds an effect with ${effectModelLabel(node["model"])}${at()}`
-  }
-  if (node["k"] === "lib" && typeof node["model"] === "string" && (node["model"].startsWith("pkg:effect/") || node["model"] === NEVER_TYPE_MODEL)) {
-    return `has a value of the Effect type ${node["model"]}`
-  }
-  for (const key of Object.keys(node)) {
-    const hit = effectComputationUse(node[key])
-    if (hit !== undefined) return hit
   }
   return undefined
 }

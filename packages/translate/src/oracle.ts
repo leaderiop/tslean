@@ -1,4 +1,5 @@
 import type { TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
+import { EFFECT_NO_CODEC, mentionsEffect } from "./types.ts"
 import { codecView, CodecRefused, leanCodec } from "./codec.ts"
 import { REGEXP_NO_CODEC, mentionsRegExp } from "./regex-term.ts"
 import type { CodecView } from "./codec.ts"
@@ -110,6 +111,7 @@ function codecOf(type: TsirType, ctx: OracleCtx): { readonly enc: string; readon
   // `unknown` has no codec. Its inspections are checked against Node directly (`packages/drt/test/unknown-carrier.test.ts`).
   if (mentionsUnknown(type)) throw new Refused(UNKNOWN_NO_CODEC)
   if (mentionsRegExp(type)) throw new Refused(REGEXP_NO_CODEC)
+  if (mentionsEffect(type)) throw new Refused(EFFECT_NO_CODEC)
   const outcome = ctx.view.codec.form(type)
   if ("refused" in outcome) throw new Refused(outcome.refused)
   try {

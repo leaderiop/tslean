@@ -107,7 +107,866 @@
     }
   ],
   "externals": [],
-  "functions": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "body": [
+                  {
+                    "body": [
+                      {
+                        "id": "l:db",
+                        "init": {
+                          "arg": {
+                            "args": [
+                              {
+                                "k": "lit",
+                                "span": {
+                                  "column": 23,
+                                  "end": 1714,
+                                  "file": "apps/service-port.ts",
+                                  "line": 48,
+                                  "start": 1706
+                                },
+                                "type": {
+                                  "k": "lit",
+                                  "value": "Database"
+                                },
+                                "value": "Database"
+                              }
+                            ],
+                            "form": null,
+                            "k": "libCall",
+                            "model": "pkg:effect/Context#Service",
+                            "receiver": null,
+                            "span": {
+                              "column": 23,
+                              "end": 1714,
+                              "file": "apps/service-port.ts",
+                              "line": 48,
+                              "start": 1706
+                            },
+                            "type": {
+                              "args": [
+                                {
+                                  "decl": "t:apps/service-port.ts#DatabaseService",
+                                  "k": "ref"
+                                },
+                                {
+                                  "args": [],
+                                  "k": "lib",
+                                  "model": "lib:ts/never#type"
+                                },
+                                {
+                                  "decl": "t:apps/service-port.ts#ServicesDatabase-bb36a52372b5",
+                                  "k": "ref"
+                                }
+                              ],
+                              "k": "lib",
+                              "model": "pkg:effect/Effect#Effect"
+                            }
+                          },
+                          "k": "yieldStar",
+                          "span": {
+                            "column": 16,
+                            "end": 1714,
+                            "file": "apps/service-port.ts",
+                            "line": 48,
+                            "start": 1699
+                          },
+                          "type": {
+                            "decl": "t:apps/service-port.ts#DatabaseService",
+                            "k": "ref"
+                          }
+                        },
+                        "k": "let",
+                        "mutable": false,
+                        "name": "db",
+                        "type": {
+                          "decl": "t:apps/service-port.ts#DatabaseService",
+                          "k": "ref"
+                        }
+                      },
+                      {
+                        "id": "l:user",
+                        "init": {
+                          "arg": {
+                            "args": [
+                              {
+                                "k": "var",
+                                "ref": "l:id",
+                                "span": {
+                                  "column": 37,
+                                  "end": 1753,
+                                  "file": "apps/service-port.ts",
+                                  "line": 49,
+                                  "start": 1751
+                                },
+                                "type": {
+                                  "k": "str"
+                                }
+                              }
+                            ],
+                            "form": null,
+                            "k": "libCall",
+                            "model": "pkg:effect/Context#Service.op",
+                            "receiver": {
+                              "k": "field",
+                              "name": "findUser",
+                              "obj": {
+                                "k": "var",
+                                "ref": "l:db",
+                                "span": {
+                                  "column": 25,
+                                  "end": 1741,
+                                  "file": "apps/service-port.ts",
+                                  "line": 49,
+                                  "start": 1739
+                                },
+                                "type": {
+                                  "decl": "t:apps/service-port.ts#DatabaseService",
+                                  "k": "ref"
+                                }
+                              },
+                              "optionalChain": false,
+                              "span": {
+                                "column": 25,
+                                "end": 1750,
+                                "file": "apps/service-port.ts",
+                                "line": 49,
+                                "start": 1739
+                              },
+                              "type": {
+                                "k": "fn",
+                                "params": [
+                                  {
+                                    "k": "str"
+                                  }
+                                ],
+                                "result": {
+                                  "args": [
+                                    {
+                                      "decl": "t:apps/service-port.ts#User",
+                                      "k": "ref"
+                                    },
+                                    {
+                                      "args": [],
+                                      "k": "lib",
+                                      "model": "lib:ts/never#type"
+                                    },
+                                    {
+                                      "args": [],
+                                      "k": "lib",
+                                      "model": "lib:ts/never#type"
+                                    }
+                                  ],
+                                  "k": "lib",
+                                  "model": "pkg:effect/Effect#Effect"
+                                },
+                                "throws": null
+                              }
+                            },
+                            "span": {
+                              "column": 25,
+                              "end": 1754,
+                              "file": "apps/service-port.ts",
+                              "line": 49,
+                              "start": 1739
+                            },
+                            "type": {
+                              "args": [
+                                {
+                                  "decl": "t:apps/service-port.ts#User",
+                                  "k": "ref"
+                                },
+                                {
+                                  "args": [],
+                                  "k": "lib",
+                                  "model": "lib:ts/never#type"
+                                },
+                                {
+                                  "args": [],
+                                  "k": "lib",
+                                  "model": "lib:ts/never#type"
+                                }
+                              ],
+                              "k": "lib",
+                              "model": "pkg:effect/Effect#Effect"
+                            }
+                          },
+                          "k": "yieldStar",
+                          "span": {
+                            "column": 18,
+                            "end": 1754,
+                            "file": "apps/service-port.ts",
+                            "line": 49,
+                            "start": 1732
+                          },
+                          "type": {
+                            "decl": "t:apps/service-port.ts#User",
+                            "k": "ref"
+                          }
+                        },
+                        "k": "let",
+                        "mutable": false,
+                        "name": "user",
+                        "type": {
+                          "decl": "t:apps/service-port.ts#User",
+                          "k": "ref"
+                        }
+                      },
+                      {
+                        "cond": {
+                          "k": "eq",
+                          "l": {
+                            "k": "field",
+                            "name": "active",
+                            "obj": {
+                              "k": "var",
+                              "ref": "l:user",
+                              "span": {
+                                "column": 9,
+                                "end": 1767,
+                                "file": "apps/service-port.ts",
+                                "line": 50,
+                                "start": 1763
+                              },
+                              "type": {
+                                "decl": "t:apps/service-port.ts#User",
+                                "k": "ref"
+                              }
+                            },
+                            "optionalChain": false,
+                            "span": {
+                              "column": 9,
+                              "end": 1774,
+                              "file": "apps/service-port.ts",
+                              "line": 50,
+                              "start": 1763
+                            },
+                            "type": {
+                              "k": "bool"
+                            }
+                          },
+                          "negate": false,
+                          "r": {
+                            "k": "lit",
+                            "span": {
+                              "column": 25,
+                              "end": 1784,
+                              "file": "apps/service-port.ts",
+                              "line": 50,
+                              "start": 1779
+                            },
+                            "type": {
+                              "k": "lit",
+                              "value": false
+                            },
+                            "value": false
+                          },
+                          "span": {
+                            "column": 9,
+                            "end": 1784,
+                            "file": "apps/service-port.ts",
+                            "line": 50,
+                            "start": 1763
+                          },
+                          "strict": true,
+                          "type": {
+                            "k": "bool"
+                          }
+                        },
+                        "else": [],
+                        "k": "if",
+                        "then": [
+                          {
+                            "k": "return",
+                            "value": {
+                              "arg": {
+                                "args": [
+                                  {
+                                    "k": "var",
+                                    "ref": "v:apps/service-port.ts#inactiveUser",
+                                    "span": {
+                                      "column": 33,
+                                      "end": 1832,
+                                      "file": "apps/service-port.ts",
+                                      "line": 51,
+                                      "start": 1820
+                                    },
+                                    "type": {
+                                      "k": "lit",
+                                      "value": "InactiveUser"
+                                    }
+                                  }
+                                ],
+                                "form": null,
+                                "k": "libCall",
+                                "model": "pkg:effect/Effect#fail",
+                                "receiver": null,
+                                "span": {
+                                  "column": 21,
+                                  "end": 1833,
+                                  "file": "apps/service-port.ts",
+                                  "line": 51,
+                                  "start": 1808
+                                },
+                                "type": {
+                                  "args": [
+                                    {
+                                      "args": [],
+                                      "k": "lib",
+                                      "model": "lib:ts/never#type"
+                                    },
+                                    {
+                                      "k": "lit",
+                                      "value": "InactiveUser"
+                                    },
+                                    {
+                                      "args": [],
+                                      "k": "lib",
+                                      "model": "lib:ts/never#type"
+                                    }
+                                  ],
+                                  "k": "lib",
+                                  "model": "pkg:effect/Effect#Effect"
+                                }
+                              },
+                              "k": "yieldStar",
+                              "span": {
+                                "column": 14,
+                                "end": 1833,
+                                "file": "apps/service-port.ts",
+                                "line": 51,
+                                "start": 1801
+                              },
+                              "type": {
+                                "args": [],
+                                "k": "lib",
+                                "model": "lib:ts/never#type"
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "id": "l:audit",
+                        "init": {
+                          "arg": {
+                            "args": [
+                              {
+                                "k": "lit",
+                                "span": {
+                                  "column": 26,
+                                  "end": 1870,
+                                  "file": "apps/service-port.ts",
+                                  "line": 53,
+                                  "start": 1865
+                                },
+                                "type": {
+                                  "k": "lit",
+                                  "value": "Audit"
+                                },
+                                "value": "Audit"
+                              }
+                            ],
+                            "form": null,
+                            "k": "libCall",
+                            "model": "pkg:effect/Context#Service",
+                            "receiver": null,
+                            "span": {
+                              "column": 26,
+                              "end": 1870,
+                              "file": "apps/service-port.ts",
+                              "line": 53,
+                              "start": 1865
+                            },
+                            "type": {
+                              "args": [
+                                {
+                                  "decl": "t:apps/service-port.ts#AuditService",
+                                  "k": "ref"
+                                },
+                                {
+                                  "args": [],
+                                  "k": "lib",
+                                  "model": "lib:ts/never#type"
+                                },
+                                {
+                                  "decl": "t:apps/service-port.ts#ServicesAudit-5e9d267232aa",
+                                  "k": "ref"
+                                }
+                              ],
+                              "k": "lib",
+                              "model": "pkg:effect/Effect#Effect"
+                            }
+                          },
+                          "k": "yieldStar",
+                          "span": {
+                            "column": 19,
+                            "end": 1870,
+                            "file": "apps/service-port.ts",
+                            "line": 53,
+                            "start": 1858
+                          },
+                          "type": {
+                            "decl": "t:apps/service-port.ts#AuditService",
+                            "k": "ref"
+                          }
+                        },
+                        "k": "let",
+                        "mutable": false,
+                        "name": "audit",
+                        "type": {
+                          "decl": "t:apps/service-port.ts#AuditService",
+                          "k": "ref"
+                        }
+                      },
+                      {
+                        "id": "l:stamped",
+                        "init": {
+                          "arg": {
+                            "args": [
+                              {
+                                "k": "strConcat",
+                                "parts": [
+                                  {
+                                    "k": "lit",
+                                    "span": {
+                                      "column": 41,
+                                      "end": 1935,
+                                      "file": "apps/service-port.ts",
+                                      "line": 54,
+                                      "start": 1911
+                                    },
+                                    "type": {
+                                      "k": "str"
+                                    },
+                                    "value": "activated:"
+                                  },
+                                  {
+                                    "k": "field",
+                                    "name": "name",
+                                    "obj": {
+                                      "k": "var",
+                                      "ref": "l:user",
+                                      "span": {
+                                        "column": 54,
+                                        "end": 1928,
+                                        "file": "apps/service-port.ts",
+                                        "line": 54,
+                                        "start": 1924
+                                      },
+                                      "type": {
+                                        "decl": "t:apps/service-port.ts#User",
+                                        "k": "ref"
+                                      }
+                                    },
+                                    "optionalChain": false,
+                                    "span": {
+                                      "column": 54,
+                                      "end": 1933,
+                                      "file": "apps/service-port.ts",
+                                      "line": 54,
+                                      "start": 1924
+                                    },
+                                    "type": {
+                                      "k": "str"
+                                    }
+                                  }
+                                ],
+                                "span": {
+                                  "column": 41,
+                                  "end": 1935,
+                                  "file": "apps/service-port.ts",
+                                  "line": 54,
+                                  "start": 1911
+                                },
+                                "type": {
+                                  "k": "str"
+                                }
+                              }
+                            ],
+                            "form": null,
+                            "k": "libCall",
+                            "model": "pkg:effect/Context#Service.op",
+                            "receiver": {
+                              "k": "field",
+                              "name": "record",
+                              "obj": {
+                                "k": "var",
+                                "ref": "l:audit",
+                                "span": {
+                                  "column": 28,
+                                  "end": 1903,
+                                  "file": "apps/service-port.ts",
+                                  "line": 54,
+                                  "start": 1898
+                                },
+                                "type": {
+                                  "decl": "t:apps/service-port.ts#AuditService",
+                                  "k": "ref"
+                                }
+                              },
+                              "optionalChain": false,
+                              "span": {
+                                "column": 28,
+                                "end": 1910,
+                                "file": "apps/service-port.ts",
+                                "line": 54,
+                                "start": 1898
+                              },
+                              "type": {
+                                "k": "fn",
+                                "params": [
+                                  {
+                                    "k": "str"
+                                  }
+                                ],
+                                "result": {
+                                  "args": [
+                                    {
+                                      "k": "bool"
+                                    },
+                                    {
+                                      "args": [],
+                                      "k": "lib",
+                                      "model": "lib:ts/never#type"
+                                    },
+                                    {
+                                      "args": [],
+                                      "k": "lib",
+                                      "model": "lib:ts/never#type"
+                                    }
+                                  ],
+                                  "k": "lib",
+                                  "model": "pkg:effect/Effect#Effect"
+                                },
+                                "throws": null
+                              }
+                            },
+                            "span": {
+                              "column": 28,
+                              "end": 1936,
+                              "file": "apps/service-port.ts",
+                              "line": 54,
+                              "start": 1898
+                            },
+                            "type": {
+                              "args": [
+                                {
+                                  "k": "bool"
+                                },
+                                {
+                                  "args": [],
+                                  "k": "lib",
+                                  "model": "lib:ts/never#type"
+                                },
+                                {
+                                  "args": [],
+                                  "k": "lib",
+                                  "model": "lib:ts/never#type"
+                                }
+                              ],
+                              "k": "lib",
+                              "model": "pkg:effect/Effect#Effect"
+                            }
+                          },
+                          "k": "yieldStar",
+                          "span": {
+                            "column": 21,
+                            "end": 1936,
+                            "file": "apps/service-port.ts",
+                            "line": 54,
+                            "start": 1891
+                          },
+                          "type": {
+                            "k": "bool"
+                          }
+                        },
+                        "k": "let",
+                        "mutable": false,
+                        "name": "stamped",
+                        "type": {
+                          "k": "bool"
+                        }
+                      },
+                      {
+                        "cond": {
+                          "k": "eq",
+                          "l": {
+                            "k": "var",
+                            "ref": "l:stamped",
+                            "span": {
+                              "column": 9,
+                              "end": 1952,
+                              "file": "apps/service-port.ts",
+                              "line": 55,
+                              "start": 1945
+                            },
+                            "type": {
+                              "k": "bool"
+                            }
+                          },
+                          "negate": false,
+                          "r": {
+                            "k": "lit",
+                            "span": {
+                              "column": 21,
+                              "end": 1962,
+                              "file": "apps/service-port.ts",
+                              "line": 55,
+                              "start": 1957
+                            },
+                            "type": {
+                              "k": "lit",
+                              "value": false
+                            },
+                            "value": false
+                          },
+                          "span": {
+                            "column": 9,
+                            "end": 1962,
+                            "file": "apps/service-port.ts",
+                            "line": 55,
+                            "start": 1945
+                          },
+                          "strict": true,
+                          "type": {
+                            "k": "bool"
+                          }
+                        },
+                        "else": [],
+                        "k": "if",
+                        "then": [
+                          {
+                            "k": "return",
+                            "value": {
+                              "arg": {
+                                "args": [
+                                  {
+                                    "k": "var",
+                                    "ref": "v:apps/service-port.ts#inactiveUser",
+                                    "span": {
+                                      "column": 33,
+                                      "end": 2010,
+                                      "file": "apps/service-port.ts",
+                                      "line": 56,
+                                      "start": 1998
+                                    },
+                                    "type": {
+                                      "k": "lit",
+                                      "value": "InactiveUser"
+                                    }
+                                  }
+                                ],
+                                "form": null,
+                                "k": "libCall",
+                                "model": "pkg:effect/Effect#fail",
+                                "receiver": null,
+                                "span": {
+                                  "column": 21,
+                                  "end": 2011,
+                                  "file": "apps/service-port.ts",
+                                  "line": 56,
+                                  "start": 1986
+                                },
+                                "type": {
+                                  "args": [
+                                    {
+                                      "args": [],
+                                      "k": "lib",
+                                      "model": "lib:ts/never#type"
+                                    },
+                                    {
+                                      "k": "lit",
+                                      "value": "InactiveUser"
+                                    },
+                                    {
+                                      "args": [],
+                                      "k": "lib",
+                                      "model": "lib:ts/never#type"
+                                    }
+                                  ],
+                                  "k": "lib",
+                                  "model": "pkg:effect/Effect#Effect"
+                                }
+                              },
+                              "k": "yieldStar",
+                              "span": {
+                                "column": 14,
+                                "end": 2011,
+                                "file": "apps/service-port.ts",
+                                "line": 56,
+                                "start": 1979
+                              },
+                              "type": {
+                                "args": [],
+                                "k": "lib",
+                                "model": "lib:ts/never#type"
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "k": "return",
+                        "value": {
+                          "k": "var",
+                          "ref": "l:user",
+                          "span": {
+                            "column": 12,
+                            "end": 2033,
+                            "file": "apps/service-port.ts",
+                            "line": 58,
+                            "start": 2029
+                          },
+                          "type": {
+                            "decl": "t:apps/service-port.ts#User",
+                            "k": "ref"
+                          }
+                        }
+                      }
+                    ],
+                    "k": "genBlock",
+                    "lib": "pkg:effect/Effect#gen"
+                  }
+                ],
+                "captures": [
+                  "l:id"
+                ],
+                "k": "lambda",
+                "params": [],
+                "span": {
+                  "column": 14,
+                  "end": 2037,
+                  "file": "apps/service-port.ts",
+                  "line": 47,
+                  "start": 1669
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [],
+                  "result": {
+                    "args": [
+                      {
+                        "decl": "t:apps/service-port.ts#User",
+                        "k": "ref"
+                      },
+                      {
+                        "k": "lit",
+                        "value": "InactiveUser"
+                      },
+                      {
+                        "decl": "t:apps/service-port.ts#ServicesAuditDatabase-5ba0254e660d",
+                        "k": "ref"
+                      }
+                    ],
+                    "k": "lib",
+                    "model": "pkg:effect/Effect#Effect"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "form": null,
+            "k": "libCall",
+            "model": "pkg:effect/Effect#gen",
+            "receiver": null,
+            "span": {
+              "column": 3,
+              "end": 2038,
+              "file": "apps/service-port.ts",
+              "line": 47,
+              "start": 1658
+            },
+            "type": {
+              "args": [
+                {
+                  "decl": "t:apps/service-port.ts#User",
+                  "k": "ref"
+                },
+                {
+                  "k": "lit",
+                  "value": "InactiveUser"
+                },
+                {
+                  "decl": "t:apps/service-port.ts#ServicesAuditDatabase-5ba0254e660d",
+                  "k": "ref"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "pkg:effect/Effect#gen",
+          "pkg:effect/Context#Service",
+          "pkg:effect/Context#Service.op",
+          "pkg:effect/Effect#fail"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/service-port.ts#activate",
+      "name": "activate",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:id",
+          "l:db"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:id",
+          "name": "id",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "args": [
+          {
+            "decl": "t:apps/service-port.ts#User",
+            "k": "ref"
+          },
+          {
+            "k": "lit",
+            "value": "InactiveUser"
+          },
+          {
+            "decl": "t:apps/service-port.ts#ServicesAuditDatabase-5ba0254e660d",
+            "k": "ref"
+          }
+        ],
+        "k": "lib",
+        "model": "pkg:effect/Effect#Effect"
+      },
+      "span": {
+        "column": 25,
+        "end": 2038,
+        "file": "apps/service-port.ts",
+        "line": 44,
+        "start": 1571
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
   "path": "apps/service-port.ts",
   "types": [
     {

@@ -107,7 +107,577 @@
     }
   ],
   "externals": [],
-  "functions": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "body": [
+                  {
+                    "body": [
+                      {
+                        "id": "l:hit",
+                        "init": {
+                          "args": [
+                            {
+                              "body": {
+                                "k": "logic",
+                                "l": {
+                                  "k": "eq",
+                                  "l": {
+                                    "k": "field",
+                                    "name": "user",
+                                    "obj": {
+                                      "k": "var",
+                                      "ref": "l:g",
+                                      "span": {
+                                        "column": 36,
+                                        "end": 1148,
+                                        "file": "apps/authorization-service.ts",
+                                        "line": 37,
+                                        "start": 1147
+                                      },
+                                      "type": {
+                                        "decl": "t:apps/authorization-service.ts#Grant",
+                                        "k": "ref"
+                                      }
+                                    },
+                                    "optionalChain": false,
+                                    "span": {
+                                      "column": 36,
+                                      "end": 1153,
+                                      "file": "apps/authorization-service.ts",
+                                      "line": 37,
+                                      "start": 1147
+                                    },
+                                    "type": {
+                                      "k": "str"
+                                    }
+                                  },
+                                  "negate": false,
+                                  "r": {
+                                    "k": "var",
+                                    "ref": "l:user",
+                                    "span": {
+                                      "column": 47,
+                                      "end": 1162,
+                                      "file": "apps/authorization-service.ts",
+                                      "line": 37,
+                                      "start": 1158
+                                    },
+                                    "type": {
+                                      "k": "str"
+                                    }
+                                  },
+                                  "span": {
+                                    "column": 36,
+                                    "end": 1162,
+                                    "file": "apps/authorization-service.ts",
+                                    "line": 37,
+                                    "start": 1147
+                                  },
+                                  "strict": true,
+                                  "type": {
+                                    "k": "bool"
+                                  }
+                                },
+                                "op": "and",
+                                "r": {
+                                  "k": "eq",
+                                  "l": {
+                                    "k": "field",
+                                    "name": "permission",
+                                    "obj": {
+                                      "k": "var",
+                                      "ref": "l:g",
+                                      "span": {
+                                        "column": 55,
+                                        "end": 1167,
+                                        "file": "apps/authorization-service.ts",
+                                        "line": 37,
+                                        "start": 1166
+                                      },
+                                      "type": {
+                                        "decl": "t:apps/authorization-service.ts#Grant",
+                                        "k": "ref"
+                                      }
+                                    },
+                                    "optionalChain": false,
+                                    "span": {
+                                      "column": 55,
+                                      "end": 1178,
+                                      "file": "apps/authorization-service.ts",
+                                      "line": 37,
+                                      "start": 1166
+                                    },
+                                    "type": {
+                                      "k": "str"
+                                    }
+                                  },
+                                  "negate": false,
+                                  "r": {
+                                    "k": "var",
+                                    "ref": "l:permission",
+                                    "span": {
+                                      "column": 72,
+                                      "end": 1193,
+                                      "file": "apps/authorization-service.ts",
+                                      "line": 37,
+                                      "start": 1183
+                                    },
+                                    "type": {
+                                      "k": "str"
+                                    }
+                                  },
+                                  "span": {
+                                    "column": 55,
+                                    "end": 1193,
+                                    "file": "apps/authorization-service.ts",
+                                    "line": 37,
+                                    "start": 1166
+                                  },
+                                  "strict": true,
+                                  "type": {
+                                    "k": "bool"
+                                  }
+                                },
+                                "span": {
+                                  "column": 36,
+                                  "end": 1193,
+                                  "file": "apps/authorization-service.ts",
+                                  "line": 37,
+                                  "start": 1147
+                                },
+                                "type": {
+                                  "k": "bool"
+                                }
+                              },
+                              "captures": [
+                                "l:user",
+                                "l:permission"
+                              ],
+                              "k": "lambda",
+                              "params": [
+                                {
+                                  "id": "l:g",
+                                  "name": "g",
+                                  "type": {
+                                    "decl": "t:apps/authorization-service.ts#Grant",
+                                    "k": "ref"
+                                  }
+                                }
+                              ],
+                              "span": {
+                                "column": 29,
+                                "end": 1193,
+                                "file": "apps/authorization-service.ts",
+                                "line": 37,
+                                "start": 1140
+                              },
+                              "type": {
+                                "k": "fn",
+                                "params": [
+                                  {
+                                    "decl": "t:apps/authorization-service.ts#Grant",
+                                    "k": "ref"
+                                  }
+                                ],
+                                "result": {
+                                  "k": "bool"
+                                },
+                                "throws": null
+                              }
+                            }
+                          ],
+                          "form": "Array.find",
+                          "k": "libCall",
+                          "model": "lib:es/ReadonlyArray#prototype.find",
+                          "receiver": {
+                            "k": "var",
+                            "ref": "l:grants",
+                            "span": {
+                              "column": 17,
+                              "end": 1134,
+                              "file": "apps/authorization-service.ts",
+                              "line": 37,
+                              "start": 1128
+                            },
+                            "type": {
+                              "elem": {
+                                "decl": "t:apps/authorization-service.ts#Grant",
+                                "k": "ref"
+                              },
+                              "k": "array",
+                              "readonly": true
+                            }
+                          },
+                          "span": {
+                            "column": 17,
+                            "end": 1194,
+                            "file": "apps/authorization-service.ts",
+                            "line": 37,
+                            "start": 1128
+                          },
+                          "type": {
+                            "k": "option",
+                            "none": "undef",
+                            "some": {
+                              "decl": "t:apps/authorization-service.ts#Grant",
+                              "k": "ref"
+                            }
+                          }
+                        },
+                        "k": "let",
+                        "mutable": false,
+                        "name": "hit",
+                        "type": {
+                          "k": "option",
+                          "none": "undef",
+                          "some": {
+                            "decl": "t:apps/authorization-service.ts#Grant",
+                            "k": "ref"
+                          }
+                        }
+                      },
+                      {
+                        "cond": {
+                          "k": "eq",
+                          "l": {
+                            "k": "var",
+                            "ref": "l:hit",
+                            "span": {
+                              "column": 9,
+                              "end": 1206,
+                              "file": "apps/authorization-service.ts",
+                              "line": 38,
+                              "start": 1203
+                            },
+                            "type": {
+                              "k": "option",
+                              "none": "undef",
+                              "some": {
+                                "decl": "t:apps/authorization-service.ts#Grant",
+                                "k": "ref"
+                              }
+                            }
+                          },
+                          "negate": false,
+                          "r": {
+                            "k": "libConst",
+                            "model": "lib:es/undefined#value",
+                            "span": {
+                              "column": 17,
+                              "end": 1220,
+                              "file": "apps/authorization-service.ts",
+                              "line": 38,
+                              "start": 1211
+                            },
+                            "type": {
+                              "k": "undef"
+                            }
+                          },
+                          "span": {
+                            "column": 9,
+                            "end": 1220,
+                            "file": "apps/authorization-service.ts",
+                            "line": 38,
+                            "start": 1203
+                          },
+                          "strict": true,
+                          "type": {
+                            "k": "bool"
+                          }
+                        },
+                        "else": [],
+                        "k": "if",
+                        "then": [
+                          {
+                            "k": "return",
+                            "value": {
+                              "arg": {
+                                "args": [
+                                  {
+                                    "k": "var",
+                                    "ref": "v:apps/authorization-service.ts#authorizationDenied",
+                                    "span": {
+                                      "column": 33,
+                                      "end": 1275,
+                                      "file": "apps/authorization-service.ts",
+                                      "line": 39,
+                                      "start": 1256
+                                    },
+                                    "type": {
+                                      "k": "lit",
+                                      "value": "AuthorizationDenied"
+                                    }
+                                  }
+                                ],
+                                "form": null,
+                                "k": "libCall",
+                                "model": "pkg:effect/Effect#fail",
+                                "receiver": null,
+                                "span": {
+                                  "column": 21,
+                                  "end": 1276,
+                                  "file": "apps/authorization-service.ts",
+                                  "line": 39,
+                                  "start": 1244
+                                },
+                                "type": {
+                                  "args": [
+                                    {
+                                      "args": [],
+                                      "k": "lib",
+                                      "model": "lib:ts/never#type"
+                                    },
+                                    {
+                                      "k": "lit",
+                                      "value": "AuthorizationDenied"
+                                    },
+                                    {
+                                      "args": [],
+                                      "k": "lib",
+                                      "model": "lib:ts/never#type"
+                                    }
+                                  ],
+                                  "k": "lib",
+                                  "model": "pkg:effect/Effect#Effect"
+                                }
+                              },
+                              "k": "yieldStar",
+                              "span": {
+                                "column": 14,
+                                "end": 1276,
+                                "file": "apps/authorization-service.ts",
+                                "line": 39,
+                                "start": 1237
+                              },
+                              "type": {
+                                "args": [],
+                                "k": "lib",
+                                "model": "lib:ts/never#type"
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "k": "return",
+                        "value": {
+                          "decl": "t:apps/authorization-service.ts#RecordPermissionUser-a289df7a718b",
+                          "fields": [
+                            {
+                              "name": "user",
+                              "value": {
+                                "k": "var",
+                                "ref": "l:user",
+                                "span": {
+                                  "column": 14,
+                                  "end": 1300,
+                                  "file": "apps/authorization-service.ts",
+                                  "line": 41,
+                                  "start": 1296
+                                },
+                                "type": {
+                                  "k": "str"
+                                }
+                              }
+                            },
+                            {
+                              "name": "permission",
+                              "value": {
+                                "k": "var",
+                                "ref": "l:permission",
+                                "span": {
+                                  "column": 20,
+                                  "end": 1312,
+                                  "file": "apps/authorization-service.ts",
+                                  "line": 41,
+                                  "start": 1302
+                                },
+                                "type": {
+                                  "k": "str"
+                                }
+                              }
+                            }
+                          ],
+                          "k": "object",
+                          "span": {
+                            "column": 12,
+                            "end": 1314,
+                            "file": "apps/authorization-service.ts",
+                            "line": 41,
+                            "start": 1294
+                          },
+                          "type": {
+                            "decl": "t:apps/authorization-service.ts#RecordPermissionUser-a289df7a718b",
+                            "k": "ref"
+                          }
+                        }
+                      }
+                    ],
+                    "k": "genBlock",
+                    "lib": "pkg:effect/Effect#gen"
+                  }
+                ],
+                "captures": [
+                  "l:grants",
+                  "l:user",
+                  "l:permission"
+                ],
+                "k": "lambda",
+                "params": [],
+                "span": {
+                  "column": 14,
+                  "end": 1318,
+                  "file": "apps/authorization-service.ts",
+                  "line": 36,
+                  "start": 1097
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [],
+                  "result": {
+                    "args": [
+                      {
+                        "decl": "t:apps/authorization-service.ts#RecordPermissionUser-a289df7a718b",
+                        "k": "ref"
+                      },
+                      {
+                        "k": "lit",
+                        "value": "AuthorizationDenied"
+                      },
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      }
+                    ],
+                    "k": "lib",
+                    "model": "pkg:effect/Effect#Effect"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "form": null,
+            "k": "libCall",
+            "model": "pkg:effect/Effect#gen",
+            "receiver": null,
+            "span": {
+              "column": 3,
+              "end": 1319,
+              "file": "apps/authorization-service.ts",
+              "line": 36,
+              "start": 1086
+            },
+            "type": {
+              "args": [
+                {
+                  "decl": "t:apps/authorization-service.ts#RecordPermissionUser-a289df7a718b",
+                  "k": "ref"
+                },
+                {
+                  "k": "lit",
+                  "value": "AuthorizationDenied"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "pkg:effect/Effect#gen",
+          "lib:es/ReadonlyArray#prototype.find",
+          "pkg:effect/Effect#fail"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/authorization-service.ts#authorize",
+      "name": "authorize",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:grants",
+          "l:user",
+          "l:permission"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:grants",
+          "name": "grants",
+          "type": {
+            "elem": {
+              "decl": "t:apps/authorization-service.ts#Grant",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "id": "l:user",
+          "name": "user",
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "id": "l:permission",
+          "name": "permission",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "args": [
+          {
+            "decl": "t:apps/authorization-service.ts#Execution",
+            "k": "ref"
+          },
+          {
+            "k": "lit",
+            "value": "AuthorizationDenied"
+          },
+          {
+            "args": [],
+            "k": "lib",
+            "model": "lib:ts/never#type"
+          }
+        ],
+        "k": "lib",
+        "model": "pkg:effect/Effect#Effect"
+      },
+      "span": {
+        "column": 26,
+        "end": 1319,
+        "file": "apps/authorization-service.ts",
+        "line": 31,
+        "start": 975
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
   "path": "apps/authorization-service.ts",
   "types": [
     {

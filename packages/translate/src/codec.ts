@@ -1,4 +1,5 @@
 import { mentionsUnknown, pushAll } from "@ts-lean/tsir"
+import { EFFECT_NO_CODEC, mentionsEffect } from "./types.ts"
 import { declEdges, declarationGroups } from "@ts-lean/tsir"
 import type { KeyForm, TsirModule, TsirTypeDecl, ValueCodec, ValueForm } from "@ts-lean/tsir"
 import { FORM_REFUSALS, variantName } from "@ts-lean/tsir"
@@ -257,6 +258,8 @@ function declCodec(decl: CodecDecl, view: CodecView, keyword: "def" | "partial d
     if (carrier !== undefined) throw new CodecRefused(`the field \`${carrier.name}\` holds a value typed \`unknown\`, which has no tsl-value/0 codec (T-P0-45)`)
     const regex = decl.fields.find((f) => mentionsRegExp(f.type))
     if (regex !== undefined) throw new CodecRefused(`the field \`${regex.name}\` holds ${REGEXP_NO_CODEC}`)
+    const effect = decl.fields.find((f) => mentionsEffect(f.type))
+    if (effect !== undefined) throw new CodecRefused(`the field \`${effect.name}\` holds ${EFFECT_NO_CODEC}`)
     const shape = codec.recordForm(decl.id)
     if (shape.fields === undefined) throw new CodecRefused((shape as { readonly refused: string }).refused)
     const fields = shape.fields.map((f, i) => {

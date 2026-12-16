@@ -6,8 +6,10 @@ import TsLeanCorpus.Apps.PaymentPort
 
 namespace TsLeanCorpus.Oracle.Apps.PaymentPort
 
+/-- `v:apps/payment-port.ts#checkout`: no oracle — an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b) -/
+def entry_0 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/payment-port.ts#checkout: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
 /-- `v:apps/payment-port.ts#findReceipt`. -/
-def entry_0 : TsLean.Oracle.Entry
+def entry_1 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
       let x0 ← TsLeanCorpus.Apps.PaymentPort.Codec.dec_Record_PaymentState a0
       let x1 ← TsLean.Oracle.decStr a1
@@ -16,7 +18,8 @@ def entry_0 : TsLean.Oracle.Entry
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/
 def table : List (String × TsLean.Oracle.Entry) := [
-  ("v:apps/payment-port.ts#findReceipt", entry_0)
+  ("v:apps/payment-port.ts#checkout", entry_0),
+  ("v:apps/payment-port.ts#findReceipt", entry_1)
 ]
 
 end TsLeanCorpus.Oracle.Apps.PaymentPort

@@ -1,4 +1,5 @@
 import { isUnknownType, pushAll, UNKNOWN_TYPE } from "@ts-lean/tsir"
+import { effectConversion } from "./effect.ts"
 import { fieldValueType, restSplit, typeTable, unaliased } from "@ts-lean/tsir"
 import type { DeclFlows, FlowRule, FlowSite, FunctionType, Resolved, TsirExpr, TsirTag, TsirType, TsirTypeDecl, TypeofTag } from "@ts-lean/tsir"
 import { ident, paren, raw } from "./leandoc.ts"
@@ -6,7 +7,7 @@ import { mangleIdent } from "./names.ts"
 import { jsStringTerm, print } from "./print.ts"
 import { TranslatorRefusal } from "./refusal.ts"
 import { shapeOfRecord } from "./shapes.ts"
-import { isNilType, isOptionType, leanType, tupleOfType } from "./types.ts"
+import { isNeverType, isNilType, isOptionType, leanType, tupleOfType } from "./types.ts"
 import type { DeclarationScope } from "./scope.ts"
 import type { Emission } from "./expr.ts"
 import { asFnName, ctorName, tagTerm, unionOf, variantOf } from "./unions.ts"
@@ -203,7 +204,12 @@ function rebuildRecord(source: RecordDecl, target: RecordDecl, into: string, sco
       // slot is the variant's own tag, known statically.
       const variant = variantOf({ k: "ref", decl: source.id } as TsirType, scope.program.facts.types)
       const kind = typeof variant?.tag === "boolean" ? "bool" : "str"
-      if (variant !== undefined && variant.union.tagField === slot.name && (slot.type.k === kind || (slot.type.k === "lit" && slot.type.value === variant.tag))) {
+      // A string enum slot holding the tag (`_tag: "Stored" | "Charged"`, its Lean carrier `JsString`) takes it too (T-P5-03b:
+      // the variants of an `Effect.gen` block's inferred union, landing in the declared outcome record).
+      const slotType = unaliased(slot.type, scope.program.facts.types)
+      const slotEnum = slotType.k === "ref" ? scope.program.facts.types.get(slotType.decl) : undefined
+      const enumHolds = slotEnum?.k === "enum" && typeof variant?.tag === "string" && slotEnum.members.includes(variant.tag)
+      if (variant !== undefined && variant.union.tagField === slot.name && (slot.type.k === kind || (slot.type.k === "lit" && slot.type.value === variant.tag) || enumHolds)) {
         parts.push(`${projName(slot.name)} := ${tagTerm(variant.tag)}`)
         continue
       }
@@ -277,6 +283,16 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
   // rest function and a one-list-parameter function have the same Lean type and are different calling conventions.
   if (sameLean !== undefined && sameLean === leanKey(dst, scope) && restMarks(src, scope) === restMarks(dst, scope)) return "identity"
 
+  // A `never` value (the success of `yield* Effect.fail(e)`, T-P5-03b) lands anywhere: control never reaches the landing.
+  if (isNeverType(src)) return { apply: (term) => `(_root_.Empty.elim ${term})`, absent: [] }
+  // An Effect into another Effect type (EL-COMP-011 §4, T-P5-03b): the channels embed (`effect.ts`), the success value
+  // converts under `mapM`.
+  const effect = effectConversion(src, dst, scope, (a, b) => {
+    const inner = plan(a, b, scope, depth + 1, calling) ?? unionIntoRecord(a, b, scope, depth + 1, calling)
+    return inner === undefined || inner === "identity" ? inner : inner.absent.length > 0 ? undefined : inner.apply
+  })
+  if (effect !== undefined) return effect === "identity" ? "identity" : { apply: effect, absent: [] }
+
   // `void | undefined` → `void` (T-FLOW-28): the value of an optional void call (`cb?.()`) returned where the target is
   // `void` (a declared result, a callback's result). No caller reads a `void` value, so it is discarded; the effect of
   // the call is in the bindings, which stay. A `void` target only: into anything else the option is refused below.
@@ -344,6 +360,25 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
   if (dst.k === "fn" && src.k === "fn") return etaFunction(src, dst, scope, depth, calling)
 
   return undefined
+}
+
+/** The success value of an `Effect.gen` block whose returns TypeScript inferred as a union of object literals
+ * (`{ _tag: "Stored", … } | { _tag: "Charged", … }`), landing in a declared record (`PaymentOutcome`, T-P5-03b): each
+ * variant record is rebuilt as the record (its tag from the variant), under a `match` on the union's constructors.
+ * `undefined` when `from` is no union, `to` no record, or a variant has no total rebuild. Only the success channel of an
+ * Effect conversion asks for it (`effectConversion`): a plain value of the union keeps the rules above. */
+function unionIntoRecord(from: TsirType, to: TsirType, scope: DeclarationScope, depth: number, calling: boolean): Planned {
+  const decls = scope.program.facts.types
+  const union = unionOf(unaliased(from, decls), decls)
+  const dst = unaliased(to, decls)
+  if (union === undefined || dst.k !== "ref" || decls.get(dst.decl)?.k !== "record") return undefined
+  const arms: string[] = []
+  for (const variant of union.variants) {
+    const rebuilt = plan({ k: "ref", decl: variant.record } as TsirType, to, scope, depth + 1, calling)
+    if (rebuilt === undefined || (rebuilt !== "identity" && rebuilt.absent.length > 0)) return undefined
+    arms.push(`| ${ctorName(scope.lean, union, variant.tag)} v => ${rebuilt === "identity" ? "v" : rebuilt.apply("v")}`)
+  }
+  return { apply: (term) => `(match ${term} with ${arms.join(" ")})`, absent: [] }
 }
 
 /** A value of `src` into the `typeofUnion` `into` (see `plan`): a member kind takes its constructor, over the member's own

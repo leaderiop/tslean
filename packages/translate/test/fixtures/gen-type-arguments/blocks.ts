@@ -1,6 +1,6 @@
-/** The `Effect.gen` rows (T-FLOW-18): the same bodies as `input.ts`, the declared type written on the block. They are lowered
- * with the test-only `keepEffectComputations` option (the production gate withholds them, TSL-E400) and the translator
- * refuses the block (TSL-E500): no Lean exists for them yet, so the twins of `input.ts` are what the real Lean compiler checks. */
+/** The `Effect.gen` rows (T-FLOW-18): the same bodies as `input.ts`, the declared type written on the block. Since T-P5-03b
+ * they are lowered by the production pipeline and emitted (EL-COMP-011 §10); the real Lean compiler checks the run of each
+ * accepted block against Node's `Effect.runSync`, as it checks the twins of `input.ts`. */
 import { Effect } from "effect"
 
 export interface Len {

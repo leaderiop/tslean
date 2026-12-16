@@ -21,11 +21,14 @@ def entry_1 : TsLean.Oracle.Entry
       let x1 ← TsLean.Oracle.decStr a1
       pure (TsLean.Oracle.observe (TsLean.Oracle.encOption TsLean.Oracle.encNum) TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.LedgerService.lookupBalance (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
+/-- `v:apps/ledger-service.ts#transfer`: no oracle — an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b) -/
+def entry_2 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/ledger-service.ts#transfer: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/
 def table : List (String × TsLean.Oracle.Entry) := [
   ("v:apps/ledger-service.ts#applyCredit", entry_0),
-  ("v:apps/ledger-service.ts#lookupBalance", entry_1)
+  ("v:apps/ledger-service.ts#lookupBalance", entry_1),
+  ("v:apps/ledger-service.ts#transfer", entry_2)
 ]
 
 end TsLeanCorpus.Oracle.Apps.LedgerService

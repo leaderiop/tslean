@@ -85,6 +85,20 @@
       "tsirId": "t:apps/service-port.ts#User"
     },
     {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.ServicePort.activate",
+      "leanLine": 46,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 25,
+        "end": 2038,
+        "file": "apps/service-port.ts",
+        "line": 44,
+        "start": 1571
+      },
+      "tsirId": "v:apps/service-port.ts#activate"
+    },
+    {
       "kind": "constant",
       "lean": "TsLeanCorpus.Apps.ServicePort.inactiveUser",
       "leanLine": 45,
@@ -100,21 +114,6 @@
     }
   ],
   "module": "apps/service-port.ts",
-  "refused": [
-    {
-      "codes": [
-        "TSL-E400"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 2038,
-        "file": "apps/service-port.ts",
-        "line": 44,
-        "start": 1547
-      },
-      "tsirId": "v:apps/service-port.ts#activate"
-    }
-  ],
+  "refused": [],
   "version": "tsl-map/1"
 }

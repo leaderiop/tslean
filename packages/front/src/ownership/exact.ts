@@ -749,6 +749,8 @@ function nonRecordKind(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>)
     case "fn":
       return "a function"
     case "lib":
+      // `never` (an Effect channel, the success of `yield* Effect.fail(e)`) has no runtime value: no value lands (T-P5-03b).
+      if (type.model === "lib:ts/never#type") return undefined
       return `a library value (${type.model})`
     case "opaque":
       return "an opaque value (a type outside the verified subset)"

@@ -13,7 +13,7 @@
       }
     },
     {
-      "id": "a:trust-28",
+      "id": "a:trust-29",
       "k": "numberInput",
       "note": "gte: numeric inputs range over all JS numbers",
       "span": {
@@ -25,7 +25,7 @@
       }
     },
     {
-      "id": "a:trust-29",
+      "id": "a:trust-30",
       "k": "numberInput",
       "note": "lt: numeric inputs range over all JS numbers",
       "span": {

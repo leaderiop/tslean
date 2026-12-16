@@ -20,10 +20,11 @@ import { extractCached } from "./support/extract-cache.ts"
 /** T-P5-02 — the Effect adapter, front-end half (EL-COMP-011, ADR-EL-016).
  *
  * Every admitted form lowers to the TSIR encoding of EL-COMP-011 §10, every
- * other Effect form is a located adapter refusal (TSL-E401…E405), and — until
- * the translator's Effect adapter exists (T-P5-03b) — every Effect computation
- * is withheld with TSL-E400 rather than emitted as anything else. The encoding
- * is tested through the TEST-ONLY `keepEffectComputations` extraction option.
+ * other Effect form is a located adapter refusal (TSL-E401…E405). Since
+ * T-P5-03b no Effect computation is withheld (the TSL-E400 gate is gone: the
+ * translator emits it or refuses it, `packages/translate/src/effect.ts`); the
+ * TEST-ONLY `keepEffectComputations` extraction option has no effect left
+ * (T-BLT-22 retires it), so both extractions below are the same program.
  * The semantic claims the encoding relies on are re-run against the pinned
  * runtime (`effect@4.0.0-rc.117`), and the data classes that DO reach Lean are
  * checked Node-against-Lean. */
@@ -342,23 +343,26 @@ describe("T-P5-02 every other Effect form is a located refusal (EL-COMP-011 §9)
   })
 })
 
-describe("T-P5-02 the gate: an Effect computation is withheld with TSL-E400", () => {
-  it("withholds every Effect computation and keeps the plain helpers and the types", async () => {
+describe("T-P5-03b the TSL-E400 gate is gone: no Effect computation is withheld", () => {
+  it("extracts every admitted Effect computation in the production extraction, the plain helpers and the types with them", async () => {
     const x = await defaultFixture()
     const computations = [
-      ["rows.ts", ["succeedRow", "failRow", "syncRow", "mapRow", "flatMapRow", "catchTagRow", "catchRow", "orElseRow", "resultRow", "optionRow", "genRow"]],
+      ["rows.ts", ["succeedRow", "failRow", "syncRow", "mapRow", "flatMapRow", "catchTagRow", "catchRow", "orElseRow", "resultRow", "optionRow", "allRow", "genRow"]],
       ["services.ts", ["Store.get", "readClock", "readStore", "clockLabel", "storeViaUse", "both"]],
       ["refusals.ts", ["StrayMember.get"]],
     ] as const
     for (const [file, names] of computations) {
-      for (const name of names) expect(outcomeOf(x, file, name), name).toMatchObject({ status: "refused", codes: ["TSL-E400"] })
+      for (const name of names) expect(outcomeOf(x, file, name), name).toMatchObject({ status: "extracted", codes: [] })
     }
     expect(outcomeOf(x, "rows.ts", "bump")).toMatchObject({ status: "extracted" })
     for (const name of ["errorKey", "isGranted", "pairLeft", "invalidCode"]) expect(outcomeOf(x, "data.ts", name)?.status, name).toBe("extracted")
-    expect(messageAt(x, "rows.ts", "TSL-E400", 34)).toContain("genRow builds an effect with Effect.gen")
-    // No Effect construct reaches the emitted program.
+    // No declaration carries the retired code, and the Effect encoding reaches the extracted program.
+    expect(x.outcomes.filter((o) => o.codes.includes("TSL-E400" as never))).toEqual([])
+    expect(x.program.diagnostics.filter((d) => d.code === "TSL-E400")).toEqual([])
     const text = JSON.stringify(x.program.modules.flatMap((m) => [m.functions, m.constants]))
-    expect(text).not.toMatch(/pkg:effect\/|genBlock|yieldStar|lib:ts\/never/)
+    expect(text).toMatch(/pkg:effect\/Effect#gen/)
+    expect(text).toMatch(/genBlock/)
+    expect(text).toMatch(/yieldStar/)
   })
 
   it("is set by no production source: not the CLI, not a generator, not a script", () => {
@@ -409,7 +413,7 @@ const DOCUMENTED: Readonly<Record<string, readonly string[]>> = {
   "v:apps/signature-history.ts#signatureHistoryFromSignatures": ["TSL-E402"],
 }
 
-/** The Effect computations of the corpus, withheld by default (TSL-E400). */
+/** The Effect computations of the corpus that TSL-E400 withheld before T-P5-03b. */
 const WITHHELD = [
   "v:apps/authorization-service.ts#authorize",
   "v:apps/class-service-port.ts#Directory.findUser",
@@ -434,10 +438,17 @@ describe("T-P5-02 the 15 Effect fixtures", () => {
     for (const decl of WITHHELD) expect(x.outcomes.find((o) => o.decl === decl)?.status, decl).toBe("extracted")
   })
 
-  it("withhold exactly the Effect computations in the production extraction, with no E213 left", { timeout: 60000 }, async () => {
+  it("the production extraction withholds none of them (T-P5-03b): only the documented refusals and the ownership verdicts the gate masked, with no E213 left", { timeout: 60000 }, async () => {
     const x = await extractCached("tsconfig.json", resolve(repositoryRoot(), "fixtures"))
     const refused = Object.fromEntries(x.outcomes.filter((o) => o.status === "refused" && inEffectFixture(o.decl)).map((o) => [o.decl, [...o.codes]]))
-    expect(refused).toEqual({ ...DOCUMENTED, ...Object.fromEntries(WITHHELD.map((d) => [d, ["TSL-E400"]])) })
+    expect(refused).toEqual({
+      ...DOCUMENTED,
+      // R-External (EL-COMP-007): `signaturesFor` hands its `query` record to the port operation, an uncontracted callee
+      // (a readonly parameter is no contract); `signatureCount` calls it.
+      "v:apps/signature-history.ts#SignatureHistory.signaturesFor": ["TSL-E309"],
+      "v:apps/signature-history.ts#signatureCount": ["TSL-E217"],
+    })
+    for (const decl of WITHHELD.slice(0, 8)) expect(x.outcomes.find((o) => o.decl === decl)?.status, decl).toBe("extracted")
     expect(x.outcomes.filter((o) => inEffectFixture(o.decl) && o.codes.includes("TSL-E213" as never))).toEqual([])
   })
 })

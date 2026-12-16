@@ -1,4 +1,5 @@
 import { pushAll } from "@ts-lean/tsir"
+import { isEffectScope } from "./effect.ts"
 import type { LeanDoc } from "./leandoc.ts"
 import { leanDo, paren, raw } from "./leandoc.ts"
 import { print } from "./print.ts"
@@ -510,6 +511,9 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow, rest: reado
       return [...e.bindings, ...jumpLines(completes(renderDoc(e.doc), renderDoc(paren(e.doc))), flow)]
     }
     case "throw": {
+      // Inside an Effect computation a JavaScript exception is a defect, never a typed failure (EL-COMP-011 §2); the
+      // front-end refuses `throw` in a `gen` body (TSL-E404), and a lambda inside one refuses here (T-P5-03b).
+      if (isEffectScope(ctx)) return refuse("TSL-E500", "a `throw` inside an Effect computation has no emission: its exception is a defect (EL-COMP-011 §2), never a typed failure")
       const e = thrownValue(emitExpr(stmt.value, ctx), stmt.value.type, ctx)
       // In a backward function the thrown value travels with the post-state: `throwJs (v, post)` (spec 007 §8 R-ThrowPath).
       const thrown = renderDoc(e.doc)
@@ -519,8 +523,10 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow, rest: reado
       return [...e.bindings, `throwJs ${thrown.startsWith("(") ? thrown : `(${thrown})`}`]
     }
     case "try":
+      if (isEffectScope(ctx)) return refuse("TSL-E500", "a `try` inside an Effect computation has no emission: a JavaScript exception there is a defect, which `catch` does not observe (EL-COMP-011 §2)")
       return emitTry(stmt, ctx, flow)
     case "genBlock":
+      // A generator block is emitted only as the body of its `Effect.gen` call (`effect.ts`, T-P5-03b); anywhere else:
       return refuse("TSL-E500", `a generator block (\`${stmt.lib}\`) has no emission (library adapters, P5)`)
     default:
       return assertNever(stmt, "TSIR statement")

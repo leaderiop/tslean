@@ -75,6 +75,10 @@ function holdsWritable(type: TsirType | undefined, types: TypeTable): boolean {
       return holdsWritable(type.some, types)
     case "fn":
       return false
+    case "lib":
+      // An Effect value is an immutable description of a computation (EL-COMP-011 §2, T-P5-03b): the model holds it as a
+      // function of the services record, and it has no slot a callee can write. `never` has no value at all.
+      return type.model !== "pkg:effect/Effect#Effect" && type.model !== "lib:ts/never#type"
     case "ref": {
       const resolved = types.resolve(type)
       if (resolved.k === "type") return holdsWritable(resolved.ty, types)

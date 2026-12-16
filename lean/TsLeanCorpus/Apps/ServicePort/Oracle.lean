@@ -6,14 +6,17 @@ import TsLeanCorpus.Apps.ServicePort
 
 namespace TsLeanCorpus.Oracle.Apps.ServicePort
 
+/-- `v:apps/service-port.ts#activate`: no oracle — an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b) -/
+def entry_0 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/service-port.ts#activate: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
 /-- `v:apps/service-port.ts#inactiveUser` (a module constant). -/
-def entry_0 : TsLean.Oracle.Entry
+def entry_1 : TsLean.Oracle.Entry
   | [] => .ok (TsLean.Oracle.encStr TsLeanCorpus.Apps.ServicePort.inactiveUser)
   | args => TsLean.Oracle.arity 0 args
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/
 def table : List (String × TsLean.Oracle.Entry) := [
-  ("v:apps/service-port.ts#inactiveUser", entry_0)
+  ("v:apps/service-port.ts#activate", entry_0),
+  ("v:apps/service-port.ts#inactiveUser", entry_1)
 ]
 
 end TsLeanCorpus.Oracle.Apps.ServicePort
