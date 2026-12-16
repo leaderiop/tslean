@@ -3,7 +3,7 @@ id: T-P6-62
 title: "An object literal of a record class type that carries members beyond the record's fields is refused, not silently narrowed to the record"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf95-impl-T-P6-62
 claimed_at: "2026-12-16T13:46Z"
 size: M
@@ -100,3 +100,21 @@ T-P6-49 runs the DRT over the whole module `packages/front/test/fixtures/class-m
 - Deviations: (1) touches amended on main for `packages/front/test/class-type-positions.test.ts` (37bf095dd, reason above), accepted §6.3(b). (2) The refusal fires only on keys that are methods/accessors of the class; a key that is no member of the class keeps the existing `plainObject` check (TSL-E214 "not a field of the record") or TypeScript's excess-property error (asserted for both an interface and a class type).
 - Open: filed T-P6-67 (e4abdca0d, critical-path, depends on T-P6-62): a value of a wider record type (not a literal at the class type: `const o = { …, area: 7 }; return o` as `Rect`, `{ x, y, z }` as `Pt`) still flows to a record class type and is narrowed to its record; the probe shows both extracted.
 - Next: reviewer: §9 step 5 (full gate or train). `lower-panic.test.ts` passes unchanged; if a later edit adds an adapter read to `recordClassMemberProperty`, that test needs a sweep entry (held by T-P6-45 now).
+
+### 2026-12-16T15:50Z · wf95-rev-T-P6-62 · review → in-progress (changes requested)
+- Reviewed: diff `main...HEAD` (base main 37bf095dd, no rebase needed) against Deliverables / Out of scope / Pitfalls and §7. Tracker diff on the branch: empty. `node scripts/check-plan.mjs --touches-diff T-P6-62` → exit 0 (7 paths inside touches on main). Hub `packages/front/src/lower/expr.ts`: local edits only (3 new functions, one call in `lowerObjectLiteral`); `git merge-tree --write-tree --name-only tsl/T-P6-45-destructuring-parameters HEAD` → exit 0 (clean). Deviations (1) fresh claim, (2) touches amendment 37bf095dd, (3) no new adapter reads (lower-panic.test.ts unchanged), (4) T-P6-67 filed: each checked and accepted.
+- Acceptance re-run (reviewer):
+  - `npx vitest run packages/front/test/record-class-literal-extra-members.test.ts packages/front/test/class-member-kinds.test.ts packages/front/test/class-type-positions.test.ts` → exit 0, 3 files, 71 passed
+  - `npx vitest run packages/cli/test/drt-class-member-kinds.test.ts` → exit 0, 2 passed (0 divergences, 0 harness, verdict pass)
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0 (737 tasks valid, 28 warnings).
+- Reviewer mutations (src/lower/expr.ts, each alone, against the three front test files):
+  - M1 `ownKeysOf`: else branch of a `when` source dropped (`...ownKeysOf(source.then)` only) → **SURVIVED** (71/71 pass). Not equivalent: probe (temp fixture) `class Opt { readonly a: number = 0; m?(): number }` + `export function condElse(b: boolean): Opt { return { a: 1, ...(b ? {} : { m: () => 2 }) } }` is refused TSL-E214 on the branch but **extracted** under the mutant (the record of `Opt` drops the own `m` Node keeps when `b` is false). `conditionalSpread` gives the members in both branches, so it cannot see which branch is read.
+  - M2 `isRecordClassRefusal(shape)` guard removed → survived; equivalent (`recordClassOf(...)` is defined only for an admitted record class, whose shape is never a refusal).
+  - M3 `mapped.k !== "ref"` guard removed → survived; equivalent (`recordClassOf(ctx.types, undefined)` is undefined).
+  - M4 `keys.find` → `keys.findLast` → killed (record-class-literal "literalRect … at its `area`", "every contextual position").
+  - M5 `literalPropertyNamed` ignores the key (first assignment wins) → killed (same two tests).
+- Probes (throwaway, deleted): refused TSL-E214 as intended: `id<Rect>({…})`, `{…} satisfies Rect`, `{…} as Rect`, `ReadonlyArray<Rect>` element, tuple element, arrow result, optional method `m` given (`optMethod`), method/get syntax in the literal (TSL-E214 "unsupported object literal member", pre-existing); admitted: `{ a: 1 }` at `Opt`, `Readonly<Rect>` / `Partial<Rect>` (mapped records that keep every key, no drop). `id({ w, h, area, scaled })` returned at `Rect` is extracted: a wider value flowing to the class type, T-P6-67's scope (its Goal covers any value, so no new task).
+- Findings (checklist):
+  - [ ] **F1 (blocking, §7 survivor):** add a test that kills M1: a record class with an optional method (e.g. `m?(): number`) and a literal whose member key comes only from the **else** branch of a conditional spread (`{ a: 1, ...(b ? {} : { m: () => 2 }) }` → TSL-E214), and preferably the mirror with the key only in the then branch. Record it as `mutation → killing test` in the next handoff.
+  - [ ] F2 (nit, not blocking): over-refusal in a union with a non-class part that declares the member's key as a field: `export interface Wide { readonly w: number; readonly area: number }` + `function unionOther(): Rect | Wide { return { w: 1, area: 2 } }` is refused TSL-E214 (judged by `Rect`'s getter `area`) though the literal is a `Wide`. Completeness only, no unsoundness; either pin it in a test with a comment, or note it in the handoff as accepted.
+- Baseline-only: n/a (no full gate: outcome is changes requested).
