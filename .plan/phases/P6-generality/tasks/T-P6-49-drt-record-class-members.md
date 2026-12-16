@@ -19,6 +19,7 @@ touches:
   - "packages/drt/test/record-class*.test.ts"
   - "packages/translate/test/oracle*.test.ts"
   - "packages/cli/test/drt-class-member-kinds.test.ts"
+  - "packages/front/test/fixtures/class-member-kinds/admitted.ts"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-014]
 evidence: []
