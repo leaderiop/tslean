@@ -47,3 +47,13 @@ export const fexpr = function <T>(x: T): T {
 export function useFexpr(f: typeof fexpr): number {
   return 7
 }
+
+/** A constrained generic function type: its own `T extends string` is refused, never widened to its constraint `string`. */
+export function applyStr(f: <T extends string>(a: T) => T): number {
+  return 8
+}
+
+/** A generic function type whose text is exactly as long as the detail quotes (80 characters): quoted whole, not cut. */
+export function applyExact(f: <T>(first: T, second: T, third: T, fourth: T, fifth: T, last: T) => readonly T[]): number {
+  return 9
+}

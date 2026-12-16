@@ -94,12 +94,23 @@ describe("type parameters in bodies (T-P6-16)", () => {
     ])
   })
 
+  it("a constrained unbound type parameter refuses TSL-E111, never widened to its constraint", () => {
+    // `T extends string` mapped through its constraint would extract `applyStr` with `T` widened to `str` (the Pitfall).
+    expect(outcome(UNBOUND, "applyStr")).toMatchObject({ status: "refused", codes: ["TSL-E111"] })
+    expect(e111(UNBOUND).filter((d) => d.line === 52)).toEqual([
+      {
+        line: 52,
+        message: "This type parameter is not instantiated: type parameter `T` of function type `<T extends string>(a: T) => T` is not bound here",
+      },
+    ])
+  })
+
   it("each generic form names its parameter and itself: a function and a class method by name, an anonymous one quoted and cut", () => {
-    for (const name of ["useIdentity", "applyMany", "Box.pick", "useArrow", "useFexpr"]) {
+    for (const name of ["useIdentity", "applyMany", "Box.pick", "useArrow", "useFexpr", "applyExact"]) {
       expect(outcome(UNBOUND, name), name).toMatchObject({ status: "refused", codes: ["TSL-E111"] })
     }
     const prefix = "This type parameter is not instantiated: "
-    expect(e111(UNBOUND).filter((d) => d.line !== 4 && d.line !== 9)).toEqual([
+    expect(e111(UNBOUND).filter((d) => d.line !== 4 && d.line !== 9 && d.line !== 52)).toEqual([
       { line: 20, message: `${prefix}type parameter \`T\` of function \`identity\` is not bound here` },
       {
         line: 25,
@@ -108,18 +119,25 @@ describe("type parameters in bodies (T-P6-16)", () => {
       { line: 31, message: `${prefix}type parameter \`U\` of method \`pick\` is not bound here` },
       { line: 41, message: `${prefix}type parameter \`T\` of function \`<T>(x: T): T => x\` is not bound here` },
       { line: 47, message: `${prefix}type parameter \`T\` of function \`function <T>(x: T): T { return x }\` is not bound here` },
+      // Exactly 80 characters, the quote limit: quoted whole, not cut.
+      {
+        line: 57,
+        message: `${prefix}type parameter \`T\` of function type \`<T>(first: T, second: T, third: T, fourth: T, fifth: T, last: T) => readonly T[]\` is not bound here`,
+      },
     ])
   })
 
   it("a substitution type is refused TSL-E111 naming it, never mapped through its constraint", () => {
     expect(outcome(INPUT, "keep__lit(3)")).toMatchObject({ status: "refused", codes: ["TSL-E111"] })
     expect(outcome(INPUT, "keepNumber")).toMatchObject({ status: "refused", codes: ["TSL-E217"] })
+    // Over a constrained `T extends string`: its constraint `string` would widen it.
+    expect(outcome(INPUT, 'keepStr__lit("hi")')).toMatchObject({ status: "refused", codes: ["TSL-E111"] })
+    expect(outcome(INPUT, "keepHi")).toMatchObject({ status: "refused", codes: ["TSL-E217"] })
+    const detail =
+      "This type parameter is not instantiated: substitution type `NoInfer<T>` is not mapped: its base type parameter is not read through a binding, and its constraint would widen it"
     expect(e111(INPUT)).toEqual([
-      {
-        line: 41,
-        message:
-          "This type parameter is not instantiated: substitution type `NoInfer<T>` is not mapped: its base type parameter is not read through a binding, and its constraint would widen it",
-      },
+      { line: 41, message: detail },
+      { line: 50, message: detail },
     ])
   })
 })

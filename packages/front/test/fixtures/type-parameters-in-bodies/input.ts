@@ -44,3 +44,12 @@ export function keep<T>(value: T): T {
 export function keepNumber(): number {
   return keep(3)
 }
+
+/** `NoInfer<T>` over a constrained `T extends string`: refused (TSL-E111), never mapped through its constraint (`string`). */
+export function keepStr<T extends string>(value: T): T {
+  const kept: NoInfer<T> = value
+  return kept
+}
+export function keepHi(): string {
+  return keepStr("hi")
+}

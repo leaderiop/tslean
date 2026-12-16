@@ -1813,10 +1813,6 @@ export function mapType(
   return mapObject(ctx, type, at, depth)
 }
 
-/** A conditional type the checker left deferred (T-P6-15, ADR-EL-001). A conditional whose check type is concrete never
- * reaches here: the checker resolves it to its branch, distributing over a union member by member, and the mapper maps that
- * branch. A deferred one is resolved only by the checker's own instantiation at the monomorphized instance being lowered
- * (`instantiateConditional`); the front end never evaluates one. Otherwise it is refused TSL-E105, naming its check type. */
 /** The declarations whose own type parameter can reach `mapType` unbound, as a TSL-E111 detail names them (T-P6-16). A generic
  * type alias, interface or class has its parameters bound at each instantiation (T-P6-13) and its body is never mapped alone; a
  * call or construct signature, a constructor type, a mapped type and an `infer` clause are refused or resolved before their
@@ -1859,6 +1855,10 @@ function unboundTypeParameterDetail(ctx: TypeMapContext, type: CheckerType, symb
   return `type parameter \`${name}\` of ${kind} \`${quoted}\` is not bound here`
 }
 
+/** A conditional type the checker left deferred (T-P6-15, ADR-EL-001). A conditional whose check type is concrete never
+ * reaches here: the checker resolves it to its branch, distributing over a union member by member, and the mapper maps that
+ * branch. A deferred one is resolved only by the checker's own instantiation at the monomorphized instance being lowered
+ * (`instantiateConditional`); the front end never evaluates one. Otherwise it is refused TSL-E105, naming its check type. */
 function mapConditional(ctx: TypeMapContext, type: CheckerType, at: Node, depth: number, nameHint?: string): TsirType | Diagnostic {
   const instantiated = ctx.instantiateConditional?.(type)
   if (instantiated?.k === "ambiguous") {

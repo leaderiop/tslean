@@ -3,7 +3,7 @@ id: T-P6-16
 title: "A type parameter inside a type body maps through the instantiation's binding; an unbound one is refused at the use, naming the parameter and its generic"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf90-impl-T-P6-16
 claimed_at: 2026-12-16T05:24:10Z
 size: S
@@ -124,3 +124,20 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
   - [ ] **F2 (detached doc comment in the hub).** `TYPE_PARAMETER_OWNERS`, `OWNER_TEXT_LIMIT` and `unboundTypeParameterDetail` were inserted between `mapConditional`'s JSDoc ("A conditional type the checker left deferred (T-P6-15 …") and `function mapConditional`. That JSDoc now sits on nothing: two doc blocks run back to back before `TYPE_PARAMETER_OWNERS`. Move the new declarations above that JSDoc, or below `mapConditional`.
   - [ ] **F3 (nit, boundary).** `source.length > OWNER_TEXT_LIMIT` → `>=` survives: no quote is exactly 80 characters long. Either add a quote of exactly 80 characters that is not cut, or record the mutant as accepted in the handoff.
 - baseline-only: n/a (no full gate run). Next review: steps 1–4 on the new diff, then F1's mutation re-applied, then the pre-merge gate (train).
+
+### 2026-12-16T06:40Z · wf90-impl-T-P6-16 · in-progress → review (reviewer findings F1–F3 fixed)
+- [x] **F1** (Pitfall untested): `unbound.ts` gains `applyStr(f: <T extends string>(a: T) => T)` (a constrained unbound type parameter) and `input.ts` gains `keepStr<T extends string>` with `const kept: NoInfer<T>` and its caller `keepHi` (a constrained substitution). New test "a constrained unbound type parameter refuses TSL-E111, never widened to its constraint" asserts `applyStr` refused `[TSL-E111]` with "type parameter \`T\` of function type \`<T extends string>(a: T) => T\` is not bound here"; the substitution test now also asserts `keepStr__lit("hi")` refused `[TSL-E111]` (line 50, the substitution detail) and `keepHi` refused `[TSL-E217]`.
+- [x] **F2** (detached JSDoc in the hub): `mapConditional`'s JSDoc moved back onto `function mapConditional`; `TYPE_PARAMETER_OWNERS`, `OWNER_TEXT_LIMIT` and `unboundTypeParameterDetail` now sit between `mapType` and that JSDoc. No code change (local move of a comment within the shared hub, §8.1 rule 2).
+- [x] **F3** (boundary): `unbound.ts` gains `applyExact`, whose function type `<T>(first: T, second: T, third: T, fourth: T, fifth: T, last: T) => readonly T[]` is exactly 80 characters; the "each generic form" test asserts it is quoted whole (line 57).
+- Mutations (each applied alone to `packages/front/src/types.ts`, restored with `cmp` against a backup; `npx vitest run packages/front/test/type-parameters-in-bodies.test.ts`):
+  - M6 `{ const c = certain(() => adapter.baseConstraint(type)); if (c !== undefined) return mapType(ctx, c, at, depth + 1) }` after `if (bound !== undefined) return bound` → **killed** by "a constrained unbound type parameter refuses TSL-E111, never widened to its constraint" (1 failed, 9 passed)
+  - `source.length > OWNER_TEXT_LIMIT` → `>=` → **killed** by "each generic form names its parameter and itself …" (`applyExact` cut; 1 failed, 9 passed)
+  - Under M6 the substitution assertions (`keep__lit(3)`, `keepStr__lit("hi")`) still pass: the adapter gives a substitution type no base constraint even over a constrained `T extends string` (measured here), so M6 restricted to the substitution path stays equivalent, as the reviewer recorded; the constrained substitution is pinned anyway so T-P6-65's base read cannot widen it unnoticed.
+- Acceptance:
+  - `npx vitest run packages/front/test/type-parameters-in-bodies.test.ts` → exit 0, 10 passed
+  - `pnpm check` exits 0: deferred to §9 step 5 (§7; no exception (a)/(b) path in the diff)
+- Pre-review gate (§7):
+  - `npx vitest run packages/front` → exit 0, 157 files, 8630 passed (includes `lower-panic.test.ts`; load 27–32 during the run)
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → exit 0; `--step 71-tsir-determinism` → exit 0; `--step 72-tsir-goldens` → exit 0; `--step 88-census-generality-fresh` → exit 0
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0 (735 tasks valid, 30 warnings, tracker staleness advisory on a branch); `node scripts/check-plan.mjs --touches-diff T-P6-16` → exit 0 (8 paths, all inside its touches on `main`).
+- Hub: `hub packages/front/src/types.ts: clean` (still no co-holder branch). No new spawning test (the test file is unchanged in kind). Spec, Lean, census: unchanged.
