@@ -3,9 +3,9 @@ id: T-P5-03b
 title: "Translator Effect adapter and corpus regeneration"
 phase: P5
 lane: adapters
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf97-impl-T-P5-03b
+claimed_at: 2026-12-16T18:12Z
 size: L
 priority: normal
 depends_on: [T-P5-02, T-P5-03a, T-P5-01b, T-P2-09, T-P3-08, T-CHK-25, T-CHK-37, T-CHK-39, T-CHK-45, T-OUT-16, T-OUT-17, T-TRK-14, T-TRK-16, T-TRK-29, T-FLOW-24, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-FLOW-28, T-BLT-21, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-BLT-35, T-PIPE-07, T-CHK-28, T-CHK-38, T-OUT-14, T-OUT-19, T-OUT-20, T-OUT-21, T-OUT-23]
@@ -36,6 +36,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-016]
 evidence: []
+ccr: CCR-EL-325
 ---
 
 # T-P5-03b — Translator Effect adapter and corpus regeneration

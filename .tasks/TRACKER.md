@@ -33,7 +33,7 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 
 - `packages/front/src/types.ts`: 2/2 (T-P6-62, T-P6-66)
 - `packages/front/src/lower/expr.ts`: 2/2 (T-P6-58, T-P6-62)
-- `packages/translate/src/expr.ts`: 0/2
+- `packages/translate/src/expr.ts`: 1/2 (T-P5-03b)
 - `packages/tsir/src/builtins/forms.ts`: 0/2
 - `packages/translate/src/facade.ts`: 0/2
 
@@ -44,7 +44,7 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
 | T-P4-28 | `in-progress` | wf90-impl-T-P4-28 | T-RUN-07, T-PIPE-11 |
-| T-P5-03b | `todo` | — | T-BLT-22 |
+| T-P5-03b | `claimed` | wf97-impl-T-P5-03b | T-BLT-22 |
 
 ## 4. Fulfils ledger
 
