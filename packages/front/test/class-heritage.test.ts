@@ -73,12 +73,17 @@ describe("a class that extends an admitted program class is the record of its ba
     expect(fieldsOf(record(RECORDS, "Pair"))).toEqual([["x", "num", false], ["y", "num", false]])
   })
 
-  it("functions over subclass records read their own and inherited fields; a subclass value passes where its base is expected", { timeout: 60000 }, async () => {
-    const { outcome, fn } = await fixture()
-    for (const name of ["sum3", "sum4", "nameLength", "baseX", "viaBase", "pairX"]) expect(outcome(RECORDS, name), name).toMatchObject({ status: "extracted" })
+  it("functions over subclass records read their own and inherited fields; a subclass value where its base is expected is refused (T-P6-67)", { timeout: 60000 }, async () => {
+    const { program, outcome, fn } = await fixture()
+    for (const name of ["sum3", "sum4", "nameLength", "baseX", "pairX"]) expect(outcome(RECORDS, name), name).toMatchObject({ status: "extracted" })
     expect(fn(RECORDS, "sum3")?.params.map((p) => p.type)).toEqual([ref(RECORDS, "Point3")])
     expect(fn(RECORDS, "nameLength")?.params.map((p) => p.type)).toEqual([ref(RECORDS, "Named")])
-    expect(fn(RECORDS, "viaBase")?.params.map((p) => p.type)).toEqual([ref(RECORDS, "Point3")])
+    // T-P6-67: the record of Point holds x and y only, so `baseX(p)` with `p: Point3` would drop `z`, an own property the
+    // object keeps. Refused TSL-E214 at the argument (T-P6-70 is to admit an argument the callee cannot let out).
+    expect(outcome(RECORDS, "viaBase")).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
+    const at = program.diagnostics.find((d) => d.code === "TSL-E214" && d.span?.file === RECORDS)
+    expect(at?.span?.line).toBe(lineOf(RECORDS, "return baseX(p) + p.z"))
+    expect(at?.message).toContain("a value of type `Point3` with its own property `z` flows to the class type Point")
   })
 })
 

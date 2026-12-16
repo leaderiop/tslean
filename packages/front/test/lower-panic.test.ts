@@ -539,7 +539,7 @@ const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "adapter-json": ["parentOf", "typeAt"],
   "default-parameter-values": ["typeAt", "callSignatures", "parameterType"],
   "regex-literal": ["symbolAt", "primaryDeclaration", "canonicalSymbol"],
-  "class-heritage": ["canonicalSymbol", "symbolsAt", "shorthandValueSymbol"],
+  "class-heritage": ["canonicalSymbol", "symbolsAt", "shorthandValueSymbol", "typeText"],
   "class-member-kinds": ["parentOf", "symbolAt", "primaryDeclaration", "sourceFileOf"],
   "conditional-types": ["resolvedSignature", "declaredSignature", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]"],
   "type-parameters-in-bodies": ["typeText"],

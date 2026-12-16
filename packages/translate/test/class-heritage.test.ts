@@ -46,7 +46,9 @@ describe("class heritage through the translator (T-P6-06)", () => {
     const translation = translate([at(BASE), at(RECORDS)])
     expect(translation.projectRefusals).toEqual([])
     const functions = at(RECORDS).functions
-    expect(functions.map((f) => f.name)).toEqual(expect.arrayContaining(["Point3.scale", "Point4.norm1", "Point4.scale", "Named.kind", "Named.weight", "sum4", "viaBase"]))
+    expect(functions.map((f) => f.name)).toEqual(expect.arrayContaining(["Point3.scale", "Point4.norm1", "Point4.scale", "Named.kind", "Named.weight", "sum4", "baseX"]))
+    // T-P6-67: `viaBase` passes a Point3 where a Point is expected, which the record of Point would narrow: refused TSL-E214.
+    expect(functions.map((f) => f.name)).not.toContain("viaBase")
     for (const fn of functions) {
       expect(extracted.has(fn.id as string), fn.name).toBe(true)
       expect(translation.declarations.get(fn.id as string)?.status, fn.name).toBe("emitted")

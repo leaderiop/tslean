@@ -57,7 +57,9 @@ async function drt(paths: readonly string[], names: readonly string[], prefix: s
 
 describe("DRT agrees with Node on class heritage in real Lean (T-P6-06)", () => {
   it("subclass records (a chain, a base in another module, `implements`) built by the generator, passed and read: 0 divergences", { timeout: 1800000 }, async () => {
-    const report = await drt([BASE, RECORDS], ["sum3", "sum4", "nameLength", "baseX", "viaBase", "pairX"], "tsl-class-heritage-records-")
+    // `viaBase` (a Point3 passed where a Point is expected) is refused TSL-E214 since T-P6-67: the record of Point would drop
+    // `z`, an own property the object keeps; T-P6-70 is to admit such an argument when the callee cannot let it out.
+    const report = await drt([BASE, RECORDS], ["sum3", "sum4", "nameLength", "baseX", "pairX"], "tsl-class-heritage-records-")
     expect(report.notRun).toEqual([])
     expect(report.divergences).toEqual([])
     expect(report.totals.harness).toBe(0)
