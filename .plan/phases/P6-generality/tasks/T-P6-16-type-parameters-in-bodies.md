@@ -16,6 +16,7 @@ touches:
   - "packages/front/test/fixtures/type-parameters-in-bodies/**"
   - ".reports/tsl/census/generality/**"
   - "fixtures/README.md"
+  - "packages/front/test/lower-panic.test.ts"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
 evidence: []
