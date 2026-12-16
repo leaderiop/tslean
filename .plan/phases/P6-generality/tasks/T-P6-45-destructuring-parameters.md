@@ -3,7 +3,7 @@ id: T-P6-45
 title: "Destructuring parameters (`([key, child]) => …`, `({ a, b }) => …`, and a declaration's `function f([a, b]: T)`) lower through T-P6-19's pattern binding at the body head instead of TSL-E230"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf91-impl-T-P6-45
 claimed_at: 2026-12-16T12:03Z
 size: M
@@ -192,3 +192,22 @@ A parameter whose name is an array or object binding pattern, of a lambda (`pack
 - Regenerated artifacts: not re-checked (R4 runs only on approval). A fix limited to tests and spec text changes no regenerated artifact. If the code changes, re-run the generators per instruction 4.
 - Flakes: none.
 - Next: fix findings 1 to 3, then return to review. The next review repeats steps 1 to 4 for the new diff, runs R1 again, and runs the pre-merge gate (train).
+
+### 2026-12-16T13:40Z · wf91-impl-T-P6-45 · in-progress → review
+- Did: fixed the three findings of wf91-rev-T-P6-45. No source change; a test and the spec text only.
+  - [x] 1. Added the test "a constructor's pattern parameter stays refused TSL-E230 at the pattern: a constructor has no call signature to read its type from" to `packages/front/test/destructuring-parameters.test.ts`. The fixture line is `export class PatCtor { readonly s: number; constructor([a, b]: readonly [number, number]) { this.s = a + b } }`. For both `noUncheckedIndexedAccess` settings, it asserts `v:index.ts#PatCtor.constructor` refused `["TSL-E230"]`, the diagnostic at the pattern's line and column (`[a, b]`), and the detail "the destructuring parameter `[a, b]` belongs to a function with no single signature". I chose to keep the refusal rather than lower constructor patterns (that would need T-P6-31's matching constructor-default refusal changed, outside this task).
+  - [x] 2. `spec/components/008-tsl-diagnostics.md`: the `TSL-E230` row's still-refused list and the 1.86 Change History entry (revision kept, CCR-EL-322) now name a destructuring parameter of a function with no single call signature (a constructor's), at the pattern. The `spec/README.md` 1.325 CCR-EL-322 entry says the same (revision kept).
+  - [x] 3. Corrected survivor justification (replaces the claim in the 13:20Z entry, which is left as written): the `signatureParameterType` `undefined` arm of `lowerPatternParameter` is **reachable**. A constructor's node type has no call signature, so a constructor's pattern parameter reaches it. It is not a defensive refusal: it is the refusal for that case. Mutation R1 (the arm removed, line 145 of `default-params.ts` deleted) is now **killed** by the new constructor test (1 failed, 25 passed in `destructuring-parameters.test.ts`); the source was restored, `git diff` clean on it. The other two survivors stand as justified: M10 (equivalent, the mapper's Diagnostic is reported as itself) and the `!isBindingPattern` guard in `module.ts` (a parameter name is an Identifier or a binding pattern). The reviewer's R5 survivor was judged equivalent by the reviewer.
+- Acceptance:
+  - `npx vitest run packages/front/test/destructuring-parameters.test.ts packages/translate/test/destructuring-parameters.test.ts` → included in the run below, exit 0
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (5 registries OK; 261 active links OK; 315 registered, 315 cited)
+  - `pnpm check` exits 0: deferred to §9 step 5 (implementer does not run it, §7)
+- Affected tests: `npx vitest run packages/front/test/destructuring-parameters.test.ts packages/front/test/default-parameter-values.test.ts packages/front/test/destructuring-declarations.test.ts packages/translate/test/destructuring-parameters.test.ts` → exit 0, 4 files, 72 tests.
+- Pre-review gate: `npx vitest run packages/front` → exit 0, 162 files, 8777 tests (load 1-min 19.8 to 23.6). No translate source or test changed in this round, and no check-step input changed (no src, refusal outcome or generator input changed; the new fixture line is in a test's temp project), so the check-steps and generators of the 13:20Z entry stand.
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` exit 0; `node scripts/check-plan.mjs --touches-diff T-P6-45` exit 0 (21 paths, all inside touches on main).
+- Regenerated artifacts: none changed in this round (no src change).
+- Tree: base main 24bae587e (no rebase needed).
+- Baseline-only: n/a (full check deferred to the reviewer).
+- Flakes: none.
+- Deviations: none.
+- Open: none.
