@@ -16,6 +16,8 @@ touches:
   - "packages/front/test/fixtures/imported-class-types/**"
   - ".reports/tsl/census/generality/**"
   - "fixtures/README.md"
+  - "packages/front/test/class-member-kinds.test.ts"
+  - "packages/front/test/fixtures/class-member-kinds/refusals.ts"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-012]
 evidence: []
