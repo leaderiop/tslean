@@ -128,6 +128,8 @@ describe("every other use of a passed-through `unknown` value stays refused (T-P
     ["mapHasSet", "TSL-E101", 122, "the parameter `_m` holds an `unknown` value inside a map type"],
     // A spread update's field is admitted only when the literal stores a passthrough record (here, under `typeof`).
     ["spreadFieldHasSet", "TSL-E101", 130, "an `unknown` value used as the field `payload` of an object literal (a stored `unknown` value)"],
+    // A merged literal that is no passthrough record refuses its spread source holding `unknown` at the source itself.
+    ["mergeSpreadHasSet", "TSL-E101", 134, "an `unknown` value used as a spread source"],
   ] as const)("%s is refused %s at line %i", async (name, code, line, message) => {
     const result = await extracted()
     expect(outcomeOf(result, "refused.ts", name)).toEqual({ status: "refused", codes: [code] })

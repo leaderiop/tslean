@@ -128,3 +128,7 @@ export interface Plain {
 }
 
 export const spreadFieldHasSet = (p: Plain, u: unknown): boolean => typeof { ...p, payload: u, s: new Set<unknown>() } === "object"
+
+// A merged literal (a conditional spread) that is no passthrough record (one arm holds a set) under an inspection
+// (`typeof`): its spread source holds `unknown` (an `Envelope`), refused at the spread source, not at a later field.
+export const mergeSpreadHasSet = (e: Envelope, c: boolean): boolean => typeof { ...e, ...(c ? { s: new Set<unknown>() } : {}) } === "object"
