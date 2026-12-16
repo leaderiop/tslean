@@ -20,10 +20,13 @@ touches:
   - "packages/translate/test/oracle*.test.ts"
   - "packages/cli/test/drt-class-member-kinds.test.ts"
   - "packages/front/test/fixtures/class-member-kinds/admitted.ts"
+  - "spec/components/009-drt-encoding.md"
+  - "spec/behaviors/006-p4-drt.md"
+  - "spec/README.md"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-014]
 evidence: []
-ccr: null
+ccr: CCR-EL-320
 ---
 
 # T-P6-49 — The DRT runs programs with admitted record classes: an instance compared by its record, class members not run as Node exports
