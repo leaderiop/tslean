@@ -3,7 +3,7 @@ id: T-P6-66
 title: "A class type of the module's own namespace or function maps by its declaration, never to the top-level class record of the same name"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf93-impl-T-P6-66
 claimed_at: "2026-12-16T12:57:23Z"
 size: S
@@ -23,7 +23,7 @@ evidence: []
 
 # T-P6-66 — A nested class of the module's own scope maps by its declaration, never by its name
 
-> **Status:** `todo` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-47](T-P6-47-imported-class-types.md) (same function: `mapType`'s class lookup in `packages/front/src/types.ts`, §8.1 rule 3)
 > **Filed by:** T-P6-47 (wf88-impl-T-P6-47, 2026-12-16), from its reviewer's finding (wf88-rev-T-P6-47), PROTOCOL §6 step 5. Pre-existing on `main`, not T-P6-47's change.
 

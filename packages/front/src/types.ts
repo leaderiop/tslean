@@ -1588,7 +1588,8 @@ function mapAliasTargetNode(
       return typeDiagnostic(ctx, "TSL-E114", at, `enum ${refName}`)
     }
     // The name keys declared types only: an enum member (`Kind.Point`) shares its name with no declaration (T-P6-05).
-    if (refName !== undefined && caches(ctx).ids.has(refName) && !ctx.adapter.symbolFacts(refSymbol!).has("enumMember")) {
+    // Only a top-level declaration of the module is keyed by its name (T-P6-66): `NS.Point` is not the module's `Point`.
+    if (refName !== undefined && caches(ctx).ids.has(refName) && !ctx.adapter.symbolFacts(refSymbol!).has("enumMember") && isOwnTopLevel(ctx, refSymbol!)) {
       return { k: "ref", decl: caches(ctx).ids.get(refName)! }
     }
     if (
@@ -1671,9 +1672,15 @@ export function mapType(
   // caches hold only its own declarations, and one of them may share the class's name.
   const imported = typeSymbol === undefined ? undefined : importedClassType(ctx, type, typeSymbol, at)
   if (imported !== undefined) return imported
+  // A class declared in a namespace or a function of this module has no record: it is refused, never mapped to the record of
+  // the module's top-level class that shares its name (T-P6-66).
+  const nested = typeSymbol === undefined ? undefined : ownNestedClassType(ctx, type, typeSymbol, at)
+  if (nested !== undefined) return nested
   // The name keys declared types (interfaces, enums, classes, aliases): an enum member's type (`Kind.Point`) is the member,
-  // whatever declaration shares its name (T-P6-05: a record class `Point` beside `enum Kind { Point = "Point" }`).
-  if (typeName !== undefined) {
+  // whatever declaration shares its name (T-P6-05: a record class `Point` beside `enum Kind { Point = "Point" }`). The name
+  // caches hold the module's TOP-LEVEL declarations only, so a type whose symbol is declared elsewhere (an interface or an
+  // enum of a namespace of the module) is not their entry, whatever name it shares with one (T-P6-66).
+  if (typeName !== undefined && ownsNameKey(ctx, typeName, typeSymbol!)) {
     const declared = !adapter.symbolFacts(typeSymbol!).has("enumMember")
     const declaredId = declared ? caches(ctx).ids.get(typeName) : undefined
     if (declaredId !== undefined) return { k: "ref", decl: declaredId }
@@ -1691,7 +1698,7 @@ export function mapType(
   if (caches(ctx).unreadable.size > 0) {
     const setAsideAlias = certain(() => adapter.aliasSymbol(type))
     const aliasName = setAsideAlias === undefined ? undefined : adapter.symbolName(setAsideAlias)
-    const refusal = aliasName === undefined || !caches(ctx).unreadable.has(aliasName) ? undefined : caches(ctx).aliases.get(aliasName)
+    const refusal = aliasName === undefined || !caches(ctx).unreadable.has(aliasName) || !isOwnTopLevel(ctx, setAsideAlias!) ? undefined : caches(ctx).aliases.get(aliasName)
     if (refusal !== undefined && isDiagnostic(refusal)) return refusal
   }
 
@@ -1778,7 +1785,8 @@ export function mapType(
     // type-derived reaches the output.
     const aliasSymbol = certain(() => adapter.aliasSymbol(type))
     const aliasName = aliasSymbol === undefined ? undefined : adapter.symbolName(aliasSymbol)
-    if (aliasName !== undefined) {
+    // Only the module's top-level alias is keyed by its name: an alias of a namespace that shares it is another union (T-P6-66).
+    if (aliasName !== undefined && ownsNameKey(ctx, aliasName, aliasSymbol!)) {
       const declaredId = caches(ctx).ids.get(aliasName)
       if (declaredId !== undefined) return { k: "ref", decl: declaredId }
       if (caches(ctx).namedAliases.has(aliasName) === true) {
@@ -3582,6 +3590,48 @@ function ownerCollection(ctx: TypeMapContext, file: SourceFile): OwnerCollection
  * a class the lowering refuses. `undefined` for any other type: not a class instance type (`typeof C` has construct
  * signatures), a class of this module (its own collection decides it, pass 4), a library or ambient class, an Effect
  * adapter class (a tagged data class or a service, EL-COMP-011 §5/§6). */
+/** The top-level statements of a module, as a set (T-P6-66): asked once per name-cache hit, so a membership test is a lookup. */
+const topLevelStatementsOf = new WeakMap<SourceFile, ReadonlySet<Node>>()
+
+/** Whether `symbol` is declared by a top-level statement of the module whose types this context collects (T-P6-66). Its name
+ * caches (`ids`, `aliases`, `refusedEnums`, `namedAliases`, `unreadable`) are filled from those statements only, so a symbol
+ * declared only inside a namespace or a function of the module, or in another module, is never one of their entries,
+ * whatever name it shares with one: keyed by declaration, not name. An enum member is judged by its enum. */
+function isOwnTopLevel(ctx: TypeMapContext, symbol: SymbolRef): boolean {
+  const adapter = ctx.adapter
+  const owner = adapter.symbolFacts(symbol).has("enumMember") ? certain(() => adapter.parentSymbol(symbol)) : symbol
+  if (owner === undefined) return false
+  let statements = topLevelStatementsOf.get(ctx.sourceFile)
+  if (statements === undefined) topLevelStatementsOf.set(ctx.sourceFile, (statements = new Set(ctx.sourceFile.statements ?? [])))
+  const own = statements
+  return certain(() => adapter.declarationsOf(owner)).some((declaration) => own.has(declaration))
+}
+
+/** Whether a name-cache entry for `name` is the declaration of `symbol` (T-P6-66): the name is cached, and the symbol is the
+ * module's top-level declaration it was cached from. A name no cache holds asks the checker nothing. */
+function ownsNameKey(ctx: TypeMapContext, name: string, symbol: SymbolRef): boolean {
+  const cached = caches(ctx)
+  if (!cached.ids.has(name) && !cached.aliases.has(name) && !cached.refusedEnums.has(name) && !cached.namedAliases.has(name)) return false
+  return isOwnTopLevel(ctx, symbol)
+}
+
+/** A class declared inside a namespace or a function of THIS module (T-P6-66): the module's collection makes records of its
+ * top-level classes only, so such a class has none. It is refused TSL-E107, never mapped to the record of a top-level class
+ * that shares its name (keyed by declaration, not name; T-P6-47 refuses the same class met from another module). */
+function ownNestedClassType(ctx: TypeMapContext, type: CheckerType, typeSymbol: SymbolRef, at: Node): Diagnostic | undefined {
+  const adapter = ctx.adapter
+  if (!adapter.symbolFacts(typeSymbol).has("class")) return undefined
+  const program = programClassOf(ctx, typeSymbol)
+  if (program === undefined || program.file !== ctx.sourceFile) return undefined
+  const { declaration, file } = program
+  if ((file.statements ?? []).some((statement) => statement === declaration)) return undefined
+  if (dataClassOf(adapter, declaration) !== undefined || serviceTable(adapter, ctx.sourceFiles).byDeclaration.has(declaration)) return undefined
+  // `typeof C` (the class value) has construct signatures; an instance type has none.
+  if (callableShape(ctx, type, true).constructs > 0) return undefined
+  const name = (declaration as unknown as { readonly name?: { readonly text?: string } }).name?.text ?? adapter.symbolName(typeSymbol)
+  return typeDiagnostic(ctx, "TSL-E107", at, `class ${name} of this module is declared inside a function or a namespace: a class record is a top-level class of its module, which this class is not`)
+}
+
 function importedClassType(ctx: TypeMapContext, type: CheckerType, typeSymbol: SymbolRef, at: Node): TsirType | Diagnostic | undefined {
   const adapter = ctx.adapter
   if (!adapter.symbolFacts(typeSymbol).has("class")) return undefined
