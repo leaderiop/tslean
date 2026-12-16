@@ -3,7 +3,7 @@ id: T-P2-157
 title: "`ts-lean verify` dependency closure: a Lean matcher shared by two declarations (`<decl>.match_N`) is not a corpus dependency of the declaration that reuses it"
 phase: P2
 lane: evidence
-status: in-progress
+status: review
 owner: wf91-impl-T-P2-157
 claimed_at: 2026-12-16T07:15:01Z
 size: S
@@ -57,9 +57,9 @@ T-P0-76 emits a constructor test of an `unknown` local as `match v with | .arr x
 
 ## Acceptance criteria
 
-- [ ] `v:apps/json-predicates.ts#lengthOf` has no dependency on `containsValue` in the regenerated report — `jq '.declarations[] | select(.id=="v:apps/json-predicates.ts#lengthOf") | .deps' .reports/tsl/verify/report.json` → `[]`
-- [ ] the new test passes, and fails when the matcher filter is removed (implementer mutation)
-- [ ] digest regenerated (`pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json`, gate `packages/cli/test/verify.test.ts`), claims-part changes justified
+- [x] `v:apps/json-predicates.ts#lengthOf` has no dependency on `containsValue` in the regenerated report — `jq '.declarations[] | select(.id=="v:apps/json-predicates.ts#lengthOf") | .deps' .reports/tsl/verify/report.json` → `[]`
+- [x] the new test passes, and fails when the matcher filter is removed (implementer mutation)
+- [x] digest regenerated (`pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json`, gate `packages/cli/test/verify.test.ts`), claims-part changes justified
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -73,3 +73,27 @@ T-P0-76 emits a constructor test of an `unknown` local as `match v with | .arr x
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-16T08:05Z · wf91-impl-T-P2-157 · in-progress → review
+- Did: `packages/cli/src/lean/introspect.ts`: new Lean predicate `sharedAux` (`isMatcherCore env n || isSparseCasesOn env n`); `closure` still follows such a constant but no longer inserts it into `deps`. New test `packages/cli/test/verify-matcher-deps.test.ts` (real Lean: a throwaway Lake package `Mc` with `f`/`g` sharing `Mc.f.match_1`, `h` calling `f`, `k` calling `f` inside an alternative of the shared matcher; a probe pins the premise that Lean shares the matcher and that its body uses `Mc.f._sparseCasesOn_1`); classified in `SPAWNING_TESTS` (membership-only hunk, §8). Regenerated `.reports/tsl/verify/report.json` and the digest; re-recorded 9 Lean scenarios.
+- Acceptance:
+  - [x] 1. `jq '.declarations[] | select(.id=="v:apps/json-predicates.ts#lengthOf") | .deps' .reports/tsl/verify/report.json` → `[]`
+  - [x] 2. `npx vitest run packages/cli/test/verify-matcher-deps.test.ts` → exit 0, 4 passed; fails with the filter removed (mutation M1 below: 2 failed)
+  - [x] 3. `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, verdict pass, 786/786 PROVEN, TSL-C3 244/320 (76.25 %); a second run byte-identical (`git status` clean). Gate `packages/cli/test/verify.test.ts` green in the cli suite.
+  - [ ] 4. `pnpm check` exits 0: deferred to §9 step 5 (or the merge train §9.1)
+- Pre-review gate: `npx vitest run packages/cli` → exit 0, 36 files, 889 passed (after the scenario re-record; the first run before it failed 10 scenario tests on the changed introspection program hash, see Deviations 2). `npx vitest run tests/vitest-projects.test.ts packages/cli/test/verify-matcher-deps.test.ts` → exit 0, 11 passed. Check-steps whose input the diff changes, one at a time with `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`: `81-lean-scenarios` exit 0, `89-generality-proofs` exit 0, `90-report-claims` exit 0 (71-76 not affected: no TSIR, translator, Lean library or refusal change). `node scripts/lean-scenarios.mjs --check` → exit 0, 12 scenarios equal the real toolchain's answers.
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0 (front hygiene: ok); `node scripts/check-plan.mjs` exit 0 (735 tasks valid, 25 warnings, none for T-P2-157); `node scripts/check-plan.mjs --touches-diff T-P2-157` exit 0 (all inside its touches on main).
+- Tree: a6bd5c354ac41e09ce54458b5f2845f112670f23 (before this entry); base main a218c7493.
+- Baseline-only: n/a (no implementer full run, §7).
+- Probes (implementer mutations, each run with `npx vitest run packages/cli/test/verify-matcher-deps.test.ts`):
+  - M1 `&& !sharedAux env n` removed from `closure` → killed ("neither declaration sharing the matcher lists the other…", "a real dependency is kept…")
+  - M2 `sharedAux` := `isMatcherCore` only → killed ("neither declaration…": `Mc.f._sparseCasesOn_1` listed)
+  - M3 `sharedAux` := `isSparseCasesOn` only → killed ("neither declaration…", "a real dependency is kept…")
+  - M4 `sharedAux` := `true` (drops every corpus dep) → killed ("the matcher is followed…", "a real dependency is kept…")
+  - M5 a shared auxiliary not followed (`if sharedAux env n then continue`) → killed ("the matcher is followed…": `Mc.V.casesOn` lost). Survivors: none.
+- Regenerated artifacts: changed. Digest claims part (`jq -S '{verdict, steps, summary, register, theorems}'`, `main` vs branch): identical. Only `report.bytes`/`report.sha256` change. Report: only row `deps` change, 10 edges removed, each checked in Lean (`lake env lean` probe over `TsLeanCorpus`: the caller's value does not name the callee; it names the callee's matcher, or its own matcher whose body uses the callee's sparse casesOn): `iterative-role-names#roleNames` -/-> `#flattenPermissions` (via `flattenPermissions.match_1`); `json-keys#groupingKey` -/-> `#auditEntry` (`auditEntry.match_1`); `json-parse#retryCount`, `#scoreOf`, `#settingsRetries`, `#tagCount` -/-> `#entryCount` (`entryCount.match_4`); `json-parse#isObjectText`, `#settingsLabel` -/-> `#entryCount` (own `match_1` → `entryCount._sparseCasesOn_4`); `json-predicates#lengthOf` -/-> `#containsValue` (`containsValue.match_1`, the edge the task names); `security-label#meet` -/-> `#join` (`join.match_1`). No real dependency left: the TS sources of these callers do not call the removed callees.
+- Flakes: none.
+- Evidence: commits 672c5854b (fix + test, rebased), 4b00d5bed (report, digest), 04f6cfcea (scenarios) on `tsl/T-P2-157-verify-shared-matcher-deps`.
+- Deviations: (1) the filter also covers the sparse `casesOn` auxiliary (`<decl>._sparseCasesOn_N`, `Lean.isSparseCasesOn`): Lean 4.34 caches it by shape like a matcher and a matcher's body uses it, so filtering matchers alone left `isObjectText`/`settingsLabel` -> `entryCount` and `Mc.g` -> `Mc.f._sparseCasesOn_1` (same over-approximation, same root cause; within the Goal "a matcher auxiliary … is followed through, never recorded"). (2) touches amended on main (plan commit a218c7493, §6.3, no active overlap): the 11 recorded Lean scenarios under `packages/cli/test/fixtures/lean/` that elaborate the introspection program (`scripts/lean-scenarios.mjs --write`; 9 changed, program sha256 and 3 diagnostic line numbers only; the two broken-proof scenarios did not change). (3) `vitest.config.ts` `SPAWNING_TESTS` += the new test (membership-only, §8; not in touches by rule).
+- Open: none.
+- Next: reviewer: §9 step 5 / train; R4 order TSIR goldens → Lean corpus → digest, then re-check the report `deps` diff stays the 10 edges above.
