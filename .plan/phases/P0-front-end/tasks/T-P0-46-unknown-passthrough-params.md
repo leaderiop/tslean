@@ -3,7 +3,7 @@ id: T-P0-46
 title: "`unknown`-typed parameter/field that is only passed through (hasCustom) is refused (TSL-E101): carry it as a `TsLean.Unknown` value (T-P0-45's carrier, option (a)) or keep the refusal with a documented reason"
 phase: P0
 lane: front
-status: review
+status: done
 owner: wf77-impl-T-P0-46
 claimed_at: 2026-12-15T18:16Z
 size: M
@@ -74,7 +74,7 @@ Found by T-P2-11d: the three theorems are the only ones of 21 in that task that 
 - [x] `hasCustom` extracts and builds in `TsLeanCorpus.Apps.PolicyRelationshipSignature` (or the refusal is documented as final and the three theorems are recorded obsolete)
 - [x] the three legacy theorems (`hasCustom_params_preserved`, `hasCustom_omitted_params_is_none`, `hasCustom_fields_preserved`) are restated and proved over the emitted `hasCustom` in `proof/TsLeanProofs/PolicyRelationshipSignature.lean` (or recorded obsolete with the final-refusal reason in `.plan/reports/P2-proof-port/T-P2-11d.md`); this task gates T-P2-EXIT (reviewer amendment: it is the counterpart obligation T-P2-11d could not meet)
 - [x] `~/.elan/bin/lake build TsLeanProofs` and `node scripts/check-lean-axioms.mjs TsLeanProofs` exit 0
-- [ ] `pnpm check` exits 0
+- [x] `pnpm check` exits 0: train wf86-train-1
 - [x] (§6.3 amendment, R2) the regenerated artifacts this task lists are reproduced by their generators: TSIR goldens `gen-tsir-goldens.mjs` (check-step 72), Lean corpus `gen-corpus-lean.mjs` (check-steps 74, 77), verify digest `ts-lean verify --gate --report … --digest …` (`packages/cli/test/verify.test.ts`), qadi census `tsl-census.mjs` (check-step 71-census-freshness), generality census `tsl-census.mjs --corpus generality` (check-step 88), DRT pin `ts-lean drt --profile pr` (check-step 80)
 
 ## Out of scope
@@ -411,3 +411,11 @@ Found by T-P2-11d: the three theorems are the only ones of 21 in that task that 
 - Verdict: approved (train). Status stays `review`.
 
 train: ready
+
+### 2026-12-16T02:35Z · wf86-train-1 · review → done
+- full gate: train wf86-train-1, exit 0 on the stack top 636a583bb (T-P6-50 617864a21 + T-P0-46 rebased; base main 9cbaae9de), load 15-20: `run-check: all steps passed`; vitest 16747 passed, 3 failed = the 3 KNOWN-FAILURE `tests/differential/evaluate-decision.differential.test.ts` baseline tests (baseline-only).
+- Stack order: T-P6-50, T-P0-46 (this task last). The rebase onto T-P6-50 stopped twice; the train resolved:
+  - in 38ac0f64e on the regenerated generality census (`.reports/tsl/census/generality/{census.json,report.md}`): taken from this branch, then regenerated on the top of the stack (R4, R5) in `T-P0-46: regenerate generality census after train wf86-train-1 rebase onto T-P6-50` (TSL-C3 68/525 = 12.95 %: std-semver 29/89 from T-P6-50, zod 21/288 from this task);
+  - in 4cd212773 on the append-only Change History cells of `spec/README.md` and `spec/components/008-tsl-diagnostics.md` (T-P6-50's CCR-EL-318 entries): both entries kept in stack order, this task's entries renumbered (README revision 1.312 -> 1.319, EL-COMP-008 revision 1.80 -> 1.81, also in the README entry), and `T-P0-46: train wf86-train-1 resolves append-only conflict (spec/README.md, spec/components/008-tsl-diagnostics.md, spec/components/016-construct-coverage.md)` updates the EL-COMP-016 entry's cross-reference to EL-COMP-008 revision 1.81. The earlier handoff line "008 rev 1.80 … README rev 1.312" now reads 1.81 / 1.319. `check-registries` (5 OK), `check-links` (261 OK), `check-ccr` (309/309) exit 0.
+- R4 on the top: `gen-tsir-goldens` (52) and `gen-corpus-lean` (152) byte-identical; `ts-lean verify --gate --digest` → verdict pass, digest unchanged (claims part unchanged).
+- Acceptance "`pnpm check` exits 0" ticked from that run. Status done; merged `--ff-only` into main by the train.
