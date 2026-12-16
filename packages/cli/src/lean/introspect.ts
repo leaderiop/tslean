@@ -94,9 +94,21 @@ partial def reach (env : Environment) (untrusted : Name → Bool) (roots : Array
       | _ => pure ()
   return (sortNames corpus.toList.toArray, sortNames opaques.toList.toArray)
 
+/-- A match auxiliary Lean shares between declarations: a matcher
+(\`<decl>.match_N\`) or the sparse \`casesOn\` a matcher's body uses
+(\`<decl>._sparseCasesOn_N\`). Lean caches both by shape and reuses them, so
+the declaration whose name they carry (the first that needed one) is not a
+dependency of another that reuses it (T-P2-157). \`closure\` follows them and
+does not record them: a matcher's motive and alternatives are arguments at the
+use site, so the caller's own value still names every corpus constant they
+use, and what the auxiliary's body reaches (the matched type's \`casesOn\`)
+is still recorded. -/
+def sharedAux (env : Environment) (n : Name) : Bool :=
+  isMatcherCore env n || isSparseCasesOn env n
+
 /-- The dependency closure of a corpus declaration through the corpus and the
-library: corpus declarations reached, whether \`JsFault.model\` is reached,
-and the opaque constants reached. -/
+library: corpus declarations reached (a \`sharedAux\` is followed, not
+listed), whether \`JsFault.model\` is reached, and the opaque constants reached. -/
 partial def closure (env : Environment) (root : Name) : Array Name × Bool × Array Name := Id.run do
   let mut seen : NameSet := {}
   let mut deps : NameSet := {}
@@ -112,7 +124,7 @@ partial def closure (env : Environment) (root : Name) : Array Name × Bool × Ar
       seen := seen.insert n
       if n == modelFault then fault := true
       if !(corpusPrefix.isPrefixOf n || libPrefix.isPrefixOf n) then continue
-      if corpusPrefix.isPrefixOf n && n != root then deps := deps.insert n
+      if corpusPrefix.isPrefixOf n && n != root && !sharedAux env n then deps := deps.insert n
       match env.find? n with
       | some (.defnInfo d) => work := d.value.getUsedConstants.toList ++ d.type.getUsedConstants.toList ++ work
       | some (.opaqueInfo _) => opaques := opaques.insert n
