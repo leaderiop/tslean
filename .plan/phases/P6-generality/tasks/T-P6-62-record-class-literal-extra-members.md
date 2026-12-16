@@ -134,3 +134,21 @@ T-P6-49 runs the DRT over the whole module `packages/front/test/fixtures/class-m
 - Baseline-only: n/a (no full check by the implementer, §7)
 - Flakes: none.
 - Next: reviewer: §9 step 5 (full gate or train).
+
+### 2026-12-16T16:45Z · wf95-rev-T-P6-62 · review → review (approved (train))
+- Reviewed (second pass, §9 after a change request): fix commit 248d54276 changes only `packages/front/test/record-class-literal-extra-members.test.ts` and this task file; `packages/front/src/lower/expr.ts` unchanged since 0a3d46815. Base main 37bf095dd = merge-base (no rebase needed). Tracker diff on the branch: empty. `node scripts/check-plan.mjs --touches-diff T-P6-62` → exit 0 (7 paths inside touches on main). Hub `packages/front/src/lower/expr.ts` (co-holder T-P6-45): `git merge-tree --write-tree --name-only tsl/T-P6-45-destructuring-parameters HEAD` → exit 0, clean; `packages/front/src/types.ts`: not edited.
+- Findings: F1 fixed (condElse/condThen added, see mutations); F2 pinned as an accepted over-refusal (sound, completeness only), accepted.
+- Acceptance re-run (reviewer): `npx vitest run packages/front/test/record-class-literal-extra-members.test.ts packages/front/test/class-member-kinds.test.ts packages/front/test/class-type-positions.test.ts packages/cli/test/drt-class-member-kinds.test.ts` → exit 0, 4 files, 73 passed (DRT module: 0 divergences, 0 harness, verdict pass).
+- Reviewer mutations (`ownKeysOf`, each alone, against the three front test files):
+  - M1 else branch of a `when` source dropped → killed, 1 failed / 70 passed ("at every contextual position": `condElse` expected refused)
+  - M1b then branch dropped → killed, 1 failed / 70 passed (same test, `condThen`)
+  - M6 `when` sources ignored entirely → killed (same test)
+  - M2/M3 from the first pass: equivalent, unchanged.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0 (737 tasks valid, 28 warnings).
+- Pre-merge gate (§9 step 5, on HEAD 248d54276 over main 37bf095dd): `npx vitest run packages/front` → exit 0, 162 files, 8754 passed; `npx vitest run packages/cli` → exit 0, 36 files, 890 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` for 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 88-census-generality-fresh → each exit 0 ("all steps passed").
+- R4: no regenerated artifact listed in touches; none changed (72, 74, 75, 88 pass).
+- Full gate: not run by the reviewer (merge train §9.1; not a solo exception). `pnpm check` exits 0 stays for the train.
+- Baseline-only: n/a (no full gate by the reviewer).
+- Flakes: none.
+- Verdict: approved (train)
+train: ready
