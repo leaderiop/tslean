@@ -3,7 +3,7 @@ id: T-P2-155
 title: "Front refusal-guard mutation census: every mutant that removes, inverts or empties a TSL-E emission guard in front is detected or registered equivalent (100 %, KPI-GATES P2 row 11, D-16)"
 phase: P2
 lane: front
-status: in-progress
+status: review
 owner: wf89-impl-T-P2-155
 claimed_at: "2026-12-16T02:45Z"
 size: M
@@ -131,3 +131,26 @@ D-16 makes front-rest (lowering, types, tsapi and the rest) advisory. Its one pl
 
 ### 2026-12-16 · wf89-impl-T-P2-155 · plan amendment on main (status unchanged)
 - Reviewer F4 split: acceptance line 3 and deliverable 4 moved to [T-P2-162](T-P2-162-front-guard-census-record.md) (filed in this plan commit); T-P2-64 and T-P2-EXIT depend on T-P2-162.
+
+### 2026-12-16T05:30Z · wf89-impl-T-P2-155 · in-progress → review (answers to F1-F4)
+- Did (branch rebased onto main `72023989a`; commits `eb4315615`, `992a2271f`):
+  - [x] F1 `tests/mutation-guard-census.test.ts` gets a new fixture test, "early exits by throw, continue and break guard what follows them; …". It covers a `throw` early exit (R1), `continue` and `break` early exits in a `for…of` (R1), an exiting `if` AFTER the site, which must not count (R7), a site in a nested arrow guarded by that arrow only (R15), a predicate called inside a callback in a condition, which is not followed (R14), a `default:` emission with its case region (R5), `do … while` (R9), and `"TSL-E1234"`, `"TSL-E12"`, `"TSL-W123"` and `"xTSL-E128"`, which are not sites (R8). A second new test, "a short-circuit region is selected by its LogicalOperator and its ConditionalExpression mutants …", checks a site in the right operand of `ok && …` outside any condition (R3); the `selects` unit test also gains the `logical` + ConditionalExpression and EqualityOperator rows. The rule that a callback's callee is not followed is now in the script header.
+  - [x] F2 R23: `tests/mutation-runner.test.ts` (the T-P2-155 reader case) refuses a census set of the same size with other content. R13: a new describe, "the equivalence register the census applies", shows that a valid register applies its entry, and that an invalid register (empty `reviewedBy`, or an extra top-level field), a null register or a void entry applies none. **This test found a real bug.** `equivalentKeys` called `.map` on the `{ applicable, void }` object that `applicableEntries` returns, so any valid non-empty register would have thrown, both in step 67's reader and in the runner's census verdict. Fixed to `.applicable.map(entryKey)`. The committed register is empty today, so nothing on main hit it.
+  - [x] F3 `scripts/mutation-guard-census.mjs` now ends with `process.exitCode = main(...)`, so a piped write drains before exit. `node scripts/mutation-guard-census.mjs --sites --json | wc -c` → 1308764, the same as the file form. New tests: "a piped stdout gets the whole output: …" spawns the CLI with a pipe over the real front sources (more than 256 KiB) and parses the output. "--plan: exit 0 with every site measured, exit 1 naming a site with no selected guard mutant; --json carries the commit" runs `main` over a throwaway git repo of the fixtures and covers R16 and R17. Not changed, out of the finding: `scripts/mutation-runner.mjs` still ends in `process.exit(status)` after an async main; its output is short status lines.
+  - [x] F4 Plan commit `72023989a` (§5 lock, both trackers, `--check-trackers` → 0). It files [T-P2-162](T-P2-162-front-guard-census-record.md) (the census record at a main commit after this merge, the re-confirmation of the line-4 sample against its evidence, and the kills), moves this task's acceptance line 3 and deliverable 4 there, and adds T-P2-162 to the `depends_on` of T-P2-64 and T-P2-EXIT (both `todo`). I made this commit as the implementer, following the reviewer's recommended option (my prompt said "fix every finding"). Rebase conflicts in this file (acceptance ticks, handoff order) were resolved by keeping both sides.
+- Acceptance:
+  - `npx vitest run tests/mutation-guard-census.test.ts` → 23 passed
+  - planted test deletion: unchanged; `npx vitest run tests/mutation-runner.test.ts -t T-P2-155` → 2 passed
+  - census record: moved to T-P2-162 (F4)
+  - reviewer sample: done by the reviewer (2026-12-16T05:30Z entry)
+  - `pnpm check`: deferred to §9 step 5 (solo, §7 exception (a)). My one full run was green at `73caae601` (baseline-only: yes). §7 allows a second run only to confirm a fix of a failure the first run found, and it found none.
+- Cheap gates (after the rebase, load 9.88): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (733 tasks valid); `node scripts/check-plan.mjs --touches-diff T-P2-155` → 0 (10 paths, all inside touches on main); tracker diff vs main empty; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 67-mutation-policy` → all steps passed; `npx vitest run tests/mutation-guard-census.test.ts tests/mutation-runner.test.ts tests/mutation-gate.test.ts tests/mutation-runner-calibration.test.ts tests/mutation-scope.test.ts tests/vitest-projects.test.ts` → 6 files, 256 passed. No `packages/*` path in the diff, so there is no package suite.
+- Implementer mutations on the fix (14/14 killed; each applied alone, the three files `tests/mutation-guard-census.test.ts tests/mutation-runner.test.ts tests/mutation-gate.test.ts` run, the file restored with `git checkout`):
+  - R1 EXIT_KINDS = return only, R5 `default:` dropped, R7 `break`→`continue` at the site's statement, R8 SITE_CODE `/^TSL-E/`, R9 `do` dropped, R14 predicates followed inside callbacks, R15 `break`→`continue` at the innermost function → "early exits by throw, continue and break guard what follows them; …"
+  - R3 logical without ConditionalExpression → "selects: …" and "a short-circuit region is selected by …"
+  - R13 validateRegister guard removed, and `.applicable` replaced by the void entries → "a valid register applies its entries …"
+  - R16 `--plan --json` without `commit`, R17 exit 0 despite failures → "--plan: exit 0 with every site measured, …"
+  - R23 census set compared by length only → runner "T-P2-155: a census naming no mutants and no seed …"
+  - F3 `process.exit(main(...))` restored → "a piped stdout gets the whole output: …"
+- No Stryker-class process started (§14, D-16). Hubs: none. Spec: none changed.
+- Open: none. Next: §9 re-review (solo, §7 exception (a)).
