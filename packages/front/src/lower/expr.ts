@@ -22,7 +22,7 @@ import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { Node, SourceFile, SymbolRef, TypeFact } from "../tsapi.ts"
 import { isEsGlobalAt, resolveOrigin } from "../origin.ts"
 import { modelIdForOrigin } from "../registry/index.ts"
-import { declarations, exactStringLiteralOf, isErrorClassShape, isRecordClassRefusal, mapType, programClassOf, recordClassOf, recordClassShape, restListOf, variantTagFields, type CheckerType } from "../types.ts"
+import { declarations, exactStringLiteralOf, isErrorClassShape, isRecordClassRefusal, mapType, programClassOf, recordClassOf, recordClassShape, restListOf, variantTagFields, withDetachedMapper, type CheckerType, type RecordClassMembers } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { assignedIdentifiers, lateCapturedWrite, type BindingRef } from "../ownership/captures.ts"
 import { checkIdentityEquality, isPrimitiveIdentityType } from "../ownership/identity.ts"
@@ -95,6 +95,9 @@ function isStrType(type: TsirType): boolean {
  * refused here; the statement lowering desugars them through
  * `desugarCompoundAssignment`. */
 export function lowerExpr(ctx: LowerContext, node: Node): Lowered {
+  // T-P6-67: a value of a wider record type at a record class type is refused before it is lowered.
+  const wider = WIDER_VALUE_KINDS.has(node.kind) ? widerRecordClassValue(ctx, node) : undefined
+  if (wider !== undefined) return wider
   switch (node.kind) {
     case SyntaxKind.StringLiteral:
       return lit(ctx, node, exactLiteralText(ctx.sf, node))
@@ -2342,6 +2345,9 @@ function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
   if (isRefusal(sources)) return sources
   const memberOwnProperty = recordClassMemberProperty(ctx, node, sources)
   if (memberOwnProperty !== undefined) return memberOwnProperty
+  // T-P6-67: a spread gives the literal the keys of its value's type (`{ ...o }` with `o: { x; y; z }` at a `Pt`).
+  const widerSpread = spreads.length === 0 ? undefined : widerRecordClassValue(ctx, node)
+  if (widerSpread !== undefined) return widerSpread
   const fieldsOf = (source: ObjectSource): readonly ExprField[] => (source.k === "props" ? source.fields : [])
   const valueSources = sources.filter((source) => source.k !== "props")
   if (valueSources.length === 0 && sources.length <= 1) {
@@ -2430,6 +2436,127 @@ function literalPropertyNamed(ctx: LowerContext, node: Node, key: string): Node 
     if (kids[0] !== undefined && staticPropertyKey(ctx.sf, kids[0]) === key) return property
   }
   return undefined
+}
+
+/** T-P6-67: the expression kinds whose value is judged by `widerRecordClassValue` before it is lowered. A literal
+ * (object, array), a conditional and a parenthesized or `satisfies` expression are not: their parts are judged where they
+ * are lowered, at the part's own position (an element, a branch), and an object literal after its own members
+ * (`lowerObjectLiteral`), so T-P6-62's located refusal of a member key stays first. A binary expression is not either:
+ * TypeScript gives its operands (`a ?? b`, `a || b`, `p = o`, `(f(), o)`) the contextual type, so each is judged. Nor
+ * `new`: a `new C(…)` at a record class type is the class itself or a subclass, whose construction is refused TSL-E205. */
+const WIDER_VALUE_KINDS: ReadonlySet<number> = new Set<number>([
+  SyntaxKind.Identifier,
+  SyntaxKind.PropertyAccessExpression,
+  SyntaxKind.ElementAccessExpression,
+  SyntaxKind.CallExpression,
+  SyntaxKind.AwaitExpression,
+  SyntaxKind.AsExpression,
+  SyntaxKind.TypeAssertionExpression,
+  SyntaxKind.NonNullExpression,
+])
+
+/** One own property a record class's record would drop: the class, the value's type, the key, and where below the
+ * value (`""` the value itself, `[]` an element, `.f` a field, `()` a function's result). */
+interface WiderRecordFlow {
+  readonly cls: RecordClassMembers
+  readonly key: string
+  readonly path: string
+}
+
+/** T-P6-67: a value whose type is a record with a key beyond the fields of an admitted record class (T-P6-05, T-P6-09),
+ * flowing to a position of that class type, is refused TSL-E214, located at the value. TypeScript does not excess-check
+ * a value that is not a fresh literal, so `const o = { x: 1, y: 2, z: 3 }; return o` type-checks as a `Pt`, and the
+ * translation would convert `o` to the record of `Pt`, dropping `z`, an own property the JavaScript object keeps (the DRT
+ * compares an instance of a record class by its own data properties, T-P6-49). The position is the value's contextual
+ * type (a return, an argument, an annotated binding, an assignment, a field, an element, an assertion), so one check
+ * covers every syntax site; below it the flow is followed through an option, an array, a tuple, a `Set`, a `Map`'s
+ * values, a function's result and a record's fields. Each part of the value's type is related only to the parts of the
+ * contextual type it is assignable to (`TagB` is no `TagA` of `TagA | TagB`). The types are mapped in a detached session,
+ * so the check registers no declaration. A key beyond the record is a field of the value's record, or the tag of a union
+ * it is a variant of (the variant record leaves the tag out; the object holds it). `undefined` when nothing is dropped. */
+function widerRecordClassValue(ctx: LowerContext, node: Node): Diagnostic | undefined {
+  const contextual = certain(() => ctx.adapter.contextualType(node))
+  if (contextual === undefined) return undefined
+  const value = certain(() => ctx.adapter.typeAt(node))
+  if (value === undefined) return undefined
+  const found = withDetachedMapper(ctx.types, (scratch): (WiderRecordFlow & { readonly type: string }) | undefined => {
+    const targets = certain(() => ctx.adapter.unionParts(contextual))
+    for (const part of certain(() => ctx.adapter.unionParts(value))) {
+      for (const target of targets) {
+        if (certain(() => ctx.adapter.isAssignable(part, target)) !== true) continue
+        const to = scratch.map(target, node)
+        const from = to === undefined ? undefined : scratch.map(part, node)
+        if (to === undefined || from === undefined) continue
+        const flow = widerRecordFlow(ctx, from, to, declarations(ctx.types), "", 0)
+        if (flow !== undefined) return { ...flow, type: certain(() => ctx.adapter.typeText(part, node)) }
+      }
+    }
+    return undefined
+  })
+  if (found === undefined) return undefined
+  const { cls, key, path } = found
+  const where = path === "" ? "" : ` (at \`${path}\` of the value)`
+  return refuseExpr(
+    ctx,
+    "TSL-E214",
+    node,
+    `a value of type \`${found.type}\` with its own property \`${key}\`${where} flows to the class type ${cls.name}: TypeScript does not excess-check a value that is not a fresh literal, and the record of ${cls.name} holds only its readonly fields (${[...cls.fields].join(", ")}), so it would drop the own property the object keeps; build the value with \`new ${cls.name}(…)\`, or give the position an interface or alias type`,
+  )
+}
+
+/** The first key the conversion of a value of type `from` to `to` would drop at a record class (T-P6-67), or `undefined`.
+ * A bounded walk: recursive types end at a depth the TSIR types of a program do not reach. */
+function widerRecordFlow(ctx: LowerContext, from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, path: string, depth: number): WiderRecordFlow | undefined {
+  if (depth > 8) return undefined
+  const source = unaliased(from, decls)
+  const target = unaliased(to, decls)
+  switch (target.k) {
+    case "ref": {
+      if (source.k !== "ref" || source.decl === target.decl) return undefined
+      const record = decls.get(source.decl)
+      if (record?.k !== "record") return undefined
+      const cls = recordClassOf(ctx.types, target.decl)
+      if (cls !== undefined) {
+        const keys = [...record.fields.map((field) => field.name), ...variantTagFields(ctx.types, source.decl)]
+        const key = keys.find((name) => !cls.fields.has(name))
+        return key === undefined ? undefined : { cls, key, path }
+      }
+      const into = decls.get(target.decl)
+      if (into?.k !== "record") return undefined
+      for (const field of into.fields) {
+        const given = record.fields.find((f) => f.name === field.name)
+        const flow = given === undefined ? undefined : widerRecordFlow(ctx, given.type, field.type, decls, `${path}.${field.name}`, depth + 1)
+        if (flow !== undefined) return flow
+      }
+      return undefined
+    }
+    case "option":
+      return widerRecordFlow(ctx, source.k === "option" ? source.some : source, target.some, decls, path, depth + 1)
+    case "array":
+      if (source.k === "array") return widerRecordFlow(ctx, source.elem, target.elem, decls, `${path}[]`, depth + 1)
+      if (source.k !== "tuple") return undefined
+      for (const elem of source.elems) {
+        const flow = widerRecordFlow(ctx, elem, target.elem, decls, `${path}[]`, depth + 1)
+        if (flow !== undefined) return flow
+      }
+      return undefined
+    case "tuple":
+      if (source.k !== "tuple") return undefined
+      for (const [index, elem] of source.elems.entries()) {
+        const into = target.elems[index]
+        const flow = into === undefined ? undefined : widerRecordFlow(ctx, elem, into, decls, `${path}[${index}]`, depth + 1)
+        if (flow !== undefined) return flow
+      }
+      return undefined
+    case "set":
+      return source.k === "set" ? widerRecordFlow(ctx, source.elem, target.elem, decls, `${path}[]`, depth + 1) : undefined
+    case "map":
+      return source.k === "map" ? widerRecordFlow(ctx, source.value, target.value, decls, `${path}[]`, depth + 1) : undefined
+    case "fn":
+      return source.k === "fn" ? widerRecordFlow(ctx, source.result, target.result, decls, `${path}()`, depth + 1) : undefined
+    default:
+      return undefined
+  }
 }
 
 function plainObject(ctx: LowerContext, node: Node, fields: readonly ExprField[]): Lowered {
@@ -2881,6 +3008,10 @@ function lowerArrayLiteral(ctx: LowerContext, node: Node): Lowered {
     if (isDiagnostic(lowered)) return lowered
     items.push({ k: "item", value: lowered })
   }
+  // T-P6-67: a spread's operand has no contextual element type of its own (`[...os]` with `os: { x; y; z }[]` at a
+  // `Pt[]`): the literal, typed by its spreads, is judged as one value.
+  const widerSpread = items.some((item) => item.k === "spread") ? widerRecordClassValue(ctx, node) : undefined
+  if (widerSpread !== undefined) return widerSpread
   const typed = typeAt(ctx, node)
   // `[]` is typed `never[]`, which has no TSIR type: the element type is
   // the one the context demands (`const s: State = { xs: [] }`). Under an
