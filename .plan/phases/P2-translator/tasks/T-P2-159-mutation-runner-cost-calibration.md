@@ -3,7 +3,7 @@ id: T-P2-159
 title: "Mutation runner cost calibration (D-20): a measured cost model replaces SURVEY_COST_FACTOR = 2, a hard in-run worker-h budget, measured manifest fields, concurrency up to 6 at load ≤ 6, and job use of an idle attestation slot"
 phase: P2
 lane: process
-status: in-progress
+status: review
 owner: wf87-impl-T-P2-159
 claimed_at: 2026-12-16T00:15:27Z
 size: M
@@ -23,7 +23,7 @@ ccr: null
 
 # T-P2-159 — Mutation runner cost calibration, in-run budget and throughput
 
-> **Status:** `todo` · **Size:** M · **Lane:** process · **Priority:** critical-path
+> **Status:** `review` · **Size:** M · **Lane:** process · **Priority:** critical-path
 > **Decision:** [D-20](../../../../.tasks/decisions/D-20-front-core-cost-calibration.md) decisions 1 and 2. **§7 exception (a):** the diff touches `scripts/**`, so this is a solo merge with the implementer's one full check. After it lands the orchestrator re-queues the refused surveys T-P2-150, T-P2-152 and T-P2-124 under their existing stop lines (D-20, Consequences).
 
 ## Goal
@@ -58,10 +58,10 @@ D-20 facts: T-P2-151's survey projected 78.17 machine-h at `SURVEY_COST_FACTOR =
 
 ## Acceptance criteria
 
-- [ ] tests pin the model (k = 0.155 + 0.665 σ, σ 0.3 admits 151's netTime at about 13.9 machine-h), the observed-k floor (one k = 0.5 observed → admission k 0.625; three measured → p90), and the projection record's k source — `npx vitest run tests/mutation-runner-calibration.test.ts`
-- [ ] tests show a run reaching its stop line in measured worker-h publishes `aborted-over-budget` with `measured` fields and no score, and a published run's manifest carries `measured {wallMs, concurrencySamples, workerH, k}`
-- [ ] tests pin `concurrencyFor` at loads 0, 6, 6.5, 12, 15 and 24 (6, 6, 4, 4, 3, 1) and show a job taking the idle attestation slot while no attestation is queued, the sum of runs never above 2 under the combined `pgrep` count, and no stage starting at load > 24 — `npx vitest run tests/mutation-runner.test.ts tests/mutation-runner-calibration.test.ts`
-- [ ] implementer mutations: removing the floor, the budget check and the "no attestation queued" condition each fail a test (`mutation -> killing test`)
+- [x] tests pin the model (k = 0.155 + 0.665 σ, σ 0.3 admits 151's netTime at about 13.9 machine-h), the observed-k floor (one k = 0.5 observed → admission k 0.625; three measured → p90), and the projection record's k source — `npx vitest run tests/mutation-runner-calibration.test.ts`
+- [x] tests show a run reaching its stop line in measured worker-h publishes `aborted-over-budget` with `measured` fields and no score, and a published run's manifest carries `measured {wallMs, concurrencySamples, workerH, k}`
+- [x] tests pin `concurrencyFor` at loads 0, 6, 6.5, 12, 15 and 24 (6, 6, 4, 4, 3, 1) and show a job taking the idle attestation slot while no attestation is queued, the sum of runs never above 2 under the combined `pgrep` count, and no stage starting at load > 24 — `npx vitest run tests/mutation-runner.test.ts tests/mutation-runner-calibration.test.ts`
+- [x] implementer mutations: removing the floor, the budget check and the "no attestation queued" condition each fail a test (`mutation -> killing test`)
 - [ ] PROTOCOL §14 transition wording removed; `npx vitest run tests/check-plan.test.ts` green before and after (cite both)
 - [ ] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's, or the merge train §9.1)
 
@@ -85,4 +85,38 @@ D-20 facts: T-P2-151's survey projected 78.17 machine-h at `SURVEY_COST_FACTOR =
 
 ### 2026-12-16 · orchestrator · touches amended (D-19 §6.3)
 - Removed `.plan/PROTOCOL.md` from touches: T-TRK-42 holds it, and this task's only PROTOCOL change is removing the "from T-P2-159's merge" transition wording in §14. The orchestrator makes that plan edit itself after the merge. Do not edit PROTOCOL.md on the branch; name the wording to remove in your handoff.
+
+### 2026-12-16T03:20Z · wf87-impl-T-P2-159 · in-progress → review
+- Claimed in `9cbaae9de` (load 22.86 at claim, after waiting for the load-24 guard); branch `tsl/T-P2-159-mutation-runner-cost-calibration`, worktree `../tsl-T-P2-159`. Touches on `main` (D-19, amended `6dc39a89d`) respected; `vitest.config.ts` changes only `SPAWNING_TESTS` (adds `tests/mutation-runner-calibration.test.ts`, §8 membership hunk).
+- Did (D-20 decisions 1 and 2), `scripts/mutation-runner.mjs`:
+  - **Cost model** (deliverable 1): `SURVEY_COST_FACTOR` removed; `COST_MODEL {base 0.155, slope 0.665, sigma 0.3}`, `modelK()`; `admissionK(observed)` applies the observed-k floor (trigger 0.45; < 3 measured surveys: max × 1.25; ≥ 3: p90 by nearest rank) and returns `{ k, source: { rule: model | max-observed-x1.25 | p90-observed, model, sigma, floor, observed } }`; `observedKs(records)` reads only published survey records with a finite `measured.k`; `costProjection` returns `{ mutants, netTimeMs, k, kSource, machineH }`. `executeJob` admits surveys and censuses at `admissionK(observedKs(jobRecords(repo)))`.
+  - **Measured fields** (deliverable 2): `workMeter` (injectable clock); every job record (published, aborted-over-budget, failed, refused, projection-above-stop-line) carries `measured { wallMs, concurrencySamples, workerH, k }` (k = workerH ÷ netTime-h, null without netTime). Enumeration stages meter at concurrency 1 (the dry run), runs at their admitted concurrency; back-off waits count no worker time.
+  - **Hard in-run budget** (deliverable 3): `meteredStage` samples every `METER_SAMPLE_MS` (60 s); when the job's worker-h reach `job.stopLine` it aborts the stage's AbortSignal and throws `BudgetExceeded`; a job whose budget is used up starts no further stage; a stage that ignores the abort still yields no status. The record is `outcome: "aborted-over-budget"` with partial `measured`, the projection and concurrency, no report, no evidence, no score. **Deviation:** the "pause resumable at an identical input hash" alternative is not implemented; the abort path is (the task allows either).
+  - `scripts/mutation-ledger.mjs`: `spawnWorker` (new seam) runs a worker given an AbortSignal in a process group of its own and stops the whole group (`stopWorker`: SIGTERM, SIGKILL after 30 s unless exited); an already-aborted signal spawns nothing; `coldRun`/`seededRerun` pass `options.signal`. Without a signal behaviour is unchanged (attestation runs pass none).
+  - **Throughput** (deliverable 4): `MAX_CONCURRENCY` 6, `BUSY_CONCURRENCY` 4, `IDLE_LOAD` 6; `concurrencyFor` gives 6, 6, 4, 4, 3, 1 at loads 0, 6, 6.5, 12, 15, 24. `slotAdmits("job", …)` borrows the attestation slot only when `attestationIdle === true` (no live holder of the runner lock: no attestation queued, waiting or running) and no attestation run is live; the cap of 2 and the load-24 guard are unchanged (`total >= cap` still refuses). `slotCounts(stateDir)` supplies `attestationIdle`; an attestation that becomes ready waits only for the job's current stage (the job's next stage sees the lock and stops borrowing).
+  - **status** (deliverable 6): each finished job line shows `, <workerH> worker-h, k <k>`.
+  - **PROTOCOL §14** (deliverable 5): not edited on the branch (touches amended `6dc39a89d`, T-TRK-42 held it). For the orchestrator's plan edit after the merge, the transition wording to remove: in the *Mutation runs* bullet, "from T-P2-159's merge ([D-20](…) decision 2)" and "(until then, the fixed split)"; in the *dedicated mutation runner* bullet, "and from T-P2-159's merge up to **6** at load ≤ 6 (D-20 decision 2; until then, at most 4)" → state "and up to **6** at load ≤ 6 (D-20 decision 2)", and "From the same merge a survey is admitted" → "A survey is admitted". `npx vitest run tests/check-plan.test.ts` before and after is the orchestrator's (no PROTOCOL change here).
+- Acceptance:
+  - model, floor, k source: `npx vitest run tests/mutation-runner-calibration.test.ts` → exit 0, 15 passed (151's netTime 140,714,164 ms → 13.86 machine-h, "13.9"; one k 0.5 → 0.625; three measured → p90 0.5, ten → 0.9; projection record `kSource.rule` model / max-observed-x1.25 on the ledger path).
+  - aborted-over-budget and measured fields: same file (stop line 2 at concurrency 6 → stopped at the second 10-min sample, `measured.workerH` 2, `wallMs` 20 min, no report/evidence/score on the ledger; published run carries `measured` with wallMs 60 min, workerH 3.5, k 1.75).
+  - concurrency/slots: `npx vitest run tests/mutation-runner.test.ts tests/mutation-runner-calibration.test.ts` → exit 0, 2 files, 111 passed (loads 0, 6, 6.5, 12, 15, 24 → 6, 6, 4, 4, 3, 1; job borrows only with `attestationIdle`; exhaustive sum ≤ 2; waitForSlot never reads the run counter at load > 24).
+  - Existing pinned values in `tests/mutation-runner.test.ts` updated, none deleted: concurrency table (now 6 at load 0 and 6), projection records (`factor` → `k`, `kSource`), stop lines 0.0001 → 0.00001 where a test needs a projection above its stop line (the calibrated 1000 ms projection is 0.0000985 machine-h), the census `machineH` 1 → 0.5 × k, survey `TSL_STRYKER_CONCURRENCY` "4" → "6" at load 0, status lines with `0.00 worker-h, k 0.000` (quietJobs gets a fixed meter clock), census enumerate options gain `signal`.
+- Implementer mutations (each applied alone, `npx vitest run tests/mutation-runner-calibration.test.ts`):
+  - M1 floor removed (`admissionK` always the model) → killed by "the observed-k floor …" and "a job is admitted at the observed-k floor …"
+  - M2 in-run budget check removed (no abort at the stop line) → killed by "a run whose measured worker-h reach its stop line …", "a stage that ignores the stop …", "meteredStage …"
+  - M2b pre-stage budget check removed → killed by "meteredStage: no stage starts once the budget is reached …"
+  - M3 "no attestation queued" condition removed (`attestationIdle` ignored) → killed by "a job takes the idle attestation slot …" and "a job stage borrows the idle slot …"
+  - M4 idle tier removed (4 at load ≤ 6) → killed by "concurrencyFor: 6 up to load 6 …" and the two measured-fields tests
+  - M5 observedKs outcome filter removed → killed by "observedKs reads only the published surveys' measured k"
+  - M6 `slotCounts` idle always true → killed by "slotCounts: the attestation slot is idle only while …"
+  - M7 p90 rule replaced by max × 1.25 → killed by "the observed-k floor …"
+  - M8 result of a stopped stage used → killed by "a stage that ignores the stop …" and "meteredStage …"
+  - M9 `measured` dropped from the record → killed by both measured-fields tests
+  - L1 abort listener removed, L2 worker not detached, L3 "aborted" status not reported, L5 pre-aborted signal still spawns → each killed by "an aborted signal stops the worker's whole group, its grandchild included …"; L4 SIGKILL guard removed → killed by "stopWorker signals the worker's whole process group …". No survivors.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0 (728 tasks valid, 29 warnings, none for T-P2-159). No generator output can change (scripts/runner only).
+- Pre-review gate (no `packages/*` touched): affected vitest files `npx vitest run tests/mutation-runner.test.ts tests/mutation-runner-calibration.test.ts tests/mutation-ledger.test.ts tests/mutation-timeouts.test.ts tests/mutation-incremental.test.ts tests/mutation-gate.test.ts tests/mutation-scope.test.ts tests/nightly-workflow.test.ts tests/vitest-projects.test.ts` → exit 0, 9 files, 364 passed (load 19.38 at start). No Stryker run was started outside the committed fixture tests (§14 exception), each after the load-24 guard.
+- Full check (§7 exception (a), the implementer's one run): `pnpm check` in the worktree → exit 0, "run-check: all steps passed"; vitest 524 files, 3 failed / 16,696 passed, the 3 failures being the known `evaluate-decision.differential` KNOWN-FAILURE baseline. baseline-only: yes. Load at start 22.94. The primary checkout's acceptance line "`pnpm check` exits 0" stays the reviewer's (§9 step 5, solo merge).
+- Touches: `git diff --name-only main...HEAD` = the task file, `scripts/mutation-ledger.mjs`, `scripts/mutation-runner.mjs`, `tests/mutation-runner-calibration.test.ts`, `tests/mutation-runner.test.ts`, `vitest.config.ts` (`SPAWNING_TESTS` hunk only). No tracker edits.
+- Note (§11.10-style): my first run of the two runner test files started at load 25.70 (I read the load but did not gate on it); every later run waited for load ≤ 24 and fewer than 3 Stryker runs.
+- Open: none. Next: after the merge the orchestrator removes the §14 transition wording (above), restarts the runner units, and re-queues T-P2-150, T-P2-152, T-P2-124 (D-20 Consequences).
 
