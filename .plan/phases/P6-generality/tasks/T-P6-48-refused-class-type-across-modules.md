@@ -3,7 +3,7 @@ id: T-P6-48
 title: "A class the lowering refuses is refused where another module names its type, not mapped structurally"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf93-impl-T-P6-48
 claimed_at: 2026-12-16T09:56:27Z
 size: S
@@ -53,8 +53,8 @@ T-P6-05 caches the class refusal under the class's NAME in the type mapper (`cac
 
 ## Acceptance criteria
 
-- [ ] the cross-module use of a refused class is refused TSL-E107 naming the class's code — `pnpm vitest run packages/front/test/class-type-positions.test.ts` → exit 0
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
+- [x] the cross-module use of a refused class is refused TSL-E107 naming the class's code — `pnpm vitest run packages/front/test/class-type-positions.test.ts` → exit 0
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Handoff log
@@ -63,3 +63,22 @@ T-P6-05 caches the class refusal under the class's NAME in the type mapper (`cac
 
 ### 2026-12-15T21:48Z · orchestrator (plan editor, D-19) · todo → todo (re-filed, D-19)
 - Re-filed by [D-19](../../../../.tasks/decisions/D-19-touch-granularity-and-hubs.md) (owner-delegated panel, 2026-12-15: file-granular touches and shared hubs): `depends_on` += T-P6-47 (§8.1 rule 3: same-function overlap, ordered, not shared). Reason (judge): Unchanged list. Add `depends_on` T-P6-47: both decide the class verdict at the same `mapType` and class-refusal cache lookup (`caches(ctx).aliases`), a same-function overlap that §8.1 rule 3 orders and does not share.
+
+### 2026-12-16T10:09Z · wf93-impl-T-P6-48 · todo → claimed → in-progress → review
+- Claim: plan(claim) c4b37e2ba (hub packages/front/src/types.ts shared 1/2: no other active task lists it); plan(amend) 371d7298c touches +fixtures/README.md (provenance row, §8 append-only).
+- Did: probed on main 874e3fa46 first: T-P6-47 (merged) already keys an imported class by its declaration (`importedClassType` in `packages/front/src/types.ts`, called from `mapType` before the name caches), so the reproduction of this task's *Why* (`b.ts` naming `Counter` of `a.ts`) is refused TSL-E107 naming TSL-E121, and an imported error class TSL-E107 naming the error class (not TSL-E101). No change to `types.ts` was needed; this task delivers its own two-module fixture and test, as T-P6-47's handoff left open. Files: `packages/front/test/fixtures/class-type-positions/errors.ts` (new: error class `Fault` + its own-module use `faultMessage`), `.../cross-module.ts` (new: `Counter` at a parameter, a return and an interface field; `Point3` (heritage); `Fault`; control `Point`), `.../tsconfig.json` (+2 files), `packages/front/test/class-type-positions.test.ts` (+1 describe, 4 tests: each cross-module verdict equals the own-module verdict, the TSL-E107 message names the class's own code at its line, no structural record of `count` is synthesized, the admitted control is `t:input.ts#Point`), `fixtures/README.md` (+1 provenance row).
+- Acceptance:
+  - `pnpm vitest run packages/front/test/class-type-positions.test.ts` (npx vitest run) → exit 0, 28/28 (4 new).
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (no src change: outcomes unmoved).
+  - `pnpm check` exits 0 → deferred to §9 step 5 (reviewer / merge train).
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (0 errors); `node scripts/check-plan.mjs --touches-diff T-P6-48` exit 0 (6 paths, all inside touches on main); `npx tsc -p packages/front/test/fixtures/class-type-positions/tsconfig.json` exit 0.
+- Pre-review gate: `npx vitest run packages/front` exit 0, 158 files / 8667 tests passed. Extra (the fixture program grew): `npx vitest run packages/cli/test/drt-class-type-positions.test.ts` exit 0, 2/2 (it builds oracles of input.ts and methods.ts only). Check-steps 71-74: no input changed (no src, no corpus, no TSIR golden input); step 88 run above.
+- Tree: b3c1547c5b10871d9c85d1103cab6886ca897fe4; base 371d7298c (main).
+- Baseline-only: n/a (implementer runs no full check, §7).
+- Probes (mutations of the T-P6-47 code the new tests guard; this diff adds no guard of its own): (1) `if (imported !== undefined) return imported` removed in `mapType` → all 4 new tests fail (countAcross etc. extracted / control no longer the record ref); (2) `isErrorClassShape(shape)` branch of `importedClassType` disabled → "an error class (T-P6-06) of another module" fails; (3) `isRecordClassRefusal(shape)` branch disabled → the Counter and Point3 tests fail. 3/3 killed, 0 survivors. types.ts restored (git checkout), branch diff has no src change.
+- Hub: packages/front/src/types.ts not edited by this diff; no co-holder branch exists (T-P6-66 todo, no branch): `hub packages/front/src/types.ts: clean`.
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Deviations: (1) types.ts listed in touches but not edited (the fix landed with T-P6-47); accepted. (2) The class-type-positions fixture dir had no fixtures/README.md row (T-P6-05); the new row covers only this task's two files.
+- Open: none.
+- Next: reviewer: re-run the acceptance file and re-apply probes (1)-(3) if wanted; the full gate is the train's.
