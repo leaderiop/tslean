@@ -104,3 +104,23 @@ T-P0-45 built the model of `k in v` over the carrier (`TsLean.Unknown.hasPropert
   3. Touches amended (+ catalogue golden) and T-BLT-EXIT given a V10 edge, see Claim.
 - Open: none filed. Optional follow-up: `in` over a holder record's carrier field.
 - Next: reviewer runs §9 (train or solo); the Lean-backed translate test takes ~30 s.
+
+### 2026-12-16T05:40Z · wf88-rev-T-P0-77 · review → review (approved (train))
+- Verdict: **approved (train)**. Not a solo exception: no §7 (a)/(b) path in the diff, not an exit task, `priority: normal`. Full gate left to the merge train (§9.1); the "`pnpm check` exits 0" line stays unticked until the train's run.
+- Step 1 (diff): every changed path inside touches on `main` (`node scripts/check-plan.mjs --touches-diff T-P0-77` → 14 paths, all inside, exit 0); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Hub edits are local (two new functions + one changed line in `lowerBinary` in `front/src/lower/expr.ts`; one new form entry in `forms.ts`; one new facade row): no rename/move/signature change. Deviations judged against evidence: (1) fresh claim, OK; (2) hub records, OK; (3) form on the `Reflect.has` row: OK, the source call stays TSL-E310 through `REFUSED_REALM_ROWS` (my mutation M2 below); (4) LOCAL read only: within the acceptance ("every other `in` stays TSL-E201"), conservative, follow-up optional; (5) amendment `56ca7efc3` is on `main`; (6) inline failure term, OK.
+- Step 2 (acceptance, rerun by me): `npx vitest run packages/front/test/unknown-inspection.test.ts packages/translate/test/unknown-inspection.test.ts packages/tsir/test/mutation-catalogue.test.ts` → 3 files, 114 passed; spec: `check-registries`, `check-links`, `check-ccr` (310 registered, 310 cited) → exit 0 each; regenerated artifacts byte-identical (steps below).
+- Step 3 (independent probes; each reverted, file restored):
+  - M1 `Reflect.has:unknown` accepts any key (string check removed) → `refused.ts#zeroIn` row fails
+  - M2 `"Reflect#has"` removed from `REFUSED_REALM_ROWS` (catalogue.ts) → `refused.ts#reflectHasA` row fails
+  - M3 TSIR args `[key, object]` → 9 failed (front TSIR-shape + extracted rows, translate emitted pin + Node agreement)
+  - M10 facade `hasProperty` → `hasOwn` → translate "every row agrees with Node" + emitted pin
+  - M14 `isLocalRead` → any expression → `boxedHasA`, `globalIn` rows
+  - M15 form dropped from `INSPECTING_FORMS` → 7 failed
+  - survivors: none. Implementer-declared equivalent survivors (operand-diagnostic early returns) accepted: the operand refusal is already recorded.
+  - Throwaway probes at `extractProgram` (`.tmp/probe`, not committed): a key whose evaluation reassigns `v` via a closure is TSL-E302, via a comma TSL-E204, via a module `let` TSL-E231/E217 (so lowering the object before the key reorders no observable effect); `k in v` inside an `if` block, `!("a" in v)`, a template-literal key, `typeof v === "function" && "a" in v` are extracted (the last fails the model: `hasProperty` of `other` is `none`, sound); a literal-union key, a `string | number` key, an `object`-typed `v`, an `any` `v` stay refused. `objectPrototypeKeys` in `lean/TsLean/Value.lean` equals Node's `Object.getOwnPropertyNames(Object.prototype)` (12 names).
+- Step 4 / pre-merge gate (rebased onto `main` a1a8b00e5, branch head before this entry c39609a86, tree 039451d3d8f0): `npx vitest run packages/tsir` → exit 0, 32 files / 2068 tests; `npx vitest run packages/front` → exit 0, 155 files / 8609 tests; `npx vitest run packages/translate` → exit 0, 185 files / 3227 tests; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` → exit 0 each for `71-census-freshness`, `71-tsir-determinism`, `72-tsir-goldens`, `73-assumptions`, `74-corpus-lean`, `88-census-generality-fresh` (one command each); `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → 732 tasks valid, exit 0 (tracker-stale warning only, by design on a branch).
+- R4: the rebase brought only plan commits (`731ce5258`, `a56dc016d`, `a1a8b00e5`); TSIR goldens and Lean corpus regenerate byte-identically (steps 72, 74 exit 0, working tree clean), so the digest's inputs and claims part are unchanged; no regeneration commit.
+- Hubs: `hub packages/front/src/lower/expr.ts: clean` (`git merge-tree --write-tree --name-only tsl/T-P2-143-record-map-reads HEAD`: `expr.ts` auto-merges; conflicts only in append-only spec cells and the regenerated generality census); `forms.ts`, `facade.ts`: no active or blocked co-holder branch conflicts (`tsl/T-P2-134-*` merge-tree: no source conflict).
+- baseline-only: n/a (full gate is the train's).
+- Flakes: none. Load during the gate 10–15 (1-min).
+- train: ready
