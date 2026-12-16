@@ -3,9 +3,9 @@ id: T-P0-77
 title: "`k in v` over the `unknown` carrier is an inspection (`TsLean.Unknown.hasProperty`), not TSL-E201"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf88-impl-T-P0-77
+claimed_at: 2026-12-16T02:37Z
 size: M
 priority: normal
 depends_on: [T-P0-45, T-P0-79, T-P0-46, T-P0-76]
@@ -32,7 +32,7 @@ touches:
 kpis: [TSL-S2]
 adrs: [ADR-EL-005, ADR-EL-001]
 evidence: []
-ccr: null
+ccr: CCR-EL-319
 ---
 
 # T-P0-77 — `in` over the `unknown` carrier

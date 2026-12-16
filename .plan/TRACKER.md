@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 55 |
-| `claimed` | 10 |
+| `todo` | 54 |
+| `claimed` | 11 |
 | `in-progress` | 0 |
 | `blocked` | 7 |
 | `needs-human` | 0 |
@@ -128,7 +128,7 @@ Sizes: S = 168, M = 220, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P0-74](phases/P0-front-end/tasks/T-P0-74-template-literal-string-keys.md) | Template literal types over string parameters (`PermissionKey` = `${string}:${string}`) are refused TSL-E110: decide and implement their mapping | front | M |  | T-P0-31, T-P4-17 |  | `done` | wf47-impl-T-P0-74 |
 | [T-P0-75](phases/P0-front-end/tasks/T-P0-75-explicit-stack-identity-walk.md) | An explicit-stack walk with an identity-keyed visited set (`while (stack.length > 0) { stack.pop() … }`) is refused TSL-E313: extract roleNames and flattenPermissions | front | L |  | T-P0-31, T-P0-74, T-P0-79 |  | `done` | wf54-impl-T-P0-75 |
 | [T-P0-76](phases/P0-front-end/tasks/T-P0-76-unknown-constructor-match-narrowing.md) | Narrowed reads of the `unknown` carrier are a match on its constructor, not `(asX v).getDM failModel` | translate | M |  | T-P0-45, T-P0-79 |  | `done` | wf77-impl-T-P0-76 |
-| [T-P0-77](phases/P0-front-end/tasks/T-P0-77-in-over-unknown-carrier.md) | `k in v` over the `unknown` carrier is an inspection (`TsLean.Unknown.hasProperty`), not TSL-E201 | front | M |  | T-P0-45, T-P0-79, T-P0-46, T-P0-76 |  | `todo` | — |
+| [T-P0-77](phases/P0-front-end/tasks/T-P0-77-in-over-unknown-carrier.md) | `k in v` over the `unknown` carrier is an inspection (`TsLean.Unknown.hasProperty`), not TSL-E201 | front | M |  | T-P0-45, T-P0-79, T-P0-46, T-P0-76 |  | `claimed` | wf88-impl-T-P0-77 |
 | [T-P0-78](phases/P0-front-end/tasks/T-P0-78-string-includes-facade-row.md) | `String.prototype.includes` has a facade row (UTF-16 code-unit search), so `containsValue`'s string branch runs in Lean | translate | S |  | T-P0-45 |  | `done` | wf54-impl-T-P0-78 |
 | [T-P0-79](phases/P0-front-end/tasks/T-P0-79-unknown-stack-frame-pass-through.md) | Decide and implement the `unknown` pass-through in a stack frame: `iterative-json-depth-guard#exceedsJsonDepth` is extracted (or its refusal is recorded as final) | front | M |  | T-P0-45, T-P2-31 |  | `done` | wf54-impl-T-P0-79 |
 | [T-P0-80](phases/P0-front-end/tasks/T-P0-80-split-front-types-hub.md) | Split the `packages/front/src/types.ts` hub (4302 lines) into modules under `packages/front/src/types/`, behaviour-preserving, holding the hub exclusively (D-19 §8.1) | front | M |  | — |  | `todo` | — |
