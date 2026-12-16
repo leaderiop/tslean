@@ -43,7 +43,7 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
-| T-P4-28 | `claimed` | wf90-impl-T-P4-28 | T-RUN-07, T-PIPE-11 |
+| T-P4-28 | `blocked` | wf90-impl-T-P4-28 | T-RUN-07, T-PIPE-11 |
 | T-P5-03b | `todo` | — | T-BLT-22 |
 
 ## 4. Fulfils ledger

@@ -23,6 +23,8 @@ touches:
   - "packages/cli/test/golden/corpus.report.digest.json"
   - "packages/cli/test/verify.test.ts"
   - ".reports/tsl/verify/report.json"
+  - "scripts/drt-mutation.mjs"
+  - "tests/drt-mutation-survivors.test.ts"
 kpis: [TSL-C3]
 adrs: [ADR-EL-012]
 evidence: []
@@ -46,6 +48,7 @@ T-P2-31 extracts the get-then-push builder but keeps `Map.prototype.get` opaque:
 - a library form for `Map#get` (and `ReadonlyMap#get`) with its Lean term; the corpus loses `ext_es_Map_prototype_get_*`;
 - `GroupByHead.lean` / `FieldPathProject.lean`: `MapGetSpec` and `mapGetSpec_satisfiable` deleted, every theorem that took it proven without it;
 - regenerated TSIR goldens → Lean corpus → digest → DRT pin (the `none:external` cases of `groupByHead` become in-model).
+- the three `apps/group-by-head.ts#groupByHead` entries of `EQUIVALENT` in `scripts/drt-mutation.mjs` (registered by T-P4-28 because the opaque `Map#get` answers `none` in the oracle) are removed once `Map#get` is interpreted, and their `REGISTERED` pin in `tests/drt-mutation-survivors.test.ts` with them (the mutants become killable; a kept entry is a WRONG EQUIVALENCE CLAIM of the full run and of the reviewer's DRT mutation sample).
 
 ## Acceptance criteria
 - [ ] `rg MapGetSpec proof/ lean/` prints nothing; `lake build TsLeanCorpus TsLeanProofs` exit 0; `check-lean-axioms` clean on the three libraries

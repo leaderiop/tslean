@@ -3,12 +3,12 @@ id: T-P4-28
 title: "The full DRT mutation run exits 0 on main again: kill or register the 7 unregistered survivors"
 phase: P4
 lane: drt
-status: claimed
+status: blocked
 owner: wf90-impl-T-P4-28
 claimed_at: "2026-12-16T05:24:22Z"
 size: S
 priority: critical-path
-depends_on: []
+depends_on: [T-P6-49]
 human_gate: null
 touches:
   - "scripts/drt-mutation.mjs"
@@ -60,3 +60,15 @@ PROTOCOL §9 has reviewers sample the DRT mutation run. A red full run hides new
 
 ### 2026-12-16 orchestrator: filed
 - Filed from the T-P2-139 reviewer finding (wave 85).
+
+### 2026-12-16T09:45Z · wf90-impl-T-P4-28 · in-progress → blocked
+- Blocked (PROTOCOL §6.3(c)) on **T-P6-49**: the fix changes the normative text of the harness mutation check, EL-COMP-009 §8.7 (`spec/components/009-drt-encoding.md`: "runs the PR profile", "A survivor counts against the score unless…", the `uncompared` definition) and EL-BEH-006 (`spec/behaviors/006-p4-drt.md`: "measures that the PR profile catches…"). Both files are in the touches of T-P6-49 (claimed, wf88-impl-T-P6-49). **Unblocking condition:** T-P6-49 `done`. Then: a §6.3 plan commit adds `spec/components/009-drt-encoding.md`, `spec/behaviors/006-p4-drt.md`, `spec/README.md` (CCR Change History, append-only) and reserves the next CCR-EL (the branch's `vitest.config.ts` hunk is a `SPAWNING_TESTS` entry only, §8); rebase the branch onto main; write the spec text; regenerate `.reports/tsl/drt/mutation.json` by one full run on the rebased tree (T-P6-49 changes the DRT, so a report made now would be stale); `status: review`.
+- Work done on branch `tsl/T-P4-28-drt-mutation-survivors` (worktree `../tsl-T-P4-28`), commits `e6d24c7d1`, `8fa1fb2bf`, all inside touches (`node scripts/check-plan.mjs --touches-diff T-P4-28` → exit 0):
+  - **4 generator-power survivors killed by escalation** (`entryCount:drop-right-and:0`, `scoreOf:const±1:0`, `isBoundedValue:drop-left-and:0`): the distinguishing inputs (`"null"`, `{"score":null}`, value `+Inf` with a finite bound) are in each declaration's case stream but not in its first 200 cases (probe of `generateCases` at the default seed). A PR survivor is now judged again under the **nightly** profile (same seed, the stream extended to the nightly count; TSL-S3 is the nightly configuration, KPI-GATES P4 row 1), against an unmutated nightly run of the same modules; a kill there records `profile: "nightly"` and the PR run, totals count `killedNightly`; registered equivalences are escalated too, so a claim the nightly run refutes fails the run. Killed at nightly: `scoreOf` ok/ok case 334, `isBoundedValue` ok/ok case 315, `entryCount` outside-drift (`fail:unsupported` 0 → 20).
+  - **3 `groupByHead` survivors registered in `EQUIVALENT`** (b): every path through the three sites calls the opaque external `ext_es_Map_prototype_get_*` (`groups.get(head)`), whose compiled default is `ExceptT.mk none` (`lean/TsLean/Result.lean`), so the oracle answers `none:external` for original and mutant alike; inputs with no non-empty tail never reach the sites (`TsLean.Array.slice` is total on integer bounds). They survive the nightly run too. T-P2-138 (interpret `Map#get`) makes them killable: the run then reports WRONG EQUIVALENCE CLAIM and the entries go; T-P2-138's touches are amended in this commit for that.
+  - **An 8th survivor found on current main** (not in the T-P2-139 list): `policy-relationship-signature.ts#hasCustom:if-negate:0`, in a declaration the gate does not run (`notRun`: an `unknown` parameter has no tsl-value/0 codec, T-P0-45) and nothing calls. Not equivalent (the branches differ), not killable by any input: a coverage limit. Fixed by refining `uncompared` to the declaration for translator mutants (`declarationReachers`: the declaration and every corpus declaration whose body names it, transitively, as an over-approximating word match; `uncompared` when none of them has a compared case in the unmutated run).
+- Evidence (worktree `.tmp/`, not committed):
+  - full run on the first commit (`node scripts/drt-mutation.mjs --jobs 3`, ~4.5 h under load 30–67) → exit 1: `499 mutants: killed 361 (4 by the nightly profile), survived 1, equivalent 9, uncompared 121, outside-only 5, unreachable 2, stillborn 0, errors 0; score 99.72 %`; the one survivor was `hasCustom:if-negate:0`, wrongEquivalenceClaims 0, staleEquivalenceClaims 0 (`.tmp/full-run-1.mutation.json`);
+  - after the declaration-level fix, the 8 ids with `--only` → exit 0: `killed 4 (4 by the nightly profile), survived 0, equivalent 3, uncompared 1`; the same 7 ids on the code before escalation → `killed 0, survived 7` (the escalation removed is the T-P2-139 reviewer's result).
+- Implementer mutations (each → killing test in `tests/drt-mutation-survivors.test.ts`): escalated kill branch dropped → "killed by the nightly run…"; error branch dropped → "an error of the nightly run…"; nightly record dropped → "survived, outside-only or uncompared at nightly…"; declaration guard off → "no compared case among the reaching declarations…"; `every` → `some` → same; transitive closure removed → "a declaration is reached by itself and by every declaration naming it…"; left word boundary removed → "a name is matched as a whole word…"; right word boundary removed → "a declaration is reached…"; body end at `end`/`namespace` removed → "a name is matched as a whole word…". The escalation wiring in `main()` is shown by the `--only` runs above (removed = the pre-escalation result).
+- Gates on the branch: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0; `npx vitest run tests/drt-mutation-post-state.test.ts` 45/45; `npx vitest run tests/drt-mutation-survivors.test.ts packages/drt/test/mutation.test.ts tests/vitest-projects.test.ts` 31/32, the one failure is the committed-report pin, which passes only after the report is regenerated (deferred, see unblocking). `pnpm check` exits 0: deferred (§7 exception (a) full run on the final tree, after the rebase).
