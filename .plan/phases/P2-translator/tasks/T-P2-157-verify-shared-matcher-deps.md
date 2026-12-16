@@ -15,6 +15,17 @@ touches:
   - "packages/cli/test/verify-matcher-deps.test.ts"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/verify/report.json"
+  - "packages/cli/test/fixtures/lean/audit-source-token.scenario.json"
+  - "packages/cli/test/fixtures/lean/broken-proof.scenario.json"
+  - "packages/cli/test/fixtures/lean/external-hypothesis.scenario.json"
+  - "packages/cli/test/fixtures/lean/introspection-failure.scenario.json"
+  - "packages/cli/test/fixtures/lean/project-broken-proof.scenario.json"
+  - "packages/cli/test/fixtures/lean/project-external-hypothesis.scenario.json"
+  - "packages/cli/test/fixtures/lean/project-introspection-failure.scenario.json"
+  - "packages/cli/test/fixtures/lean/project-skip-kernel.scenario.json"
+  - "packages/cli/test/fixtures/lean/project-sorry.scenario.json"
+  - "packages/cli/test/fixtures/lean/skip-kernel.scenario.json"
+  - "packages/cli/test/fixtures/lean/sorry-proof.scenario.json"
 kpis: []
 adrs: []
 evidence: []
