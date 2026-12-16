@@ -3,7 +3,7 @@ id: T-P6-64
 title: "A `const` holding a fallible `&&`/`||` VALUE over a union, tested later (`const u = x && (s || f(n)); if (u)`), builds in Lean"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf94-impl-T-P6-64
 claimed_at: "2026-12-16T10:47:43Z"
 size: S
@@ -91,3 +91,11 @@ Found by the T-P6-61 implementer (wf89-impl-T-P6-61). The value form binds `let 
 - `pnpm check` exits 0: left to the merge train (§9.1). Baseline-only: n/a until the train's full gate.
 - Verdict: approved (train)
 - train: ready
+
+### 2026-12-16T13:10Z · wf94-train-1 · review → in-progress (changes requested: train wf94-train-1 full gate red)
+- Train wf94-train-1 (§9.1) carried T-P6-64 alone, rebased cleanly onto main b28c3bc54 (stack top 78113401b). Full gate `pnpm check` on the stack top: exit 1, `53-loop-examples FAILED (1)` (the gate aborted there, so the vitest part and later steps did not run): `gen-loop-examples: lean/TsLean/Examples/EmittedLoops.lean differs from the emission of packages/translate/test/fixtures/loops/input.ts`. 1-min load 17.33 at start.
+- Bisect (targeted, step 53's generator `node --experimental-strip-types scripts/gen-loop-examples.mjs --check` on the stack top): with main's `packages/translate/src/expr.ts` → exit 0; with the branch's → exit 1. The emitted diff is exactly this task's change: 5 hunks in `optComputedKeyAssign`, `optKeyOrAssign`, `optOrAssign` where `let or_N ← if …` becomes `let or_N : TsLean.JsNum ← if …`. Not a flake and not on main.
+- Changes requested:
+  - [ ] amend touches on main (§6.3, plan commit under the §5 lock) with `lean/TsLean/Examples/EmittedLoops.lean` (not a D-11 regenerated artifact, so the train cannot regenerate it), then regenerate it with `node --experimental-strip-types scripts/gen-loop-examples.mjs` and re-check the proofs in `lean/TsLean/Examples/` (check-steps 52-lake-tslean-examples and 53-loop-examples, `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 52-lake-tslean-examples --step 53-loop-examples`);
+  - [ ] search for other committed emissions of the value form outside touches (e.g. `grep -rln 'or_[0-9]* ←\|and_[0-9]* ←' lean/ fixtures/ packages/*/test/golden`) and add them the same way; add check-step 53 (and 52) to the pre-review gate list in the handoff;
+  - [ ] rebase onto main (b28c3bc54 or later: T-P2-143 and T-P2-157 merged, T-P2-143 touches `packages/translate`) and re-run the pre-merge gate.
