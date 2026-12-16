@@ -3,7 +3,7 @@ id: T-P6-49
 title: "The DRT runs programs with admitted record classes: an instance compared by its record, class members not run as Node exports"
 phase: P6
 lane: drt
-status: in-progress
+status: review
 owner: wf88-impl-T-P6-49
 claimed_at: "2026-12-16T02:37:08Z"
 size: M
@@ -162,3 +162,16 @@ Two failures, both reproduced by wf77-rev-T-P6-09 on the T-P6-09 branch (577863f
   - [ ] **F3: tuple element index untested (P9, P10 survivors).** In `packages/drt/test/record-class-instances.test.ts`, add a tuple whose record-class element is NOT at index 0, e.g. `recordClassPaths([3, init()], { k: "tuple", elems: [NUM, ref(INIT)], readonly: true }, types)` → `[["$[1]", "Init"]]`, and a captureNode case with result `[number, Init]`: fact `$[1]` accepted, fact `$[0]` (if crafted) diverges. Show P9 and P10 killed.
   - [ ] **F4: argument index untested (P13 survivor).** Add a captureNode case for a declaration with params `[NUM, ref(INIT)]` (or `[ref(OTHER), ref(INIT)]`) where the fact is at `$arg1` (accepted) and, for contrast, an `Init` instance fact at `$arg0` diverges. Show P13 (`fn.params[i]` → `fn.params[0]`) killed.
 - baseline-only: n/a (no full run; changes requested).
+
+### 2026-12-16T05:55Z · wf88-impl-T-P6-49 · in-progress → review (round 2 findings addressed)
+- **F3 (P9/P10).** `packages/drt/test/record-class-instances.test.ts`: a `recordClassPaths` row `[3, init()]` at tuple `[number, Init]` → `[["$[1]","Init"]]`, and a captureNode case (result `[number, Init]`: fact `$[1]` accepted, fact `$[0]` → `$[0]: an instance of Init (the model has plain values only)`).
+- **F4 (P13).** Same file: a captureNode case with params `[Other, Init]`, raw args `[{a:1}, init()]`: an `Init` instance fact at `$arg1` accepted; at `$arg0` (read at `Other`) → `$arg0: an instance of Init (the model has plain values only)`.
+- Mutations (applied one at a time to the source, run `npx vitest run packages/drt/test/record-class-instances.test.ts packages/drt/test/compare.test.ts packages/drt/test/run.test.ts`, reverted):
+  - P9 `compare.ts` `r.elems[i]` → `r.elems[0]` → killed (2 failed / 98: the recordClassPaths row test and the new `[number, Init]` case)
+  - P10 `compare.ts` path `${at}[${i}]` → `${at}[0]` (tuple branch) → killed (same 2 tests)
+  - P13 `run.ts` `fn.params[i]` → `fn.params[0]` → killed (1 failed / 98: the new `[Other, Init]` argument case)
+  - P11 (`e.detail === undefined` dropped): no action, equivalent on reachable inputs as the reviewer noted.
+- Only a test file changed in this round (no `src`, spec, generator or check-step input change).
+- Pre-review gate (load 15-23): `npx vitest run packages/drt` → 16 files, 417 passed. (`packages/translate`, `packages/cli`, `packages/front`: no change since the previous entry's green runs.)
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0; `node scripts/check-plan.mjs --touches-diff T-P6-49` → 13 paths, all inside touches on main.
+- `pnpm check` exits 0 → deferred to §9 step 5.

@@ -57,6 +57,8 @@ describe("recordClassPaths: the paths where the declared type reads a record, an
     expect([...recordClassPaths(init(), { k: "option", some: ref(INIT) } as TsirType, types)]).toEqual([["$", "Init"]])
     // A tuple: each element is read at its own position's type, so only the record-typed position is a record path.
     expect([...recordClassPaths([init(), 3], { k: "tuple", elems: [ref(INIT), NUM], readonly: true } as TsirType, types)]).toEqual([["$[0]", "Init"]])
+    // The record-typed position after the first: the element is read at its own index's type and named by its own index.
+    expect([...recordClassPaths([3, init()], { k: "tuple", elems: [NUM, ref(INIT)], readonly: true } as TsirType, types)]).toEqual([["$[1]", "Init"]])
     expect([...recordClassPaths({ kind: "circle", r: 1 }, ref(SHAPE), types)]).toEqual([["$", "Circle"]])
   })
 
@@ -91,11 +93,24 @@ describe("captureNode: an instance of an admitted record class is its record (T-
     expect(capture(pair, returned([init(), 3], [instance("$[1]")])).violations).toEqual(["$[1]: an instance of Init (the model has plain values only)"])
   })
 
+  it("a tuple element after the first: result [number, Init], the instance at $[1] is its record; at $[0] (a number position) it still diverges", () => {
+    const pair = fn({ k: "tuple", elems: [NUM, ref(INIT)], readonly: true } as TsirType)
+    expect(capture(pair, returned([3, init()], [instance("$[1]")])).violations).toEqual([])
+    expect(capture(pair, returned([3, init()], [instance("$[0]")])).violations).toEqual(["$[0]: an instance of Init (the model has plain values only)"])
+  })
+
   it("a thrown instance read at the declared thrown record, and an argument after the call read at its parameter type", () => {
     const thrower = fn(NUM, { throws: ref(INIT) })
     expect(capture(thrower, { k: "threw", thrown: { k: "value", value: init() }, argsAfter: [], erased: [instance("$<thrown>")] }).violations).toEqual([])
     const reader = fn(NUM, { params: [ref(OUTER)] })
     expect(capture(reader, returned(1, [instance("$arg0.inner")], [{ inner: init(), n: 2 }]), [{ inner: init(), n: 2 }]).violations).toEqual([])
+  })
+
+  it("an argument after the first is read at its own parameter type: params [Other, Init], an Init instance at $arg1 is its record; at $arg0 (read at Other) it diverges", () => {
+    const reader = fn(NUM, { params: [ref(OTHER), ref(INIT)] })
+    const raw = [{ a: 1 }, init()]
+    expect(capture(reader, returned(1, [instance("$arg1")], [{ a: 1 }, init()]), raw).violations).toEqual([])
+    expect(capture(reader, returned(1, [instance("$arg0")], [{ a: 1 }, init()]), raw).violations).toEqual(["$arg0: an instance of Init (the model has plain values only)"])
   })
 
   it("an instance of another class at the record's path still diverges (the prototype is not the record class's)", () => {
