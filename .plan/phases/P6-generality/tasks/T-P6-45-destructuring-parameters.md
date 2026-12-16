@@ -3,7 +3,7 @@ id: T-P6-45
 title: "Destructuring parameters (`([key, child]) => …`, `({ a, b }) => …`, and a declaration's `function f([a, b]: T)`) lower through T-P6-19's pattern binding at the body head instead of TSL-E230"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf91-impl-T-P6-45
 claimed_at: 2026-12-16T12:03Z
 size: M
@@ -90,10 +90,10 @@ A parameter whose name is an array or object binding pattern, of a lambda (`pack
 
 ## Acceptance criteria
 
-- [ ] a lambda `([k, v]: readonly [string, number]) => k.length + v`, an object pattern `({ a, b }: { a: number; b: number }) => a + b`, and a declaration `function f([a, b]: readonly [number, number])` extract and agree with Node on generated inputs — `npx vitest run packages/front/test/destructuring-parameters.test.ts packages/translate/test/destructuring-parameters.test.ts` → exit 0
-- [ ] each kept refusal (step 2) has a negative test with its code and span
-- [ ] generators: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs`, `node --experimental-strip-types scripts/gen-corpus-lean.mjs`, the digest generator (`pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json`) re-run; check-steps 72, 74, 77, 80, 71-census-freshness, 88 exit 0
-- [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
+- [x] a lambda `([k, v]: readonly [string, number]) => k.length + v`, an object pattern `({ a, b }: { a: number; b: number }) => a + b`, and a declaration `function f([a, b]: readonly [number, number])` extract and agree with Node on generated inputs — `npx vitest run packages/front/test/destructuring-parameters.test.ts packages/translate/test/destructuring-parameters.test.ts` → exit 0
+- [x] each kept refusal (step 2) has a negative test with its code and span
+- [x] generators: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs`, `node --experimental-strip-types scripts/gen-corpus-lean.mjs`, the digest generator (`pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json`) re-run; check-steps 72, 74, 77, 80, 71-census-freshness, 88 exit 0
+- [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -116,3 +116,55 @@ A parameter whose name is an array or object binding pattern, of a lambda (`pack
 
 ### 2026-12-15T21:48Z · orchestrator (plan editor, D-19) · todo → todo (re-filed, D-19)
 - Re-filed by [D-19](../../../../.tasks/decisions/D-19-touch-granularity-and-hubs.md) (owner-delegated panel, 2026-12-15: file-granular touches and shared hubs): `touches` set to the file-granular list of PROTOCOL §5.1. Reason (judge): The goal names these files: `lowerLambda` in `expr.ts`, declaration parameters in `module.ts`, T-P6-19's pattern reads in `stmt.ts`, and T-P6-31's head binding in `default-params.ts` and `context.ts`. The `front/src/lower/**` glob and the shared `lower-expr`, `lower-module` and `lower-panic` tests are dropped; a moved row is a §6.3 amendment.
+
+### 2026-12-16T13:20Z · wf91-impl-T-P6-45 · in-progress → review
+- Did: a parameter whose name is an array or object binding pattern (declaration, method, lambda, a contextually typed
+  `map` callback) lowers to ONE parameter `l:pat'` of the signature's parameter type (`getTypeOfParameter`, as T-P6-31)
+  and a head that binds each name exactly as T-P6-19 binds `const <pattern> = pat'` (the parameter stands for the temp;
+  nested patterns get `l:pat'#k` temps). Files: `packages/front/src/lower/default-params.ts` (`lowerPatternParameter`,
+  `prependHeadBindings`; `lowerDefaultParameter` synthesizes `l:pat'`/`l:pat'#2` for a pattern),
+  `packages/front/src/lower/stmt.ts` (T-P6-19's `destructure` split into `refusePatternReceiver` + `bindPatternNames`;
+  new export `bindPatternParameter`; `refusePatternForms`/`isBindingPattern` exported, the form messages name
+  "declaration" or "parameter"), `packages/front/src/lower/module.ts` (declarations and methods),
+  `packages/front/src/lower/expr.ts` (`lowerLambda`; `foreignWrite` takes the pattern names: a write INTO one is
+  TSL-E230 as a lambda parameter, a write THROUGH one is left to TSL-E313/E314 as for T-P6-19's names). Spec 008 rev 1.86
+  and spec/README rev 1.325, CCR-EL-322. `vitest.config.ts`: `SPAWNING_TESTS` += the translate test (membership only).
+- Decision (instruction 2): a pattern parameter WITH a default composes with T-P6-31 (`T | undefined` at the call,
+  `let pat'#2 := pat' ?? d` first, the names read it; a later default may read an earlier pattern's names). Tested:
+  `defDecl`, `defLam` (front), `declDefault`, `lambdaDefault` (Node vs Lean).
+- Kept TSL-E230 (located at the element, checked before type and default): default inside the pattern, rest element,
+  computed or numeric key; also `...[a, b]` (rest parameter with a pattern, at the pattern), array pattern over a
+  non-array/non-tuple, object pattern over a non-record; a write into a lambda's destructured name. A mapper refusal
+  keeps its code (TSL-E102 for `[number, symbol]`, reported once).
+- Acceptance:
+  - `npx vitest run packages/front/test/destructuring-parameters.test.ts packages/translate/test/destructuring-parameters.test.ts` → exit 0 (25 + 4 tests; Node-vs-Lean `#guard`s over 9 entry points, 36 rows; wrong-value control rejected)
+  - each kept refusal: `REFUSED` table in the front test (code, line, column, detail), 13 rows, both `noUncheckedIndexedAccess` settings
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` → exit 0 (manifest: `field-path-project#projectRec` TSL-E230 → TSL-E116, as instruction 4 predicts, T-P6-46); `node --experimental-strip-types scripts/gen-corpus-lean.mjs` → exit 0 (only `FieldPathProject.sourcemap.json` code); `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, verdict pass, TSL-C3 244/320 (76.25 %)
+  - check-steps (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one at a time, on the final rebased tree e81db69e over main 24bae587e): 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 77-regeneration, 80-drt-pr, 71-census-freshness (qadi replay fresh), 88-census-generality-fresh → each exit 0
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (315 registered, 315 cited)
+  - `pnpm check` exits 0: deferred to §9 step 5 (implementer does not run it, §7)
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` exit 0; `node scripts/check-plan.mjs --touches-diff T-P6-45` exit 0 (all paths inside touches on main); `node scripts/check-lean-axioms.mjs TsLeanCorpus` clean.
+- Pre-review gate: `npx vitest run packages/front` exit 0 (162 files, 8772 tests); `npx vitest run packages/translate` exit 0 (190 files, 3254 tests); `npx vitest run packages/cli` exit 0 (36 files, 889 tests) — on the tree before the last rebase (main then d29094934); after rebasing onto 24bae587e (T-P6-48/T-P6-49: drt, oracle.ts, tests; none of this task's inputs) re-ran the 7 affected files (`tests/vitest-projects.test.ts`, both destructuring-parameters, both destructuring-declarations, default-parameter-values, translate literal-node-text: 86 tests) and the check-steps above, all exit 0. `packages/front/test/lower-panic.test.ts` alone: exit 0, 342 tests (the new SWEEP pairs `literal-node-text: callSignatures, parameterType` swept with no violation).
+- Tree: e81db69ed3a6c15116bb6511a1a74b73df8f46a7; base main 24bae587e.
+- Baseline-only: n/a (full check deferred to the reviewer).
+- Probes (implementer mutations, each applied alone, killing test in `packages/front/test/destructuring-parameters.test.ts` unless named):
+  - M1 lambda pattern branch disabled → "a lambda's pattern parameter, annotated or contextually typed …"
+  - M2 pattern-name set built from temps instead of names → "a lambda's destructured name is its parameter …"
+  - M3 write INTO a pattern name not refused → same test
+  - M4 write THROUGH a pattern name falls to the capture check (E302) → same test
+  - M5 every write counted as INTO → same test
+  - M6 declaration pattern branch → old "no simple name" refusal → "a declaration's tuple pattern …", default-parameter-values "what stays refused …"
+  - M7 pattern forms check removed → `restElem`/`objRest`/`elemDefault` REFUSED rows
+  - M8 `...[a, b]` refusal removed → `restParam`, `lamRestParam` rows
+  - M9 default branch of a pattern disabled → "a pattern with a default composes with T-P6-31 …"
+  - M11 `lowerDefaultParameter` pattern ids not synthesized → same test
+  - M12 receiver check removed from `bindPatternParameter` → `strPat`, `setPat`, `lamStrPat` rows
+  - M13 form messages say "declaration" for a parameter → `elemDefault`, `lamElemDefault`, `formBeforeDefault` rows
+  - M14 head names never made mutable → "a declaration's name the body assigns is mutable …", default-parameter-values "a reassigned defaulted parameter is a mutable binding"
+  - M15 lambda position not advanced after a pattern → "each parameter after a lambda's pattern reads the signature at its own position"
+  - survivors (equivalent, justified): M10 `if ("code" in type) return type` after `mapType` in `lowerPatternParameter` removed — `bindPatternParameter`'s `refusePatternReceiver` reports a Diagnostic-valued type as itself, so the outcome and the diagnostics are identical (the test asserts one TSL-E102 at the line); the `!isBindingPattern` guard in `module.ts` (a parameter name is an Identifier or a binding pattern, so it is unreachable) and `signatureParameterType`'s `undefined` arm (an overloaded declaration is refused TSL-E230 before parameters are lowered, a lambda or method has one signature; the same guard as T-P6-31's) — kept as defensive refusals.
+- Regenerated artifacts: changed: `fixtures/golden/tsir/manifest.json`, `lean/TsLeanCorpus/Apps/FieldPathProject.sourcemap.json`, `packages/cli/test/golden/corpus.report.digest.json` (report sha only), `.reports/tsl/verify/report.json`, `.reports/tsl/census/qadi.json` (`CustomPredicate.ts#customServing` TSL-E230 → TSL-E108, `Predicate.ts#formulaFor` TSL-E230 → TSL-E401); unchanged: `.reports/tsl/drt/pr.json` (regenerated, byte-identical), `.reports/tsl/census/generality/**` (luxon, the library with the "no simple name" rows, is refused as a project, TSL-E007). Digest claims part (`jq '{verdict, steps, summary, register, theorems}'`) on main vs branch: identical.
+- hub packages/front/src/lower/expr.ts: clean (no other active holder; T-P2-143 merged before the claim, b28c3bc54).
+- Flakes: none.
+- Deviations: (1) the claim commit records `hub … shared 1/2`, not the prompt's `2/2`: T-P2-143 was already `done` at the claim. (2) touches amended on main twice (§6.3): +`.reports/tsl/verify/report.json` (57db41210; the digest generator writes it), +`packages/front/test/lower-panic.test.ts`, `packages/front/test/default-parameter-values.test.ts`, `packages/front/test/fixtures/default-parameter-values/refused.ts`, `packages/translate/test/literal-node-text.test.ts` (d29094934; they asserted destructuring parameters stay TSL-E230, and the panic SWEEP must list the new signature reads). No src file added (no estimate miss). (3) Rebase onto 24bae587e: `spec/README.md` Change History conflict with T-P6-49's 1.324 (append-only, §8): both kept, this entry renumbered 1.325.
+- Open: none. Next: `field-path-project#projectRec` now stops at TSL-E116 (`never[]` of `Object.fromEntries([])`), T-P6-46.
