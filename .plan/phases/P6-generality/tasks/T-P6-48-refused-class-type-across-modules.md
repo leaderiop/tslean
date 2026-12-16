@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/types.ts"
   - "packages/front/test/class-type-positions.test.ts"
   - "packages/front/test/fixtures/class-type-positions/**"
+  - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
 evidence: []
