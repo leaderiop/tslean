@@ -3,7 +3,7 @@ id: T-P2-150
 title: "Front mutation area project-core (D-16 front-core): value-sources.ts and unknown-holders.ts reach a strict full-denominator score ≥ 80 on a cold narrowed runner survey"
 phase: P2
 lane: front
-status: review
+status: done
 owner: wf81-impl-T-P2-150
 claimed_at: 2026-12-15T15:23:45Z
 size: L
@@ -59,7 +59,7 @@ T-P2-129's cost projection (its handoff log, 2026-12-13, after T-P2-121's static
 - [ ] every kill added by this task is verified by hand-applying the mutant alone and running the targeted vitest file, and is listed in the handoff as `mutation -> killing test`
 - [ ] `npx vitest run packages/front` green
 - [ ] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -167,3 +167,9 @@ T-P2-129's cost projection (its handoff log, 2026-12-13, after T-P2-121's static
 - Flakes: none. Load 30-37 during the front suite. baseline-only: n/a (no full check run by the reviewer; train).
 - Verdict: approved (train). Status stays `review`.
 train: ready
+
+### 2026-12-16T12:05Z · wf92-train-1 · review → done
+- Merge train wf92-train-1 (§9.1), carrying T-P2-150 alone. Board: `.git/tsl-train` written under the §5 lock after train wf88-train-3 released it (waited ~52 min; one train at a time). Branch rebased cleanly onto `main` `874e3fa46` (after T-P6-47); stack worktree `../tsl-train-wf92-1` detached at `f79b52e04`. R4: no regenerated artifact listed, nothing regenerated.
+- full gate: train wf92-train-1, `pnpm check` on `f79b52e04` → exit 0, `run-check: all steps passed`; vitest 3 failed | 16930 passed (16933), the 3 failures being the known baseline KNOWN-FAILURE `tests/differential/evaluate-decision.differential.test.ts` (INV-QD-018) only: baseline-only. Load at start 10.0, at end 16.3.
+- Main moved during the gate (`874e3fa46` → `371d7298c`: T-P2-155 in `scripts/mutation-*.mjs`, root `tests/mutation-*.test.ts`, `tests/fixtures/mutation-guard-census/`, `vitest.config.ts`; plan commits for T-P6-48). None touches `packages/front`, so §9 step 3's rule: branch rebased cleanly onto `371d7298c` (head `534590750`, diff still this task file and the three `mutation-project-core-*.test.ts` files), then re-ran `pnpm typecheck:packages` → exit 0; `npx vitest run` of the three task files + `tests/mutation-gate.test.ts`, `tests/mutation-guard-census.test.ts`, `tests/mutation-runner.test.ts`, `tests/vitest-projects.test.ts` → exit 0, 7 files, 323 tests passed; check-step 67 (`67-mutation-policy.mjs`) → exit 0; `node scripts/check-plan.mjs` → exit 0. Load 18.7.
+- Acceptance "`pnpm check` exits 0" ticked from this gate. Status done.
