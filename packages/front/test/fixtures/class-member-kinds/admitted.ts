@@ -95,7 +95,8 @@ export function areaOf(r: Rect): number {
   return r.area
 }
 
-/** An object literal of the class type: its `area` is a plain field, which `Rect.area` would not read. */
+/** An object literal of the class type: its `area` is a plain own property, which the record of `Rect` would drop. Refused
+ * TSL-E214 at `area` (T-P6-62). */
 export function literalRect(): Rect {
   return { w: 1, h: 2, kind: "rect", area: 7, perimeter: 0, scaledArea: () => 0, sumWith: () => 0 }
 }
@@ -136,3 +137,9 @@ export function rectPair(w: number, h: number): readonly Rect[] {
   return [new Rect(w, h), Rect.square(h)]
 }
 
+// T-P6-62: an object literal whose own properties are exactly the record's fields is that record.
+
+/** Admitted: a literal of the class type `Init` with its three fields and no other property. */
+export function literalInit(b: string): Init {
+  return { a: b.length, b, c: "x" }
+}

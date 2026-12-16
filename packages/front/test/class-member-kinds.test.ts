@@ -129,8 +129,11 @@ describe("a get accessor is the function `Class.key` over `self`; `this` in a me
     expect(outcome(ADMITTED, "areaOf")).toMatchObject({ status: "refused", codes: ["TSL-E310"] })
     const [refusal] = at("TSL-E310", ADMITTED, lineOf(ADMITTED, "return r.area"))
     expect(refusal?.message).toContain("the get accessor Rect.area read through a value of the class type")
-    // Such a value exists: a literal of the class type is the record of its fields, with its own `area`.
-    expect(outcome(ADMITTED, "literalRect")?.status).toBe("extracted")
+    // Such a value exists in JavaScript: a literal of the class type with its own `area`. Its function is refused
+    // TSL-E214 at that property (T-P6-62, packages/front/test/record-class-literal-extra-members.test.ts), since the
+    // record of the class would drop it; a literal with exactly the record's fields is the record.
+    expect(outcome(ADMITTED, "literalRect")).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
+    expect(outcome(ADMITTED, "literalInit")?.status).toBe("extracted")
   })
 })
 

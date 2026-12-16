@@ -2340,6 +2340,8 @@ function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
   const spreads: { readonly node: Node; readonly value: TsirExpr }[] = []
   const sources = collectSources(ctx, node, spreads)
   if (isRefusal(sources)) return sources
+  const memberOwnProperty = recordClassMemberProperty(ctx, node, sources)
+  if (memberOwnProperty !== undefined) return memberOwnProperty
   const fieldsOf = (source: ObjectSource): readonly ExprField[] => (source.k === "props" ? source.fields : [])
   const valueSources = sources.filter((source) => source.k !== "props")
   if (valueSources.length === 0 && sources.length <= 1) {
@@ -2367,6 +2369,61 @@ function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
   const type = "type" in typed ? typed.type : contextualType(ctx, node)
   if (type === undefined) return refuseType(ctx, typed as { readonly refusal: Diagnostic })
   return { k: "spreadMerge", sources, type, span: ctxSpan(ctx, node) }
+}
+
+/** T-P6-62: an object literal at the type of an admitted record class (T-P6-05, T-P6-09) whose own property is a member of
+ * the class that is not a field of its record (a `get` accessor, a method): the class type declares the member, so
+ * TypeScript's excess-property check does not fire, and the record of the class would drop the own property JavaScript
+ * keeps (`{ w: 1, h: 2, area: 7 }` returned as a `Rect` keeps `area`). Refused TSL-E214, located at the property. The
+ * classes are the record-class members of the literal's contextual type (a union part each: `Rect | undefined`, an async
+ * result's `Rect | PromiseLike<Rect>`); a key that is no member of the class is the record's own check
+ * (`plainObject`). `undefined` when the literal gives no such property. */
+function recordClassMemberProperty(ctx: LowerContext, node: Node, sources: readonly ObjectSource[]): Diagnostic | undefined {
+  const contextual = certain(() => ctx.adapter.contextualType(node))
+  if (contextual === undefined) return undefined
+  const keys = ownKeysOf(sources)
+  for (const part of certain(() => ctx.adapter.unionParts(contextual))) {
+    const symbol = certain(() => ctx.adapter.typeSymbol(part))
+    if (symbol === undefined || programClassOf(ctx, certain(() => ctx.adapter.canonicalSymbol(symbol))) === undefined) continue
+    const mapped = mapType(ctx.types, part, node, 0)
+    const recordClass = isTypeDiagnostic(mapped) || mapped.k !== "ref" ? undefined : recordClassOf(ctx.types, mapped.decl)
+    if (recordClass === undefined) continue
+    const members = new Set(certain(() => ctx.adapter.properties(part)).map((property) => ctx.adapter.symbolName(property)))
+    const stray = keys.find((key) => members.has(key) && !recordClass.fields.has(key))
+    if (stray === undefined) continue
+    const kind = recordClass.getters.has(stray) ? "a get accessor" : "a member that is not a field (a method)"
+    return refuseExpr(
+      ctx,
+      "TSL-E214",
+      literalPropertyNamed(ctx, node, stray) ?? node,
+      `object literal of class type ${recordClass.name} with its own property \`${stray}\`, ${kind} of the class: the record of ${recordClass.name} holds only its readonly fields (${[...recordClass.fields].join(", ")}), so it would drop the own property the object keeps; build the value with \`new ${recordClass.name}(…)\`, or give the literal an interface or alias type`,
+    )
+  }
+  return undefined
+}
+
+/** The own keys an object literal's explicit properties give, in source order (both branches of a conditional spread of a
+ * literal); a spread of a value gives the keys of its type, which the record check of the spread covers. */
+function ownKeysOf(sources: readonly ObjectSource[]): string[] {
+  const keys: string[] = []
+  for (const source of sources) {
+    if (source.k === "props") keys.push(...source.fields.map((field) => field.name))
+    else if (source.k === "when") keys.push(...ownKeysOf(source.then), ...ownKeysOf(source.else))
+  }
+  return keys
+}
+
+/** The property of the literal `node` (not inside a spread) whose static name is `key`, for the location of a refusal. */
+function literalPropertyNamed(ctx: LowerContext, node: Node, key: string): Node | undefined {
+  for (const property of (node as unknown as { readonly properties: readonly Node[] }).properties) {
+    if (property.kind !== PROPERTY_ASSIGNMENT && property.kind !== SHORTHAND_PROPERTY_ASSIGNMENT) continue
+    const kids: Node[] = []
+    property.forEachChild((child: Node) => {
+      kids.push(child)
+    })
+    if (kids[0] !== undefined && kids[0].kind !== SyntaxKind.ComputedPropertyName && staticPropertyKey(ctx.sf, kids[0]) === key) return property
+  }
+  return undefined
 }
 
 function plainObject(ctx: LowerContext, node: Node, fields: readonly ExprField[]): Lowered {
