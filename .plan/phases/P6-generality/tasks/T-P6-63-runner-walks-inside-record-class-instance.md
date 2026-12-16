@@ -3,7 +3,7 @@ id: T-P6-63
 title: "The DRT runner looks inside an instance of a class for erased facts (an accessor, symbol keys, a hole, a nested instance), so an instance compared by its record hides none"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: wf95-impl-T-P6-63
 claimed_at: 2026-12-16T13:46:15Z
 size: S
@@ -53,7 +53,7 @@ Since T-P6-49 an `instance` fact is dropped where the declared type reads the re
 
 - [x] a test per nested fact kind (nested instance, accessor, symbol keys, hole) inside an accepted instance → a `shape` violation naming its path
 - [x] the existing `instance` facts keep their wording and order where nothing is nested (packages/drt suite green)
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1): train wf95-train-2 full gate, exit 0
 
 ## Pitfalls
 
@@ -125,3 +125,9 @@ Since T-P6-49 an `instance` fact is dropped where the declared type reads the re
 - Full gate: train (§9.1). Baseline-only: n/a until the train's run.
 - Flakes: none. Loads: 35.9 at the targeted run, 34.3 at the drt suite, 48.7 at step 80.
 - train: ready
+
+### 2026-12-16T20:12Z · wf95-train-2 · review → done
+- Train wf95-train-2 (§9.1) carried T-P6-63 then T-P6-62. First full gate on main b3ae67868 (stack 636d7bfaa): red only on a load flake, `packages/drt/test/tsrunner.test.ts` "a nested timer (20 ms then 20 ms) that exits is the same" (`faults()` length 0, load ~40-50 at the time); re-run alone passed 1/1 and the whole file 131/131 (load 24.12 / 27.35, §11 rule 10). Main then moved (T-P6-45 merged, front/src/lower + regenerated goldens): stack rebuilt on main 595853e27 and gated again (§9.1 step 6).
+- Train resolved an append-only conflict on rebase: `spec/README.md` Change History (T-P6-45 merged CCR-EL-322 as 1.325 first; this task's CCR-EL-323 entry renumbered 1.326, Revision 1.326; spec registries/links/ccr exit 0, 316 registered/cited). Recorded in commit 83163f139's rebased equivalent as "T-P6-63: train wf95-train-2 resolves append-only conflict (spec/README.md ...)".
+- full gate: train wf95-train-2, `pnpm check` exit 0 on stack top a99cb1c78 over main 595853e27 ("run-check: all steps passed"; ratchet 17048 tests, 0 unexpected, 3 known failures still failing = the baseline evaluate-decision.differential KNOWN-FAILUREs; baseline-only). R4: no carried task lists a regenerated artifact; steps 72/74/75/88 green in the gate.
+- Status: done.
