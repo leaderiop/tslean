@@ -18,10 +18,16 @@ const USE = `${DIR}/use.ts`
 const BOX = `${DIR}/box.ts`
 const BOX_USE = `${DIR}/box-use.ts`
 const COLLIDE = `${DIR}/collide.ts`
+const NESTED = `${DIR}/nested.ts`
+const NESTED_USE = `${DIR}/nested-use.ts`
+const SVC = `${DIR}/services/svc.ts`
+const SVC_USE = `${DIR}/services/svc-use.ts`
 const POINT_REF: TsirType = { k: "ref", decl: `t:${CLASSES}#Point` }
 const BOX_REF: TsirType = { k: "ref", decl: `t:${BOX}#Box` }
 
 const extraction = memoInTests(() => extractTypeValid(`${REPO}/${DIR}/tsconfig.json`, { repoRoot: REPO }))
+// The service fixture is a program of its own: one of its ports is unreadable (T-CHK-38), which no other case should meet.
+const services = memoInTests(() => extractTypeValid(`${REPO}/${DIR}/services/tsconfig.json`, { repoRoot: REPO }))
 
 async function fixture() {
   const { program, outcomes } = await extraction()
@@ -144,5 +150,60 @@ describe("a refused class of another module is refused TSL-E107 naming its modul
     const { outcome, messages } = await fixture()
     expect(outcome(USE, "vOf")).toMatchObject({ status: "refused", codes: ["TSL-E107"] })
     expect(messages(USE, 75)).toBe("Class types are outside the verified subset: an anonymous class of another module: a class record is keyed by the class's name, and this class has none")
+  })
+})
+
+describe("a class of another module is keyed by its declaration, not by its name (T-P6-47 review)", () => {
+  const nested = "Class types are outside the verified subset: class Point of another module is declared inside a function or a namespace there: a class record is a top-level class of its module, which this class is not"
+  const TOP_REF: TsirType = { k: "ref", decl: `t:${NESTED}#Point` }
+
+  it("the top-level class of the module is its record", { timeout: 120000 }, async () => {
+    const { outcome, fn } = await fixture()
+    expect(outcome(NESTED, "Point")?.status).toBe("extracted")
+    expect(outcome(NESTED_USE, "passTop")?.status).toBe("extracted")
+    expect(fn(NESTED_USE, "passTop")?.params.map((p) => p.type)).toEqual([TOP_REF])
+    expect(fn(NESTED_USE, "passTop")?.result).toEqual(TOP_REF)
+  })
+
+  it("a class of a namespace sharing the top-level class's name is refused at a parameter, a return and a field, never its record", { timeout: 120000 }, async () => {
+    const { outcome, messages, module } = await fixture()
+    expect(outcome(NESTED_USE, "passNs")).toMatchObject({ status: "refused", codes: ["TSL-E107"] })
+    expect(messages(NESTED_USE, 12)).toBe(nested)
+    expect(outcome(NESTED_USE, "HolderNs")).toMatchObject({ status: "refused", codes: ["TSL-E107"] })
+    expect(messages(NESTED_USE, 17)).toBe(`interface HolderNs is refused, field p: ${nested}`)
+    expect(module(NESTED_USE).types).toEqual([])
+  })
+
+  it("a class local to a function sharing the top-level class's name is refused at a parameter, a return and a field, never its record", { timeout: 120000 }, async () => {
+    const { outcome, messages, fn } = await fixture()
+    expect(outcome(NESTED_USE, "passLocal")).toMatchObject({ status: "refused", codes: ["TSL-E107"] })
+    expect(messages(NESTED_USE, 22)).toBe(nested)
+    expect(outcome(NESTED_USE, "HolderLocal")).toMatchObject({ status: "refused", codes: ["TSL-E107"] })
+    expect(messages(NESTED_USE, 27)).toBe(`interface HolderLocal is refused, field p: ${nested}`)
+    expect(fn(NESTED_USE, "passLocal")).toBeUndefined()
+  })
+})
+
+describe("an Effect service class of another module stays the adapter's, never a record class of its module (T-P6-47 review)", () => {
+  async function svc() {
+    const { program, outcomes } = await services()
+    const all = (program as unknown as { readonly diagnostics: readonly Diagnostic[] }).diagnostics
+    const outcome = (path: string, name: string) => outcomes.find((o) => o.decl === `v:${path}#${name}` || o.decl === `t:${path}#${name}`)
+    const messages = (path: string, line: number): string => all.filter((d) => d.span?.file === path && d.span.line === line).map((d) => d.message).join("\n")
+    return { outcome, messages }
+  }
+
+  it("a readable class-form port named by type is the adapter's TSL-E403 (a port, not a value type)", { timeout: 120000 }, async () => {
+    const { outcome, messages } = await svc()
+    expect(outcome(SVC_USE, "useClock")).toMatchObject({ status: "refused", codes: ["TSL-E403"] })
+    expect(messages(SVC_USE, 5)).toContain("the service class Clock is a port, not a value type")
+  })
+
+  it("a port the checker cannot read is refused for its own cause (TSL-E218), never TSL-E107 as a class of its module", { timeout: 120000 }, async () => {
+    const { outcome, messages } = await svc()
+    expect(outcome(SVC, "Bad")).toMatchObject({ status: "refused", codes: ["TSL-E218"] })
+    expect(outcome(SVC_USE, "useBad")).toMatchObject({ status: "refused", codes: ["TSL-E218"] })
+    expect(messages(SVC_USE, 9)).toContain("useBad: it depends on `Bad`, which spells `1e999`")
+    expect(messages(SVC_USE, 9)).not.toContain("of another module")
   })
 })

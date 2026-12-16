@@ -12,5 +12,5 @@
     "types": [],
     "lib": ["es2022"]
   },
-  "files": ["classes.ts", "use.ts", "box.ts", "box-use.ts", "collide.ts", "cycle-a.ts", "cycle-b.ts", "cycle-c.ts", "anon.ts"]
+  "files": ["classes.ts", "use.ts", "box.ts", "box-use.ts", "collide.ts", "cycle-a.ts", "cycle-b.ts", "cycle-c.ts", "anon.ts", "nested.ts", "nested-use.ts"]
 }
