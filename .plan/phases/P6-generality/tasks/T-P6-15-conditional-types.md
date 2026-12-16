@@ -3,7 +3,7 @@ id: T-P6-15
 title: "Conditional types resolve where the checker can resolve them (at concrete instantiations); a deferred conditional is refused, located, with its check type named"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf85-impl-T-P6-15
 claimed_at: 2026-12-15T21:54Z
 size: M
@@ -67,7 +67,7 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 
 - [x] tests: the three cases of Instruction 3 — `pnpm vitest run packages/front/test/<the conditional-type test>` → exit 0
 - [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the group's declaration count before and after, per library, and every other group that moved
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
@@ -148,3 +148,10 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 - Load during the gates: 1-minute 24-50 (other waves). No flakes. Baseline-only: n/a (no full run; the train runs it).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-16T05:21Z · wf85-train-1 (merge train §9.1) · review → done
+- Train wf85-train-1 carried T-P6-15, T-P2-139 (in that order).
+- Rebase onto `main` 72023989a: the only stop was the regenerated `.reports/tsl/census/generality/{census.json,report.md}` (§8 regenerated class, R5: never hand-merged). Resolved by its generator: `node scripts/tsl-census.mjs --corpus generality` on the rebased T-P6-15 tree, committed as d29eb3124 ("T-P6-15: train wf85-train-1 regenerates the generality census after rebase …"): TSL-C3 68/525 = 12.95 % (main 66/525 = 12.57 %); the group TSL-E105 is gone and TSL-E115 *tuple with an optional member* appears, as the reviewer's handoff predicts. Re-run on the stack top (after T-P2-139): byte-identical.
+- R4: no TSIR golden, Lean corpus or digest is listed by a carried task; check-steps 72/74/75 and `packages/cli/test/verify.test.ts` passed in the full gate.
+- full gate: train wf85-train-1, `pnpm check` exit 0 (run-check: all steps passed) on the stack top 4da436b4e = main 72023989a + T-P6-15 + T-P2-139; the only failing tests are the 3 KNOWN-FAILURE `tests/differential/evaluate-decision.differential.test.ts` tests (baseline-only, listed as KNOWN-FAILURE by the run); 1-minute load 8-18 during the gate. `main` moved during the gate by one plan-only commit d9cbc1d49 (the T-P0-77 task file); the stack was rebased onto it (tree diff against the gated top: that file only) and `node scripts/check-plan.mjs` re-run, exit 0 (§9.1 step 6, §9 step 3 rule).
+- `pnpm check` exits 0 ticked from that run. Status: done.
