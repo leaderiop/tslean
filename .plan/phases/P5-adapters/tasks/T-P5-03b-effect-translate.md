@@ -43,6 +43,10 @@ touches:
   - "packages/front/src/ownership/external.ts"
   - "packages/translate/src/oracle.ts"
   - "packages/translate/src/codec.ts"
+  - "packages/translate/src/sourcemap.ts"
+  - "packages/translate/test/oracle.test.ts"
+  - "packages/translate/test/sourcemap.test.ts"
+  - "packages/translate/test/conversion-point-guard.test.ts"
 kpis: []
 adrs: [ADR-EL-016]
 evidence: []
