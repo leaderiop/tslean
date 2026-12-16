@@ -16,6 +16,8 @@ touches:
   - "packages/translate/test/mixed-logical-condition.test.ts"
   - "packages/translate/test/fixtures/mixed-logical-condition*/**"
   - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
+  - ".reports/tsl/census/generality/**"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
 evidence: []
@@ -49,6 +51,7 @@ ccr: CCR-EL-318
 
 - [ ] Node-vs-Lean rows for `if (n && !b)`, `if (n || b)`, `!(s && n)` (each operand kind, each short-circuit path) in `packages/translate/test/mixed-logical-condition.test.ts`; a read of the value (`const x = n && b`) stays `TSL-E500`
 - [ ] the std-semver verify above reports `v:semver/_shared.ts#checkIdentifier` translated
+- [ ] the generality census is regenerated with `node scripts/tsl-census.mjs --corpus generality` and `node scripts/tsl-census.mjs --corpus generality --check` exits 0 (check-step 88, §8 R2)
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
