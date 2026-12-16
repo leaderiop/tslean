@@ -3,7 +3,7 @@ id: T-P2-155
 title: "Front refusal-guard mutation census: every mutant that removes, inverts or empties a TSL-E emission guard in front is detected or registered equivalent (100 %, KPI-GATES P2 row 11, D-16)"
 phase: P2
 lane: front
-status: review
+status: in-progress
 owner: wf89-impl-T-P2-155
 claimed_at: "2026-12-16T02:45Z"
 size: M
@@ -192,3 +192,17 @@ D-16 makes front-rest (lowering, types, tsapi and the rest) advisory. Its one pl
 - Branch rebased onto main `d9cbc1d49` (a plan-only amend to T-P0-77).
 - No Stryker-class process started (§14). Hubs: none. Spec: none changed.
 - Open: none. Next: §9 re-review (solo, §7 exception (a)).
+
+### 2026-12-16T06:15Z · wf89-rev-T-P2-155 · review → in-progress (changes requested, round 3)
+- Reviewed `46a00a708` (rebased on main `d9cbc1d49`). §9 step 1: tracker diff vs main empty; `node scripts/check-plan.mjs --touches-diff T-P2-155` → 0 (10 paths inside touches on main). The round-3 diff since `bbf14dfff` is one new test in `tests/mutation-guard-census.test.ts` and this file; no selector logic changed. §7 exception (a) still applies (scripts/**): solo merge once approved. The V28 deviation (an `ExportSpecifier` inside a function is reachable only through parser-accepted, checker-refused syntax) is accepted: the fixture reaches the check and the test pins the behaviour.
+- Acceptance re-run: `npx vitest run tests/mutation-guard-census.test.ts tests/mutation-runner.test.ts tests/mutation-gate.test.ts` → 3 files, 230 passed; `npx vitest run tests/mutation-runner.test.ts -t T-P2-155` → 2 passed. F5 answered: the new test kills V20, V22, V25 (independently re-probed below as W1, W2, W4).
+- Cheap gates (load 17.80): `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0; `node scripts/check-plan.mjs` 0 (733 tasks valid, stale-tracker warning expected on a branch); step `67-mutation-policy` all steps passed.
+- Reviewer mutations (14 applied one at a time to `scripts/mutation-guard-census.mjs`, the three files run, file restored; `git status` clean after), with the effect of each survivor on the real front sites (`--sites --json` diff against the unmutated selector, 405 sites). Killed 7: W1 ternary `child !== parent.condition` inverted; W2 short-circuit `child === parent.right` inverted; W3 non-exiting `if` branches counted as early exits; W4 exiting blocks of an early exit not added; W6 `PropertyAssignment` dropped from the property-name check; W8 `PropertyAccessExpression` dropped from the declaring check; W16 arrow region at `FunctionExpression` instead of `ArrowFunction`.
+- Survivors:
+  - **W9** early-exit scan `if (statement.kind !== K.IfStatement) continue` → `break` (the scan stops at the first non-`if` statement, so an exiting `if` separated from the site by any other statement is no longer a guard) → **263 of 405 real sites lose guard regions** (e.g. `adapters/async.ts:242:51 TSL-E406`, `:276:26 TSL-E308`, `:297:28 TSL-E406`; this is the round-1 sampled site whose early exit 293 is not adjacent). R would silently omit those guards' mutants and no test notices: every early-exit fixture puts the exiting `if` directly before the site's statement.
+  - W5 `DefaultClause` statement list not scanned for early exits (only `CaseClause`); W10 a site in a `case` label's own expression gets its `case` region; W13 `ForStatement` region given to a site in the initializer/condition/incrementor (`child !== parent.initializer`); W14 a `finally` block not a region (`TryStatement` block only for `tryBlock`); W15 the function-body region added for a site outside the body (a parameter default) → no real-front change today, untested logic.
+  - W7 `PropertySignature` dropped from the property-name check: equivalent (a `PropertySignature` sits only in an interface or type literal, which `inType` already excludes).
+- Findings (checklist):
+  - [ ] F6 Add a selector fixture test that kills W9: an exiting `if` followed by at least one non-`if` statement (e.g. `if (!ok) return null; const y = f(x); out.push("TSL-E…")`), whose condition and exiting block must be regions of the later site. Required: 263 real sites depend on this branch.
+  - [ ] F7 Add fixture assertions that kill W5 (an early-exit `if` earlier in a `default:` clause guards a later statement of it), W10 (a site in a `case "TSL-E…":` label is not guarded by that `case`), W13 (a site in a `for` statement's initializer or incrementor gets no `for` condition/block region), W14 (a site in a `finally` block has that block as a region) and W15 (a site in a parameter default value does not get the function-body region). Record each as `mutation → killing test`.
+- baseline-only: n/a (bounce before §9 step 5; no full gate run).
