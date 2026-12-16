@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: L
 priority: normal
-depends_on: [T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-04, T-P6-01b, T-P6-26, T-P6-27, T-P6-31, T-P6-32, T-P6-44, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-60]
+depends_on: [T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-04, T-P6-01b, T-P6-26, T-P6-27, T-P6-31, T-P6-32, T-P6-44, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-60, T-P6-68]
 human_gate: null
 touches:
   - "proof/TsLeanProofs/Generality/B/**"
@@ -82,3 +82,6 @@ The generality claim needs proofs, not only extraction rates (KPI-GATES P6 row 3
 - H-17 resolved 2026-12-15 (option (a), amended) and H-18 resolved the same day (option (a)) by the owner-delegated agent panel wf_33cfb128-c40; recorded in `.tasks/decisions/D-17-date-realm-assumptions.md`.
 - `depends_on` += T-P6-44, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58 (the panel's list) and T-P6-60 (the clock-read task of H-18 (a)). No `human_gate`: H-18 is resolved, so this task waits on T-P6-60 instead of on the gate.
 - Instructions 2-4 and two Pitfalls added (all lawful Zones, named realm.7/8 reliances, instant-level hypotheses only, explicit Date inputs; the Apia 2011-12-29 and NaN counterexamples; the reviewer rejects zone-restricting hypotheses). The H-17 row's claim that the four properties are zone-independent is retracted.
+
+### 2026-12-16T19:00Z · wf97-impl-T-P6-58 (filing, PROTOCOL §6 step 5) · todo → todo
+- `depends_on` += T-P6-68: tempo's `diffRound` (on `diffDays`'s path, D-13 §6 property 4) ends in `r == 0 ? 0 : r`, refused `TSL-E200` (loose equality) once T-P6-58 admits its `Math[method](value)`.
