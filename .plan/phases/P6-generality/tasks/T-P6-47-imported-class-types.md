@@ -3,9 +3,9 @@ id: T-P6-47
 title: "A class type used from another module maps to the class lowering's verdict (its record, or TSL-E107 naming the lowering's code), never to its instance type's structure"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf88-impl-T-P6-47
+claimed_at: 2026-12-16T06:28:04Z
 size: M
 priority: normal
 depends_on: [T-P6-05]
