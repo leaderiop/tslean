@@ -3,7 +3,7 @@ id: T-P0-77
 title: "`k in v` over the `unknown` carrier is an inspection (`TsLean.Unknown.hasProperty`), not TSL-E201"
 phase: P0
 lane: front
-status: review
+status: done
 owner: wf88-impl-T-P0-77
 claimed_at: 2026-12-16T02:37Z
 size: M
@@ -56,7 +56,7 @@ T-P0-45 built the model of `k in v` over the carrier (`TsLean.Unknown.hasPropert
 - [x] a translate test runs the function in Node and checks the emitted Lean by `#guard` over every carrier constructor, a `Date` and a class instance included (model failure allowed only where `hasProperty` is `none`)
 - [x] spec rows (008, 016) and one CCR-EL row
 - [x] regenerated TSIR goldens → Lean corpus → digest (R3), censuses and DRT pin when a corpus declaration moves
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Handoff log
 
@@ -164,3 +164,10 @@ T-P0-45 built the model of `k in v` over the carrier (`TsLean.Unknown.hasPropert
 - Hubs: the fix touches no hub file; the previous reviewer record stands (`expr.ts` clean against `tsl/T-P2-143-*`; `forms.ts`, `facade.ts` no conflicting co-holder).
 - baseline-only: n/a (full gate is the train's). Flakes: none. Load during the gate 12–17 (1-min).
 - train: ready
+
+### 2026-12-16T06:18Z · wf88-train-2 · review → done
+- full gate: train wf88-train-2, `pnpm check` exit 1, baseline-only: yes. Stack (in order): T-P2-142, T-P0-77 on `main` `027a051bd`, top `cadfb2221`. 96/97 steps ok (`83-builtin-ids`, the wf88-train-1 finding, ok); the vitest step's only failures were the 3 known `evaluate-decision.differential` KNOWN-FAILUREs and one load flake, `packages/cli/test/drt-gate.test.ts > … leakyExit (shared worker, 3 cases)` (1-min load 30–38 during the run). Re-run alone (§11 rule 10): `-t leakyExit` → exit 0, whole file → exit 0, 44/44; load 21.1–22.2. Not this task's area (no DRT harness file in the diff).
+- train wf88-train-2 resolves append-only conflict (spec/README.md, spec/components/008-tsl-diagnostics.md): rebasing onto T-P2-139's entries (spec/README 1.320, EL-COMP-008 1.82), both entries kept in stack order and this task's renumbered: spec/README Change History CCR-EL-319 entry 1.320 → **1.321** (Revision 1.321; it names EL-COMP-008 revision 1.83 and EL-COMP-015 revision 1.6), EL-COMP-008 entry 1.82 → **1.83** (Revision 1.83), and the EL-COMP-016 1.15 entry's cross-reference to EL-COMP-008 revision 1.82 → 1.83. The resolution is folded into this task's rebased commits "spec rows (EL-COMP-008 1.82, …) and CCR-EL-319" and "name the FormId Reflect.has:unknown in EL-COMP-015 §5" (a cherry-pick stop is resolved in the picked commit), not a separate commit. `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (311 registered, 311 cited).
+- R4 on the top of the stack (TSIR goldens → Lean corpus → digest): `gen-tsir-goldens.mjs` → exit 0, no change; `gen-corpus-lean.mjs` → exit 0, no change; `pnpm ts-lean verify --gate --report … --digest …` → exit 0, verdict pass, 786/786 PROVEN, TSL-C3 244/320 (76.25 %), digest byte-identical (claims part unchanged vs the stacked inputs). Regeneration commit on this branch: "T-P0-77: regenerate .reports/tsl/verify/report.json after rebase (train wf88-train-2 R4)" (the report gains T-P2-142's 5 RecordUnknownWidening theorems; the file is in this task's touches). Step 88 (generality census) → exit 0.
+- Main moved during the gate (`027a051bd` → `a932370a7`, plan-only). §9.1 step 6: stack rebased without conflict; `node scripts/check-plan.mjs` → exit 0; `npx vitest run tests/check-plan.test.ts tests/mutation-runner.test.ts tests/mutation-ledger.test.ts` → exit 0, 368 passed; steps `10-plan-lint`, `67-mutation-policy` → exit 0.
+- Status: done. Merged by the train with `git merge --ff-only` in stack order, after T-P2-142.
