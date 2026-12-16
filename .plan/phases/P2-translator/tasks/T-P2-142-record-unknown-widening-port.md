@@ -97,3 +97,14 @@ design (`.plan/reports/P2-proof-port/T-P2-25.md`), not by a missing mapping.
 - Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0 (27 warnings, stale tracker on the branch by design); `--touches-diff T-P2-142` → exit 0.
 - Load: `cat /proc/loadavg` 13.7–17.1 throughout (below 24). baseline-only: n/a (no full run; train).
 - train: ready
+
+### 2026-12-16T04:37Z · wf88-impl-T-P2-142 · in-progress → review
+- Change request (merge train `wf88-train-1` bounce): the train's prefix up to this task is green on the failing step (`83-builtin-ids`), but its only full gate ran on the whole stack, not on this prefix, so the task was not merged. Findings checklist:
+  - [x] reboard: rebased onto `main` `72023989a` (from `a1a8b00e5`; the one new commit is plan-only: T-P2-155/T-P2-162/T-P2-64/T-P2-EXIT task files and trackers), no conflict; no code change is needed or made.
+- R4 on the rebased tree, in order: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` → exit 0, no change; `node --experimental-strip-types scripts/gen-corpus-lean.mjs` → exit 0, no change; `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, verdict pass, 786/786 PROVEN, TSL-C3 244/320 (76.25 %), digest byte-identical to the branch's. `.reports/tsl/verify/report.json` restored to `main`'s bytes (still held by T-P0-77, `claimed`; §6.3(c) as before).
+- Acceptance re-run: `~/.elan/bin/lake build TsLeanCorpus TsLeanProofs` → exit 0 (112 jobs); `node scripts/check-lean-axioms.mjs TsLeanProofs` → exit 0, clean (91 files, 8244 declarations); `pnpm check` exits 0 → deferred to §9 step 5 / the merge train (§9.1).
+- Pre-review gate: `npx vitest run packages/cli` → exit 0, 35 files, 885 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` one at a time → exit 0 each for `83-builtin-ids` (the train's failing step), `72-tsir-goldens`, `74-corpus-lean`, `75-lake-corpus`, `76-lake-proofs`, `73-assumptions`, `71-tsir-determinism`.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0 (warnings only; the one naming this task is the known active-touch overlap with T-P0-77 on `fixtures/golden/tsir/**`, `lean/TsLeanCorpus/**` and the digest: a train carrying both must apply R4 once on top, §9.1 step 2); `node scripts/check-plan.mjs --touches-diff T-P2-142` → exit 0 (4 paths, all inside touches); tracker diff vs `main` empty.
+- Mutations: none new (no code change since the last review; the earlier probes stand).
+- Load: `cat /proc/loadavg` 12.5–16.9 throughout (below 24).
+- Open: none. / Next: reviewer re-checks and re-issues `train: ready` so the task boards a later train (on a green prefix of its own).
