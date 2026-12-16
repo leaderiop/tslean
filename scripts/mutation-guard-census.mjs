@@ -510,7 +510,7 @@ export function censusVerdict({ selection, results, equivalents = new Set() }) {
 /** The keys of the register entries of `register` applicable at `commit` (an invalid register applies nothing). */
 export function equivalentKeys(register, commit, readSource) {
   if (register === null || validateRegister(register).length > 0) return new Set()
-  return new Set(applicableEntries(register, commit, readSource).map(entryKey))
+  return new Set(applicableEntries(register, commit, readSource).applicable.map(entryKey))
 }
 
 /** The register at `commit` of `root`, parsed, or null when it is absent or does not parse. */
@@ -681,4 +681,6 @@ export function main(argv, io = { stdout: process.stdout, stderr: process.stderr
 }
 
 const invoked = process.argv[1] !== undefined && path.resolve(process.argv[1]) === SELF
-if (invoked) process.exit(main(process.argv.slice(2)))
+// Set the exit code, never process.exit(): a write to a piped stdout is asynchronous, and exiting would cut it (at
+// 64 KiB, the pipe buffer) before it drains.
+if (invoked) process.exitCode = main(process.argv.slice(2))

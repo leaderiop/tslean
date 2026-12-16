@@ -1998,6 +1998,8 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       expect(problem({ ...entry.manifest, evidenceSha256: "0".repeat(64) })).toBe("jobs/C-1: evidence.json.gz does not hash to the record's evidenceSha256")
       expect(problem({ ...entry.manifest, commit: "f".repeat(40) })).toBe(`jobs/C-1: its evidence is not the guard-census evidence of front at ${"f".repeat(40)}`)
       expect(problem({ ...entry.manifest, mutants: [mutantKey(C, cond)] })).toBe(`jobs/C-1: its census set (1 mutant(s)) is not the selection at ${green.commit.slice(0, 12)} (2; 1 selected mutant(s) not censused, e.g. ${mutantKey(C, block)})`)
+      // A set of the same size but other content is refused too (the comparison is by key, not by count).
+      expect(problem({ ...entry.manifest, mutants: [mutantKey(C, cond), mutantKey(C, string)] })).toBe(`jobs/C-1: its census set (2 mutant(s)) is not the selection at ${green.commit.slice(0, 12)} (2; 1 selected mutant(s) not censused, e.g. ${mutantKey(C, block)})`)
       expect(problem({ ...entry.manifest, mutants: [...R, mutantKey(C, string)] })).toMatch(/its census set \(3 mutant\(s\)\) is not the selection at [0-9a-f]{12} \(2; 0 selected mutant\(s\) not censused\)$/)
       expect(censusRecords(green.state)).toEqual([])
       // A later commit that changes the census package's input is not covered by the record.

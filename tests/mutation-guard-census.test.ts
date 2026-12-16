@@ -2,15 +2,19 @@
 // fixture sources and hand-written enumerations. No Stryker runs here (PROTOCOL §14): an enumeration is the T-P2-94
 // shape built from the fixture text, and a census "run" is a report whose statuses the test sets. The selector parses
 // with the TypeScript 7 API, which starts the native compiler: a SPAWNING_TESTS entry (vitest.config.ts).
-import { readFileSync } from "node:fs"
+import { execFileSync } from "node:child_process"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { mutantKey } from "../scripts/mutation-enumerate.mjs"
 import { gitSource } from "../scripts/mutation-ledger.mjs"
+import { pin } from "../scripts/mutation-equivalents.mjs"
 import {
   CONDITION_MUTATORS,
   FORMAT,
   censusVerdict,
+  equivalentKeys,
   guardSites,
   isDetected,
   lineStarts,
@@ -208,6 +212,8 @@ describe("T-P2-155: the front refusal-guard census selector (D-16 decision 2b)",
     expect(selects(block, { mutator: "ConditionalExpression", location: loc(G, IF_BLOCK) })).toBe(false)
     expect(selects({ ...block, kind: "case" }, { mutator: "ConditionalExpression", location: loc(G, IF_BLOCK) })).toBe(true)
     expect(selects({ ...block, kind: "logical" }, { mutator: "LogicalOperator", location: loc(G, IF_BLOCK) })).toBe(true)
+    expect(selects({ ...block, kind: "logical" }, { mutator: "ConditionalExpression", location: loc(G, IF_BLOCK) })).toBe(true)
+    expect(selects({ ...block, kind: "logical" }, { mutator: "EqualityOperator", location: loc(G, IF_BLOCK) })).toBe(false)
     expect(selects({ ...block, kind: "arrow" }, { mutator: "ArrowFunction", location: loc(G, IF_BLOCK) })).toBe(true)
     expect(selects({ ...block, kind: "other" }, { mutator: "BlockStatement", location: loc(G, IF_BLOCK) })).toBe(false)
   })
@@ -259,6 +265,135 @@ describe("T-P2-155: the front refusal-guard census selector (D-16 decision 2b)",
     expect(regionsOf("TSL-E116")).toContainEqual(["block", at('{\n    out.push("TSL-E116")\n  }')])
     // Only files under packages/front/src are read.
     expect(guardSites(new Map([["packages/translate/src/x.ts", text]])).sites).toEqual([])
+  })
+
+  it("early exits by throw, continue and break guard what follows them; an exit after the site, an outer function's guard, a callback's callee and a non-code literal do not; default clauses and do loops guard what they hold", () => {
+    const F = "packages/front/src/census/exits.ts"
+    const text = [
+      "export function exitsThrow(x: number): string {",
+      "  if (x === 1) {",
+      '    throw new Error("one")',
+      "  }",
+      '  return "TSL-E121"',
+      "}",
+      "",
+      "export function exitsLoop(xs: number[]): string[] {",
+      "  const out: string[] = []",
+      "  for (const x of xs) {",
+      "    if (x === 2) {",
+      "      continue",
+      "    }",
+      "    if (x === 3) {",
+      "      break",
+      "    }",
+      '    out.push("TSL-E122")',
+      "  }",
+      "  return out",
+      "}",
+      "",
+      "export function exitAfter(x: number): string[] {",
+      "  const out: string[] = []",
+      '  out.push("TSL-E123")',
+      "  if (x === 4) {",
+      "    return out",
+      "  }",
+      "  return out",
+      "}",
+      "",
+      "export function outer(x: number): () => string {",
+      "  if (x === 5) {",
+      '    return () => "TSL-E124"',
+      "  }",
+      '  return () => "ok"',
+      "}",
+      "",
+      "export function viaCallback(xs: number[]): string | undefined {",
+      "  if (xs.some((x) => isSix(x))) {",
+      '    return "TSL-E125"',
+      "  }",
+      "  return undefined",
+      "}",
+      "",
+      "function isSix(n: number): boolean {",
+      "  return n === 6",
+      "}",
+      "",
+      "export function fallback(k: number): string {",
+      "  switch (k) {",
+      "    case 1:",
+      '      return "one"',
+      "    default:",
+      '      return "TSL-E126"',
+      "  }",
+      "}",
+      "",
+      "export function repeat(k: number): string[] {",
+      "  const out: string[] = []",
+      "  do {",
+      '    out.push("TSL-E127")',
+      "    k--",
+      "  } while (k > 0)",
+      "  return out",
+      "}",
+      "",
+      "export function notCodes(): string[] {",
+      '  return ["TSL-E1234", "TSL-E12", "TSL-W123", "xTSL-E128"]',
+      "}",
+      "",
+    ].join("\n")
+    const at = (snippet: string, after = "") => {
+      const index = text.indexOf(snippet, text.indexOf(after))
+      if (index < 0) throw new Error(`no ${JSON.stringify(snippet)}`)
+      const starts = lineStarts(text)
+      return { start: positionOf(starts, index), end: positionOf(starts, index + snippet.length) }
+    }
+    const found = guardSites(new Map([[F, text]])).sites
+    const regionsOf = (code: string) => found.find((site: Json) => site.code === code)!.regions.map((r: Json) => [r.kind, r.location])
+    // A code is exactly `TSL-E` and three digits: four digits, two digits, another letter or a prefix are no site.
+    expect(found.map((site: Json) => site.code)).toEqual(["TSL-E121", "TSL-E122", "TSL-E123", "TSL-E124", "TSL-E125", "TSL-E126", "TSL-E127"])
+    // throw, continue and break are exits: the `if` before the site guards it (condition and exiting block).
+    expect(regionsOf("TSL-E121")).toEqual(expect.arrayContaining([["condition", at("x === 1")], ["block", at('{\n    throw new Error("one")\n  }')]]))
+    expect(regionsOf("TSL-E122")).toEqual(
+      expect.arrayContaining([
+        ["condition", at("x === 2")],
+        ["block", at("{\n      continue\n    }")],
+        ["condition", at("x === 3")],
+        ["block", at("{\n      break\n    }")],
+      ]),
+    )
+    // An exiting `if` AFTER the site does not control reaching it.
+    const body123 = at('{\n  const out: string[] = []\n  out.push("TSL-E123")\n  if (x === 4) {\n    return out\n  }\n  return out\n}')
+    expect(regionsOf("TSL-E123")).toEqual([["block", body123]])
+    // A site in a nested arrow is guarded by that arrow only, not by the outer function's `if`.
+    expect(regionsOf("TSL-E124")).toEqual([["arrow", at('() => "TSL-E124"')]])
+    // A call inside a callback in a guard condition is two levels deep: isSix's return is not a region; the
+    // condition itself (callback included) is.
+    expect(regionsOf("TSL-E125")).toContainEqual(["condition", at("xs.some((x) => isSix(x))")])
+    expect(regionsOf("TSL-E125")).not.toContainEqual(["condition", at("n === 6")])
+    // A `default:` clause is a case region like any `case`.
+    expect(regionsOf("TSL-E126")).toContainEqual(["case", at('default:\n      return "TSL-E126"')])
+    // A `do … while` guards its body: its condition and its block.
+    expect(regionsOf("TSL-E127")).toEqual(expect.arrayContaining([["condition", at("k > 0")], ["block", at('{\n    out.push("TSL-E127")\n    k--\n  }')]]))
+  })
+
+  it("a short-circuit region is selected by its LogicalOperator and its ConditionalExpression mutants exactly at it (the site in a right operand outside any condition)", () => {
+    const F = "packages/front/src/census/logical.ts"
+    const text = 'export function lazy(ok: boolean): string | false {\n  return ok && "TSL-E131"\n}\n'
+    const starts = lineStarts(text)
+    const at = (snippet: string) => {
+      const index = text.indexOf(snippet, text.indexOf("return"))
+      return { start: positionOf(starts, index), end: positionOf(starts, index + snippet.length) }
+    }
+    const mutant = (snippet: string, mutatorName: string, replacement: string) => {
+      const location = at(snippet)
+      return { mutator: mutatorName, replacement, location, key: mutantKey(F, { location, mutatorName, replacement }), static: false, tests: 1, plan: "Run" }
+    }
+    const asFalse = mutant('ok && "TSL-E131"', "ConditionalExpression", "false")
+    const asOr = mutant('ok && "TSL-E131"', "LogicalOperator", 'ok || "TSL-E131"')
+    const okTrue = mutant("ok", "ConditionalExpression", "true")
+    const emptied = mutant('"TSL-E131"', "StringLiteral", '""')
+    const selection = selectGuardMutants({ enumeration: { format: "tsl-mutation-plan/1", package: "front", files: { [F]: { mutants: [asFalse, asOr, okTrue, emptied] } } }, sources: new Map([[F, text]]) })
+    expect(selection.sites[0].mutants).toEqual([asFalse.key, asOr.key, okTrue.key].sort())
   })
 
   it("resolveImport: relative specifiers with .ts, .js or no extension, and index files; bare specifiers resolve to nothing", () => {
@@ -326,6 +461,24 @@ describe("T-P2-155: the census verdict (100 % or fail; no Stryker)", () => {
   })
 })
 
+describe("T-P2-155: the equivalence register the census applies", () => {
+  const COMMIT = "c".repeat(40)
+  const readSource = (_commit: string, file: string) => TEXT[file] ?? null
+  const entry = (overrides: Json = {}) => {
+    const key = { file: G, location: M.ifBlock.location, mutator: "BlockStatement", replacement: "{}" }
+    return { commit: COMMIT, enclosingSourceSha256: pin(readSource, COMMIT, key), key, reason: "equivalent: the fixture says so", reviewedBy: "reviewer", ...overrides }
+  }
+
+  it("a valid register applies its entries at the commit; an invalid one (here an empty reviewedBy) applies none of them", () => {
+    expect([...equivalentKeys({ entries: [entry()] }, COMMIT, readSource)]).toEqual([M.ifBlock.key])
+    expect([...equivalentKeys({ entries: [entry({ reviewedBy: "" })] }, COMMIT, readSource)]).toEqual([])
+    expect([...equivalentKeys({ entries: [entry()], extra: true }, COMMIT, readSource)]).toEqual([])
+    expect([...equivalentKeys(null, COMMIT, readSource)]).toEqual([])
+    // An entry whose enclosing source changed is void at the commit.
+    expect([...equivalentKeys({ entries: [entry({ enclosingSourceSha256: "0".repeat(64) })] }, COMMIT, readSource)]).toEqual([])
+  })
+})
+
 describe("T-P2-155: the selector CLI", () => {
   it("parses --plan or --sites, with --commit, --root and --json", () => {
     expect(parseArgs(["--plan", "p.json"])).toEqual({ json: false, sites: false, plan: "p.json" })
@@ -337,5 +490,59 @@ describe("T-P2-155: the selector CLI", () => {
     const err: string[] = []
     expect(main(["--bogus"], { stdout: { write: () => true }, stderr: { write: (s: string) => err.push(s) } } as Json)).toBe(2)
     expect(err.join("")).toMatch(/usage: node scripts\/mutation-guard-census.mjs/)
+  })
+
+  /** A throwaway git repository holding the census fixtures under packages/front/src; returns its root and HEAD. */
+  const fixtureRepo = () => {
+    const root = mkdtempSync(path.join(tmpdir(), "tsl-guard-census-"))
+    for (const [file, text] of Object.entries(TEXT)) {
+      mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
+      writeFileSync(path.join(root, file), text)
+    }
+    const run = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim()
+    run("init", "-q", "-b", "main")
+    run("config", "user.name", "t")
+    run("config", "user.email", "t@t")
+    run("add", "-A")
+    run("commit", "-q", "-m", "fixture")
+    return { root, commit: run("rev-parse", "HEAD") }
+  }
+  const capture = () => {
+    const out: string[] = []
+    const err: string[] = []
+    return { io: { stdout: { write: (s: string) => out.push(s) }, stderr: { write: (s: string) => err.push(s) } } as Json, out, err }
+  }
+
+  it("--plan: exit 0 with every site measured, exit 1 naming a site with no selected guard mutant; --json carries the commit", () => {
+    const { root, commit } = fixtureRepo()
+    try {
+      const full = path.join(root, "full.json")
+      const partial = path.join(root, "partial.json")
+      writeFileSync(full, JSON.stringify(plan(Object.values(M))))
+      writeFileSync(partial, JSON.stringify(plan(Object.values(M).filter((x) => x !== M.alwaysArrow))))
+      const green = capture()
+      expect(main(["--plan", full, "--root", root, "--json"], green.io)).toBe(0)
+      const selection = JSON.parse(green.out.join(""))
+      expect(selection).toMatchObject({ format: FORMAT, package: "front", commit, failures: [] })
+      expect(selection.mutants).toEqual(selectGuardMutants({ enumeration: plan(Object.values(M)), sources: SOURCES }).mutants)
+      const red = capture()
+      expect(main(["--plan", partial, "--root", root], red.io)).toBe(1)
+      expect(red.out.join("")).toMatch(/; 1 site\(s\) with no guard mutant\n$/)
+      expect(red.err.join("")).toMatch(/^mutation-guard-census: site packages\/front\/src\/census\/guarded\.ts:\d+:\d+ TSL-E105 \(in always\) has no selected guard mutant/)
+      const redJson = capture()
+      expect(main(["--plan", partial, "--root", root, "--json"], redJson.io)).toBe(1)
+      expect(JSON.parse(redJson.out.join(""))).toMatchObject({ commit, failures: [expect.stringContaining("TSL-E105")] })
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it("a piped stdout gets the whole output: --sites --json over the real front sources (more than 64 KiB) parses", () => {
+    // The child's stdout is a pipe here; a process.exit() right after the write used to cut it at the 64 KiB pipe buffer.
+    const text = execFileSync(process.execPath, [path.join(REPO, "scripts", "mutation-guard-census.mjs"), "--sites", "--json"], { cwd: REPO, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })
+    expect(text.length).toBeGreaterThan(64 * 1024 * 4)
+    const parsed = JSON.parse(text)
+    expect(parsed).toMatchObject({ format: FORMAT, package: "front", commit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: REPO, encoding: "utf8" }).trim() })
+    expect(parsed.sites.length).toBeGreaterThan(300)
   })
 })
