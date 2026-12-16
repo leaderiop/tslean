@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 56 |
-| `claimed` | 10 |
+| `todo` | 55 |
+| `claimed` | 11 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
@@ -319,7 +319,7 @@ Sizes: S = 171, M = 222, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-137](phases/P2-translator/tasks/T-P2-137-scale-sweep-bound-under-instrumentation.md) | The 10,000-interface scale-sweep test holds its linearity bound in front's instrumented mutation dry run | process | S |  | — |  | `done` | wf51-impl-T-P2-137 |
 | [T-P2-138](phases/P2-translator/tasks/T-P2-138-map-get-interpreted.md) | Interpret Map#get through the library instead of an opaque external, and drop the MapGetSpec hypothesis of the GroupByHead theorems | translate | S |  | T-P2-31 |  | `todo` | — |
 | [T-P2-139](phases/P2-translator/tasks/T-P2-139-splice-rebinding.md) | Rebind Array#splice on an owned local builder: a Lean model of splice's clamping, a REBINDINGS row, TSL-E313 narrowed | translate | M |  | T-P2-31 |  | `done` | wf85-impl-T-P2-139 |
-| [T-P2-140](phases/P2-translator/tasks/T-P2-140-builders-in-lambda-bodies.md) | Admit owned local builders declared inside a lambda body (its own frame), as T-P2-31 admits them in a function body | translate | S |  | T-P2-31, T-P2-139 |  | `todo` | — |
+| [T-P2-140](phases/P2-translator/tasks/T-P2-140-builders-in-lambda-bodies.md) | Admit owned local builders declared inside a lambda body (its own frame), as T-P2-31 admits them in a function body | translate | S |  | T-P2-31, T-P2-139 |  | `claimed` | wf90-impl-T-P2-140 |
 | [T-P2-141](phases/P2-translator/tasks/T-P2-141-front-dry-run-coverage-transport.md) | Front's mutation dry run hands its per-test coverage to Stryker within V8's JSON limit (T-P2-121 blocker) | front | M |  | — |  | `done` | wf58-impl-T-P2-141 |
 | [T-P2-142](phases/P2-translator/tasks/T-P2-142-record-unknown-widening-port.md) | Port the four RecordUnknownWidening theorems over the emitted stamp/resourceIdentity once T-P0-46 admits the passthrough of an unknown value | translate | S |  | T-P0-46, T-P2-25 |  | `claimed` | wf88-impl-T-P2-142 |
 | [T-P2-143](phases/P2-translator/tasks/T-P2-143-record-map-reads.md) | A read of a Record-sourced TSIR map (`m[k]`, `m.k`, `m?.[k]`) is emitted as ill-typed Lean, and DRT hands a Record-typed parameter a JS Map: refuse or model the plain-object read | translate | M |  | T-P2-25, T-P0-46 |  | `blocked` | wf85-impl-T-P2-143 |

@@ -3,9 +3,9 @@ id: T-P2-140
 title: "Admit owned local builders declared inside a lambda body (its own frame), as T-P2-31 admits them in a function body"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf90-impl-T-P2-140
+claimed_at: 2026-12-16T05:24Z
 size: S
 priority: normal
 depends_on: [T-P2-31, T-P2-139]
@@ -20,6 +20,7 @@ touches:
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]
 evidence: []
+ccr: CCR-EL-321
 ---
 
 # T-P2-140 — Local builders in lambda bodies
