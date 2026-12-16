@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 56 |
-| `claimed` | 10 |
+| `claimed` | 8 |
 | `in-progress` | 0 |
 | `blocked` | 7 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 379 |
+| `done` | 381 |
 | `dropped` | 17 |
 | **total** | **469** |
 
@@ -97,7 +97,7 @@ Sizes: S = 167, M = 220, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P0-43](phases/P0-front-end/tasks/T-P0-43-unique-param-argument-aliased-earlier.md) | R-UniqueParam accepts a last-use argument that was aliased or stored BEFORE the call (`const y = x; touch(x); return y.n`) | front | M | ★ | T-P0-39 |  | `done` | omp-front-own |
 | [T-P0-44](phases/P0-front-end/tasks/T-P0-44-ownership-escape-precision.md) | Flow-insensitive escape refuses the mutate-then-publish builder (`it.n = 1; out.push(it)`) and in-place element updates (`for (const it of xs) it.n++`) | front | M |  | T-P0-39 |  | `done` | — |
 | [T-P0-45](phases/P0-front-end/tasks/T-P0-45-inspected-unknown-values.md) | Values typed `unknown` that are only inspected (typeof / Array.isArray / hasOwn / keys / values) map to a JSON-like carrier and are emitted | front | L |  | T-P0-29 |  | `done` | wf47-impl-T-P0-45 |
-| [T-P0-46](phases/P0-front-end/tasks/T-P0-46-unknown-passthrough-params.md) | `unknown`-typed parameter/field that is only passed through (hasCustom) is refused (TSL-E101): carry it as a `TsLean.Unknown` value (T-P0-45's carrier, option (a)) or keep the refusal with a documented reason | front | M |  | T-P0-45, T-P0-79 |  | `claimed` | wf77-impl-T-P0-46 |
+| [T-P0-46](phases/P0-front-end/tasks/T-P0-46-unknown-passthrough-params.md) | `unknown`-typed parameter/field that is only passed through (hasCustom) is refused (TSL-E101): carry it as a `TsLean.Unknown` value (T-P0-45's carrier, option (a)) or keep the refusal with a documented reason | front | M |  | T-P0-45, T-P0-79 |  | `done` | wf77-impl-T-P0-46 |
 | [T-P0-47](phases/P0-front-end/tasks/T-P0-47-receiver-mutation-refusal.md) | Receiver-mutating calls (`groups.set(k, v)`, `out.push(x)`, `xs.sort()`, `Object.assign(t, …)`) on a local or parameter silently vanish from the emitted Lean: refuse them at lowering (TSL-E313) | front | M | ★ | T-P0-38, T-P0-39 |  | `done` | omp-front-mut |
 | [T-P0-48](phases/P0-front-end/tasks/T-P0-48-interior-assignment-loud-emission.md) | Re-admit the unaliased interior assignment (`o.f = v`, `xs[i] = v` on a `let` local nobody else holds) as a rebinding; TSL-E314 refuses every interior assignment until then | front | S |  | T-P0-47 |  | `done` | wf12-impl-T-P0-48 |
 | [T-P0-49](phases/P0-front-end/tasks/T-P0-49-share-mutating-member-table.md) | One receiver-mutating member table: `ownership/local.ts` `MUTATING_METHODS` forks `mutating-members.ts`; T-P0-40's `mutatesParams` must read the shared table | front | S |  | T-P0-47 |  | `done` | omp-front-own |
@@ -508,7 +508,7 @@ Sizes: S = 167, M = 220, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-47](phases/P6-generality/tasks/T-P6-47-imported-class-types.md) | A class type used from another module maps to the class lowering's verdict (its record, or TSL-E107 naming the lowering's code), never to its instance type's structure | front | M |  | T-P6-05 |  | `todo` | — |
 | [T-P6-48](phases/P6-generality/tasks/T-P6-48-refused-class-type-across-modules.md) | A class the lowering refuses is refused where another module names its type, not mapped structurally | front | S |  | T-P6-05, T-P6-06, T-P6-47 |  | `todo` | — |
 | [T-P6-49](phases/P6-generality/tasks/T-P6-49-drt-record-class-members.md) | The DRT runs programs with admitted record classes: an instance compared by its record, class members not run as Node exports | drt | M | ★ | T-P6-09 |  | `todo` | — |
-| [T-P6-50](phases/P6-generality/tasks/T-P6-50-mixed-logical-condition.md) | A mixed `&&`/`\|\|` read only for its truthiness (an `if` test, `!`, another condition) translates: std-semver `checkIdentifier` | translate | M |  | — |  | `claimed` | wf86-impl-T-P6-50 |
+| [T-P6-50](phases/P6-generality/tasks/T-P6-50-mixed-logical-condition.md) | A mixed `&&`/`\|\|` read only for its truthiness (an `if` test, `!`, another condition) translates: std-semver `checkIdentifier` | translate | M |  | — |  | `done` | wf86-impl-T-P6-50 |
 | [T-P6-51](phases/P6-generality/tasks/T-P6-51-generality-proofs-gate.md) | The generality proof libraries are gated: a check-step re-runs `verify --project --proofs` for each D-13 library with a proof library | evidence | S |  | T-P6-03a |  | `done` | wf80-impl-T-P6-51 |
 | [T-P6-52](phases/P6-generality/tasks/T-P6-52-date-objects-realm-7.md) | Date objects under realm.7: `new Date(t)`, `new Date(d)`, the UTC members, `setTime`, number-hint coercion and NaN time values over a modelled time-value cell, with located `a:realm.7` reliances | translate | L |  | T-P6-32 |  | `todo` | — |
 | [T-P6-53](phases/P6-generality/tasks/T-P6-53-date-setters-on-a-local-receiver.md) | Date setters on a local receiver: a spec 007 §4a change (own CCR) admits a `Date` writer on a local exactly where §2-§4 admit a field write to a local record of the same provenance; `TSL-E313` elsewhere; alias grid | front | M |  | T-P6-52 |  | `todo` | — |
