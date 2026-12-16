@@ -135,7 +135,7 @@ export function widePtLocal(): Pt { const o = { x: 1, y: 2, z: 3 }; return o }
   - `npx vitest run packages/cli` → exit 0, 36 files, 890 passed
   - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <NN>` for `71-census-freshness`, `71-tsir-determinism`, `72-tsir-goldens`, `73-assumptions`, `74-corpus-lean`, `88-census-generality-fresh` → each exit 0, `all steps passed` (no extraction outcome of the qadi or generality corpus changes: TSL-C3 unaffected)
 - Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 (ok); `node scripts/check-plan.mjs` → exit 0 (742 tasks valid; stale-tracker warning only, branch); `node scripts/check-plan.mjs --touches-diff T-P6-67` → exit 0 (7 paths inside touches on main); no tracker change on the branch.
-- Hub: see the line below (merge-tree after the commit).
+- Hub: `hub packages/front/src/lower/expr.ts: clean` with T-P6-58 (`git merge-tree --write-tree --name-only tsl/T-P6-58-math-member-over-literal-union-key fffd23501` → tree 00446e62a, no conflicted path).
 - Base: main 19de8e7b7 (no rebase needed). Baseline-only: not run (the full gate is the reviewer's / train's).
 - Flakes: none.
 - Deviations: none new (1–2 of the first entry stand).
