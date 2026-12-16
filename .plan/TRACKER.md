@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 52 |
-| `claimed` | 13 |
+| `claimed` | 11 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 387 |
+| `done` | 389 |
 | `dropped` | 17 |
 | **total** | **477** |
 
@@ -319,7 +319,7 @@ Sizes: S = 173, M = 222, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-137](phases/P2-translator/tasks/T-P2-137-scale-sweep-bound-under-instrumentation.md) | The 10,000-interface scale-sweep test holds its linearity bound in front's instrumented mutation dry run | process | S |  | — |  | `done` | wf51-impl-T-P2-137 |
 | [T-P2-138](phases/P2-translator/tasks/T-P2-138-map-get-interpreted.md) | Interpret Map#get through the library instead of an opaque external, and drop the MapGetSpec hypothesis of the GroupByHead theorems | translate | S |  | T-P2-31 |  | `todo` | — |
 | [T-P2-139](phases/P2-translator/tasks/T-P2-139-splice-rebinding.md) | Rebind Array#splice on an owned local builder: a Lean model of splice's clamping, a REBINDINGS row, TSL-E313 narrowed | translate | M |  | T-P2-31 |  | `done` | wf85-impl-T-P2-139 |
-| [T-P2-140](phases/P2-translator/tasks/T-P2-140-builders-in-lambda-bodies.md) | Admit owned local builders declared inside a lambda body (its own frame), as T-P2-31 admits them in a function body | translate | S |  | T-P2-31, T-P2-139 |  | `claimed` | wf90-impl-T-P2-140 |
+| [T-P2-140](phases/P2-translator/tasks/T-P2-140-builders-in-lambda-bodies.md) | Admit owned local builders declared inside a lambda body (its own frame), as T-P2-31 admits them in a function body | translate | S |  | T-P2-31, T-P2-139 |  | `done` | wf90-impl-T-P2-140 |
 | [T-P2-141](phases/P2-translator/tasks/T-P2-141-front-dry-run-coverage-transport.md) | Front's mutation dry run hands its per-test coverage to Stryker within V8's JSON limit (T-P2-121 blocker) | front | M |  | — |  | `done` | wf58-impl-T-P2-141 |
 | [T-P2-142](phases/P2-translator/tasks/T-P2-142-record-unknown-widening-port.md) | Port the four RecordUnknownWidening theorems over the emitted stamp/resourceIdentity once T-P0-46 admits the passthrough of an unknown value | translate | S |  | T-P0-46, T-P2-25 |  | `done` | wf88-impl-T-P2-142 |
 | [T-P2-143](phases/P2-translator/tasks/T-P2-143-record-map-reads.md) | A read of a Record-sourced TSIR map (`m[k]`, `m.k`, `m?.[k]`) is emitted as ill-typed Lean, and DRT hands a Record-typed parameter a JS Map: refuse or model the plain-object read | translate | M |  | T-P2-25, T-P0-46 |  | `blocked` | wf85-impl-T-P2-143 |
@@ -476,7 +476,7 @@ Sizes: S = 173, M = 222, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-13](phases/P6-generality/tasks/T-P6-13-generic-type-declarations.md) | Generic type declarations (interfaces, type aliases) map by named instantiation at each use, instead of refusing the declaration | front | L |  | T-P6-02, T-P0-31 |  | `done` | wf77-impl-T-P6-13 |
 | [T-P6-14](phases/P6-generality/tasks/T-P6-14-literal-tag-unions.md) | A union of object types discriminated by any common literal-typed property (not only `_tag`/`kind`/`type`; string or boolean literals) maps to a tagged sum | front | M |  | T-P6-02 |  | `done` | wf36-impl-T-P6-14 |
 | [T-P6-15](phases/P6-generality/tasks/T-P6-15-conditional-types.md) | Conditional types resolve where the checker can resolve them (at concrete instantiations); a deferred conditional is refused, located, with its check type named | front | M |  | T-P6-02, T-P6-13 |  | `done` | wf85-impl-T-P6-15 |
-| [T-P6-16](phases/P6-generality/tasks/T-P6-16-type-parameters-in-bodies.md) | A type parameter inside a type body maps through the instantiation's binding; an unbound one is refused at the use, naming the parameter and its generic | front | S |  | T-P6-02, T-P6-13, T-P6-15 |  | `claimed` | wf90-impl-T-P6-16 |
+| [T-P6-16](phases/P6-generality/tasks/T-P6-16-type-parameters-in-bodies.md) | A type parameter inside a type body maps through the instantiation's binding; an unbound one is refused at the use, naming the parameter and its generic | front | S |  | T-P6-02, T-P6-13, T-P6-15 |  | `done` | wf90-impl-T-P6-16 |
 | [T-P6-17](phases/P6-generality/tasks/T-P6-17-error-constructors.md) | `new Error(msg)` / `new TypeError(msg)` (the ECMA-262 Error constructors) build a modelled error value, and a function that throws several of them has one thrown type | front | M |  | T-P6-02 |  | `done` | wf54-impl-T-P6-17 |
 | [T-P6-18](phases/P6-generality/tasks/T-P6-18-es-global-functions.md) | The ES global functions `parseInt`, `parseFloat`, `isNaN`, `isFinite` and the primitive conversion calls `String(x)`, `Number(x)`, `Boolean(x)` get built-in catalogue rows (TSL-E213 "names an ambient declaration" today) | front | M |  | T-P6-02 |  | `done` | wf36-impl-T-P6-18 |
 | [T-P6-19](phases/P6-generality/tasks/T-P6-19-destructuring-declarations.md) | Destructuring `const`/`let` declarations (`const [a, b] = e`, `const { x, y } = o`, holes and nesting) lower to one binding per name through a single evaluation of the initializer | front | M |  | T-P6-02 |  | `done` | wf43-impl-T-P6-19 |
