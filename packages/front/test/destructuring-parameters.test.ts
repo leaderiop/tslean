@@ -31,6 +31,8 @@ export function lamWriteInto(n: number): number { const f = ([a, b]: readonly [n
 export function lamWriteThrough(n: number): number { const f = ([o]: readonly [{ n: number }]) => { o.n = 1; return o.n }; return f([{ n }]) }
 export function declWriteThrough([o]: readonly [{ n: number }]): number { o.n = 1; return o.n }
 export function lamPush(n: number): number { const f = ([xs]: readonly [number[]]) => { xs.push(n); return xs.length }; return f([[]]) }
+export function generic<T>([a, b]: readonly [T, number]): number { return b + (a === undefined ? 1 : 0) }
+export function useGeneric(n: number): number { return generic(["s", n]) }
 export class C { readonly k: number; constructor(k: number) { this.k = k } m([a, b]: readonly [number, number]): number { return a + b + this.k } }
 export function restParam(...[a, b]: [number, number]): number { return a + b }
 export function lamRestParam(n: number): number { const f = (...[a]: [number]) => a; return f(n) }
@@ -157,6 +159,12 @@ describe("destructuring parameters (T-P6-45)", () => {
     expect(outcome(on, "lamWriteThrough")).toMatchObject({ status: "refused", codes: ["TSL-E314"] })
     expect(outcome(on, "declWriteThrough")).toMatchObject({ status: "refused", codes: ["TSL-E314"] })
     expect(outcome(on, "lamPush")).toMatchObject({ status: "refused", codes: ["TSL-E313"] })
+  })
+
+  it("a generic declaration's pattern parameter takes the instance's parameter type", () => {
+    expect(outcome(on, "useGeneric")).toMatchObject({ status: "extracted", codes: [] })
+    const instance = on.program.modules[0]!.functions.find((f) => f.name.startsWith("generic__"))
+    expect(instance?.params).toMatchObject([{ id: "l:pat'", type: { k: "tuple", elems: [{ k: "str" }, { k: "num" }] } }])
   })
 
   it("a method's pattern parameter follows its receiver `self`", () => {
