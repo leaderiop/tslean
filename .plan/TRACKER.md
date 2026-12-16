@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 54 |
+| `todo` | 55 |
 | `claimed` | 12 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 382 |
 | `dropped` | 17 |
-| **total** | **473** |
+| **total** | **474** |
 
-Sizes: S = 170, M = 221, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 170, M = 222, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -243,7 +243,7 @@ Sizes: S = 170, M = 221, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-61](phases/P2-translator/tasks/T-P2-61-carried-try-followups.md) | Carried `try` follow-ups: ADR-EL-010 and the E505 title state the narrowed refusal; carry a `Loop.run` loop inside a carrying `try` | translate | M |  | T-P2-33 |  | `done` | wf23-impl-T-P2-61 |
 | [T-P2-62](phases/P2-translator/tasks/T-P2-62-schema-nested-record-identity.md) | A Schema.Union alias mapped by declaration text gives a nested Struct/TaggedStruct field a record that the checker path does not reuse: functions that narrow the alias get a second same-shape union and fail in Lean | front | S |  | T-P2-52 |  | `done` | wf30-impl-T-P2-62 |
 | [T-P2-63](phases/P2-translator/tasks/T-P2-63-stryker-score-tsir.md) | Raise the Stryker mutation score of @ts-lean/tsir to ≥ 80 (DoD merge-gate 45) | process | L |  | T-P2-16 |  | `done` | wf26-impl-T-P2-63 |
-| [T-P2-64](phases/P2-translator/tasks/T-P2-64-stryker-score-front.md) | front mutation gate per D-16: front-core attestation ≥ 80, guard census 100 %, front-rest advisory | front | L |  | T-P2-16, T-P2-94, T-P2-96, T-P2-100, T-P2-101, T-P2-102, T-P2-109, T-P2-120, T-P2-121, T-P2-124, T-P2-132, T-P2-133, T-P2-134, T-P2-135, T-P2-146, T-P2-147, T-P2-150, T-P2-151, T-P2-152, T-P2-153, T-P2-154, T-P2-155, T-P2-156, T-P2-159, T-P2-160 |  | `todo` | — |
+| [T-P2-64](phases/P2-translator/tasks/T-P2-64-stryker-score-front.md) | front mutation gate per D-16: front-core attestation ≥ 80, guard census 100 %, front-rest advisory | front | L |  | T-P2-16, T-P2-94, T-P2-96, T-P2-100, T-P2-101, T-P2-102, T-P2-109, T-P2-120, T-P2-121, T-P2-124, T-P2-132, T-P2-133, T-P2-134, T-P2-135, T-P2-146, T-P2-147, T-P2-150, T-P2-151, T-P2-152, T-P2-153, T-P2-154, T-P2-155, T-P2-156, T-P2-159, T-P2-160, T-P2-162 |  | `todo` | — |
 | [T-P2-65](phases/P2-translator/tasks/T-P2-65-stryker-score-translate.md) | First file of the translate Stryker raise: type-decls.ts ≥ 80 and the package measurement | translate | S |  | T-P2-16 |  | `done` | wf30-impl-T-P2-65 |
 | [T-P2-66](phases/P2-translator/tasks/T-P2-66-stryker-pr-gate-ci.md) | Step 65 PR mode as a runner-executed, diff-scoped early-warning survey after a merge touches tsir, translate or front-core src: enumerator overlap selection plus killedBy-relied tests, run through the seeded primitive as a T-P2-156 job (D-16; no CI) | process | M |  | T-P2-16, T-P2-63, T-P2-64, T-P2-65, T-P2-94, T-P2-96, T-P2-97, T-P2-154, T-P2-156 |  | `todo` | — |
 | [T-P2-67](phases/P2-translator/tasks/T-P2-67-dod-row-47-el-comp-006.md) | DoD merge-gate 47 names EL-COMP-006 §4 as the fourth specification source of the built-in id gate | process | S |  | T-P2-26, T-P2-16, T-TRK-40 |  | `done` | wf29-impl-T-P2-67 |
@@ -341,7 +341,8 @@ Sizes: S = 170, M = 221, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-159](phases/P2-translator/tasks/T-P2-159-mutation-runner-cost-calibration.md) | Mutation runner cost calibration (D-20): a measured cost model replaces SURVEY_COST_FACTOR = 2, a hard in-run worker-h budget, measured manifest fields, concurrency up to 6 at load ≤ 6, and job use of an idle attestation slot | process | M | ★ | T-P2-156 |  | `done` | wf87-impl-T-P2-159 |
 | [T-P2-160](phases/P2-translator/tasks/T-P2-160-front-harness-per-test-cost.md) | Front per-test cost (D-20): filter default-library file names before getSourceFile in project.ts and reuse one tsgo API session per worker in tsapi.ts, admitted only on identical mutant statuses (D-15 decision 13) | front | M |  | — |  | `todo` | — |
 | [T-P2-161](phases/P2-translator/tasks/T-P2-161-mutation-killer-first-sequencer.md) | Killer-first vitest sequencer for mutation runs only (D-20, optional lever): cheapest and smallest test files first, admitted only on identical mutant statuses; dropped, not forced, if order dependence breaks identity | process | S |  | T-P2-159 |  | `blocked` | wf89-impl-T-P2-161 |
-| [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32, T-P2-50, T-P2-56, T-BUG-04, T-P2-61, T-P2-63, T-P2-64, T-P2-65, T-P2-68, T-P2-69, T-P2-70, T-P2-71, T-P2-72, T-P2-73, T-P2-74, T-P2-75, T-P2-76, T-P2-83, T-P2-84, T-P2-85, T-P2-86, T-P2-87, T-P2-88, T-P2-89, T-P2-90, T-P2-91, T-P2-92, T-P2-100, T-P2-107, T-P2-108, T-P2-119, T-P2-154, T-P2-155 |  | `todo` | — |
+| [T-P2-162](phases/P2-translator/tasks/T-P2-162-front-guard-census-record.md) | Front refusal-guard census record at a main commit (100 %) and the kills of its survivors (split from T-P2-155, reviewer F4) | front | M | ★ | T-P2-155 |  | `todo` | — |
+| [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32, T-P2-50, T-P2-56, T-BUG-04, T-P2-61, T-P2-63, T-P2-64, T-P2-65, T-P2-68, T-P2-69, T-P2-70, T-P2-71, T-P2-72, T-P2-73, T-P2-74, T-P2-75, T-P2-76, T-P2-83, T-P2-84, T-P2-85, T-P2-86, T-P2-87, T-P2-88, T-P2-89, T-P2-90, T-P2-91, T-P2-92, T-P2-100, T-P2-107, T-P2-108, T-P2-119, T-P2-154, T-P2-155, T-P2-162 |  | `todo` | — |
 
 ## P3 — Tier-1 ownership, identity and exactness
 

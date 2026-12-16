@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: L
 priority: normal
-depends_on: [T-P2-16, T-P2-94, T-P2-96, T-P2-100, T-P2-101, T-P2-102, T-P2-109, T-P2-120, T-P2-121, T-P2-124, T-P2-132, T-P2-133, T-P2-134, T-P2-135, T-P2-146, T-P2-147, T-P2-150, T-P2-151, T-P2-152, T-P2-153, T-P2-154, T-P2-155, T-P2-156, T-P2-159, T-P2-160]
+depends_on: [T-P2-16, T-P2-94, T-P2-96, T-P2-100, T-P2-101, T-P2-102, T-P2-109, T-P2-120, T-P2-121, T-P2-124, T-P2-132, T-P2-133, T-P2-134, T-P2-135, T-P2-146, T-P2-147, T-P2-150, T-P2-151, T-P2-152, T-P2-153, T-P2-154, T-P2-155, T-P2-156, T-P2-159, T-P2-160, T-P2-162]
 human_gate: null
 touches:
   - ".reports/tsl/mutation-audit/front-d16.md"
@@ -165,3 +165,6 @@ T-P2-64's census (handoff log, 2026-12-12) projected about 7,194 machine-h for o
 - [D-20](../../../../.tasks/decisions/D-20-front-core-cost-calibration.md) (owner-delegated agent panel, 2026-12-16): no change in binding (front-core strict ≥ 80 at C, 100 % census, front-rest advisory). `depends_on` gains T-P2-159 (runner calibration and in-run budget, critical path) and T-P2-160 (per-test cost; D-20 decision 3: it must merge before the front-core attestation). T-P2-161 is optional and not a dependency.
 - Calibrated cost (replaces D-16's "about 400 to 800 machine-h"): one front-core attestation per coalesced exit set (netTime about 1,520 h, σ about 0.10 after kill work) is about 340 worker-h calibrated, about 120 to 200 with T-P2-160 and T-P2-161; 1.3 to 4 wall days depending on concurrency. About 3 exit sets with D-16 coalescing.
 - Area tasks may now be accepted by hand-verified kills (D-20 decision 5), labelled progress evidence; this task's cold attestation at C stays the binding claim, and a shortfall there follows step 67 rule (a).
+
+### 2026-12-16 · wf89-impl-T-P2-155 · depends_on + T-P2-162
+- The front refusal-guard census record (100 %) and its kills moved from T-P2-155 to [T-P2-162](T-P2-162-front-guard-census-record.md) (T-P2-155 reviewer F4); this task now depends on it.

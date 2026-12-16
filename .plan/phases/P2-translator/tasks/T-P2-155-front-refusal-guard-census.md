@@ -48,7 +48,7 @@ D-16 makes front-rest (lowering, types, tsapi and the rest) advisory. Its one pl
 1. `scripts/mutation-guard-census.mjs`: the selector over an enumeration (TypeScript AST at the enumerated commit): a TSL-E emission site is a call that emits a TSL-E diagnostic; its guards are the enclosing conditions and blocks that control reaching it, plus the return expressions of a predicate it calls, one level deep. Selected mutants: those that remove, invert or empty such a condition or block. Output: the set R (mutant keys) and, per TSL-E site, its selected mutants; a site with zero selected mutants is a census failure.
 2. The runner `guard-census` job kind (on T-P2-156's spool), publishing a census record (commit, input hash, |R|, detected, registered equivalents, survivors by key, per-site table, report sha256).
 3. Step 67 reads the census record at the exit commit (the hook from T-P2-154): 100 % or fail.
-4. If the first census has survivors: in-process tests in `packages/front/test/mutation-guard-*.test.ts` that kill them (assert the refusal the spec states), each kill verified by hand-applying the mutant (`mutation -> killing test`).
+4. Moved to [T-P2-162](T-P2-162-front-guard-census-record.md) (reviewer F4, 2026-12-16): the kills of the first census's survivors (they need main's runner to carry this task's selector).
 
 ## Instructions
 
@@ -60,7 +60,7 @@ D-16 makes front-rest (lowering, types, tsapi and the rest) advisory. Its one pl
 
 - [ ] selector tests pass on the fixtures above — `npx vitest run tests/mutation-guard-census.test.ts`
 - [ ] a planted test deletion that leaves a guard untested makes the census fail (fixture-level test, no Stryker)
-- [ ] a runner census record at a `main` commit after the merge shows 100 % (cite commit, |R|, sha256); recorded in the handoff
+- Moved to [T-P2-162](T-P2-162-front-guard-census-record.md) (reviewer F4, 2026-12-16): a runner census record at a `main` commit after the merge showing 100 %, and the re-confirmation of the line-4 sample against its evidence.
 - [ ] the §9 reviewer samples 20 selected mutants and 5 TSL-E sites and confirms each selection by reading the source (cite them)
 - [ ] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's, or the merge train §9.1)
 
@@ -83,3 +83,6 @@ D-16 makes front-rest (lowering, types, tsapi and the rest) advisory. Its one pl
 
 ### 2026-12-16 · orchestrator (plan-editor-d20) · note (D-20; no change to scope or acceptance)
 - [D-20](../../../../.tasks/decisions/D-20-front-core-cost-calibration.md) (owner-delegated agent panel, 2026-12-16) rejected panelist 3's census-only binding at exits. Its **polarity-register** idea (registering, per guard mutant, which polarity of the guarded condition the census must see detected) is recorded here as a **possible later extension only, not adopted**: this task's selection, its 100 % bar and its acceptance are unchanged.
+
+### 2026-12-16 · wf89-impl-T-P2-155 · plan amendment on main (status unchanged)
+- Reviewer F4 split: acceptance line 3 and deliverable 4 moved to [T-P2-162](T-P2-162-front-guard-census-record.md) (filed in this plan commit); T-P2-64 and T-P2-EXIT depend on T-P2-162.
