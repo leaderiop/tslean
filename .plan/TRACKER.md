@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 49 |
-| `claimed` | 10 |
+| `claimed` | 9 |
 | `in-progress` | 0 |
-| `blocked` | 9 |
+| `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 392 |
+| `done` | 394 |
 | `dropped` | 17 |
 | **total** | **477** |
 
@@ -322,7 +322,7 @@ Sizes: S = 173, M = 222, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-140](phases/P2-translator/tasks/T-P2-140-builders-in-lambda-bodies.md) | Admit owned local builders declared inside a lambda body (its own frame), as T-P2-31 admits them in a function body | translate | S |  | T-P2-31, T-P2-139 |  | `done` | wf90-impl-T-P2-140 |
 | [T-P2-141](phases/P2-translator/tasks/T-P2-141-front-dry-run-coverage-transport.md) | Front's mutation dry run hands its per-test coverage to Stryker within V8's JSON limit (T-P2-121 blocker) | front | M |  | — |  | `done` | wf58-impl-T-P2-141 |
 | [T-P2-142](phases/P2-translator/tasks/T-P2-142-record-unknown-widening-port.md) | Port the four RecordUnknownWidening theorems over the emitted stamp/resourceIdentity once T-P0-46 admits the passthrough of an unknown value | translate | S |  | T-P0-46, T-P2-25 |  | `done` | wf88-impl-T-P2-142 |
-| [T-P2-143](phases/P2-translator/tasks/T-P2-143-record-map-reads.md) | A read of a Record-sourced TSIR map (`m[k]`, `m.k`, `m?.[k]`) is emitted as ill-typed Lean, and DRT hands a Record-typed parameter a JS Map: refuse or model the plain-object read | translate | M |  | T-P2-25, T-P0-46 |  | `blocked` | wf85-impl-T-P2-143 |
+| [T-P2-143](phases/P2-translator/tasks/T-P2-143-record-map-reads.md) | A read of a Record-sourced TSIR map (`m[k]`, `m.k`, `m?.[k]`) is emitted as ill-typed Lean, and DRT hands a Record-typed parameter a JS Map: refuse or model the plain-object read | translate | M |  | T-P2-25, T-P0-46 |  | `done` | wf85-impl-T-P2-143 |
 | [T-P2-144](phases/P2-translator/tasks/T-P2-144-front-src-memo-order.md) | Front's cross-extraction src memos stop crediting their coverage to the first test in file order (T-P2-121 blocker) | front | S |  | — |  | `done` | wf60-impl-T-P2-144 |
 | [T-P2-145](phases/P2-translator/tasks/T-P2-145-front-mutation-area-module-lower.md) | Front mutation area module-lower: lower/module.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-125) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `dropped` | — |
 | [T-P2-146](phases/P2-translator/tasks/T-P2-146-front-mutation-area-adapters-effect-file.md) | Front mutation area adapters-effect-file: adapters/effect.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-126) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121, T-P2-156 |  | `blocked` | wf81-impl-T-P2-146 |
@@ -336,7 +336,7 @@ Sizes: S = 173, M = 222, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-154](phases/P2-translator/tasks/T-P2-154-mutation-gate-scope-d16.md) | Implement D-16 in code and spec in one merge: committed front-core/front-rest scope, verifier scope enforcement, step 67 exit packages tsir + translate + front-core, runner defaults and liveness, DoD rows 45/52 (CCR-EL-309) | process | M | ★ | T-P2-94, T-P2-96, T-P2-100, T-P2-101, T-P2-108, T-P2-109, T-P4-26 |  | `done` | wf78-impl-T-P2-154 |
 | [T-P2-155](phases/P2-translator/tasks/T-P2-155-front-refusal-guard-census.md) | Front refusal-guard mutation census: every mutant that removes, inverts or empties a TSL-E emission guard in front is detected or registered equivalent (100 %, KPI-GATES P2 row 11, D-16) | front | M | ★ | T-P2-94, T-P2-96, T-P2-109, T-P2-154, T-P2-156 |  | `done` | wf89-impl-T-P2-155 |
 | [T-P2-156](phases/P2-translator/tasks/T-P2-156-mutation-runner-job-spool.md) | The mutation runner serves a job spool: narrowed cold survey jobs and guard-census jobs in the second §14 slot, so no agent starts Stryker (D-16) | process | M | ★ | T-P2-96, T-P2-101, T-P4-26, T-P2-154 |  | `done` | wf78-impl-T-P2-156 |
-| [T-P2-157](phases/P2-translator/tasks/T-P2-157-verify-shared-matcher-deps.md) | `ts-lean verify` dependency closure: a Lean matcher shared by two declarations (`<decl>.match_N`) is not a corpus dependency of the declaration that reuses it | evidence | S |  | T-P0-76 |  | `claimed` | wf91-impl-T-P2-157 |
+| [T-P2-157](phases/P2-translator/tasks/T-P2-157-verify-shared-matcher-deps.md) | `ts-lean verify` dependency closure: a Lean matcher shared by two declarations (`<decl>.match_N`) is not a corpus dependency of the declaration that reuses it | evidence | S |  | T-P0-76 |  | `done` | wf91-impl-T-P2-157 |
 | [T-P2-158](phases/P2-translator/tasks/T-P2-158-record-plain-object-map.md) | TSIR tells a `Record<string, V>` plain object from an ES `Map` (a marker on the `map` type): DRT decodes and encodes it as a plain object, and the translator models its own-property reads (a prototype-chain key a model failure) | translate | L |  | T-P2-143 |  | `todo` | — |
 | [T-P2-159](phases/P2-translator/tasks/T-P2-159-mutation-runner-cost-calibration.md) | Mutation runner cost calibration (D-20): a measured cost model replaces SURVEY_COST_FACTOR = 2, a hard in-run worker-h budget, measured manifest fields, concurrency up to 6 at load ≤ 6, and job use of an idle attestation slot | process | M | ★ | T-P2-156 |  | `done` | wf87-impl-T-P2-159 |
 | [T-P2-160](phases/P2-translator/tasks/T-P2-160-front-harness-per-test-cost.md) | Front per-test cost (D-20): filter default-library file names before getSourceFile in project.ts and reuse one tsgo API session per worker in tsapi.ts, admitted only on identical mutant statuses (D-15 decision 13) | front | M |  | — |  | `claimed` | wf90-impl-T-P2-160 |
