@@ -3,7 +3,7 @@ id: T-P6-16
 title: "A type parameter inside a type body maps through the instantiation's binding; an unbound one is refused at the use, naming the parameter and its generic"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf90-impl-T-P6-16
 claimed_at: 2026-12-16T05:24:10Z
 size: S
@@ -62,10 +62,10 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 
 ## Acceptance criteria
 
-- [ ] tests: the cases of Instruction 3 — `pnpm vitest run packages/front/test/<the type-parameter test>` → exit 0
-- [ ] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the group's declaration count before and after, per library, and every other group that moved
+- [x] tests: the cases of Instruction 3 — `pnpm vitest run packages/front/test/<the type-parameter test>` → exit 0
+- [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the group's declaration count before and after, per library, and every other group that moved
 - [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
 
@@ -84,3 +84,32 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 
 ### 2026-12-15T21:48Z · orchestrator (plan editor, D-19) · todo → todo (re-filed, D-19)
 - Re-filed by [D-19](../../../../.tasks/decisions/D-19-touch-granularity-and-hubs.md) (owner-delegated panel, 2026-12-15: file-granular touches and shared hubs): `touches` set to the file-granular list of PROTOCOL §5.1; `depends_on` += T-P6-15 (§8.1 rule 3: same-function overlap, ordered, not shared). Reason (judge): Drops the shared `types.test.ts`. Add `depends_on` T-P6-15: substitution types are the checker's form inside the conditional branches that T-P6-15 starts mapping, so both change the same mapper path.
+
+### 2026-12-16T07:15Z · wf90-impl-T-P6-16 · todo → claimed → in-progress → review
+- Claim: `plan(claim)` 5102310e1 (hub `packages/front/src/types.ts` shared 1/2: no other active holder; T-P6-47 is `todo`). Plan commits on `main` under the §5 lock: d2234d37a `touches +fixtures/README.md` (provenance row, §8 append-only); ca7ddcad5 `touches +packages/front/test/lower-panic.test.ts` (the T-CHK-04 sweep fails on any new adapter read of `types.ts` that no fixture reaches; free at amendment time); eb5ceed8b files **T-P6-65** (below). No `estimate miss` (no `src` file added).
+- Instruction 1 (scope): the committed census on `main` 6b759d860 has **0** TSL-E111 rows (`grep -c E111 .reports/tsl/census/generality/census.json` → 0): T-P6-13 emptied the group (zod 10 → 0; std-semver 0 → 0; tempo 0 → 0). Re-run on the branch: `node scripts/tsl-census.mjs --corpus generality` → exit 0, `git status` clean (byte-identical census.json, report.md, retired.md); group count per library after: std-semver 0, tempo 0, zod 0; **no other group moved**. TSL-C3 unchanged at 12.95 % (68/525); H-15 untouched.
+- Did (`packages/front/src/types.ts`): the TSL-E111 refusal's detail names the unbound type parameter and the generic it belongs to (`unboundTypeParameterDetail`, `TYPE_PARAMETER_OWNERS`): `type parameter \`U\` of method \`map\``, `of function \`identity\``, an anonymous generic quoted (`of function type \`<T>(a: T) => T\``), cut at 80 characters with `…`; replacing the old "unresolved substitution or type parameter". Instruction 2: a substitution type (`NoInfer<T>`) has no symbol, so it never matched a binding and still does not; it is refused TSL-E111 naming it (`substitution type \`NoInfer<T>\` is not mapped: …`) and is never mapped through its constraint (Pitfall). Reading its base needs `CheckerAdapter.substitutionBase` in `packages/front/src/tsapi.ts`, held by T-P2-160 (claimed) → **filed T-P6-65** (depends on T-P6-16, T-P2-160; also `mono.ts`: a generic function with a `NoInfer<T>` parameter gets no instance, TSL-E122, measured in a probe). A type parameter inside an instantiated body already mapped through the binding (T-P6-13 instantiations, instance bindings): the tests pin it.
+- Tests: `packages/front/test/type-parameters-in-bodies.test.ts` (9) over `fixtures/type-parameters-in-bodies/` (`input.ts`: a parameter in a field `Ok<number>`, a union member `Outcome<string>`, a function-type parameter `Handler<boolean>`, a conditional's branch `Picked<"a">`, an instance body `wrap__num`, the substitution `keep__lit(3)`; `unbound.ts`: function type, interface method, class method, function / arrow / function expression through `typeof`, the cut quote). `lower-panic.test.ts`: fixture `type-parameters-in-bodies` added to `FIXTURES`, `SWEEP` += `panic-packages: primaryDeclaration, parentOf, nodeText` and `type-parameters-in-bodies: typeText`. `fixtures/README.md`: provenance row.
+- Acceptance:
+  - `npx vitest run packages/front/test/type-parameters-in-bodies.test.ts` → exit 0, 9 passed
+  - `node scripts/tsl-census.mjs --corpus generality` → exit 0, no diff; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 88-census-generality-fresh` (`--check`) → exit 0, all steps passed
+  - `pnpm check` exits 0: deferred to §9 step 5 (§7 amended 2026-12-01; no §7 exception (a)/(b) path in the diff)
+- Pre-review gate (§7), each on HEAD 7b0712b44:
+  - `npx vitest run packages/front` → exit 0, 157 files, 8629 passed (load 31.9 at start)
+  - `npx vitest run packages/front/test/lower-panic.test.ts` → exit 0, 340 passed (run at d361a4efc; the later commit changes only a call's argument and a comment, and the whole-package run above includes it)
+  - `npx vitest run tests/vitest-projects.test.ts` → exit 0, 7 passed (the new test file reaches no child-process API: not spawning)
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → exit 0; `--step 71-tsir-determinism` → exit 0; `--step 72-tsir-goldens` → exit 0; `--step 88-census-generality-fresh` → exit 0
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0 (735 tasks valid, 30 warnings, none new for T-P6-16 beyond the known census-glob overlap with T-P0-77, a regenerated artifact); `node scripts/check-plan.mjs --touches-diff T-P6-16` → exit 0 (8 paths, all inside its touches on `main`).
+- Implementer mutations (`packages/front/src/types.ts`, each applied alone, `npx vitest run packages/front/test/type-parameters-in-bodies.test.ts`):
+  - substitution branch removed (`if (symbol === undefined)` → never) → killed by "a substitution type is refused TSL-E111 naming it, never mapped through its constraint"
+  - owner-name branch removed → killed by "an unbound type parameter of a generic method …" and "each generic form names …"
+  - truncation removed → killed by "each generic form names …" (`applyMany`)
+  - whitespace collapse removed → killed by "each generic form names …" (`fexpr`)
+  - each `TYPE_PARAMETER_OWNERS` row removed (FunctionDeclaration, FunctionExpression, ArrowFunction, MethodDeclaration, MethodSignature, FunctionType: 6 mutants) → all killed ("each generic form names …", "… generic method …", "… generic function type …")
+  - the old detail restored → killed by three tests
+  - `facts.has("substitution") ? undefined : typeSymbol` → `typeSymbol`: survived, equivalent (the TS 7 checker gives a substitution type no symbol), so the ternary was removed (7b0712b44)
+  - `kind === undefined` guard removed: survives; equivalent on every reachable input: a parameter whose owner is outside the table never reaches the TSL-E111 site unbound. Probed: a generic class `Cell<T>` (TSL-E122/E107 first), polymorphic `this` (`Chain`, TSL-E109), a call signature (`Poly`, TSL-E230), a constructor type (TSL-E107), a generic interface's own `T` (bound at each instantiation, T-P6-13; `Shelf<T>` TSL-E109); a mapped type's `K` and an `infer` are resolved by the checker or refused TSL-E106/E105 first. A future owner would still be named (`type parameter \`T\` is not bound here`), never accepted.
+- Hub: `hub packages/front/src/types.ts: clean` (no co-holder branch: T-P6-47 is `todo`; nothing to `git merge-tree` against).
+- Spec: none changed (no CCR). Lean: none changed. No `pnpm check` run by the implementer (§7).
+- Open: T-P6-65 (substitution base through the adapter, and the monomorphizer's inference through a substitution). Seen in passing, not filed: inside `wrap<T>`'s body the local `const out: Ok<T>` maps to a structural record `RecordStatusValue-…` while the instance's result is `Ok__num` (same fields; extracted, Lean typing not checked here).
+
