@@ -29,9 +29,9 @@ export const caught = (n: number): boolean => {
   }
 }
 
-// `in` stays outside the subset (TSL-E201): the carrier answers it (`TsLean.Unknown.hasProperty`), the front end does not
-// lower it.
-export const hasA = (v: unknown): boolean => typeof v === "object" && v !== null && "a" in v
+// `in` over a value that is not an `unknown` one stays outside the subset (TSL-E201); over the carrier it is accepted
+// (T-P0-77, `input.ts#hasA`).
+export const recordHasA = (r: { readonly a?: number; readonly b: number }): boolean => "a" in r
 
 // A user predicate that narrows to an array of typed elements: the carrier's list holds `unknown` elements.
 const isNums = (v: unknown): v is number[] => Array.isArray(v) && v.every((x) => typeof x === "number")
@@ -107,3 +107,22 @@ export const snInferred = (v: unknown) => {
   if (isSN(v)) return v
   return 0
 }
+
+// `in` over the carrier with a key that is not a string (T-P0-77: the form reads a string key; `0 in v` is HasProperty at
+// "0", which the form does not take), and over a value narrowed to an array (the carrier's list, not the carrier).
+export const zeroIn = (v: unknown): boolean => typeof v === "object" && v !== null && 0 in v
+
+export const lengthIn = (v: unknown): boolean => Array.isArray(v) && "length" in v
+
+// A source `Reflect.has` keeps its realm refusal (TSL-E310): only the `in` operator reaches the row's form.
+export const reflectHasA = (v: unknown): boolean => typeof v === "object" && v !== null && Reflect.has(v, "a")
+
+// The `in` object is a local read as the carrier: a holder record's carrier field (T-P0-79) is not one yet (TSL-E201).
+interface Boxed {
+  readonly value: unknown
+}
+
+export const boxedHasA = (b: Boxed): boolean => typeof b.value === "object" && b.value !== null && "a" in b.value
+
+// The key of an `in` over a value that is not the carrier is not lowered: TSL-E201 alone, never its own refusal too.
+export const objectKeyIn = (r: { readonly a?: number }, o: object): boolean => String(o) in r

@@ -13,7 +13,7 @@ import type { Diagnostic, LocalId, SourceSpan, TsirExpr, TsirParam, TsirStmt, Ts
  * The type mapper admits `unknown` as the carrier `TsLean.Unknown` (`UNKNOWN_TYPE`); this pass decides, over the lowered
  * declaration, whether every use of a value whose type mentions it INSPECTS the value or PASSES IT THROUGH. An inspection
  * is a use whose meaning the carrier answers for every JavaScript value: `typeof v`, `Array.isArray(v)`, `v === null` /
- * `v === undefined` (and `!==`), `Object.hasOwn(v, k)` / `Object.keys(v)` / `Object.values(v)` (the `:unknown` forms),
+ * `v === undefined` (and `!==`), `Object.hasOwn(v, k)` / `Object.keys(v)` / `Object.values(v)` / `k in v` (the `:unknown` forms; `in`: T-P0-77),
  * `v[k]` on a value narrowed to an object and `xs.length` / `xs[i]` / an element callback on a list of `unknown` values,
  * `xs.includes(v)` (SameValueZero over the carrier). A conditional expression is transparent: its arms are judged at its
  * own position.
@@ -55,6 +55,7 @@ const INSPECTING_FORMS: ReadonlySet<FormId> = new Set<FormId>([
   "Object.hasOwn:unknown",
   "Object.keys:unknown",
   "Object.values:unknown",
+  "Reflect.has:unknown",
   "Array.includes:unknown",
   "Array.some",
   "Array.every",

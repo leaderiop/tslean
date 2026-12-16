@@ -168,3 +168,18 @@ export const optUndefParamFirst = (o: string | undefined, u: undefined): boolean
 
 // Two operands typed `null` and `undefined`: different values, whatever their form (`null === undefined` is false).
 export const nilPair = (n: null, u: undefined): boolean => n === u
+
+// `k in v` over the carrier narrowed to an object (T-P0-77): HasProperty, own keys and the `Object.prototype` keys
+// (`TsLean.Unknown.hasProperty`); a literal key, a key parameter, and a branch the `in` narrows reading `v` as the carrier.
+export const hasA = (v: unknown): boolean => typeof v === "object" && v !== null && "a" in v
+
+export const hasKeyIn = (v: unknown, k: string): boolean => typeof v === "object" && v !== null && (k in v)
+
+export const keysIfA = (v: unknown): readonly string[] => (typeof v === "object" && v !== null && "a" in v ? Object.keys(v) : [])
+
+export const hasAParen = (v: unknown): boolean => typeof v === "object" && v !== null && "a" in (v)
+
+export const localHasA = (o: unknown): boolean => {
+  const v: unknown = o
+  return typeof v === "object" && v !== null && "a" in v
+}

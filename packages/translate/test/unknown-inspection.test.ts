@@ -16,7 +16,8 @@ import { leanNum, leanStr, leanUnknown, shownUnknown } from "../../drt/test/unkn
  * identity of two objects, under R-Identity): Lean may only fail the model there, never answer otherwise than Node.
  * `containsValue`'s string branch is the call form `String.includes` (T-P0-78, `TsLean.JsString.includes`, a search over
  * UTF-16 code units): its rows pair strings with astral characters, both halves of a surrogate pair, lone surrogates and
- * the empty needle. */
+ * the empty needle. `k in v` over the carrier (T-P0-77) is `TsLean.Unknown.hasProperty`, run at every value and at own,
+ * `Object.prototype` and absent keys: Lean may fail the model only on an array or an `other` object (`inErased`). */
 
 const REL = "packages/front/test/fixtures/unknown-inspection/input.ts"
 const TSCONFIG = "packages/front/test/fixtures/unknown-inspection/tsconfig.json"
@@ -64,6 +65,11 @@ const RESULTS: Readonly<Record<string, Result>> = {
   optUndefParam: "bool",
   optUndefParamFirst: "bool",
   nilPair: "bool",
+  hasA: "bool",
+  hasKeyIn: "bool",
+  keysIfA: "strs",
+  hasAParen: "bool",
+  localHasA: "bool",
 }
 
 class Point {
@@ -83,6 +89,15 @@ const VALUES: readonly unknown[] = [
  * modelled, so `Object.keys` / `hasOwn` of it fail the model where Node answers (an array's and an ordinary object's are
  * modelled). */
 const opaqueObject = (v: unknown): boolean => typeof v === "object" && v !== null && !Array.isArray(v) && Object.getPrototypeOf(v) !== Object.prototype
+
+/** Where `k in v` needs what the carrier erases (T-P0-77, `TsLean.Unknown.hasProperty` is `none`): an array (its prototype
+ * chain holds every `Array.prototype` member) and an `other` object (a `Date`, a `Map`, a class instance). Only there may
+ * Lean fail the model; on an ordinary object it answers, the `Object.prototype` keys included. */
+const inErased = (v: unknown): boolean => typeof v === "object" && v !== null && (Array.isArray(v) || opaqueObject(v))
+
+/** The keys `k in v` is asked at (T-P0-77): own keys, an index key, the `Object.prototype` members (Annex B's
+ * `__proto__` included), an array's `length`, a key no value has, and the empty key. */
+const IN_KEYS: readonly string[] = ["a", "0", "10", "toString", "valueOf", "constructor", "hasOwnProperty", "__proto__", "__defineGetter__", "length", "zz", ""]
 
 /** The strings `containsValue`'s string branch is run on (T-P0-78): empty, ASCII, an astral character, its high and low
  * surrogate halves alone, a lone surrogate inside ASCII, and a string that holds the astral character between ASCII. */
@@ -104,6 +119,10 @@ const ROWS: readonly Row[] = [
   ...VALUES.map((v) => ({ fn: "keysOf", args: [v], ...(opaqueObject(v) ? { orModelFailure: true as const } : {}) })),
   ...VALUES.flatMap((v) => ["a", "0", "toString", "zz"].map((k) => ({ fn: "hasKey", args: [v, k], ...(opaqueObject(v) ? { orModelFailure: true as const } : {}) }))),
   ...VALUES.map((v) => ({ fn: "kindOf", args: [v] })),
+  // `k in v` over the carrier narrowed to an object (T-P0-77): every value, every key; a model failure only where the
+  // carrier erased the answer.
+  ...VALUES.flatMap((v) => IN_KEYS.map((k) => ({ fn: "hasKeyIn", args: [v, k], ...(inErased(v) ? { orModelFailure: true as const } : {}) }))),
+  ...[...VALUES, { b: 1 }].flatMap((v) => ["hasA", "hasAParen", "localHasA", "keysIfA"].map((fn) => ({ fn, args: [v], ...(inErased(v) ? { orModelFailure: true as const } : {}) }))),
   // Reads narrowed to `null`, `undefined` and the literal `"a"` (a user predicate): the value the program holds.
   ...[...VALUES, "a", "b"].flatMap((v) => ["nullBack", "undefBack", "litBack"].map((fn) => ({ fn, args: [v] }))),
   // Reads narrowed to the number literal `1` and the boolean literal `true` (`v is 1`, `v is true`): extracted at the
@@ -175,7 +194,7 @@ function resultTerm(kind: Result, v: unknown): string {
 function argTerm(fn: string, k: number, v: unknown): string {
   if (fn === "nilPair") return "()"
   if ((fn === "numberOr" || fn === "exceedsJsonDepth") && k === 1) return leanNum(v as number)
-  if ((fn === "hasKey" || fn === "getByPath") && k === 1) return leanStr(v as string)
+  if ((fn === "hasKey" || fn === "hasKeyIn" || fn === "getByPath") && k === 1) return leanStr(v as string)
   // A parameter typed `null` / `undefined` is `Unit`; a `string | undefined` one an `Option JsString`.
   if ((fn === "nullParam" || fn === "nullParamFirst" || fn === "undefParam" || fn.startsWith("optUndefParam")) && k === 1) return "()"
   if ((fn === "optCmp" && k === 1) || (fn.startsWith("optUndefParam") && k === 0)) return v === undefined ? "none" : `(some ${leanStr(v as string)})`
@@ -215,6 +234,8 @@ describe("inspected `unknown` values agree with Node in the real Lean compiler (
     expect(emitted).toContain("def nullParam {ε : Type} (v : TsLean.Unknown) (n : Unit) : TsLean.JsResult ε Bool :=\n  do\n    return (TsLean.Unknown.isNull v)")
     expect(emitted).toContain("def undefParam {ε : Type} (v : TsLean.Unknown) (u : Unit) : TsLean.JsResult ε Bool :=\n  do\n    return (!(TsLean.Unknown.isUndef v))")
     expect(emitted).toContain("def optUndefParam {ε : Type} (o : (Option TsLean.JsString)) (u : Unit) : TsLean.JsResult ε Bool :=\n  do\n    return (o).isNone")
+    // `k in v` over the carrier is HasProperty, a model failure where the carrier erased the answer (T-P0-77).
+    expect(emitted).toContain("Option.getDM (TsLean.Unknown.hasProperty v k) (TsLean.failModel TsLean.ModelError.unsupported)")
     // No translated function takes the DRT wire value (the module's own codecs, indented, do).
     expect(emitted).not.toMatch(/^def [^\n]*\([a-zA-Z]+ : TsLean\.TslValue\)/m)
   })

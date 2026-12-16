@@ -7,7 +7,8 @@ import { extractProgram, type ExtractResult } from "../src/extract.ts"
  * / `=== undefined`, `Object.hasOwn` / `keys` / `values`, an element or property read after narrowing, `includes`, a
  * pass to a function that accepts it, a return); its type is the carrier `{k:"opaque", origin:{k:"lib", name:"unknown"}}`
  * (`UNKNOWN_TYPE`, no TSIR schema change). Every other use stays TSL-E101 with a message naming the use; `===` between
- * two `unknown` values is an identity comparison (R-Identity, TSL-E303) and `in` stays TSL-E201. One positive row per
+ * two `unknown` values is an identity comparison (R-Identity, TSL-E303); `k in v` over the carrier narrowed to an object is
+ * the `Reflect.has:unknown` form (T-P0-77) and every other `in` stays TSL-E201. One positive row per
  * accepted inspection (`input.ts`), one negative row per refusal (`refused.ts`). Tested at `extractProgram`. */
 
 function repositoryRoot(): string {
@@ -59,6 +60,7 @@ describe("an inspected `unknown` value is accepted (T-P0-45)", () => {
     "oneBack", "tBack", "strOrNumLen", "strOrNull", "isStrOrNum", "snKind", "snParen", "snUndef", "snIsArray", "snPlain", "snFound", "snOrNull",
     "isNumList", "numListKind", "isDateList", "dateListKind", "snNotNull", "snNotUndef", "nullParam", "nullParamFirst", "undefParam",
     "nullConst", "nullVarPlain", "optCmp", "nullVar", "optUndefParam", "optUndefParamFirst", "nilPair",
+    "hasA", "hasKeyIn", "keysIfA", "hasAParen", "localHasA",
   ])("%s is extracted", async (name) => {
     expect(outcomeOf(await extracted(), "input.ts", name)).toEqual({ status: "extracted", codes: [] })
   })
@@ -138,6 +140,17 @@ describe("an inspected `unknown` value is accepted (T-P0-45)", () => {
     ])
   })
 
+  it("`k in v` over the carrier narrowed to an object is the `Reflect.has:unknown` form, object first, key second (T-P0-77)", async () => {
+    const result = await extracted()
+    for (const name of ["hasA", "hasKeyIn", "keysIfA", "hasAParen", "localHasA"]) {
+      const calls = exprsOf(fn(result, name)).filter((e) => e.k === "libCall") as Extract<TsirExpr, { k: "libCall" }>[]
+      const has = calls.filter((c) => c.form === "Reflect.has:unknown")
+      expect(has.map((c) => [c.model, c.receiver, isUnknownType(c.args[0]!.type), c.args[1]!.type.k, c.type]), name).toEqual([["lib:es/Reflect#has", null, true, name === "hasKeyIn" ? "str" : "lit", { k: "bool" }]])
+    }
+    // The branch the `in` narrows reads `v` as the carrier (`Object.keys(v)`, the `:unknown` form).
+    expect(exprsOf(fn(result, "keysIfA")).some((e) => e.k === "libCall" && e.form === "Object.keys:unknown" && isUnknownType(e.args[0]!.type))).toBe(true)
+  })
+
   it("a callback over the elements of an `unknown` list takes a carrier parameter", async () => {
     const lambda = exprsOf(fn(await extracted(), "exceedsJsonDepthRec")).find((e) => e.k === "lambda") as Extract<TsirExpr, { k: "lambda" }>
     expect(lambda.params.map((p) => p.type)).toEqual([UNKNOWN_TYPE])
@@ -155,7 +168,7 @@ describe("every other use of an `unknown` value is refused, naming the use (T-P0
     ["refused.ts", "wrapped", "TSL-E101", 19, "an `unknown` value used as an element of an array literal (a stored `unknown` value)"],
     ["refused.ts", "cast", "TSL-E101", 21, "an `unknown` value used as the operand of a cast or a non-null assertion"],
     ["refused.ts", "caught", "TSL-E101", 28, "a caught value is `unknown`: the thrown-value boundary is not an inspected `unknown`"],
-    ["refused.ts", "hasA", "TSL-E201", 34, "`in` operator"],
+    ["refused.ts", "recordHasA", "TSL-E201", 34, "`in` operator"],
     ["refused.ts", "firstPlus", "TSL-E101", 41, "narrowed it to an array of typed elements (`v is number[]`)"],
     ["refused.ts", "numKey", "TSL-E101", 50, "an `unknown` value used as the object of an element read"],
     ["refused.ts", "thrown", "TSL-E101", 54, "an `unknown` value used as a thrown value"],
@@ -172,6 +185,11 @@ describe("every other use of an `unknown` value is refused, naming the use (T-P0
     ["refused.ts", "snCond", "TSL-E101", 102, "read as a value where it is narrowed to a union of kinds"],
     ["refused.ts", "snNullish", "TSL-E101", 104, "read as a value where it is narrowed to a union of kinds"],
     ["refused.ts", "snInferred", "TSL-E101", 107, "read as a value where it is narrowed to a union of kinds"],
+    ["refused.ts", "zeroIn", "TSL-E201", 113, "`in` operator"],
+    ["refused.ts", "lengthIn", "TSL-E201", 115, "`in` operator"],
+    ["refused.ts", "reflectHasA", "TSL-E310", 118, "`Reflect.has` is refused"],
+    ["refused.ts", "boxedHasA", "TSL-E201", 125, "`in` operator"],
+    ["refused.ts", "objectKeyIn", "TSL-E201", 128, "`in` operator"],
   ] as const)("%s#%s is refused %s: %s", async (file, name, code, line, reason) => {
     const result = await extracted()
     expect(outcomeOf(result, file, name)).toEqual({ status: "refused", codes: [code] })

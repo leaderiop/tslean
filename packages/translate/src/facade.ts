@@ -282,6 +282,13 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   "Object.hasOwn:unknown": receiverFirst("TsLean.Unknown.hasOwn"),
   "Object.keys:unknown": receiverFirst("TsLean.Unknown.keys"),
   "Object.values:unknown": receiverFirst("TsLean.Unknown.values"),
+  // `k in v` of an `unknown` value the checker narrowed to an object (T-P0-77): `TsLean.Unknown.hasProperty` (an own key, or
+  // a key of `Object.prototype`), `none` where the carrier erased the answer (an array, an `other` object): a model failure
+  // there, never a guess (the failure term is `convert.ts#NARROW_FAIL`'s, which this file may not import).
+  "Reflect.has:unknown": {
+    names: ["TsLean.Unknown.hasProperty", "Option.getDM", "TsLean.failModel", "TsLean.ModelError.unsupported"],
+    emit: (call) => ({ fn: "Option.getDM", monadic: true, args: [`(TsLean.Unknown.hasProperty ${call.args.join(" ")})`, "(TsLean.failModel TsLean.ModelError.unsupported)"] }),
+  },
   // The ES global functions (T-P6-18, `lean/TsLean/Global.lean`, EL-COMP-006 §5). `parseInt(s, radix?)` and
   // `parseFloat(s)` parse a prefix of the string and fail the model where the double they produce is not decided
   // (an unsafe integer, a rounding that may land on an integer); the radix is optional in the facade too.

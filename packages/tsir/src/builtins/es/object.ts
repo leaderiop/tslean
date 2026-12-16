@@ -23,6 +23,10 @@ const rows: RowSeed[] = [
   { owner: "Object", member: "hasOwn", placement: "static", facts: { throws: { k: "never" } }, forms: ["Object.hasOwn:unknown"], spec: "ECMA-262 §20.1.2.13 Object.hasOwn" },
   { owner: "Object", member: "keys", placement: "static", facts: { throws: { k: "never" } }, forms: ["Object.keys:unknown"], spec: "ECMA-262 §20.1.2.18 Object.keys" },
   { owner: "Object", member: "values", placement: "static", facts: { throws: { k: "never" } }, forms: ["Object.values:unknown"], spec: "ECMA-262 §20.1.2.23 Object.values" },
+  // T-P0-77: `k in v` of an `unknown` value narrowed to an object is HasProperty, the operation of `Reflect.has` (the object
+  // first, the key second). Only the `in` operator reaches the form: the row stays realm-refused for a source call (TSL-E310).
+  // HasProperty of an object never throws under the realm assumptions (no Proxy `has` trap) and keeps neither operand.
+  { owner: "Reflect", member: "has", placement: "static", facts: { throws: { k: "never" }, retainsArgs: false }, forms: ["Reflect.has:unknown"], spec: "ECMA-262 §28.1.9 Reflect.has, §13.10.1 the `in` operator" },
 ]
 
 registerArea(
@@ -54,7 +58,7 @@ registerArea(
       owner: "Reflect",
       placement: "static",
       spec: "ECMA-262 §28.1 The Reflect Object",
-      names: "apply construct defineProperty deleteProperty get getOwnPropertyDescriptor getPrototypeOf has isExtensible ownKeys preventExtensions setPrototypeOf",
+      names: "apply construct defineProperty deleteProperty get getOwnPropertyDescriptor getPrototypeOf isExtensible ownKeys preventExtensions setPrototypeOf",
     },
     { owner: "Reflect", placement: "static", spec: "ECMA-262 §28.1.12 Reflect.set (stores the value, index 2)", names: "set", facts: { valueArgs: [{ arg: 2, rest: false, into: "value" }] } },
     { owner: "Function", placement: "instance", spec: "ECMA-262 §20.2.3 Properties of the Function Prototype Object", names: "apply bind call toString" },

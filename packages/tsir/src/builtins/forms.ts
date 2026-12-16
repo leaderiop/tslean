@@ -66,6 +66,7 @@ export const FORM_IDS = [
   "Object.hasOwn:unknown",
   "Object.keys:unknown",
   "Object.values:unknown",
+  "Reflect.has:unknown",
   "globalThis.parseInt",
   "globalThis.parseFloat",
   "globalThis.isNaN",
@@ -796,6 +797,19 @@ const FORMS: Record<FormId, CallForm> = {
   "Object.hasOwn:unknown": unknownObjectForm("Object.hasOwn:unknown", 2, "hasOwn"),
   "Object.keys:unknown": unknownObjectForm("Object.keys:unknown", 1, "keys"),
   "Object.values:unknown": unknownObjectForm("Object.values:unknown", 1, "values"),
+  // `k in v` of an `unknown` value narrowed to an object (T-P0-77, ECMA-262 §13.10.1: HasProperty §7.3.12 of the object at
+  // the key), on the row of `Reflect.has` (§28.1.9: the same HasProperty of an object target, the object first, the key
+  // second). The front end builds it from the `in` operator alone: a source `Reflect.has` call is refused TSL-E310 by the
+  // row's realm fact before any form is tried. A string key only (a number or symbol key stays TSL-E201).
+  "Reflect.has:unknown": {
+    id: "Reflect.has:unknown",
+    args: { min: 2, max: 2 },
+    accepts: (call) => {
+      if (call.receiver !== null) return "`in` reads no receiver"
+      if (!isUnknownType(call.args[0]!)) return "an `in` object that is not an `unknown` value"
+      return isStrType(call.args[1]!) ? undefined : "an `in` key that is not a string"
+    },
+  },
   // A string-literal-typed receiver (`s: "a,b"`, a `const` of literal type) is a string value: one rule, here.
   // A regular-expression separator is the form `String.split:regexp` (T-P6-07), never this one.
   "String.split": {

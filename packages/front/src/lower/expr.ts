@@ -1,4 +1,4 @@
-import { builtinConstants, builtinRefOfOrigin, builtinRow, canonicalModelId, constantBySpelling, constructorModelId, constructorRefusalReason, constructorOriginName, formById, globalOriginName, memberResultOf, selectForm, ERROR_VALUE_TYPE, GLOBAL_OWNER, NATIVE_ERROR_CONSTRUCTORS, isErrorValueType } from "@ts-lean/tsir/builtins"
+import { builtinConstants, builtinRef, builtinRefOfOrigin, builtinRow, canonicalModelId, constantBySpelling, constructorModelId, constructorRefusalReason, constructorOriginName, formById, globalOriginName, memberResultOf, selectForm, ERROR_VALUE_TYPE, GLOBAL_OWNER, NATIVE_ERROR_CONSTRUCTORS, isErrorValueType } from "@ts-lean/tsir/builtins"
 import type { BuiltinRef, BuiltinRow, CallShapeFacts, FormCall, FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import { compileRegex, isRegexRefusal, isRegExpValueType, REGEXP_LITERAL_MODEL, REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
 import type {
@@ -1850,6 +1850,38 @@ const MATH_POW = canonicalModelId({ owner: "Math", member: "pow", placement: "st
 /** Where an update's value may be used (`stmt.ts` `lowerUpdateValue`). */
 const VALUE_POSITION = "only the whole initializer of a declaration, the whole returned value or the whole right-hand side of an assignment statement is hoisted before its statement (T-P0-61); write the update as its own statement"
 
+/** The model of `k in v` over the `unknown` carrier: the catalogue's `Reflect.has` row (`lib:es/Reflect#has`, T-P0-77). */
+const REFLECT_HAS = canonicalModelId({ owner: "Reflect", member: "has", placement: "static" })
+
+/** Is `node` (parentheses skipped) a read of a local (a parameter, a `const`, a `let`)? */
+function isLocalRead(ctx: LowerContext, node: Node): boolean {
+  if (node.kind === SyntaxKind.ParenthesizedExpression) return isLocalRead(ctx, childOf(node, 0))
+  return node.kind === SyntaxKind.Identifier && localOf(ctx, node) !== undefined
+}
+
+/** `k in v` (ECMA-262 §13.10.1) where `v` is a local read as the `unknown` carrier, which the checker narrowed to an
+ * object, and `k` a string (T-P0-77): HasProperty of the carrier at the key, the `Reflect.has:unknown` form
+ * (`TsLean.Unknown.hasProperty`: an own key or a key of `Object.prototype`, a model failure where the carrier erased the
+ * answer: an array, an `other` object). The checker's own narrowing proves `v` an object (`in` over a value that may be a
+ * primitive does not type-check), as for `Object.hasOwn`; `v` keeps the carrier type in the branch the `in` narrows. The
+ * key is lowered only once the object is known to be the carrier, so every other `in` keeps its TSL-E201 alone. The
+ * operands are passed object first, key second (`Reflect.has`'s order): the object is a read of a local, so the swap
+ * reorders no effect. `undefined` for every other `in` (an object that is no local, or no carrier: a record, a value
+ * narrowed to an array; a number or symbol key): TSL-E201 at the caller. */
+function lowerInOfUnknown(ctx: LowerContext, node: Node, left: Node, right: Node): Lowered | undefined {
+  if (!isLocalRead(ctx, right)) return undefined
+  const object = lowerExpr(ctx, right)
+  if (isDiagnostic(object)) return object
+  if (!isUnknownType(object.type)) return undefined
+  const key = lowerExpr(ctx, left)
+  if (isDiagnostic(key)) return key
+  const type = deferredType(typeAt(ctx, node))
+  const selected = selectForm(builtinRow(builtinRef(REFLECT_HAS)!), { receiver: null, args: [object.type, key.type], result: type }, typeResolverOf(ctx))
+  if (selected.k !== "form") return undefined
+  const site = { synthesized: "`in` of an `unknown` value (a key-presence read: nothing lands at a record)" }
+  return lowerOpaqueCall(ctx, site, { libCall: { model: REFLECT_HAS, form: selected.form.id, receiver: null, args: [object, key], type } }, node, "`in`")
+}
+
 function lowerBinary(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as {
     operatorToken: { kind: SyntaxKind }
@@ -1864,7 +1896,7 @@ function lowerBinary(ctx: LowerContext, node: Node): Lowered {
     return refuseExpr(ctx, "TSL-E200", node, "loose equality")
   }
   if (operator === SyntaxKind.InKeyword) {
-    return refuseExpr(ctx, "TSL-E201", node, "`in` operator")
+    return lowerInOfUnknown(ctx, node, left, right) ?? refuseExpr(ctx, "TSL-E201", node, "`in` operator")
   }
   if (operator === SyntaxKind.CommaToken) {
     return refuseExpr(ctx, "TSL-E204", node, "comma operator")
