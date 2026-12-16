@@ -3,7 +3,7 @@ id: T-P2-69
 title: "@ts-lean/translate reaches a Stryker mutation score ≥ 80, attested by the runner at the landing commit (DoD merge-gate 45)"
 phase: P2
 lane: translate
-status: claimed
+status: blocked
 owner: wf86-impl-T-P2-69
 claimed_at: 2026-12-16T00:06:43Z
 size: M
@@ -87,3 +87,13 @@ D-15: line-range slices drop cut-spanning mutants, slices and areas are scored a
 
 ### 2026-12-14 · orchestrator · todo → todo (rescoped, D-16)
 - [D-16](../../../../.tasks/decisions/D-16-mutation-gate-scope.md): acceptance unchanged (runner audit attestation of translate, Phases A, B and C, strict ≥ 80, at the landing commit). Instruction 2 reworded: kills come from the latest ledger report and are verified by hand-applied mutants (`mutation -> killing test`); no agent-run Stryker or enumerate; narrowed surveys via the T-P2-156 spool. Phase A 92.84 is not a claim; Phase C is not skippable. T-P4-25 (Phase B crash, done 1c8e10e46) added to depends_on.
+
+### 2026-12-16T00:10Z · wf86-impl-T-P2-69 · claimed → blocked (waiting on the runner's C0 attestation of translate)
+- Did: claimed (`60c08ffad`); worktree `../tsl-T-P2-69`, branch `tsl/T-P2-69-stryker-translate-close` at the claim commit, no branch commit yet. Started no Stryker-class process and queued no spool job (§14, D-16). No test or source change.
+- Why blocked: Instruction 1 requires the runner's audit attestation of translate at a pinned `main` commit C0, and Instruction 2 kills survivors from that report only ("never from an agent-session run"). There is none yet: `node scripts/mutation-runner.mjs status` → `translate: no attestation`; `git ls-tree -r --name-only mutation-ledger` (and `origin/mutation-ledger`) holds only `attestations/tsir/*` and `jobs/*`. The runner is producing C0 now: `runner.log` → `2026-12-15T17:08:30Z translate: enumerating at a1d8972cae24`, `17:18:35Z translate: phase-A: cold full-scope run at concurrency 4` (runner pid 1012745; worktree `~/.local/state/tsl-mutation-runner/worktrees/a1d8972cae24…`). No partial report is readable (no saved Phase A, no Stryker report in the runner worktree). The previous translate Phase A (at `1281d1f48f73`) took about 27 h before Phase B, so C0 is expected roughly 2026-12-16 late or 2026-12-17, plus Phases B and C.
+- Why no tests from static reading: translate's last Phase A figure is 92.84 (D-16, not a claim). Kill tests written blind against a package already above the bar would be guesses; the C0 report names the survivors (and Phase C may reverse Phase A kills, as at `scope.ts:114` in the T-P2-99 pilot). A translate survey job would compete with the C0 attestation for the runner and is not acceptance evidence (D-15), so none is queued.
+- Acceptance: [ ] verified attestation ≥ 80 at the landing commit — pending C0, then the landing-commit attestation; [ ] `npx vitest run packages/translate` — not run (no change); [x] `git diff main...HEAD -- 'stryker.config.*'` → empty; [ ] `pnpm check` exits 0 — deferred to §9 step 5.
+- Unblocking condition: a translate attestation at C0 (`a1d8972cae24` or a later pinned `main` commit) is published on `mutation-ledger` (`node scripts/mutation-runner.mjs status` names it). Then: if strict ≥ 80, the next step is the landing-commit attestation (exactness-rule incremental from C0 when the branch changes only in-body test hunks or nothing in translate's inputs, T-P2-97); if below 80, kill survivors from that report in `packages/translate/test/mutation-*.test.ts`, each hand-applied and listed as `mutation -> killing test`.
+- Deviations: 1. The orchestrator prompt framed this spawn as a "reviewer requested changes" fix, but the task was `todo` with no branch, no implementer handoff and no review entry; there were no findings to fix, so this is the first claim (reported, accepted as the prompt's NEW CLAIM line). 2. The prompt's "write tests from static reading first and queue the survey" is not applied, for the reason above (task Instructions 1-2 win, PROTOCOL preamble).
+- Flakes: none. Load at claim: 20.40 (waited from 27.72).
+- Next: the reclaiming or resuming agent reads the C0 report from the ledger (`git show mutation-ledger:attestations/translate/<C0>/<hash>/report.json.gz | gunzip`) and resumes on this branch after rebasing onto `main`.
