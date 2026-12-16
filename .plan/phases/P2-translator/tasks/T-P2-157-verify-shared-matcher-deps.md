@@ -3,9 +3,9 @@ id: T-P2-157
 title: "`ts-lean verify` dependency closure: a Lean matcher shared by two declarations (`<decl>.match_N`) is not a corpus dependency of the declaration that reuses it"
 phase: P2
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf91-impl-T-P2-157
+claimed_at: 2026-12-16T07:15:01Z
 size: S
 priority: normal
 depends_on: [T-P0-76]
