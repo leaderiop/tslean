@@ -3,7 +3,7 @@ id: T-P6-45
 title: "Destructuring parameters (`([key, child]) => …`, `({ a, b }) => …`, and a declaration's `function f([a, b]: T)`) lower through T-P6-19's pattern binding at the body head instead of TSL-E230"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf91-impl-T-P6-45
 claimed_at: 2026-12-16T12:03Z
 size: M
@@ -168,3 +168,27 @@ A parameter whose name is an array or object binding pattern, of a lambda (`pack
 - Flakes: none.
 - Deviations: (1) the claim commit records `hub … shared 1/2`, not the prompt's `2/2`: T-P2-143 was already `done` at the claim. (2) touches amended on main twice (§6.3): +`.reports/tsl/verify/report.json` (57db41210; the digest generator writes it), +`packages/front/test/lower-panic.test.ts`, `packages/front/test/default-parameter-values.test.ts`, `packages/front/test/fixtures/default-parameter-values/refused.ts`, `packages/translate/test/literal-node-text.test.ts` (d29094934; they asserted destructuring parameters stay TSL-E230, and the panic SWEEP must list the new signature reads). No src file added (no estimate miss). (3) Rebase onto 24bae587e: `spec/README.md` Change History conflict with T-P6-49's 1.324 (append-only, §8): both kept, this entry renumbered 1.325.
 - Open: none. Next: `field-path-project#projectRec` now stops at TSL-E116 (`never[]` of `Object.fromEntries([])`), T-P6-46.
+
+### 2026-12-16T13:23Z · wf91-rev-T-P6-45 · review → in-progress (changes requested)
+- Did: reviewed the branch at a43110fab (based on main 24bae587e, so no rebase was needed) per §9 steps 1 to 4. The diff matches the Deliverables, Out of scope and Pitfalls. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` is empty. The `vitest.config.ts` hunk is `SPAWNING_TESTS` membership only (§7 (b) does not apply). Deviations (1) to (4) are accepted: the touches amendments 57db41210 and d29094934 are on main, and the spec/README 1.325 renumbering is append-only.
+- Acceptance (re-run): `npx vitest run packages/front/test/destructuring-parameters.test.ts packages/translate/test/destructuring-parameters.test.ts` exit 0 (2 files, 29 tests). `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0. The generators, check-steps and full gate were not re-run because the outcome is a change request (§9 step 5 runs only on approval).
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` exit 0; `node scripts/check-plan.mjs --touches-diff T-P6-45` exit 0 (21 paths, all inside touches).
+- Probes (reviewer mutations, each applied alone against the front destructuring-parameters, default-parameter-values and destructuring-declarations tests, plus the translate destructuring-parameters test where named):
+  - R3: the defaulted pattern's names read `pat'` instead of the `pat' ?? d` binding. KILLED by front "a pattern with a default composes with T-P6-31" and translate "every row agrees with Node".
+  - R9: the object-pattern receiver check is disabled. KILLED by `arrObj` and `arrayObjD`.
+  - R5: `paramIds.push(destructured.param.id)` is removed in `module.ts`. SURVIVED. Judged equivalent: `pat'` cannot be named in the source, so no `assign` is rooted at it, and writes through the names are refused TSL-E313/E314 first.
+  - R1: the `declared === undefined` arm of `lowerPatternParameter` is removed. SURVIVED, and it is **not** equivalent (finding 1).
+- Throwaway probes at the public interface (`extractProgram` on a scratch project):
+  - These extract: nested lambdas with patterns, a declaration pattern plus a T-P6-19 `const` pattern plus a lambda pattern in one function, an exported arrow `const` with a pattern, a local named `pat` beside `l:pat'`, and `[a]: T | undefined = d`.
+  - These are refused: a write into an outer lambda's pattern name from an inner closure (TSL-E302), and union-typed patterns (TSL-E103, the mapper's code).
+- Findings (changes requested):
+  - [ ] 1. The handoff says the `signatureParameterType` undefined arm (`lowerPatternParameter`, "belongs to a function with no single signature") is unreachable: "an overloaded declaration is refused TSL-E230 before parameters are lowered, a lambda or method has one signature". That is false, because a **constructor** reaches it. `export class K { readonly s: number; constructor([a, b]: readonly [number, number]) { this.s = a + b } }` makes `v:index.ts#K.constructor` refused TSL-E230 at the pattern (line 1, column 50) with that message, since the constructor node's type has no call signature.
+    - With the arm removed (R1), the same source turns into `t:index.ts#K` refused **TSL-E241**, with K's constructor no longer reported on its own. No test fails: the front destructuring-parameters, default-parameter-values and destructuring-declarations files all pass (67 tests).
+    - §7 accepts a survivor only with a test or a justification that holds on every reachable input. Fix: add a refusal row for a constructor's pattern parameter (code TSL-E230, the pattern's line and column, the detail) to `packages/front/test/destructuring-parameters.test.ts`, and show that R1 is killed. Alternatively, lower constructor pattern parameters (that would also need T-P6-31's matching constructor default refusal, "parameter `a` has a default value, but its function has no single signature", which is outside this task), with a test either way.
+  - [ ] 2. In `spec/components/008-tsl-diagnostics.md` (CCR-EL-322), the narrowed `TSL-E230` row and the revision 1.86 Change History list what stays refused but omit a constructor's destructuring parameter (and, generally, a function with no single call signature), which is still TSL-E230. Add it to the row's still-refused list and to the 1.86 entry, keeping the revision (the branch is unmerged), then re-run `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs`.
+  - [ ] 3. Correct the survivor justification in a new handoff entry (do not edit the earlier one): name the constructor case and the test that now kills R1.
+- Tree: 97af0508d871158fa35a7cf4e26ebc06ab6fe862 (reviewed head a43110fab; base main 24bae587e).
+- Baseline-only: n/a (no full gate: changes requested).
+- Regenerated artifacts: not re-checked (R4 runs only on approval). A fix limited to tests and spec text changes no regenerated artifact. If the code changes, re-run the generators per instruction 4.
+- Flakes: none.
+- Next: fix findings 1 to 3, then return to review. The next review repeats steps 1 to 4 for the new diff, runs R1 again, and runs the pre-merge gate (train).
