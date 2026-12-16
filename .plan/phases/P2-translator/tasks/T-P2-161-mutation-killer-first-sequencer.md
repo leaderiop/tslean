@@ -3,9 +3,9 @@ id: T-P2-161
 title: "Killer-first vitest sequencer for mutation runs only (D-20, optional lever): cheapest and smallest test files first, admitted only on identical mutant statuses; dropped, not forced, if order dependence breaks identity"
 phase: P2
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf89-impl-T-P2-161
+claimed_at: "2026-12-16T02:45:51Z"
 size: S
 priority: normal
 depends_on: [T-P2-159]
