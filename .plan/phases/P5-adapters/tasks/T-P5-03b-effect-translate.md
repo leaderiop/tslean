@@ -3,7 +3,7 @@ id: T-P5-03b
 title: "Translator Effect adapter and corpus regeneration"
 phase: P5
 lane: adapters
-status: review
+status: in-progress
 owner: wf97-impl-T-P5-03b
 claimed_at: 2026-12-16T18:12Z
 size: L
@@ -185,3 +185,10 @@ It completes the Effect path end to end.
 - baseline-only: n/a (no full gate run by the reviewer; the train runs it). Flakes: none.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-16T22:30Z · wf97-train-1 (merge train) · review → in-progress (changes requested: train full gate red)
+- Train wf97-train-1 (§9.1), carried T-P6-58 then T-P5-03b, stacked on `main` `19de8e7b7` in detached worktree `../tsl-train-wf97-1`. The `spec/README.md` Change History conflict was append-only and resolved by the train: this task's CCR-EL-325 entry became 1.328 (after T-P6-58's CCR-EL-324 at 1.327), Revision 1.328. This is stack commit `179bc110a`, not on this branch; the next rebase has to redo it against whatever `main` holds then. R4 on the stack top: `gen-tsir-goldens` (52), `gen-corpus-lean` (153), `ts-lean verify --gate` digest and `tsl-census --corpus generality --check` were all byte-identical, so nothing was regenerated.
+- Full gate on the stack top `179bc110a` (load 19 at start, 45-70 during the run): `pnpm check` → exit 1. The only failing step was **85-extract-callers**. Every other step was ok.
+- Bisect (`node --input-type=module -e '…' ./scripts/check-steps/85-extract-callers.mjs` on each prefix): `main` `19de8e7b7` → exit 0 · plus T-P6-58 (`3a31b57b7`) → exit 0 · plus T-P5-03b (`179bc110a`) → exit 1. This is deterministic, not a load flake.
+- [ ] **T1 (gate red, check-step 85)**: `check-extract-callers: packages/translate/test/gen-type-arguments.test.ts:1: stale allowlist entry (owner decision (2): …): the file no longer imports extractProgram; remove the entry from ALLOWLIST`. This branch removed the `extractProgram` import from `packages/translate/test/gen-type-arguments.test.ts`. The `ALLOWLIST` entry in `scripts/check-extract-callers.mjs` (line 77) was left in place. Remove that entry; it is outside `touches`, so this needs a §6.3 amendment. Then re-run check-step 85. The §9 step 5 pre-merge gate did not list step 85, although the diff changes that step's input (an allowlisted file).
+- train: bounced (changes requested). Re-review, then board a later train.
