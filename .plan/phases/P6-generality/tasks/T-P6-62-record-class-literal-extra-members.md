@@ -3,7 +3,7 @@ id: T-P6-62
 title: "An object literal of a record class type that carries members beyond the record's fields is refused, not silently narrowed to the record"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf95-impl-T-P6-62
 claimed_at: "2026-12-16T13:46Z"
 size: M
@@ -152,3 +152,11 @@ T-P6-49 runs the DRT over the whole module `packages/front/test/fixtures/class-m
 - Flakes: none.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-16T16:25Z · wf95-train-1 · review → in-progress (changes requested, train red)
+- Train wf95-train-1 (stack on main 37bf095dd: T-P6-63 then T-P6-62, clean cherry-picks, no R4 artifact). Full gate on the stack top 3f4657115: `pnpm check` exit 1, 5 failed / 17011 passed; 3 are the known evaluate-decision.differential baseline, 2 are new.
+- Bisect (targeted reruns of `packages/tsir/test/spread-calls.test.ts`): main 37bf095dd green; this branch alone (4dcfd349f, on main) red; stack top red. (T-P6-63 is bounced separately for an unrelated vitest-projects failure.)
+- Changes requested:
+  - [ ] `packages/tsir/test/spread-calls.test.ts` "every call that still spreads an array is listed as bounded, and every listed call still exists" fails (T-CHK-16, C09.14): unlisted call spreads `packages/front/src/lower/expr.ts:2415: keys.push(...source.fields.map((field) => field.name))` and `:2416: keys.push(...ownKeysOf(source.then), ...ownKeysOf(source.else))` in `ownKeysOf`. Use the bounded-stack helper (`pushAll`) or plain loops rather than listing them, re-run spread-calls.test.ts, the front suite and the reviewer's mutations of `ownKeysOf`, then back to review.
+- Load at bisect: 29.38 29.30 32.94. Not a flake: deterministic static scan.
+- train: bounced (wf95-train-1)
