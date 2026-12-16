@@ -65,6 +65,13 @@ export function nestedMixed(n: number, b: boolean, s: string): number {
   return 0
 }
 
+/** A boolean left operand of an outer `&&` whose right operand is mixed: `b` is a flow site of the outer `&&` (a `false`
+ * left value is the result), so as a condition it is tested at its own type, never converted to the union. */
+export function boolAndMixed(b: boolean, n: number, s: string): number {
+  if (b && (n && s)) return 1
+  return 0
+}
+
 /** The short circuit of `&&`: `boom(n)` runs only when `s` is truthy. */
 export function shortAnd(s: string, n: number): number {
   if (s && boom(n)) return 1

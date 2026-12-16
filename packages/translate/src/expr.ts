@@ -1464,11 +1464,11 @@ export function emitTest(expr: TsirExpr, ctx: DeclarationScope, override: Conver
     const e = emitExpr(expr, ctx, override)
     return { bindings: e.bindings, doc: testDoc(e.doc, expr.type, ctx) }
   }
-  if (expr.k !== "logic" || expr.op === "nullish" || (isBoolType(expr.l.type) && isBoolType(expr.r.type))) return asValue()
+  if (expr.k !== "logic" || expr.op === "nullish") return asValue()
   try {
     return asValue()
   } catch (error) {
-    if (!(error instanceof TranslatorRefusal) || error.code !== "TSL-E500") throw error
+    if (!(error instanceof TranslatorRefusal && error.code === "TSL-E500")) throw error
   }
   const l = emitTest(expr.l, ctx, { to: expr.l.type })
   const r = emitTest(expr.r, ctx, { to: expr.r.type })

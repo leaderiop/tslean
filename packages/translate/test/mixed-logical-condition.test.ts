@@ -1,11 +1,12 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import type { TsirModule } from "@ts-lean/tsir"
+import type { TsirExpr, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { translateOne } from "./support/translate-one.ts"
 
 /** T-P6-50: a `&&` / `||` whose operands have different kinds (`n && !b`, `s && n`), read only for its truthiness (an
  * `if` / `while` / `do … while` / ladder test, the test of `? :`, the operand of `!`, an operand of another such
@@ -20,7 +21,7 @@ const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN
 
 /** The functions this task makes translatable: each was refused `TSL-E500` before (one per test site, plus the nested
  * operand, the short circuit and std-semver's `checkIdentifier`). */
-const NEWLY_EMITTED = ["andNumNotBool", "checkIdentifier", "condNumAndStr", "doWhileStrAndNum", "ladder", "nestedMixed", "notStrAndNum", "shortAnd", "whileNumAndStr"]
+const NEWLY_EMITTED = ["andNumNotBool", "boolAndMixed", "checkIdentifier", "condNumAndStr", "doWhileStrAndNum", "ladder", "nestedMixed", "notStrAndNum", "shortAnd", "whileNumAndStr"]
 
 type Arg = number | string | boolean | undefined | readonly (string | number)[]
 
@@ -45,6 +46,7 @@ const ROWS: readonly Row[] = [
   ...pairs(NUMS, STRS).map(([n, s]) => ({ fn: "whileNumAndStr", args: [n, s] })),
   ...pairs(STRS, NUMS).map(([s, n]) => ({ fn: "doWhileStrAndNum", args: [s, n] })),
   ...triples([3, 0], BOOLS, STRS).map(([n, b, s]) => ({ fn: "nestedMixed", args: [n, b, s] })),
+  ...triples(BOOLS, [3, 0], STRS).map(([b, n, s]) => ({ fn: "boolAndMixed", args: [b, n, s] })),
   ...triples([3, 0, 7, 10], BOOLS, STRS).map(([n, b, s]) => ({ fn: "ladder", args: [n, b, s] })),
   // The short circuit: `boom(x)` throws past 100, so each row shows whether the right operand ran.
   ...pairs(STRS, [2, 0, 1000]).map(([s, n]) => ({ fn: "shortAnd", args: [s, n] })),
@@ -100,6 +102,8 @@ describe("a mixed `&&` / `||` read only for its truthiness translates (T-P6-50)"
     // `if (n && !b)`: ToBoolean(n) && !b, never a `Sum_NumberOrBoolean` value.
     expect(body("andNumNotBool")).toContain("if ((match n with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true) && (!b)) then")
     expect(body("notStrAndNum")).toContain("return (!((!s.units.isEmpty) && (match n with")
+    // A boolean left operand that is a flow site of its `&&` is tested as the `Bool` it is, not as the union it lands at.
+    expect(body("boolAndMixed")).toContain("if (b && ((match n with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true) && (!s.units.isEmpty))) then")
     // A fallible right operand runs only on the path that reaches it (`boolLogic`).
     expect(body("shortAnd")).toMatch(/let and_\d+ ← if \(!s\.units\.isEmpty\) then do\n\s+let boom_\d+ ← /)
   })
@@ -133,5 +137,28 @@ describe("a mixed `&&` / `||` read only for its truthiness translates (T-P6-50)"
     const wrong = `#guard (match (checkIdentifier (ε := Empty) ${identifiers([1])} ${identifiers([])}).run with | some (.ok v) => decide (v = (TsLean.JsNum.int 0)) | _ => false)`
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${wrong}\n`)
     expect(result.status).not.toBe(0)
+  })
+})
+
+describe("only `&&` / `||` take the condition form (T-P6-50)", () => {
+  const SPAN = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
+  const NUM: TsirType = { k: "num" }
+  const OPT_NUM: TsirType = { k: "option", some: NUM, none: "undef" }
+  const v = (name: string, type: TsirType): TsirExpr => ({ k: "var", ref: `l:${name}`, type, span: SPAN }) as unknown as TsirExpr
+  const lit = (n: number): TsirExpr => ({ k: "lit", value: n, type: NUM, span: SPAN }) as unknown as TsirExpr
+  const ifReturn = (cond: TsirExpr): TsirStmt[] =>
+    [{ k: "if", cond, then: [{ k: "return", value: lit(1), span: SPAN }], else: [], span: SPAN }, { k: "return", value: lit(0), span: SPAN }] as unknown as TsirStmt[]
+
+  it("`o ?? n` in an `if` whose value has no truthiness stays TSL-E500: ToBoolean(o ?? n) is not ToBoolean(o) || ToBoolean(n) (`0 ?? 5` is falsy)", () => {
+    // Hand-built TSIR: a result type whose truthiness the model does not decide (an option of both absent values).
+    const cond = { k: "logic", op: "nullish", l: v("o", OPT_NUM), r: v("n", NUM), type: { k: "option", some: NUM, none: "both" }, span: SPAN } as unknown as TsirExpr
+    const { outcome } = translateOne({ stmts: ifReturn(cond) }, { params: { o: OPT_NUM, n: NUM }, result: NUM })
+    expect(outcome).toMatchObject({ status: "refused", code: "TSL-E500", detail: "the truthiness of a `option` value is not decided by its static type" })
+  })
+
+  it("a condition that is not a logical expression keeps its refusal (`if (o)` over a value whose truthiness is not decided)", () => {
+    // Hand-built TSIR: the read is recorded at an option of both absent values (no Lean carrier, so not the parameter's type).
+    const { outcome } = translateOne({ stmts: ifReturn(v("o", { k: "option", some: NUM, none: "both" })) }, { params: { o: NUM }, result: NUM })
+    expect(outcome).toMatchObject({ status: "refused", code: "TSL-E500", detail: "the truthiness of a `option` value is not decided by its static type" })
   })
 })
