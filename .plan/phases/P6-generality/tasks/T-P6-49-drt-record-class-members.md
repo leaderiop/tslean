@@ -3,7 +3,7 @@ id: T-P6-49
 title: "The DRT runs programs with admitted record classes: an instance compared by its record, class members not run as Node exports"
 phase: P6
 lane: drt
-status: in-progress
+status: review
 owner: wf88-impl-T-P6-49
 claimed_at: "2026-12-16T02:37:08Z"
 size: M
@@ -61,9 +61,9 @@ Two failures, both reproduced by wf77-rev-T-P6-09 on the T-P6-09 branch (577863f
 
 ## Acceptance criteria
 
-- [ ] the repro passes: `runDrt` on `initRecord` (seed 7, 50 cases) → 0 divergences, `totals.harness` 0
+- [x] the repro passes: `runDrt` on `initRecord` (seed 7, 50 cases) → 0 divergences, `totals.harness` 0
 - [ ] no class member is a harness failure: `runDrt` on the T-P6-09 fixture `packages/front/test/fixtures/class-member-kinds/admitted.ts`, all functions → `totals.harness` 0, verdict pass
-- [ ] a non-record instance still diverges (test)
+- [x] a non-record instance still diverges (test)
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -80,3 +80,34 @@ Two failures, both reproduced by wf77-rev-T-P6-09 on the T-P6-09 branch (577863f
 
 ### 2026-12-15T21:48Z · orchestrator (plan editor, D-19) · todo → todo (re-filed, D-19)
 - Re-filed by [D-19](../../../../.tasks/decisions/D-19-touch-granularity-and-hubs.md) (owner-delegated panel, 2026-12-15: file-granular touches and shared hubs): `touches` set to the file-granular list of PROTOCOL §5.1. Reason (judge): Read first names `compare.ts`, `run.ts` and `oracle.ts`. `packages/drt/test/**` is replaced by the files it edits plus a task-prefixed new test. It becomes eligible as soon as T-P0-76 is narrowed.
+
+### 2026-12-16T04:40Z · wf88-impl-T-P6-49 · in-progress → review
+- Claim: `3ac81320d` (touches already file-granular, no hub, no CCR). Amendment `18d30d4fc` (§6 step 3): touches +`packages/front/test/fixtures/class-member-kinds/admitted.ts` (the Deliverable's "function that returns a fresh instance" and the reproduction live in the fixture the CLI test runs; no active task held it). `vitest.config.ts`: one `SPAWNING_TESTS` entry only (§8; `record-class-instances.test.ts` imports `run.ts`, which imports `node:child_process`).
+- **Decision (recorded here; it refines, not changes, ADR-EL-014's contract, so no D-NN; the reviewer may escalate):**
+  1. *Instances.* The runner still reports every class instance as an erased `instance` fact (constructor name). `captureNode` drops that fact only where the declared type, walked along the value with the runner's own path spelling, reads a record whose name is the instance's constructor name (`recordClassPaths`, `compare.ts`; roots `$` on a return, `$<thrown>` at a declared thrown record, `$arg<i>` at the parameter type). The front end maps a class type to a record exactly when it admits the class (`recordClassShape`, T-P6-05), and translated code builds an instance only through an admitted `Class.constructor` (`new` of any other class is refused TSL-E205/E217). The instance is then compared by its own enumerable data properties (what the structured clone keeps; getters and methods are on the prototype, Pitfall 2), and an extra own property is still an undeclared field. Any other instance (another class name, a non-record, opaque or unguided position) stays a `shape` divergence (Pitfall 1).
+  2. *Members.* A function named `Class.member` (constructor, method, getter, static; a service accessor too) is not a module export: the oracle entry says `exported: false` (`oracle.ts`), and `runDrt` lists it under `notRun` with `a class member (<C.m> | the constructor of <C>): Node cannot call it as a module export; it runs through the exported functions that use the class`, whatever the input's `exported` (so `replay-target.ts`, which reads the TSIR flag, is covered). Calling members through `C`/`C.prototype` in Node would need `tsrunner.ts` (held by T-P2-143), and they are already exercised through the module functions.
+  3. Two `BLIND_SPOTS` lines state both, including that the prototype is compared by name and the runner does not look inside an accepted instance.
+- Did: `compare.ts` one record walk (`recordParts`) under `undeclaredFields` (unchanged behaviour) and the new `recordClassPaths`; `run.ts` `recordClassInstance` in `captureNode`, `classMember` in `runDrt`, two blind spots; `oracle.ts` `isClassMember`; fixture `Init` + `initRecord` (the reproduction), `rectOf`, `squareOf`, `rectPair` (`rectScaledArea`, a method on a fresh instance, is refused TSL-E213 by the front end and was not kept); CLI e2e runs the whole module (no name filter) plus the reproduction; tests `packages/drt/test/record-class-instances.test.ts` (10), `packages/translate/test/oracle-class-members.test.ts` (2), a fake-oracle case in `packages/drt/test/run.test.ts`.
+- Acceptance:
+  - repro: `npx vitest run packages/cli/test/drt-class-member-kinds.test.ts` → 2 passed; "initRecord, seed 7, 50 cases" → divergences [], totals.divergences 0, totals.harness 0, ok 50.
+  - members / whole fixture: same file, test 1 → totals.harness 0, harness [], every class member (`Rect.constructor/area/perimeter/square/scaledArea/sumWith`, `Defaults.constructor`, `Positive.constructor/doubled`, `Init.constructor`) in notRun with its name, every function but `literalRect` 0 divergences and ok > 0. **Deviation: verdict is `fail`, not `pass`:** the one divergence is `literalRect` (`unencodable/ok`, confirmed): the front end admits an object literal of the class type whose own `area`, `perimeter`, `scaledArea`, `sumWith` (two functions) the model's record drops; Node keeps them. That is a real wrong translation the old name filter hid, not a DRT defect; filed **T-P6-62** (`798afc7b8`, front, critical-path, depends on T-P6-49), and the test pins it as the only divergence. Box 2 is left unticked for the reviewer to judge.
+  - non-record instance: `npx vitest run packages/drt/test/record-class-instances.test.ts` → 10 passed (another class name, anonymous class, record of another name, primitive/opaque/unguided position, path the type does not reach, opaque thrown, extra own property); `npx vitest run packages/drt/test/run.test.ts -t T-P6-49` → 1 passed (`initExtra` → shape `$.d: undeclared field`); the existing `classInstance` (Box at `P`) still `shape`.
+  - `pnpm check` exits 0 → deferred to §9 step 5 (no §7 exception: the vitest config change is membership-only).
+- Pre-review gate (load 13-25): `npx vitest run packages/drt` → 16 files, 414 passed; `packages/translate` → 186 files, 3229 passed; `packages/cli` → 35 files, 886 passed; `packages/front` → 155 files, 8594 passed; `npx vitest run tests/vitest-projects.test.ts packages/drt/test/record-class-instances.test.ts packages/translate/test/oracle-class-members.test.ts` → 3 files, 19 passed. Check-steps (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one at a time): 70-front-hygiene ok; 74-corpus-lean ok (152 corpus files byte-identical: `oracle.ts` changes only the table, no Lean text); 80-drt-pr ok (32 s; the corpus has no class member, so notRun and the pin are unchanged); 82-lean-seam ok; 84-translate-imports ok.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (731 tasks valid); `node scripts/check-plan.mjs --touches-diff T-P6-49` → 10 paths, all inside touches on main. No spec, generator, Lean or regenerated-artifact change. No hub held.
+- Implementer mutations (`mutation → killing test`):
+  - M1 `recordClassInstance` always false → record-class-instances "the reproduction…", "nested instances…" (and the CLI e2e)
+  - M2 name not compared (any record at the path accepted) → record-class-instances "an instance of another class…"; run.test "deviation 5b (B)"
+  - M3 `what === "instance"` guard dropped → record-class-instances "other erased facts are untouched…" (crafted accessor fact with a detail)
+  - M4 a `$` fact on a throw read at the result → record-class-instances "an instance where the type reads no record…" (added for it)
+  - M5b `thrown` dropped in the `$<thrown>` branch → same test (added for it)
+  - M6 wrong argument index → record-class-instances "a thrown instance… an argument after the call…"
+  - M7 `classMember` always null → run.test "T-P6-49: …class members are not run, by name"
+  - M8 constructor wording dropped → same run.test case
+  - M9 oracle `&& !isClassMember(fn)` removed → oracle-class-members "a member of an exported class is not exported…"
+  - M10 union variant not entered → compare.test "finds extra own fields through arrays, unions and options"; record-class-instances recordClassPaths
+  - M11 record fields not walked → compare.test same; record-class-instances nested
+  - M12 undeclared keys ignored → compare.test same; record-class-instances extra own property
+  - Equivalent: M5 (the `fn.throws !== "opaque"` check dropped): `"opaque"` is no TSIR type and reads no record, so nothing is accepted either way; the check is kept for typing.
+- Filed: T-P6-62 (above) and **T-P6-63** (`798afc7b8`, drt, depends on T-P6-49): the runner's erasure walk stops at an instance (`tsrunner.ts` `visit`), so a fact inside an accepted instance (nested non-record instance, own accessor, symbol keys, hole) is not reported; unreachable from admitted code today, stated as a blind spot. `tsrunner.ts` is in T-P2-143's touches (blocked), so not done here.
+- Open: acceptance box 2 (deviation above, reviewer to judge); the reviewer's §9 step 5 run.
