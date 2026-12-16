@@ -3,7 +3,7 @@ id: T-P6-50
 title: "A mixed `&&`/`||` read only for its truthiness (an `if` test, `!`, another condition) translates: std-semver `checkIdentifier`"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf86-impl-T-P6-50
 claimed_at: 2026-12-16T00:06:19Z
 size: M
@@ -52,7 +52,7 @@ ccr: CCR-EL-318
 - [x] Node-vs-Lean rows for `if (n && !b)`, `if (n || b)`, `!(s && n)` (each operand kind, each short-circuit path) in `packages/translate/test/mixed-logical-condition.test.ts`; a read of the value (`const x = n && b`) stays `TSL-E500`
 - [x] the std-semver verify above reports `v:semver/_shared.ts#checkIdentifier` translated
 - [x] the generality census is regenerated with `node scripts/tsl-census.mjs --corpus generality` and `node scripts/tsl-census.mjs --corpus generality --check` exits 0 (check-step 88, §8 R2)
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1): train wf86-train-1
 
 ## Pitfalls
 
@@ -155,3 +155,8 @@ ccr: CCR-EL-318
 - baseline-only: n/a (full gate is the train's).
 - Load: 18.96 21.09 21.37.
 - train: ready
+
+### 2026-12-16T02:35Z · wf86-train-1 · review → done
+- full gate: train wf86-train-1, exit 0 on the stack top 636a583bb (T-P6-50 617864a21 + T-P0-46 rebased; base main 9cbaae9de), load 15-20: `run-check: all steps passed`; vitest 16747 passed, 3 failed = the 3 KNOWN-FAILURE `tests/differential/evaluate-decision.differential.test.ts` baseline tests (baseline-only).
+- Stack order: T-P6-50 (first, no rebase needed), T-P0-46. R4 on the top: TSIR goldens and Lean corpus byte-identical, verify digest unchanged; the generality census is regenerated on T-P0-46's branch (TSL-C3 68/525 = 12.95 %, std-semver 29/89 from this task).
+- Acceptance "`pnpm check` exits 0" ticked from that run. Status done; merged `--ff-only` into main by the train.
