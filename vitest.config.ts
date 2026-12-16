@@ -102,6 +102,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/constant-names-function.test.ts",
   "packages/translate/test/cross-module-ref.test.ts",
   "packages/translate/test/destructuring-declarations.test.ts",
+  "packages/translate/test/destructuring-parameters.test.ts",
   "packages/translate/test/frac-search.test.ts",
   "packages/translate/test/fresh-shapes.test.ts",
   "packages/translate/test/function-expando-properties.test.ts",
