@@ -458,6 +458,110 @@ describe("T-P2-155: the front refusal-guard census selector (D-16 decision 2b)",
     expect(regionsOf("TSL-E144")).toEqual(expect.arrayContaining([["condition", at("x === 3")], ["block", at("{\n        break\n      }")]]))
   })
 
+  it("an early exit guards a later site across other statements; a default clause's early exit guards its later statements; a case label, a for initializer or condition and a parameter default are not guarded by their clause, loop or body; a for incrementor is guarded by the condition; a finally block guards what it holds", () => {
+    const F = "packages/front/src/census/scan.ts"
+    const text = [
+      "export function separated(x: number, ok: boolean): string[] {",
+      "  const out: string[] = []",
+      "  if (!ok) {",
+      "    return out",
+      "  }",
+      "  const y = x + 1",
+      "  out.push(String(y))",
+      '  out.push("TSL-E150")',
+      "  return out",
+      "}",
+      "",
+      "export function defaultExit(k: number, x: number): string[] {",
+      "  const out: string[] = []",
+      "  switch (k) {",
+      "    case 1:",
+      "      break",
+      "    default:",
+      "      if (x === 3) {",
+      "        break",
+      "      }",
+      '      out.push("TSL-E151")',
+      "  }",
+      "  return out",
+      "}",
+      "",
+      "export function inLabel(s: string, x: number): string[] {",
+      "  const out: string[] = []",
+      "  switch (s) {",
+      '    case "TSL-E152":',
+      "      if (x === 4) {",
+      "        break",
+      "      }",
+      '      out.push("seen")',
+      "      break",
+      "  }",
+      "  return out",
+      "}",
+      "",
+      "export function forParts(k: number): string[] {",
+      "  const out: string[] = []",
+      '  for (let c = "TSL-E153"; c !== "TSL-E154" && out.length < k; c = "TSL-E155") {',
+      "    out.push(c)",
+      "  }",
+      "  return out",
+      "}",
+      "",
+      "export function withFinally(out: string[]): void {",
+      "  try {",
+      '    out.push("a")',
+      "  } finally {",
+      '    out.push("TSL-E156")',
+      "  }",
+      "}",
+      "",
+      'export function paramDefault(code = "TSL-E157"): string {',
+      "  return code",
+      "}",
+      "",
+      'export const arrowDefault = (code = "TSL-E158"): string => code',
+      "",
+    ].join("\n")
+    const at = (snippet: string, after = "") => {
+      const index = text.indexOf(snippet, text.indexOf(after))
+      if (index < 0) throw new Error(`no ${JSON.stringify(snippet)}`)
+      const starts = lineStarts(text)
+      return { start: positionOf(starts, index), end: positionOf(starts, index + snippet.length) }
+    }
+    const body = (header: string) => at(text.slice(text.indexOf("{", text.indexOf(header)), text.indexOf("\n}\n", text.indexOf(header)) + 2))
+    const found = guardSites(new Map([[F, text]])).sites
+    const regionsOf = (code: string) => found.find((site: Json) => site.code === code)!.regions.map((r: Json) => [r.kind, r.location])
+    expect(found.map((site: Json) => site.code)).toEqual(["TSL-E150", "TSL-E151", "TSL-E152", "TSL-E153", "TSL-E154", "TSL-E155", "TSL-E156", "TSL-E157", "TSL-E158"])
+    // The early-exit scan passes over statements that are no `if`: an exiting `if` two statements before the site
+    // still guards it (its condition and its exiting block). 263 of the real front sites rely on this.
+    expect(regionsOf("TSL-E150")).toEqual([
+      ["condition", at("!ok")],
+      ["block", at("{\n    return out\n  }")],
+      ["block", body("function separated")],
+    ])
+    // An early exit earlier in a `default:` clause guards a later statement of that clause.
+    expect(regionsOf("TSL-E151")).toEqual([
+      ["case", at('default:\n      if (x === 3) {\n        break\n      }\n      out.push("TSL-E151")')],
+      ["condition", at("x === 3")],
+      ["block", at("{\n        break\n      }")],
+      ["block", body("function defaultExit")],
+    ])
+    // A site in a `case` label is evaluated before its clause runs: neither the clause nor an early exit in it guards it.
+    expect(regionsOf("TSL-E152")).toEqual([["block", body("function inLabel")]])
+    // A `for` initializer and condition run before any check of the condition holds: only the function body guards
+    // them. The incrementor runs only after the condition held, so the condition guards it (the body block does not hold it).
+    const forBody = body("function forParts")
+    expect(regionsOf("TSL-E153")).toEqual([["block", forBody]])
+    expect(regionsOf("TSL-E154")).toEqual([["block", forBody]])
+    expect(regionsOf("TSL-E155")).toEqual([["condition", at('c !== "TSL-E154" && out.length < k')], ["block", forBody]])
+    // A `finally` block is a region of what it holds.
+    expect(regionsOf("TSL-E156")).toEqual([["block", at('{\n    out.push("TSL-E156")\n  }')], ["block", body("function withFinally")]])
+    // A parameter default is outside the function body: emptying the body does not remove it. A function
+    // declaration's default has no region; an arrow's has the arrow.
+    expect(regionsOf("TSL-E157")).toEqual([])
+    expect(regionsOf("TSL-E158")).toEqual([["arrow", at('(code = "TSL-E158"): string => code')]])
+  })
+
   it("a short-circuit region is selected by its LogicalOperator and its ConditionalExpression mutants exactly at it (the site in a right operand outside any condition)", () => {
     const F = "packages/front/src/census/logical.ts"
     const text = 'export function lazy(ok: boolean): string | false {\n  return ok && "TSL-E131"\n}\n'

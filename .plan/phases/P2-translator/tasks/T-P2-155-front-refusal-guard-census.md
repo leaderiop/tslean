@@ -3,7 +3,7 @@ id: T-P2-155
 title: "Front refusal-guard mutation census: every mutant that removes, inverts or empties a TSL-E emission guard in front is detected or registered equivalent (100 %, KPI-GATES P2 row 11, D-16)"
 phase: P2
 lane: front
-status: in-progress
+status: review
 owner: wf89-impl-T-P2-155
 claimed_at: "2026-12-16T02:45Z"
 size: M
@@ -206,3 +206,30 @@ D-16 makes front-rest (lowering, types, tsapi and the rest) advisory. Its one pl
   - [ ] F6 Add a selector fixture test that kills W9: an exiting `if` followed by at least one non-`if` statement (e.g. `if (!ok) return null; const y = f(x); out.push("TSL-E…")`), whose condition and exiting block must be regions of the later site. Required: 263 real sites depend on this branch.
   - [ ] F7 Add fixture assertions that kill W5 (an early-exit `if` earlier in a `default:` clause guards a later statement of it), W10 (a site in a `case "TSL-E…":` label is not guarded by that `case`), W13 (a site in a `for` statement's initializer or incrementor gets no `for` condition/block region), W14 (a site in a `finally` block has that block as a region) and W15 (a site in a parameter default value does not get the function-body region). Record each as `mutation → killing test`.
 - baseline-only: n/a (bounce before §9 step 5; no full gate run).
+
+### 2026-12-16T07:18Z · wf91-impl-T-P2-155 (continuing for owner wf89-impl-T-P2-155) · in-progress → review (answers to F6, F7)
+- Did: branch rebased onto main `4689cafe3` (clean). One new fixture test in `tests/mutation-guard-census.test.ts`, "an early exit guards a later site across other statements; a default clause's early exit …; a finally block guards what it holds" (inline fixture `packages/front/src/census/scan.ts`, exact region lists per site), and two selector corrections in `scripts/mutation-guard-census.mjs` that the new fixture exposed (header comment updated to match):
+  - [x] F6 `separated`: `if (!ok) { return out }`, then `const y = x + 1` and `out.push(String(y))`, then `out.push("TSL-E150")`: regions exactly `!ok`, its exiting block and the function body.
+  - [x] F7 W5 `defaultExit`: an exiting `if` earlier in a `default:` clause guards a later statement of it (case region, condition, block, body). W10 `inLabel`: a site in `case "TSL-E152":` has only the function body. W13 `forParts`: sites in a `for` initializer and condition have only the function body. W14 `withFinally`: the `finally` block is a region. W15 `paramDefault(code = "TSL-E157")`: no region (an arrow's default, `arrowDefault`, has its arrow only).
+  - Selector fix 1 (case label): the early-exit scan ran over every statement of a `case` clause when the site was in the clause's label (the `statement === child` stop never matched), so an exiting `if` inside the clause became a guard of its label. Now the scan runs only when the child is one of the list's statements (`statements.includes(child)`).
+  - Selector fix 2 (for incrementor, deviation from F7's wording, which asked for no `for` region for an incrementor site): the incrementor runs only after the condition held, so mutating the condition to `false` makes an incrementor site unreachable; by the guard definition the condition is its guard. The `for` case now adds the condition for a site in the body or the incrementor (`child === parent.statement || child === parent.incrementor`); initializer and condition sites get none, as F7 asks. The body block does not hold the incrementor, so no block region is added for it.
+  - Real front effect: `node scripts/mutation-guard-census.mjs --sites --json` before (branch head `ecde06eaf` selector) and after, on the rebased tree: 406 sites each, 0 sites with changed regions (no real front site is in a case label, a for incrementor or a parameter default).
+- Implementer mutations (8/8 killed; each applied alone by my script `mutate-r3.py`, which runs `npx vitest run tests/mutation-guard-census.test.ts` and restores the file; `git status` afterwards shows only my two edited files):
+  - W9 early-exit scan `continue` → `break` → the new test (TSL-E150)
+  - W5 `DefaultClause` dropped from the scanned statement lists → the new test (TSL-E151)
+  - W10 `if (child !== parent.expression)` → `if (true)` before the case region → the new test (TSL-E152)
+  - W10b `statements.includes(child)` dropped (selector fix 1 removed) → the new test (TSL-E152)
+  - W13 `for` case condition → `child !== parent.initializer` → the new test (TSL-E154)
+  - W13b `|| child === parent.incrementor` dropped (selector fix 2 removed) → the new test (TSL-E155)
+  - W14 `try` block region only for `parent.tryBlock` → the new test (TSL-E156)
+  - W15 `&& child === parent.body` dropped from the function-body region → the new test (TSL-E157)
+  - W7 (`PropertySignature` in the property-name check): equivalent, as the reviewer judged; no test.
+- Acceptance:
+  - `npx vitest run tests/mutation-guard-census.test.ts` → 25 passed
+  - planted test deletion: unchanged; passes in the 6-file run below
+  - census record: moved to T-P2-162 (F4)
+  - reviewer sample: the reviewer's (round-1 entry)
+  - `pnpm check`: deferred to §9 step 5 (solo, §7 exception (a)). The implementer's one §7 (a) run was green at `73caae601` (baseline-only: yes); this round found no full-check failure to confirm, so no second run.
+- Cheap gates (load 33.00 at the vitest start, 1-minute; no full check or Stryker started): `npx vitest run tests/mutation-guard-census.test.ts tests/mutation-runner.test.ts tests/mutation-gate.test.ts tests/mutation-runner-calibration.test.ts tests/mutation-scope.test.ts tests/vitest-projects.test.ts` → 6 files, 258 passed; `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (735 tasks valid; stale-tracker warning expected on a branch, §2); `node scripts/check-plan.mjs --touches-diff T-P2-155` → 0 (10 paths inside touches on main); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 67-mutation-policy` → all steps passed; tracker diff vs main empty. No `packages/*` path in the diff.
+- No Stryker-class process started (§14). Hubs: none. Spec: none changed. Owner and claimed_at unchanged.
+- Open: none. Next: §9 re-review (solo, §7 exception (a)).

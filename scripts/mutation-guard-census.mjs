@@ -21,9 +21,11 @@
 //     enclosing function: the condition of every enclosing `if` (from either branch), `?:` (from either arm), `while`,
 //     `do` and `for`, and the left operand of every enclosing `&&`, `||` and `??` whose right operand holds the site;
 //     the branch block of each such statement, the block of every enclosing `for…of`, `for…in`, `try`, `catch` and
-//     `finally`, and the enclosing function's body; the enclosing `case` or `default` clause; the enclosing arrow
-//     function itself; and every EARLY EXIT before it: an `if` statement preceding the site's statement in an
-//     enclosing block whose branch exits (`return`, `throw`, `break` or `continue`, outside nested functions): its
+//     `finally`, and the enclosing function's body (for a site in the body, not in a parameter default); the enclosing
+//     `case` or `default` clause (for a site in its statements, not in its label); a `for` statement's condition guards
+//     its incrementor too (it runs only after the condition held), never its initializer or itself; the enclosing arrow
+//     function itself; and every EARLY EXIT before it: an `if` statement preceding the site's statement (any statements
+//     may lie between) in an enclosing block or `case`/`default` clause whose branch exits (`return`, `throw`, `break` or `continue`, outside nested functions): its
 //     condition and its exiting branch block.
 //   - PREDICATES one level deep: a call in a guard condition whose callee is an identifier naming a function of the
 //     same file (a function declaration, or a `const` bound to an arrow or function expression) or a function a front
@@ -324,7 +326,8 @@ export function guardSites(sources) {
             }
             break
           case K.ForStatement:
-            if (child === parent.statement) {
+            // The body and the incrementor run only after the condition held; the initializer and the condition itself do not.
+            if (child === parent.statement || child === parent.incrementor) {
               if (parent.condition !== undefined) condition(parent.condition)
               block(child)
             }
@@ -347,8 +350,9 @@ export function guardSites(sources) {
             break
         }
         // Early exits: an `if` before the site's statement in an enclosing statement list whose branch exits.
-        const statements = parent.kind === K.Block || parent.kind === K.SourceFile ? parent.statements : parent.kind === K.CaseClause || parent.kind === K.DefaultClause ? parent.statements : null
-        if (statements !== null) {
+        // Only when the site's statement is in that list: a site in a `case` label precedes every statement of its clause.
+        const statements = parent.kind === K.Block || parent.kind === K.SourceFile || parent.kind === K.CaseClause || parent.kind === K.DefaultClause ? parent.statements : null
+        if (statements !== null && statements.includes(child)) {
           for (const statement of statements) {
             if (statement === child) break
             if (statement.kind !== K.IfStatement) continue
