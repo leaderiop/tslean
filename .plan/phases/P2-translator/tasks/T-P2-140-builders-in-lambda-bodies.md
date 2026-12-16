@@ -108,3 +108,6 @@ ccr: CCR-EL-321
 - verdict: approved (train)
 
 train: ready
+
+### 2026-12-16T07:20Z · wf90-train-1 · review → review (train: append-only resolution)
+- Rebase onto `main` cc6a8b822 (train wf90-train-1, §9.1 step 2) stopped in 1cc39328c on the Change History cells of `spec/README.md` and `spec/components/008-tsl-diagnostics.md` (T-P0-77's CCR-EL-319 entries, merged by train wf88-train-2). Both entries kept in stack order; T-P2-140's entries renumbered: README revision 1.321 -> 1.322, EL-COMP-008 revision 1.83 -> 1.84 (also in the README entry's cross-reference). The resolution is in the replayed commit 39861a094. `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → all exit 0 (312 registered, 312 cited).
