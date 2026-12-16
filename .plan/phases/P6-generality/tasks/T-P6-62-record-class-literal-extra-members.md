@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/lower/expr.ts"
   - "packages/front/src/types.ts"
   - "packages/front/test/class-member-kinds.test.ts"
+  - "packages/front/test/class-type-positions.test.ts"
   - "packages/front/test/record-class-literal*.test.ts"
   - "packages/front/test/fixtures/class-member-kinds/admitted.ts"
   - "packages/cli/test/drt-class-member-kinds.test.ts"
