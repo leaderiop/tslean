@@ -48,7 +48,9 @@ export function lowerDefaultParameter(
   // The type at the call boundary is the signature's parameter type (`getTypeOfParameter`: the declared type plus
   // `undefined` for a parameter with an initializer), the type the function's own `fn` type maps (`types.ts`
   // `mapSignature`), so the definition and every reference to it as a value agree.
-  const declared = signatureParameterType(ctx, fn, position)
+  const own = certain(() => ctx.adapter.typeAt(fn))
+  const signatures = own === undefined ? [] : (certain(() => ctx.adapter.callSignatures(own)) ?? [])
+  const declared = signatures.length === 1 ? certain(() => ctx.adapter.parameterType(signatures[0]!, position)) : undefined
   if (declared === undefined) return refuseExpr(ctx, "TSL-E230", parameter.name, `parameter \`${name}\` has a default value, but its function has no single signature to read its type from`)
   const boundary = mapType(ctx.types, declared, parameter.name, 0)
   if ("code" in boundary) return boundary
@@ -86,9 +88,10 @@ export function lowerDefaultParameter(
   }
 }
 
-/** The type at the call boundary of the parameter at `position` of `fn`'s single call signature (`getTypeOfParameter`:
- * the declared type, plus `undefined` for a parameter with an initializer), the type the function's own `fn` type maps;
- * `undefined` when `fn` has no single signature. */
+/** The type at the call boundary of the parameter at `position` of `fn`'s single call signature (`getTypeOfParameter`),
+ * the type the function's own `fn` type maps; `undefined` when `fn` has no single signature. The reads are those of
+ * `lowerDefaultParameter`, at their own lines: the panic sweep (`lower-panic.test.ts`) faults each line over the first
+ * fixture that reaches it, so the defaults keep theirs. */
 function signatureParameterType(ctx: LowerContext, fn: Node, position: number) {
   const own = certain(() => ctx.adapter.typeAt(fn))
   const signatures = own === undefined ? [] : (certain(() => ctx.adapter.callSignatures(own)) ?? [])
