@@ -3,7 +3,7 @@ id: T-P2-159
 title: "Mutation runner cost calibration (D-20): a measured cost model replaces SURVEY_COST_FACTOR = 2, a hard in-run worker-h budget, measured manifest fields, concurrency up to 6 at load ≤ 6, and job use of an idle attestation slot"
 phase: P2
 lane: process
-status: review
+status: done
 owner: wf87-impl-T-P2-159
 claimed_at: 2026-12-16T00:15:27Z
 size: M
@@ -23,7 +23,7 @@ ccr: null
 
 # T-P2-159 — Mutation runner cost calibration, in-run budget and throughput
 
-> **Status:** `review` · **Size:** M · **Lane:** process · **Priority:** critical-path
+> **Status:** `done` · **Size:** M · **Lane:** process · **Priority:** critical-path
 > **Decision:** [D-20](../../../../.tasks/decisions/D-20-front-core-cost-calibration.md) decisions 1 and 2. **§7 exception (a):** the diff touches `scripts/**`, so this is a solo merge with the implementer's one full check. After it lands the orchestrator re-queues the refused surveys T-P2-150, T-P2-152 and T-P2-124 under their existing stop lines (D-20, Consequences).
 
 ## Goal
@@ -63,7 +63,7 @@ D-20 facts: T-P2-151's survey projected 78.17 machine-h at `SURVEY_COST_FACTOR =
 - [x] tests pin `concurrencyFor` at loads 0, 6, 6.5, 12, 15 and 24 (6, 6, 4, 4, 3, 1) and show a job taking the idle attestation slot while no attestation is queued, the sum of runs never above 2 under the combined `pgrep` count, and no stage starting at load > 24 — `npx vitest run tests/mutation-runner.test.ts tests/mutation-runner-calibration.test.ts`
 - [x] implementer mutations: removing the floor, the budget check and the "no attestation queued" condition each fail a test (`mutation -> killing test`)
 - [ ] PROTOCOL §14 transition wording removed; `npx vitest run tests/check-plan.test.ts` green before and after (cite both)
-- [ ] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -178,3 +178,20 @@ D-20 facts: T-P2-151's survey projected 78.17 machine-h at `SURVEY_COST_FACTOR =
   - `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (728 valid, 29 warnings; stale-tracker warning expected on a branch); `node scripts/check-plan.mjs --touches-diff T-P2-159` → 0 (6 paths, all inside touches on main)
   - `pnpm check` exits 0: deferred to §9 step 5 (the implementer's exception (a) run is recorded in the 03:20Z entry, baseline-only: yes).
 - Open: none. PROTOCOL §14 wording removal stays the orchestrator's post-merge plan edit (see the 03:20Z entry).
+
+### 2026-12-16T07:45Z · wf87-rev-T-P2-159 · review → done (approved, train: solo)
+- Solo merge: the diff touches `scripts/**` (§7 exception (a)), so §9 step 5 runs the full gate once here and merges (train: solo).
+- §9 step 1: the new diff `114819d52` changes only `tests/mutation-runner-calibration.test.ts` and the handoff. F4 and F5 are answered as asked. The tracker diff vs main is empty. `node scripts/check-plan.mjs --touches-diff T-P2-159` → exit 0. Deviations, as accepted in the earlier rounds: the budget aborts and does not pause (the deliverable allows either), and the PROTOCOL §14 wording is left to the orchestrator's post-merge plan edit (amendment `6dc39a89d`). That acceptance line stays open for that edit; the wording to remove is named in the 03:20Z entry.
+- §9 step 2: `npx vitest run tests/mutation-runner.test.ts tests/mutation-runner-calibration.test.ts` → exit 0, 2 files, 113 passed (load 15.84).
+- §9 step 3: reviewer mutation probes, each applied alone to `scripts/mutation-runner.mjs` and restored (`git diff` empty), run against the same two files. 6 run, 5 killed, 1 low-impact survivor.
+  - R20 `Math.max(...ks)` → `ks[0]`: killed by "the observed-k floor …" (1 failed).
+  - R26 `meter.end()` removed from `meteredStage`'s `finally`: killed by "meteredStage: a stage that ends between two sample ticks …" (1 failed).
+  - R30 `end()` without its closing `sample()`: killed by the same meteredStage test (1 failed).
+  - R32 `Math.max` → `Math.min` in the floor: killed by "the observed-k floor …" (1 failed).
+  - R33 `first ??= t` → `first = t`: killed by "a published run's manifest carries measured …" and the meteredStage test (2 failed).
+  - Survived R31: `lastEnd = current.last` removed from `end()`, so `wallMs` falls back to `now()` when the record is written. This adds only the post-stage time (report and publish) to `wallMs`. No code reads `wallMs` (`grep -n wallMs scripts/*.mjs`): it is informational and not an input to k, the budget or admission. Judged low impact and no change asked. A follow-up could pin `wallMs` with a clock that advances after the last stage.
+- §9 step 4, cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (728 valid, 29 warnings; the stale-tracker warning is expected on a branch); `npx vitest run tests/vitest-projects.test.ts tests/mutation-ledger.test.ts` → 0, 65 passed.
+- §9 step 5: R4 does not apply, because the task lists no regenerated artifact. Full gate, run once at `main` `9cbaae9de` with the branch on top: `pnpm check` → exit 0, "run-check: all steps passed". vitest: 524 files, 3 failed / 16,697 passed. The 3 failures are the known `tests/differential/evaluate-decision.differential.test.ts` KNOWN-FAILURE baseline. **baseline-only: yes**. Load at the start was 11.29.
+- Main moved during the gate (`9cbaae9de` → `a1b87e53b`: the train wf86-train-1 merges of T-P6-50 and T-P0-46, plus plan claims and amends). Those commits touch `packages/front`, `packages/translate`, proofs, spec and `vitest.config.ts` (`SPAWNING_TESTS`). They touch no `scripts/**` and no mutation test, and this task touches no package, so per §9 step 3 only what they can affect is re-run. I rebased onto `a1b87e53b` cleanly; the `SPAWNING_TESTS` hunk is still one line. Then: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (729 valid, 27 warnings); `--touches-diff T-P2-159` → 0; `npx vitest run tests/mutation-runner.test.ts tests/mutation-runner-calibration.test.ts tests/mutation-ledger.test.ts tests/vitest-projects.test.ts tests/mutation-timeouts.test.ts tests/mutation-incremental.test.ts tests/mutation-gate.test.ts tests/mutation-scope.test.ts tests/nightly-workflow.test.ts` → exit 0, 9 files, 365 passed.
+- No Stryker run was started. The live runner units and their state were not touched.
+- Next (orchestrator, after the merge): remove the PROTOCOL §14 transition wording named in the 03:20Z entry, as a plan edit that runs `npx vitest run tests/check-plan.test.ts` before and after; restart the runner units; re-queue T-P2-150, T-P2-152 and T-P2-124 (D-20 Consequences).
