@@ -8,7 +8,7 @@ import { argumentsArbitrary } from "./arbitrary.ts"
 import type { LeafPool, LiteralPools } from "./arbitrary.ts"
 import { DEFAULT_SETTLE_MS, openTsRunner } from "./tsrunner.ts"
 import type { Erased, TsCall, TsFault, TsOutcome, TsRunner } from "./tsrunner.ts"
-import { classify, parseLeanLine, undeclaredFields, verdictLabel } from "./compare.ts"
+import { classify, parseLeanLine, recordClassPaths, undeclaredFields, verdictLabel } from "./compare.ts"
 import { openDifferentialProbe } from "./probe.ts"
 import type { ProbeEnv, ProbeRun } from "./probe.ts"
 import type { CompareSignature, DivergenceKind, JsErrorInfo, LeanAnswer, NodeCapture, Verdict } from "./compare.ts"
@@ -529,6 +529,25 @@ function bigintPaths(v: unknown, path: string, out: string[], depth: number): vo
   }
 }
 
+/** Whether an erased fact is an instance of a class the front end admitted as a record, at a path the declared type reads
+ * as that class's record (T-P6-49, `recordClassPaths`): the model's value there is the record, so the instance is compared
+ * by its own data properties (the structured clone keeps them; a getter or method is on the prototype, which the record
+ * never holds) and is no `instance` divergence. Its root is the result (`$`), the thrown value (`$<thrown>`, at a declared
+ * thrown type) or an argument after the call (`$arg<i>`, at its parameter type). */
+function recordClassInstance(e: Erased, fn: DrtFunction, r: { readonly value: unknown; readonly args: readonly unknown[] }, thrown: boolean, codec: ValueCodec): boolean {
+  if (e.what !== "instance" || e.detail === undefined) return false
+  const root = /^\$(<thrown>|arg\d+)?/.exec(e.path)![0]
+  let value: unknown
+  let type: TsirType | null
+  if (root === "$") [value, type] = thrown ? [undefined, null] : [r.value, fn.result]
+  else if (root === "$<thrown>") [value, type] = thrown && fn.throws !== null && fn.throws !== "opaque" ? [r.value, fn.throws] : [undefined, null]
+  else {
+    const i = Number(root.slice(4))
+    ;[value, type] = [r.args[i], fn.params[i] ?? null]
+  }
+  return recordClassPaths(value, type, codec.types, root).get(e.path) === e.detail
+}
+
 /** Encode what the worker saw into a `NodeCapture` (type-guided), with the
  * Node-side observations the model has no counterpart for as violations. */
 export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, codec: ValueCodec): NodeCapture {
@@ -545,8 +564,8 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
   // (an undeclared mutation, an erased argument), so an Error throw that agrees with the model is still held to both (T-P6-43).
   const error = outcome.k === "threw" && outcome.thrown.k === "error" ? outcome.thrown.error : null
   const r = { value: outcome.k === "returned" ? outcome.value : outcome.thrown.k === "value" ? outcome.thrown.value : undefined, args: outcome.argsAfter }
-  const violations = outcome.erased.map(erasedText)
   const thrown = outcome.k === "threw"
+  const violations = outcome.erased.filter((e) => !recordClassInstance(e, fn, r, thrown, codec)).map(erasedText)
   const bigints: string[] = []
   if (r.value !== undefined) bigintPaths(r.value, thrown ? "$<thrown>" : "$", bigints, 0)
   r.args.forEach((a, i) => bigintPaths(a, `$arg${i}`, bigints, 0))
@@ -699,6 +718,8 @@ export const BLIND_SPOTS: readonly string[] = [
   "outcomes outside the model (Lean fail/none/timeout/crash, Node call-stack RangeError) are counted, not compared",
   "module-level state: a module's calls share one worker unless its effect summary says a function mutates captured state",
   "only exported declarations run: the rest are reached only through the exported ones",
+  "class members (`Class.constructor`, methods, get accessors, statics) are not run on their own: they are reached through the module functions that use the class (T-P6-49)",
+  "an instance of a class admitted as a record is compared by its own enumerable data properties where the declared type reads that class's record; the prototype is checked by the class name, and the runner does not look inside the instance for erased facts (T-P6-49; T-P6-63 removes this)",
   "argument aliasing: inputs are trees, so no case holds two references to one object; under Tier-1 ownership a runnable declaration cannot observe aliasing within its contract (no forward declaration writes a parameter, identity on non-primitives is refused, a backward declaration's written parameter is uniquely owned by its precondition), EL-COMP-009 §8.7, ADR-EL-014",
   "function-typed parameters: a function has no tsl-value/0 form, so a declaration with one is not run and is listed under notRun with the form's refusal (EL-COMP-009 §7.3, ADR-EL-014)",
 ]
@@ -1028,6 +1049,19 @@ export function partitionModules(functions: readonly DrtFunction[], n: number): 
   return parts
 }
 
+/** The member a declaration is, when it is a member of a class (T-P6-09, T-P6-49): the front end names it `Class.member`
+ * (`Class.constructor`, a method, a get accessor or a static method of an admitted record class; a static accessor of a
+ * service class), and no TypeScript module export is spelled with a dot. Node reaches it only through its class (`new C`,
+ * `C.prototype`, `C.<static>`), so the DRT does not call it as `<module>[name]`; the module functions that use the class run
+ * it. `null` for a module function or constant. */
+function classMember(fn: DrtFunction): string | null {
+  const name = fn.exportName ?? fn.name
+  const dot = name.indexOf(".")
+  if (dot < 0) return null
+  const member = name.slice(dot + 1)
+  return member === "constructor" ? `the constructor of ${name.slice(0, dot)}` : name
+}
+
 /** Run the DRT gate over `functions`. The report is deterministic for a
  * given seed, corpus and oracle: it holds no timings. */
 export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
@@ -1036,7 +1070,9 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
   const notRun: { key: string; reason: string }[] = []
   const runnable: DrtFunction[] = []
   for (const fn of sorted) {
-    if (!fn.exported) notRun.push({ key: fn.key, reason: "not exported: Node cannot call it (reached through the exported functions)" })
+    const member = classMember(fn)
+    if (member !== null) notRun.push({ key: fn.key, reason: `a class member (${member}): Node cannot call it as a module export; it runs through the exported functions that use the class` })
+    else if (!fn.exported) notRun.push({ key: fn.key, reason: "not exported: Node cannot call it (reached through the exported functions)" })
     else if (fn.refused !== null) notRun.push({ key: fn.key, reason: `no oracle: ${fn.refused}` })
     else {
       try {

@@ -508,13 +508,20 @@ export function verdictLabel(v: Verdict): string {
 
 /* ---------------- Node-side shape checks ---------------- */
 
-/** Undeclared own fields of record-typed parts of a (structured-cloned) Node
- * value: the model's records are exact (EL-COMP-015 §4), so a JavaScript
- * object with an extra own property is observably different even when every
- * declared field agrees. The type-guided encoder drops such fields, so this
- * walk runs on the raw value. */
-export function undeclaredFields(x: unknown, ty: TsirType | null, types: TypeTable, path = "$"): string[] {
-  const out: string[] = []
+/** One record-typed object part of a Node value: where it is, the record it is read at, and the own keys that record
+ * allows (a union variant's also allows the union's tag). */
+interface RecordPart {
+  readonly at: string
+  readonly value: Record<string, unknown>
+  readonly record: Extract<TsirTypeDecl, { k: "record" }>
+  readonly allowed: ReadonlySet<string>
+}
+
+/** Every record-typed object part of a Node value, reached along its declared type `ty`, with the paths the runner's
+ * erasure facts use (`$`, `.<field>`, `[i]`, `<key #i>`, `<value #i>`, `{#i}`, `tsrunner.ts`). A part the type does not
+ * guide (a `lib`, opaque or function type, a union whose tag names no variant) is not entered. */
+function recordParts(x: unknown, ty: TsirType | null, types: TypeTable, path: string): RecordPart[] {
+  const out: RecordPart[] = []
   const walk = (v: unknown, t: TsirType | null, at: string, depth: number): void => {
     if (depth > 64 || v === null || typeof v !== "object") return
     const { ty: r, decl } = resolveGuide(t, { types })
@@ -534,23 +541,43 @@ export function undeclaredFields(x: unknown, ty: TsirType | null, types: TypeTab
       return
     }
     const o = v as Record<string, unknown>
-    let fields: readonly { readonly name: string; readonly type: TsirType }[] | undefined
-    let allowed: Set<string> | undefined
-    if (decl?.k === "record") {
-      fields = decl.fields
-      allowed = new Set(decl.fields.map((f) => f.name))
-    } else if (decl?.k === "union") {
+    let part: RecordPart | undefined
+    if (decl?.k === "record") part = { at, value: o, record: decl, allowed: new Set(decl.fields.map((f) => f.name)) }
+    else if (decl?.k === "union") {
       const tag = o[decl.tagField]
       const variant = typeof tag === "string" || typeof tag === "boolean" ? decl.variants.find((c) => c.tag === tag) : undefined
       const rec = variant === undefined ? undefined : types.decl(variant.record)
       if (rec?.k !== "record") return
-      fields = rec.fields
-      allowed = new Set([decl.tagField, ...rec.fields.map((f) => f.name)])
+      part = { at, value: o, record: rec, allowed: new Set([decl.tagField, ...rec.fields.map((f) => f.name)]) }
     }
-    if (fields === undefined || allowed === undefined) return
-    for (const key of Object.keys(o)) if (!allowed.has(key)) out.push(`${at}.${key}: undeclared field on the Node value`)
-    for (const f of fields) if (f.name in o) walk(o[f.name], f.type, `${at}.${f.name}`, depth + 1)
+    if (part === undefined) return
+    out.push(part)
+    for (const f of part.record.fields) if (f.name in o) walk(o[f.name], f.type, `${at}.${f.name}`, depth + 1)
   }
   walk(x, ty, path, 0)
   return out
+}
+
+/** Undeclared own fields of record-typed parts of a (structured-cloned) Node
+ * value: the model's records are exact (EL-COMP-015 §4), so a JavaScript
+ * object with an extra own property is observably different even when every
+ * declared field agrees. The type-guided encoder drops such fields, so this
+ * walk runs on the raw value. */
+export function undeclaredFields(x: unknown, ty: TsirType | null, types: TypeTable, path = "$"): string[] {
+  const out: string[] = []
+  for (const part of recordParts(x, ty, types, path)) {
+    for (const key of Object.keys(part.value)) if (!part.allowed.has(key)) out.push(`${part.at}.${key}: undeclared field on the Node value`)
+  }
+  return out
+}
+
+/** The paths, in a (structured-cloned) Node value read at its declared type `ty`, where an instance of a class named `name`
+ * is the model's record (T-P6-49): the type guides the path to a record declaration of that name. The front end maps a
+ * class type to a record exactly when it admits the class as a record (`recordClassShape`, T-P6-05), and a translated
+ * function builds an instance only through an admitted class's `Class.constructor` (`new` of any other class is refused,
+ * TSL-E205/E217, T-P6-09), so such an instance is compared by its own enumerable data properties, which the clone keeps and
+ * the record's encoder reads; an extra own property is still an undeclared field (`undeclaredFields`). An instance at any
+ * other path (a position typed by another record, by a non-record type or unguided) stays an `instance` divergence. */
+export function recordClassPaths(x: unknown, ty: TsirType | null, types: TypeTable, path = "$"): ReadonlyMap<string, string> {
+  return new Map(recordParts(x, ty, types, path).map((part) => [part.at, part.record.name] as const))
 }

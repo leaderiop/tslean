@@ -99,3 +99,40 @@ export function areaOf(r: Rect): number {
 export function literalRect(): Rect {
   return { w: 1, h: 2, kind: "rect", area: 7, perimeter: 0, scaledArea: () => 0, sumWith: () => 0 }
 }
+
+// T-P6-49: functions that return a fresh instance. The DRT compares the instance by the record the model builds (its own
+// data properties; a getter or a method is on the prototype), and runs the class members only through these functions.
+
+const k = 3
+
+/** Admitted (the reproduction of T-P6-49): field initialisers around a field the constructor assigns. */
+export class Init {
+  readonly a = k * 2
+  readonly b: string
+  readonly c = "x"
+  constructor(b: string) {
+    const suffix = "!"
+    this.b = b + suffix
+  }
+}
+
+/** A fresh instance of a class with initialisers, returned. */
+export function initRecord(b: string): Init {
+  return new Init(b)
+}
+
+/** A fresh instance with get accessors and methods on its prototype, returned. */
+export function rectOf(w: number, h: number): Rect {
+  return new Rect(w, h)
+}
+
+/** The instance a static method builds, returned. */
+export function squareOf(side: number): Rect {
+  return Rect.square(side)
+}
+
+/** Instances inside an array. */
+export function rectPair(w: number, h: number): readonly Rect[] {
+  return [new Rect(w, h), Rect.square(h)]
+}
+

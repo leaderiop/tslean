@@ -3,7 +3,7 @@ id: T-P6-49
 title: "The DRT runs programs with admitted record classes: an instance compared by its record, class members not run as Node exports"
 phase: P6
 lane: drt
-status: claimed
+status: in-progress
 owner: wf88-impl-T-P6-49
 claimed_at: "2026-12-16T02:37:08Z"
 size: M

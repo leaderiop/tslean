@@ -52,6 +52,9 @@ export interface OracleEntry {
    * (`exportNameOf`). */
   readonly exportName: string
   readonly kind: "function" | "constant"
+  /** A caller outside the module (Node, in DRT) can call it as the module export `exportName`. A member of a class
+   * (`Class.constructor`, a method, a get accessor, a static: `Class.member`, T-P6-09) is not, even when its class is
+   * exported: the module exports the class, and the member is reached through it (T-P6-49). */
   readonly exported: boolean
   /** Parameter types (empty for a constant). */
   readonly params: readonly TsirType[]
@@ -70,6 +73,9 @@ export interface OracleEntry {
   /** Why this declaration has no oracle (its entry answers `{"error"}`). */
   readonly refused: string | null
 }
+
+/** A member of a class (T-P6-09): the front end names it `Class.member`, a name no module export has (T-P6-49). */
+const isClassMember = (fn: TsirFunction): boolean => fn.name.includes(".")
 
 /** What the oracle reads of a translation: the program, the linked refusals and the names. */
 export interface OracleView {
@@ -177,7 +183,7 @@ function renderEntries(mod: TsirModule, ctx: OracleCtx, view: OracleView): reado
     const fn = item.fn
     const thrown = thrownOf(fn, view)
     const base: OracleEntry = {
-      key: item.id, module: mod.path, name: fn.name, exportName: exportNameOf(fn), kind: "function", exported: fn.exported,
+      key: item.id, module: mod.path, name: fn.name, exportName: exportNameOf(fn), kind: "function", exported: fn.exported && !isClassMember(fn),
       params: fn.params.map((p) => p.type), result: fn.result, throws: thrown, post: [], reachesExternal: view.index.reachesExternal(fn.id as string), refused: null,
     }
     try {
