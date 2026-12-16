@@ -2942,7 +2942,7 @@
         {
           "decl": "v:packages/core/src/Predicate.ts#compileTree",
           "codes": [
-            "TSL-E108"
+            "TSL-E107"
           ]
         },
         {
@@ -4208,7 +4208,7 @@
     "codeRanking": [
       {
         "code": "TSL-E108",
-        "count": 137
+        "count": 136
       },
       {
         "code": "TSL-E401",
@@ -4271,6 +4271,10 @@
         "count": 5
       },
       {
+        "code": "TSL-E107",
+        "count": 4
+      },
+      {
         "code": "TSL-E111",
         "count": 4
       },
@@ -4281,10 +4285,6 @@
       {
         "code": "TSL-E303",
         "count": 4
-      },
-      {
-        "code": "TSL-E107",
-        "count": 3
       },
       {
         "code": "TSL-E205",
@@ -4836,6 +4836,7 @@
         "newRefusedCodes": [
           "TSL-E101",
           "TSL-E103",
+          "TSL-E107",
           "TSL-E108",
           "TSL-E118",
           "TSL-E121",
