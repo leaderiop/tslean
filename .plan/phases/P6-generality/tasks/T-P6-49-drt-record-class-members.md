@@ -3,7 +3,7 @@ id: T-P6-49
 title: "The DRT runs programs with admitted record classes: an instance compared by its record, class members not run as Node exports"
 phase: P6
 lane: drt
-status: review
+status: in-progress
 owner: wf88-impl-T-P6-49
 claimed_at: "2026-12-16T02:37:08Z"
 size: M
@@ -111,3 +111,24 @@ Two failures, both reproduced by wf77-rev-T-P6-09 on the T-P6-09 branch (577863f
   - Equivalent: M5 (the `fn.throws !== "opaque"` check dropped): `"opaque"` is no TSIR type and reads no record, so nothing is accepted either way; the check is kept for typing.
 - Filed: T-P6-62 (above) and **T-P6-63** (`798afc7b8`, drt, depends on T-P6-49): the runner's erasure walk stops at an instance (`tsrunner.ts` `visit`), so a fact inside an accepted instance (nested non-record instance, own accessor, symbol keys, hole) is not reported; unreachable from admitted code today, stated as a blind spot. `tsrunner.ts` is in T-P2-143's touches (blocked), so not done here.
 - Open: acceptance box 2 (deviation above, reviewer to judge); the reviewer's §9 step 5 run.
+
+### 2026-12-16T03:25Z · wf88-rev-T-P6-49 · review → in-progress (changes requested)
+- Review of `b177d54dd` (§9 steps 1-4; step 5 not run: the outcome is not approve). Load 23-30 during the review.
+- Step 1: `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty; `node scripts/check-plan.mjs --touches-diff T-P6-49` → 10 paths, all inside touches on main (the `vitest.config.ts` hunk is one `SPAWNING_TESTS` entry, §8). Code read against Deliverables, Pitfalls 1-2 and Out of scope: the instance rule is scoped to a record of the instance's class name at a type-guided path, members are skipped by name; no structural problem in `compare.ts`/`run.ts`/`oracle.ts`.
+- Step 2 (acceptance, re-run): `npx vitest run packages/cli/test/drt-class-member-kinds.test.ts packages/drt/test/record-class-instances.test.ts packages/translate/test/oracle-class-members.test.ts` → 3 files, 14 passed (the reproduction: 0 divergences, harness 0, ok 50; whole module: harness 0, every member in notRun by name, the one divergence `literalRect unencodable/ok confirmed`).
+- Deviation 1 (box 2, verdict `fail`): **accepted.** `literalRect` is a real wrong translation the old name filter hid, not a DRT defect; T-P6-62 (on main) carries "whole module: 0 divergences, 0 harness, verdict pass" in its own acceptance and lists the CLI test in its touches. On resubmission, tick box 2 annotated "harness 0, every member notRun; verdict pass carried by T-P6-62". Deviations 2-4: accepted (fresh claim and touches amend on main are in order; tsrunner.ts is T-P2-143's; `SPAWNING_TESTS` membership-only).
+- Step 3 (reviewer mutations, independent; `mutation → result`):
+  - P1 `$arg<i>` root read at `fn.result` instead of the parameter type → killed (record-class-instances "a thrown instance … an argument after the call")
+  - P2 `classMember` returns null for `*.constructor` → killed (run.test "T-P6-49: …")
+  - P3 `recordClassPaths` maps to the record id instead of its name → killed (7 tests)
+  - P4 option not entered in `recordParts` → killed (record-class-instances "the root, a record field, …")
+  - **P5 tuple not entered in `recordParts` (`else if (r.k === "tuple")` → `else if (false)`) → SURVIVED** (all of packages/drt/test/{record-class-instances,run,compare}.test.ts + oracle-class-members: 97 passed). The branch predates the task (undeclaredFields), but it now also decides whether an instance inside a tuple is accepted: untested new behaviour.
+  - P6 oracle `fn.exported && !isClassMember(fn)` → `||` → killed (oracle-class-members, 2 tests)
+  - P7 member check only for `fn.exported` members (the oracle's members fall to "not exported") → killed (CLI drt-class-member-kinds whole-module test)
+  - P8 every `instance` fact dropped → killed (record-class-instances 2 tests, run.test 2 tests)
+- Step 4 cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (731 valid, stale-tracker warning only, by design on a branch); `npx vitest run packages/drt packages/front/test/class-member-kinds.test.ts packages/translate/test/oracle` → 20 files, 478 passed.
+- **Findings (changes requested):**
+  - [ ] **F1 (blocking): the code now contradicts the normative DRT contract, with no spec change and no CCR.** EL-COMP-009 §8.3 (`spec/components/009-drt-encoding.md` ~l.416-420: "A Node value … that holds … an instance of a class … is a `divergence` even when the encoded values agree") and BEH-EL-024's bucket REQUIREMENT (`spec/behaviors/006-p4-drt.md` ~l.45-52: "an undeclared field, class instance or argument mutation on the Node side" is a `divergence`) say every class instance diverges; `captureNode` now accepts an instance of an admitted record class. The Deliverable itself says the decision needs more than the handoff "if it changes the DRT's comparison contract": it does. Fix: amend touches on main (§6 step 3) with `spec/components/009-drt-encoding.md`, `spec/behaviors/006-p4-drt.md` and `spec/README.md`, reserve a CCR-EL (`ccr:`), and amend (a) §8.3 and the BEH-EL-024 bucket requirement with the exception exactly as implemented (only where the declared type guides the path to a record whose name is the instance's constructor name; compared by own enumerable data properties; an extra own property is still an undeclared field; the prototype is checked by class name only; any other instance still diverges), (b) EL-COMP-009 §8's not-run paragraph ("A declaration that is not exported … is listed as not run") with the class-member rule (`Class.member` entries are not module exports, `exported: false` in the oracle table, listed as not run with a reason naming the member), and (c) the blind-spot paragraph of `006-p4-drt.md` (~l.198-202) with the two new `BLIND_SPOTS` entries. Prepend the CCR to `spec/README.md` Change History (bump the revision) and cite it in both docs' Change History; `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0.
+  - [ ] **F2: test gap (P5 survivor).** Add a case where an admitted-record instance sits in a tuple (e.g. result `[Init, number]`, fact `$[0]` accepted; and a `recordClassPaths` row for a tuple), so removing the tuple branch of `recordParts` fails a test.
+  - Note (no action required): `.reports/tsl/drt/pr.json` `blindSpots` does not list the two new entries; it is not gated (step 80 pins outside counts only) and is outside touches.
+- baseline-only: n/a (no full run; changes requested).
