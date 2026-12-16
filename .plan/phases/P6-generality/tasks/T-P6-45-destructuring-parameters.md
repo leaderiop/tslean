@@ -3,7 +3,7 @@ id: T-P6-45
 title: "Destructuring parameters (`([key, child]) => …`, `({ a, b }) => …`, and a declaration's `function f([a, b]: T)`) lower through T-P6-19's pattern binding at the body head instead of TSL-E230"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf91-impl-T-P6-45
 claimed_at: 2026-12-16T12:03Z
 size: M
@@ -94,7 +94,7 @@ A parameter whose name is an array or object binding pattern, of a lambda (`pack
 - [x] each kept refusal (step 2) has a negative test with its code and span
 - [x] generators: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs`, `node --experimental-strip-types scripts/gen-corpus-lean.mjs`, the digest generator (`pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json`) re-run; check-steps 72, 74, 77, 80, 71-census-freshness, 88 exit 0
 - [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -276,3 +276,10 @@ train: ready
 - Tree: rebased branch over main b3ae67868.
 - verdict: approved (train)
 train: ready
+
+### 2026-12-16T18:05Z · wf91-train-3 · review → done
+- Did: carried the branch alone on merge train wf91-train-3 (§9.1; board in `.git/tsl-train`, stack = main b3ae67868 + this branch at 76dc17f92, already based on main, no rebase or conflict). R4 on the stack top (TSIR goldens → Lean corpus → digest) each exit 0, verdict pass, TSL-C3 244/320 (76.25 %); the tree stayed clean, no regeneration commit.
+- full gate: train wf91-train-3, `pnpm check` exit 1 on the stack top 76dc17f92 with only baseline failures and one load flake: 97 steps, 96 ok; vitest 17036 tests, 4 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests (baseline) + `tests/mutation-gate.test.ts > … (c) … > exit-scope: a whole-front attestation, …` timed out at 30000 ms (load 1-min ~50-60). §11 rule 10: re-run alone (`npx vitest run tests/mutation-gate.test.ts -t "exit-scope"`) exit 0, 1 passed in 1.4 s, load 1-min 22.2; the test is outside this diff (scripts mutation policy). Counted green: baseline-only: yes (plus the recorded load flake).
+- Acceptance: "`pnpm check` exits 0" ticked from this run.
+- main did not move during the gate (b3ae67868 at start and end).
+- Flakes: `tests/mutation-gate.test.ts` exit-scope timeout, load 1-min 54-63 during the gate, 22.2 at the re-run.
