@@ -245,3 +245,59 @@ describe("a method of an admitted class is not a field of its record (T-P6-05 re
   // The module still builds in real Lean and its field reads agree with Node: packages/cli/test/drt-class-type-positions.test.ts
   // (only a test under packages/cli may reach the CLI pipeline, check-step 82 rule (c)).
 })
+
+describe("a class the lowering refuses is refused where another module names its type, as in its own module (T-P6-48)", () => {
+  const CROSS_REL = "packages/front/test/fixtures/class-type-positions/cross-module.ts"
+  const ERRORS_REL = "packages/front/test/fixtures/class-type-positions/errors.ts"
+  const CROSS = readFileSync(join(REPO, CROSS_REL), "utf8")
+  const crossLine = (text: string) => {
+    const index = CROSS.split("\n").findIndex((line) => line.startsWith(text))
+    if (index < 0) throw new Error(`no line of cross-module.ts starts with ${text}`)
+    return index + 1
+  }
+  const across = async () => {
+    const { program, outcomes } = await extraction()
+    const module = program.modules.find((m) => m.path === CROSS_REL) as TsirModule
+    const outcome = (path: string, name: string) => outcomes.find((o) => o.decl === `v:${path}#${name}` || o.decl === `t:${path}#${name}`)
+    const typeRefusals = (path: string, line: number) =>
+      program.diagnostics.filter((d) => d.code === "TSL-E107" && d.span?.file === path && d.span.line === line).map((d) => d.message)
+    return { module, outcome, typeRefusals }
+  }
+
+  it("Counter (TSL-E121, a mutable field) at a parameter, a return and a field: TSL-E107 naming the class's own code, never its fields' record", { timeout: 60000 }, async () => {
+    const { module, outcome, typeRefusals } = await across()
+    const verdict = `class Counter of another module (t:${REL}#Counter): TSL-E121 member is a mutable field (count)`
+    // The class's own module: the same class, the same use, the same verdict.
+    expect(outcome(REL, "Counter")).toMatchObject({ status: "refused", codes: ["TSL-E121"] })
+    expect(outcome(REL, "countOf")).toMatchObject({ status: "refused", codes: ["TSL-E107"] })
+    for (const [name, line] of [["countAcross", "export function countAcross"], ["counterAcross", "export function counterAcross"], ["CounterHolder", "export interface CounterHolder"]] as const) {
+      expect(outcome(CROSS_REL, name), name).toMatchObject({ status: "refused", codes: ["TSL-E107"] })
+      expect(typeRefusals(CROSS_REL, crossLine(line)).join("\n"), name).toContain(verdict)
+    }
+    expect(module.functions.map((f) => f.name)).not.toContain("countAcross")
+    expect(module.functions.map((f) => f.name)).not.toContain("counterAcross")
+    // Never mapped structurally: no record of the instance type's `count` is synthesized in the importing module.
+    expect(module.types.filter((t) => t.k === "record" && t.fields.some((f) => f.name === "count"))).toEqual([])
+    expect(module.types.map((t) => t.id)).not.toContain(`t:${CROSS_REL}#CounterHolder`)
+  })
+
+  it("Point3 (TSL-E121, heritage) of another module: TSL-E107 naming TSL-E121, as readZ in its own module", { timeout: 60000 }, async () => {
+    const { outcome, typeRefusals } = await across()
+    expect(outcome(REL, "readZ")).toMatchObject({ status: "refused", codes: ["TSL-E107"] })
+    expect(outcome(CROSS_REL, "zAcross")).toMatchObject({ status: "refused", codes: ["TSL-E107"] })
+    expect(typeRefusals(CROSS_REL, crossLine("export function zAcross")).join("\n")).toContain(`class Point3 of another module (t:${REL}#Point3): TSL-E121 has heritage`)
+  })
+
+  it("an error class (T-P6-06) of another module: TSL-E107 naming the error class, as in its own module, never TSL-E101 for `cause: unknown`", { timeout: 60000 }, async () => {
+    const { outcome, typeRefusals } = await across()
+    expect(outcome(ERRORS_REL, "faultMessage")).toMatchObject({ status: "refused", codes: ["TSL-E107"] })
+    expect(outcome(CROSS_REL, "faultAcross")).toMatchObject({ status: "refused", codes: ["TSL-E107"] })
+    expect(typeRefusals(CROSS_REL, crossLine("export function faultAcross")).join("\n")).toContain(`class Fault of another module (t:${ERRORS_REL}#Fault): it extends Error`)
+  })
+
+  it("control: an admitted class of another module is a reference to its module's record", { timeout: 60000 }, async () => {
+    const { module, outcome } = await across()
+    expect(outcome(CROSS_REL, "xAcross")?.status).toBe("extracted")
+    expect(module.functions.find((f) => f.name === "xAcross")?.params.map((p) => p.type)).toEqual([POINT_REF])
+  })
+})
