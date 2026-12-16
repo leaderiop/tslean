@@ -3,7 +3,7 @@ id: T-P6-47
 title: "A class type used from another module maps to the class lowering's verdict (its record, or TSL-E107 naming the lowering's code), never to its instance type's structure"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf88-impl-T-P6-47
 claimed_at: 2026-12-16T06:28:04Z
 size: M
@@ -78,7 +78,7 @@ not for a class (methods, private slots, identity: ADR-EL-012).
 
 - [x] `pnpm vitest run packages/front/test/imported-class-types.test.ts` → exit 0
 - [x] `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88); the handoff lists every group that moved
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1): full gate: train wf88-train-3, exit 0 with only the baseline failures (3 KNOWN-FAILURE evaluate-decision.differential), baseline-only
 
 ## Pitfalls
 
@@ -161,3 +161,11 @@ not for a class (methods, private slots, identity: ADR-EL-012).
 - Verdict: approved (train)
 
 train: ready
+
+### 2026-12-16T10:05Z · wf88-train-3 · review → done
+- Train wf88-train-3 (§9.1), carrying T-P6-47 alone; boarded at main fe0365177 (branch head 83fa76bd7, already based on it, so the stack top is 83fa76bd7 with no rebase stop).
+- R4 on the stack top: the task lists no TSIR golden, Lean corpus or digest; its regenerated artifacts (`.reports/tsl/census/generality/**`, `.reports/tsl/census/qadi.json`) are checked by the full gate (check-steps 71-census-freshness and 88 green), nothing regenerated.
+- full gate: train wf88-train-3, `pnpm check` on 83fa76bd7 → exit 0 (`run-check: all steps passed`); vitest 3 failed | 16848 passed of 16851, the 3 failures being the known `tests/differential/evaluate-decision.differential.test.ts` KNOWN-FAILURE baseline; baseline-only. Load 1-min 21-48 during the gate (started at 21.5).
+- Main moved during the gate by one plan-only commit (ae471efe2: T-P4-28 and T-P2-138 task files, both trackers); branch rebased onto ae471efe2 cleanly (no file of this task changed); §9 step 3 rule: `node scripts/check-plan.mjs` exit 0 (736 valid), `npx vitest run tests/check-plan.test.ts` 213 passed.
+- Flakes: none.
+- Open (carried from the review, non-blocking): `packages/front/src/lower/expr.ts:1096-1099` "until T-P6-47" wording, for the hub's next holder.
