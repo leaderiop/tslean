@@ -3,7 +3,7 @@ id: T-P6-66
 title: "A class type of the module's own namespace or function maps by its declaration, never to the top-level class record of the same name"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf93-impl-T-P6-66
 claimed_at: "2026-12-16T12:57:23Z"
 size: S
@@ -23,7 +23,7 @@ evidence: []
 
 # T-P6-66 — A nested class of the module's own scope maps by its declaration, never by its name
 
-> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-47](T-P6-47-imported-class-types.md) (same function: `mapType`'s class lookup in `packages/front/src/types.ts`, §8.1 rule 3)
 > **Filed by:** T-P6-47 (wf88-impl-T-P6-47, 2026-12-16), from its reviewer's finding (wf88-rev-T-P6-47), PROTOCOL §6 step 5. Pre-existing on `main`, not T-P6-47's change.
 
@@ -70,7 +70,7 @@ this task fixes the module's own path.
 
 - [x] `pnpm vitest run packages/front/test/own-nested-class-types.test.ts` → exit 0
 - [x] `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88); the handoff lists every group that moved
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -172,3 +172,11 @@ this task fixes the module's own path.
 - `pnpm check` exits 0: left to the merge train (§9.1); not a solo exception (no §7 (a)/(b) path, not an exit task). baseline-only: to be recorded by the train.
 - Verdict: approved (train)
 - train: ready
+
+### 2026-12-16T21:39Z · wf93-train-2 · review → done
+- Did: carried the branch alone on merge train wf93-train-2 (§9.1; board in `.git/tsl-train`). Waited for trains wf91-train-2, wf95-train-1 to leave the board. `main` moved during the train (T-P6-45 by wf91-train-3, T-P6-62 and T-P6-63 by wf95-train-2, plus plan commits), so the branch was rebased onto `main` each time (no conflict; §8.1 rule 5: T-P6-62, the `types.ts` co-holder, is now under this branch and was gated with it) and the full gate re-run on the rebased stack (§9.1 step 6: the new commits touch `packages/front`).
+- R4 on the stack top: the task's only regenerated artifact is the generality census; `node scripts/tsl-census.mjs --corpus generality` then `--check` → exit 0, byte-identical, no regeneration commit (one earlier census run exited 1 under load ~29 and passed on the immediate re-run, tree clean).
+- full gate: train wf93-train-2, `pnpm check` exit 1 on the stack top 7990a8bd5 (= `main` bdb2fb5c8 + this branch) with only baseline failures and two load flakes: 97 steps, 96 ok, vitest 17067 tests, 5 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests (baseline) + `tests/mutation-gate.test.ts > … (c) … > exit-scope: …` timed out at 30000 ms + `packages/cli/test/drt-gate.test.ts > the real oracle behind a mutating proxy (T-P4-05) > a request that never answers is div? …` verdict fail (load 1-min 50-90 during the gate). §11 rule 10: exit-scope re-run alone → pass (load 33.3); drt-gate re-run alone → fail once (load 33.6), then pass 3/3 (load ~39) and 8/8 on the stack top (load 44) and 8/8 on `main` 39e394eb7 (load 37): a timing test under load, outside this diff (no `packages/drt`, `packages/cli` or `scripts/` change).
+- Earlier full gate on the pre-T-P6-62 stack (e5387e717 = `main` b3ae67868 + this branch): `pnpm check` exit 0, run-check: all steps passed (3 KNOWN-FAILURE baseline tests listed).
+- Acceptance: "`pnpm check` exits 0" ticked from the train run above (baseline-only + load flakes).
+- `main` moved during the last gate by plan commits only (4c8ff6552..39e394eb7, `.plan`/`.tasks` files); rebased, non-plan tree identical to the gated stack, `node scripts/check-plan.mjs` → exit 0.
