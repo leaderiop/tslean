@@ -3,7 +3,7 @@ id: T-P6-45
 title: "Destructuring parameters (`([key, child]) => …`, `({ a, b }) => …`, and a declaration's `function f([a, b]: T)`) lower through T-P6-19's pattern binding at the body head instead of TSL-E230"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf91-impl-T-P6-45
 claimed_at: 2026-12-16T12:03Z
 size: M
