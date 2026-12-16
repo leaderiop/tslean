@@ -3,7 +3,7 @@ id: T-P6-58
 title: "Computed `Math` member call over a literal-union key (`Math[method](value)` in tempo's `diffRound`)"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf97-impl-T-P6-58
 claimed_at: 2026-12-16T18:12:11Z
 size: M
