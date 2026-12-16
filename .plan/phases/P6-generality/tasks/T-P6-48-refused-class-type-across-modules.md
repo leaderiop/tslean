@@ -3,7 +3,7 @@ id: T-P6-48
 title: "A class the lowering refuses is refused where another module names its type, not mapped structurally"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf93-impl-T-P6-48
 claimed_at: 2026-12-16T09:56:27Z
 size: S
@@ -55,7 +55,7 @@ T-P6-05 caches the class refusal under the class's NAME in the type mapper (`cac
 
 - [x] the cross-module use of a refused class is refused TSL-E107 naming the class's code — `pnpm vitest run packages/front/test/class-type-positions.test.ts` → exit 0
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Handoff log
 
@@ -93,3 +93,7 @@ T-P6-05 caches the class refusal under the class's NAME in the type mapper (`cac
 - Nit (not blocking): the body's `> **Status:** \`todo\`` line is stale prose; the front matter is the source of truth.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-16T12:56Z · wf93-train-1 · review → done
+- full gate: train wf93-train-1, `pnpm check` exit 0 on the stack top `cee9f6f00` (main `b28c3bc54` + T-P6-48 + T-P6-49): 17000 tests, 3 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests (baseline); run-check: all steps passed; baseline-only: yes. Main moved during the gate by 4 plan-only commits (task files of T-P6-45/T-P6-64 and both trackers, `d29094934`); nothing they change is an input of this stack, so the stack was replayed onto it without a re-run (§9.1 step 6).
+- Status: done (merged by train wf93-train-1, PROTOCOL §9.1 step 4).
