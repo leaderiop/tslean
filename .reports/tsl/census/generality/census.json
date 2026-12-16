@@ -210,10 +210,10 @@
     "codeRanking": [
       {
         "code": "TSL-E213",
-        "declarations": 45,
+        "declarations": 44,
         "libraries": {
           "std-semver@f834d02": 2,
-          "tempo@e80e7f2": 2,
+          "tempo@e80e7f2": 1,
           "zod@ca42965": 41
         }
       },
@@ -380,6 +380,13 @@
         "declarations": 1,
         "libraries": {
           "zod@ca42965": 1
+        }
+      },
+      {
+        "code": "TSL-E200",
+        "declarations": 1,
+        "libraries": {
+          "tempo@e80e7f2": 1
         }
       },
       {
@@ -668,28 +675,6 @@
     },
     {
       "stage": "extract",
-      "code": "TSL-E213",
-      "construct": "callee does not resolve to a local or a collected declaration",
-      "class": "consequence",
-      "declarations": 7,
-      "diagnostics": 7,
-      "libraries": {
-        "tempo@e80e7f2": 2,
-        "zod@ca42965": 5
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/common.ts#validOffset",
-          "message": "Identifier does not resolve to a local or a collected declaration: callee does not resolve to a local or a collected declaration"
-        },
-        "zod@ca42965": {
-          "decl": "v:src/ZodError.ts#ZodIssueCode",
-          "message": "Identifier does not resolve to a local or a collected declaration: callee does not resolve to a local or a collected declaration"
-        }
-      }
-    },
-    {
-      "stage": "extract",
       "code": "TSL-E205",
       "construct": "new RegExp",
       "class": "construct",
@@ -710,6 +695,28 @@
         }
       },
       "rank": 11
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E213",
+      "construct": "callee does not resolve to a local or a collected declaration",
+      "class": "consequence",
+      "declarations": 6,
+      "diagnostics": 6,
+      "libraries": {
+        "tempo@e80e7f2": 1,
+        "zod@ca42965": 5
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/common.ts#validOffset",
+          "message": "Identifier does not resolve to a local or a collected declaration: callee does not resolve to a local or a collected declaration"
+        },
+        "zod@ca42965": {
+          "decl": "v:src/ZodError.ts#ZodIssueCode",
+          "message": "Identifier does not resolve to a local or a collected declaration: callee does not resolve to a local or a collected declaration"
+        }
+      }
     },
     {
       "stage": "extract",
@@ -1300,6 +1307,24 @@
     },
     {
       "stage": "extract",
+      "code": "TSL-E200",
+      "construct": "loose equality",
+      "class": "construct",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/diffRound.ts#diffRound",
+          "message": "Loose equality is outside the verified subset: loose equality"
+        }
+      },
+      "rank": 42
+    },
+    {
+      "stage": "extract",
       "code": "TSL-E201",
       "construct": "`in` operator",
       "class": "construct",
@@ -1314,7 +1339,7 @@
           "message": "The `in` operator is outside the verified subset: `in` operator"
         }
       },
-      "rank": 42
+      "rank": 43
     },
     {
       "stage": "extract",
@@ -1332,7 +1357,7 @@
           "message": "Identifier does not resolve to a local or a collected declaration: callee Symbol names an ambient declaration (a .d.ts value the host provides): its value is not in the program"
         }
       },
-      "rank": 43
+      "rank": 44
     },
     {
       "stage": "extract",
@@ -1350,7 +1375,7 @@
           "message": "This expression form is outside the verified subset: `[…]` read as a property of a string-keyed plain object (`Record<string, V>`, modelled as a `Map`): JavaScript reads an own key or, for a key the object does not own (`toString`, `constructor`, …), the prototype chain, and the model has no plain-object lookup (of an ES `Map` only the built-in members are read)"
         }
       },
-      "rank": 44
+      "rank": 45
     },
     {
       "stage": "extract",
@@ -1368,7 +1393,7 @@
           "message": "This expression form is outside the verified subset: callee ZodString.create reads a function-typed record field, and a call names a declaration or a local only: read the field into a local first (`const f = ZodString.create; f(…)`)"
         }
       },
-      "rank": 45
+      "rank": 46
     },
     {
       "stage": "extract",
@@ -1386,7 +1411,7 @@
           "message": "Assignment or update whose value is used, or on a non-number place: `++`/`--` whose value is used here: only the whole initializer of a declaration, the whole returned value or the whole right-hand side of an assignment statement is hoisted before its statement (T-P0-61); write the update as its own statement"
         }
       },
-      "rank": 46
+      "rank": 47
     },
     {
       "stage": "extract",
@@ -1914,7 +1939,7 @@
           "message": "Implicit ToString of a non-primitive operand: the implicit ToString of a union of primitive members depends on the kind of value it holds: narrow it to one kind with `typeof` first"
         }
       },
-      "rank": 47
+      "rank": 48
     },
     {
       "stage": "extract",
@@ -1932,7 +1957,7 @@
           "message": "This statement form is outside the verified subset: destructuring for…of bindings are outside the verified subset — bind the element, then pick fields"
         }
       },
-      "rank": 48
+      "rank": 49
     },
     {
       "stage": "extract",
@@ -1967,7 +1992,7 @@
           "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: `Object.keys` observes key presence on a value whose optional property `years` may hold an explicit undefined, with `exactOptionalPropertyTypes` off (indistinguishable from an absent key in the model)"
         }
       },
-      "rank": 49
+      "rank": 50
     },
     {
       "stage": "extract",
@@ -1985,7 +2010,7 @@
           "message": "A regular expression uses a construct the modelled engine does not carry: a lookbehind assertion, at offset 1 of `/(?<=[<>=~^])(\\s+)/g`"
         }
       },
-      "rank": 50
+      "rank": 51
     },
     {
       "stage": "extract",
@@ -2003,7 +2028,7 @@
           "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `Array#push` mutates its receiver, the local `values`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call"
         }
       },
-      "rank": 51
+      "rank": 52
     },
     {
       "stage": "extract",
@@ -2021,7 +2046,7 @@
           "message": "An interior assignment (`o.f = v`, `xs[i] = v`, `xs.length = n`) updates a value other names may hold: `part.value` is assigned in place; the emitted Lean rebinds only the root name, so another name, an element or a closure holding the same value would keep the value from before the assignment"
         }
       },
-      "rank": 52
+      "rank": 53
     }
   ],
   "typeInput": [

@@ -41,7 +41,7 @@ Controls line: **0 declarations extracted from unchecked input** (expected 0 dec
 
 | Code | Declarations | std-semver@f834d02 | tempo@e80e7f2 | zod@ca42965 |
 |---|---:|---:|---:|---:|
-| TSL-E213 | 45 | 2 | 2 | 41 |
+| TSL-E213 | 44 | 2 | 1 | 41 |
 | TSL-E100 | 39 | 3 | 2 | 34 |
 | TSL-E121 | 38 | 0 | 0 | 38 |
 | TSL-E123 | 35 | 0 | 29 | 6 |
@@ -63,6 +63,7 @@ Controls line: **0 declarations extracted from unchecked input** (expected 0 dec
 | TSL-E108 | 2 | 0 | 0 | 2 |
 | TSL-E231 | 2 | 0 | 0 | 2 |
 | TSL-E116 | 1 | 0 | 0 | 1 |
+| TSL-E200 | 1 | 0 | 1 | 0 |
 | TSL-E201 | 1 | 0 | 1 | 0 |
 | TSL-E215 | 1 | 0 | 1 | 0 |
 | TSL-E219 | 1 | 0 | 1 | 0 |
@@ -119,17 +120,18 @@ Rule: a construct group is a task candidate when it is not a consequence of anot
 | 39 | extract | TSL-E115 | tuple with rest or optional member | 1 | 1 | 1 | 0 | 0 | 1 |
 | 40 | extract | TSL-E116 | `never` is unresolvable in v0 | 1 | 1 | 1 | 0 | 0 | 1 |
 | 41 | extract | TSL-E123 | union of array, null, primitive, undefined members | 1 | 1 | 1 | 0 | 0 | 1 |
-| 42 | extract | TSL-E201 | `in` operator | 1 | 1 | 1 | 0 | 1 | 0 |
-| 43 | extract | TSL-E213 | callee Symbol names an ambient declaration | 1 | 1 | 1 | 0 | 0 | 1 |
-| 44 | extract | TSL-E214 | `<name>` read as a property of a string-keyed plain object | 1 | 1 | 1 | 0 | 1 | 0 |
-| 45 | extract | TSL-E214 | callee <name> reads a function-typed record field, and a call names a declaration or a local only | 1 | 1 | 1 | 0 | 0 | 1 |
-| 46 | extract | TSL-E215 | `++`/`--` whose value is used here | 1 | 1 | 1 | 0 | 1 | 0 |
-| 47 | extract | TSL-E219 | the implicit ToString of a union of primitive members depends on the kind of value it holds | 1 | 1 | 1 | 0 | 1 | 0 |
-| 48 | extract | TSL-E230 | destructuring for…of bindings are outside the verified subset | 1 | 1 | 1 | 0 | 1 | 0 |
-| 49 | extract | TSL-E246 | `<name>` observes key presence on a value whose optional property `<name>` may hold an explicit undefined, with `<name>` off | 1 | 1 | 1 | 0 | 1 | 0 |
-| 50 | extract | TSL-E247 | a lookbehind assertion, at offset 1 of `<name>` | 1 | 1 | 1 | 1 | 0 | 0 |
-| 51 | extract | TSL-E313 | `Array#push` mutates its receiver, the local `<name>` | 1 | 1 | 1 | 1 | 0 | 0 |
-| 52 | extract | TSL-E314 | `<name>` is assigned in place | 1 | 1 | 1 | 0 | 1 | 0 |
+| 42 | extract | TSL-E200 | loose equality | 1 | 1 | 1 | 0 | 1 | 0 |
+| 43 | extract | TSL-E201 | `in` operator | 1 | 1 | 1 | 0 | 1 | 0 |
+| 44 | extract | TSL-E213 | callee Symbol names an ambient declaration | 1 | 1 | 1 | 0 | 0 | 1 |
+| 45 | extract | TSL-E214 | `<name>` read as a property of a string-keyed plain object | 1 | 1 | 1 | 0 | 1 | 0 |
+| 46 | extract | TSL-E214 | callee <name> reads a function-typed record field, and a call names a declaration or a local only | 1 | 1 | 1 | 0 | 0 | 1 |
+| 47 | extract | TSL-E215 | `++`/`--` whose value is used here | 1 | 1 | 1 | 0 | 1 | 0 |
+| 48 | extract | TSL-E219 | the implicit ToString of a union of primitive members depends on the kind of value it holds | 1 | 1 | 1 | 0 | 1 | 0 |
+| 49 | extract | TSL-E230 | destructuring for…of bindings are outside the verified subset | 1 | 1 | 1 | 0 | 1 | 0 |
+| 50 | extract | TSL-E246 | `<name>` observes key presence on a value whose optional property `<name>` may hold an explicit undefined, with `<name>` off | 1 | 1 | 1 | 0 | 1 | 0 |
+| 51 | extract | TSL-E247 | a lookbehind assertion, at offset 1 of `<name>` | 1 | 1 | 1 | 1 | 0 | 0 |
+| 52 | extract | TSL-E313 | `Array#push` mutates its receiver, the local `<name>` | 1 | 1 | 1 | 1 | 0 | 0 |
+| 53 | extract | TSL-E314 | `<name>` is assigned in place | 1 | 1 | 1 | 0 | 1 | 0 |
 
 ### Idiom-shaped (the key names the program's own declarations; not a task, ADR-EL-001)
 
@@ -141,7 +143,7 @@ None.
 |---|---|---|---:|---:|---:|---:|---:|---:|
 | extract | TSL-E213 | identifier <name> does not resolve to a local or a collected declaration | 35 | 35 | 1 | 0 | 0 | 35 |
 | extract | TSL-E244 | <name> holds module state that the class <name>, which is not extracted | 11 | 11 | 1 | 0 | 0 | 11 |
-| extract | TSL-E213 | callee does not resolve to a local or a collected declaration | 7 | 7 | 2 | 0 | 2 | 5 |
+| extract | TSL-E213 | callee does not resolve to a local or a collected declaration | 6 | 6 | 2 | 0 | 1 | 5 |
 | extract | TSL-E244 | <name> holds module state that the function <name>, which is not extracted | 6 | 6 | 2 | 3 | 3 | 0 |
 | extract | TSL-E217 | bumpPrerelease uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
 | extract | TSL-E217 | canParse uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
