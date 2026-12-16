@@ -13,8 +13,11 @@ human_gate: null
 touches:
   - "packages/front/src/lower/receiver-mutation.ts"
   - "packages/translate/src/builders.ts"
+  - "packages/translate/src/expr.ts"
   - "packages/translate/test/lambda-builders*.test.ts"
   - "packages/translate/test/fixtures/lambda-builders*/**"
+  - "packages/translate/test/local-builder-rebinding.test.ts"
+  - "packages/translate/test/fixtures/local-builder-rebinding/input.ts"
   - "spec/components/007-ownership-tier1.md"
   - "spec/README.md"
 kpis: [TSL-S2]
