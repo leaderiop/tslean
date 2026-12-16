@@ -39,6 +39,8 @@ touches:
   - "packages/front/test/services-record-identity.test.ts"
   - "packages/front/test/ownership-exact.test.ts"
   - "packages/translate/test/literal-node-text.test.ts"
+  - "packages/front/src/ownership/exact.ts"
+  - "packages/front/src/ownership/external.ts"
 kpis: []
 adrs: [ADR-EL-016]
 evidence: []
