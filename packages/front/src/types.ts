@@ -491,7 +491,9 @@ export interface RecordClassMembers {
  * member of the class's TypeScript type outside `fields` (a method) is not a field of the record: a read of it must be
  * refused, and an object value carrying it is not exact at the record (its key set is wider). */
 export function recordClassOf(ctx: TypeMapContext, decl: string): RecordClassMembers | undefined {
-  return caches(ctx).recordClasses.get(decl as TypeId)
+  // A record class of another module (T-P6-47) is known by the program, not by this module's caches: its getters and
+  // methods are as much outside its record here as in its own module.
+  return caches(ctx).recordClasses.get(decl as TypeId) ?? importedRecordClasses.get(ctx.adapter)?.get(`${ctx.repoRoot}\u0000${decl}`)
 }
 
 /** The one writer outside the mapper (the Effect library adapter's data-class
@@ -1665,6 +1667,10 @@ export function mapType(
   // literals re-refuse through the same name key.
   const typeSymbol = certain(() => adapter.typeSymbol(type))
   const typeName = typeSymbol === undefined ? undefined : adapter.symbolName(typeSymbol)
+  // A class of another module of the program is keyed by its declaration, never by its name (T-P6-47): this module's name
+  // caches hold only its own declarations, and one of them may share the class's name.
+  const imported = typeSymbol === undefined ? undefined : importedClassType(ctx, type, typeSymbol, at)
+  if (imported !== undefined) return imported
   // The name keys declared types (interfaces, enums, classes, aliases): an enum member's type (`Kind.Point`) is the member,
   // whatever declaration shares its name (T-P6-05: a record class `Point` beside `enum Kind { Point = "Point" }`).
   if (typeName !== undefined) {
@@ -3511,6 +3517,101 @@ export function programClassOf(env: ClassShapeEnv, symbol: SymbolRef): { readonl
     return undefined
   }
   return { declaration, file }
+}
+
+/** The type collection of one program module in a context of its own (T-P6-47): the same `collectTypeDecls(ctx, [file])`
+ * the module's lowering runs, so its verdict on each of its classes is the one that module emits. `done` is false while
+ * the collection runs (a class of a module whose collection is under way is met on an import cycle). */
+interface OwnerCollection {
+  readonly ctx: TypeMapContext
+  done: boolean
+  /** Whether the collection met a module whose collection was under way (it, or one it led to, names a class of a module
+   * on the stack): an import cycle. Such a run refuses every class of the cycle it meets, so a refusal it decides may be
+   * one the module's own lowering does not make. An admission it decides the lowering makes too (it refuses only more). */
+  cyclic: boolean
+}
+
+/** The owner collections under way, innermost last. */
+const collecting: OwnerCollection[] = []
+
+/** The owner collections, per checker adapter (one per loaded program), by repository root and module file. A collection
+ * is a function of the program alone, so it is run at most once per program, whichever module asks first. */
+const ownerCollections = new WeakMap<CheckerAdapter, Map<string, OwnerCollection>>()
+
+/** The admitted record classes a module has met as the type of another module's class (T-P6-47), per checker adapter, by
+ * repository root and record id: what their own module's collection registered for them ({@link recordClassOf}). A
+ * function of the program alone, so it is never rolled back with a module's caches. */
+const importedRecordClasses = new WeakMap<CheckerAdapter, Map<string, RecordClassMembers>>()
+
+function ownerCollection(ctx: TypeMapContext, file: SourceFile): OwnerCollection {
+  let byFile = ownerCollections.get(ctx.adapter)
+  if (byFile === undefined) ownerCollections.set(ctx.adapter, (byFile = new Map()))
+  const key = `${ctx.repoRoot}\u0000${file.fileName}`
+  const found = byFile.get(key)
+  if (found !== undefined) return found
+  const owner: OwnerCollection = {
+    ctx: createTypeMapContext({ adapter: ctx.adapter, sourceFile: file, sourceFiles: ctx.sourceFiles, repoRoot: ctx.repoRoot, ...(ctx.maxDepth === undefined ? {} : { maxDepth: ctx.maxDepth }) }),
+    done: false,
+    cyclic: false,
+  }
+  byFile.set(key, owner)
+  collecting.push(owner)
+  try {
+    collectTypeDecls(owner.ctx, [file])
+  } catch (error) {
+    byFile.delete(key)
+    throw error
+  } finally {
+    collecting.pop()
+  }
+  owner.done = true
+  return owner
+}
+
+/** T-P6-47: the type of an instance of a user class declared in ANOTHER module of the program is what the class's own
+ * module decides for it, the class lowering's verdict (`recordClassShape`, then its record in pass 5): a reference to the
+ * record `t:<file>#<Class>` that module declares, or TSL-E107 naming the code that module refuses the class with. Never a
+ * structural record of the instance type, which reads its methods as own data fields (they are on the prototype) and maps
+ * a class the lowering refuses. `undefined` for any other type: not a class instance type (`typeof C` has construct
+ * signatures), a class of this module (its own collection decides it, pass 4), a library or ambient class, an Effect
+ * adapter class (a tagged data class or a service, EL-COMP-011 §5/§6). */
+function importedClassType(ctx: TypeMapContext, type: CheckerType, typeSymbol: SymbolRef, at: Node): TsirType | Diagnostic | undefined {
+  const adapter = ctx.adapter
+  if (!adapter.symbolFacts(typeSymbol).has("class")) return undefined
+  const program = programClassOf(ctx, certain(() => adapter.canonicalSymbol(typeSymbol)))
+  if (program === undefined || program.file === ctx.sourceFile) return undefined
+  if (certain(() => adapter.constructSignatures(type)).length > 0) return undefined
+  const { declaration, file } = program
+  if (dataClassOf(adapter, declaration) !== undefined || serviceTable(adapter, ctx.sourceFiles).byDeclaration.has(declaration)) return undefined
+  const name = (declaration as unknown as { readonly name?: { readonly text?: string } }).name?.text
+  if (name === undefined) return undefined
+  const id = declIdOrRefusal(ctx, file, name, at)
+  if (isDiagnostic(id)) return id
+  const refused = (detail: string): Diagnostic => typeDiagnostic(ctx, "TSL-E107", at, `class ${name} of another module (${id}): ${detail}`)
+  const owner = ownerCollection(ctx, file)
+  if (!owner.done) {
+    // Every collection from that one to the innermost is on the cycle.
+    for (const member of collecting.slice(collecting.indexOf(owner))) member.cyclic = true
+    return refused("its module's types are being collected, so this use is on an import cycle with it, which a Lean import cannot be")
+  }
+  const ownerCaches = caches(owner.ctx)
+  const members = ownerCaches.recordClasses.get(id)
+  if (members !== undefined && ownerCaches.decls.has(id)) {
+    let known = importedRecordClasses.get(adapter)
+    if (known === undefined) importedRecordClasses.set(adapter, (known = new Map()))
+    known.set(`${ctx.repoRoot}\u0000${id}`, members)
+    return { k: "ref", decl: id }
+  }
+  const shape = recordClassShape(file, declaration, ctx)
+  if (isErrorClassShape(shape)) return refused(`it extends ${shape.error}: its instance is the modelled error value, which only \`new\` builds (a type position does not name it)`)
+  if (isRecordClassRefusal(shape)) return refused(`${shape.code} ${shape.detail}`)
+  const cause = ownerCaches.aliases.get(name)
+  // Named by its code alone: the cause is reported at the class in its own module, and a cause that is itself such a refusal
+  // (two classes whose records name each other) would otherwise nest the whole chain in the message.
+  if (cause !== undefined && isDiagnostic(cause)) {
+    return refused(owner.cyclic ? `its record is refused (${cause.code}) where its module's records and this module's name each other, an import cycle` : `its module refuses its record (${cause.code})`)
+  }
+  return refused("its module declares no record for it (an ambient or merged class is outside v0 records)")
 }
 
 /** The shape of a class whose base is an error class: admitted when the class adds nothing to the instance (no member,
