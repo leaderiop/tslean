@@ -140,3 +140,22 @@ export function widePtLocal(): Pt { const o = { x: 1, y: 2, z: 3 }; return o }
 - Flakes: none.
 - Deviations: none new (1–2 of the first entry stand).
 - Next: reviewer: re-probe concat / `Array.from` and the tuple slot; §9 step 5.
+
+### 2026-12-17T01:20Z · wf98-rev-T-P6-67 · review (approved (train))
+- Re-review of fffd23501 + 4ebe01382 (the three findings of the previous entry). Base: main 19de8e7b7 (branch already on it; no rebase). Tracker diff on the branch: empty. `node scripts/check-plan.mjs --touches-diff T-P6-67` → exit 0 (7 paths inside touches on main). Hub edit is local (new `elementwiseTarget`, `ITERABLE_REFERENCES`, two new cases in `widerRecordFlow`'s array case, one `??` at the existing call): no rename, move or signature change.
+- Findings: (1) `Array#concat` / `Array.from` narrowing: fixed, tested (8 refused, located; 3 admitted; interface target extracted). (2) tuple slot: `tupleSlot` refused, message names `[1]`. (3) `unaliased` survivor: equivalence justification accepted (`git grep -n 'k: "alias"' -- packages/*/src` re-run: schema, translator reader and fallbacks only; the front mapper never emits an alias decl).
+- Acceptance re-run: `npx vitest run packages/front/test/record-class-wider-value.test.ts packages/front/test/class-heritage.test.ts packages/translate/test/class-heritage.test.ts packages/front/test/record-class-literal-extra-members.test.ts` → exit 0, 4 files, 35 passed. DRT rows: `packages/cli/test/drt-class-heritage.test.ts` and `drt-class-member-kinds.test.ts` passed inside the cli suite below (0 divergences).
+- Reviewer probes (temporary `packages/front/test/zz-rev67-probe.test.ts`, deleted, not committed; branch code): refused TSL-E214: `Iterable<Pt>` user parameter given `W[]`, `ArrayLike<Pt>` user parameter given `W[]`, `ps.concat(p, os)`, `ps.concat(os)` with nested `readonly (readonly W[])[]`, `Array.from<Pt | undefined>` of `(W | undefined)[]`, `Array.from<W, Pt>(os, (w) => w)` (at the callback result), `Array.from<readonly Pt[]>(s)` with a `ReadonlySet<readonly W[]>`, `new Array<Pt>(...os)` / `Array.of<Pt>(...os)`; refused by other codes first: a generator source (E238/E103), `os.values()` (E118), a `Map<W, number>` key (E113), a `W[] | Pt[]` union (E103). Admitted unchanged (no false positive): `Array.from<number>(set)`, `a.concat(b)` of numbers, `Array.from<string>("abc")`, `a.concat(b, [new Pt()])` of `Pt`.
+- Reviewer mutations (each alone, `npx vitest run packages/front/test/record-class-wider-value.test.ts`): `"Iterable"` dropped from `ITERABLE_REFERENCES` → killed (2 tests); iterable type argument `[0]` → `[1]` → killed (2); Map entry tuple `[key, value]` → `[value, key]` → killed (2); Set source path `${path}[]` → `${path}` → killed (1); synthesized target `array` → `option` → killed (2). 5/5 killed, no survivor.
+- Pre-merge gate (§9 step 5 / §9.1), tree 4ebe01382, load 1-min 55–83 (other waves):
+  - `npx vitest run packages/front` → 2 failed / 8805 passed: `corpus-accounting.test.ts` and `lower-module.test.ts` "Test timed out in 30000ms"; re-run alone → 2 files, 10 passed (load 55.69)
+  - `npx vitest run packages/translate` → exit 0, 192 files, 3260 passed
+  - `npx vitest run packages/cli` → 1 failed / 889 passed: `drt-gate.test.ts` leakyExit (`expected 0 to be greater than 0`, a timing test); re-run alone → 44 passed (load 54.32)
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <NN>` for `71-census-freshness`, `71-tsir-determinism`, `72-tsir-goldens`, `73-assumptions`, `74-corpus-lean`, `88-census-generality-fresh` → each exit 0
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0 (ok); `node scripts/check-plan.mjs` → 0 (742 tasks valid, stale-tracker warning only: branch).
+- Hub: `hub packages/front/src/lower/expr.ts: clean` with T-P6-58 (`git merge-tree --write-tree --name-only tsl/T-P6-58-math-member-over-literal-union-key HEAD` → tree 55a48f246, no conflicted path).
+- Regenerated artifacts: none listed; R4 n/a.
+- Deviations: 1 (interface target, T-P6-69) and 2 (viaBase withdrawn, T-P6-70) stand as accepted in the previous review; the E205 → E214 code change for `new Set<Pt>(os)` / `new Map<string, Pt>(es)` is refusal-to-refusal, accepted.
+- `pnpm check`: not run (merge train §9.1 runs the full gate). baseline-only: n/a (train).
+- Verdict: approved (train).
+- train: ready
