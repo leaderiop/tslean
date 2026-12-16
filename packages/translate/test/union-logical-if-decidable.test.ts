@@ -91,8 +91,8 @@ describe("an `if` over a fallible `&&` / `||` VALUE over a union or numbers buil
     expect(body("unionTerm")).toMatch(/\n {4}return \(if \(\(match and_\d+ with \| \.string v => .* : Bool\) then /)
     expect(body("unionRung")).toMatch(/if \(\(match and_\d+ with \| \.string v => .* : Bool\) then\n/)
     expect(body("numberAnd")).toMatch(/\n {4}if \(\(match and_\d+ with \| TsLean\.JsNum\.int 0 => false .* : Bool\) then\n/)
-    // The value form's own test of its left operand (`let and_N ← if (match and_l_M …) then do`) is unchanged.
-    expect(body("unionAnd")).toMatch(/let and_\d+ ← if \(match and_l_\d+ with \| \.string v => [^\n]*\) then do\n/)
+    // The value form's own test of its left operand (`let and_N : <T> ← if (match and_l_M …) then do`, typed since T-P6-64) is not ascribed.
+    expect(body("unionAnd")).toMatch(/let and_\d+ : [\w.]*\bSum_StringOrNumber ← if \(match and_l_\d+ with \| \.string v => [^\n]*\) then do\n/)
     expect(body("unionAnd")).not.toMatch(/and_l_\d+ with [^\n]*: Bool\)/)
     // A pure value is a term, not a bound name: its test keeps the text it had.
     expect(body("unionPure")).toMatch(/\n {4}if \(match \(if \(match and_l_\d+ with [^\n]*\) then\n/)

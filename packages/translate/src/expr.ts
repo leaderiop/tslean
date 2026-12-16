@@ -1681,7 +1681,11 @@ function valueLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, l: Emissio
     const doc = expr.op === "or" ? `(if ${test} then ${left} else ${arg(r.doc)})` : `(if ${test} then ${arg(r.doc)} else ${left})`
     return { bindings, doc: raw(doc) }
   }
-  const bound = bindMonadic(expr.op, "", ctx)
+  // The binding carries the result's Lean type (T-P6-64): both arms are values of it (the left one unwrapped when
+  // `optionL`). Untyped, Lean may not have inferred it when a later reader elaborates against `Prop` (a source variable
+  // bound to it, `const u = x && (s || f(n)); if (u)`, tested by the `match` of its truthiness), and fails `Decidable`.
+  const untyped = bindMonadic(expr.op, "", ctx)
+  const bound = { binding: `let ${untyped.name} : ${tyOf(expr.type, ctx)} ← `, name: untyped.name }
   const rLines = [...r.bindings, `pure ${arg(r.doc)}`]
   const leftLines = optionL ? [`${left}.getDM (${NARROW_FAIL})`] : [`pure ${left}`]
   const [thenLines, elseLines] = expr.op === "or" ? [leftLines, rLines] : [rLines, leftLines]

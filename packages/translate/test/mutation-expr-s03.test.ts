@@ -185,7 +185,7 @@ describe("logical operators over values", () => {
     expect(body(logic("or", v("o", opt(NUM)), v("n", NUM), NUM))).toBe(
       [
         "let or_l_1 := o",
-        `let or_3 ← if (_root_.Option.any (fun present_2 => ${TRUTHY_NUM("present_2")}) or_l_1) then do`,
+        `let or_3 : TsLean.JsNum ← if (_root_.Option.any (fun present_2 => ${TRUTHY_NUM("present_2")}) or_l_1) then do`,
         `    or_l_1.getDM ${FAIL}`,
         "  else do",
         "    pure n",

@@ -121,7 +121,7 @@ describe("long chains are flat (T-OUT-23)", () => {
     const value = chain("or", [logic("or", v("ob", OPT_BOOL), v("b1", BOOL), BOOL), ...many("b", 9, BOOL).slice(2)], BOOL)
     expect(lines(value)).toEqual([
       "let or_l_1 := ob",
-      "let or_3 ← if (_root_.Option.any (fun present_2 => present_2) or_l_1) then do",
+      "let or_3 : Bool ← if (_root_.Option.any (fun present_2 => present_2) or_l_1) then do",
       `    or_l_1.getDM ${FAIL}`,
       "  else do",
       "    pure b1",
@@ -254,7 +254,7 @@ describe("`a || b` / `a && b` over values that are not booleans", () => {
     const mk = ["    let mkNum_1 ← TsLeanCorpus.Input.mkNum", "    pure mkNum_1"]
     expect(lines(logic("or", v("n", NUM), call("mkNum", NUM), NUM))).toEqual([
       "let or_l_2 := n",
-      `let or_3 ← if ${TRUTHY_NUM("or_l_2")} then do`,
+      `let or_3 : TsLean.JsNum ← if ${TRUTHY_NUM("or_l_2")} then do`,
       "    pure or_l_2",
       "  else do",
       ...mk,
@@ -262,7 +262,7 @@ describe("`a || b` / `a && b` over values that are not booleans", () => {
     ])
     expect(lines(logic("and", v("n", NUM), call("mkNum", NUM), NUM))).toEqual([
       "let and_l_2 := n",
-      `let and_3 ← if ${TRUTHY_NUM("and_l_2")} then do`,
+      `let and_3 : TsLean.JsNum ← if ${TRUTHY_NUM("and_l_2")} then do`,
       ...mk,
       "  else do",
       "    pure and_l_2",
@@ -274,7 +274,7 @@ describe("`a || b` / `a && b` over values that are not booleans", () => {
     const test = `(_root_.Option.any (fun present_2 => ${TRUTHY_NUM("present_2")}) or_l_1)`
     expect(lines(logic("or", v("o", OPT_NUM), v("n", NUM), NUM))).toEqual([
       "let or_l_1 := o",
-      `let or_3 ← if ${test} then do`,
+      `let or_3 : TsLean.JsNum ← if ${test} then do`,
       `    or_l_1.getDM ${FAIL}`,
       "  else do",
       "    pure n",
@@ -304,7 +304,7 @@ describe("`a || b` / `a && b` over values that are not booleans", () => {
     const arms = `| .string v => (!v.units.isEmpty) | .number v => ${TRUTHY_NUM("v")} | .boolean v => v`
     expect(lines(logic("or", v("o", OPT_NUM), call("mkStr", STR), ref("Prim")))).toEqual([
       "let or_l_2 := (_root_.Option.map (fun x => (TsLeanCorpus.Input.Sum_Prim.number x)) o)",
-      `let or_4 ← if (_root_.Option.any (fun present_3 => (match present_3 with ${arms})) or_l_2) then do`,
+      `let or_4 : TsLeanCorpus.Input.Sum_Prim ← if (_root_.Option.any (fun present_3 => (match present_3 with ${arms})) or_l_2) then do`,
       `    or_l_2.getDM ${FAIL}`,
       "  else do",
       "    let mkStr_1 ← TsLeanCorpus.Input.mkStr",

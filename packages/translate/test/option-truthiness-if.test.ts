@@ -11,7 +11,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
  * number (`match o with | some p => (match p with | .int 0 => false | .nan => false | _ => true) | none => false`). As
  * the condition of an emitted `if`, after the same mutable had been reassigned (`q := some …`), Lean rejected it
  * (`has type Bool but is expected to have type Prop`): `q || 5` at `number` over an optional `q` (a fallible `getDM`,
- * so the monadic `let or_N ← if <test> then do … else do …`), and also an `if (q)` statement and `q ? a : b`. The
+ * so the monadic `let or_N : <T> ← if <test> then do … else do …`, typed since T-P6-64), and also an `if (q)` statement and `q ? a : b`. The
  * option's test is now `_root_.Option.any (fun p => <payload test>) o` (`expr.ts` `optionTest`), an application whose
  * `Bool` type comes from its head, with no `match` nested in a `match` arm.
  *
@@ -101,7 +101,7 @@ describe("an option's truthiness test is a well-typed `if` condition after a `so
     const emitted = moduleText(mod).join("\n")
     const test = (term: string): string => `\\(_root_\\.Option\\.any \\(fun present_\\d+ => \\(match present_\\d+ with \\| TsLean\\.JsNum\\.int 0 => false \\| TsLean\\.JsNum\\.nan => false \\| _ => true\\)\\) ${term}\\)`
     for (const name of ["reassignedOr", "assignOr", "plainOr"]) {
-      expect(body(emitted, name), name).toMatch(new RegExp(`let or_\\d+ ← if ${test("or_l_\\d+")} then do`))
+      expect(body(emitted, name), name).toMatch(new RegExp(`let or_\\d+ : TsLean\\.JsNum ← if ${test("or_l_\\d+")} then do`))
     }
     expect(body(emitted, "reassignedIf")).toMatch(new RegExp(`\\n\\s+if ${test("q")} then\\n`))
     expect(body(emitted, "reassignedTernary")).toMatch(new RegExp(`:= \\(if ${test("q")} then \\(TsLean\\.JsNum\\.int 1\\) else`))

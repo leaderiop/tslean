@@ -159,7 +159,7 @@ def optAndOpt {ε : Type} (p : (Option Bool)) (q : (Option Bool)) : TsLean.JsRes
 def optOrBool {ε : Type} (p : (Option Bool)) (c : Bool) : TsLean.JsResult ε Bool :=
   do
     let or_l_N := p
-    let or_N ← if (_root_.Option.any (fun present_N => present_N) or_l_N) then do
+    let or_N : Bool ← if (_root_.Option.any (fun present_N => present_N) or_l_N) then do
         or_l_N.getDM (TsLean.failModel TsLean.ModelError.unsupported)
       else do
         pure c
