@@ -113,6 +113,14 @@ describe("captureNode: an instance of an admitted record class is its record (T-
     expect(capture(reader, returned(1, [instance("$arg0")], [{ a: 1 }, init()]), raw).violations).toEqual(["$arg0: an instance of Init (the model has plain values only)"])
   })
 
+  it("the argument value is read at its own index: params [Init[], Init[]], args after [[], [init]]: an Init instance at $arg1[0] is its record; at $arg0[0] (the empty array) it diverges", () => {
+    const inits = { k: "array", elem: ref(INIT), readonly: true } as TsirType
+    const reader = fn(NUM, { params: [inits, inits] })
+    const raw = [[], [init()]]
+    expect(capture(reader, returned(1, [instance("$arg1[0]")], [[], [init()]]), raw).violations).toEqual([])
+    expect(capture(reader, returned(1, [instance("$arg0[0]")], [[], [init()]]), raw).violations).toEqual(["$arg0[0]: an instance of Init (the model has plain values only)"])
+  })
+
   it("an instance of another class at the record's path still diverges (the prototype is not the record class's)", () => {
     expect(capture(fn(ref(INIT)), returned(init(), [instance("$", "Box")])).violations).toEqual(["$: an instance of Box (the model has plain values only)"])
     expect(capture(fn(ref(INIT)), returned(init(), [instance("$", null)])).violations).toEqual(["$: an instance of an anonymous class (the model has plain values only)"])
