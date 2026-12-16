@@ -24,9 +24,14 @@
 //     `finally`, and the enclosing function's body (for a site in the body, not in a parameter default); the enclosing
 //     `case` or `default` clause (for a site in its statements, not in its label); a `for` statement's condition guards
 //     its incrementor too (it runs only after the condition held), never its initializer or itself; the enclosing arrow
-//     function itself; and every EARLY EXIT before it: an `if` statement preceding the site's statement (any statements
-//     may lie between) in an enclosing block or `case`/`default` clause whose branch exits (`return`, `throw`, `break` or `continue`, outside nested functions): its
-//     condition and its exiting branch block.
+//     function itself; and every EARLY EXIT before it: an `if` statement in a statement S preceding the site's
+//     statement (any statements may lie between) in an enclosing block or `case`/`default` clause, S itself or nested
+//     in S at any depth (a loop, block, `try`, `switch`, labelled statement or `if` body; outside nested functions),
+//     whose branch holds an exit, outside nested functions, that leaves S past its end: its condition and its exiting
+//     branch block. A `return` always leaves S; a `throw` unless a `try` block with a `catch` inside S holds it (a
+//     rethrow from that `catch` is not followed); a `break` or `continue` when its target (its label, or the innermost
+//     loop or `switch`) is outside S, so the target encloses the site and the exit skips it. A `break` that leaves only
+//     a loop or `switch` nested in S is no early exit: control resumes after S and reaches the site.
 //   - PREDICATES one level deep: a call in a guard condition whose callee is an identifier naming a function of the
 //     same file (a function declaration, or a `const` bound to an arrow or function expression) or a function a front
 //     file imports by name from another front file adds the return expressions of that function (the expression body
@@ -89,6 +94,7 @@ const FUNCTION_KINDS = new Set(
   ["FunctionDeclaration", "FunctionExpression", "ArrowFunction", "MethodDeclaration", "Constructor", "GetAccessor", "SetAccessor", "ClassStaticBlockDeclaration"].map((kind) => SyntaxKind[kind]),
 )
 const EXIT_KINDS = new Set(["ReturnStatement", "ThrowStatement", "BreakStatement", "ContinueStatement"].map((kind) => SyntaxKind[kind]))
+const ITERATION_KINDS = new Set(["ForStatement", "ForOfStatement", "ForInStatement", "WhileStatement", "DoStatement"].map((kind) => SyntaxKind[kind]))
 const SHORT_CIRCUIT = new Set(["AmpersandAmpersandToken", "BarBarToken", "QuestionQuestionToken"].map((kind) => SyntaxKind[kind]))
 const K = SyntaxKind
 
@@ -207,14 +213,48 @@ function enclosingFunction(node) {
   return null
 }
 
-/** Whether `node` holds an exit statement outside nested functions. */
-function exits(node) {
-  if (EXIT_KINDS.has(node.kind)) return true
+/** Whether `node` is the target of the `break` or `continue` statement `exit` (its label, or the innermost loop or `switch`). */
+function targets(exit, node) {
+  if (exit.label !== undefined) return node.kind === K.LabeledStatement && node.label.text === exit.label.text
+  return ITERATION_KINDS.has(node.kind) || (exit.kind === K.BreakStatement && node.kind === K.SwitchStatement)
+}
+
+/**
+ * Whether the exit statement `exit`, inside `scope` and outside nested functions, leaves `scope` past its end: a
+ * `return`; a `throw` that no `try` block with a `catch` inside `scope` (or `scope` itself) holds; a `break` or
+ * `continue` whose target is outside `scope` (so it encloses whatever follows `scope` in its statement list).
+ */
+function leaves(exit, scope) {
+  if (exit.kind === K.ReturnStatement) return true
+  for (let child = exit, at = exit.parent; at !== undefined && at !== null; child = at, at = at.parent) {
+    if (exit.kind === K.ThrowStatement) {
+      if (at.kind === K.TryStatement && child === at.tryBlock && at.catchClause !== undefined) return false
+    } else if (targets(exit, at)) return false
+    if (at === scope) return true
+  }
+  return true
+}
+
+/** Whether `node` holds an exit statement, outside nested functions, that leaves `scope` past its end. */
+function exitsPast(node, scope) {
+  if (EXIT_KINDS.has(node.kind) && leaves(node, scope)) return true
   if (FUNCTION_KINDS.has(node.kind)) return false
   let found = false
   node.forEachChild((child) => {
-    if (!found && exits(child)) found = true
+    if (!found && exitsPast(child, scope)) found = true
   })
+  return found
+}
+
+/** The `if` statements of `node` (itself included), outside nested functions, in source order. */
+function ifStatements(node) {
+  const found = []
+  const visit = (at) => {
+    if (FUNCTION_KINDS.has(at.kind)) return
+    if (at.kind === K.IfStatement) found.push(at)
+    at.forEachChild(visit)
+  }
+  visit(node)
   return found
 }
 
@@ -349,17 +389,20 @@ export function guardSites(sources) {
           default:
             break
         }
-        // Early exits: an `if` before the site's statement in an enclosing statement list whose branch exits.
-        // Only when the site's statement is in that list: a site in a `case` label precedes every statement of its clause.
+        // Early exits: every `if` in a statement before the site's statement in an enclosing statement list (the
+        // statement itself, or nested in it outside nested functions) whose branch holds an exit that leaves that
+        // preceding statement past its end. Only when the site's statement is in that list: a site in a `case` label
+        // precedes every statement of its clause.
         const statements = parent.kind === K.Block || parent.kind === K.SourceFile || parent.kind === K.CaseClause || parent.kind === K.DefaultClause ? parent.statements : null
         if (statements !== null && statements.includes(child)) {
           for (const statement of statements) {
             if (statement === child) break
-            if (statement.kind !== K.IfStatement) continue
-            const branches = [statement.thenStatement, statement.elseStatement].filter((branch) => branch !== undefined && exits(branch))
-            if (branches.length === 0) continue
-            condition(statement.expression)
-            for (const branch of branches) block(branch)
+            for (const early of ifStatements(statement)) {
+              const branches = [early.thenStatement, early.elseStatement].filter((branch) => branch !== undefined && exitsPast(branch, statement))
+              if (branches.length === 0) continue
+              condition(early.expression)
+              for (const branch of branches) block(branch)
+            }
           }
         }
       }

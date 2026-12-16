@@ -3,7 +3,7 @@ id: T-P2-155
 title: "Front refusal-guard mutation census: every mutant that removes, inverts or empties a TSL-E emission guard in front is detected or registered equivalent (100 %, KPI-GATES P2 row 11, D-16)"
 phase: P2
 lane: front
-status: in-progress
+status: review
 owner: wf89-impl-T-P2-155
 claimed_at: "2026-12-16T02:45Z"
 size: M
@@ -250,3 +250,41 @@ D-16 makes front-rest (lowering, types, tsapi and the rest) advisory. Its one pl
   - [ ] F8 Add fixture assertions that kill X6 and X5: a site in the right operand of `a || "TSL-E…"` and of `a ?? "TSL-E…"` has the left operand as a condition and the `logical` region (3 real sites depend on them). Also pin X4 (a site in a `while`/`do` condition is not guarded by that loop) and X10 (a site in a `for…of` iterated expression gets no body block). Record each as `mutation → killing test`.
   - [ ] F9 Extend the early-exit rule to exits nested in a preceding sibling statement of any kind (loop, block, `try`, `switch`, labelled statement): every `if` inside it, outside nested functions, whose branch holds a `return` or `throw` (and a `break`/`continue` only if its target encloses the site; or justify an over-approximation), adds its condition and its exiting block as guards. Add a fixture (a `for…of` holding `if (isDiagnostic(x)) return x` before a site; a nested `break` that only leaves the inner loop is not a guard), update the header, report the `--sites` diff on real front (expected ≈ 24 sites gain regions) and the new static R estimate for the cost note. If you judge the rule should stay as is, record that with evidence per §10 instead; do not leave it silent.
 - baseline-only: n/a (bounce before §9 step 5; no full gate run).
+
+### 2026-12-16T07:35Z · wf91-impl-T-P2-155 (continuing for owner wf89-impl-T-P2-155) · in-progress → review (answers to F8, F9)
+- Did: no rebase needed (merge-base = main `4689cafe3`). Two new fixture tests in `tests/mutation-guard-census.test.ts` and the extended early-exit rule in `scripts/mutation-guard-census.mjs` (header comment rewritten for it):
+  - [x] F8 test "`||` and `??` guard their right operand; a site in a loop's own condition or iterated expression is not guarded by that loop" (inline fixture `census/operands.ts`, exact region lists): `a || "TSL-E170"` and `b ?? "TSL-E171"` have exactly the left operand (condition), the `logical` region and the function body; sites in a `while` condition, a `do` condition, a `for…of` and a `for…in` iterated expression have only the function body.
+  - [x] F9 rule (taken, not recorded as §10): for every statement S before the site's statement in an enclosing block or `case`/`default` list, every `if` in S (S itself or nested at any depth, outside nested functions) whose branch holds an exit leaving S past its end adds its condition and exiting branch block. "Leaves S": a `return` always; a `throw` unless a `try` block with a `catch` inside S (or S itself) holds it (a throw from a `catch` block or through a `finally`-only `try` leaves); a `break`/`continue` when its target (its label, else the innermost loop, or `switch` for `break`) is outside S, hence encloses the site. This is precise, not an over-approximation: every ancestor of S below the list is the list itself, so a target or handler outside S also encloses the site. It also tightens the round-4 sibling rule: a sibling `if` whose only exit is a `break` of a loop nested in its branch is no longer a guard (no real site changed by that: 0 regions lost). Known under-approximation, stated in the header: a rethrow from the `catch` of a try that caught the throw is not followed; exits not under an `if` (a `switch` case's return, a loop condition) stay out, as in the sibling rule.
+  - [x] F9 test "an early exit nested in a preceding statement (…) guards the site when it leaves that statement past its end; a break that leaves only a nested loop or switch, and a throw its own try catches, do not" (inline fixture `census/nested.ts`): a `for…of` holding `if (isBad(x)) return x` (condition, the predicate's return one level deep, the exiting block); an inner-loop `break` and a `switch` `break` are not guards, a `continue` inside the `switch` is; `continue outer` from a labelled inner loop is; a bare block's return, a nested `if`'s throw with its enclosing `if`, a throw from a `catch`, a throw through a `finally`-only `try` are; a throw its own `try` catches and a callback's return are not.
+  - Real front `--sites --json` diff (round-4 selector at `aed5968b6` vs this one, my `diff-sites.mjs`): 406 sites both, **125 sites gain regions (+1,217 region entries), 0 lose any**. Split: 24 sites gain from `if`s nested in a non-`if` preceding statement (the reviewer's 24 exactly: a variant that only adds those gives 24 sites, +175, incl. `lower/expr.ts:1683:80 TSL-E214` +`isDiagnostic(lowered)` at 1672 and the spread check at 1670, `lower/stmt.ts:879:28 TSL-E235`, `types.ts:1958/1965/1968/1972`, `lower/module.ts:1347/1357/1404`); the other 101 gain from `if`s nested inside a preceding sibling `if` (`if (a) { …; if (isDiagnostic(x)) return x }`), which the old rule saw only through the outer condition.
+  - R estimate (cost note): a parse-only pseudo-enumeration of all 44 front files with Stryker's instrumenter in-process (no dry run, no test run, no Stryker process: my `pseudo-enum.mjs`; 32,767 mutants, every mutant `tests: 1`) and `--plan` over it: **R 3,739 (round-4 selector) → 4,083 (this one), +344 (+9.2 %)**, 0 zero-mutant sites either way. At the round-1 note's rate (~620 s netTime × k 0.27 per mutant) R alone is ~174 → ~190 worker-h, still above the 150 machine-h stop line; the first census job's projection decides per D-16 (unchanged plan, T-P2-162).
+- Implementer mutations (20/20 killed; each applied alone to `scripts/mutation-guard-census.mjs` by my `mutate-r4.py`, which runs `npx vitest run tests/mutation-guard-census.test.ts` and restores the file; `cmp` with the saved copy and `git status` afterwards show only my two edited files):
+  - X6 `BarBarToken` dropped from SHORT_CIRCUIT → F8 test (TSL-E170)
+  - X5 `QuestionQuestionToken` dropped → F8 test (TSL-E171)
+  - X4 `while`/`do` `child !== parent.expression` → `true` → F8 test (TSL-E172/E173)
+  - X10 `for…of`/`for…in` `if (child === parent.statement) block(child)` → `block(parent.statement)` → F8 test (TSL-E174)
+  - N1 only a sibling `if` scanned (the round-4 rule) → F9 test (TSL-E180)
+  - N2 no `if` nested in a sibling `if` → F9 test (TSL-E183)
+  - N3 every exit leaves (no target or catch check) → F9 test (TSL-E181)
+  - N4 no `try`/`catch` catches a throw → F9 test (TSL-E183, x === 3)
+  - N5 a throw in a `catch` block counted as caught → F9 test (TSL-E183, x === 5)
+  - N6 a `finally`-only `try` catches → F9 test (TSL-E183, x === 4)
+  - N7 labels ignored → F9 test (TSL-E182)
+  - N8 any label matches (`node.label.text === exit.label.text` → `true`) → F9 test (TSL-E182, the labelled inner loop)
+  - N9 `continue` targets a `switch` → F9 test (TSL-E181, row[0] === 2)
+  - N10 `break` never targets a `switch` → F9 test (TSL-E181)
+  - N11 `ForOfStatement` dropped from ITERATION_KINDS → F9 test (TSL-E181)
+  - N12 `if`s inside nested functions collected → F9 test (TSL-E183, the callback)
+  - N13 the `at === scope` stop removed → the three earlier early-exit tests and the F9 test
+  - N14 `exitsPast` ignores `leaves` → F9 test
+  - N15 `exitsPast` scoped to the branch instead of S → F9 test
+  - N16 only the first `if` of a preceding statement → F9 test
+- Acceptance:
+  - `npx vitest run tests/mutation-guard-census.test.ts` → 27 passed
+  - planted test deletion: unchanged; passes in the 6-file run below
+  - census record: moved to T-P2-162 (F4); the selection change lands before it, as F9 asked
+  - reviewer sample: the reviewer's (round-1 entry)
+  - `pnpm check`: deferred to §9 step 5 (solo, §7 exception (a)). The implementer's one §7 (a) run was green at `73caae601` (baseline-only: yes); no second run (no full-check failure to confirm).
+- Cheap gates (load 30-33, 1-minute; no full check or Stryker started): `npx vitest run tests/mutation-guard-census.test.ts tests/mutation-runner.test.ts tests/mutation-gate.test.ts tests/mutation-runner-calibration.test.ts tests/mutation-scope.test.ts tests/vitest-projects.test.ts` → 6 files, 260 passed; `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (735 tasks valid; stale-tracker warning expected on a branch, §2); `node scripts/check-plan.mjs --touches-diff T-P2-155` → 0 (10 paths inside touches on main); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 67-mutation-policy` → all steps passed; tracker diff vs main empty. No `packages/*` path in the diff.
+- No Stryker-class process started (§14; the instrumenter was imported in-process for parsing only). Hubs: none. Spec: none changed. Owner and claimed_at unchanged.
+- Open: none. Next: §9 re-review (solo, §7 exception (a)).

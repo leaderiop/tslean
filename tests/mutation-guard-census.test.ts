@@ -562,6 +562,191 @@ describe("T-P2-155: the front refusal-guard census selector (D-16 decision 2b)",
     expect(regionsOf("TSL-E158")).toEqual([["arrow", at('(code = "TSL-E158"): string => code')]])
   })
 
+  it("`||` and `??` guard their right operand; a site in a loop's own condition or iterated expression is not guarded by that loop", () => {
+    const F = "packages/front/src/census/operands.ts"
+    const text = [
+      "export function either(a: string | undefined, b: string | null): string[] {",
+      '  return [a || "TSL-E170", b ?? "TSL-E171"]',
+      "}",
+      "",
+      "export function loops(k: number, xs: string[]): number {",
+      '  while (xs.includes("TSL-E172")) {',
+      "    k--",
+      "  }",
+      "  do {",
+      "    k++",
+      '  } while (xs.indexOf("TSL-E173") > k)',
+      '  for (const x of xs.concat("TSL-E174")) {',
+      "    k += x.length",
+      "  }",
+      '  for (const key in xs.concat("TSL-E175")) {',
+      "    k += key.length",
+      "  }",
+      "  return k",
+      "}",
+      "",
+    ].join("\n")
+    const at = (snippet: string, after = "") => {
+      const index = text.indexOf(snippet, text.indexOf(after))
+      if (index < 0) throw new Error(`no ${JSON.stringify(snippet)}`)
+      const starts = lineStarts(text)
+      return { start: positionOf(starts, index), end: positionOf(starts, index + snippet.length) }
+    }
+    const body = (header: string) => at(text.slice(text.indexOf("{", text.indexOf(header)), text.indexOf("\n}\n", text.indexOf(header)) + 2))
+    const found = guardSites(new Map([[F, text]])).sites
+    const regionsOf = (code: string) => found.find((site: Json) => site.code === code)!.regions.map((r: Json) => [r.kind, r.location])
+    expect(found.map((site: Json) => site.code)).toEqual(["TSL-E170", "TSL-E171", "TSL-E172", "TSL-E173", "TSL-E174", "TSL-E175"])
+    // The right operand of `||` and `??` runs only when the left operand allows it (3 real front sites today:
+    // lower/expr.ts TSL-E100 twice after `||`, TSL-E201 after `??`).
+    expect(regionsOf("TSL-E170")).toEqual([["condition", at("a", "return [")], ["logical", at('a || "TSL-E170"')], ["block", body("function either")]])
+    expect(regionsOf("TSL-E171")).toEqual([["condition", at("b", '"TSL-E170", ')], ["logical", at('b ?? "TSL-E171"')], ["block", body("function either")]])
+    // A `while`/`do` condition and a `for…of`/`for…in` iterated expression are evaluated whatever the loop decides:
+    // neither the loop's condition nor its body block guards them.
+    for (const code of ["TSL-E172", "TSL-E173", "TSL-E174", "TSL-E175"]) expect(regionsOf(code)).toEqual([["block", body("function loops")]])
+  })
+
+  it("an early exit nested in a preceding statement (a loop, block, `if`, `switch`, labelled statement or `try`) guards the site when it leaves that statement past its end; a break that leaves only a nested loop or switch, and a throw its own try catches, do not", () => {
+    const F = "packages/front/src/census/nested.ts"
+    const text = [
+      'const isBad = (x: string): boolean => x === ""',
+      "",
+      "export function looped(xs: string[]): string {",
+      "  for (const x of xs) {",
+      "    if (isBad(x)) {",
+      "      return x",
+      "    }",
+      "  }",
+      '  return "TSL-E180"',
+      "}",
+      "",
+      "export function innerBreak(rows: number[][]): string[] {",
+      "  const out: string[] = []",
+      "  for (const row of rows) {",
+      "    for (const x of row) {",
+      "      if (x === 0) {",
+      "        break",
+      "      }",
+      "    }",
+      "    switch (row.length) {",
+      "      case 1:",
+      "        if (row[0] === 1) {",
+      "          break",
+      "        }",
+      "        break",
+      "      case 2:",
+      "        if (row[0] === 2) {",
+      "          continue",
+      "        }",
+      "    }",
+      '    out.push("TSL-E181")',
+      "  }",
+      "  return out",
+      "}",
+      "",
+      "export function labelled(rows: number[][]): string[] {",
+      "  const out: string[] = []",
+      "  outer: for (const row of rows) {",
+      "    inner: for (const x of row) {",
+      "      if (x === 0) {",
+      "        continue outer",
+      "      }",
+      "    }",
+      '    out.push("TSL-E182")',
+      "  }",
+      "  return out",
+      "}",
+      "",
+      "export function nested(x: number, k: number): string {",
+      "  {",
+      "    if (x === 1) {",
+      '      return "one"',
+      "    }",
+      "  }",
+      "  if (k > 0) {",
+      "    if (x === 2) {",
+      '      throw new Error("two")',
+      "    }",
+      "  }",
+      "  try {",
+      "    if (x === 3) {",
+      '      throw new Error("three")',
+      "    }",
+      "  } catch {",
+      "    if (x === 5) {",
+      '      throw new Error("five")',
+      "    }",
+      "  }",
+      "  try {",
+      "    if (x === 4) {",
+      '      throw new Error("four")',
+      "    }",
+      "  } finally {",
+      "    k--",
+      "  }",
+      "  ;[k].forEach((y) => {",
+      "    if (y === 6) {",
+      "      return",
+      "    }",
+      "  })",
+      '  return "TSL-E183"',
+      "}",
+      "",
+    ].join("\n")
+    const at = (snippet: string, after = "") => {
+      const index = text.indexOf(snippet, text.indexOf(after))
+      if (index < 0) throw new Error(`no ${JSON.stringify(snippet)}`)
+      const starts = lineStarts(text)
+      return { start: positionOf(starts, index), end: positionOf(starts, index + snippet.length) }
+    }
+    const body = (header: string) => at(text.slice(text.indexOf("{", text.indexOf(header)), text.indexOf("\n}\n", text.indexOf(header)) + 2))
+    /** The block of the outer loop of `fn` (its first `for (const row of rows)`), closed at two spaces. */
+    const outerLoop = (fn: string) => {
+      const open = text.indexOf("{", text.indexOf("for (const row of rows)", text.indexOf(fn)))
+      return at(text.slice(open, text.indexOf("\n  }\n", open) + 4), fn)
+    }
+    const found = guardSites(new Map([[F, text]])).sites
+    const regionsOf = (code: string) => found.find((site: Json) => site.code === code)!.regions.map((r: Json) => [r.kind, r.location])
+    expect(found.map((site: Json) => site.code)).toEqual(["TSL-E180", "TSL-E181", "TSL-E182", "TSL-E183"])
+    // A loop holding `if (isBad(x)) return x` before the site: inverting the check returns before the site, so its
+    // condition (and the predicate's return, one level deep) and its exiting block guard the site.
+    expect(regionsOf("TSL-E180")).toEqual([
+      ["condition", at("isBad(x)", "function looped")],
+      ["condition", at('x === ""')],
+      ["block", at("{\n      return x\n    }")],
+      ["block", body("function looped")],
+    ])
+    // A `break` that leaves only the inner loop, or only the `switch`, resumes before the site: no guard. A
+    // `continue` inside the `switch` targets the enclosing loop, so it skips the site: a guard.
+    expect(regionsOf("TSL-E181")).toEqual([
+      ["condition", at("row[0] === 2")],
+      ["block", at("{\n          continue\n        }")],
+      ["block", outerLoop("function innerBreak")],
+      ["block", body("function innerBreak")],
+    ])
+    // A labelled `continue outer` from the (labelled) inner loop skips the rest of the outer body: a guard.
+    expect(regionsOf("TSL-E182")).toEqual([
+      ["condition", at("x === 0", "function labelled")],
+      ["block", at("{\n        continue outer\n      }")],
+      ["block", outerLoop("function labelled")],
+      ["block", body("function labelled")],
+    ])
+    // A bare block's return, a nested `if`'s throw (with the enclosing `if`), a throw from a `catch` and a throw a
+    // `try` with only `finally` lets through are guards; a throw its own `try` catches and a return in a callback are not.
+    expect(regionsOf("TSL-E183")).toEqual([
+      ["condition", at("x === 1")],
+      ["block", at('{\n      return "one"\n    }')],
+      ["condition", at("k > 0")],
+      ["block", at('{\n    if (x === 2) {\n      throw new Error("two")\n    }\n  }')],
+      ["condition", at("x === 2")],
+      ["block", at('{\n      throw new Error("two")\n    }')],
+      ["condition", at("x === 5")],
+      ["block", at('{\n      throw new Error("five")\n    }')],
+      ["condition", at("x === 4")],
+      ["block", at('{\n      throw new Error("four")\n    }')],
+      ["block", body("function nested")],
+    ])
+  })
+
   it("a short-circuit region is selected by its LogicalOperator and its ConditionalExpression mutants exactly at it (the site in a right operand outside any condition)", () => {
     const F = "packages/front/src/census/logical.ts"
     const text = 'export function lazy(ok: boolean): string | false {\n  return ok && "TSL-E131"\n}\n'
