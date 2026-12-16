@@ -117,7 +117,7 @@ describe("a refused class of another module is refused TSL-E107 naming its modul
   })
 
   it("records of two modules that name each other (an import cycle): the use met second is refused naming the cycle", { timeout: 120000 }, async () => {
-    const { outcome, fn, messages } = await fixture()
+    const { outcome, messages } = await fixture()
     const a = `${DIR}/cycle-a.ts`
     const b = `${DIR}/cycle-b.ts`
     // cycle-a.ts is lowered first: B is admitted in its own module, so A is the record holding a reference to it.
@@ -126,8 +126,23 @@ describe("a refused class of another module is refused TSL-E107 naming its modul
     // HoldsA would make cycle-b.ts import cycle-a.ts, which imports cycle-b.ts: refused, the cause named as the cycle, not as
     // a refusal of A by its own module (which emits A).
     expect(outcome(b, "HoldsA")).toMatchObject({ status: "refused", codes: ["TSL-E107"] })
-    expect(messages(b, 8)).toBe(
+    expect(messages(b, 13)).toBe(
       `interface HoldsA is refused, field a: Class types are outside the verified subset: class A of another module (t:${a}#A): its record is refused (TSL-E107) where its module's records and this module's name each other, an import cycle`,
     )
+  })
+
+  it("a module first collected inside a collection on a cycle keeps its own verdict, without the cycle's wording", { timeout: 120000 }, async () => {
+    const { outcome, messages } = await fixture()
+    const sym = `class Sym of another module (t:${DIR}/cycle-c.ts#Sym): its module refuses its record (TSL-E102)`
+    expect(outcome(`${DIR}/cycle-c.ts`, "Sym")).toMatchObject({ status: "refused", codes: ["TSL-E102"] })
+    expect(outcome(`${DIR}/cycle-b.ts`, "HoldsSym")).toMatchObject({ status: "refused", codes: ["TSL-E107"] })
+    expect(outcome(USE, "symOf")).toMatchObject({ status: "refused", codes: ["TSL-E107"] })
+    expect(messages(USE, 70)).toBe(`Class types are outside the verified subset: ${sym}`)
+  })
+
+  it("an anonymous class of another module has no record to name: refused, never mapped structurally", { timeout: 120000 }, async () => {
+    const { outcome, messages } = await fixture()
+    expect(outcome(USE, "vOf")).toMatchObject({ status: "refused", codes: ["TSL-E107"] })
+    expect(messages(USE, 75)).toBe("Class types are outside the verified subset: an anonymous class of another module: a class record is keyed by the class's name, and this class has none")
   })
 })

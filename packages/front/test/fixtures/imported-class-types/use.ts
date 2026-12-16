@@ -65,3 +65,15 @@ export function aOf(m: Merged): number {
 export function classOf(c: typeof PointClass): typeof PointClass {
   return c
 }
+
+/** A class of a module whose collection was first run inside the collection of a module on an import cycle. */
+export function symOf(s: Sym): symbol {
+  return s.s
+}
+
+/** An anonymous default-exported class of another module. */
+export function vOf(a: Anon): number {
+  return a.v
+}
+import type { Sym } from "./cycle-c.ts"
+import type Anon from "./anon.ts"

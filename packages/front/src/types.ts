@@ -3578,13 +3578,15 @@ function ownerCollection(ctx: TypeMapContext, file: SourceFile): OwnerCollection
 function importedClassType(ctx: TypeMapContext, type: CheckerType, typeSymbol: SymbolRef, at: Node): TsirType | Diagnostic | undefined {
   const adapter = ctx.adapter
   if (!adapter.symbolFacts(typeSymbol).has("class")) return undefined
-  const program = programClassOf(ctx, certain(() => adapter.canonicalSymbol(typeSymbol)))
+  // A type's symbol is the class's own (never an import alias): no canonical resolution is needed.
+  const program = programClassOf(ctx, typeSymbol)
   if (program === undefined || program.file === ctx.sourceFile) return undefined
   if (certain(() => adapter.constructSignatures(type)).length > 0) return undefined
   const { declaration, file } = program
   if (dataClassOf(adapter, declaration) !== undefined || serviceTable(adapter, ctx.sourceFiles).byDeclaration.has(declaration)) return undefined
   const name = (declaration as unknown as { readonly name?: { readonly text?: string } }).name?.text
-  if (name === undefined) return undefined
+  // An anonymous class (`export default class { … }`) has no name to key a record by, in its module or here.
+  if (name === undefined) return typeDiagnostic(ctx, "TSL-E107", at, "an anonymous class of another module: a class record is keyed by the class's name, and this class has none")
   const id = declIdOrRefusal(ctx, file, name, at)
   if (isDiagnostic(id)) return id
   const refused = (detail: string): Diagnostic => typeDiagnostic(ctx, "TSL-E107", at, `class ${name} of another module (${id}): ${detail}`)
