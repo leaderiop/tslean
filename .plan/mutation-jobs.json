@@ -117,6 +117,30 @@
       ]
     },
     {
+      "id": "T-P2-161-equiv-2",
+      "kind": "survey",
+      "package": "front",
+      "commit": "584d14801990df511be75d81830eb3cf0bc9cfef",
+      "requester": "T-P2-161",
+      "stopLine": 30,
+      "scope": [
+        "packages/front/src/trust.ts",
+        "packages/front/src/lower/visited-set.ts"
+      ]
+    },
+    {
+      "id": "T-P2-160-equiv-2",
+      "kind": "survey",
+      "package": "front",
+      "commit": "820c0e19abde6c2cd0dcb18ab60e2b79a74e8634",
+      "requester": "T-P2-160",
+      "stopLine": 30,
+      "scope": [
+        "packages/front/src/trust.ts",
+        "packages/front/src/lower/visited-set.ts"
+      ]
+    },
+    {
       "id": "T-P2-124-survey-2",
       "kind": "survey",
       "package": "front",
