@@ -3,9 +3,9 @@ id: T-P6-63
 title: "The DRT runner looks inside an instance of a class for erased facts (an accessor, symbol keys, a hole, a nested instance), so an instance compared by its record hides none"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf95-impl-T-P6-63
+claimed_at: 2026-12-16T13:46:15Z
 size: S
 priority: critical-path
 depends_on: [T-P6-49]

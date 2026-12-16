@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 47 |
-| `claimed` | 7 |
+| `todo` | 46 |
+| `claimed` | 8 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 0 |
@@ -523,7 +523,7 @@ Sizes: S = 173, M = 222, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-60](phases/P6-generality/tasks/T-P6-60-clock-reads-per-h18.md) | Clock reads per H-18 (a): each `new Date()` / `Date.now()` is a fresh, unconstrained, TimeClip-valid host read threaded in evaluation order; no shared `now`, no monotonicity; the DRT excludes clock-path inputs (PROVEN-only) | translate | M |  | T-P6-52 |  | `todo` | — |
 | [T-P6-61](phases/P6-generality/tasks/T-P6-61-union-logical-value-if-decidable.md) | A statement or term `if` whose test is a fallible `&&`/`\|\|` value over a union or number builds in Lean (`Decidable (match and_N ...)` failure) | translate | S |  | T-P6-50 |  | `done` | wf89-impl-T-P6-61 |
 | [T-P6-62](phases/P6-generality/tasks/T-P6-62-record-class-literal-extra-members.md) | An object literal of a record class type that carries members beyond the record's fields is refused, not silently narrowed to the record | front | M | ★ | T-P6-49 |  | `todo` | — |
-| [T-P6-63](phases/P6-generality/tasks/T-P6-63-runner-walks-inside-record-class-instance.md) | The DRT runner looks inside an instance of a class for erased facts (an accessor, symbol keys, a hole, a nested instance), so an instance compared by its record hides none | drt | S | ★ | T-P6-49 |  | `todo` | — |
+| [T-P6-63](phases/P6-generality/tasks/T-P6-63-runner-walks-inside-record-class-instance.md) | The DRT runner looks inside an instance of a class for erased facts (an accessor, symbol keys, a hole, a nested instance), so an instance compared by its record hides none | drt | S | ★ | T-P6-49 |  | `claimed` | wf95-impl-T-P6-63 |
 | [T-P6-64](phases/P6-generality/tasks/T-P6-64-union-value-binding-type.md) | A `const` holding a fallible `&&`/`\|\|` VALUE over a union, tested later (`const u = x && (s \|\| f(n)); if (u)`), builds in Lean | translate | S |  | T-P6-61 |  | `done` | wf94-impl-T-P6-64 |
 | [T-P6-65](phases/P6-generality/tasks/T-P6-65-substitution-type-maps-through-its-base.md) | A substitution type (`NoInfer<T>`, a conditional's true-branch `T`) maps through its base type parameter's binding; the monomorphizer infers through it | front | S |  | T-P6-16, T-P2-160 |  | `todo` | — |
 | [T-P6-66](phases/P6-generality/tasks/T-P6-66-own-nested-class-types.md) | A class type of the module's own namespace or function maps by its declaration, never to the top-level class record of the same name | front | S |  | T-P6-47 |  | `claimed` | wf93-impl-T-P6-66 |
