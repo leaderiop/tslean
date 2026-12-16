@@ -49,7 +49,7 @@ function messageAt(result: ExtractResult, file: string, line: number): string {
 }
 
 describe("an `unknown` value passed through is extracted (T-P0-46)", () => {
-  it.each(["fieldsKey", "hasCustom", "envelope", "payloadOf", "relabel", "payloadIsNull", "batchOf", "firstPayload", "forward", "identity", "stamp", "merged"])("%s is extracted", async (name) => {
+  it.each(["fieldsKey", "hasCustom", "envelope", "payloadOf", "relabel", "payloadIsNull", "batchOf", "firstPayload", "forward", "identity", "stamp", "merged", "fieldsLen", "setPayload"])("%s is extracted", async (name) => {
     expect(outcomeOf(await extracted(), "input.ts", name)).toEqual({ status: "extracted", codes: [] })
   })
 
@@ -130,6 +130,8 @@ describe("every other use of a passed-through `unknown` value stays refused (T-P
     ["spreadFieldHasSet", "TSL-E101", 130, "an `unknown` value used as the field `payload` of an object literal (a stored `unknown` value)"],
     // A merged literal that is no passthrough record refuses its spread source holding `unknown` at the source itself.
     ["mergeSpreadHasSet", "TSL-E101", 134, "an `unknown` value used as a spread source"],
+    // The `.length` of a list is admitted only when its element is a passthrough shape, also through a call result.
+    ["listLen", "TSL-E101", 140, "an `unknown` value used as the object of the property read `.length`"],
   ] as const)("%s is refused %s at line %i", async (name, code, line, message) => {
     const result = await extracted()
     expect(outcomeOf(result, "refused.ts", name)).toEqual({ status: "refused", codes: [code] })

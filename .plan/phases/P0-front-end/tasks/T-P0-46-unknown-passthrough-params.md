@@ -3,7 +3,7 @@ id: T-P0-46
 title: "`unknown`-typed parameter/field that is only passed through (hasCustom) is refused (TSL-E101): carry it as a `TsLean.Unknown` value (T-P0-45's carrier, option (a)) or keep the refusal with a documented reason"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf77-impl-T-P0-46
 claimed_at: 2026-12-15T18:16Z
 size: M
@@ -361,3 +361,17 @@ Found by T-P2-11d: the three theorems are the only ones of 21 in that task that 
   - `node scripts/check-plan.mjs` → 0: 728 tasks valid, warnings only (the stale tracker on the branch, active overlaps).
   - spec `check-registries`, `check-links` and `check-ccr` (308/308) → OK.
 - Step 5 not run (no approval). Baseline-only: n/a.
+
+### 2026-12-16T01:30Z · wf86-impl-T-P0-46 · in-progress → review (reviewer findings F10-F12 fixed)
+- Fix, inside touches (`packages/front/test/fixtures/unknown-passthrough*/**`, `packages/front/test/unknown-passthrough*.test.ts`, `packages/translate/test/unknown-passthrough-params.test.ts`, `packages/translate/test/fixtures/unknown-passthrough-params/**`), no source change:
+  - [x] F10 (Ma): `fieldsLen = (c: CustomPolicy): number => (c.fields === undefined ? 0 : c.fields.length)` (front `input.ts`, the reviewer's `probeFieldsLen`: an optional field NOT typed `unknown` read on a passthrough record), in the extracted table.
+  - [x] F11 (Mf): `setPayload = (e: Envelope, p: unknown): Envelope => ({ ...e, payload: p })` (front `input.ts`, the reviewer's `probeSetPayload`), in the extracted table. Also added to the translate fixture with a Node-vs-Lean `#guard` row per value of `VALUES` (`undefined`, `null`, `0`, `-3`, strings, booleans, arrays, objects) over `envelope 1 (num 0) >>= fun e => setPayload e <v>`, checking `r.id` and `r.payload` against Node's `setPayload(envelope(1, 0), v)`; the guard count becomes `VALUES.length * (OPTIONS.length + 8)` and `setPayload` joins the "every declaration extracts" list.
+  - [x] F12 (Mb): `makeList = (): readonly HasSet[] => []` and `listLen = (): number => makeList().length` (front `refused.ts` lines 138-140), pinned in the refused table as TSL-E101 at line 140, "an `unknown` value used as the object of the property read `.length`".
+- Mutations (script `mutate-r4.mjs` + `run-r4.sh` in the private scratch dir `wf86-impl-T-P0-46-fix`; exact single-occurrence replacement in `packages/front/src/lower/unknown-uses.ts`, run against the front passthrough test (and the translate one for Mf), file restored; `git status packages/front/src` clean afterwards):
+  - Ma (`optionalUnknownField`: `f.optional && isUnknownType(f.type)` → `f.optional`) → `fieldsLen is extracted` (1 failed, 56 passed).
+  - Mf (`spreadUpdate` fields `stored ? ADMITTED : refused(…)` → always refused) → `setPayload is extracted` (front, 1 failed, 56 passed); translate: `every declaration of the fixture extracts` and `type-checks with the real compiler and evaluates to the Node results` (2 failed, 3 passed).
+  - Mb (`.length` read drops `&& admittedShape(obj, w)`) → `listLen is refused TSL-E101 at line 140` (1 failed, 56 passed).
+- Targeted (TMPDIR=$PWD/.tmp, load 19-21): `npx vitest run packages/front/test/unknown-passthrough-params.test.ts` → 57 passed. `npx vitest run packages/translate/test/unknown-passthrough-params.test.ts` → 5 passed.
+- Pre-review gate (load 19-56, the peak from other agents): `npx vitest run packages/front` → 155 files, 8594 passed. `npx vitest run packages/translate` → 184 files, 3221 passed. `npx vitest run packages/cli` → 35 files, 885 passed. `npx vitest run tests/vitest-projects.test.ts` → 7 passed. `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → all steps passed. This round changes only test fixtures under `packages/{front,translate}/test/`, the input of no other check-step or generator.
+- Cheap gates: `pnpm typecheck:packages` 0. `node scripts/check-front-hygiene.mjs` → front hygiene: ok. `node scripts/check-plan.mjs` 0 (warnings only: the branch's stale tracker, V11 globs and active overlaps of other tasks). `gen-tsir-goldens --check` → 52 byte-identical. `node scripts/check-plan.mjs --touches-diff T-P0-46` → 67 changed paths, all inside its touches on main, exit 0. No tracker diff. `main` has not moved since the reviewer's rebase (9cbaae9de).
+- Acceptance unchanged from the previous entries. `pnpm check` exits 0: deferred to §9 step 5. Baseline-only: n/a (no full check run by the implementer, §7).

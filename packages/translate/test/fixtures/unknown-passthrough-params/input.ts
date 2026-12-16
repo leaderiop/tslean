@@ -53,3 +53,6 @@ export const resourceIdentity = (self: Bag): Bag => self
 
 // A merge whose first source is a spread of a passthrough record, then a conditional one.
 export const merged = (e: Envelope, renumber: boolean): Envelope => ({ ...e, ...(renumber ? { id: e.id + 1 } : {}) })
+
+// A spread update that overwrites the passthrough field with an `unknown` value.
+export const setPayload = (e: Envelope, p: unknown): Envelope => ({ ...e, payload: p })

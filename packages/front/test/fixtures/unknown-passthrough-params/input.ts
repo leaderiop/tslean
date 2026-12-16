@@ -62,3 +62,10 @@ export const stamp = (id: string, attributes: Bag): Stamped => ({ id, attributes
 
 // A merge whose first source is a spread of a passthrough record, then a conditional one.
 export const merged = (e: Envelope, renumber: boolean): Envelope => ({ ...e, ...(renumber ? { id: e.id + 1 } : {}) })
+
+// An optional field that is NOT typed `unknown`, read on a passthrough record: only an optional `unknown` field's read
+// is refused, not every optional field's.
+export const fieldsLen = (c: CustomPolicy): number => (c.fields === undefined ? 0 : c.fields.length)
+
+// A spread update that overwrites the passthrough field with an `unknown` value: the field is stored, so admitted.
+export const setPayload = (e: Envelope, p: unknown): Envelope => ({ ...e, payload: p })

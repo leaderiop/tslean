@@ -132,3 +132,9 @@ export const spreadFieldHasSet = (p: Plain, u: unknown): boolean => typeof { ...
 // A merged literal (a conditional spread) that is no passthrough record (one arm holds a set) under an inspection
 // (`typeof`): its spread source holds `unknown` (an `Envelope`), refused at the spread source, not at a later field.
 export const mergeSpreadHasSet = (e: Envelope, c: boolean): boolean => typeof { ...e, ...(c ? { s: new Set<unknown>() } : {}) } === "object"
+
+// The `.length` of a list whose element holds `unknown` in a shape that is no passthrough (a record holding a set),
+// reached through a call result: refused at the `.length` read itself, not only by the dependency on `makeList`.
+export const makeList = (): readonly HasSet[] => []
+
+export const listLen = (): number => makeList().length
