@@ -3,7 +3,7 @@ id: T-P6-67
 title: "A value of a wider record type that flows to a record class type is refused, not silently narrowed to the class's record"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf98-impl-T-P6-67
 claimed_at: 2026-12-16T20:21:17Z
 size: M
