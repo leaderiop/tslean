@@ -3,7 +3,7 @@ id: T-P2-143
 title: "A read of a Record-sourced TSIR map (`m[k]`, `m.k`, `m?.[k]`) is emitted as ill-typed Lean, and DRT hands a Record-typed parameter a JS Map: refuse or model the plain-object read"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf85-impl-T-P2-143
 claimed_at: 2026-12-15T21:53Z
 size: M
@@ -69,7 +69,7 @@ Other operations on such a value are already refused by the front end: `k in m` 
 - [x] the three reads above are refused at the read with a registered code (spec 008 row or trigger, CCR) or emitted as a modelled own-property read; a translator test pins each
 - [x] DRT builds a plain object for a `Record`-typed parameter (or names the skip); a test pins it
 - [x] the censuses the refusal moves are regenerated in this change (R1/R2): `node scripts/tsl-census.mjs --corpus generality` (check-step 88) and, once T-P0-46 releases it, `node --experimental-strip-types scripts/tsl-census.mjs` for `.reports/tsl/census/qadi.json` (check-step 71); extracted counts and TSL-C3 unchanged
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1): full gate: train wf91-train-1, exit 0 with only the baseline failures (3 KNOWN-FAILURE evaluate-decision.differential), baseline-only
 
 ## Out of scope
 
@@ -122,3 +122,10 @@ Other operations on such a value are already refused by the front end: `k in m` 
 - `pnpm check` exits 0: not run by the reviewer (merge train §9.1); ticked by the train's full gate.
 - baseline-only: n/a (no full run here; the train records it).
 - train: ready
+
+### 2026-12-16T11:56Z · wf91-train-1 · review → done
+- Train wf91-train-1 (§9.1), carrying T-P2-157 then T-P2-143; boarded at main 7d1044d2d (branch head 314fdd26c). Stack in a detached worktree: T-P2-143 cherry-picked onto T-P2-157 with no stop (no append-only conflict; spec/README revision 1.323 and spec 008 revision 1.85 still free on main).
+- R4 on the stack top (bc50a3459): TSIR goldens (check-step 72) and Lean corpus (check-step 74) fresh, no regeneration; digest re-run (`pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json`) → exit 0, verdict pass, TSL-C3 244/320 (76.25 %), no change (`git status` clean). This task's regenerated artifacts: `node scripts/tsl-census.mjs --corpus generality` and `node --experimental-strip-types scripts/tsl-census.mjs` re-run on the stack top (after T-P6-47, which also writes qadi.json, landed on main) → exit 0, no change; no regeneration commit.
+- full gate: train wf91-train-1, `pnpm check` on bc50a3459 → exit 0 (`run-check: all steps passed`); vitest 3 failed | 16975 passed of 16978, the 3 failures being the known `tests/differential/evaluate-decision.differential.test.ts` KNOWN-FAILURE baseline; baseline-only. Load 1-min 15-240 during the gate (shared machine).
+- Main moved during the gate by plan-only commits (e03f816a2..a5daf5470: two claims, two touches amendments, `.plan/mutation-jobs.json`, both trackers); stack rebased onto a5daf5470 cleanly (no file of this train changed); §9 step 3 rule: `node scripts/check-plan.mjs` exit 0 (736 valid), `run-check --step 10-plan-lint` passed; no check-step reads `.plan/mutation-jobs.json`.
+- Flakes: none.
