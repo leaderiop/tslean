@@ -3,7 +3,7 @@ id: T-P6-66
 title: "A class type of the module's own namespace or function maps by its declaration, never to the top-level class record of the same name"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf93-impl-T-P6-66
 claimed_at: "2026-12-16T12:57:23Z"
 size: S
@@ -23,7 +23,7 @@ evidence: []
 
 # T-P6-66 — A nested class of the module's own scope maps by its declaration, never by its name
 
-> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-47](T-P6-47-imported-class-types.md) (same function: `mapType`'s class lookup in `packages/front/src/types.ts`, §8.1 rule 3)
 > **Filed by:** T-P6-47 (wf88-impl-T-P6-47, 2026-12-16), from its reviewer's finding (wf88-rev-T-P6-47), PROTOCOL §6 step 5. Pre-existing on `main`, not T-P6-47's change.
 
@@ -120,3 +120,19 @@ this task fixes the module's own path.
   - M12 `program.file !== ctx.sourceFile` dropped → survives, equivalent: a class of another module reaches `ownNestedClassType` only when `importedClassType` returned `undefined`, i.e. a top-level class (returned undefined by the next line), a data class or a `typeof C` (both excluded here too).
 - Hub: `hub packages/front/src/types.ts: clean` (no active co-holder: T-P6-48 merged before the claim, `383f4d0b1`; branch is on `main` HEAD `24bae587e`, so no merge-tree is needed).
 - Open: none. Out of scope kept: nested classes get no record.
+
+### 2026-12-16 · wf93-rev-T-P6-66 · review → in-progress (changes requested)
+- Re-run on branch head `8dd1f853f` (worktree clean, load 12–26):
+  - `pnpm vitest run packages/front/test/own-nested-class-types.test.ts` → exit 0, 14 passed
+  - `node scripts/tsl-census.mjs --corpus generality` → exit 0, no file changed; `node scripts/tsl-census.mjs --corpus generality --check` → exit 0
+  - tracker diff vs `main` empty; `node scripts/check-plan.mjs --touches-diff T-P6-66` → exit 0 (11 paths); `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0
+- Probes at the public interface (`extractProgram` on a throwaway fixture in `.tmp/`, branch vs `main`'s `types.ts`): confirmed fixed: `NS.Point`, `Inner.Shape`, `Inner.Color`, `Inner.Msg`, and also an alias `type QShape = Q.Shape` (on `main`: the top-level `Shape` ref; now its own record). Unqualified references inside a namespace (`R.H { p: Pair; s: Shape }`) map to the namespace's own types. Function-local types are unreachable (the function is refused TSL-E230). A generic namespace interface `Tones.Box<number>` beside a top-level `Box<number>` takes the instance name `Box__num` first and the other is refused TSL-E108: loud, unchanged from `main`, not this task's.
+- Reviewer mutations (each alone, `own-nested-class-types.test.ts`): R2 drop `refusedEnums` from `ownsNameKey`'s precheck → killed (1); R5 `constructs > 0` → `>= 0` in `ownNestedClassType` → killed (4); R8 a function-local class treated as top-level → killed (2); R3 `isOwnTopLevel` returns true when an enum member has no parent → survives (unreachable: an enum member always has its enum as parent; equivalent).
+- Findings (changes requested):
+  - [ ] **A namespace enum named like a refused top-level enum is still refused through the name** (deliverable 2: "the same check for any other name-keyed declared type that can be shadowed … an enum in a namespace"; the handoff says every name-keyed path is fixed). Reproducer, in one module:
+    `export enum Level { Low = 1, High = 2 }` · `export namespace Tones { export enum Level { Low = "low", High = "high" } }` ·
+    `export function useTone(t: Tones.Level): Tones.Level { return t }` → refused TSL-E114 "enum member Level.Low" (on `main`: "enum Level");
+    `export interface ToneHolder { readonly t: Tones.Level }` → refused TSL-E114, same message;
+    `export type AliasTone = Tones.Level` → refused TSL-E114 "enum Level".
+    `Tones.Level` is a collectable string enum: like `Inner.Color` it must map to its own enum (and the message today names the top-level enum, which is not the type at the site). Two name-keyed sites in `packages/front/src/types.ts` are unguarded: (a) `mapUnion`'s T-CHK-26 loop, `refusedEnums.has(qualified)` with `qualified = <owner>.<member>`: guard it with `isOwnTopLevel(ctx, ownerSymbol)` (or the member symbol, judged by its enum); (b) `mapAliasTargetNode`, the `refusedEnums.has(refName)` check before the `ids` check: guard it with `isOwnTopLevel(ctx, refSymbol!)` as the `ids` check after it already is. Keep the top-level refusal: `lowLevel(l: Level.Low)` and a parameter `Level` stay TSL-E114.
+  - [ ] Add the reproducer to `shadows.ts` (or a sibling fixture) with tests at a parameter, a field and an alias target, plus the top-level `Level` still refused; record the two mutations (each guard removed → killing test) in the handoff.
