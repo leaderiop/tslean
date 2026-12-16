@@ -3,7 +3,7 @@ id: T-P6-67
 title: "A value of a wider record type that flows to a record class type is refused, not silently narrowed to the class's record"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf98-impl-T-P6-67
 claimed_at: 2026-12-16T20:21:17Z
 size: M
@@ -103,3 +103,17 @@ export function widePtLocal(): Pt { const o = { x: 1, y: 2, z: 3 }; return o }
   2. T-P6-06's `viaBase` admission is withdrawn (refused TSL-E214, strict at arguments as this task's Goal lists them); follow-up T-P6-70 (39e394eb7). Touches amended on main (01bc8aa44): 4 test files in 3 packages: estimate miss (a second and third package).
 - Open: T-P6-69 (interface/alias target), T-P6-70 (unobservable argument narrowing, viaBase).
 - Next: reviewer: the temporary DRT fixture and runner are described above (the runner imports `extractTypeValid`, `buildProgramOracle`, `corpusFunctions`, `runDrt` exactly as `packages/cli/test/drt-class-member-kinds.test.ts`); re-create the fixture under the worktree's `.tmp/` to re-run it.
+
+### 2026-12-16T23:10Z · wf98-rev-T-P6-67 · review → in-progress (changes requested)
+- Rebased onto main 19de8e7b7 (T-P6-66 merged; clean). Tracker diff on the branch: empty. `node scripts/check-plan.mjs --touches-diff T-P6-67` → exit 0 (7 paths inside touches on main).
+- Acceptance re-run: `npx vitest run packages/front/test/record-class-wider-value.test.ts packages/front/test/class-heritage.test.ts packages/translate/test/class-heritage.test.ts packages/front/test/record-class-literal-extra-members.test.ts` → exit 0, 4 files, 35 passed.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (742 tasks valid).
+- Deviations judged: 1 (an interface target diverges; T-P6-69 filed) accepted. 2 (T-P6-06's `viaBase` withdrawn as TSL-E214, T-P6-70 filed, touches amended on main) accepted: refusing is the sound reading of this task's Goal (arguments), the follow-up is filed. 3 accepted.
+- Reviewer probes (temporary fixture, not committed), branch code: refused as expected: `bounded<T extends Pt>` instantiation, `return { o }` shorthand, `o satisfies Pt`, `(o)`, `ns.map(() => o)`, a default parameter, `[a]: [Pt] = [o]`, `Array.from(os)`, `[...set]`, `os.filter`, `os.find`, `for (const o of os) take(o)`, `Object.values`, a `Record<string, W>` at `Record<string, Pt>`, `ps.push(...os)`, `ps.unshift(...os)`, `ps.splice(0, 0, ...os)`, `ps.concat(o)`, `ps.concat([o])`, `m.set("a", o)`, `s.add(o)`, `os.reduce<readonly Pt[]>`, `Object.fromEntries`, `os.flat()`, an alias `type Ws = readonly W[]` source, a `[number, W]` at `[number, Pt]`.
+- Reviewer mutations (each alone, against record-class-wider-value + front class-heritage): `depth > 8` → `depth > 1` killed (2); only the first union part of the value judged killed (1); array-literal spread check limited to `items.length > 1` killed (1); tuple case `target.elems[index]` → `target.elems[0]` SURVIVED (no test has a wider value at a non-zero tuple slot; a `[number, W]` at `[number, Pt]` is then extracted); source `unaliased(from, decls)` → `from` survived (a `type Ws = readonly W[]` source is still refused under the mutant: no input found where it matters).
+- Findings (changes requested):
+  - [ ] **Silent narrowing left: `Array.prototype.concat` with an array argument.** `export function concatMut(os: W[]): Pt[] { const ps: Pt[] = []; return ps.concat(os) }` (and the `readonly` form, and `ps.concat(os, ps)`) is `extracted`; the translator emits `ext_es_Array_prototype_concat_… ps (List.map (fun x => ({ x := x.x, y := x.y } : Record_Pt)) os)`, dropping `z`, which Node's `concat` keeps: the same divergence as `wholeArray`. Cause: the argument's contextual type is `ConcatArray<Pt>` (or `Pt | ConcatArray<Pt>`), which `scratch.map` does not map, so the part is skipped (`continue`). This task's Deliverable is the refusal "at each flow of a wider record value to a record class type". Fix it (for example, judge an unmappable contextual part by its number-index element type as an array, or check `extCall` arguments against the TSIR parameter type the conversion uses), and add `concat` cases (array argument, readonly receiver, several arguments) to `record-class-wider-value.test.ts` as refused, located. Then check that no other contextual part is skipped silently in the same way, or record why the skip cannot narrow.
+  - [ ] **Test gap (mutation survivor):** add a refused case with the wider value at a non-zero tuple slot (`(t: readonly [number, W]): readonly [number, Pt] => t`), so `target.elems[index]` → `target.elems[0]` is killed.
+  - [ ] Survivor `unaliased(from, decls)` → `from`: add a test it kills (an alias source the mapper keeps as an alias ref), or record in the handoff why it is equivalent on every reachable input.
+- `pnpm check`: not run (bounce before §9 step 5).
+- baseline-only: n/a.
