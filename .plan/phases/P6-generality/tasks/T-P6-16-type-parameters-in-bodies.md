@@ -3,7 +3,7 @@ id: T-P6-16
 title: "A type parameter inside a type body maps through the instantiation's binding; an unbound one is refused at the use, naming the parameter and its generic"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf90-impl-T-P6-16
 claimed_at: 2026-12-16T05:24:10Z
 size: S

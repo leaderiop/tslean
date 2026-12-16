@@ -1745,7 +1745,7 @@ export function mapType(
     const symbolId = typeSymbol === undefined ? undefined : adapter.symbolId(typeSymbol)
     const bound = symbolId === undefined ? undefined : ctx.typeBindings?.get(symbolId)
     if (bound !== undefined) return bound
-    return typeDiagnostic(ctx, "TSL-E111", at, "unresolved substitution or type parameter")
+    return typeDiagnostic(ctx, "TSL-E111", at, unboundTypeParameterDetail(ctx, type, facts.has("substitution") ? undefined : typeSymbol, at))
   }
 
   if (facts.has("literal")) {
@@ -1817,6 +1817,53 @@ export function mapType(
  * reaches here: the checker resolves it to its branch, distributing over a union member by member, and the mapper maps that
  * branch. A deferred one is resolved only by the checker's own instantiation at the monomorphized instance being lowered
  * (`instantiateConditional`); the front end never evaluates one. Otherwise it is refused TSL-E105, naming its check type. */
+/** The declaration kinds a type parameter belongs to, as a TSL-E111 detail names them (T-P6-16). */
+const TYPE_PARAMETER_OWNERS: ReadonlyMap<SyntaxKind, string> = new Map([
+  [SyntaxKind.TypeAliasDeclaration, "type alias"],
+  [SyntaxKind.InterfaceDeclaration, "interface"],
+  [SyntaxKind.ClassDeclaration, "class"],
+  [SyntaxKind.ClassExpression, "class"],
+  [SyntaxKind.FunctionDeclaration, "function"],
+  [SyntaxKind.FunctionExpression, "function"],
+  [SyntaxKind.ArrowFunction, "function"],
+  [SyntaxKind.MethodDeclaration, "method"],
+  [SyntaxKind.MethodSignature, "method"],
+  [SyntaxKind.CallSignature, "call signature"],
+  [SyntaxKind.ConstructSignature, "construct signature"],
+  [SyntaxKind.FunctionType, "function type"],
+  [SyntaxKind.ConstructorType, "constructor type"],
+  [SyntaxKind.MappedType, "mapped type"],
+  [SyntaxKind.InferType, "infer clause"],
+])
+
+/** The most source text a TSL-E111 detail quotes for an anonymous generic. */
+const OWNER_TEXT_LIMIT = 80
+
+/**
+ * The detail of a TSL-E111 refusal (T-P6-16): the type parameter no binding in force answers, and the generic it belongs to
+ * (`type parameter \`U\` of method \`map\``; an anonymous generic is quoted, `of function type \`<T>(a: T) => T\``), so a
+ * user sees which binding is missing. A substitution type (`NoInfer<T>`; the checker's form of `T` in a conditional's true
+ * branch) has no symbol of its own: it is named by its text, and refused, never mapped through its constraint, which would
+ * widen it (the task's pitfall). `symbol` is the type parameter's own symbol, `undefined` for a substitution.
+ */
+function unboundTypeParameterDetail(ctx: TypeMapContext, type: CheckerType, symbol: SymbolRef | undefined, at: Node): string {
+  const adapter = ctx.adapter
+  if (symbol === undefined) {
+    // Its base is not read yet (T-P6-65 adds the adapter read): refused even where the base is bound, never widened.
+    return `substitution type \`${certain(() => adapter.typeText(type, at))}\` is not mapped: its base type parameter is not read through a binding, and its constraint would widen it`
+  }
+  const name = adapter.symbolName(symbol)
+  const declaration = certain(() => adapter.primaryDeclaration(symbol))
+  const owner = declaration === undefined ? undefined : certain(() => adapter.parentOf(declaration))
+  const kind = owner === undefined ? undefined : TYPE_PARAMETER_OWNERS.get(owner.kind)
+  if (owner === undefined || kind === undefined) return `type parameter \`${name}\` is not bound here`
+  const ownerName = (owner as { readonly name?: Node }).name
+  if (ownerName !== undefined) return `type parameter \`${name}\` of ${kind} \`${propertyNameOf(adapter, ownerName)}\` is not bound here`
+  const source = certain(() => adapter.nodeText(owner)).replace(/\s+/g, " ").trim()
+  const quoted = source.length > OWNER_TEXT_LIMIT ? `${source.slice(0, OWNER_TEXT_LIMIT)}…` : source
+  return `type parameter \`${name}\` of ${kind} \`${quoted}\` is not bound here`
+}
+
 function mapConditional(ctx: TypeMapContext, type: CheckerType, at: Node, depth: number, nameHint?: string): TsirType | Diagnostic {
   const instantiated = ctx.instantiateConditional?.(type)
   if (instantiated?.k === "ambiguous") {
