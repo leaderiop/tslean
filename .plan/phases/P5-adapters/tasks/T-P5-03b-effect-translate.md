@@ -33,6 +33,12 @@ touches:
   - "packages/front/src/lower/module.ts"
   - "lean/TsLean/Lib/Effect.lean"
   - ".reports/tsl/drt/pr.json"
+  - "packages/translate/src/effect.ts"
+  - "packages/front/test/adapter-effect.test.ts"
+  - "packages/front/test/gen-type-arguments.test.ts"
+  - "packages/front/test/services-record-identity.test.ts"
+  - "packages/front/test/ownership-exact.test.ts"
+  - "packages/translate/test/literal-node-text.test.ts"
 kpis: []
 adrs: [ADR-EL-016]
 evidence: []
