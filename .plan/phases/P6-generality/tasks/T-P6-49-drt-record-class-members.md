@@ -3,7 +3,7 @@ id: T-P6-49
 title: "The DRT runs programs with admitted record classes: an instance compared by its record, class members not run as Node exports"
 phase: P6
 lane: drt
-status: review
+status: in-progress
 owner: wf88-impl-T-P6-49
 claimed_at: "2026-12-16T02:37:08Z"
 size: M
@@ -175,3 +175,18 @@ Two failures, both reproduced by wf77-rev-T-P6-09 on the T-P6-09 branch (577863f
 - Pre-review gate (load 15-23): `npx vitest run packages/drt` → 16 files, 417 passed. (`packages/translate`, `packages/cli`, `packages/front`: no change since the previous entry's green runs.)
 - Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0; `node scripts/check-plan.mjs --touches-diff T-P6-49` → 13 paths, all inside touches on main.
 - `pnpm check` exits 0 → deferred to §9 step 5.
+
+### 2026-12-16T06:10Z · wf88-rev-T-P6-49 · review → in-progress (changes requested, round 3)
+- Review of `d93b61f70` (based on main `a1a8b00e5`, no rebase needed). §9 steps 1-4; step 5 not run (the outcome is not approve). Load 11-17.
+- Step 1: `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty; `node scripts/check-plan.mjs --touches-diff T-P6-49` → 13 paths, all inside touches on main. Round-3 diff: only `packages/drt/test/record-class-instances.test.ts` (+3 tests) and this file. F3 and F4 tests read: they assert what the findings asked.
+- Step 2: `npx vitest run packages/cli/test/drt-class-member-kinds.test.ts packages/drt/test/record-class-instances.test.ts packages/translate/test/oracle-class-members.test.ts packages/drt/test/run.test.ts` → 4 files, 59 passed.
+- Step 3 (reviewer mutations, run on `record-class-instances`, `compare`, `run` test files, 98 tests; `mutation → result`):
+  - P9 `compare.ts` `r.elems[i]` → `r.elems[0]` → killed (2 tests). **F3 resolved.**
+  - P10 `compare.ts` tuple path `${at}[${i}]` → `${at}[0]` → killed (2 tests).
+  - P13 `run.ts` `fn.params[i]` → `fn.params[0]` → killed (1 test). **F4 resolved for the parameter type.**
+  - P16 `run.ts` `const i = Number(root.slice(4))` → `const i = 0` → killed (1 test).
+  - **P15 `run.ts` `recordClassInstance`: `r.args[i]` → `r.args[0]` (the argument VALUE read at index 0, the type still at index i) → SURVIVED** (98 passed). Not equivalent: a throwaway probe (not committed), params `[Init[], Init[]]`, argsAfter `[[], [init()]]`, erased fact `$arg1[0]` instance `Init` → violations `[]` on the branch, `["$arg1[0]: an instance of Init …"]` under P15 (a spurious `shape` divergence: the walk follows the empty first argument, so `$arg1[0]` is never produced). The F4 test passes under P15 because `{a:1}` and `init()` are both plain objects that the walk enters the same way at `Init`.
+- Step 4 cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0.
+- **Findings (changes requested):**
+  - [ ] **F5: the argument value index is untested (P15 survivor).** In `packages/drt/test/record-class-instances.test.ts`, add a captureNode case whose arguments differ in shape so the walk depends on which argument VALUE is read, e.g. params `[Init[], Init[]]` (`{ k: "array", elem: ref(INIT), readonly: true }` twice), raw and argsAfter `[[], [init()]]`, erased fact `instance("$arg1[0]")` → violations `[]` (optionally also the contrast: `instance("$arg0[0]")` → `$arg0[0]: an instance of Init …`). Show P15 (`r.args[i]` → `r.args[0]` in `recordClassInstance`) killed, and P13 still killed.
+- baseline-only: n/a (no full run; changes requested).
