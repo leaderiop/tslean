@@ -3,7 +3,7 @@ id: T-P6-64
 title: "A `const` holding a fallible `&&`/`||` VALUE over a union, tested later (`const u = x && (s || f(n)); if (u)`), builds in Lean"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf94-impl-T-P6-64
 claimed_at: "2026-12-16T10:47:43Z"
 size: S
@@ -99,3 +99,21 @@ Found by the T-P6-61 implementer (wf89-impl-T-P6-61). The value form binds `let 
   - [ ] amend touches on main (§6.3, plan commit under the §5 lock) with `lean/TsLean/Examples/EmittedLoops.lean` (not a D-11 regenerated artifact, so the train cannot regenerate it), then regenerate it with `node --experimental-strip-types scripts/gen-loop-examples.mjs` and re-check the proofs in `lean/TsLean/Examples/` (check-steps 52-lake-tslean-examples and 53-loop-examples, `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 52-lake-tslean-examples --step 53-loop-examples`);
   - [ ] search for other committed emissions of the value form outside touches (e.g. `grep -rln 'or_[0-9]* ←\|and_[0-9]* ←' lean/ fixtures/ packages/*/test/golden`) and add them the same way; add check-step 53 (and 52) to the pre-review gate list in the handoff;
   - [ ] rebase onto main (b28c3bc54 or later: T-P2-143 and T-P2-157 merged, T-P2-143 touches `packages/translate`) and re-run the pre-merge gate.
+
+### 2026-12-16T13:45Z · wf94-impl-T-P6-64 · in-progress → review (train wf94-train-1 findings fixed)
+- Findings:
+  - [x] touches amended on main (§6.3, plan commit 9855e6d90 under the §5 lock; no active task held the path) with `lean/TsLean/Examples/EmittedLoops.lean`; regenerated with `node --experimental-strip-types scripts/gen-loop-examples.mjs` (branch commit 91d41c27d): exactly the 5 lines the train named (`let or_N : TsLean.JsNum ← if` in `optComputedKeyAssign`, `optKeyOrAssign` ×2, `optOrAssign` ×2), no other hunk. Re-run twice: byte-identical (`cmp` → 0). `gen-loop-examples.mjs --check` → exit 0 (every proved statement re-checked against Node).
+  - [x] other committed emissions searched: `git grep -lE '(or|and)_[0-9]+ ←'` → besides EmittedLoops: `lean/TsLeanCorpus/**` (D-11 regenerated, check-step 74 byte-identical: these are `boolLogic`/untouched forms), `packages/translate/test/mutation-expr-s0{3,6,7}.test.ts` and `name-capture.test.ts` (whole translate suite green, below), a T-P2-117 task-file handoff (prose, not gated), and `.reports/tsl/drt/mutation{,-outside-only}.json` (output of the owner-machine `drt-mutation.mjs` run; no check-step reads them for staleness, mutation is owner-only, so not regenerated here). No other gated artifact carries the value form.
+  - [x] rebased onto main 9855e6d90 (after T-P2-143 and T-P2-157); clean, no conflicts.
+- Pre-review gate (on the rebased tree, base 9855e6d90, code tree 5127351b1 before this entry):
+  - `npx vitest run packages/translate tests/vitest-projects.test.ts` → exit 0, 191 files, 3261 passed
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 52-lake-tslean-examples` → ok (43 s, rebuilt EmittedLoops + EmittedLoopProofs)
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 53-loop-examples` → ok (9 s)
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 74-corpus-lean` → ok; `--step 75-lake-corpus` → ok
+  - `node scripts/check-lean-axioms.mjs TsLean` → 0 (clean)
+- Cheap gates: `pnpm -s typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (trackers stale on the branch by design); `node scripts/check-plan.mjs --touches-diff T-P6-64` → 0 (12 paths, all inside touches on main). Tracker diff vs main: empty.
+- Implementer mutations: no new guard or branch (a regenerated example file); M1/M2 above stand. Revert of the regeneration (main's EmittedLoops) → killed by check-step 53 (the train's failure).
+- Hub: `packages/translate/src/expr.ts`: no co-holder on main now (T-P2-143 done), `shared 1/2`; no conflict.
+- `pnpm check` exits 0: deferred to §9 step 5 (merge train §9.1). Baseline-only: n/a (implementer runs no full check, §7).
+- Load: 1-min 18.9–68 during the runs; no flakes seen.
+- Open: none. Next: reviewer re-runs steps 52/53 with the regenerated file.
