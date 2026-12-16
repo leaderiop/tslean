@@ -52,3 +52,8 @@ export type AliasNs = NS.Point
 export function viaAlias(p: AliasNs): AliasNs {
   return p
 }
+
+/** The namespace's class VALUE (`typeof NS.Point`): a constructor, never an instance of a class. */
+export function ctorNs(c: typeof NS.Point): typeof NS.Point {
+  return c
+}

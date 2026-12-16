@@ -3625,7 +3625,9 @@ function ownNestedClassType(ctx: TypeMapContext, type: CheckerType, typeSymbol: 
   if (program === undefined || program.file !== ctx.sourceFile) return undefined
   const { declaration, file } = program
   if ((file.statements ?? []).some((statement) => statement === declaration)) return undefined
-  if (dataClassOf(adapter, declaration) !== undefined || serviceTable(adapter, ctx.sourceFiles).byDeclaration.has(declaration)) return undefined
+  // A tagged data class is the record of its data fields wherever it is declared (EL-COMP-011 §6). A service class needs no
+  // test here: the service table holds top-level declarations only.
+  if (dataClassOf(adapter, declaration) !== undefined) return undefined
   // `typeof C` (the class value) has construct signatures; an instance type has none.
   if (callableShape(ctx, type, true).constructs > 0) return undefined
   const name = (declaration as unknown as { readonly name?: { readonly text?: string } }).name?.text ?? adapter.symbolName(typeSymbol)

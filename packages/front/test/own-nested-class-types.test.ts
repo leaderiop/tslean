@@ -1,7 +1,8 @@
 import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { Diagnostic, TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../src/extract.ts"
+import { extractProgram, extractTypeValid } from "../src/extract.ts"
+import { probeNativeReads } from "../src/tsapi.ts"
 import { memoInTests } from "./support/extract-cache.ts"
 
 /* T-P6-66: the type mapper keys a declared type by the name of its symbol (`ids`, `aliases`, `refusedEnums`), and the module's
@@ -69,6 +70,12 @@ describe("a class of the module's own namespace or function maps by its declarat
     expect(outcome(OWNER, "viaAlias")).toMatchObject({ status: "refused", codes: ["TSL-E107"] })
   })
 
+  it("the namespace's class value (`typeof NS.Point`) is refused as a constructor type, not as a nested class instance", { timeout: 120000 }, async () => {
+    const { outcome, messages } = await fixture()
+    expect(outcome(OWNER, "ctorNs")).toMatchObject({ status: "refused", codes: ["TSL-E107"] })
+    expect(messages(OWNER, 57)).toBe("Class types are outside the verified subset: an object type with a construct signature: constructor signatures are outside v0")
+  })
+
   it("no declaration of the module is a record holding a nested class's fields", { timeout: 120000 }, async () => {
     const { module } = await fixture()
     const fields = module(OWNER).types.flatMap((t) => (t.k === "record" ? t.fields.map((f) => f.name) : []))
@@ -112,6 +119,13 @@ describe("an interface, an enum or a union alias of a namespace never takes the 
     expect(decl(SHADOWS, (param as { decl: string }).decl)).toMatchObject({ k: "union", tagField: "tag", variants: [{ tag: "open" }, { tag: "close" }] })
   })
 
+  it("a member type of the refused top-level enum Level stays TSL-E114; the namesake member of a namespace's string enum is its literal", { timeout: 120000 }, async () => {
+    const { outcome, fn } = await fixture()
+    expect(outcome(SHADOWS, "lowLevel")).toMatchObject({ status: "refused", codes: ["TSL-E114"] })
+    expect(outcome(SHADOWS, "lowTone")?.status).toBe("extracted")
+    expect(fn(SHADOWS, "lowTone")?.params.map((p) => p.type)).toEqual([{ k: "lit", value: "low" }])
+  })
+
   it("at a field, each nested type maps as at a parameter", { timeout: 120000 }, async () => {
     const { fn, decl } = await fixture()
     const holder = decl(SHADOWS, `t:${SHADOWS}#HolderInner`)
@@ -122,5 +136,55 @@ describe("an interface, an enum or a union alias of a namespace never takes the 
     expect(field("g")).toEqual(fn(SHADOWS, "innerMsg")?.params[0]?.type)
     expect(field("p")).toEqual(fn(SHADOWS, "innerPair")?.params[0]?.type)
     expect(field("m")).toEqual(fn(SHADOWS, "innerMode")?.params[0]?.type)
+  })
+})
+
+describe("a namespace alias is never refused with a set-aside top-level alias of its name (T-P6-66)", () => {
+  const UNREADABLE = `${DIR}/unreadable`
+
+  /** The extraction of the `unreadable` program with the first contained read of the type collection made to panic. */
+  async function faulted() {
+    let seen = false
+    probeNativeReads(() => {
+      if (seen) return
+      const asker = (new Error().stack ?? "").split("\n").slice(1).find((l) => !l.includes("/src/tsapi.ts") && !l.includes("own-nested-class-types")) ?? ""
+      if (!/\/src\/types\.ts:\d+/.test(asker)) return
+      seen = true
+      throw new Error("injected checker panic")
+    })
+    try {
+      return await extractProgram(`${REPO}/${UNREADABLE}/tsconfig.json`, { repoRoot: REPO })
+    } finally {
+      probeNativeReads(undefined)
+    }
+  }
+
+  it("the set-aside alias refuses its own uses TSL-E241, and the namespace's alias of the same name is mapped", { timeout: 120000 }, async () => {
+    const { outcomes, program } = await faulted()
+    const outcome = (name: string) => outcomes.find((o) => o.decl === `v:${UNREADABLE}/a.ts#${name}` || o.decl === `t:${UNREADABLE}/a.ts#${name}`)
+    expect(outcome("U")).toMatchObject({ status: "refused", codes: ["TSL-E241"] })
+    expect(outcome("useTop")).toMatchObject({ status: "refused", codes: ["TSL-E241"] })
+    expect(outcome("useInner")?.status).toBe("extracted")
+    const fn = program.modules.find((m) => m.path === `${UNREADABLE}/a.ts`)?.functions.find((f) => f.name === "useInner")
+    expect(fn?.params.map((p) => p.type)).toEqual([fn?.result])
+  })
+})
+
+describe("a tagged data class of a namespace is the data class's record, not the top-level class of its name (T-P6-66)", () => {
+  const DATA = `${DIR}/data/a.ts`
+  const data = memoInTests(() => extractTypeValid(`${REPO}/${DIR}/data/tsconfig.json`, { repoRoot: REPO }))
+
+  it("NS.Fault maps to the record of its tag and data fields; the top-level Fault keeps its own record", { timeout: 120000 }, async () => {
+    const { program, outcomes } = await data()
+    const module = program.modules.find((m) => m.path === DATA) as TsirModule
+    const fn = (name: string) => module.functions.find((f) => f.name === name)
+    expect(outcomes.find((o) => o.decl === `v:${DATA}#nsFault`)?.status).toBe("extracted")
+    expect(fn("topFault")?.params.map((p) => p.type)).toEqual([{ k: "ref", decl: `t:${DATA}#Fault` }])
+    const [param] = fn("nsFault")?.params.map((p) => p.type) ?? []
+    expect(param).not.toEqual({ k: "ref", decl: `t:${DATA}#Fault` })
+    expect(module.types.find((t) => t.id === (param as { decl: string }).decl)).toMatchObject({
+      k: "record",
+      fields: [{ name: "_tag", type: { k: "lit", value: "Fault" } }, { name: "reason", type: { k: "str" } }],
+    })
   })
 })

@@ -76,3 +76,25 @@ export interface HolderInner {
   readonly m: Inner.Mode
   readonly g: Inner.Msg
 }
+
+/** A top-level enum the collection refuses (numeric members): its member types re-refuse TSL-E114. */
+export enum Level {
+  Low = 1,
+  High = 2,
+}
+
+export namespace Tones {
+  /** A string enum of a namespace whose member names are the refused enum's. */
+  export enum Tone {
+    Low = "low",
+    High = "high",
+  }
+}
+
+export function lowLevel(l: Level.Low): Level.Low {
+  return l
+}
+
+export function lowTone(t: Tones.Tone.Low): Tones.Tone.Low {
+  return t
+}
