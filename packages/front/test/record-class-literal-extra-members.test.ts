@@ -69,6 +69,9 @@ export function spread(r: Rect): Rect {
 export async function awaited(): Promise<Rect> {
   return { w: 1, h: 2, area: 7, scaled: () => 0 }
 }
+export function conditionalSpread(b: boolean): Rect {
+  return { w: 1, h: 2, ...(b ? { area: 1, scaled: () => 0 } : { area: 2, scaled: () => 1 }) }
+}
 export function exact(x: number): Pt {
   return { x, y: 2 }
 }
@@ -85,6 +88,39 @@ export class TagB {
 }
 export function eitherTag(w: number): TagA | TagB {
   return { tag: "b", w }
+}
+export class TagC {
+  readonly tag = "c"
+  readonly u: number = 0
+  get half(): number {
+    return this.u / 2
+  }
+}
+export function secondPart(u: number): TagA | TagC {
+  return { tag: "c", u, half: 0 }
+}
+export function shorthand(): Rect {
+  const area = 7
+  const scaled = (k: number): number => k
+  return { w: 1, h: 2, area, scaled }
+}
+export function spreadFirst(area: { readonly area: number }): Rect {
+  return { w: 1, h: 2, ...area, area: 3, scaled: () => 0 }
+}
+export function early(): number {
+  return later({ q: 1 })
+}
+export function later(x: { readonly q: number; readonly r?: number } | undefined): number {
+  return x === undefined ? 0 : x.q
+}
+export function earlyBoth(): number {
+  return laterBoth({ s: 1 })
+}
+export function laterBoth(x: ({ readonly s: number } & { readonly t?: number }) | undefined): number {
+  return x === undefined ? 0 : x.s
+}
+export function computed(): Rect {
+  return { w: 1, h: 2, ["area"]: 7, ["scaled"]: () => 0 }
 }
 export function iface(x: number): IPt {
   return { x, y: 2 }
@@ -146,9 +182,9 @@ describe("a literal of a record class type with an own member that is not a fiel
     expect(literalInit?.body).toMatchObject([{ k: "return", value: { k: "object", decl: `t:${ADMITTED}#Init`, type: { k: "ref", decl: `t:${ADMITTED}#Init` } } }])
   })
 
-  it("at every contextual position: a return, an annotation, an option, an array element, an argument, a field, a spread, an async result", { timeout: 120000 }, async () => {
+  it("at every contextual position: a return, an annotation, an option, an array element, an argument, a field, a spread, an async result, a conditional spread of literals", { timeout: 120000 }, async () => {
     const { outcome, e214 } = await fixture()
-    const refused = ["returned", "methodFirst", "annotated", "optional", "element", "argument", "nested", "spread", "awaited"]
+    const refused = ["returned", "methodFirst", "annotated", "optional", "element", "argument", "nested", "spread", "awaited", "conditionalSpread", "secondPart", "shorthand", "spreadFirst", "computed"]
     for (const name of refused) expect(outcome(name), name).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
     // Each refusal sits at the first own property that is a member of Rect and not a field, in source order.
     const sites = [
@@ -161,16 +197,36 @@ describe("a literal of a record class type with an own member that is not a fiel
       siteOf(SRC, "function nested", "area: 7"),
       siteOf(SRC, "function spread", "area: 1"),
       siteOf(SRC, "function awaited", "area: 7"),
+      // A key of a spread literal has no property of the outer literal: the refusal sits at the literal.
+      siteOf(SRC, "function conditionalSpread", "{ w: 1"),
+      // A union of record classes: the class whose member the literal gives, whichever part it is.
+      siteOf(SRC, "function secondPart", "half: 0"),
+      // A shorthand property is located like any other; a computed name has no static key, so the refusal sits at the literal.
+      siteOf(SRC, "return { w: 1, h: 2, area, scaled }", "area"),
+      // A spread of a value named like the key is not the property.
+      siteOf(SRC, "function spreadFirst", "area: 3"),
+      siteOf(SRC, "function computed", "{ w: 1"),
     ]
     expect(e214.map((d) => ({ line: d.span?.line, column: d.span?.column }))).toEqual(sites)
     expect(e214[1]?.message).toContain("own property `scaled`, a member that is not a field (a method) of the class")
-    for (const d of e214) expect(d.message).toContain("build the value with `new Rect(…)`")
+    expect(e214[10]?.message).toContain("object literal of class type TagC with its own property `half`, a get accessor of the class")
+    for (const d of e214.filter((_, i) => i !== 10)) expect(d.message).toContain("build the value with `new Rect(…)`")
   })
 
   it("a literal with exactly the record's fields, a literal of another union part and an interface literal are admitted", { timeout: 120000 }, async () => {
     const { outcome, fn } = await fixture()
     for (const name of ["exact", "eitherTag", "iface", "take"]) expect(outcome(name), name).toMatchObject({ status: "extracted" })
     expect(fn("exact")?.body).toMatchObject([{ k: "return", value: { k: "object", fields: [{ name: "x" }, { name: "y" }] } }])
+  })
+
+  it("only a class part of the contextual type is mapped: a synthesized record's site stays where the program names it", { timeout: 120000 }, async () => {
+    const { program } = await extraction()
+    const module = program.modules.find((m) => m.path === "input.ts") as TsirModule
+    const qr = module.types.find((t) => t.k === "record" && t.fields.map((f) => f.name).join() === "q,r")
+    expect(qr?.span?.line).toBe(siteOf(SRC, "export function later", "{ readonly q").line)
+    // A part without a symbol (an intersection) is no class either.
+    const st = module.types.find((t) => t.k === "record" && t.fields.map((f) => f.name).join() === "s,t")
+    expect(st?.span?.line).toBe(siteOf(SRC, "export function laterBoth", "{ readonly s").line)
   })
 
   it("at an interface or a class type, a key the type does not declare is TypeScript's excess-property error, before the front end", { timeout: 120000 }, async () => {

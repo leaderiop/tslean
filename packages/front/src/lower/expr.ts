@@ -2421,7 +2421,8 @@ function literalPropertyNamed(ctx: LowerContext, node: Node, key: string): Node 
     property.forEachChild((child: Node) => {
       kids.push(child)
     })
-    if (kids[0] !== undefined && kids[0].kind !== SyntaxKind.ComputedPropertyName && staticPropertyKey(ctx.sf, kids[0]) === key) return property
+    // A computed name has no static key (`staticPropertyKey`): its refusal sits at the literal.
+    if (kids[0] !== undefined && staticPropertyKey(ctx.sf, kids[0]) === key) return property
   }
   return undefined
 }
