@@ -3,7 +3,7 @@ id: T-P6-63
 title: "The DRT runner looks inside an instance of a class for erased facts (an accessor, symbol keys, a hole, a nested instance), so an instance compared by its record hides none"
 phase: P6
 lane: drt
-status: in-progress
+status: review
 owner: wf95-impl-T-P6-63
 claimed_at: 2026-12-16T13:46:15Z
 size: S
@@ -101,6 +101,16 @@ Since T-P6-49 an `instance` fact is dropped where the declared type reads the re
 - Train wf95-train-1 (stack on main 37bf095dd: T-P6-63 then T-P6-62, clean cherry-picks, no R4 artifact). Full gate on the stack top 3f4657115: `pnpm check` exit 1, 5 failed / 17011 passed; 3 are the known evaluate-decision.differential baseline, 2 are new.
 - Bisect (targeted reruns, `npx vitest run tests/vitest-projects.test.ts packages/tsir/test/spread-calls.test.ts`): main 37bf095dd green (16/16); prefix T-P6-63 (stack e66bd7a99) red.
 - Changes requested:
-  - [ ] `tests/vitest-projects.test.ts` rule (d) fails: "packages/drt/test/instance-walk.test.ts (reaches a child-process API via packages/drt/src/run.ts): add it to SPAWNING_TESTS in vitest.config.ts". Classify the new test as spawning (an `SPAWNING_TESTS`-only change needs no touches amendment, §8), re-run tests/vitest-projects.test.ts and packages/drt, then back to review.
+  - [x] `tests/vitest-projects.test.ts` rule (d) fails: "packages/drt/test/instance-walk.test.ts (reaches a child-process API via packages/drt/src/run.ts): add it to SPAWNING_TESTS in vitest.config.ts". Classify the new test as spawning (an `SPAWNING_TESTS`-only change needs no touches amendment, §8), re-run tests/vitest-projects.test.ts and packages/drt, then back to review.
 - Load at bisect: 29.38 29.30 32.94. Not a flake: deterministic static classification.
 - train: bounced (wf95-train-1)
+
+### 2026-12-16T16:27Z · wf95-impl-T-P6-63 · in-progress → review
+- Fix (train finding): `packages/drt/test/instance-walk.test.ts` added to `SPAWNING_TESTS` in `vitest.config.ts` (one line, after `error-throws.test.ts`). A `SPAWNING_TESTS`-only hunk: no touches amendment (§8), counted inside by `--touches-diff`; §7 exception (b) does not apply (membership-only), so the targeted run below replaces the full check.
+- Rebased onto main b3ae67868 (two plan-only commits, no conflict).
+- `npx vitest run tests/vitest-projects.test.ts packages/drt/test/instance-walk.test.ts` exit 0 (2 files, 14/14). Mutation: the entry removed → rule (d) fails with "packages/drt/test/instance-walk.test.ts (reaches a child-process API via packages/drt/src/run.ts): add it to SPAWNING_TESTS" (1 failed / 6 passed); restored → green.
+- `npx vitest run packages/drt` exit 0 (18 files, 429/429). `npx vitest run packages/tsir/test/spread-calls.test.ts` (the train's other new failure, bisected with this prefix) exit 0, 9/9 on this branch.
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (warnings only, stale tracker on a branch by design); `node scripts/check-plan.mjs --touches-diff T-P6-63` exit 0 (7 paths, all inside touches on main); spec registries/links/ccr exit 0.
+- `pnpm check` exits 0: deferred to §9 step 5 / the merge train. Baseline-only: n/a.
+- Flakes: none. Load: 24.03 26.57 31.33.
+- Open: none.
