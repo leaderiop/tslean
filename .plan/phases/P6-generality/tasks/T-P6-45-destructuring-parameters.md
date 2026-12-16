@@ -256,3 +256,23 @@ train: ready
 - Flakes: none.
 - Deviations: none.
 - Open: none.
+
+### 2026-12-16T17:15Z · wf91-rev-T-P6-45 · review → review (approved (train))
+- Did: re-reviewed the fix round 42fe626ed for the train wf91-train-2 finding (§9 steps 1 to 4 for the new diff, then the step 5 pre-merge gate). The new diff is one line, `packages/front/src/lower/module.ts:1326` `head.push(...destructured.head)` → `pushAll(head, destructured.head)` (`@ts-lean/tsir` `bulk.ts`: a `for … of` push, same order and result). Train findings 1 and 2 are fixed. Reviewer scan of every added line of `git diff main...HEAD -- 'packages/*/src'` for `...`: no spread left. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` is empty. The implementer's deviation (translate and cli suites not re-run) is moot: the reviewer re-ran both below.
+- Acceptance (re-run): `npx vitest run packages/tsir/test/spread-calls.test.ts packages/front/test/destructuring-parameters.test.ts packages/front/test/default-parameter-values.test.ts` exit 0 (3 files, 50 tests); `npx vitest run packages/front/test/destructuring-parameters.test.ts packages/translate/test/destructuring-parameters.test.ts` exit 0 (2 files, 30 tests); `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0 (315 registered, 315 cited).
+- Probes (reviewer mutations on line 1326, each applied alone, source restored, `git diff` clean):
+  - M-A head bindings pushed in reverse order → KILLED by the front and translate `destructuring-parameters` tests (e.g. "every row agrees with Node").
+  - M-B head bindings dropped → KILLED by "a declaration's tuple pattern is one parameter `l:pat'` …" and 25 more front tests.
+  - M-C only the first head binding pushed → KILLED by the translate "every declaration of the fixture is extracted and emitted" and "every row agrees with Node".
+- Pre-merge gate (§9 step 5):
+  - R4 (on 37bf095dd + branch): `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` → `node --experimental-strip-types scripts/gen-corpus-lean.mjs` → `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` each exit 0, verdict pass, TSL-C3 244/320 (76.25 %); tree stayed clean, no regeneration commit, digest claims part unchanged.
+  - `npx vitest run packages/front packages/tsir/test/spread-calls.test.ts` exit 0 (163 files, 8786 tests); `npx vitest run packages/translate packages/cli` exit 0 (228 files, 4150 tests).
+  - check-steps (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one at a time): 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 71-census-freshness, 88-census-generality-fresh → each exit 0.
+  - main moved during the gate to b3ae67868 (plan-only: P4 task files and both trackers); rebased onto it with no conflict; nothing the new commit changes is an input of the gate above. `node scripts/check-plan.mjs` exit 0 and `--touches-diff T-P6-45` exit 0 (21 paths) on the rebased tree.
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` exit 0; `node scripts/check-plan.mjs --touches-diff T-P6-45` exit 0.
+- hub packages/front/src/lower/expr.ts: clean (`git merge-tree --write-tree --name-only tsl/T-P6-62-record-class-literal-extra-members HEAD` exit 0, no conflict).
+- Baseline-only: n/a (train: the full gate is the train's, §9.1).
+- Flakes: none. Load 1-min 20.9 to 55.9 during the gate.
+- Tree: rebased branch over main b3ae67868.
+- verdict: approved (train)
+train: ready
