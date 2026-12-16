@@ -3,9 +3,9 @@ id: T-P6-61
 title: "A statement or term `if` whose test is a fallible `&&`/`||` value over a union or number builds in Lean (`Decidable (match and_N ...)` failure)"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf89-impl-T-P6-61
+claimed_at: 2026-12-16T02:45:14Z
 size: S
 priority: normal
 depends_on: [T-P6-50]

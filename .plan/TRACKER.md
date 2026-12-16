@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 54 |
-| `claimed` | 10 |
+| `todo` | 53 |
+| `claimed` | 11 |
 | `in-progress` | 0 |
 | `blocked` | 7 |
 | `needs-human` | 0 |
@@ -519,7 +519,7 @@ Sizes: S = 168, M = 220, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-58](phases/P6-generality/tasks/T-P6-58-math-member-over-literal-union-key.md) | Computed `Math` member call over a literal-union key (`Math[method](value)` in tempo's `diffRound`) | front | M |  | T-P6-23 |  | `todo` | — |
 | [T-P6-59](phases/P6-generality/tasks/T-P6-59-realm-reliance-census-column.md) | Per-library realm-reliance column (follow-up to T-P6-33): the census and the `ts-lean verify` summary count extracted declarations with located realm.6/7/8 reliances, next to the score; the TSL-C3 definition and threshold are unchanged | evidence | S |  | T-P6-33, T-P6-52, T-P6-54 |  | `todo` | — |
 | [T-P6-60](phases/P6-generality/tasks/T-P6-60-clock-reads-per-h18.md) | Clock reads per H-18 (a): each `new Date()` / `Date.now()` is a fresh, unconstrained, TimeClip-valid host read threaded in evaluation order; no shared `now`, no monotonicity; the DRT excludes clock-path inputs (PROVEN-only) | translate | M |  | T-P6-52 |  | `todo` | — |
-| [T-P6-61](phases/P6-generality/tasks/T-P6-61-union-logical-value-if-decidable.md) | A statement or term `if` whose test is a fallible `&&`/`\|\|` value over a union or number builds in Lean (`Decidable (match and_N ...)` failure) | translate | S |  | T-P6-50 |  | `todo` | — |
+| [T-P6-61](phases/P6-generality/tasks/T-P6-61-union-logical-value-if-decidable.md) | A statement or term `if` whose test is a fallible `&&`/`\|\|` value over a union or number builds in Lean (`Decidable (match and_N ...)` failure) | translate | S |  | T-P6-50 |  | `claimed` | wf89-impl-T-P6-61 |
 | [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33, T-P6-37, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-59, T-P6-60 |  | `todo` | — |
 
 ## P7 — Cutover, legacy deletion, rename
