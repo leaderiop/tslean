@@ -66,6 +66,17 @@
  * whose outside count of a reason rises above the unmutated run's, the check
  * check-step 80 makes against the committed PR report (`judgeCorpusRun`).
  *
+ * Under the PR profile (the default), a corpus mutant that survives it is run
+ * again under the nightly profile (T-P4-28: the same seed, the case stream
+ * extended to the nightly count, judged against an unmutated nightly run of
+ * the same modules): TSL-S3 is the nightly configuration, and a defect that
+ * the PR profile's 200 cases miss but the nightly run catches is caught by
+ * the harness. Such a kill records `profile: "nightly"` (and the PR run as
+ * `pr`); the totals count it apart (`killedNightly`). A mutant that survives
+ * both keeps its PR record with the nightly one as `nightly`. Registered
+ * equivalent mutants are escalated too, so a claim the nightly run refutes
+ * fails the run.
+ *
  * A mutant whose target does not occur in the corpus is `unreachable` (the
  * DRT gate can only see the corpus); one that does not compile is
  * `stillborn`. A surviving mutant is either listed in `EQUIVALENT` below with
@@ -231,6 +242,17 @@ export const EQUIVALENT = {
     "`a.level >= b.level ? b.level : a.level`: as `joinLabel` — the operators differ only on model-equal operands, where both branches yield the same number.",
   "apps/security-label.ts#covers:const-1:0":
     "`narrower.length === 0` becomes `narrower.length === -1`, which never holds (a length is >= 0); the guarded branch returns true, which is also what the `every` below returns for the empty `narrower` (vacuous), and a non-empty `narrower` never took the branch.",
+  // T-P4-28: the three sites of `groupByHead` after its `head === undefined` guard. Every path through them calls the
+  // opaque corpus external `ext_es_Map_prototype_get_*` (`groups.get(head)`), whose compiled default is
+  // `ExceptT.mk none` (`TsLean/Result.lean`), so the oracle answers `none` (outside, `none:external`) there for the
+  // original and the mutant alike, and every other input never reaches the site. T-P2-138 interprets `Map#get`; these
+  // mutants then become killable, the run reports each as a WRONG EQUIVALENCE CLAIM, and the entries are removed there.
+  "apps/group-by-head.ts#groupByHead:const+1:1":
+    "`tail.slice(1)` becomes `tail.slice(2)`. The site runs only for a tail with a head (`if head === undefined continue` before it). `TsLean.Array.slice` is total on integer bounds (`clampedBound`), and on that path the next effectful step is always the opaque `groups.get(head)` external, which answers `none` in the oracle: the declaration answers `none:external` with or without the mutation, and an input with no non-empty tail never reaches the site.",
+  "apps/group-by-head.ts#groupByHead:const-1:1":
+    "`tail.slice(1)` becomes `tail.slice(0)`: as `groupByHead:const+1:1`. The slice is total, and every path through it reaches the opaque `groups.get(head)` external, whose oracle answer is `none` for the original and the mutant alike.",
+  "apps/group-by-head.ts#groupByHead:if-negate:1":
+    "The `existing === undefined` branches swapped. The condition reads `existing`, the result of the opaque `groups.get(head)` external, which answers `none` in the oracle, so the declaration is outside (`none:external`) before either branch runs, for the original and the mutant alike; an input with no non-empty tail never reaches it.",
 }
 
 /* ------------------------------------------------------------------------ */
@@ -987,6 +1009,15 @@ export function judgeCorpusRun(report, baseline, modules) {
   return { status: "survived", modules, run: summary }
 }
 
+/** The record of a PR survivor (`pr`) once its nightly run is judged (`nightly`, {@link judgeCorpusRun} against the
+ * unmutated nightly run of the same modules), T-P4-28. Killed there, or an error there: the nightly record, marked
+ * `profile: "nightly"`, the PR run kept as `pr`. Anything else (survived, outside-only, uncompared): the PR survivor,
+ * with the nightly status and run as `nightly`, so it still counts against the score unless it is registered. */
+export function escalated(pr, nightly) {
+  if (nightly.status === "killed" || nightly.status === "error") return { ...nightly, profile: "nightly", pr: pr.run }
+  return { ...pr, nightly: { status: nightly.status, run: nightly.run ?? null, ...(nightly.detail === undefined ? {} : { detail: nightly.detail }) } }
+}
+
 /** Run one mutant in scratch tree `dir`; the tree is restored afterwards. */
 async function runMutant(repo, root, dir, mutant, byFile, reach, args, baseline) {
   const edits = editsOf(mutant, byFile)
@@ -1100,6 +1131,30 @@ export async function main(argv, deps = {}) {
           else record(m, await runMutant(repo, root, dir, m, byFile, reach, args, baseline?.report ?? null))
         }
       }))
+      // T-P4-28: a PR survivor is judged again under the nightly profile (the same seed, the case stream extended to
+      // the nightly count): the harness the TSL-S3 gate runs. An unmutated nightly run of the survivors' modules is
+      // the baseline its outside drift is judged against.
+      const pending = args.profile === "pr" ? corpusSelected.filter((m) => results.get(m.id)?.status === "survived") : []
+      if (pending.length > 0) {
+        const nightly = { ...args, profile: "nightly", cases: null }
+        const modules = [...new Set(pending.flatMap((m) => modulesOf(m, reach)))].sort()
+        const nightlyBaseline = await drt(repo, root, base, modules, nightly)
+        if (nightlyBaseline.report === null || nightlyBaseline.report.verdict !== "pass") {
+          console.error(`drt-mutation: the UNMUTATED oracle fails the nightly gate; PR survivors cannot be escalated:\n${nightlyBaseline.log.slice(-3000)}`)
+          return 2
+        }
+        let next = 0
+        let done = 0
+        await Promise.all(trees.map(async (dir) => {
+          while (next < pending.length) {
+            const m = pending[next++]
+            const r = escalated(results.get(m.id), await runMutant(repo, root, dir, m, byFile, reach, nightly, nightlyBaseline.report))
+            results.set(m.id, r)
+            done += 1
+            console.log(`drt-mutation: [nightly ${done}/${pending.length}] ${m.id}: ${r.nightly === undefined ? r.status : `survived (nightly: ${r.nightly.status})`}${r.killedBy ? ` (${r.killedBy.key} ${r.killedBy.kind}, case ${r.killedBy.casesToDetect ?? "-"})` : ""}${r.detail ? ` — ${r.detail}` : ""}`)
+          }
+        }))
+      }
     }
     if (syntheticSelected.length > 0) {
       const synthetic = await runSynthetic(prog, root, base, syntheticSelected, args, record, trees)
@@ -1138,6 +1193,7 @@ export async function main(argv, deps = {}) {
       totals: {
         mutants: mutants.length,
         killed,
+        killedNightly: count((m) => m.status === "killed" && m.profile === "nightly"),
         survived,
         equivalent,
         uncompared: count((m) => m.status === "uncompared"),
@@ -1165,7 +1221,7 @@ export async function main(argv, deps = {}) {
     mkdirSync(dirname(out), { recursive: true })
     writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`)
     const t = report.totals
-    console.log(`drt-mutation: ${t.mutants} mutants: killed ${t.killed}, survived ${t.survived}, equivalent ${t.equivalent}, uncompared ${t.uncompared}, outside-only ${t.outsideOnly}, unreachable ${t.unreachable}, stillborn ${t.stillborn}, errors ${t.errors}; score ${t.score} %, kill rate ${t.killRate} % (${relative(root, out)})`)
+    console.log(`drt-mutation: ${t.mutants} mutants: killed ${t.killed} (${t.killedNightly} by the nightly profile), survived ${t.survived}, equivalent ${t.equivalent}, uncompared ${t.uncompared}, outside-only ${t.outsideOnly}, unreachable ${t.unreachable}, stillborn ${t.stillborn}, errors ${t.errors}; score ${t.score} %, kill rate ${t.killRate} % (${relative(root, out)})`)
     for (const s of report.survivors) console.log(`drt-mutation: SURVIVED ${s.id}${s.equivalence === null ? "" : " (equivalent)"}`)
     for (const id of wrongClaims) console.log(`drt-mutation: WRONG EQUIVALENCE CLAIM: ${id} was killed`)
     for (const id of staleClaims) console.log(`drt-mutation: STALE EQUIVALENCE CLAIM: ${id} is not a mutant of the current corpus`)
