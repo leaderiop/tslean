@@ -3,7 +3,7 @@ id: T-P6-61
 title: "A statement or term `if` whose test is a fallible `&&`/`||` value over a union or number builds in Lean (`Decidable (match and_N ...)` failure)"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: wf89-impl-T-P6-61
 claimed_at: 2026-12-16T02:45:14Z
 size: S
@@ -38,7 +38,7 @@ Found by the T-P6-50 reviewer (wf86-rev-T-P6-50; the observation is in T-P6-50's
 2. Fixture rows: the reported shape, the `||` dual, nested, and a term `if` (conditional expression). Each builds in real Lean and agrees with Node on a grid of operand values that covers every union member and the throwing path.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/union-logical-if-decidable.test.ts` passes, with the Lean probe running; it fails on main.
+- [x] `npx vitest run packages/translate/test/union-logical-if-decidable.test.ts` passes, with the Lean probe running; it fails on main.
 - [ ] `pnpm check` exits 0 (merge train §9.1).
 
 ## Pitfalls
@@ -49,3 +49,30 @@ Found by the T-P6-50 reviewer (wf86-rev-T-P6-50; the observation is in T-P6-50's
 
 ### 2026-12-16 orchestrator: filed
 - Filed from the T-P6-50 reviewer's observation (wave 86).
+
+### 2026-12-16T04:20Z · wf89-impl-T-P6-61 · claimed → in-progress → review
+- Did: `packages/translate/src/expr.ts`: `emitTest` delegates to a new local `conditionOf(expr, ctx, override, outer)`; on the value path, when the test is the consumer's own condition (`outer`), the emitted value is an identifier (a name its own bindings bound by `←`; a source variable is emitted `raw`) and its type is not boolean, the test is ascribed `((…) : Bool)`. The condition form's operands call `conditionOf(…, false)` and keep their text (T-P6-50's ascription of a left operand before a fallible right one is unchanged). Root cause, found by probing: the value form binds `let and_N ← if … then do … else do …` with no type, Lean has not inferred it when it elaborates the later `if`'s `match and_N with | .string v => …` against `Prop`, so it fails `Decidable (match and_N …)`; a number `match` names its constructors in full (`TsLean.JsNum.int 0`) and happened to build, a pure value (`(if … then s else and_l_N)`) has a known type and builds.
+- New test `packages/translate/test/union-logical-if-decidable.test.ts`, fixture `packages/translate/test/fixtures/union-logical-if-decidable/` (`input.ts`, `tsconfig.json`): `unionAnd` (the reported `x && (s || boomN(n))`), `unionOr` (`x || (s || boomN(n))`, the `||` dual in the value form; `x || (s && boomN(n))` goes to the condition form because `s && boomN(n)` is `"" | number`), `unionNested` (`x && (s || (x && boomU(n)))`), `unionTerm` (`? :`), `unionRung` (`else if`), `numberAnd`, `numberOrTerm`; controls `unionPure` (pure value, text unchanged), `unionPlain` (`if (x)`, text unchanged), `boolCall` (`←`-bound boolean, `if big_N then`), `mixedOuter` (the bound union value as an operand of the condition form, `&&` argument, text unchanged). Grid: `x` in `"", "a", 0, 3, NaN` × `s` in the same plus `"z"` × `n` in `2, 0, 1000` (throwing past 100) per union function; numbers `3, 0, NaN` × `3, 0, NaN` × `2, 0, 1000`; 702 Node-vs-Lean `#guard` rows; per function the test asserts a throwing row and a skipped-throw row exist.
+- `vitest.config.ts`: `SPAWNING_TESTS` += the new test (membership only, §8; rule (d) of `tests/vitest-projects.test.ts` flagged it).
+- Acceptance:
+  - [x] `npx vitest run packages/translate/test/union-logical-if-decidable.test.ts` → exit 0, 4 passed (Lean probe ran). On main's `expr.ts` (restored in the worktree, then put back): 2 failed: the text test and "every row agrees with Node" (`cannot evaluate code because '…unionAnd' uses 'sorry' and/or contains errors`, from `Decidable (match and_N …)`).
+  - [ ] `pnpm check` exits 0: deferred to §9 step 5 (merge train §9.1).
+- Cheap gates: `pnpm -s typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (729 tasks valid, 26 warnings; trackers stale on the branch by design); `node scripts/check-plan.mjs --touches-diff T-P6-61` → 5 changed paths, all inside its touches on main (the `vitest.config.ts` hunk is `SPAWNING_TESTS` only).
+- Pre-review gate: `npx vitest run packages/translate tests/vitest-projects.test.ts` → 186 files passed, 1 failed: rule (d) asking for the new test in `SPAWNING_TESTS`; after adding it `npx vitest run tests/vitest-projects.test.ts packages/translate/test/union-logical-if-decidable.test.ts` → 11 passed (3238 tests in the full run, 3237 passed + that one). `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` one at a time: 74-corpus-lean ok, 75-lake-corpus ok, 71-census-freshness ok, 88-census-generality-fresh ok (the Lean corpus and census are byte-identical: no corpus function tests a `←`-bound non-boolean name).
+- Implementer mutations (each against `union-logical-if-decidable.test.ts`):
+  - M1 ascription removed (`bound = false`) → text test + "every row agrees with Node" (Decidable)
+  - M2 `outer` dropped (operands ascribed too) → text test (`mixedOuter`)
+  - M3 identifier check dropped (pure values ascribed) → text test (`unionPure`)
+  - M5 non-boolean check dropped → text test (`boolCall`)
+  - M6 `outer` inverted → text test + rows
+  - M7 identifier check inverted → text test + rows
+  - (A first `e.bindings.length > 0` conjunct survived its removal: an identifier doc always comes with the bindings that bind it, so it was redundant and is removed, not kept as an equivalent guard.)
+- Hub: `hub packages/translate/src/expr.ts shared 2/2` (beside T-P2-143); `git merge-tree --write-tree --name-only tsl/T-P2-143-record-map-reads HEAD` after rebasing onto main 4e37983dd: `expr.ts` auto-merges (clean); the conflicts listed are T-P2-143's own census and spec cells against main, none in this diff.
+- Tree: code tree `93fda572` (before this handoff commit) on base main 4e37983dd (rebased twice over plan-only commits).
+- Baseline-only: n/a (implementer runs no full check, §7).
+- Regenerated artifacts: unchanged (74, 75, 88 above).
+- Flakes: none.
+- Deviations: 1. `packages/translate/src/stmt.ts` is in touches but unchanged: every `if` / rung / loop test already goes through `emitTest`. 2. The ascription is in `emitTest` (the value path of a condition), not in `testDoc` itself: `testDoc` on every union read would change all `if (x)` emissions; this keeps every function that built before byte-identical.
+- Open: filed T-P6-64 (plan commit 4e37983dd): `const u = x && (s || boomN(n)); if (u)` still fails `Decidable (match u …)` (a source variable read is not a bound name); its fix belongs at the root (`let and_N : T ← …`), which changes other tests' text, so it is a task of its own.
+- Load: 19.38 22.14 19.76.
+
