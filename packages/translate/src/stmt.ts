@@ -6,7 +6,7 @@ import type { Emission } from "./expr.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { CodecRefused, codecView, leanEncoder } from "./codec.ts"
 import { REGEXP_NO_CODEC, mentionsRegExp } from "./regex-term.ts"
-import { FLAT_CHAIN_MIN, emitExpr, flatChains, emitIndex, indentBlock, declsOf, iterableElem, iterableList, testDoc, thunkList, tupleProjection, tyOf, writesLocal } from "./expr.ts"
+import { FLAT_CHAIN_MIN, emitExpr, emitTest, flatChains, emitIndex, indentBlock, declsOf, iterableElem, iterableList, thunkList, tupleProjection, tyOf, writesLocal } from "./expr.ts"
 import { isNilType, isOptionType } from "./types.ts"
 import { declaredIndexKeepsOption, keptIndexConversion, siteOf } from "./convert.ts"
 import { mangleIdent } from "./names.ts"
@@ -478,8 +478,7 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow, rest: reado
         const elseLines = stmt.else.length === 0 ? [] : emitBlock(stmt.else, ctx, flow).lines
         return [`match ${ctx.lean.ref(guard.id)} with`, `| ${pattern} =>`, ...block(thenLines), "| _ =>", ...block(elseLines)]
       }
-      const tested = emitExpr(stmt.cond, ctx)
-      const cond: Emission = { bindings: tested.bindings, doc: testDoc(tested.doc, stmt.cond.type, ctx) }
+      const cond = emitTest(stmt.cond, ctx)
       const thenLines = emitBlock(stmt.then, ctx, flow).lines
       const elseLines = stmt.else.length === 0 ? [] : emitBlock(stmt.else, ctx, flow).lines
       return [
@@ -571,8 +570,8 @@ function ladderOf(stmt: Extract<TsirStmt, { readonly k: "if" }>): Ladder {
  * and T-OUT-21's estimate refuses the function located instead of Lean's compiler failing the module. */
 function emitLadder(ladder: Ladder, ctx: DeclarationScope, flow: Flow): readonly string[] {
   const rungs = ladder.rungs.map((rung) => {
-    const tested = emitExpr(rung.cond, ctx)
-    const test = renderDoc(testDoc(tested.doc, rung.cond.type, ctx))
+    const tested = emitTest(rung.cond, ctx)
+    const test = renderDoc(tested.doc)
     return { bindings: tested.bindings, test, then: emitBlock(rung.then, ctx, flow).lines }
   })
   const last = ladder.last.length === 0 ? [] : emitBlock(ladder.last, ctx, flow).lines
@@ -859,8 +858,7 @@ function emitLoop(stmt: Extract<TsirStmt, { readonly k: "loop" }>, ctx: Declarat
   const state = tuple(stateVars)
   const cond = (): Emission | null => {
     if (stmt.cond === null) return null
-    const tested = emitExpr(stmt.cond, ctx)
-    return { bindings: tested.bindings, doc: testDoc(tested.doc, stmt.cond.type, ctx) }
+    return emitTest(stmt.cond, ctx)
   }
   const target: Target = { id, label: stmt.label, kind: "loop", frame: flow.frame }
   const tail = (keyword: "return" | "pure"): readonly string[] => {

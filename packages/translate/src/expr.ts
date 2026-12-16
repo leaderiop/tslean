@@ -707,8 +707,9 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       return { bindings, doc: binop(expr.negate ? "!=" : "==", l.doc, r.doc) }
     }
     case "not": {
-      const inner = emitExpr(expr.arg, ctx)
-      return { bindings: inner.bindings, doc: raw(`(!${arg(testDoc(inner.doc, expr.arg.type, ctx))})`) }
+      // `!a` reads `a` only for its truthiness: a condition (T-P6-50).
+      const inner = emitTest(expr.arg, ctx)
+      return { bindings: inner.bindings, doc: raw(`(!${arg(inner.doc)})`) }
     }
     case "logic": {
       // T-OUT-23: a long chain of one operator is emitted flat (`flatChain`), not one nesting level per operand.
@@ -774,8 +775,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // A constructor test of an `unknown` local whose `then` arm reads it at that kind: a match (T-P0-76).
       const guard = carrierGuard(expr.test, ctx)
       if (guard !== undefined && readsNarrowed(expr.then, guard.id, guard.extractor)) return matchedConditional(expr, guard, ctx)
-      const tested = emitExpr(expr.test, ctx)
-      const t: Emission = { bindings: tested.bindings, doc: testDoc(tested.doc, expr.test.type, ctx) }
+      const t = emitTest(expr.test, ctx)
       // Each branch is a value of the conditional's type: its flow site converts it (`emitExpr`).
       const arm0 = emitExpr(expr.then, ctx)
       const arm1 = emitExpr(expr.else, ctx)
@@ -1449,6 +1449,30 @@ export function testDoc(doc: LeanDoc, type: TsirType, ctx: DeclarationScope): Le
   if (isBoolType(type)) return doc
   const t = truthiness(arg(doc), type, ctx)
   return t === undefined ? refuse("TSL-E500", `the truthiness of a \`${type.k}\` value is not decided by its static type`) : raw(t)
+}
+
+/** A condition (`if`, a loop test, `? :`, the operand of `!`, an operand of such a condition), read only for its
+ * truthiness, as a Lean `Bool` emission (T-P6-50). It is {@link testDoc} of the emitted value, except for a `&&` / `||`
+ * over operands that are not both booleans whose VALUE has no emission (the operands have no single Lean carrier,
+ * `n && b`, refused TSL-E500): ToBoolean of `a && b` is `ToBoolean(a) && ToBoolean(b)`, and of `a || b`
+ * `ToBoolean(a) || ToBoolean(b)` (ECMA-262 §13.13.1), with `b` evaluated only when `a` does not decide (`boolLogic`), so
+ * no carrier of the value is needed: each operand is a condition itself, taken at its own type (not converted to the
+ * expression's). A value form that emits is kept as it is (the output of every function that emitted before is
+ * unchanged); a read of the value itself (a binding, a return, an argument) never comes here and stays refused. */
+export function emitTest(expr: TsirExpr, ctx: DeclarationScope, override: ConversionOverride = {}): Emission {
+  const asValue = (): Emission => {
+    const e = emitExpr(expr, ctx, override)
+    return { bindings: e.bindings, doc: testDoc(e.doc, expr.type, ctx) }
+  }
+  if (expr.k !== "logic" || expr.op === "nullish" || (isBoolType(expr.l.type) && isBoolType(expr.r.type))) return asValue()
+  try {
+    return asValue()
+  } catch (error) {
+    if (!(error instanceof TranslatorRefusal) || error.code !== "TSL-E500") throw error
+  }
+  const l = emitTest(expr.l, ctx, { to: expr.l.type })
+  const r = emitTest(expr.r, ctx, { to: expr.r.type })
+  return boolLogic(expr.op, l, r, ctx)
 }
 
 /** A `filter` whose callback is a type predicate removing the absent value: the receiver's elements are `W | undefined`
