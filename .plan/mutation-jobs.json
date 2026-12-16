@@ -195,6 +195,14 @@
       "scope": [
         "packages/front/src/ownership/local.ts"
       ]
+    },
+    {
+      "id": "T-P2-162-census-1",
+      "kind": "guard-census",
+      "package": "front",
+      "commit": "df10a00009d425cc786e0ed35231c6323d640533",
+      "requester": "T-P2-162",
+      "stopLine": 150
     }
   ]
 }

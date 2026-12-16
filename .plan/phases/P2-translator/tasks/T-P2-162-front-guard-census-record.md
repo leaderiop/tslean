@@ -3,7 +3,7 @@ id: T-P2-162
 title: "Front refusal-guard census record at a main commit (100 %) and the kills of its survivors (split from T-P2-155, reviewer F4)"
 phase: P2
 lane: front
-status: claimed
+status: blocked
 owner: wf94-impl-T-P2-162
 claimed_at: 2026-12-16T10:48:18Z
 size: M
@@ -70,3 +70,6 @@ T-P2-155 delivers the selector, the runner's selector-chosen census job and step
 
 ### 2026-12-16 · wf89-impl-T-P2-155 · created
 - Filed from T-P2-155's review finding F4 (wf89-rev-T-P2-155, 2026-12-16): its acceptance line 3 and deliverable 4 move here; T-P2-64 and T-P2-EXIT depend on this task.
+
+### 2026-12-16 orchestrator: blocked on the guard-census job (main)
+- Mirrors branch commit 2b2bbd637: blocked until runner job T-P2-162-census-1 (guard-census, front, at df10a00009d4, stop line 150) publishes or stops at projection-above-stop-line; then Deliverable 2 (D-16 Dissent panel if above the line).
