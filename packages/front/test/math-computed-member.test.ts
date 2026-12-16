@@ -76,7 +76,7 @@ const ROUNDING = (args: readonly string[]) => [
 describe("a computed `Math` member call over a literal-union key lowers to a match on the key (T-P6-58)", () => {
   it("every accepted declaration extracts", async () => {
     const { status } = await extracted(DIR)
-    for (const name of ["diffRound", "rounded", "extreme", "viaPredicate"]) expect(status(name), name).toEqual(["extracted", []])
+    for (const name of ["diffRound", "rounded", "extreme", "signOrAbs", "viaPredicate"]) expect(status(name), name).toEqual(["extracted", []])
   })
 
   it("the call is a match: one strict `eq` test per member in code-unit order, each arm the row's call by model id", async () => {
@@ -92,6 +92,8 @@ describe("a computed `Math` member call over a literal-union key lowers to a mat
       ["max", "lib:es/Math#max", "Math.max", ["var", "var"]],
       ["min", "lib:es/Math#min", "Math.min", ["var", "var"]],
     ])
+    // spelled `"sign" | "abs"`: the arms follow the members' code-unit order, never the union's
+    expect(arms(returned(mod, "signOrAbs")).map(([member]) => member)).toEqual(["abs", "sign"])
   })
 
   it("tempo's `diffRound` (spelled `===`): the match initialises `r`", async () => {
@@ -109,7 +111,7 @@ describe("a computed `Math` member call over a literal-union key lowers to a mat
     expect(arms(picked.then)).toEqual(ROUNDING(["var"]))
     const notes = mod.assumptions.filter((a) => a.k === "cast" && /a computed `Math` member call: the key is assumed one of its literal-union members/.test(a.note))
     // one per computed `Math` call of the fixture, each at its call
-    expect(notes.length).toBe(4)
+    expect(notes.length).toBe(5)
     expect(notes.every((a) => a.span.file === mod.path)).toBe(true)
   })
 })
@@ -137,6 +139,33 @@ describe("a computed `Math` member call that is not admitted stays TSL-E213, loc
     expect(at("optionalCall").join("\n")).toMatch(/an optional chain \(`Math\?\.\[k\]`, `Math\[k\]\?\.\(\)`\) is not modelled/)
     expect(at("constantKey").join("\n")).toMatch(/a key the program's constants fix is not modelled: call the member by name/)
     expect(at("keyedByCall").join("\n")).toMatch(/a key expression that is not a plain read \(the match tests it once per arm\)/)
+  })
+
+  it("a number-literal key and a member outside the catalogue's name grammar are refused, naming the member", async () => {
+    const { status, at } = await extracted(REFUSED)
+    for (const name of ["numericKey", "oddKey"]) expect(status(name), name).toEqual(["refused", ["TSL-E213"]])
+    expect(at("numericKey").join("\n")).toMatch(/a computed `Math` member call: its key type admits 0, which names no `Math` function/)
+    expect(at("oddKey").join("\n")).toMatch(/a computed `Math` member call: its key type admits "not a name", which names no `Math` function/)
+  })
+
+  it("a key expression the lowering refuses is refused once, by its own refusal", async () => {
+    const { status, at } = await extracted(REFUSED)
+    expect(status("refusedKey")[0]).toBe("refused")
+    expect(at("refusedKey")).toHaveLength(1)
+    expect(at("refusedKey").join("\n")).not.toMatch(/computed `Math` member call/)
+  })
+
+  it("a member `Math` does not declare, read by name, keeps its unresolved-callee refusal", async () => {
+    const { status, at } = await extracted(REFUSED)
+    expect(status("undeclaredMember")).toEqual(["refused", ["TSL-E213"]])
+    expect(at("undeclaredMember").join("\n")).toMatch(/callee does not resolve to a local or a collected declaration/)
+    expect(at("undeclaredMember").join("\n")).not.toMatch(/computed `Math` member call/)
+  })
+
+  it("`new Math[k](…)` never reaches this lowering: it keeps the `new` refusal", async () => {
+    const { status, at } = await extracted(REFUSED)
+    expect(status("newKeyed")).toEqual(["refused", ["TSL-E205"]])
+    expect(at("newKeyed").join("\n")).not.toMatch(/computed `Math` member call/)
   })
 
   it("a local named `Math` is an ordinary value: never this lowering, never a `Math` row", async () => {

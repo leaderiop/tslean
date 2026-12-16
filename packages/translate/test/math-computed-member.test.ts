@@ -13,7 +13,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
  * whose arms call the `Math` rows (`k === "ceil" ? Math.ceil(v) : … : (undefined as number)`). Each row runs the fixture
  * function in a FRESH Node import and turns the answer into a `#guard` on the emitted Lean, in the real Lean compiler:
  * tempo's `diffRound` (spelled `===`) and the bare call for every rounding key over negative, half-way, NaN, ±0 and
- * ±Infinity values, a two-argument row (`Math.max` / `Math.min`), and keys a lying type predicate lets through (Node calls
+ * ±Infinity values, a two-argument row (`Math.max` / `Math.min`), `Math.abs` / `Math.sign`, and keys a lying type predicate lets through (Node calls
  * another `Math` function there; the model must fail, never call the last arm).
  *
  * The model's number domain (EL-COMP-006 §2, §3.1): integers, NaN and the infinities are exact; `-0` folds to `0`; a
@@ -67,6 +67,11 @@ const ROWS: readonly Row[] = [
   { fn: "extreme", args: [-0, 0, "min"], node: -0 },
   { fn: "extreme", args: [Infinity, -Infinity, "max"], node: Infinity },
   { fn: "extreme", args: [Infinity, -Infinity, "min"], node: -Infinity },
+  { fn: "signOrAbs", args: [-3, "abs"], node: 3 },
+  { fn: "signOrAbs", args: [-3, "sign"], node: -1 },
+  { fn: "signOrAbs", args: [NaN, "abs"], node: NaN },
+  { fn: "signOrAbs", args: [-Infinity, "abs"], node: Infinity },
+  { fn: "signOrAbs", args: [-0, "sign"], node: -0 },
   { fn: "viaPredicate", args: [-3, "floor"], node: -3 },
   { fn: "viaPredicate", args: [7, ""], node: -1 },
   // a key outside the members (a lying type predicate): Node calls `Math.abs` / `Math.sign`; the model fails, never `ceil`
@@ -104,7 +109,7 @@ async function fixture(): Promise<{ readonly mod: TsirModule; readonly generic: 
 describe("a computed `Math` member call over a literal-union key in the real Lean compiler against fresh Node runs (T-P6-58)", () => {
   it("every call is a match whose arms call the `Math` rows by model id, never an opaque external", async () => {
     const { mod } = await fixture()
-    for (const [name, members] of [["diffRound", ["ceil", "floor", "round", "trunc"]], ["rounded", ["ceil", "floor", "round", "trunc"]], ["extreme", ["max", "min"]], ["viaPredicate", ["ceil", "floor", "round", "trunc"]]] as const) {
+    for (const [name, members] of [["diffRound", ["ceil", "floor", "round", "trunc"]], ["rounded", ["ceil", "floor", "round", "trunc"]], ["extreme", ["max", "min"]], ["signOrAbs", ["abs", "sign"]], ["viaPredicate", ["ceil", "floor", "round", "trunc"]]] as const) {
       const models: string[] = []
       const kinds: string[] = []
       walkStmts(mod.functions.find((f) => f.name === name)!.body, {

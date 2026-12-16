@@ -19,6 +19,11 @@ export function extreme(a: number, b: number, which: "max" | "min"): number {
   return Math[which](a, b)
 }
 
+/** Members spelled in the reverse of their code-unit order: the arms follow code-unit order, whatever the union's. */
+export function signOrAbs(v: number, k: "sign" | "abs"): number {
+  return Math[k](v)
+}
+
 function isRounding(s: string): s is DiffRoundingMethod {
   return s.length > 0
 }

@@ -990,14 +990,20 @@ function lowerMathKeyedCall(ctx: LowerContext, node: Node, callee: Node, args: r
   if (typeof constantKeyValue(ctx, keyNode, 0) !== "object") return refuse("a key the program's constants fix is not modelled: call the member by name (`Math.trunc(x)`)")
   const members = literalUnionMembers(ctx, keyNode)
   if (typeof members === "string") return refuse(`its key type is not a union of string literals naming modelled \`Math\` functions: ${members}`)
-  const typed = typeAt(ctx, node)
-  if ("refusal" in typed) return refuseType(ctx, typed)
-  const type = typed.type
-  const arms: { readonly member: string; readonly model: ReturnType<typeof canonicalModelId>; readonly form: FormId }[] = []
+  // Each member names a `Math` property by its resolved origin `es/Math#m` (checked before the call's type, which the
+  // checker makes `any` for a key outside `Math`'s own).
+  const refs: { readonly member: string; readonly ref: BuiltinRef }[] = []
   for (const member of members) {
     if (typeof member !== "string") return refuse(`its key type admits ${member}, which names no \`Math\` function`)
     const ref = builtinRefOfOrigin({ k: "lib", name: `es/Math#${member}` })
     if (ref === undefined) return refuse(`its key type admits ${JSON.stringify(member)}, which names no \`Math\` function`)
+    refs.push({ member, ref })
+  }
+  const typed = typeAt(ctx, node)
+  if ("refusal" in typed) return refuseType(ctx, typed)
+  const type = typed.type
+  const arms: { readonly member: string; readonly model: ReturnType<typeof canonicalModelId>; readonly form: FormId }[] = []
+  for (const { member, ref } of refs) {
     const row = builtinRow(ref)
     const selected = selectForm(row, formCallOf(ctx, node, ref, null, args, type), typeResolverOf(ctx), callShapeFacts(ctx, node, row))
     if (selected.k !== "form") return refuse(`its key type admits ${JSON.stringify(member)}, and no modelled row admits the call \`Math.${member}\`: ${selected.reason}`)
