@@ -15,6 +15,7 @@ touches:
   - ".plan/reports/P2-proof-port/T-P2-142.md"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
+  - "packages/cli/test/golden/corpus.report.digest.json"
 kpis: [TSL-S2, TSL-E3]
 adrs: [ADR-EL-001]
 evidence: []
