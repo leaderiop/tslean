@@ -3,7 +3,7 @@ id: T-P2-155
 title: "Front refusal-guard mutation census: every mutant that removes, inverts or empties a TSL-E emission guard in front is detected or registered equivalent (100 %, KPI-GATES P2 row 11, D-16)"
 phase: P2
 lane: front
-status: review
+status: in-progress
 owner: wf89-impl-T-P2-155
 claimed_at: "2026-12-16T02:45Z"
 size: M
@@ -154,3 +154,19 @@ D-16 makes front-rest (lowering, types, tsapi and the rest) advisory. Its one pl
   - F3 `process.exit(main(...))` restored → "a piped stdout gets the whole output: …"
 - No Stryker-class process started (§14, D-16). Hubs: none. Spec: none changed.
 - Open: none. Next: §9 re-review (solo, §7 exception (a)).
+
+### 2026-12-16T06:20Z · wf89-rev-T-P2-155 · review → in-progress (changes requested, round 2)
+- Reviewed `c4eb0ee47` (rebased on main `72023989a`). §9 step 1: tracker diff vs main empty; `node scripts/check-plan.mjs --touches-diff T-P2-155` → 0 (10 paths inside touches on main). The fix diff since `038bf7a24` is `scripts/mutation-guard-census.mjs` (header note, `equivalentKeys` → `.applicable.map`, `process.exitCode`), two test files and this file. `vitest.config.ts` hunk is SPAWNING_TESTS membership only. §7 exception (a) still applies (scripts/**): solo merge once approved.
+- Deviations judged: (1) the implementer's F4 plan commit `72023989a` is acceptable: §6 step 5 lets any agent file missing work, it follows the round-1 recommendation, T-P2-162 exists with `depends_on: [T-P2-155]`, and T-P2-64 / T-P2-EXIT now depend on it; `check-plan` → 0 (733 tasks valid). (2) rebase resolution: the file reads correctly. (3) the shared `packages/front/test/mutation-guard-*.test.ts` touch is safe (T-P2-162 depends on T-P2-155). (4) `mutation-runner.mjs` `process.exit` after short status lines: accepted, out of scope. (5) noted, no Stryker used here either.
+- Acceptance re-run: `npx vitest run tests/mutation-guard-census.test.ts tests/mutation-runner.test.ts tests/mutation-gate.test.ts` → 3 files, 229 passed; `npx vitest run tests/mutation-runner.test.ts -t T-P2-155` → 2 passed; `node scripts/mutation-guard-census.mjs --sites --json | wc -c` → 1308764 (F3 fixed). Line 4 (sample) stands from the round-1 entry; T-P2-162 re-confirms it on real evidence.
+- Cheap gates (load 14.92): `pnpm typecheck:packages` 0; `check-front-hygiene` 0; `check-plan` 0; step `67-mutation-policy` all steps passed; `tests/vitest-projects.test.ts tests/mutation-runner-calibration.test.ts tests/mutation-scope.test.ts` 27 passed.
+- Reviewer mutations (28 applied one at a time, the three files run, file restored; `git status` clean after). Killed 21: V1 throw not an exit, V2 break not an exit, V3 exits after the site counted, V4 walk past the innermost function, V5 `default:` dropped, V6 `do` dropped, V7/V8 SITE_CODE anchors, V9 logical without ConditionalExpression, V10 invalid register applied, V11 void entries applied, V12 `--plan --json` without commit, V13 `--plan` exit always 0, V14 `process.exit` restored, V15 census set compared by count, V16 callbacks followed for predicates, V17 `do` block not a region, V18 `--sites --json` without commit, V19 exits in nested functions counted, V31 module-level literal a site, V32 for-of block dropped. All round-1 findings F1-F3 are answered.
+- Survivors, with their effect on the real front sites (`--sites --json` diff against the unmutated selector, 405 sites):
+  - **V20** `[statement.thenStatement, statement.elseStatement]` → `[statement.thenStatement]` (an `if` whose **else** branch exits is not an early exit) → **10 real sites lose guard regions** (e.g. `lower/expr.ts:1456:28 TSL-E205`, `:1462:30 TSL-E209`, `:1502:82 TSL-E205`): R would silently omit those guards' mutants.
+  - **V22** ConditionalExpression `if (child !== parent.condition)` removed (a site inside a ternary's own condition counted as guarded by it) → **2 real sites change** (`lower/expr.ts:2879:63 TSL-E100`, `lower/module.ts:1643:33 TSL-E122`). The `if` analogue (M4) is tested; the ternary one is not.
+  - **V25** short-circuit `&& child === parent.right` removed (a site in the LEFT operand counted as guarded by its own `&&`) → **1 real site changes** (`lower/module.ts:1014:78 TSL-E218`).
+  - V24 early exits in a `case`/`default` clause's statement list ignored, V28 an `export { X }` specifier counted as a site, V29 a class property declaration name counted as a site → no real-front change today, untested logic.
+  - V23 CatchClause `child === parent.block` removed: equivalent (a catch binding cannot hold a site expression).
+- Findings (checklist):
+  - [ ] F5 Add selector fixture tests that kill V20 (an `if (c) { … } else { return }` before the site: its condition and the else block are regions), V22 (a site inside a ternary's condition is not guarded by that ternary), V25 (a site in the left operand of `&&`/`||`/`??` is not guarded by that short-circuit), V24 (an early-exit `if` earlier in the same `case` clause guards a later site in it), V28 (`export { CONST }` of a TSL-E constant is not a site) and V29 (a class property declared with a TSL-E name/value is handled as the header says). Record each as `mutation → killing test`.
+- baseline-only: n/a (bounce before §9 step 5; no full gate run).
