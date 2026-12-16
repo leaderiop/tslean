@@ -3,7 +3,7 @@ id: T-P2-143
 title: "A read of a Record-sourced TSIR map (`m[k]`, `m.k`, `m?.[k]`) is emitted as ill-typed Lean, and DRT hands a Record-typed parameter a JS Map: refuse or model the plain-object read"
 phase: P2
 lane: translate
-status: blocked
+status: review
 owner: wf85-impl-T-P2-143
 claimed_at: 2026-12-15T21:53Z
 size: M
@@ -66,9 +66,9 @@ Other operations on such a value are already refused by the front end: `k in m` 
 
 ## Acceptance criteria
 
-- [ ] the three reads above are refused at the read with a registered code (spec 008 row or trigger, CCR) or emitted as a modelled own-property read; a translator test pins each
-- [ ] DRT builds a plain object for a `Record`-typed parameter (or names the skip); a test pins it
-- [ ] the censuses the refusal moves are regenerated in this change (R1/R2): `node scripts/tsl-census.mjs --corpus generality` (check-step 88) and, once T-P0-46 releases it, `node --experimental-strip-types scripts/tsl-census.mjs` for `.reports/tsl/census/qadi.json` (check-step 71); extracted counts and TSL-C3 unchanged
+- [x] the three reads above are refused at the read with a registered code (spec 008 row or trigger, CCR) or emitted as a modelled own-property read; a translator test pins each
+- [x] DRT builds a plain object for a `Record`-typed parameter (or names the skip); a test pins it
+- [x] the censuses the refusal moves are regenerated in this change (R1/R2): `node scripts/tsl-census.mjs --corpus generality` (check-step 88) and, once T-P0-46 releases it, `node --experimental-strip-types scripts/tsl-census.mjs` for `.reports/tsl/census/qadi.json` (check-step 71); extracted counts and TSL-C3 unchanged
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -95,3 +95,19 @@ Other operations on such a value are already refused by the front end: `k in m` 
 - Implementer mutations (each applied alone, the two new test files run): front property-access call removed → killed (record-map-reads, record-map-values); front element-access call removed → killed; built-in-member keep removed → killed (Map rows refused); option not looked through → killed (`?.` rows); non-map guard inverted → killed; translator field refusal removed → killed (`m.foo`); `size` exception removed → killed; index refusal removed → killed; translator option not looked through → killed; translator alias not followed → killed. Survivor: front `unaliased` removed (alias not followed): equivalent on every front-produced input: the front end inlines a map alias (probe: `type Lookup = Record<…>`, an interface field of it and an index-signature alias each yield an inline `map`, never a `ref`); kept to match `refuseFunctionProperty`.
 - Hubs: `hub packages/translate/src/expr.ts: clean` (`git merge-tree --write-tree --name-only tsl/T-P0-76-unknown-constructor-match HEAD` exit 0). `packages/front/src/lower/expr.ts`: no co-holder.
 - Open: on unblock (T-P0-46 merged): rebase onto `main` (expected conflicts: the two generality census files, regenerate; the spec/README and spec 008 Change History cells, keep both and renumber this entry), add `.reports/tsl/census/qadi.json` to touches by plan commit, run `node --experimental-strip-types scripts/tsl-census.mjs`, re-run check-step 71 and 88 and the whole front, translate, drt and tsir suites, then `review`.
+
+### 2026-12-16T09:20Z · wf91-impl-T-P2-143 · blocked → in-progress → review
+- Unblocked: T-P0-46 and T-P0-77 are `done`, `.reports/tsl/census/qadi.json` is free (no claimed / in-progress / review task lists it). Owner and `claimed_at` kept.
+- Plan commits on `main` (§6.3, §5 lock): 4689cafe3 `touches +.reports/tsl/census/qadi.json`; c4b280277 `touches +packages/front/test/unknown-passthrough-params.test.ts` (no active holder).
+- Rebase onto `main` (c4b280277): conflicts were the append-only Change History cells only (kept both; this entry renumbered: spec/README revision 1.322, spec 008 revision 1.84, the `TSL-E500` row takes T-P6-50's narrowing plus this task's trigger) and the two regenerated generality census files (took `main`'s side, then re-ran the generator).
+- Did: (1) regenerated both censuses on the rebased tree, commit `T-P2-143: regenerate the generality and qadi censuses…`. Generality: `node scripts/tsl-census.mjs --corpus generality` → exit 0; delta: tempo `escapeTokens` refused `TSL-E214` (`<name>` read as a property of a string-keyed plain object) before `TSL-E246`, so the code ranking moves one declaration from E246 to E214 and one tempo flag-reliance row (noUncheckedIndexedAccess 3 → 2); extracted counts and TSL-C3 unchanged. Qadi: `node --experimental-strip-types scripts/tsl-census.mjs` → exit 0, `91/986 declarations extract across 73 modules` (main: `extractedTotal` 91, `refusedTotal` 565, unchanged); delta: `Resource.ts#resourceIdOf` refused `TSL-E214` (at `resource?.["id"]`) instead of `TSL-E213` (E213 66 → 65, E214 18 → 19). (2) The whole front suite found a new interaction with T-P0-46 (merged after my last gate): `unknown-passthrough-params.test.ts` row `attribute` (`(bag: Readonly<Record<string, unknown>>) => bag["k"]`, fixture line 33) expected `TSL-E101` "the object of an element read" and now gets `TSL-E214`: the plain-object read is refused at the read, before the unknown-use pass judges the bag. That is this task's intended refusal (a `Record` read), so the row now pins `TSL-E214` with the message `` `[…]` read as a property of a string-keyed plain object `` (comment names T-P2-143). `unknown-uses.ts`'s "object of an element read" refusal stays reachable for an array or tuple whose shape is not admitted.
+- Acceptance:
+  - [x] the three reads refused at the read (unchanged code since the previous entry): `npx vitest run packages/translate` → 3243 passed (includes `record-map-reads.test.ts`).
+  - [x] DRT names the skip (deviation recorded in the previous entry, plain-object value filed as T-P2-158): `npx vitest run packages/drt` → 407 passed (includes `record-map-values.test.ts`).
+  - [x] censuses regenerated in this change: generality (check-step 88) and qadi (check-step 71), above; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → all steps passed; `--step 88-census-generality-fresh` → all steps passed (so the regeneration is deterministic against its `--check`).
+  - [ ] `pnpm check` exits 0: deferred to §9 step 5 (train).
+- Pre-review gate (rebased tree, load 33-47): `npx vitest run packages/tsir` → 2068 passed; `packages/drt` → 407 passed; `packages/translate` → 3243 passed; `packages/front` → 8630 passed, 1 failed (the `attribute` row above), fixed: `npx vitest run packages/front/test/unknown-passthrough-params.test.ts` → 57 passed. Main moved after that run only by plan files (`git diff --name-only 4689cafe3 main`: 3 `.plan`/`.tasks` paths), so the suite results stand. Steps, one module per command (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <NN>`): 71-census-freshness, 88-census-generality-fresh, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus → each exit 0, "all steps passed".
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 735 tasks valid (25 warnings, none on this task); `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → 5 registries OK, 261 links OK, 312 registered / 312 cited; `node scripts/check-plan.mjs --touches-diff T-P2-143` → 14 changed paths, all inside its touches on main.
+- Implementer mutations: the ten of the previous entry stand (implementation unchanged by the rebase). New for this fix: front element-access `refusePlainObjectRead` call replaced by `undefined` → killed by `unknown-passthrough-params.test.ts` "attribute is refused TSL-E214 at line 33" (1 failed / 57).
+- Hubs: `hub packages/translate/src/expr.ts: clean` with co-holder T-P2-140 (`git merge-tree --write-tree --name-only tsl/T-P2-140-builders-in-lambda-bodies HEAD`: the hub auto-merges; the only conflicts are the append-only `spec/README.md` and spec 008 Change History cells, train-resolvable). `packages/front/src/lower/expr.ts`: no active co-holder.
+- Open: none. Reviewer: the rebase renumbered CCR-EL-317's revisions (spec/README 1.322, spec 008 1.84); T-P2-140 also writes those cells.
