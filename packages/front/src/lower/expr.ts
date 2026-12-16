@@ -22,7 +22,7 @@ import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { Node, SourceFile, SymbolRef, TypeFact } from "../tsapi.ts"
 import { isEsGlobalAt, resolveOrigin } from "../origin.ts"
 import { modelIdForOrigin } from "../registry/index.ts"
-import { declarations, exactStringLiteralOf, isErrorClassShape, isRecordClassRefusal, mapType, programClassOf, recordClassOf, recordClassShape, restListOf, variantTagFields, withDetachedMapper, type CheckerType, type RecordClassMembers } from "../types.ts"
+import { declarations, exactStringLiteralOf, isErrorClassShape, isRecordClassRefusal, mapType, programClassOf, recordClassOf, recordClassShape, restListOf, variantTagFields, withDetachedMapper, type CheckerType, type DetachedMapper, type RecordClassMembers } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { assignedIdentifiers, lateCapturedWrite, type BindingRef } from "../ownership/captures.ts"
 import { checkIdentityEquality, isPrimitiveIdentityType } from "../ownership/identity.ts"
@@ -2484,7 +2484,7 @@ function widerRecordClassValue(ctx: LowerContext, node: Node): Diagnostic | unde
     for (const part of certain(() => ctx.adapter.unionParts(value))) {
       for (const target of targets) {
         if (certain(() => ctx.adapter.isAssignable(part, target)) !== true) continue
-        const to = scratch.map(target, node)
+        const to = scratch.map(target, node) ?? elementwiseTarget(ctx, scratch, target, node)
         const from = to === undefined ? undefined : scratch.map(part, node)
         if (to === undefined || from === undefined) continue
         const flow = widerRecordFlow(ctx, from, to, declarations(ctx.types), "", 0)
@@ -2502,6 +2502,25 @@ function widerRecordClassValue(ctx: LowerContext, node: Node): Diagnostic | unde
     node,
     `a value of type \`${found.type}\` with its own property \`${key}\`${where} flows to the class type ${cls.name}: TypeScript does not excess-check a value that is not a fresh literal, and the record of ${cls.name} holds only its readonly fields (${[...cls.fields].join(", ")}), so it would drop the own property the object keeps; build the value with \`new ${cls.name}(…)\`, or give the position an interface or alias type`,
   )
+}
+
+/** The iterable library types an unmappable contextual part is read through as its first type argument's array
+ * (`elementwiseTarget`). */
+const ITERABLE_REFERENCES: ReadonlySet<string> = new Set(["Iterable", "IterableIterator", "IteratorObject", "Iterator", "ArrayIterator", "SetIterator", "MapIterator", "Generator", "AsyncIterable", "AsyncIterableIterator", "AsyncGenerator"])
+
+/** T-P6-67: a contextual part the mapper has no TSIR type for, read as the array a conversion to it builds, so the wider
+ * value is still judged: a type with a number index (`ConcatArray<T>` of `Array#concat`, `ArrayLike<T>` of `Array.from`)
+ * as a `readonly T[]` of its index's value, an iterable (`Iterable<T>` of `Array.from`) as a `readonly T[]` of its type
+ * argument. The lowering converts the value to the external's or library call's own parameter type, which holds `T`, so
+ * a record class `T` drops what a wider element keeps (`ps.concat(os)` with `os: W[]`). `undefined` for any other
+ * unmappable part: a value can only flow through a part it is assignable to, and every other unmappable contextual type
+ * (a type parameter, a mapped or conditional type, an object with call signatures) is one the call is refused at already. */
+function elementwiseTarget(ctx: LowerContext, scratch: DetachedMapper, target: CheckerType, node: Node): TsirType | undefined {
+  const index = certain(() => ctx.adapter.indexInfos(target)).find((info) => info.key === "number")
+  const iterated = index !== undefined ? undefined : ITERABLE_REFERENCES.has(certain(() => ctx.adapter.referenceName(target)) ?? "") ? certain(() => ctx.adapter.typeArguments(target))?.[0] : undefined
+  const elem = index?.value ?? iterated
+  const mapped = elem === undefined ? undefined : scratch.map(elem, node)
+  return mapped === undefined ? undefined : { k: "array", elem: mapped, readonly: true }
 }
 
 /** The first key the conversion of a value of type `from` to `to` would drop at a record class (T-P6-67), or `undefined`.
@@ -2534,6 +2553,9 @@ function widerRecordFlow(ctx: LowerContext, from: TsirType, to: TsirType, decls:
       return widerRecordFlow(ctx, source.k === "option" ? source.some : source, target.some, decls, path, depth + 1)
     case "array":
       if (source.k === "array") return widerRecordFlow(ctx, source.elem, target.elem, decls, `${path}[]`, depth + 1)
+      // A `Set` or a `Map` at an iterable (`elementwiseTarget`): its elements, or its `[key, value]` entries.
+      if (source.k === "set") return widerRecordFlow(ctx, source.elem, target.elem, decls, `${path}[]`, depth + 1)
+      if (source.k === "map") return widerRecordFlow(ctx, { k: "tuple", elems: [source.key, source.value], readonly: true }, target.elem, decls, `${path}[]`, depth + 1)
       if (source.k !== "tuple") return undefined
       for (const elem of source.elems) {
         const flow = widerRecordFlow(ctx, elem, target.elem, decls, `${path}[]`, depth + 1)

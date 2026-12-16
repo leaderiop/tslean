@@ -3,7 +3,7 @@ id: T-P6-67
 title: "A value of a wider record type that flows to a record class type is refused, not silently narrowed to the class's record"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf98-impl-T-P6-67
 claimed_at: 2026-12-16T20:21:17Z
 size: M
@@ -117,3 +117,26 @@ export function widePtLocal(): Pt { const o = { x: 1, y: 2, z: 3 }; return o }
   - [ ] Survivor `unaliased(from, decls)` → `from`: add a test it kills (an alias source the mapper keeps as an alias ref), or record in the handoff why it is equivalent on every reachable input.
 - `pnpm check`: not run (bounce before §9 step 5).
 - baseline-only: n/a.
+
+### 2026-12-16T23:40Z · wf98-impl-T-P6-67 · in-progress → review
+- Did (the three findings of wf98-rev-T-P6-67):
+  1. **`Array#concat` (and every unmappable contextual part).** `packages/front/src/lower/expr.ts` (hub, local addition only): `elementwiseTarget` + `ITERABLE_REFERENCES`. When the detached mapper has no TSIR type for a contextual part the value is assignable to, the part is read as the array a conversion to it builds: a type with a number index (`ConcatArray<Pt>` of `Array#concat`, `ArrayLike<Pt>` of `Array.from`) as `readonly Pt[]` of its index's value; an iterable library reference (`Iterable<T>`, `IterableIterator<T>`, …) as `readonly T[]` of its first type argument. `widerRecordFlow`'s array case also walks a `Set` source's elements and a `Map` source's `[key, value]` entries (only reachable through such an iterable target: TypeScript assigns no `Set`/`Map` to an array type). Now refused TSL-E214, located at the argument: `ps.concat(os)` (mutable and readonly receiver), `ps.concat(qs, os)`, `ps.concat(t)` with `t: readonly [W]`, `Array.from<Pt>(os)` (was extracted: the external's result type `List Record_Pt` drops `z` too), `Array.from<[string, Pt]>(m)` with `m: ReadonlyMap<string, W>` (was extracted), `Array.from<Pt>(s)` with `s: ReadonlySet<W>` (was refused TSL-E304, now TSL-E214 first).
+     Other skips of `widerRecordClassValue`, checked by probes (temporary fixtures `.tmp/probe67{,b,c,d}/` in the worktree, not committed; branch code): (a) a contextual part the value is not assignable to (`isAssignable` false): no flow goes through it; (b) an unmappable SOURCE part: the value's own lowering maps its type and refuses an unmappable one (`os.values()` into `Array.from<Pt>` is TSL-E118), so nothing is converted; (c) an unmappable target that is neither indexable nor iterable: probes found none reachable with an extracted call: `Promise.all` (TSL-E123), `new Set<Pt>(os)` / `new Map<string, Pt>(es)` (TSL-E214 now, TSL-E205 before), `Object.assign` / `Object.entries` / `Object.fromEntries` / `push(...os)` / `includes` / `indexOf` / `map` callbacks / `Map#set` (TSL-E214 already), a function value at a contravariant parameter (`apply(idPt, w)` with `g: (w: W) => Pt`: TSL-E217, the higher-order callee TSL-E309). Admitted, unchanged: `ps.concat(qs, p, [new Pt()])`, `Array.from<Pt>(ps)`, `Array.from<[string, Pt]>(m)` with `m: ReadonlyMap<string, Pt>`, and `ps.concat(os)` at an interface element (`readonly IPt[]`, T-P6-69's).
+  2. **Tuple slot test gap:** `tupleSlot` (`(t: readonly [number, W]): readonly [number, Pt] => t`) refused, located, its message names `[1]`. (It was already refused on the previous tree; only the test was missing.)
+  3. **Survivor `unaliased(from, decls)` → `from`: equivalent on every reachable input, recorded, not tested.** The front end never builds a TSIR `alias` declaration: `git grep -n 'k: "alias"' -- packages/*/src` finds only the schema (`packages/tsir/src/schema.ts:263`), the translator's reader (`type-decls.ts`) and three `?? { k: "alias" }` fallbacks; no TSIR golden or generality fixture holds `"k": "alias"` (`grep -rl '"k": *"alias"' fixtures/golden/tsir fixtures/generality` → none). The mapper inlines every alias (`type Ws = readonly W[]` maps to `array`), so `unaliased(t, decls)` is `t` for every type `scratch.map` returns, for the source and the target alike. Kept (not removed): it costs nothing and keeps the walk right if a later mapper emits `alias` declarations.
+- Tests: `packages/front/test/record-class-wider-value.test.ts` (still 5 tests): REFUSED += `tupleSlot`, `concatArray`, `concatReadonly`, `concatSeveral`, `concatTuple`, `fromArrayLike`, `fromSet`, `fromMap` (each located at the argument with its exact span); path wording += `tupleSlot` `[1]`, `concatArray` / `concatReadonly` (value type and `[]`), `fromSet` `[]`, `fromMap` `[][1]`; admitted += `okConcat`, `okFrom`, `okFromMap`; interface target += `okConcatInterface` extracted.
+- Implementer mutations (each alone, `npx vitest run packages/front/test/record-class-wider-value.test.ts`): `?? elementwiseTarget(…)` removed → killed (`concatArray`); number index ignored → killed (`concatArray`); `info.key === "number"` inverted → killed (`concatArray`); iterable branch → `undefined` → killed (`fromSet`, `fromMap`); `Set` source case removed → killed (`fromSet`); `Map` source case removed → killed (`fromMap`); mapped element → `undefined` → killed (`concatArray`); reviewer's `target.elems[index]` → `target.elems[0]` → killed (`tupleSlot`). Survivor: `readonly: true` → `false` in the synthesized array, equivalent (`widerRecordFlow` never reads `readonly`).
+- Acceptance:
+  - `npx vitest run packages/front/test/record-class-wider-value.test.ts` → exit 0, 5 passed
+  - `pnpm check` exits 0: deferred to §9 step 5 (or the merge train §9.1)
+- Pre-review gate (§7), final tree (load 1-min 25–99 during the runs, other waves):
+  - `npx vitest run packages/front` → exit 0, 165 files, 8807 passed
+  - `npx vitest run packages/translate` → exit 0, 192 files, 3260 passed
+  - `npx vitest run packages/cli` → exit 0, 36 files, 890 passed
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <NN>` for `71-census-freshness`, `71-tsir-determinism`, `72-tsir-goldens`, `73-assumptions`, `74-corpus-lean`, `88-census-generality-fresh` → each exit 0, `all steps passed` (no extraction outcome of the qadi or generality corpus changes: TSL-C3 unaffected)
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 (ok); `node scripts/check-plan.mjs` → exit 0 (742 tasks valid; stale-tracker warning only, branch); `node scripts/check-plan.mjs --touches-diff T-P6-67` → exit 0 (7 paths inside touches on main); no tracker change on the branch.
+- Hub: see the line below (merge-tree after the commit).
+- Base: main 19de8e7b7 (no rebase needed). Baseline-only: not run (the full gate is the reviewer's / train's).
+- Flakes: none.
+- Deviations: none new (1–2 of the first entry stand).
+- Next: reviewer: re-probe concat / `Array.from` and the tuple slot; §9 step 5.

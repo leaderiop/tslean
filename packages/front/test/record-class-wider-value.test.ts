@@ -186,6 +186,48 @@ export function asserted(o: Pt): Pt {
 export function angled(o: Pt): Pt {
   return <W>o
 }
+export function tupleSlot(t: readonly [number, W]): readonly [number, Pt] {
+  return t
+}
+export function concatArray(os: W[]): Pt[] {
+  const ps: Pt[] = []
+  return ps.concat(os)
+}
+export function concatReadonly(os: readonly W[]): readonly Pt[] {
+  const ps: readonly Pt[] = []
+  return ps.concat(os)
+}
+export function concatSeveral(os: W[], qs: Pt[]): Pt[] {
+  const ps: Pt[] = []
+  return ps.concat(qs, os)
+}
+export function concatTuple(t: readonly [W]): Pt[] {
+  const ps: Pt[] = []
+  return ps.concat(t)
+}
+export function fromArrayLike(os: readonly W[]): Pt[] {
+  return Array.from<Pt>(os)
+}
+export function fromSet(s: ReadonlySet<W>): Pt[] {
+  return Array.from<Pt>(s)
+}
+export function fromMap(m: ReadonlyMap<string, W>): [string, Pt][] {
+  return Array.from<[string, Pt]>(m)
+}
+export function okConcat(qs: Pt[], p: Pt): Pt[] {
+  const ps: Pt[] = []
+  return ps.concat(qs, p, [new Pt()])
+}
+export function okFrom(ps: readonly Pt[]): Pt[] {
+  return Array.from<Pt>(ps)
+}
+export function okFromMap(m: ReadonlyMap<string, Pt>): [string, Pt][] {
+  return Array.from<[string, Pt]>(m)
+}
+export function okConcatInterface(os: readonly W[]): readonly IPt[] {
+  const ps: readonly IPt[] = []
+  return ps.concat(os)
+}
 export function okReturn(p: Pt): Pt {
   return p
 }
@@ -333,6 +375,17 @@ const REFUSED: readonly (readonly [string, string, string])[] = [
   ["awaitedCall", "await wideLater()", "await wideLater()"],
   ["asserted", "o as W", "o as W"],
   ["angled", "<W>o", "<W>o"],
+  ["tupleSlot", "return t", "t"],
+  // An argument whose contextual type has no TSIR type is judged as the array the call converts it to: `ConcatArray<Pt>`
+  // of `Array#concat` (each argument of several), `ArrayLike<Pt>` and `Iterable<Pt>` of `Array.from` (a Set's elements, a
+  // Map's entries).
+  ["concatArray", "ps.concat(os)", "os"],
+  ["concatReadonly", "ps.concat(os)", "os"],
+  ["concatSeveral", "ps.concat(qs, os)", "os"],
+  ["concatTuple", "ps.concat(t)", "t"],
+  ["fromArrayLike", "Array.from<Pt>(os)", "os"],
+  ["fromSet", "Array.from<Pt>(s)", "s"],
+  ["fromMap", "Array.from<[string, Pt]>(m)", "m"],
 ]
 
 describe("a value of a wider record type at a record class type is refused TSL-E214, located (T-P6-67)", () => {
@@ -375,6 +428,11 @@ describe("a value of a wider record type at a record class type is refused TSL-E
     expect(at("recordField", "return n")).toContain("own property `z` (at `.p` of the value) flows to the class type Pt")
     expect(at("tuple", "return t")).toContain("own property `z` (at `[0]` of the value) flows to the class type Pt")
     expect(at("tupleToArray", "return t")).toContain("own property `z` (at `[]` of the value) flows to the class type Pt")
+    expect(at("tupleSlot", "return t")).toContain("own property `z` (at `[1]` of the value) flows to the class type Pt")
+    expect(at("concatArray", "ps.concat(os)")).toContain("a value of type `W[]` with its own property `z` (at `[]` of the value) flows to the class type Pt")
+    expect(at("concatReadonly", "ps.concat(os)")).toContain("a value of type `readonly W[]` with its own property `z` (at `[]` of the value) flows to the class type Pt")
+    expect(at("fromSet", "Array.from<Pt>(s)")).toContain("own property `z` (at `[]` of the value) flows to the class type Pt")
+    expect(at("fromMap", "Array.from<[string, Pt]>(m)")).toContain("own property `z` (at `[][1]` of the value) flows to the class type Pt")
     expect(at("set", "return s")).toContain("own property `z` (at `[]` of the value) flows to the class type Pt")
     expect(at("map", "return m")).toContain("own property `z` (at `[]` of the value) flows to the class type Pt")
     expect(at("fnValue", "return f")).toContain("own property `z` (at `()` of the value) flows to the class type Pt")
@@ -387,7 +445,7 @@ describe("a value of a wider record type at a record class type is refused TSL-E
 
   it("a value of exactly the class type, a fresh instance and a literal-typed local with the class's fields flow unchanged", { timeout: 120000 }, async () => {
     const { outcome, fn } = await fixture()
-    const admitted = ["okReturn", "okArgument", "okBinding", "okField", "okElement", "okArraySpread", "okOption", "okAwaited", "okSpread", "okFresh", "okFreshRect", "okRect", "okGeneric", "okUnion", "okExactLocal", "okImported"]
+    const admitted = ["okReturn", "okArgument", "okBinding", "okField", "okElement", "okArraySpread", "okOption", "okAwaited", "okSpread", "okFresh", "okFreshRect", "okRect", "okGeneric", "okUnion", "okExactLocal", "okImported", "okConcat", "okFrom", "okFromMap"]
     for (const name of admitted) expect(outcome(name)?.status, name).toBe("extracted")
     expect(fn("okReturn")?.body).toMatchObject([{ k: "return", value: { k: "var", ref: "l:p", type: { k: "ref", decl: "t:input.ts#Pt" } } }])
     expect(fn("okFresh")?.body).toMatchObject([{ k: "return", value: { type: { k: "ref", decl: "t:input.ts#Pt" } } }])
@@ -403,5 +461,7 @@ describe("a value of a wider record type at a record class type is refused TSL-E
     // A discriminated union below a field, at an interface: a union is no record the walk reads fields of.
     expect(outcome("okNestedUnion")?.status).toBe("extracted")
     expect(outcome("okIntoUnion")?.status).toBe("extracted")
+    // `Array#concat` at an interface element: no class below it.
+    expect(outcome("okConcatInterface")?.status).toBe("extracted")
   })
 })
