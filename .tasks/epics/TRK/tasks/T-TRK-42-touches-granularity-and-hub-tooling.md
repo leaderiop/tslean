@@ -3,7 +3,7 @@ id: T-TRK-42
 title: "check-plan enforces D-19: V11 (file-granular touches, PROTOCOL §5.1), `--touches-diff <id>` against the task file on `main`, the closed HUBS list with the cap of 2 and `hub_exclusive` in \"Eligible now\", and the V8/V10 hub exemption within the cap"
 phase: TRK
 lane: process
-status: review
+status: done
 owner: wf85-impl-T-TRK-42
 claimed_at: "2026-12-15T21:51:07Z"
 size: M
@@ -76,7 +76,7 @@ relates: [T-TRK-01, T-TRK-10, T-TRK-40]
 - [x] `node scripts/check-plan.mjs --touches-diff T-TRK-42` → exit 0 on this branch.
 - [x] `grep -n 'HUBS\|HUB_CAP\|hub_exclusive\|touches-diff' scripts/check-plan.mjs` → the export, the cap, the validation and the mode.
 - [x] Mutations M1 to M7 each killed, listed in the handoff.
-- [ ] `pnpm check` exits 0 (§7 exception (a): implementer once, reviewer once, solo merge per §9 step 5).
+- [x] `pnpm check` exits 0 (§7 exception (a): implementer once, reviewer once, solo merge per §9 step 5).
 
 ## Pitfalls
 - `tests/check-plan.test.ts` parses PROTOCOL §8 between `## 8. ` and `## 9. `, which now includes §8.1. Do not put the strings `**Append-only files**` or `**Regenerated artifacts**` into §8.1, and keep the §8.1 hub paths out of `APPEND_ONLY`.
@@ -138,3 +138,15 @@ relates: [T-TRK-01, T-TRK-10, T-TRK-40]
   - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint` → ok
   - `pnpm check` exits 0: **deferred to §9 step 5** (solo, §7 exception (a)). No second implementer full run: this round changes only the test file, and §7 (a) allows a second run only to confirm the fix of a failure the first run found.
 - Open: none. Next review: §9 steps 1-4 on the new diff, P6/P14/P14b/P22, then the solo full gate.
+
+### 2026-12-16T01:13+01:00 · wf85-rev-T-TRK-42 · review → done
+- Verdict: **approved (solo)**. §7 exception (a) (`scripts/**`): reviewer ran the full gate once and merges alone (`train: solo`, not boarded).
+- §9.1 diff (new round 8ee06dfce: `tests/check-plan.test.ts` + this task file only; whole branch: the 3 touched files, this task file and the `SPAWNING_TESTS`-only `vitest.config.ts` hunk): `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty; `node scripts/check-plan.mjs --touches-diff T-TRK-42` → exit 0, 5 paths inside. Deviations judged: no second implementer full run (correct under §7 (a): the round changed only a test file); handoff timestamp with offset (accepted); F1-F3 ticked in the implementer's entry, not the reviewer's (accepted).
+- F1-F3 verified: F1 new case kills P6 (greedy strip); F2 kills P14 and P14b; F3 pins `hub_exclusive: null` as absent and kills P22 (each re-applied by the reviewer once, restored).
+- Acceptance re-run (branch): `npx vitest run tests/check-plan.test.ts` → 213 passed; `node scripts/check-plan.mjs` → exit 0, `723 tasks valid (26 warning(s))`, 23 V11 warnings, 0 V11 errors; `--touches-diff T-TRK-42` → 0; `--touches-diff T-TRK-99` → 2; grep → 28 lines (export, cap, validation, mode).
+- Reviewer mutations this round (`npx vitest run tests/check-plan.test.ts`): killed P6, P14, P14b, P22, R4 (SPAWNING compare base read from `main` not the merge base). Survivors, judged nits (not bounced): R1 (`SPAWNING_TESTS` presence guard on HEAD dropped: equivalent, as P23); R2 (`above()` prefix without the `/` boundary: only a non-existent top-level dir such as `pro/**` or `lea/**` would be misclassified); R3 (strip without the `[^\n]*` tail of the closing line: makes the gate stricter, a `]` → `] as const` change on SPAWNING_TESTS' own closing line is today read as membership-only).
+- Cheap gates (branch): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint` → all steps passed; `npx vitest run tests/check-plan.test.ts tests/check-step-10-plan-lint.test.ts tests/check-step-10-adapter.test.ts tests/vitest-projects.test.ts` → 269 passed.
+- Full gate (solo, once), rebased onto `main` 1541df812 (head a9d5aae6e), load ~23 at start, 17→68 during: `TMPDIR=$PWD/.tmp pnpm check` → exit 1; every check-step passed, only `vitest` failed: 4 failed | 16671 passed: the 3 KNOWN-FAILURE `evaluate-decision.differential` tests, plus `tests/mutation-runner.test.ts` "jobProblem and parseJobs" (asserts the committed spool `.plan/mutation-jobs.json` is empty; `main` queues 10 survey jobs; not in this diff, already noted by the implementer). baseline-only: no (one extra failure, outside this diff, from `main`'s spool state; passes after the second rebase below).
+- Main moved during the gate (T-P4-27 merge: `scripts/mutation-runner.mjs`, `tests/mutation-runner.test.ts`; T-P0-76 train; D-20 plan commit: `.plan/PROTOCOL.md` §14, `vitest.config.ts` one line; new task files T-P2-159..161; claims T-P6-50, T-P2-69). Rebased cleanly onto 6dc39a89d (head 681a8379a); `scripts/mutation-runner.mjs` does not import `check-plan.mjs`. Re-ran what those commits can affect (§9 step 3 rule): `node scripts/check-plan.mjs` → exit 0, `728 tasks valid (29 warning(s))`, 23 V11 warnings, 0 errors; `--touches-diff T-TRK-42` → 0; `npx vitest run tests/check-plan.test.ts tests/check-step-10-plan-lint.test.ts tests/check-step-10-adapter.test.ts tests/vitest-projects.test.ts tests/mutation-runner.test.ts` → 5 files, 366 passed (the spool test now green); `pnpm typecheck:packages` → 0; front hygiene ok; `10-plan-lint` → passed.
+- R4: no regenerated artifact listed; none to regenerate. No hub held.
+- train: solo
