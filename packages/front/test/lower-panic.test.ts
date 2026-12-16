@@ -522,7 +522,7 @@ const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "panic-collect": ["symbolAt", "typeAt", "resolveAll", "canonicalSymbol"],
   "panic-survivors": ["symbolAt", "resolvedSignature", "declaredSignature", "get typeParameters [as typeParameters]", "get parameters [as parameters]", "typeOfSymbol", "typeAt", "unionParts", "properties", "typeSymbol", "typeArguments", "parentSymbol", "callSignatures", "get returnType [as returnType]", "sourceFileOf"],
   "checker-string-fidelity": ["resolveAll", "sourceFileOf", "stringLiteralText", "typeAt", "shorthandValueSymbol", "nodeText"],
-  "literal-node-text": ["typeAt", "properties", "symbolAt", "parentOf", "contextualType", "primaryDeclaration", "aliasSymbol", "conditionalCheckType", "typeText"],
+  "literal-node-text": ["typeAt", "properties", "symbolAt", "parentOf", "contextualType", "primaryDeclaration", "aliasSymbol", "conditionalCheckType", "typeText", "callSignatures", "parameterType"],
   "expr": ["typeAt", "typeText", "symbolAt", "nonNullable", "callSignatures", "nodeText", "typeSymbol"],
   "hardening": ["typeAt", "symbolAt", "typeOfSymbol", "properties"],
   "types": ["typeText"],

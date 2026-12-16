@@ -10,7 +10,7 @@ export function badDefault(x: number = ~1): number {
   return x
 }
 
-// A destructuring parameter with a default (T-P6-19 owns patterns).
+// A destructuring parameter with a default: lowered since T-P6-45 (`pat' ?? d`, then the pattern reads it).
 export function patterned({ a }: { readonly a: number } = { a: 1 }): number {
   return a
 }

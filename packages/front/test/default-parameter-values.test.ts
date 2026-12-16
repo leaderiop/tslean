@@ -183,8 +183,8 @@ describe("a parameter with a default value lowers to `T | undefined` and a head 
     expect((await outcome(REFUSED, "badDefault"))?.codes).toEqual(["TSL-E214"])
     const bad = program.diagnostics.find((d) => d.code === "TSL-E214" && d.span.file === REFUSED)
     expect(bad?.span.line).toBe(9)
-    // Destructuring parameters stay out of scope (T-P6-19).
-    expect((await outcome(REFUSED, "patterned"))?.codes).toEqual(["TSL-E230"])
+    // A destructuring parameter with a default composes with T-P6-45: `pat' ?? d` first, then the pattern reads it.
+    expect(await outcome(REFUSED, "patterned")).toMatchObject({ status: "extracted", codes: [] })
     // `unknown` has no `T | undefined` option the model can test.
     expect((await outcome(REFUSED, "unknownDefault"))?.codes).toEqual(["TSL-E230"])
     expect(program.diagnostics.some((d) => d.code === "TSL-E230" && d.span.file === REFUSED && d.message.includes("parameter `x` has a default value, but its type does not map to `T | undefined`"))).toBe(true)

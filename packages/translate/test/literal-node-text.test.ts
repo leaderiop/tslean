@@ -35,6 +35,8 @@ const NUMERIC = [
   "numKey", "negKey", "bomComputed", "shorthandKey", "spreadKey", "escKey", "objBomA", "objBomB",
   "elemLit", "elemComputed", "elemOptional", "knobs", "bigNumKey",
   "importKey", "nsKey", "chainKey", "numForms", "protoComputed", "protoShorthand",
+  // T-P6-45: `({ p: a }: PQ) => a`, a destructuring lambda parameter (it was TSL-E230).
+  "lamDestr",
 ] as const
 
 async function fixture(keepEffectComputations = false) {
@@ -126,7 +128,6 @@ describe("object-literal keys, element-access keys and literal node texts are Ja
       // `JSON.parse` is `any`; `declare const kd` has no value in the program (TSL-E243, T-P2-56)
       ["input.ts#ka", ["TSL-E100"]],
       ["input.ts#kd", ["TSL-E243"]],
-      ["input.ts#lamDestr", ["TSL-E230"]],
       // `[k]` with `k` a parameter: its value is the caller's
       ["input.ts#narrowed", ["TSL-E214"]],
       ["input.ts#paramKey", ["TSL-E217"]],
@@ -139,13 +140,12 @@ describe("object-literal keys, element-access keys and literal node texts are Ja
       ["classes.ts", "TSL-E121", 17, 3],
       // `o[p] = n`: the field write `o.q = n`, refused by the ownership pass
       ["input.ts", "TSL-E314", 128, 10],
-      // `[k]` with `k: "p" | "q"`; `[pick()]` (a call); `o[k]`; `({ p: a }) =>`
+      // `[k]` with `k: "p" | "q"`; `[pick()]` (a call); `o[k]`
       ["input.ts", "TSL-E214", 149, 28],
       ["input.ts", "TSL-E214", 154, 20],
       ["input.ts", "TSL-E214", 157, 61],
       // `[k as "q"]` with `k: string` (the assertion may lie)
       ["input.ts", "TSL-E214", 159, 20],
-      ["input.ts", "TSL-E230", 163, 14],
       // `[kc]` with `const kc = sp as "q"`, `sp = "p"`: the value is "p", the type claims "q"
       ["input.ts", "TSL-E214", 211, 21],
       // `const ka: "q" = JSON.parse(…)` (`any`), and `[ka]`: a call, no constant
