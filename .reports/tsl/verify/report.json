@@ -8,7 +8,8 @@
       "kind": "cast",
       "level": "ASSUMED",
       "modules": [
-        "apps/json-parse.ts"
+        "apps/json-parse.ts",
+        "apps/matcher-union.ts"
       ],
       "scope": "declaration",
       "source": {
@@ -964,39 +965,39 @@
     },
     {
       "decls": [
-        "v:apps/number-guard-erasure.ts#clampDepth"
+        "v:apps/matcher-union.ts#gte"
       ],
       "id": "a:trust-28",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
-        "apps/number-guard-erasure.ts"
+        "apps/matcher-union.ts"
       ],
       "scope": "declaration",
       "source": {
-        "column": 27,
-        "file": "fixtures/apps/number-guard-erasure.ts",
-        "line": 34
+        "column": 20,
+        "file": "fixtures/apps/matcher-union.ts",
+        "line": 60
       },
-      "statement": "clampDepth: numeric inputs range over all JS numbers"
+      "statement": "gte: numeric inputs range over all JS numbers"
     },
     {
       "decls": [
-        "v:apps/number-guard-erasure.ts#isBoundedValue"
+        "v:apps/matcher-union.ts#lt"
       ],
       "id": "a:trust-29",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
-        "apps/number-guard-erasure.ts"
+        "apps/matcher-union.ts"
       ],
       "scope": "declaration",
       "source": {
-        "column": 31,
-        "file": "fixtures/apps/number-guard-erasure.ts",
-        "line": 31
+        "column": 19,
+        "file": "fixtures/apps/matcher-union.ts",
+        "line": 61
       },
-      "statement": "isBoundedValue: numeric inputs range over all JS numbers"
+      "statement": "lt: numeric inputs range over all JS numbers"
     },
     {
       "decls": [
@@ -1018,9 +1019,45 @@
     },
     {
       "decls": [
-        "v:apps/number-guard-erasure.ts#isInvalidPermits"
+        "v:apps/number-guard-erasure.ts#clampDepth"
       ],
       "id": "a:trust-30",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/number-guard-erasure.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 27,
+        "file": "fixtures/apps/number-guard-erasure.ts",
+        "line": 34
+      },
+      "statement": "clampDepth: numeric inputs range over all JS numbers"
+    },
+    {
+      "decls": [
+        "v:apps/number-guard-erasure.ts#isBoundedValue"
+      ],
+      "id": "a:trust-31",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/number-guard-erasure.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 31,
+        "file": "fixtures/apps/number-guard-erasure.ts",
+        "line": 31
+      },
+      "statement": "isBoundedValue: numeric inputs range over all JS numbers"
+    },
+    {
+      "decls": [
+        "v:apps/number-guard-erasure.ts#isInvalidPermits"
+      ],
+      "id": "a:trust-32",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1038,7 +1075,7 @@
       "decls": [
         "v:apps/number-guard-erasure.ts#isValidPermits"
       ],
-      "id": "a:trust-31",
+      "id": "a:trust-33",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1056,7 +1093,7 @@
       "decls": [
         "v:apps/payment-service.ts#makeReceipt"
       ],
-      "id": "a:trust-32",
+      "id": "a:trust-34",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1074,7 +1111,7 @@
       "decls": [
         "v:apps/policy-trees.ts#evalChain"
       ],
-      "id": "a:trust-33",
+      "id": "a:trust-35",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1092,7 +1129,7 @@
       "decls": [
         "v:apps/predicate-agreement.ts#evalAll2"
       ],
-      "id": "a:trust-34",
+      "id": "a:trust-36",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1110,7 +1147,7 @@
       "decls": [
         "v:apps/predicate-agreement.ts#evalAny2"
       ],
-      "id": "a:trust-35",
+      "id": "a:trust-37",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1128,7 +1165,7 @@
       "decls": [
         "v:apps/predicate-agreement.ts#evalMatcher"
       ],
-      "id": "a:trust-36",
+      "id": "a:trust-38",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1146,7 +1183,7 @@
       "decls": [
         "v:apps/predicate-agreement.ts#evalNegate"
       ],
-      "id": "a:trust-37",
+      "id": "a:trust-39",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1159,42 +1196,6 @@
         "line": 116
       },
       "statement": "evalNegate: numeric inputs range over all JS numbers"
-    },
-    {
-      "decls": [
-        "v:apps/predicate-agreement.ts#runAll2"
-      ],
-      "id": "a:trust-38",
-      "kind": "numberInput",
-      "level": "ASSUMED",
-      "modules": [
-        "apps/predicate-agreement.ts"
-      ],
-      "scope": "declaration",
-      "source": {
-        "column": 24,
-        "file": "fixtures/apps/predicate-agreement.ts",
-        "line": 72
-      },
-      "statement": "runAll2: numeric inputs range over all JS numbers"
-    },
-    {
-      "decls": [
-        "v:apps/predicate-agreement.ts#runAny2"
-      ],
-      "id": "a:trust-39",
-      "kind": "numberInput",
-      "level": "ASSUMED",
-      "modules": [
-        "apps/predicate-agreement.ts"
-      ],
-      "scope": "declaration",
-      "source": {
-        "column": 24,
-        "file": "fixtures/apps/predicate-agreement.ts",
-        "line": 91
-      },
-      "statement": "runAny2: numeric inputs range over all JS numbers"
     },
     {
       "decls": [
@@ -1216,9 +1217,45 @@
     },
     {
       "decls": [
-        "v:apps/predicate-agreement.ts#runFilter"
+        "v:apps/predicate-agreement.ts#runAll2"
       ],
       "id": "a:trust-40",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/predicate-agreement.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 24,
+        "file": "fixtures/apps/predicate-agreement.ts",
+        "line": 72
+      },
+      "statement": "runAll2: numeric inputs range over all JS numbers"
+    },
+    {
+      "decls": [
+        "v:apps/predicate-agreement.ts#runAny2"
+      ],
+      "id": "a:trust-41",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/predicate-agreement.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 24,
+        "file": "fixtures/apps/predicate-agreement.ts",
+        "line": 91
+      },
+      "statement": "runAny2: numeric inputs range over all JS numbers"
+    },
+    {
+      "decls": [
+        "v:apps/predicate-agreement.ts#runFilter"
+      ],
+      "id": "a:trust-42",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1236,7 +1273,7 @@
       "decls": [
         "v:apps/predicate-agreement.ts#runNegate"
       ],
-      "id": "a:trust-41",
+      "id": "a:trust-43",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1254,7 +1291,7 @@
       "decls": [
         "v:apps/predicate-tree.ts#evalTree"
       ],
-      "id": "a:trust-42",
+      "id": "a:trust-44",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1272,7 +1309,7 @@
       "decls": [
         "v:apps/predicate-tree.ts#evalTreeDirect"
       ],
-      "id": "a:trust-43",
+      "id": "a:trust-45",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1290,7 +1327,7 @@
       "decls": [
         "v:apps/volume-quote.ts#basePrice"
       ],
-      "id": "a:trust-44",
+      "id": "a:trust-46",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1308,7 +1345,7 @@
       "decls": [
         "v:apps/volume-quote.ts#bulkTotal"
       ],
-      "id": "a:trust-45",
+      "id": "a:trust-47",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1326,7 +1363,7 @@
       "decls": [
         "v:apps/volume-quote.ts#handlingFee"
       ],
-      "id": "a:trust-46",
+      "id": "a:trust-48",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1344,7 +1381,7 @@
       "decls": [
         "v:apps/volume-quote.ts#quote"
       ],
-      "id": "a:trust-47",
+      "id": "a:trust-49",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -1357,42 +1394,6 @@
         "line": 17
       },
       "statement": "quote: numeric inputs range over all JS numbers"
-    },
-    {
-      "decls": [
-        "v:apps/volume-quote.ts#total"
-      ],
-      "id": "a:trust-48",
-      "kind": "numberInput",
-      "level": "ASSUMED",
-      "modules": [
-        "apps/volume-quote.ts"
-      ],
-      "scope": "declaration",
-      "source": {
-        "column": 22,
-        "file": "fixtures/apps/volume-quote.ts",
-        "line": 22
-      },
-      "statement": "total: numeric inputs range over all JS numbers"
-    },
-    {
-      "decls": [
-        "v:apps/volume-quote.ts#totalOrZero"
-      ],
-      "id": "a:trust-49",
-      "kind": "numberInput",
-      "level": "ASSUMED",
-      "modules": [
-        "apps/volume-quote.ts"
-      ],
-      "scope": "declaration",
-      "source": {
-        "column": 28,
-        "file": "fixtures/apps/volume-quote.ts",
-        "line": 27
-      },
-      "statement": "totalOrZero: numeric inputs range over all JS numbers"
     },
     {
       "decls": [
@@ -1411,6 +1412,42 @@
         "line": 49
       },
       "statement": "exceedsJsonDepth: numeric inputs range over all JS numbers"
+    },
+    {
+      "decls": [
+        "v:apps/volume-quote.ts#total"
+      ],
+      "id": "a:trust-50",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/volume-quote.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 22,
+        "file": "fixtures/apps/volume-quote.ts",
+        "line": 22
+      },
+      "statement": "total: numeric inputs range over all JS numbers"
+    },
+    {
+      "decls": [
+        "v:apps/volume-quote.ts#totalOrZero"
+      ],
+      "id": "a:trust-51",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/volume-quote.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 28,
+        "file": "fixtures/apps/volume-quote.ts",
+        "line": 27
+      },
+      "statement": "totalOrZero: numeric inputs range over all JS numbers"
     },
     {
       "decls": [
@@ -3967,6 +4004,7 @@
     },
     {
       "assumptions": [
+        "a:cast.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -3974,17 +4012,146 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
+      "build": "built",
       "deps": [],
       "extraction": {
-        "codes": [
-          "TSL-E101"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/matcher-union.ts#EnumActionRefLiteralRefResourceRefSubjectIdRefSubjectRef",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/matcher-union.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.Enum_EnumActionRefLiteralRefResourceRefSubjectIdRefSubjectRef",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:cast.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/matcher-union.ts#EnumEqEveryMatchExistsFieldMatchGteLtNeqSomeMatch",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/matcher-union.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.Enum_EnumEqEveryMatchExistsFieldMatchGteLtNeqSomeMatch",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:cast.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/matcher-union.ts#EnumEqEveryMatchExistsGteLtNeq",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/matcher-union.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.Enum_EnumEqEveryMatchExistsGteLtNeq",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:cast.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/matcher-union.ts#EnumEqEveryMatchExistsGteLtNeqSomeMatch",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/matcher-union.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.Enum_EnumEqEveryMatchExistsGteLtNeqSomeMatch",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:cast.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [
+        "t:apps/matcher-union.ts#MatcherEq",
+        "t:apps/matcher-union.ts#MatcherEveryMatch",
+        "t:apps/matcher-union.ts#MatcherExists",
+        "t:apps/matcher-union.ts#MatcherFieldMatch",
+        "t:apps/matcher-union.ts#MatcherGte",
+        "t:apps/matcher-union.ts#MatcherLt",
+        "t:apps/matcher-union.ts#MatcherNeq",
+        "t:apps/matcher-union.ts#MatcherSomeMatch",
+        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
+        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
+        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
+        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
       },
       "id": "t:apps/matcher-union.ts#Matcher",
       "kind": "type",
-      "modelFault": "not-determined",
+      "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "opaques": [],
       "span": {
@@ -3997,12 +4164,93 @@
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.Union_Matcher",
+        "status": "translated"
       }
     },
     {
       "assumptions": [
+        "a:cast.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [
+        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
+        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
+        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
+        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/matcher-union.ts#MatcherEq",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/matcher-union.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_MatcherEq",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:cast.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [
+        "t:apps/matcher-union.ts#Matcher",
+        "t:apps/matcher-union.ts#MatcherEq",
+        "t:apps/matcher-union.ts#MatcherExists",
+        "t:apps/matcher-union.ts#MatcherFieldMatch",
+        "t:apps/matcher-union.ts#MatcherGte",
+        "t:apps/matcher-union.ts#MatcherLt",
+        "t:apps/matcher-union.ts#MatcherNeq",
+        "t:apps/matcher-union.ts#MatcherSomeMatch",
+        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
+        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
+        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
+        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/matcher-union.ts#MatcherEveryMatch",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/matcher-union.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_MatcherEveryMatch",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:cast.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -4016,7 +4264,7 @@
         "codes": [],
         "status": "extracted"
       },
-      "id": "t:apps/matcher-union.ts#Record_tag-9795504c5970",
+      "id": "t:apps/matcher-union.ts#MatcherExists",
       "kind": "type",
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
@@ -4025,12 +4273,57 @@
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_Record_tagᵤ002D9795504c5970",
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_MatcherExists",
         "status": "translated"
       }
     },
     {
       "assumptions": [
+        "a:cast.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [
+        "t:apps/matcher-union.ts#Matcher",
+        "t:apps/matcher-union.ts#MatcherEq",
+        "t:apps/matcher-union.ts#MatcherEveryMatch",
+        "t:apps/matcher-union.ts#MatcherExists",
+        "t:apps/matcher-union.ts#MatcherGte",
+        "t:apps/matcher-union.ts#MatcherLt",
+        "t:apps/matcher-union.ts#MatcherNeq",
+        "t:apps/matcher-union.ts#MatcherSomeMatch",
+        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
+        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
+        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
+        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/matcher-union.ts#MatcherFieldMatch",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/matcher-union.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_MatcherFieldMatch",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:cast.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -4044,7 +4337,7 @@
         "codes": [],
         "status": "extracted"
       },
-      "id": "t:apps/matcher-union.ts#Record_tagValue-8ddf97767c64",
+      "id": "t:apps/matcher-union.ts#MatcherGte",
       "kind": "type",
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
@@ -4053,12 +4346,13 @@
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_Record_tagValueᵤ002D8ddf97767c64",
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_MatcherGte",
         "status": "translated"
       }
     },
     {
       "assumptions": [
+        "a:cast.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -4072,7 +4366,7 @@
         "codes": [],
         "status": "extracted"
       },
-      "id": "t:apps/matcher-union.ts#Record_tagValue-a0b096392a82",
+      "id": "t:apps/matcher-union.ts#MatcherLt",
       "kind": "type",
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
@@ -4081,12 +4375,273 @@
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_Record_tagValueᵤ002Da0b096392a82",
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_MatcherLt",
         "status": "translated"
       }
     },
     {
       "assumptions": [
+        "a:cast.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [
+        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
+        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
+        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
+        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/matcher-union.ts#MatcherNeq",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/matcher-union.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_MatcherNeq",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:cast.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [
+        "t:apps/matcher-union.ts#Matcher",
+        "t:apps/matcher-union.ts#MatcherEq",
+        "t:apps/matcher-union.ts#MatcherEveryMatch",
+        "t:apps/matcher-union.ts#MatcherExists",
+        "t:apps/matcher-union.ts#MatcherFieldMatch",
+        "t:apps/matcher-union.ts#MatcherGte",
+        "t:apps/matcher-union.ts#MatcherLt",
+        "t:apps/matcher-union.ts#MatcherNeq",
+        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
+        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
+        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
+        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/matcher-union.ts#MatcherSomeMatch",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/matcher-union.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_MatcherSomeMatch",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:cast.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/matcher-union.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_RecordActionRefᵤ002D2d9b305be449",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:cast.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/matcher-union.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_RecordLiteralRefᵤ002Daf1ad33ac32d",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:cast.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/matcher-union.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_RecordResourceRefᵤ002D376040968c75",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:cast.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/matcher-union.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_RecordSubjectIdRefᵤ002D2d9b305be449",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:cast.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/matcher-union.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_RecordSubjectRefᵤ002D376040968c75",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:cast.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [
+        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
+        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
+        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/matcher-union.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.Union_UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRefᵤ002D8de93bb06d19",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:cast.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -5574,17 +6129,15 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
+      "build": "built",
       "deps": [],
       "extraction": {
-        "codes": [
-          "TSL-E101"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "t:apps/policy-relationship-signature.ts#CustomPolicy",
       "kind": "type",
-      "modelFault": "not-determined",
+      "modelFault": "none",
       "module": "apps/policy-relationship-signature.ts",
       "opaques": [],
       "span": {
@@ -5594,11 +6147,36 @@
         "line": 99,
         "start": 3960
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.PolicyRelationshipSignature.hasCustom_eq",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.PolicyRelationshipSignature.hasCustom_fields_preserved",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.PolicyRelationshipSignature.hasCustom_null_params_stored",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.PolicyRelationshipSignature.hasCustom_omitted_params_is_none",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.PolicyRelationshipSignature.hasCustom_params_eq",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.PolicyRelationshipSignature.hasCustom_params_preserved",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_CustomPolicy",
+        "status": "translated"
       }
     },
     {
@@ -5726,6 +6304,30 @@
       "theorems": [
         {
           "name": "TsLeanProofs.PolicyRelationshipSignature.fieldsKey_eq",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.PolicyRelationshipSignature.hasCustom_eq",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.PolicyRelationshipSignature.hasCustom_fields_preserved",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.PolicyRelationshipSignature.hasCustom_null_params_stored",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.PolicyRelationshipSignature.hasCustom_omitted_params_is_none",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.PolicyRelationshipSignature.hasCustom_params_eq",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.PolicyRelationshipSignature.hasCustom_params_preserved",
           "status": "PROVEN"
         }
       ],
@@ -6738,17 +7340,15 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
+      "build": "built",
       "deps": [],
       "extraction": {
-        "codes": [
-          "TSL-E101"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "t:apps/record-unknown-widening.ts#Stamped",
       "kind": "type",
-      "modelFault": "not-determined",
+      "modelFault": "none",
       "module": "apps/record-unknown-widening.ts",
       "opaques": [],
       "span": {
@@ -6761,8 +7361,8 @@
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.RecordUnknownWidening.Record_Stamped",
+        "status": "translated"
       }
     },
     {
@@ -7483,31 +8083,23 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
+      "build": "built",
       "deps": [],
       "extraction": {
-        "codes": [
-          "TSL-E101"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
-      "id": "t:apps/schema-struct-widening.ts#Obligation",
+      "id": "t:apps/schema-struct-widening.ts#RecordAdvisoryAttributesId-fd7d62be5bda",
       "kind": "type",
-      "modelFault": "not-determined",
+      "modelFault": "none",
       "module": "apps/schema-struct-widening.ts",
       "opaques": [],
-      "span": {
-        "column": 1,
-        "end": 1504,
-        "file": "apps/schema-struct-widening.ts",
-        "line": 30,
-        "start": 1457
-      },
+      "span": null,
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.SchemaStructWidening.Record_RecordAdvisoryAttributesIdᵤ002Dfd7d62be5bda",
+        "status": "translated"
       }
     },
     {
@@ -7561,7 +8153,7 @@
         "codes": [],
         "status": "extracted"
       },
-      "id": "t:apps/schema-union-widening.ts#Record_tag-5434a723f810",
+      "id": "t:apps/schema-union-widening.ts#EnumActionRefLiteralRef",
       "kind": "type",
       "modelFault": "none",
       "module": "apps/schema-union-widening.ts",
@@ -7570,7 +8162,7 @@
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagᵤ002D5434a723f810",
+        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Enum_EnumActionRefLiteralRef",
         "status": "translated"
       }
     },
@@ -7589,7 +8181,7 @@
         "codes": [],
         "status": "extracted"
       },
-      "id": "t:apps/schema-union-widening.ts#Record_tag-754cb9eb04ae",
+      "id": "t:apps/schema-union-widening.ts#EnumActionRefLiteralRefResourceRef",
       "kind": "type",
       "modelFault": "none",
       "module": "apps/schema-union-widening.ts",
@@ -7598,7 +8190,7 @@
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagᵤ002D754cb9eb04ae",
+        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Enum_EnumActionRefLiteralRefResourceRef",
         "status": "translated"
       }
     },
@@ -7617,7 +8209,7 @@
         "codes": [],
         "status": "extracted"
       },
-      "id": "t:apps/schema-union-widening.ts#Record_tagPath-06c415df1d35",
+      "id": "t:apps/schema-union-widening.ts#EnumActionRefLiteralRefResourceRefSubjectIdRef",
       "kind": "type",
       "modelFault": "none",
       "module": "apps/schema-union-widening.ts",
@@ -7626,7 +8218,7 @@
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagPathᵤ002D06c415df1d35",
+        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Enum_EnumActionRefLiteralRefResourceRefSubjectIdRef",
         "status": "translated"
       }
     },
@@ -7645,7 +8237,7 @@
         "codes": [],
         "status": "extracted"
       },
-      "id": "t:apps/schema-union-widening.ts#Record_tagPath-07d006181059",
+      "id": "t:apps/schema-union-widening.ts#EnumActionRefLiteralRefResourceRefSubjectIdRefSubjectRef",
       "kind": "type",
       "modelFault": "none",
       "module": "apps/schema-union-widening.ts",
@@ -7654,7 +8246,7 @@
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagPathᵤ002D07d006181059",
+        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Enum_EnumActionRefLiteralRefResourceRefSubjectIdRefSubjectRef",
         "status": "translated"
       }
     },
@@ -7673,7 +8265,7 @@
         "codes": [],
         "status": "extracted"
       },
-      "id": "t:apps/schema-union-widening.ts#Record_tagValue-0740d20ec9ef",
+      "id": "t:apps/schema-union-widening.ts#RecordActionRef-2d9b305be449",
       "kind": "type",
       "modelFault": "none",
       "module": "apps/schema-union-widening.ts",
@@ -7682,7 +8274,153 @@
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagValueᵤ002D0740d20ec9ef",
+        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_RecordActionRefᵤ002D2d9b305be449",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/schema-union-widening.ts#RecordLiteralRef-af1ad33ac32d",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/schema-union-widening.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_RecordLiteralRefᵤ002Daf1ad33ac32d",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/schema-union-widening.ts#RecordResourceRef-376040968c75",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/schema-union-widening.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_RecordResourceRefᵤ002D376040968c75",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/schema-union-widening.ts#RecordSubjectIdRef-2d9b305be449",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/schema-union-widening.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_RecordSubjectIdRefᵤ002D2d9b305be449",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/schema-union-widening.ts#RecordSubjectRef-376040968c75",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/schema-union-widening.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_RecordSubjectRefᵤ002D376040968c75",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [
+        "t:apps/schema-union-widening.ts#RecordActionRef-2d9b305be449",
+        "t:apps/schema-union-widening.ts#RecordLiteralRef-af1ad33ac32d",
+        "t:apps/schema-union-widening.ts#RecordResourceRef-376040968c75",
+        "t:apps/schema-union-widening.ts#RecordSubjectIdRef-2d9b305be449",
+        "t:apps/schema-union-widening.ts#RecordSubjectRef-376040968c75"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/schema-union-widening.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728",
         "status": "translated"
       }
     },
@@ -14353,6 +15091,7 @@
     },
     {
       "assumptions": [
+        "a:cast.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -14360,35 +15099,50 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "t:apps/matcher-union.ts#Matcher",
+        "t:apps/matcher-union.ts#MatcherEq",
+        "t:apps/matcher-union.ts#MatcherEveryMatch",
+        "t:apps/matcher-union.ts#MatcherExists",
+        "t:apps/matcher-union.ts#MatcherFieldMatch",
+        "t:apps/matcher-union.ts#MatcherGte",
+        "t:apps/matcher-union.ts#MatcherLt",
+        "t:apps/matcher-union.ts#MatcherNeq",
+        "t:apps/matcher-union.ts#MatcherSomeMatch",
+        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
+        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
+        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
+        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E101"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/matcher-union.ts#eq",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/matcher-union.ts",
       "opaques": [],
       "span": {
-        "column": 1,
+        "column": 19,
         "end": 3200,
         "file": "apps/matcher-union.ts",
         "line": 57,
-        "start": 3133
+        "start": 3151
       },
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.eq",
+        "status": "translated"
       }
     },
     {
       "assumptions": [
+        "a:cast.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -14396,35 +15150,50 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "t:apps/matcher-union.ts#Matcher",
+        "t:apps/matcher-union.ts#MatcherEq",
+        "t:apps/matcher-union.ts#MatcherEveryMatch",
+        "t:apps/matcher-union.ts#MatcherExists",
+        "t:apps/matcher-union.ts#MatcherFieldMatch",
+        "t:apps/matcher-union.ts#MatcherGte",
+        "t:apps/matcher-union.ts#MatcherLt",
+        "t:apps/matcher-union.ts#MatcherNeq",
+        "t:apps/matcher-union.ts#MatcherSomeMatch",
+        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
+        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
+        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
+        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E101"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/matcher-union.ts#everyMatch",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/matcher-union.ts",
       "opaques": [],
       "span": {
-        "column": 1,
+        "column": 27,
         "end": 3763,
         "file": "apps/matcher-union.ts",
         "line": 64,
-        "start": 3673
+        "start": 3699
       },
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.everyMatch",
+        "status": "translated"
       }
     },
     {
       "assumptions": [
+        "a:cast.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -14432,35 +15201,50 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "t:apps/matcher-union.ts#Matcher",
+        "t:apps/matcher-union.ts#MatcherEq",
+        "t:apps/matcher-union.ts#MatcherEveryMatch",
+        "t:apps/matcher-union.ts#MatcherExists",
+        "t:apps/matcher-union.ts#MatcherFieldMatch",
+        "t:apps/matcher-union.ts#MatcherGte",
+        "t:apps/matcher-union.ts#MatcherLt",
+        "t:apps/matcher-union.ts#MatcherNeq",
+        "t:apps/matcher-union.ts#MatcherSomeMatch",
+        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
+        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
+        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
+        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E101"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/matcher-union.ts#exists",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/matcher-union.ts",
       "opaques": [],
       "span": {
-        "column": 1,
+        "column": 23,
         "end": 3328,
         "file": "apps/matcher-union.ts",
         "line": 59,
-        "start": 3271
+        "start": 3293
       },
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.«exists»",
+        "status": "translated"
       }
     },
     {
       "assumptions": [
+        "a:cast.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -14468,35 +15252,50 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "t:apps/matcher-union.ts#Matcher",
+        "t:apps/matcher-union.ts#MatcherEq",
+        "t:apps/matcher-union.ts#MatcherEveryMatch",
+        "t:apps/matcher-union.ts#MatcherExists",
+        "t:apps/matcher-union.ts#MatcherFieldMatch",
+        "t:apps/matcher-union.ts#MatcherGte",
+        "t:apps/matcher-union.ts#MatcherLt",
+        "t:apps/matcher-union.ts#MatcherNeq",
+        "t:apps/matcher-union.ts#MatcherSomeMatch",
+        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
+        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
+        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
+        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E101"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/matcher-union.ts#fieldMatch",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/matcher-union.ts",
       "opaques": [],
       "span": {
-        "column": 1,
+        "column": 27,
         "end": 3583,
         "file": "apps/matcher-union.ts",
         "line": 62,
-        "start": 3471
+        "start": 3497
       },
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.fieldMatch",
+        "status": "translated"
       }
     },
     {
       "assumptions": [
+        "a:cast.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -14504,71 +15303,102 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "t:apps/matcher-union.ts#Matcher",
+        "t:apps/matcher-union.ts#MatcherEq",
+        "t:apps/matcher-union.ts#MatcherEveryMatch",
+        "t:apps/matcher-union.ts#MatcherExists",
+        "t:apps/matcher-union.ts#MatcherFieldMatch",
+        "t:apps/matcher-union.ts#MatcherGte",
+        "t:apps/matcher-union.ts#MatcherLt",
+        "t:apps/matcher-union.ts#MatcherNeq",
+        "t:apps/matcher-union.ts#MatcherSomeMatch",
+        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
+        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
+        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
+        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E101"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/matcher-union.ts#fieldMatchField",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/matcher-union.ts",
       "opaques": [],
       "span": {
-        "column": 1,
+        "column": 32,
         "end": 4601,
         "file": "apps/matcher-union.ts",
         "line": 85,
-        "start": 4462
+        "start": 4493
       },
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.fieldMatchField",
+        "status": "translated"
       }
     },
     {
       "assumptions": [
+        "a:cast.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
         "a:realm.4",
         "a:realm.5",
-        "a:realm.6"
+        "a:realm.6",
+        "a:trust-28"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "t:apps/matcher-union.ts#Matcher",
+        "t:apps/matcher-union.ts#MatcherEq",
+        "t:apps/matcher-union.ts#MatcherEveryMatch",
+        "t:apps/matcher-union.ts#MatcherExists",
+        "t:apps/matcher-union.ts#MatcherFieldMatch",
+        "t:apps/matcher-union.ts#MatcherGte",
+        "t:apps/matcher-union.ts#MatcherLt",
+        "t:apps/matcher-union.ts#MatcherNeq",
+        "t:apps/matcher-union.ts#MatcherSomeMatch",
+        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
+        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
+        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
+        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E101"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/matcher-union.ts#gte",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/matcher-union.ts",
       "opaques": [],
       "span": {
-        "column": 1,
+        "column": 20,
         "end": 3400,
         "file": "apps/matcher-union.ts",
         "line": 60,
-        "start": 3329
+        "start": 3348
       },
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.gte",
+        "status": "translated"
       }
     },
     {
       "assumptions": [
+        "a:cast.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -14576,71 +15406,102 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "t:apps/matcher-union.ts#Matcher",
+        "t:apps/matcher-union.ts#MatcherEq",
+        "t:apps/matcher-union.ts#MatcherEveryMatch",
+        "t:apps/matcher-union.ts#MatcherExists",
+        "t:apps/matcher-union.ts#MatcherFieldMatch",
+        "t:apps/matcher-union.ts#MatcherGte",
+        "t:apps/matcher-union.ts#MatcherLt",
+        "t:apps/matcher-union.ts#MatcherNeq",
+        "t:apps/matcher-union.ts#MatcherSomeMatch",
+        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
+        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
+        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
+        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E101"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/matcher-union.ts#isLeafMatcher",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/matcher-union.ts",
       "opaques": [],
       "span": {
-        "column": 1,
+        "column": 30,
         "end": 4297,
         "file": "apps/matcher-union.ts",
         "line": 70,
-        "start": 4046
+        "start": 4075
       },
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.isLeafMatcher",
+        "status": "translated"
       }
     },
     {
       "assumptions": [
+        "a:cast.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
         "a:realm.4",
         "a:realm.5",
-        "a:realm.6"
+        "a:realm.6",
+        "a:trust-29"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "t:apps/matcher-union.ts#Matcher",
+        "t:apps/matcher-union.ts#MatcherEq",
+        "t:apps/matcher-union.ts#MatcherEveryMatch",
+        "t:apps/matcher-union.ts#MatcherExists",
+        "t:apps/matcher-union.ts#MatcherFieldMatch",
+        "t:apps/matcher-union.ts#MatcherGte",
+        "t:apps/matcher-union.ts#MatcherLt",
+        "t:apps/matcher-union.ts#MatcherNeq",
+        "t:apps/matcher-union.ts#MatcherSomeMatch",
+        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
+        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
+        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
+        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E101"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/matcher-union.ts#lt",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/matcher-union.ts",
       "opaques": [],
       "span": {
-        "column": 1,
+        "column": 19,
         "end": 3470,
         "file": "apps/matcher-union.ts",
         "line": 61,
-        "start": 3401
+        "start": 3419
       },
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.lt",
+        "status": "translated"
       }
     },
     {
       "assumptions": [
+        "a:cast.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -14648,35 +15509,50 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "t:apps/matcher-union.ts#Matcher",
+        "t:apps/matcher-union.ts#MatcherEq",
+        "t:apps/matcher-union.ts#MatcherEveryMatch",
+        "t:apps/matcher-union.ts#MatcherExists",
+        "t:apps/matcher-union.ts#MatcherFieldMatch",
+        "t:apps/matcher-union.ts#MatcherGte",
+        "t:apps/matcher-union.ts#MatcherLt",
+        "t:apps/matcher-union.ts#MatcherNeq",
+        "t:apps/matcher-union.ts#MatcherSomeMatch",
+        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
+        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
+        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
+        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E101"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/matcher-union.ts#matcherDepth",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/matcher-union.ts",
       "opaques": [],
       "span": {
-        "column": 1,
+        "column": 29,
         "end": 5169,
         "file": "apps/matcher-union.ts",
         "line": 97,
-        "start": 4857
+        "start": 4885
       },
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.matcherDepth",
+        "status": "translated"
       }
     },
     {
       "assumptions": [
+        "a:cast.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -14684,35 +15560,50 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "t:apps/matcher-union.ts#Matcher",
+        "t:apps/matcher-union.ts#MatcherEq",
+        "t:apps/matcher-union.ts#MatcherEveryMatch",
+        "t:apps/matcher-union.ts#MatcherExists",
+        "t:apps/matcher-union.ts#MatcherFieldMatch",
+        "t:apps/matcher-union.ts#MatcherGte",
+        "t:apps/matcher-union.ts#MatcherLt",
+        "t:apps/matcher-union.ts#MatcherNeq",
+        "t:apps/matcher-union.ts#MatcherSomeMatch",
+        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
+        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
+        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
+        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E101"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/matcher-union.ts#matcherKind",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/matcher-union.ts",
       "opaques": [],
       "span": {
-        "column": 1,
+        "column": 28,
         "end": 5853,
         "file": "apps/matcher-union.ts",
         "line": 113,
-        "start": 5468
+        "start": 5495
       },
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.matcherKind",
+        "status": "translated"
       }
     },
     {
       "assumptions": [
+        "a:cast.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -14720,35 +15611,50 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "t:apps/matcher-union.ts#Matcher",
+        "t:apps/matcher-union.ts#MatcherEq",
+        "t:apps/matcher-union.ts#MatcherEveryMatch",
+        "t:apps/matcher-union.ts#MatcherExists",
+        "t:apps/matcher-union.ts#MatcherFieldMatch",
+        "t:apps/matcher-union.ts#MatcherGte",
+        "t:apps/matcher-union.ts#MatcherLt",
+        "t:apps/matcher-union.ts#MatcherNeq",
+        "t:apps/matcher-union.ts#MatcherSomeMatch",
+        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
+        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
+        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
+        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E101"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/matcher-union.ts#neq",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/matcher-union.ts",
       "opaques": [],
       "span": {
-        "column": 1,
+        "column": 20,
         "end": 3270,
         "file": "apps/matcher-union.ts",
         "line": 58,
-        "start": 3201
+        "start": 3220
       },
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.neq",
+        "status": "translated"
       }
     },
     {
       "assumptions": [
+        "a:cast.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -14756,35 +15662,50 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "t:apps/matcher-union.ts#Matcher",
+        "t:apps/matcher-union.ts#MatcherEq",
+        "t:apps/matcher-union.ts#MatcherEveryMatch",
+        "t:apps/matcher-union.ts#MatcherExists",
+        "t:apps/matcher-union.ts#MatcherFieldMatch",
+        "t:apps/matcher-union.ts#MatcherGte",
+        "t:apps/matcher-union.ts#MatcherLt",
+        "t:apps/matcher-union.ts#MatcherNeq",
+        "t:apps/matcher-union.ts#MatcherSomeMatch",
+        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
+        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
+        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
+        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
+        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E101"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/matcher-union.ts#someMatch",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/matcher-union.ts",
       "opaques": [],
       "span": {
-        "column": 1,
+        "column": 26,
         "end": 3672,
         "file": "apps/matcher-union.ts",
         "line": 63,
-        "start": 3584
+        "start": 3609
       },
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.someMatch",
+        "status": "translated"
       }
     },
     {
       "assumptions": [
+        "a:cast.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -14796,7 +15717,7 @@
       "deps": [],
       "extraction": {
         "codes": [
-          "TSL-E101"
+          "TSL-E203"
         ],
         "status": "refused"
       },
@@ -14827,7 +15748,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-28"
+        "a:trust-30"
       ],
       "build": "built",
       "deps": [],
@@ -14883,7 +15804,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-29"
+        "a:trust-31"
       ],
       "build": "built",
       "deps": [],
@@ -14939,7 +15860,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-30"
+        "a:trust-32"
       ],
       "build": "built",
       "deps": [],
@@ -14987,7 +15908,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-31"
+        "a:trust-33"
       ],
       "build": "built",
       "deps": [],
@@ -15203,7 +16124,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-32"
+        "a:trust-34"
       ],
       "build": "built",
       "deps": [],
@@ -15930,31 +16851,58 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "t:apps/policy-relationship-signature.ts#CustomPolicy",
+        "t:apps/policy-relationship-signature.ts#FieldOptions",
+        "v:apps/policy-relationship-signature.ts#fieldsKey"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E123"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/policy-relationship-signature.ts#hasCustom",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/policy-relationship-signature.ts",
       "opaques": [],
       "span": {
-        "column": 1,
+        "column": 26,
         "end": 4335,
         "file": "apps/policy-relationship-signature.ts",
         "line": 106,
-        "start": 4113
+        "start": 4138
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.PolicyRelationshipSignature.hasCustom_eq",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.PolicyRelationshipSignature.hasCustom_fields_preserved",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.PolicyRelationshipSignature.hasCustom_null_params_stored",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.PolicyRelationshipSignature.hasCustom_omitted_params_is_none",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.PolicyRelationshipSignature.hasCustom_params_eq",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.PolicyRelationshipSignature.hasCustom_params_preserved",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.hasCustom",
+        "status": "translated"
       }
     },
     {
@@ -16103,7 +17051,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-33"
+        "a:trust-35"
       ],
       "build": "built",
       "deps": [
@@ -16275,7 +17223,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-34"
+        "a:trust-36"
       ],
       "build": "built",
       "deps": [
@@ -16322,7 +17270,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-35"
+        "a:trust-37"
       ],
       "build": "built",
       "deps": [
@@ -16369,7 +17317,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-36"
+        "a:trust-38"
       ],
       "build": "built",
       "deps": [
@@ -16419,7 +17367,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-37"
+        "a:trust-39"
       ],
       "build": "built",
       "deps": [
@@ -16673,7 +17621,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-38"
+        "a:trust-40"
       ],
       "build": "built",
       "deps": [
@@ -16720,7 +17668,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-39"
+        "a:trust-41"
       ],
       "build": "built",
       "deps": [
@@ -16767,7 +17715,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-40"
+        "a:trust-42"
       ],
       "build": "built",
       "deps": [
@@ -16813,7 +17761,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-41"
+        "a:trust-43"
       ],
       "build": "built",
       "deps": [
@@ -16860,7 +17808,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-44"
       ],
       "build": "built",
       "deps": [
@@ -17006,7 +17954,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-43"
+        "a:trust-45"
       ],
       "build": "built",
       "deps": [
@@ -17198,31 +18146,29 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
+      "build": "built",
       "deps": [],
       "extraction": {
-        "codes": [
-          "TSL-E101"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/record-unknown-widening.ts#resourceIdentity",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/record-unknown-widening.ts",
       "opaques": [],
       "span": {
-        "column": 1,
+        "column": 33,
         "end": 1528,
         "file": "apps/record-unknown-widening.ts",
         "line": 32,
-        "start": 1462
+        "start": 1494
       },
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.RecordUnknownWidening.resourceIdentity",
+        "status": "translated"
       }
     },
     {
@@ -17234,31 +18180,31 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "t:apps/record-unknown-widening.ts#Stamped"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E101"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/record-unknown-widening.ts#stamp",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/record-unknown-widening.ts",
       "opaques": [],
       "span": {
-        "column": 1,
+        "column": 22,
         "end": 1460,
         "file": "apps/record-unknown-widening.ts",
         "line": 30,
-        "start": 1347
+        "start": 1368
       },
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.RecordUnknownWidening.stamp",
+        "status": "translated"
       }
     },
     {
@@ -18000,31 +18946,31 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "t:apps/schema-struct-widening.ts#RecordAdvisoryAttributesId-fd7d62be5bda"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E101"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/schema-struct-widening.ts#describeObligation",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/schema-struct-widening.ts",
       "opaques": [],
       "span": {
-        "column": 1,
+        "column": 35,
         "end": 1957,
         "file": "apps/schema-struct-widening.ts",
         "line": 42,
-        "start": 1841
+        "start": 1875
       },
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.SchemaStructWidening.describeObligation",
+        "status": "translated"
       }
     },
     {
@@ -18108,31 +19054,36 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "t:apps/schema-union-widening.ts#RecordActionRef-2d9b305be449",
+        "t:apps/schema-union-widening.ts#RecordLiteralRef-af1ad33ac32d",
+        "t:apps/schema-union-widening.ts#RecordResourceRef-376040968c75",
+        "t:apps/schema-union-widening.ts#RecordSubjectIdRef-2d9b305be449",
+        "t:apps/schema-union-widening.ts#RecordSubjectRef-376040968c75",
+        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E101"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/schema-union-widening.ts#action",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/schema-union-widening.ts",
       "opaques": [],
       "span": {
-        "column": 1,
+        "column": 23,
         "end": 2079,
         "file": "apps/schema-union-widening.ts",
         "line": 37,
-        "start": 2018
+        "start": 2040
       },
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.action",
+        "status": "translated"
       }
     },
     {
@@ -18144,31 +19095,36 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "t:apps/schema-union-widening.ts#RecordActionRef-2d9b305be449",
+        "t:apps/schema-union-widening.ts#RecordLiteralRef-af1ad33ac32d",
+        "t:apps/schema-union-widening.ts#RecordResourceRef-376040968c75",
+        "t:apps/schema-union-widening.ts#RecordSubjectIdRef-2d9b305be449",
+        "t:apps/schema-union-widening.ts#RecordSubjectRef-376040968c75",
+        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E101"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/schema-union-widening.ts#isPathRef",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/schema-union-widening.ts",
       "opaques": [],
       "span": {
-        "column": 1,
+        "column": 26,
         "end": 2934,
         "file": "apps/schema-union-widening.ts",
         "line": 59,
-        "start": 2826
+        "start": 2851
       },
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.isPathRef",
+        "status": "translated"
       }
     },
     {
@@ -18180,31 +19136,36 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "t:apps/schema-union-widening.ts#RecordActionRef-2d9b305be449",
+        "t:apps/schema-union-widening.ts#RecordLiteralRef-af1ad33ac32d",
+        "t:apps/schema-union-widening.ts#RecordResourceRef-376040968c75",
+        "t:apps/schema-union-widening.ts#RecordSubjectIdRef-2d9b305be449",
+        "t:apps/schema-union-widening.ts#RecordSubjectRef-376040968c75",
+        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E101"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/schema-union-widening.ts#literal",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/schema-union-widening.ts",
       "opaques": [],
       "span": {
-        "column": 1,
+        "column": 24,
         "end": 2189,
         "file": "apps/schema-union-widening.ts",
         "line": 39,
-        "start": 2105
+        "start": 2128
       },
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.literal",
+        "status": "translated"
       }
     },
     {
@@ -18216,31 +19177,36 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "t:apps/schema-union-widening.ts#RecordActionRef-2d9b305be449",
+        "t:apps/schema-union-widening.ts#RecordLiteralRef-af1ad33ac32d",
+        "t:apps/schema-union-widening.ts#RecordResourceRef-376040968c75",
+        "t:apps/schema-union-widening.ts#RecordSubjectIdRef-2d9b305be449",
+        "t:apps/schema-union-widening.ts#RecordSubjectRef-376040968c75",
+        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E101"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/schema-union-widening.ts#refText",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/schema-union-widening.ts",
       "opaques": [],
       "span": {
-        "column": 1,
+        "column": 24,
         "end": 2688,
         "file": "apps/schema-union-widening.ts",
         "line": 43,
-        "start": 2325
+        "start": 2348
       },
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.refText",
+        "status": "translated"
       }
     },
     {
@@ -18252,31 +19218,36 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "t:apps/schema-union-widening.ts#RecordActionRef-2d9b305be449",
+        "t:apps/schema-union-widening.ts#RecordLiteralRef-af1ad33ac32d",
+        "t:apps/schema-union-widening.ts#RecordResourceRef-376040968c75",
+        "t:apps/schema-union-widening.ts#RecordSubjectIdRef-2d9b305be449",
+        "t:apps/schema-union-widening.ts#RecordSubjectRef-376040968c75",
+        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E101"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/schema-union-widening.ts#resource",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/schema-union-widening.ts",
       "opaques": [],
       "span": {
-        "column": 1,
+        "column": 25,
         "end": 1962,
         "file": "apps/schema-union-widening.ts",
         "line": 35,
-        "start": 1879
+        "start": 1903
       },
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.resource",
+        "status": "translated"
       }
     },
     {
@@ -18288,31 +19259,36 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "t:apps/schema-union-widening.ts#RecordActionRef-2d9b305be449",
+        "t:apps/schema-union-widening.ts#RecordLiteralRef-af1ad33ac32d",
+        "t:apps/schema-union-widening.ts#RecordResourceRef-376040968c75",
+        "t:apps/schema-union-widening.ts#RecordSubjectIdRef-2d9b305be449",
+        "t:apps/schema-union-widening.ts#RecordSubjectRef-376040968c75",
+        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E101"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/schema-union-widening.ts#subject",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/schema-union-widening.ts",
       "opaques": [],
       "span": {
-        "column": 1,
+        "column": 24,
         "end": 1707,
         "file": "apps/schema-union-widening.ts",
         "line": 31,
-        "start": 1626
+        "start": 1649
       },
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.subject",
+        "status": "translated"
       }
     },
     {
@@ -18324,31 +19300,36 @@
         "a:realm.5",
         "a:realm.6"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "t:apps/schema-union-widening.ts#RecordActionRef-2d9b305be449",
+        "t:apps/schema-union-widening.ts#RecordLiteralRef-af1ad33ac32d",
+        "t:apps/schema-union-widening.ts#RecordResourceRef-376040968c75",
+        "t:apps/schema-union-widening.ts#RecordSubjectIdRef-2d9b305be449",
+        "t:apps/schema-union-widening.ts#RecordSubjectRef-376040968c75",
+        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E101"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/schema-union-widening.ts#subjectId",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/schema-union-widening.ts",
       "opaques": [],
       "span": {
-        "column": 1,
+        "column": 26,
         "end": 1823,
         "file": "apps/schema-union-widening.ts",
         "line": 33,
-        "start": 1756
+        "start": 1781
       },
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.subjectId",
+        "status": "translated"
       }
     },
     {
@@ -19690,7 +20671,7 @@
         "a:realm.4.basePrice",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-44"
+        "a:trust-46"
       ],
       "build": "built",
       "deps": [],
@@ -19726,7 +20707,7 @@
         "a:realm.4.bulkTotal",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-45"
+        "a:trust-47"
       ],
       "build": "built",
       "deps": [
@@ -19769,7 +20750,7 @@
         "a:realm.4.handlingFee",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-46"
+        "a:trust-48"
       ],
       "build": "built",
       "deps": [],
@@ -19805,7 +20786,7 @@
         "a:realm.4.quote",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-47"
+        "a:trust-49"
       ],
       "build": "built",
       "deps": [
@@ -19845,7 +20826,7 @@
         "a:realm.4.total",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-48"
+        "a:trust-50"
       ],
       "build": "built",
       "deps": [
@@ -19886,7 +20867,7 @@
         "a:realm.4.totalOrZero",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-49"
+        "a:trust-51"
       ],
       "build": "built",
       "deps": [
@@ -20030,11 +21011,11 @@
       },
       {
         "path": "apps/matcher-union.ts",
-        "tsirHash": "14f250677d1203683f5d4a6f89a30b8e1a36132ff2c348e4b7b33f10a29f1922"
+        "tsirHash": "7295f49df3dbe06ccc0cadb675433e02a33fcfadee48e932307ac27a6803e01b"
       },
       {
         "path": "apps/number-guard-erasure.ts",
-        "tsirHash": "b28ee50ee264591b4b24be5000e7e3813dc33eb38475c822322ebd06fc2fd58c"
+        "tsirHash": "aaf872ef8b984d09a03c5921e24268509142ec5511ebcfede306fc7924f740c7"
       },
       {
         "path": "apps/payment-port.ts",
@@ -20042,7 +21023,7 @@
       },
       {
         "path": "apps/payment-service.ts",
-        "tsirHash": "519377b1250b150aa5a21c9ed1cd603a438cfa8c4e7ed678755cbbcddb902861"
+        "tsirHash": "052c233d22a98455a92666a6605a2c1a9fbe2288400df1e0351876f391b84af2"
       },
       {
         "path": "apps/permission-key.ts",
@@ -20066,23 +21047,23 @@
       },
       {
         "path": "apps/policy-relationship-signature.ts",
-        "tsirHash": "f133ca673b4b6ebc8358f4fcab347ce659c6b9251ec64293c528d9f76ab9a47d"
+        "tsirHash": "472c1fe412d76c4ed85e97116d7aeef6b8921dce7315f85c0e2e737d75203aa5"
       },
       {
         "path": "apps/policy-trees.ts",
-        "tsirHash": "815ad5824515803c8e3bbc3845bdab9ed654cc098bb71117bcbcda8b3bf243d6"
+        "tsirHash": "19391d121f1e42dc74f13c521c7a131a389475b1c0d21b150d0e21daacae446f"
       },
       {
         "path": "apps/predicate-agreement.ts",
-        "tsirHash": "95419b7d0e92f3e3ae32d72fbcfb54ea930ece0277a94d03751edcb6dde8d919"
+        "tsirHash": "33726f815024b500ea6c2bc4943b4ad4f9a14e8e119cdda5086e6146bd388662"
       },
       {
         "path": "apps/predicate-tree.ts",
-        "tsirHash": "43e171f719f9303acdc05d4227dc151d2ed228b0729cc2b460ecdea505cb01ca"
+        "tsirHash": "d2807927db5edd9a2f8ce1f385b78d6a1e56fa8c4b967bd23b75a9ad199af8e3"
       },
       {
         "path": "apps/record-unknown-widening.ts",
-        "tsirHash": "50b008eba677d803ba5fa0f4efb08bb47809266fee3b59debe20bbb7ae1a57e3"
+        "tsirHash": "05d4352b4844856fd5c594f00430774a2d7d2afba0551237eaf0e7bffbeba553"
       },
       {
         "path": "apps/role-permissions.ts",
@@ -20098,11 +21079,11 @@
       },
       {
         "path": "apps/schema-struct-widening.ts",
-        "tsirHash": "53d3d63eb4ae5893b975aae5cb4bc6dc27ebfca8bf0882b6a548eb4ff834f045"
+        "tsirHash": "2b13bfdff3fc72463577a0c3ad14f3d7c04bf4341d4ac3380eed3179877f52e6"
       },
       {
         "path": "apps/schema-union-widening.ts",
-        "tsirHash": "a46b66fffc7d88774e3073ea5070cdd803f77e3107112e80968dcf727bd4e428"
+        "tsirHash": "93c8e3c76ef14117bc7cf6b151938ff782c16bd9b0b7b6f542e1c274464957fd"
       },
       {
         "path": "apps/security-label.ts",
@@ -20138,7 +21119,7 @@
       },
       {
         "path": "apps/volume-quote.ts",
-        "tsirHash": "0b471f954c36b25073775c4690472d4ed30ad8f8907cd06eaf9b898cc243f509"
+        "tsirHash": "8572fea4503dfd798d620aa6d84eb63820f8b49aeeba10fa86f96171fcf08acf"
       }
     ],
     "proofLibrary": "TsLeanProofs",
@@ -20150,13 +21131,13 @@
   },
   "steps": [
     {
-      "detail": "fixtures/tsconfig.json: 51 modules in fixtures/apps, 320 declaration outcomes (54 refused); committed goldens identical",
+      "detail": "fixtures/tsconfig.json: 51 modules in fixtures/apps, 320 declaration outcomes (27 refused); committed goldens identical",
       "failures": [],
       "status": "pass",
       "step": "extract"
     },
     {
-      "detail": "51 modules (TSIR tsir/0.13, strict decoder), 319 declarations translated, 0 refused by the translator; committed Lean corpus identical",
+      "detail": "51 modules (TSIR tsir/0.13, strict decoder), 366 declarations translated, 0 refused by the translator; committed Lean corpus identical",
       "failures": [],
       "status": "pass",
       "step": "translate"
@@ -20174,23 +21155,23 @@
       "step": "audit"
     },
     {
-      "detail": "775 theorems in TsLeanProofs, 775 PROVEN, 0 UNPROVEN; kernel replay of 2235 declarations ok",
+      "detail": "781 theorems in TsLeanProofs, 781 PROVEN, 0 UNPROVEN; kernel replay of 2249 declarations ok",
       "failures": [],
       "status": "pass",
       "step": "theorems"
     }
   ],
   "summary": {
-    "built": 319,
-    "declarations": 373,
-    "declarationsWithProvenTheorems": 174,
-    "extracted": 319,
-    "extractionRefused": 54,
-    "proven": 775,
-    "theorems": 775,
+    "built": 366,
+    "declarations": 393,
+    "declarationsWithProvenTheorems": 176,
+    "extracted": 366,
+    "extractionRefused": 27,
+    "proven": 781,
+    "theorems": 781,
     "theoremsAboutNoDeclaration": 157,
     "theoremsWithExternalHypotheses": 6,
-    "translated": 319,
+    "translated": 366,
     "translationRefused": 0,
     "unproven": 0
   },
@@ -20207,7 +21188,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-33"
+        "a:trust-35"
       ],
       "axioms": [
         "Classical.choice",
@@ -20238,7 +21219,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-33"
+        "a:trust-35"
       ],
       "axioms": [
         "Classical.choice",
@@ -20278,7 +21259,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-33"
+        "a:trust-35"
       ],
       "axioms": [
         "Classical.choice",
@@ -20318,7 +21299,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-33"
+        "a:trust-35"
       ],
       "axioms": [
         "Classical.choice",
@@ -20358,7 +21339,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-33"
+        "a:trust-35"
       ],
       "axioms": [
         "Classical.choice",
@@ -20398,7 +21379,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-33"
+        "a:trust-35"
       ],
       "axioms": [
         "Classical.choice",
@@ -20438,7 +21419,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-33"
+        "a:trust-35"
       ],
       "axioms": [
         "Classical.choice",
@@ -20478,7 +21459,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-33"
+        "a:trust-35"
       ],
       "axioms": [
         "Classical.choice",
@@ -20518,7 +21499,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-33"
+        "a:trust-35"
       ],
       "axioms": [
         "Classical.choice",
@@ -20558,7 +21539,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-33"
+        "a:trust-35"
       ],
       "axioms": [
         "Classical.choice",
@@ -20598,7 +21579,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-33"
+        "a:trust-35"
       ],
       "axioms": [
         "Classical.choice",
@@ -20646,7 +21627,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-33"
+        "a:trust-35"
       ],
       "axioms": [
         "Classical.choice",
@@ -20694,7 +21675,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-33"
+        "a:trust-35"
       ],
       "axioms": [
         "Classical.choice",
@@ -20734,7 +21715,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-33"
+        "a:trust-35"
       ],
       "axioms": [
         "Classical.choice",
@@ -20798,7 +21779,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-33"
+        "a:trust-35"
       ],
       "axioms": [
         "Classical.choice",
@@ -20829,7 +21810,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-33"
+        "a:trust-35"
       ],
       "axioms": [
         "Classical.choice",
@@ -20926,7 +21907,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-33"
+        "a:trust-35"
       ],
       "axioms": [
         "Classical.choice",
@@ -20957,7 +21938,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-33"
+        "a:trust-35"
       ],
       "axioms": [
         "Classical.choice",
@@ -20988,7 +21969,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-33"
+        "a:trust-35"
       ],
       "axioms": [
         "Classical.choice",
@@ -34973,7 +35954,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-28"
+        "a:trust-30"
       ],
       "axioms": [
         "propext"
@@ -35001,7 +35982,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-28"
+        "a:trust-30"
       ],
       "axioms": [
         "propext"
@@ -35029,7 +36010,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-28"
+        "a:trust-30"
       ],
       "axioms": [
         "propext"
@@ -35066,7 +36047,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-28"
+        "a:trust-30"
       ],
       "axioms": [
         "propext"
@@ -35094,7 +36075,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-28"
+        "a:trust-30"
       ],
       "axioms": [
         "propext"
@@ -35131,7 +36112,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-29"
+        "a:trust-31"
       ],
       "axioms": [
         "Quot.sound",
@@ -35160,7 +36141,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-29"
+        "a:trust-31"
       ],
       "axioms": [
         "Quot.sound",
@@ -35189,7 +36170,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-29"
+        "a:trust-31"
       ],
       "axioms": [
         "Quot.sound",
@@ -35218,7 +36199,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-29"
+        "a:trust-31"
       ],
       "axioms": [
         "Quot.sound",
@@ -35264,7 +36245,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-29"
+        "a:trust-31"
       ],
       "axioms": [
         "Quot.sound",
@@ -35302,7 +36283,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-30"
+        "a:trust-32"
       ],
       "axioms": [
         "Quot.sound",
@@ -35331,7 +36312,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-30"
+        "a:trust-32"
       ],
       "axioms": [
         "Quot.sound",
@@ -35361,8 +36342,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-30",
-        "a:trust-31"
+        "a:trust-32",
+        "a:trust-33"
       ],
       "axioms": [
         "Quot.sound",
@@ -35391,7 +36372,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-31"
+        "a:trust-33"
       ],
       "axioms": [
         "Quot.sound",
@@ -35420,7 +36401,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-31"
+        "a:trust-33"
       ],
       "axioms": [
         "Quot.sound",
@@ -35449,7 +36430,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-31"
+        "a:trust-33"
       ],
       "axioms": [
         "Quot.sound",
@@ -35478,7 +36459,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-31"
+        "a:trust-33"
       ],
       "axioms": [
         "Quot.sound",
@@ -35507,7 +36488,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-31"
+        "a:trust-33"
       ],
       "axioms": [
         "Quot.sound",
@@ -35536,7 +36517,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-31"
+        "a:trust-33"
       ],
       "axioms": [
         "Quot.sound",
@@ -35565,7 +36546,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-31"
+        "a:trust-33"
       ],
       "axioms": [
         "Quot.sound",
@@ -37484,7 +38465,7 @@
       "file": "proof/TsLeanProofs/PolicyRelationshipSignature.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 48,
+      "line": 57,
       "name": "TsLeanProofs.PolicyRelationshipSignature.depthKey_eq",
       "statement": "∀ {ε : Type} (depth : Option TsLean.JsNum),\n  TsLeanCorpus.Apps.PolicyRelationshipSignature.depthKey depth = pure { depth := depth }",
       "status": "PROVEN"
@@ -37513,9 +38494,204 @@
       "file": "proof/TsLeanProofs/PolicyRelationshipSignature.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 44,
+      "line": 53,
       "name": "TsLeanProofs.PolicyRelationshipSignature.fieldsKey_eq",
       "statement": "∀ {ε : Type} (fields : Option (List TsLean.JsString)),\n  TsLeanCorpus.Apps.PolicyRelationshipSignature.fieldsKey fields = pure { fields := fields }",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/policy-relationship-signature.ts#CustomPolicy",
+        "t:apps/policy-relationship-signature.ts#FieldOptions",
+        "v:apps/policy-relationship-signature.ts#hasCustom"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/PolicyRelationshipSignature.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 199,
+      "name": "TsLeanProofs.PolicyRelationshipSignature.hasCustom_eq",
+      "statement": "∀ {ε : Type} (name : TsLean.JsString) (params : TsLean.Unknown)\n  (options : Option TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_FieldOptions),\n  TsLeanCorpus.Apps.PolicyRelationshipSignature.hasCustom name params options =\n    pure\n      { _tag := TsLean.JsString.ofUtf16 \"HasCustom\", fields := options.bind fun o => o.fields, name := name,\n        params := if params.isUndef = true then none else some params }",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/policy-relationship-signature.ts#CustomPolicy",
+        "t:apps/policy-relationship-signature.ts#FieldOptions",
+        "v:apps/policy-relationship-signature.ts#hasCustom"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/PolicyRelationshipSignature.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 235,
+      "name": "TsLeanProofs.PolicyRelationshipSignature.hasCustom_fields_preserved",
+      "statement": "∀ {ε : Type} (name : TsLean.JsString) (params : TsLean.Unknown)\n  (options : Option TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_FieldOptions),\n  ∃ r,\n    TsLeanCorpus.Apps.PolicyRelationshipSignature.hasCustom name params options = pure r ∧\n      r.fields = options.bind fun o => o.fields",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/policy-relationship-signature.ts#CustomPolicy",
+        "t:apps/policy-relationship-signature.ts#FieldOptions",
+        "v:apps/policy-relationship-signature.ts#hasCustom"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/PolicyRelationshipSignature.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 244,
+      "name": "TsLeanProofs.PolicyRelationshipSignature.hasCustom_null_params_stored",
+      "statement": "∀ {ε : Type} (name : TsLean.JsString)\n  (options : Option TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_FieldOptions),\n  ∃ r,\n    TsLeanCorpus.Apps.PolicyRelationshipSignature.hasCustom name TsLean.Unknown.null options = pure r ∧\n      r.params = some TsLean.Unknown.null",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/policy-relationship-signature.ts#CustomPolicy",
+        "t:apps/policy-relationship-signature.ts#FieldOptions",
+        "v:apps/policy-relationship-signature.ts#hasCustom"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/PolicyRelationshipSignature.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 227,
+      "name": "TsLeanProofs.PolicyRelationshipSignature.hasCustom_omitted_params_is_none",
+      "statement": "∀ {ε : Type} (name : TsLean.JsString)\n  (options : Option TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_FieldOptions),\n  ∃ r,\n    TsLeanCorpus.Apps.PolicyRelationshipSignature.hasCustom name TsLean.Unknown.undef options = pure r ∧ r.params = none",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/policy-relationship-signature.ts#CustomPolicy",
+        "t:apps/policy-relationship-signature.ts#FieldOptions",
+        "v:apps/policy-relationship-signature.ts#hasCustom"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/PolicyRelationshipSignature.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 219,
+      "name": "TsLeanProofs.PolicyRelationshipSignature.hasCustom_params_eq",
+      "statement": "∀ {ε : Type} (name : TsLean.JsString) (params : TsLean.Unknown)\n  (options : Option TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_FieldOptions),\n  ∃ r,\n    TsLeanCorpus.Apps.PolicyRelationshipSignature.hasCustom name params options = pure r ∧\n      r.params = if params.isUndef = true then none else some params",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/policy-relationship-signature.ts#CustomPolicy",
+        "t:apps/policy-relationship-signature.ts#FieldOptions",
+        "v:apps/policy-relationship-signature.ts#hasCustom"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/PolicyRelationshipSignature.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "params.isUndef = false"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 209,
+      "name": "TsLeanProofs.PolicyRelationshipSignature.hasCustom_params_preserved",
+      "statement": "∀ {ε : Type} (name : TsLean.JsString) (params : TsLean.Unknown)\n  (options : Option TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_FieldOptions),\n  params.isUndef = false →\n    ∃ r, TsLeanCorpus.Apps.PolicyRelationshipSignature.hasCustom name params options = pure r ∧ r.params = some params",
       "status": "PROVEN"
     },
     {
@@ -37544,7 +38720,7 @@
       "file": "proof/TsLeanProofs/PolicyRelationshipSignature.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 97,
+      "line": 106,
       "name": "TsLeanProofs.PolicyRelationshipSignature.hasRelationship_any_depth",
       "statement": "∀ {ε : Type} (relation : TsLean.JsString) (d : TsLean.JsNum) (fs : Option (List TsLean.JsString)),\n  TsLeanCorpus.Apps.PolicyRelationshipSignature.hasRelationship relation (some { depth := some d, fields := fs }) =\n    pure { _tag := TsLean.JsString.ofUtf16 \"HasRelationship\", depth := some d, fields := fs, relation := relation }",
       "status": "PROVEN"
@@ -37575,7 +38751,7 @@
       "file": "proof/TsLeanProofs/PolicyRelationshipSignature.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 64,
+      "line": 73,
       "name": "TsLeanProofs.PolicyRelationshipSignature.hasRelationship_depth_preserved",
       "statement": "∀ {ε : Type} (relation : TsLean.JsString)\n  (options : Option TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_MergedDepthFieldsᵤ002D49419af40a50),\n  ∃ r,\n    TsLeanCorpus.Apps.PolicyRelationshipSignature.hasRelationship relation options = pure r ∧\n      r.depth = options.bind fun o => o.depth",
       "status": "PROVEN"
@@ -37606,7 +38782,7 @@
       "file": "proof/TsLeanProofs/PolicyRelationshipSignature.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 54,
+      "line": 63,
       "name": "TsLeanProofs.PolicyRelationshipSignature.hasRelationship_eq",
       "statement": "∀ {ε : Type} (relation : TsLean.JsString)\n  (options : Option TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_MergedDepthFieldsᵤ002D49419af40a50),\n  TsLeanCorpus.Apps.PolicyRelationshipSignature.hasRelationship relation options =\n    pure\n      { _tag := TsLean.JsString.ofUtf16 \"HasRelationship\", depth := options.bind fun o => o.depth,\n        fields := options.bind fun o => o.fields, relation := relation }",
       "status": "PROVEN"
@@ -37637,7 +38813,7 @@
       "file": "proof/TsLeanProofs/PolicyRelationshipSignature.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 73,
+      "line": 82,
       "name": "TsLeanProofs.PolicyRelationshipSignature.hasRelationship_fields_preserved",
       "statement": "∀ {ε : Type} (relation : TsLean.JsString)\n  (options : Option TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_MergedDepthFieldsᵤ002D49419af40a50),\n  ∃ r,\n    TsLeanCorpus.Apps.PolicyRelationshipSignature.hasRelationship relation options = pure r ∧\n      r.fields = options.bind fun o => o.fields",
       "status": "PROVEN"
@@ -37668,7 +38844,7 @@
       "file": "proof/TsLeanProofs/PolicyRelationshipSignature.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 81,
+      "line": 90,
       "name": "TsLeanProofs.PolicyRelationshipSignature.hasRelationship_omitted_is_empty",
       "statement": "∀ {ε : Type} (relation : TsLean.JsString),\n  ∃ r,\n    TsLeanCorpus.Apps.PolicyRelationshipSignature.hasRelationship relation none = pure r ∧\n      r.depth = none ∧ r.fields = none",
       "status": "PROVEN"
@@ -37699,7 +38875,7 @@
       "file": "proof/TsLeanProofs/PolicyRelationshipSignature.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 89,
+      "line": 98,
       "name": "TsLeanProofs.PolicyRelationshipSignature.hasRelationship_tag_relation",
       "statement": "∀ {ε : Type} (relation : TsLean.JsString)\n  (options : Option TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_MergedDepthFieldsᵤ002D49419af40a50),\n  ∃ r,\n    TsLeanCorpus.Apps.PolicyRelationshipSignature.hasRelationship relation options = pure r ∧\n      r._tag = TsLean.JsString.ofUtf16 \"HasRelationship\" ∧ r.relation = relation",
       "status": "PROVEN"
@@ -37730,7 +38906,7 @@
       "file": "proof/TsLeanProofs/PolicyRelationshipSignature.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 175,
+      "line": 184,
       "name": "TsLeanProofs.PolicyRelationshipSignature.hasSignature_any_scope_witness",
       "statement": "∀ {ε : Type} (meaning role : TsLean.JsString),\n  ∃ r,\n    TsLeanCorpus.Apps.PolicyRelationshipSignature.hasSignature meaning\n          (some { fields := none, scope := some (TsLean.JsString.ofUtf16 \"Any\"), signerRole := some role }) =\n        pure r ∧\n      r.scope = TsLean.JsString.ofUtf16 \"Any\" ∧ r.scope ≠ TsLean.JsString.ofUtf16 \"Resource\" ∧ r.signerRole = some role",
       "status": "PROVEN"
@@ -37761,7 +38937,7 @@
       "file": "proof/TsLeanProofs/PolicyRelationshipSignature.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 110,
+      "line": 119,
       "name": "TsLeanProofs.PolicyRelationshipSignature.hasSignature_eq",
       "statement": "∀ {ε : Type} (meaning : TsLean.JsString)\n  (options : Option TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_SignatureOptions),\n  TsLeanCorpus.Apps.PolicyRelationshipSignature.hasSignature meaning options =\n    pure\n      { _tag := TsLean.JsString.ofUtf16 \"HasSignature\", fields := options.bind fun o => o.fields, meaning := meaning,\n        scope := TsLean.Logic.nullish (options.bind fun o => o.scope) fun x => TsLean.JsString.ofUtf16 \"Resource\",\n        signerRole := options.bind fun o => o.signerRole }",
       "status": "PROVEN"
@@ -37801,7 +38977,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 143,
+      "line": 152,
       "name": "TsLeanProofs.PolicyRelationshipSignature.hasSignature_explicit_scope_preserved",
       "statement": "∀ {ε : Type} (meaning : TsLean.JsString) (o : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_SignatureOptions)\n  (s : TsLean.JsString),\n  o.scope = some s →\n    ∃ r, TsLeanCorpus.Apps.PolicyRelationshipSignature.hasSignature meaning (some o) = pure r ∧ r.scope = s",
       "status": "PROVEN"
@@ -37832,7 +39008,7 @@
       "file": "proof/TsLeanProofs/PolicyRelationshipSignature.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 160,
+      "line": 169,
       "name": "TsLeanProofs.PolicyRelationshipSignature.hasSignature_fields_preserved",
       "statement": "∀ {ε : Type} (meaning : TsLean.JsString)\n  (options : Option TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_SignatureOptions),\n  ∃ r,\n    TsLeanCorpus.Apps.PolicyRelationshipSignature.hasSignature meaning options = pure r ∧\n      r.fields = options.bind fun o => o.fields",
       "status": "PROVEN"
@@ -37863,7 +39039,7 @@
       "file": "proof/TsLeanProofs/PolicyRelationshipSignature.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 128,
+      "line": 137,
       "name": "TsLeanProofs.PolicyRelationshipSignature.hasSignature_omitted_defaults_to_resource",
       "statement": "∀ {ε : Type} (meaning : TsLean.JsString),\n  ∃ r,\n    TsLeanCorpus.Apps.PolicyRelationshipSignature.hasSignature meaning none = pure r ∧\n      r.scope = TsLean.JsString.ofUtf16 \"Resource\"",
       "status": "PROVEN"
@@ -37903,7 +39079,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 135,
+      "line": 144,
       "name": "TsLeanProofs.PolicyRelationshipSignature.hasSignature_scope_field_omitted_defaults_to_resource",
       "statement": "∀ {ε : Type} (meaning : TsLean.JsString) (o : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_SignatureOptions),\n  o.scope = none →\n    ∃ r,\n      TsLeanCorpus.Apps.PolicyRelationshipSignature.hasSignature meaning (some o) = pure r ∧\n        r.scope = TsLean.JsString.ofUtf16 \"Resource\"",
       "status": "PROVEN"
@@ -37934,7 +39110,7 @@
       "file": "proof/TsLeanProofs/PolicyRelationshipSignature.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 151,
+      "line": 160,
       "name": "TsLeanProofs.PolicyRelationshipSignature.hasSignature_signerRole_preserved",
       "statement": "∀ {ε : Type} (meaning : TsLean.JsString)\n  (options : Option TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_SignatureOptions),\n  ∃ r,\n    TsLeanCorpus.Apps.PolicyRelationshipSignature.hasSignature meaning options = pure r ∧\n      r.signerRole = options.bind fun o => o.signerRole",
       "status": "PROVEN"
@@ -37965,7 +39141,7 @@
       "file": "proof/TsLeanProofs/PolicyRelationshipSignature.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 167,
+      "line": 176,
       "name": "TsLeanProofs.PolicyRelationshipSignature.hasSignature_tag_meaning",
       "statement": "∀ {ε : Type} (meaning : TsLean.JsString)\n  (options : Option TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_SignatureOptions),\n  ∃ r,\n    TsLeanCorpus.Apps.PolicyRelationshipSignature.hasSignature meaning options = pure r ∧\n      r._tag = TsLean.JsString.ofUtf16 \"HasSignature\" ∧ r.meaning = meaning",
       "status": "PROVEN"
@@ -37984,10 +39160,10 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-34",
         "a:trust-36",
         "a:trust-38",
-        "a:trust-40"
+        "a:trust-40",
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -38021,10 +39197,10 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-34",
         "a:trust-36",
         "a:trust-38",
-        "a:trust-40"
+        "a:trust-40",
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -38104,10 +39280,10 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-35",
-        "a:trust-36",
-        "a:trust-39",
-        "a:trust-40"
+        "a:trust-37",
+        "a:trust-38",
+        "a:trust-41",
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -38141,10 +39317,10 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-35",
-        "a:trust-36",
-        "a:trust-39",
-        "a:trust-40"
+        "a:trust-37",
+        "a:trust-38",
+        "a:trust-41",
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -38251,8 +39427,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-36",
-        "a:trust-40"
+        "a:trust-38",
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -38286,8 +39462,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-36",
-        "a:trust-40"
+        "a:trust-38",
+        "a:trust-42"
       ],
       "axioms": [
         "Classical.choice",
@@ -38317,7 +39493,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-36"
+        "a:trust-38"
       ],
       "axioms": [
         "Classical.choice",
@@ -38742,10 +39918,10 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-36",
-        "a:trust-37",
-        "a:trust-40",
-        "a:trust-41"
+        "a:trust-38",
+        "a:trust-39",
+        "a:trust-42",
+        "a:trust-43"
       ],
       "axioms": [
         "Classical.choice",
@@ -38779,10 +39955,10 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-36",
-        "a:trust-37",
-        "a:trust-40",
-        "a:trust-41"
+        "a:trust-38",
+        "a:trust-39",
+        "a:trust-42",
+        "a:trust-43"
       ],
       "axioms": [
         "Classical.choice",
@@ -39039,7 +40215,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-44"
       ],
       "axioms": [
         "Classical.choice",
@@ -39070,7 +40246,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-43"
+        "a:trust-45"
       ],
       "axioms": [
         "Classical.choice",
@@ -39101,7 +40277,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-43"
+        "a:trust-45"
       ],
       "axioms": [
         "Classical.choice",
@@ -39132,7 +40308,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-43"
+        "a:trust-45"
       ],
       "axioms": [
         "Classical.choice",
@@ -39172,7 +40348,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-43"
+        "a:trust-45"
       ],
       "axioms": [
         "Classical.choice",
@@ -39203,7 +40379,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-43"
+        "a:trust-45"
       ],
       "axioms": [
         "Classical.choice",
@@ -39234,7 +40410,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-43"
+        "a:trust-45"
       ],
       "axioms": [
         "Classical.choice",
@@ -39265,7 +40441,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-43"
+        "a:trust-45"
       ],
       "axioms": [
         "Classical.choice",
@@ -39305,7 +40481,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-43"
+        "a:trust-45"
       ],
       "axioms": [
         "Classical.choice",
@@ -39336,7 +40512,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-43"
+        "a:trust-45"
       ],
       "axioms": [
         "Classical.choice",
@@ -39367,7 +40543,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-43"
+        "a:trust-45"
       ],
       "axioms": [
         "Classical.choice",
@@ -39398,7 +40574,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-43"
+        "a:trust-45"
       ],
       "axioms": [
         "Classical.choice",
@@ -39429,7 +40605,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-43"
+        "a:trust-45"
       ],
       "axioms": [
         "Classical.choice",
@@ -39469,7 +40645,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-43"
+        "a:trust-45"
       ],
       "axioms": [
         "Classical.choice",
@@ -39517,7 +40693,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-43"
+        "a:trust-45"
       ],
       "axioms": [
         "Classical.choice",
@@ -39565,7 +40741,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-43"
+        "a:trust-45"
       ],
       "axioms": [
         "Classical.choice",
@@ -39613,7 +40789,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-43"
+        "a:trust-45"
       ],
       "axioms": [
         "Classical.choice",
@@ -39677,7 +40853,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-43"
+        "a:trust-45"
       ],
       "axioms": [
         "Classical.choice",
@@ -39717,7 +40893,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-43"
+        "a:trust-45"
       ],
       "axioms": [
         "Classical.choice",
@@ -39757,7 +40933,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-43"
+        "a:trust-45"
       ],
       "axioms": [
         "Classical.choice",
@@ -39797,7 +40973,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-43"
+        "a:trust-45"
       ],
       "axioms": [
         "Classical.choice",
@@ -39828,7 +41004,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-43"
+        "a:trust-45"
       ],
       "axioms": [
         "Classical.choice",
@@ -39868,7 +41044,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-43"
+        "a:trust-45"
       ],
       "axioms": [
         "Classical.choice",
@@ -39948,7 +41124,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-44"
       ],
       "axioms": [
         "Classical.choice",
@@ -39988,7 +41164,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-44"
       ],
       "axioms": [
         "Classical.choice",
@@ -40036,7 +41212,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-44"
       ],
       "axioms": [
         "Classical.choice",
@@ -40084,7 +41260,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-44"
       ],
       "axioms": [
         "Classical.choice",
@@ -40132,7 +41308,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-44"
       ],
       "axioms": [
         "Classical.choice",
@@ -40196,7 +41372,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-44"
       ],
       "axioms": [
         "Classical.choice",
@@ -40237,8 +41413,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42",
-        "a:trust-43"
+        "a:trust-44",
+        "a:trust-45"
       ],
       "axioms": [
         "Classical.choice",
@@ -40278,7 +41454,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-44"
       ],
       "axioms": [
         "Classical.choice",
@@ -40318,7 +41494,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-44"
       ],
       "axioms": [
         "Classical.choice",
@@ -40358,7 +41534,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-44"
       ],
       "axioms": [
         "Classical.choice",
@@ -40389,7 +41565,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-44"
       ],
       "axioms": [
         "Classical.choice",
@@ -40429,7 +41605,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-44"
       ],
       "axioms": [
         "Classical.choice",
@@ -40509,7 +41685,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-44"
       ],
       "axioms": [
         "Classical.choice",
@@ -40540,7 +41716,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-44"
       ],
       "axioms": [
         "Classical.choice",
@@ -40571,7 +41747,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-44"
       ],
       "axioms": [
         "Classical.choice",
@@ -40602,7 +41778,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-44"
       ],
       "axioms": [
         "Classical.choice",
@@ -40633,7 +41809,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-44"
       ],
       "axioms": [
         "Classical.choice",
@@ -40673,7 +41849,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-44"
       ],
       "axioms": [
         "Classical.choice",
@@ -40704,7 +41880,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-44"
       ],
       "axioms": [
         "Classical.choice",
@@ -40735,7 +41911,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-44"
       ],
       "axioms": [
         "Classical.choice",
@@ -40766,7 +41942,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-44"
       ],
       "axioms": [
         "Classical.choice",
@@ -40806,7 +41982,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-44"
       ],
       "axioms": [
         "Classical.choice",
@@ -40837,7 +42013,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-44"
       ],
       "axioms": [
         "Classical.choice",
@@ -40868,7 +42044,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-44"
       ],
       "axioms": [
         "Classical.choice",
@@ -41177,7 +42353,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-43"
+        "a:trust-45"
       ],
       "axioms": [
         "Classical.choice",
@@ -41208,7 +42384,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-44"
       ],
       "axioms": [
         "Classical.choice",
@@ -41352,7 +42528,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-42"
+        "a:trust-44"
       ],
       "axioms": [
         "Classical.choice",

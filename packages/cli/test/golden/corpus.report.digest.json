@@ -66,6 +66,8 @@
     "a:trust-48": "numberInput",
     "a:trust-49": "numberInput",
     "a:trust-5": "numberInput",
+    "a:trust-50": "numberInput",
+    "a:trust-51": "numberInput",
     "a:trust-6": "any",
     "a:trust-7": "any",
     "a:trust-8": "any",
@@ -75,9 +77,9 @@
     "h:TsLeanProofs.GroupByHead.MapGetSpec": "external-hypothesis"
   },
   "report": {
-    "bytes": 1359380,
+    "bytes": 1403712,
     "format": "tsl-report/1",
-    "sha256": "9891a6b3cde1ae9827e8a00fd598ef387976e6773f164e1191896862e4b16cac"
+    "sha256": "25ce94d31bd480b93b9357ab69261ade6930eef955f37a2ea1c008c8cb626fb6"
   },
   "steps": {
     "audit": "pass",
@@ -87,16 +89,16 @@
     "translate": "pass"
   },
   "summary": {
-    "built": 319,
-    "declarations": 373,
-    "declarationsWithProvenTheorems": 174,
-    "extracted": 319,
-    "extractionRefused": 54,
-    "proven": 775,
-    "theorems": 775,
+    "built": 366,
+    "declarations": 393,
+    "declarationsWithProvenTheorems": 176,
+    "extracted": 366,
+    "extractionRefused": 27,
+    "proven": 781,
+    "theorems": 781,
     "theoremsAboutNoDeclaration": 157,
     "theoremsWithExternalHypotheses": 6,
-    "translated": 319,
+    "translated": 366,
     "translationRefused": 0,
     "unproven": 0
   },
@@ -628,6 +630,12 @@
     "TsLeanProofs.PolicyHistoryOptions.hasActed_tag_event": "PROVEN",
     "TsLeanProofs.PolicyRelationshipSignature.depthKey_eq": "PROVEN",
     "TsLeanProofs.PolicyRelationshipSignature.fieldsKey_eq": "PROVEN",
+    "TsLeanProofs.PolicyRelationshipSignature.hasCustom_eq": "PROVEN",
+    "TsLeanProofs.PolicyRelationshipSignature.hasCustom_fields_preserved": "PROVEN",
+    "TsLeanProofs.PolicyRelationshipSignature.hasCustom_null_params_stored": "PROVEN",
+    "TsLeanProofs.PolicyRelationshipSignature.hasCustom_omitted_params_is_none": "PROVEN",
+    "TsLeanProofs.PolicyRelationshipSignature.hasCustom_params_eq": "PROVEN",
+    "TsLeanProofs.PolicyRelationshipSignature.hasCustom_params_preserved": "PROVEN",
     "TsLeanProofs.PolicyRelationshipSignature.hasRelationship_any_depth": "PROVEN",
     "TsLeanProofs.PolicyRelationshipSignature.hasRelationship_depth_preserved": "PROVEN",
     "TsLeanProofs.PolicyRelationshipSignature.hasRelationship_eq": "PROVEN",
