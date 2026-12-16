@@ -3,7 +3,7 @@ id: T-P6-50
 title: "A mixed `&&`/`||` read only for its truthiness (an `if` test, `!`, another condition) translates: std-semver `checkIdentifier`"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf86-impl-T-P6-50
 claimed_at: 2026-12-16T00:06:19Z
 size: M
@@ -119,3 +119,21 @@ ccr: CCR-EL-318
   - [ ] **F2: add a mutation-style check** that the fallback's operand test is a `Bool` in term-mode `if` position (the rows above suffice if they include a fallible right operand after a union-typed left operand).
 - Pre-merge gate / full gate: not run (changes requested, §9 step 5 only on approve).
 - Load: 14.91 18.02 21.28.
+
+### 2026-12-16T01:58Z · wf86-impl-T-P6-50 · in-progress → review (F1, F2 answered)
+- F1 fixed (`packages/translate/src/expr.ts`, `emitTest`): when the right operand of the condition form is fallible (`r.bindings` non-empty, the `boolLogic` path through `conditionalBinding`'s term-mode `if`), the left test is ascribed `((…) : Bool)`; a pure right operand keeps `(l && r)` unchanged (`&&`/`||` already take `Bool` arguments). The trap was wider than unions: a number's truthiness is a bare `match` too (`if (n && boom(m))` failed the same way, `Decidable (match n with …)`). Ascribing in `emitTest` covers the nested fallbacks as well (`(o || n) && !(s || n)`, whose left is the `match` of a bound `Sum_StringOrNumber` value).
+- F2 rows (fixture `packages/translate/test/fixtures/mixed-logical-condition/input.ts`, test `packages/translate/test/mixed-logical-condition.test.ts`): `unionAndFallible` (`x && boom(n)`) and `unionOrFallible` (`x || boom(n)`) over `x: string | number` in `"", "a", 3, 0, NaN` × `n` in `2, 0, 1000` (throwing and skipped `boom` rows both sides); `numAndFallible` (`n && boom(m)`); `nestedOptional` (`(o || n) && !(s || n)`, `o?: string` in `undefined, "", "a"`). 159 rows total (was 115). All four were refused `TSL-E500` on main (probed by restoring main's `expr.ts`/`stmt.ts`: the emitted-list test then names them among the refused) and are in `NEWLY_EMITTED`. Text assertions: `shortAnd` now `if ((!s.units.isEmpty) : Bool) then`; new ones on `unionAndFallible` and `numAndFallible` (`if ((match … ) : Bool) then do`).
+- Before the fix, with the new rows: "every row agrees with Node" failed with the reviewer's `failed to synthesize … Decidable (match x with | Sum_StringOrNumber.string v => …)` (and `match n with`, `match or_22 with`); after it, 6/6 pass.
+- Acceptance:
+  - [x] rows: `npx vitest run packages/translate/test/mixed-logical-condition.test.ts` → exit 0, 6 passed (Lean probe ran)
+  - [x] std-semver verify: `checkIdentifier` has no fallible operand, its emission is unchanged; check-step 88 (census) fresh, below
+  - [x] census: `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 88-census-generality-fresh` → ok (no regeneration needed)
+  - [ ] `pnpm check` exits 0: deferred to §9 step 5
+- Cheap gates: `pnpm -s typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (728 tasks valid, 29 warnings, tracker stale on the branch by design); `node scripts/check-plan.mjs --touches-diff T-P6-50` → 11 paths, all inside its touches on main.
+- Pre-review gate: `npx vitest run packages/translate tests/vitest-projects.test.ts` → exit 0, 185 files, 3229 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` one at a time: 74-corpus-lean ok, 75-lake-corpus ok, 71-census-freshness ok, 88-census-generality-fresh ok.
+- Implementer mutations (against `mixed-logical-condition.test.ts`):
+  - M13 ascription removed (`left = l`) → "every row agrees with Node" (Decidable failures) and "the condition form …"
+  - M14 condition inverted (ascribe only on the pure path) → both tests
+  - M15 ascribe always (also the pure path) → "the condition form …" (`andNumNotBool` / `boolAndMixed` text); the Lean rows stay green, so it is a text-only difference (ascription of a `Bool` term is the identity), kept minimal on purpose
+- Load at hand-off: 21.10 22.06 21.55.
+- baseline-only: n/a (implementer runs no full check, §7).
