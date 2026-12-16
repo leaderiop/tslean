@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 53 |
-| `claimed` | 14 |
+| `claimed` | 12 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 384 |
+| `done` | 386 |
 | `dropped` | 17 |
 | **total** | **476** |
 
@@ -128,7 +128,7 @@ Sizes: S = 172, M = 222, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P0-74](phases/P0-front-end/tasks/T-P0-74-template-literal-string-keys.md) | Template literal types over string parameters (`PermissionKey` = `${string}:${string}`) are refused TSL-E110: decide and implement their mapping | front | M |  | T-P0-31, T-P4-17 |  | `done` | wf47-impl-T-P0-74 |
 | [T-P0-75](phases/P0-front-end/tasks/T-P0-75-explicit-stack-identity-walk.md) | An explicit-stack walk with an identity-keyed visited set (`while (stack.length > 0) { stack.pop() … }`) is refused TSL-E313: extract roleNames and flattenPermissions | front | L |  | T-P0-31, T-P0-74, T-P0-79 |  | `done` | wf54-impl-T-P0-75 |
 | [T-P0-76](phases/P0-front-end/tasks/T-P0-76-unknown-constructor-match-narrowing.md) | Narrowed reads of the `unknown` carrier are a match on its constructor, not `(asX v).getDM failModel` | translate | M |  | T-P0-45, T-P0-79 |  | `done` | wf77-impl-T-P0-76 |
-| [T-P0-77](phases/P0-front-end/tasks/T-P0-77-in-over-unknown-carrier.md) | `k in v` over the `unknown` carrier is an inspection (`TsLean.Unknown.hasProperty`), not TSL-E201 | front | M |  | T-P0-45, T-P0-79, T-P0-46, T-P0-76 |  | `claimed` | wf88-impl-T-P0-77 |
+| [T-P0-77](phases/P0-front-end/tasks/T-P0-77-in-over-unknown-carrier.md) | `k in v` over the `unknown` carrier is an inspection (`TsLean.Unknown.hasProperty`), not TSL-E201 | front | M |  | T-P0-45, T-P0-79, T-P0-46, T-P0-76 |  | `done` | wf88-impl-T-P0-77 |
 | [T-P0-78](phases/P0-front-end/tasks/T-P0-78-string-includes-facade-row.md) | `String.prototype.includes` has a facade row (UTF-16 code-unit search), so `containsValue`'s string branch runs in Lean | translate | S |  | T-P0-45 |  | `done` | wf54-impl-T-P0-78 |
 | [T-P0-79](phases/P0-front-end/tasks/T-P0-79-unknown-stack-frame-pass-through.md) | Decide and implement the `unknown` pass-through in a stack frame: `iterative-json-depth-guard#exceedsJsonDepth` is extracted (or its refusal is recorded as final) | front | M |  | T-P0-45, T-P2-31 |  | `done` | wf54-impl-T-P0-79 |
 | [T-P0-80](phases/P0-front-end/tasks/T-P0-80-split-front-types-hub.md) | Split the `packages/front/src/types.ts` hub (4302 lines) into modules under `packages/front/src/types/`, behaviour-preserving, holding the hub exclusively (D-19 §8.1) | front | M |  | — |  | `todo` | — |
@@ -321,7 +321,7 @@ Sizes: S = 172, M = 222, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-139](phases/P2-translator/tasks/T-P2-139-splice-rebinding.md) | Rebind Array#splice on an owned local builder: a Lean model of splice's clamping, a REBINDINGS row, TSL-E313 narrowed | translate | M |  | T-P2-31 |  | `done` | wf85-impl-T-P2-139 |
 | [T-P2-140](phases/P2-translator/tasks/T-P2-140-builders-in-lambda-bodies.md) | Admit owned local builders declared inside a lambda body (its own frame), as T-P2-31 admits them in a function body | translate | S |  | T-P2-31, T-P2-139 |  | `claimed` | wf90-impl-T-P2-140 |
 | [T-P2-141](phases/P2-translator/tasks/T-P2-141-front-dry-run-coverage-transport.md) | Front's mutation dry run hands its per-test coverage to Stryker within V8's JSON limit (T-P2-121 blocker) | front | M |  | — |  | `done` | wf58-impl-T-P2-141 |
-| [T-P2-142](phases/P2-translator/tasks/T-P2-142-record-unknown-widening-port.md) | Port the four RecordUnknownWidening theorems over the emitted stamp/resourceIdentity once T-P0-46 admits the passthrough of an unknown value | translate | S |  | T-P0-46, T-P2-25 |  | `claimed` | wf88-impl-T-P2-142 |
+| [T-P2-142](phases/P2-translator/tasks/T-P2-142-record-unknown-widening-port.md) | Port the four RecordUnknownWidening theorems over the emitted stamp/resourceIdentity once T-P0-46 admits the passthrough of an unknown value | translate | S |  | T-P0-46, T-P2-25 |  | `done` | wf88-impl-T-P2-142 |
 | [T-P2-143](phases/P2-translator/tasks/T-P2-143-record-map-reads.md) | A read of a Record-sourced TSIR map (`m[k]`, `m.k`, `m?.[k]`) is emitted as ill-typed Lean, and DRT hands a Record-typed parameter a JS Map: refuse or model the plain-object read | translate | M |  | T-P2-25, T-P0-46 |  | `blocked` | wf85-impl-T-P2-143 |
 | [T-P2-144](phases/P2-translator/tasks/T-P2-144-front-src-memo-order.md) | Front's cross-extraction src memos stop crediting their coverage to the first test in file order (T-P2-121 blocker) | front | S |  | — |  | `done` | wf60-impl-T-P2-144 |
 | [T-P2-145](phases/P2-translator/tasks/T-P2-145-front-mutation-area-module-lower.md) | Front mutation area module-lower: lower/module.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-125) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121 |  | `dropped` | — |
