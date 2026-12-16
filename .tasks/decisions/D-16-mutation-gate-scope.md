@@ -119,3 +119,9 @@ Cleanup: remove the dropped worktrees `../tsl-T-P2-123` (after release), `-125`,
 - **Decision 3 (slot split)**: from T-P2-159's merge a spool job may use the attestation slot while no attestation is queued. The cap of 2 runs and the load-24 guard are unchanged. Runner concurrency rises to up to 6 at a 1-minute load ≤ 6 (up to 4 at ≤ 12, as before).
 - **Transition (area acceptance)**: the front-core area tasks (T-P2-124, T-P2-134, T-P2-135, T-P2-146, T-P2-150, T-P2-151, T-P2-152, T-P2-153) gain an added acceptance path, area acceptance by hand-verified kills (D-20 decision 5), labelled progress evidence. T-P2-64's cold front-core attestation at C stays the binding claim.
 - Unchanged: decisions 1, 2 and 4, the invariants, the promotion trigger and the threshold of 80. No sampling, no further re-scoping by cost.
+
+## Amendment (2026-12-16, T-P0-80 classification)
+
+> Appended by the orchestrator under the owner's standing delegation, as [T-P0-80](../../.plan/phases/P0-front-end/tasks/T-P0-80-split-front-types-hub.md) Deliverable 3 requires before its claim; the text above is unchanged. Recorded as an amendment line, not a panel decision: no file moves out of front-core.
+
+- **The `packages/front/src/types.ts` split stays front-rest.** Every `packages/front/src/types/*.ts` file created by T-P0-80 is `types.ts` split up, not new code: it carries `types.ts`'s existing classification (decision 2(c), front-rest) and is added to `.plan/mutation-scope.json#front-rest`, and `types.ts` stays in `front-rest`. The "every new front src file, by default" rule of decision 2(a) does not apply to a behaviour-preserving move of front-rest code; it still applies to any new code added in those files later, and the promotion trigger is unchanged. The refusal guards in the moved code stay covered by the decision 2(b) census, whose selector reads every front src file.
