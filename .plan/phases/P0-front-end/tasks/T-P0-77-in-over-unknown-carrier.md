@@ -29,6 +29,7 @@ touches:
   - ".reports/tsl/drt/pr.json"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/016-construct-coverage.md"
+  - "spec/components/015-jscollections-semantics.md"
   - "spec/README.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-005, ADR-EL-001]
