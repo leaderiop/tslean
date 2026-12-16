@@ -28,7 +28,8 @@
 //   - PREDICATES one level deep: a call in a guard condition whose callee is an identifier naming a function of the
 //     same file (a function declaration, or a `const` bound to an arrow or function expression) or a function a front
 //     file imports by name from another front file adds the return expressions of that function (the expression body
-//     of an arrow) as conditions. Their own calls are not followed.
+//     of an arrow) as conditions. Their own calls are not followed, and neither is a call inside a function nested in
+//     the condition (a callback: `xs.some((x) => p(x))` is two levels deep; the callback's own text is in the condition).
 //
 // A mutant is SELECTED for a site when it removes, inverts or empties one of its guards: a CONDITION_MUTATORS mutant
 // (ConditionalExpression, EqualityOperator, LogicalOperator, BooleanLiteral) whose location lies inside a guard
