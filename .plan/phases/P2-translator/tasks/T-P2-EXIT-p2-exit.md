@@ -84,3 +84,6 @@ PROTOCOL §13.
 
 ### 2026-12-14 · orchestrator · todo → todo (rescoped, D-16)
 - Decision log: [D-16](../../../../.tasks/decisions/D-16-mutation-gate-scope.md) (owner-delegated panel, 2026-12-14). Instruction 2 and the mutation acceptance line now bind tsir, translate and front-core (scoped) plus the 100 % refusal-guard census (KPI-GATES P2 row 11); front-rest is cited advisory; instruction 3 allows coalescing with T-P3-EXIT, T-PS-EXIT and T-P4-EXIT at one attested commit. T-P2-154 and T-P2-155 added to depends_on. The exit binding takes effect only after T-P2-154 lands.
+
+### 2026-12-16 · orchestrator (plan-editor-d20) · note (D-20; binding unchanged)
+- [D-20](../../../../.tasks/decisions/D-20-front-core-cost-calibration.md) (owner-delegated agent panel, 2026-12-16) changes no exit binding: tsir, translate and front-core attestations ≥ 80 strict plus the 100 % census at the exit commit (D-16). Cost estimates updated to the calibrated figures: the remaining front-core area surveys about 125 to 430 worker-h depending on levers; one front-core attestation per coalesced exit set about 120 to 340 worker-h; whole path to the first front-core attestation about 1 to 2 weeks at today's load and concurrency 2, or about 4 to 7 days with T-P2-159, T-P2-160 and load headroom.

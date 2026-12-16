@@ -81,3 +81,11 @@ On 2026-12-02 the translate raise was organised as area tasks (T-P2-71..76) and 
 | The audit cycle does not fit the staleness target on the shared machine. | T-P2-99 and T-P2-102 measure it first; if it does not fit, H-16 goes to the owner (dedicated hardware, or the frozen-input exit procedure). Never loosened silently, no phase dropped. |
 | Stryker upgrades change incremental or instrumenter behaviour. | Versions are in the input hash; T-P2-103's equivalence comparison re-runs on every Stryker bump. |
 | Registered equivalents creep. | §9 review per entry, source-hash pinning, the 2 % per-package owner stop. |
+
+## Note (2026-12-16, D-20)
+
+> Appended by the [D-20](D-20-front-core-cost-calibration.md) plan commit (owner-delegated agent panel, 2026-12-16); the text above is unchanged, and D-20 reopens no decision of this record.
+
+- **Decision 13 pattern applied.** T-P2-160 (front harness: default-library filter in `project.ts`, one tsgo API session per worker in `tsapi.ts`) and T-P2-161 (optional killer-first vitest sequencer, mutation runs only) are admitted only on identical mutant statuses at one commit: a runner equivalence job of T-P2-151's scope at `ee7bf9f12c9f` plus the patch against report sha256 `e924ab14a8be939c43b0c3efbc16f349676ea936700251d1096faff8c96d5c65` (610 mutants), plus byte-equal TSIR goldens and the determinism check. A single status difference blocks the change (T-P2-161 is then dropped, not forced).
+- **Decision 1 (work units)** is unchanged: D-20 decision 5's area acceptance by hand-verified kills is progress evidence, like every area result.
+- **Decision 7** is used by T-P2-159's in-run budget: a run paused at its stop line resumes only at an identical input hash.

@@ -110,3 +110,12 @@ Cleanup: remove the dropped worktrees `../tsl-T-P2-123` (after release), `-125`,
 - T-P2-154's tests pin both scope lists, show step 67 passing with front-core (no full front) and failing with a narrower scope or without translate, and show liveness ignoring front-rest.
 - T-P2-155: a planted test deletion that leaves a guard untested makes the census fail; a §9 reviewer samples 20 selected mutants and 5 TSL-E sites.
 - T-P2-EXIT: `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 67-mutation-policy` exits 0 at the exit commit with attestations of tsir, translate and front-core plus a 100 % census record.
+
+## Amendment (2026-12-16, D-20)
+
+> Appended by the [D-20](D-20-front-core-cost-calibration.md) plan commit (owner-delegated agent panel, 2026-12-16); the text above is unchanged.
+
+- **Cost after the change** is replaced by D-20's calibrated figures. The "machine-h" projections above used the runner's `SURVEY_COST_FACTOR = 2`; T-P2-151's published survey measured k = 0.27 (10.4 worker-h for a 78.17 machine-h projection), so they overstate cost about 7.5×. Remaining area surveys: about 300 to 430 worker-h on calibration alone, about 125 to 220 with T-P2-160 and T-P2-161; one front-core attestation per coalesced exit set: about 340 worker-h calibrated, about 120 to 200 with both levers.
+- **Decision 3 (slot split)**: from T-P2-159's merge a spool job may use the attestation slot while no attestation is queued. The cap of 2 runs and the load-24 guard are unchanged. Runner concurrency rises to up to 6 at a 1-minute load ≤ 6 (up to 4 at ≤ 12, as before).
+- **Transition (area acceptance)**: the front-core area tasks (T-P2-124, T-P2-134, T-P2-135, T-P2-146, T-P2-150, T-P2-151, T-P2-152, T-P2-153) gain an added acceptance path, area acceptance by hand-verified kills (D-20 decision 5), labelled progress evidence. T-P2-64's cold front-core attestation at C stays the binding claim.
+- Unchanged: decisions 1, 2 and 4, the invariants, the promotion trigger and the threshold of 80. No sampling, no further re-scoping by cost.

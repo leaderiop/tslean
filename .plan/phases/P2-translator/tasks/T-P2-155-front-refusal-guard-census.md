@@ -78,3 +78,6 @@ D-16 makes front-rest (lowering, types, tsapi and the rest) advisory. Its one pl
 
 ### 2026-12-14 · orchestrator · created
 - 2026-12-14 orchestrator: filed (D-16).
+
+### 2026-12-16 · orchestrator (plan-editor-d20) · note (D-20; no change to scope or acceptance)
+- [D-20](../../../../.tasks/decisions/D-20-front-core-cost-calibration.md) (owner-delegated agent panel, 2026-12-16) rejected panelist 3's census-only binding at exits. Its **polarity-register** idea (registering, per guard mutant, which polarity of the guarded condition the census must see detected) is recorded here as a **possible later extension only, not adopted**: this task's selection, its 100 % bar and its acceptance are unchanged.
