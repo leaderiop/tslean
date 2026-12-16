@@ -19,6 +19,7 @@ touches:
   - "packages/translate/test/local-builder-rebinding.test.ts"
   - "packages/translate/test/fixtures/local-builder-rebinding/input.ts"
   - "spec/components/007-ownership-tier1.md"
+  - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]
