@@ -3,7 +3,7 @@ id: T-P6-62
 title: "An object literal of a record class type that carries members beyond the record's fields is refused, not silently narrowed to the record"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf95-impl-T-P6-62
 claimed_at: "2026-12-16T13:46Z"
 size: M
@@ -51,9 +51,9 @@ T-P6-49 runs the DRT over the whole module `packages/front/test/fixtures/class-m
 
 ## Acceptance criteria
 
-- [ ] `literalRect` is refused with the chosen code, located (front test)
-- [ ] a literal with only the record's fields at the class type is admitted (front test)
-- [ ] `npx vitest run packages/cli/test/drt-class-member-kinds.test.ts` → the whole module: 0 divergences, 0 harness, verdict pass
+- [x] `literalRect` is refused with the chosen code, located (front test)
+- [x] a literal with only the record's fields at the class type is admitted (front test)
+- [x] `npx vitest run packages/cli/test/drt-class-member-kinds.test.ts` → the whole module: 0 divergences, 0 harness, verdict pass
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -67,3 +67,36 @@ T-P6-49 runs the DRT over the whole module `packages/front/test/fixtures/class-m
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-16T14:36Z · wf95-impl-T-P6-62 · in-progress → review
+- Did: `packages/front/src/lower/expr.ts`: new `recordClassMemberProperty` (with `ownKeysOf`, `literalPropertyNamed`), called by `lowerObjectLiteral` once its sources are collected (so it covers the plain, `spreadUpdate` and `spreadMerge` forms). For each part of the literal's contextual type (`unionParts`) whose type symbol is a class of the program (`programClassOf`) and maps to an admitted record class (`recordClassOf`), a literal key that is a method or `get` accessor of the class's shape (`recordClassShape`: own and inherited) is refused **TSL-E214** (existing code, same trigger family as `plainObject`'s "object literal key … is not a field of the record"; no spec change, no CCR), located at that property (a computed name or a key from a spread literal: at the literal). Judging by the class's own members keeps a literal of another union part admitted (`TagA | TagC`). Positions covered: return, annotation, `T | undefined`, array element, argument, nested field, spread update, async result, conditional spread of literals, shorthand, a class imported from another module, an inherited accessor.
+  - Tests: new `packages/front/test/record-class-literal-extra-members.test.ts` (5 tests, temp fixture); `class-member-kinds.test.ts` (`literalRect` now refused TSL-E214, `literalInit` extracted); fixture `admitted.ts` (+`literalInit`, a literal of `Init` with exactly its fields; `literalRect`'s comment); `packages/cli/test/drt-class-member-kinds.test.ts` (RUN: `literalRect` out, `literalInit` in; no divergence, verdict pass); `class-type-positions.test.ts` (touches amended on main, 37bf095dd: its `build`/`choose` are literals of `Tag` carrying the method `m`, now TSL-E214, so `k2`/`kChoose` become TSL-E217 instead of TSL-E305 at the key count).
+  - A first version read `properties` and `canonicalSymbol` of the part: `lower-panic.test.ts` (held by T-P6-45, not editable here, §6.3(c)) flagged an unswept `certain` site and a new (class-member-kinds, properties) pair; the shipped version reads only queries the sweep already covers, and `lower-panic.test.ts` passes unchanged.
+- Acceptance:
+  - `literalRect` refused TSL-E214 at `area: 7` (line/column asserted): `npx vitest run packages/front/test/record-class-literal-extra-members.test.ts packages/front/test/class-member-kinds.test.ts packages/front/test/class-type-positions.test.ts` → exit 0, 71 passed
+  - literal with only the record's fields admitted: same run (`literalInit` → `object` of `t:…#Init`; temp fixture `exact`, `eitherTag`, `iface` extracted)
+  - `npx vitest run packages/cli/test/drt-class-member-kinds.test.ts` → exit 0, 2 passed (divergences `[]`, totals.divergences 0, harness 0, verdict `pass`, every function ok > 0)
+  - `pnpm check` exits 0: deferred to §9 step 5
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 ("front hygiene: ok"); `node scripts/check-plan.mjs` → exit 0 (737 tasks valid, warnings only); `node scripts/check-plan.mjs --touches-diff T-P6-62` → exit 0 (7 paths, all inside touches on main).
+- Pre-review gate: `npx vitest run packages/front` → exit 0, 162 files, 8754 passed; `npx vitest run packages/cli` → exit 0, 36 files, 890 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` for 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 88-census-generality-fresh → each exit 0 ("all steps passed"). No regenerated artifact changes.
+- Hubs: `hub packages/front/src/lower/expr.ts: clean` (`git merge-tree --write-tree --name-only tsl/T-P6-45-destructuring-parameters HEAD` → exit 0, after rebasing onto main 37bf095dd); `hub packages/front/src/types.ts: not edited` (co-holder T-P6-66). Edits are local: new functions and one call in `lowerObjectLiteral`.
+- Tree: see `git rev-parse HEAD^{tree}` of this commit; base main 37bf095dd.
+- Baseline-only: n/a (no full check by the implementer, §7)
+- Probes (implementer mutations, each applied alone, run against the three front test files above):
+  - call in `lowerObjectLiteral` removed → killed (record-class-literal "literalRect … refused", "every contextual position"; class-member-kinds E310 test; class-type-positions build/choose)
+  - `members.has(key)` replaced by "any key outside the record's fields" → killed ("a literal with exactly the record's fields, a literal of another union part …")
+  - getters left out of `members` → killed (literalRect); methods left out → killed (methodFirst, build/choose)
+  - `program === undefined` guard inverted → killed (5 tests, incl. "only a class part of the contextual type is mapped")
+  - `contextual === undefined` guard inverted → killed
+  - first class part only (`continue` → `return undefined`) → killed (`secondPart`, `TagA | TagC`)
+  - accessor/method wording inverted → killed (message asserts)
+  - location fallback to the literal always → killed (line/column asserts)
+  - `when` keys of a conditional spread dropped → killed (`conditionalSpread`)
+  - shorthand properties not located → killed (`shorthand`); property-kind filter removed in `literalPropertyNamed` → killed (`spreadFirst`, `...area` before `area: 3`)
+  - earlier versions' survivors were removed rather than kept: the `!fields.has(key)` filter (redundant once members are methods ∪ getters) and the explicit computed-name test (`staticPropertyKey` has no key for a computed name).
+- Regenerated artifacts: unchanged (72, 74, 75, 88 pass on the branch).
+- Flakes: none.
+- Evidence: commits cdf798e10, abe4c6505, 9d6f669a1, 0a3d46815 on tsl/T-P6-62-record-class-literal-extra-members.
+- Deviations: (1) touches amended on main for `packages/front/test/class-type-positions.test.ts` (37bf095dd, reason above), accepted §6.3(b). (2) The refusal fires only on keys that are methods/accessors of the class; a key that is no member of the class keeps the existing `plainObject` check (TSL-E214 "not a field of the record") or TypeScript's excess-property error (asserted for both an interface and a class type).
+- Open: filed T-P6-67 (e4abdca0d, critical-path, depends on T-P6-62): a value of a wider record type (not a literal at the class type: `const o = { …, area: 7 }; return o` as `Rect`, `{ x, y, z }` as `Pt`) still flows to a record class type and is narrowed to its record; the probe shows both extracted.
+- Next: reviewer: §9 step 5 (full gate or train). `lower-panic.test.ts` passes unchanged; if a later edit adds an adapter read to `recordClassMemberProperty`, that test needs a sweep entry (held by T-P6-45 now).
