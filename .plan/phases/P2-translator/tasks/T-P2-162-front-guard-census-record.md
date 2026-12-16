@@ -3,9 +3,9 @@ id: T-P2-162
 title: "Front refusal-guard census record at a main commit (100 %) and the kills of its survivors (split from T-P2-155, reviewer F4)"
 phase: P2
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf94-impl-T-P2-162
+claimed_at: 2026-12-16T10:48:18Z
 size: M
 priority: critical-path
 depends_on: [T-P2-155]
