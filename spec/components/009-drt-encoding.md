@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.18 |
+> | Revision | 1.19 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.19 (2026-12-16): CCR-EL-323 — T-P6-63 (ADR-EL-014, TSL-C3): §8.3: the runner reports a class instance and then looks inside it as inside a plain object (except a typed array or `DataView`, whose clone keeps its elements), so a fact inside an instance whose own `instance` fact is dropped (an admitted record class at its record) is still a Node-side observation: a nested instance, an own accessor, symbol keys and an array hole each make the case a `shape` divergence naming its path. §8.6: the blind spot of 1.18 is narrowed to the prototype being checked by the class name, not by identity. Where nothing is nested, the facts, their wording and order are unchanged. |
 > | Change History | 1.18 (2026-12-16): CCR-EL-320 — T-P6-49 (ADR-EL-014, TSL-C3): programs with classes the front end admits as records (T-P6-05, T-P6-09) run under DRT. §8.3: an instance of a class is still a `divergence`, except where the declared type, walked along the Node value with the runner's own path spelling, reads a record whose name is the instance's constructor name (the root of the result, of a thrown value at its declared thrown type, or of an argument after the call at its parameter type): there the instance is the model's record and is compared by its own enumerable data properties under §8.2; an extra own property is still an undeclared field, the prototype is checked by the class name only, and every other instance (another class name, an anonymous class, a position typed by another record, a non-record, opaque or unguided position) still diverges. §8: a declaration named `Class.member` (the constructor, a method, a get accessor or a static of a class) is not a module export: its oracle entry says `exported: false` even when the class is exported, and it is listed as not run with a reason naming the member; it runs through the module functions that use the class. §8.6: two blind spots are added (class members not run on their own; an admitted-record instance compared by its own data properties, its prototype by name, with no erased-fact walk inside it). Before this, every returned instance of an admitted record class was a spurious `shape` divergence and every class member a harness failure. No input, count or verdict of the PR profile changes (no corpus declaration is a class member or returns an instance). |
 > | Change History | 1.17 (2026-12-12): CCR-EL-300 — T-P4-18 (EL-COMP-005 revision 1.30, `tsir/0.12`; ADR-EL-014, TSL-S3): §8 states that Node calls a plain function declared `export default function f(..)` (a TSIR function with `defaultExport`) through the module's `default` export, its oracle entry's `exportName`. The runner looked up an export named `f`, which such a module does not have, so every case would have been a harness failure. No input, count or verdict of the PR profile changes (no corpus function is default-exported). |
 > | Change History | 1.16 (2026-12-12): CCR-EL-297 — T-P4-17 (EL-COMP-005 revision 1.29, `tsir/0.11`; ADR-EL-014, TSL-S3): §8 states what Node calls for a monomorphized instance `f__<key>` (a TSIR function with `instanceOf`): the module's export of its generic (`f`, or `default` for a default-exported generic) with the instance's arguments, compared with the instance's oracle entry; type arguments are erased at run time, so that call is the instance. The runner looked up an export named `f__<key>`, which no module has, and every case was a harness failure. The oracle entry carries the export name (`exportName`); a plain function and a constant keep their own name. No input, count or verdict of the PR profile changes (no corpus function is an instance yet). |
@@ -436,9 +437,12 @@ clone keeps; a getter or a method lives on the prototype, which the record
 never holds) under §8.2. The walk starts at the result (`$`) on a return, at
 the thrown value (`$<thrown>`) only at a declared thrown type, and at each
 argument after the call (`$arg<i>`) at its parameter type. An extra own
-property of such an instance is still an undeclared field, its prototype is
-checked by the class name only, and the runner does not look inside it for
-further erased facts (a blind spot, §8.6). Any other instance (another class
+property of such an instance is still an undeclared field, and its prototype is
+checked by the class name only (a blind spot, §8.6). The runner reports an
+instance and then looks inside it as inside a plain object (a typed array or
+`DataView` excepted: the clone keeps its elements), so a nested instance, an
+own accessor, symbol keys or an array hole inside an admitted instance is
+still an erased fact at its own path, and a `shape` divergence (CCR-EL-323). Any other instance (another class
 name, an anonymous class, a position typed by a record of another name, by a
 non-record or opaque type, or not guided by the type) is still a `shape`
 divergence. The front end maps a class type to a record exactly when it
@@ -548,8 +552,7 @@ compared and nothing else of an argument is; "argument aliasing", since the
 inputs are trees; "function-typed parameters", since such a declaration is
 not run, §8.7; "class members are not run on their own", §8; and "an instance
 of a class admitted as a record is compared by its own enumerable data
-properties … the prototype is checked by the class name, and the runner does
-not look inside the instance for erased facts", §8.3); `divergences.json` lists each
+properties … the prototype is checked by the class name, not by identity", §8.3); `divergences.json` lists each
 divergence with its kind, status, occurrences, first input, minimal input,
 both sides' outcomes and a replay command (the run seed, the cases per
 declaration and the declaration: a declaration's cases per profile are
