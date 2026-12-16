@@ -24,6 +24,7 @@ export function declHoles([a, , c]: number[]): number { return (a ?? 0) + (c ?? 
 export function lamTuple(t: readonly [string, number]): number { const f = ([k, v]: readonly [string, number]) => k.length + v; return f(t) }
 export function lamObj(a0: number, b0: number): number { const f = ({ a, b }: { a: number; b: number }) => a + b; return f({ a: a0, b: b0 }) }
 export function mapPairs(ps: readonly (readonly [string, number])[]): number[] { return ps.map(([k, v]) => k.length + v) }
+export function lamPositions(n: number): number { const f = ([a]: readonly [number], { b }: { readonly b: number }, c: number = 2) => a + b + c; return f([n], { b: n }) }
 export function defLam(n: number): number { const f = ([a, b]: readonly [number, number] = [1, 2]) => a + b; return f() + f([n, n]) }
 export function defDecl([a, b]: readonly [number, number] = [1, 2], c: number = a): number { return a + b + c }
 export function writeInto([a, b]: readonly [number, number]): number { a = a + b; return a }
@@ -148,6 +149,12 @@ describe("destructuring parameters (T-P6-45)", () => {
     expect(lets(lambda.body as readonly TsirStmt[])).toEqual([["l:pat'#2", false], ["l:a", false], ["l:b", false]])
   })
 
+  it("each parameter after a lambda's pattern reads the signature at its own position", () => {
+    expect(outcome(on, "lamPositions")).toMatchObject({ status: "extracted", codes: [] })
+    const lambda = lambdaOf(fn(on, "lamPositions"))
+    expect(lambda.params.map((p) => [p.id, p.type.k])).toEqual([["l:pat'", "tuple"], ["l:pat'#2", "ref"], ["l:c'", "option"]])
+  })
+
   it("a declaration's name the body assigns is mutable; the parameter and temps are not", () => {
     expect(outcome(on, "writeInto")).toMatchObject({ status: "extracted", codes: [] })
     expect(lets(fn(on, "writeInto").body)).toEqual([["l:a", true], ["l:b", false]])
@@ -203,6 +210,8 @@ describe("destructuring parameters (T-P6-45)", () => {
 
   it("a parameter type the mapper refuses is refused with the mapper's refusal; a default with the default's own refusal", () => {
     expect(outcome(on, "symbolPat")).toMatchObject({ status: "refused", codes: ["TSL-E102"] })
+    // Reported once, at the parameter's type.
+    expect(diagnosticsAt(on, lineOf("symbolPat")).map((d) => d.code)).toEqual(["TSL-E102"])
     expect(outcome(on, "formBeforeDefaultCtl")).toMatchObject({ status: "refused", codes: ["TSL-E102"] })
     // A list of `unknown` under a default: its `unknown` use is T-P0-45's refusal.
     expect(outcome(on, "defaultUnknown")).toMatchObject({ status: "refused", codes: ["TSL-E101"] })
