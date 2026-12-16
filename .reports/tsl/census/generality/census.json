@@ -32,16 +32,16 @@
       "tslC3": {
         "definition": "H-15",
         "declarations": 89,
-        "endToEnd": 28,
-        "rate": 0.3146,
+        "endToEnd": 29,
+        "rate": 0.3258,
         "reexports": 25,
         "values": {
           "declarations": 81,
           "extracted": 26,
-          "translated": 25,
-          "endToEnd": 25,
+          "translated": 26,
+          "endToEnd": 26,
           "frontRefused": 55,
-          "translatorRefused": 1
+          "translatorRefused": 0
         },
         "types": {
           "declarations": 8,
@@ -57,15 +57,15 @@
       "translation": {
         "values": {
           "extracted": 26,
-          "emitted": 25,
-          "refused": 1
+          "emitted": 26,
+          "refused": 0
         },
         "types": {
           "typeOnly": 8,
           "emitted": 3,
           "refused": 0
         },
-        "valueRate": 0.9615
+        "valueRate": 1
       }
     },
     {
@@ -175,8 +175,8 @@
     "refused": 347,
     "values": {
       "extracted": 45,
-      "emitted": 44,
-      "refused": 1
+      "emitted": 45,
+      "refused": 0
     },
     "types": {
       "typeOnly": 133,
@@ -186,16 +186,16 @@
     "tslC3": {
       "definition": "H-15",
       "declarations": 525,
-      "endToEnd": 67,
-      "rate": 0.1276,
+      "endToEnd": 68,
+      "rate": 0.1295,
       "reexports": 112,
       "values": {
         "declarations": 296,
         "extracted": 44,
-        "translated": 43,
-        "endToEnd": 43,
+        "translated": 44,
+        "endToEnd": 44,
         "frontRefused": 252,
-        "translatorRefused": 1
+        "translatorRefused": 0
       },
       "types": {
         "declarations": 229,
@@ -206,7 +206,7 @@
       }
     },
     "endToEndLibraries": 3,
-    "valueTranslationRate": 0.9778,
+    "valueTranslationRate": 1,
     "codeRanking": [
       {
         "code": "TSL-E213",
@@ -429,13 +429,6 @@
         "declarations": 1,
         "libraries": {
           "tempo@e80e7f2": 1
-        }
-      },
-      {
-        "code": "TSL-E500",
-        "declarations": 1,
-        "libraries": {
-          "std-semver@f834d02": 1
         }
       }
     ]
@@ -2018,24 +2011,6 @@
         }
       },
       "rank": 51
-    },
-    {
-      "stage": "translate",
-      "code": "TSL-E500",
-      "construct": "`<name>` over a `<name>` and a `<name>` value with a `<name>` result has no single Lean carrier",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "std-semver@f834d02": 1
-      },
-      "examples": {
-        "std-semver@f834d02": {
-          "decl": "v:semver/_shared.ts#checkIdentifier",
-          "message": "`&&` over a `num` and a `bool` value with a `ref` result has no single Lean carrier"
-        }
-      },
-      "rank": 52
     }
   ],
   "typeInput": [
