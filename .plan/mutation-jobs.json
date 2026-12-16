@@ -70,15 +70,48 @@
       ]
     },
     {
-      "id": "T-P2-151-survey-2",
+      "id": "T-P2-150-s2",
       "kind": "survey",
       "package": "front",
-      "commit": "b5425c68b78d63165ee2976e7e27a6cd26695bdd",
-      "requester": "T-P2-151",
+      "commit": "da28e5f4c3f78b1f92b9b78c6e48db11f0b14026",
+      "requester": "T-P2-150",
       "stopLine": 100,
       "scope": [
-        "packages/front/src/trust.ts",
-        "packages/front/src/lower/visited-set.ts"
+        "packages/front/src/value-sources.ts",
+        "packages/front/src/unknown-holders.ts"
+      ]
+    },
+    {
+      "id": "T-P2-152-survey-2",
+      "kind": "survey",
+      "package": "front",
+      "commit": "26bc9b472a313d57492c5a4e19003e2929500dad",
+      "requester": "T-P2-152",
+      "stopLine": 230,
+      "scope": [
+        "packages/front/src/ownership/exact.ts"
+      ]
+    },
+    {
+      "id": "T-P2-124-survey-2",
+      "kind": "survey",
+      "package": "front",
+      "commit": "929f122684c99bcc6f875a80f7d63c6fc52286ab",
+      "requester": "T-P2-124",
+      "stopLine": 641,
+      "scope": [
+        "packages/front/src/lower/module-init.ts"
+      ]
+    },
+    {
+      "id": "T-P2-146-survey-3",
+      "kind": "survey",
+      "package": "front",
+      "commit": "11730b80dd437fa1d686ca616f5512548572a1eb",
+      "requester": "T-P2-146",
+      "stopLine": 140,
+      "scope": [
+        "packages/front/src/adapters/effect.ts"
       ]
     },
     {
