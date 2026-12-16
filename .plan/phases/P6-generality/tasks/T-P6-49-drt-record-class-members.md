@@ -222,3 +222,7 @@ Two failures, both reproduced by wf77-rev-T-P6-09 on the T-P6-09 branch (577863f
 - `pnpm check` exits 0 → the merge train's full gate (§9.1); not run here. baseline-only: n/a until the train's run.
 - Verdict: approved (train). Solo not chosen (critical-path, but the train is named and the machine is loaded; dependents T-P6-62/T-P6-63 wait one train).
 - train: ready
+
+### 2026-12-16T11:58Z · wf93-train-1 · review → review (train)
+- Train wf93-train-1 (PROTOCOL §9.1) stacked T-P6-48 then T-P6-49 on main `b28c3bc54`. Replaying `593274cb7` stopped on an append-only conflict in `spec/README.md` (the Change History cell: main's T-P2-143 entry 1.323 / CCR-EL-317 and this task's 1.323 / CCR-EL-320). Train wf93-train-1 resolves append-only conflict (spec/README.md): both entries kept in stack order, this task's entry renumbered to 1.324 and the Revision bumped to 1.324; the resolution is in the replayed commit `32495d752`. `node spec/scripts/check-registries.mjs` → 5 OK; `check-links.mjs` → 261 OK; `check-ccr.mjs` → 314 registered, 314 cited, OK.
+- R4: no carried task lists a regenerated artifact; nothing regenerated.
