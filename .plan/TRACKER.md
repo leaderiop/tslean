@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 45 |
+| `todo` | 46 |
 | `claimed` | 9 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 397 |
 | `dropped` | 17 |
-| **total** | **477** |
+| **total** | **478** |
 
-Sizes: S = 173, M = 222, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 173, M = 223, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -527,6 +527,7 @@ Sizes: S = 173, M = 222, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-64](phases/P6-generality/tasks/T-P6-64-union-value-binding-type.md) | A `const` holding a fallible `&&`/`\|\|` VALUE over a union, tested later (`const u = x && (s \|\| f(n)); if (u)`), builds in Lean | translate | S |  | T-P6-61 |  | `done` | wf94-impl-T-P6-64 |
 | [T-P6-65](phases/P6-generality/tasks/T-P6-65-substitution-type-maps-through-its-base.md) | A substitution type (`NoInfer<T>`, a conditional's true-branch `T`) maps through its base type parameter's binding; the monomorphizer infers through it | front | S |  | T-P6-16, T-P2-160 |  | `todo` | — |
 | [T-P6-66](phases/P6-generality/tasks/T-P6-66-own-nested-class-types.md) | A class type of the module's own namespace or function maps by its declaration, never to the top-level class record of the same name | front | S |  | T-P6-47 |  | `claimed` | wf93-impl-T-P6-66 |
+| [T-P6-67](phases/P6-generality/tasks/T-P6-67-record-class-wider-value.md) | A value of a wider record type that flows to a record class type is refused, not silently narrowed to the class's record | front | M | ★ | T-P6-62 |  | `todo` | — |
 | [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33, T-P6-37, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-59, T-P6-60 |  | `todo` | — |
 
 ## P7 — Cutover, legacy deletion, rename
