@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 57 |
-| `claimed` | 8 |
+| `todo` | 56 |
+| `claimed` | 9 |
 | `in-progress` | 0 |
 | `blocked` | 7 |
 | `needs-human` | 0 |
@@ -507,7 +507,7 @@ Sizes: S = 168, M = 220, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-46](phases/P6-generality/tasks/T-P6-46-object-entries-fromentries-records.md) | `Object.entries(m)` and `Object.fromEntries(xs)` over a string-keyed plain object (`Record<string, V>`, a TSIR `map`) run with the ECMA-262 own-key order, and the empty literal of `Object.fromEntries([])` (checker type `never[]`, TSL-E116) is typed from the call | front | L |  | T-P2-143, T-P2-158 |  | `todo` | — |
 | [T-P6-47](phases/P6-generality/tasks/T-P6-47-imported-class-types.md) | A class type used from another module maps to the class lowering's verdict (its record, or TSL-E107 naming the lowering's code), never to its instance type's structure | front | M |  | T-P6-05 |  | `todo` | — |
 | [T-P6-48](phases/P6-generality/tasks/T-P6-48-refused-class-type-across-modules.md) | A class the lowering refuses is refused where another module names its type, not mapped structurally | front | S |  | T-P6-05, T-P6-06, T-P6-47 |  | `todo` | — |
-| [T-P6-49](phases/P6-generality/tasks/T-P6-49-drt-record-class-members.md) | The DRT runs programs with admitted record classes: an instance compared by its record, class members not run as Node exports | drt | M | ★ | T-P6-09 |  | `todo` | — |
+| [T-P6-49](phases/P6-generality/tasks/T-P6-49-drt-record-class-members.md) | The DRT runs programs with admitted record classes: an instance compared by its record, class members not run as Node exports | drt | M | ★ | T-P6-09 |  | `claimed` | wf88-impl-T-P6-49 |
 | [T-P6-50](phases/P6-generality/tasks/T-P6-50-mixed-logical-condition.md) | A mixed `&&`/`\|\|` read only for its truthiness (an `if` test, `!`, another condition) translates: std-semver `checkIdentifier` | translate | M |  | — |  | `done` | wf86-impl-T-P6-50 |
 | [T-P6-51](phases/P6-generality/tasks/T-P6-51-generality-proofs-gate.md) | The generality proof libraries are gated: a check-step re-runs `verify --project --proofs` for each D-13 library with a proof library | evidence | S |  | T-P6-03a |  | `done` | wf80-impl-T-P6-51 |
 | [T-P6-52](phases/P6-generality/tasks/T-P6-52-date-objects-realm-7.md) | Date objects under realm.7: `new Date(t)`, `new Date(d)`, the UTC members, `setTime`, number-hint coercion and NaN time values over a modelled time-value cell, with located `a:realm.7` reliances | translate | L |  | T-P6-32 |  | `todo` | — |
