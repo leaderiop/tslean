@@ -3,9 +3,9 @@ id: T-P6-48
 title: "A class the lowering refuses is refused where another module names its type, not mapped structurally"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf93-impl-T-P6-48
+claimed_at: 2026-12-16T09:56:27Z
 size: S
 priority: normal
 depends_on: [T-P6-05, T-P6-06, T-P6-47]
