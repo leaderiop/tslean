@@ -3598,7 +3598,7 @@ function importedClassType(ctx: TypeMapContext, type: CheckerType, typeSymbol: S
   // The module's collection keys a record by a TOP-LEVEL class's name (`t:<file>#<Class>`): a class declared in a function
   // or a namespace there is not that record, even when a top-level class of its module shares its name (keyed by
   // declaration, not name). It has no record of its own, so it is refused, never mapped to the other class's record.
-  if (!(file.statements ?? []).includes(declaration)) {
+  if (!(file.statements ?? []).some((statement) => statement === declaration)) {
     return typeDiagnostic(ctx, "TSL-E107", at, `class ${name} of another module is declared inside a function or a namespace there: a class record is a top-level class of its module, which this class is not`)
   }
   const id = declIdOrRefusal(ctx, file, name, at)
