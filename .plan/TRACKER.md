@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 56 |
-| `claimed` | 8 |
+| `todo` | 55 |
+| `claimed` | 9 |
 | `in-progress` | 0 |
 | `blocked` | 6 |
 | `needs-human` | 0 |
@@ -505,7 +505,7 @@ Sizes: S = 166, M = 218, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-47](phases/P6-generality/tasks/T-P6-47-imported-class-types.md) | A class type used from another module maps to the class lowering's verdict (its record, or TSL-E107 naming the lowering's code), never to its instance type's structure | front | M |  | T-P6-05 |  | `todo` | — |
 | [T-P6-48](phases/P6-generality/tasks/T-P6-48-refused-class-type-across-modules.md) | A class the lowering refuses is refused where another module names its type, not mapped structurally | front | S |  | T-P6-05, T-P6-06, T-P6-47 |  | `todo` | — |
 | [T-P6-49](phases/P6-generality/tasks/T-P6-49-drt-record-class-members.md) | The DRT runs programs with admitted record classes: an instance compared by its record, class members not run as Node exports | drt | M | ★ | T-P6-09 |  | `todo` | — |
-| [T-P6-50](phases/P6-generality/tasks/T-P6-50-mixed-logical-condition.md) | A mixed `&&`/`\|\|` read only for its truthiness (an `if` test, `!`, another condition) translates: std-semver `checkIdentifier` | translate | M |  | — |  | `todo` | — |
+| [T-P6-50](phases/P6-generality/tasks/T-P6-50-mixed-logical-condition.md) | A mixed `&&`/`\|\|` read only for its truthiness (an `if` test, `!`, another condition) translates: std-semver `checkIdentifier` | translate | M |  | — |  | `claimed` | wf86-impl-T-P6-50 |
 | [T-P6-51](phases/P6-generality/tasks/T-P6-51-generality-proofs-gate.md) | The generality proof libraries are gated: a check-step re-runs `verify --project --proofs` for each D-13 library with a proof library | evidence | S |  | T-P6-03a |  | `done` | wf80-impl-T-P6-51 |
 | [T-P6-52](phases/P6-generality/tasks/T-P6-52-date-objects-realm-7.md) | Date objects under realm.7: `new Date(t)`, `new Date(d)`, the UTC members, `setTime`, number-hint coercion and NaN time values over a modelled time-value cell, with located `a:realm.7` reliances | translate | L |  | T-P6-32 |  | `todo` | — |
 | [T-P6-53](phases/P6-generality/tasks/T-P6-53-date-setters-on-a-local-receiver.md) | Date setters on a local receiver: a spec 007 §4a change (own CCR) admits a `Date` writer on a local exactly where §2-§4 admit a field write to a local record of the same provenance; `TSL-E313` elsewhere; alias grid | front | M |  | T-P6-52 |  | `todo` | — |

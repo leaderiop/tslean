@@ -3,9 +3,9 @@ id: T-P6-50
 title: "A mixed `&&`/`||` read only for its truthiness (an `if` test, `!`, another condition) translates: std-semver `checkIdentifier`"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf86-impl-T-P6-50
+claimed_at: 2026-12-16T00:06:19Z
 size: M
 priority: normal
 depends_on: []
@@ -17,7 +17,7 @@ touches:
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
 evidence: []
-ccr: null
+ccr: CCR-EL-318
 ---
 
 # T-P6-50 — A mixed `&&`/`||` read only for its truthiness translates: std-semver `checkIdentifier`
