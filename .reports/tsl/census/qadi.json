@@ -295,7 +295,7 @@
         {
           "decl": "v:packages/core/src/CustomPredicate.ts#customServing",
           "codes": [
-            "TSL-E230"
+            "TSL-E108"
           ]
         },
         {
@@ -2948,7 +2948,7 @@
         {
           "decl": "v:packages/core/src/Predicate.ts#formulaFor",
           "codes": [
-            "TSL-E230"
+            "TSL-E401"
           ]
         },
         {
@@ -4208,11 +4208,11 @@
     "codeRanking": [
       {
         "code": "TSL-E108",
-        "count": 136
+        "count": 137
       },
       {
         "code": "TSL-E401",
-        "count": 108
+        "count": 109
       },
       {
         "code": "TSL-E213",
@@ -4256,7 +4256,7 @@
       },
       {
         "code": "TSL-E230",
-        "count": 9
+        "count": 7
       },
       {
         "code": "TSL-E244",
@@ -4393,7 +4393,6 @@
         "newRefusedCodes": [
           "TSL-E108",
           "TSL-E213",
-          "TSL-E230",
           "TSL-E401",
           "TSL-E402",
           "TSL-E403"
@@ -4843,7 +4842,6 @@
           "TSL-E205",
           "TSL-E213",
           "TSL-E217",
-          "TSL-E230",
           "TSL-E251",
           "TSL-E313",
           "TSL-E401"
