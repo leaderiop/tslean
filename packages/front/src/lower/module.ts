@@ -1323,7 +1323,7 @@ function lowerFunctionLikeBound(
       if ("code" in destructured) return destructured
       params.push(destructured.param)
       paramIds.push(destructured.param.id)
-      head.push(...destructured.head)
+      pushAll(head, destructured.head)
       continue
     }
     if (parameter.initializer !== undefined) {

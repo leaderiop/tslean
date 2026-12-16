@@ -3,7 +3,7 @@ id: T-P6-45
 title: "Destructuring parameters (`([key, child]) => …`, `({ a, b }) => …`, and a declaration's `function f([a, b]: T)`) lower through T-P6-19's pattern binding at the body head instead of TSL-E230"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf91-impl-T-P6-45
 claimed_at: 2026-12-16T12:03Z
 size: M
@@ -242,3 +242,17 @@ train: ready
 - Changes requested:
   - [ ] 1. `packages/front/src/lower/module.ts:1326` spreads an array into a call (`head.push(...destructured.head)`), which T-CHK-16's guard forbids unless listed as bounded. Replace the spread (for example a `for … of` push, or `head = head.concat(…)` if the binding allows it), or, if the spread is bounded, list it in `BOUNDED` of `packages/tsir/test/spread-calls.test.ts` (outside this task's touches: a §6.3 scope amendment). Check the other new code of this diff for the same pattern.
   - [ ] 2. Re-run `npx vitest run packages/tsir/test/spread-calls.test.ts` and the front suite, then return to review.
+
+### 2026-12-16T16:40Z · wf91-impl-T-P6-45 · in-progress → review
+- Did: fixed the train wf91-train-2 findings. Finding 1: `packages/front/src/lower/module.ts:1326` `head.push(...destructured.head)` → `pushAll(head, destructured.head)` (`pushAll` from `@ts-lean/tsir`, already imported in the file; same order, same result, no stack-sized spread). No `BOUNDED` entry, so no touches amendment. Scanned every added line of `git diff main...HEAD -- 'packages/*/src'` for `(...`: that line was the only spread call. Finding 2: tests re-run below.
+- Mutation: restore `head.push(...destructured.head)` → KILLED by `packages/tsir/test/spread-calls.test.ts > … every call that still spreads an array is listed as bounded, and every listed call still exists` (1 failed, 8 passed); source restored.
+- Affected tests: `npx vitest run packages/tsir/test/spread-calls.test.ts` → exit 0 (9 passed).
+- Pre-review gate: `npx vitest run packages/front packages/tsir/test/spread-calls.test.ts` → exit 0, 163 files, 8786 tests (load 1-min ~46 at start, ~19 at end). `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 72-tsir-goldens` → exit 0 (the change does not alter lowering output). translate and cli suites not re-run: the change is semantics-preserving in front only, and the reviewer's 15:35Z entry covers them on this base.
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` exit 0; `node scripts/check-plan.mjs --touches-diff T-P6-45` exit 0 (21 paths, all inside touches on main).
+- `pnpm check` exits 0: deferred to §9 step 5 (train).
+- Regenerated artifacts: none changed.
+- Tree: base main 37bf095dd (no rebase needed).
+- Baseline-only: n/a.
+- Flakes: none.
+- Deviations: none.
+- Open: none.
