@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 53 |
-| `claimed` | 11 |
+| `todo` | 52 |
+| `claimed` | 12 |
 | `in-progress` | 0 |
 | `blocked` | 7 |
 | `needs-human` | 0 |
@@ -334,7 +334,7 @@ Sizes: S = 168, M = 220, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-152](phases/P2-translator/tasks/T-P2-152-front-mutation-area-ownership-exact.md) | Front mutation area ownership-exact: ownership/exact.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-130) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121, T-P2-156 |  | `claimed` | wf81-impl-T-P2-152 |
 | [T-P2-153](phases/P2-translator/tasks/T-P2-153-front-mutation-area-call-flows.md) | Front mutation area call-flows: lower/call-flows.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (split of T-P2-131) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121, T-P2-156 |  | `blocked` | wf82-impl-T-P2-153 |
 | [T-P2-154](phases/P2-translator/tasks/T-P2-154-mutation-gate-scope-d16.md) | Implement D-16 in code and spec in one merge: committed front-core/front-rest scope, verifier scope enforcement, step 67 exit packages tsir + translate + front-core, runner defaults and liveness, DoD rows 45/52 (CCR-EL-309) | process | M | ★ | T-P2-94, T-P2-96, T-P2-100, T-P2-101, T-P2-108, T-P2-109, T-P4-26 |  | `done` | wf78-impl-T-P2-154 |
-| [T-P2-155](phases/P2-translator/tasks/T-P2-155-front-refusal-guard-census.md) | Front refusal-guard mutation census: every mutant that removes, inverts or empties a TSL-E emission guard in front is detected or registered equivalent (100 %, KPI-GATES P2 row 11, D-16) | front | M | ★ | T-P2-94, T-P2-96, T-P2-109, T-P2-154, T-P2-156 |  | `todo` | — |
+| [T-P2-155](phases/P2-translator/tasks/T-P2-155-front-refusal-guard-census.md) | Front refusal-guard mutation census: every mutant that removes, inverts or empties a TSL-E emission guard in front is detected or registered equivalent (100 %, KPI-GATES P2 row 11, D-16) | front | M | ★ | T-P2-94, T-P2-96, T-P2-109, T-P2-154, T-P2-156 |  | `claimed` | wf89-impl-T-P2-155 |
 | [T-P2-156](phases/P2-translator/tasks/T-P2-156-mutation-runner-job-spool.md) | The mutation runner serves a job spool: narrowed cold survey jobs and guard-census jobs in the second §14 slot, so no agent starts Stryker (D-16) | process | M | ★ | T-P2-96, T-P2-101, T-P4-26, T-P2-154 |  | `done` | wf78-impl-T-P2-156 |
 | [T-P2-157](phases/P2-translator/tasks/T-P2-157-verify-shared-matcher-deps.md) | `ts-lean verify` dependency closure: a Lean matcher shared by two declarations (`<decl>.match_N`) is not a corpus dependency of the declaration that reuses it | evidence | S |  | T-P0-76 |  | `todo` | — |
 | [T-P2-158](phases/P2-translator/tasks/T-P2-158-record-plain-object-map.md) | TSIR tells a `Record<string, V>` plain object from an ES `Map` (a marker on the `map` type): DRT decodes and encodes it as a plain object, and the translator models its own-property reads (a prototype-chain key a model failure) | translate | L |  | T-P2-143 |  | `todo` | — |
