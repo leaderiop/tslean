@@ -98,7 +98,7 @@ export class Escapes {
   }
 }
 
-/** Refused TSL-E205: a class imported from another module is not its record here (T-P6-47). */
+/** Admitted since T-P6-47: a class imported from another module is its record here, so `new` calls its constructor function. */
 export function importedRect(w: number): number {
   return new Rect(w, w).w
 }

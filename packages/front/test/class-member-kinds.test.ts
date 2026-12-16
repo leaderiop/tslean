@@ -202,10 +202,12 @@ describe("a constructor outside the rules is refused alone, located; the class s
     expect(outcome(REFUSALS, "NoCtor.constructor")).toBeUndefined()
   })
 
-  it("`new` of a class imported from another module is refused TSL-E205 until its type is its record there (T-P6-47)", { timeout: 60000 }, async () => {
-    const { outcome, at } = await fixture()
-    expect(outcome(REFUSALS, "importedRect")).toMatchObject({ status: "refused", codes: ["TSL-E205"] })
-    expect(at("TSL-E205", REFUSALS, lineOf(REFUSALS, "return new Rect(w, w).w"))[0]?.message).toContain("does not map to the record")
+  it("`new` of a class imported from another module is the call of its constructor function: its type is its record there (T-P6-47)", { timeout: 60000 }, async () => {
+    const { outcome, fn } = await fixture()
+    expect(outcome(REFUSALS, "importedRect")?.status).toBe("extracted")
+    const body = JSON.stringify(fn(REFUSALS, "importedRect")?.body)
+    expect(body).toContain(`"k":"call","callee":"v:${ADMITTED}#Rect.constructor"`)
+    expect(body).toContain(`"type":{"k":"ref","decl":"t:${ADMITTED}#Rect"}`)
   })
 })
 

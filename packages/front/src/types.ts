@@ -3531,8 +3531,14 @@ interface OwnerCollection {
   cyclic: boolean
 }
 
-/** The owner collections under way, innermost last. */
-const collecting: OwnerCollection[] = []
+/** The owner collections under way, per checker adapter, innermost last. */
+const collectingByAdapter = new WeakMap<CheckerAdapter, OwnerCollection[]>()
+
+function collectingOf(adapter: CheckerAdapter): OwnerCollection[] {
+  let stack = collectingByAdapter.get(adapter)
+  if (stack === undefined) collectingByAdapter.set(adapter, (stack = []))
+  return stack
+}
 
 /** The owner collections, per checker adapter (one per loaded program), by repository root and module file. A collection
  * is a function of the program alone, so it is run at most once per program, whichever module asks first. */
@@ -3555,6 +3561,7 @@ function ownerCollection(ctx: TypeMapContext, file: SourceFile): OwnerCollection
     cyclic: false,
   }
   byFile.set(key, owner)
+  const collecting = collectingOf(ctx.adapter)
   collecting.push(owner)
   try {
     collectTypeDecls(owner.ctx, [file])
@@ -3581,9 +3588,10 @@ function importedClassType(ctx: TypeMapContext, type: CheckerType, typeSymbol: S
   // A type's symbol is the class's own (never an import alias): no canonical resolution is needed.
   const program = programClassOf(ctx, typeSymbol)
   if (program === undefined || program.file === ctx.sourceFile) return undefined
-  if (certain(() => adapter.constructSignatures(type)).length > 0) return undefined
   const { declaration, file } = program
   if (dataClassOf(adapter, declaration) !== undefined || serviceTable(adapter, ctx.sourceFiles).byDeclaration.has(declaration)) return undefined
+  // `typeof C` (the class value) has construct signatures; an instance type has none.
+  if (callableShape(ctx, type, true).constructs > 0) return undefined
   const name = (declaration as unknown as { readonly name?: { readonly text?: string } }).name?.text
   // An anonymous class (`export default class { … }`) has no name to key a record by, in its module or here.
   if (name === undefined) return typeDiagnostic(ctx, "TSL-E107", at, "an anonymous class of another module: a class record is keyed by the class's name, and this class has none")
@@ -3593,6 +3601,7 @@ function importedClassType(ctx: TypeMapContext, type: CheckerType, typeSymbol: S
   const owner = ownerCollection(ctx, file)
   if (!owner.done) {
     // Every collection from that one to the innermost is on the cycle.
+    const collecting = collectingOf(adapter)
     for (const member of collecting.slice(collecting.indexOf(owner))) member.cyclic = true
     return refused("its module's types are being collected, so this use is on an import cycle with it, which a Lean import cannot be")
   }
