@@ -3,9 +3,9 @@ id: T-P6-58
 title: "Computed `Math` member call over a literal-union key (`Math[method](value)` in tempo's `diffRound`)"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf97-impl-T-P6-58
+claimed_at: 2026-12-16T18:12:11Z
 size: M
 priority: normal
 depends_on: [T-P6-23]
@@ -21,7 +21,7 @@ touches:
 kpis: [TSL-C3, TSL-S3]
 adrs: [ADR-EL-005, ADR-EL-008]
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-324
 ---
 
 # T-P6-58 — Computed `Math` member call over a literal-union key
