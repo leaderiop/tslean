@@ -76,3 +76,24 @@ design (`.plan/reports/P2-proof-port/T-P2-25.md`), not by a missing mapping.
 - Deterministic outputs: both generators re-run → byte-identical to `main`.
 - Load: `cat /proc/loadavg` 10–16 throughout (below 24).
 - Open: none. / Next: T-P2-EXIT can count RecordUnknownWidening 4/4 ported.
+
+### 2026-12-16T03:58Z · wf88-rev-T-P2-142 · review → review (approved (train))
+- Verdict: **approved (train)**. Rebased onto `main` `272ebb845` (no conflict; the 14 new `main` commits touch only the mutation runner, its tests, `vitest.config.ts` and plan files, none an input of this task).
+- §9.1 diff: 4 paths (`proof/TsLeanProofs/RecordUnknownWidening.lean`, the report, the digest, this task file), all inside `touches` on `main` (`node scripts/check-plan.mjs --touches-diff T-P2-142` → exit 0). Tracker diff vs `main` empty. The 4 legacy theorems are restated faithfully under D1–D3 (checked against `proof/Proof/RecordUnknownWidening.lean` and the emitted `lean/TsLeanCorpus/Apps/RecordUnknownWidening.lean`); no `sorry`/`axiom`.
+- Deviations judged: fresh claim (orchestrator prompt inaccurate) — fine; touches amendment `a1b87e53b` (+digest, R3) — correct; `.reports/tsl/verify/report.json` not committed because T-P0-77 (`claimed`) holds it — accepted per §6.3(c): no gate reads the committed report (grep: only the generator string in `check-plan.mjs` and the header of `verify.test.ts`, which regenerates the report in a temp dir and compares the digest), so only the digest's `report.sha256` is ahead of the committed report until T-P0-77 or a later R4 regenerates it.
+- Acceptance (re-run on the branch):
+  - manifest: `jq '[.refused[] | select(.decl|test("record-unknown"))]' fixtures/golden/tsir/manifest.json` → `[]`
+  - `~/.elan/bin/lake build TsLeanCorpus TsLeanProofs` → exit 0 (112 jobs)
+  - `node scripts/check-lean-axioms.mjs TsLeanProofs` → exit 0, clean (91 files, 8244 declarations)
+  - `pnpm check` exits 0 → left to the merge train (§9.1)
+- Reviewer mutations (independent; restored with `git checkout`, `lake build TsLeanProofs.RecordUnknownWidening`):
+  - emitted `resourceIdentity` returns `⟨[]⟩` → `resourceIdentity_id` fails (killed)
+  - emitted `stamp` stores `id := ofUtf16 "s1"` (constant) → `stamp_eq` (and so `stamp_id`, `stamp_attributes`) fails (killed); `stamp_concrete_id` alone survives, expected: it is a concrete instance at `"s1"`
+  - proof `stamp_concrete_id` expects `"s2"` → fails (killed)
+  - proof `stamp_concrete_id` calls `stamp "s3"` with expected `"s1"` → fails (killed)
+  - emitted `stamp` throws first → not applicable (no `ε` inhabitant in a generic `ε`; elaboration error), not counted
+- R4 (after rebase, in order): `gen-tsir-goldens.mjs` → exit 0, no change; `gen-corpus-lean.mjs` → exit 0, no change; `pnpm ts-lean verify --gate --report … --digest …` → exit 0, verdict pass, 786/786 PROVEN, TSL-C3 244/320 (76.25 %); digest byte-identical to the branch's. Claims part vs `main` (`jq -S '{verdict, steps, summary, register, theorems}'`): only `summary.declarationsWithProvenTheorems` 176 → 179, `summary.theorems`/`proven` 781 → 786, `theorems` += the 5 `TsLeanProofs.RecordUnknownWidening.*` PROVEN — matches the implementer's justification; verdict, steps, register unchanged; no theorem leaves PROVEN. `.reports/tsl/verify/report.json` restored to `main`'s bytes (§6.3(c), above). Deterministic: generators re-run byte-identical.
+- Pre-merge gate (rebased tree): `npx vitest run packages/cli` → exit 0, 35 files, 885 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` one at a time → exit 0 each for `76-lake-proofs`, `75-lake-corpus`, `74-corpus-lean`, `72-tsir-goldens`, `73-assumptions`.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0 (27 warnings, stale tracker on the branch by design); `--touches-diff T-P2-142` → exit 0.
+- Load: `cat /proc/loadavg` 13.7–17.1 throughout (below 24). baseline-only: n/a (no full run; train).
+- train: ready
