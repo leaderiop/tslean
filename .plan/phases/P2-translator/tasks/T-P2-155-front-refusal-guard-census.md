@@ -3,7 +3,7 @@ id: T-P2-155
 title: "Front refusal-guard mutation census: every mutant that removes, inverts or empties a TSL-E emission guard in front is detected or registered equivalent (100 %, KPI-GATES P2 row 11, D-16)"
 phase: P2
 lane: front
-status: claimed
+status: in-progress
 owner: wf89-impl-T-P2-155
 claimed_at: "2026-12-16T02:45Z"
 size: M
