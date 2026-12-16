@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 47 |
-| `claimed` | 9 |
+| `claimed` | 8 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 397 |
+| `done` | 398 |
 | `dropped` | 17 |
 | **total** | **479** |
 
@@ -506,7 +506,7 @@ Sizes: S = 174, M = 223, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-42](phases/P6-generality/tasks/T-P6-42-predicate-intersection-narrowing.md) | A type predicate that narrows a union to an intersection (`u is Extract<U, …> & Extra`) emits a field projection on the union value, which Lean rejects: refuse it, or emit a sound read | translate | M |  | T-P6-41 |  | `done` | wf54-impl-T-P6-42 |
 | [T-P6-43](phases/P6-generality/tasks/T-P6-43-drt-error-throws.md) | The DRT compares a Node-thrown `Error` (its constructor name and message) with the Lean error record `{ name, message }` that `new Error(m)` builds, instead of calling every such case a divergence | drt | S |  | T-P6-17 |  | `done` | wf73-impl-T-P6-43 |
 | [T-P6-44](phases/P6-generality/tasks/T-P6-44-regex-match-results.md) | Regular-expression match results: `RegExp#exec`, `String#match`/`matchAll`/`search`, `replaceAll` and a function replacement through the modelled engine, and the `lastIndex`-free module-state scan | front | L |  | T-P6-07 |  | `todo` | — |
-| [T-P6-45](phases/P6-generality/tasks/T-P6-45-destructuring-parameters.md) | Destructuring parameters (`([key, child]) => …`, `({ a, b }) => …`, and a declaration's `function f([a, b]: T)`) lower through T-P6-19's pattern binding at the body head instead of TSL-E230 | front | M |  | T-P6-19, T-P6-31 |  | `claimed` | wf91-impl-T-P6-45 |
+| [T-P6-45](phases/P6-generality/tasks/T-P6-45-destructuring-parameters.md) | Destructuring parameters (`([key, child]) => …`, `({ a, b }) => …`, and a declaration's `function f([a, b]: T)`) lower through T-P6-19's pattern binding at the body head instead of TSL-E230 | front | M |  | T-P6-19, T-P6-31 |  | `done` | wf91-impl-T-P6-45 |
 | [T-P6-46](phases/P6-generality/tasks/T-P6-46-object-entries-fromentries-records.md) | `Object.entries(m)` and `Object.fromEntries(xs)` over a string-keyed plain object (`Record<string, V>`, a TSIR `map`) run with the ECMA-262 own-key order, and the empty literal of `Object.fromEntries([])` (checker type `never[]`, TSL-E116) is typed from the call | front | L |  | T-P2-143, T-P2-158 |  | `todo` | — |
 | [T-P6-47](phases/P6-generality/tasks/T-P6-47-imported-class-types.md) | A class type used from another module maps to the class lowering's verdict (its record, or TSL-E107 naming the lowering's code), never to its instance type's structure | front | M |  | T-P6-05 |  | `done` | wf88-impl-T-P6-47 |
 | [T-P6-48](phases/P6-generality/tasks/T-P6-48-refused-class-type-across-modules.md) | A class the lowering refuses is refused where another module names its type, not mapped structurally | front | S |  | T-P6-05, T-P6-06, T-P6-47 |  | `done` | wf93-impl-T-P6-48 |
