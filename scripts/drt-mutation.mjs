@@ -77,6 +77,12 @@
  * equivalent mutants are escalated too, so a claim the nightly run refutes
  * fails the run.
  *
+ * A translator mutant whose declaration no compared case can reach (the
+ * declaration and every declaration that names it, transitively, have no
+ * compared case in the unmutated run: say a declaration the gate does not
+ * run, with nothing that calls it) is `uncompared`, as a mutant whose
+ * modules have no compared case is (T-P4-28).
+ *
  * A mutant whose target does not occur in the corpus is `unreachable` (the
  * DRT gate can only see the corpus); one that does not compile is
  * `stillborn`. A surviving mutant is either listed in `EQUIVALENT` below with
@@ -779,6 +785,37 @@ export function reachers(files) {
   }
 }
 
+/** The corpus declarations (DRT keys `v:<module>#<name>`) whose run can reach declaration `decl` of module `module`
+ * (T-P4-28): the declaration itself and every declaration of the generated corpus whose body names a reaching one, to a
+ * fixed point. A name is matched as a word anywhere in a body (qualified or not, in any module), so the set
+ * over-approximates the calls: a mutant is then judged on more declarations, never wrongly found uncompared. */
+export function declarationReachers(files) {
+  const defs = []
+  for (const { text } of files) {
+    const source = /^-- generated from (\S+)/m.exec(text)?.[1]
+    if (source === undefined) continue
+    let current = null
+    for (const line of text.split("\n")) {
+      const d = /^(?:private |partial |protected |noncomputable )*def\s+([^\s{(:]+)/.exec(line)
+      if (d !== null) {
+        current = { key: `v:${source}#${d[1]}`, name: d[1], body: "" }
+        defs.push(current)
+      } else if (/^(end|namespace|structure|inductive|instance|theorem|abbrev|opaque)\b/.test(line)) current = null
+      else if (current !== null) current.body += `${line}\n`
+    }
+  }
+  const word = (name) => new RegExp(`(?<![\\p{L}\\p{N}_'])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}_'])`, "u")
+  return (module, decl) => {
+    const seen = new Set([`v:${module}#${decl}`])
+    const queue = [decl]
+    while (queue.length > 0) {
+      const name = word(queue.shift())
+      for (const d of defs) if (!seen.has(d.key) && name.test(d.body)) { seen.add(d.key); queue.push(d.name) }
+    }
+    return [...seen].sort()
+  }
+}
+
 /* ------------------------------------------------------------------------ */
 /* Running.                                                                   */
 /* ------------------------------------------------------------------------ */
@@ -966,10 +1003,13 @@ function modulesOf(mutant, reach) {
  * outside pin's drift (EL-COMP-009 §8.6, `outsideDrift`, the function check-step 80 applies against the committed PR
  * report) and kills too (T-P4-13: kind `outside-drift`, the first rise in report order). What survives is split by the
  * baseline: `uncompared` (no case of the modules that can reach the mutant is compared there: every case outside the
- * model, e.g. `none:external`, or no runnable declaration: the gate cannot see it whatever the inputs), `outside-only`
+ * model, e.g. `none:external`, or no runnable declaration: the gate cannot see it whatever the inputs; and, for a
+ * translator mutant, `declarations` given (T-P4-28, {@link declarationReachers}), no case of the declarations that can
+ * reach its declaration is compared there: a declaration the gate does not run, e.g. one with an `unknown` parameter,
+ * that no compared declaration calls), `outside-only`
  * (the outside counts moved but rose for no held reason: a fall, or a rise of a reason the pin exempts, timeouts and
  * crashes) or `survived`. */
-export function judgeCorpusRun(report, baseline, modules) {
+export function judgeCorpusRun(report, baseline, modules, declarations = null) {
   const t = report.totals
   const confirmed = report.divergences.filter((d) => d.status === "confirmed")
   const summary = { cases: t.cases, agree: t.agree, outside: t.outOfModel, divergences: t.divergences, flaky: t.flaky, harness: t.harness }
@@ -1001,6 +1041,13 @@ export function judgeCorpusRun(report, baseline, modules) {
     const reasons = [...new Set([...before.map((f) => `${f.key}: ${Object.keys(f.outside).join("+") || "no case"}`), ...baseline.notRun.filter((n) => modules.some((m) => n.key.startsWith(`v:${m}#`))).map((n) => `${n.key}: ${n.reason.replace(/:.*/, "")}`)])]
     return { status: "uncompared", modules, run: summary, detail: `no case of the modules that can reach it is compared in the unmutated run (${reasons.join("; ")})` }
   }
+  if (declarations !== null) {
+    const reaching = baseline.functions.filter((f) => declarations.includes(f.key))
+    if (reaching.every((f) => f.ok + f.throw === 0)) {
+      const reasons = [...reaching.map((f) => `${f.key}: ${Object.keys(f.outside).join("+") || "no case"}`), ...baseline.notRun.filter((n) => declarations.includes(n.key)).map((n) => `${n.key}: ${n.reason.replace(/:.*/, "")}`)]
+      return { status: "uncompared", modules, run: summary, detail: `no case of the declarations that can reach it is compared in the unmutated run (${reasons.join("; ")})` }
+    }
+  }
   const after = new Map(report.functions.map((f) => [f.key, f]))
   const shifted = before.filter((f) => JSON.stringify(after.get(f.key)?.outside) !== JSON.stringify(f.outside))
   if (shifted.length > 0) {
@@ -1019,7 +1066,7 @@ export function escalated(pr, nightly) {
 }
 
 /** Run one mutant in scratch tree `dir`; the tree is restored afterwards. */
-async function runMutant(repo, root, dir, mutant, byFile, reach, args, baseline) {
+async function runMutant(repo, root, dir, mutant, byFile, reach, args, baseline, declReach) {
   const edits = editsOf(mutant, byFile)
   const modules = modulesOf(mutant, reach)
   try {
@@ -1037,7 +1084,7 @@ async function runMutant(repo, root, dir, mutant, byFile, reach, args, baseline)
       const t = r.report.totals
       return { modules, run: { cases: t.cases, agree: t.agree, outside: t.outOfModel, divergences: t.divergences, flaky: t.flaky, harness: t.harness }, ...judgePost(mutant, r.report) }
     }
-    return judgeCorpusRun(r.report, baseline, modules)
+    return judgeCorpusRun(r.report, baseline, modules, mutant.kind === "translator" ? declReach(mutant.module, mutant.decl) : null)
   } finally {
     for (const e of edits) writeFileSync(join(dir, e.file), byFile.get(e.file))
   }
@@ -1075,6 +1122,7 @@ export async function main(argv, deps = {}) {
   const oracleFiles = corpusOracleFiles(root)
   const byFile = new Map([...lean, ...oracleFiles].map((f) => [f.file, f.text]))
   const reach = reachers(lean)
+  const declReach = declarationReachers(lean)
   const post = postTargets({ corpus: [...lean, ...oracleFiles], synthetic: prog.programLean() })
   const all = [...lean.flatMap((f) => enumerateFile(f.text, f.file)), ...enumerateModel(lean), ...post.mutants]
   const selected = args.only.length === 0 ? all : all.filter((m) => args.only.some((o) => m.id.includes(o)))
@@ -1128,7 +1176,7 @@ export async function main(argv, deps = {}) {
         while (next < corpusSelected.length) {
           const m = corpusSelected[next++]
           if (m.kind === "model" && m.edits.length === 0) record(m, { status: "unreachable", modules: [], detail: `no corpus reference to ${m.target}` })
-          else record(m, await runMutant(repo, root, dir, m, byFile, reach, args, baseline?.report ?? null))
+          else record(m, await runMutant(repo, root, dir, m, byFile, reach, args, baseline?.report ?? null, declReach))
         }
       }))
       // T-P4-28: a PR survivor is judged again under the nightly profile (the same seed, the case stream extended to
@@ -1148,7 +1196,7 @@ export async function main(argv, deps = {}) {
         await Promise.all(trees.map(async (dir) => {
           while (next < pending.length) {
             const m = pending[next++]
-            const r = escalated(results.get(m.id), await runMutant(repo, root, dir, m, byFile, reach, nightly, nightlyBaseline.report))
+            const r = escalated(results.get(m.id), await runMutant(repo, root, dir, m, byFile, reach, nightly, nightlyBaseline.report, declReach))
             results.set(m.id, r)
             done += 1
             console.log(`drt-mutation: [nightly ${done}/${pending.length}] ${m.id}: ${r.nightly === undefined ? r.status : `survived (nightly: ${r.nightly.status})`}${r.killedBy ? ` (${r.killedBy.key} ${r.killedBy.kind}, case ${r.killedBy.casesToDetect ?? "-"})` : ""}${r.detail ? ` — ${r.detail}` : ""}`)

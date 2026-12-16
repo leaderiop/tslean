@@ -4,7 +4,8 @@ import { DEFAULT_SEED } from "../packages/cli/src/commands/drt.ts"
 import { readTsirGoldens } from "../packages/cli/src/corpus.ts"
 import { PR_CASES, corpusFunctions, profileCases } from "../packages/cli/src/pipeline/drt-corpus.ts"
 import { functionSeed, generateCases } from "../packages/drt/src/run.ts"
-import { EQUIVALENT, corpusFiles, enumerateFile, escalated, leanCorpus } from "../scripts/drt-mutation.mjs"
+import type { DrtReport, FunctionReport } from "../packages/drt/src/index.ts"
+import { EQUIVALENT, corpusFiles, declarationReachers, enumerateFile, escalated, judgeCorpusRun, leanCorpus } from "../scripts/drt-mutation.mjs"
 
 /* T-P4-28: the seven survivors of the full DRT mutation run on main (T-P2-139 reviewer, wave 85).
  *
@@ -14,9 +15,13 @@ import { EQUIVALENT, corpusFiles, enumerateFile, escalated, leanCorpus } from ".
  * - Three are the `groupByHead` sites behind the opaque `Map#get` external: registered in `EQUIVALENT` (the oracle answers
  *   `none` on every input that reaches them); the generic stale-claim test (tests/drt-mutation-post-state.test.ts) and the
  *   wrong-claim rule of the script keep the entries honest when T-P2-138 interprets `Map#get`.
+ * - An eighth appeared on main after the finding: `policy-relationship-signature.ts#hasCustom:if-negate:0`, in a
+ *   declaration the gate does not run (its `unknown` parameter has no codec) and nothing calls. A translator mutant is now
+ *   `uncompared` when no compared case can reach its declaration (`declarationReachers`), as one whose modules have none.
  *
  * Pure: nothing is built or spawned (the script is imported for its exports only). */
 
+const UNCOMPARED = ["apps/policy-relationship-signature.ts#hasCustom:if-negate:0"] as const
 const KILLED = [
   "apps/json-parse.ts#entryCount:drop-right-and:0",
   "apps/json-parse.ts#scoreOf:const+1:0",
@@ -50,6 +55,50 @@ describe("escalated: a PR survivor judged again under the nightly profile (T-P4-
       expect(r.status).toBe("survived")
       expect(r).not.toHaveProperty("profile")
     }
+  })
+})
+
+describe("declarationReachers and the declaration-level uncompared judgement (T-P4-28)", () => {
+  const file = (source: string, text: string) => ({ file: `lean/TsLeanCorpus/Apps/${source}.lean`, text: `-- generated from apps/${source}.ts\n${text}` })
+  const reach = declarationReachers([
+    file("a", "namespace TsLeanCorpus.Apps.A\ndef helper (x : Nat) : Nat :=\n  x\ndef caller (x : Nat) : Nat :=\n  TsLeanCorpus.Apps.A.helper x\ndef lonely (x : Nat) : Nat :=\n  x + 1\ndef helperish (x : Nat) : Nat :=\n  x\ndef user (x : Nat) : Nat :=\n  helperish (prelonely x)\nend TsLeanCorpus.Apps.A\n"),
+    file("b", "namespace TsLeanCorpus.Apps.B\nprivate def top (x : Nat) : Nat :=\n  caller x\nend TsLeanCorpus.Apps.B\n-- lonely is named after the namespace ends\n"),
+  ])
+
+  it("a declaration is reached by itself and by every declaration naming it, transitively and across modules", () => {
+    expect(reach("apps/a.ts", "helper")).toEqual(["v:apps/a.ts#caller", "v:apps/a.ts#helper", "v:apps/b.ts#top"])
+  })
+
+  it("a name is matched as a whole word (`helperish` and `prelonely` name neither `helper` nor `lonely`), and text outside a declaration body names nothing", () => {
+    expect(reach("apps/a.ts", "lonely")).toEqual(["v:apps/a.ts#lonely"])
+    expect(reach("apps/a.ts", "helperish")).toEqual(["v:apps/a.ts#helperish", "v:apps/a.ts#user"])
+  })
+
+  const fr = (key: string, ok: number, outside: Record<string, number> = {}): FunctionReport => {
+    const out = Object.values(outside).reduce((a, b) => a + b, 0)
+    return { key, seed: 1, cases: ok + out, distinctInputs: ok + out, ok, throw: 0, outOfModel: out, outside, outOfModelRatio: 0, divergences: 0, harness: 0 }
+  }
+  const report = (functions: FunctionReport[], notRun: DrtReport["notRun"] = []): DrtReport => ({
+    format: "tsl-drt-report/1", modules: [{ path: "apps/s.ts", tsirHash: "a".repeat(64) }], profile: "pr", seed: 7, casesPerFunction: 10, timeoutMs: 5000, verdict: "pass",
+    totals: { functions: functions.length, cases: 10, agree: 10, ok: 10, throw: 0, outOfModel: 0, outside: {}, divergences: 0, flaky: 0, harness: 0 },
+    functions, notRun, warnings: [], blindSpots: [], divergences: [], harness: [],
+  })
+  const M = ["apps/s.ts"]
+  const base = report([fr("v:apps/s.ts#run", 10), fr("v:apps/s.ts#outsideOnly", 0, { "none:external": 10 })], [{ key: "v:apps/s.ts#custom", reason: "no oracle: a value typed `unknown` has no codec" }])
+
+  it("no compared case among the reaching declarations (one not run, one all outside): uncompared, naming each with its reason", () => {
+    expect(judgeCorpusRun(base, base, M, ["v:apps/s.ts#custom"])).toMatchObject({ status: "uncompared", detail: "no case of the declarations that can reach it is compared in the unmutated run (v:apps/s.ts#custom: no oracle)" })
+    expect(judgeCorpusRun(base, base, M, ["v:apps/s.ts#outsideOnly"])).toMatchObject({ status: "uncompared", detail: expect.stringContaining("v:apps/s.ts#outsideOnly: none:external") })
+  })
+
+  it("one reaching declaration with a compared case, or no declaration list (a model mutant): judged as before (survived)", () => {
+    expect(judgeCorpusRun(base, base, M, ["v:apps/s.ts#custom", "v:apps/s.ts#run"])).toMatchObject({ status: "survived" })
+    expect(judgeCorpusRun(base, base, M)).toMatchObject({ status: "survived" })
+  })
+
+  it("a kill still comes first: outside drift on an uncompared declaration's caller kills", () => {
+    const risen = report([fr("v:apps/s.ts#run", 4, { "fail:unsupported": 6 }), fr("v:apps/s.ts#outsideOnly", 0, { "none:external": 10 })])
+    expect(judgeCorpusRun(risen, base, M, ["v:apps/s.ts#custom"])).toMatchObject({ status: "killed", killedBy: { kind: "outside-drift" } })
   })
 })
 
@@ -99,6 +148,7 @@ describe("the seven survivors in the register and the committed report (T-P4-28)
     const byId = new Map(report.mutants.map((m) => [m.id, m]))
     for (const id of KILLED) expect(byId.get(id)?.status, id).toBe("killed")
     for (const id of REGISTERED) expect(byId.get(id), id).toMatchObject({ status: "survived", equivalence: EQUIVALENT[id as keyof typeof EQUIVALENT] })
+    for (const id of UNCOMPARED) expect(byId.get(id)?.status, id).toBe("uncompared")
     expect(report.totals).toMatchObject({ survived: 0, wrongEquivalenceClaims: 0, staleEquivalenceClaims: 0, errors: 0 })
   })
 })
