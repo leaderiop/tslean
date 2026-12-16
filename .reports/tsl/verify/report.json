@@ -12953,8 +12953,7 @@
       "build": "built",
       "deps": [
         "t:apps/iterative-role-names.ts#Permission",
-        "t:apps/iterative-role-names.ts#Role__str",
-        "v:apps/iterative-role-names.ts#flattenPermissions"
+        "t:apps/iterative-role-names.ts#Role__str"
       ],
       "extraction": {
         "codes": [],
@@ -13487,9 +13486,7 @@
         "a:realm.6"
       ],
       "build": "built",
-      "deps": [
-        "v:apps/json-keys.ts#auditEntry"
-      ],
+      "deps": [],
       "extraction": {
         "codes": [],
         "status": "extracted"
@@ -13910,9 +13907,7 @@
         "a:trust-21"
       ],
       "build": "built",
-      "deps": [
-        "v:apps/json-parse.ts#entryCount"
-      ],
+      "deps": [],
       "extraction": {
         "codes": [],
         "status": "extracted"
@@ -13947,9 +13942,7 @@
         "a:trust-20"
       ],
       "build": "built",
-      "deps": [
-        "v:apps/json-parse.ts#entryCount"
-      ],
+      "deps": [],
       "extraction": {
         "codes": [],
         "status": "extracted"
@@ -13985,9 +13978,7 @@
         "a:trust-26"
       ],
       "build": "built",
-      "deps": [
-        "v:apps/json-parse.ts#entryCount"
-      ],
+      "deps": [],
       "extraction": {
         "codes": [],
         "status": "extracted"
@@ -14023,9 +14014,7 @@
         "a:trust-24"
       ],
       "build": "built",
-      "deps": [
-        "v:apps/json-parse.ts#entryCount"
-      ],
+      "deps": [],
       "extraction": {
         "codes": [],
         "status": "extracted"
@@ -14061,9 +14050,7 @@
         "a:trust-23"
       ],
       "build": "built",
-      "deps": [
-        "v:apps/json-parse.ts#entryCount"
-      ],
+      "deps": [],
       "extraction": {
         "codes": [],
         "status": "extracted"
@@ -14099,9 +14086,7 @@
         "a:trust-25"
       ],
       "build": "built",
-      "deps": [
-        "v:apps/json-parse.ts#entryCount"
-      ],
+      "deps": [],
       "extraction": {
         "codes": [],
         "status": "extracted"
@@ -14356,9 +14341,7 @@
         "a:realm.6"
       ],
       "build": "built",
-      "deps": [
-        "v:apps/json-predicates.ts#containsValue"
-      ],
+      "deps": [],
       "extraction": {
         "codes": [],
         "status": "extracted"
@@ -19609,8 +19592,7 @@
       ],
       "build": "built",
       "deps": [
-        "t:apps/security-label.ts#SecurityLabel",
-        "v:apps/security-label.ts#join"
+        "t:apps/security-label.ts#SecurityLabel"
       ],
       "extraction": {
         "codes": [],
