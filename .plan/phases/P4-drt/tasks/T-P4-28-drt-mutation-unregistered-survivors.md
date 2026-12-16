@@ -3,7 +3,7 @@ id: T-P4-28
 title: "The full DRT mutation run exits 0 on main again: kill or register the 7 unregistered survivors"
 phase: P4
 lane: drt
-status: blocked
+status: in-progress
 owner: wf90-impl-T-P4-28
 claimed_at: "2026-12-16T05:24:22Z"
 size: S
@@ -72,3 +72,7 @@ PROTOCOL §9 has reviewers sample the DRT mutation run. A red full run hides new
   - after the declaration-level fix, the 8 ids with `--only` → exit 0: `killed 4 (4 by the nightly profile), survived 0, equivalent 3, uncompared 1`; the same 7 ids on the code before escalation → `killed 0, survived 7` (the escalation removed is the T-P2-139 reviewer's result).
 - Implementer mutations (each → killing test in `tests/drt-mutation-survivors.test.ts`): escalated kill branch dropped → "killed by the nightly run…"; error branch dropped → "an error of the nightly run…"; nightly record dropped → "survived, outside-only or uncompared at nightly…"; declaration guard off → "no compared case among the reaching declarations…"; `every` → `some` → same; transitive closure removed → "a declaration is reached by itself and by every declaration naming it…"; left word boundary removed → "a name is matched as a whole word…"; right word boundary removed → "a declaration is reached…"; body end at `end`/`namespace` removed → "a name is matched as a whole word…". The escalation wiring in `main()` is shown by the `--only` runs above (removed = the pre-escalation result).
 - Gates on the branch: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0; `npx vitest run tests/drt-mutation-post-state.test.ts` 45/45; `npx vitest run tests/drt-mutation-survivors.test.ts packages/drt/test/mutation.test.ts tests/vitest-projects.test.ts` 31/32, the one failure is the committed-report pin, which passes only after the report is regenerated (deferred, see unblocking). `pnpm check` exits 0: deferred (§7 exception (a) full run on the final tree, after the rebase).
+
+### 2026-12-16T16:00Z · wf96-impl-T-P4-28 · blocked → in-progress
+- Unblocked: T-P6-49 is `done`.
+- The spec amendment planned in the previous entry is not possible now: `spec/components/009-drt-encoding.md`, `spec/behaviors/006-p4-drt.md` and `spec/README.md` are in the touches of **T-P6-63** (claimed, wf95-impl-T-P6-63, amended in 5260fa41c). PROTOCOL §6.3(c) forbids editing them; of its three options this task takes "file a follow-up task that depends on both": **T-P4-29** (spec text for the nightly escalation and the declaration-level `uncompared`), depends on T-P4-28 and T-P6-63, filed in this commit. Blocking again on T-P6-63 would hold T-RUN-07 and T-PIPE-11 (the RUN, PIPE and TRK epics). T-P4-28's acceptance does not need the spec text, so no CCR is reserved here.
