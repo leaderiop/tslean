@@ -827,12 +827,13 @@ function lowerPortOperation(ctx: LowerContext, node: Node, callee: Node, receive
   const type = typeAtNode(ctx, node)
   if (isLowerRefusal(type)) return type
   const field: TsirExpr = { k: "field", obj, name: member, optionalChain: false, type: fnType, span: spanAt(ctx, callee) }
-  const call = lowerOpaqueCall(ctx, { call: node }, { libCall: { model: PORT_OP, form: null, receiver: field, args: lowered, type } }, node, adapterCalleeName(callee))
   // The port operation's contract (`PORT_OPERATION_CONTRACT`, EL-COMP-011 §5; T-P6-72) is the Layer binding's ASSUMED one:
   // recorded here, at the call's own span, whenever an operand could hold a slot the handler might write, so it reaches
-  // the assumption register; R-External applies the contract only to a call that carries this record.
-  if (!isLowerRefusal(call) && lowered.some((arg) => mayHoldSlot(arg.type))) freshAssumption(ctx, node, "external", portContractNote(`${[...new Set((table.byShapeIdentity.get(identity) ?? []).map((port) => port.key))].sort().join(" | ")}.${member}`))
-  return call
+  // the assumption register; R-External applies the contract only to a call that carries this record. Like a cast's, the
+  // record stays when the call is refused below (`TSL-E305`): its declaration is refused with it, and an assumption of a
+  // refused declaration supports no claim.
+  if (lowered.some((arg) => mayHoldSlot(arg.type))) freshAssumption(ctx, node, "external", portContractNote([...new Set((table.byShapeIdentity.get(identity) ?? []).map((port) => `${port.key}.${member}`))].sort()))
+  return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: PORT_OP, form: null, receiver: field, args: lowered, type } }, node, adapterCalleeName(callee))
 }
 
 /** Whether a value of this type might hold a slot a callee could write: a superset of R-External's own test

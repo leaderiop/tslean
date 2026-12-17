@@ -83,10 +83,10 @@ export const PORT_OPERATION_CONTRACT: ExternalContract = { modifies: [], capture
 /** The start of the note of every port-contract assumption (T-P6-72): R-External matches it, with the call's span. */
 export const PORT_CONTRACT_NOTE = "port operation contract (EL-COMP-011 §5, ASSUMED):"
 
-/** The note of the assumption the adapter records at a port operation call that hands `operation` a value a slot could be
- * written in. */
-export function portContractNote(operation: string): string {
-  return `${PORT_CONTRACT_NOTE} the handler a Layer binds to the port operation \`${operation}\` neither writes nor retains its arguments (a Lean function of them, as the services record models it); a handler that does breaks every claim about this call (EL-COMP-007 §9 R-External)`
+/** The note of the assumption the adapter records at a port operation call that hands a value a slot could be written in;
+ * `operations` names the operation under each port key whose shape the receiver has (`Store.lookup`). */
+export function portContractNote(operations: readonly string[]): string {
+  return `${PORT_CONTRACT_NOTE} the handler a Layer binds to the port operation ${operations.map((op) => `\`${op}\``).join(" or ")} neither writes nor retains its arguments (a Lean function of them, as the services record models it); a handler that does breaks every claim about this call (EL-COMP-007 §9 R-External)`
 }
 
 /** The label of an adapter model in a refusal: a row's own, the two port forms',
