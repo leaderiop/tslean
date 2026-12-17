@@ -3,7 +3,7 @@ id: T-P2-158
 title: "TSIR tells a `Record<string, V>` plain object from an ES `Map` (a marker on the `map` type): DRT decodes and encodes it as a plain object, and the translator models its own-property reads (a prototype-chain key a model failure)"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf107-impl-T-P2-158
 claimed_at: 2026-12-17T11:18Z
 size: L
@@ -95,8 +95,8 @@ reads T-P2-143 refuses (`m[k]`, `m.k`, `m?.[k]`, `m?.k`) become modelled own-pro
 
 ## Acceptance criteria
 
-- [ ] a `Record<string, V>` parameter reaches Node as a plain object and a `Map<K, V>` parameter as a `Map`; a test pins both
-- [ ] `m[k]`, `m.k`, `m?.[k]`, `m?.k` on a `Record` are modelled own-property reads that agree with Node, and a prototype-chain key is a model failure; a translator test pins each
+- [x] a `Record<string, V>` parameter reaches Node as a plain object and a `Map<K, V>` parameter as a `Map`; a test pins both
+- [x] `m[k]`, `m.k`, `m?.[k]`, `m?.k` on a `Record` are modelled own-property reads that agree with Node, and a prototype-chain key is a model failure; a translator test pins each
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -118,3 +118,22 @@ reads T-P2-143 refuses (`m[k]`, `m.k`, `m?.[k]`, `m?.k`) become modelled own-pro
 - Deviations: 1. Blocked (§6.3(c)) on T-BLT-22, which holds two paths this change needs: `.reports/tsl/drt/pr.json` (the DRT pin is keyed by module `tsirHash`; check-step 80 and `drt-gate.test.ts` fail until it is regenerated) and `packages/tsir/test/form-migration.test.ts` (its (b) row relabels the goldens tsir/0.2 and must strip the plain marker first, as `version.test.ts` and `rest-migration.test.ts` now do). 2. `packages/drt/src/compare.ts` (held by T-P5-11): `recordParts` does not descend into plain-object values, so an undeclared field of a record nested in a `Record` value is not compared; not changed here.
 - Open: the compare.ts gap above (for T-P5-11 or a follow-up). Branch conflicts with main in `spec/README.md` (append-only revision) and the corpus digest (regenerate after rebase, R4); the task file is reconciled to main here.
 - Next: when T-BLT-22 is done, (1) amend touches by plan commit: +`.reports/tsl/drt/pr.json`, +`packages/tsir/test/form-migration.test.ts`; (2) rebase on main and resolve `spec/README.md` (keep both entries, renumber) and regenerate the digest; (3) in `form-migration.test.ts` strip `plain` from `map` types before relabelling (the `stripPlainMarkers` helper of `version.test.ts`); (4) `pnpm ts-lean drt --profile pr` writing `.reports/tsl/drt/pr.json` and commit it; (5) run `pnpm check` once (§7 exception (a)), then set status review. Hubs: `packages/front/src/lower/expr.ts` shared with T-P6-70 (`git merge-tree` against `tsl/T-P6-70-record-class-argument-unobservable`: clean), `packages/translate/src/expr.ts`.
+
+### 2026-12-17T18:35Z · wf107-impl-T-P2-158 · in-progress → review
+- Did: unblocked (T-BLT-22 done, T-P5-14 merged) by plan commit 1baacff7d on main: touches += `.reports/tsl/drt/pr.json`, `packages/tsir/test/form-migration.test.ts`; status in-progress, owner wf107-impl-T-P2-158. Rebased the branch onto main 1baacff7d: `vitest.config.ts` SPAWNING_TESTS keeps both entries (`loose-equality-same-type`, `record-plain-map-reads`); `spec/README.md` my entry renumbered 1.330 → **1.334** (Revision 1.334, after T-P5-14's 1.333); `spec/components/008-tsl-diagnostics.md` my entry renumbered 1.88 → **1.89** (Revision 1.89, after T-P6-68's 1.88), and the EL-COMP-008 revision cited in spec/README and EL-COMP-005 1.32 follows (1.89); regenerated artifacts taken from main and regenerated (R4/R5); the task file front matter is main's. `form-migration.test.ts`: `withoutPlainMarkers` strips `plain` from every `map` type of the goldens before they are relabelled as an older spelling (tsir/0.2 refuses the key, like spans and instance links). Re-pinned the DRT PR report.
+- Acceptance:
+  - [x] Record → plain object, Map → Map: `packages/tsir/test/record-plain-map-codec.test.ts`, `packages/drt/test/record-plain-map-values.test.ts` (in the full check below, passed).
+  - [x] modelled own-property reads, prototype-chain key a model failure: `packages/translate/test/record-plain-map-reads.test.ts` (Lean `#guard` probes against Node), `packages/front/test/record-plain-map-lowering.test.ts` (passed in the full check).
+  - [ ] `pnpm check` exits 0: the reviewer's. My §7 exception (a) run (schema.ts): see below.
+- Commands:
+  - `npx vitest run packages/tsir/test/form-migration.test.ts` → exit 0, 28 passed.
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` → 53 goldens, no change against the rebased branch; `gen-corpus-lean.mjs` → 157 files, `Apps/SchemaStructWidening{,/Oracle}.lean` changed (the rebased inputs); `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, verdict pass, 935 PROVEN, TSL-C3 269/335 (80.30 %); digest claims part `jq -S '{verdict, steps, summary, register, theorems}'` identical to main.
+  - `node scripts/tsl-census.mjs` → qadi.json: `resourceIdOf` TSL-E214 → TSL-E213, `evaluateHasRelationship` TSL-E214 → TSL-E230 (a refusal moves to the next refusal once the plain read is admitted; extracted counts unchanged). `node scripts/tsl-census.mjs --corpus generality` → tempo `escapeTokens` TSL-E214 → TSL-E246 (noUncheckedIndexedAccess off), extracted counts unchanged.
+  - `node --experimental-strip-types packages/cli/src/main.ts drt --profile pr --pin .reports/tsl/drt/pr.json --out .tmp/drt-pinned` → exit 1 only for the 2 STALE PIN modules (record-unknown-widening, schema-struct-widening), 0 rises. Then `… drt --profile pr` → exit 0, PASS, 122 functions, 23604 cases, divergences 0, flaky 0, harness 0; committed `.reports/tsl/drt/pr.json` (the 2 tsirHash values, the renamed anonymous record in a reason, and the not-run reasons in main's T-P5-14 wording). `.reports/tsl/drt/divergences.json` (only its `profile` label changed) restored: not in touches.
+  - `pnpm typecheck:packages` → exit 0. `node scripts/check-front-hygiene.mjs` → ok. `node scripts/check-plan.mjs` → exit 0 (750 valid, 23 warnings, none on this task). `node scripts/check-plan.mjs --touches-diff T-P2-158` → exit 0, 42 paths inside touches on main. `check-registries` 5 OK, `check-links` 289 OK, `check-ccr` 324/324.
+  - Full `pnpm check` once (§7 exception (a), schema.ts), tree 976c39d07 (a0539e48e): exit 1. Every check-step 10…90 ran and passed (STEP-SUMMARY: 97 steps, only `vitest` FAILED); vitest 17199 tests, 4 failed: the 3 known `evaluate-decision.differential` (baseline) and 1 unexpected, `tests/mutation-gate.test.ts` "exit-scope: …" `Test timed out in 30000ms` at load1 ≈ 28–32 (§14 guard was 18.9 at start). Re-run alone (§11.10): `npx vitest run tests/mutation-gate.test.ts -t "exit-scope"` → 1 passed, loadavg 17.80 21.46 27.57. Not a file this task touches. Baseline-only: yes, with that load flake recorded. No second full run (it would confirm no fix).
+- Mutations (this round): `withoutPlainMarkers` removed from the goldens map → `form-migration.test.ts` (b) ×2 fail (killed). Earlier round's 31 hand-applied mutants stand (entry above).
+- Hubs: `hub packages/front/src/lower/expr.ts shared 1/2`: clean (no other active task lists it; T-P6-70 done). `hub packages/translate/src/expr.ts shared 1/2`: clean (no other active holder). `git merge-tree --write-tree --name-only main HEAD` → clean against main 2ac497d72 (main moved by plan commits and T-TRK-43 only, no file of this task).
+- Tree: 976c39d077fd414ad4fb83853385c341e4af617d (a0539e48e, before this entry); base main 1baacff7d.
+- Deviations: `packages/drt/src/compare.ts` gap (entry above) still open, for T-P5-11 or a follow-up. T-P6-72 waits on this task for the DRT pin.
+- Next: reviewer: rebase onto main, R4 (goldens → corpus → digest), re-pin check (step 80), §9 step 5 (solo: §7 exception (a)).
