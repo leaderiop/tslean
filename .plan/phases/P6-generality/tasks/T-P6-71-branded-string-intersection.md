@@ -3,18 +3,20 @@ id: T-P6-71
 title: "Admit a nominal brand on a string (`string & Brand.Brand<T>`, `Schema.brand`) as its base string, and port the four blocked SchemaAliasWidening/SchemaStructWidening facts"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf104-impl-T-P6-71
+claimed_at: 2026-12-17T12:36:27Z
 size: M
 priority: normal
 depends_on: [T-P5-04d]
 human_gate: null
 touches:
-  - "packages/front/src/types.ts"
+  - "packages/front/src/types/map-type.ts"
+  - "packages/front/src/types/brand.ts"
   - "packages/front/test/branded-string-intersection*.test.ts"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
+  - "lean/TsLeanCorpus.lean"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - "proof/TsLeanProofs/SchemaAliasWidening.lean"
   - "proof/TsLeanProofs/SchemaStructWidening.lean"
