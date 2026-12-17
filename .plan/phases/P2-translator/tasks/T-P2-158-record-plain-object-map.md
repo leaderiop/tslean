@@ -42,6 +42,7 @@ touches:
   - ".reports/tsl/census/qadi.json"
   - ".reports/tsl/census/generality/**"
   - ".reports/tsl/verify/report.json"
+  - "proof/TsLeanProofs/SchemaStructWidening.lean"
 kpis: [TSL-S2, TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-014]
 evidence: []
