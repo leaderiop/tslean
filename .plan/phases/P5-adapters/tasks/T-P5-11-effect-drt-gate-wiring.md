@@ -3,7 +3,7 @@ id: T-P5-11
 title: "Wire Effect functions into the DRT gate"
 phase: P5
 lane: drt
-status: in-progress
+status: review
 owner: wf107-impl-T-P5-11
 claimed_at: 2026-12-17T08:45Z
 size: M
@@ -258,3 +258,28 @@ T-P5-03c delivered the runner half (run an Effect export with `Effect.runSyncExi
   - [ ] Rebase onto `main` once T-P5-18 has landed (or onto `tsl/T-P5-18-effect-option-result-channel`) and make `80-drt-pr` pass with both: the Node side of the Effect gate encodes the tagged error inside a `Result` failure payload as a plain record (`_tag` field) where the oracle encodes the declared variant. Encode the captured Effect success at its declared type (T-P5-18's `encodeEffectChannel`, nested payloads included), and add a test that fails on this `rec vs variant` mismatch.
   - [ ] Re-run the pre-merge gate (`80-drt-pr`, the `packages/drt` and `packages/cli` suites) on the rebased tree.
 - The task leaves this train; T-P5-18 is not merged by it (its full gate was not green on its own prefix alone) and stays `train: ready` for the next train.
+
+### 2026-12-17T20:22Z · wf107-impl-T-P5-11 · in-progress → review
+- Fix for the train bounce (wf107-train-1, `5eb8c10be`). Branch `tsl/T-P5-11-effect-drt-gate-wiring` (worktree `/home/yopu/Project/Perso/tsl-T-P5-11`) **rebased onto `tsl/T-P5-18-effect-option-result-channel` (`b70d0eaf5`, itself on `main` `eda54e1e3`)**, as the train's changes-requested line allows: the fix uses T-P5-18's `encodeEffectChannel`, so T-P5-18 must merge first. Plan commit `8b9bfb308` on `main`: `depends_on` += T-P5-18 (`--check-trackers` exit 0). Fix commit `c7e60e6ee`. A train boards T-P5-18 then T-P5-11; T-P5-11's own commits are `b70d0eaf5..HEAD`.
+- Cause: `captureEffect` encoded the Effect success (and failure) with `codec.encodeAt` at the declared type. For `resultRow` (`Effect<Result<number, LookupError>>`) the runner (T-P5-18) captures the `Result` as its tagged record, and `codec.encodeAt` at the `pkg:effect/Result#Result` lib type encoded the payload structurally, so the tagged error inside the failure came out as `{rec: [_tag, key]}` where the oracle answers the declared `LookupError` variant. Reproduced: `pnpm ts-lean drt --profile pr --seed 1592606800 --cases 200 --only v:apps/workflow-effect-rows.ts#resultRow` → 79 divergences `success: $.failure: rec vs variant`, FAIL.
+- [x] Done: `captureNode` (run.ts) takes an optional value encoder (default `codec.encodeAt`; the arguments and post-state stay `codec.encodeAt`'s). `effect-gate.ts` adds `encodeChannelAt(codec)` (`encodeEffectChannel`, its `TslValueError` as `{ok: false, path, reason}`) and `captureEffect` passes it for the success and failure channels (a defect stays untyped). The same replay → `agree 137, outside 63, divergences 0`, PASS; `optionRow` → divergences 0, PASS.
+- Tests (`c7e60e6ee`):
+  - `packages/drt/test/effect-gate.test.ts` new "an Effect Result/Option on a channel is captured at its declared type, as the oracle answers it …": resultRow's types (`Result<number, LookupError>`, LookupError a `_tag` union), Node's `{_tag: "Failure", failure: {_tag: "NotFound", key: 0}}` → exactly the oracle's `{rec: [["_tag","Failure"],["failure",{variant:["NotFound",{rec:[["key",{int:"0"}]]}]}]]}`, and `classifyEffect` against that Lean answer → agree (the train's `rec vs variant` case); an undeclared tag → `unencodable`; `Success` payload at `A`; the failure channel at `E = Option<string>` (`Some` encodes; a `Result` record there → `unencodable`, what `thrown`).
+  - `packages/cli/test/effect-gate-corpus.test.ts` (real `tsl-oracle`): "the gate's view …" now pins that `optionRow`/`resultRow` are run (refused null, an Effect success type), replacing the pre-T-P5-18 assertion that they are refused (it failed on the stack: the reason the train's step would also have gone red here); "every corpus Effect function runs …" asserts both rows agree on `ok > 0`.
+- Implementer mutations (hand-applied, each restored and checked with `cmp`/`git diff --quiet`):
+  - success captured with `codec.encodeAt` (no `channelAt`) → KILLED by the new unit test, and by effect-gate-corpus "every corpus Effect function runs …" (real oracle: resultRow divergences);
+  - failure captured with `codec.encodeAt` → KILLED by the new unit test;
+  - `captureNode` ignoring the encoder (`encodeValue` → `codec.encodeAt`) → KILLED (same unit test, and the corpus test);
+  - `encodeChannelAt` rethrowing a non-`TslValueError` instead of `{ok:false}` → SURVIVED, equivalent on every input the gate reaches: it mirrors `codec.encodeAt`'s own fallback (value.ts), and a runner value is a structured clone (plain data, no accessors) that `bigintPaths` and the erased-fact walk read before the encoder, so a faulting read faults there first (tried a throwing getter: it faults in `bigintPaths`). Kept for parity with `encodeAt` (a `RangeError` from a value nested past the stack).
+  3/3 non-equivalent killed.
+- Pre-review gate (load 7–15, `/proc/loadavg`):
+  - `npx vitest run packages/drt` → 22 files, 471 passed;
+  - `npx vitest run packages/cli tests/vitest-projects.test.ts` → 40 files, 906 passed;
+  - `npx vitest run packages/translate` (in `main...HEAD` through T-P5-18's commits) → 198 files, 3292 passed;
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 80-drt-pr` → exit 0: `141 functions, 27404 cases: agree 24377 (ok 23062, throw 1315), outside 3027, divergences 0, flaky 0, harness 0`, PASS (the train's failing configuration: main + T-P5-18 + T-P5-11);
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 90-report-claims` → exit 0. (The steps rewrote `.reports/tsl/drt/pr.json` and `divergences.json` in the worktree; restored, not committed: pr.json is not in touches.)
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → 752 tasks valid. `node scripts/check-plan.mjs --touches-diff T-P5-11` lists T-P5-18's 8 paths (its commits are under this branch until it merges); `git diff --name-only tsl/T-P5-18-effect-option-result-channel...HEAD` → 9 paths, all inside T-P5-11's touches on `main` (`vitest.config.ts`: SPAWNING_TESTS membership only). After T-P5-18 merges, `--touches-diff` on the rebased branch is clean.
+- `pnpm check` exits 0: deferred to §9 step 5 (the train). baseline-only: n/a.
+- Deviation: the branch is stacked on T-P5-18's branch (not on `main`); if T-P5-18 changes before it merges, rebase T-P5-11's own commits (`git rebase --onto <new T-P5-18> b70d0eaf5`).
+- Note to T-P5-18 (unchanged from round 1): its `packages/cli/test/effect-oracle-drt.test.ts` describe text "until T-P5-11" is stale.
+- Hubs: none.
