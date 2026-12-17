@@ -179,7 +179,7 @@
     },
     {
       "path": "apps/signature-history.ts",
-      "tsirHash": "394ab35dc3b4311685f9819e27fdcf6869fb6192c70716fd94bab98bfd9795f4"
+      "tsirHash": "9e448a14aec8d7faafe91c4638cd5a00fbf8834547219abaf7430210ba2a3b67"
     },
     {
       "path": "apps/simplify-policy.ts",
@@ -2171,6 +2171,14 @@
       "reason": "not exported: Node cannot call it (reached through the exported functions)"
     },
     {
+      "key": "v:apps/signature-history.ts#SignatureHistory.signaturesFor",
+      "reason": "a class member (SignatureHistory.signaturesFor): Node cannot call it as a module export; it runs through the exported functions that use the class"
+    },
+    {
+      "key": "v:apps/signature-history.ts#signatureCount",
+      "reason": "no oracle: the operation `qadi/SignatureHistory.name` is not a required function (EL-COMP-011 §5)"
+    },
+    {
       "key": "v:apps/simplify-policy.ts#flattenAllOf",
       "reason": "not exported: Node cannot call it (reached through the exported functions)"
     },
@@ -2220,11 +2228,11 @@
     },
     {
       "key": "v:apps/workflow-effect-rows.ts#optionRow",
-      "reason": "no oracle: the success channel: an Effect `Option`/`Result` value has no tsl-value/0 codec: no wire form is defined for it, and the Node runner captures neither faithfully (its `_tag` is on the prototype, so a structured clone keeps only `value`/`success`/`failure`; T-P5-14)"
+      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
     },
     {
       "key": "v:apps/workflow-effect-rows.ts#resultRow",
-      "reason": "no oracle: the success channel: an Effect `Option`/`Result` value has no tsl-value/0 codec: no wire form is defined for it, and the Node runner captures neither faithfully (its `_tag` is on the prototype, so a structured clone keeps only `value`/`success`/`failure`; T-P5-14)"
+      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
     },
     {
       "key": "v:apps/workflow-effect-rows.ts#succeedRow",
