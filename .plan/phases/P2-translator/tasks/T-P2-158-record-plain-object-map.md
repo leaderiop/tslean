@@ -43,6 +43,10 @@ touches:
   - ".reports/tsl/census/generality/**"
   - ".reports/tsl/verify/report.json"
   - "proof/TsLeanProofs/SchemaStructWidening.lean"
+  - "packages/front/test/callable-object-types.test.ts"
+  - "packages/front/test/record-unknown-widening-model.test.ts"
+  - "packages/front/test/types.test.ts"
+  - "packages/tsir/test/rest-migration.test.ts"
 kpis: [TSL-S2, TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-014]
 evidence: []
