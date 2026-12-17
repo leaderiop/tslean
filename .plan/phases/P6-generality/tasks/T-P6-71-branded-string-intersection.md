@@ -3,7 +3,7 @@ id: T-P6-71
 title: "Admit a nominal brand on a string (`string & Brand.Brand<T>`, `Schema.brand`) as its base string, and port the four blocked SchemaAliasWidening/SchemaStructWidening facts"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf104-impl-T-P6-71
 claimed_at: 2026-12-17T12:36:27Z
 size: M
@@ -157,3 +157,12 @@ T-P5-04d (`.plan/reports/P5-proof-port/T-P5-04d.md`) restated 12 of the 14 legac
 - baseline-only: n/a (no full gate run by the reviewer; the train runs it)
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-17T14:10Z · wf104-train-1 · review → in-progress (changes requested)
+- Merge train wf104-train-1 (§9.1), carrying T-P6-71 alone. Stack: the branch head 66d7912b9 on main 185397f74 (no rebase needed). R4 on the stack top (`gen-tsir-goldens.mjs` → `gen-corpus-lean.mjs` → `pnpm ts-lean verify --gate … --digest …`): no change.
+- full gate: train wf104-train-1, `pnpm check` exit 1 (load 22.0 at start, 24.4 at end). Only failing step: `67-mutation-policy`:
+  `mutation policy: scope: packages/front/src/types/brand.ts is in no list of .plan/mutation-scope.json: add it to front-core (a new front source file is core by default, D-16)`
+  Reproduced by a targeted rerun of check-step 67 alone on the stack. Not a baseline failure: `brand.ts` does not exist on main.
+- Changes requested:
+  - [ ] add `packages/front/src/types/brand.ts` to `front-core` in `.plan/mutation-scope.json` (D-16). That path is outside touches: amend touches first, per §6.3.
+  - [ ] run check-step 67 again (exit 0), then return to review. The next train runs the full gate again: the run above stopped at the failing step, so the later steps were not run.
