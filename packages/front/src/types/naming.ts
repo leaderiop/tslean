@@ -465,6 +465,28 @@ export function isRealmMember(adapter: CheckerAdapter, prop: SymbolRef): boolean
   return paths.length === 0 || paths.some((path) => !isEsLibraryPath(path))
 }
 
+/** The description of a symbol-keyed member (`[Symbol.match]`, `[k]` with `const k: unique symbol`), else undefined.
+ * The checker names such a member `__@<description>@<symbol id>`, and the symbol id is the checker's internal
+ * allocation order, which differs from one run to the next (T-P6-44 review F1: the census read
+ * `Record__@match@10` and `Record__@match@314` on one tree). A record models string-keyed data fields only, so a
+ * symbol-keyed member is never a field, and its checker name never reaches a declaration name or a message. A
+ * string-keyed property spelled the same way is declared by a string literal (an identifier cannot hold `@`), and
+ * keeps its name. */
+export function symbolKeyOf(adapter: CheckerAdapter, prop: SymbolRef): string | undefined {
+  const late = /^__@(.*)@\d+$/.exec(adapter.symbolName(prop))
+  if (late === null) return undefined
+  for (const declaration of certain(() => adapter.declarationsOf(prop))) {
+    const name = (declaration as unknown as { readonly name?: Node }).name
+    if (name !== undefined && (name.kind === SyntaxKind.StringLiteral || name.kind === SyntaxKind.NoSubstitutionTemplateLiteral)) return undefined
+  }
+  return late[1]!
+}
+
+/** The refusal of a symbol-keyed member of a record (`symbolKeyOf`): TSL-E102, a symbol is outside the verified subset. */
+export function symbolKeyRefusal(ctx: TypeMapContext, at: Node, where: string, description: string): Diagnostic {
+  return typeDiagnostic(ctx, "TSL-E102", at, `${where}the member keyed by the symbol \`${description}\` is no string-keyed data field, and a record models only those`)
+}
+
 /** The refusal of a property whose exact name is unknown (`exactPropertyName`). */
 export function inexactNameRefusal(ctx: TypeMapContext, at: Node, where: string): Diagnostic {
   return typeDiagnostic(ctx, "TSL-E100", at, `${where}a property name holds U+FFFD, which the checker also reports for a lone surrogate, and no declaration of the property spells it (a mapped or synthesized property), so its exact code units are unknown`)

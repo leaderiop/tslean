@@ -5,6 +5,8 @@ const ISO = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/
 const TESTED = /^[a-z]+$/
 const EXECUTED = /^(x)(y)?$/
 const DETACHED = /^[0-9]+$/
+const PASSED = /^[a-f]+$/
+const HANDED = /^[g-k]+$/
 // A `g` constant: `test` / `exec` write its `lastIndex`.
 const GLOBAL_TESTED = /a/g
 const GLOBAL_EXECUTED = /b/g
@@ -86,6 +88,17 @@ export function refusedGlobal(s: string): boolean {
 export function refusedDetached(s: string): boolean {
   const t = DETACHED.test
   return String.raw`${s}` !== "" && t !== undefined
+}
+// `test` given as an argument (a call's argument, not its callee): the call is another function's, so the write stays
+// counted (`lastIndexFreeCall` reads only the call whose callee is the member access).
+export function refusedPassed(s: string): boolean {
+  return String.raw`${s}` !== "" && [s].some(PASSED.test)
+}
+function keep(f: (s: string) => boolean): boolean {
+  return f("a")
+}
+export function refusedHanded(s: string): boolean {
+  return String.raw`${s}` !== "" && keep(HANDED.test)
 }
 export function rebind(): void {
   rebound = /b/

@@ -13,7 +13,7 @@ import { encodeTypeInstance } from "../mono.ts"
 import { caches, checkpointTypeMap, declarations, declareType, noteDeclSite, noteReusedSites, retractType, rollbackTypeMap } from "./context.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { isDiagnostic, typeDiagnostic } from "./codes.ts"
-import { canonicalJson, declIdOrRefusal, declaredTypeNames, exactPropertyName, inexactNameRefusal, isGenericDeclaration, isMapKey, isRealmMember, mapPropertyField, memberKey, nonPositiveDeclarations, passthroughField, propertyShape, registerAnonymousRecord, relativeDeclFile, typeArgumentsOf } from "./naming.ts"
+import { canonicalJson, declIdOrRefusal, declaredTypeNames, exactPropertyName, inexactNameRefusal, isGenericDeclaration, isMapKey, isRealmMember, symbolKeyOf, symbolKeyRefusal, mapPropertyField, memberKey, nonPositiveDeclarations, passthroughField, propertyShape, registerAnonymousRecord, relativeDeclFile, typeArgumentsOf } from "./naming.ts"
 import { mapType } from "./map-type.ts"
 
 /** The refusal's phrase for the kind of the first offending tuple member (`required` is never refused). */
@@ -275,6 +275,8 @@ export function mapObject(
       if (isRealmMember(ctx.adapter, prop)) {
         return refuse("TSL-E310", at, ctx.sourceFile, accessorRefusal(ctx.adapter.typeText(type), ctx.adapter.symbolName(prop)), ctx.repoRoot)
       }
+      const symbolKey = symbolKeyOf(ctx.adapter, prop)
+      if (symbolKey !== undefined) return symbolKeyRefusal(ctx, at, "", symbolKey)
       const fieldName = exactPropertyName(ctx.adapter, ctx, prop)
       if (fieldName === undefined) return inexactNameRefusal(ctx, at, "")
       const propType = certain(() => ctx.adapter.typeOfSymbol(prop))

@@ -13,7 +13,7 @@ import { caches, checkpointTypeMap, declareType, noteDeclSite, retractType, roll
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { TYPE_CODES, isDiagnostic, typeDiagnostic } from "./codes.ts"
 import type { TypeDiagnosticCode } from "./codes.ts"
-import { declIdOrRefusal, declRefs, exactPropertyName, inexactNameRefusal, isGenericDeclaration, isRealmMember, literalValue, mapAliasTargetNode, mapPropertyField, nonPositiveDeclarations, passthroughField, propertyNameOf, propertyShape, typeRefs } from "./naming.ts"
+import { declIdOrRefusal, declRefs, exactPropertyName, inexactNameRefusal, isGenericDeclaration, isRealmMember, symbolKeyOf, symbolKeyRefusal, literalValue, mapAliasTargetNode, mapPropertyField, nonPositiveDeclarations, passthroughField, propertyNameOf, propertyShape, typeRefs } from "./naming.ts"
 import { callableObjectRefusal, callableShape } from "./structural.ts"
 import { isAmbientClass, isErrorClassShape, isRecordClassRefusal, recordClassShape } from "./classes.ts"
 import type { RecordClassShape } from "./classes.ts"
@@ -386,6 +386,11 @@ function collectTypeDeclsOnce(
       if (ownFields !== undefined && !ownFields.has(ctx.adapter.symbolName(prop))) continue
       if (isRealmMember(ctx.adapter, prop)) {
         failure = refuse("TSL-E310", entry.declaration, ctx.sourceFile, accessorRefusal(entry.name, ctx.adapter.symbolName(prop)), ctx.repoRoot)
+        break
+      }
+      const symbolKey = symbolKeyOf(ctx.adapter, prop)
+      if (symbolKey !== undefined) {
+        failure = symbolKeyRefusal(ctx, entry.declaration, `${label} ${entry.name} is refused: `, symbolKey)
         break
       }
       const fieldName = exactPropertyName(ctx.adapter, ctx, prop)

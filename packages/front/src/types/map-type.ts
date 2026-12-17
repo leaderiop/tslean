@@ -8,7 +8,7 @@ import { dataClassOfType, mapEffectType } from "../adapters/effect.ts"
 import { caches, checkpointTypeMap, declareType, noteDeclSite, noteReusedSites, rollbackTypeMap } from "./context.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { ANY_ORIGIN_TEXT, anyOrigin, isDiagnostic, typeDiagnostic } from "./codes.ts"
-import { absentKinds, anonymousRecordIdentity, canonicalJson, capitalize, declIdOrRefusal, exactPropertyName, inexactNameRefusal, inexactStringLiteral, isVariantOf, literalParts, literalValue, mapPropertyField, namesAType, numberLiteralMember, passthroughField, propertyNameOf, propertyShape, registerAnonymousRecord, registerMemberUnion, registerVariantRecords, structuralName, synthesizedIdentity, synthesizedName, typeArgumentsOf } from "./naming.ts"
+import { absentKinds, anonymousRecordIdentity, canonicalJson, capitalize, declIdOrRefusal, exactPropertyName, inexactNameRefusal, inexactStringLiteral, isVariantOf, literalParts, literalValue, mapPropertyField, namesAType, numberLiteralMember, passthroughField, propertyNameOf, propertyShape, registerAnonymousRecord, registerMemberUnion, registerVariantRecords, structuralName, symbolKeyOf, symbolKeyRefusal, synthesizedIdentity, synthesizedName, typeArgumentsOf } from "./naming.ts"
 import { callableObjectRefusal, callableShape, mapObject, mapTuple, namedUnionOf } from "./structural.ts"
 import { importedClassType, isOwnTopLevel, ownNestedClassType, ownsNameKey } from "./classes.ts"
 import { schemaMemberShape } from "./schema.ts"
@@ -623,6 +623,13 @@ function mapDiscriminatedUnion(
         for (const prop of checkerProps) {
           if (ctx.adapter.symbolName(prop) === tagField) continue
           if (data !== undefined && !data.fields.has(ctx.adapter.symbolName(prop))) continue
+          const symbolKey = symbolKeyOf(ctx.adapter, prop)
+          if (symbolKey !== undefined) {
+            // A symbol-keyed member is no field (`symbolKeyOf`), through the same transaction.
+            usable = false
+            memberFailure = symbolKeyRefusal(ctx, at, `union ${name}: `, symbolKey)
+            break
+          }
           const fieldName = exactPropertyName(ctx.adapter, ctx, prop)
           if (fieldName === undefined) {
             // Through the transaction below: the union's pre-registered name
@@ -791,6 +798,8 @@ export function mapIntersection(
   const merged = new Map<string, TsirField>()
   for (const member of members) {
     for (const prop of certain(() => ctx.adapter.properties(member))) {
+      const symbolKey = symbolKeyOf(ctx.adapter, prop)
+      if (symbolKey !== undefined) return symbolKeyRefusal(ctx, at, "", symbolKey)
       const fieldName = exactPropertyName(ctx.adapter, ctx, prop)
       if (fieldName === undefined) return inexactNameRefusal(ctx, at, "")
       const propType = certain(() => ctx.adapter.typeOfSymbol(prop))

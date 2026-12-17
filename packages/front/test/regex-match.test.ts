@@ -23,14 +23,18 @@ const extracted = memoInTests(async () => {
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() })
   const codes = new Map<string, readonly string[]>()
   const messages = new Map<string, string>()
+  // Every outcome by its full declaration id (a `t:` type, a `v:` value), its codes and the messages inside its span.
+  const byDecl = new Map<string, { readonly codes: readonly string[]; readonly messages: string }>()
   for (const o of outcomes) {
+    const span = o.span
+    const located = program.diagnostics.filter((d) => span !== undefined && d.span.file === span.file && d.span.start >= span.start && d.span.end <= span.end).map((d) => d.message).join("\n")
+    byDecl.set(o.decl, { codes: o.codes, messages: located })
     if (!o.decl.startsWith(`v:${DIR}/`)) continue
     const name = o.decl.slice(o.decl.indexOf("#") + 1)
     codes.set(name, o.codes)
-    const span = o.span
-    messages.set(name, program.diagnostics.filter((d) => span !== undefined && d.span.file === span.file && d.span.start >= span.start && d.span.end <= span.end).map((d) => d.message).join("\n"))
+    messages.set(name, located)
   }
-  return { codes, messages, input: program.modules.find((m) => m.path === INPUT) as TsirModule }
+  return { codes, messages, byDecl, program, input: program.modules.find((m) => m.path === INPUT) as TsirModule }
 })
 
 function calls(value: unknown, out: TsirExpr[] = []): TsirExpr[] {
@@ -108,9 +112,10 @@ describe("regular-expression match results (T-P6-44)", () => {
     // a `g` constant: `exec` writes its `lastIndex` (RegExp.test's receiver rule)
     expect(codes.get("execGlobalConst")).toEqual(["TSL-E313"])
     expect(messages.get("execGlobalConst")).toContain("`RegExp#exec` mutates its receiver, the module constant `GLOBAL_EXECUTED`")
-    // a parameter given to `search`: no `:regexp` form, the lib's protocol record (TSL-E305)
-    expect(codes.get("searchParam")).toEqual(["TSL-E305"])
-    expect(messages.get("searchParam")).toContain("es/String#prototype.search")
+    // a parameter given to `search`: no `:regexp` form, so the opaque external keeps its write (`search` sets and restores the
+    // argument's `lastIndex`, §22.2.6.12); the lib's `[Symbol.search]` protocol member is no record field (review F1)
+    expect(codes.get("searchParam")).toEqual(["TSL-E313"])
+    expect(messages.get("searchParam")).toContain("`String#search` mutates its first argument, the parameter `re`")
     // a string argument is no regular expression: no form, the opaque external
     expect(codes.get("matchString")).toEqual([])
     expect(await formsOf("matchString")).toEqual(["extCall"])
@@ -128,5 +133,38 @@ describe("regular-expression match results (T-P6-44)", () => {
     expect(codes.get("refusedDetached")).toEqual(["TSL-E214"])
     expect(codes.get("DETACHED")).toEqual(["TSL-E244"])
     expect(messages.get("DETACHED")).toContain("the function refusedDetached, which is not extracted")
+    // `test` given as an argument of another call (review F2): that call's callee is not the member access, so it is no
+    // `RegExp.test` form and the write stays counted
+    expect(codes.get("PASSED")).toEqual(["TSL-E244"])
+    expect(messages.get("PASSED")).toContain("the function refusedPassed, which is not extracted")
+    expect(codes.get("HANDED")).toEqual(["TSL-E244"])
+    expect(messages.get("HANDED")).toContain("the function refusedHanded, which is not extracted")
+  })
+
+  it("a symbol-keyed member is no record field: refused TSL-E102 on every record path, its checker name in no message (review F1)", async () => {
+    const { byDecl, program } = await extracted()
+    const at = (name: string) => byDecl.get(`${name.startsWith("type ") ? "t" : "v"}:${DIR}/symbol-key.ts#${name.replace("type ", "")}`)
+    // [Symbol.match] (the lib's String#match protocol, the structural path); a program symbol on an anonymous object, an
+    // interface (the collected-declaration path), a union member and an intersection member
+    for (const [name, where] of [
+      ["matchWith", "the member keyed by the symbol `match`"],
+      ["anonymousKeyed", "the member keyed by the symbol `KEY`"],
+      ["type Keyed", "interface Keyed is refused: the member keyed by the symbol `KEY`"],
+      ["type Tagged", "union Tagged: the member keyed by the symbol `KEY`"],
+      ["bothKeyed", "the member keyed by the symbol `KEY`"],
+    ] as const) {
+      expect(at(name)?.codes, name).toEqual(["TSL-E102"])
+      expect(at(name)?.messages, name).toContain(where)
+    }
+    expect(at("keyedN")?.codes).toEqual(["TSL-E102"])
+    expect(at("taggedKind")?.codes).toEqual(["TSL-E102"])
+    // A string-keyed property spelled like the checker's late-bound name is a field and keeps its name.
+    expect(at("spelled")?.codes).toEqual([])
+    const spelled = program.modules.find((m) => m.path === `${DIR}/symbol-key.ts`)!.types.find((t) => t.id === `t:${DIR}/symbol-key.ts#Spelled`)
+    expect(spelled !== undefined && "fields" in spelled ? spelled.fields.map((f) => f.name) : undefined).toEqual(["__@key@1"])
+    // No message and no declaration carries the checker's `__@<description>@<symbol id>`.
+    const late = /__@[^@\s`]*@[0-9]+/
+    expect(program.diagnostics.map((d) => d.message).filter((m) => late.test(m))).toEqual([])
+    expect(program.modules.flatMap((m) => m.types.map((t) => t.id)).filter((id) => late.test(id))).toEqual([])
   })
 })

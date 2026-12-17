@@ -12,5 +12,5 @@
     "types": [],
     "erasableSyntaxOnly": false
   },
-  "files": ["input.ts", "user-match.ts"]
+  "files": ["input.ts", "user-match.ts", "symbol-key.ts"]
 }
