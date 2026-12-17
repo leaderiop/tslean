@@ -3,7 +3,7 @@ id: T-P6-58
 title: "Computed `Math` member call over a literal-union key (`Math[method](value)` in tempo's `diffRound`)"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf97-impl-T-P6-58
 claimed_at: 2026-12-16T18:12:11Z
 size: M
@@ -26,7 +26,7 @@ ccr: CCR-EL-324
 
 # T-P6-58 — Computed `Math` member call over a literal-union key
 
-> **Status:** `review` · **Size:** M · **Lane:** front · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-23](T-P6-23-literal-union-keyed-record-access.md) (literal-union keyed record access)
 > **Filed by:** D-17 (H-17 resolved, option (a) amended, owner-delegated agent panel wf_33cfb128-c40, 2026-12-15). The panel sized it S/M; filed as M.
 > **Unblocks:** [T-P6-03b](T-P6-03b-generality-proofs-b.md), [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
@@ -48,7 +48,7 @@ D-17: needed for D-13 §6 property 4 (`diffDays` rounds through `diffRound`); no
 - [x] Node-vs-Lean rows for each key over negative, half-way, NaN, ±0 and ±Infinity values — `pnpm vitest run packages/translate/test/math-computed-member.test.ts` → exit 0
 - [x] a key type that is `string`, or that names a member without a modelled row, stays refused with its code
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 after regeneration
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -185,3 +185,9 @@ train: ready
 - verdict: approved (train)
 
 train: ready
+
+### 2026-12-17T11:05Z · wf97-train-3 (merge train) · review → done
+- Train wf97-train-3 boarded this branch alone at head `75463411e` on main `07ff03385` (after train wf102-train-1 merged T-P5-04d and T-P5-04b). Stack: cherry-pick of `3b0ab320b..75463411e` onto `07ff03385` applied clean; stack top `51f0f47d5`. `check-registries && check-links && check-ccr` → 0 (319 registered, 319 cited; Revision 1.329).
+- R4: only `.reports/tsl/census/generality/**` is listed; `node scripts/tsl-census.mjs --corpus generality --check` → 0 on the stack top (byte-identical), no regeneration commit.
+- full gate: train wf97-train-3, `pnpm check` → exit 0 on `51f0f47d5` ("run-check: all steps passed"; `ratchet: 17107 tests, 0 unexpected failure(s), 3 known failure(s) still failing`: the 3 baseline evaluate-decision.differential tests, baseline-only), load 12-52 during the run. Main did not move during the gate.
+- Ticks "`pnpm check` exits 0". Status done.
