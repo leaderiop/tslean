@@ -3,7 +3,7 @@ id: T-P5-08
 title: "Normative layer for ADR-EL-016"
 phase: P5
 lane: adapters
-status: claimed
+status: in-progress
 owner: wf105-impl-T-P5-08
 claimed_at: 2026-12-17T13:38:28Z
 size: S
