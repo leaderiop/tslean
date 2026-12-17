@@ -3,7 +3,7 @@ id: T-P5-03b
 title: "Translator Effect adapter and corpus regeneration"
 phase: P5
 lane: adapters
-status: review
+status: done
 owner: wf97-impl-T-P5-03b
 claimed_at: 2026-12-16T18:12Z
 size: L
@@ -99,7 +99,7 @@ It completes the Effect path end to end.
 
 - [x] `lake build TsLeanCorpus` exits 0
 - [x] `node scripts/gen-corpus-lean.mjs --check` exits 0
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 - [x] `.reports/tsl/drt/pr.json` re-pinned in this change, after the other generators it runs (TSIR goldens → Lean corpus → digest) (EL-COMP-009 §8.6, T-P4-14): `pnpm ts-lean drt --profile pr --out .tmp/drt-repin`, copy only `pr.json`; check-step 80 (`node -e 'import("./scripts/check-steps/80-drt-pr.mjs").then(async m=>process.exit(await m.run()))'`) → exit 0 with `0 stale module(s)`, and `pnpm vitest run packages/cli/test/drt-gate.test.ts` ("the committed pin is fresh") → exit 0; every rise and every changed per-declaration count of the re-pin is justified in the handoff
 
 ## Pitfalls
@@ -209,3 +209,17 @@ train: ready
 - Note for the reviewer: the train report said step 85 was its only failing step, but BDD-S40 fails deterministically on this branch without the feature change. Re-check that the train log was read for vitest ratchet failures too.
 - Touches: amended twice on `main` (`4b22f583d`, `f137cfc06`). That is not an estimate miss: no `src` file was added and no new package.
 - Open: none. Next: re-review, then a later train.
+
+### 2026-12-17T07:40Z · wf97-rev-T-P5-03b · review → done (approved, solo)
+- Reviewed: the T1 fix and the BDD-S40 change (`344c4b813`/`77687b03d` before my rebase) against the train bounce, then the whole branch again. The diff now touches `scripts/check-extract-callers.mjs`, so it is a §7 exception (a) diff and a §9 step 5 **solo** exception: I ran the full gate once and merged it alone (`train: solo`).
+- §9 step 1: `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty · `node scripts/check-plan.mjs --touches-diff T-P5-03b` → exit 0, 81 paths, all inside `touches` on `main` (the two amendments `4b22f583d`, `f137cfc06` are on `main`) · the `vitest.config.ts` hunk is still one `SPAWNING_TESTS` entry.
+- Deviations judged: (1) the two §6.3 amendments are correct: no active task held those paths, and each closes a deterministic failure the branch causes. (2) BDD-S40: I reproduced the claim. With the scenario's `exit status is 0` mutated back to `1`, only "Renamed Effect import resolves through origin" fails (1/9). The new expectations (exit 0, summary "1 extracted, 0 refused", `program.tsir.json` written) observe that origin recognition works more directly than the old negation did. The removed step `the summary reports the declaration refused` has no other user (grep). (3) Change History numbering: `main` still has no T-P6-58 entry, so the branch entry (1.327) and the spec checks are consistent on the rebased tree.
+- Acceptance re-run (rebased tree `db3d05976`): `node scripts/check-extract-callers.mjs` → exit 0, "ok (1445 source files outside packages/front, 7 allowlisted)" · `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 85-extract-callers` → exit 0 · `npx vitest run tests/check-extract-callers.test.ts features/ts_lean_extract.steps.test.ts tests/test-tree-purity.test.ts` → 50/50 · `lake build TsLeanCorpus` (step 75), `gen-corpus-lean --check` (step 74), step 80 `80-drt-pr` and `packages/cli/test/drt-gate.test.ts`: all inside the full gate below, all ok.
+- Reviewer mutations (independent): M-a `scripts/check-extract-callers.mjs` restored from `main` (entry back) → killed, "stale allowlist entry … 1 violation(s)" · M-b BDD-S40 `the exit status is 0` → `1` → killed (S40 fails, 8 others pass) · M-c summary line expected as "0 extracted, 1 refused" → killed (S40 fails). Survivors: none.
+- Rebase onto `main` `8a7fe5a90` (it includes the T-P6-67 merge, which changed `packages/front/src/lower/expr.ts` and front/translate/cli tests, and the T-P6-69 plan commits): no conflicts. The full gate ran on that tree, and `main` did not move before the merge.
+- R4 (rebased tree): `gen-tsir-goldens.mjs` → 52, byte-identical · `gen-corpus-lean.mjs` → 153, byte-identical · `pnpm ts-lean verify --gate --report … --digest …` → exit 0, verdict pass, digest and report byte-identical. Digest claims part, `main` against the branch: `verdict` pass and `steps` the same; `summary` extracted/translated/built 366 → 374, extractionRefused 27 → 19; `register` 74 → 76 (+`a:trust-52`, `a:trust-53`, `numberInput`); theorems 786 PROVEN on both. All of these are justified in F5 above. Nothing was regenerated or committed.
+- Cheap gates (rebased tree): `pnpm typecheck:packages` → exit 0 · `node scripts/check-front-hygiene.mjs` → ok · `node scripts/check-plan.mjs` → exit 0 (742 tasks valid, 28 warnings) · spec `check-registries` / `check-links` / `check-ccr` → exit 0 · `check-lean-axioms.mjs TsLean` / `TsLeanCorpus` → clean.
+- hub `packages/translate/src/expr.ts`: clean (no other active holder on `main`).
+- Full gate (solo, once, on `db3d05976`, started at load 17.85): `pnpm check` → **exit 0**, "run-check: all steps passed" (97 steps). Vitest: 17077 tests, 3 failed, and the 3 failures are the known `evaluate-decision.differential` KNOWN-FAILUREs; ratchet "0 unexpected failure(s) … OK". BDD-S40 and step 85 pass. The acceptance line "`pnpm check` exits 0" is ticked from this run.
+- baseline-only: yes. Flakes: none.
+- Verdict: approved; status done; train: solo.
