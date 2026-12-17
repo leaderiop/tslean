@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 36 |
+| `todo` | 37 |
 | `claimed` | 9 |
 | `in-progress` | 1 |
 | `blocked` | 10 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 413 |
 | `dropped` | 17 |
-| **total** | **486** |
+| **total** | **487** |
 
-Sizes: S = 175, M = 228, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 175, M = 229, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -458,7 +458,8 @@ Sizes: S = 175, M = 228, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P5-12](phases/P5-adapters/tasks/T-P5-12-schema-domain-report-wiring.md) | Wire schema input domains into the DRT run and the verify report (ASSUMED → validated) | adapters | M |  | T-P5-07, T-P5-11 |  | `todo` | — |
 | [T-P5-13](phases/P5-adapters/tasks/T-P5-13-effect-row-handoff-contract.md) | R-External: an Effect row as a contracted callee (Effect.fail(e) of a record another name reaches) | adapters | M |  | T-P5-03b |  | `done` | wf102-impl-T-P5-13 |
 | [T-P5-14](phases/P5-adapters/tasks/T-P5-14-effect-oracle-answer.md) | The Lean oracle answers an Effect function: the services record as an oracle input, the Exit on its three channels, and the port calls | translate | L |  | T-P5-03b, T-P5-03c |  | `todo` | — |
-| [T-P5-EXIT](phases/P5-adapters/tasks/T-P5-EXIT-p5-exit.md) | P5 exit: adapters, Effect proof port, ADR-EL-016 Accepted | adapters | S |  | T-P5-04a, T-P5-04b, T-P5-04c, T-P5-04d, T-P5-04e, T-P5-03c, T-P5-05, T-P5-06, T-P5-07, T-P5-08, T-P5-09, T-P5-10, T-P5-11, T-P5-12, T-P5-14, T-P3-EXIT, T-P4-EXIT |  | `todo` | — |
+| [T-P5-15](phases/P5-adapters/tasks/T-P5-15-effect-version-policy.md) | Govern the Effect version in the new pipeline: an Effect outside the governed range is refused, never recognised | adapters | M |  | T-P5-08 |  | `todo` | — |
+| [T-P5-EXIT](phases/P5-adapters/tasks/T-P5-EXIT-p5-exit.md) | P5 exit: adapters, Effect proof port, ADR-EL-016 Accepted | adapters | S |  | T-P5-04a, T-P5-04b, T-P5-04c, T-P5-04d, T-P5-04e, T-P5-03c, T-P5-05, T-P5-06, T-P5-07, T-P5-08, T-P5-09, T-P5-10, T-P5-11, T-P5-12, T-P5-14, T-P5-15, T-P3-EXIT, T-P4-EXIT |  | `todo` | — |
 
 ## P6 — Generality corpus
 
