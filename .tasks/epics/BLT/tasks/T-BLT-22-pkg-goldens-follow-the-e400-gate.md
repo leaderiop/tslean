@@ -3,9 +3,9 @@ id: T-BLT-22
 title: "When T-P5-03b lifts the TSL-E400 gate, move or supersede the pkg: libCall adapter goldens into the corpus and re-point their tests"
 phase: BLT
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf102-impl-T-BLT-22
+claimed_at: 2026-12-17T07:13Z
 size: S
 priority: normal
 depends_on: [T-BLT-08, T-BLT-18, T-CHK-11, T-P5-03b, T-RUN-05, T-P3-13, T-P6-08, T-P6-14, T-P3-17, T-P0-27, T-P0-45, T-P4-17, T-P0-79]

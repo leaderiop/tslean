@@ -555,3 +555,11 @@ Sizes: S = 175, M = 226, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P8-02](phases/P8-heap/tasks/T-P8-02-heap-prototype.md) | Prototype: verify three refused aliasing examples | lean | L |  | T-P8-01 |  | `todo` | — |
 | [T-P8-03](phases/P8-heap/tasks/T-P8-03-tag-correlated-any-narrowing-memo.md) | Research memo (ADR candidate): tag-correlated narrowing of written any (zod getParsedType pattern) | front | M |  | T-P6-EXIT |  | `todo` | — |
 | [T-P8-EXIT](phases/P8-heap/tasks/T-P8-EXIT-p8-exit.md) | P8 research exit memo | lean | S |  | T-P8-02 |  | `todo` | — |
+
+## Active in .tasks
+
+> `.tasks` tasks (federated root, D-01) that are claimed, in progress or in review. Check their `touches` before claiming; the full view is [`.tasks/TRACKER.md`](../.tasks/TRACKER.md).
+
+| ID | Task | Status | Owner | Touches |
+|---|---|---|---|---|
+| [T-BLT-22](../.tasks/epics/BLT/tasks/T-BLT-22-pkg-goldens-follow-the-e400-gate.md) | When T-P5-03b lifts the TSL-E400 gate, move or supersede the pkg: libCall adapter goldens into the corpus and re-point their tests | `claimed` | wf102-impl-T-BLT-22 | `fixtures/README.md`, `packages/front/test/effect-adapter-golden.test.ts`, `packages/tsir/test/fixtures/effect-adapter/**`, `packages/tsir/test/form-migration.test.ts` |
