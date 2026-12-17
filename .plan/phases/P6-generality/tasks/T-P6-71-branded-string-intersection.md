@@ -3,7 +3,7 @@ id: T-P6-71
 title: "Admit a nominal brand on a string (`string & Brand.Brand<T>`, `Schema.brand`) as its base string, and port the four blocked SchemaAliasWidening/SchemaStructWidening facts"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf104-impl-T-P6-71
 claimed_at: 2026-12-17T12:36:27Z
 size: M
@@ -74,7 +74,7 @@ T-P5-04d (`.plan/reports/P5-proof-port/T-P5-04d.md`) restated 12 of the 14 legac
 - [x] a non-brand `string & { x: number }` intersection still refuses TSL-E108 (test)
 - [x] `lake build TsLeanProofs` exits 0 and `node scripts/check-lean-axioms.mjs TsLeanProofs` is clean
 - [x] every one of the four facts appears in the handoff with its new theorem or an obsolete reason
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -223,3 +223,9 @@ train: ready
 - baseline-only: n/a (no full gate run by the reviewer; the train runs it)
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-17T17:50Z · wf104-train-3 · review → done
+- Merge train wf104-train-3 (§9.1), carrying T-P6-71 alone. Board: branch head 34aa098e4 on main 25df7dc99 (no rebase needed). R4 on the stack top (`gen-tsir-goldens.mjs` → `gen-corpus-lean.mjs` → `pnpm ts-lean verify --gate … --digest …`): no change (the `.reports/tsl/verify/report.json` byproduct restored), so no regeneration commit.
+- full gate: train wf104-train-3, `pnpm check` exit 0 on stack top 34aa098e4 (load 8.82 at start): `run-check: all steps passed`; vitest 3 failed | 17141 passed (17144), the 3 being the KNOWN-FAILURE evaluate-decision.differential baseline (run-check reports vitest ok). baseline-only.
+- Main moved during the gate to eb43b90f8 (plan-only: `.plan/phases/P5-adapters/tasks/T-P5-14-effect-oracle-answer.md` touches amendment, no package or regenerated-artifact input). §9 step 3 rule: rebased cleanly onto eb43b90f8 (tree identical to the gated stack apart from that task file); re-ran `node scripts/check-plan.mjs` → 0, `--touches-diff T-P6-71` → 28 paths all inside touches, tracker diff vs main empty.
+- Acceptance `pnpm check` exits 0: ticked from this train's full gate.
