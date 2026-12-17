@@ -3,7 +3,7 @@ id: T-P5-18
 title: "An Effect Option or Result value on an Effect channel: a faithful Node capture and an oracle wire form"
 phase: P5
 lane: drt
-status: review
+status: done
 owner: wf107-impl-T-P5-18
 claimed_at: 2026-12-17T17:26Z
 size: M
@@ -58,7 +58,7 @@ T-P5-14 refuses them with `EFFECT_DATA_NO_CODEC`: in effect 4.0.0-rc.117 an `Opt
 - [x] `optionRow` and `resultRow` are answered and agree with Node's `runEffect` on success and failure inputs — `packages/translate/test/effect-data*.test.ts` → exit 0
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exits 0 after regeneration; check-steps 74, 75, 80-lake-oracle pass
 - [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -189,3 +189,8 @@ train: ready
 - Note: T-P5-11's branch is stacked on the pre-rebase head b70d0eaf5; the train stacks by rebase, so no action here.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-17T22:39Z · wf107-train-3 · review → done (merge train §9.1)
+- Train wf107-train-3 carried T-P5-18 alone, stacked by cherry-pick on `main` 819ae4d1d (one plan commit, T-P5-11's task file; no overlap); clean apply; branch rebased to the stack position, tree identical to the gated stack top.
+- R4: `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 157 corpus files byte-identical (the only listed regenerated artifact; no TSIR goldens or digest listed); no regeneration commit.
+- full gate: train wf107-train-3, `pnpm check` exit 0 (run-check: all steps passed; vitest 568 files passed, 17214 tests passed; the only failures are the 3 KNOWN-FAILURE tests/differential/evaluate-decision.differential.test.ts baseline tests: baseline-only; load 9-14)
