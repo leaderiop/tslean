@@ -3,9 +3,9 @@ id: T-P6-69
 title: "A value of a wider record type that flows to an interface or alias record type: decide and close the DRT divergence"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf101-impl-T-P6-69
+claimed_at: 2026-12-17T04:01:46Z
 size: M
 priority: critical-path
 depends_on: [T-P6-67]
@@ -21,7 +21,7 @@ ccr: null
 
 # T-P6-69 — A value of a wider record type that flows to an interface or alias record type: decide and close the DRT divergence
 
-> **Status:** `todo` · **Size:** M · **Lane:** front · **Priority:** critical-path
+> **Status:** `claimed` · **Size:** M · **Lane:** front · **Priority:** critical-path
 > **Depends on:** [T-P6-67](T-P6-67-record-class-wider-value.md)
 > **Filed by:** T-P6-67 (wf98-impl-T-P6-67), from its DRT probe of the task's claim that an interface or alias target is unaffected.
 
