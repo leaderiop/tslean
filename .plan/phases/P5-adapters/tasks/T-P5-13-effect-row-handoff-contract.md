@@ -3,7 +3,7 @@ id: T-P5-13
 title: "R-External: an Effect row as a contracted callee (Effect.fail(e) of a record another name reaches)"
 phase: P5
 lane: adapters
-status: review
+status: done
 owner: wf102-impl-T-P5-13
 claimed_at: 2026-12-17T07:13Z
 size: M
@@ -64,7 +64,7 @@ T-P5-03b removed the TSL-E400 gate, and the ownership passes now judge Effect co
 ## Acceptance criteria
 
 - [x] `npx vitest run packages/front` exits 0, with the new tests
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -122,3 +122,10 @@ T-P5-03b removed the TSL-E400 gate, and the ownership passes now judge Effect co
 - Not a solo exception (no §7 (a)/(b) path, not an exit task, priority normal): full `pnpm check` left to the merge train (§9.1); the "`pnpm check` exits 0" acceptance line stays unticked until the train's full gate. baseline-only: n/a (no full run by the reviewer).
 - Hubs: none held.
 - train: ready
+
+### 2026-12-17T12:45Z · wf102-train-2 · review → done
+- Train: wf102-train-2 (PROTOCOL §9.1), carried T-P5-04c, T-P5-04a, T-P5-04e, T-P5-13 in that order; every branch ended with `train: ready`. Stacked on `main` `69ef76c87` for the gate (gated top `48aa66525`), then rebased onto `main` `f1f29e94f` before the merge: 4 plan-only commits (T-P2-158 claim and touches amends: its task file and `.plan/TRACKER.md`), none in this train's paths, so only `node scripts/check-plan.mjs` was re-run (exit 0) per the §9 step 3 rule.
+- Train work on this branch: the stack pick of `9c0e83cff` stopped on `spec/README.md` (append-only Change History cell): both entries kept, T-P6-58's CCR-EL-324 stays 1.329 and this task's CCR-EL-327 entry is renumbered to **1.330** with Revision 1.330 (the earlier handoff lines saying 1.328/1.329 now read 1.330); `check-registries`, `check-links`, `check-ccr` exit 0 (320 registered, 320 cited). R4 on the stack top (TSIR goldens → Lean corpus → digest): `gen-tsir-goldens.mjs` and `gen-corpus-lean.mjs` no diff; `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, verdict pass, 931/931 PROVEN, TSL-C3 78.75 %; committed as `T-P5-13: train wf102-train-2 regenerates packages/cli/test/golden/corpus.report.digest.json after rebase`. Claims part vs `main`: `verdict`, `steps`, `register` identical; `theorems` +105 added, all PROVEN (T-P5-04c 30: LedgerAccounting 23, TransferSafety 7; T-P5-04a 30: ClassServicePort 3, ServicePort 15, PaymentPort 10, SignatureHistory 2; T-P5-04e 45: TaggedDataUnion 13, MatcherUnion 32), 0 removed or changed; `summary` theorems/proven 826 → 931, declarationsWithProvenTheorems 207 → 248, theoremsAboutNoDeclaration 159 → 176, each justified by the three proof-port handoffs. `.reports/tsl/verify/report.json` (in none of the carried tasks' touches) was restored, not committed.
+- full gate: train wf102-train-2, `pnpm check` on the stack top `48aa66525` → exit 1 at check-step 68-test-time-budget, baseline-only: yes (no failure is the train's). (1) Step 68: `packages/front/test/lower-panic.test.ts > … > unknown-inspection: typeAt` over its 20020 ms allowance, still over when re-run alone (27423 ms, load1 16.66); it reproduces on `main` `69ef76c87` alone (27316 ms and 30470 ms, load1 13.8-16.9) as on the stack top (24825 ms and 32024 ms, load1 14.1): not the train's (§9.1 step 5, §11 rule 10). Every other test over budget in step 68 was within budget alone (load). (2) Because the gate aborts at step 68, the rest was run on the same top: `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` 70-front-hygiene … 90-report-claims (all 21 modules) → exit 0, each ok; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --vitest-only` → 17127 tests, the 3 KNOWN-FAILURE `evaluate-decision.differential` tests (baseline) and 1 unexpected, `packages/cli/test/drt-gate.test.ts > … > leakyExit (shared worker, 3 cases)` ("expected 0 to be greater than 0" on the fault count), which passes re-run alone (`-t leakyExit`: 2 passed, load1 21.18): a load flake (§11 rule 10), outside the train's diff (no `packages/cli/src` or `packages/drt` change). Steps 10-67 and the static/Lean checks before 68 all ok in the full run (load1 19.4 at start, 51-69 during the front suite).
+- Acceptance: `pnpm check` exits 0 → ticked from the train's full gate as baseline-only (above).
+- Status: done.
