@@ -3,7 +3,7 @@ id: T-P5-14
 title: "The Lean oracle answers an Effect function: the services record as an oracle input, the Exit on its three channels, and the port calls"
 phase: P5
 lane: translate
-status: review
+status: done
 owner: wf105-impl-T-P5-14
 claimed_at: "2026-12-17T13:41Z"
 size: L
@@ -75,7 +75,7 @@ T-P5-11 (wire Effect functions into the DRT gate) cannot start: its Instruction 
 - [x] Node `runEffect` and the oracle agree on success, failure and defect for the corpus service-port fixtures under the same stubs, and a swap of the failure and defect channels in the oracle answer is caught by a test
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exits 0 after regeneration; check-steps 74, 75, 80-lake-oracle pass
 - [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -234,3 +234,10 @@ T-P5-11 (wire Effect functions into the DRT gate) cannot start: its Instruction 
 - `pnpm check` exits 0 → the merge train's full gate (§9.1). The reviewer did not run it: this is not a solo exception (no §7 (a)/(b) diff, not an exit task, `normal` priority).
 - Verdict: approved (train). baseline-only: n/a (the full gate is the train's).
 - train: ready
+
+### 2026-12-17T17:22Z · wf105-train-2 · review → done
+- Merge train wf105-train-2 (§9.1), carrying T-P6-68, T-P5-08, T-P5-14 in that order. Stacked by cherry-pick onto main c790e438f (main moved from eb43b90f8 during boarding: T-P6-71 merged by wf104-train-3). Append-only conflicts in `spec/README.md` (Change History cell, Revision) resolved by the train, both rows kept in stack order: T-P6-68 CCR-EL-329 at 1.331, T-P5-08 CCR-EL-330 renumbered to 1.332, T-P5-14 CCR-EL-332 renumbered to 1.333, Revision 1.333 (resolution folded into the picked commits, each message carrying `<id>: train wf105-train-2 resolves append-only conflict (spec/README.md)`); `check-registries`, `check-links`, `check-ccr` exit 0 (323 registered, 323 cited) after each.
+- R4 on the stack top (`gen-tsir-goldens.mjs --check` 53 byte-identical → `gen-corpus-lean.mjs --check` 157 byte-identical → `pnpm ts-lean verify --gate … --digest …`: digest unchanged; `.reports/tsl/verify/report.json` byproduct restored); `tsl-census.mjs --corpus generality --check` exit 0. No regeneration commit.
+- full gate: train wf105-train-2, `pnpm check` exit 0 on stack top d2f31d0d4 (load 14.15 at start, 6.74 at end): `run-check: all steps passed`; vitest 3 failed | 17171 passed (17174), the 3 being the KNOWN-FAILURE evaluate-decision.differential baseline. baseline-only: yes.
+- Main moved during the gate to d8cbb541ae03fdb11d0e220d99c81ccd4265554d (plan-only: T-TRK-43 filing and claim, `.plan`/`.tasks` files only, no package or regenerated-artifact input). §9 step 3 rule: restacked cleanly onto it (code tree identical to the gated stack); re-ran `node scripts/check-plan.mjs` and `--touches-diff` per task.
+- Acceptance `pnpm check` exits 0: ticked from this train's full gate. Status done.
