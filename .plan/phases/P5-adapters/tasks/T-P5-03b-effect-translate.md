@@ -52,6 +52,8 @@ touches:
   - ".reports/tsl/census/qadi.json"
   - ".reports/tsl/verify/report.json"
   - "scripts/check-extract-callers.mjs"
+  - "features/ts_lean_extract.feature"
+  - "features/step-definitions/ExtractSteps.ts"
 kpis: []
 adrs: [ADR-EL-016]
 evidence: []
