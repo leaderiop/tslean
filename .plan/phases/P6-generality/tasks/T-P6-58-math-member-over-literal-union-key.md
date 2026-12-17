@@ -130,3 +130,23 @@ train: ready
 - hub packages/front/src/lower/expr.ts: clean (`git merge-tree --write-tree --name-only tsl/T-P6-67-record-class-wider-value HEAD` → exit 0; T-P6-62 is merged).
 - Implementer mutations: none new (no code changed; the earlier list stands).
 - `pnpm check` exits 0: deferred to §9 step 5 / the merge train's full gate.
+
+### 2026-12-17T01:40Z · wf97-rev-T-P6-58 (reviewer, re-review after train wf97-train-1) · review → review (approved (train))
+- §9 step 1: the branch is on main `19de8e7b7` (merge-base = main), head `d5cc066ba`. `git range-diff 9e49399ce~7..9e49399ce main..HEAD`: commits 1, 2, 4, 5 and 6 are identical (`=`). Commit 3 differs only in the `spec/README.md` Change History cell. Both entries are kept: CCR-EL-324 is 1.327 above T-P6-63's CCR-EL-323 1.326, and Revision is 1.327 (§8 append-only rule). The code (`lowerMathKeyedCall` and the hook in `lowerCall`) is byte-identical to the approved version, and the hub edit is still local only (§8.1 rule 2). Tracker diff vs main is empty. `node scripts/check-plan.mjs --touches-diff T-P6-58` → 0 (12 paths). Deviations judged: (1) the implementer's own rebase and append-only resolution is accepted, because main's block wins, the registers are consistent and check-ccr passes; (2) no status flip was needed (the branch already said `review`), so that is accepted.
+- §9 step 2: `npx vitest run packages/translate/test/math-computed-member.test.ts packages/front/test/math-computed-member.test.ts` → exit 0, 15 passed. `node scripts/tsl-census.mjs --corpus generality --check` → exit 0.
+- §9 step 3, reviewer mutations (new ones, applied to the rebased hub function; front + translate math-computed-member tests):
+  - P1 not-plain-read refusal disabled → killed (front `optionalCall/constantKey/keyedByCall` test)
+  - P3 arm `then`/`else` swapped → killed (5: front and translate "every row agrees with Node", control, lying predicate)
+  - P5 first arm dropped → killed (5)
+  - P7 fallback `assumeCast` replaced by a bare `undefined` → killed (5)
+  - P2 SURVIVED (already recorded as R6 in the earlier review): arguments reversed in each arm. Non-blocking, because the code passes `[...args]` unchanged; a test with a two-argument row that is not commutative is still missing.
+  - P4 SURVIVED: `esGlobalName(...) !== "Math"` loosened to "any ES global". A probe (`.tmp/r2probe`, `ts-lean extract --json`) shows `Number[k](x)` with `k: "isFinite" | "isInteger"` is still refused `TSL-E213` with and without the mutation. The key must name a `Math` member, and a non-`Math` global keyed by one is a checker error, so admission is equivalent on well-typed inputs. Non-blocking test gap (only the refusal detail would differ).
+  - P6 SURVIVED: the `typeAt` refusal returns `undefined` instead of refusing. The old path still refuses the call, so admission is equivalent; only the code or detail differs.
+- §9 step 4, cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0 (742 tasks valid); `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → 0 (317 registered, 317 cited); `node scripts/check-lean-axioms.mjs TsLean` → clean.
+- §9 step 5 pre-merge gate on main `19de8e7b7`, at load 55-129: `npx vitest run packages/front` → exit 0 (165 files, 8813 passed); `npx vitest run packages/translate` → exit 0 (193 files, 3263 passed). `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one at a time → exit 0 for each of 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean and 88-census-generality-fresh. Main did not move during the gate.
+- R4: the only regenerated artifact listed is `.reports/tsl/census/generality/**`. `--check` is byte-identical on the rebased tree, so there is no regeneration commit.
+- hub packages/front/src/lower/expr.ts: clean. `git merge-tree --write-tree --name-only tsl/T-P6-67-record-class-wider-value HEAD` → exit 0. T-P6-67 is the other active holder. Train note (§8.1 rule 5): board both only if they are rebased onto each other and pass the pre-merge gate together.
+- baseline-only: n/a. Under the train I ran no full check; the train's full gate ticks "`pnpm check` exits 0".
+- verdict: approved (train)
+
+train: ready
