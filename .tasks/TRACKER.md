@@ -27,13 +27,15 @@ Sizes: S = 155, M = 81, L = 23 · remaining effort ≈ 9 agent-days (S = ½, M =
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root) outside the append-only and regenerated files (PROTOCOL §8) and the shared hubs within their cap (§8.1: fewer than 2 active holders, none of them and not the candidate listing it in `hub_exclusive`), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-_None._
+| ID | Task | Pri | Size | Lane | Fulfils |
+|---|---|---|---|---|---|
+| [T-BLT-22](epics/BLT/tasks/T-BLT-22-pkg-goldens-follow-the-e400-gate.md) | When T-P5-03b lifts the TSL-E400 gate, move or supersede the pkg: libCall adapter goldens into the corpus and re-point their tests |  | S | evidence | — |
 
 Shared hubs (PROTOCOL §8.1), active holders in either root:
 
 - `packages/front/src/types.ts`: exclusive (T-P0-80)
 - `packages/front/src/lower/expr.ts`: 1/2 (T-P6-58)
-- `packages/translate/src/expr.ts`: 1/2 (T-P5-03b)
+- `packages/translate/src/expr.ts`: 0/2
 - `packages/tsir/src/builtins/forms.ts`: 0/2
 - `packages/translate/src/facade.ts`: 0/2
 
@@ -44,7 +46,6 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
 | T-P4-28 | `in-progress` | wf90-impl-T-P4-28 | T-RUN-07, T-PIPE-11 |
-| T-P5-03b | `claimed` | wf97-impl-T-P5-03b | T-BLT-22 |
 
 ## 4. Fulfils ledger
 
