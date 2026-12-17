@@ -3,9 +3,9 @@ id: T-P5-18
 title: "An Effect Option or Result value on an Effect channel: a faithful Node capture and an oracle wire form"
 phase: P5
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf107-impl-T-P5-18
+claimed_at: 2026-12-17T17:26Z
 size: M
 priority: normal
 depends_on: [T-P5-14]
@@ -23,6 +23,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-014, ADR-EL-016]
 evidence: []
+ccr: CCR-EL-333
 ---
 
 # T-P5-18 — An Effect `Option` or `Result` value on an Effect channel: a faithful Node capture and an oracle wire form
