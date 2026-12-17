@@ -3,7 +3,7 @@ id: T-TRK-43
 title: "Drop `packages/front/src/types.ts` from the §8.1 shared-hub list: after the T-P0-80 split it is a 13-line re-export entry, not a hub"
 phase: TRK
 lane: process
-status: review
+status: done
 owner: wf106-impl-T-TRK-43
 claimed_at: "2026-12-17T16:36:04Z"
 size: S
@@ -68,3 +68,24 @@ relates: [T-TRK-42, T-P0-80]
   - M5 `closed` = dropped only → "loads both roots into one valid graph", "a done or dropped task …".
   - 5/5 killed.
 - Hubs held shared: none. Open: none. Next: merger runs `--write` + `--check-trackers` on main; T-TRK-10 may start after the merge.
+
+### 2026-12-17T19:45Z · wf106-rev-T-TRK-43 · review → done (approved, train: solo, §7 exception (a))
+- Verdict: **approved**. Solo merge: the diff touches `scripts/**` (§7 exception (a), §9 step 5), so the reviewer ran the full gate once and merges alone.
+- §9.1 diff: matches Deliverables 1-4; no tracker edit on the branch (`git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` empty); `--touches-diff T-TRK-43` → 4 paths, all inside touches.
+- Deviations judged against reproduced evidence:
+  1. done/dropped skip in `checkHubExclusive`: accepted. Reproduced: with the guard removed, `node scripts/check-plan.mjs` on the real tree errors on `T-P0-80-split-front-types-hub.md: hub_exclusive lists "packages/front/src/types.ts", which is not a PROTOCOL §8.1 hub`. Rewriting a done task's history is the wrong fix; open statuses (todo, claimed, in-progress, blocked, review) are still checked, and PROTOCOL §8.1 records the rule.
+  2. `--check-trackers` on the branch: accepted (trackers are stale on a branch by design, §2/§5); checked on main after the merge snippet's `--write`. A throwaway `--write` on the rebased branch (reverted) changed only the status flip and the removal of the `packages/front/src/types.ts: 0/2` line from "Eligible now".
+  3. fresh claim: accepted (task was `todo`, no branch).
+- Acceptance re-run (rebased onto main 5cb6ddbc3):
+  - [x] `npx vitest run tests/check-plan.test.ts` → 219 passed.
+  - [x] `node scripts/check-plan.mjs` → exit 0. `--check-trackers` → on main after the merge snippet (see merge commit).
+  - [x] `rg -n 'front/src/types\.ts' scripts/check-plan.mjs .plan/PROTOCOL.md` → only `.plan/PROTOCOL.md:224`, the history sentence.
+  - [x] `pnpm check` exits 0: reviewer solo run below, baseline-only.
+- Reviewer mutation probes (independent, on `scripts/check-plan.mjs`, restored by cmp):
+  - R2 `closed` also true for `review` → killed ("a done or dropped task keeps its historical hub_exclusive … every open status is checked").
+  - R3 `closed = status !== "todo"` → killed (same test).
+  - R4 guard removed → real-tree check-plan exit 1 (T-P0-80) and the real-repository test.
+  - R1 `if (closed) continue` at the loop head (closed tasks also skip the "not in its touches" check for a current hub) → **survived** (219 passed, real tree exit 0). Non-blocking: that branch is pre-existing behaviour, unchanged by this diff and untested for closed statuses on main too; the real tree has no such case. Recorded for T-TRK-10/T-TRK-EXIT, not a bounce.
+- Cheap gates (rebased tree): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0; check-step `10-plan-lint` alone → 0; `npx vitest run tests/check-plan.test.ts tests/vitest-projects.test.ts` → 226 passed. No package touched; no regenerated artifact listed (R4: nothing to regenerate).
+- Full gate (solo, once, detached, on the tree rebased onto 1baacff7d; load 6 at start, up to 56 during): `pnpm check` → exit 1; 97 steps ran, only the vitest step failed: 17175 passed, 5 failed = 3 KNOWN-FAILURE `evaluate-decision.differential` (baseline) + `tests/mutation-gate.test.ts > … exit-scope …` (30 s timeout under load, as in the implementer's run) + `packages/cli/test/drt-gate.test.ts > … leakyExit (shared worker, 3 cases) …` (fault count 0 under load). Re-run alone (§11.10): `npx vitest run packages/cli/test/drt-gate.test.ts -t "leakyExit"` → 2 passed (load 18.35 24.56 29.67); `npx vitest run tests/mutation-gate.test.ts -t "exit-scope"` → 1 passed (load 17.92 24.36 29.58). Neither file imports or exercises check-plan. **baseline-only: yes**.
+- Main moved after the full run (5cb6ddbc3: plan-only commits on P5/P6 task files and `.plan/TRACKER.md`); re-ran what they can affect: rebased, `node scripts/check-plan.mjs` → 0, `--touches-diff` → 0, `tests/check-plan.test.ts` + `tests/vitest-projects.test.ts` → 226 passed.
