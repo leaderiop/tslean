@@ -13,8 +13,10 @@ human_gate: null
 touches:
   - "packages/front/src/lower/expr.ts"
   - "packages/front/src/ownership/exact.ts"
+  - "packages/front/src/ownership/integrate.ts"
   - "packages/front/test/record-class-argument-unobservable*.test.ts"
   - "packages/front/test/class-heritage.test.ts"
+  - "packages/front/test/record-class-wider-value.test.ts"
   - "packages/translate/test/class-heritage.test.ts"
   - "packages/cli/test/drt-class-heritage.test.ts"
 kpis: [TSL-C3]
