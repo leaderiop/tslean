@@ -16,6 +16,8 @@ touches:
   - "proof/TsLeanProofs/DecisionsFailClosed.lean"
   - "proof/TsLeanProofs.lean"
   - ".plan/reports/P5-proof-port/T-P5-04b.md"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/verify/report.json"
 kpis: [TSL-E3]
 adrs: [ADR-EL-016]
 evidence: []
@@ -55,6 +57,7 @@ The PRD's headline use cases must be PROVEN in the new pipeline before cutover (
 - [ ] `lake build TsLeanProofs` exits 0
 - [ ] the axiom check passes
 - [ ] every listed theorem appears in the report
+- [ ] the verify report and digest are regenerated with `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` (gate: `packages/cli/test/verify.test.ts`); the claims part changes only by the added theorems (R2/R3)
 - [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
