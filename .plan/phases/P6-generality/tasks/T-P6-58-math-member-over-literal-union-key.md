@@ -3,7 +3,7 @@ id: T-P6-58
 title: "Computed `Math` member call over a literal-union key (`Math[method](value)` in tempo's `diffRound`)"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf97-impl-T-P6-58
 claimed_at: 2026-12-16T18:12:11Z
 size: M
@@ -159,5 +159,16 @@ train: ready
   - `tests/vitest-projects.test.ts > vitest project classification > (d) a test file outside the list must not reach a child-process API (classify it as spawning)`: `"packages/translate/test/math-computed-member.test.ts (reaches a child-process API via packages/translate/test/support/lean-probe.ts): add it to SPAWNING_TESTS in vitest.config.ts"`.
 - Bisect: the stack holds only this task, and the file does not exist on main, so the failure is this task's. A targeted rerun on the stack top (`npx vitest run tests/vitest-projects.test.ts -t '(d)'`, load 12.5) failed the same way, so it is deterministic and not a load flake.
 - Changes requested:
-  - [ ] Add `packages/translate/test/math-computed-member.test.ts` to `SPAWNING_TESTS` in `vitest.config.ts`. `vitest.config.ts` is outside touches, so amend touches per §6.3. Then confirm `npx vitest run tests/vitest-projects.test.ts` → exit 0.
-  - [ ] Rebase onto main and redo the `spec/README.md` append-only resolution above.
+  - [x] Add `packages/translate/test/math-computed-member.test.ts` to `SPAWNING_TESTS` in `vitest.config.ts`. `vitest.config.ts` is outside touches, so amend touches per §6.3. Then confirm `npx vitest run tests/vitest-projects.test.ts` → exit 0.
+  - [x] Rebase onto main and redo the `spec/README.md` append-only resolution above.
+
+### 2026-12-17T11:15Z · wf97-impl-T-P6-58 · in-progress → review (train wf97-train-2 bounce fixed)
+- Findings (train wf97-train-2):
+  - [x] rule (d) of `tests/vitest-projects.test.ts`: added `packages/translate/test/math-computed-member.test.ts` to `SPAWNING_TESTS` in `vitest.config.ts` (commit "classify ... as spawning"). The front test `packages/front/test/math-computed-member.test.ts` reaches no child-process API and stays unit. **Deviation from the checklist (protocol wins):** no §6.3 touches amendment for `vitest.config.ts` was made, because PROTOCOL §8 ("The `SPAWNING_TESTS` list", owner decision 2026-12-01) says a task whose only change to the vitest config adds `SPAWNING_TESTS` entries does not list the config in `touches`, and §7 counts that hunk as inside; `node scripts/check-plan.mjs --touches-diff T-P6-58` → exit 0 ("13 changed path(s), all inside its touches on main"). §7 exception (b) does not apply (membership-only change), so the implementer ran the membership check instead of a full check.
+  - [x] rebased onto main (`daa0e8c60`, then `3b0ab320b` after a plan-only amend commit landed). `spec/README.md` stopped on the Change History cell (§8 append-only): both entries kept, T-P6-69's 1.328 (CCR-EL-326) and T-P5-03b's 1.327 (CCR-EL-325) stay below, this task's CCR-EL-324 is renumbered **1.329** (2026-12-17) and placed at the top, Revision bumped to **1.329**. No other conflict; hub `packages/front/src/lower/expr.ts` rebased clean.
+- Membership check (§7 (b) form): `npx vitest run tests/vitest-projects.test.ts packages/translate/test/math-computed-member.test.ts packages/front/test/math-computed-member.test.ts` → exit 0, 3 files, 22 passed (load 14.9).
+- Mutation: SPAWNING_TESTS entry removed → killed by `tests/vitest-projects.test.ts > (d) a test file outside the list must not reach a child-process API` (1 failed | 6 passed); entry restored.
+- Pre-review gate on the rebased tree (load 17-25): `npx vitest run packages/front` → exit 0 (167 files, 8824 passed); `npx vitest run packages/translate` → exit 0 (194 files, 3267 passed); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one at a time → exit 0 for 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 88-census-generality-fresh.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0 (745 tasks valid); `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → 0 (319 registered, 319 cited); `node scripts/check-lean-axioms.mjs TsLean` → clean; `node scripts/tsl-census.mjs --corpus generality --check` → 0 (byte-identical after the rebase, no regeneration).
+- Implementer mutations on the code: none new (no source change; the earlier list stands).
+- `pnpm check` exits 0: deferred to §9 step 5 / the merge train's full gate.
