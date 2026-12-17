@@ -33,3 +33,6 @@ import TsLeanProofs.EffectDataGuards
 import TsLeanProofs.SchemaAliasWidening
 import TsLeanProofs.SchemaStructWidening
 import TsLeanProofs.SchemaUnionWidening
+import TsLeanProofs.PaymentIdempotency
+import TsLeanProofs.AuthorizationSafety
+import TsLeanProofs.DecisionsFailClosed
