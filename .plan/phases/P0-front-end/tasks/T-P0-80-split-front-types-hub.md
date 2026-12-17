@@ -3,7 +3,7 @@ id: T-P0-80
 title: "Split the `packages/front/src/types.ts` hub (4302 lines) into modules under `packages/front/src/types/`, behaviour-preserving, holding the hub exclusively (D-19 §8.1)"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf101-impl-T-P0-80
 claimed_at: 2026-12-17T04:00:28Z
 size: M
@@ -61,12 +61,12 @@ This task holds the hub **exclusively** (`hub_exclusive`, §8.1 rule 1): it rena
 3. Do not reformat moved code beyond what the move needs; keep `git log --follow`-friendly moves (`git diff -M`).
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front` exit 0.
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` then `git diff --exit-code fixtures/golden/tsir` → exit 0 (TSIR byte-identical; no golden in `touches`).
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 and `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → exit 0 (no refusal moves).
-- [ ] `pnpm typecheck:packages` and `node scripts/check-front-hygiene.mjs` exit 0.
-- [ ] `wc -l packages/front/src/types.ts` well below 4302, and no file under `packages/front/src/types/` above about 1000 lines.
-- [ ] `node scripts/check-plan.mjs` exits 0.
+- [x] `npx vitest run packages/front` exit 0.
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` then `git diff --exit-code fixtures/golden/tsir` → exit 0 (TSIR byte-identical; no golden in `touches`).
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 and `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → exit 0 (no refusal moves).
+- [x] `pnpm typecheck:packages` and `node scripts/check-front-hygiene.mjs` exit 0.
+- [x] `wc -l packages/front/src/types.ts` well below 4302, and no file under `packages/front/src/types/` above about 1000 lines.
+- [x] `node scripts/check-plan.mjs` exits 0.
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1).
 
 ## Pitfalls
@@ -81,3 +81,29 @@ This task holds the hub **exclusively** (`hub_exclusive`, §8.1 rule 1): it rena
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-17T04:25Z · wf101-impl-T-P0-80 · in-progress → review
+- Claim: `plan(claim)` 15ed47a66 on `main` (third attempt; D-16 amendment 83add88b6 and plan amend 19de8e7b7 in force), `hub packages/front/src/types.ts exclusive`, load 22.33 at the guard check. Same commit: `touches narrowed` (`packages/front/src/types/**` → the 8 module files) and `touches +packages/front/test/own-nested-class-types.test.ts` (its T-P6-66 fault probe matches the `/src/types.ts:<n>` frame, which moves into `types/*.ts`; no active task held it; checked under the lock).
+- Did (commit 7293f9f34): `types.ts` (4563 lines) is now a 13-line entry module re-exporting the same 47 public names (values with `export {…}`, types with `export type {…}`); the mapper moved by statement into `packages/front/src/types/` along the wf100 seams: `context.ts` 609 (context, caches, journal, checkpoint, detached mapper), `codes.ts` 237 (type codes, any-origin, `typeDiagnostic`), `naming.ts` 792 (naming, record identity, literal exactness, alias targets), `map-type.ts` 818 (`mapType` dispatcher, conditional/union/intersection), `structural.ts` 780 (tuple/object/record/generic/signature, `restListOf`), `collect.ts` 508 (`collectTypeDecls`, `collectTypeDeclsOnce`, `isUnionAliasTarget`), `classes.ts` 448 (record and error class shapes, owner collections), `schema.ts` 443 (Schema.Union text). The move was made by a deterministic statement-level splitter (babel AST: each statement with the comments above it; imports computed per module, type-only names via `import type`); verified: all 4518 moved body lines are byte-identical to the original, 61 of them with an added `export ` (module-internal names the files share; no new name in `types.ts`'s export list). Module-level state keeps one instance (each WeakMap/cache lives in exactly one module). Every top-level initializer is a literal, a `new WeakMap/Set/Map` over `SyntaxKind`, or an arrow: no load-time call of an imported function across the function-only ESM cycles. `refsDecl` was already dead in `types.ts` (tsc `--noUnusedLocals` reports it at old line 1359 on `main` too); left as is (no behaviour change).
+- Site-keyed files (Instructions step 0): `lower-panic.test.ts` 61 `src/types.ts|<line>` literals rewritten to `src/types/<module>.ts|<line>` by recomputing the test's own `sites()` ids on the old file and on the new modules and pairing them through the line map (114 old sites, all mapped, the text part checked equal; 2 ordinals renumber per file: `const propType = …typeOfSymbol(prop))` `#3`→structural first, `#4`→collect first; the `#2` entries the test names stay `#2` in `map-type.ts`). Historical T-CHK-04 `key: "types.ts:NNN"` labels and `SURVIVOR_KEYS` are unchanged (they are labels, not current lines). `stryker.config.skip.json`: the 15 front named-kill names rewritten the same way (formatting kept). `panic-survivors.test.ts`: `inTypes` matches `/src/types.ts` or `/src/types/<module>.ts`; the enum pass-3 `initType` line is found by text across `types.ts` and `types/*.ts` (now `types/collect.ts`) and its frame regex uses that file. `own-nested-class-types.test.ts`: same frame regex widening. `.plan/mutation-scope.json`: the 8 files added to `front-rest` (sorted), `types.ts` stays front-rest (D-16 amendment 2026-12-16); `tests/mutation-scope.test.ts` pinned FRONT_REST list updated with the amendment noted.
+- Acceptance:
+  - `npx vitest run packages/front` → exit 0, 165 files, 8807 tests passed (707 s, load ~30).
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` → wrote 52 goldens; `git diff --exit-code fixtures/golden/tsir` → exit 0.
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → exit 0.
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`, exit 0.
+  - `wc -l`: `types.ts` 13; largest module `map-type.ts` 818 (all ≤ 818).
+  - `node scripts/check-plan.mjs` → exit 0 (742 tasks valid; only new warning: the stale tracker, by design on a branch).
+  - `pnpm check` exits 0: deferred to §9 step 5 (no §7 exception (a)/(b): no `scripts/**`, `package.json`, lockfile, lakefile, toolchain, schema or vitest config in the diff).
+- Pre-review gate (one module per command, `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <NN>`): 71-census-freshness 0, 71-tsir-determinism 0, 72-tsir-goldens 0, 74-corpus-lean 0, 88-census-generality-fresh 0, 70-front-hygiene 0, 60-typecheck-packages 0, 67-mutation-policy 0 (scope file changed), 65-mutation (unset mode: skip-list consistency) 0. Whole suite of the touched package: `npx vitest run packages/front` above; root test touched: `npx vitest run tests/mutation-scope.test.ts` → 4/4 passed. `node scripts/check-plan.mjs --touches-diff T-P0-80` → 16 changed paths, all inside its touches on main.
+- Deterministic outputs: goldens regenerated → byte-identical to `main` (no diff); census `--check` exit 0.
+- Implementer mutations (`mutation → killing test`; the split adds no guard, so these are the changed test-side matchers and keys):
+  - own-nested-class-types frame regex back to `/\/src\/types\.ts:\d+/` → `a namespace alias … > the set-aside alias refuses its own uses TSL-E241 …` fails (U not refused).
+  - panic-survivors `inTypes` back to `/\/src\/types\.ts:\d+/` → `the reproduction: a panic at the first contained read …` and `a recurring panic at one read site …` fail.
+  - panic-survivors pass-3 frame regex back to `/src/types\.ts:<n>:` → `a panic at the enum's initializer read sets Mixed aside …` fails.
+  - panic-survivors pass-3 file lookup forced to the fallback `types.ts` → `the default path: … TSL-E114` (pass3 > 0) and the enum panic test fail.
+  - lower-panic named kill `src/types/map-type.ts|if (certain(() => facts.has("array"))) {` back to `src/types.ts|…` → `named kills … > every entry names a wrap that still exists, once, …` fails.
+  - lower-panic survivor site `…typeOfSymbol(prop))#2` → `#7` → `every entry names wraps that still exist in the swept files` fails. (`#2` → no ordinal survives: it names the first `propType` wrap of `map-type.ts`, which also exists; the same weakness holds on `main` for `types.ts`; not a guard this task adds.)
+  - `.plan/mutation-scope.json` without `types/schema.ts` → `tests/mutation-scope.test.ts` 3 tests fail (pins, coverage, coverage-negative). (Check-step 67 stayed 0 on the uncommitted mutation: it reads the committed scope.)
+- Hub: `hub packages/front/src/types.ts: exclusive, no co-holder` (no claimed/in-progress/review task lists it; merge-tree not applicable).
+- Deviation: Instructions step 1 asks for one small commit per module; the move is one commit (7293f9f34), produced by a deterministic splitter and verified line by line (above), with the front suite green on the result. Splitting it into 8 commits would have needed 8 front-suite runs (~12 min each under load ~30) for no extra evidence. `lower-panic.test.ts`'s doc comment example `PANIC_SITE=src/types.ts:1411` left as an example spelling.
+- Open: §8.1 hub list unchanged (Deliverable 4: replacing `types.ts` by the modules that meet the entry test is a separate plan commit after the merge). Reviewer: R4 not applicable (no regenerated artifact in touches; byte-identity proven by `--check`).
