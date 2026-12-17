@@ -31,6 +31,7 @@ touches:
   - "lean/TsLean/Regex.lean"
   - "lean/TsLean/Tests/Regex.lean"
   - "packages/front/test/regex-match.test.ts"
+  - "packages/front/test/regex-literal.test.ts"
   - "packages/front/test/fixtures/regex-match/**"
   - "packages/translate/test/regex-match.test.ts"
   - "packages/translate/test/fixtures/regex-match/**"
