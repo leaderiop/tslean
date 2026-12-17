@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.25 |
+> | Revision | 1.26 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.26 (2026-12-17): CCR-EL-327 — T-P5-13 gives the Effect rows an R-External contract (§9, *The Effect rows*): every `pkg:effect/Effect#…` row the adapter lowers to a `libCall` (and `Effect.gen`) captures every argument place and modifies none, and the capture is modelled (the row's result holds the operand, in JavaScript and in the Lean encoding of EL-COMP-011 §10), so a record handed to `Effect.fail`/`Effect.succeed` that another name reaches is accepted (T-P5-03b finding F6: `Effect.fail(e)` of a parameter was `TSL-E309`). A later write stays refused by the write rules (`TSL-E314`, `TSL-E313`, `TSL-E300`); and an Effect value is now a writable operand of an uncontracted call when its success or error channel can hold a writable slot (it was never one, T-P5-03b): code whose body is not in the program could run it and write what it fails or succeeds with (`TSL-E309`). The port forms stay uncontracted. No new diagnostic code. |
 > | Change History | 1.25 (2026-12-16): CCR-EL-321 — T-P2-140 narrows `TSL-E313` (§4a, *The owned local builder*, *A lambda's own builder*): a builder declared, updated and returned inside one lambda block body is judged in the lambda's own frame, with the same conditions as a function body's, and emitted as a `let mut` rebinding inside the lambda's `do` block (`xs.map((x) => { const out = []; out.push(x); return out })` extracts, `#guard`ed against Node). A builder of an enclosing frame that a lambda updates, reads or captures stays `TSL-E313` (the lambda may run any number of times, or never), as do a lambda's own builder read by a nested closure or stored, the map write-back inside a lambda, and a generator block's locals. No new diagnostic code. |
 > | Change History | 1.24 (2026-12-15): CCR-EL-316 — T-P2-139 narrows `TSL-E313` (§4a, *The owned local builder*, *The splice rebinding*): `Array#splice(start, deleteCount, ...items)` as a statement on an owned local builder is admitted and emitted as the fallible rebinding `out ← TsLean.Array.splice out start deleteCount items` (`lean/TsLean/Array.lean`), whose clamping of a negative, NaN, infinite or out-of-range `start` and `deleteCount` is ECMA-262 §23.1.3.31's (`#guard`ed against Node; an omitted `deleteCount` deletes to the end; a fractional bound, which the model erased, is a model failure `nonIntegral`, never a value). Admitted only when `start` is given and `start` and `deleteCount` are typed `number` or a numeric literal: a `deleteCount` that may be `undefined` (`+0` when passed, to-the-end when omitted) stays `TSL-E313`, as does a kept result (`const removed = out.splice(0, 1)`). `sort`, `reverse`, `fill`, `copyWithin` and every other writer stay `TSL-E313`. No new diagnostic code. |
 > | Change History | 1.23 (2026-12-12): CCR-EL-304 — T-P0-75 narrows `TSL-E304` (§5a, *The visited set of an explicit-stack walk*): in a last-in-first-out walk `while (stack.length > 0) { const current = stack.pop(); if (current === undefined) continue; if (seen.has(current)) continue; seen.add(current); <visit> }` whose visit only adds string or boolean values computed from `current` to result sets and pushes strict sub-values of `current`, the identity-keyed `seen` changes nothing the function returns on an acyclic argument graph, so the lowering drops it (`packages/front/src/lower/visited-set.ts`). `iterative-role-names.ts#roleNames`, `#flattenPermissions` and `#flattenAll` extract. A cyclic argument graph is outside the contract (the model has no cyclic value; the introduction's statement that an admitted declaration cannot observe argument aliasing gains this one bounded exception). Every other `Map` key or `Set` element of a non-primitive type stays `TSL-E304`. No new code. |
@@ -719,8 +720,8 @@ record carries the contract as an optional `contract` (EL-COMP-005 §2, `tsir/0.
 `captures` list argument places, `"receiver"` or the index of a positional argument. The front end
 copies it from the external's library registry entry (`LibraryModelEntry.contract`, an `opaque`
 entry that is no ES built-in); an external without one is **uncontracted**, and so is every
-`libCall` of a `pkg:` model, which has no external record. No registry entry carries a contract
-today, so every external of the corpus is uncontracted. Code whose body is not in the program is
+`libCall` of a `pkg:` model, which has no external record, except the Effect rows below. No registry
+entry carries a contract today, so every external of the corpus is uncontracted. Code whose body is not in the program is
 judged by this rule in three shapes:
 
 1. an `extCall`/`libCall` the ES built-in catalogue does not cover (a package export, a host
@@ -740,7 +741,9 @@ judged by this rule in three shapes:
 
 An uncontracted shape-1 call or a shape-2 call is refused when an operand can hold a writable slot (anything but
 a primitive, an option of one, a function, an enum or a union of primitives such as
-`string | number`) and is not uniquely owned (§1 fresh
+`string | number`, or an Effect value whose success and error channels hold none of those: an
+`Effect<A, E, R>` is a description with no slot of its own, but a callee that runs it receives
+what it succeeds or fails with; `R` is provided by the runner, not carried) and is not uniquely owned (§1 fresh
 storage: a fresh allocation that holds nothing another name reaches, which no one can
 observe the callee writing). A fresh allocation whose elements, keys or values cannot hold a
 writable slot is accepted too (`[...ys]` over numbers, the rest pack of `f(...ys)`): the callee
@@ -761,6 +764,33 @@ would treat the place like a backward callee's written parameter (§13: the call
 post-state and the caller writes it back), but an external is an opaque Lean constant with no body
 that could return a post-state, so the translator has nothing to settle; a written operand no other
 name reaches needs no write-back and is accepted. A place in both lists is judged as `modifies`.
+
+*The Effect rows (T-P5-13, CCR-EL-327).* Every `pkg:effect/Effect#…` row the Effect adapter lowers to a
+`libCall` (EL-COMP-011 §4, `EFFECT_ROWS` of `packages/front/src/registry/effect.ts`, and `Effect.gen`)
+carries a contract in that table: it **captures** every argument place and **modifies** none. A row
+never writes what it is handed (an Effect value is a description; a row callback is a lambda, which
+may not write its parameters, `TSL-E230`), but the Effect value it returns retains each operand until
+it runs: `Effect.fail(e)` fails with the very object `e`. Unlike an external's, that capture is
+**modelled**: the retaining value is the row's result, and the EL-COMP-011 §10 encoding holds the
+operand in the Lean `Effect` too, so no code outside the model keeps it. R-External therefore accepts
+an operand at a captured place of an Effect row whoever else reaches it (a parameter, a local, a
+call's result). What a write after the hand-off could make observable stays refused by the rules
+that judge every other retained value: a write by the program is a write to a value another name
+holds (§3: an external's argument escapes; `TSL-E314`, `TSL-E313`, `TSL-E300`); a write by code whose
+body is not in the program needs the Effect value handed to it, and an Effect whose success or error
+channel can hold a writable slot is a writable operand (above, `TSL-E309`). The port forms
+(`Context#Service`, `Context#Service.op`) are not rows: a port operation is the implementation the
+program is given, uncontracted.
+
+> Example (the capture is modelled; a later write is refused by the write rules).
+>
+> ```ts
+> const failWith = (e: AppError) => Effect.fail(e)            // accepted: the Effect value holds `e`, in JS and in Lean
+> const late = () => { const e = { _tag: "Invalid", code: 1 }; const eff = Effect.fail(e); e.code = 2; return eff }
+> // refused TSL-E314: running `eff` fails with code 2 in JavaScript, with the value from before the write in the model
+> const leak = (e: AppError, run: (x: Effect.Effect<number, AppError>) => number) => run(Effect.fail(e))
+> // refused TSL-E309: `run` may run the effect and write the failure it receives
+> ```
 
 > Counterexample (an uncontracted external mutates its argument): JS prints `{"v":2}`; a
 > model that assumes the external is pure prints `{"v":1}`.

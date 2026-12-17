@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-011 |
-> | Revision | 1.8 |
+> | Revision | 1.9 |
 > | Effective Date | 2026-09-28 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.9 (2026-12-17): CCR-EL-327 — T-P5-13 (EL-COMP-007 revision 1.26) states how R-External judges a row's operands (§10, *Ownership of a row's operands*): each row the adapter lowers to a `libCall`, and `Effect.gen`, captures every argument place and modifies none, and the capture is modelled, so `Effect.fail(e)` of a record another name reaches is accepted (`rows.ts#failRow`, `#genRow`; T-P5-03b finding F6); a later write is refused by the write rules, and an Effect whose success or error channel can hold a writable slot is a writable operand of an uncontracted callee. |
 > | Change History | 1.8 (2026-12-16): CCR-EL-325 — T-P5-03b implements the translator half of §10 and retires the `TSL-E400` gate (EL-COMP-008 revision 1.87). §10 gains the Lean emission of every admitted form: an Effect computation is a pure term of `TsLean.Lib.Effect.EffM R E A` (`never` is `_root_.Empty`, `Unit` as a requirement), an `Effect.gen` block a `fun (r : R) => do …` in `JsResult (EffFault E)`, `yield*` the run of the yielded effect on `r` after `TsLean.Lib.Effect.embed` of its channels, the port read a field of `r`, the port operation `TsLean.Lib.Effect.liftJs` of the operation call, the §4 rows their `TsLean.Lib.Effect` definitions. §2 holds in the emission: a JavaScript exception inside a gen body or a row callback is a defect (`liftJs` routes an opaque thrown value to `EffFault.die`), never a typed failure; a `sync` thunk must be a pure, total term; every other way an exception could reach the typed channel (a `throw`/`try`, a declared thrower, a function value, an external, a backward function) is refused `TSL-E500`. `TsLean.Lib.Effect` gains `liftJs` and `embed` and the rev-1.1 docstring spellings (`Effect.flatMap`, `Effect.catch`, `Effect.result`), no other definition change. §9 retires `TSL-E400`: the code is no longer emitted. The 10 corpus declarations it withheld: `authorize`, `resolveAttribute`, `transfer`, `processPayment`, `lookupName`, `checkout`, `activate` and `Directory.findUser` are extracted and emitted; `SignatureHistory.signaturesFor` is `TSL-E309` (it hands a record to a port operation, EL-COMP-007 R-External) and `signatureCount`, its caller, `TSL-E217`. The review round adds: a `never` success converts by `Lib.mapM Empty.elim` in `catch` and `flatMap`; `catch`/`catchTag` handlers and `map`/`flatMap` callbacks may take no parameter; a `sync` thunk with model-only bindings is emitted; the v0 limits are listed after the effect scope, R-External's treatment of the rows (`Effect.fail(e)` of a record parameter is `TSL-E309`) among them. |
 > | Change History | 1.7 (2026-12-12): CCR-EL-299 — T-P5-09 (H-14; EL-COMP-012 revision 1.5, EL-COMP-007 revision 1.20) replaces §12's refused `JSON.parse` boundary by the call form `JSON.parse` (one string argument, no reviver, thrown error `SyntaxError`), typed at the call site by the front end: the carrier `unknown` where the context takes an `unknown` value (a guarded result, every use a verified inspection, T-P0-45), or the target `T` of the ASSUMED cast `JSON.parse(s) as T` (the `assumeCast` with its located `cast` assumption), which the model decodes and fails where the parsed value is no `T` (`jsonParseShape` decides the decodable targets). Every other site keeps the `any` result and its `TSL-E100`. The parse (`TsLean.Json.parse`) reads UTF-16 code units against the ECMA-404 grammar, throws the `SyntaxError` on a text that is not JSON, decides a number by EL-COMP-006 (a safe integer exact; an unsafe integer `unsafeNumber`; a non-integral value `nonIntegral`, reported only for a text that is JSON throughout), and builds objects by `CreateDataProperty` in [[OwnPropertyKeys]] order. The decoded record keeps its declared fields only and is not exact. Corpus example `fixtures/apps/json-parse.ts` under the DRT gate. No diagnostic code is added. |
 > | Change History | 1.6 (2026-11-30): CCR-EL-254 — T-P5-10 extends §12 to records: `JSON.stringify(v)` of an exact record is the `JSON.stringify` form where the record's RUNTIME key order is known, i.e. the value is an object literal at every nesting level (an array of records: an array literal whose item literals list their keys in one order; a `null`/`undefined` value of a record type, or an empty array literal, is never serialized and takes the declaration order); its members serialize in spelling order, array index keys first in ascending numeric order (`OrdinaryOwnPropertyKeys`), an optional or `T \| undefined` field omitting its absent value, a `T \| null` one printing `null`. A record read from anywhere else (a parameter, a local, a field, a call result), an optional `T \| null` field, a key named twice and a union stay the opaque external. Aliases are followed and a string enum serializes as a string. The catalogue judgement reads the argument expressions (`FormCall.argExprs`) and the record fields (`TypeResolver.fields`); the facade row receives the resolver, the expressions and the Lean names (`FacadeCall.types`/`argExprs`/`lean`) and emits `TsLean.Json.object [TsLean.Json.member … | TsLean.Json.optMember …]`. Corpus: four record exports in `fixtures/apps/json-keys.ts` (DRT). |
@@ -454,12 +455,21 @@ record codecs refuse a position that holds one, with a reason.
 Lean rejects): the `catchTag` narrowing and interface-handler cases above; a
 value conversion into a channel of `succeed`/`fail`; a union injection of an
 error channel (`E1` into `E1 | E2` as distinct carriers); a row callback with a
-block body or more than one parameter. Separately, the ownership rule
-R-External (EL-COMP-007, `TSL-E309`) treats every Effect row as an
-uncontracted external: a record handed to `Effect.fail`/`Effect.succeed` that
-another name reaches (a parameter, a local, a call's result) is refused, while
-an object literal is accepted; a row contract that declares what the row
-captures is follow-up work (T-P5-13).
+block body or more than one parameter.
+
+**Ownership of a row's operands (T-P5-13, CCR-EL-327).** Every row the adapter
+lowers to a `libCall`, and `Effect.gen`, carries an R-External contract
+(EL-COMP-007 §9, *The Effect rows*; `EffectRow.contract` in
+`packages/front/src/registry/effect.ts`): it captures every argument place and
+modifies none. The capture is modelled: the Effect value the row returns holds
+the operand, and so does its Lean term, so a record handed to
+`Effect.fail`/`Effect.succeed` that another name reaches (a parameter, a local,
+a call's result) is accepted (`rows.ts#failRow`, `#genRow` are extracted). A
+write to the operand after the hand-off is refused by the write rules
+(`TSL-E314`, `TSL-E313`), and an Effect value whose success or error channel
+can hold a writable slot is a writable operand when it is handed to code whose
+body is not in the program (`TSL-E309`). The port forms are not rows and stay
+uncontracted.
 
 **Declarations.** A const-form `Context.Service` declaration and a class-form
 service class are ports (census `typeOnly`); each `static readonly op = (…) =>

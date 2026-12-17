@@ -16,7 +16,10 @@ import { freshnessWitness, isFreshStorage, isUniquelyOwned } from "../value-sour
  *     global outside ECMA-262 (DOM, Node). It is judged by its contract (`TsirExternal.contract`,
  *     `tsir/0.9`, T-P3-17: copied from its registry entry), place by place ({@link contractedHandOff}); an
  *     `extCall` whose record carries none, and every `libCall` (a `pkg:` model's TSIR node has no external
- *     record), is UNCONTRACTED: every place may be written and retained;
+ *     record), is UNCONTRACTED: every place may be written and retained. The exception is an Effect row
+ *     (T-P5-13, `effectRowContract` of `registry/effect.ts`): it captures every place and modifies none, and its
+ *     capture is MODELLED (the Effect value it returns holds the operand, in JavaScript and in the Lean
+ *     encoding), so a captured operand is accepted whoever else reaches it;
  *  2. a **function value whose body is not in the program**: a `call` whose callee is a parameter, a lambda
  *     parameter, a mutable local, a module constant that is not a lambda, or a program function that
  *     writes its own parameters (`mutatesParams`) reached through a value;
