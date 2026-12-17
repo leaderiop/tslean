@@ -15,6 +15,15 @@ touches:
   - "packages/front/test/effect-adapter-golden.test.ts"
   - "packages/tsir/test/fixtures/effect-adapter/**"
   - "packages/tsir/test/form-migration.test.ts"
+  - "fixtures/apps/workflow-effect-rows.ts"
+  - "fixtures/golden/tsir/**"
+  - "lean/TsLeanCorpus/**"
+  - "lean/TsLeanCorpus.lean"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/drt/pr.json"
+  - "scripts/run-check.mjs"
+  - "packages/cli/test/verify.test.ts"
+  - "packages/translate/test/sourcemap.test.ts"
 kpis: []
 adrs: []
 evidence: []
