@@ -3,15 +3,15 @@ id: T-P5-08
 title: "Normative layer for ADR-EL-016"
 phase: P5
 lane: adapters
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf105-impl-T-P5-08
+claimed_at: 2026-12-17T13:38:28Z
 size: S
 priority: normal
 depends_on: [T-P5-04a]
 human_gate: null
 touches:
-  - "spec/behaviors/*.md"
+  - "spec/behaviors/007-p5-library-adapters.md"
   - "spec/behaviors/index.yaml"
   - "spec/invariants.md"
   - "spec/traceability.md"
@@ -19,6 +19,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-016]
 evidence: []
+ccr: CCR-EL-330
 ---
 
 # T-P5-08 — Normative layer for ADR-EL-016

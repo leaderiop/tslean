@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 37 |
-| `claimed` | 8 |
+| `todo` | 36 |
+| `claimed` | 9 |
 | `in-progress` | 1 |
 | `blocked` | 10 |
 | `needs-human` | 0 |
@@ -451,7 +451,7 @@ Sizes: S = 175, M = 228, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P5-05](phases/P5-adapters/tasks/T-P5-05-async-adapter.md) | Promise/async adapter (sequential semantics) | adapters | M |  | T-P3-06, T-P2-06, T-P4-05, T-P2-10, T-P5-01 |  | `done` | wf7-impl-T-P5-05 |
 | [T-P5-06](phases/P5-adapters/tasks/T-P5-06-json-adapter.md) | JSON adapter | adapters | M |  | T-P1-08, T-P3-04, T-P4-05, T-P2-10 |  | `done` | wf9-impl-T-P5-06 |
 | [T-P5-07](phases/P5-adapters/tasks/T-P5-07-schema-inputs.md) | Effect Schema as input domains (DRT arbitraries and assumption discharge) | adapters | M |  | T-P5-02, T-P4-03, T-P4-05 |  | `done` | wf10-impl-T-P5-07 |
-| [T-P5-08](phases/P5-adapters/tasks/T-P5-08-p508-normative.md) | Normative layer for ADR-EL-016 | adapters | S |  | T-P5-04a |  | `todo` | — |
+| [T-P5-08](phases/P5-adapters/tasks/T-P5-08-p508-normative.md) | Normative layer for ADR-EL-016 | adapters | S |  | T-P5-04a |  | `claimed` | wf105-impl-T-P5-08 |
 | [T-P5-09](phases/P5-adapters/tasks/T-P5-09-json-parse-boundary.md) | JSON.parse boundary: a guarded unknown result and the ASSUMED cast | adapters | L |  | T-P5-06, T-P0-45 |  | `done` | wf48-impl-T-P5-09 |
 | [T-P5-10](phases/P5-adapters/tasks/T-P5-10-json-stringify-records.md) | JSON.stringify of exact records: the runtime key order | adapters | M |  | T-P5-06 |  | `done` | wf12-impl-T-P5-10 |
 | [T-P5-11](phases/P5-adapters/tasks/T-P5-11-effect-drt-gate-wiring.md) | Wire Effect functions into the DRT gate | drt | M |  | T-P5-03c, T-P5-03b, T-P5-14 |  | `blocked` | wf103-impl-T-P5-11 |
