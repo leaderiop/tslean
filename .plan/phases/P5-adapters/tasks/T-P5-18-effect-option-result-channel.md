@@ -107,3 +107,34 @@ T-P5-14 refuses them with `EFFECT_DATA_NO_CODEC`: in effect 4.0.0-rc.117 an `Opt
 - Deviations: touches amended on main (above; adds a second package, cli test only: estimate miss). `lean/TsLean/Oracle.lean` stays listed but is unchanged: the encoders belong to the adapter-side EffectOracle (INV-EL-021).
 - Open: none. A port operation's Option/Result channel stays refused; a stub would need to build real instances on Node. The DRT gate wiring is T-P5-11.
 - Next: reviewer (§9; train).
+
+### 2026-12-17T20:10Z · wf107-rev-T-P5-18 · review → review (approved (train))
+- Review (§9 step 1): diff read against Deliverables, Out of scope, Pitfalls and §7. Tracker diff vs main: empty. Rebased onto main twice (5cb6ddbc3, then 2ac497d72, T-TRK-43: plan files, `scripts/check-plan.mjs` and `tests/check-plan.test.ts` only, no input of this task); `node scripts/check-plan.mjs --touches-diff T-P5-18` → exit 0, 13 paths inside touches on main. No §8.1 hub held. Deviations judged:
+  - Touches amendment f043c796f on main is a valid §6.3 amendment, logged as an estimate miss.
+  - `lean/TsLean/Oracle.lean` listed but unchanged: correct. The encoders belong in EffectOracle.lean (INV-EL-021).
+  - Port-operation channel still refused: consistent with EL-COMP-009 §7.6 "Still refused". A stub reply is a plain record on Node, so answering it would compare unlike things. Accepted.
+  - `.reports/tsl/drt/pr.json` untouched: step 80-drt-pr passes on the rebased tree. Accepted.
+- Acceptance (re-run on the rebased tree):
+  - `npx vitest run packages/translate/test/effect-data-channel.test.ts packages/drt/test/effect-data-capture.test.ts` → exit 0, 12 tests. With effect-oracle.test.ts and oracle.test.ts added after the mutation probes: 4 files, 40 tests.
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 157 corpus files byte-identical, run after each rebase (R4: the only listed regenerated artifact is the Lean corpus; no digest listed).
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` → all passed for 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 77-regeneration, 80-lake-oracle and 80-drt-pr.
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (324 registered, 324 cited).
+  - `pnpm check` exits 0: left to the merge train (§9.1).
+- Reviewer mutations (independent; 7/7 killed):
+  - R1 runner `Result.isSuccess` inverted → effect-data-capture "Success and Failure…", "nested…", "Effect.option and Effect.result…".
+  - R2 oracle `channelEnc` without `unaliased` → effect-data-channel "an Option/Result through an alias…".
+  - R3 oracle Option payload via `channelCodec` instead of `channelEnc` → same test.
+  - R4 EffectOracle.lean `encResult` success key `"success"` → `"value"` → effect-data-channel "resultRow: Success…" (native Lean vs Node).
+  - R5 runner Some(undefined) read as None (the pitfall) → effect-data-capture "Some, None and Some(undefined)…".
+  - R6 `encodeEffectChannel` Result branch disabled → effect-data-channel "resultRow: Success…" (the Node side of the native comparison).
+  - R7 `encodeEffectChannel` recursion path not extended → effect-data-capture "a value that is not the tagged record…".
+- Pre-merge gate (rebased tree; load 22-29):
+  - `npx vitest run packages/drt` → exit 0, 20 files, 444 tests.
+  - `npx vitest run packages/cli` → exit 0, 38 files, 893 tests.
+  - `npx vitest run packages/translate` → exit 0, 197 files, 3287 tests.
+  - `npx vitest run tests/vitest-projects.test.ts packages/translate/test/effect-data-channel.test.ts` → exit 0. The SPAWNING_TESTS hunk is membership-only.
+  - Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (751 tasks; stale-tracker warning only, by design on a branch); `node scripts/check-lean-axioms.mjs TsLean` → clean.
+- Note (non-blocking, not a finding against this diff's answered surface): `asRecords` shares one `seen` set across the outcome, the args and the port-call args. An object reached twice (such as the `Option.none()` singleton, passed as two arguments) is returned raw the second time, so its clone drops the tag. No answered channel can hold two Options: a whole channel nests at most one per level, and anything inside another value stays refused. It matters only if Option arguments are ever compared (T-P5-11/T-P5-19 territory).
+- baseline-only: n/a (no full run; train).
+- Verdict: approved (train)
+train: ready
