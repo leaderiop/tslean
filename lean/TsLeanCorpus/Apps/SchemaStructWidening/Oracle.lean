@@ -6,8 +6,8 @@ import TsLeanCorpus.Apps.SchemaStructWidening
 
 namespace TsLeanCorpus.Oracle.Apps.SchemaStructWidening
 
-/-- `v:apps/schema-struct-widening.ts#describeObligation`: no oracle — type RecordAdvisoryAttributesId-fd7d62be5bda has no codec: the field `attributes` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45) -/
-def entry_0 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/schema-struct-widening.ts#describeObligation: type RecordAdvisoryAttributesId-fd7d62be5bda has no codec: the field `attributes` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+/-- `v:apps/schema-struct-widening.ts#describeObligation`: no oracle — type RecordAdvisoryAttributesId-01af014cfaf5 has no codec: the field `attributes` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45) -/
+def entry_0 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/schema-struct-widening.ts#describeObligation: type RecordAdvisoryAttributesId-01af014cfaf5 has no codec: the field `attributes` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
 /-- `v:apps/schema-struct-widening.ts#describeSignature`. -/
 def entry_1 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do

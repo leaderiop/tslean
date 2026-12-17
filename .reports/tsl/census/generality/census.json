@@ -309,10 +309,10 @@
       },
       {
         "code": "TSL-E214",
-        "declarations": 8,
+        "declarations": 7,
         "libraries": {
           "std-semver@f834d02": 2,
-          "tempo@e80e7f2": 5,
+          "tempo@e80e7f2": 4,
           "zod@ca42965": 1
         }
       },
@@ -334,9 +334,9 @@
       },
       {
         "code": "TSL-E246",
-        "declarations": 4,
+        "declarations": 5,
         "libraries": {
-          "tempo@e80e7f2": 3,
+          "tempo@e80e7f2": 4,
           "zod@ca42965": 1
         }
       },
@@ -840,6 +840,29 @@
     },
     {
       "stage": "extract",
+      "code": "TSL-E246",
+      "construct": "an index read whose use needs the element, with `<name>` off",
+      "class": "construct",
+      "declarations": 4,
+      "diagnostics": 4,
+      "libraries": {
+        "tempo@e80e7f2": 3,
+        "zod@ca42965": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/common.ts#escapeTokens",
+          "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: an index read whose use needs the element, with `noUncheckedIndexedAccess` off: the checker types it as the element, but JavaScript reads `undefined` out of range"
+        },
+        "zod@ca42965": {
+          "decl": "v:src/types.ts#floatSafeRemainder",
+          "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: an index read whose use needs the element, with `noUncheckedIndexedAccess` off: the checker types it as the element, but JavaScript reads `undefined` out of range"
+        }
+      },
+      "rank": 17
+    },
+    {
+      "stage": "extract",
       "code": "TSL-E100",
       "construct": "`any` reached through another declaration",
       "class": "construct",
@@ -857,29 +880,6 @@
         "zod@ca42965": {
           "decl": "t:src/types.ts#CustomErrorParams",
           "message": "A value typed `any` cannot be verified: `any` reached through another declaration"
-        }
-      },
-      "rank": 17
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E246",
-      "construct": "an index read whose use needs the element, with `<name>` off",
-      "class": "construct",
-      "declarations": 3,
-      "diagnostics": 3,
-      "libraries": {
-        "tempo@e80e7f2": 2,
-        "zod@ca42965": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/common.ts#escapeTokens",
-          "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: an index read whose use needs the element, with `noUncheckedIndexedAccess` off: the checker types it as the element, but JavaScript reads `undefined` out of range"
-        },
-        "zod@ca42965": {
-          "decl": "v:src/types.ts#floatSafeRemainder",
-          "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: an index read whose use needs the element, with `noUncheckedIndexedAccess` off: the checker types it as the element, but JavaScript reads `undefined` out of range"
         }
       },
       "rank": 18
@@ -1337,24 +1337,6 @@
     {
       "stage": "extract",
       "code": "TSL-E214",
-      "construct": "`<name>` read as a property of a string-keyed plain object",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/common.ts#localeZero",
-          "message": "This expression form is outside the verified subset: `[…]` read as a property of a string-keyed plain object (`Record<string, V>`, modelled as a `Map`): JavaScript reads an own key or, for a key the object does not own (`toString`, `constructor`, …), the prototype chain, and the model has no plain-object lookup (of an ES `Map` only the built-in members are read)"
-        }
-      },
-      "rank": 44
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E214",
       "construct": "callee <name> reads a function-typed record field, and a call names a declaration or a local only",
       "class": "construct",
       "declarations": 1,
@@ -1368,7 +1350,7 @@
           "message": "This expression form is outside the verified subset: callee ZodString.create reads a function-typed record field, and a call names a declaration or a local only: read the field into a local first (`const f = ZodString.create; f(…)`)"
         }
       },
-      "rank": 45
+      "rank": 44
     },
     {
       "stage": "extract",
@@ -1386,7 +1368,7 @@
           "message": "Assignment or update whose value is used, or on a non-number place: `++`/`--` whose value is used here: only the whole initializer of a declaration, the whole returned value or the whole right-hand side of an assignment statement is hoisted before its statement (T-P0-61); write the update as its own statement"
         }
       },
-      "rank": 46
+      "rank": 45
     },
     {
       "stage": "extract",
@@ -1914,7 +1896,7 @@
           "message": "Implicit ToString of a non-primitive operand: the implicit ToString of a union of primitive members depends on the kind of value it holds: narrow it to one kind with `typeof` first"
         }
       },
-      "rank": 47
+      "rank": 46
     },
     {
       "stage": "extract",
@@ -1932,7 +1914,7 @@
           "message": "This statement form is outside the verified subset: destructuring for…of bindings are outside the verified subset — bind the element, then pick fields"
         }
       },
-      "rank": 48
+      "rank": 47
     },
     {
       "stage": "extract",
@@ -1967,7 +1949,7 @@
           "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: `Object.keys` observes key presence on a value whose optional property `years` may hold an explicit undefined, with `exactOptionalPropertyTypes` off (indistinguishable from an absent key in the model)"
         }
       },
-      "rank": 49
+      "rank": 48
     },
     {
       "stage": "extract",
@@ -1985,7 +1967,7 @@
           "message": "A regular expression uses a construct the modelled engine does not carry: a lookbehind assertion, at offset 1 of `/(?<=[<>=~^])(\\s+)/g`"
         }
       },
-      "rank": 50
+      "rank": 49
     },
     {
       "stage": "extract",
@@ -2003,7 +1985,7 @@
           "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `Array#push` mutates its receiver, the local `values`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call"
         }
       },
-      "rank": 51
+      "rank": 50
     },
     {
       "stage": "extract",
@@ -2021,7 +2003,7 @@
           "message": "An interior assignment (`o.f = v`, `xs[i] = v`, `xs.length = n`) updates a value other names may hold: `part.value` is assigned in place; the emitted Lean rebinds only the root name, so another name, an element or a closure holding the same value would keep the value from before the assignment"
         }
       },
-      "rank": 52
+      "rank": 51
     }
   ],
   "typeInput": [
@@ -2104,7 +2086,7 @@
       },
       "clauseE": {
         "exactOptionalPropertyTypes": 1,
-        "noUncheckedIndexedAccess": 2
+        "noUncheckedIndexedAccess": 3
       },
       "uncheckedExtracted": 0
     },

@@ -7,15 +7,15 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.SchemaStructWidening
 -- generated from apps/schema-struct-widening.ts — do not edit
-/-- `RecordAdvisoryAttributesId-fd7d62be5bda`: the canonical shape `Shape_advisory_attributes_id_5a27e42a` (structural identity, T-P2-09-F4). -/
-abbrev Record_RecordAdvisoryAttributesIdᵤ002Dfd7d62be5bda := TsLeanCorpus.Shapes.Shape_advisory_attributes_id_5a27e42a
+/-- `RecordAdvisoryAttributesId-01af014cfaf5`: the canonical shape `Shape_advisory_attributes_id_5a27e42a` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordAdvisoryAttributesIdᵤ002D01af014cfaf5 := TsLeanCorpus.Shapes.Shape_advisory_attributes_id_5a27e42a
 /-- `RecordMeaningSignedAtSignerIdSignerRole-118ce9b7c690`: the canonical shape `Shape_meaning_signedAt_signerId_signerRole_7ef31e17` (structural identity, T-P2-09-F4). -/
 abbrev Record_RecordMeaningSignedAtSignerIdSignerRoleᵤ002D118ce9b7c690 := TsLeanCorpus.Shapes.Shape_meaning_signedAt_signerId_signerRole_7ef31e17
 end TsLeanCorpus.Apps.SchemaStructWidening
 
 namespace TsLeanCorpus.Apps.SchemaStructWidening.Codec
   -- codecs of apps/schema-struct-widening.ts's records and unions (T-VAL-05) — do not edit
-  -- no codec for RecordAdvisoryAttributesId-fd7d62be5bda: the field `attributes` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
+  -- no codec for RecordAdvisoryAttributesId-01af014cfaf5: the field `attributes` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
   /-- `RecordMeaningSignedAtSignerIdSignerRole-118ce9b7c690` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_RecordMeaningSignedAtSignerIdSignerRoleᵤ002D118ce9b7c690 (x : TsLeanCorpus.Apps.SchemaStructWidening.Record_RecordMeaningSignedAtSignerIdSignerRoleᵤ002D118ce9b7c690) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("signerId", TsLean.Oracle.encStr x.signerId)] ++ [("meaning", TsLean.Oracle.encStr x.meaning)] ++ TsLean.Oracle.optEnc "signerRole" TsLean.Oracle.encStr x.signerRole ++ [("signedAt", TsLean.Oracle.encNum x.signedAt)])
@@ -31,7 +31,7 @@ end TsLeanCorpus.Apps.SchemaStructWidening.Codec
 
 namespace TsLeanCorpus.Apps.SchemaStructWidening
 -- generated from apps/schema-struct-widening.ts — do not edit
-def describeObligation {ε : Type} (o : TsLeanCorpus.Apps.SchemaStructWidening.Record_RecordAdvisoryAttributesIdᵤ002Dfd7d62be5bda) : TsLean.JsResult ε TsLean.JsString :=
+def describeObligation {ε : Type} (o : TsLeanCorpus.Apps.SchemaStructWidening.Record_RecordAdvisoryAttributesIdᵤ002D01af014cfaf5) : TsLean.JsResult ε TsLean.JsString :=
   do
     return (if o.advisory then (TsLean.JsString.append (TsLean.JsString.ofUtf16 "advisory: ") o.id) else (TsLean.JsString.append (TsLean.JsString.ofUtf16 "binding: ") o.id))
 def describeSignature {ε : Type} (s : TsLeanCorpus.Apps.SchemaStructWidening.Record_RecordMeaningSignedAtSignerIdSignerRoleᵤ002D118ce9b7c690) : TsLean.JsResult ε TsLean.JsString :=

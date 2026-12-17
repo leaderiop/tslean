@@ -3242,7 +3242,7 @@
         {
           "decl": "v:packages/core/src/Resource.ts#resourceIdOf",
           "codes": [
-            "TSL-E214"
+            "TSL-E213"
           ]
         }
       ]
@@ -3955,7 +3955,7 @@
         {
           "decl": "v:packages/core/src/Walk.ts#evaluateHasRelationship",
           "codes": [
-            "TSL-E214"
+            "TSL-E230"
           ]
         },
         {
@@ -4088,7 +4088,7 @@
       },
       {
         "code": "TSL-E213",
-        "count": 65
+        "count": 66
       },
       {
         "code": "TSL-E122",
@@ -4103,24 +4103,24 @@
         "count": 19
       },
       {
-        "code": "TSL-E214",
-        "count": 18
-      },
-      {
         "code": "TSL-E217",
         "count": 17
+      },
+      {
+        "code": "TSL-E214",
+        "count": 16
       },
       {
         "code": "TSL-E251",
         "count": 16
       },
       {
-        "code": "TSL-E305",
+        "code": "TSL-E230",
         "count": 11
       },
       {
-        "code": "TSL-E230",
-        "count": 10
+        "code": "TSL-E305",
+        "count": 11
       },
       {
         "code": "TSL-E103",
@@ -4780,7 +4780,7 @@
         "legacyExtracted": 1,
         "newExtracted": 0,
         "newRefusedCodes": [
-          "TSL-E214"
+          "TSL-E213"
         ]
       },
       {
