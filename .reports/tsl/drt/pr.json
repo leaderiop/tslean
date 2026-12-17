@@ -159,11 +159,11 @@
     },
     {
       "path": "apps/schema-alias-widening.ts",
-      "tsirHash": "d5b559ae62bbba342de7b69510ccb5b100385ce8a8d3cc000f1b15607503d64e"
+      "tsirHash": "7fd70ae601aeb0c2f4959e863f54799f2f2d7474bbdca3b1d9f8132eaf59beab"
     },
     {
       "path": "apps/schema-struct-widening.ts",
-      "tsirHash": "2b13bfdff3fc72463577a0c3ad14f3d7c04bf4341d4ac3380eed3179877f52e6"
+      "tsirHash": "413408e562f83c4dd92c87f9411694fac223248c6d2abda62a8cf08ef60b3373"
     },
     {
       "path": "apps/schema-union-widening.ts",
@@ -216,15 +216,15 @@
   "timeoutMs": 5000,
   "verdict": "pass",
   "totals": {
-    "functions": 120,
-    "cases": 23204,
-    "agree": 20823,
-    "ok": 20637,
+    "functions": 122,
+    "cases": 23604,
+    "agree": 21147,
+    "ok": 20961,
     "throw": 186,
-    "outOfModel": 2381,
+    "outOfModel": 2457,
     "outside": {
-      "fail:nonIntegral": 1578,
-      "fail:unsafeNumber": 627,
+      "fail:nonIntegral": 1617,
+      "fail:unsafeNumber": 664,
       "fail:unsupported": 34,
       "none:external": 142
     },
@@ -1618,6 +1618,35 @@
       "harness": 0
     },
     {
+      "key": "v:apps/schema-alias-widening.ts#describeRole",
+      "seed": 2015524585,
+      "cases": 200,
+      "distinctInputs": 178,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/schema-struct-widening.ts#describeSignature",
+      "seed": 812347512,
+      "cases": 200,
+      "distinctInputs": 200,
+      "ok": 124,
+      "throw": 0,
+      "outOfModel": 76,
+      "outside": {
+        "fail:nonIntegral": 39,
+        "fail:unsafeNumber": 37
+      },
+      "outOfModelRatio": 0.38,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
       "key": "v:apps/security-label.ts#compareLabels",
       "seed": 341458605,
       "cases": 200,
@@ -2219,6 +2248,7 @@
     "module-level state: a module's calls share one worker unless its effect summary says a function mutates captured state",
     "only exported declarations run: the rest are reached only through the exported ones",
     "class members (`Class.constructor`, methods, get accessors, statics) are not run on their own: they are reached through the module functions that use the class (T-P6-49)",
+    "an extra own property of a plain object at a declared plain record type (an interface, an alias, an object type) in the result or the thrown value is not compared: structural typing lets a value that is not a fresh literal hold more keys, the translation converts it to the record, and verified code never reads the others (R-Exact, EL-COMP-007 §6); an instance of a class admitted as a record and an argument after the call are still held to their declared keys (T-P6-69)",
     "an instance of a class admitted as a record is compared by its own enumerable data properties where the declared type reads that class's record; the prototype is checked by the class name, not by identity; the facts inside the instance (a nested instance, an accessor, symbol keys, a hole) are still reported (T-P6-49, T-P6-63)",
     "argument aliasing: inputs are trees, so no case holds two references to one object; under Tier-1 ownership a runnable declaration cannot observe aliasing within its contract (no forward declaration writes a parameter, identity on non-primitives is refused, a backward declaration's written parameter is uniquely owned by its precondition), EL-COMP-009 §8.7, ADR-EL-014",
     "function-typed parameters: a function has no tsl-value/0 form, so a declaration with one is not run and is listed under notRun with the form's refusal (EL-COMP-009 §7.3, ADR-EL-014)"
