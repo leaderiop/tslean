@@ -3,12 +3,12 @@ id: T-P5-11
 title: "Wire Effect functions into the DRT gate"
 phase: P5
 lane: drt
-status: claimed
+status: blocked
 owner: wf103-impl-T-P5-11
 claimed_at: 2026-12-17T08:45Z
 size: M
 priority: normal
-depends_on: [T-P5-03c, T-P5-03b]
+depends_on: [T-P5-03c, T-P5-03b, T-P5-14]
 human_gate: null
 touches:
   - "packages/drt/src/run.ts"
@@ -76,3 +76,11 @@ T-P5-03c delivered the runner half (run an Effect export with `Effect.runSyncExi
 - Deviations: none
 - Open: none
 - Next: eligible once T-P5-03c and T-P5-03b are `done`.
+
+### 2026-12-17T08:46Z · wf103-impl-T-P5-11 · claimed → blocked
+- Did: claimed (orchestrator wave 103, a new claim: no branch, worktree or earlier review of T-P5-11 existed, contrary to the prompt's "a reviewer requested changes"). Followed Instruction 1 before any edit: T-P5-03b has **no** oracle encoding of an Effect function, neither for the services argument `R` nor for its Exit answer. Evidence: `packages/translate/src/oracle.ts#codecOf` throws `Refused(EFFECT_NO_CODEC)` for every type that mentions Effect (`packages/translate/src/types.ts:157`, "an Effect value … has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value"); EL-COMP-011 §10: "An Effect value is no `tsl-value/0` value: the DRT oracle and the record codecs refuse a position that holds one"; the T-P5-03b handoff lists the 8 emitted Effect computations as DRT `notRun` "no oracle". There is therefore no oracle answer to compare `TsRunner.runEffect` with, and the acceptance (corpus Effect functions run, a failure/defect swap reported) cannot be met inside this task's touches (`packages/drt/src/run.ts`, `compare.ts`, the gate test).
+- Per Instruction 1 and PROTOCOL §10 (no improvised architecture): filed T-P5-14 (the Lean oracle answers an Effect function: the services record as an oracle input, the Exit on its three channels, the port calls; it also must decide two semantic gaps, scripted reply sequences vs a pure `R`, and the port-call log), added it to `depends_on` here and in T-P5-EXIT, status `blocked`.
+- Unblocking condition: T-P5-14 `done`; then rebase/branch from `main` and implement the Deliverables against T-P5-14's request/answer forms.
+- Acceptance: none run (no code change). `node scripts/check-plan.mjs --check-trackers` → see the plan commit.
+- Deviations: the orchestrator asked for `status: review`; PROTOCOL §10 and the task's Instruction 1 win (protocol over prompt), so the status is `blocked`.
+- Open: none beyond T-P5-14.
