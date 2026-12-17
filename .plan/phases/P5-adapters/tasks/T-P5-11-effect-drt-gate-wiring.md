@@ -3,7 +3,7 @@ id: T-P5-11
 title: "Wire Effect functions into the DRT gate"
 phase: P5
 lane: drt
-status: in-progress
+status: review
 owner: wf107-impl-T-P5-11
 claimed_at: 2026-12-17T08:45Z
 size: M
@@ -162,3 +162,24 @@ T-P5-03c delivered the runner half (run an Effect export with `Effect.runSyncExi
   - [ ] **F4 (scope, §6 step 5).** Deviation (2) says the new divergence kinds (`<channel>/<channel>`, `unscripted`, `timeout/<channel>`, `unencodable/<channel>`) "need a spec note later", but no follow-up is filed: file it (plan commit on `main`, depends on T-P4-28, which holds EL-COMP-009 §8) and cite its id here. Likewise record where the re-pin of the newly run Effect declarations in `.reports/tsl/drt/pr.json` is tracked (after T-P2-158), and the stale "until T-P5-11" describe text of `packages/cli/test/effect-oracle-drt.test.ts` as a note to T-P5-18.
 - Deviations (1) (plain-call view keeps `EFFECT_NOT_WIRED`) and (4) (`SPAWNING_TESTS` membership) accepted: reproduced, consistent with T-P5-18 holding the pinning test.
 - `pnpm check`: not run (bounce, §9 step 5 only when approving). baseline-only: n/a.
+
+### 2026-12-17T19:50Z · wf107-impl-T-P5-11 · in-progress → review
+- Fixes for the review of `49cfc2b11`, commit `4c21517be` (branch `tsl/T-P5-11-effect-drt-gate-wiring`, worktree `/home/yopu/Project/Perso/tsl-T-P5-11`); touches unchanged.
+  - [x] **F1.** `makeEffectCase` no longer folds the replies' `outside` into `c.outside` (it judges the arguments only). `argumentCheckedScript` judges the reply of every operation that has a row (the replies the compared request carries), with the rows' argument lists; an operation Node did not call puts no reply in the request and is not judged. `effectChunk` / `openEffectProbe` (run.ts) are unchanged (`c.outside ?? script.outside`). Tests: the unit test is now "a scripted reply or argument list the model cannot tell apart is outside …; a reply of an operation Node did not call is never judged" (case `outside` null for an outside reply, non-null for an outside argument; script `outside` for an outside argument list, for an outside reply with a row, and null with no row), and a new end-to-end case through `openCaseProbe` (real Node `runEffect`, a module `sizeOf(go)` calling `P.get(1): Effect<Map<number, number>>` only when `go`, reply `Map{0.5:1, 1.5:2}`, the fake oracle declining any request that carries a `frac`): called → `{bucket: "outside", reason: "fail:input:nonIntegral"}`, not called → `{bucket: "agree", outcome: "success"}` (was `harness` before the fix: the reviewer's probe).
+  - [x] **F2.** Test "a port call with more or fewer arguments than its operation declares leaves the declared types (unencodable), never silently trimmed" (2 and 0 arguments for `Database.findUser(id)`; 1 → `ran`).
+  - [x] **F3.** (a) Test "an erased fact under a port-call argument is judged against that call only": two port calls, an erased `$port1.arg0` instance reported exactly once; and an admitted `User` instance at `$port1.arg0` (call 1's parameter is `User`, call 0's is a string) → no violation. (b) Test "an admitted class instance on the failure channel is read at the thrown position, typed at `E`": `E = User`, erased `$<failure>` instance of `User` → no violation; of `Box` → the violation `$<thrown>: an instance of Box …`.
+  - [x] **F4.** Filed **T-P5-19** (plan commit `5cb6ddbc3` on `main`: EL-COMP-009 §8 states the Effect divergence kinds and verdicts; depends on T-P5-11, T-P5-18 (holds `spec/components/009-drt-encoding.md`), T-P4-28 and T-P4-29 (the pending §8.7 edit); T-P5-EXIT `depends_on` += T-P5-19). Deviation (2) is tracked there. The `.reports/tsl/drt/pr.json` re-pin of the newly run Effect declarations (deviation 3): no separate task is needed. `pr.json` is re-pinned whole, by a full `--profile pr` run, which pins every run declaration, and the next re-pinning task after this merge carries them: **T-P5-12** (depends on T-P5-11; its acceptance re-pins `pr.json`), or earlier T-P6-46 / T-P2-138 / T-P6-72 (each lists `pr.json`; T-P6-46 and T-P6-72 depend on T-P2-158, the current holder). Until then they are `unpinned`, which `pinHolds` does not fail. **Note to T-P5-18:** the describe text "until T-P5-11" in `packages/cli/test/effect-oracle-drt.test.ts` (held by T-P5-18) is stale after this task: the DRT gate's view (`corpusFunctions(…, { effects: "run" })`) runs answered Effect entries; only the plain-call view keeps `EFFECT_NOT_WIRED`.
+- Implementer mutations for the fixes (hand-applied, each restored; test file `packages/drt/test/effect-gate.test.ts`):
+  - reply judged with no row (`if (rows.length > 0)` → `if (true)`) → "a scripted reply or argument list …", "end to end: …" KILLED;
+  - scripted reply not judged (→ `if (false)`) → same two KILLED;
+  - port-call arity check removed → "a port call with more or fewer arguments …" KILLED;
+  - per-call erased-fact filter widened to every `$port` path → "an erased fact under a port-call argument …" KILLED;
+  - `asThrown` rename as identity → "an admitted class instance on the failure channel …" KILLED.
+  5/5 killed. (An `!c.illTyped` guard on the reply judgement survived as equivalent, `codec.outside` of the placeholder `undef` is `null` at every type and `classifyEffect` answers `harness` for an ill-typed case before reading `outside`, so the guard was removed rather than kept untested.)
+- Pre-review gate (load 22–34, `/proc/loadavg`):
+  - `npx vitest run packages/drt` → 20 files, 456 passed;
+  - `npx vitest run packages/cli` → 39 files, 899 passed;
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 80-drt-pr` → exit 0: `139 functions, 27004 cases: agree 24109 (ok 22794, throw 1315), outside 2895, divergences 0, flaky 0, harness 0`, PASS (unchanged).
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → 750 tasks valid (24 warnings, none for T-P5-11); `node scripts/check-plan.mjs --touches-diff T-P5-11` → 9 changed paths, all inside its touches on `main`.
+- `pnpm check` exits 0: deferred to §9 step 5. baseline-only: n/a (not run by the implementer).
+- Hubs: none.
