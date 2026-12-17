@@ -9,7 +9,7 @@ import type { LeanAnswer } from "../src/compare.ts"
 import { argumentCheckedScript, captureEffect, classifyEffect, effectCall, effectCaseArbitrary, makeEffectCase } from "../src/effect-gate.ts"
 import type { DrtEffect, EffectCase, EffectNode } from "../src/effect-gate.ts"
 import type { EffectOutcome } from "../src/effect.ts"
-import { caseArbitrary, casesFor, generateCases, openCaseProbe, runDrt } from "../src/run.ts"
+import { caseArbitrary, casesFor, functionSeed, generateCases, openCaseProbe, runDrt } from "../src/run.ts"
 import type { DrtFunction, DrtOptions, EffectFunction } from "../src/run.ts"
 
 /* T-P5-11: the DRT gate runs an Effect function (EL-COMP-009 §7.6, EL-COMP-011 §2, §5). Node runs the corpus fixture
@@ -89,9 +89,13 @@ function activate([id, script]) {
   if (stamped.value === false) return fail("InactiveUser")
   return MODE === "ok" ? { ok: user } : { success: user }
 }
-// \`sizeOf\`: the oracle decodes the whole request first; a map with two fractional keys anywhere in it is declined.
+// \`sizeOf\`: the oracle decodes the whole request first; a map with two fractional keys anywhere in it (\`checkDistinct\`'s
+// \`.outside\`) is declined. A fractional value, or one fractional key, is inside.
+const twoFracKeys = (v) => v !== null && typeof v === "object" && (
+  (Array.isArray(v.map) && v.map.filter(([k]) => k !== null && typeof k === "object" && "frac" in k).length >= 2) ||
+  Object.values(v).some(twoFracKeys))
 function sizeOf([go, script]) {
-  if (JSON.stringify(script).includes('"frac"')) return { fail: "input:nonIntegral" }
+  if (twoFracKeys(script)) return { fail: "input:nonIntegral" }
   if (go === false) return { success: { int: "0" } }
   const got = call(script, "P", "get", [{ int: "1" }])
   if (got.unscripted) return got
@@ -314,15 +318,26 @@ describe("T-P5-11: sampling an Effect case", () => {
     expect(argumentCheckedScript(effect, outsideReply, row(integral), codec).outside).toBe("outside: nonIntegral")
     // No call of the operation: no row, so its reply is not in the request and not judged.
     expect(argumentCheckedScript(effect, outsideReply, [], codec).outside).toBeNull()
+    // A reply is judged at its own channel's type: a `fail` reply at the failure type `E` (here the number-keyed map).
+    const failing: DrtEffect = { success: NUM, failure: NEVER, ports: [{ key: "P", ops: [{ name: "get", params: [NUM], success: NUM, failure: MAP }] }] }
+    const failF: EffectFunction = { ...fn, params: [NUM], effect: failing }
+    const failCase = (m: Map<number, number>) => makeEffectCase(failF, { args: [1], replies: [[{ k: "fail", value: m }]] }, 0, codec)
+    expect(failCase(fractional).illTyped).toBe(false)
+    const numRow = [{ port: 0, op: 0, args: [codec.encode(1, NUM)] }]
+    expect(argumentCheckedScript(failing, failCase(fractional), numRow, codec).outside).toBe("outside: nonIntegral")
+    expect(argumentCheckedScript(failing, failCase(integral), numRow, codec).outside).toBeNull()
+  })
+
+  /** `probe-map.ts#sizeOf(go)`: its port `P.get(1)` replies with a number-keyed map; Node calls it only when `go`. */
+  const MAP_T: TsirType = { k: "map", key: NUM, value: NUM } as unknown as TsirType
+  const sizeOfFn = (): EffectFunction => ({
+    key: "v:probe-map.ts#sizeOf", module: "probe-map.ts", name: "sizeOf", kind: "function", exported: true, params: [BOOL], result: NUM, throws: null, refused: null,
+    modulePath: join(dir, "probe-map.ts"), mutatesParams: [], mutatesCaptures: false, async: false,
+    effect: { success: NUM, failure: NEVER, ports: [{ key: "P", ops: [{ name: "get", params: [NUM], success: MAP_T, failure: NEVER }] }] },
   })
 
   it("end to end: a reply the model cannot tell apart is outside when Node calls its operation, and agrees when Node does not", async () => {
-    const MAP: TsirType = { k: "map", key: NUM, value: NUM } as unknown as TsirType
-    const f: EffectFunction = {
-      key: "v:probe-map.ts#sizeOf", module: "probe-map.ts", name: "sizeOf", kind: "function", exported: true, params: [BOOL], result: NUM, throws: null, refused: null,
-      modulePath: join(dir, "probe-map.ts"), mutatesParams: [], mutatesCaptures: false, async: false,
-      effect: { success: NUM, failure: NEVER, ports: [{ key: "P", ops: [{ name: "get", params: [NUM], success: MAP, failure: NEVER }] }] },
-    }
+    const f = sizeOfFn()
     const fractional = new Map([[0.5, 1], [1.5, 2]])
     const caseOf = (go: boolean) => makeEffectCase(f, { args: [go], replies: [[{ k: "succeed", value: fractional }]] }, 0, codec)
     const probe = openCaseProbe({ codec, timeoutMs: 5000, oracle: oracleOf("faithful") }, "per-module")
@@ -332,6 +347,30 @@ describe("T-P5-11: sampling an Effect case", () => {
     } finally {
       probe.close()
     }
+  }, 120000)
+
+  it("in the gate (runDrt, the chunk path): a called operation's reply the model cannot tell apart is outside, never harness; an uncalled one's agrees", async () => {
+    const f = sizeOfFn()
+    const n = 60
+    // The gate's own cases (the function seed, sample i = run i): which ones carry a reply with two fractional keys.
+    const cases = generateCases(f, functionSeed(SEED, f.key), n, codec, undefined) as EffectCase[]
+    const fractional = (c: EffectCase) => c.replies[0]![0]!.k === "succeed" && codec.outside(c.replies[0]![0]!.payload, MAP_T) !== null
+    const go = (c: EffectCase) => toJson(c.args[0]!) === true
+    const called = cases.filter((c) => go(c) && fractional(c)).length
+    const uncalled = cases.filter((c) => !go(c) && fractional(c)).length
+    // The sample exercises both: an outside reply Node reads, and an outside reply of an operation Node never calls.
+    expect(called).toBeGreaterThan(0)
+    expect(uncalled).toBeGreaterThan(0)
+    expect(cases.every((c) => c.outside === null)).toBe(true) // the argument (a boolean) is never outside
+    const report = await run(f, "faithful", n)
+    expect(report.harness).toEqual([])
+    expect(report.divergences).toEqual([])
+    const r = report.functions[0]!
+    expect([r.cases, r.harness, r.divergences]).toEqual([n, 0, 0])
+    // Exactly the called ones are outside; every other case (the uncalled outside replies included) agrees.
+    expect(r.outside).toEqual({ "fail:input:nonIntegral": called })
+    expect(r.ok + r.throw).toBe(n - called)
+    expect(report.verdict).toBe("pass")
   }, 120000)
 
   it("the compared script is argument-checked: each operation's rows are exactly Node's calls (once each), and no default", () => {
