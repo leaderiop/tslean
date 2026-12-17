@@ -62,7 +62,22 @@ function constModule(): TsirModule {
     effects: { throws: true, mutatesParams: [], mutatesCaptures: false, async: false, libEffects: [] }, ownership: null, specs: null, span,
     body: [{ k: "if", cond: { k: "lit", value: true, type: { k: "lit", value: true }, span }, then: [{ k: "throw", value: neg, span }], else: [], span }, ret],
   }
-  return { path: CONST_PATH, types: [], functions: [throwsFirst], externals: [], assumptions: [], constants: [{ id: `v:${CONST_PATH}#one`, name: "one", exported: true, type: effectOf(NUM, NEVER, NEVER), value, span }] } as unknown as TsirModule
+  // `syncExternal(n) = Effect.sync(() => viaExternal(n))`, `viaExternal(m) = unmodelled(m)`: an unmodelled external's
+  // compiled default is `none` (oracle.test.ts, `safeOrZero`), reached here INSIDE the run, not by the call.
+  const ext = { id: "x:es/Probe#unmodelled", origin: { k: "lib", name: "es/Probe#unmodelled" }, params: [NUM], result: NUM, throws: null }
+  const extCall = (ref: string) => ({ k: "extCall", ext: ext.id, args: [{ k: "var", ref, type: NUM, span }], type: NUM, span })
+  const pureEffects = { throws: false, mutatesParams: [], mutatesCaptures: false, async: false, libEffects: [] }
+  const viaExternal = {
+    id: `v:${CONST_PATH}#viaExternal`, name: "viaExternal", exported: false, typeParams: [], params: [{ id: "l:m", name: "m", type: NUM }], result: NUM, throws: null,
+    effects: pureEffects, ownership: null, specs: null, span, body: [{ k: "return", value: extCall("l:m"), span }],
+  }
+  const thunk = { k: "lambda", params: [], captures: ["l:n"], body: { k: "call", callee: viaExternal.id, args: [{ k: "var", ref: "l:n", type: NUM, span }], type: NUM, span }, type: { k: "fn", params: [], result: NUM, throws: null }, span }
+  const syncExternal = {
+    id: `v:${CONST_PATH}#syncExternal`, name: "syncExternal", exported: true, typeParams: [], params: [{ id: "l:n", name: "n", type: NUM }], result: effectOf(NUM, NEVER, NEVER), throws: null,
+    effects: { ...pureEffects, libEffects: ["pkg:effect/Effect#sync"] }, ownership: null, specs: null, span,
+    body: [{ k: "return", value: { k: "libCall", model: "pkg:effect/Effect#sync", receiver: null, form: null, span, type: effectOf(NUM, NEVER, NEVER), args: [thunk] }, span }],
+  }
+  return { path: CONST_PATH, types: [], functions: [throwsFirst, viaExternal, syncExternal], externals: [ext], assumptions: [], constants: [{ id: `v:${CONST_PATH}#one`, name: "one", exported: true, type: effectOf(NUM, NEVER, NEVER), value, span }] } as unknown as TsirModule
 }
 
 /* ---------------- 1. generation ---------------- */
@@ -415,5 +430,26 @@ describe("Effect oracle (T-P5-14): the native oracle agrees with Node's runEffec
     // A call that throws before an Effect exists is an ordinary `throw` (Node's `threw`), never a defect of the run.
     expect(table.get(`v:${CONST_PATH}#throwsFirst`)?.refused).toBeNull()
     expect(await oracle.ask({ fn: `v:${CONST_PATH}#throwsFirst`, args: [{ int: "1" }, { rec: [] }] })).toEqual({ throw: "neg" })
+  }, 60000)
+
+  it("a model failure or a `none` raised INSIDE the run is answered as by `observe`, never as a channel (EL-COMP-009 §7.6)", async () => {
+    // `syncRow(n) = Effect.sync(() => n + 1)`: the call succeeds (an Effect exists); `n + 1` overflows the safe range
+    // during the run. The model has no such value: `{"fail": "unsafeNumber"}`, not a success, failure or defect.
+    expect(await oracle.ask({ fn: "v:apps/workflow-effect-rows.ts#syncRow", args: [{ int: "9007199254740990" }, { rec: [] }] })).toEqual({ success: { int: "9007199254740991" } })
+    expect(await oracle.ask({ fn: "v:apps/workflow-effect-rows.ts#syncRow", args: [{ int: "9007199254740991" }, { rec: [] }] })).toEqual({ fail: "unsafeNumber" })
+    // An unmodelled external reached during the run: the run returns `none`, answered `{"none": "external"}`.
+    expect(table.get(`v:${CONST_PATH}#syncExternal`)).toMatchObject({ refused: null, reachesExternal: true })
+    expect(await oracle.ask({ fn: `v:${CONST_PATH}#syncExternal`, args: [{ int: "3" }, { rec: [] }] })).toEqual({ none: "external" })
+  }, 60000)
+
+  it("an operation scripted with rows AND a default: a call matching a row answers the row, any other call the default", async () => {
+    const key = "v:apps/payment-port.ts#checkout"
+    const entry = table.get(key)!
+    const state = { rec: [["charges", { arr: [] }], ["payments", { arr: [] }]] }
+    const reply = (code: string) => ({ rec: [["k", "succeed"], ["value", { rec: [["authCode", code]] }]] })
+    const script = { rec: [["Gateway", { rec: [["charge", { rec: [["replies", { arr: [{ rec: [["args", { arr: ["p1", { int: "5" }] }], ["reply", reply("ROW")]] }] }], ["default", reply("DEF")]] }]] }]] }
+    expect(entry.effect?.ports[0]?.ops[0]?.name).toBe("charge")
+    expect(await oracle.ask({ fn: key, args: ["p1", state, { int: "5" }, script] })).toMatchObject({ success: { rec: expect.arrayContaining([["receipt", "R-ROW"]]) } })
+    expect(await oracle.ask({ fn: key, args: ["p1", state, { int: "6" }, script] })).toMatchObject({ success: { rec: expect.arrayContaining([["receipt", "R-DEF"]]) } })
   }, 60000)
 })

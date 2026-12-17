@@ -3,7 +3,7 @@ id: T-P5-14
 title: "The Lean oracle answers an Effect function: the services record as an oracle input, the Exit on its three channels, and the port calls"
 phase: P5
 lane: translate
-status: in-progress
+status: review
 owner: wf105-impl-T-P5-14
 claimed_at: "2026-12-17T13:41Z"
 size: L
@@ -138,3 +138,23 @@ T-P5-11 (wire Effect functions into the DRT gate) cannot start: its Instruction 
   - [ ] F3 (spec contradiction on the decision that bounds the port-call arguments) — EL-COMP-009 §7.2's new row says `{"unscripted": c}` is "Compared? no — the script did not cover the run", while §7.6 Decision 2 says that with rows built from Node's calls and no default an `{"unscripted"}` answer is "a divergence of the arguments". If T-P5-11 follows the table, the only argument check Decision 2 keeps becomes a silent skip (a missed DRT divergence). Make the two agree and state exactly when `unscripted` counts as a divergence (rows built from Node's `portCalls`, no default) and when it is a script gap; keep it under CCR-EL-332 (amend the Change History entries' text, no new CCR).
 - Also: `main` moved (`130b05a7f` → `670a3117b`+); rebase before returning to review.
 - Verdict: changes requested. baseline-only: n/a (no full gate run; not approving).
+
+### 2026-12-17T16:05Z · wf105-impl-T-P5-14 · in-progress → review (findings F1–F3 fixed)
+- Rebased onto `main` `670a3117b` (clean, no conflict).
+- F1 (R2): new test "a model failure or a `none` raised INSIDE the run …" in `packages/translate/test/effect-oracle.test.ts`: `syncRow(9007199254740990)` → `{success: {int: "9007199254740991"}}`, `syncRow(9007199254740991)` → `{fail: "unsafeNumber"}` (the overflow is in `Effect.sync`'s thunk, the run stage); a run-stage `none` is reachable and now tested: the probe module gains `syncExternal(n) = Effect.sync(() => viaExternal(n))`, `viaExternal` calling an unmodelled external (`x:es/Probe#unmodelled`, compiled default `none`) → `{none: "external"}` (an external called directly inside an Effect is TSL-E500, hence the helper).
+- F2 (R1): new test "an operation scripted with rows AND a default …": `checkout` with a `charge` row at `["p1", 5]` replying `authCode "ROW"` and default `"DEF"`: amount 5 → receipt `R-ROW`, amount 6 → `R-DEF`.
+- F3: EL-COMP-009 §7.2's `{"unscripted"}` row and §7.6 Decision 2 now say the same: an operation is **argument-checked** when its script has no default and its rows are exactly the calls Node made to it in the same case; `unscripted` naming an argument-checked operation is a `divergence` (§8.1); naming any other operation it is a gap in the harness's script, a `harness` failure; never an agreement or a silent skip; an operation with a default never answers `unscripted`. Kept under CCR-EL-332: the EL-COMP-009 rev 1.21 and `spec/README.md` rev 1.331 Change History entries' text amended, no new CCR, no revision bump. `Outcome.unscripted`'s doc comment in `lean/TsLean/Oracle.lean` says the same (comment only).
+- Mutations (hand-applied to `lean/TsLean/Oracle.lean`, `npx vitest run packages/translate/test/effect-oracle.test.ts`, file restored after each, `diff` clean):
+  - R2a run-stage `.error (.model _)` → `.success TslValue.undef` → killed (model failure/none inside the run)
+  - R2b run-stage `none` → `.success TslValue.undef` → killed (same test, the `syncExternal` assertion)
+  - R1 `callOp` reads the default before the rows → killed (rows AND a default)
+- Acceptance / pre-review gate (load 13–21):
+  - `npx vitest run packages/translate/test/effect-oracle.test.ts packages/cli/test/effect-oracle-drt.test.ts tests/vitest-projects.test.ts` → 3 files, 20 passed
+  - `npx vitest run packages/translate` → 195 files, 3280 passed; `npx vitest run packages/cli` → 38 files, 893 passed
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` `50-lake-tslean` / `51-lake-tslean-tests` / `74-corpus-lean` / `75-lake-corpus` / `80-lake-oracle` / `76-lake-proofs` → each `all steps passed`
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 156 corpus files byte-identical
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (321 registered, 321 cited)
+  - `pnpm check` exits 0 → deferred to §9 step 5
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (749 valid); `node scripts/check-plan.mjs --touches-diff T-P5-14` → 18 paths, all inside touches on main; `node scripts/check-lean-axioms.mjs TsLean` → clean.
+- Deviations: none new. Hubs: none held.
+- Next: reviewer §9 (T-P5-11 must classify `unscripted` per the §7.2 row: divergence for an argument-checked operation, harness otherwise).

@@ -347,8 +347,9 @@ inductive Outcome where
   /-- An Effect function's run died with this defect (`{"defect": d}`): `EffFault.die`, the untyped payload. -/
   | defect (defect : TslValue)
   /-- An Effect function's run called a port operation with an argument list its script has no reply for
-  (`{"unscripted": {rec: [key, op, args]}}`, EL-COMP-009 §7.6): the run is not compared, and the call names what
-  the stubs did not script. -/
+  (`{"unscripted": {rec: [key, op, args]}}`, EL-COMP-009 §7.6): never an agreement. Naming an argument-checked
+  operation (no default, rows exactly Node's calls to it) it is a DRT divergence of the arguments; naming any other
+  operation it is a gap in the harness's script (a harness failure). -/
   | unscripted (call : TslValue)
   deriving Repr, Inhabited
 
