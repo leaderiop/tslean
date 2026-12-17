@@ -147,7 +147,7 @@
     },
     {
       "path": "apps/record-unknown-widening.ts",
-      "tsirHash": "05d4352b4844856fd5c594f00430774a2d7d2afba0551237eaf0e7bffbeba553"
+      "tsirHash": "2ee8a242cd68dfc07ca30b2fc7623d8b1caddb7ff2af82829966165ecc9e890a"
     },
     {
       "path": "apps/role-permissions.ts",
@@ -163,7 +163,7 @@
     },
     {
       "path": "apps/schema-struct-widening.ts",
-      "tsirHash": "413408e562f83c4dd92c87f9411694fac223248c6d2abda62a8cf08ef60b3373"
+      "tsirHash": "cdfd7faeedb80bf5d22b1892c4803017f6277c3ca6417e96e83a2a5bd6c68d54"
     },
     {
       "path": "apps/schema-union-widening.ts",
@@ -1952,7 +1952,7 @@
     },
     {
       "key": "v:apps/authorization-service.ts#authorize",
-      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
     },
     {
       "key": "v:apps/class-service-port.ts#Directory.findUser",
@@ -1960,7 +1960,7 @@
     },
     {
       "key": "v:apps/class-service-port.ts#lookupName",
-      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
     },
     {
       "key": "v:apps/decisions-fail-closed.ts#attributeStoreOutage",
@@ -1968,7 +1968,7 @@
     },
     {
       "key": "v:apps/decisions-fail-closed.ts#resolveAttribute",
-      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
     },
     {
       "key": "v:apps/field-path-project.ts#grantsWhole",
@@ -2036,7 +2036,7 @@
     },
     {
       "key": "v:apps/ledger-service.ts#transfer",
-      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
     },
     {
       "key": "v:apps/matcher-union.ts#eq",
@@ -2088,11 +2088,11 @@
     },
     {
       "key": "v:apps/payment-port.ts#checkout",
-      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
     },
     {
       "key": "v:apps/payment-service.ts#processPayment",
-      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
     },
     {
       "key": "v:apps/permission-provenance.ts#visit",
@@ -2128,7 +2128,7 @@
     },
     {
       "key": "v:apps/schema-struct-widening.ts#describeObligation",
-      "reason": "no oracle: type RecordAdvisoryAttributesId-fd7d62be5bda has no codec: the field `attributes` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+      "reason": "no oracle: type RecordAdvisoryAttributesId-01af014cfaf5 has no codec: the field `attributes` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
     },
     {
       "key": "v:apps/schema-union-widening.ts#action",
@@ -2164,7 +2164,7 @@
     },
     {
       "key": "v:apps/service-port.ts#activate",
-      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
     },
     {
       "key": "v:apps/service-port.ts#inactiveUser",
@@ -2188,51 +2188,51 @@
     },
     {
       "key": "v:apps/workflow-effect-rows.ts#allRow",
-      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
     },
     {
       "key": "v:apps/workflow-effect-rows.ts#catchRow",
-      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
     },
     {
       "key": "v:apps/workflow-effect-rows.ts#catchTagRow",
-      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
     },
     {
       "key": "v:apps/workflow-effect-rows.ts#failRow",
-      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
     },
     {
       "key": "v:apps/workflow-effect-rows.ts#flatMapRow",
-      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
     },
     {
       "key": "v:apps/workflow-effect-rows.ts#genRow",
-      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
     },
     {
       "key": "v:apps/workflow-effect-rows.ts#lookup",
-      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
     },
     {
       "key": "v:apps/workflow-effect-rows.ts#mapRow",
-      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
     },
     {
       "key": "v:apps/workflow-effect-rows.ts#optionRow",
-      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+      "reason": "no oracle: the success channel: an Effect `Option`/`Result` value has no tsl-value/0 codec: no wire form is defined for it, and the Node runner captures neither faithfully (its `_tag` is on the prototype, so a structured clone keeps only `value`/`success`/`failure`; T-P5-14)"
     },
     {
       "key": "v:apps/workflow-effect-rows.ts#resultRow",
-      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+      "reason": "no oracle: the success channel: an Effect `Option`/`Result` value has no tsl-value/0 codec: no wire form is defined for it, and the Node runner captures neither faithfully (its `_tag` is on the prototype, so a structured clone keeps only `value`/`success`/`failure`; T-P5-14)"
     },
     {
       "key": "v:apps/workflow-effect-rows.ts#succeedRow",
-      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
     },
     {
       "key": "v:apps/workflow-effect-rows.ts#syncRow",
-      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
     }
   ],
   "warnings": [
