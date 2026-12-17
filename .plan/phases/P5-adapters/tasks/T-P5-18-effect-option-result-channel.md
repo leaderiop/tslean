@@ -3,7 +3,7 @@ id: T-P5-18
 title: "An Effect Option or Result value on an Effect channel: a faithful Node capture and an oracle wire form"
 phase: P5
 lane: drt
-status: in-progress
+status: review
 owner: wf107-impl-T-P5-18
 claimed_at: 2026-12-17T17:26Z
 size: M
@@ -32,7 +32,7 @@ ccr: CCR-EL-333
 
 # T-P5-18 — An Effect `Option` or `Result` value on an Effect channel: a faithful Node capture and an oracle wire form
 
-> **Status:** `todo` · **Size:** M · **Lane:** drt · **Priority:** normal
+> **Status:** `review` · **Size:** M · **Lane:** drt · **Priority:** normal
 > **Depends on:** [T-P5-14](T-P5-14-effect-oracle-answer.md)
 
 ## Goal
@@ -55,9 +55,9 @@ T-P5-14 refuses them with `EFFECT_DATA_NO_CODEC`: in effect 4.0.0-rc.117 an `Opt
 
 ## Acceptance criteria
 
-- [ ] `optionRow` and `resultRow` are answered and agree with Node's `runEffect` on success and failure inputs — `packages/translate/test/effect-data*.test.ts` → exit 0
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exits 0 after regeneration; check-steps 74, 75, 80-lake-oracle pass
-- [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
+- [x] `optionRow` and `resultRow` are answered and agree with Node's `runEffect` on success and failure inputs — `packages/translate/test/effect-data*.test.ts` → exit 0
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exits 0 after regeneration; check-steps 74, 75, 80-lake-oracle pass
+- [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -78,3 +78,32 @@ T-P5-14 refuses them with `EFFECT_DATA_NO_CODEC`: in effect 4.0.0-rc.117 an `Opt
 - Deviations: none
 - Open: none
 - Next: eligible once T-P5-14 is `done`.
+
+### 2026-12-17T19:40Z · wf107-impl-T-P5-18 · todo → claimed → in-progress → review
+- Did: claimed (035dce1d9, CCR-EL-333) and amended touches on main (f043c796f: +`lean/TsLean/Lib/EffectOracle.lean`, where T-P5-14 moved the Effect half of the oracle runtime; +`packages/translate/test/effect-oracle.test.ts`, `packages/translate/test/oracle.test.ts`, `packages/cli/test/effect-oracle-drt.test.ts`, which pinned optionRow/resultRow as refused). Wire form: the tagged record, `_tag` first, payload at its own type (`{rec: [["_tag","None"]]}`, `{rec: [["_tag","Some"],["value",v]]}`, `{rec: [["_tag","Success"],["success",v]]}`, `{rec: [["_tag","Failure"],["failure",e]]}`).
+  - Node: the worker reads every effect `Option`/`Result` inside an Effect outcome (success, failure, defect value, args after, port-call args, any depth) as that record (`taggedOf` in `asRecords`), and as data in the erased walk (no `instance` fact). `Option.some(undefined)` captures as `{_tag: "Some", value: undefined}`, `Option.none()` as `{_tag: "None"}` (the pitfall). New export `encodeEffectChannel(codec, x, ty)` in `packages/drt/src/effect.ts` encodes a capture at the channel type (through aliases, nested Option/Result), and throws `TslValueError` on any other shape. `EFFECT_OPTION_MODEL` and `EFFECT_RESULT_MODEL` are exported too.
+  - Lean: `TsLean.Lib.EffectOracle.encOption` / `encResult`. `oracle.ts` `channelEnc` renders them for an entry's success/failure channel, through aliases and when nested directly in each other. `EFFECT_DATA_NO_CODEC` now covers only what stays refused: an Option/Result inside another value on a channel, or on a port operation's channel (a scripted reply would be a plain record on Node). Its text is reworded.
+  - Corpus regenerated: only `lean/TsLeanCorpus/Apps/WorkflowEffectRows/Oracle.lean` changes.
+  - Spec: EL-COMP-009 rev 1.22 §7.6 + "Still refused"; spec/README rev 1.334 entry CCR-EL-333.
+  - `vitest.config.ts`: SPAWNING_TESTS += `packages/translate/test/effect-data-channel.test.ts`. This is a membership-only change (§8), and the file builds a native Lean oracle.
+- Acceptance:
+  - `npx vitest run packages/translate/test/effect-data-channel.test.ts` → exit 0, 5 tests. The test builds a native oracle of `apps/workflow-effect-rows.ts` and compares it with `TsRunner.runEffect`. optionRow at 5, 1, 0, -7 gives Some/Some/None/None; resultRow at 5, 0, -2 gives Success/Failure(NotFound)/Failure. Lean and Node agree on every case and match the expected literal. A swapped tag is a disagreement. Generation covers alias, nested, the failure channel, and the refusals in an array, in a failure tuple and on a port channel.
+  - `npx vitest run packages/drt/test/effect-data-capture.test.ts` → exit 0, 7 tests (runner capture and `encodeEffectChannel`).
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0. Check-steps run one at a time with `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`: 74-corpus-lean ok, 75-lake-corpus ok, 76-lake-proofs ok, 77-regeneration ok, 80-lake-oracle ok, 80-drt-pr ok. The `.reports/tsl/drt/pr.json` pin is not touched: the two rows move from one notRun reason to `EFFECT_NOT_WIRED`, and no outside count changes.
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (324 registered, 324 cited).
+  - `pnpm check` exits 0: deferred to §9 step 5 / the merge train.
+- Pre-review gate (load 20-37):
+  - `npx vitest run packages/drt` → exit 0, 20 files, 444 tests.
+  - `npx vitest run packages/translate` → exit 0, 197 files, 3287 tests.
+  - `npx vitest run packages/cli` → exit 0, 38 files, 893 tests.
+  - `npx vitest run tests/vitest-projects.test.ts packages/translate/test/effect-data-channel.test.ts` → exit 0.
+  - These suite runs predate one assertion added to effect-data-capture (for M15). After it: `npx vitest run packages/translate/test/effect-data-channel.test.ts packages/drt/test/effect-data-capture.test.ts packages/translate/test/effect-oracle.test.ts` → exit 0, 24 tests.
+- Cheap gates: `pnpm typecheck:packages` → exit 0. The first gate run hit TS2305 on a `ChildProcessWithoutNullStreams` import in the new test; it now uses `OracleChild` like effect-oracle.test.ts. `node scripts/check-front-hygiene.mjs` → ok. `node scripts/check-plan.mjs` → exit 0. `node scripts/check-plan.mjs --touches-diff T-P5-18` → exit 0. `node scripts/check-lean-axioms.mjs TsLean` → exit 0.
+- Mutations (all killed; 21/21):
+  - oracle.ts: Option branch of channelEnc removed (M1) → effect-data-channel "answers optionRow and resultRow"; Result branch removed (M2) → same; encResult payload encoders swapped (M3) → same; failure channel via channelCodec (M4) → "an Option/Result through an alias…"; port-channel `mentionsEffect` refusal removed (M5) → same.
+  - EffectOracle.lean: Some tagged None (M6) → "optionRow: Some on a found key…"; Some payload dropped (M7) → same; Failure tagged Success (M8) → "resultRow: Success…".
+  - effect.ts runner: taggedOf → null (M9) → "Some, None and Some(undefined)…"; isSome inverted (M10) → same; Result branch removed (M11) → "Success and Failure are tagged records…"; isData ignores taggedOf (M12) → "Some, None…" (erased instance fact); tagged payload not converted (M13) → "Success and Failure…"; tagged branch in asRecords removed (M14) → "Some, None…".
+  - effect.ts encodeEffectChannel: alias not resolved (M15) → "a value that is not the tagged record…". It first SURVIVED: the codec reads a lib type raw, so the valid inputs encoded alike. I added the alias case `{_tag:"Some"}` → TslValueError, and it is now killed. Key-count check removed (M16), key-set check removed (M17), isPlainRecord check removed (M18), Object.hasOwn → `in` (M19), Option branch removed (M21) → same test. Result payload types swapped (M20) → "Option and Result: the tag first…".
+- Deviations: touches amended on main (above; adds a second package, cli test only: estimate miss). `lean/TsLean/Oracle.lean` stays listed but is unchanged: the encoders belong to the adapter-side EffectOracle (INV-EL-021).
+- Open: none. A port operation's Option/Result channel stays refused; a stub would need to build real instances on Node. The DRT gate wiring is T-P5-11.
+- Next: reviewer (§9; train).

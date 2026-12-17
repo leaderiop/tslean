@@ -140,6 +140,8 @@ describe("encodeEffectChannel: the wire form at the channel's declared type (T-P
     expect(bad({ _tag: "Some", value: 1 }, result(NUM, STR))).toThrow(/not the tagged record of an Effect Result/)
     expect(bad({ _tag: "None", value: 1 }, option(NUM))).toThrow(/an Effect Option None has exactly the keys _tag \(at \$\)/)
     expect(bad({ _tag: "Some" }, option(NUM))).toThrow(/an Effect Option Some has exactly the keys _tag, value/)
+    // Through an alias: the alias is read as the Option it names (else the codec would pass the record through raw).
+    expect(bad({ _tag: "Some" }, { k: "ref", decl: "t:m.ts#MaybeNum" } as TsirType)).toThrow(/an Effect Option Some has exactly the keys _tag, value/)
     expect(bad({ _tag: "Failure", success: 1 }, result(NUM, STR))).toThrow(/an Effect Result Failure has exactly the keys _tag, failure/)
     expect(bad({ _tag: "Success", success: 1, failure: 2 }, result(NUM, STR))).toThrow(/exactly the keys _tag, success/)
     expect(bad(null, option(NUM))).toThrow(TslValueError)
