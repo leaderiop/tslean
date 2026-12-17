@@ -3,7 +3,7 @@
   "profile": "pr",
   "seed": 1592606800,
   "casesPerFunction": 200,
-  "corpus": "8ca04b15a5fc397d",
+  "corpus": "0288ace4db07e372",
   "postState": {
     "program": "synthetic",
     "targets": {
@@ -16,12 +16,12 @@
   },
   "selection": [],
   "totals": {
-    "mutants": 529,
+    "mutants": 551,
     "killed": 361,
     "killedNightly": 4,
     "survived": 0,
     "equivalent": 9,
-    "uncompared": 152,
+    "uncompared": 174,
     "outsideOnly": 5,
     "unreachable": 2,
     "stillborn": 0,
@@ -29,7 +29,7 @@
     "wrongEquivalenceClaims": 0,
     "staleEquivalenceClaims": 0,
     "score": 100,
-    "killRate": 69.69
+    "killRate": 66.85
   },
   "byOperator": {
     "code-point-sort": {
@@ -38,12 +38,12 @@
       "survived": 0
     },
     "const+1": {
-      "mutants": 67,
+      "mutants": 75,
       "killed": 42,
       "survived": 1
     },
     "const-1": {
-      "mutants": 67,
+      "mutants": 75,
       "killed": 38,
       "survived": 2
     },
@@ -83,7 +83,7 @@
       "survived": 0
     },
     "if-negate": {
-      "mutants": 194,
+      "mutants": 196,
       "killed": 145,
       "survived": 1
     },
@@ -138,12 +138,12 @@
       "survived": 0
     },
     "rel-flip": {
-      "mutants": 35,
+      "mutants": 37,
       "killed": 23,
       "survived": 4
     },
     "rel-swap": {
-      "mutants": 35,
+      "mutants": 37,
       "killed": 29,
       "survived": 0
     },
@@ -193,7 +193,7 @@
     },
     {
       "id": "model:nat-sub",
-      "equivalence": "The corpus's only `JsNum.sub` is `shapeOf`'s `segments.length - 1` with `segments = spec.split(\".\")`. `JsString.split` with a non-empty separator and no limit returns at least one piece (both `splitGo` branches yield a list with the current piece; ECMA-262 §22.1.3.22 likewise), so the difference is an integer >= 0 and saturating it at 0 changes nothing."
+      "equivalence": "The corpus has two `JsNum.sub` sites. (1) `shapeOf`'s `segments.length - 1` with `segments = spec.split(\".\")`: `JsString.split` with a non-empty separator and no limit returns at least one piece (both `splitGo` branches yield a list with the current piece; ECMA-262 §22.1.3.22 likewise), so the difference is an integer >= 0 and saturating it at 0 changes nothing. (2) `transfer`'s `a.balance - amount` (apps/ledger-service.ts, T-P5-03b): NOT equivalent in general (with two accounts of the same name, the guard reads the first one's balance and the debit can make a later one negative), but `transfer` is an Effect function the DRT gate does not run (`notRun`: no oracle; T-P5-14 makes the oracle answer Effect functions), and no compared declaration reaches it, so no gate input can see the site today. Once the gate compares `transfer`, a kill there makes this claim a WRONG EQUIVALENCE CLAIM and fails the run: the claim is then removed (the mutant counted as killed) or narrowed to (1)."
     }
   ],
   "uncompared": [
@@ -804,6 +804,94 @@
     {
       "id": "apps/service-port.ts#activate:if-negate:1",
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/service-port.ts#activate: no oracle; v:apps/service-port.ts#inactiveUser: not exported)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#lookup:rel-flip:le->lt:0",
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#lookup:rel-swap:le->ge:0",
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#lookup:const+1:0",
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#lookup:const-1:0",
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#lookup:if-negate:0",
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#lookup:const+1:1",
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#lookup:const-1:1",
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#catchTagRow:const+1:0",
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#catchTagRow:const-1:0",
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#flatMapRow:const+1:0",
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#flatMapRow:const-1:0",
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#genRow:rel-flip:gt->ge:0",
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#genRow:rel-swap:gt->lt:0",
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#genRow:const+1:0",
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#genRow:const-1:0",
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#genRow:if-negate:0",
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#genRow:const+1:1",
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#genRow:const-1:1",
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#mapRow:const+1:0",
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#mapRow:const-1:0",
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#syncRow:const+1:0",
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#syncRow:const-1:0",
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
     }
   ],
   "outsideOnly": [
@@ -25245,6 +25333,490 @@
       "detail": "v:apps/volume-quote.ts#bulkTotal: outside {\"fail:nonIntegral\":35,\"fail:unsafeNumber\":25} -> {\"div?\":67,\"fail:nonIntegral\":35,\"fail:unsafeNumber\":25}"
     },
     {
+      "id": "apps/workflow-effect-rows.ts#lookup:rel-flip:le->lt:0",
+      "kind": "translator",
+      "op": "rel-flip:le->lt",
+      "file": "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean",
+      "line": 97,
+      "original": "let le_4 ← TsLean.JsNum.le key (TsLean.JsNum.int 0)",
+      "mutated": "let le_4 ← TsLean.JsNum.lt key (TsLean.JsNum.int 0)",
+      "status": "uncompared",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "run": {
+        "cases": 0,
+        "agree": 0,
+        "outside": 0,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#lookup:rel-swap:le->ge:0",
+      "kind": "translator",
+      "op": "rel-swap:le->ge",
+      "file": "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean",
+      "line": 97,
+      "original": "let le_4 ← TsLean.JsNum.le key (TsLean.JsNum.int 0)",
+      "mutated": "let le_4 ← TsLean.JsNum.ge key (TsLean.JsNum.int 0)",
+      "status": "uncompared",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "run": {
+        "cases": 0,
+        "agree": 0,
+        "outside": 0,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#lookup:const+1:0",
+      "kind": "translator",
+      "op": "const+1",
+      "file": "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean",
+      "line": 97,
+      "original": "let le_4 ← TsLean.JsNum.le key (TsLean.JsNum.int 0)",
+      "mutated": "let le_4 ← TsLean.JsNum.le key (TsLean.JsNum.int 1)",
+      "status": "uncompared",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "run": {
+        "cases": 0,
+        "agree": 0,
+        "outside": 0,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#lookup:const-1:0",
+      "kind": "translator",
+      "op": "const-1",
+      "file": "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean",
+      "line": 97,
+      "original": "let le_4 ← TsLean.JsNum.le key (TsLean.JsNum.int 0)",
+      "mutated": "let le_4 ← TsLean.JsNum.le key (TsLean.JsNum.int (-1))",
+      "status": "uncompared",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "run": {
+        "cases": 0,
+        "agree": 0,
+        "outside": 0,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#lookup:if-negate:0",
+      "kind": "translator",
+      "op": "if-negate",
+      "file": "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean",
+      "line": 98,
+      "original": "if le_4 then",
+      "mutated": "if ¬(le_4) then",
+      "status": "uncompared",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "run": {
+        "cases": 0,
+        "agree": 0,
+        "outside": 0,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#lookup:const+1:1",
+      "kind": "translator",
+      "op": "const+1",
+      "file": "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean",
+      "line": 101,
+      "original": "let mul_5 ← TsLean.JsNum.mul key (TsLean.JsNum.int 10)",
+      "mutated": "let mul_5 ← TsLean.JsNum.mul key (TsLean.JsNum.int 11)",
+      "status": "uncompared",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "run": {
+        "cases": 0,
+        "agree": 0,
+        "outside": 0,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#lookup:const-1:1",
+      "kind": "translator",
+      "op": "const-1",
+      "file": "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean",
+      "line": 101,
+      "original": "let mul_5 ← TsLean.JsNum.mul key (TsLean.JsNum.int 10)",
+      "mutated": "let mul_5 ← TsLean.JsNum.mul key (TsLean.JsNum.int 9)",
+      "status": "uncompared",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "run": {
+        "cases": 0,
+        "agree": 0,
+        "outside": 0,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#catchTagRow:const+1:0",
+      "kind": "translator",
+      "op": "const+1",
+      "file": "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean",
+      "line": 110,
+      "original": "return (TsLean.Lib.Effect.catchTag TsLeanCorpus.Apps.WorkflowEffectRows.Union_LookupError.tsAs_NotFound (fun (_ : TsLeanCorpus.Apps.WorkflowEffectRows.Record_LookupErrorNotFound) => (TsLean.Lib.Effect.embed (fun x => x) (fun x => _root_.Empty.elim x) (TsLean.Lib.Effect.succeed (TsLean.JsNum.int 0) : (TsLean.Lib.Effect.EffM Unit _root_.Empty TsLean.JsNum)))) lookup_8 : (TsLean.Lib.Effect.EffM Unit TsLeanCorpus.Apps.WorkflowEffectRows.Union_LookupError TsLean.JsNum))",
+      "mutated": "return (TsLean.Lib.Effect.catchTag TsLeanCorpus.Apps.WorkflowEffectRows.Union_LookupError.tsAs_NotFound (fun (_ : TsLeanCorpus.Apps.WorkflowEffectRows.Record_LookupErrorNotFound) => (TsLean.Lib.Effect.embed (fun x => x) (fun x => _root_.Empty.elim x) (TsLean.Lib.Effect.succeed (TsLean.JsNum.int 1) : (TsLean.Lib.Effect.EffM Unit _root_.Empty TsLean.JsNum)))) lookup_8 : (TsLean.Lib.Effect.EffM Unit TsLeanCorpus.Apps.WorkflowEffectRows.Union_LookupError TsLean.JsNum))",
+      "status": "uncompared",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "run": {
+        "cases": 0,
+        "agree": 0,
+        "outside": 0,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#catchTagRow:const-1:0",
+      "kind": "translator",
+      "op": "const-1",
+      "file": "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean",
+      "line": 110,
+      "original": "return (TsLean.Lib.Effect.catchTag TsLeanCorpus.Apps.WorkflowEffectRows.Union_LookupError.tsAs_NotFound (fun (_ : TsLeanCorpus.Apps.WorkflowEffectRows.Record_LookupErrorNotFound) => (TsLean.Lib.Effect.embed (fun x => x) (fun x => _root_.Empty.elim x) (TsLean.Lib.Effect.succeed (TsLean.JsNum.int 0) : (TsLean.Lib.Effect.EffM Unit _root_.Empty TsLean.JsNum)))) lookup_8 : (TsLean.Lib.Effect.EffM Unit TsLeanCorpus.Apps.WorkflowEffectRows.Union_LookupError TsLean.JsNum))",
+      "mutated": "return (TsLean.Lib.Effect.catchTag TsLeanCorpus.Apps.WorkflowEffectRows.Union_LookupError.tsAs_NotFound (fun (_ : TsLeanCorpus.Apps.WorkflowEffectRows.Record_LookupErrorNotFound) => (TsLean.Lib.Effect.embed (fun x => x) (fun x => _root_.Empty.elim x) (TsLean.Lib.Effect.succeed (TsLean.JsNum.int (-1)) : (TsLean.Lib.Effect.EffM Unit _root_.Empty TsLean.JsNum)))) lookup_8 : (TsLean.Lib.Effect.EffM Unit TsLeanCorpus.Apps.WorkflowEffectRows.Union_LookupError TsLean.JsNum))",
+      "status": "uncompared",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "run": {
+        "cases": 0,
+        "agree": 0,
+        "outside": 0,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#flatMapRow:const+1:0",
+      "kind": "translator",
+      "op": "const+1",
+      "file": "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean",
+      "line": 119,
+      "original": "let add_12 ← TsLean.JsNum.add n (TsLean.JsNum.int 1)",
+      "mutated": "let add_12 ← TsLean.JsNum.add n (TsLean.JsNum.int 2)",
+      "status": "uncompared",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "run": {
+        "cases": 0,
+        "agree": 0,
+        "outside": 0,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#flatMapRow:const-1:0",
+      "kind": "translator",
+      "op": "const-1",
+      "file": "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean",
+      "line": 119,
+      "original": "let add_12 ← TsLean.JsNum.add n (TsLean.JsNum.int 1)",
+      "mutated": "let add_12 ← TsLean.JsNum.add n (TsLean.JsNum.int 0)",
+      "status": "uncompared",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "run": {
+        "cases": 0,
+        "agree": 0,
+        "outside": 0,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#genRow:rel-flip:gt->ge:0",
+      "kind": "translator",
+      "op": "rel-flip:gt->ge",
+      "file": "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean",
+      "line": 127,
+      "original": "let gt_16 ← TsLean.JsNum.gt n (TsLean.JsNum.int 100)",
+      "mutated": "let gt_16 ← TsLean.JsNum.ge n (TsLean.JsNum.int 100)",
+      "status": "uncompared",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "run": {
+        "cases": 0,
+        "agree": 0,
+        "outside": 0,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#genRow:rel-swap:gt->lt:0",
+      "kind": "translator",
+      "op": "rel-swap:gt->lt",
+      "file": "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean",
+      "line": 127,
+      "original": "let gt_16 ← TsLean.JsNum.gt n (TsLean.JsNum.int 100)",
+      "mutated": "let gt_16 ← TsLean.JsNum.lt n (TsLean.JsNum.int 100)",
+      "status": "uncompared",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "run": {
+        "cases": 0,
+        "agree": 0,
+        "outside": 0,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#genRow:const+1:0",
+      "kind": "translator",
+      "op": "const+1",
+      "file": "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean",
+      "line": 127,
+      "original": "let gt_16 ← TsLean.JsNum.gt n (TsLean.JsNum.int 100)",
+      "mutated": "let gt_16 ← TsLean.JsNum.gt n (TsLean.JsNum.int 101)",
+      "status": "uncompared",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "run": {
+        "cases": 0,
+        "agree": 0,
+        "outside": 0,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#genRow:const-1:0",
+      "kind": "translator",
+      "op": "const-1",
+      "file": "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean",
+      "line": 127,
+      "original": "let gt_16 ← TsLean.JsNum.gt n (TsLean.JsNum.int 100)",
+      "mutated": "let gt_16 ← TsLean.JsNum.gt n (TsLean.JsNum.int 99)",
+      "status": "uncompared",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "run": {
+        "cases": 0,
+        "agree": 0,
+        "outside": 0,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#genRow:if-negate:0",
+      "kind": "translator",
+      "op": "if-negate",
+      "file": "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean",
+      "line": 128,
+      "original": "if gt_16 then",
+      "mutated": "if ¬(gt_16) then",
+      "status": "uncompared",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "run": {
+        "cases": 0,
+        "agree": 0,
+        "outside": 0,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#genRow:const+1:1",
+      "kind": "translator",
+      "op": "const+1",
+      "file": "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean",
+      "line": 132,
+      "original": "let add_18 ← TsLean.JsNum.add n (TsLean.JsNum.int 1)",
+      "mutated": "let add_18 ← TsLean.JsNum.add n (TsLean.JsNum.int 2)",
+      "status": "uncompared",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "run": {
+        "cases": 0,
+        "agree": 0,
+        "outside": 0,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#genRow:const-1:1",
+      "kind": "translator",
+      "op": "const-1",
+      "file": "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean",
+      "line": 132,
+      "original": "let add_18 ← TsLean.JsNum.add n (TsLean.JsNum.int 1)",
+      "mutated": "let add_18 ← TsLean.JsNum.add n (TsLean.JsNum.int 0)",
+      "status": "uncompared",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "run": {
+        "cases": 0,
+        "agree": 0,
+        "outside": 0,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#mapRow:const+1:0",
+      "kind": "translator",
+      "op": "const+1",
+      "file": "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean",
+      "line": 138,
+      "original": "let mul_21 ← TsLean.JsNum.mul n (TsLean.JsNum.int 2)",
+      "mutated": "let mul_21 ← TsLean.JsNum.mul n (TsLean.JsNum.int 3)",
+      "status": "uncompared",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "run": {
+        "cases": 0,
+        "agree": 0,
+        "outside": 0,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#mapRow:const-1:0",
+      "kind": "translator",
+      "op": "const-1",
+      "file": "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean",
+      "line": 138,
+      "original": "let mul_21 ← TsLean.JsNum.mul n (TsLean.JsNum.int 2)",
+      "mutated": "let mul_21 ← TsLean.JsNum.mul n (TsLean.JsNum.int 1)",
+      "status": "uncompared",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "run": {
+        "cases": 0,
+        "agree": 0,
+        "outside": 0,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#syncRow:const+1:0",
+      "kind": "translator",
+      "op": "const+1",
+      "file": "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean",
+      "line": 154,
+      "original": "let add_25 ← TsLean.JsNum.add n (TsLean.JsNum.int 1)",
+      "mutated": "let add_25 ← TsLean.JsNum.add n (TsLean.JsNum.int 2)",
+      "status": "uncompared",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "run": {
+        "cases": 0,
+        "agree": 0,
+        "outside": 0,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
+      "id": "apps/workflow-effect-rows.ts#syncRow:const-1:0",
+      "kind": "translator",
+      "op": "const-1",
+      "file": "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean",
+      "line": 154,
+      "original": "let add_25 ← TsLean.JsNum.add n (TsLean.JsNum.int 1)",
+      "mutated": "let add_25 ← TsLean.JsNum.add n (TsLean.JsNum.int 0)",
+      "status": "uncompared",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "run": {
+        "cases": 0,
+        "agree": 0,
+        "outside": 0,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+    },
+    {
       "id": "model:nat-sub",
       "kind": "model",
       "op": "nat-sub",
@@ -25284,7 +25856,7 @@
           "harness": 0
         }
       },
-      "equivalence": "The corpus's only `JsNum.sub` is `shapeOf`'s `segments.length - 1` with `segments = spec.split(\".\")`. `JsString.split` with a non-empty separator and no limit returns at least one piece (both `splitGo` branches yield a list with the current piece; ECMA-262 §22.1.3.22 likewise), so the difference is an integer >= 0 and saturating it at 0 changes nothing."
+      "equivalence": "The corpus has two `JsNum.sub` sites. (1) `shapeOf`'s `segments.length - 1` with `segments = spec.split(\".\")`: `JsString.split` with a non-empty separator and no limit returns at least one piece (both `splitGo` branches yield a list with the current piece; ECMA-262 §22.1.3.22 likewise), so the difference is an integer >= 0 and saturating it at 0 changes nothing. (2) `transfer`'s `a.balance - amount` (apps/ledger-service.ts, T-P5-03b): NOT equivalent in general (with two accounts of the same name, the guard reads the first one's balance and the debit can make a later one negative), but `transfer` is an Effect function the DRT gate does not run (`notRun`: no oracle; T-P5-14 makes the oracle answer Effect functions), and no compared declaration reaches it, so no gate input can see the site today. Once the gate compares `transfer`, a kill there makes this claim a WRONG EQUIVALENCE CLAIM and fails the run: the claim is then removed (the mutant counted as killed) or narrowed to (1)."
     },
     {
       "id": "model:nat-add",
@@ -25324,6 +25896,10 @@
         {
           "file": "lean/TsLeanCorpus/Apps/VolumeQuote.lean",
           "hits": 3
+        },
+        {
+          "file": "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean",
+          "hits": 3
         }
       ],
       "status": "killed",
@@ -25335,7 +25911,8 @@
         "apps/ledger-service.ts",
         "apps/matcher-union.ts",
         "apps/payment-service.ts",
-        "apps/volume-quote.ts"
+        "apps/volume-quote.ts",
+        "apps/workflow-effect-rows.ts"
       ],
       "run": {
         "cases": 4801,
