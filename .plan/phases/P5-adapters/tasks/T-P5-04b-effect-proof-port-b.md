@@ -3,7 +3,7 @@ id: T-P5-04b
 title: "Effect proof port: PaymentIdempotency, AuthorizationSafety, DecisionsFailClosed"
 phase: P5
 lane: adapters
-status: review
+status: done
 owner: wf102-impl-T-P5-04b
 claimed_at: 2026-12-17T07:12Z
 size: M
@@ -58,7 +58,7 @@ The PRD's headline use cases must be PROVEN in the new pipeline before cutover (
 - [x] the axiom check passes
 - [x] every listed theorem appears in the report
 - [x] the verify report and digest are regenerated with `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` (gate: `packages/cli/test/verify.test.ts`); the claims part changes only by the added theorems (R2/R3)
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -107,3 +107,10 @@ The PRD's headline use cases must be PROVEN in the new pipeline before cutover (
 - Hubs: none. baseline-only: n/a (no full run; the train runs it).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-17T10:20Z · wf102-train-1 · review → done
+- Train: wf102-train-1 (PROTOCOL §9.1), carried T-P5-04d then T-P5-04b; stacked on `main` `daa0e8c60` for the gate, rebased onto `3b0ab320b` before the merge (a plan-only commit: one `.tasks` task file and `.plan/TRACKER.md`; tree outside the plan files identical to the gated top `1377c282d`, so nothing to re-run beyond `check-plan`, §9 step 3 rule).
+- Train work on this branch: the stack rebase stopped on `proof/TsLeanProofs.lean` (append-only import block: both siblings' three lines kept, T-P5-04d's first, in stack order; spec `check-registries`/`check-links`/`check-ccr` exit 0) and on `packages/cli/test/golden/corpus.report.digest.json` (regenerated: this branch's side taken, then regenerated). R4 on the stack top: `lake build TsLeanProofs` → exit 0 (104 jobs); `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → verdict pass, 826 theorems, 826 PROVEN; committed as `T-P5-04b: train wf102-train-1 regenerates … after rebase` (digest and `.reports/tsl/verify/report.json`). Claims part vs `main`: verdict, steps, register identical; theorems +40, all PROVEN (T-P5-04d 24 + T-P5-04b 16), none removed or changed; summary theorems/proven 786 → 826, declarationsWithProvenTheorems 179 → 207 (+15 and +13 from the two handoffs), theoremsAboutNoDeclaration 157 → 159 (this branch's two `findM_pure_eq`); each explained by the two tasks' handoffs. No TSIR golden or Lean corpus input changed.
+- full gate: train wf102-train-1, `pnpm check` on the stack top `1377c282d` → exit 0, `run-check: all steps passed` (no failures, not even the known baseline; load at start 23.04, at end 15.64).
+- Acceptance: `pnpm check` exits 0 → ticked from the train's full gate.
+- Status: done.
