@@ -112,6 +112,12 @@ describe("the value codec: a plain object for a `plain` map, a `Map` otherwise (
     expect(() => codec.decode(unordered, PLAIN)).toThrow(/\[\[OwnPropertyKeys\]\] order/)
     const indices: TslValue = { k: "map", entries: [entry("10", 1), entry("2", 2)] }
     expect(() => codec.decode(indices, PLAIN)).toThrow(/\[\[OwnPropertyKeys\]\] order/)
+    // Array indices are the canonical numerals up to 2³² − 2: `4294967295` and `01` are names, kept in creation order after
+    // the indices, and an entry list that puts them first is out of order.
+    const names: TslValue = { k: "map", entries: [entry("4294967294", 1), entry("b", 2), entry("4294967295", 3), entry("01", 4)] }
+    expect(() => codec.decode(names, PLAIN)).not.toThrow()
+    expect(() => codec.decode({ k: "map", entries: [entry("4294967295", 3), entry("4294967294", 1)] }, PLAIN)).toThrow(/\[\[OwnPropertyKeys\]\] order/)
+    expect(() => codec.decode({ k: "map", entries: [entry("01", 4), entry("1", 1)] }, PLAIN)).toThrow(/\[\[OwnPropertyKeys\]\] order/)
     const twice: TslValue = { k: "map", entries: [entry("a", 1), entry("a", 2)] }
     expect(() => codec.decode(twice, PLAIN)).toThrow(/distinct keys/)
   })

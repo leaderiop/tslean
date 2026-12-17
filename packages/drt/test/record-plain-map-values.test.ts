@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from "vitest"
 import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
-import { PLAIN_OBJECT_KEYS, arbitraryFor } from "../src/arbitrary.ts"
+import { PLAIN_OBJECT_KEYS, arbitraryFor, correlate } from "../src/arbitrary.ts"
 import { openTsRunner } from "../src/tsrunner.ts"
 import type { TsRunner } from "../src/tsrunner.ts"
 
@@ -118,5 +118,41 @@ describe("a Record parameter reaches Node as a plain object, a Map parameter as 
     const passed = outcomes[outcomes.length - 1]!
     expect(passed.k).toBe("returned")
     if (passed.k === "returned") expect(toJson(codec.encode(passed.value, PLAIN))).toEqual(toJson(codec.encode(m, PLAIN)))
+  })
+
+  it("at the depth bound a plain object's smallest value is a fresh plain object `{}`, never a `Map`", () => {
+    const tree = { k: "record", id: "t:demo#Tree", name: "Tree", fields: [{ name: "kids", type: { k: "map", key: { k: "str" }, value: { k: "ref", decl: "t:demo#Tree" }, plain: true }, optional: false }], exact: true } as const
+    const treeCodec = valueCodec(typeTable([tree as never]))
+    const ty: TsirType = { k: "ref", decl: "t:demo#Tree" }
+    const leaves: unknown[] = []
+    const walk = (t: unknown): void => {
+      const kids = (t as { kids: unknown }).kids
+      expect(kids).not.toBeInstanceOf(Map)
+      expect(Object.getPrototypeOf(kids)).toBe(Object.prototype)
+      const values = Object.values(kids as object)
+      if (values.length === 0) leaves.push(kids)
+      values.forEach(walk)
+    }
+    for (const x of fc.sample(arbitraryFor(ty, treeCodec, { maxDepth: 1 }), { numRuns: 30, seed: SEED })) {
+      walk(x)
+      expect(() => treeCodec.encode(x, ty)).not.toThrow()
+    }
+    expect(leaves.length).toBeGreaterThan(0)
+    // Fresh per draw: two empty values are two objects.
+    expect(new Set(leaves).size).toBe(leaves.length)
+  })
+
+  it("a correlation tie reaches the values of a plain object (its own keys are positions), and keeps it a plain object", () => {
+    const args = [Object.fromEntries([["a", 1], ["__proto__", 2]]), { b: 5 }]
+    // The groups, in visit order: the two objects themselves (one choice), then their three number values (a leaf group, two
+    // choices): `group: 1` is the leaf group, and a broadcast gives every value the source's.
+    const out = correlate(args, [PLAIN, PLAIN], codec, [{ group: 1, target: 0, source: 0, delta: 0, all: true }]) as Record<string, number>[]
+    const values = out.flatMap((o) => Object.values(o))
+    expect(new Set(values).size).toBe(1)
+    for (const o of out) expect(Object.getPrototypeOf(o)).toBe(Object.prototype)
+    expect(Object.keys(out[0]!)).toEqual(["a", "__proto__"])
+    expect(Object.keys(out[1]!)).toEqual(["b"])
+    // The input fast-check keeps for shrinking is not touched.
+    expect(args[1]).toEqual({ b: 5 })
   })
 })

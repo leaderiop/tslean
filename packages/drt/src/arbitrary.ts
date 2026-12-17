@@ -504,7 +504,7 @@ function buildTypeAt(ty: TsirType, level: number, b: Builder, pool?: LeafPool): 
       // A string-keyed plain object (T-P2-158) is a plain object built by `Object.fromEntries`: an own key per name (a
       // repeated name keeps its last value), `__proto__` an own data property, never the prototype. Its keys mix the
       // prototype-chain and array-index names in, where the key form is `string`.
-      const key = ty.plain === true && form.k === "str" ? fc.oneof(drawn, fc.constantFrom(...PLAIN_OBJECT_KEYS)) : drawn
+      const key = ty.plain === true && form.k === "str" ? fc.oneof(drawn, fc.integer({ min: 0, max: PLAIN_OBJECT_KEYS.length - 1 }).map((i) => PLAIN_OBJECT_KEYS[i]!)) : drawn
       const entries = fc.array(fc.tuple(key, buildTypeAt(ty.value, level, b)), { minLength: 0, maxLength: b.maxLength })
       if (ty.plain === true) return entries.map((pairs) => Object.fromEntries(pairs as (readonly [string, unknown])[]))
       // A `Map` keeps one entry per SameValueZero key, as the key forms require.

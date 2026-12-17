@@ -54,7 +54,8 @@ function messagesAt(result: ExtractResult, name: string): string[] {
   return result.program.diagnostics.filter((d) => d.category === "error" && d.span.file.endsWith(FILE) && d.span.line === line).map((d) => `${d.code} ${d.message}`)
 }
 
-const strMap = (value: TsirType): TsirType => ({ k: "map", key: { k: "str" }, value })
+/** A `Record<string, V>` is a string-keyed plain object: its map carries the plain marker (T-P2-158). */
+const strMap = (value: TsirType): TsirType => ({ k: "map", key: { k: "str" }, value, plain: true })
 
 describe("a checker-typed Record<string, V> maps to a TSIR map (T-P2-25)", () => {
   it("maps every field of Bags, plain and Readonly, to the map its alias declaration maps to", async () => {

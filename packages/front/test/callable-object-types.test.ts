@@ -173,6 +173,7 @@ describe("callable object types are refused by kind, never a record that drops t
   it("control Record<string, number> is no callable object type: it maps to a map (T-P2-25; it was TSL-E106 before), never the callable refusal", () => {
     expect(outcome("takeRecord")?.status).toBe("extracted")
     expect(outcome("takeRecord")?.codes).toEqual([])
-    expect(fn("takeRecord")?.params.map((p) => p.type)).toEqual([{ k: "map", key: { k: "str" }, value: { k: "num" } }])
+    // A string-keyed plain object: the map carries the plain marker (T-P2-158).
+    expect(fn("takeRecord")?.params.map((p) => p.type)).toEqual([{ k: "map", key: { k: "str" }, value: { k: "num" }, plain: true }])
   })
 })

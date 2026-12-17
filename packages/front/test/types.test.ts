@@ -268,10 +268,12 @@ describe("mapType collections", () => {
         elems: [{ k: "str" }, { k: "num" }],
         readonly: false,
       })
+      // `Record<string, number>` is a string-keyed plain object: the map carries the plain marker (T-P2-158).
       expect(asType(mapDeclared("Lookup"))).toEqual({
         k: "map",
         key: { k: "str" },
         value: { k: "num" },
+        plain: true,
       })
       expect(asType(mapDeclared("NumSet"))).toEqual({ k: "set", elem: { k: "num" } })
       const list = asType(mapDeclared("StringList"))
@@ -333,7 +335,8 @@ describe("mapType through the checker adapter (T-CHK-03)", () => {
       // field, a parameter) carries no properties and no generic shape but
       // one string index signature, and maps through it to the same `map`
       // (T-P2-25; it was the unresolved-mapped-type refusal TSL-E106 before).
-      const lookup = { k: "map", key: { k: "str" }, value: { k: "num" } }
+      // All three are the same plain object map (T-P2-158).
+      const lookup = { k: "map", key: { k: "str" }, value: { k: "num" }, plain: true }
       expect(asType(mapDeclared("Lookup"))).toEqual(lookup)
       expect(asType(mapFieldType("Counts", "counts"))).toEqual(lookup)
       expect(asType(mapParameterType("useCounts", 0))).toEqual(lookup)

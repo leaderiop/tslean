@@ -59,6 +59,17 @@ function stripHoisted<T>(value: T): T {
 }
 
 /** `module` without `instanceOf` on its functions (what a document of version <= 0.10 looks like). */
+/** Without the plain-object marker of a `map` type (`tsir/0.14`, T-P2-158): every older spelling refuses it, and an older
+ * producer wrote a `Record<string, V>` as the unmarked `map`. */
+function stripPlainMarkers<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(stripPlainMarkers) as T
+  if (value !== null && typeof value === "object") {
+    const isMap = (value as Record<string, unknown>)["k"] === "map"
+    return Object.fromEntries(Object.entries(value).filter(([k]) => !(isMap && k === "plain")).map(([k, v]) => [k, stripPlainMarkers(v)])) as T
+  }
+  return value
+}
+
 function stripInstanceOf<T extends Record<string, unknown>>(module: T): T {
   return { ...module, functions: (module["functions"] as Array<Record<string, unknown>>).map(({ instanceOf: _dropped, ...rest }) => rest) }
 }
@@ -289,19 +300,19 @@ describe("tsir/0.2, tsir/0.1 and tsir/0 are read losslessly as tsir/0.8", () => 
     const raw: unknown = JSON.parse(readFileSync(new URL(name, GOLDEN_DIR), "utf8"))
     const asCurrent = decodeTsirModule(SCHEMA_VERSION, raw)
     expect(toCanonicalJson(asCurrent)).toBe(toCanonicalJson(raw))
-    // What the older producers wrote: the same module without `hoisted`, without type declaration spans and without
-    // instance links.
-    const legacy = stripHoisted(stripTypeSpans(stripInstanceOf(raw as Record<string, unknown>)))
+    // What the older producers wrote: the same module without `hoisted`, without type declaration spans, without
+    // instance links and without the plain-object marker.
+    const legacy = stripPlainMarkers(stripHoisted(stripTypeSpans(stripInstanceOf(raw as Record<string, unknown>))))
     const legacyAsCurrent = decodeTsirModule(SCHEMA_VERSION, legacy)
     const stripped = stripForms(legacy)
     for (const version of [TSIR_0_2, TSIR_0_1, TSIR_0]) expect(decodeTsirModule(version, stripped, { types: allGoldenTypes })).toEqual(legacyAsCurrent)
     for (const version of [TSIR_0_10, TSIR_0_9, TSIR_0_8, TSIR_0_7, TSIR_0_6, TSIR_0_5, TSIR_0_4, TSIR_0_3]) expect(decodeTsirModule(version, legacy)).toEqual(legacyAsCurrent)
-    // Every golden type declaration carries its span (the front end writes one on each, T-P0-27), and the spans alone
-    // tell the two readings apart besides `hoisted`.
+    // Every golden type declaration carries its span (the front end writes one on each, T-P0-27), and the spans and the
+    // plain-object markers alone tell the two readings apart besides `hoisted`.
     for (const decl of asCurrent.types) expect(decl.span?.file, decl.id).toBe(asCurrent.path)
-    expect(asCurrent.types.map(({ span: _span, ...decl }) => decl)).toEqual(legacyAsCurrent.types)
+    expect(stripPlainMarkers(asCurrent.types.map(({ span: _span, ...decl }) => decl))).toEqual(legacyAsCurrent.types)
     // Only the declared functions differ between the two readings: `hoisted: true`, on every function the golden states it for.
-    expect(asCurrent.functions.map((f) => ({ ...f, hoisted: undefined, instanceOf: undefined }))).toEqual(legacyAsCurrent.functions.map((f) => ({ ...f, hoisted: undefined, instanceOf: undefined })))
+    expect(stripPlainMarkers(asCurrent.functions.map((f) => ({ ...f, hoisted: undefined, instanceOf: undefined })))).toEqual(legacyAsCurrent.functions.map((f) => ({ ...f, hoisted: undefined, instanceOf: undefined })))
   })
 })
 

@@ -25,7 +25,15 @@ const goldenNames = modulesIn(GOLDEN_DIR)
 const withoutTypeSpans = (module: unknown): unknown => ({ ...(module as Json), types: ((module as Json)["types"] as Json[]).map(({ span: _span, ...decl }) => decl) })
 /** A golden module without its instance links (`tsir/0.11`, T-P4-17): refused under every older spelling, like the spans. */
 const withoutInstanceLinks = (module: unknown): unknown => ({ ...(module as Json), functions: ((module as Json)["functions"] as Json[]).map(({ instanceOf: _link, ...fn }) => fn) })
-const goldens = new Map(goldenNames.map((name) => [name, withoutInstanceLinks(withoutTypeSpans(readJson(new URL(name, GOLDEN_DIR))))] as const))
+/** A golden without the plain-object marker of a `map` type (`tsir/0.14`, T-P2-158): refused under every older spelling,
+ * like the spans; an older producer wrote a `Record<string, V>` as the unmarked `map`. */
+const withoutPlainMarkers = (value: unknown): unknown =>
+  Array.isArray(value)
+    ? value.map(withoutPlainMarkers)
+    : value !== null && typeof value === "object"
+      ? Object.fromEntries(Object.entries(value).filter(([k]) => !((value as Json)["k"] === "map" && k === "plain")).map(([k, v]) => [k, withoutPlainMarkers(v)]))
+      : value
+const goldens = new Map(goldenNames.map((name) => [name, withoutPlainMarkers(withoutInstanceLinks(withoutTypeSpans(readJson(new URL(name, GOLDEN_DIR)))))] as const))
 const allTypes = [...goldens.values()].flatMap((module) => (module as { readonly types: never[] }).types)
 
 const span = { file: "src/sample.ts", start: 0, end: 1, line: 1, column: 1 }

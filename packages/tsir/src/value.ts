@@ -457,7 +457,7 @@ function decodePrimitive(v: TslValue): unknown {
 
 /** A plain object (T-P2-158): a non-null object that is not an array, whose prototype is `Object.prototype` or `null`
  * (a `Map`, a `Set`, a class instance and a `Date` are not). */
-const isPlainObject = (x: unknown): boolean => {
+const isOrdinaryObjectValue = (x: unknown): boolean => {
   if (x === null || typeof x !== "object" || Array.isArray(x)) return false
   const proto = Object.getPrototypeOf(x) as unknown
   return proto === Object.prototype || proto === null
@@ -833,7 +833,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
           // A string-keyed plain object (`Record<string, V>`, T-P2-158): its own enumerable string keys, in
           // [[OwnPropertyKeys]] order (ECMA-262 §10.1.11.1: array-index names ascending, then the rest in creation order),
           // which `Object.keys` gives. An object whose prototype is not `Object.prototype` (or `null`) is no plain object.
-          if (!isPlainObject(x)) return fail(`expected a plain object, got ${describeJs(x)}`, path)
+          if (!isOrdinaryObjectValue(x)) return fail(`expected a plain object, got ${describeJs(x)}`, path)
           const kf = keyFormOf(ty.key)
           const o = x as Record<string, unknown>
           return { k: "map", entries: Object.keys(o).map((k, i) => [keyAt(k, kf, `${path}[${i}].key`), encodeAtPath(o[k], ty.value, `${path}[${i}].value`, EMPTY_TYPES)] as const) }
