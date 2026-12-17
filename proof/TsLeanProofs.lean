@@ -30,3 +30,6 @@ import TsLeanProofs.NumberGuardErasure
 import TsLeanProofs.FieldPathProject
 import TsLeanProofs.PermissionProvenance
 import TsLeanProofs.EffectDataGuards
+import TsLeanProofs.SchemaAliasWidening
+import TsLeanProofs.SchemaStructWidening
+import TsLeanProofs.SchemaUnionWidening
