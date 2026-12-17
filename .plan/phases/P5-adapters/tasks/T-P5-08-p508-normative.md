@@ -3,7 +3,7 @@ id: T-P5-08
 title: "Normative layer for ADR-EL-016"
 phase: P5
 lane: adapters
-status: in-progress
+status: review
 owner: wf105-impl-T-P5-08
 claimed_at: 2026-12-17T13:38:28Z
 size: S
@@ -56,8 +56,8 @@ Review I6: without the normative layer, flipping the ADR violates the repo's cha
 
 ## Acceptance criteria
 
-- [ ] spec gates exit 0
-- [ ] each listed ADR has ≥ 1 BEH, ≥ 1 INV and a traceability row
+- [x] spec gates exit 0
+- [x] each listed ADR has ≥ 1 BEH, ≥ 1 INV and a traceability row
 - [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
@@ -71,3 +71,41 @@ Review I6: without the normative layer, flipping the ADR violates the repo's cha
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-17T14:20Z · wf105-impl-T-P5-08 · in-progress → review
+- Context: the change request of this round asked for a fresh §5 claim (the task was still `todo`, no branch existed). Claimed in fc3085d33 (CCR-EL-330 reserved: max(register 327, reservations 329) + 1; `spec/behaviors/*.md` narrowed to `spec/behaviors/007-p5-library-adapters.md`), touches amended before any edit in 5dbea00f1 (§6.3: `features/ts_lean_extract.feature`, `features/ts_lean_extract.steps.test.ts`, `features/step-definitions/ExtractSteps.ts`, `features/README.md`, `tests/t-p5-08-adapter-boundary.test.ts`; reason: the Goal asks for @REQ-EL scenarios where user-visible, and an INV must name an enforcing gate; no claimed/in-progress/review task touched any of them). Both under the lock, trap-released, `--check-trackers` → exit 0.
+- Did: normative layer for ADR-EL-016, ids contiguous from the high-water marks (EL-BEH-006 → 007; BEH-EL-024 → 025..028; INV-EL-020 → 021..023; BDD-S65 → S66..S67; no new REQ: the scenarios join REQ-EL-011 like T-P3-09's S52..S56).
+  - New `spec/behaviors/007-p5-library-adapters.md` (EL-BEH-007, registered in `spec/behaviors/index.yaml`): BEH-EL-025 (no library-specific TSIR kind; the Effect adapter is a closed set of modules reached only through its model ids at four named core dispatch points: `front/src/ownership/external.ts`, `translate/src/expr.ts`, `translate/src/types.ts`, `tsir/src/flows.ts`; the core Lean library never imports `TsLean.Lib.Effect`; async and JSON as precedents of the same extension points), BEH-EL-026 (recognition by declaration origin + export name, never text; the governed version range stated and NOT kept today → T-P5-15), BEH-EL-027 (admitted forms → §10 encoding, `EffM`/`JsResult`, R-External contracts, the three failure channels, an exception while an Effect runs a defect via `liftJs` or refused TSL-E404/TSL-E500; the §7 sequential-only report statement NOT emitted today → T-P5-17; Effect functions not yet run by the DRT gate → T-P5-14/T-P5-11), BEH-EL-028 (everything else refused with a located TSL-E401..E405 on its own declaration, never an opaque external).
+  - `spec/invariants.md` rev 1.15: INV-EL-021 (core boundary; gate: the new `tests/t-p5-08-adapter-boundary.test.ts` + step 70), INV-EL-022 (lowered by an origin-matched row or refused, located; gates: `adapter-effect.test.ts`, `effect-adapter-golden.test.ts`, `origin.test.ts`, step 72, BDD-S40/S66/S67), INV-EL-023 (exception → defect, never typed failure; gates: steps 50/51 over `TsLean.Lib.Effect` and `TsLean.Tests.Effect`, `effect-gen-emission.test.ts`, `adapter-effect.test.ts` pinned-runtime claims, BDD-S67). Every cited file and symbol checked by grep to exist (`genBlockContext`, `emitEffectCall`, `emitYieldStar`, `effectCallLift`, `effectLeanType`, `EFFECT_NO_CODEC`, `EFFECT_ROWS`, `EffectRow.contract`, `liftJs`, `liftJs_throwJs`, `EffFault.fail_ne_die`, `run_throwEffect_ne_die`, `resolveOrigin`, `readPackage`, `modelIdForOrigin`, `packageRange`).
+  - `spec/traceability.md` rev 1.10: §1 four behavior rows, §2 three invariant rows, §3 the ADR-EL-016 row (INV-EL-021..023, INV-EL-009), §4 the boundary test and the Effect test files, §5 REQ-EL-011 cites BEH-EL-026..028. `spec/README.md` rev 1.331: the CCR-EL-330 entry (also cited in EL-BEH-007, EL-INV, EL-RTM, EL-FEAT). `features/README.md` rev 1.8.
+  - Scenarios REQ-EL-011 BDD-S66 (an aliased `Effect.succeed` → `libCall pkg:effect/Effect#succeed`; a program `succeed` of a program module `Effect.ts` → a `call` of `v:Effect.ts#succeed`, no `pkg:effect/` model; 3/3 extracted) and BDD-S67 (`Effect.die` TSL-E401 at index.ts:7, `throw` in a gen body TSL-E404 at index.ts:10, the admitted gen block extracted as `libCall pkg:effect/Effect#gen`, no `x:effect/…` external; 3 declarations, 1 extracted, 2 refused), through the real `ts-lean extract` (`features/step-definitions/ExtractSteps.ts`).
+  - Gate `tests/t-p5-08-adapter-boundary.test.ts` (unit project, reads files only, no SPAWNING_TESTS entry): the schema's kinds, the closed list of files spelling `pkg:effect/`, the one file naming `effect/dist/`, the Lean namespace, its importers and its imports.
+  - Filed (plan commits on main, under the lock, trap-released, `--check-trackers` → exit 0; T-P5-EXIT now waits on both): T-P5-15 (9ebb0bb04: govern the Effect version in the new pipeline: `packageRange` is never set or checked, E050 only in the legacy pipeline) and T-P5-17 (11a9928d8: record the EL-COMP-011 §7 sequential-only statement: `grep -rn 'sequential semantics only' packages/*/src` → nothing). T-P5-16 had been taken by another agent's filing (130b05a7f) a minute earlier, hence 17.
+- Acceptance:
+  - spec gates: `node spec/scripts/check-registries.mjs` → exit 0 (5 registries OK); `check-links` → exit 0 (289 active links OK); `check-ccr` → exit 0 (321 registered, 321 cited); `check-contracts`, `check-doc-examples`, `check-dod-table` → exit 0; `node scripts/check-harness.mjs` → exit 0. Anchors of EL-BEH-007 and the new INV `Related` links (three INV slugs, INV-EL-009, `merge-gate`) checked by a slug script → all resolve (check-links does not check anchors).
+  - ADR-EL-016 → BEH-EL-025..028 (≥ 1 BEH), INV-EL-021..023 (≥ 1 INV), `grep -n "ADR-EL-016" spec/traceability.md` → the §3 row naming INV-EL-021, INV-EL-022, INV-EL-023, INV-EL-009 → met.
+  - `pnpm check` exits 0 → deferred to §9 step 5 (PROTOCOL §7 as amended 2026-12-01: no exception (a)/(b); the diff touches spec/, features/, one root test file and the task file).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0 (748 valid, 32 warnings: V11 globs of other todo tasks, append-only `spec/README.md` overlaps with T-P5-14/T-P6-68/T-P6-72, stale trackers on the branch by design); `node scripts/check-plan.mjs --touches-diff T-P5-08` → exit 0 (11 paths, all inside its touches on main); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. No generator output can change (no TSIR, Lean, digest, census or package source changed).
+- Affected vitest: `npx vitest run features/ts_lean_extract.steps.test.ts tests/t-p5-08-adapter-boundary.test.ts tests/vitest-projects.test.ts tests/check-plan.test.ts tests/test-tree-purity.test.ts` → 5 files, 267 passed. The feature files are outside `typecheck:packages`: `tsc -p` over `features/ts_lean_extract.steps.test.ts` + the new test with `tsconfig.base.json` → one error only, pre-existing and identical on main's step files (`features/step-definitions/SharedWorld.ts(19,36)`: `Accounts`).
+- Pre-review gate: no `packages/<pkg>/` file changed (no package suite due). Check-steps whose input the diff changes, one per command: `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint` → ok; `--step 11-dod-table` → ok; `--step 70-front-hygiene` → ok (INV-EL-021 names it). None of 71–76 (no refusal code, TSIR, translator or Lean input changed).
+- Implementer mutations (each reverted with `git checkout`; tree clean after; runner the feature file or the boundary test):
+  - MA name recognition: `resolveOrigin` gives a local declaration of a file named `Effect.ts` the `effect` package origin → BDD-S66 fails.
+  - MB the not-a-row refusal emits TSL-E499 for TSL-E401 (`adapters/effect.ts`) → BDD-S67 fails.
+  - MC the throw-in-gen guard off (`lower/stmt.ts`, `genDepth > 0` → `false`) → BDD-S67 fails.
+  - MD a `pkg:effect/` spelling added to `translate/src/print.ts` → boundary test "only the adapter modules and the listed core dispatch points…" fails.
+  - ME a TSIR kind `effectRun` added to `schema.ts` → boundary test "the TSIR schema has no node kind named after Effect…" fails.
+  - MI `genBlock.lib` renamed `tag` → same test fails.
+  - MF `import TsLean.Lib.Effect` added to `lean/TsLean/Spec.lean` → boundary test Lean case fails.
+  - MG `import TsLean.Lib.Json` added to `lean/TsLean/Lib/Effect.lean` → same test fails.
+  - MH `effect/dist/` named in `registry/effect.ts` → boundary test "only the front-end Effect adapter names…" fails.
+  - Spec gates: the EL-BEH-007 registry entry removed → check-registries exit 1; CCR-EL-330 → CCR-EL-399 in the four non-README docs → check-ccr exit 1; the ADR link broken → check-links exit 1; the T-P5-15 link broken → check-links exit 1.
+  - Survivors: none. The S67 step "no external of the effect package" is a guard whose positive side only is exercised (no reachable mutant of the adapter makes an Effect export an `x:effect/…` external without also changing the TSL-E401 line the same scenario asserts).
+- Deviations (for the reviewer):
+  1. Touches amended (§6.3, 5dbea00f1) with the four `features/` paths and the boundary test; same precedent as T-P4-09, T-P3-09, T-P2-17.
+  2. Filed T-P5-15 and T-P5-17 and made T-P5-EXIT wait on both (PROTOCOL §13: an ADR is accepted only when the code obeys it). The EXIT edge of T-P5-17 is my judgement (the §7 statement is EL-COMP-011's, which implements the ADR's "same reporting mechanisms"); the reviewer may judge otherwise.
+  3. BEH-EL-025 accepts four core dispatch points on Effect model ids as the adapter's seams (they route a model id to the adapter or read its channel positions; none recognises a source name) and freezes them as a closed list. The P5 exit may judge them a residue to move behind the adapter instead; the boundary test makes any such change, or a new one, explicit.
+  4. The `.plan` task file's static header line still reads `todo` (like the other `.plan` tasks; the front matter is the source of truth).
+- Tree: e1a49aabf before this handoff commit; base 11a9928d8 (main, the T-P5-17 filing).
+- Regenerated artifacts: none touched.
+- Load: `cat /proc/loadavg` → 28.91 18.35 13.79 at the last gate run (cheap gates only; no full check, no Stryker).
+- Open: none. Next: T-P5-15, T-P5-17 (and T-P5-14/T-P5-11), then T-P5-EXIT can flip ADR-EL-016.
