@@ -3,7 +3,7 @@ id: T-P6-44
 title: "Regular-expression match results: `RegExp#exec`, `String#match`/`matchAll`/`search`, `replaceAll` and a function replacement through the modelled engine, and the `lastIndex`-free module-state scan"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf108-impl-T-P6-44
 claimed_at: 2026-12-17T22:43:21Z
 size: L
@@ -142,3 +142,13 @@ reads `RegExp#test` on a `const` literal without `g` as the non-writing call T-P
 - Open: Deviation 2 for the orchestrator. T-P6-73 waits on this task.
 - Next: reviewer — the DRT test is `|spawning|` (Lean through `lake env`); the front test reads `fixtures/regex-match/{input,user-match}.ts`.
 
+
+### 2026-12-18T00:50Z · wf108-rev-T-P6-44 · review → in-progress (changes requested)
+- Reviewed tree `7abd67e2b` (base `main` `32d81cf16`, unmoved). §9 step 1: diff inside `touches` on `main` (`node scripts/check-plan.mjs --touches-diff T-P6-44` → exit 0, 26 paths); tracker diff empty; deviations 1 (matchAll / `replace` fn → T-P6-73) and 2 (acceptance 2 met as worded; the ten zod constants keep `TSL-E244` from other `ZodString` writes) accepted as justified.
+- Acceptance re-run: `npx vitest run packages/front/test/regex-match.test.ts packages/translate/test/regex-match.test.ts` → exit 0, 9 passed. `node scripts/tsl-census.mjs --corpus generality` → exit 0, then `--check` → **exit 1** (`census.json is stale`) on the same tree, load 14.
+- Cheap gates run: `node scripts/check-plan.mjs` → 0; spec registries/links/ccr → 0; `node scripts/check-front-hygiene.mjs` → 0.
+- Reviewer mutations: Lean `matchArray` capture end taken as the string end → killed by translate `every row agrees with Node`; `lastIndexFreeCall` without the callee-identity test (`same(strip(call.expression), access)`) → **survives** (front `regex-match.test.ts` and `module-init*` tests all pass).
+- Findings:
+  - [ ] **F1 (bounce, determinism / check-step 88):** the regenerated generality census is not deterministic. The new group `TSL-E305 structural flow of argument 1 of es/String#prototype.match` (std-semver `v:semver/parse.ts#parse`) carries an example message naming the anonymous record `Record__@match@<N>-<hash>`, where `<N>` is the TypeScript checker's internal symbol id of the `[Symbol.match]` member (`__@match@<symbolId>`, from `registerAnonymousRecord(ctx, "Record", fields.map((f) => f.name)…)`, `packages/front/src/types/structural.ts:348`). Three generator runs on the unchanged branch wrote `Record__@match@314-5d651697f83a`, `@10-b2a1cb2acb9e` and `@316-966b50b21bf8`; the committed file has `@10-…`, so `--check` (check-step 88) fails on most runs. Make the message stable: e.g. spell a well-known-symbol member as `[Symbol.match]` (not the escaped `__@match@<id>`) in the record's name/`describeType`, or have the call-flow message not name the synthesized record; then regenerate the census and show 3 consecutive `node scripts/tsl-census.mjs --corpus generality --check` → exit 0. Check whether any other emitted name (TSIR goldens, Lean corpus) can carry `__@<sym>@<id>` from this path.
+  - [ ] **F2 (test gap):** the `module-init.ts` `lastIndexFreeCall` callee-identity guard has no killing test. Add a fixture case where the regex method is passed as a call argument, e.g. `xs.some(DETACHED_ARG.test)` or `use(RE.test)` in a refused function, and assert the constant keeps `TSL-E244`.
+- Baseline-only: n/a (no full gate: changes requested before §9 step 5).
