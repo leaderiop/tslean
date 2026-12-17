@@ -140,3 +140,28 @@ T-P5-04a (`.plan/reports/P5-proof-port/T-P5-04a.md`) restated 15 of the 17 legac
 - Implementer mutations: the lists in the two entries above stand (source unchanged by this continuation); new ones above for the oracle pin.
 - `pnpm check` exits 0: deferred to §9 step 5 (the merge train). Branch base 9ffd00dab; main has since gained plan commits only (9cb7e7c66 and others' plan/claim commits).
 - Open: none.
+
+### 2026-12-18T00:55Z · wf108-rev-T-P6-72 · review → review (approved (train))
+- §9 step 1: diff read against Goal, Deliverables, Instructions, Pitfalls, Out of scope. The contract comes from the Layer binding (EL-COMP-011 §5), `readonly` is not used as a contract, and the pitfall holds: the adapter records `a:external.<n>` at the call span, and R-External applies `PORT_OPERATION_CONTRACT` only to a `pkg:effect/Context#Service.op` call that carries that record. Checked in a freshly generated verify report (`.tmp`, not committed): `a:external.1` is in the assumptions of `SignatureHistory.signaturesFor` and of both new theorems. Layer wiring (`TSL-E402`) is untouched. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Touches block identical to main's. `node scripts/check-plan.mjs --touches-diff T-P6-72` → 23 paths, all inside. The task holds no §8.1 hub. Deviations accepted: `.reports/tsl/verify/report.json` and `.reports/tsl/drt/divergences.json` are generator by-products outside touches, and restoring them is right. The `optionRow`/`resultRow` not-run reasons in `pr.json` are generator output that follows T-P5-18 (step 80-drt-pr and the drt-gate pin-freshness test pass).
+- Rebased onto main f8a8d8da9 (plan-only commits since 9ffd00dab; clean). R4, in order: `gen-tsir-goldens.mjs` → 53, no change; `gen-corpus-lean.mjs` → 158 files, no change; `pnpm ts-lean verify --gate --report … --digest …` → verdict pass (TSL-C3 271/335, 80.90 %), digest unchanged. Claims part vs main: register +`a:external.1`; summary extracted/translated/built 395→397, extractionRefused 14→12, proven/theorems 935→937, declarationsWithProvenTheorems 251→253; theorems +`signatureCount_matches_signaturesFor`, +`signatureCount_stub` (PROVEN). Verdict and steps are unchanged. Every change is explained by the implementer's handoff.
+- Acceptance re-run: `gen-tsir-goldens.mjs --check` → exit 0, and the manifest `refused` lists neither `signaturesFor` nor `signatureCount` (only the two Layer constructions). `npx vitest run packages/front/test/port-operation-contract.test.ts` → 20 passed (`refusedFunctionValue`, `refusedLocalFunctionValue` and `refusedEscapedOperation` still give TSL-E309). `lake build TsLeanProofs` → Build completed successfully (119 jobs). `check-lean-axioms.mjs TsLeanProofs` → clean. The theorem table is present.
+- Reviewer mutations (independent; `packages/front/test/port-operation-contract.test.ts` unless stated):
+  - model test `PORT_OP_MODEL` → `Context#Service`: killed (11 failed)
+  - note operation list reversed: killed (1)
+  - only the first operand tested by `mayHoldSlot`: killed (8)
+  - assumption recorded at the callee span, not the call span: killed (11)
+  - `spanKey` keeps the start offset only: killed (2)
+  - `mayHoldSlot` treats a function as a slot: killed (1)
+  - `oracle.test.ts` exclusion `e.refused !== portDataField` dropped: killed. Expected key renamed: killed.
+  - `signatureCount_stub` restated with a length-1 list: Lean error (killed).
+  - Survivors, both equivalent on every reachable input: (a) the `new Set` dedupe of the note's operation list (the port keys under one shape identity are already distinct; note text only). (b) `expr.model === PORT_OP_MODEL ? … : row` → `row ?? portOperationContract(…)`: the port-contract note is written only by `lowerPortOperation`, at the span of the port operation call it lowers, so no other expression carries a record at its span.
+  - 8 probes in total: 6 killed, 2 survivors justified as equivalent.
+- Pre-merge gate on the rebased tree (load 8-19), one command at a time:
+  - `npx vitest run packages/front` → 173 files, 8891 passed
+  - `npx vitest run packages/translate` → 198 files, 3292 passed
+  - `npx vitest run packages/cli` → 1 failed | 892 passed. The failure is `drt-gate.test.ts` "leakyExit (shared worker, 3 cases)", cases 2 vs 3: a runner-timing test that this diff does not touch. Re-run alone (`-t leakyExit`) → 2 passed. Whole `drt-gate.test.ts` → 44 passed. Load 19.01/19.13/16.95 (§11.10 load flake).
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one per command, each exit 0: 72-tsir-goldens, 71-tsir-determinism, 73-assumptions, 71-census-freshness, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 77-regeneration, 78-lean-determinism, 79-source-maps, 80-lake-oracle, 80-drt-pr, 88-census-generality-fresh
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0 (stale-tracker warning only, by design on a branch); `check-registries && check-links && check-ccr` → 0.
+- Not a solo exception: no §7 (a)/(b) path in the diff, not an exit task. Full gate: the merge train (§9.1). baseline-only: pending the train's full gate.
+- Verdict: approved (train)
+train: ready
