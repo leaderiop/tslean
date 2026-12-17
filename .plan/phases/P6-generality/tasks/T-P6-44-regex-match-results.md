@@ -35,6 +35,7 @@ touches:
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
   - ".reports/tsl/census/generality/**"
+  - ".reports/tsl/census/qadi.json"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-009, ADR-EL-015]
 evidence: []
