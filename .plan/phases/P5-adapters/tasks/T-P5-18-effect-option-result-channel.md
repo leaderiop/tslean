@@ -153,3 +153,26 @@ train: ready
 - Mutations: none new (no code change); the 21 implementer and 7 reviewer mutations above stand.
 - `pnpm check` exits 0: deferred to §9 step 5 / the merge train.
 - Open: none. Next: reviewer re-approves the rebased tree (the rebase replaced the `train: ready` head 71f06c20f); then the next train.
+
+### 2026-12-17T21:15Z · wf107-rev-T-P5-18 · review → review (approved (train), re-approval after rebase)
+- Review (§9 step 1): head 7f28e4ae8 on main eda54e1e3 (merge-base = main; main unmoved during this review). `git range-diff 71f06c20f~4..71f06c20f eda54e1e3..HEAD` and a diff of the two patch sets (`git diff 2ac497d72 71f06c20f` vs `git diff eda54e1e3 7796eb135`): the only change is the `spec/README.md` Revision 1.334 → 1.335 and this task's Change History entry renumbered to 1.335 above T-P2-158's CCR-EL-328 (1.334), both entries kept (§8 append-only rule), plus the `SPAWNING_TESTS` hunk offset. Code, tests, Lean and corpus patches are identical to the head approved at 20:10Z. Tracker diff vs main: empty. `node scripts/check-plan.mjs --touches-diff T-P5-18` → exit 0, 13 paths inside touches on main. No §8.1 hub held.
+- Deviations judged: (1) the implementer's reading that a §9.1 step 5 "reboard" bounce needs no implementer action is correct per the protocol; the prompt/protocol conflict is reported, not a finding. (2) The rebase was warranted (`spec/README.md` Change History conflict with T-P2-158) and its resolution follows §8. Accepted.
+- Acceptance (re-run on 7f28e4ae8):
+  - `npx vitest run packages/translate/test/effect-data-channel.test.ts packages/drt/test/effect-data-capture.test.ts packages/translate/test/effect-oracle.test.ts packages/translate/test/oracle.test.ts packages/cli/test/effect-oracle-drt.test.ts` → exit 0, 5 files, 41 tests.
+  - R4: `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 157 corpus files byte-identical (only listed regenerated artifact; no digest listed).
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one per command → all passed for 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 77-regeneration, 80-lake-oracle, 80-drt-pr.
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (325 registered, 325 cited).
+  - `pnpm check` exits 0: left to the merge train (§9.1).
+- Reviewer mutations on the rebased tree (independent, new; 3/3 killed):
+  - P1 EffectOracle.lean `encOption` Some fields ordered payload-before-tag → effect-data-channel "optionRow: Some on a found key…" (native Lean vs Node).
+  - P2 runner: failure channel not passed through `asRecords` → effect-data-capture "nested in one another, inside an array, on the failure channel and as a defect value".
+  - P3 `isPlainRecord` accepts any prototype → effect-data-capture "a value that is not the tagged record…".
+- Pre-merge gate (rebased tree; load 10-15):
+  - `npx vitest run packages/drt` → exit 0, 21 files, 450 tests.
+  - `npx vitest run packages/cli` → exit 0, 38 files, 893 tests.
+  - `npx vitest run packages/translate` → exit 0, 198 files, 3292 tests.
+  - `npx vitest run tests/vitest-projects.test.ts packages/translate/test/effect-data-channel.test.ts` → exit 0, 12 tests (SPAWNING_TESTS hunk membership-only).
+  - Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (752 tasks; stale-tracker warning only, by design on a branch); `node scripts/check-lean-axioms.mjs TsLean` → clean.
+- baseline-only: n/a (no full run; train).
+- Verdict: approved (train)
+train: ready
