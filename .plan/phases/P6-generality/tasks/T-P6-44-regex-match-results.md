@@ -18,6 +18,7 @@ touches:
   - "packages/tsir/src/builtins/catalogue.ts"
   - "packages/tsir/src/builtins/es/string.ts"
   - "packages/tsir/src/builtins/es/date-regexp.ts"
+  - "packages/tsir/src/builtins/regex.ts"
   - "packages/tsir/test/fixtures/mutation-catalogue/**"
   - "packages/translate/src/facade.ts"
   - "packages/translate/src/regex-term.ts"
@@ -32,6 +33,7 @@ touches:
   - "packages/translate/test/fixtures/regex-match/**"
   - "spec/components/012-jsstring-semantics.md"
   - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
   - ".reports/tsl/census/generality/**"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-009, ADR-EL-015]
