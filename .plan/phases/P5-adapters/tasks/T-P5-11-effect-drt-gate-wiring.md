@@ -3,7 +3,7 @@ id: T-P5-11
 title: "Wire Effect functions into the DRT gate"
 phase: P5
 lane: drt
-status: review
+status: in-progress
 owner: wf107-impl-T-P5-11
 claimed_at: 2026-12-17T08:45Z
 size: M
@@ -350,3 +350,23 @@ T-P5-03c delivered the runner half (run an Effect export with `Effect.runSyncExi
   - remove the `fc.tuple(...effect.ports.map(` entry → same: KILLED.
   5/5 killed.
 - `pnpm check` exits 0: deferred to §9 step 5 / the merge train (§7; no exception (a)/(b): the `vitest.config.ts` change is `SPAWNING_TESTS` membership only). baseline-only: n/a. Hubs: none.
+
+### 2026-12-17T22:10Z · wf107-rev-T-P5-11 · review → in-progress (changes requested, round 4)
+- Reviewed `416f20d78`, rebased onto `main` `819ae4d1d` (`git rebase main`, 24 commits, no conflict; `git diff 416f20d78 HEAD` empty, so the tree is the reviewed one). The T-P5-18 range is unchanged (`git diff bf785df16 <rebased T-P5-18 top> -- . ':!.plan'` empty); a train must still board T-P5-18 first. Tracker diff on the branch: empty. `node scripts/check-plan.mjs --touches-diff T-P5-11` → only T-P5-18's 11 stacked paths; `git diff --name-only <rebased T-P5-18 top> HEAD` → 15 paths, all inside T-P5-11's touches on `main` (`vitest.config.ts`: `SPAWNING_TESTS` hunk only).
+- Train wf107-train-2 findings: all three fixed as described (load 9–12).
+  - `npx vitest run tests/t-p5-08-adapter-boundary.test.ts tests/test-tree-purity.test.ts packages/tsir/test/spread-calls.test.ts packages/drt/test/effect-gate.test.ts packages/cli/test/effect-gate-corpus.test.ts tests/vitest-projects.test.ts` → 6 files, 80 passed.
+  - With `TMPDIR` outside the repository: `npx vitest run packages/drt/test/effect-gate.test.ts packages/cli/test/effect-gate-corpus.test.ts` → 2 files, 27 passed; the temp dir holds no leftover scratch dir.
+  - `npx vitest run packages/drt` → 22 files, 471 passed; `npx vitest run packages/tsir` → 33 files, 2079 passed; `npx vitest run packages/cli` → 39 files, 899 passed.
+  - `node spec/scripts/check-registries.mjs` / `check-links.mjs` / `check-ccr.mjs` → OK (`326 registered, 326 cited`); `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 752 tasks valid.
+- Reviewer mutations (independent, applied by script, restored, `git status` clean):
+  - drop the `fc.constantFrom(...DEFECTS)` `BOUNDED` entry → spread-calls KILLED;
+  - drop the `fc.tuple(...port.ops.map(` entry → KILLED;
+  - `effect-gate.test.ts` scratch dir back under `REPO/.tmp` → test-tree-purity KILLED;
+  - `packages/drt/src/compare.ts` imports `./effect-gate.ts` (an importer outside the seams) → boundary test KILLED (2 tests);
+  - drop the `node_modules/effect` link in `effect-gate-corpus.test.ts` → SURVIVED with `TMPDIR=$PWD/.tmp` (inside the repository Node finds `effect` by walking up), KILLED with `TMPDIR` outside it ("a swap … on the Node side"). Equivalent under a repository `TMPDIR`; no change needed.
+  4/5 killed, 1 equivalent on that environment.
+- Changes requested:
+  - [ ] F1 (spec, stale normative text in a file this task now holds): `spec/behaviors/007-p5-library-adapters.md` BEH-EL-027, lines 207–220, still says "Two parts of this behavior are not kept today, and the P5 exit waits on both … The DRT gate does not yet run an Effect function: an Effect value has no `tsl-value/0` codec (`EFFECT_NO_CODEC`, …), so `ts-lean drt` lists every Effect declaration as not run with that reason (BEH-EL-021) … T-P5-14 gives the oracle an answer for an Effect function and T-P5-11 wires it into the gate." After this merge that is false: `ts-lean drt` runs the answered corpus Effect functions through `effect-gate.ts` and compares them channel by channel (acceptance line 1). Rewrite the paragraph so only the sequential-only gap (T-P5-17) remains "not kept today" ("One part …"), and state what the DRT gate now does for an Effect function (one sampled reply per port operation, Node through `TsRunner.runEffect`, the oracle's EL-COMP-009 §7.6 answer under the argument-checked services script, the run compared on its success / failure / defect channels) and what it still does not run (a class member such as `Directory.findUser`; an Effect `Option`/`Result` inside another value on a channel or on a port operation's channel, `EFFECT_DATA_NO_CODEC`). Cite CCR-EL-334 in the EL-BEH-007 1.1 Change History entry and the `spec/README.md` 1.336 entry (amend both entries; no new revision needed). Re-run `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs`.
+  - [ ] F2 (filing, §6 step 5): the gap you noted, `packages/drt/test/effect.test.ts:17-18` (T-P5-03c) writing under `<root>/.tmp` unseen by `tests/test-tree-purity.test.ts` because its root variable is named `root`, is missing work: file it as a task (plan commit on `main` under the lock), or record why it needs none. It is outside this task's touches; do not fix it here.
+- Not a finding: the rest of the fix (seam and adapter-module sets in the boundary test, BEH-EL-025, INV-EL-021 and the traceability row agree; the four `BOUNDED` entries and their bounds; scratch dirs under `tmpdir()`).
+- Next review: steps 1–4 on the new diff, F1's spec gates, then the pre-merge gate on the rebased tree.
