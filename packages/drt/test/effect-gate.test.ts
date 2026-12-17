@@ -98,7 +98,8 @@ process.stdin.on("data", (chunk) => {
   while ((nl = buf.indexOf("\n")) >= 0) {
     const req = JSON.parse(buf.slice(0, nl)); buf = buf.slice(nl + 1)
     if (hung || (req.fn === "v:apps/service-port.ts#activate" && hangOnce())) { hung = true; continue }
-    process.stdout.write(JSON.stringify(req.fn === "v:apps/service-port.ts#activate" ? activate(req.args) : { error: "unknown function " + req.fn }) + "\n")
+    const answer = req.fn === "v:apps/service-port.ts#activate" ? activate(req.args) : req.fn === "v:slow.ts#slowOnce" ? { success: req.args[0] } : { error: "unknown function " + req.fn }
+    process.stdout.write(JSON.stringify(answer) + "\n")
   }
 })
 `
@@ -115,6 +116,15 @@ export const activate = (id: string) => Effect.flatMap(Effect.exit(base.activate
 })
 `
 
+/** An Effect whose first run spins past the case budget (a machine-load timeout on the Node side), then runs at once. */
+const SLOW_MODULE = (marker: string): string => `import { Effect } from "effect"
+import { existsSync, writeFileSync } from "node:fs"
+export const slowOnce = (n: number) => Effect.sync(() => {
+  if (!existsSync(${JSON.stringify(marker)})) { writeFileSync(${JSON.stringify(marker)}, "1"); const end = Date.now() + 3000; while (Date.now() < end) {} }
+  return n
+})
+`
+
 let dir: string
 const fixture = join(REPO, "fixtures/apps/service-port.ts")
 const oracleOf = (mode: string): DrtOptions["oracle"] => ({ command: ENV.execPath, args: [join(dir, "fake-oracle.mjs"), mode, join(dir, `marker-${mode}`)], cwd: dir })
@@ -125,6 +135,7 @@ beforeAll(() => {
   dir = mkdtempSync(join(REPO, ".tmp", "drt-effect-gate-"))
   writeFileSync(join(dir, "fake-oracle.mjs"), FAKE_ORACLE)
   writeFileSync(join(dir, "swapped.ts"), SWAPPED_MODULE(fixture))
+  writeFileSync(join(dir, "slow.ts"), SLOW_MODULE(join(dir, "slow-marker")))
 })
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
@@ -206,6 +217,17 @@ describe("T-P5-11: an Effect function in the DRT gate (a model of service-port#a
     expect(report.functions[0]!.ok + report.functions[0]!.throw).toBe(20)
   }, 120000)
 
+  it("a Node run that times out is re-run on fresh processes with the longer budget, as a plain case is (`timeout/<channel>`)", async () => {
+    const slow: EffectFunction = {
+      key: "v:slow.ts#slowOnce", module: "slow.ts", name: "slowOnce", kind: "function", exported: true, params: [NUM], result: NUM, throws: null, refused: null,
+      modulePath: join(dir, "slow.ts"), mutatesParams: [], mutatesCaptures: false, async: false, effect: { success: NUM, failure: NEVER, ports: [] },
+    }
+    const report = await runDrt({ functions: [slow], codec, oracle: oracleOf("faithful"), modules: MODULES, seed: SEED, casesPerFunction: 10, timeoutMs: 1000, profile: "test", maxShrinks: 10 })
+    expect(report.divergences).toEqual([])
+    expect(report.harness).toEqual([])
+    expect(report.functions[0]!.ok).toBe(10)
+  }, 120000)
+
   it("an oracle answering `ok` to an Effect request is a harness failure", async () => {
     const report = await run(activate(fixture), "ok", 20)
     expect(report.verdict).toBe("fail")
@@ -249,6 +271,20 @@ describe("T-P5-11: sampling an Effect case", () => {
         ["Database", { rec: [["findUser", { rec: [["default", { rec: [["k", "succeed"], ["value", { rec: [["id", "u1"], ["name", "Ada"], ["active", true]] }]] }]] }]] }],
       ] }],
     })
+  })
+
+  it("a reply or a scripted argument list the model cannot tell apart is outside the model, as such an argument is", () => {
+    const MAP: TsirType = { k: "map", key: NUM, value: NUM } as unknown as TsirType
+    const effect: DrtEffect = { success: NUM, failure: NEVER, ports: [{ key: "P", ops: [{ name: "get", params: [MAP], success: MAP, failure: NEVER }] }] }
+    const f: EffectFunction = { ...fn, params: [NUM], effect }
+    const fractional = new Map([[0.5, 1], [1.5, 2]])
+    const integral = new Map([[1, 1], [2, 2]])
+    expect(makeEffectCase(f, { args: [1], replies: [[{ k: "succeed", value: fractional }]] }, 0, codec).outside).not.toBeNull()
+    const inside = makeEffectCase(f, { args: [1], replies: [[{ k: "succeed", value: integral }]] }, 0, codec)
+    expect(inside.outside).toBeNull()
+    const rows = (m: Map<number, number>) => argumentCheckedScript(effect, inside, [{ port: 0, op: 0, args: [codec.encode(m, MAP)] }], codec).outside
+    expect(rows(fractional)).not.toBeNull()
+    expect(rows(integral)).toBeNull()
   })
 
   it("the compared script is argument-checked: each operation's rows are exactly Node's calls (once each), and no default", () => {

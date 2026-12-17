@@ -406,7 +406,3 @@ export function describeEffectNode(node: EffectNode): string {
   const calls = node.calls.length > 0 ? ` (${node.calls.length} port call(s))` : ""
   return `${node.channel === "threw" ? (node.node.k === "error" ? "threw" : "throw") : node.channel} ${describeValue(node.node)}${calls}${violations}`
 }
-
-/** Whether a verdict is the kind a machine's load can cause (a timeout or a crash on either side), as for a plain case. */
-export const effectTimeSensitive = (v: Verdict): boolean =>
-  (v.bucket === "outside" && (v.reason === "div?" || v.reason === "crash")) || (v.bucket === "divergence" && v.kind.startsWith("timeout/"))

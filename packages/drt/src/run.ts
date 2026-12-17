@@ -907,7 +907,8 @@ const CHUNK = 2000
 export const RETRY_FACTOR = 6
 
 const timeSensitive = (v: Verdict): boolean =>
-  (v.bucket === "outside" && (v.reason === "div?" || v.reason === "crash")) || (v.bucket === "divergence" && (v.kind === "timeout/ok" || v.kind === "timeout/throw"))
+  // A Node timeout against any Lean answer: `timeout/ok`, `timeout/throw`, and an Effect run's `timeout/<channel>`.
+  (v.bucket === "outside" && (v.reason === "div?" || v.reason === "crash")) || (v.bucket === "divergence" && v.kind.startsWith("timeout/"))
 /** Functions in flight per lane. */
 const WINDOW = 4
 
