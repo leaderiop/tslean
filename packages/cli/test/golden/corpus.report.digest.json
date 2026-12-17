@@ -70,7 +70,19 @@
     "a:trust-51": "numberInput",
     "a:trust-52": "numberInput",
     "a:trust-53": "numberInput",
+    "a:trust-54": "numberInput",
+    "a:trust-55": "numberInput",
+    "a:trust-56": "numberInput",
+    "a:trust-57": "numberInput",
+    "a:trust-58": "numberInput",
+    "a:trust-59": "numberInput",
     "a:trust-6": "any",
+    "a:trust-60": "numberInput",
+    "a:trust-61": "numberInput",
+    "a:trust-62": "numberInput",
+    "a:trust-63": "numberInput",
+    "a:trust-64": "numberInput",
+    "a:trust-65": "numberInput",
     "a:trust-7": "any",
     "a:trust-8": "any",
     "a:trust-9": "any",
@@ -79,9 +91,9 @@
     "h:TsLeanProofs.GroupByHead.MapGetSpec": "external-hypothesis"
   },
   "report": {
-    "bytes": 1612250,
+    "bytes": 1635104,
     "format": "tsl-report/1",
-    "sha256": "16dceaade4d5158e0b2224bac24b2c300eaf788260bf6f9bb3ca833209cfa0cd"
+    "sha256": "f6f46d83d651193b3841f9c655b0dc879ad5c44b72fe3540e81d84626bb05df1"
   },
   "steps": {
     "audit": "pass",
@@ -91,16 +103,16 @@
     "translate": "pass"
   },
   "summary": {
-    "built": 374,
-    "declarations": 393,
+    "built": 392,
+    "declarations": 411,
     "declarationsWithProvenTheorems": 248,
-    "extracted": 374,
+    "extracted": 392,
     "extractionRefused": 19,
     "proven": 931,
     "theorems": 931,
     "theoremsAboutNoDeclaration": 176,
     "theoremsWithExternalHypotheses": 6,
-    "translated": 374,
+    "translated": 392,
     "translationRefused": 0,
     "unproven": 0
   },
