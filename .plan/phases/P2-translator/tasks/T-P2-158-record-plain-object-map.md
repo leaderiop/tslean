@@ -30,6 +30,17 @@ touches:
   - "packages/cli/test/golden/corpus.report.digest.json"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
+  - "packages/tsir/test/version.test.ts"
+  - "packages/tsir/test/sample.tsir.json"
+  - "packages/front/test/string-relational-comparison.test.ts"
+  - "spec/components/005-tsir-v0.md"
+  - "packages/translate/test/record-map-reads.test.ts"
+  - "packages/drt/test/record-map-values.test.ts"
+  - "packages/front/test/flag-dependent-types.test.ts"
+  - "packages/front/test/unknown-passthrough-params.test.ts"
+  - "packages/front/test/record-plain-map*.test.ts"
+  - ".reports/tsl/census/qadi.json"
+  - ".reports/tsl/census/generality/**"
 kpis: [TSL-S2, TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-014]
 evidence: []
