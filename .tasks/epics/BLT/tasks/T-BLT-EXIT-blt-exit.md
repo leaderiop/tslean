@@ -3,7 +3,7 @@ id: T-BLT-EXIT
 title: "Close BLT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: BLT
 lane: process
-status: claimed
+status: review
 owner: wf105-impl-T-BLT-EXIT
 claimed_at: "2026-12-17T13:35:55Z"
 size: S
@@ -97,14 +97,14 @@ D-01 §6: each epic ends with an exit task that measures its decision's Verifica
 - **Kept unchanged:** everything; this task changes only the report and the glossary.
 
 ## Acceptance criteria
-- [ ] `.tasks/reports/BLT-exit.md` exists with sections (1)–(5), each measurement carrying its command and output.
-- [ ] Every deletion-check command of step 2 prints nothing or exits 0, pasted into the report. `ELEMENT_CONTAINERS` is either gone or recorded as FLOW's open item.
-- [ ] D-03's probe re-run matches the expected outcomes in (1).
-- [ ] `.plan` T-P2-59 has `status: done`, with a handoff entry citing T-BLT-08.
-- [ ] `rg -n 'libCallForm' packages` → only `packages/smt/src/encode.ts` and `packages/tsir/src/builtins/forms.ts` (T-RUN-05 not yet done), or no match (T-RUN-05 done); the report names T-RUN-05 as the owner.
-- [ ] `.plan/GLOSSARY.md` gains the four terms, alphabetically placed.
+- [x] `.tasks/reports/BLT-exit.md` exists with sections (1)–(5), each measurement carrying its command and output.
+- [x] Every deletion-check command of step 2 prints nothing or exits 0, pasted into the report. `ELEMENT_CONTAINERS` is either gone or recorded as FLOW's open item.
+- [x] D-03's probe re-run matches the expected outcomes in (1).
+- [x] `.plan` T-P2-59 has `status: done`, with a handoff entry citing T-BLT-08.
+- [x] `rg -n 'libCallForm' packages` → only `packages/smt/src/encode.ts` and `packages/tsir/src/builtins/forms.ts` (T-RUN-05 not yet done), or no match (T-RUN-05 done); the report names T-RUN-05 as the owner.
+- [x] `.plan/GLOSSARY.md` gains the four terms, alphabetically placed.
 - [ ] `pnpm check` exits 0.
-- [ ] `node scripts/check-plan.mjs` exits 0.
+- [x] `node scripts/check-plan.mjs` exits 0.
 
 ## Pitfalls
 - **Measure on `main`, not on a branch.** The report is evidence for T-TRK-EXIT and for the `.plan` phase exits that wait on epic exits (D-01 §3).
@@ -120,3 +120,39 @@ D-01 §6: each epic ends with an exit task that measures its decision's Verifica
 
 ### 2026-12-01 · orchestrator · touches amended
 - §6.3: added `packages/tsir/test/fixtures/mutation-catalogue/**`. T-P2-63's catalogue golden pins every built-in row; a catalogue change regenerates it with `TSL_UPDATE_CATALOGUE_GOLDEN=1 npx vitest run packages/tsir/test/mutation-catalogue.test.ts` (byte-stable).
+
+### 2026-12-17T14:55Z · wf105-impl-T-BLT-EXIT · claimed → in-progress → review
+- Did: claimed on `main` (`46ca4db8c`, every `depends_on` `done`, T-P2-59, T-RUN-05 and T-FLOW-11 `done`). Wrote `.tasks/reports/BLT-exit.md` (sections 0-6) and appended four rows to `.plan/GLOSSARY.md`. No code changed. Branch commit `1f81e698c`.
+- Acceptance:
+  - [x] Report sections (1)-(5), each measurement with its command and output: `.tasks/reports/BLT-exit.md`.
+  - [x] Deletion check (report §2):
+    - cmd 1 and cmd 2 print 38 and 2 lines, all under `packages/tsir/src/builtins/**` (the catalogue's private constants, history comments, and `forms.ts`'s private `callbackShapeRejection`). The same patterns with `-g '!packages/tsir/src/builtins/**'` print nothing (exit 1).
+    - The `test ! -e …` chain exits 0. `node scripts/check-builtin-ids.mjs` exits 0. `rg -n ELEMENT_CONTAINERS packages` prints nothing (T-FLOW-11 done, no FLOW open item).
+    - Deviation: read literally, "prints nothing" fails for cmd 1 and 2. I read it by the Goal ("down to the catalogue, `FACADE` and the adapter's row table"), and the report records the literal output.
+  - [x] D-03 probe through `ts-lean extract --out` on `.tmp/bltprobe`:
+    - `Object.hasOwn` gives TSL-E305 and `Reflect.has` gives TSL-E310.
+    - `new Map(m)` and `new Set(s)` get `Map.new:copy` and `Set.new:copy`. `ts-lean translate` emits `JsMap.copy`/`JsSet.copy` (exit 0). `npx vitest run packages/{translate,front}/test/collection-constructors.test.ts`: exit 0, 32 passed (Node agreement).
+    - `new Set("ab")` gives TSL-E205.
+    - `x:es/String#prototype.slice` and `x:es/ReadonlyArray#prototype.map` (thisArg) are in `module.externals`.
+  - [x] T-P2-59 `status: done`, with handoff entry `2026-10-06T01:10Z · impl-T-BLT-08` ("Fulfilled by T-BLT-08"), merged in `26ea01ab9`.
+  - [x] `rg -nw libCallForm packages`: no match (exit 1). T-RUN-05 `done` deleted it (`30db4d7f5`). The plain `rg -n` matches only the test helper `libCallForms` in `collection-constructor-refusals.test.ts`. The report names T-RUN-05 as owner.
+  - [x] GLOSSARY: Built-in catalogue, Call form (`FormId`), Canonical owner and Facade row (`FACADE`), placed alphabetically.
+  - [ ] `pnpm check` exits 0: deferred to §9 step 5. This is an epic exit, so the reviewer runs the full gate solo (§9 step 5).
+  - [x] `node scripts/check-plan.mjs`: exit 0, 745 tasks valid (23 warnings, all V11 globs on other `todo` tasks).
+- Compile-time completeness (temporary edits, reverted; `git status --short` empty afterwards):
+  - Deleting the `FACADE` row `"Array.some:idx"` makes `pnpm -s typecheck:packages` exit 1 with TS2741 at `facade.ts(112,14)`.
+  - Injecting the lib member `Array#bltExitProbe` into `support/lib-members.ts` `readLib()` makes `npx vitest run packages/front/test/builtins-lib.test.ts` exit 1, 3 failed / 33 passed (baseline: 36 passed). I injected at the reader, not into the pinned lib `.d.ts`, because that file is in the shared pnpm store.
+- Byte-identity:
+  - `git log --grep='^T-BLT-NN:'` shows that only T-BLT-06 `c05576f09` touched `fixtures/golden/tsir`, with 66 `+"form"` lines plus the schema-version line. No BLT commit touched the Lean corpus.
+  - Today: `gen-tsir-goldens --check` exit 0 (53 byte-identical); `gen-corpus-lean --check` exit 0 (156 byte-identical).
+- Census: from committed history, with no qadi checkout. Before BLT, `34143427c`: 34/564 (6.03 %). After T-BLT-08, `86c256b28` = the census at the `26ea01ab9` merge: 31/560 (5.54 %). The whole delta is the qadi pin move `dd4d247` → `c75220e` (source drift), as T-BLT-05's handoff shows.
+- Cheap gates (branch, after the commit):
+  - `pnpm -s typecheck:packages`: exit 0
+  - `node scripts/check-front-hygiene.mjs`: exit 0
+  - `node scripts/check-plan.mjs`: exit 0
+  - `node scripts/check-plan.mjs --touches-diff T-BLT-EXIT`: exit 0 (2 paths, inside touches)
+- Pre-review gate: the diff touches no `packages/<pkg>/` and no check-step input except `.plan/GLOSSARY.md`, which check-plan reads (green above). No package vitest suite applies. No generator output can change, and `packages/tsir/test/fixtures/mutation-catalogue/**` is not changed: the catalogue is unchanged.
+- Implementer mutations: none apply, because no guard, branch, refusal or fallback was added (report and glossary only).
+- Open: report §5.3. `packages/front/src/lower/receiver-mutation.ts:557,657` compare a canonical `BuiltinRef.owner` with `"ReadonlyMap"`. They were added after BLT by `.plan` T-P2-31 (`419d93e2d`), are unreachable and have no behaviour effect. They are recorded for T-TRK-EXIT's re-review, not filed: filing in BLT would add a dependency to this exit. Mutation attestation: none needed. Any mutation-score evidence is deferred under D-21.
+- Load: 1-minute load 6 to 18 during the measurements.
+
