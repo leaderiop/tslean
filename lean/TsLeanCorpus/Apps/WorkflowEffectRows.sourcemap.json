@@ -1,0 +1,259 @@
+{
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.Enum_EnumNotFoundTooLarge",
+      "leanLine": 32,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 73,
+        "end": 2224,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 48,
+        "start": 2171
+      },
+      "tsirId": "t:apps/workflow-effect-rows.ts#EnumNotFoundTooLarge"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.Record_LookupErrorNotFound",
+      "leanLine": 11,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 27,
+        "end": 869,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 22,
+        "start": 861
+      },
+      "tsirId": "t:apps/workflow-effect-rows.ts#LookupErrorNotFound"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.Record_LookupErrorTooLarge",
+      "leanLine": 13,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 38,
+        "end": 880,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 22,
+        "start": 872
+      },
+      "tsirId": "t:apps/workflow-effect-rows.ts#LookupErrorTooLarge"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.Record_NotFound",
+      "leanLine": 28,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 751,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 12,
+        "start": 671
+      },
+      "tsirId": "t:apps/workflow-effect-rows.ts#NotFound"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.Record_TooLarge",
+      "leanLine": 30,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 833,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 17,
+        "start": 753
+      },
+      "tsirId": "t:apps/workflow-effect-rows.ts#TooLarge"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.Union_LookupError",
+      "leanLine": 15,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 880,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 22,
+        "start": 835
+      },
+      "tsirId": "t:apps/workflow-effect-rows.ts#LookupError"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.allRow",
+      "leanLine": 89,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 23,
+        "end": 2596,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 54,
+        "start": 2477
+      },
+      "tsirId": "v:apps/workflow-effect-rows.ts#allRow"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.catchRow",
+      "leanLine": 103,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 25,
+        "end": 2224,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 48,
+        "start": 2123
+      },
+      "tsirId": "v:apps/workflow-effect-rows.ts#catchRow"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.catchTagRow",
+      "leanLine": 107,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 28,
+        "end": 2097,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 45,
+        "start": 1977
+      },
+      "tsirId": "v:apps/workflow-effect-rows.ts#catchTagRow"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.failRow",
+      "leanLine": 111,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 24,
+        "end": 1607,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 36,
+        "start": 1501
+      },
+      "tsirId": "v:apps/workflow-effect-rows.ts#failRow"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.flatMapRow",
+      "leanLine": 115,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 27,
+        "end": 1948,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 42,
+        "start": 1836
+      },
+      "tsirId": "v:apps/workflow-effect-rows.ts#flatMapRow"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.genRow",
+      "leanLine": 121,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 23,
+        "end": 2854,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 57,
+        "start": 2620
+      },
+      "tsirId": "v:apps/workflow-effect-rows.ts#genRow"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.lookup",
+      "leanLine": 95,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 23,
+        "end": 1393,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 27,
+        "start": 1216
+      },
+      "tsirId": "v:apps/workflow-effect-rows.ts#lookup"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.mapRow",
+      "leanLine": 134,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 23,
+        "end": 1808,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 40,
+        "start": 1718
+      },
+      "tsirId": "v:apps/workflow-effect-rows.ts#mapRow"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.optionRow",
+      "leanLine": 140,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 26,
+        "end": 2453,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 52,
+        "start": 2372
+      },
+      "tsirId": "v:apps/workflow-effect-rows.ts#optionRow"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.resultRow",
+      "leanLine": 144,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 26,
+        "end": 2345,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 50,
+        "start": 2251
+      },
+      "tsirId": "v:apps/workflow-effect-rows.ts#resultRow"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.succeedRow",
+      "leanLine": 148,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 27,
+        "end": 1476,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 34,
+        "start": 1421
+      },
+      "tsirId": "v:apps/workflow-effect-rows.ts#succeedRow"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.syncRow",
+      "leanLine": 151,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 24,
+        "end": 1694,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 38,
+        "start": 1632
+      },
+      "tsirId": "v:apps/workflow-effect-rows.ts#syncRow"
+    }
+  ],
+  "module": "apps/workflow-effect-rows.ts",
+  "refused": [],
+  "version": "tsl-map/1"
+}

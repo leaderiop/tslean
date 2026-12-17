@@ -52,15 +52,13 @@ const withoutInstanceLinks = (module: unknown): unknown => ({ ...(module as Json
 const goldens = new Map(goldenNames.map((name) => [name, withoutInstanceLinks(withoutTypeSpans(readJson(new URL(name, GOLDEN_DIR))))] as const))
 const allTypes = [...goldens.values()].flatMap((module) => (module as { readonly types: never[] }).types)
 
-/* T-BLT-18: the `form: null` rule is proved over the adapter goldens (the effect-adapter fixture, every Effect row;
- * `packages/front/test/effect-adapter-golden.test.ts` is their generator and checks them byte for byte against a fresh
- * extraction) and, since T-P5-03b removed the TSL-E400 gate, over the corpus goldens' own Effect computations. */
-const ADAPTER_DIR = new URL("fixtures/effect-adapter/", import.meta.url)
-const adapterNames = modulesIn(ADAPTER_DIR)
-const adapters = new Map(adapterNames.map((name) => [name, withoutTypeSpans(readJson(new URL(name, ADAPTER_DIR)))] as const))
-const adapterTypes = [...adapters.values()].flatMap((module) => (module as { readonly types: never[] }).types)
+/* T-BLT-18 proved the `form: null` rule over test-only adapter goldens; since T-P5-03b removed the TSL-E400 gate the
+ * corpus carries every Effect row (`fixtures/apps/workflow-effect-rows.ts`, T-BLT-22), so the rule is proved over the
+ * corpus goldens alone. `packages/front/test/effect-adapter-golden.test.ts` holds a fresh front extraction of the
+ * corpus to the same rule and to these goldens. */
+const EFFECT_ROWS_GOLDEN = "apps__workflow-effect-rows.tsir.json"
 const isPkg = (call: Json): boolean => String(call["model"]).startsWith("pkg:")
-const pkgCalls = (): Json[] => [...goldens.values(), ...adapters.values()].flatMap((module) => libCalls(module).filter(isPkg))
+const pkgCalls = (): Json[] => [...goldens.values()].flatMap((module) => libCalls(module).filter(isPkg))
 
 const program = (version: string, modules: readonly unknown[]): unknown => ({
   schemaVersion: version,
@@ -99,7 +97,7 @@ describe("every golden libCall records its form (tsir/0.3 and later)", () => {
     expect(pkg).toBeGreaterThan(0)
   })
 
-  it("a pkg: model carries null: the committed adapter goldens hold at least 30 pkg: libCalls over every adapter row, and every one has form null", () => {
+  it("a pkg: model carries null: the corpus goldens hold at least 30 pkg: libCalls over every Effect row and both port rows, and every one has form null", () => {
     const calls = pkgCalls()
     expect(calls.length).toBeGreaterThanOrEqual(30)
     const models = new Set(calls.map((call) => call["model"]))
@@ -111,8 +109,8 @@ describe("every golden libCall records its form (tsir/0.3 and later)", () => {
       expect("form" in call, String(call["model"])).toBe(true)
       expect(call["form"], String(call["model"])).toBeNull()
     }
-    // Every adapter golden decodes as the current version (the decoder enforces the same rule: see (e)).
-    for (const [name, module] of adapters) expect(() => decodeTsirModule(SCHEMA_VERSION, module), name).not.toThrow()
+    // Every golden holding a pkg: call decodes as the current version (the decoder enforces the same rule: see (e)).
+    for (const [name, module] of goldens) if (libCalls(module).some(isPkg)) expect(() => decodeTsirModule(SCHEMA_VERSION, module), name).not.toThrow()
   })
 })
 
@@ -153,20 +151,18 @@ describe("a tsir/0.2 document reads losslessly: the derived form is the recorded
     expect(migrated.modules).toEqual(current.modules)
   })
 
-  it("(b) the same over the adapter goldens: every pkg: libCall is re-derived as form null, never an ES form", () => {
-    const stripped = adapterNames.map((name) => stripForms(adapters.get(name)))
+  it("(b) the same over the pkg: calls: at least 30 corpus pkg: libCalls are re-derived as form null, never an ES form", () => {
+    const stripped = goldenNames.map((name) => stripForms(goldens.get(name)))
     const migrated = decodeTsirProgram(program(TSIR_0_2, stripped))
-    const current = decodeTsirProgram(program(SCHEMA_VERSION, adapterNames.map((name) => adapters.get(name))))
     let pkg = 0
-    for (const [index, name] of adapterNames.entries()) {
+    for (const [index, name] of goldenNames.entries()) {
       const derived = libCalls(migrated.modules[index]).filter(isPkg)
-      const recorded = libCalls(adapters.get(name)).filter(isPkg)
+      const recorded = libCalls(goldens.get(name)).filter(isPkg)
       expect(derived.map((call) => [call["model"], call["form"]]), name).toEqual(recorded.map((call) => [call["model"], call["form"]]))
       for (const call of derived) expect(call["form"], String(call["model"])).toBeNull()
       pkg += derived.length
     }
     expect(pkg).toBeGreaterThanOrEqual(30)
-    expect(migrated.modules).toEqual(current.modules)
   })
 })
 
@@ -217,8 +213,7 @@ describe("(c) a tsir/0.3 libCall that breaks the form contract fails to decode, 
 
 describe("(e) a tsir/0.3 pkg: libCall that breaks the form contract fails to decode, naming the model", () => {
   const withPkgCall = (): { readonly doc: Json; readonly call: Json } => {
-    const name = adapterNames.find((n) => n.endsWith("rows.tsir.json"))!
-    const doc = structuredClone(adapters.get(name)) as Json
+    const doc = structuredClone(goldens.get(EFFECT_ROWS_GOLDEN)) as Json
     const call = libCalls(doc).find((c) => c["model"] === "pkg:effect/Effect#succeed")!
     expect(call["form"]).toBeNull()
     return { doc, call }

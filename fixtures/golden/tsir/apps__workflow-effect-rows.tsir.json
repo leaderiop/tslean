@@ -1,5 +1,258 @@
 {
-  "assumptions": [],
+  "assumptions": [
+    {
+      "id": "a:cast.1",
+      "k": "cast",
+      "note": "`as` cast recorded for TSL-S4",
+      "span": {
+        "column": 24,
+        "end": 1352,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 29,
+        "start": 1312
+      }
+    },
+    {
+      "id": "a:cast.2",
+      "k": "cast",
+      "note": "`as` cast recorded for TSL-S4",
+      "span": {
+        "column": 89,
+        "end": 1606,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 36,
+        "start": 1566
+      }
+    },
+    {
+      "id": "a:cast.3",
+      "k": "cast",
+      "note": "`as` cast recorded for TSL-S4",
+      "span": {
+        "column": 33,
+        "end": 2825,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 61,
+        "start": 2785
+      }
+    },
+    {
+      "id": "a:trust-54",
+      "k": "numberInput",
+      "note": "allRow: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 23,
+        "end": 2596,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 54,
+        "start": 2477
+      }
+    },
+    {
+      "id": "a:trust-55",
+      "k": "numberInput",
+      "note": "catchRow: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 25,
+        "end": 2224,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 48,
+        "start": 2123
+      }
+    },
+    {
+      "id": "a:trust-56",
+      "k": "numberInput",
+      "note": "catchTagRow: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 28,
+        "end": 2097,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 45,
+        "start": 1977
+      }
+    },
+    {
+      "id": "a:trust-57",
+      "k": "numberInput",
+      "note": "failRow: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 24,
+        "end": 1607,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 36,
+        "start": 1501
+      }
+    },
+    {
+      "id": "a:trust-58",
+      "k": "numberInput",
+      "note": "flatMapRow: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 27,
+        "end": 1948,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 42,
+        "start": 1836
+      }
+    },
+    {
+      "id": "a:trust-59",
+      "k": "numberInput",
+      "note": "genRow: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 23,
+        "end": 2854,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 57,
+        "start": 2620
+      }
+    },
+    {
+      "id": "a:trust-60",
+      "k": "numberInput",
+      "note": "lookup: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 23,
+        "end": 1393,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 27,
+        "start": 1216
+      }
+    },
+    {
+      "id": "a:trust-61",
+      "k": "numberInput",
+      "note": "mapRow: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 23,
+        "end": 1808,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 40,
+        "start": 1718
+      }
+    },
+    {
+      "id": "a:trust-62",
+      "k": "numberInput",
+      "note": "optionRow: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 26,
+        "end": 2453,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 52,
+        "start": 2372
+      }
+    },
+    {
+      "id": "a:trust-63",
+      "k": "numberInput",
+      "note": "resultRow: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 26,
+        "end": 2345,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 50,
+        "start": 2251
+      }
+    },
+    {
+      "id": "a:trust-64",
+      "k": "numberInput",
+      "note": "succeedRow: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 27,
+        "end": 1476,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 34,
+        "start": 1421
+      }
+    },
+    {
+      "id": "a:trust-65",
+      "k": "numberInput",
+      "note": "syncRow: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 24,
+        "end": 1694,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 38,
+        "start": 1632
+      }
+    },
+    {
+      "id": "a:realm.1",
+      "k": "realm",
+      "note": "builtins unmodified",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.2",
+      "k": "realm",
+      "note": "no Proxies",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.3",
+      "k": "realm",
+      "note": "no accessors/`valueOf` on data types",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.4",
+      "k": "realm",
+      "note": "no cross-`await` shared mutable state",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.5",
+      "k": "realm",
+      "note": "bounded recursion depth (no `RangeError` stack overflow)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.6",
+      "k": "realm",
+      "note": "declared properties are own, enumerable data properties",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 1,
+        "start": 0
+      }
+    }
+  ],
   "constants": [],
   "externals": [],
   "functions": [
@@ -14,14 +267,32 @@
                   {
                     "k": "item",
                     "value": {
-                      "k": "var",
-                      "ref": "l:a",
+                      "args": [
+                        {
+                          "k": "var",
+                          "ref": "l:n",
+                          "span": {
+                            "column": 30,
+                            "end": 2570,
+                            "file": "apps/workflow-effect-rows.ts",
+                            "line": 55,
+                            "start": 2569
+                          },
+                          "type": {
+                            "k": "num"
+                          }
+                        }
+                      ],
+                      "form": null,
+                      "k": "libCall",
+                      "model": "pkg:effect/Effect#succeed",
+                      "receiver": null,
                       "span": {
                         "column": 15,
-                        "end": 1533,
-                        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                        "line": 32,
-                        "start": 1532
+                        "end": 2571,
+                        "file": "apps/workflow-effect-rows.ts",
+                        "line": 55,
+                        "start": 2554
                       },
                       "type": {
                         "args": [
@@ -47,14 +318,32 @@
                   {
                     "k": "item",
                     "value": {
-                      "k": "var",
-                      "ref": "l:b",
+                      "args": [
+                        {
+                          "k": "var",
+                          "ref": "l:label",
+                          "span": {
+                            "column": 49,
+                            "end": 2593,
+                            "file": "apps/workflow-effect-rows.ts",
+                            "line": 55,
+                            "start": 2588
+                          },
+                          "type": {
+                            "k": "str"
+                          }
+                        }
+                      ],
+                      "form": null,
+                      "k": "libCall",
+                      "model": "pkg:effect/Effect#succeed",
+                      "receiver": null,
                       "span": {
-                        "column": 18,
-                        "end": 1536,
-                        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                        "line": 32,
-                        "start": 1535
+                        "column": 34,
+                        "end": 2594,
+                        "file": "apps/workflow-effect-rows.ts",
+                        "line": 55,
+                        "start": 2573
                       },
                       "type": {
                         "args": [
@@ -81,10 +370,10 @@
                 "k": "array",
                 "span": {
                   "column": 14,
-                  "end": 1537,
-                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                  "line": 32,
-                  "start": 1531
+                  "end": 2595,
+                  "file": "apps/workflow-effect-rows.ts",
+                  "line": 55,
+                  "start": 2553
                 },
                 "type": {
                   "elems": [
@@ -138,10 +427,10 @@
             "receiver": null,
             "span": {
               "column": 3,
-              "end": 1538,
-              "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-              "line": 32,
-              "start": 1520
+              "end": 2596,
+              "file": "apps/workflow-effect-rows.ts",
+              "line": 55,
+              "start": 2542
             },
             "type": {
               "args": [
@@ -177,61 +466,37 @@
       "effects": {
         "async": false,
         "libEffects": [
-          "pkg:effect/Effect#all"
+          "pkg:effect/Effect#all",
+          "pkg:effect/Effect#succeed"
         ],
         "mutatesCaptures": false,
         "mutatesParams": [],
         "throws": false
       },
       "exported": true,
-      "id": "v:packages/front/test/fixtures/effect-adapter/rows.ts#allRow",
+      "id": "v:apps/workflow-effect-rows.ts#allRow",
       "name": "allRow",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:n",
+          "l:label"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
       "params": [
         {
-          "id": "l:a",
-          "name": "a",
+          "id": "l:n",
+          "name": "n",
           "type": {
-            "args": [
-              {
-                "k": "num"
-              },
-              {
-                "args": [],
-                "k": "lib",
-                "model": "lib:ts/never#type"
-              },
-              {
-                "args": [],
-                "k": "lib",
-                "model": "lib:ts/never#type"
-              }
-            ],
-            "k": "lib",
-            "model": "pkg:effect/Effect#Effect"
+            "k": "num"
           }
         },
         {
-          "id": "l:b",
-          "name": "b",
+          "id": "l:label",
+          "name": "label",
           "type": {
-            "args": [
-              {
-                "k": "str"
-              },
-              {
-                "args": [],
-                "k": "lib",
-                "model": "lib:ts/never#type"
-              },
-              {
-                "args": [],
-                "k": "lib",
-                "model": "lib:ts/never#type"
-              }
-            ],
-            "k": "lib",
-            "model": "pkg:effect/Effect#Effect"
+            "k": "str"
           }
         }
       ],
@@ -265,10 +530,10 @@
       },
       "span": {
         "column": 23,
-        "end": 1538,
-        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-        "line": 31,
-        "start": 1429
+        "end": 2596,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 54,
+        "start": 2477
       },
       "specs": null,
       "throws": null,
@@ -281,99 +546,30 @@
           "value": {
             "args": [
               {
-                "k": "var",
-                "ref": "l:n",
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:key",
+                    "span": {
+                      "column": 93,
+                      "end": 2194,
+                      "file": "apps/workflow-effect-rows.ts",
+                      "line": 48,
+                      "start": 2191
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "callee": "v:apps/workflow-effect-rows.ts#lookup",
+                "k": "call",
                 "span": {
-                  "column": 44,
-                  "end": 1956,
-                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                  "line": 45,
-                  "start": 1955
-                },
-                "type": {
-                  "k": "num"
-                }
-              },
-              {
-                "k": "lit",
-                "span": {
-                  "column": 48,
-                  "end": 1960,
-                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                  "line": 45,
-                  "start": 1959
-                },
-                "type": {
-                  "k": "lit",
-                  "value": 1
-                },
-                "value": 1
-              }
-            ],
-            "k": "num",
-            "op": "add",
-            "span": {
-              "column": 44,
-              "end": 1960,
-              "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-              "line": 45,
-              "start": 1955
-            },
-            "type": {
-              "k": "num"
-            }
-          }
-        }
-      ],
-      "effects": {
-        "async": false,
-        "libEffects": [],
-        "mutatesCaptures": false,
-        "mutatesParams": [],
-        "throws": false
-      },
-      "exported": true,
-      "id": "v:packages/front/test/fixtures/effect-adapter/rows.ts#bump",
-      "name": "bump",
-      "ownership": null,
-      "params": [
-        {
-          "id": "l:n",
-          "name": "n",
-          "type": {
-            "k": "num"
-          }
-        }
-      ],
-      "result": {
-        "k": "num"
-      },
-      "span": {
-        "column": 21,
-        "end": 1960,
-        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-        "line": 45,
-        "start": 1932
-      },
-      "specs": null,
-      "throws": null,
-      "typeParams": []
-    },
-    {
-      "body": [
-        {
-          "k": "return",
-          "value": {
-            "args": [
-              {
-                "k": "var",
-                "ref": "l:ea",
-                "span": {
-                  "column": 16,
-                  "end": 966,
-                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                  "line": 20,
-                  "start": 964
+                  "column": 86,
+                  "end": 2195,
+                  "file": "apps/workflow-effect-rows.ts",
+                  "line": 48,
+                  "start": 2184
                 },
                 "type": {
                   "args": [
@@ -381,7 +577,7 @@
                       "k": "num"
                     },
                     {
-                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
+                      "decl": "t:apps/workflow-effect-rows.ts#LookupError",
                       "k": "ref"
                     },
                     {
@@ -404,27 +600,27 @@
                         "k": "var",
                         "ref": "l:e",
                         "span": {
-                          "column": 39,
-                          "end": 988,
-                          "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                          "line": 20,
-                          "start": 987
+                          "column": 118,
+                          "end": 2217,
+                          "file": "apps/workflow-effect-rows.ts",
+                          "line": 48,
+                          "start": 2216
                         },
                         "type": {
-                          "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
+                          "decl": "t:apps/workflow-effect-rows.ts#LookupError",
                           "k": "ref"
                         }
                       },
                       "optionalChain": false,
                       "span": {
-                        "column": 39,
-                        "end": 993,
-                        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                        "line": 20,
-                        "start": 987
+                        "column": 118,
+                        "end": 2222,
+                        "file": "apps/workflow-effect-rows.ts",
+                        "line": 48,
+                        "start": 2216
                       },
                       "type": {
-                        "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#EnumInvalidNotFound",
+                        "decl": "t:apps/workflow-effect-rows.ts#EnumNotFoundTooLarge",
                         "k": "ref"
                       }
                     }
@@ -434,11 +630,11 @@
                   "model": "pkg:effect/Effect#fail",
                   "receiver": null,
                   "span": {
-                    "column": 27,
-                    "end": 994,
-                    "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                    "line": 20,
-                    "start": 975
+                    "column": 106,
+                    "end": 2223,
+                    "file": "apps/workflow-effect-rows.ts",
+                    "line": 48,
+                    "start": 2204
                   },
                   "type": {
                     "args": [
@@ -448,7 +644,7 @@
                         "model": "lib:ts/never#type"
                       },
                       {
-                        "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#EnumInvalidNotFound",
+                        "decl": "t:apps/workflow-effect-rows.ts#EnumNotFoundTooLarge",
                         "k": "ref"
                       },
                       {
@@ -468,23 +664,23 @@
                     "id": "l:e",
                     "name": "e",
                     "type": {
-                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
+                      "decl": "t:apps/workflow-effect-rows.ts#LookupError",
                       "k": "ref"
                     }
                   }
                 ],
                 "span": {
-                  "column": 20,
-                  "end": 994,
-                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                  "line": 20,
-                  "start": 968
+                  "column": 99,
+                  "end": 2223,
+                  "file": "apps/workflow-effect-rows.ts",
+                  "line": 48,
+                  "start": 2197
                 },
                 "type": {
                   "k": "fn",
                   "params": [
                     {
-                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
+                      "decl": "t:apps/workflow-effect-rows.ts#LookupError",
                       "k": "ref"
                     }
                   ],
@@ -496,7 +692,7 @@
                         "model": "lib:ts/never#type"
                       },
                       {
-                        "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#EnumInvalidNotFound",
+                        "decl": "t:apps/workflow-effect-rows.ts#EnumNotFoundTooLarge",
                         "k": "ref"
                       },
                       {
@@ -517,11 +713,11 @@
             "model": "pkg:effect/Effect#catch",
             "receiver": null,
             "span": {
-              "column": 3,
-              "end": 995,
-              "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-              "line": 20,
-              "start": 951
+              "column": 73,
+              "end": 2224,
+              "file": "apps/workflow-effect-rows.ts",
+              "line": 48,
+              "start": 2171
             },
             "type": {
               "args": [
@@ -529,7 +725,7 @@
                   "k": "num"
                 },
                 {
-                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#EnumInvalidNotFound",
+                  "decl": "t:apps/workflow-effect-rows.ts#EnumNotFoundTooLarge",
                   "k": "ref"
                 },
                 {
@@ -555,30 +751,23 @@
         "throws": false
       },
       "exported": true,
-      "id": "v:packages/front/test/fixtures/effect-adapter/rows.ts#catchRow",
+      "id": "v:apps/workflow-effect-rows.ts#catchRow",
       "name": "catchRow",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:key"
+        ],
+        "escapingLocals": [
+          "l:e"
+        ],
+        "ownedLocals": []
+      },
       "params": [
         {
-          "id": "l:ea",
-          "name": "ea",
+          "id": "l:key",
+          "name": "key",
           "type": {
-            "args": [
-              {
-                "k": "num"
-              },
-              {
-                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
-                "k": "ref"
-              },
-              {
-                "args": [],
-                "k": "lib",
-                "model": "lib:ts/never#type"
-              }
-            ],
-            "k": "lib",
-            "model": "pkg:effect/Effect#Effect"
+            "k": "num"
           }
         }
       ],
@@ -601,10 +790,10 @@
       },
       "span": {
         "column": 25,
-        "end": 995,
-        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-        "line": 19,
-        "start": 877
+        "end": 2224,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 48,
+        "start": 2123
       },
       "specs": null,
       "throws": null,
@@ -617,14 +806,30 @@
           "value": {
             "args": [
               {
-                "k": "var",
-                "ref": "l:ea",
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:key",
+                    "span": {
+                      "column": 26,
+                      "end": 2058,
+                      "file": "apps/workflow-effect-rows.ts",
+                      "line": 46,
+                      "start": 2055
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "callee": "v:apps/workflow-effect-rows.ts#lookup",
+                "k": "call",
                 "span": {
                   "column": 19,
-                  "end": 813,
-                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                  "line": 17,
-                  "start": 811
+                  "end": 2059,
+                  "file": "apps/workflow-effect-rows.ts",
+                  "line": 46,
+                  "start": 2048
                 },
                 "type": {
                   "args": [
@@ -632,7 +837,7 @@
                       "k": "num"
                     },
                     {
-                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
+                      "decl": "t:apps/workflow-effect-rows.ts#LookupError",
                       "k": "ref"
                     },
                     {
@@ -648,11 +853,11 @@
               {
                 "k": "lit",
                 "span": {
-                  "column": 23,
-                  "end": 825,
-                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                  "line": 17,
-                  "start": 815
+                  "column": 32,
+                  "end": 2071,
+                  "file": "apps/workflow-effect-rows.ts",
+                  "line": 46,
+                  "start": 2061
                 },
                 "type": {
                   "k": "lit",
@@ -666,11 +871,11 @@
                     {
                       "k": "lit",
                       "span": {
-                        "column": 56,
-                        "end": 849,
-                        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                        "line": 17,
-                        "start": 848
+                        "column": 65,
+                        "end": 2095,
+                        "file": "apps/workflow-effect-rows.ts",
+                        "line": 46,
+                        "start": 2094
                       },
                       "type": {
                         "k": "lit",
@@ -684,11 +889,11 @@
                   "model": "pkg:effect/Effect#succeed",
                   "receiver": null,
                   "span": {
-                    "column": 41,
-                    "end": 850,
-                    "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                    "line": 17,
-                    "start": 833
+                    "column": 50,
+                    "end": 2096,
+                    "file": "apps/workflow-effect-rows.ts",
+                    "line": 46,
+                    "start": 2079
                   },
                   "type": {
                     "args": [
@@ -714,11 +919,11 @@
                 "k": "lambda",
                 "params": [],
                 "span": {
-                  "column": 35,
-                  "end": 850,
-                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                  "line": 17,
-                  "start": 827
+                  "column": 44,
+                  "end": 2096,
+                  "file": "apps/workflow-effect-rows.ts",
+                  "line": 46,
+                  "start": 2073
                 },
                 "type": {
                   "k": "fn",
@@ -752,10 +957,10 @@
             "receiver": null,
             "span": {
               "column": 3,
-              "end": 851,
-              "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-              "line": 17,
-              "start": 795
+              "end": 2097,
+              "file": "apps/workflow-effect-rows.ts",
+              "line": 46,
+              "start": 2032
             },
             "type": {
               "args": [
@@ -763,7 +968,7 @@
                   "k": "num"
                 },
                 {
-                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
+                  "decl": "t:apps/workflow-effect-rows.ts#LookupError",
                   "k": "ref"
                 },
                 {
@@ -789,30 +994,21 @@
         "throws": false
       },
       "exported": true,
-      "id": "v:packages/front/test/fixtures/effect-adapter/rows.ts#catchTagRow",
+      "id": "v:apps/workflow-effect-rows.ts#catchTagRow",
       "name": "catchTagRow",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:key"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
       "params": [
         {
-          "id": "l:ea",
-          "name": "ea",
+          "id": "l:key",
+          "name": "key",
           "type": {
-            "args": [
-              {
-                "k": "num"
-              },
-              {
-                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
-                "k": "ref"
-              },
-              {
-                "args": [],
-                "k": "lib",
-                "model": "lib:ts/never#type"
-              }
-            ],
-            "k": "lib",
-            "model": "pkg:effect/Effect#Effect"
+            "k": "num"
           }
         }
       ],
@@ -822,7 +1018,7 @@
             "k": "num"
           },
           {
-            "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
+            "decl": "t:apps/workflow-effect-rows.ts#LookupError",
             "k": "ref"
           },
           {
@@ -836,10 +1032,10 @@
       },
       "span": {
         "column": 28,
-        "end": 851,
-        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-        "line": 16,
-        "start": 719
+        "end": 2097,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 45,
+        "start": 1977
       },
       "specs": null,
       "throws": null,
@@ -852,17 +1048,73 @@
           "value": {
             "args": [
               {
-                "k": "var",
-                "ref": "l:e",
+                "arg": {
+                  "decl": "t:apps/workflow-effect-rows.ts#LookupErrorNotFound",
+                  "fields": [
+                    {
+                      "name": "_tag",
+                      "value": {
+                        "k": "lit",
+                        "span": {
+                          "column": 97,
+                          "end": 1584,
+                          "file": "apps/workflow-effect-rows.ts",
+                          "line": 36,
+                          "start": 1574
+                        },
+                        "type": {
+                          "k": "lit",
+                          "value": "NotFound"
+                        },
+                        "value": "NotFound"
+                      }
+                    },
+                    {
+                      "name": "key",
+                      "value": {
+                        "k": "var",
+                        "ref": "l:key",
+                        "span": {
+                          "column": 109,
+                          "end": 1589,
+                          "file": "apps/workflow-effect-rows.ts",
+                          "line": 36,
+                          "start": 1586
+                        },
+                        "type": {
+                          "k": "num"
+                        }
+                      }
+                    }
+                  ],
+                  "k": "object",
+                  "span": {
+                    "column": 89,
+                    "end": 1591,
+                    "file": "apps/workflow-effect-rows.ts",
+                    "line": 36,
+                    "start": 1566
+                  },
+                  "type": {
+                    "decl": "t:apps/workflow-effect-rows.ts#LookupErrorNotFound",
+                    "k": "ref"
+                  }
+                },
+                "assumption": "a:cast.2",
+                "k": "assumeCast",
                 "span": {
-                  "column": 86,
-                  "end": 324,
-                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                  "line": 7,
-                  "start": 323
+                  "column": 89,
+                  "end": 1606,
+                  "file": "apps/workflow-effect-rows.ts",
+                  "line": 36,
+                  "start": 1566
+                },
+                "to": {
+                  "decl": "t:apps/workflow-effect-rows.ts#LookupError",
+                  "k": "ref"
                 },
                 "type": {
-                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
+                  "decl": "t:apps/workflow-effect-rows.ts#LookupError",
                   "k": "ref"
                 }
               }
@@ -872,11 +1124,11 @@
             "model": "pkg:effect/Effect#fail",
             "receiver": null,
             "span": {
-              "column": 74,
-              "end": 325,
-              "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-              "line": 7,
-              "start": 311
+              "column": 77,
+              "end": 1607,
+              "file": "apps/workflow-effect-rows.ts",
+              "line": 36,
+              "start": 1554
             },
             "type": {
               "args": [
@@ -886,7 +1138,7 @@
                   "model": "lib:ts/never#type"
                 },
                 {
-                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
+                  "decl": "t:apps/workflow-effect-rows.ts#LookupError",
                   "k": "ref"
                 },
                 {
@@ -911,16 +1163,21 @@
         "throws": false
       },
       "exported": true,
-      "id": "v:packages/front/test/fixtures/effect-adapter/rows.ts#failRow",
+      "id": "v:apps/workflow-effect-rows.ts#failRow",
       "name": "failRow",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:key"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
       "params": [
         {
-          "id": "l:e",
-          "name": "e",
+          "id": "l:key",
+          "name": "key",
           "type": {
-            "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
-            "k": "ref"
+            "k": "num"
           }
         }
       ],
@@ -930,7 +1187,7 @@
             "k": "num"
           },
           {
-            "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
+            "decl": "t:apps/workflow-effect-rows.ts#LookupError",
             "k": "ref"
           },
           {
@@ -944,10 +1201,10 @@
       },
       "span": {
         "column": 24,
-        "end": 325,
-        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-        "line": 7,
-        "start": 261
+        "end": 1607,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 36,
+        "start": 1501
       },
       "specs": null,
       "throws": null,
@@ -960,14 +1217,30 @@
           "value": {
             "args": [
               {
-                "k": "var",
-                "ref": "l:ea",
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:key",
+                    "span": {
+                      "column": 25,
+                      "end": 1916,
+                      "file": "apps/workflow-effect-rows.ts",
+                      "line": 43,
+                      "start": 1913
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "callee": "v:apps/workflow-effect-rows.ts#lookup",
+                "k": "call",
                 "span": {
                   "column": 18,
-                  "end": 659,
-                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                  "line": 14,
-                  "start": 657
+                  "end": 1917,
+                  "file": "apps/workflow-effect-rows.ts",
+                  "line": 43,
+                  "start": 1906
                 },
                 "type": {
                   "args": [
@@ -975,7 +1248,7 @@
                       "k": "num"
                     },
                     {
-                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
+                      "decl": "t:apps/workflow-effect-rows.ts#LookupError",
                       "k": "ref"
                     },
                     {
@@ -997,11 +1270,11 @@
                           "k": "var",
                           "ref": "l:n",
                           "span": {
-                            "column": 44,
-                            "end": 684,
-                            "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                            "line": 14,
-                            "start": 683
+                            "column": 53,
+                            "end": 1942,
+                            "file": "apps/workflow-effect-rows.ts",
+                            "line": 43,
+                            "start": 1941
                           },
                           "type": {
                             "k": "num"
@@ -1010,11 +1283,11 @@
                         {
                           "k": "lit",
                           "span": {
-                            "column": 48,
-                            "end": 688,
-                            "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                            "line": 14,
-                            "start": 687
+                            "column": 57,
+                            "end": 1946,
+                            "file": "apps/workflow-effect-rows.ts",
+                            "line": 43,
+                            "start": 1945
                           },
                           "type": {
                             "k": "lit",
@@ -1026,11 +1299,11 @@
                       "k": "num",
                       "op": "add",
                       "span": {
-                        "column": 44,
-                        "end": 688,
-                        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                        "line": 14,
-                        "start": 683
+                        "column": 53,
+                        "end": 1946,
+                        "file": "apps/workflow-effect-rows.ts",
+                        "line": 43,
+                        "start": 1941
                       },
                       "type": {
                         "k": "num"
@@ -1042,11 +1315,11 @@
                   "model": "pkg:effect/Effect#succeed",
                   "receiver": null,
                   "span": {
-                    "column": 29,
-                    "end": 689,
-                    "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                    "line": 14,
-                    "start": 668
+                    "column": 38,
+                    "end": 1947,
+                    "file": "apps/workflow-effect-rows.ts",
+                    "line": 43,
+                    "start": 1926
                   },
                   "type": {
                     "args": [
@@ -1080,11 +1353,11 @@
                   }
                 ],
                 "span": {
-                  "column": 22,
-                  "end": 689,
-                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                  "line": 14,
-                  "start": 661
+                  "column": 31,
+                  "end": 1947,
+                  "file": "apps/workflow-effect-rows.ts",
+                  "line": 43,
+                  "start": 1919
                 },
                 "type": {
                   "k": "fn",
@@ -1122,10 +1395,10 @@
             "receiver": null,
             "span": {
               "column": 3,
-              "end": 690,
-              "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-              "line": 14,
-              "start": 642
+              "end": 1948,
+              "file": "apps/workflow-effect-rows.ts",
+              "line": 43,
+              "start": 1891
             },
             "type": {
               "args": [
@@ -1133,7 +1406,7 @@
                   "k": "num"
                 },
                 {
-                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
+                  "decl": "t:apps/workflow-effect-rows.ts#LookupError",
                   "k": "ref"
                 },
                 {
@@ -1159,30 +1432,21 @@
         "throws": false
       },
       "exported": true,
-      "id": "v:packages/front/test/fixtures/effect-adapter/rows.ts#flatMapRow",
+      "id": "v:apps/workflow-effect-rows.ts#flatMapRow",
       "name": "flatMapRow",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:key"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
       "params": [
         {
-          "id": "l:ea",
-          "name": "ea",
+          "id": "l:key",
+          "name": "key",
           "type": {
-            "args": [
-              {
-                "k": "num"
-              },
-              {
-                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
-                "k": "ref"
-              },
-              {
-                "args": [],
-                "k": "lib",
-                "model": "lib:ts/never#type"
-              }
-            ],
-            "k": "lib",
-            "model": "pkg:effect/Effect#Effect"
+            "k": "num"
           }
         }
       ],
@@ -1192,7 +1456,7 @@
             "k": "num"
           },
           {
-            "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
+            "decl": "t:apps/workflow-effect-rows.ts#LookupError",
             "k": "ref"
           },
           {
@@ -1206,10 +1470,10 @@
       },
       "span": {
         "column": 27,
-        "end": 690,
-        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-        "line": 13,
-        "start": 566
+        "end": 1948,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 42,
+        "start": 1836
       },
       "specs": null,
       "throws": null,
@@ -1229,14 +1493,30 @@
                         "id": "l:n",
                         "init": {
                           "arg": {
-                            "k": "var",
-                            "ref": "l:ea",
+                            "args": [
+                              {
+                                "k": "var",
+                                "ref": "l:key",
+                                "span": {
+                                  "column": 29,
+                                  "end": 2732,
+                                  "file": "apps/workflow-effect-rows.ts",
+                                  "line": 59,
+                                  "start": 2729
+                                },
+                                "type": {
+                                  "k": "num"
+                                }
+                              }
+                            ],
+                            "callee": "v:apps/workflow-effect-rows.ts#lookup",
+                            "k": "call",
                             "span": {
                               "column": 22,
-                              "end": 1709,
-                              "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                              "line": 36,
-                              "start": 1707
+                              "end": 2733,
+                              "file": "apps/workflow-effect-rows.ts",
+                              "line": 59,
+                              "start": 2722
                             },
                             "type": {
                               "args": [
@@ -1244,7 +1524,7 @@
                                   "k": "num"
                                 },
                                 {
-                                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
+                                  "decl": "t:apps/workflow-effect-rows.ts#LookupError",
                                   "k": "ref"
                                 },
                                 {
@@ -1260,10 +1540,10 @@
                           "k": "yieldStar",
                           "span": {
                             "column": 15,
-                            "end": 1709,
-                            "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                            "line": 36,
-                            "start": 1700
+                            "end": 2733,
+                            "file": "apps/workflow-effect-rows.ts",
+                            "line": 59,
+                            "start": 2715
                           },
                           "type": {
                             "k": "num"
@@ -1284,10 +1564,10 @@
                               "ref": "l:n",
                               "span": {
                                 "column": 9,
-                                "end": 1719,
-                                "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                                "line": 37,
-                                "start": 1718
+                                "end": 2743,
+                                "file": "apps/workflow-effect-rows.ts",
+                                "line": 60,
+                                "start": 2742
                               },
                               "type": {
                                 "k": "num"
@@ -1297,26 +1577,26 @@
                               "k": "lit",
                               "span": {
                                 "column": 13,
-                                "end": 1723,
-                                "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                                "line": 37,
-                                "start": 1722
+                                "end": 2749,
+                                "file": "apps/workflow-effect-rows.ts",
+                                "line": 60,
+                                "start": 2746
                               },
                               "type": {
                                 "k": "lit",
-                                "value": 0
+                                "value": 100
                               },
-                              "value": 0
+                              "value": 100
                             }
                           ],
                           "k": "num",
-                          "op": "lt",
+                          "op": "gt",
                           "span": {
                             "column": 9,
-                            "end": 1723,
-                            "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                            "line": 37,
-                            "start": 1718
+                            "end": 2749,
+                            "file": "apps/workflow-effect-rows.ts",
+                            "line": 60,
+                            "start": 2742
                           },
                           "type": {
                             "k": "bool"
@@ -1331,17 +1611,73 @@
                               "arg": {
                                 "args": [
                                   {
-                                    "k": "var",
-                                    "ref": "l:onNegative",
+                                    "arg": {
+                                      "decl": "t:apps/workflow-effect-rows.ts#LookupErrorTooLarge",
+                                      "fields": [
+                                        {
+                                          "name": "_tag",
+                                          "value": {
+                                            "k": "lit",
+                                            "span": {
+                                              "column": 41,
+                                              "end": 2803,
+                                              "file": "apps/workflow-effect-rows.ts",
+                                              "line": 61,
+                                              "start": 2793
+                                            },
+                                            "type": {
+                                              "k": "lit",
+                                              "value": "TooLarge"
+                                            },
+                                            "value": "TooLarge"
+                                          }
+                                        },
+                                        {
+                                          "name": "key",
+                                          "value": {
+                                            "k": "var",
+                                            "ref": "l:key",
+                                            "span": {
+                                              "column": 53,
+                                              "end": 2808,
+                                              "file": "apps/workflow-effect-rows.ts",
+                                              "line": 61,
+                                              "start": 2805
+                                            },
+                                            "type": {
+                                              "k": "num"
+                                            }
+                                          }
+                                        }
+                                      ],
+                                      "k": "object",
+                                      "span": {
+                                        "column": 33,
+                                        "end": 2810,
+                                        "file": "apps/workflow-effect-rows.ts",
+                                        "line": 61,
+                                        "start": 2785
+                                      },
+                                      "type": {
+                                        "decl": "t:apps/workflow-effect-rows.ts#LookupErrorTooLarge",
+                                        "k": "ref"
+                                      }
+                                    },
+                                    "assumption": "a:cast.3",
+                                    "k": "assumeCast",
                                     "span": {
                                       "column": 33,
-                                      "end": 1769,
-                                      "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                                      "line": 38,
-                                      "start": 1759
+                                      "end": 2825,
+                                      "file": "apps/workflow-effect-rows.ts",
+                                      "line": 61,
+                                      "start": 2785
+                                    },
+                                    "to": {
+                                      "decl": "t:apps/workflow-effect-rows.ts#LookupError",
+                                      "k": "ref"
                                     },
                                     "type": {
-                                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
+                                      "decl": "t:apps/workflow-effect-rows.ts#LookupError",
                                       "k": "ref"
                                     }
                                   }
@@ -1352,10 +1688,10 @@
                                 "receiver": null,
                                 "span": {
                                   "column": 21,
-                                  "end": 1770,
-                                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                                  "line": 38,
-                                  "start": 1747
+                                  "end": 2826,
+                                  "file": "apps/workflow-effect-rows.ts",
+                                  "line": 61,
+                                  "start": 2773
                                 },
                                 "type": {
                                   "args": [
@@ -1365,7 +1701,7 @@
                                       "model": "lib:ts/never#type"
                                     },
                                     {
-                                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
+                                      "decl": "t:apps/workflow-effect-rows.ts#LookupError",
                                       "k": "ref"
                                     },
                                     {
@@ -1381,10 +1717,10 @@
                               "k": "yieldStar",
                               "span": {
                                 "column": 14,
-                                "end": 1770,
-                                "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                                "line": 38,
-                                "start": 1740
+                                "end": 2826,
+                                "file": "apps/workflow-effect-rows.ts",
+                                "line": 61,
+                                "start": 2766
                               },
                               "type": {
                                 "args": [],
@@ -1404,10 +1740,10 @@
                               "ref": "l:n",
                               "span": {
                                 "column": 12,
-                                "end": 1789,
-                                "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                                "line": 40,
-                                "start": 1788
+                                "end": 2845,
+                                "file": "apps/workflow-effect-rows.ts",
+                                "line": 63,
+                                "start": 2844
                               },
                               "type": {
                                 "k": "num"
@@ -1417,10 +1753,10 @@
                               "k": "lit",
                               "span": {
                                 "column": 16,
-                                "end": 1793,
-                                "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                                "line": 40,
-                                "start": 1792
+                                "end": 2849,
+                                "file": "apps/workflow-effect-rows.ts",
+                                "line": 63,
+                                "start": 2848
                               },
                               "type": {
                                 "k": "lit",
@@ -1433,10 +1769,10 @@
                           "op": "add",
                           "span": {
                             "column": 12,
-                            "end": 1793,
-                            "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                            "line": 40,
-                            "start": 1788
+                            "end": 2849,
+                            "file": "apps/workflow-effect-rows.ts",
+                            "line": 63,
+                            "start": 2844
                           },
                           "type": {
                             "k": "num"
@@ -1449,17 +1785,16 @@
                   }
                 ],
                 "captures": [
-                  "l:ea",
-                  "l:onNegative"
+                  "l:key"
                 ],
                 "k": "lambda",
                 "params": [],
                 "span": {
                   "column": 14,
-                  "end": 1797,
-                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                  "line": 35,
-                  "start": 1671
+                  "end": 2853,
+                  "file": "apps/workflow-effect-rows.ts",
+                  "line": 58,
+                  "start": 2686
                 },
                 "type": {
                   "k": "fn",
@@ -1470,7 +1805,7 @@
                         "k": "num"
                       },
                       {
-                        "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
+                        "decl": "t:apps/workflow-effect-rows.ts#LookupError",
                         "k": "ref"
                       },
                       {
@@ -1492,10 +1827,10 @@
             "receiver": null,
             "span": {
               "column": 3,
-              "end": 1798,
-              "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-              "line": 35,
-              "start": 1660
+              "end": 2854,
+              "file": "apps/workflow-effect-rows.ts",
+              "line": 58,
+              "start": 2675
             },
             "type": {
               "args": [
@@ -1503,7 +1838,7 @@
                   "k": "num"
                 },
                 {
-                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
+                  "decl": "t:apps/workflow-effect-rows.ts#LookupError",
                   "k": "ref"
                 },
                 {
@@ -1529,38 +1864,21 @@
         "throws": false
       },
       "exported": true,
-      "id": "v:packages/front/test/fixtures/effect-adapter/rows.ts#genRow",
+      "id": "v:apps/workflow-effect-rows.ts#genRow",
       "name": "genRow",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:key"
+        ],
+        "ownedLocals": []
+      },
       "params": [
         {
-          "id": "l:ea",
-          "name": "ea",
+          "id": "l:key",
+          "name": "key",
           "type": {
-            "args": [
-              {
-                "k": "num"
-              },
-              {
-                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
-                "k": "ref"
-              },
-              {
-                "args": [],
-                "k": "lib",
-                "model": "lib:ts/never#type"
-              }
-            ],
-            "k": "lib",
-            "model": "pkg:effect/Effect#Effect"
-          }
-        },
-        {
-          "id": "l:onNegative",
-          "name": "onNegative",
-          "type": {
-            "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
-            "k": "ref"
+            "k": "num"
           }
         }
       ],
@@ -1570,7 +1888,7 @@
             "k": "num"
           },
           {
-            "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
+            "decl": "t:apps/workflow-effect-rows.ts#LookupError",
             "k": "ref"
           },
           {
@@ -1584,10 +1902,313 @@
       },
       "span": {
         "column": 23,
-        "end": 1798,
-        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-        "line": 34,
-        "start": 1562
+        "end": 2854,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 57,
+        "start": 2620
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "cond": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:key",
+                "span": {
+                  "column": 7,
+                  "end": 1280,
+                  "file": "apps/workflow-effect-rows.ts",
+                  "line": 28,
+                  "start": 1277
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              {
+                "k": "lit",
+                "span": {
+                  "column": 14,
+                  "end": 1285,
+                  "file": "apps/workflow-effect-rows.ts",
+                  "line": 28,
+                  "start": 1284
+                },
+                "type": {
+                  "k": "lit",
+                  "value": 0
+                },
+                "value": 0
+              }
+            ],
+            "k": "num",
+            "op": "le",
+            "span": {
+              "column": 7,
+              "end": 1285,
+              "file": "apps/workflow-effect-rows.ts",
+              "line": 28,
+              "start": 1277
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "arg": {
+                      "decl": "t:apps/workflow-effect-rows.ts#LookupErrorNotFound",
+                      "fields": [
+                        {
+                          "name": "_tag",
+                          "value": {
+                            "k": "lit",
+                            "span": {
+                              "column": 32,
+                              "end": 1330,
+                              "file": "apps/workflow-effect-rows.ts",
+                              "line": 29,
+                              "start": 1320
+                            },
+                            "type": {
+                              "k": "lit",
+                              "value": "NotFound"
+                            },
+                            "value": "NotFound"
+                          }
+                        },
+                        {
+                          "name": "key",
+                          "value": {
+                            "k": "var",
+                            "ref": "l:key",
+                            "span": {
+                              "column": 44,
+                              "end": 1335,
+                              "file": "apps/workflow-effect-rows.ts",
+                              "line": 29,
+                              "start": 1332
+                            },
+                            "type": {
+                              "k": "num"
+                            }
+                          }
+                        }
+                      ],
+                      "k": "object",
+                      "span": {
+                        "column": 24,
+                        "end": 1337,
+                        "file": "apps/workflow-effect-rows.ts",
+                        "line": 29,
+                        "start": 1312
+                      },
+                      "type": {
+                        "decl": "t:apps/workflow-effect-rows.ts#LookupErrorNotFound",
+                        "k": "ref"
+                      }
+                    },
+                    "assumption": "a:cast.1",
+                    "k": "assumeCast",
+                    "span": {
+                      "column": 24,
+                      "end": 1352,
+                      "file": "apps/workflow-effect-rows.ts",
+                      "line": 29,
+                      "start": 1312
+                    },
+                    "to": {
+                      "decl": "t:apps/workflow-effect-rows.ts#LookupError",
+                      "k": "ref"
+                    },
+                    "type": {
+                      "decl": "t:apps/workflow-effect-rows.ts#LookupError",
+                      "k": "ref"
+                    }
+                  }
+                ],
+                "form": null,
+                "k": "libCall",
+                "model": "pkg:effect/Effect#fail",
+                "receiver": null,
+                "span": {
+                  "column": 12,
+                  "end": 1353,
+                  "file": "apps/workflow-effect-rows.ts",
+                  "line": 29,
+                  "start": 1300
+                },
+                "type": {
+                  "args": [
+                    {
+                      "args": [],
+                      "k": "lib",
+                      "model": "lib:ts/never#type"
+                    },
+                    {
+                      "decl": "t:apps/workflow-effect-rows.ts#LookupError",
+                      "k": "ref"
+                    },
+                    {
+                      "args": [],
+                      "k": "lib",
+                      "model": "lib:ts/never#type"
+                    }
+                  ],
+                  "k": "lib",
+                  "model": "pkg:effect/Effect#Effect"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:key",
+                    "span": {
+                      "column": 25,
+                      "end": 1385,
+                      "file": "apps/workflow-effect-rows.ts",
+                      "line": 31,
+                      "start": 1382
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  },
+                  {
+                    "k": "lit",
+                    "span": {
+                      "column": 31,
+                      "end": 1390,
+                      "file": "apps/workflow-effect-rows.ts",
+                      "line": 31,
+                      "start": 1388
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": 10
+                    },
+                    "value": 10
+                  }
+                ],
+                "k": "num",
+                "op": "mul",
+                "span": {
+                  "column": 25,
+                  "end": 1390,
+                  "file": "apps/workflow-effect-rows.ts",
+                  "line": 31,
+                  "start": 1382
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            ],
+            "form": null,
+            "k": "libCall",
+            "model": "pkg:effect/Effect#succeed",
+            "receiver": null,
+            "span": {
+              "column": 10,
+              "end": 1391,
+              "file": "apps/workflow-effect-rows.ts",
+              "line": 31,
+              "start": 1367
+            },
+            "type": {
+              "args": [
+                {
+                  "k": "num"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "pkg:effect/Effect#fail",
+          "pkg:effect/Effect#succeed"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/workflow-effect-rows.ts#lookup",
+      "name": "lookup",
+      "ownership": {
+        "borrowedLocals": [
+          "l:key"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:key",
+          "name": "key",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "args": [
+          {
+            "k": "num"
+          },
+          {
+            "decl": "t:apps/workflow-effect-rows.ts#LookupError",
+            "k": "ref"
+          },
+          {
+            "args": [],
+            "k": "lib",
+            "model": "lib:ts/never#type"
+          }
+        ],
+        "k": "lib",
+        "model": "pkg:effect/Effect#Effect"
+      },
+      "span": {
+        "column": 23,
+        "end": 1393,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 27,
+        "start": 1216
       },
       "specs": null,
       "throws": null,
@@ -1600,14 +2221,30 @@
           "value": {
             "args": [
               {
-                "k": "var",
-                "ref": "l:ea",
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:key",
+                    "span": {
+                      "column": 94,
+                      "end": 1792,
+                      "file": "apps/workflow-effect-rows.ts",
+                      "line": 40,
+                      "start": 1789
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "callee": "v:apps/workflow-effect-rows.ts#lookup",
+                "k": "call",
                 "span": {
-                  "column": 108,
-                  "end": 523,
-                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                  "line": 11,
-                  "start": 521
+                  "column": 87,
+                  "end": 1793,
+                  "file": "apps/workflow-effect-rows.ts",
+                  "line": 40,
+                  "start": 1782
                 },
                 "type": {
                   "args": [
@@ -1615,7 +2252,7 @@
                       "k": "num"
                     },
                     {
-                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
+                      "decl": "t:apps/workflow-effect-rows.ts#LookupError",
                       "k": "ref"
                     },
                     {
@@ -1635,11 +2272,11 @@
                       "k": "var",
                       "ref": "l:n",
                       "span": {
-                        "column": 119,
-                        "end": 533,
-                        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                        "line": 11,
-                        "start": 532
+                        "column": 107,
+                        "end": 1803,
+                        "file": "apps/workflow-effect-rows.ts",
+                        "line": 40,
+                        "start": 1802
                       },
                       "type": {
                         "k": "num"
@@ -1648,11 +2285,11 @@
                     {
                       "k": "lit",
                       "span": {
-                        "column": 123,
-                        "end": 537,
-                        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                        "line": 11,
-                        "start": 536
+                        "column": 111,
+                        "end": 1807,
+                        "file": "apps/workflow-effect-rows.ts",
+                        "line": 40,
+                        "start": 1806
                       },
                       "type": {
                         "k": "lit",
@@ -1664,11 +2301,11 @@
                   "k": "num",
                   "op": "mul",
                   "span": {
-                    "column": 119,
-                    "end": 537,
-                    "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                    "line": 11,
-                    "start": 532
+                    "column": 107,
+                    "end": 1807,
+                    "file": "apps/workflow-effect-rows.ts",
+                    "line": 40,
+                    "start": 1802
                   },
                   "type": {
                     "k": "num"
@@ -1686,11 +2323,11 @@
                   }
                 ],
                 "span": {
-                  "column": 112,
-                  "end": 537,
-                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                  "line": 11,
-                  "start": 525
+                  "column": 100,
+                  "end": 1807,
+                  "file": "apps/workflow-effect-rows.ts",
+                  "line": 40,
+                  "start": 1795
                 },
                 "type": {
                   "k": "fn",
@@ -1711,11 +2348,11 @@
             "model": "pkg:effect/Effect#map",
             "receiver": null,
             "span": {
-              "column": 97,
-              "end": 538,
-              "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-              "line": 11,
-              "start": 510
+              "column": 76,
+              "end": 1808,
+              "file": "apps/workflow-effect-rows.ts",
+              "line": 40,
+              "start": 1771
             },
             "type": {
               "args": [
@@ -1723,7 +2360,7 @@
                   "k": "num"
                 },
                 {
-                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
+                  "decl": "t:apps/workflow-effect-rows.ts#LookupError",
                   "k": "ref"
                 },
                 {
@@ -1748,30 +2385,21 @@
         "throws": false
       },
       "exported": true,
-      "id": "v:packages/front/test/fixtures/effect-adapter/rows.ts#mapRow",
+      "id": "v:apps/workflow-effect-rows.ts#mapRow",
       "name": "mapRow",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:key"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
       "params": [
         {
-          "id": "l:ea",
-          "name": "ea",
+          "id": "l:key",
+          "name": "key",
           "type": {
-            "args": [
-              {
-                "k": "num"
-              },
-              {
-                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
-                "k": "ref"
-              },
-              {
-                "args": [],
-                "k": "lib",
-                "model": "lib:ts/never#type"
-              }
-            ],
-            "k": "lib",
-            "model": "pkg:effect/Effect#Effect"
+            "k": "num"
           }
         }
       ],
@@ -1781,7 +2409,7 @@
             "k": "num"
           },
           {
-            "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
+            "decl": "t:apps/workflow-effect-rows.ts#LookupError",
             "k": "ref"
           },
           {
@@ -1795,10 +2423,10 @@
       },
       "span": {
         "column": 23,
-        "end": 538,
-        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-        "line": 11,
-        "start": 436
+        "end": 1808,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 40,
+        "start": 1718
       },
       "specs": null,
       "throws": null,
@@ -1811,14 +2439,30 @@
           "value": {
             "args": [
               {
-                "k": "var",
-                "ref": "l:ea",
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:key",
+                    "span": {
+                      "column": 102,
+                      "end": 2451,
+                      "file": "apps/workflow-effect-rows.ts",
+                      "line": 52,
+                      "start": 2448
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "callee": "v:apps/workflow-effect-rows.ts#lookup",
+                "k": "call",
                 "span": {
-                  "column": 17,
-                  "end": 1404,
-                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                  "line": 29,
-                  "start": 1402
+                  "column": 95,
+                  "end": 2452,
+                  "file": "apps/workflow-effect-rows.ts",
+                  "line": 52,
+                  "start": 2441
                 },
                 "type": {
                   "args": [
@@ -1826,7 +2470,7 @@
                       "k": "num"
                     },
                     {
-                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
+                      "decl": "t:apps/workflow-effect-rows.ts#LookupError",
                       "k": "ref"
                     },
                     {
@@ -1845,11 +2489,11 @@
             "model": "pkg:effect/Effect#option",
             "receiver": null,
             "span": {
-              "column": 3,
-              "end": 1405,
-              "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-              "line": 29,
-              "start": 1388
+              "column": 81,
+              "end": 2453,
+              "file": "apps/workflow-effect-rows.ts",
+              "line": 52,
+              "start": 2427
             },
             "type": {
               "args": [
@@ -1889,30 +2533,21 @@
         "throws": false
       },
       "exported": true,
-      "id": "v:packages/front/test/fixtures/effect-adapter/rows.ts#optionRow",
+      "id": "v:apps/workflow-effect-rows.ts#optionRow",
       "name": "optionRow",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:key"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
       "params": [
         {
-          "id": "l:ea",
-          "name": "ea",
+          "id": "l:key",
+          "name": "key",
           "type": {
-            "args": [
-              {
-                "k": "num"
-              },
-              {
-                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
-                "k": "ref"
-              },
-              {
-                "args": [],
-                "k": "lib",
-                "model": "lib:ts/never#type"
-              }
-            ],
-            "k": "lib",
-            "model": "pkg:effect/Effect#Effect"
+            "k": "num"
           }
         }
       ],
@@ -1943,10 +2578,10 @@
       },
       "span": {
         "column": 26,
-        "end": 1405,
-        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-        "line": 28,
-        "start": 1307
+        "end": 2453,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 52,
+        "start": 2372
       },
       "specs": null,
       "throws": null,
@@ -1959,239 +2594,30 @@
           "value": {
             "args": [
               {
-                "k": "var",
-                "ref": "l:fst",
-                "span": {
-                  "column": 16,
-                  "end": 1133,
-                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                  "line": 23,
-                  "start": 1130
-                },
-                "type": {
-                  "args": [
-                    {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:key",
+                    "span": {
+                      "column": 115,
+                      "end": 2343,
+                      "file": "apps/workflow-effect-rows.ts",
+                      "line": 50,
+                      "start": 2340
+                    },
+                    "type": {
                       "k": "num"
-                    },
-                    {
-                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
-                      "k": "ref"
-                    },
-                    {
-                      "args": [],
-                      "k": "lib",
-                      "model": "lib:ts/never#type"
                     }
-                  ],
-                  "k": "lib",
-                  "model": "pkg:effect/Effect#Effect"
-                }
-              },
-              {
-                "body": {
-                  "k": "var",
-                  "ref": "l:snd",
-                  "span": {
-                    "column": 27,
-                    "end": 1144,
-                    "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                    "line": 23,
-                    "start": 1141
-                  },
-                  "type": {
-                    "args": [
-                      {
-                        "k": "num"
-                      },
-                      {
-                        "args": [],
-                        "k": "lib",
-                        "model": "lib:ts/never#type"
-                      },
-                      {
-                        "args": [],
-                        "k": "lib",
-                        "model": "lib:ts/never#type"
-                      }
-                    ],
-                    "k": "lib",
-                    "model": "pkg:effect/Effect#Effect"
                   }
-                },
-                "captures": [],
-                "k": "lambda",
-                "params": [],
+                ],
+                "callee": "v:apps/workflow-effect-rows.ts#lookup",
+                "k": "call",
                 "span": {
-                  "column": 21,
-                  "end": 1144,
-                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                  "line": 23,
-                  "start": 1135
-                },
-                "type": {
-                  "k": "fn",
-                  "params": [],
-                  "result": {
-                    "args": [
-                      {
-                        "k": "num"
-                      },
-                      {
-                        "args": [],
-                        "k": "lib",
-                        "model": "lib:ts/never#type"
-                      },
-                      {
-                        "args": [],
-                        "k": "lib",
-                        "model": "lib:ts/never#type"
-                      }
-                    ],
-                    "k": "lib",
-                    "model": "pkg:effect/Effect#Effect"
-                  },
-                  "throws": null
-                }
-              }
-            ],
-            "form": null,
-            "k": "libCall",
-            "model": "pkg:effect/Effect#catch",
-            "receiver": null,
-            "span": {
-              "column": 3,
-              "end": 1145,
-              "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-              "line": 23,
-              "start": 1117
-            },
-            "type": {
-              "args": [
-                {
-                  "k": "num"
-                },
-                {
-                  "args": [],
-                  "k": "lib",
-                  "model": "lib:ts/never#type"
-                },
-                {
-                  "args": [],
-                  "k": "lib",
-                  "model": "lib:ts/never#type"
-                }
-              ],
-              "k": "lib",
-              "model": "pkg:effect/Effect#Effect"
-            }
-          }
-        }
-      ],
-      "effects": {
-        "async": false,
-        "libEffects": [
-          "pkg:effect/Effect#catch"
-        ],
-        "mutatesCaptures": false,
-        "mutatesParams": [],
-        "throws": false
-      },
-      "exported": true,
-      "id": "v:packages/front/test/fixtures/effect-adapter/rows.ts#orElseRow",
-      "name": "orElseRow",
-      "ownership": null,
-      "params": [
-        {
-          "id": "l:fst",
-          "name": "fst",
-          "type": {
-            "args": [
-              {
-                "k": "num"
-              },
-              {
-                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
-                "k": "ref"
-              },
-              {
-                "args": [],
-                "k": "lib",
-                "model": "lib:ts/never#type"
-              }
-            ],
-            "k": "lib",
-            "model": "pkg:effect/Effect#Effect"
-          }
-        },
-        {
-          "id": "l:snd",
-          "name": "snd",
-          "type": {
-            "args": [
-              {
-                "k": "num"
-              },
-              {
-                "args": [],
-                "k": "lib",
-                "model": "lib:ts/never#type"
-              },
-              {
-                "args": [],
-                "k": "lib",
-                "model": "lib:ts/never#type"
-              }
-            ],
-            "k": "lib",
-            "model": "pkg:effect/Effect#Effect"
-          }
-        }
-      ],
-      "result": {
-        "args": [
-          {
-            "k": "num"
-          },
-          {
-            "args": [],
-            "k": "lib",
-            "model": "lib:ts/never#type"
-          },
-          {
-            "args": [],
-            "k": "lib",
-            "model": "lib:ts/never#type"
-          }
-        ],
-        "k": "lib",
-        "model": "pkg:effect/Effect#Effect"
-      },
-      "span": {
-        "column": 26,
-        "end": 1145,
-        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-        "line": 22,
-        "start": 1022
-      },
-      "specs": null,
-      "throws": null,
-      "typeParams": []
-    },
-    {
-      "body": [
-        {
-          "k": "return",
-          "value": {
-            "args": [
-              {
-                "k": "var",
-                "ref": "l:ea",
-                "span": {
-                  "column": 17,
-                  "end": 1279,
-                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                  "line": 26,
-                  "start": 1277
+                  "column": 108,
+                  "end": 2344,
+                  "file": "apps/workflow-effect-rows.ts",
+                  "line": 50,
+                  "start": 2333
                 },
                 "type": {
                   "args": [
@@ -2199,7 +2625,7 @@
                       "k": "num"
                     },
                     {
-                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
+                      "decl": "t:apps/workflow-effect-rows.ts#LookupError",
                       "k": "ref"
                     },
                     {
@@ -2218,11 +2644,11 @@
             "model": "pkg:effect/Effect#result",
             "receiver": null,
             "span": {
-              "column": 3,
-              "end": 1280,
-              "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-              "line": 26,
-              "start": 1263
+              "column": 94,
+              "end": 2345,
+              "file": "apps/workflow-effect-rows.ts",
+              "line": 50,
+              "start": 2319
             },
             "type": {
               "args": [
@@ -2232,7 +2658,7 @@
                       "k": "num"
                     },
                     {
-                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
+                      "decl": "t:apps/workflow-effect-rows.ts#LookupError",
                       "k": "ref"
                     }
                   ],
@@ -2266,30 +2692,21 @@
         "throws": false
       },
       "exported": true,
-      "id": "v:packages/front/test/fixtures/effect-adapter/rows.ts#resultRow",
+      "id": "v:apps/workflow-effect-rows.ts#resultRow",
       "name": "resultRow",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:key"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
       "params": [
         {
-          "id": "l:ea",
-          "name": "ea",
+          "id": "l:key",
+          "name": "key",
           "type": {
-            "args": [
-              {
-                "k": "num"
-              },
-              {
-                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
-                "k": "ref"
-              },
-              {
-                "args": [],
-                "k": "lib",
-                "model": "lib:ts/never#type"
-              }
-            ],
-            "k": "lib",
-            "model": "pkg:effect/Effect#Effect"
+            "k": "num"
           }
         }
       ],
@@ -2301,7 +2718,7 @@
                 "k": "num"
               },
               {
-                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
+                "decl": "t:apps/workflow-effect-rows.ts#LookupError",
                 "k": "ref"
               }
             ],
@@ -2324,10 +2741,10 @@
       },
       "span": {
         "column": 26,
-        "end": 1280,
-        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-        "line": 25,
-        "start": 1172
+        "end": 2345,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 50,
+        "start": 2251
       },
       "specs": null,
       "throws": null,
@@ -2340,19 +2757,18 @@
           "value": {
             "args": [
               {
-                "k": "lit",
+                "k": "var",
+                "ref": "l:n",
                 "span": {
-                  "column": 71,
-                  "end": 235,
-                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                  "line": 5,
-                  "start": 234
+                  "column": 80,
+                  "end": 1475,
+                  "file": "apps/workflow-effect-rows.ts",
+                  "line": 34,
+                  "start": 1474
                 },
                 "type": {
-                  "k": "lit",
-                  "value": 1
-                },
-                "value": 1
+                  "k": "num"
+                }
               }
             ],
             "form": null,
@@ -2360,11 +2776,11 @@
             "model": "pkg:effect/Effect#succeed",
             "receiver": null,
             "span": {
-              "column": 56,
-              "end": 236,
-              "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-              "line": 5,
-              "start": 219
+              "column": 65,
+              "end": 1476,
+              "file": "apps/workflow-effect-rows.ts",
+              "line": 34,
+              "start": 1459
             },
             "type": {
               "args": [
@@ -2398,10 +2814,24 @@
         "throws": false
       },
       "exported": true,
-      "id": "v:packages/front/test/fixtures/effect-adapter/rows.ts#succeedRow",
+      "id": "v:apps/workflow-effect-rows.ts#succeedRow",
       "name": "succeedRow",
-      "ownership": null,
-      "params": [],
+      "ownership": {
+        "borrowedLocals": [
+          "l:n"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:n",
+          "name": "n",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
       "result": {
         "args": [
           {
@@ -2423,10 +2853,10 @@
       },
       "span": {
         "column": 27,
-        "end": 236,
-        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-        "line": 5,
-        "start": 190
+        "end": 1476,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 34,
+        "start": 1421
       },
       "specs": null,
       "throws": null,
@@ -2446,10 +2876,10 @@
                       "ref": "l:n",
                       "span": {
                         "column": 80,
-                        "end": 407,
-                        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                        "line": 9,
-                        "start": 406
+                        "end": 1689,
+                        "file": "apps/workflow-effect-rows.ts",
+                        "line": 38,
+                        "start": 1688
                       },
                       "type": {
                         "k": "num"
@@ -2459,10 +2889,10 @@
                       "k": "lit",
                       "span": {
                         "column": 84,
-                        "end": 411,
-                        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                        "line": 9,
-                        "start": 410
+                        "end": 1693,
+                        "file": "apps/workflow-effect-rows.ts",
+                        "line": 38,
+                        "start": 1692
                       },
                       "type": {
                         "k": "lit",
@@ -2475,10 +2905,10 @@
                   "op": "add",
                   "span": {
                     "column": 80,
-                    "end": 411,
-                    "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                    "line": 9,
-                    "start": 406
+                    "end": 1693,
+                    "file": "apps/workflow-effect-rows.ts",
+                    "line": 38,
+                    "start": 1688
                   },
                   "type": {
                     "k": "num"
@@ -2491,10 +2921,10 @@
                 "params": [],
                 "span": {
                   "column": 74,
-                  "end": 411,
-                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-                  "line": 9,
-                  "start": 400
+                  "end": 1693,
+                  "file": "apps/workflow-effect-rows.ts",
+                  "line": 38,
+                  "start": 1682
                 },
                 "type": {
                   "k": "fn",
@@ -2512,10 +2942,10 @@
             "receiver": null,
             "span": {
               "column": 62,
-              "end": 412,
-              "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-              "line": 9,
-              "start": 388
+              "end": 1694,
+              "file": "apps/workflow-effect-rows.ts",
+              "line": 38,
+              "start": 1670
             },
             "type": {
               "args": [
@@ -2549,9 +2979,15 @@
         "throws": false
       },
       "exported": true,
-      "id": "v:packages/front/test/fixtures/effect-adapter/rows.ts#syncRow",
+      "id": "v:apps/workflow-effect-rows.ts#syncRow",
       "name": "syncRow",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:n"
+        ],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:n",
@@ -2582,106 +3018,159 @@
       },
       "span": {
         "column": 24,
-        "end": 412,
-        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-        "line": 9,
-        "start": 350
+        "end": 1694,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 38,
+        "start": 1632
       },
       "specs": null,
       "throws": null,
       "typeParams": []
     }
   ],
-  "path": "packages/front/test/fixtures/effect-adapter/rows.ts",
+  "path": "apps/workflow-effect-rows.ts",
   "types": [
     {
       "exact": true,
       "fields": [
         {
-          "name": "reason",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        },
-        {
-          "name": "code",
+          "name": "key",
           "optional": false,
           "type": {
             "k": "num"
           }
         }
       ],
-      "id": "t:packages/front/test/fixtures/effect-adapter/rows.ts#RecordInvalid-90a3d12b6235",
+      "id": "t:apps/workflow-effect-rows.ts#LookupErrorNotFound",
       "k": "record",
-      "name": "RecordInvalid-90a3d12b6235",
+      "name": "LookupErrorNotFound",
       "span": {
-        "column": 14,
-        "end": 258,
-        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-        "line": 7,
-        "start": 251
+        "column": 27,
+        "end": 869,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 22,
+        "start": 861
       }
     },
     {
       "exact": true,
       "fields": [
         {
-          "name": "id",
+          "name": "key",
           "optional": false,
           "type": {
-            "k": "str"
+            "k": "num"
           }
         }
       ],
-      "id": "t:packages/front/test/fixtures/effect-adapter/rows.ts#RecordNotFound-9ae93b45dbbb",
+      "id": "t:apps/workflow-effect-rows.ts#LookupErrorTooLarge",
       "k": "record",
-      "name": "RecordNotFound-9ae93b45dbbb",
+      "name": "LookupErrorTooLarge",
       "span": {
-        "column": 14,
-        "end": 258,
-        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-        "line": 7,
-        "start": 251
+        "column": 38,
+        "end": 880,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 22,
+        "start": 872
       }
     },
     {
-      "id": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
+      "id": "t:apps/workflow-effect-rows.ts#LookupError",
       "k": "union",
-      "name": "UnionInvalidNotFound-6c3a041de961",
+      "name": "LookupError",
       "span": {
-        "column": 14,
-        "end": 258,
-        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-        "line": 7,
-        "start": 251
+        "column": 1,
+        "end": 880,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 22,
+        "start": 835
       },
       "tagField": "_tag",
       "variants": [
         {
-          "record": "t:packages/front/test/fixtures/effect-adapter/rows.ts#RecordInvalid-90a3d12b6235",
-          "tag": "Invalid"
+          "record": "t:apps/workflow-effect-rows.ts#LookupErrorNotFound",
+          "tag": "NotFound"
         },
         {
-          "record": "t:packages/front/test/fixtures/effect-adapter/rows.ts#RecordNotFound-9ae93b45dbbb",
-          "tag": "NotFound"
+          "record": "t:apps/workflow-effect-rows.ts#LookupErrorTooLarge",
+          "tag": "TooLarge"
         }
       ]
     },
     {
-      "id": "t:packages/front/test/fixtures/effect-adapter/rows.ts#EnumInvalidNotFound",
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "lit",
+            "value": "NotFound"
+          }
+        },
+        {
+          "name": "key",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:apps/workflow-effect-rows.ts#NotFound",
+      "k": "record",
+      "name": "NotFound",
+      "span": {
+        "column": 1,
+        "end": 751,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 12,
+        "start": 671
+      }
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "lit",
+            "value": "TooLarge"
+          }
+        },
+        {
+          "name": "key",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:apps/workflow-effect-rows.ts#TooLarge",
+      "k": "record",
+      "name": "TooLarge",
+      "span": {
+        "column": 1,
+        "end": 833,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 17,
+        "start": 753
+      }
+    },
+    {
+      "id": "t:apps/workflow-effect-rows.ts#EnumNotFoundTooLarge",
       "k": "enum",
       "members": [
-        "Invalid",
-        "NotFound"
+        "NotFound",
+        "TooLarge"
       ],
-      "name": "EnumInvalidNotFound",
+      "name": "EnumNotFoundTooLarge",
       "span": {
-        "column": 3,
-        "end": 995,
-        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
-        "line": 20,
-        "start": 951
+        "column": 73,
+        "end": 2224,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 48,
+        "start": 2171
       }
     }
   ]

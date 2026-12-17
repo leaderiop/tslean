@@ -211,6 +211,10 @@ structure Shape_grantedBy_path_permission_db7a450f where
   permission : TsLean.JsString
   deriving Repr, BEq
 
+structure Shape_key_a114a976 where
+  key : TsLean.JsNum
+  deriving Repr, BEq
+
 structure Shape_label_4db6d42f where
   label : TsLean.JsString
   deriving Repr, BEq
@@ -354,6 +358,11 @@ structure Shape_tag_fields_role_d716c316 where
   _tag : TsLean.JsString
   fields : (Option (List TsLean.JsString))
   role : TsLean.JsString
+  deriving Repr, BEq
+
+structure Shape_tag_key_5434d6f3 where
+  _tag : TsLean.JsString
+  key : TsLean.JsNum
   deriving Repr, BEq
 
 structure Shape_tag_permits_f065f5f6 where

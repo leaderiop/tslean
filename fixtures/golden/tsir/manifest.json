@@ -54,7 +54,8 @@
     "apps/tagged-data-union.ts",
     "apps/visible-fields.ts",
     "apps/void-and-return-record.ts",
-    "apps/volume-quote.ts"
+    "apps/volume-quote.ts",
+    "apps/workflow-effect-rows.ts"
   ],
   "refused": [
     {
@@ -1513,6 +1514,36 @@
         "start": 357,
         "end": 430,
         "line": 5,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/workflow-effect-rows.ts#NotFound",
+      "span": {
+        "file": "apps/workflow-effect-rows.ts",
+        "start": 671,
+        "end": 751,
+        "line": 12,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/workflow-effect-rows.ts#TooLarge",
+      "span": {
+        "file": "apps/workflow-effect-rows.ts",
+        "start": 753,
+        "end": 833,
+        "line": 17,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/workflow-effect-rows.ts#LookupError",
+      "span": {
+        "file": "apps/workflow-effect-rows.ts",
+        "start": 835,
+        "end": 880,
+        "line": 22,
         "column": 1
       }
     }

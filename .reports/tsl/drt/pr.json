@@ -204,6 +204,10 @@
     {
       "path": "apps/volume-quote.ts",
       "tsirHash": "b609360f0beb8156c71c6dc53099665ecda84a2c52e4b406243697cba47314a0"
+    },
+    {
+      "path": "apps/workflow-effect-rows.ts",
+      "tsirHash": "7fd590e7af0af7da3770cecbeefc9530ecd970fdfa4d887bff609c402082c50e"
     }
   ],
   "profile": "pr",
@@ -2152,6 +2156,54 @@
     {
       "key": "v:apps/simplify-policy.ts#flattenOneAnyOf",
       "reason": "not exported: Node cannot call it (reached through the exported functions)"
+    },
+    {
+      "key": "v:apps/workflow-effect-rows.ts#allRow",
+      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+    },
+    {
+      "key": "v:apps/workflow-effect-rows.ts#catchRow",
+      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+    },
+    {
+      "key": "v:apps/workflow-effect-rows.ts#catchTagRow",
+      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+    },
+    {
+      "key": "v:apps/workflow-effect-rows.ts#failRow",
+      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+    },
+    {
+      "key": "v:apps/workflow-effect-rows.ts#flatMapRow",
+      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+    },
+    {
+      "key": "v:apps/workflow-effect-rows.ts#genRow",
+      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+    },
+    {
+      "key": "v:apps/workflow-effect-rows.ts#lookup",
+      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+    },
+    {
+      "key": "v:apps/workflow-effect-rows.ts#mapRow",
+      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+    },
+    {
+      "key": "v:apps/workflow-effect-rows.ts#optionRow",
+      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+    },
+    {
+      "key": "v:apps/workflow-effect-rows.ts#resultRow",
+      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+    },
+    {
+      "key": "v:apps/workflow-effect-rows.ts#succeedRow",
+      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+    },
+    {
+      "key": "v:apps/workflow-effect-rows.ts#syncRow",
+      "reason": "no oracle: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
     }
   ],
   "warnings": [
@@ -2167,7 +2219,7 @@
     "module-level state: a module's calls share one worker unless its effect summary says a function mutates captured state",
     "only exported declarations run: the rest are reached only through the exported ones",
     "class members (`Class.constructor`, methods, get accessors, statics) are not run on their own: they are reached through the module functions that use the class (T-P6-49)",
-    "an instance of a class admitted as a record is compared by its own enumerable data properties where the declared type reads that class's record; the prototype is checked by the class name, and the runner does not look inside the instance for erased facts (T-P6-49; T-P6-63 removes this)",
+    "an instance of a class admitted as a record is compared by its own enumerable data properties where the declared type reads that class's record; the prototype is checked by the class name, not by identity; the facts inside the instance (a nested instance, an accessor, symbol keys, a hole) are still reported (T-P6-49, T-P6-63)",
     "argument aliasing: inputs are trees, so no case holds two references to one object; under Tier-1 ownership a runnable declaration cannot observe aliasing within its contract (no forward declaration writes a parameter, identity on non-primitives is refused, a backward declaration's written parameter is uniquely owned by its precondition), EL-COMP-009 §8.7, ADR-EL-014",
     "function-typed parameters: a function has no tsl-value/0 form, so a declaration with one is not run and is listed under notRun with the form's refusal (EL-COMP-009 §7.3, ADR-EL-014)"
   ],
