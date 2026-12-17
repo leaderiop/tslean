@@ -15,6 +15,7 @@ touches:
   - "packages/front/src/registry/effect.ts"
   - "packages/front/test/effect-row-handoff*.test.ts"
   - "packages/front/test/fixtures/effect-row-handoff*/**"
+  - "fixtures/README.md"
   - "spec/components/011-effect-adapter.md"
   - "spec/components/007-ownership-tier1.md"
   - "spec/README.md"
