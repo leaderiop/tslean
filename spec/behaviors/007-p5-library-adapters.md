@@ -9,7 +9,7 @@
 > | Effective Date | 2026-12-17 |
 > | Status | Effective — normative behavior specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.1 (2026-12-17): CCR-EL-334 — T-P5-11 (ADR-EL-014, ADR-EL-016): BEH-EL-025's adapter gains the DRT gate `packages/drt/src/effect-gate.ts` (an Effect function's port replies are sampled, its run captured channel by channel and classified against the oracle's answer) and its closed list of core seams gains `packages/drt/src/run.ts` (the DRT engine runs an Effect function's cases through that gate), nineteen seams in all. |
+> | Change History | 1.1 (2026-12-17): CCR-EL-334 — T-P5-11 (ADR-EL-014, ADR-EL-016): BEH-EL-025's adapter gains the DRT gate `packages/drt/src/effect-gate.ts` (an Effect function's port replies are sampled, its run captured channel by channel and classified against the oracle's answer) and its closed list of core seams gains `packages/drt/src/run.ts` (the DRT engine runs an Effect function's cases through that gate), nineteen seams in all. BEH-EL-027 no longer states the DRT gate over Effect functions as a promise not kept: it states what the gate runs (one sampled reply per port operation, Node through `TsRunner.runEffect`, the oracle's EL-COMP-009 §7.6 answer under the argument-checked services script, the run compared on its success, failure and defect channels) and what it still does not run (a class member; an Effect `Option`/`Result` inside another value or on a port operation's channel, `EFFECT_DATA_NO_CODEC`); only the sequential-only statement (T-P5-17) remains not kept. |
 > | Change History | 1.0 (2026-12-17): CCR-EL-330 — T-P5-08: BEH-EL-025..028 give ADR-EL-016 its normative statements (the core models no library, and the Effect adapter is a closed set of modules reached only at a closed list of eighteen core seams, each calling the adapter or reading an Effect model id, none recognising a source name; an Effect construct is recognised by its declaration origin and export name, never by its text; an admitted Effect operation lowers to the same TSIR, `JsResult`, contracts and reporting as any other library, and a JavaScript exception while it runs is a defect, never a typed failure; everything else Effect-originated is refused, located, on its own declaration, never an opaque external), with INV-EL-021..023 and their enforcing gates, and their acceptance scenarios REQ-EL-011 BDD-S40, BDD-S66 and BDD-S67 (`features/ts_lean_extract.feature`, the real `ts-lean extract`). Three promises the new pipeline does not keep today are stated as such and named by their tasks: the governed version range (T-P5-15), the sequential-only statement in the reports (T-P5-17), and the DRT gate over Effect functions (T-P5-14, T-P5-11). |
 
 _Previous: [006 — P4 differential random testing](./006-p4-drt.md)_
@@ -204,20 +204,28 @@ SCENARIO: REQ-EL-011 BDD-S67 (an admitted `Effect.gen` block extracts as
   with a located TSL-E404 on its own declaration).
 ```
 
-Two parts of this behavior are not kept today, and the P5 exit waits on
-both. The sequential-only statement is emitted by no source of the new
-pipeline ([T-P5-17](../../.plan/phases/P5-adapters/tasks/T-P5-17-effect-sequential-assumption.md)
+One part of this behavior is not kept today, and the P5 exit waits on it.
+The sequential-only statement is emitted by no source of the new pipeline
+([T-P5-17](../../.plan/phases/P5-adapters/tasks/T-P5-17-effect-sequential-assumption.md)
 records it as a located assumption, as the async adapter records
-`a:realm.4.<name>`). The DRT gate does not yet run an Effect function: an
-Effect value has no `tsl-value/0` codec (`EFFECT_NO_CODEC`,
-`packages/translate/src/types.ts`), so `ts-lean drt` lists every Effect
-declaration as not run with that reason (BEH-EL-021), and the agreement of
-Node's `Effect.runSyncExit` with the emitted Lean is checked today only by
-the vitest phase (`packages/translate/test/effect-gen-emission.test.ts`, on
-success, typed failure and defect). [T-P5-14](../../.plan/phases/P5-adapters/tasks/T-P5-14-effect-oracle-answer.md)
-gives the oracle an answer for an Effect function and
-[T-P5-11](../../.plan/phases/P5-adapters/tasks/T-P5-11-effect-drt-gate-wiring.md)
-wires it into the gate.
+`a:realm.4.<name>`).
+
+The DRT gate runs an Effect function the oracle answers
+([T-P5-14](../../.plan/phases/P5-adapters/tasks/T-P5-14-effect-oracle-answer.md),
+[T-P5-11](../../.plan/phases/P5-adapters/tasks/T-P5-11-effect-drt-gate-wiring.md),
+`packages/drt/src/effect-gate.ts`): each case samples the arguments and one
+reply per port operation of `R` from the operation's declared channels; Node
+runs the function through `TsRunner.runEffect` with those replies as its
+stubs and records its port calls; the oracle answers the same run (EL-COMP-009
+§7.6) under a services script in which every operation is argument-checked,
+its rows exactly the calls Node made; and the two runs are compared on their
+success, typed failure and defect channels (a pair on two different channels
+is a divergence, EL-COMP-011 §2). It still does not run a class member on its
+own (such as `Directory.findUser`: it runs through the module functions that
+use the class), nor a function with an Effect `Option`/`Result` inside
+another value on a channel or on a port operation's channel
+(`EFFECT_DATA_NO_CODEC`, EL-COMP-009 §7.6), which `ts-lean drt` lists as not
+run with its reason (BEH-EL-021).
 
 ## BEH-EL-028: Everything else Effect-originated is refused, located, on its own declaration; nothing becomes an opaque external
 
