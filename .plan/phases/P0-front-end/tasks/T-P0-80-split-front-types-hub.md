@@ -3,7 +3,7 @@ id: T-P0-80
 title: "Split the `packages/front/src/types.ts` hub (4302 lines) into modules under `packages/front/src/types/`, behaviour-preserving, holding the hub exclusively (D-19 §8.1)"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: wf101-impl-T-P0-80
 claimed_at: 2026-12-17T04:00:28Z
 size: M
