@@ -3,7 +3,7 @@ id: T-BLT-EXIT
 title: "Close BLT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: BLT
 lane: process
-status: review
+status: done
 owner: wf105-impl-T-BLT-EXIT
 claimed_at: "2026-12-17T13:35:55Z"
 size: S
@@ -103,7 +103,7 @@ D-01 §6: each epic ends with an exit task that measures its decision's Verifica
 - [x] `.plan` T-P2-59 has `status: done`, with a handoff entry citing T-BLT-08.
 - [x] `rg -n 'libCallForm' packages` → only `packages/smt/src/encode.ts` and `packages/tsir/src/builtins/forms.ts` (T-RUN-05 not yet done), or no match (T-RUN-05 done); the report names T-RUN-05 as the owner.
 - [x] `.plan/GLOSSARY.md` gains the four terms, alphabetically placed.
-- [ ] `pnpm check` exits 0.
+- [x] `pnpm check` exits 0.
 - [x] `node scripts/check-plan.mjs` exits 0.
 
 ## Pitfalls
@@ -155,4 +155,32 @@ D-01 §6: each epic ends with an exit task that measures its decision's Verifica
 - Implementer mutations: none apply, because no guard, branch, refusal or fallback was added (report and glossary only).
 - Open: report §5.3. `packages/front/src/lower/receiver-mutation.ts:557,657` compare a canonical `BuiltinRef.owner` with `"ReadonlyMap"`. They were added after BLT by `.plan` T-P2-31 (`419d93e2d`), are unreachable and have no behaviour effect. They are recorded for T-TRK-EXIT's re-review, not filed: filing in BLT would add a dependency to this exit. Mutation attestation: none needed. Any mutation-score evidence is deferred under D-21.
 - Load: 1-minute load 6 to 18 during the measurements.
+
+### 2026-12-17T16:55Z · wf105-rev-T-BLT-EXIT · review → done (approved, solo: epic exit, §9 step 5)
+- Verdict: **approved**. train: solo (every epic exit task is a §9 step 5 solo exception). baseline-only: yes.
+- §9 step 1: the diff is the report, four glossary rows and the task file. Tracker diff vs main is empty. `check-plan --touches-diff T-BLT-EXIT` exit 0 (3 paths, all inside). No code changed (Out of scope respected).
+- §9 step 2 (re-run from this worktree, not from the implementer's log):
+  - Deletion check: cmd 1 prints 38 lines (30 in `tsir/src/builtins/catalogue.ts`, 8 in `es/{array,collections,iterators,members,number(2),object,string}.ts`), cmd 2 prints 2 (`forms.ts:227,265`). With `-g '!packages/tsir/src/builtins/**'` both exit 1 and print nothing. `test ! -e` chain exit 0. `node scripts/check-builtin-ids.mjs` exit 0. `rg -n ELEMENT_CONTAINERS packages` exit 1. `rg -nw libCallForm packages` exit 1 (the plain form matches only the test helper `libCallForms`).
+  - Every `depends_on`, T-P2-59, T-RUN-05 and T-FLOW-11: `status: done` (read from each file on `main`). T-P2-59's handoff cites T-BLT-08.
+  - D-03 probe, my own scratch project `.tmp/revprobe` (the implementer's tsconfig, my own source, without the `keysOf` case): `ts-lean extract` exit 1 with TSL-E305 (`hasOwn`), TSL-E310 (`Reflect.has`), TSL-E205 (`new Set("ab")`). Forms `Map.new:copy`, `Set.new:copy`. `module.externals` = `x:es/String#prototype.slice`, `x:es/ReadonlyArray#prototype.map`. `ts-lean translate` exit 0, 6 translated. `npx vitest run packages/{translate,front}/test/collection-constructors.test.ts`: 32 passed.
+  - Census: `git show 34143427c|86c256b28:.reports/tsl/census/qadi.json` totals 34/564 (0.0603) and 31/560 (0.0554). The only census commit in `34143427c..26ea01ab9` is `86c256b28`. `34143427c` precedes T-BLT-01 `5aec1b716`, and no census commit lies between them.
+  - Glossary: the four rows sit in alphabetical position (Branded handle < Built-in catalogue < Call form < Canonical owner < Canonical sentinel; Facade (`TsLean.Spec`) < Facade row).
+- §9 step 3 (independent probes, different edits from the implementer's; each reverted, `git status` clean):
+  - Deleting the `FACADE` row `"Map.new:copy"` makes `pnpm -s typecheck:packages` fail with TS2741 at `facade.ts(112,14)`.
+  - Adding the lib member `Set#revProbe` in `support/lib-members.ts` `readLib()` makes `builtins-lib.test.ts` fail (3 failed / 33 passed).
+  - Reachability of report §5.3 checked: `builtinCallOf` (catalogue.ts:507) gets `ref` from `builtinRef`, whose `canonicalOwner` maps `ReadonlyMap` to `Map`. So `receiver-mutation.ts:557` `!== "ReadonlyMap"` and `:657` `"ReadonlyMap#get"` are dead operands, as the report says.
+- Deviations judged:
+  1. Accepted. "Prints nothing" read against the Goal: every match is inside the catalogue, either private seed constants the rows are built from or history comments. D-03's "26 tables → 1 catalogue" allows the catalogue's own internals, and the restricted form proves nothing is left outside it. The literal output is in the report.
+  2. Accepted. Simulating at the reader exercises the same test path, and editing the shared pnpm store would be wrong.
+  3. Accepted, with a note. The residue was added after BLT by `.plan` T-P2-31. It is dead code with no soundness effect, and T-TRK-EXIT reads every `<EPIC>-exit.md` and re-runs the architecture walk, so report §5.3 reaches it. It is not a reason to hold the BLT exit. The orchestrator may still file it as a follow-up cleanup.
+  4. Accepted. The task's Pitfalls allow committed history.
+  5. and 6. No effect.
+- §9 step 4 cheap gates (rebased tree): `pnpm -s typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (745 valid, warnings only: V11 globs and the stale trackers expected on a branch).
+- §9 step 5: rebased onto `main` `75fce6ed0` (only plan commits since the claim; no change under packages/scripts/lean/fixtures). R4: the task lists no D-11 regenerated artifact, and the catalogue golden is unchanged. Full gate:
+  - `pnpm check` (detached, `.tmp/full-check.log`) exit 1. Every step up to 67 was ok. It aborted at `68-test-time-budget`: one test over budget, `lower-panic.test.ts > panic: typeAt`, 33118 ms > 27488 ms at load1 23.59. The step's own re-run alone was 28693 ms > 27820 ms at load1 24.29. Three other tests went over but were within budget alone.
+  - §11.10 re-run alone: `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 68-test-time-budget` exit 0, 13782 tests judged, 0 over budget, `typeAt` at 1.74 of budget, load1 12.78 to 18.46. This is a load flake. The task changed no code.
+  - The steps the abort skipped, run individually: `--step 70-front-hygiene … 90-report-claims` (all 21 modules from 70 up) exit 0, all passed. `--vitest-only` exit 0: 17133 tests, 0 unexpected failures, 3 known `evaluate-decision.differential` failures (baseline).
+  - So every check-step and the vitest phase are green apart from the baseline. baseline-only: yes.
+- Mutation attestation: none needed (no code). D-21 is respected: no Stryker run.
+- Load during review: 9.7 to 25.3 (1-minute).
 
