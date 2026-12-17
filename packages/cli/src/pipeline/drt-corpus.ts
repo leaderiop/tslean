@@ -19,14 +19,23 @@ export const PR_CASES = 200
 /** Nightly profile: the case floor over the whole corpus (TSL-S3). */
 export const NIGHTLY_MIN_TOTAL = 1_000_000
 
-/** Why the DRT gate does not run an answered Effect entry yet (T-P5-14 answers it; T-P5-11 wires the run): the oracle
- * answers the RUN of the Effect under a services script (EL-COMP-009 §7.6), a request the plain call path does not make,
- * and Node calls it through `TsRunner.runEffect`, not `run`. Until T-P5-11 the entry is listed under `notRun`. */
-export const EFFECT_NOT_WIRED = "the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
+/** Why a plain-call consumer of the corpus (the differential probe: SMT replay, `analyze`) does not run an answered Effect
+ * entry: the oracle answers the RUN of the Effect under a services script (EL-COMP-009 §7.6), a request the plain call
+ * path does not make, and Node runs it through `TsRunner.runEffect`, not `run`. Only the DRT gate's view
+ * (`corpusFunctions(…, { effects: "run" })`, T-P5-11) runs it; every other view lists it as not run with this reason. */
+export const EFFECT_NOT_WIRED = "an Effect function is run only by the DRT gate (TsRunner.runEffect under a services script, EL-COMP-009 §7.6), not by a plain call"
+
+/** Which view of the corpus a consumer takes of an answered Effect entry. `run`: the DRT gate's, which runs it through
+ * its Effect path (`DrtFunction.effect`, `packages/drt/src/effect-gate.ts`); `refuse` (the default): a plain-call
+ * consumer's, which lists it as not run with {@link EFFECT_NOT_WIRED}. */
+export interface CorpusView {
+  readonly effects?: "run" | "refuse"
+}
 
 /** The corpus as the DRT run sees it: every function/constant with its
  * oracle entry, effect summary and TypeScript file. */
-export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: string): { functions: DrtFunction[]; codec: ValueCodec; literals: Map<string, LiteralPools> } {
+export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: string, view: CorpusView = {}): { functions: DrtFunction[]; codec: ValueCodec; literals: Map<string, LiteralPools> } {
+  const runEffects = view.effects === "run"
   const codec = valueCodec(programTypeTable(modules))
   const byId = new Map(modules.flatMap((m) => m.functions.map((f) => [f.id as string, f] as const)))
   // The table is the same under every root: the oracle this command runs is the corpus's.
@@ -45,11 +54,12 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
       ...(fn?.params.at(-1)?.rest === true ? { rest: true } : {}),
       result: e.result,
       throws: e.throws,
-      refused: e.refused ?? (e.effect !== undefined ? EFFECT_NOT_WIRED : null),
+      refused: e.refused ?? (e.effect !== undefined && !runEffects ? EFFECT_NOT_WIRED : null),
       modulePath: resolve(sourceRoot, e.module),
       mutatesParams: (fn?.params ?? []).flatMap((p, i) => (mutated.has(p.id) ? [i] : [])),
       mutatesCaptures: fn?.effects.mutatesCaptures ?? false,
       async: fn?.effects.async ?? false,
+      ...(e.effect !== undefined && e.refused === null && runEffects ? { effect: e.effect } : {}),
     }
   })
   const literals = new Map(modules.map((m) => [m.path as string, literalPools(m)] as const))

@@ -263,7 +263,8 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
       oracle = built.command
     } else oracle = join(root, ".lake/build/bin/tsl-oracle")
   }
-  const corpus = corpusFunctions(modules, join(root, CORPUS.sourceRoot))
+  // The gate's view: an answered Effect function runs through its Effect path (T-P5-11, EL-COMP-009 §7.6).
+  const corpus = corpusFunctions(modules, join(root, CORPUS.sourceRoot), { effects: "run" })
   const functions = args.only.length === 0
     ? corpus.functions
     : corpus.functions.filter((f) => args.only.some((o) => f.key === o || f.key.startsWith(`${o}#`)))

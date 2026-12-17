@@ -1,0 +1,341 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { join, resolve } from "node:path"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import * as fc from "fast-check"
+import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
+import type { TslValue, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
+import { classify, parseLeanLine } from "../src/compare.ts"
+import type { LeanAnswer } from "../src/compare.ts"
+import { argumentCheckedScript, captureEffect, classifyEffect, effectCall, effectCaseArbitrary, makeEffectCase } from "../src/effect-gate.ts"
+import type { DrtEffect, EffectCase, EffectNode } from "../src/effect-gate.ts"
+import type { EffectOutcome } from "../src/effect.ts"
+import { caseArbitrary, casesFor, generateCases, openCaseProbe, runDrt } from "../src/run.ts"
+import type { DrtFunction, DrtOptions, EffectFunction } from "../src/run.ts"
+
+/* T-P5-11: the DRT gate runs an Effect function (EL-COMP-009 §7.6, EL-COMP-011 §2, §5). Node runs the corpus fixture
+ * `fixtures/apps/service-port.ts#activate` through `TsRunner.runEffect` with one sampled reply per port operation; a
+ * hand-written model of it speaks the oracle protocol (its services script, its `success`/`failure`/`defect`/
+ * `unscripted` answers). The gate agrees with the faithful model, and reports as a divergence: a swap of the failure
+ * and defect channels on the Lean side (the model) and on the Node side (a wrapper module that swaps them), and a port
+ * call the model makes with an argument list Node did not use. The real `tsl-oracle` is exercised by
+ * packages/cli/test/effect-gate-corpus.test.ts. */
+
+const ENV = (globalThis as unknown as { readonly process: { readonly execPath: string } }).process
+const REPO = resolve(import.meta.dirname, "../../..")
+const SEED = 0x5eed4051
+const MODULES: DrtOptions["modules"] = [{ path: "apps/service-port.ts", tsirHash: "a".repeat(64) }]
+
+const USER = "t:apps/service-port.ts#User" as TypeId
+const decls: TsirTypeDecl[] = [
+  { k: "record", id: USER, name: "User", exact: false, fields: [{ name: "id", type: { k: "str" }, optional: false }, { name: "name", type: { k: "str" }, optional: false }, { name: "active", type: { k: "bool" }, optional: false }] } as unknown as TsirTypeDecl,
+]
+const codec = valueCodec(typeTable(decls))
+const STR: TsirType = { k: "str" } as TsirType
+const BOOL: TsirType = { k: "bool" } as TsirType
+const NUM: TsirType = { k: "num" } as TsirType
+const NEVER: TsirType = { k: "lib", model: "lib:ts/never#type", args: [] } as unknown as TsirType
+const USER_T: TsirType = { k: "ref", decl: USER } as unknown as TsirType
+const INACTIVE: TsirType = { k: "lit", value: "InactiveUser" } as unknown as TsirType
+const EFFECT: DrtEffect = {
+  success: USER_T,
+  failure: INACTIVE,
+  ports: [
+    { key: "Audit", ops: [{ name: "record", params: [STR], success: BOOL, failure: NEVER }] },
+    { key: "Database", ops: [{ name: "findUser", params: [STR], success: USER_T, failure: NEVER }] },
+  ],
+}
+
+const activate = (modulePath: string): EffectFunction => ({
+  key: "v:apps/service-port.ts#activate", module: "apps/service-port.ts", name: "activate", kind: "function", exported: true,
+  params: [STR], result: { k: "lib", model: "pkg:effect/Effect#Effect", args: [USER_T, INACTIVE, NEVER] } as unknown as TsirType,
+  throws: "opaque", refused: null, modulePath, mutatesParams: [], mutatesCaptures: false, async: false, effect: EFFECT,
+})
+
+/** A model of `activate` speaking the oracle protocol. `MODE` (argv) perturbs it: `swap` answers a failure as a defect
+ * and a defect as a failure; `arg` calls `Audit.record` with another argument list than the program; `ok` answers a
+ * success as a plain `ok`. */
+const FAKE_ORACLE = String.raw`
+const MODE = process.argv[2] ?? "faithful"
+const MARKER = process.argv[3]
+const { existsSync, writeFileSync } = await import("node:fs")
+// \`hang-once\`: the first request is never answered (a machine-load timeout); every later one is.
+const hangOnce = () => { if (MODE !== "hang-once" || existsSync(MARKER)) return false; writeFileSync(MARKER, "1"); return true }
+const str = (v) => typeof v === "string" ? v : String.fromCharCode(...v.utf16)
+const lone = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
+const enc = (s) => lone.test(s) || s === "NaN" || s === "+Inf" || s === "-Inf" ? { utf16: Array.from(s, (_, i) => s.charCodeAt(i)) } : s
+const field = (rec, name) => rec.rec.find(([n]) => n === name)?.[1]
+function call(script, key, op, args) {
+  const ops = field(script, key)
+  const s = field(ops, op)
+  const rows = field(s, "replies")?.arr ?? []
+  const row = rows.find((r) => JSON.stringify(field(r, "args").arr) === JSON.stringify(args))
+  const reply = row !== undefined ? field(row, "reply") : field(s, "default")
+  if (reply === undefined) return { unscripted: { rec: [["key", key], ["op", op], ["args", { arr: args }]] } }
+  const k = field(reply, "k")
+  return k === "succeed" ? { value: field(reply, "value") } : k === "fail" ? { failure: field(reply, "error") } : { defect: field(reply, "defect") }
+}
+const fail = (e) => MODE === "swap" ? { defect: e } : { failure: e }
+const die = (d) => MODE === "swap" ? { failure: d } : { defect: d }
+function activate([id, script]) {
+  const found = call(script, "Database", "findUser", [id])
+  if (found.unscripted) return found
+  if (found.defect !== undefined) return die(found.defect)
+  const user = found.value
+  if (field(user, "active") === false) return fail("InactiveUser")
+  const event = enc((MODE === "arg" ? "activated!" : "activated:") + str(field(user, "name")))
+  const stamped = call(script, "Audit", "record", [event])
+  if (stamped.unscripted) return stamped
+  if (stamped.defect !== undefined) return die(stamped.defect)
+  if (stamped.value === false) return fail("InactiveUser")
+  return MODE === "ok" ? { ok: user } : { success: user }
+}
+let buf = ""
+let hung = false
+process.stdin.setEncoding("utf8")
+process.stdin.on("data", (chunk) => {
+  buf += chunk
+  let nl
+  while ((nl = buf.indexOf("\n")) >= 0) {
+    const req = JSON.parse(buf.slice(0, nl)); buf = buf.slice(nl + 1)
+    if (hung || (req.fn === "v:apps/service-port.ts#activate" && hangOnce())) { hung = true; continue }
+    process.stdout.write(JSON.stringify(req.fn === "v:apps/service-port.ts#activate" ? activate(req.args) : { error: "unknown function " + req.fn }) + "\n")
+  }
+})
+`
+
+/** A Node-side mutant of the fixture: the same program with its failure and defect channels swapped. */
+const SWAPPED_MODULE = (base: string): string => `import { Cause, Effect, Exit } from "effect"
+import * as base from ${JSON.stringify(base)}
+export const activate = (id: string) => Effect.flatMap(Effect.exit(base.activate(id)), (exit) => {
+  if (Exit.isSuccess(exit)) return Effect.succeed(exit.value)
+  const first = exit.cause.reasons[0]
+  if (first !== undefined && Cause.isFailReason(first)) return Effect.die(first.error)
+  if (first !== undefined && Cause.isDieReason(first)) return Effect.fail(first.defect)
+  return Effect.failCause(exit.cause)
+})
+`
+
+let dir: string
+const fixture = join(REPO, "fixtures/apps/service-port.ts")
+const oracleOf = (mode: string): DrtOptions["oracle"] => ({ command: ENV.execPath, args: [join(dir, "fake-oracle.mjs"), mode, join(dir, `marker-${mode}`)], cwd: dir })
+
+beforeAll(() => {
+  // Under the repository's .tmp: the swapped module must resolve `effect` from the repository.
+  mkdirSync(join(REPO, ".tmp"), { recursive: true })
+  dir = mkdtempSync(join(REPO, ".tmp", "drt-effect-gate-"))
+  writeFileSync(join(dir, "fake-oracle.mjs"), FAKE_ORACLE)
+  writeFileSync(join(dir, "swapped.ts"), SWAPPED_MODULE(fixture))
+})
+afterAll(() => rmSync(dir, { recursive: true, force: true }))
+
+const run = (fn: DrtFunction, mode: string, cases = 60) =>
+  runDrt({ functions: [fn], codec, oracle: oracleOf(mode), modules: MODULES, seed: SEED, casesPerFunction: cases, timeoutMs: 5000, profile: "test", maxShrinks: 30 })
+
+/** One crafted case: `id`, then the Audit.record and Database.findUser replies. */
+const user = (active: boolean, name = "Ada") => ({ id: "u1", name, active })
+const crafted = (fn: EffectFunction, record: { k: "succeed" | "fail" | "die"; value: unknown }, findUser: { k: "succeed" | "fail" | "die"; value: unknown }): EffectCase =>
+  makeEffectCase(fn, { args: ["u1"], replies: [[record], [findUser]] }, 0, codec)
+
+describe("T-P5-11: an Effect function in the DRT gate (a model of service-port#activate)", () => {
+  it("agrees with a faithful model on every channel: success, typed failure (the program's and the port's), defect (either port)", async () => {
+    const fn = activate(fixture)
+    const probe = openCaseProbe({ codec, timeoutMs: 5000, oracle: oracleOf("faithful") }, "per-module")
+    try {
+      const verdictOf = async (c: EffectCase) => (await probe.runCase(fn, c)).verdict
+      expect(await verdictOf(crafted(fn, { k: "succeed", value: true }, { k: "succeed", value: user(true) }))).toEqual({ bucket: "agree", outcome: "success" })
+      expect(await verdictOf(crafted(fn, { k: "succeed", value: true }, { k: "succeed", value: user(false) }))).toEqual({ bucket: "agree", outcome: "failure" })
+      expect(await verdictOf(crafted(fn, { k: "succeed", value: false }, { k: "succeed", value: user(true) }))).toEqual({ bucket: "agree", outcome: "failure" })
+      expect(await verdictOf(crafted(fn, { k: "die", value: "port down" }, { k: "succeed", value: user(true) }))).toEqual({ bucket: "agree", outcome: "defect" })
+      expect(await verdictOf(crafted(fn, { k: "succeed", value: true }, { k: "die", value: "defect" }))).toEqual({ bucket: "agree", outcome: "defect" })
+      // A name the canonical encoding spells as UTF-16 units still keys the port call by its model image.
+      expect(await verdictOf(crafted(fn, { k: "succeed", value: true }, { k: "succeed", value: user(true, "\uD800") }))).toEqual({ bucket: "agree", outcome: "success" })
+    } finally {
+      probe.close()
+    }
+    const report = await run(fn, "faithful")
+    expect(report.verdict).toBe("pass")
+    expect(report.notRun).toEqual([])
+    expect(report.functions.map((f) => [f.key, f.cases, f.divergences, f.harness])).toEqual([[fn.key, 60, 0, 0]])
+    // Successes count with the normal completions, typed failures and defects with the throws.
+    expect(report.functions[0]!.ok).toBeGreaterThan(0)
+    expect(report.functions[0]!.throw).toBeGreaterThan(0)
+    expect(report.functions[0]!.ok + report.functions[0]!.throw).toBe(60)
+    expect(report.blindSpots.filter((x) => x.startsWith("Effect functions run under sampled port stubs, never the module's own Layers"))).toHaveLength(1)
+  }, 120000)
+
+  it("a swap of the failure and defect channels in the oracle's answer is a confirmed divergence, the reported input carrying the replies", async () => {
+    const report = await run(activate(fixture), "swap")
+    expect(report.verdict).toBe("fail")
+    const kinds = report.divergences.map((d) => [d.kind, d.status])
+    expect(kinds).toContainEqual(["failure/defect", "confirmed"])
+    expect(kinds).toContainEqual(["defect/failure", "confirmed"])
+    const d = report.divergences.find((x) => x.kind === "failure/defect")!
+    expect(d.detail).toContain("EL-COMP-011 §2")
+    // The input is the argument, then the sampled replies as a services script answering them by default.
+    expect(d.input).toHaveLength(2)
+    expect(JSON.stringify(d.input[1])).toContain('"default"')
+    expect(d.minimal?.lean).toMatch(/^\{"defect":/)
+    expect(d.minimal?.node).toMatch(/^failure /)
+  }, 180000)
+
+  it("a swap of the failure and defect channels on the Node side is a confirmed divergence", async () => {
+    const report = await run(activate(join(dir, "swapped.ts")), "faithful")
+    expect(report.verdict).toBe("fail")
+    const kinds = report.divergences.map((d) => [d.kind, d.status])
+    // Node's failure carries the port's defect payload, which `E` does not admit: the value leaves its type, reported as such.
+    expect(kinds).toContainEqual(["defect/failure", "confirmed"])
+    expect(kinds).toContainEqual(["unencodable/defect", "confirmed"])
+    expect(kinds.map(([k]) => k)).not.toContain("unscripted")
+  }, 180000)
+
+  it("a port call the model makes with an argument list Node did not use is a divergence (argument-checked script), never a skip", async () => {
+    const report = await run(activate(fixture), "arg")
+    expect(report.verdict).toBe("fail")
+    const d = report.divergences.find((x) => x.kind === "unscripted")
+    expect(d?.status).toBe("confirmed")
+    expect(d?.detail).toContain("the model called Audit.record with")
+    // The fake model's own event (`activated!<name>`), which Node never sent: the oracle names it.
+    expect(d?.detail).toMatch(/activated!|\[97,99,116,105,118,97,116,101,100,33/)
+  }, 180000)
+
+  it("a case the oracle does not answer in time is re-run on fresh processes as an Effect case, and its verdict is the re-run's", async () => {
+    const report = await runDrt({ functions: [activate(fixture)], codec, oracle: oracleOf("hang-once"), modules: MODULES, seed: SEED, casesPerFunction: 20, timeoutMs: 1000, profile: "test", maxShrinks: 10 })
+    expect(report.harness).toEqual([])
+    expect(report.divergences).toEqual([])
+    expect(report.functions[0]!.outside).toEqual({})
+    expect(report.functions[0]!.ok + report.functions[0]!.throw).toBe(20)
+  }, 120000)
+
+  it("an oracle answering `ok` to an Effect request is a harness failure", async () => {
+    const report = await run(activate(fixture), "ok", 20)
+    expect(report.verdict).toBe("fail")
+    expect(report.totals.harness).toBeGreaterThan(0)
+    expect(report.harness[0]!.detail).toContain("answered ok to an Effect function's request")
+  }, 120000)
+})
+
+describe("T-P5-11: sampling an Effect case", () => {
+  const fn = activate(fixture)
+
+  it("samples one reply per port operation, never at a `never` channel; an Effect function with ports has inputs", () => {
+    expect(casesFor(fn, 50)).toBe(50)
+    expect(casesFor({ ...fn, params: [], effect: { ...EFFECT, ports: [] } }, 50)).toBe(1)
+    // No parameter, but port replies to vary: as many cases as a function with parameters.
+    expect(casesFor({ ...fn, params: [] }, 50)).toBe(50)
+    const { effect: _dropped, ...plainFn } = fn
+    expect(casesFor({ ...plainFn, params: [] }, 50)).toBe(1)
+    const cases = generateCases(fn, SEED, 300, codec, undefined) as EffectCase[]
+    expect(cases.every((c) => !c.illTyped && c.replies.length === 2 && c.replies.every((p) => p.length === 1))).toBe(true)
+    const kinds = new Set(cases.flatMap((c) => c.replies.flat().map((r) => r.k)))
+    expect([...kinds].sort()).toEqual(["die", "succeed"]) // both failure channels are `never`
+    // A channel with values gets `fail` replies too.
+    const both: DrtEffect = { ...EFFECT, ports: [{ key: "P", ops: [{ name: "get", params: [NUM], success: NUM, failure: STR }] }] }
+    const sampled = fc.sample(effectCaseArbitrary(both, caseArbitrary(fn, codec, undefined), codec, undefined), { seed: SEED, numRuns: 300 })
+    expect(new Set(sampled.map((s) => s.replies[0]![0]!.k))).toEqual(new Set(["succeed", "fail", "die"]))
+  })
+
+  it("Node runs the replies as one-reply stubs and binds no layer; the request carries them as defaults", () => {
+    const c = crafted(fn, { k: "fail", value: "x" }, { k: "succeed", value: user(true) })
+    // `fail` at a `never` channel has no form: the case is ill-typed (a generator defect), never sent as a value.
+    expect(c.illTyped).toBe(true)
+    const ok = crafted(fn, { k: "succeed", value: true }, { k: "succeed", value: user(true) })
+    expect(ok.illTyped).toBe(false)
+    const call = effectCall(fn, ok, codec)
+    expect(call.services).toEqual({ layers: [], stubs: [{ key: "Audit", ops: { record: [{ k: "succeed", value: true }] } }, { key: "Database", ops: { findUser: [{ k: "succeed", value: user(true) }] } }] })
+    expect(JSON.parse(ok.request)).toEqual({
+      fn: fn.key,
+      args: ["u1", { rec: [
+        ["Audit", { rec: [["record", { rec: [["default", { rec: [["k", "succeed"], ["value", true]] }]] }]] }],
+        ["Database", { rec: [["findUser", { rec: [["default", { rec: [["k", "succeed"], ["value", { rec: [["id", "u1"], ["name", "Ada"], ["active", true]] }]] }]] }]] }],
+      ] }],
+    })
+  })
+
+  it("the compared script is argument-checked: each operation's rows are exactly Node's calls (once each), and no default", () => {
+    const c = crafted(fn, { k: "succeed", value: true }, { k: "die", value: "defect" })
+    const calls = [{ port: 1, op: 0, args: [{ k: "str", value: "u1" }] as TslValue[] }, { port: 1, op: 0, args: [{ k: "str", value: "u1" }] as TslValue[] }]
+    const { script, outside } = argumentCheckedScript(EFFECT, c, calls, codec)
+    expect(outside).toBeNull()
+    expect(script).toEqual({ rec: [
+      ["Audit", { rec: [["record", { rec: [["replies", { arr: [] }]] }]] }],
+      ["Database", { rec: [["findUser", { rec: [["replies", { arr: [{ rec: [["args", { arr: ["u1"] }], ["reply", { rec: [["k", "die"], ["defect", "defect"]] }]] }] }]] }]] }],
+    ] })
+  })
+})
+
+describe("T-P5-11: the Node capture and the classification of an Effect case", () => {
+  const fn = activate(fixture)
+  const c = crafted(fn, { k: "succeed", value: true }, { k: "succeed", value: user(true) })
+  const exit = (x: Extract<EffectOutcome, { k: "exit" }>["exit"], over: Partial<Extract<EffectOutcome, { k: "exit" }>> = {}): EffectOutcome =>
+    ({ k: "exit", exit: x, others: 0, portCalls: [{ key: "Database", op: "findUser", args: ["u1"] }], argsAfter: ["u1"], erased: [], ...over })
+  const enc = (v: unknown, ty: TsirType) => codec.encode(v, ty)
+  const lean = (line: unknown): LeanAnswer => parseLeanLine(JSON.stringify(line))
+
+  it("captures each channel at its type, the port calls at their parameter types", () => {
+    const success = captureEffect(fn, c, exit({ k: "success", value: user(true) }), codec)
+    expect(success).toMatchObject({ k: "ran", channel: "success", node: { k: "ok", value: enc(user(true), USER_T) }, calls: [{ port: 1, op: 0, args: [{ k: "str", value: "u1" }] }] })
+    expect(captureEffect(fn, c, exit({ k: "failure", error: "InactiveUser" }), codec)).toMatchObject({ k: "ran", channel: "failure", node: { k: "throw", value: { k: "str", value: "InactiveUser" } } })
+    expect(captureEffect(fn, c, exit({ k: "defect", defect: { k: "value", value: "boom" } }), codec)).toMatchObject({ k: "ran", channel: "defect", node: { k: "throw", value: { k: "str", value: "boom" } } })
+    expect(captureEffect(fn, c, exit({ k: "defect", defect: { k: "error", error: { ctor: "TypeError", name: "TypeError", message: "x" } } }), codec)).toMatchObject({ k: "ran", channel: "defect", node: { k: "error" } })
+    // A failure outside `E` leaves the declared type.
+    expect(captureEffect(fn, c, exit({ k: "failure", error: "Other" }), codec)).toMatchObject({ k: "other", node: { k: "unencodable" } })
+    expect(captureEffect(fn, c, { k: "threw", thrown: { k: "value", value: "early" }, argsAfter: ["u1"], erased: [] }, codec)).toMatchObject({ k: "ran", channel: "threw", node: { k: "throw" }, calls: [] })
+  })
+
+  it("an interruption, an empty cause and a runner cause are harness verdicts; a port argument outside its type is unencodable; further reasons and an erased port argument are violations", () => {
+    for (const x of [{ k: "interrupt" }, { k: "empty" }] as const) expect(captureEffect(fn, c, exit(x), codec)).toMatchObject({ k: "other", node: { k: "harness" } })
+    expect(captureEffect(fn, c, { k: "runner", cause: "async-effect", message: "needs an asynchronous boundary" }, codec)).toMatchObject({ k: "other", node: { k: "harness", message: "async-effect: needs an asynchronous boundary" } })
+    expect(captureEffect(fn, c, exit({ k: "success", value: user(true) }, { portCalls: [{ key: "Database", op: "findUser", args: [7] }] }), codec)).toMatchObject({ k: "other", node: { k: "unencodable", message: expect.stringContaining("$port0.arg0") } })
+    const twice = captureEffect(fn, c, exit({ k: "failure", error: "InactiveUser" }, { others: 1 }), codec)
+    expect(twice.k === "ran" && twice.node.violations).toEqual(["the run's cause holds 1 further reason(s) after the one that decided its failure: the model's run ends at its first fault"])
+    const erased = captureEffect(fn, c, exit({ k: "success", value: user(true) }, { erased: [{ path: "$port0.arg0", what: "instance", detail: "Box" }] }), codec)
+    expect(erased.k === "ran" && erased.node.violations).toEqual(["$port0.arg0: an instance of Box (the model has plain values only)"])
+    const node = erased as EffectNode
+    expect(classifyEffect(fn, c, null, node, lean({ success: toJson(enc(user(true), USER_T)) }), codec)).toMatchObject({ bucket: "divergence", kind: "shape" })
+  })
+
+  it("classifies channel by channel: the same channel compares values, two channels never agree, unscripted is a divergence, the model's own faults are outside", () => {
+    const node = (x: Extract<EffectOutcome, { k: "exit" }>["exit"]) => captureEffect(fn, c, exit(x), codec)
+    const ok = node({ k: "success", value: user(true) })
+    const failure = node({ k: "failure", error: "InactiveUser" })
+    const defect = node({ k: "defect", defect: { k: "value", value: "boom" } })
+    const userJson = toJson(enc(user(true), USER_T))
+    expect(classifyEffect(fn, c, null, ok, lean({ success: userJson }), codec)).toEqual({ bucket: "agree", outcome: "success" })
+    expect(classifyEffect(fn, c, null, ok, lean({ success: toJson(enc(user(false), USER_T)) }), codec)).toMatchObject({ bucket: "divergence", kind: "success/success" })
+    expect(classifyEffect(fn, c, null, failure, lean({ failure: "InactiveUser" }), codec)).toEqual({ bucket: "agree", outcome: "failure" })
+    expect(classifyEffect(fn, c, null, defect, lean({ defect: "boom" }), codec)).toEqual({ bucket: "agree", outcome: "defect" })
+    expect(classifyEffect(fn, c, null, defect, lean({ defect: "bang" }), codec)).toMatchObject({ bucket: "divergence", kind: "defect/defect" })
+    // Either side swapped: a divergence naming both channels.
+    expect(classifyEffect(fn, c, null, failure, lean({ defect: "InactiveUser" }), codec)).toMatchObject({ bucket: "divergence", kind: "failure/defect" })
+    expect(classifyEffect(fn, c, null, defect, lean({ failure: "boom" }), codec)).toMatchObject({ bucket: "divergence", kind: "defect/failure" })
+    expect(classifyEffect(fn, c, null, ok, lean({ failure: "InactiveUser" }), codec)).toMatchObject({ bucket: "divergence", kind: "success/failure" })
+    expect(classifyEffect(fn, c, null, failure, lean({ throw: "InactiveUser" }), codec)).toMatchObject({ bucket: "divergence", kind: "failure/throw" })
+    // A JavaScript Error defect agrees with the model's error record, as a thrown one does.
+    const errorDefect = node({ k: "defect", defect: { k: "error", error: { ctor: "TypeError", native: "TypeError", ownKeys: [], name: "TypeError", message: "bad" } } })
+    expect(classifyEffect(fn, c, null, errorDefect, lean({ defect: { rec: [["name", "TypeError"], ["message", "bad"]] } }), codec)).toEqual({ bucket: "agree", outcome: "defect" })
+    expect(classifyEffect(fn, c, null, errorDefect, lean({ defect: { rec: [["name", "TypeError"], ["message", "worse"]] } }), codec)).toMatchObject({ bucket: "divergence", kind: "defect/defect" })
+    // Unscripted: a divergence for a declared operation, a harness failure for an undeclared one.
+    const call = (key: string, op: string) => ({ unscripted: { rec: [["key", key], ["op", op], ["args", { arr: ["x"] }]] } })
+    expect(classifyEffect(fn, c, null, ok, lean(call("Audit", "record")), codec)).toMatchObject({ bucket: "divergence", kind: "unscripted" })
+    expect(classifyEffect(fn, c, null, ok, lean(call("Audit", "erase")), codec)).toMatchObject({ bucket: "harness" })
+    // The model's own faults are outside, never compared; Node's call stack is outside too.
+    expect(classifyEffect(fn, c, null, ok, lean({ fail: "unsafeNumber" }), codec)).toEqual({ bucket: "outside", reason: "fail:unsafeNumber" })
+    expect(classifyEffect(fn, c, null, ok, lean({ none: "external" }), codec)).toEqual({ bucket: "outside", reason: "none:external" })
+    expect(classifyEffect(fn, c, null, { k: "other", node: { k: "stack" } }, lean({ success: userJson }), codec)).toEqual({ bucket: "outside", reason: "node-stack" })
+    expect(classifyEffect(fn, c, null, { k: "other", node: { k: "timeout", ms: 5 } }, lean({ success: userJson }), codec)).toMatchObject({ bucket: "divergence", kind: "timeout/success" })
+    // The codec and the oracle must agree on what is outside the model.
+    expect(classifyEffect(fn, c, "outside: nonIntegral", ok, lean({ success: userJson }), codec)).toMatchObject({ bucket: "harness" })
+    expect(classifyEffect(fn, c, null, ok, lean({ fail: "input:nonIntegral" }), codec)).toMatchObject({ bucket: "harness" })
+    expect(classifyEffect(fn, c, "outside: nonIntegral", ok, lean({ fail: "input:nonIntegral" }), codec)).toEqual({ bucket: "outside", reason: "fail:input:nonIntegral" })
+    // Answers that are not a run's: harness.
+    expect(classifyEffect(fn, c, null, ok, lean({ ok: userJson }), codec)).toMatchObject({ bucket: "harness" })
+    expect(classifyEffect(fn, c, null, ok, lean({ error: "arity" }), codec)).toMatchObject({ bucket: "harness" })
+  })
+
+  it("the plain comparator reads an Effect answer as a protocol mismatch; the answers parse strictly", () => {
+    expect(classify({ k: "ok", value: { k: "undef" }, post: [], violations: [] }, lean({ success: { int: "1" } }), { result: NUM, throws: null, mutated: [] }, codec.types)).toMatchObject({ bucket: "harness" })
+    expect(lean({ success: { int: "1" } })).toEqual({ k: "success", value: { k: "int", digits: "1" } })
+    expect(lean({ unscripted: { rec: [] } })).toEqual({ k: "unscripted", call: { k: "rec", fields: [] } })
+    expect(lean({ defect: { bad: 1 } })).toMatchObject({ k: "garbled" })
+  })
+})

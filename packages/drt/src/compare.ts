@@ -47,12 +47,23 @@ import { NATIVE_ERROR_CONSTRUCTORS, isErrorValueType } from "@ts-lean/tsir/built
 export type LeanAnswer =
   | { readonly k: "ok"; readonly value: TslValue; readonly post?: readonly TslValue[] }
   | { readonly k: "throw"; readonly value: TslValue; readonly post?: readonly TslValue[] }
+  /** An Effect function's run (EL-COMP-009 §7.6, T-P5-14): succeeded at `A`, failed typed at `E`, died with a defect. */
+  | { readonly k: "success"; readonly value: TslValue }
+  | { readonly k: "failure"; readonly value: TslValue }
+  | { readonly k: "defect"; readonly value: TslValue }
+  /** An Effect function's run called a port operation with an argument list its services script has no reply for:
+   * `call` is `{rec: [["key", k], ["op", o], ["args", {arr: …}]]}` (§7.2, §7.6 Decision 2). */
+  | { readonly k: "unscripted"; readonly call: TslValue }
   | { readonly k: "fail"; readonly reason: string }
   | { readonly k: "none"; readonly reason: "external" | "divergence" }
   | { readonly k: "error"; readonly message: string }
   | { readonly k: "timeout"; readonly ms: number }
   | { readonly k: "crash"; readonly detail: string }
   | { readonly k: "garbled"; readonly line: string; readonly problem: string }
+
+/** The three channels of an Effect run the model keeps distinct (EL-COMP-011 §2): success at `A`, typed failure at `E`,
+ * defect (untyped). */
+export type EffectChannel = "success" | "failure" | "defect"
 
 /** A JavaScript `Error` object (or subclass) the Node side threw. It is kept apart from thrown data values: the model
  * builds an error only as the record `{ name, message }` of `new Error(m)` or a NativeError (`TsLean.JsError`,
@@ -142,6 +153,18 @@ export function parseLeanLine(line: string): LeanAnswer {
       const parsed = parsePostPayload(payload)
       if (typeof parsed === "string") return { k: "garbled", line, problem: parsed }
       return key === "okPost" ? { k: "ok", value: parsed.value, post: parsed.post } : { k: "throw", value: parsed.value, post: parsed.post }
+    }
+    case "success":
+    case "failure":
+    case "defect":
+    case "unscripted": {
+      let value: TslValue
+      try {
+        value = resolveShared(fromJson(payload))
+      } catch (failure) {
+        return { k: "garbled", line, problem: `malformed tsl-value/0 payload: ${failure instanceof Error ? failure.message : String(failure)}` }
+      }
+      return key === "unscripted" ? { k: "unscripted", call: value } : key === "success" ? { k: "success", value } : key === "failure" ? { k: "failure", value } : { k: "defect", value }
     }
     case "fail":
       return typeof payload === "string" && payload !== "" ? { k: "fail", reason: payload } : { k: "garbled", line, problem: "fail reason must be a non-empty string" }
@@ -374,9 +397,19 @@ export type DivergenceKind =
   /** The module left a runner fault (an unhandled rejection or an uncaught timer exception, D-06 A1): an
    * observation the Lean model has no counterpart for, found beside the case verdicts, never by `classify`. */
   | "fault"
+  /** An Effect function (T-P5-11, `effect-gate.ts`): the Node outcome (a channel, a throw before the Effect existed, a
+   * JavaScript `Error` thrown so, a timeout, a value that leaves its type) against the Lean channel, or the same channel
+   * with unequal values (`success/success`, …). */
+  | `${EffectChannel | "throw" | "error" | "timeout" | "unencodable"}/${EffectChannel}`
+  | `${EffectChannel}/throw`
+  /** An Effect function's model called a port operation with an argument list Node did not use (`{"unscripted"}` for an
+   * argument-checked operation, EL-COMP-009 §7.6 Decision 2). */
+  | "unscripted"
 
 export type Verdict =
-  | { readonly bucket: "agree"; readonly outcome: "ok" | "throw" }
+  /** `ok` / `throw`: a plain declaration (or an Effect function that threw before its Effect existed); an Effect
+   * channel: an Effect function's run (T-P5-11). The report counts `success` with `ok` and the rest with `throw`. */
+  | { readonly bucket: "agree"; readonly outcome: "ok" | "throw" | EffectChannel }
   | { readonly bucket: "outside"; readonly reason: OutsideReason }
   | { readonly bucket: "divergence"; readonly kind: DivergenceKind; readonly detail: string }
   | { readonly bucket: "harness"; readonly detail: string }
@@ -468,6 +501,8 @@ export function classify(node: NodeCapture, lean: LeanAnswer, sig: CompareSignat
   if (lean.k === "garbled") return { bucket: "harness", detail: `oracle protocol violation (${lean.problem}): ${lean.line.slice(0, 200)}` }
   if (lean.k === "error") return { bucket: "harness", detail: `oracle request error: ${lean.message}` }
   if (node.k === "harness") return { bucket: "harness", detail: `node runner: ${node.message}` }
+  // An Effect function's answer to a declaration compared as a plain one: the request and the entry disagree.
+  if (lean.k === "success" || lean.k === "failure" || lean.k === "defect" || lean.k === "unscripted") return { bucket: "harness", detail: `the oracle answered an Effect run (${lean.k}) to a request compared as a plain call (EL-COMP-009 §7.6)` }
   // 2. The Lean side left the verified model (§7.2): outside, whatever Node did.
   if (lean.k === "fail") return { bucket: "outside", reason: `fail:${lean.reason}` }
   if (lean.k === "none") return { bucket: "outside", reason: `none:${lean.reason}` }

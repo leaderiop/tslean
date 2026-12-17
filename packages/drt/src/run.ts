@@ -10,8 +10,12 @@ import { DEFAULT_SETTLE_MS, openTsRunner } from "./tsrunner.ts"
 import type { Erased, TsCall, TsFault, TsOutcome, TsRunner } from "./tsrunner.ts"
 import { classify, parseLeanLine, recordClassPaths, undeclaredFields, verdictLabel } from "./compare.ts"
 import { openDifferentialProbe } from "./probe.ts"
-import type { ProbeEnv, ProbeRun } from "./probe.ts"
+import type { ProbeEnv } from "./probe.ts"
 import type { CompareSignature, DivergenceKind, JsErrorInfo, LeanAnswer, NodeCapture, Verdict } from "./compare.ts"
+import { argumentCheckedScript, captureEffect, classifyEffect, defaultScript, describeEffectNode, effectCall, effectCaseArbitrary, effectRequest, isEffectCase, makeEffectCase } from "./effect-gate.ts"
+import type { DrtEffect, EffectCase, EffectSample } from "./effect-gate.ts"
+
+export type { DrtEffect, DrtPort, DrtPortOp, EffectCase } from "./effect-gate.ts"
 
 /* T-P4-05 — the DRT run: generate → Node (the real TypeScript) → Lean (the
  * `tsl-oracle`) → compare, per exported function, seeded and deterministic
@@ -74,7 +78,18 @@ export interface DrtFunction {
    * a fresh worker. */
   readonly mutatesCaptures: boolean
   readonly async: boolean
+  /** Present for an Effect function (its result, a constant's type, is `Effect<A, E, R>`) whose oracle entry answers its
+   * RUN (T-P5-14, EL-COMP-009 §7.6): the channels and the ports of `R`. The gate runs it through `TsRunner.runEffect`
+   * under sampled port replies and compares the run channel by channel (`effect-gate.ts`, T-P5-11). */
+  readonly effect?: DrtEffect
 }
+
+/** A {@link DrtFunction} the gate runs as an Effect. */
+export type EffectFunction = DrtFunction & { readonly effect: DrtEffect }
+export const isEffectFunction = (fn: DrtFunction): fn is EffectFunction => fn.effect !== undefined
+
+/** Whether a declaration has inputs to sample: parameters, or (an Effect function) a port operation whose reply varies. */
+export const hasInputs = (fn: DrtFunction): boolean => fn.params.length > 0 || (fn.effect?.ports.some((p) => p.ops.length > 0) ?? false)
 
 export interface OracleCommand {
   readonly command: string
@@ -254,6 +269,26 @@ export function caseArbitrary(fn: DrtFunction, codec: ValueCodec, literals: Lite
   if (literals === undefined) return argumentsArbitrary(fn.params, codec)
   const paramPools = literals.params?.[fn.key]
   return argumentsArbitrary(fn.params, codec, paramPools === undefined ? { literals } : { literals, paramPools })
+}
+
+/** The generator of one declaration's raw samples: the argument tuple (`caseArbitrary`), and for an Effect function
+ * also one reply per port operation (`effectCaseArbitrary`). */
+export function sampleArbitrary(fn: DrtFunction, codec: ValueCodec, literals: LiteralPools | undefined): fc.Arbitrary<unknown> {
+  const args = caseArbitrary(fn, codec, literals)
+  return isEffectFunction(fn) ? effectCaseArbitrary(fn.effect, args, codec, literals) : args
+}
+
+/** A case from a raw sample of {@link sampleArbitrary}. */
+export function caseOf(fn: DrtFunction, raw: unknown, index: number, codec: ValueCodec): DrtCase {
+  return isEffectFunction(fn) ? makeEffectCase(fn, raw as EffectSample, index, codec) : makeCase(fn, raw as unknown[], index, codec)
+}
+
+/** The case's input as a report records it: the arguments, and for an Effect case one more value, the sampled replies
+ * as a services script whose operations answer them by default (EL-COMP-009 §7.6; the request the gate compared
+ * scripts the same replies by Node's port calls instead). */
+export function inputOf(fn: DrtFunction, c: DrtCase): unknown[] {
+  const args = c.args.map(toJson)
+  return isEffectFunction(fn) && isEffectCase(c) ? [...args, defaultScript(fn.effect, c.replies)] : args
 }
 
 /* ---------------- the Lean side: a pipelined oracle process ---------------- */
@@ -482,7 +517,7 @@ export function argsFromJson(json: readonly unknown[]): TslValue[] {
 const canonical = (v: TslValue): string => JSON.stringify(v)
 
 /** The wording of one fact the structured clone erased (the violation text of the report). */
-const erasedText = (e: Erased): string => {
+export const erasedText = (e: Erased): string => {
   switch (e.what) {
     case "instance": return `${e.path}: an instance of ${e.detail ?? "an anonymous class"} (the model has plain values only)`
     case "accessor": return `${e.path}: an accessor property`
@@ -727,6 +762,7 @@ export const BLIND_SPOTS: readonly string[] = [
   "an instance of a class admitted as a record is compared by its own enumerable data properties where the declared type reads that class's record; the prototype is checked by the class name, not by identity; the facts inside the instance (a nested instance, an accessor, symbol keys, a hole) are still reported (T-P6-49, T-P6-63)",
   "argument aliasing: inputs are trees, so no case holds two references to one object; under Tier-1 ownership a runnable declaration cannot observe aliasing within its contract (no forward declaration writes a parameter, identity on non-primitives is refused, a backward declaration's written parameter is uniquely owned by its precondition), EL-COMP-009 §8.7, ADR-EL-014",
   "function-typed parameters: a function has no tsl-value/0 form, so a declaration with one is not run and is listed under notRun with the form's refusal (EL-COMP-009 §7.3, ADR-EL-014)",
+  "Effect functions run under sampled port stubs, never the module's own Layers; each port operation answers one reply per case, whatever its arguments; the arguments of the model's port calls are checked against Node's, but their order and multiplicity, and a call Node made that the model does not make, are not compared (EL-COMP-009 §7.6 Decisions 1 and 2, T-P5-11)",
 ]
 
 /* ---------------- the run ---------------- */
@@ -762,13 +798,49 @@ const laneWorker = (lane: Lane, fn: DrtFunction, timeoutMs: number, isolateModul
   return w
 }
 
-/** Run a chunk of cases on the module's runner and record which call id each one got. */
-function runChunk(lane: Lane, worker: TsRunner, fn: DrtFunction, chunk: readonly DrtCase[], codec: ValueCodec): Promise<TsOutcome[]> {
+/** Record a chunk's calls in the module's ledger (which call id each case got). */
+function record(lane: Lane, fn: DrtFunction, chunk: readonly DrtCase[]): void {
   const ledger = lane.ledgers.get(fn.module) ?? { issued: 0, spans: [] }
   lane.ledgers.set(fn.module, ledger)
   ledger.spans.push({ base: ledger.issued, fn, cases: chunk })
   ledger.issued += chunk.length
+}
+
+/** Run a chunk of cases on the module's runner and record which call id each one got. */
+function runChunk(lane: Lane, worker: TsRunner, fn: DrtFunction, chunk: readonly DrtCase[], codec: ValueCodec): Promise<TsOutcome[]> {
+  record(lane, fn, chunk)
   return worker.run(chunk.map((c) => nodeCall(fn, c, codec)))
+}
+
+/** The verdicts of a chunk of a plain declaration: Node and the oracle run in parallel on the same encoded inputs. */
+async function plainChunk(fn: DrtFunction, chunk: readonly DrtCase[], start: number, lane: Lane, worker: TsRunner, opts: DrtOptions): Promise<Verdict[]> {
+  const sig = signatureOf(fn)
+  const probe = syncProbe(fn.key, start)
+  const [answers, nodes] = await Promise.all([
+    lane.oracle.ask([...chunk.map((c) => c.request), probe.request]),
+    runChunk(lane, worker, fn, chunk, opts.codec),
+  ])
+  // Answers carry no request id: the self-identifying probe after the
+  // chunk proves every answer before it was paired with its own request.
+  const inStep = probe.matches(answers[chunk.length]!)
+  return chunk.map((c, i) => (inStep ? classifyCase(c, captureNode(fn, c, nodes[i]!, opts.codec), answers[i]!, sig, opts.codec) : OUT_OF_STEP))
+}
+
+const OUT_OF_STEP: Verdict = { bucket: "harness", detail: "the oracle's answers are out of step with its requests (the synchronization probe after the chunk got another answer, EL-COMP-009 §7.1)" }
+
+/** The verdicts of a chunk of an Effect function (T-P5-11, `effect-gate.ts`): Node runs first, with the sampled replies
+ * as its stubs; the oracle is then asked with the services script built from the port calls Node made, every
+ * operation argument-checked (EL-COMP-009 §7.6 Decision 2). */
+async function effectChunk(fn: EffectFunction, chunk: readonly DrtCase[], start: number, lane: Lane, worker: TsRunner, opts: DrtOptions): Promise<Verdict[]> {
+  const cases = chunk as readonly EffectCase[]
+  record(lane, fn, cases)
+  const outcomes = await worker.runEffect(cases.map((c) => effectCall(fn, c, opts.codec)))
+  const nodes = cases.map((c, i) => captureEffect(fn, c, outcomes[i]!, opts.codec))
+  const scripts = cases.map((c, i) => argumentCheckedScript(fn.effect, c, nodes[i]!.calls ?? [], opts.codec))
+  const probe = syncProbe(fn.key, start)
+  const answers = await lane.oracle.ask([...cases.map((c, i) => effectRequest(fn, c, scripts[i]!.script)), probe.request])
+  const inStep = probe.matches(answers[cases.length]!)
+  return cases.map((c, i) => (inStep ? classifyEffect(fn, c, c.outside ?? scripts[i]!.outside, nodes[i]!, answers[i]!, opts.codec) : OUT_OF_STEP))
 }
 
 /** One runner fault, placed on the case of the window it surfaced in (D-06 A1). */
@@ -820,14 +892,14 @@ export const isObservabilityWarning = (w: string): boolean => w.startsWith(FAULT
 
 /** The number of cases a function gets (one for a nullary function or a
  * constant: it has exactly one input). */
-export const casesFor = (fn: DrtFunction, perFunction: number): number => (fn.kind === "constant" || fn.params.length === 0 ? 1 : perFunction)
+export const casesFor = (fn: DrtFunction, perFunction: number): number => (hasInputs(fn) ? perFunction : 1)
 
 /** Generate a function's cases: sample `i` is fast-check's run `i` under the
  * function seed, so `path: String(i)` replays it (shrinking). */
 export function generateCases(fn: DrtFunction, seed: number, n: number, codec: ValueCodec, literals: LiteralPools | undefined): DrtCase[] {
-  if (fn.params.length === 0) return Array.from({ length: n }, (_, i) => makeCase(fn, [], i, codec))
-  const samples = fc.sample(caseArbitrary(fn, codec, literals), { seed, numRuns: n })
-  return samples.map((raw, i) => makeCase(fn, raw, i, codec))
+  if (!hasInputs(fn)) return Array.from({ length: n }, (_, i) => caseOf(fn, isEffectFunction(fn) ? { args: [], replies: fn.effect.ports.map(() => []) } : [], i, codec))
+  const samples = fc.sample(sampleArbitrary(fn, codec, literals), { seed, numRuns: n })
+  return samples.map((raw, i) => caseOf(fn, raw, i, codec))
 }
 
 const CHUNK = 2000
@@ -844,7 +916,6 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
   const n = casesFor(fn, opts.casesPerFunction)
   const cases = generateCases(fn, seed, n, opts.codec, opts.literals?.get(fn.module))
   const worker = laneWorker(lane, fn, opts.timeoutMs, isolateModules)
-  const sig = signatureOf(fn)
   const outside = new Map<string, number>()
   const divergent = new Map<DivergenceKind, { first: DrtCase; firstVerdict: Verdict; count: number }>()
   const harness: HarnessRecord[] = []
@@ -854,18 +925,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
   let outOfModel = 0
   for (let start = 0; start < cases.length; start += CHUNK) {
     const chunk = cases.slice(start, start + CHUNK)
-    const probe = syncProbe(fn.key, start)
-    const [answers, nodes] = await Promise.all([
-      lane.oracle.ask([...chunk.map((c) => c.request), probe.request]),
-      runChunk(lane, worker, fn, chunk, opts.codec),
-    ])
-    const leans = answers.slice(0, chunk.length)
-    // Answers carry no request id: the self-identifying probe after the
-    // chunk proves every answer before it was paired with its own request.
-    const inStep = probe.matches(answers[chunk.length]!)
-    const verdicts: Verdict[] = chunk.map((c, i) => inStep
-      ? classifyCase(c, captureNode(fn, c, nodes[i]!, opts.codec), leans[i]!, sig, opts.codec)
-      : { bucket: "harness", detail: "the oracle's answers are out of step with its requests (the synchronization probe after the chunk got another answer, EL-COMP-009 §7.1)" })
+    const verdicts = isEffectFunction(fn) ? await effectChunk(fn, chunk, start, lane, worker, opts) : await plainChunk(fn, chunk, start, lane, worker, opts)
     // A timeout or a crash on either side may be the machine, not the
     // program: such a case is re-run once on fresh processes with a
     // RETRY_FACTOR× longer budget, and that verdict is the case's verdict (a
@@ -873,7 +933,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
     // the report independent of machine load.
     for (let i = 0; i < chunk.length; i += 1) {
       if (!timeSensitive(verdicts[i]!)) continue
-      const fresh = openDifferentialProbe({ codec: opts.codec, timeoutMs: opts.timeoutMs * RETRY_FACTOR, oracle: opts.oracle }, "per-call")
+      const fresh = openCaseProbe({ codec: opts.codec, timeoutMs: opts.timeoutMs * RETRY_FACTOR, oracle: opts.oracle }, "per-call")
       try {
         verdicts[i] = (await fresh.runCase(fn, chunk[i]!)).verdict!
       } finally {
@@ -884,7 +944,8 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
       const verdict = verdicts[i]!
       switch (verdict.bucket) {
         case "agree":
-          if (verdict.outcome === "ok") ok += 1
+          // An Effect run's success counts with the normal completions; its failures and defects with the throws.
+          if (verdict.outcome === "ok" || verdict.outcome === "success") ok += 1
           else thrown += 1
           break
         case "outside":
@@ -899,7 +960,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
           break
         }
         case "harness":
-          if (harness.length < 20) harness.push({ key: fn.key, caseIndex: c.index, input: c.args.map(toJson), detail: verdict.detail })
+          if (harness.length < 20) harness.push({ key: fn.key, caseIndex: c.index, input: inputOf(fn, c), detail: verdict.detail })
           else harness.push({ key: fn.key, caseIndex: c.index, input: [], detail: "(further harness errors elided)" })
           break
       }
@@ -950,6 +1011,10 @@ export const describeLean = (a: LeanAnswer): string => {
   switch (a.k) {
     case "ok": return a.post === undefined ? `{"ok":${JSON.stringify(toJson(a.value))}}` : `{"okPost":${JSON.stringify([toJson(a.value), a.post.map(toJson)])}}`
     case "throw": return a.post === undefined ? `{"throw":${JSON.stringify(toJson(a.value))}}` : `{"throwPost":${JSON.stringify([toJson(a.value), a.post.map(toJson)])}}`
+    case "success":
+    case "failure":
+    case "defect": return `{"${a.k}":${JSON.stringify(toJson(a.value))}}`
+    case "unscripted": return `{"unscripted":${JSON.stringify(toJson(a.call))}}`
     case "fail": return `{"fail":${JSON.stringify(a.reason)}}`
     case "none": return `{"none":${JSON.stringify(a.reason)}}`
     case "error": return `{"error":${JSON.stringify(a.message)}}`
@@ -959,25 +1024,99 @@ export const describeLean = (a: LeanAnswer): string => {
   }
 }
 
+/** One case run on processes of its own (a confirmation, a shrink step, a time-sensitive retry): the verdict (`null`
+ * when the Lean side did not run), the runner faults that surfaced, and both sides as the report words them. */
+export interface CaseRun {
+  readonly verdict: Verdict | null
+  readonly faults: readonly TsFault[]
+  readonly node: string
+  readonly lean: string
+}
+
+/** The one "run this case on fresh processes" operation of the gate, for a plain declaration (the differential probe,
+ * `probe.ts`) and for an Effect function (`openEffectProbe`). Never rejects. */
+export interface CaseProbe {
+  runCase(fn: DrtFunction, c: DrtCase): Promise<CaseRun>
+  close(): void
+}
+
+/** A probe of its own processes (`isolation` for the module state): it runs an Effect function's case as an Effect run
+ * and any other case through the differential probe. */
+export function openCaseProbe(env: ProbeEnv, isolation: "per-call" | "per-module"): CaseProbe {
+  let plain: ReturnType<typeof openDifferentialProbe> | null = null
+  let effect: CaseProbe | null = null
+  return {
+    async runCase(fn, c) {
+      if (isEffectFunction(fn) && isEffectCase(c)) return (effect ??= openEffectProbe(env, isolation)).runCase(fn, c)
+      const r = await (plain ??= openDifferentialProbe(env, isolation)).runCase(fn, c)
+      return { verdict: r.verdict, faults: r.faults, node: describeNode(r.node), lean: r.lean.k === "answered" ? describeLean(r.lean.answer) : `(skipped: ${r.lean.reason})` }
+    },
+    close() {
+      plain?.close()
+      effect?.close()
+    },
+  }
+}
+
+/** The Effect half of {@link openCaseProbe}: one runner per module and one oracle process, owned by the probe. Node runs
+ * first; the oracle is asked with the services script built from Node's port calls (`effectChunk`, one case). */
+function openEffectProbe(env: ProbeEnv, isolation: "per-call" | "per-module"): CaseProbe {
+  const runners = new Map<string, TsRunner>()
+  let oracle: OracleProcess | null = null
+  let closed = false
+  const unavailable = (reason: string, node: string): CaseRun => ({ verdict: null, faults: [], node, lean: `(skipped: ${reason})` })
+  return {
+    async runCase(fn, c) {
+      if (closed || !isEffectFunction(fn) || !isEffectCase(c)) return unavailable(closed ? "the probe was closed" : "not an Effect case", "(not run)")
+      try {
+        let runner = runners.get(fn.modulePath)
+        if (runner === undefined) {
+          runner = openTsRunner(fn.modulePath, { timeoutMs: env.timeoutMs, isolation })
+          runners.set(fn.modulePath, runner)
+        }
+        const faultsBefore = runner.faults().length
+        const [outcome] = await runner.runEffect([effectCall(fn, c, env.codec)])
+        await runner.settle()
+        const node = captureEffect(fn, c, outcome!, env.codec)
+        const faults = runner.faults().slice(faultsBefore)
+        const source = typeof env.oracle === "function" ? await env.oracle() : env.oracle
+        if ("unavailable" in source) return { ...unavailable(source.unavailable, describeEffectNode(node)), faults }
+        const { script, outside } = argumentCheckedScript(fn.effect, c, node.calls ?? [], env.codec)
+        oracle ??= new OracleProcess(source, env.timeoutMs)
+        const [answer] = await oracle.ask([effectRequest(fn, c, script)])
+        return { verdict: classifyEffect(fn, c, c.outside ?? outside, node, answer!, env.codec), faults, node: describeEffectNode(node), lean: describeLean(answer!) }
+      } catch (failure) {
+        return unavailable(`probe failure: ${failure instanceof Error ? failure.message : String(failure)}`, "(probe failure)")
+      }
+    },
+    close() {
+      closed = true
+      for (const r of runners.values()) r.close()
+      runners.clear()
+      oracle?.close()
+    },
+  }
+}
+
 /** Confirm a divergence on fresh processes, then shrink it under a property
  * that fails exactly when the same divergence kind recurs. A `fault` divergence recurs when the module
  * leaves the same runner fault (`faultMessage`) on the re-run. */
 async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase, detail: string, count: number, opts: DrtOptions, faultMessage: string | null): Promise<DivergenceRecord> {
   const seed = functionSeed(opts.seed, fn.key)
   const replay = `pnpm ts-lean drt --profile ${opts.profile} --seed ${opts.seed} --cases ${opts.casesPerFunction} --only ${fn.key}`
-  const base = { key: fn.key, kind, functionSeed: seed, caseIndex: first.index, occurrences: count, input: first.args.map(toJson), detail, replay }
+  const base = { key: fn.key, kind, functionSeed: seed, caseIndex: first.index, occurrences: count, input: inputOf(fn, first), detail, replay }
   const env = (factor: number): ProbeEnv => ({ codec: opts.codec, timeoutMs: opts.timeoutMs * factor, oracle: opts.oracle })
-  const sameKind = (r: ProbeRun): boolean => (kind === "fault"
+  const sameKind = (r: CaseRun): boolean => (kind === "fault"
     ? r.faults.some((f) => f.message === faultMessage)
     : r.verdict !== null && r.verdict.bucket === "divergence" && r.verdict.kind === kind)
-  const confirmer = openDifferentialProbe(env(1), "per-call")
+  const confirmer = openCaseProbe(env(1), "per-call")
   try {
     let again = await confirmer.runCase(fn, first)
     if (!sameKind(again) && again.verdict !== null && timeSensitive(again.verdict)) {
       // A confirmation that timed out or crashed may be the machine, not the
       // program: re-run once with the RETRY_FACTOR× budget, as a case is
       // (§8.5), so load never turns a real divergence into `flaky`.
-      const slow = openDifferentialProbe(env(RETRY_FACTOR), "per-call")
+      const slow = openCaseProbe(env(RETRY_FACTOR), "per-call")
       try {
         again = await slow.runCase(fn, first)
       } finally {
@@ -988,19 +1127,19 @@ async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase
   } finally {
     confirmer.close()
   }
-  if (fn.params.length === 0) {
+  if (!hasInputs(fn)) {
     return { ...base, status: "confirmed", minimal: null }
   }
   // Shrink: fast-check replays run `caseIndex` (`path`) under the function
   // seed and shrinks while the property fails, i.e. while the same kind of
   // divergence recurs, so every accepted step is a re-run divergence.
-  const shrinker = openDifferentialProbe(env(1), fn.mutatesCaptures ? "per-call" : "per-module")
-  const last: { v: ProbeRun | null } = { v: null }
+  const shrinker = openCaseProbe(env(1), fn.mutatesCaptures ? "per-call" : "per-module")
+  const last: { v: CaseRun | null } = { v: null }
   try {
-    const arb = fc.limitShrink(caseArbitrary(fn, opts.codec, opts.literals?.get(fn.module)), opts.maxShrinks ?? 200)
+    const arb = fc.limitShrink(sampleArbitrary(fn, opts.codec, opts.literals?.get(fn.module)), opts.maxShrinks ?? 200)
     const details = await fc.check(
       fc.asyncProperty(arb, async (raw) => {
-        const c = makeCase(fn, raw, first.index, opts.codec)
+        const c = caseOf(fn, raw, first.index, opts.codec)
         const r = await shrinker.runCase(fn, c)
         if (sameKind(r)) {
           last.v = r
@@ -1011,9 +1150,9 @@ async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase
       { seed, path: String(first.index), numRuns: first.index + 1 },
     )
     if (!details.failed || details.counterexample === null) return { ...base, status: "confirmed", minimal: null }
-    const minimalCase = makeCase(fn, details.counterexample[0] as unknown[], first.index, opts.codec)
+    const minimalCase = caseOf(fn, details.counterexample[0], first.index, opts.codec)
     // The reported minimum is re-run once more on fresh processes.
-    const finalRun = openDifferentialProbe(env(1), "per-call")
+    const finalRun = openCaseProbe(env(1), "per-call")
     try {
       const r = await finalRun.runCase(fn, minimalCase)
       const confirmed = sameKind(r) ? r : last.v
@@ -1022,10 +1161,10 @@ async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase
         ...base,
         status: "confirmed",
         minimal: {
-          input: minimalCase.args.map(toJson),
+          input: inputOf(fn, minimalCase),
           detail: kind === "fault" ? detail : confirmed.verdict?.bucket === "divergence" ? confirmed.verdict.detail : "",
-          node: kind === "fault" ? `fault: ${faultMessage ?? ""}` : describeNode(confirmed.node),
-          lean: confirmed.lean.k === "answered" ? describeLean(confirmed.lean.answer) : `(skipped: ${confirmed.lean.reason})`,
+          node: kind === "fault" ? `fault: ${faultMessage ?? ""}` : confirmed.node,
+          lean: confirmed.lean,
           shrinks: details.numShrinks,
           path: details.counterexamplePath ?? String(first.index),
         },
@@ -1081,7 +1220,7 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
     else if (fn.refused !== null) notRun.push({ key: fn.key, reason: `no oracle: ${fn.refused}` })
     else {
       try {
-        if (fn.params.length > 0) caseArbitrary(fn, opts.codec, opts.literals?.get(fn.module))
+        if (hasInputs(fn)) sampleArbitrary(fn, opts.codec, opts.literals?.get(fn.module))
         runnable.push(fn)
       } catch (failure) {
         // A parameter type without a form (T-VAL-06): the codec's refusal text, which the
