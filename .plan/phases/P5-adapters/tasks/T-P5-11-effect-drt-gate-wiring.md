@@ -3,7 +3,7 @@ id: T-P5-11
 title: "Wire Effect functions into the DRT gate"
 phase: P5
 lane: drt
-status: in-progress
+status: review
 owner: wf107-impl-T-P5-11
 claimed_at: 2026-12-17T08:45Z
 size: M
@@ -64,8 +64,8 @@ T-P5-03c delivered the runner half (run an Effect export with `Effect.runSyncExi
 
 ## Acceptance criteria
 
-- [ ] `pnpm ts-lean drt --profile pr` runs the corpus Effect functions (the report lists them as run, not refused) and stays green
-- [ ] a mutation that swaps the failure and defect channels on either side is a divergence the gate reports
+- [x] `pnpm ts-lean drt --profile pr` runs the corpus Effect functions (the report lists them as run, not refused) and stays green
+- [x] a mutation that swaps the failure and defect channels on either side is a divergence the gate reports
 - [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
@@ -101,3 +101,48 @@ T-P5-03c delivered the runner half (run an Effect export with `Effect.runSyncExi
 - Touches amended (§6.3, plan commit on `main`): +`packages/drt/src/effect-gate.ts` (new: the Effect case: stub-reply sampling, the services script built from Node's port calls, the Effect capture and classification), `packages/drt/test/effect-gate*.test.ts` (replaces the single file name), +`packages/cli/src/pipeline/drt-corpus.ts` (the corpus entry carries `effect`; the gate's view runs it), +`packages/cli/src/commands/drt.ts` (the gate asks for that view), +`packages/cli/test/effect-gate*.test.ts` (the gate on the corpus Effect functions against the real `tsl-oracle`). None is held by an active task.
 - Not taken, held by the claimed T-P5-18: `packages/cli/test/effect-oracle-drt.test.ts` (it pins that `corpusFunctions` lists an answered Effect entry as not run with `EFFECT_NOT_WIRED`) and `packages/drt/src/effect.ts`. §6.3(c), finish without them: the plain-call view of `corpusFunctions` (SMT replay through the differential probe, which cannot run an Effect) keeps that refusal; the DRT gate asks for the Effect view. `.reports/tsl/drt/pr.json` (D-14, held by T-P2-158) is not needed: the newly run Effect declarations are unpinned (`outsideDrift`), which does not fail the gate, and no module TSIR changes.
 - Owner: wf107-impl-T-P5-11 (was wf103-impl-T-P5-11).
+
+### 2026-12-17T21:40Z · wf107-impl-T-P5-11 · in-progress → review
+- Branch `tsl/T-P5-11-effect-drt-gate-wiring` (worktree `/home/yopu/Project/Perso/tsl-T-P5-11`), commits `abc56ede0`, `a64ce7e2d`, `7762fd492` on `d96211de8`.
+- Done: `packages/drt/src/effect-gate.ts` (new). `DrtFunction.effect` (channels and ports of `R`, from the corpus oracle entry's `effect`, T-P5-14) marks an Effect function. A case samples one reply per port operation (succeed at the op's `A`, fail at its `E`, die; never a value at a `never` channel; §7.6 Decision 1). Node runs through `TsRunner.runEffect` with one-reply stubs for every key of `R` and no layer. The oracle is then asked with a services script built from Node's port calls: every operation argument-checked, its rows exactly Node's calls, no default (§7.6 Decision 2). The run is compared channel by channel. `success` is captured at `A`, `failure` at `E`, `defect` untyped (an `Error` by the error rule). A channel mismatch is a divergence `<node>/<lean>` (`failure/defect`, `defect/failure`, `success/throw`, `unencodable/<ch>`, `timeout/<ch>`). The model's `unscripted` call of a declared op is the divergence `unscripted`. `interrupt`, `empty`, a runner cause, an `ok` answer to an Effect request, and an Effect answer to a plain request are harness. Port calls are encoded at the op's parameter types; one outside them is `unencodable`, and erased facts under them are violations. Further cause reasons (`others > 0`) are a violation. Timeouts re-run on fresh processes like a plain case. One blind spot is added to the report. `corpusFunctions(…, { effects: "run" })` is the gate's view (`ts-lean drt` takes it); the default plain-call view still refuses with `EFFECT_NOT_WIRED` (analyze/SMT replay).
+- `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 80-drt-pr` → exit 0: `139 functions, 27004 cases: agree 24109 (ok 22794, throw 1315), outside 2895, divergences 0, flaky 0, harness 0`, PASS. The 18 answered corpus Effect entries run, and the new declarations are only `unpinned` (pr.json not re-pinned: held by T-P2-158, D-14; `pinHolds` fails only on rises). Only `Directory.findUser` (class member) and the T-P5-18-refused `optionRow`/`resultRow` are not run.
+- `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 90-report-claims` → exit 0.
+- `npx vitest run packages/drt` → 20 files, 452 tests passed. `npx vitest run packages/cli` → 39 files, 899 passed (before the last run.ts change). After it: `npx vitest run packages/cli/test/effect-gate-corpus.test.ts packages/cli/test/drt-gate.test.ts packages/cli/test/drt.test.ts packages/cli/test/effect-oracle-drt.test.ts tests/vitest-projects.test.ts` → 5 files, 88 passed. Load 30–80 throughout (`/proc/loadavg`); no flake seen.
+- New tests: `packages/drt/test/effect-gate.test.ts` (15: fake model of `service-port#activate`; per-channel agreement; failure↔defect swap on the Lean side and on the Node side → confirmed divergences; argument check → `unscripted`; retries; capture and classify units). `packages/cli/test/effect-gate-corpus.test.ts` (6, the real `tsl-oracle`: every corpus Effect function runs green; `ts-lean drt` runs one; a proxy swapping `failure`/`defect` answers → `failure/defect` and `defect/failure` confirmed; a Node module swapping the channels of `checkout` → both confirmed; a proxy altering scripted argument lists → `unscripted` confirmed). Both are in SPAWNING_TESTS (`vitest.config.ts`, membership only).
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` 750 tasks valid; `node scripts/check-plan.mjs --touches-diff T-P5-11` all inside touches (`vitest.config.ts`: SPAWNING_TESTS membership only).
+- Implementer mutations, hand-applied, each restored (mutation → killing test):
+  - channel mismatch read as agreement → effect-gate.test.ts "a swap … in the oracle's answer" / "… on the Node side";
+  - unscripted → harness → "a port call the model makes with an argument list Node did not use";
+  - unscripted undeclared-op check removed → "classifies channel by channel";
+  - script given a default → "the compared script is argument-checked";
+  - gate asks with the default script → "a port call the model makes …";
+  - interrupt not harness → "an interruption, an empty cause and a runner cause";
+  - `others > 0` not a violation → same;
+  - erased port argument not a violation → same;
+  - port argument outside its type accepted → same;
+  - reply at a `never` channel admitted → "Node runs the replies as one-reply stubs";
+  - fail replies sampled at `never` channels → "agrees with a faithful model";
+  - two-reply stub sequence → "Node runs the replies as one-reply stubs";
+  - success counted as throw → "agrees with a faithful model";
+  - plain classify accepting Effect answers → "the plain comparator reads an Effect answer as a protocol mismatch";
+  - `success` answer not parsed → "agrees with a faithful model";
+  - hasInputs ignoring ports → "samples one reply per port operation";
+  - case probe running Effect cases as plain calls → "agrees with a faithful model";
+  - reported input dropping the replies → "… the reported input carrying the replies";
+  - agreement reported as ok/throw → "classifies channel by channel";
+  - codec/oracle outside disagreement accepted → same;
+  - replies / scripted rows not judged outside → "a reply or a scripted argument list the model cannot tell apart";
+  - Effect Node timeout not retried → "a Node run that times out is re-run";
+  - port calls dropped on a capture failure → "a swap … on the Node side";
+  - defect typed at `E` → "agrees with a faithful model";
+  - success not typed at `A` → "captures each channel at its type" (survived first; test added in `7762fd492`, then killed);
+  - model throw agreeing with a Node channel → swap tests;
+  - stubs binding a layer → "agrees with a faithful model";
+  - gate view refusing Effect entries / plain view running them / `ts-lean drt` taking the plain view → effect-gate-corpus.test.ts "the gate's view carries every answered Effect entry", "`ts-lean drt` takes the gate's view".
+  All 31 killed.
+- `pnpm check` exits 0: deferred to §9 step 5.
+- Deviations:
+  - (1) The default `corpusFunctions` view still refuses an Effect entry (`EFFECT_NOT_WIRED`, reworded to say only the DRT gate runs it), and the gate passes `{ effects: "run" }`. `packages/cli/test/effect-oracle-drt.test.ts` is held by T-P5-18 and pins that refusal; its describe text "until T-P5-11" is now stale, a note for T-P5-18.
+  - (2) EL-COMP-009 §8 (divergence kinds) is held by T-P4-28 and was not edited; the new kinds (`<channel>/<channel>`, `unscripted`) follow §7.2/§7.6, and a spec note is needed later.
+  - (3) `.reports/tsl/drt/pr.json` was not re-pinned; the Effect functions are `unpinned`.
+- Hubs: none.
