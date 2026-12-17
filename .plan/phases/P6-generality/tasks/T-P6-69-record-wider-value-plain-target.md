@@ -11,12 +11,20 @@ priority: critical-path
 depends_on: [T-P6-67]
 human_gate: null
 touches:
-  - "packages/front/src/lower/expr.ts"
+  - "packages/drt/src/run.ts"
+  - "packages/drt/src/compare.ts"
+  - "packages/drt/test/run.test.ts"
+  - "packages/drt/test/record-wider-value-plain*.test.ts"
+  - "packages/cli/test/drt-record-wider-value-plain*.test.ts"
+  - "packages/cli/test/fixtures/record-wider-value-plain*/**"
   - "packages/front/test/record-wider-value-plain*.test.ts"
+  - "spec/components/009-drt-encoding.md"
+  - "spec/behaviors/006-p4-drt.md"
+  - "spec/README.md"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-014]
 evidence: []
-ccr: null
+ccr: CCR-EL-326
 ---
 
 # T-P6-69 — A value of a wider record type that flows to an interface or alias record type: decide and close the DRT divergence
