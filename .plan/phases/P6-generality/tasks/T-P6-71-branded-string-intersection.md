@@ -19,6 +19,7 @@ touches:
   - "lean/TsLeanCorpus/**"
   - "lean/TsLeanCorpus.lean"
   - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/census/qadi.json"
   - "proof/TsLeanProofs/SchemaAliasWidening.lean"
   - "proof/TsLeanProofs/SchemaStructWidening.lean"
 kpis: [TSL-C3, TSL-E3]
