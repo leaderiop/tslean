@@ -132,6 +132,9 @@ const ownerPath = (id: string): string => {
 }
 
 const O = "TsLean.Oracle"
+/** The Effect half of the oracle runtime (T-P5-14): an adapter-side module, so the core `TsLean.Oracle` never imports
+ * `TsLean.Lib.Effect` (INV-EL-021). A module oracle with an Effect entry imports it. */
+const EO = "TsLean.Lib.EffectOracle"
 
 /** The oracle refusal of a position typed `unknown` (T-P0-45). */
 export const UNKNOWN_NO_CODEC = "a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
@@ -213,7 +216,7 @@ function effectEntryLines(name: string, args: readonly { readonly dec: string }[
   const scripts: string[] = []
   const portTerms: string[] = []
   ports.forEach((port, p) => {
-    scripts.push(`      let port${p} ← ${O}.decPort services ${leanStringLiteral(port.key)} [${port.ops.map((o) => leanStringLiteral(o.name)).join(", ")}]`)
+    scripts.push(`      let port${p} ← ${EO}.decPort services ${leanStringLiteral(port.key)} [${port.ops.map((o) => leanStringLiteral(o.name)).join(", ")}]`)
     const opTerms = port.ops.map((op, o) => {
       const where = `the operation \`${port.key}.${op.name}\``
       const params = op.params.map((t) => {
@@ -228,12 +231,12 @@ function effectEntryLines(name: string, args: readonly { readonly dec: string }[
       const opFailure = channelCodec(op.failure, `${port.key}.${op.name} failure`, ctx)
       const vs = params.map((_, i) => `v${i}`)
       const canon = params.length === 0
-        ? `(fun vs => match vs with | [] => pure [] | vs => ${O}.argCount 0 vs)`
-        : `(fun vs => match vs with | [${vs.join(", ")}] => do ${params.map((c, i) => `let y${i} ← ${c.dec} v${i}; `).join("")}pure [${params.map((c, i) => `${c.enc} y${i}`).join(", ")}] | vs => ${O}.argCount ${params.length} vs)`
+        ? `(fun vs => match vs with | [] => pure [] | vs => ${EO}.argCount 0 vs)`
+        : `(fun vs => match vs with | [${vs.join(", ")}] => do ${params.map((c, i) => `let y${i} ← ${c.dec} v${i}; `).join("")}pure [${params.map((c, i) => `${c.enc} y${i}`).join(", ")}] | vs => ${EO}.argCount ${params.length} vs)`
       const script = `script${p}_${o}`
-      scripts.push(`      let ${script} ← ${O}.reqField port${p} ${leanStringLiteral(op.name)} (${O}.decOpScript ${canon} ${opFailure.dec} ${opSuccess.dec})`)
+      scripts.push(`      let ${script} ← ${O}.reqField port${p} ${leanStringLiteral(op.name)} (${EO}.decOpScript ${canon} ${opFailure.dec} ${opSuccess.dec})`)
       const ys = params.length === 0 ? ["_"] : params.map((_, i) => `y${i}`)
-      return `${mangleIdent(op.name)} := fun ${ys.join(" ")} => ${O}.callOp ${leanStringLiteral(port.key)} ${leanStringLiteral(op.name)} [${params.map((c, i) => `${c.enc} y${i}`).join(", ")}] ${script}`
+      return `${mangleIdent(op.name)} := fun ${ys.join(" ")} => ${EO}.callOp ${leanStringLiteral(port.key)} ${leanStringLiteral(op.name)} [${params.map((c, i) => `${c.enc} y${i}`).join(", ")}] ${script}`
     })
     portTerms.push(`${mangleIdent(port.key)} := { ${opTerms.join(", ")} }`)
   })
@@ -243,9 +246,9 @@ function effectEntryLines(name: string, args: readonly { readonly dec: string }[
     `def ${name} : ${O}.Entry`,
     `  | [${all.join(", ")}] => ${O}.runDecoded do`,
     ...args.map((p, i) => `      let x${i} ← ${p.dec} a${i}`),
-    `      let ${ports.length === 0 ? "_" : "services"} ← ${O}.decServices [${ports.map((p) => leanStringLiteral(p.key)).join(", ")}] s`,
+    `      let ${ports.length === 0 ? "_" : "services"} ← ${EO}.decServices [${ports.map((p) => leanStringLiteral(p.key)).join(", ")}] s`,
     ...scripts,
-    `      pure (${O}.observeEffect ${success.enc} ${failure.enc} ${encErr} ${external} (${call}) ${servicesTerm})`,
+    `      pure (${EO}.observeEffect ${success.enc} ${failure.enc} ${encErr} ${external} (${call}) ${servicesTerm})`,
     `  | args => ${O}.arity ${all.length} args`,
   ]
   return { lines, effect: { success: channels.A, failure: channels.E, ports } }
@@ -423,6 +426,7 @@ function renderModule(mod: TsirModule, view: OracleView): ModuleOracle {
   }
   const imports = [
     "import TsLean.Oracle",
+    ...(entries.some((e) => e.entry.effect !== undefined) ? [`import ${EO}`] : []),
     `import ${view.lean.module(mod.path).lean}`,
     ...[...foreign].sort().map((m) => `import ${view.lean.module(m).lean}`),
   ]

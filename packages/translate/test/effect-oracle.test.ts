@@ -94,7 +94,16 @@ describe("Effect oracle entries (T-P5-14): generation", () => {
     expect(activate.effect?.failure).toEqual(activate.result.k === "lib" ? activate.result.args[1] : null)
     const text = translate(modules, { root: DEFAULT_LEAN_ROOT }).files[`${DEFAULT_LEAN_ROOT}/Apps/ServicePort/Oracle.lean`]!
     expect(text).toContain("| [a0, s] => TsLean.Oracle.runDecoded do")
-    expect(text).toContain('TsLean.Oracle.decServices ["Audit", "Database"] s')
+    expect(text).toContain('TsLean.Lib.EffectOracle.decServices ["Audit", "Database"] s')
+    // The Effect half of the runtime is an adapter-side module (INV-EL-021): an oracle imports it iff it uses it.
+    expect(text.split("\n").slice(0, 2)).toEqual(["import TsLean.Oracle", "import TsLean.Lib.EffectOracle"])
+    const plain = translate([corpusModule("apps/label-lattice.ts")], { root: DEFAULT_LEAN_ROOT }).files[`${DEFAULT_LEAN_ROOT}/Apps/LabelLattice/Oracle.lean`]!
+    expect(plain.split("\n")[0]).toBe("import TsLean.Oracle")
+    expect(plain).not.toContain("EffectOracle")
+    // The core runtime imports no library module; the Effect half imports the core and the adapter (INV-EL-021).
+    const importsOf = (file: string) => [...readFileSync(join(REPO, file), "utf8").matchAll(/^import (\S+)/gm)].map((m) => m[1])
+    expect(importsOf("lean/TsLean/Oracle.lean").filter((m) => m!.startsWith("TsLean.Lib."))).toEqual([])
+    expect(importsOf("lean/TsLean/Lib/EffectOracle.lean")).toEqual(["TsLean.Oracle", "TsLean.Lib.Effect"])
     expect(text).toContain("| args => TsLean.Oracle.arity 2 args")
     // A port operation of `never` failure decodes no `fail` reply.
     expect(text).toContain('(TsLean.Oracle.decNever "Audit.record failure")')
@@ -184,7 +193,7 @@ describe("Effect oracle entries (T-P5-14): generation", () => {
     // `run`'s only port operation takes a `Key` of another module: its codec is that module's, so the oracle imports it.
     expect(t.oracle.find((e) => e.name === "run")?.refused).toBeNull()
     expect(text).toContain("TsLeanCorpus.Apps.EffectDep.Codec.dec_Record_Key")
-    expect(text.split("\n").filter((l) => l.startsWith("import "))).toEqual(["import TsLean.Oracle", "import TsLeanCorpus.Apps.EffectProbe", "import TsLeanCorpus.Apps.EffectDep"])
+    expect(text.split("\n").filter((l) => l.startsWith("import "))).toEqual(["import TsLean.Oracle", "import TsLean.Lib.EffectOracle", "import TsLeanCorpus.Apps.EffectProbe", "import TsLeanCorpus.Apps.EffectDep"])
   })
 })
 
