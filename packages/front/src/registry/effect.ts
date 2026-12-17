@@ -1,3 +1,4 @@
+import type { ExternalContract } from "@ts-lean/tsir"
 import type { LibraryModelEntry } from "./index.ts"
 
 /** Effect adapter registry area (ADR-EL-016, EL-COMP-011 §4/§10; T-P5-02).
@@ -24,9 +25,22 @@ export interface EffectRow {
   dataFirst: string
   /** How a computation that builds this row is named in a refusal (`Effect.map`). */
   label: string
+  /** The row's R-External contract (EL-COMP-007 §9, EL-COMP-011 §10; T-P5-13): it `captures` every argument place
+   * and `modifies` none. A row never writes what it is handed (an Effect is a description of a computation, and its
+   * callbacks are lambdas, which may not write their parameters, TSL-E230), but the Effect value it returns retains
+   * each operand until it runs (`Effect.fail(e)` fails with the very object `e`). That value is the row's RESULT, which
+   * the model holds too (the EL-COMP-011 §10 encoding carries the operand in the Lean `Effect`), so the retention is
+   * MODELLED: `ownership/external.ts` accepts the hand-off, and a later write to the operand is judged by the program's
+   * own write rules, which count it as a write to a value another name holds (spec 007 §3, §4a; R-External, §9). */
+  contract: ExternalContract
 }
 
-const effectRow = (name: string, arity: number, dataFirst: string): Readonly<EffectRow> => ({ arity, dataFirst, label: `Effect.${name}` })
+const effectRow = (name: string, arity: number, dataFirst: string): Readonly<EffectRow> => ({
+  arity,
+  dataFirst,
+  label: `Effect.${name}`,
+  contract: { modifies: [], captures: Array.from({ length: arity }, (_, place) => place) },
+})
 
 export const EFFECT_ROWS: Readonly<Record<string, Readonly<EffectRow>>> = {
   succeed: effectRow("succeed", 1, "Effect.succeed(a)"),
@@ -39,6 +53,18 @@ export const EFFECT_ROWS: Readonly<Record<string, Readonly<EffectRow>>> = {
   result: effectRow("result", 1, "Effect.result(ea)"),
   option: effectRow("option", 1, "Effect.option(ea)"),
   all: effectRow("all", 1, "Effect.all([ea, eb, …])"),
+}
+
+const GEN_CONTRACT: ExternalContract = { modifies: [], captures: [0] }
+
+/** The R-External contract of a `libCall` model the Effect adapter lowers (T-P5-13): a row of {@link EFFECT_ROWS}
+ * (`pkg:effect/Effect#<row>`) or the generator block's owner `Effect.gen` (one argument, its block lambda, captured).
+ * `undefined` for every other model, the two port forms included: a service port operation is the implementation the
+ * program is given, code whose body is not in the program, and stays uncontracted. */
+export function effectRowContract(model: string): ExternalContract | undefined {
+  if (model === "pkg:effect/Effect#gen") return GEN_CONTRACT
+  const match = /^pkg:effect\/Effect#(\w+)$/.exec(model)
+  return match === null || !Object.hasOwn(EFFECT_ROWS, match[1]!) ? undefined : EFFECT_ROWS[match[1]!]!.contract
 }
 
 /** The label of an adapter model in a refusal: a row's own, the two port forms',

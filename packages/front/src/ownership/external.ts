@@ -1,5 +1,6 @@
 import { idName, isPrimitiveType, pushAll, typeTable, walkExpr, walkStmts, type DeclId, type ExternalContract, type ExternalPlace, type TsirExpr, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl, type TypeTable } from "@ts-lean/tsir"
 import { builtinCallOf, type FlowSource } from "@ts-lean/tsir/builtins"
+import { effectRowContract } from "../registry/effect.ts"
 import { freshnessWitness, isFreshStorage, isUniquelyOwned } from "../value-sources.ts"
 
 /** R-External (spec 007 §9, `TSL-E309`; T-P3-10): a value handed to code whose body is not in the program.
@@ -77,8 +78,12 @@ function holdsWritable(type: TsirType | undefined, types: TypeTable): boolean {
       return false
     case "lib":
       // An Effect value is an immutable description of a computation (EL-COMP-011 §2, T-P5-03b): the model holds it as a
-      // function of the services record, and it has no slot a callee can write. `never` has no value at all.
-      return type.model !== "pkg:effect/Effect#Effect" && type.model !== "lib:ts/never#type"
+      // function of the services record, and it has no slot a callee can write itself. It does RETAIN what its rows
+      // captured (`Effect.fail(e)`, `Effect.sync(() => b)`; T-P5-13), and a callee that runs it receives that value, the
+      // success or the failure: it holds a writable slot exactly when its success or error channel can (`Effect<A, E, R>`;
+      // the requirement `R` is provided by whoever runs it, not carried). `never` has no value at all.
+      if (type.model === "pkg:effect/Effect#Effect") return type.args.slice(0, 2).some((channel) => holdsWritable(channel, types))
+      return type.model !== "lib:ts/never#type"
     case "ref": {
       const resolved = types.resolve(type)
       if (resolved.k === "type") return holdsWritable(resolved.ty, types)
@@ -201,8 +206,10 @@ export function externalHandOffViolations(program: TsirProgram): readonly Extern
       if (expr.k === "extCall" || expr.k === "libCall") {
         const builtin = builtinCallOf(expr)
         if (builtin === undefined) {
-          // Case 1: an external, judged by its contract place by place; without one, every place may be written.
-          const contract = expr.k === "extCall" ? view.contracts.get(String(expr.ext)) : undefined
+          // Case 1: an external, judged by its contract place by place; without one, every place may be written. An Effect
+          // row (T-P5-13) is a `libCall` with a contract, `EFFECT_ROWS` in `registry/effect.ts`: its captures are MODELLED.
+          const row = expr.k === "libCall" ? effectRowContract(String(expr.model)) : undefined
+          const contract = expr.k === "extCall" ? view.contracts.get(String(expr.ext)) : row
           const receiver = (expr as { readonly receiver?: TsirExpr | null }).receiver
           const operands: ReadonlyArray<readonly [ExternalPlace, TsirExpr]> = [
             ...(receiver === undefined || receiver === null ? [] : [["receiver", receiver] as const]),
@@ -211,6 +218,11 @@ export function externalHandOffViolations(program: TsirProgram): readonly Extern
           for (const [place, operand] of operands) {
             const clause = contract === undefined ? "uncontracted" : contractedHandOff(contract, place)
             if (clause === undefined) continue
+            // An Effect row retains a captured operand in the Effect value it returns, and the model holds that value too
+            // (EL-COMP-011 §10): no code outside the model keeps it. A later write to the operand is a write to a value
+            // another name holds, which the program's own write rules judge (spec 007 §3, §4a: an external's argument
+            // escapes); an uncontracted callee the Effect value is handed to is judged by its channels ({@link holdsWritable}).
+            if (clause === "captures" && row !== undefined) continue
             const what = handedOff(operand)
             if (what === undefined) continue
             const label = externalLabel(expr, view)

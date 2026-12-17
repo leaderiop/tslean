@@ -3,7 +3,7 @@ id: T-P5-13
 title: "R-External: an Effect row as a contracted callee (Effect.fail(e) of a record another name reaches)"
 phase: P5
 lane: adapters
-status: claimed
+status: in-progress
 owner: wf102-impl-T-P5-13
 claimed_at: 2026-12-17T07:13Z
 size: M
