@@ -36,3 +36,5 @@ import TsLeanProofs.SchemaUnionWidening
 import TsLeanProofs.PaymentIdempotency
 import TsLeanProofs.AuthorizationSafety
 import TsLeanProofs.DecisionsFailClosed
+import TsLeanProofs.LedgerAccounting
+import TsLeanProofs.TransferSafety
