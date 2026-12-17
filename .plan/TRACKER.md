@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 40 |
-| `claimed` | 6 |
+| `claimed` | 5 |
 | `in-progress` | 2 |
 | `blocked` | 9 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 418 |
+| `done` | 419 |
 | `dropped` | 17 |
 | **total** | **492** |
 
@@ -462,7 +462,7 @@ Sizes: S = 179, M = 230, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P5-15](phases/P5-adapters/tasks/T-P5-15-effect-version-policy.md) | Govern the Effect version in the new pipeline: an Effect outside the governed range is refused, never recognised | adapters | M |  | T-P5-08 |  | `todo` | — |
 | [T-P5-16](phases/P5-adapters/tasks/T-P5-16-effect-oracle-spec-011.md) | EL-COMP-011 §10 states the Lean oracle's answer for an Effect function (T-P5-14's encoding) | adapters | S |  | T-P5-14, T-P6-72 |  | `todo` | — |
 | [T-P5-17](phases/P5-adapters/tasks/T-P5-17-effect-sequential-assumption.md) | Record the Effect adapter's sequential-only assumption (EL-COMP-011 §7) on every extracted Effect computation | adapters | S |  | T-P5-08, T-P6-72 |  | `todo` | — |
-| [T-P5-18](phases/P5-adapters/tasks/T-P5-18-effect-option-result-channel.md) | An Effect Option or Result value on an Effect channel: a faithful Node capture and an oracle wire form | drt | M |  | T-P5-14 |  | `claimed` | wf107-impl-T-P5-18 |
+| [T-P5-18](phases/P5-adapters/tasks/T-P5-18-effect-option-result-channel.md) | An Effect Option or Result value on an Effect channel: a faithful Node capture and an oracle wire form | drt | M |  | T-P5-14 |  | `done` | wf107-impl-T-P5-18 |
 | [T-P5-19](phases/P5-adapters/tasks/T-P5-19-effect-divergence-kinds-spec.md) | EL-COMP-009 §8 states the Effect divergence kinds and verdicts the DRT gate reports (T-P5-11) | drt | S |  | T-P5-11, T-P5-18, T-P4-28, T-P4-29 |  | `todo` | — |
 | [T-P5-EXIT](phases/P5-adapters/tasks/T-P5-EXIT-p5-exit.md) | P5 exit: adapters, Effect proof port, ADR-EL-016 Accepted | adapters | S |  | T-P5-04a, T-P5-04b, T-P5-04c, T-P5-04d, T-P5-04e, T-P5-03c, T-P5-05, T-P5-06, T-P5-07, T-P5-08, T-P5-09, T-P5-10, T-P5-11, T-P5-12, T-P5-14, T-P5-15, T-P5-16, T-P5-17, T-P5-18, T-P5-19, T-P3-EXIT, T-P4-EXIT |  | `todo` | — |
 
