@@ -386,6 +386,19 @@ describe("oracle generation (T-P4-02)", () => {
       "v:apps/payment-port.ts#checkout",
       "v:apps/payment-service.ts#processPayment",
       "v:apps/service-port.ts#activate",
+      // T-BLT-22: the Effect rows of fixtures/apps/workflow-effect-rows.ts, each returning an Effect value.
+      "v:apps/workflow-effect-rows.ts#allRow",
+      "v:apps/workflow-effect-rows.ts#catchRow",
+      "v:apps/workflow-effect-rows.ts#catchTagRow",
+      "v:apps/workflow-effect-rows.ts#failRow",
+      "v:apps/workflow-effect-rows.ts#flatMapRow",
+      "v:apps/workflow-effect-rows.ts#genRow",
+      "v:apps/workflow-effect-rows.ts#lookup",
+      "v:apps/workflow-effect-rows.ts#mapRow",
+      "v:apps/workflow-effect-rows.ts#optionRow",
+      "v:apps/workflow-effect-rows.ts#resultRow",
+      "v:apps/workflow-effect-rows.ts#succeedRow",
+      "v:apps/workflow-effect-rows.ts#syncRow",
     ])
     expect(refused.some((e) => e.refused === UNKNOWN_NO_CODEC) && refused.some((e) => unknownField.test(e.refused ?? ""))).toBe(true)
     const byKey = new Map(table.map((e) => [e.key, e]))
