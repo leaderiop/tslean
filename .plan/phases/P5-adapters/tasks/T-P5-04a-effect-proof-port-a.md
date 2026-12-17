@@ -3,9 +3,9 @@ id: T-P5-04a
 title: "Effect proof port: ClassServicePort, ServicePort, PaymentPort, SignatureHistory"
 phase: P5
 lane: adapters
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf102-impl-T-P5-04a
+claimed_at: 2026-12-17T07:12:58Z
 size: M
 priority: normal
 depends_on: [T-P5-03b]
