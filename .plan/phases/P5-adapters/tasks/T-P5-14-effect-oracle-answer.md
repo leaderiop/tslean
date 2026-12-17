@@ -3,7 +3,7 @@ id: T-P5-14
 title: "The Lean oracle answers an Effect function: the services record as an oracle input, the Exit on its three channels, and the port calls"
 phase: P5
 lane: translate
-status: in-progress
+status: review
 owner: wf105-impl-T-P5-14
 claimed_at: "2026-12-17T13:41Z"
 size: L
@@ -71,10 +71,10 @@ T-P5-11 (wire Effect functions into the DRT gate) cannot start: its Instruction 
 
 ## Acceptance criteria
 
-- [ ] the oracle answers every emitted corpus Effect computation (no `notRun` "no oracle: an Effect value has no tsl-value/0 codec" left for them) — `packages/translate/test/effect-oracle*.test.ts` → exit 0
-- [ ] Node `runEffect` and the oracle agree on success, failure and defect for the corpus service-port fixtures under the same stubs, and a swap of the failure and defect channels in the oracle answer is caught by a test
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exits 0 after regeneration; check-steps 74, 75, 80-lake-oracle pass
-- [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
+- [x] the oracle answers every emitted corpus Effect computation (no `notRun` "no oracle: an Effect value has no tsl-value/0 codec" left for them) — `packages/translate/test/effect-oracle*.test.ts` → exit 0
+- [x] Node `runEffect` and the oracle agree on success, failure and defect for the corpus service-port fixtures under the same stubs, and a swap of the failure and defect channels in the oracle answer is caught by a test
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exits 0 after regeneration; check-steps 74, 75, 80-lake-oracle pass
+- [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -96,3 +96,30 @@ T-P5-11 (wire Effect functions into the DRT gate) cannot start: its Instruction 
 - Deviations: none
 - Open: the two semantic decisions in Deliverables (reply sequences, port-call log).
 - Next: eligible now (T-P5-03b and T-P5-03c are `done`).
+
+### 2026-12-17T15:40Z · wf105-impl-T-P5-14 · in-progress → review
+- Claim: `622f290b3` (CCR-EL-332 reserved). Plan amend `130b05a7f` (§6.3): touches −`spec/components/011-effect-adapter.md` (held by the claimed T-P6-72, amended in `20870165b`; §6.3(c): finish without it), +`packages/cli/src/pipeline/drt-corpus.ts`, +`packages/cli/test/effect-oracle*.test.ts`; filed **T-P5-16** (EL-COMP-011 §10 sentence, depends on T-P5-14 and T-P6-72). Filed **T-P5-18** (`670a3117b`): an Effect `Option`/`Result` on an Effect channel. Both added to T-P5-EXIT `depends_on`.
+- Did:
+  - `lean/TsLean/Oracle.lean` (imports `TsLean.Lib.Effect`): `Outcome.success/failure/defect/unscripted` and their JSON keys; `Reply` (`succeed`/`fail`/`die`, `toEff`), `decReply` (the Node `StubReply` shape), `OpScript` + `decOpScript` (rows keyed by the argument list's model image, `canon` = decode at the parameter types then encode; two rows with one image and different replies → `fail input:portReplyAmbiguous`), `decServices`/`decPort` (every port and operation required, none undeclared), `callOp` (row, else default, else the sentinel defect `variant "tsl:unscripted-port-call" {key, op, args}`), `observeEffect` (the call's `JsResult ε`, then the run on `R`: success at `A`, failure at `E`, defect, unscripted; `fail`/`none` as `observe`).
+  - `packages/translate/src/oracle.ts`: an entry whose result (a constant's type) is `Effect<A, E, R>` (through aliases) answers its run: request = arguments + the services script; `OracleEntry.effect` (`success`, `failure`, `ports` with each operation's params/channels) for T-P5-11's reply sampling; the pure `R` is an anonymous structure instance ascribed the services record's Lean name; `never` channels use `encEmpty`/`decNever`. Refused, with the place named: `R` not a services record, an optional/non-record port, an operation that is optional, not a function, rest, not returning an `Effect`, or with a requirement; a channel or operation parameter with no form; an Effect `Option`/`Result` on a channel (`EFFECT_DATA_NO_CODEC`); a backward-mode Effect function. `EFFECT_NO_CODEC` stays for an Effect value as an argument or record field (`types.ts` unchanged: T-P2-158, blocked, holds it).
+  - `packages/cli/src/pipeline/drt-corpus.ts`: an answered Effect entry is `refused: EFFECT_NOT_WIRED` for the DRT gate until T-P5-11 wires `runEffect` (otherwise the gate would call it as a plain function and send an arity-short request).
+  - Corpus regenerated (`gen-corpus-lean.mjs`): 18 of the 20 corpus Effect computations are answered; `optionRow`, `resultRow` refused `the success channel: EFFECT_DATA_NO_CODEC` (→ T-P5-18).
+  - Spec: EL-COMP-009 rev 1.21 §7.6 (new), §7.1, §7.2 rows; `spec/README.md` rev 1.331; CCR-EL-332.
+- **Decisions (soundness first; scrutinise):** (1) *reply sequences vs pure R*: a pure `R` answers one reply per argument list's model image; a Node reply sequence of length > 1 has no pure-`R` counterpart, so a comparison runs Node with one-reply sequences (or argument rows) and the oracle with the same replies; a call-counter `R` was rejected (it changes every port operation's type and the meaning the proofs are about). (2) *port-call log*: the oracle keeps none; in the pure model the calls are not part of the meaning except through their replies, and the compiled pure calls may be shared/reordered, so a log would compare compiler choices (spurious divergences). Arguments are observed through argument-keyed rows with no default (a model call with an argument list Node did not use → `unscripted`, a divergence); order/multiplicity stay out of reach, as out of the model's. Written in EL-COMP-009 §7.6.
+- Acceptance:
+  - `npx vitest run packages/translate/test/effect-oracle.test.ts` → exit 0, 10 passed (native probe of service-port, class-service-port, payment-port, workflow-effect-rows + an Effect-constant module; Node `runEffect` vs oracle under the same stubs: success (activate, lookupName, checkout ×2, 8 rows, allRow), failure (activate ×2, lookupName, checkout, 7 row cases, catchTag), defect (activate ×2, checkout); the failure/defect swap is a disagreement on all ≥ 10 channelled cases; unscripted rows; `-0` model-image key; ambiguity; script validation; throw before the Effect)
+  - `npx vitest run packages/cli/test/effect-oracle-drt.test.ts tests/vitest-projects.test.ts` → exit 0
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → `156 corpus files byte-identical`
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 74-corpus-lean` / `75-lake-corpus` / `80-lake-oracle` / `76-lake-proofs` / `50-lake-tslean` / `51-lake-tslean-tests` / `80-drt-pr` → each `all steps passed` (DRT: 120 functions, 23204 cases, divergences 0, flaky 0, harness 0; the answered Effect entries listed `not run: no oracle: the DRT gate does not run an Effect function yet (T-P5-11)…`)
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (321 registered, 321 cited)
+  - `pnpm check` exits 0 → deferred to §9 step 5 (§7 exception (b) does not apply: the `vitest.config.ts` hunk is `SPAWNING_TESTS` membership only, run via `tests/vitest-projects.test.ts`)
+- Pre-review gate: `npx vitest run packages/translate` → 195 files, 3278 passed; `npx vitest run packages/cli` → 38 files, 893 passed (incl. verify.test.ts: the digest is unchanged, so R3 needs no digest touch); check-steps as above.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0; `node scripts/check-plan.mjs --touches-diff T-P5-14` → all 18 paths inside touches; `node scripts/check-lean-axioms.mjs TsLean` → clean.
+- Implementer mutations (each hand-applied, `npx vitest run packages/translate/test/effect-oracle.test.ts` unless noted):
+  - L1 `observeEffect` failure→defect → killed (typed failure; swap test) · L2 defect→failure → killed (defect) · L3 sentinel not recognised → killed (scripted rows) · L4 rows ignored → killed (rows, model image) · L5 default ignored → killed (6 tests) · L6 ambiguity check removed → killed · L7 ambiguity on equal replies → killed · L8 row key not canonicalised → killed (model image) · L9b `decPort` undeclared ops → killed · L10b `decServices` undeclared ports admitted → killed (script checks) · L11 `Reply.toEff` fail→die → killed · L12 `decReply` fail branch dropped → killed · L14 thrown call → defect → killed (throw before the Effect)
+  - T1 never channel not special-cased → killed (9) · T2 Effect data not refused → killed · T3 optional port → killed · T4 non-record port → killed · T5 optional op → killed · T6 rest op → killed · T7 non-Effect op → killed · T8 op requirement → killed · T9 non-record `R` → killed · T10 function Effect branch removed → killed (10) · T11 constant Effect branch removed → killed · T12 backward refusal removed → killed · T13 foreign codec owners of port types dropped → killed (import test) · T14 canon re-encode dropped → killed · T15 alias not followed → killed · T18/T19 refusal place prefix dropped → killed · T16/T17 `drt-corpus` withhold inverted / always → killed (`packages/cli/test/effect-oracle-drt.test.ts`)
+  - Survivors of a first round (L9/L10/L13: an `exactFields` required-check redundant with `reqField`) were equivalent; the redundant helper was removed (`decServices`/`decPort`/`decReply` use `recFields` + `reqField`), and its replacements L9b/L10b are killed.
+- Hubs: none held.
+- Deviations: (1) EL-COMP-011 §10 not edited (held by T-P6-72) → T-P5-16. (2) `optionRow`/`resultRow` are refused with a narrower reason, not answered (no faithful Node capture of an Effect `Option`/`Result`) → T-P5-18; the acceptance's letter (no `EFFECT_NO_CODEC` notRun left) holds. (3) Touches amended (+drt-corpus.ts, +cli test) so the DRT gate stays green until T-P5-11. Load during runs: 13–28 (1-min).
+- Open / Next: T-P5-11 reads `OracleEntry.effect`, builds the services script from its sampled one-reply stubs (§7.6), removes `EFFECT_NOT_WIRED` in `drt-corpus.ts`, and may compare argument rows from Node's `portCalls`.
+
