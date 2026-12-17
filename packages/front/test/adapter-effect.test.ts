@@ -435,17 +435,13 @@ describe("T-P5-02 the 15 Effect fixtures", () => {
     for (const decl of WITHHELD) expect(x.outcomes.find((o) => o.decl === decl)?.status, decl).toBe("extracted")
   })
 
-  it("the production extraction withholds none of them (T-P5-03b): only the documented refusals and the ownership verdicts the gate masked, with no E213 left", { timeout: 60000 }, async () => {
+  it("the production extraction withholds none of them (T-P5-03b, T-P6-72): only the documented refusals, with no E213 left", { timeout: 60000 }, async () => {
     const x = await extractCached("tsconfig.json", resolve(repositoryRoot(), "fixtures"))
     const refused = Object.fromEntries(x.outcomes.filter((o) => o.status === "refused" && inEffectFixture(o.decl)).map((o) => [o.decl, [...o.codes]]))
-    expect(refused).toEqual({
-      ...DOCUMENTED,
-      // R-External (EL-COMP-007): `signaturesFor` hands its `query` record to the port operation, an uncontracted callee
-      // (a readonly parameter is no contract); `signatureCount` calls it.
-      "v:apps/signature-history.ts#SignatureHistory.signaturesFor": ["TSL-E309"],
-      "v:apps/signature-history.ts#signatureCount": ["TSL-E217"],
-    })
-    for (const decl of WITHHELD.slice(0, 8)) expect(x.outcomes.find((o) => o.decl === decl)?.status, decl).toBe("extracted")
+    // T-P6-72: `signaturesFor` hands its `query` record to the port operation, which R-External (EL-COMP-007 §9) judges
+    // by the Layer binding's ASSUMED contract (recorded at the call), so it and `signatureCount` extract: no masked verdict is left.
+    expect(refused).toEqual(DOCUMENTED)
+    for (const decl of WITHHELD) expect(x.outcomes.find((o) => o.decl === decl)?.status, decl).toBe("extracted")
     expect(x.outcomes.filter((o) => inEffectFixture(o.decl) && o.codes.includes("TSL-E213" as never))).toEqual([])
   })
 })
