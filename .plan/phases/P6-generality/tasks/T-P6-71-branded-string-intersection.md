@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/types/map-type.ts"
   - "packages/front/src/types/brand.ts"
+  - ".plan/mutation-scope.json"
   - "packages/front/test/branded-string-intersection*.test.ts"
   - "packages/front/test/fixtures/branded-string-intersection*/**"
   - "packages/front/test/adapter-effect.test.ts"
