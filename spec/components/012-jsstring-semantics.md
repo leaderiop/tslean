@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-012 |
-> | Revision | 1.9 |
+> | Revision | 1.10 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.10 (2026-12-17): CCR-EL-335 — T-P6-44 (ADR-EL-001, ADR-EL-009, ADR-EL-015) §6.1: the match array and three more call forms of the engine. The TypeScript lib's `RegExpMatchArray` and `RegExpExecArray` map to `(string | undefined)[]` (`REGEXP_MATCH_ARRAY_TYPE`, Lean `List (Option JsString)`): the lib types the elements `string`, but a capture that did not participate is `undefined`, so every producer (a call form, a parameter, an opaque external) carries it; an element read at the lib's `string` type is a narrowing that fails the model on `undefined`, and a read of the array's own `index`, `input`, `groups` or `indices` is refused `TSL-E214`. New forms: `RegExp.exec` (`TsLean.RegExp.exec`, `test`'s receiver rule), `String.match:regexp` (`TsLean.JsString.matchRegExp`: `exec`'s array without `g`, every matched substring with `g`), `String.search:regexp` (`TsLean.JsString.searchRegExp`) and `String.replaceAll:regexp` (`TsLean.JsString.replaceAllRegExp`, only for a literal with `g` at the call: without `g` JavaScript throws a `TypeError`); all are `LASTINDEX_FREE_FORMS`. The module-state scan (EL-COMP-005 §2.1, `TSL-E244`) reads a `test`/`exec` call on a fresh literal or a `const` literal without `g` as writing nothing, through the lowering's own reading of the source (`regexSourceAt`). `matchAll` and a function replacement of `replace` stay the opaque external. |
 > | Change History | 1.9 (2026-12-13): CCR-EL-308 — T-P6-07 (ADR-EL-001, ADR-EL-009, ADR-EL-015) adds §6.1: a regular-expression literal is the modelled value `TsLean.RegExp` (the call form `RegExp.literal`, its pattern compiled by `compileRegex` of `@ts-lean/tsir/builtins`), matched by a backtracking engine over UTF-16 code units (code points under `u`) that follows ECMA-262 §22.2.2 (`lean/TsLean/Regex.lean`); the call forms `RegExp.test`, `String.replace:regexp` (a string replacement, GetSubstitution with `$n`) and `String.split:regexp` (RegExp.prototype[@@split], captures spliced in) are emitted to it. `RegExp.test` and `String.replace:regexp` are selected only on a fresh literal or a `const` literal without `g` (`lastIndex` unobservable), `String.split:regexp` on a literal or any `const` literal; every other receiver stays the opaque external (`TSL-E313`), every other pattern of `replace`/`split` too (a parameter may be sticky or a subclass), and a `replace`/`replaceAll`/`match`/`search` given a regular expression records the `lastIndex` write on it. Under `u` a back-reference compares characters, and a `\B` or negative lookahead that can match between the halves of a surrogate pair (a position V8 tries) is refused. What the engine does not carry is `TSL-E247` (EL-COMP-008); §6's regex sentence and §14's list narrow accordingly. |
 > | Change History | 1.8 (2026-12-13): CCR-EL-306 — T-P6-20 (ADR-EL-009; EL-COMP-005 revision 1.31, `tsir/0.13`) §2: `s < t`, `s <= t`, `s > t`, `s >= t` on two strings are extracted (the TSIR node `rel`, where the front end refused `TSL-E212`) and emitted as `TsLean.JsString.lt` / `le` / `gt` / `ge`, `gt` and `ge` the swapped `lt` and `le` (`gt_iff_lt`, `ge_iff_le`, `gt_irrefl`, `ge_refl`, `le_eq_not_gt`); a comparison of a string with a number, or with a union of string and number members, is ECMA-262 IsLessThan, `TsLean.JsStrNum.lt` / `le` / `gt` / `ge` (two strings by code units, otherwise StringToNumber, EL-COMP-006 §5, and the number order, NaN false). `scripts/grids/relational.mjs` checks both against Node over non-BMP characters, lone surrogates, proper prefixes and numeric strings. |
 > | Change History | 1.7 (2026-12-13): CCR-EL-305 — T-P6-17 (ADR-EL-001, ADR-EL-007) §6 names the call form `Error.new` (a `FormId`): `new Error(s)` and the six NativeErrors with one string message keep the message as its code units, unchanged (ToString of a string is the string, ECMA-262 §20.5.1.1 step 3), and with no message the message is the empty string; the constructor's name is the record's `name` (`TsLean.JsError`, EL-COMP-008 revision 1.75). No other row changes. |
@@ -204,6 +205,10 @@ The call forms that run the engine (all fallible: the fuel bound):
 | `re.test(s)` | `RegExp.test` | `TsLean.RegExp.test`: a match at some position from 0 |
 | `s.replace(re, r)` | `String.replace:regexp` | `TsLean.JsString.replaceRegExp`: the first match, every match under `g`, replaced by GetSubstitution of the string `r` (`$$`, `` $` ``, `$&`, `$'`, `$n`/`$nn`, a two-digit index naming no capture read as one digit, an undefined capture as the empty string) |
 | `s.split(re)`, `s.split(re, limit)` | `String.split:regexp` | `TsLean.JsString.splitRegExp`: RegExp.prototype[@@split], sticky matches, an empty match never splitting at the previous piece's end, the captures spliced in, the limit through `ToUint32` |
+| `re.exec(s)` | `RegExp.exec` | `TsLean.RegExp.exec` (T-P6-44): the match array of the first match from 0, `null` when none |
+| `s.match(re)` | `String.match:regexp` | `TsLean.JsString.matchRegExp` (T-P6-44): without `g` the `exec` array; with `g` every matched substring (an empty match advancing one character, a code point under `u`), `null` when none |
+| `s.search(re)` | `String.search:regexp` | `TsLean.JsString.searchRegExp` (T-P6-44): the position of the first match from 0, or -1 (`g` changes nothing: `lastIndex` is saved and restored) |
+| `s.replaceAll(re, r)` | `String.replaceAll:regexp` | `TsLean.JsString.replaceAllRegExp` (T-P6-44): `replace` under `g`, for a literal with `g` at the call only |
 
 `RegExp.test` is selected only where the receiver's `lastIndex` is unobservable: a literal at the call (fresh), or a
 `const` binding whose initializer is a literal without `g`; `exec` and `test` read and write `lastIndex` only under `g`
@@ -220,13 +225,32 @@ splitter object), so a `const` with `g` is admitted there. `replace` under `g` w
 (`LASTINDEX_FREE_FORMS`). Every other `replace`, `replaceAll`, `match` or `search` given a regular expression records
 the write on `args[0]` (`builtinCallOf`), so a `const` with `g` given to `replace` is written module state. A
 function replacement and a string pattern of `replace` stay the opaque external; a `split` capture that is undefined
-fails the model `unsupported` (a `string[]` holds no `undefined`). `exec`, `match`, `matchAll`, `search` and
-`replaceAll` with a regular expression have no row: their results hold `undefined` elements and the `index`/`groups`
-properties no carrier models yet. The value has no `tsl-value/0` codec (the wire format has no regular expression): a
+fails the model `unsupported` (a `string[]` holds no `undefined`). The value has no `tsl-value/0` codec (the wire format has no regular expression): a
 record field that holds one gets no codec, nor does any declaration holding that record, an oracle parameter or result
 of that type is refused, and a thrown regular expression is `TSL-E509`.
 
-Validation: `packages/translate/test/regex-literal.test.ts` runs every row in Node and as a `#guard` in Lean on
+**Match arrays (T-P6-44).** The lib's `RegExpMatchArray` and `RegExpExecArray` map to the TSIR type
+`(string | undefined)[]` (`REGEXP_MATCH_ARRAY_TYPE` of `@ts-lean/tsir/builtins`; Lean `List (Option JsString)`), and
+`RegExpMatchArray | null` to its option with `null` absent. The lib types the elements `string`, but a capture that did
+not participate is `undefined` (RegExpBuiltinExec step 33.a), so the carrier keeps the absent value whoever produced the
+array (a call form, a parameter, an opaque external): `m[i]` at the lib's `string` type is a narrowing of the joined
+option (a wrong one, an undefined capture or an index past the end, fails the model, never a wrong value), and `m[i]` at
+`string | undefined` (with `noUncheckedIndexedAccess`) is the joined option itself. The array's own properties `index`,
+`input`, `groups` and `indices` are not carried; a read of one is refused `TSL-E214`. `RegExp.exec` takes `test`'s
+receiver rule; `String.match:regexp`, `String.search:regexp` and `String.replaceAll:regexp` take the `:regexp` argument
+rule, and all four are `LASTINDEX_FREE_FORMS` (a fresh literal or a `const` literal without `g`: `match` under `g` sets
+`lastIndex` to 0, `search` saves and restores it). `replaceAll` with a regular expression without `g` throws a
+`TypeError` (§22.1.3.20 step 2.b), which the model does not throw: the form is selected only for a literal at the call
+whose flags hold `g` (a `const` with `g` is shared `lastIndex` state), and the Lean function fails the model on any
+other value. `matchAll` (an iterator of match arrays) and a function replacement of `replace`/`replaceAll` (user code
+per match) stay the opaque external. The module-state scan (EL-COMP-005 §2.1, `TSL-E244`) counts the catalogue's
+receiver write of `test` and `exec` except on a fresh literal or a `const` literal without `g`, read by the lowering's
+own function (`regexSourceAt`), so the call the lowering selects as writing nothing is the call the scan counts as
+writing nothing.
+
+Validation: `packages/translate/test/regex-match.test.ts` runs the match forms the same way (undefined captures shown
+in the answer, astral characters, lone surrogates, empty matches under `g` and `gu`).
+`packages/translate/test/regex-literal.test.ts` runs every row in Node and as a `#guard` in Lean on
 generated inputs (astral characters, lone surrogates, line terminators, case variants) and the generality corpus's
 patterns; `packages/tsir/test/regex.test.ts` compares every compiled pattern with Node's own matcher at every start.
 
