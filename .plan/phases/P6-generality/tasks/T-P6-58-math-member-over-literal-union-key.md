@@ -3,7 +3,7 @@ id: T-P6-58
 title: "Computed `Math` member call over a literal-union key (`Math[method](value)` in tempo's `diffRound`)"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf97-impl-T-P6-58
 claimed_at: 2026-12-16T18:12:11Z
 size: M
@@ -150,3 +150,14 @@ train: ready
 - verdict: approved (train)
 
 train: ready
+
+### 2026-12-17T10:20Z · wf97-train-2 (merge train) · review → in-progress (changes requested)
+- Train wf97-train-2 boarded this branch alone at head `388ba32f3` on main `0b02d7c86`. The stack top was `c087c471b`.
+- Stack: the cherry-pick of `fa4802ea4` stopped on `spec/README.md` only, an §8 append-only file. The train resolved it: Change History keeps T-P6-69's 1.328 entry (CCR-EL-326), this task's CCR-EL-324 is renumbered **1.329**, and Revision is **1.329**. `check-registries`/`check-links`/`check-ccr` → 0 (319 registered, 319 cited). That resolution exists only on the discarded stack. This branch is unchanged, so redo it when you rebase onto main.
+- R4: `node scripts/tsl-census.mjs --corpus generality --check` → 0 on the stack top (byte-identical), so there is no regeneration commit.
+- Full gate on the stack top, at load 23-46: `pnpm check` → exit 1. `ratchet: 17107 tests, 1 unexpected failure(s), 3 known failure(s) still failing`. The 3 known failures are the baseline evaluate-decision.differential tests. The unexpected one is:
+  - `tests/vitest-projects.test.ts > vitest project classification > (d) a test file outside the list must not reach a child-process API (classify it as spawning)`: `"packages/translate/test/math-computed-member.test.ts (reaches a child-process API via packages/translate/test/support/lean-probe.ts): add it to SPAWNING_TESTS in vitest.config.ts"`.
+- Bisect: the stack holds only this task, and the file does not exist on main, so the failure is this task's. A targeted rerun on the stack top (`npx vitest run tests/vitest-projects.test.ts -t '(d)'`, load 12.5) failed the same way, so it is deterministic and not a load flake.
+- Changes requested:
+  - [ ] Add `packages/translate/test/math-computed-member.test.ts` to `SPAWNING_TESTS` in `vitest.config.ts`. `vitest.config.ts` is outside touches, so amend touches per §6.3. Then confirm `npx vitest run tests/vitest-projects.test.ts` → exit 0.
+  - [ ] Rebase onto main and redo the `spec/README.md` append-only resolution above.
