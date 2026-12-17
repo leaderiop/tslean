@@ -34,7 +34,7 @@ const EFFECT_PACKAGE = dirname(createRequire(join(REPO, "package.json")).resolve
 const scratchDir = (prefix: string): string => {
   const made = mkdtempSync(join(tmpdir(), prefix))
   mkdirSync(join(made, "node_modules"))
-  symlinkSync(EFFECT_PACKAGE, join(made, "node_modules", "effect"), "dir")
+  symlinkSync(EFFECT_PACKAGE, join(made, "node_modules", "effect"))
   return made
 }
 

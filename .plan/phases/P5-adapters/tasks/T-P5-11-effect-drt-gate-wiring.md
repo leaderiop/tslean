@@ -3,7 +3,7 @@ id: T-P5-11
 title: "Wire Effect functions into the DRT gate"
 phase: P5
 lane: drt
-status: in-progress
+status: review
 owner: wf107-impl-T-P5-11
 claimed_at: 2026-12-17T08:45Z
 size: M
@@ -327,3 +327,26 @@ T-P5-03c delivered the runner half (run an Effect export with `Effect.runSyncExi
   - [ ] List the bounded spreads of `effect-gate.ts` in `spread-calls.test.ts`'s `BOUNDED` (touches amendment), or remove the spreads.
   - [ ] Re-run the pre-merge gate, including these three test files, on the tree rebased onto `main` (T-P5-18 must land first or stay stacked).
 - The task leaves this train. T-P5-18 is not merged by this train (its full gate was not green on its own prefix alone) and stays `train: ready` for the next train.
+
+### 2026-12-17T21:50Z · wf107-impl-T-P5-11 · in-progress → review (train wf107-train-2 findings fixed)
+- Plan commit on `main` (under the §5 lock, primary checkout): `819ae4d1d` `plan(amend): T-P5-11 touches +tests/t-p5-08-adapter-boundary.test.ts +packages/tsir/test/spread-calls.test.ts +spec/invariants.md +spec/behaviors/007-p5-library-adapters.md +spec/traceability.md +spec/README.md, ccr CCR-EL-334`; no active task held any of them (T-P5-18 holds `spec/README.md`, the §8 append-only Change History cell, exempt); `--check-trackers` exit 0. CCR-EL-334 = max(register 333, reserved 333) + 1. The branch task file's front matter now equals `main`'s (status aside). Estimate miss: no (no `src` file added).
+- Rebased this task's 17 commits (`git rebase --onto bf785df16 b70d0eaf5`) onto T-P5-18's current tip `bf785df16` (T-P5-18 rebased onto `main` `8b9bfb308`; `git diff b70d0eaf5 bf785df16 -- . ':!.plan'` is empty, so only plan files moved). No conflict. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. A train must still board T-P5-18 first.
+- Changes requested (train wf107-train-2):
+  - [x] INV-EL-021: `packages/drt/src/effect-gate.ts` (wholly Effect-specific: port-reply sampling, channel capture, classification) joins the adapter's closed set of modules (`EFFECT_ADAPTER_MODULES`; BEH-EL-025 requirement 2; INV-EL-021 Source; traceability BEH-EL-025 row), and `packages/drt/src/run.ts` (imports the gate's Effect bindings) joins the closed list of core seams (`EFFECT_SEAMS`, BEH-EL-025 requirement 3, INV-EL-021, traceability), nineteen seams. The importer check now pins `drt/src/effect.ts` ← `[effect-gate.ts, tsrunner.ts]` and `drt/src/effect-gate.ts` ← `[run.ts]`. CCR-EL-334 entries: `spec/README.md` 1.336, `spec/invariants.md` 1.16, EL-BEH-007 1.1, `spec/traceability.md` 1.11.
+  - [x] Test-tree purity: `packages/drt/test/effect-gate.test.ts` and `packages/cli/test/effect-gate-corpus.test.ts` make their scratch dir with `mkdtempSync(join(tmpdir(), …))` and link the repository's `effect` package (resolved with `createRequire(join(REPO, "package.json")).resolve("effect/package.json")`) as `<dir>/node_modules/effect`, so the swapped modules, the runner's `require.resolve("effect")` and the corpus fixture load one runtime. No write names a repository path. (Note, not fixed, outside touches: `packages/drt/test/effect.test.ts:17-18`, T-P5-03c's, still writes under `<root>/.tmp` through a variable named `root` that the static tripwire does not know; harmless (`.tmp` is not a walked tree) but the same pattern.)
+  - [x] Spreads: the four bounded spreads of `effect-gate.ts` are listed in `spread-calls.test.ts` `BOUNDED` with their bound (`fc.constantFrom(...DEFECTS)` a 2-entry constant table; `fc.oneof(...arms)` at most 3 arms; `fc.tuple(...effect.ports.map(` and `fc.tuple(...port.ops.map(` the ports of one function's `R` / the operations of one service interface).
+  - [x] Pre-merge-gate inputs re-run on the rebased tree (below).
+- Commands and results (load 9–29 1-min; `cat /proc/loadavg` before each):
+  - `npx vitest run tests/t-p5-08-adapter-boundary.test.ts tests/test-tree-purity.test.ts packages/tsir/test/spread-calls.test.ts` → 3 files, 46 passed (were 4 failed on the train).
+  - With `TMPDIR` outside the repository (the scratchpad dir): `npx vitest run packages/drt/test/effect-gate.test.ts packages/cli/test/effect-gate-corpus.test.ts tests/test-tree-purity.test.ts tests/t-p5-08-adapter-boundary.test.ts packages/tsir/test/spread-calls.test.ts` → 5 files, 73 passed; the temp dir is empty afterwards (cleaned).
+  - Pre-review gate: `npx vitest run packages/drt` → 22 files, 471 passed; `npx vitest run packages/cli tests/vitest-projects.test.ts` → 40 files, 906 passed; `npx vitest run packages/tsir` → 33 files, 2079 passed; `npx vitest run packages/translate` (T-P5-18's, in the stacked range) → 198 files, 3292 passed; `npx vitest run tests/t-p5-08-adapter-boundary.test.ts tests/test-tree-purity.test.ts` → 2 files, 37 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 80-drt-pr` → exit 0 (`all steps passed`); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 90-report-claims` → exit 0. `git status` clean afterwards (no report file dirtied).
+  - Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → 752 tasks valid (25 warnings), exit 0; `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (`326 registered, 326 cited, coverage OK`).
+  - `node scripts/check-plan.mjs --touches-diff T-P5-11` → 11 errors, each a T-P5-18 path of the stacked range (`spec/README.md` no longer among them); `git diff --name-only bf785df16...HEAD` → 14 paths, all inside T-P5-11's touches on `main` (`vitest.config.ts`: `SPAWNING_TESTS` hunk only).
+- Implementer mutations (applied by script, restored, `git diff` checked):
+  - drop the `node_modules/effect` link in `effect-gate.test.ts`'s scratch dir (TMPDIR outside the repo) → 4 tests of `packages/drt/test/effect-gate.test.ts` fail (the swapped/slow/map modules cannot load `effect`): KILLED;
+  - remove `packages/drt/src/run.ts` from `EFFECT_SEAMS` → "only the closed list of core seams reaches Effect" fails: KILLED;
+  - remove `packages/drt/src/effect-gate.ts` from `EFFECT_ADAPTER_MODULES` → same test fails: KILLED;
+  - remove the `fc.oneof(...arms)` `BOUNDED` entry → spread-calls "every call that still spreads an array is listed as bounded" fails: KILLED;
+  - remove the `fc.tuple(...effect.ports.map(` entry → same: KILLED.
+  5/5 killed.
+- `pnpm check` exits 0: deferred to §9 step 5 / the merge train (§7; no exception (a)/(b): the `vitest.config.ts` change is `SPAWNING_TESTS` membership only). baseline-only: n/a. Hubs: none.
