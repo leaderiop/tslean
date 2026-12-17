@@ -42,3 +42,5 @@ import TsLeanProofs.ServicePort
 import TsLeanProofs.ClassServicePort
 import TsLeanProofs.PaymentPort
 import TsLeanProofs.SignatureHistory
+import TsLeanProofs.TaggedDataUnion
+import TsLeanProofs.MatcherUnion
