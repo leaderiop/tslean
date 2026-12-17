@@ -3,7 +3,7 @@ id: T-P2-158
 title: "TSIR tells a `Record<string, V>` plain object from an ES `Map` (a marker on the `map` type): DRT decodes and encodes it as a plain object, and the translator models its own-property reads (a prototype-chain key a model failure)"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf107-impl-T-P2-158
 claimed_at: 2026-12-17T11:18Z
 size: L
@@ -97,7 +97,7 @@ reads T-P2-143 refuses (`m[k]`, `m.k`, `m?.[k]`, `m?.k`) become modelled own-pro
 
 - [x] a `Record<string, V>` parameter reaches Node as a plain object and a `Map<K, V>` parameter as a `Map`; a test pins both
 - [x] `m[k]`, `m.k`, `m?.[k]`, `m?.k` on a `Record` are modelled own-property reads that agree with Node, and a prototype-chain key is a model failure; a translator test pins each
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 
@@ -137,3 +137,16 @@ reads T-P2-143 refuses (`m[k]`, `m.k`, `m?.[k]`, `m?.k`) become modelled own-pro
 - Tree: 976c39d077fd414ad4fb83853385c341e4af617d (a0539e48e, before this entry); base main 1baacff7d.
 - Deviations: `packages/drt/src/compare.ts` gap (entry above) still open, for T-P5-11 or a follow-up. T-P6-72 waits on this task for the DRT pin.
 - Next: reviewer: rebase onto main, R4 (goldens → corpus → digest), re-pin check (step 80), §9 step 5 (solo: §7 exception (a)).
+
+### 2026-12-17T21:00Z · wf107-rev-T-P2-158 · review → done
+- Verdict: **approved** (solo: §7 exception (a), the diff changes `packages/tsir/src/schema.ts`; `train: solo`). Reviewer is a different agent from wf104-impl/wf107-impl-T-P2-158.
+- §9 step 1: diff read against Goal, Instructions, Acceptance and Out of scope: tsir/0.14 marker (`schema.ts` `validatePlainMaps`, `version.ts`), codec plain-object encode/decode with the [[OwnPropertyKeys]] order check (`value.ts`), front marking (`structural.ts` Record reference and string index signature, `naming.ts` alias `Record<K, V>`), the lifted refusal and the non-string key refusal (`lower/expr.ts`, local helpers only: no rename/signature change of a dispatching symbol, §8.1 rule 2), translator `emitPlainObjectRead` (`expr.ts`, new functions and new branches only), Lean `TsLean.JsMap.ownGetM` + 3 theorems, DRT `arbitrary.ts`. `Object.prototype`'s 12 own keys in `objectPrototypeKeys` match Node's. Tracker diff `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. `node scripts/check-plan.mjs --touches-diff T-P2-158` → exit 0, 43 paths all inside touches on main (the `vitest.config.ts` hunk is a `SPAWNING_TESTS` membership-only addition). Deviations judged: the renumbered revisions (spec/README 1.334, EL-COMP-008 1.89) are the §8 append-only rule; restoring `.reports/tsl/drt/divergences.json` (not in touches, only its profile label changed) is right; the implementer's full run under exception (a) with one load timeout passing alone is consistent with my own run below.
+- §9 step 2 (acceptance, re-run from the branch): `npx vitest run packages/tsir/test/record-plain-map-codec.test.ts packages/drt/test/record-plain-map-values.test.ts packages/front/test/record-plain-map-lowering.test.ts packages/translate/test/record-plain-map-reads.test.ts packages/tsir/test/form-migration.test.ts` → exit 0, 5 files, 54 passed (the translator file evaluates every read form in the real Lean compiler against Node, with a control that rejects wrong expectations).
+- §9 step 3, independent probes:
+  - Throwaway extraction + translation probe (not committed) under `noUncheckedIndexedAccess` on and off: writes (`m[k] = v`, `m.foo = v`, `delete m[k]`, `m[k] = (m[k] ?? 0) + 1`, `m[k]!++`), `k in m`, `m.hasOwnProperty(k)`, `m.constructor`, destructuring (`{ a }`, `{ [k]: v }`) and a number key `m[k: number]` → all refused; template-literal key, `Readonly<Record>`, `Partial<Record>` (joined option), nested `m[a]?.[b]`, narrowing `if (m[k] !== undefined) return m[k]!`, a union value narrowed by `typeof` → extracted, and the whole module elaborates in Lean (exit 0). `m.toString()` is an `es/Object#prototype.toString` external call (unchanged path, an assumption, not this task's read).
+  - Mutations (hand-applied, targeted vitest files): 16 run, 15 killed, 1 equivalent. Killed: Lean `__proto__` dropped from `objectPrototypeKeys` (reads test, Lean); translator `V | null` refusal off; translator narrowed-type refusal off; translator `Option.join` off; codec order check off; codec prototype check (`return true`); codec array-index bound `4294967294 → 4294967295`; codec decode `Object.fromEntries → new Map`; schema version gate off; schema string-key check off; DRT prototype/array-index key mixing off; front flag-off property-read rule off; front non-string key refusal off; `naming.ts` marker dropped; `structural.ts` index-signature marker dropped. Equivalent: `arbitrary.ts` `slotsOf` setter `Object.defineProperty(o, k, …) → o[k] = v` (443 drt tests pass): the loop visits only `Object.keys(o)`, so `k` is always an own data property, which shadows `Object.prototype`'s `__proto__` accessor, and `[[Set]]` writes that own property in both forms.
+- §9 step 4, cheap gates (rebased tree): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (751 valid; tracker stale by design on a branch); `node spec/scripts/check-registries.mjs` 5 OK, `check-links` 289 OK, `check-ccr` 324/324; `node scripts/check-lean-axioms.mjs TsLean|TsLeanCorpus|TsLeanProofs` → exit 0 each.
+- §9 step 5: rebased onto main 2ac497d72 (no conflict; main's new commits touch only plan files, `scripts/check-plan.mjs` and `tests/check-plan.test.ts`). R4: `gen-tsir-goldens.mjs` (53), `gen-corpus-lean.mjs` (157 files), `pnpm ts-lean verify --gate --report … --digest …` (verdict pass, TSL-C3 269/335) → no tracked change; digest claims part `jq -S '{verdict, steps, summary, register, theorems}'` byte-identical to main's (sha256 a7e86c7b…); the only digest change against main is the report sha, as the implementer explained. Hubs after rebase: `packages/front/src/lower/expr.ts` shared 1/2 and `packages/translate/src/expr.ts` shared 1/2, no other active holder: clean.
+- Full gate: `pnpm check` once, detached, on ab6d356fb (load1 14.5 at start) → exit 0, `run-check: all steps passed` (every check-step incl. 80 DRT pin, 88 generality census, 89 generality proofs); vitest 17205 tests, 3 failed, all the known `evaluate-decision.differential` baseline. **baseline-only: yes.** Ticks the `pnpm check` acceptance line.
+- Open (not blocking): the `packages/drt/src/compare.ts` `recordParts` gap (it does not descend into a plain object's values; unreachable from the admitted corpus today, writes to a plain object being refused) is filed as T-P2-163 by this reviewer (depends on T-P5-11, which holds the file).
+
