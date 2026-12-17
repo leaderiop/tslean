@@ -38,3 +38,7 @@ import TsLeanProofs.AuthorizationSafety
 import TsLeanProofs.DecisionsFailClosed
 import TsLeanProofs.LedgerAccounting
 import TsLeanProofs.TransferSafety
+import TsLeanProofs.ServicePort
+import TsLeanProofs.ClassServicePort
+import TsLeanProofs.PaymentPort
+import TsLeanProofs.SignatureHistory
