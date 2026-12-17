@@ -73,11 +73,6 @@ export const ALLOWLIST = Object.freeze([
     reason:
       "owner decision (2): needs the lowering's internal door for its TEST-ONLY effect-computation option (which `extractTypeValid` deliberately does not expose, pinned by adapter-effect.test.ts); the call passes `assertTypeValid` as `onLoaded`, so the project is still refused before lowering",
   },
-  {
-    file: "packages/translate/test/gen-type-arguments.test.ts",
-    reason:
-      "owner decision (2): needs the lowering's internal door for its TEST-ONLY effect-computation option (which `extractTypeValid` deliberately does not expose, pinned by adapter-effect.test.ts); the call passes `assertTypeValid` as `onLoaded`, so the project is still refused before lowering",
-  },
 ])
 
 /** This script and its self-test spell the imports they forbid (as fixture strings). */
