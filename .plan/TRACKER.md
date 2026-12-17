@@ -563,11 +563,3 @@ Sizes: S = 178, M = 230, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P8-02](phases/P8-heap/tasks/T-P8-02-heap-prototype.md) | Prototype: verify three refused aliasing examples | lean | L |  | T-P8-01 |  | `todo` | — |
 | [T-P8-03](phases/P8-heap/tasks/T-P8-03-tag-correlated-any-narrowing-memo.md) | Research memo (ADR candidate): tag-correlated narrowing of written any (zod getParsedType pattern) | front | M |  | T-P6-EXIT |  | `todo` | — |
 | [T-P8-EXIT](phases/P8-heap/tasks/T-P8-EXIT-p8-exit.md) | P8 research exit memo | lean | S |  | T-P8-02 |  | `todo` | — |
-
-## Active in .tasks
-
-> `.tasks` tasks (federated root, D-01) that are claimed, in progress or in review. Check their `touches` before claiming; the full view is [`.tasks/TRACKER.md`](../.tasks/TRACKER.md).
-
-| ID | Task | Status | Owner | Touches |
-|---|---|---|---|---|
-| [T-TRK-43](../.tasks/epics/TRK/tasks/T-TRK-43-drop-split-front-types-from-hub-list.md) | Drop `packages/front/src/types.ts` from the §8.1 shared-hub list: after the T-P0-80 split it is a 13-line re-export entry, not a hub | `claimed` | wf106-impl-T-TRK-43 | `scripts/check-plan.mjs`, `tests/check-plan.test.ts`, `.plan/PROTOCOL.md` |
