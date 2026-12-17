@@ -3,7 +3,7 @@ id: T-P5-03b
 title: "Translator Effect adapter and corpus regeneration"
 phase: P5
 lane: adapters
-status: in-progress
+status: review
 owner: wf97-impl-T-P5-03b
 claimed_at: 2026-12-16T18:12Z
 size: L
@@ -192,3 +192,20 @@ train: ready
 - Bisect (`node --input-type=module -e '…' ./scripts/check-steps/85-extract-callers.mjs` on each prefix): `main` `19de8e7b7` → exit 0 · plus T-P6-58 (`3a31b57b7`) → exit 0 · plus T-P5-03b (`179bc110a`) → exit 1. This is deterministic, not a load flake.
 - [ ] **T1 (gate red, check-step 85)**: `check-extract-callers: packages/translate/test/gen-type-arguments.test.ts:1: stale allowlist entry (owner decision (2): …): the file no longer imports extractProgram; remove the entry from ALLOWLIST`. This branch removed the `extractProgram` import from `packages/translate/test/gen-type-arguments.test.ts`. The `ALLOWLIST` entry in `scripts/check-extract-callers.mjs` (line 77) was left in place. Remove that entry; it is outside `touches`, so this needs a §6.3 amendment. Then re-run check-step 85. The §9 step 5 pre-merge gate did not list step 85, although the diff changes that step's input (an allowlisted file).
 - train: bounced (changes requested). Re-review, then board a later train.
+
+### 2026-12-17T06:00Z · wf97-impl-T-P5-03b · in-progress → review
+- Did: T1 fixed. Under the lock, plan commit `4b22f583d` on `main` added `scripts/check-extract-callers.mjs` to `touches` (§6.3: no active task held it). On the branch I removed that script's stale `ALLOWLIST` entry for `packages/translate/test/gen-type-arguments.test.ts` (`b64b50845` after the second rebase). My first §7(a) full run then found a second deterministic failure that the train's report did not list. BDD-S40 (`features/ts_lean_extract.feature`, "Renamed Effect import resolves through origin") expected exit 1 and "0 extracted, 1 refused", which pinned the E.gen gen-lowering refusal (TSL-E101) that this task closes. It got exit 0, `extract: 1 declarations, 1 extracted, 0 refused, 0 error diagnostics`. Plan commit `f137cfc06` on `main` added `features/ts_lean_extract.feature` and `features/step-definitions/ExtractSteps.ts` to `touches` (§6.3, no active holder). The scenario now expects exit 0, no TSL-E251/E213, that summary line, and `program.tsir.json` written. I removed the step "the summary reports the declaration refused", which nothing used any more (`77687b03d`). Origin recognition is now observed directly: the declaration extracts.
+- Rebase: onto `main` `f137cfc06`, with no conflicts. The spec/README.md Change History has no T-P6-58 entry on `main` yet, so the entry stays at its branch number. The train has to redo the renumbering if T-P6-58 lands first.
+- Acceptance / findings:
+  - `node scripts/check-extract-callers.mjs` → exit 0, "ok (1445 source files outside packages/front, 7 allowlisted)" · `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 85-extract-callers` → exit 0 · `npx vitest run tests/check-extract-callers.test.ts` → 9/9
+  - `npx vitest run features/ts_lean_extract.steps.test.ts` → 9/9 · `npx vitest run tests/test-tree-purity.test.ts` → 32/32
+  - Mutations: restore `main`'s script (entry back) → `check-extract-callers: packages/translate/test/gen-type-arguments.test.ts:1: stale allowlist entry …`, 1 violation (killed by step 85) · scenario back to `exit status is 1` → BDD-S40 fails `0 !== 1` (full run 1, killed)
+- Cheap gates: `pnpm typecheck:packages` → exit 0 · `node scripts/check-front-hygiene.mjs` → exit 0 · `node scripts/check-plan.mjs` → exit 0 · `node scripts/check-plan.mjs --touches-diff T-P5-03b` → exit 0 (81 paths, all inside its touches on main).
+- Full check (§7 exception (a): the diff touches `scripts/**`), started after waiting for load ≤ 24:
+  - run 1 (`b64b50845`, load 20 at start, 20-70 during the run): `pnpm check` → exit 1. Failures: the vitest ratchet, with the 3 known `evaluate-decision.differential` failures plus BDD-S40 (unexpected, fixed above). Every check-step ok, step 85 included.
+  - run 2 (`77687b03d`, load 18 at start, 25-112 during the run), to confirm the fix: `pnpm check` → exit 1. Failures: the vitest ratchet, with the 3 known failures plus `packages/cli/test/drt-gate.test.ts > … leakyExit (shared worker, 3 cases)` ("cases: expected 2 to be 3"). Every check-step ok. BDD-S40 passed. §11.10: re-run alone at loadavg `112.15 90.00 70.68`: `-t leakyExit` → 2/2 passed, and the whole file → 44/44. The branch does not touch `packages/cli/src` or `packages/drt`, so this is a load flake.
+  - baseline-only: yes (3 known plus 1 load flake re-run green).
+- Acceptance line `pnpm check` exits 0: deferred to §9 step 5 (reviewer / train).
+- Note for the reviewer: the train report said step 85 was its only failing step, but BDD-S40 fails deterministically on this branch without the feature change. Re-check that the train log was read for vitest ratchet failures too.
+- Touches: amended twice on `main` (`4b22f583d`, `f137cfc06`). That is not an estimate miss: no `src` file was added and no new package.
+- Open: none. Next: re-review, then a later train.
