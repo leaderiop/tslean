@@ -96,3 +96,21 @@ The PRD's headline use cases must be PROVEN in the new pipeline before cutover (
 - Deviations: 1. `countName_eq_countPred` re-targeted to core `List.countP` (the legacy `EffectLean.countPred` is not part of the new model) — accepted, recorded in the report. 2. Rejection theorems generalised from `amount = 0` to every `k ≤ 0` (the emitted guard) — accepted.
 - Open: siblings T-P5-04a/b/d/e also regenerate the digest and append to `proof/TsLeanProofs.lean`: the second to land rebases and regenerates the digest (§8 regenerated artifact; append-only import block keeps both lines).
 - Next: reviewer re-runs the acceptance commands, re-applies emission mutants of its own, and runs the §9 step 5 gate.
+
+### 2026-12-17T08:30Z · wf102-rev-T-P5-04c · review → review (approved (train))
+- Verdict: approved (train). Reviewer is a different agent from the implementer; every result below was reproduced on the rebased tree, not read from the implementer's log.
+- Step 1 (diff): 6 paths, all inside touches on main (`node scripts/check-plan.mjs --touches-diff T-P5-04c` exit 0); tracker diff vs main empty. Deliverables met: the 18 legacy theorems of `proof/Proof/LedgerAccounting.lean` (12) and `proof/Proof/TransferSafety.lean` (6) each map to a same-named (one re-targeted) theorem in the report, 0 obsolete. Pitfalls: no `Nat` balance/amount anywhere (only `countName : … → Nat`, a count); preconditions carry the domain (`IntBalances`, `countName … ≤ 1`, explicit `safeInt` in the two-account success theorems). Proofs import only `TsLean` and `TsLeanCorpus.Apps.LedgerService`, use the `TsLean.Spec` lemmas and unfold library defs the way sibling TsLeanProofs modules do; no legacy `EL.*`/`EffectLean.*`. Import lines appended at the end of `proof/TsLeanProofs.lean` (append-only).
+- Deviations judged: (1) fresh claim — consistent with main (task was `todo`); accepted. (2) touches +digest (78da261d8) — required by §8 R1/R3 since new theorems enter the digest; accepted. (3) `countName_eq_countP` re-targeted to core `List.countP` — `EffectLean.countPred` is legacy-only; accepted. (4) rejection generalised to `k ≤ 0` — strictly stronger, matches the emitted `amount <= 0` guard; accepted. (5) train note on sibling digest/import conflicts — correct per §9.1 step 2 (append-only + regenerated).
+- Rebase: onto main 7852506b9 (3 plan-only commits; no input of this task changed), clean.
+- Acceptance (re-run on the rebased tree):
+  - `lake build TsLeanProofs` → exit 0 (95 jobs)
+  - `node scripts/check-lean-axioms.mjs TsLeanProofs` → exit 0, "94 source files; 8535 declarations … clean"
+  - every listed theorem in the report → checked against `grep theorem proof/Proof/{LedgerAccounting,TransferSafety}.lean`: 18/18 rows
+  - `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, verdict pass; digest byte-identical to the committed one (R4: re-run after rebase, no regeneration commit needed); `.reports/tsl/verify/report.json` restored (T-P5-04b's touch)
+  - claims part vs main (R3): verdict, steps, register unchanged; summary theorems/proven 786 → 816, declarationsWithProvenTheorems 179 → 184, theoremsAboutNoDeclaration 157 → 161; theorems: 30 added, all PROVEN, 0 removed or changed — exactly the added theorems.
+  - `pnpm check` exits 0 → left to the merge train (§9.1 step 3/4)
+- Pre-merge gate: `npx vitest run packages/cli` → exit 0, 36 files, 890 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 76-lake-proofs` → exit 0. No TSIR/corpus/assumption/census input changed.
+- Cheap gates: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0; `node scripts/check-plan.mjs` 0; touches-diff 0.
+- Step 3 probes: mutation probes not run — owner instruction relayed in this run (2026-12-17: "ignore running mutation test for now until we finish all then we run it"); to be run with the deferred mutation pass. Independent reading: `transfer_duplicate_names_break_conservation` shows `huniq_from` is load-bearing on the emitted code; `transfer_two_exact` pins every guard branch of `transfer` on the two-account ledger.
+- Hubs: none held. Baseline-only: n/a (no full run; train runs it).
+- train: ready
