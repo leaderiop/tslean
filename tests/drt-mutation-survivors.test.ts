@@ -100,6 +100,12 @@ describe("declarationReachers and the declaration-level uncompared judgement (T-
     const risen = report([fr("v:apps/s.ts#run", 4, { "fail:unsupported": 6 }), fr("v:apps/s.ts#outsideOnly", 0, { "none:external": 10 })])
     expect(judgeCorpusRun(risen, base, M, ["v:apps/s.ts#custom"])).toMatchObject({ status: "killed", killedBy: { kind: "outside-drift" } })
   })
+
+  it("a reaching declaration whose compared cases all throw (ok 0, throw n) is compared: judged (survived), not uncompared", () => {
+    const throwOnly: FunctionReport = { ...fr("v:apps/s.ts#throwOnly", 0), cases: 10, distinctInputs: 10, throw: 10 }
+    const withThrow = report([fr("v:apps/s.ts#run", 10), throwOnly])
+    expect(judgeCorpusRun(withThrow, withThrow, M, ["v:apps/s.ts#throwOnly"])).toMatchObject({ status: "survived" })
+  })
 })
 
 describe("the nightly case stream reaches each distinguishing input (T-P4-28)", () => {

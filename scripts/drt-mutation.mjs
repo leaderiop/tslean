@@ -886,7 +886,7 @@ function makeScratch(root, from) {
   return dir
 }
 
-const build = (dir) => new Promise((done) => {
+const buildTree = (dir) => new Promise((done) => {
   const child = spawn(lakeBin, ["build", "tsl-oracle"], { cwd: dir, stdio: ["ignore", "pipe", "pipe"] })
   let log = ""
   child.stdout.on("data", (c) => { log += c })
@@ -896,7 +896,7 @@ const build = (dir) => new Promise((done) => {
 })
 
 /** Run the real gate (this repository's `packages/cli`) on `modules` of the corpus under `root` against the oracle of `dir`. */
-function drt(repo, root, dir, modules, args) {
+function drtRun(repo, root, dir, modules, args) {
   return new Promise((done) => {
     const out = mkdtempSync(join(tmpdir(), "tsl-drt-mutation-out-"))
     const argv = ["--experimental-strip-types", "packages/cli/src/main.ts", "drt", "--root", root, "--profile", args.profile, "--oracle", join(dir, ".lake/build/bin/tsl-oracle"), "--no-build", "--out", out]
@@ -931,7 +931,7 @@ async function runSyntheticMutant(prog, dir, oracle, mutant, originals, cases, s
   const modules = [prog.PATH]
   try {
     for (const [file, text] of texts) writeFileSync(join(dir, file), text)
-    const b = await build(dir)
+    const b = await buildTree(dir)
     if (!b.ok) return { status: "error", modules, detail: `the mutant does not compile: ${buildErrors(b.log, dir)}` }
     const report = await prog.runProgram(oracle, cases, seed)
     const t = report.totals
@@ -1065,8 +1065,10 @@ export function escalated(pr, nightly) {
   return { ...pr, nightly: { status: nightly.status, run: nightly.run ?? null, ...(nightly.detail === undefined ? {} : { detail: nightly.detail }) } }
 }
 
-/** Run one mutant in scratch tree `dir`; the tree is restored afterwards. */
-async function runMutant(repo, root, dir, mutant, byFile, reach, args, baseline, declReach) {
+/** Run one mutant in scratch tree `dir` with `tools` (`build`, `drt`); the tree's sources are restored afterwards, its
+ * oracle binary is not (it stays the mutant's until the tree is built again). */
+async function runMutant(tools, repo, root, dir, mutant, byFile, reach, args, baseline, declReach) {
+  const { build, drt } = tools
   const edits = editsOf(mutant, byFile)
   const modules = modulesOf(mutant, reach)
   try {
@@ -1098,10 +1100,13 @@ const REPOSITORY = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 /** The script. `argv`: the arguments after the script name. `deps.program`: the synthetic backward program (default: the
  * shared one of `packages/cli/test/support/drt-post-state-program.ts`), the seam through which a test runs the whole
  * script against a stubbed program (T-RUN-12). `deps.equivalent`: the equivalence claims of the default root (default:
- * {@link EQUIVALENT}), the seam through which a test shows a stale claim fails a run of the repository. Resolves to the
- * exit code. */
+ * {@link EQUIVALENT}), the seam through which a test shows a stale claim fails a run of the repository. `deps.build` and
+ * `deps.drt`: the Lean build of a scratch tree and the DRT run against its oracle (default: the real ones), the seam
+ * through which a test sees which sources each run's oracle was built from (T-P4-28). Resolves to the exit code. */
 export async function main(argv, deps = {}) {
   const prog = deps.program ?? program
+  const build = deps.build ?? buildTree
+  const drt = deps.drt ?? drtRun
   let args
   try {
     args = parseArgs(argv)
@@ -1176,7 +1181,7 @@ export async function main(argv, deps = {}) {
         while (next < corpusSelected.length) {
           const m = corpusSelected[next++]
           if (m.kind === "model" && m.edits.length === 0) record(m, { status: "unreachable", modules: [], detail: `no corpus reference to ${m.target}` })
-          else record(m, await runMutant(repo, root, dir, m, byFile, reach, args, baseline?.report ?? null, declReach))
+          else record(m, await runMutant({ build, drt }, repo, root, dir, m, byFile, reach, args, baseline?.report ?? null, declReach))
         }
       }))
       // T-P4-28: a PR survivor is judged again under the nightly profile (the same seed, the case stream extended to
@@ -1186,6 +1191,13 @@ export async function main(argv, deps = {}) {
       if (pending.length > 0) {
         const nightly = { ...args, profile: "nightly", cases: null }
         const modules = [...new Set(pending.flatMap((m) => modulesOf(m, reach)))].sort()
+        // `base` ran mutants, and `runMutant` restores the sources but not the binary: rebuild the unmutated oracle, or
+        // the "unmutated" nightly baseline is the last mutant built there (T-P4-28 review, F1).
+        const rebuilt = await build(base)
+        if (!rebuilt.ok) {
+          console.error(`drt-mutation: the unmutated scratch oracle does not rebuild for the nightly baseline:\n${rebuilt.log.slice(-3000)}`)
+          return 2
+        }
         const nightlyBaseline = await drt(repo, root, base, modules, nightly)
         if (nightlyBaseline.report === null || nightlyBaseline.report.verdict !== "pass") {
           console.error(`drt-mutation: the UNMUTATED oracle fails the nightly gate; PR survivors cannot be escalated:\n${nightlyBaseline.log.slice(-3000)}`)
@@ -1196,7 +1208,7 @@ export async function main(argv, deps = {}) {
         await Promise.all(trees.map(async (dir) => {
           while (next < pending.length) {
             const m = pending[next++]
-            const r = escalated(results.get(m.id), await runMutant(repo, root, dir, m, byFile, reach, nightly, nightlyBaseline.report, declReach))
+            const r = escalated(results.get(m.id), await runMutant({ build, drt }, repo, root, dir, m, byFile, reach, nightly, nightlyBaseline.report, declReach))
             results.set(m.id, r)
             done += 1
             console.log(`drt-mutation: [nightly ${done}/${pending.length}] ${m.id}: ${r.nightly === undefined ? r.status : `survived (nightly: ${r.nightly.status})`}${r.killedBy ? ` (${r.killedBy.key} ${r.killedBy.kind}, case ${r.killedBy.casesToDetect ?? "-"})` : ""}${r.detail ? ` — ${r.detail}` : ""}`)
