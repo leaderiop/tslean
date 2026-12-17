@@ -4,11 +4,11 @@ title: "Judge a Context.Service port operation by a declared contract under R-Ex
 phase: P6
 lane: front
 status: blocked
-owner: wf105-impl-T-P6-72
+owner: wf107-impl-T-P6-72
 claimed_at: "2026-12-17T13:36Z"
 size: M
 priority: normal
-depends_on: [T-P5-04a, T-P6-71]
+depends_on: [T-P5-04a, T-P6-71, T-P2-158]
 human_gate: null
 touches:
   - "packages/front/src/ownership/external.ts"
@@ -24,6 +24,8 @@ touches:
   - "spec/components/007-ownership-tier1.md"
   - "spec/components/011-effect-adapter.md"
   - "spec/README.md"
+  - "packages/front/test/adapter-effect.test.ts"
+  - "packages/translate/test/sourcemap.test.ts"
 kpis: [TSL-C3, TSL-E3]
 adrs: [ADR-EL-016]
 evidence: []
