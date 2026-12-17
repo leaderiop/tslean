@@ -576,9 +576,9 @@
     {
       "source": "DecisionLog.ts",
       "declared": 19,
-      "extracted": 2,
+      "extracted": 3,
       "typeOnly": 6,
-      "refused": 11,
+      "refused": 10,
       "advisory": 0,
       "loc": 352,
       "refusals": [
@@ -598,12 +598,6 @@
           "decl": "t:packages/core/src/DecisionLog.ts#DecisionLogEntries",
           "codes": [
             "TSL-E401"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/DecisionLog.ts#CURSOR",
-          "codes": [
-            "TSL-E244"
           ]
         },
         {
@@ -4071,12 +4065,12 @@
   "summary": {
     "modules": 73,
     "declaredTotal": 986,
-    "extractedTotal": 92,
+    "extractedTotal": 93,
     "typeOnlyTotal": 350,
-    "refusedTotal": 544,
+    "refusedTotal": 543,
     "advisoryTotal": 0,
     "panicTotal": 0,
-    "extractionRate": 0.0933,
+    "extractionRate": 0.0943,
     "codeRanking": [
       {
         "code": "TSL-E401",
@@ -4131,12 +4125,12 @@
         "count": 9
       },
       {
-        "code": "TSL-E244",
+        "code": "TSL-E403",
         "count": 7
       },
       {
-        "code": "TSL-E403",
-        "count": 7
+        "code": "TSL-E244",
+        "count": 6
       },
       {
         "code": "TSL-E313",
@@ -4316,11 +4310,10 @@
       {
         "source": "DecisionLog.ts",
         "legacyExtracted": 5,
-        "newExtracted": 2,
+        "newExtracted": 3,
         "newRefusedCodes": [
           "TSL-E103",
           "TSL-E118",
-          "TSL-E244",
           "TSL-E401",
           "TSL-E403"
         ]
