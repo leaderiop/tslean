@@ -3,7 +3,7 @@ id: T-P6-44
 title: "Regular-expression match results: `RegExp#exec`, `String#match`/`matchAll`/`search`, `replaceAll` and a function replacement through the modelled engine, and the `lastIndex`-free module-state scan"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf108-impl-T-P6-44
 claimed_at: 2026-12-17T22:43:21Z
 size: L
