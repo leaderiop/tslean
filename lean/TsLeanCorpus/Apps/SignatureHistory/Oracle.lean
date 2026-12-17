@@ -6,10 +6,10 @@ import TsLeanCorpus.Apps.SignatureHistory
 
 namespace TsLeanCorpus.Oracle.Apps.SignatureHistory
 
-/-- `v:apps/signature-history.ts#SignatureHistory.signaturesFor`: no oracle — an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b) -/
-def entry_0 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/signature-history.ts#SignatureHistory.signaturesFor: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
-/-- `v:apps/signature-history.ts#signatureCount`: no oracle — an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b) -/
-def entry_1 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/signature-history.ts#signatureCount: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+/-- `v:apps/signature-history.ts#SignatureHistory.signaturesFor`: no oracle — the operation `qadi/SignatureHistory.name` is not a required function (EL-COMP-011 §5) -/
+def entry_0 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/signature-history.ts#SignatureHistory.signaturesFor: the operation `qadi/SignatureHistory.name` is not a required function (EL-COMP-011 §5)"
+/-- `v:apps/signature-history.ts#signatureCount`: no oracle — the operation `qadi/SignatureHistory.name` is not a required function (EL-COMP-011 §5) -/
+def entry_1 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/signature-history.ts#signatureCount: the operation `qadi/SignatureHistory.name` is not a required function (EL-COMP-011 §5)"
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/
 def table : List (String × TsLean.Oracle.Entry) := [

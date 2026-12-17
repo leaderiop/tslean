@@ -5,6 +5,7 @@
     "a:cast.2": "cast",
     "a:cast.3": "cast",
     "a:cast.4": "cast",
+    "a:external.1": "external",
     "a:nonNull.1": "nonNull",
     "a:nonNull.2": "nonNull",
     "a:realm.1": "realm",
@@ -91,9 +92,9 @@
     "h:TsLeanProofs.GroupByHead.MapGetSpec": "external-hypothesis"
   },
   "report": {
-    "bytes": 1638938,
+    "bytes": 1643978,
     "format": "tsl-report/1",
-    "sha256": "afdb38118be669248a109ef00451bb5a3c3c3dd73635a102dd88ce62220b8ef7"
+    "sha256": "7053e77111b881588b1f76732ac19cd4c8b5697ea15106f450dcb4f80de71382"
   },
   "steps": {
     "audit": "pass",
@@ -103,16 +104,16 @@
     "translate": "pass"
   },
   "summary": {
-    "built": 395,
+    "built": 397,
     "declarations": 409,
-    "declarationsWithProvenTheorems": 251,
-    "extracted": 395,
-    "extractionRefused": 14,
-    "proven": 935,
-    "theorems": 935,
+    "declarationsWithProvenTheorems": 253,
+    "extracted": 397,
+    "extractionRefused": 12,
+    "proven": 937,
+    "theorems": 937,
     "theoremsAboutNoDeclaration": 176,
     "theoremsWithExternalHypotheses": 6,
-    "translated": 395,
+    "translated": 397,
     "translationRefused": 0,
     "unproven": 0
   },
@@ -973,6 +974,8 @@
     "TsLeanProofs.ServicePort.ok_succeed": "PROVEN",
     "TsLeanProofs.ServicePort.runEff_pure_fun": "PROVEN",
     "TsLeanProofs.ServicePort.stubDatabase_spec": "PROVEN",
+    "TsLeanProofs.SignatureHistory.signatureCount_matches_signaturesFor": "PROVEN",
+    "TsLeanProofs.SignatureHistory.signatureCount_stub": "PROVEN",
     "TsLeanProofs.SignatureHistory.stubSignatureHistory_none": "PROVEN",
     "TsLeanProofs.SignatureHistory.stubSignatureHistory_spec": "PROVEN",
     "TsLeanProofs.SimplifyPolicy.flattenAllOf_eq": "PROVEN",
