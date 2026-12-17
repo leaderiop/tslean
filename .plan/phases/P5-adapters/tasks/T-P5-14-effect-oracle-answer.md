@@ -3,7 +3,7 @@ id: T-P5-14
 title: "The Lean oracle answers an Effect function: the services record as an oracle input, the Exit on its three channels, and the port calls"
 phase: P5
 lane: translate
-status: in-progress
+status: review
 owner: wf105-impl-T-P5-14
 claimed_at: "2026-12-17T13:41Z"
 size: L
@@ -187,3 +187,31 @@ T-P5-11 (wire Effect functions into the DRT gate) cannot start: its Instruction 
 - Failure: `tests/t-p5-08-adapter-boundary.test.ts > T-P5-08 INV-EL-021: the core models no library; Effect lives in its adapter > TsLean.Lib.Effect is declared in its own module, imported by no core module, and imports only the core`, which reports `expected [ 'lean/TsLean/Oracle.lean', 'lean/TsLean.lean' ] to deeply equal [ 'lean/TsLean.lean' ]` (test line 169). This branch's `lean/TsLean/Oracle.lean:5` `import TsLean.Lib.Effect` makes the core oracle import the Effect library module, and INV-EL-021 (T-P5-08, BEH-EL-025) forbids that.
 - Bisect (targeted reruns of that file, no full gates): prefix T-P5-08 (6a2216dbd) gave 5/5 passed; prefix T-P5-08 + T-P5-14 (2c110bc22) gave 1 failed and 4 passed. The failure repeats on every run, so it is not a load flake. The test does not exist on `main` alone.
 - [ ] Reconcile with INV-EL-021 once T-P5-08 is on `main`: either keep the oracle core free of `TsLean.Lib.Effect`, for example by moving the Effect run into an adapter-side Lean module that the core does not import, or extend T-P5-08's closed seam set (BEH-EL-025/INV-EL-021 and the test) through a §6.3 scope amendment that names this oracle seam. Then rebase onto `main` and get a fresh review (§9 step 5).
+
+### 2026-12-17T16:20Z · wf105-impl-T-P5-14 · in-progress → review (wf105-train-1 bounce fixed)
+- Did: the train finding (core `lean/TsLean/Oracle.lean` imported `TsLean.Lib.Effect`, failing T-P5-08's INV-EL-021 boundary test) is fixed the first way the train named: the core keeps no library import. Scope amendment on `main` eb43b90f8 (`plan(amend): T-P5-14 touches +lean/TsLean/Lib/EffectOracle.lean +lean/TsLean.lean`, under the lock; no active task held either path; `--check-trackers` exit 0); branch rebased onto it. Commit 2d3648312:
+  - `lean/TsLean/Lib/EffectOracle.lean` (new, namespace `TsLean.Lib.EffectOracle`, imports `TsLean.Oracle` and `TsLean.Lib.Effect` only): `Reply`/`toEff`, `decReply`, `OpScript`, `argCount`, `decOpScript`, `decServices`, `decPort`, `unscriptedTag`/`unscriptedDefect`, `callOp`, `observeEffect`, moved verbatim.
+  - `lean/TsLean/Oracle.lean`: drops `import TsLean.Lib.Effect`; keeps the channel outcomes (`Outcome.success/failure/defect/unscripted`, their JSON) and `decNever` (no Effect dependency). `lean/TsLean.lean` (umbrella) imports `TsLean.Lib.EffectOracle`, so `lake build TsLean` and the `TsLean` axiom audit cover it.
+  - `packages/translate/src/oracle.ts`: the Effect helpers are emitted as `TsLean.Lib.EffectOracle.*` (`EO`); a module oracle imports `TsLean.Lib.EffectOracle` iff it has a rendered Effect entry. `lean/TsLeanCorpus/**` regenerated (8 Effect module oracles change: one import line, the qualified names).
+  - `packages/translate/test/effect-oracle.test.ts`: the generated names; new assertions: an Effect module oracle's first imports are `TsLean.Oracle`, `TsLean.Lib.EffectOracle`; a non-Effect oracle (`apps/label-lattice.ts`) does not import it; `lean/TsLean/Oracle.lean` imports no `TsLean.Lib.*` module; `EffectOracle.lean` imports exactly `TsLean.Oracle`, `TsLean.Lib.Effect`.
+  - `spec/components/009-drt-encoding.md`: §7 intro and §7.6 name the module split; the 1.21 (CCR-EL-332) Change History row says so (same CCR, same unmerged revision).
+- Acceptance (re-run on 2d3648312; load 12-18):
+  - T-P5-08's boundary test from `tsl/T-P5-08-p508-normative` (1cca5707f) copied into this tree, run, deleted (not committed): `npx vitest run tests/t-p5-08-adapter-boundary.test.ts` exit 0, 5/5 passed (the bounced case included).
+  - `lake build TsLean tsl-oracle` exit 0 (247 jobs).
+  - `npx vitest run packages/translate` exit 0, 195 files, 3280 passed (the first run before the test update: 1 failure, the stale import-list assertion at effect-oracle.test.ts:192, fixed).
+  - `npx vitest run packages/cli` exit 0, 893 passed.
+  - `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0; `node scripts/check-plan.mjs --touches-diff T-P5-14` exit 0 (20 paths, all inside touches on main).
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0.
+  - `node scripts/check-lean-axioms.mjs TsLean` exit 0 (clean, 23 modules); `node scripts/check-lean-axioms.mjs TsLeanCorpus.Oracle` exit 0 (clean, 122 modules).
+  - `node scripts/gen-corpus-lean.mjs --check` exit 0 (156 files byte-identical).
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one at a time: 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 80-lake-oracle, 84-translate-imports: each exit 0.
+  - `pnpm check` exits 0: deferred to §9 step 5.
+- Tree: 7346fc234b40080c4399daa98c02c48e8bc57d79 (before this entry); base `main` eb43b90f8.
+- Baseline-only: n/a (no full run, §7).
+- Probes (implementer mutations, each restored after): import guard `entries.some(e => e.entry.effect !== undefined)` → `true` → killed by "answers an Effect function" (a non-Effect oracle imports `EffectOracle`); → `false` → killed by the same test (the import list); `import TsLean.Lib.Effect` put back into `lean/TsLean/Oracle.lean` → killed by the same test (core `TsLean.Lib.*` import) and by T-P5-08's boundary test (as the train saw).
+- Regenerated artifacts: `lean/TsLeanCorpus/Apps/*/Oracle.lean` of the 8 Effect modules changed (imports, qualified names); TSIR goldens and corpus digest unchanged (not regenerated: no TSIR or claims change).
+- Flakes: none.
+- Evidence: commits eb43b90f8 (main, amend), 2d3648312 (branch).
+- Deviations: 1. Touches amended (+2 paths) per §6.3, reason above; not an estimate miss (one new Lean file, the umbrella line).
+- Open: T-P5-08 is not on `main` yet, so this branch cannot be rebased onto it. When it lands, the rebase will hit the append-only `spec/README.md` Change History conflict again (the train's resolution, both rows in stack order, this task's renumbered after T-P5-08's, is not on this branch); resolve it the same way. INV-EL-021's text (T-P5-08's) lists `lean/TsLean/Lib/Effect.lean` as the Lean adapter module; `TsLean.Lib.EffectOracle` is a second adapter-side Lean module under `lean/TsLean/Lib/`, which the invariant's rule (no core module imports the adapter; the umbrella builds it) already admits.
+- Next: reviewer: re-run T-P5-08's boundary test on the stacked tree; re-run 80-lake-oracle and the Effect DRT test (`packages/cli/test/effect-oracle-drt.test.ts`) after the rebase onto T-P5-08.
