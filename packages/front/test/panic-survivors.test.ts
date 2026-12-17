@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import { beforeEach, describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
 import { moduleInitRefusals, presentDeclarations } from "../src/lower/module-init.ts"
@@ -56,7 +56,7 @@ async function extract(fault?: (stack: string, index: number) => boolean, fixtur
 /** The unfaulted extraction of the fixture, shared by the tests of the first two `describe`s (computed in the first test that reads it). */
 const unfaulted = memoInTests(() => extract())
 
-const inTypes = (stack: string): boolean => /\/src\/types\.ts:\d+/.test(stack.split("\n").slice(1).filter((l) => !l.includes("/src/tsapi.ts") && !l.includes("panic-survivors")).slice(0, 1).join(""))
+const inTypes = (stack: string): boolean => /\/src\/types(?:\.ts|\/[\w-]+\.ts):\d+/.test(stack.split("\n").slice(1).filter((l) => !l.includes("/src/tsapi.ts") && !l.includes("panic-survivors")).slice(0, 1).join(""))
 
 /** A declaration named in `names` (by `file#name` ids) whose outcome and lowered items equal the unfaulted run's. */
 function untouched(base: Outcome, faulty: Outcome, except: readonly string[]): string[] {
@@ -316,9 +316,12 @@ describe("a set-aside enum refuses its members as a refused enum does (T-CHK-47,
   beforeEach(async () => {
     base = await loadBase()
   })
-  // The pass-3 read of an enum member's initializer; found by its text, so the test follows the line when it moves.
-  const types = readFileSync(`${root}/packages/front/src/types.ts`, "utf8").split("\n")
-  const pass3 = types.findIndex((line) => line.includes("const initType = certain(() => ctx.adapter.typeAt(initializer))")) + 1
+  // The pass-3 read of an enum member's initializer; found by its text in the type mapper's modules (`types.ts` and
+  // `types/*.ts`, T-P0-80), so the test follows the line when it moves.
+  const PASS3 = "const initType = certain(() => ctx.adapter.typeAt(initializer))"
+  const mapperFiles = ["types.ts", ...readdirSync(`${root}/packages/front/src/types`).filter((f) => f.endsWith(".ts")).map((f) => `types/${f}`)]
+  const pass3File = mapperFiles.find((f) => readFileSync(`${root}/packages/front/src/${f}`, "utf8").includes(PASS3)) ?? "types.ts"
+  const pass3 = readFileSync(`${root}/packages/front/src/${pass3File}`, "utf8").split("\n").findIndex((line) => line.includes(PASS3)) + 1
   const asker = (stack: string): string =>
     stack.split("\n").slice(1).find((l) => /\/src\//.test(l) && !l.includes("/src/tsapi.ts")) ?? ""
 
@@ -330,7 +333,7 @@ describe("a set-aside enum refuses its members as a refused enum does (T-CHK-47,
   })
 
   it("a panic at the enum's initializer read sets `Mixed` aside, and `Mixed.A | Mixed.B`, `Mixed.A` and `Mixed.A | \"z\"` stay TSL-E114, never the bare string literals", async () => {
-    const faulty = await extract((stack) => new RegExp(`/src/types\\.ts:${pass3}:`).test(asker(stack)), SURVIVORS)
+    const faulty = await extract((stack) => new RegExp(`/src/${pass3File.replace(".", "\\.")}:${pass3}:`).test(asker(stack)), SURVIVORS)
     expect(faulty.faults.length).toBeGreaterThan(0)
     expect(faulty.diagnostics.some((d) => d.code === "TSL-E241" && d.message.includes("Mixed"))).toBe(true)
     expect(faulty.outcomes["input.ts#idMixed"]).toBe("refused:TSL-E114")

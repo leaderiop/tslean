@@ -1,0 +1,609 @@
+import { spanOf } from "../span.ts"
+import type { Diagnostic, SourceSpan } from "@ts-lean/tsir"
+import { holdsUnknown } from "../unknown-holders.ts"
+import type { TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
+import type { CheckerAdapter, Node, SourceFile, TypeRef } from "../tsapi.ts"
+import { certain } from "../tsapi.ts"
+import { findEmbeddedDiagnostic } from "../lower/context.ts"
+import { declaredTypeNames } from "./naming.ts"
+import { mapType } from "./map-type.ts"
+import { fieldSignature } from "./structural.ts"
+import type { GenericInstance } from "./structural.ts"
+import { importedRecordClasses } from "./classes.ts"
+
+/** A checker type: the adapter's `TypeRef` (kept under its old name for the
+ * unmigrated `lower/expr.ts`, `call-flows.ts`, `effect.ts` and `mono.ts`). */
+export type CheckerType = TypeRef
+
+/** Everything the mapper needs per run: the checker adapter, the file whose
+ * types are being mapped (diagnostic spans), the repository root (spans), and
+ * the project's source files (named declarations of imported files are
+ * collected too). The mapper's caches (declarations, ids, aliases, ...) are
+ * NOT part of this interface: they live in a private `TypeMapCaches` that only
+ * `createTypeMapContext` attaches, are read through `declarations(ctx)` and
+ * `declarationDiagnostics(ctx)`, and are rolled back only through the mapper's
+ * own checkpoint (T-CHK-02, D-09). */
+export interface TypeMapContext {
+  readonly adapter: CheckerAdapter
+  readonly sourceFile: SourceFile
+  readonly sourceFiles: readonly SourceFile[]
+  readonly repoRoot: string
+  /** The instantiated declaration's type parameters, by the checker's symbol
+   * id → concrete mapped type, set while lowering one monomorphized instance
+   * (T-P0-19). Keyed by symbol, never by name (T-P0-54): a generic lambda in
+   * the body declares its OWN `T`, which the outer instance's `T` binding
+   * must not replace. Mutable: lowerFunctionLike swaps it for the duration of
+   * an instance body and restores it afterwards. */
+  typeBindings?: ReadonlyMap<number, TsirType> | undefined
+  /** The checker's own instantiation of a conditional type of the monomorphized instance being lowered (T-P6-15): a
+   * conditional in the generic declaration's signature stays deferred on its type parameter, and only the checker's
+   * resolved signature at the instance's call sites holds what it resolves to. Set beside `typeBindings` for the duration
+   * of one instance body; `undefined` outside an instance. */
+  instantiateConditional?: ((type: CheckerType) => ConditionalInstantiation) | undefined
+  readonly maxDepth?: number
+}
+
+/** What the checker resolves a deferred conditional type to at one monomorphized instance (T-P6-15): the type its call
+ * sites agree on; `ambiguous` when two call sites of the instance resolve it to different types (the instance key maps
+ * their type arguments alike, the checker does not); `undefined` when the instance's signature does not hold it. */
+export type ConditionalInstantiation =
+  | { readonly k: "resolved"; readonly type: CheckerType }
+  | { readonly k: "ambiguous" }
+  | undefined
+
+/** One step back in the mapper's undo journal. */
+type Undo = () => void
+
+/** A position in the undo journal: the state of every cache when `checkpoint()` took it. */
+interface JournalMark {
+  readonly position: number
+  /** False once a rollback to an earlier mark undid the writes this one stands after (its state is gone). */
+  alive: boolean
+}
+
+/** The mapper's undo journal (T-CHK-45, C09.48): every write to a journaled cache appends the step that undoes it, a
+ * checkpoint is a position, and a rollback replays the steps back to that position. A checkpoint costs O(1) and a
+ * rollback the writes made since, where the copy it replaces cost the size of every cache, once per top-level
+ * declaration (N x M on a module of N types and M declarations). */
+class UndoJournal {
+  readonly #steps: Undo[] = []
+  /** The marks a rollback may still reach, by ascending position. */
+  readonly #marks: JournalMark[] = []
+
+  record(undo: Undo): void {
+    // Before the first checkpoint nothing can roll back, so nothing is kept.
+    if (this.#marks.length > 0) this.#steps.push(undo)
+  }
+
+  mark(): JournalMark {
+    const mark: JournalMark = { position: this.#steps.length, alive: true }
+    this.#marks.push(mark)
+    return mark
+  }
+
+  /** Undo every write made since `mark`. Marks taken after it, past its position, are dead from now on: the copy-based
+   * checkpoint could restore one of those again, the journal cannot, so that is an error rather than a wrong state. */
+  rollback(mark: JournalMark): void {
+    if (!mark.alive) throw new Error("TypeMapCheckpoint was undone by a rollback to an earlier checkpoint")
+    while (this.#steps.length > mark.position) this.#steps.pop()!()
+    while (this.#marks.length > 0 && this.#marks[this.#marks.length - 1]!.position > mark.position) this.#marks.pop()!.alive = false
+  }
+}
+
+/** Puts `key` back at the place its insertion `rank` gives it: every key inserted after it moves behind it again, so a
+ * rolled-back table iterates in exactly the order it had (the declarations' order reaches the program). */
+function reorderAfter<K>(keys: Iterable<K>, ranks: ReadonlyMap<K, number>, key: K, rank: number, move: (key: K) => void): void {
+  const later: K[] = []
+  for (const other of keys) if (other !== key && ranks.get(other)! > rank) later.push(other)
+  for (const other of later) move(other)
+}
+
+/** A `Map` whose writes are journaled. A rollback restores the entries AND their iteration order. */
+class JournaledMap<K, V> extends Map<K, V> {
+  readonly #journal: UndoJournal
+  readonly #ranks = new Map<K, number>()
+  #nextRank = 0
+  readonly #changed: ((key: K, before: V | undefined, after: V | undefined) => void) | undefined
+
+  constructor(journal: UndoJournal, changed?: (key: K, before: V | undefined, after: V | undefined) => void) {
+    super()
+    this.#journal = journal
+    this.#changed = changed
+  }
+
+  override set(key: K, value: V): this {
+    const had = super.has(key)
+    const before = super.get(key)
+    if (had && Object.is(before, value)) return this
+    this.#put(key, value, had ? undefined : this.#nextRank++)
+    this.#journal.record(had ? () => this.#put(key, before as V, undefined) : () => this.#remove(key))
+    return this
+  }
+
+  override delete(key: K): boolean {
+    if (!super.has(key)) return false
+    const before = super.get(key) as V
+    const rank = this.#ranks.get(key)!
+    this.#remove(key)
+    this.#journal.record(() => {
+      this.#put(key, before, rank)
+      reorderAfter(super.keys(), this.#ranks, key, rank, (other) => {
+        const value = super.get(other) as V
+        super.delete(other)
+        super.set(other, value)
+      })
+    })
+    return true
+  }
+
+  override clear(): void {
+    for (const key of [...super.keys()]) this.delete(key)
+  }
+
+  /** The insertion rank of `key`: ascending ranks are the iteration order. */
+  rankOf(key: K): number | undefined {
+    return this.#ranks.get(key)
+  }
+
+  /** Write without journaling; `rank` is set for a new key only. */
+  #put(key: K, value: V, rank: number | undefined): void {
+    const before = super.get(key)
+    if (rank !== undefined) this.#ranks.set(key, rank)
+    super.set(key, value)
+    this.#changed?.(key, before, value)
+  }
+
+  #remove(key: K): void {
+    const before = super.get(key)
+    super.delete(key)
+    this.#ranks.delete(key)
+    this.#changed?.(key, before, undefined)
+  }
+}
+
+/** A `Set` whose writes are journaled, like `JournaledMap`. */
+class JournaledSet<V> extends Set<V> {
+  readonly #journal: UndoJournal
+  readonly #ranks = new Map<V, number>()
+  #nextRank = 0
+
+  constructor(journal: UndoJournal) {
+    super()
+    this.#journal = journal
+  }
+
+  override add(value: V): this {
+    if (super.has(value)) return this
+    this.#ranks.set(value, this.#nextRank++)
+    super.add(value)
+    this.#journal.record(() => {
+      super.delete(value)
+      this.#ranks.delete(value)
+    })
+    return this
+  }
+
+  override delete(value: V): boolean {
+    if (!super.has(value)) return false
+    const rank = this.#ranks.get(value)!
+    super.delete(value)
+    this.#ranks.delete(value)
+    this.#journal.record(() => {
+      super.add(value)
+      this.#ranks.set(value, rank)
+      reorderAfter(super.values(), this.#ranks, value, rank, (other) => {
+        super.delete(other)
+        super.add(other)
+      })
+    })
+    return true
+  }
+
+  override clear(): void {
+    for (const value of [...super.values()]) this.delete(value)
+  }
+}
+
+/** A declaration's site (T-P0-27): the span the declaration is reported at, and whether it is the declaration's own
+ * top-level statement (a named type), which no other site replaces. */
+interface DeclSite {
+  readonly span: SourceSpan
+  readonly statement: boolean
+}
+
+/** The mapper's caches. One class owns them so that a checkpoint and a
+ * rollback cover ALL of them, and a new cache is added in one place. Every
+ * cache but `diagnostics` (append-only, rolled back by its length) writes
+ * through one undo journal (T-CHK-45). */
+class TypeMapCaches {
+  readonly #journal = new UndoJournal()
+  /** Indexes over `decls` and `ids`, kept in step by every write and every undo (T-CHK-45): the lookups a lowering makes per
+   * object literal or object type (`plainObject`, `namedRecordOf`, `variantRecordOf`, `namedUnionOf`) ask them instead of
+   * walking every declaration, which made a module of N types and M literals cost N x M. Not journaled themselves: they
+   * are functions of the journaled tables. */
+  /** Union tag fields by variant record: record id → union id → the union's tag field. */
+  readonly #variantTags = new Map<string, Map<string, string>>()
+  /** The ids of the registered unions. */
+  readonly #unions = new Set<string>()
+  /** The ids of the registered records by their field signature (`fieldSignature`). */
+  readonly #recordsByShape = new Map<string, Set<string>>()
+  /** How many names of `ids` map to each decl id (a decl is NAMED when the count is positive). */
+  readonly #namedCount = new Map<TypeId, number>()
+  /** Declaration cache: decl id → decl. */
+  readonly decls: JournaledMap<string, TsirTypeDecl> = new JournaledMap<string, TsirTypeDecl>(this.#journal, (id, before, after) => {
+    if (before !== undefined) this.#unindexDecl(id, before)
+    if (after !== undefined) this.#indexDecl(id, after)
+  })
+  /** Declaration symbol name → decl id (recursive types ref their own decl id
+   * instead of re-expanding). */
+  readonly ids: Map<string, TypeId> = new JournaledMap<string, TypeId>(this.#journal, (_name, before, after) => {
+    if (before !== undefined) {
+      const count = this.#namedCount.get(before)! - 1
+      if (count === 0) this.#namedCount.delete(before)
+      else this.#namedCount.set(before, count)
+    }
+    if (after !== undefined) this.#namedCount.set(after, (this.#namedCount.get(after) ?? 0) + 1)
+  })
+  /** Alias expansions pre-computed at collect time, keyed by the alias
+   * declaration's name: reference-site mapping reads this cache instead of
+   * re-walking handle relations (unreliable across acquisition paths). */
+  readonly aliases: Map<string, TsirType | Diagnostic> = new JournaledMap<string, TsirType | Diagnostic>(this.#journal)
+  /** Names of the module's own non-generic type aliases, registered by
+   * `collectTypeDecls` before any body maps (T-P0-29). A union type whose
+   * alias symbol is in this set maps under that NAME, so a mutually
+   * recursive union/interface group closes by declaration reference
+   * whichever member is met first. */
+  readonly namedAliases: Set<string> = new JournaledSet<string>(this.#journal)
+  /** Enum names refused at collection (non-string members): mapping a
+   * value of the enum type re-refuses with TSL-E114 at the field site. Holds the
+   * enum name, its bare member names and its qualified `Enum.Member` keys (T-CHK-26). */
+  readonly refusedEnums: Set<string> = new JournaledSet<string>(this.#journal)
+  /** Names of the declarations the collection set aside after a contained checker panic (T-CHK-13): every reference to one,
+   * whichever way its type is reached (an alias to a union, an intersection, an object), resolves to the refusal in `aliases`
+   * and is never mapped around the hole. Empty unless a panic was contained, so the hot path reads nothing extra. */
+  readonly unreadable: Set<string> = new JournaledSet<string>(this.#journal)
+  /** Names a named union in flight chose for its variant records before registering them (T-P2-51): a union, or an enum,
+   * mapped while it is in flight (a field of a later variant) must not choose one of them. A refused union's reservations
+   * are rolled back with it. */
+  readonly reservedNames: Set<string> = new JournaledSet<string>(this.#journal)
+  /** The admitted record classes (T-P6-05): the record's id `t:<file>#<Class>` → the class name and the keys of its readonly
+   * fields, the only members the record holds (a method is the function `Class.method` over `self`). */
+  readonly recordClasses: Map<TypeId, RecordClassMembers> = new JournaledMap<TypeId, RecordClassMembers>(this.#journal)
+  /** Checker type ids of the object types being expanded in place right now
+   * (recursion guard of `mapObject`). */
+  readonly expanding: Set<number> = new JournaledSet<number>(this.#journal)
+  /** The instantiations of a generic interface being expanded in place right now (T-P0-31): checker type id → the
+   * generic's symbol id and the instantiation's type arguments. Read to refuse polymorphic recursion. */
+  readonly expandingInstances: Map<number, GenericInstance> = new JournaledMap<number, GenericInstance>(this.#journal)
+  /** The declaration chosen for an instantiation of a generic interface that re-entered itself while it was being
+   * expanded (T-P0-31): checker type id → the instantiation's declaration id, registered when the outer expansion ends. */
+  readonly recursiveInstances: Map<number, TypeId> = new JournaledMap<number, TypeId>(this.#journal)
+  /** The registered declarations of recursive generic instantiations (T-P0-31): checker type id → declaration id, so a
+   * later mention of the same instantiation is a `ref`, never a second expansion. */
+  readonly instances: Map<number, TypeId> = new JournaledMap<number, TypeId>(this.#journal)
+  /** The union aliases the alias pass of `collectTypeDecls` has not mapped yet, in declaration order, each with the step
+   * that maps it (T-P2-77). An anonymous object type that no collected union claims asks them (`pendingVariantRecordOf`),
+   * so the record of a nested field does not depend on whether the union that has its shape as a variant is declared
+   * before or after the alias that uses the field. Keyed by declaration id. Empty outside the alias
+   * pass. */
+  readonly pendingUnionAliases: Map<TypeId, () => void> =
+    new JournaledMap<TypeId, () => void>(this.#journal)
+  /** True while `pendingVariantRecordOf` maps a pending union alias on demand: an object type of THAT alias asks no further
+   * pending alias, so one object costs at most one mapping per pending alias (nested trials would be exponential in the
+   * number of union aliases whose variants hold tagged object fields no union claims). Not journaled: the trial resets it. */
+  onDemandTrial = false
+  /** The unions whose variant record an object type has claimed (`variantRecordOf`, T-P2-77). After a collection pass,
+   * one that the pass refused (positivity, a transitive refusal) makes `collectTypeDecls` run the pass again with it
+   * unclaimable. */
+  readonly claimedUnions: Set<TypeId> = new JournaledSet<TypeId>(this.#journal)
+  /** Unions refused by an earlier collection pass after an object type claimed one of their variants (T-P2-77): no object
+   * type claims them, in either declaration order, as the checker path does not once the refusal has removed them. Not
+   * journaled: it outlives the rollback of the pass that found them. */
+  readonly unclaimableUnions: Set<TypeId> = new Set<TypeId>()
+  /** The unions a member type literal is a variant of (T-P2-82): the checker symbol id of a registered union's member →
+   * the ids of the unions that registered it. A value of `N` narrowed to a member has the type of `N`'s own member (the
+   * same declaration, hence the same symbol), so it is `N`'s variant record even when a union declared earlier has a
+   * member of the same shape. The symbol, not the type object, keys it: the checker may hand out a distinct type object
+   * per acquisition path. */
+  readonly memberUnions: Map<number, readonly TypeId[]> = new JournaledMap<number, readonly TypeId[]>(this.#journal)
+  /** Where each registered declaration comes from (T-P0-27, EL-COMP-005 §2): decl id → its site ({@link noteDeclSite}).
+   * Kept beside `decls`, never in a declaration: the mapper compares declarations by content (an instantiation mapped
+   * twice, a re-mapped union), and a span is a location, not content. */
+  readonly sites: Map<string, DeclSite> = new JournaledMap<string, DeclSite>(this.#journal)
+  /** Declaration-level refusals collected during `collectTypeDecls`:
+   * classes, non-string enums, positivity, unresolvable aliases. */
+  readonly diagnostics: Diagnostic[] = []
+
+  #indexDecl(id: string, decl: TsirTypeDecl): void {
+    if (decl.k === "union") {
+      this.#unions.add(id)
+      for (const variant of decl.variants) {
+        let unions = this.#variantTags.get(variant.record)
+        if (unions === undefined) this.#variantTags.set(variant.record, (unions = new Map()))
+        unions.set(id, decl.tagField)
+      }
+    } else if (decl.k === "record") {
+      const signature = fieldSignature(decl.fields)
+      let records = this.#recordsByShape.get(signature)
+      if (records === undefined) this.#recordsByShape.set(signature, (records = new Set()))
+      records.add(id)
+    }
+  }
+
+  #unindexDecl(id: string, decl: TsirTypeDecl): void {
+    if (decl.k === "union") {
+      this.#unions.delete(id)
+      for (const variant of decl.variants) {
+        const unions = this.#variantTags.get(variant.record)
+        unions?.delete(id)
+        if (unions?.size === 0) this.#variantTags.delete(variant.record)
+      }
+    } else if (decl.k === "record") {
+      const signature = fieldSignature(decl.fields)
+      const records = this.#recordsByShape.get(signature)
+      records?.delete(id)
+      if (records?.size === 0) this.#recordsByShape.delete(signature)
+    }
+  }
+
+  /** True when some name of `ids` maps to `id`. */
+  isNamed(id: TypeId): boolean {
+    return this.#namedCount.has(id)
+  }
+
+  /** The registered unions, in no particular order. */
+  *unions(): Iterable<TsirTypeDecl> {
+    for (const id of this.#unions) yield this.decls.get(id)!
+  }
+
+  /** The place of a declaration in the order `decls` iterates them. */
+  rankOf(id: string): number {
+    return this.decls.rankOf(id)!
+  }
+
+  /** The registered records whose fields have this signature, in no particular order. */
+  *recordsShaped(signature: string): Iterable<TsirTypeDecl> {
+    for (const id of this.#recordsByShape.get(signature) ?? []) yield this.decls.get(id)!
+  }
+
+  /** The ids of the registered unions that have `record` as a variant. */
+  unionsWithVariant(record: string): Iterable<string> {
+    return this.#variantTags.get(record)?.keys() ?? []
+  }
+
+  /** The tag fields of the registered unions that have `record` as a variant. */
+  variantTagFields(record: string): ReadonlySet<string> {
+    const unions = this.#variantTags.get(record)
+    return unions === undefined ? new Set() : new Set(unions.values())
+  }
+
+  checkpoint(): TypeMapCheckpoint {
+    const snapshot: CheckpointData = { owner: this, mark: this.#journal.mark(), atDiagnostics: this.diagnostics.length }
+    return snapshot as unknown as TypeMapCheckpoint
+  }
+
+  /** Restore every cache IN PLACE: a `Map` handed out by `declarations(ctx)`
+   * stays the live one. */
+  rollback(checkpoint: TypeMapCheckpoint): void {
+    const cp = checkpoint as unknown as CheckpointData
+    if (cp.owner !== this) throw new Error("TypeMapCheckpoint belongs to another TypeMapContext")
+    this.#journal.rollback(cp.mark)
+    this.diagnostics.length = cp.atDiagnostics
+  }
+}
+
+interface CheckpointData {
+  readonly owner: TypeMapCaches
+  readonly mark: JournalMark
+  readonly atDiagnostics: number
+}
+
+declare const checkpointBrand: unique symbol
+/** An opaque token of the mapper's state, from `checkpointTypeMap`. */
+export type TypeMapCheckpoint = { readonly [checkpointBrand]: true }
+
+const cachesOf = new WeakMap<TypeMapContext, TypeMapCaches>()
+
+export function caches(ctx: TypeMapContext): TypeMapCaches {
+  const found = cachesOf.get(ctx)
+  if (found === undefined) throw new Error("TypeMapContext not created by createTypeMapContext")
+  return found
+}
+
+/** The only constructor of a `TypeMapContext`: it attaches the private caches. */
+export function createTypeMapContext(input: {
+  readonly adapter: CheckerAdapter
+  readonly sourceFile: SourceFile
+  readonly sourceFiles: readonly SourceFile[]
+  readonly repoRoot: string
+  readonly typeBindings?: ReadonlyMap<number, TsirType>
+  readonly maxDepth?: number
+}): TypeMapContext {
+  const ctx: TypeMapContext = {
+    adapter: input.adapter,
+    sourceFile: input.sourceFile,
+    sourceFiles: input.sourceFiles,
+    repoRoot: input.repoRoot,
+    ...(input.typeBindings === undefined ? {} : { typeBindings: input.typeBindings }),
+    ...(input.maxDepth === undefined ? {} : { maxDepth: input.maxDepth }),
+  }
+  cachesOf.set(ctx, new TypeMapCaches())
+  return ctx
+}
+
+/** The declarations the mapper has registered so far: the live table, read-only. */
+export function declarations(ctx: TypeMapContext): ReadonlyMap<string, TsirTypeDecl> {
+  return caches(ctx).decls
+}
+
+/** The span of the registered declaration `id` (T-P0-27, EL-COMP-005 §2): the top-level statement of a named type, and
+ * for a synthesized one the earliest site in the module's source at which the mapper mapped a type to it, registering it
+ * or re-using it ({@link noteDeclSite}, {@link noteReusedSites}).
+ * Undefined for an id the mapper has not registered, or one it met only at nodes of other files. */
+export function declarationSpan(ctx: TypeMapContext, id: string): SourceSpan | undefined {
+  return caches(ctx).decls.has(id) ? caches(ctx).sites.get(id)?.span : undefined
+}
+
+/** The declaration-level refusals `collectTypeDecls` recorded, read-only. */
+export function declarationDiagnostics(ctx: TypeMapContext): readonly Diagnostic[] {
+  return caches(ctx).diagnostics
+}
+
+/** The tag fields of the registered unions that have the record `record` as a variant (a literal of the variant record
+ * may carry the tag, which the union's constructor writes): an index the mapper keeps, not a walk of every declaration. */
+export function variantTagFields(ctx: TypeMapContext, record: string): ReadonlySet<string> {
+  return caches(ctx).variantTagFields(record)
+}
+
+/** The members of an admitted record class (T-P6-05): its name and the keys of the readonly fields its record holds. */
+export interface RecordClassMembers {
+  readonly name: string
+  readonly fields: ReadonlySet<string>
+  /** T-P6-09: the keys of its `get` accessors (each the function `Class.key` over `self`, not a field). */
+  readonly getters: ReadonlySet<string>
+}
+
+/** The admitted record class whose record `decl` names, or `undefined` when `decl` names no such record (T-P6-05). A
+ * member of the class's TypeScript type outside `fields` (a method) is not a field of the record: a read of it must be
+ * refused, and an object value carrying it is not exact at the record (its key set is wider). */
+export function recordClassOf(ctx: TypeMapContext, decl: string): RecordClassMembers | undefined {
+  // A record class of another module (T-P6-47) is known by the program, not by this module's caches: its getters and
+  // methods are as much outside its record here as in its own module.
+  return caches(ctx).recordClasses.get(decl as TypeId) ?? importedRecordClasses.get(ctx.adapter)?.get(`${ctx.repoRoot}\u0000${decl}`)
+}
+
+/** The one writer outside the mapper (the Effect library adapter's data-class
+ * records): registers a declaration, idempotent by id; a rollback undoes it. */
+export function registerDeclaration(ctx: TypeMapContext, decl: TsirTypeDecl): void {
+  caches(ctx).decls.set(decl.id, decl)
+}
+
+/** Records `at` as a site of the declaration `id` (T-P0-27). A named declaration's own top-level statement
+ * (`statement`) is its site for good. Any other site (where the mapper maps a type to a synthesized declaration: an
+ * inline object type, a literal union, a variant member, a generic instantiation, registered there or re-used,
+ * {@link noteReusedSites}) is kept when it is the earliest in source order of
+ * those met so far (the smaller start, then the smaller end), so the order the mapper happens to visit types in does
+ * not decide which one a declaration reports. A node of another file is no site: a declaration of this module is
+ * reported in its own file (EL-COMP-005 §2). Journaled like `decls`: a rollback forgets the sites it undoes. */
+export function noteDeclSite(ctx: TypeMapContext, id: string, at: Node, statement = false): void {
+  const sites = caches(ctx).sites
+  const known = sites.get(id)
+  if (known?.statement === true) return
+  const file = certain(() => ctx.adapter.sourceFileOf(at))
+  if (file?.fileName !== ctx.sourceFile.fileName) return
+  const start = at.getStart(ctx.sourceFile)
+  const end = at.getEnd()
+  if (!statement && known !== undefined && (known.span.start < start || (known.span.start === start && known.span.end <= end))) return
+  sites.set(id, { span: spanOf(at, ctx.sourceFile, ctx.repoRoot), statement })
+}
+
+/** True when `decl` is not synthesized: a type the module's own source declares by name (an interface, enum, class or
+ * union alias, pinned at its statement; the collection reads only top-level statements, so every pinned declaration
+ * has such a name), or a variant record of such a union (spanned at its member type node). */
+function isNamedDeclaration(ctx: TypeMapContext, decl: TsirTypeDecl): boolean {
+  const declared = declaredTypeNames(ctx.sourceFile)
+  if (declared.has(decl.name)) return true
+  if (decl.k !== "record") return false
+  for (const union of caches(ctx).unionsWithVariant(decl.id)) {
+    const name = caches(ctx).decls.get(union)?.name
+    if (name !== undefined && declared.has(name)) return true
+  }
+  return false
+}
+
+/** Notes `at` as a site of every synthesized declaration that `type` reaches (T-P0-27): the ref itself and, through it,
+ * every synthesized declaration its content refers to, stopping at a named one, as a fresh mapping of the type at `at`
+ * notes them. A path of the mapper that answers a type with an already-registered declaration (the instances cache, an
+ * unnamed union met again, an alias expansion) calls it, so the earliest site never depends on which site the mapper
+ * met first. Every declaration of the mapper is its own module's (the collection reads that file only); a ref to a
+ * built-in (`lib:`) has no declaration here and is skipped. */
+export function noteReusedSites(ctx: TypeMapContext, type: TsirType, at: Node): void {
+  const seen = new Set<string>()
+  const visitDecl = (id: string): void => {
+    if (seen.has(id)) return
+    seen.add(id)
+    const decl = caches(ctx).decls.get(id)
+    if (decl === undefined || isNamedDeclaration(ctx, decl)) return
+    noteDeclSite(ctx, id, at)
+    if (decl.k === "union") for (const variant of decl.variants) visitDecl(variant.record)
+    else visitValue(decl)
+  }
+  const visitValue = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      for (const item of value) visitValue(item)
+      return
+    }
+    if (typeof value !== "object" || value === null) return
+    const node = value as { readonly k?: unknown; readonly decl?: unknown }
+    if (node.k === "ref" && typeof node.decl === "string") {
+      visitDecl(node.decl)
+      return
+    }
+    for (const item of Object.values(value)) visitValue(item)
+  }
+  visitValue(type)
+}
+
+/** Registers `decl` (a new declaration, or a re-mapping of one with the same id) and notes `at` as its site. */
+export function declareType(ctx: TypeMapContext, decl: TsirTypeDecl, at: Node, statement = false): void {
+  caches(ctx).decls.set(decl.id, decl)
+  noteDeclSite(ctx, decl.id, at, statement)
+}
+
+/** Removes the declaration `id` and its site (a refusal after registration). */
+export function retractType(ctx: TypeMapContext, id: string): void {
+  caches(ctx).decls.delete(id)
+  caches(ctx).sites.delete(id)
+}
+
+/** The mapper's whole cache state, as an opaque token. */
+export function checkpointTypeMap(ctx: TypeMapContext): TypeMapCheckpoint {
+  return caches(ctx).checkpoint()
+}
+
+/** Restore the state `checkpointTypeMap` took, in place, in EVERY cache. */
+export function rollbackTypeMap(ctx: TypeMapContext, checkpoint: TypeMapCheckpoint): void {
+  caches(ctx).rollback(checkpoint)
+}
+
+const usableMapping = (mapped: TsirType | Diagnostic): TsirType | undefined =>
+  "code" in mapped ? undefined : findEmbeddedDiagnostic(mapped) === undefined ? mapped : undefined
+
+/** Map `type` and leave nothing behind: EVERY mapper cache (decls, ids,
+ * aliases, namedAliases, refusedEnums, expanding, declaration diagnostics) is
+ * rolled back. Undefined when the mapping is a diagnostic or embeds one. A
+ * result that refers to declarations the mapping registered is only
+ * resolvable until the rollback; a caller that must relate it to those
+ * declarations maps inside `withDetachedMapper`. */
+export function mapTypeDetached(ctx: TypeMapContext, type: CheckerType, at: Node): TsirType | undefined {
+  return withDetachedMapper(ctx, (mapper) => mapper.map(type, at))
+}
+
+/** A scratch session over one mapper: the mappings made through it (and the
+ * declarations they register) stay visible through `declarations(ctx)` until
+ * `withDetachedMapper` returns, then every cache is rolled back. For a caller
+ * that relates several mapped types to each other and to their declarations
+ * (`call-flows.ts`). */
+export interface DetachedMapper {
+  /** `mapTypeDetached` without the per-call rollback: the session's one rollback undoes it. */
+  map(type: CheckerType, at: Node): TsirType | undefined
+}
+
+export function withDetachedMapper<A>(ctx: TypeMapContext, use: (mapper: DetachedMapper) => A): A {
+  const checkpoint = checkpointTypeMap(ctx)
+  let open = true
+  try {
+    return use({
+      map(type, at) {
+        if (!open) throw new Error("DetachedMapper used after its session ended")
+        // The scratch session serves the call-flow relation (what a callee outside the program may do with a value): an
+        // `unknown` there is the callee's, never an inspection the program makes, so it stays unmapped as before T-P0-45.
+        const mapped = usableMapping(mapType(ctx, type, at, 0))
+        return mapped !== undefined && holdsUnknown(mapped, declarations(ctx)) ? undefined : mapped
+      },
+    })
+  } finally {
+    open = false
+    rollbackTypeMap(ctx, checkpoint)
+  }
+}

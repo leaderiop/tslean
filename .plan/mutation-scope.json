@@ -45,6 +45,14 @@
     "packages/front/src/tsapi.ts",
     "packages/front/src/tsir-scope.ts",
     "packages/front/src/types.ts",
+    "packages/front/src/types/classes.ts",
+    "packages/front/src/types/codes.ts",
+    "packages/front/src/types/collect.ts",
+    "packages/front/src/types/context.ts",
+    "packages/front/src/types/map-type.ts",
+    "packages/front/src/types/naming.ts",
+    "packages/front/src/types/schema.ts",
+    "packages/front/src/types/structural.ts",
     "packages/front/src/write.ts"
   ]
 }

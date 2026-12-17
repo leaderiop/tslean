@@ -1,0 +1,818 @@
+import type { Diagnostic } from "@ts-lean/tsir"
+import { TYPEOF_TAGS, UNKNOWN_TYPE, typeofTagOfMember, variantName } from "@ts-lean/tsir"
+import type { TypeofTag } from "@ts-lean/tsir"
+import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
+import type { Node, SymbolRef } from "../tsapi.ts"
+import { SyntaxKind, certain } from "../tsapi.ts"
+import { dataClassOfType, mapEffectType } from "../adapters/effect.ts"
+import { caches, checkpointTypeMap, declareType, noteDeclSite, noteReusedSites, rollbackTypeMap } from "./context.ts"
+import type { CheckerType, TypeMapContext } from "./context.ts"
+import { ANY_ORIGIN_TEXT, anyOrigin, isDiagnostic, typeDiagnostic } from "./codes.ts"
+import { absentKinds, anonymousRecordIdentity, canonicalJson, capitalize, declIdOrRefusal, exactPropertyName, inexactNameRefusal, inexactStringLiteral, isVariantOf, literalParts, literalValue, mapPropertyField, namesAType, numberLiteralMember, passthroughField, propertyNameOf, propertyShape, registerAnonymousRecord, registerMemberUnion, registerVariantRecords, structuralName, synthesizedIdentity, synthesizedName, typeArgumentsOf } from "./naming.ts"
+import { callableObjectRefusal, callableShape, mapObject, mapTuple, namedUnionOf } from "./structural.ts"
+import { importedClassType, isOwnTopLevel, ownNestedClassType, ownsNameKey } from "./classes.ts"
+import { schemaMemberShape } from "./schema.ts"
+
+/** mapType: checker type → TsirType, or a registered E1xx refusal. */
+export function mapType(
+  ctx: TypeMapContext,
+  type: CheckerType,
+  at: Node,
+  depth = 0,
+  nameHint?: string,
+): TsirType | Diagnostic {
+  const maxDepth = ctx.maxDepth ?? 32
+  if (depth > maxDepth) {
+    return typeDiagnostic(ctx, "TSL-E118", at, "type nesting exceeded the mapper depth bound")
+  }
+
+  // Library adapter types first (T-P5-02, EL-COMP-011 §2/§10): `Effect`,
+  // `Result`, `Option`, `Layer`, service tags, keyed on declaration origin.
+  const adapted = mapEffectType(ctx, type, at, depth)
+  if (adapted !== undefined) return adapted
+
+  const adapter = ctx.adapter
+  const facts = adapter.typeFacts(type)
+
+  // Named declarations resolve to refs before anything else. The declaration
+  // symbol name — not type-object identity — is the stable cache key: the
+  // TS 7 checker hands out a distinct Type object per acquisition path, so
+  // identity-keyed caches miss across call sites. Refused-enum member
+  // literals re-refuse through the same name key.
+  const typeSymbol = certain(() => adapter.typeSymbol(type))
+  const typeName = typeSymbol === undefined ? undefined : adapter.symbolName(typeSymbol)
+  // A class of another module of the program is keyed by its declaration, never by its name (T-P6-47): this module's name
+  // caches hold only its own declarations, and one of them may share the class's name.
+  const imported = typeSymbol === undefined ? undefined : importedClassType(ctx, type, typeSymbol, at)
+  if (imported !== undefined) return imported
+  // A class declared in a namespace or a function of this module has no record: it is refused, never mapped to the record of
+  // the module's top-level class that shares its name (T-P6-66).
+  const nested = typeSymbol === undefined ? undefined : ownNestedClassType(ctx, type, typeSymbol, at)
+  if (nested !== undefined) return nested
+  // The name keys declared types (interfaces, enums, classes, aliases): an enum member's type (`Kind.Point`) is the member,
+  // whatever declaration shares its name (T-P6-05: a record class `Point` beside `enum Kind { Point = "Point" }`). The name
+  // caches hold the module's TOP-LEVEL declarations only, so a type whose symbol is declared elsewhere (an interface or an
+  // enum of a namespace of the module) is not their entry, whatever name it shares with one (T-P6-66).
+  if (typeName !== undefined && ownsNameKey(ctx, typeName, typeSymbol!)) {
+    const declared = !adapter.symbolFacts(typeSymbol!).has("enumMember")
+    const declaredId = declared ? caches(ctx).ids.get(typeName) : undefined
+    if (declaredId !== undefined) return { k: "ref", decl: declaredId }
+    // A record refused at collection time (T-P0-28) re-refuses at every
+    // reference site with its own code.
+    const refusedRecord = declared ? caches(ctx).aliases.get(typeName) : undefined
+    if (refusedRecord !== undefined && isDiagnostic(refusedRecord)) return refusedRecord
+    if (caches(ctx).refusedEnums.has(typeName)) {
+      return typeDiagnostic(ctx, "TSL-E114", at, `enum ${typeName}`)
+    }
+  }
+
+  // A type that names a declaration the collection set aside (a contained panic) is refused with it, whichever way the type is
+  // reached: its alias symbol is asked only when a declaration was set aside.
+  if (caches(ctx).unreadable.size > 0) {
+    const setAsideAlias = certain(() => adapter.aliasSymbol(type))
+    const aliasName = setAsideAlias === undefined ? undefined : adapter.symbolName(setAsideAlias)
+    const refusal = aliasName === undefined || !caches(ctx).unreadable.has(aliasName) || !isOwnTopLevel(ctx, setAsideAlias!) ? undefined : caches(ctx).aliases.get(aliasName)
+    if (refusal !== undefined && isDiagnostic(refusal)) return refusal
+  }
+
+  // Alias references resolve through the reference site: the name node of
+  // the alias declaration carries the alias name as plain text, keying the
+  // expansion map collectTypeDecls filled in (the branded type handle hides
+  // every relation, and node-handle symbols go stale after collection).
+  let referenceName = propertyNameOf(ctx.adapter, at)
+  if (referenceName === "") {
+    // Some acquisition paths hand back handles whose `text` is not served
+    // (schema-wrapped types): the source text is the stable fallback for
+    // the alias-name lookup only (T-P1-17).
+    referenceName = certain(() => adapter.nodeText(at)).trim()
+  }
+  // Only a site that names a type keys the lookup (T-P2-78): the text of a
+  // literal is its value and that of an expression its own spelling, so `"x"`
+  // or a parameter `T` read beside `type x`/`type T` took the alias.
+  if (referenceName !== "" && namesAType(adapter, at)) {
+    const aliased = caches(ctx).aliases.get(referenceName)
+    if (aliased !== undefined) {
+      if (!isDiagnostic(aliased)) noteReusedSites(ctx, aliased, at)
+      return aliased
+    }
+  }
+
+  // The checker gives an error type the `any` bit too: both refuse as `any` (ADR-EL-006 clause (d)), naming the origin.
+  if (facts.has("any") || facts.has("error")) return typeDiagnostic(ctx, "TSL-E100", at, ANY_ORIGIN_TEXT[anyOrigin(ctx, facts, at)])
+  // `unknown` is the one carrier `TsLean.Unknown` (T-P0-45, H-14): admitted here, judged at its uses. A declaration whose
+  // `unknown` value is used other than by inspection is refused TSL-E101 naming the use (`lower/unknown-uses.ts`), and a
+  // type declaration that stores one is refused at collection (a passthrough, T-P0-46).
+  if (facts.has("unknown")) return UNKNOWN_TYPE
+  if (facts.has("string")) return { k: "str" }
+  if (facts.has("number")) return { k: "num" }
+  if (facts.has("bigint")) return { k: "bigint" }
+  if (facts.has("void")) return { k: "void" }
+  if (facts.has("undefined")) return { k: "undef" }
+  if (facts.has("null")) return { k: "null" }
+  if (facts.has("never")) {
+    return typeDiagnostic(ctx, "TSL-E116", at, "`never` is unresolvable in v0")
+  }
+  if (facts.has("esSymbol")) return typeDiagnostic(ctx, "TSL-E102", at, "`symbol`")
+  // A template literal type (`${string}:${string}`, `id-${number}`) maps to `str` (T-P0-74): every value of it is a
+  // string primitive, whatever its holes, and the type is erased at runtime, so `str` holds every value the program can
+  // hold and the model computes on it as JavaScript does. The pattern is a refinement the model drops, as T-P6-21 drops
+  // a number literal union's: a claim proven over `str` holds on the pattern's strings, and a result loses only what a
+  // proof re-derives from the body. A union of it with another string-kind member never reaches here: `mapUnion`
+  // refuses it TSL-E103, so no string belongs to two members. A string-mapped type (`Uppercase<string>`) stays refused.
+  if (facts.has("templateLiteral")) return { k: "str" }
+  if (facts.has("stringMapping")) {
+    return typeDiagnostic(ctx, "TSL-E110", at, "string-mapped type")
+  }
+  if (facts.has("indexedAccess")) {
+    return typeDiagnostic(ctx, "TSL-E116", at, "unresolved indexed-access type")
+  }
+  if (facts.has("conditional")) return mapConditional(ctx, type, at, depth, nameHint)
+  if (facts.has("substitution") || facts.has("typeParameter")) {
+    const symbolId = typeSymbol === undefined ? undefined : adapter.symbolId(typeSymbol)
+    const bound = symbolId === undefined ? undefined : ctx.typeBindings?.get(symbolId)
+    if (bound !== undefined) return bound
+    return typeDiagnostic(ctx, "TSL-E111", at, unboundTypeParameterDetail(ctx, type, typeSymbol, at))
+  }
+
+  if (facts.has("literal")) {
+    const value = literalValue(ctx, type)
+    return value === undefined
+      ? typeDiagnostic(ctx, "TSL-E100", at, adapter.stringLiteralText(type) !== undefined ? "unknown literal value: the checker reports U+FFFD, which it also reports for a lone surrogate, and no literal of the source spells this type, so its exact UTF-16 code units are unknown" : "unknown literal value")
+      : { k: "lit", value }
+  }
+
+  // The `Enum` flag itself: an enum type that is not a union of its literal
+  // members (literals are handled above, unions below).
+  if (facts.has("enum") && !facts.has("union")) {
+    // Collected string enums resolve through the symbol cache above; an
+    // enum reaching this point was never collected (non-string or foreign).
+    return typeDiagnostic(ctx, "TSL-E114", at, "enum is not a collectable string enum")
+  }
+
+  if (facts.has("union")) {
+    // A union that IS a collected alias resolves by declaration reference
+    // (T-P0-29): already registered (finished, or in flight further up the
+    // stack: a recursive or mutually recursive occurrence) → `ref`; not yet
+    // met → mapped under the alias name, which pre-registers it before its
+    // member fields map. The checker prints and names the alias, so nothing
+    // type-derived reaches the output.
+    const aliasSymbol = certain(() => adapter.aliasSymbol(type))
+    const aliasName = aliasSymbol === undefined ? undefined : adapter.symbolName(aliasSymbol)
+    // Only the module's top-level alias is keyed by its name: an alias of a namespace that shares it is another union (T-P6-66).
+    if (aliasName !== undefined && ownsNameKey(ctx, aliasName, aliasSymbol!)) {
+      const declaredId = caches(ctx).ids.get(aliasName)
+      if (declaredId !== undefined) return { k: "ref", decl: declaredId }
+      if (caches(ctx).namedAliases.has(aliasName) === true) {
+        return mapUnion(ctx, certain(() => adapter.unionParts(type)), at, depth, aliasName)
+      }
+    }
+    return mapUnion(ctx, certain(() => adapter.unionParts(type)), at, depth, nameHint)
+  }
+  if (facts.has("intersection")) {
+    return mapIntersection(ctx, certain(() => adapter.intersectionParts(type)), at, depth)
+  }
+
+
+  // Mapped instantiations are transparent wrappers around their first type
+  // argument (schema-instance shapes travel this path); the unresolved
+  // empty case refuses below in mapObject.
+  if (facts.has("mapped")) {
+    const args = typeArgumentsOf(ctx, type)
+    if (args !== undefined && args.length > 0) {
+      return mapType(ctx, args[0]!, at, depth)
+    }
+  }
+
+  if (certain(() => facts.has("array"))) {
+    const args = typeArgumentsOf(ctx, type)
+    if (args === undefined || args.length !== 1) {
+      return typeDiagnostic(ctx, "TSL-E112", at, "array without exactly one element type")
+    }
+    const elem = mapType(ctx, args[0]!, at, depth + 1)
+    if (isDiagnostic(elem)) return elem
+    return { k: "array", elem, readonly: certain(() => adapter.referenceName(type)) === "ReadonlyArray" }
+  }
+
+  if (certain(() => facts.has("tuple"))) {
+    return mapTuple(ctx, type, at, depth)
+  }
+
+  return mapObject(ctx, type, at, depth)
+}
+
+/** The declarations whose own type parameter can reach `mapType` unbound, as a TSL-E111 detail names them (T-P6-16). A generic
+ * type alias, interface or class has its parameters bound at each instantiation (T-P6-13) and its body is never mapped alone; a
+ * call or construct signature, a constructor type, a mapped type and an `infer` clause are refused or resolved before their
+ * parameter is mapped. A parameter of any other owner is named without its generic. */
+const TYPE_PARAMETER_OWNERS: ReadonlyMap<SyntaxKind, string> = new Map([
+  [SyntaxKind.FunctionDeclaration, "function"],
+  [SyntaxKind.FunctionExpression, "function"],
+  [SyntaxKind.ArrowFunction, "function"],
+  [SyntaxKind.MethodDeclaration, "method"],
+  [SyntaxKind.MethodSignature, "method"],
+  [SyntaxKind.FunctionType, "function type"],
+])
+
+/** The most source text a TSL-E111 detail quotes for an anonymous generic. */
+const OWNER_TEXT_LIMIT = 80
+
+/**
+ * The detail of a TSL-E111 refusal (T-P6-16): the type parameter no binding in force answers, and the generic it belongs to
+ * (`type parameter \`U\` of method \`map\``; an anonymous generic is quoted, `of function type \`<T>(a: T) => T\``), so a
+ * user sees which binding is missing. A substitution type (`NoInfer<T>`; the checker's form of `T` in a conditional's true
+ * branch) has no symbol of its own: it is named by its text, and refused, never mapped through its constraint, which would
+ * widen it (the task's pitfall). `symbol` is the type's own symbol: a type parameter's, and `undefined` for a substitution
+ * (the checker gives a substitution type none).
+ */
+function unboundTypeParameterDetail(ctx: TypeMapContext, type: CheckerType, symbol: SymbolRef | undefined, at: Node): string {
+  const adapter = ctx.adapter
+  if (symbol === undefined) {
+    // Its base is not read yet (T-P6-65 adds the adapter read): refused even where the base is bound, never widened.
+    return `substitution type \`${certain(() => adapter.typeText(type, at))}\` is not mapped: its base type parameter is not read through a binding, and its constraint would widen it`
+  }
+  const name = adapter.symbolName(symbol)
+  const declaration = certain(() => adapter.primaryDeclaration(symbol))
+  const owner = declaration === undefined ? undefined : certain(() => adapter.parentOf(declaration))
+  const kind = owner === undefined ? undefined : TYPE_PARAMETER_OWNERS.get(owner.kind)
+  if (owner === undefined || kind === undefined) return `type parameter \`${name}\` is not bound here`
+  const ownerName = (owner as { readonly name?: Node }).name
+  if (ownerName !== undefined) return `type parameter \`${name}\` of ${kind} \`${propertyNameOf(adapter, ownerName)}\` is not bound here`
+  const source = certain(() => adapter.nodeText(owner)).replace(/\s+/g, " ").trim()
+  const quoted = source.length > OWNER_TEXT_LIMIT ? `${source.slice(0, OWNER_TEXT_LIMIT)}…` : source
+  return `type parameter \`${name}\` of ${kind} \`${quoted}\` is not bound here`
+}
+
+/** A conditional type the checker left deferred (T-P6-15, ADR-EL-001). A conditional whose check type is concrete never
+ * reaches here: the checker resolves it to its branch, distributing over a union member by member, and the mapper maps that
+ * branch. A deferred one is resolved only by the checker's own instantiation at the monomorphized instance being lowered
+ * (`instantiateConditional`); the front end never evaluates one. Otherwise it is refused TSL-E105, naming its check type. */
+function mapConditional(ctx: TypeMapContext, type: CheckerType, at: Node, depth: number, nameHint?: string): TsirType | Diagnostic {
+  const instantiated = ctx.instantiateConditional?.(type)
+  if (instantiated?.k === "ambiguous") {
+    return typeDiagnostic(ctx, "TSL-E105", at, `unresolved conditional type: the call sites of this instance resolve it to different types (check type ${checkTypeText(ctx, type, at)})`)
+  }
+  if (instantiated !== undefined && !ctx.adapter.typeFacts(instantiated.type).has("conditional")) {
+    return mapType(ctx, instantiated.type, at, depth + 1, nameHint)
+  }
+  const deferred = instantiated?.type ?? type
+  const alias = certain(() => ctx.adapter.aliasSymbol(deferred))
+  const within = alias === undefined ? "" : ` of type alias \`${ctx.adapter.symbolName(alias)}\``
+  return typeDiagnostic(ctx, "TSL-E105", at, `unresolved conditional type${within}: deferred on its check type ${checkTypeText(ctx, deferred, at)}`)
+}
+
+/** The check type of a conditional, as the checker prints it (`T`), for a refusal's detail. */
+function checkTypeText(ctx: TypeMapContext, type: CheckerType, at: Node): string {
+  const check = certain(() => ctx.adapter.conditionalCheckType(type))
+  return check === undefined ? "(unreadable)" : `\`${certain(() => ctx.adapter.typeText(check, at))}\``
+}
+
+export function mapUnion(
+  ctx: TypeMapContext,
+  parts: readonly CheckerType[],
+  at: Node,
+  depth: number,
+  nameHint?: string,
+  memberNodes?: readonly Node[],
+): TsirType | Diagnostic {
+  const rest: CheckerType[] = []
+  let none: "undef" | "null" | "both" | undefined
+  for (const part of parts) {
+    const partFacts = ctx.adapter.typeFacts(part)
+    if (partFacts.has("undefined")) none = none === "null" ? "both" : "undef"
+    else if (partFacts.has("null")) none = none === "undef" ? "both" : "null"
+    else rest.push(part)
+  }
+  if (rest.length === 0) {
+    return none === "undef"
+      ? { k: "undef" }
+      : none === "null"
+        ? { k: "null" }
+        : typeDiagnostic(ctx, "TSL-E103", at, "union of only null and undefined")
+  }
+  if (none === "both") {
+    // The option carries ONE absent value (spec 009: `T | undefined` and
+    // `T | null` map to `option`; `none` says which). A type holding both
+    // would identify them, and `null === undefined` is false (ECMA-262
+    // §7.2.14), so `a === undefined` / `a === b` would answer wrongly: refuse.
+    return typeDiagnostic(
+      ctx,
+      "TSL-E123",
+      at,
+      `${parts.map((p) => ctx.adapter.typeText(p)).join(" | ")}`,
+    )
+  }
+  if (none !== undefined && rest.length === 1) {
+    const some = mapType(ctx, rest[0]!, at, depth + 1)
+    if (isDiagnostic(some)) return some
+    // A type parameter bound to an absent-able type (`T | undefined` with
+    // `T = number | null`, `T = null`, `T = void` under `| null`) reaches
+    // here as a nested absent value the checker's own union never shows: the
+    // Lean `Option` would then hold `null` and `undefined` as `none` and
+    // `some none`, and an argument `null` is passed as the outer `none`
+    // (`idU<number | null>(null) === undefined` answered true; TSL-E123).
+    const inside = absentKinds(some)
+    if (inside.size > 0 && [...inside].some((kind) => kind !== none)) {
+      return typeDiagnostic(
+        ctx,
+        "TSL-E123",
+        at,
+        `${parts.map((p) => ctx.adapter.typeText(p)).join(" | ")}: \`${ctx.adapter.typeText(rest[0]!)}\` itself admits ${[...inside].map((k) => (k === "undef" ? "undefined" : "null")).join(" and ")} beneath the \`${none === "undef" ? "undefined" : "null"}\` absent value (an instantiated type parameter or \`void\`)`,
+      )
+    }
+    return { k: "option", some, none }
+  }
+  if (none !== undefined) {
+    const inner = mapUnion(ctx, rest, at, depth + 1, nameHint)
+    if (isDiagnostic(inner)) return inner
+    return { k: "option", some: inner, none }
+  }
+
+  // T-CHK-26: a union member that is a member literal of a refused enum (the checker flattens
+  // `Many | undefined` into the enum's member literals) refuses by kind, like the enum itself. The
+  // key is the owning enum's qualified member (`Many.A`), never the bare member name, so a member of
+  // an accepted enum that shares its name with a refused enum's member still maps.
+  for (const part of rest) {
+    if (literalValue(ctx, part) === undefined) continue
+    const partSymbol = certain(() => ctx.adapter.typeSymbol(part))
+    if (partSymbol === undefined) continue
+    const ownerSymbol = certain(() => ctx.adapter.parentSymbol(partSymbol))
+    if (ownerSymbol === undefined) continue
+    const qualified = `${ctx.adapter.symbolName(ownerSymbol)}.${ctx.adapter.symbolName(partSymbol)}`
+    // The key holds the module's top-level enums only (T-P6-66): a member of a namespace's enum `Tones.Level` is not one.
+    if (caches(ctx).refusedEnums.has(qualified) && isOwnTopLevel(ctx, ownerSymbol)) {
+      return typeDiagnostic(ctx, "TSL-E114", at, `enum member ${qualified}`)
+    }
+  }
+
+  // T-P6-08: members of two or more distinct `typeof` kinds, all primitive, are a sum discriminated by `typeof`.
+  const typeofUnion = mapTypeofUnion(ctx, rest, at, depth)
+  if (typeofUnion !== undefined) return typeofUnion
+
+  // T-P6-21: a union of number literal types (`1 | -1 | 0`, the inferred result of a comparator; with `number` among
+  // them the checker has already reduced it to `number`) is the number model: every member is a `JsNum` value
+  // (ADR-EL-008), and the refinement dropped is what a proof re-derives from the body. Not an enum, so arithmetic on it
+  // (`-cmp(a, b)`) keeps its number meaning. A member of a TypeScript `enum` keeps the enum's rules.
+  if (rest.every((p) => numberLiteralMember(ctx, p))) return { k: "num" }
+
+  const literals = literalParts(ctx, rest)
+  if (literals !== undefined) {
+    // `boolean` surfaces as the literal union `true | false` on this
+    // checker; exactly that pair is the one non-string literal union with
+    // a v0 form.
+    if (literals.length === 2 && literals.every((v) => typeof v === "boolean")) {
+      return { k: "bool" }
+    }
+    if (literals.every((v) => typeof v === "string")) {
+      // Enums keep the T-P0-05 synthesized name (member-derived): the alias
+      // nameHint is reserved for unions, where recursion needs the stable
+      // self-ref name.
+      // The name is a concatenation, so the identity is decided by the members (T-P2-51): an enum with the same name and
+      // other members, or a user declaration of that name, sends this one to its structural name.
+      const members = [...literals].sort()
+      const membersKey = canonicalJson(members)
+      const identity = synthesizedIdentity(
+        ctx,
+        synthesizedName("Enum", members),
+        membersKey,
+        (existing) => existing.k === "enum" && canonicalJson(existing.members) === membersKey,
+        caches(ctx).reservedNames,
+        at,
+      )
+      if (isDiagnostic(identity)) return identity
+      if (!caches(ctx).decls.has(identity.id)) {
+        caches(ctx).decls.set(identity.id, { k: "enum", id: identity.id, name: identity.name, members })
+      }
+      noteDeclSite(ctx, identity.id, at)
+      return { k: "ref", decl: identity.id }
+    }
+    return typeDiagnostic(ctx, "TSL-E103", at, "non-string literal union has no enum form in v0")
+  }
+
+  if (rest.every((p) => ctx.adapter.typeFacts(p).has("object"))) {
+    return mapDiscriminatedUnion(ctx, rest, at, depth, nameHint, memberNodes)
+  }
+  const hasObject = rest.some((p) => ctx.adapter.typeFacts(p).has("object"))
+  if (rest.some((p) => inexactStringLiteral(ctx, p))) return typeDiagnostic(ctx, "TSL-E103", at, "a member's string literal holds U+FFFD, which the checker also reports for a lone surrogate, and no literal of the source spells it, so its exact UTF-16 code units are unknown")
+  const hasLiteral = rest.some((p) => literalValue(ctx, p) !== undefined)
+  if (hasObject && hasLiteral) {
+    return typeDiagnostic(ctx, "TSL-E117", at, "union mixes literal and object members")
+  }
+  return typeDiagnostic(
+    ctx,
+    "TSL-E103",
+    at,
+    rest.map((p) => ctx.adapter.typeText(p)).join(" | "),
+  )
+}
+
+/** The `typeof` kind of a union member when it is a primitive or a literal of one (`stringLike` holds template literal
+ * and string-mapped types too: they map, or refuse, with their group). A member of a TypeScript `enum` has none: an
+ * enum's members map by the enum's own rules (a string enum is one `enum` declaration, a mixed or numeric one is refused
+ * `TSL-E114`), which this union must not bypass, even when the refused-enum check above could not read the member's
+ * owner (a contained checker panic, T-CHK-04). */
+function primitiveKind(ctx: TypeMapContext, part: CheckerType): TypeofTag | undefined {
+  const facts = ctx.adapter.typeFacts(part)
+  if (facts.has("enum")) return undefined
+  if (facts.has("stringLike")) return "string"
+  if (facts.has("numberLike")) return "number"
+  if (facts.has("bigintLike")) return "bigint"
+  if (facts.has("booleanLike")) return "boolean"
+  return undefined
+}
+
+/** A union (no `null`/`undefined` left in it) whose members are all primitives or literals of them, of at least two
+ * distinct `typeof` kinds (`string | number`, `string | boolean`, `"a" | "b" | number`), mapped to a `typeofUnion`
+ * declaration (`tsir/0.7`, T-P6-08): one member per kind, each the mapping of that kind's parts alone (the existing
+ * rules: `true | false` is `bool`, string literals are an `enum`, a union of number literals has no form and refuses).
+ * `undefined` when the union is not of that shape (one kind, or a non-primitive member): the caller's rules apply.
+ * Like an enum, it is a synthesized structural declaration of the module, named by its kinds (`StringOrNumber`); the
+ * same members are the same declaration. */
+function mapTypeofUnion(ctx: TypeMapContext, parts: readonly CheckerType[], at: Node, depth: number): TsirType | Diagnostic | undefined {
+  const groups = new Map<TypeofTag, CheckerType[]>()
+  for (const part of parts) {
+    const kind = primitiveKind(ctx, part)
+    if (kind === undefined) return undefined
+    const group = groups.get(kind)
+    if (group === undefined) groups.set(kind, [part])
+    else group.push(part)
+  }
+  if (groups.size < 2) return undefined
+  const members: TsirType[] = []
+  for (const tag of TYPEOF_TAGS) {
+    const group = groups.get(tag)
+    if (group === undefined) continue
+    // T-P6-21 maps a union of number literals alone to `number`; as the number member of a union of primitive kinds
+    // (`"a" | 1 | 2`, `true | 1 | 2`) it keeps its refusal: that union's number member is `number` or one literal.
+    if (tag === "number" && group.length > 1) return typeDiagnostic(ctx, "TSL-E103", at, "non-string literal union has no enum form in v0")
+    const member = group.length === 1 ? mapType(ctx, group[0]!, at, depth + 1) : mapUnion(ctx, group, at, depth + 1)
+    if (isDiagnostic(member)) return member
+    const isEnum = (id: TypeId): boolean => caches(ctx).decls.get(id)?.k === "enum"
+    if (typeofTagOfMember(member, isEnum) !== tag) {
+      // Defensive (each kind's parts map to that kind by the rules above); no checker read, so no panic site.
+      return typeDiagnostic(ctx, "TSL-E103", at, `the ${tag} members of a union of primitive members map to no ${tag} type`)
+    }
+    members.push(member)
+  }
+  const key = canonicalJson(members)
+  const identity = synthesizedIdentity(
+    ctx,
+    [...groups.keys()].sort((a, b) => TYPEOF_TAGS.indexOf(a) - TYPEOF_TAGS.indexOf(b)).map(capitalize).join("Or"),
+    key,
+    (existing) => existing.k === "typeofUnion" && canonicalJson(existing.members) === key,
+    caches(ctx).reservedNames,
+    at,
+  )
+  if (isDiagnostic(identity)) return identity
+  if (!caches(ctx).decls.has(identity.id)) {
+    caches(ctx).decls.set(identity.id, { k: "typeofUnion", id: identity.id, name: identity.name, members })
+  }
+  noteDeclSite(ctx, identity.id, at)
+  return { k: "ref", decl: identity.id }
+}
+
+/** The id and name of one variant's record. A union with a declared name (an
+ * alias) names its variants after it; an unnamed union's variant is an
+ * anonymous record, keyed by its fields (T-CHK-11): `{ kind: "x"; v: number[] }`
+ * and `{ kind: "x"; v: string[] }` are two records. A named variant's readable
+ * name `<alias><Tag>` is a concatenation (tags `a` and `A`, or `U` + `AB` and
+ * `UA` + `B`, spell one name; T-P2-51): it is kept only when it is free, so a
+ * collision takes the structural name keyed by the union and the tag. The
+ * chosen name is reserved until {@link registerVariantRecords} registers it,
+ * so neither a later variant of this union nor a declaration mapped while it
+ * is in flight takes it. */
+export function variantRecordIdentity(
+  ctx: TypeMapContext,
+  nameHint: string | undefined,
+  namedId: TypeId | undefined,
+  tagValue: TsirTag,
+  fields: readonly TsirField[],
+  at: Node,
+): { readonly id: TypeId; readonly name: string } | Diagnostic {
+  if (nameHint === undefined || namedId === undefined) return anonymousRecordIdentity(ctx, "Record", [variantName(tagValue)], fields, at)
+  const identity = synthesizedIdentity(
+    ctx,
+    `${nameHint}${capitalize(variantName(tagValue))}`,
+    canonicalJson({ tag: tagValue, union: nameHint }),
+    (existing) => isVariantOf(ctx, namedId, tagValue, existing.id),
+    new Set([nameHint, ...caches(ctx).reservedNames]),
+    at,
+  )
+  if (!isDiagnostic(identity)) caches(ctx).reservedNames.add(identity.name)
+  return identity
+}
+
+/** The id and name of a mapped union: a named union is its alias name; an
+ * unnamed one is keyed by its tag field and variant records (their ids are
+ * structural), so two unnamed unions over the same tags and different payloads
+ * are two declarations. */
+export function unionIdentity(
+  ctx: TypeMapContext,
+  nameHint: string | undefined,
+  name: string,
+  tagField: string,
+  variants: readonly TsirVariant[],
+  at: Node,
+): { readonly id: TypeId; readonly name: string } | Diagnostic {
+  const finalName = nameHint === undefined ? structuralName(name, canonicalJson({ tagField, variants })) : name
+  const id = declIdOrRefusal(ctx, ctx.sourceFile, finalName, at)
+  if (isDiagnostic(id)) return id
+  if (nameHint === undefined) {
+    const existing = caches(ctx).decls.get(id)
+    if (existing !== undefined && !(existing.k === "union" && canonicalJson({ tagField: existing.tagField, variants: existing.variants }) === canonicalJson({ tagField, variants }))) {
+      return typeDiagnostic(ctx, "TSL-E108", at, `${finalName}: two different structural types have the same identity digest`)
+    }
+  }
+  return { id, name: finalName }
+}
+
+function mapDiscriminatedUnion(
+  ctx: TypeMapContext,
+  members: readonly CheckerType[],
+  at: Node,
+  depth: number,
+  nameHint?: string,
+  memberNodes?: readonly Node[],
+): TsirType | Diagnostic {
+  if (members.length === 0) {
+    return typeDiagnostic(ctx, "TSL-E103", at, "union without members")
+  }
+  const discriminant = discriminantCandidates(ctx, members)
+  for (const tagField of discriminant.candidates) {
+    // Pass 1 — tag scan only: every member must carry a unique literal tag of
+    // one kind (all strings or all booleans, T-P6-14). Knowing the union is discriminable BEFORE mapping fields
+    // lets the union's own name pre-register, so a member field that
+    // references the union itself (Matcher.matcher, Predicate.predicates)
+    // maps to the self ref instead of re-expanding (T-P1-15). The checker
+    // prints the alias name for such a field's type
+    // (typeToString(matcher) === "Matcher"), which is the discriminator;
+    // the equality drives the ref, so nothing type-derived reaches the
+    // output.
+    const tagValues: TsirTag[] = []
+    for (const member of members) {
+      const props = certain(() => ctx.adapter.properties(member))
+      const tagSymbol = props.find((p) => ctx.adapter.symbolName(p) === tagField)
+      let tagValue: TsirTag | undefined
+      if (tagSymbol !== undefined) tagValue = tagOfSymbol(ctx, tagSymbol)
+      if (tagValue === undefined) {
+        // Schema-wrapper members hide the tag from the property table: read
+        // it from the declaration text (T-P1-17).
+        const memberNode: Node | undefined = memberNodes?.[members.indexOf(member)]
+        const memberName = memberNode === undefined ? undefined : certain(() => ctx.adapter.nodeText(memberNode)).trim()
+        const shape = memberName === undefined ? undefined : schemaMemberShape(ctx, member, tagField, at, depth + 1, memberName)
+        tagValue = shape?.tag
+      }
+      if (tagValue === undefined || tagValues.includes(tagValue) || (tagValues.length > 0 && typeof tagValues[0] !== typeof tagValue)) {
+        tagValues.length = 0
+        break
+      }
+      tagValues.push(tagValue)
+    }
+    if (tagValues.length === 0) continue
+
+    const name = nameHint ?? synthesizedName("Union", tagValues.map(variantName))
+    // A NAMED union (an alias) has its declaration name, hence its id, before
+    // its members map (a member field refers back to it). An unnamed union has
+    // no self reference: its identity is its tag field and variant records, so
+    // its id is decided once they are mapped (T-CHK-11).
+    const namedId = nameHint === undefined ? undefined : declIdOrRefusal(ctx, ctx.sourceFile, name, at)
+    if (namedId !== undefined && isDiagnostic(namedId)) return namedId
+    // Transaction (T-P0-29): members of a mutually recursive group register
+    // and may finish while this union is in flight, holding refs to it. If
+    // the union then fails to map, none of that may survive.
+    const preRegistration = checkpointTypeMap(ctx)
+    if (namedId !== undefined) caches(ctx).ids.set(name, namedId)
+
+    // Pass 2 — fields, with the self ref already registered. A member whose
+    // checker property table hides its fields (schema wrappers) falls back
+    // to its declaration TEXT via schemaMemberShape (T-P1-17).
+    const variants: TsirVariant[] = []
+    const tags: TsirTag[] = []
+    const memberDecls: TsirTypeDecl[] = []
+    // A variant record's site is its member's type node when the union was mapped from its syntax and the nodes align
+    // with the members (an alias target `{ ... } | { ... }`), else the union's own site (T-P0-27).
+    const memberSites: Node[] = []
+    const alignedNodes = memberNodes !== undefined && memberNodes.length === members.length ? memberNodes : undefined
+    let usable = true
+    // The first member field that failed to map: the union IS discriminated
+    // by `tagField`, so its refusal is that field's, not "no tag".
+    let memberFailure: Diagnostic | undefined
+    for (const [memberIndex, member] of members.entries()) {
+      let fields: TsirField[] = []
+      let memberTag: TsirTag | undefined
+      const checkerProps = certain(() => ctx.adapter.properties(member))
+      const checkerTagSymbol = checkerProps.find((p) => ctx.adapter.symbolName(p) === tagField)
+      if (checkerTagSymbol !== undefined) memberTag = tagOfSymbol(ctx, checkerTagSymbol)
+      if (memberTag === undefined) {
+        const memberNode: Node | undefined = memberNodes?.[members.indexOf(member)]
+        const memberName = memberNode === undefined ? undefined : certain(() => ctx.adapter.nodeText(memberNode)).trim()
+        const schemaShape = memberName === undefined ? undefined : schemaMemberShape(ctx, member, tagField, at, depth + 1, memberName)
+        if (schemaShape !== undefined) {
+          memberTag = schemaShape.tag
+          fields = [...schemaShape.fields]
+        }
+      }
+      if (memberTag === undefined || tags.includes(memberTag) || (tags.length > 0 && typeof tags[0] !== typeof memberTag)) {
+        usable = false
+        break
+      }
+      if (fields.length === 0) {
+        // A tagged data class member contributes its declared data fields
+        // only (EL-COMP-011 §6; the Error/Pipeable members are not data).
+        const data = dataClassOfType(ctx.adapter, member)
+        for (const prop of checkerProps) {
+          if (ctx.adapter.symbolName(prop) === tagField) continue
+          if (data !== undefined && !data.fields.has(ctx.adapter.symbolName(prop))) continue
+          const fieldName = exactPropertyName(ctx.adapter, ctx, prop)
+          if (fieldName === undefined) {
+            // Through the transaction below: the union's pre-registered name
+            // must not survive its refusal.
+            usable = false
+            memberFailure = inexactNameRefusal(ctx, at, `union ${name}: `)
+            break
+          }
+          const propType = certain(() => ctx.adapter.typeOfSymbol(prop))
+          if (propType === undefined) {
+            usable = false
+            break
+          }
+          if (namedId !== undefined && certain(() => ctx.adapter.typeText(propType)) === nameHint) {
+            fields.push({ name: fieldName, type: { k: "ref", decl: namedId }, optional: ctx.adapter.symbolFacts(prop).has("optional") })
+            continue
+          }
+          const mapped = mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, at, depth + 1, passthroughField(ctx, prop))
+          if (isDiagnostic(mapped)) {
+            usable = false
+            memberFailure = { ...mapped, message: `union ${name} is refused, member ${memberTag}, field ${fieldName}: ${mapped.message}` }
+            break
+          }
+          fields.push({ name: fieldName, type: mapped, optional: ctx.adapter.symbolFacts(prop).has("optional") })
+        }
+      }
+      if (!usable) break
+      const tagValue = memberTag
+      const variantRecord = variantRecordIdentity(ctx, nameHint, namedId, tagValue, fields, at)
+      if (isDiagnostic(variantRecord)) {
+        rollbackTypeMap(ctx, preRegistration)
+        return variantRecord
+      }
+      const { id: recordId, name: recordName } = variantRecord
+      variants.push({ tag: tagValue, record: recordId })
+      tags.push(tagValue)
+      memberDecls.push({ k: "record", id: recordId, name: recordName, fields, exact: true })
+      memberSites.push(alignedNodes?.[memberIndex] ?? at)
+    }
+    if (usable && variants.length > 0) {
+      // An unnamed union with exactly the variants of ONE collected named
+      // union (`Policy | undefined` flattens to its members, an array literal
+      // of variants infers their union) is that union: a second same-shape
+      // inductive would be a different Lean type.
+      if (nameHint === undefined) {
+        const named = namedUnionOf(ctx, tagField, variants, memberDecls, members)
+        if (named !== undefined) {
+          rollbackTypeMap(ctx, preRegistration)
+          // Its members are that union's members from now on (T-P2-82): a value of the inline union narrowed to one is
+          // the named union's variant, not that of an earlier union of the same member shape.
+          registerMemberUnion(ctx, members, named)
+          const ref: TsirType = { k: "ref", decl: named }
+          // A synthesized union met again (the same unnamed union at a second site) is noted here as at its first
+          // mapping, its variant records with it; a named union keeps its statement and its records their member nodes
+          // (T-P0-27). An unnamed union has no member nodes (only an alias target passes them, under its name), so `at`
+          // is every site of this mapping.
+          noteReusedSites(ctx, ref, at)
+          return ref
+        }
+      }
+      const identity = unionIdentity(ctx, nameHint, name, tagField, variants, at)
+      if (isDiagnostic(identity)) {
+        rollbackTypeMap(ctx, preRegistration)
+        return identity
+      }
+      const taken = registerVariantRecords(ctx, namedId, variants, memberDecls, at, memberSites)
+      if (taken !== undefined) {
+        rollbackTypeMap(ctx, preRegistration)
+        return taken
+      }
+      caches(ctx).ids.set(identity.name, identity.id)
+      declareType(ctx, { k: "union", id: identity.id, name: identity.name, tagField, variants }, at)
+      registerMemberUnion(ctx, members, identity.id)
+      return { k: "ref", decl: identity.id }
+    }
+    // Not mappable after all: undo the pre-registration and everything
+    // registered while it was in flight, so a later tag field attempt (or a
+    // later reference) starts clean.
+    rollbackTypeMap(ctx, preRegistration)
+    if (memberFailure !== undefined) return memberFailure
+  }
+  const inexactTag = members.some((m) => certain(() => ctx.adapter.properties(m)).some((p) => {
+    if (!discriminant.candidates.includes(ctx.adapter.symbolName(p))) return false
+    const t = certain(() => ctx.adapter.typeOfSymbol(p))
+    return t !== undefined && inexactStringLiteral(ctx, t)
+  }))
+  if (inexactTag) {
+    return typeDiagnostic(ctx, "TSL-E103", at, "a tag property's string literal holds U+FFFD, which the checker also reports for a lone surrogate, and no literal of the source spells it, so its exact UTF-16 code units are unknown")
+  }
+  const failing = discriminant.failures.map((f) => `\`${f.name}\` ${f.why}`).join("; ")
+  return typeDiagnostic(
+    ctx,
+    "TSL-E103",
+    at,
+    `no common literal tag property (a property every member declares with a string or boolean literal type, distinct per member)${failing === "" ? "" : ` — ${failing}`}`,
+  )
+}
+
+/** The literal a union member declares for the property `symbol`, when it is a tag: a string literal (exact) or a
+ * boolean literal (T-P6-14). Number literals are no tag: the TSIR union form carries strings and booleans. */
+function tagOfSymbol(ctx: TypeMapContext, symbol: SymbolRef): TsirTag | undefined {
+  if (ctx.adapter.symbolFacts(symbol).has("optional")) return undefined
+  const type = certain(() => ctx.adapter.typeOfSymbol(symbol))
+  const literal = type === undefined ? undefined : literalValue(ctx, type)
+  return typeof literal === "string" || typeof literal === "boolean" ? literal : undefined
+}
+
+/** The discriminant rule of a union of object members (T-P6-14, ADR-EL-001): TypeScript narrows on ANY property that
+ * every member declares with a unit literal type, distinct per member. The candidates are tried in a stable order: the
+ * three conventional names first (`_tag`, `kind`, `type`: a union they already discriminated keeps its form, and a schema
+ * wrapper member, whose property table hides its fields, is read from its declaration text for them), then every other
+ * qualifying property by name (code-unit order). `failures` names each property every member declares, as a literal in
+ * at least one, that is no discriminant, with the reason: the refusal's detail when no candidate maps. */
+function discriminantCandidates(
+  ctx: TypeMapContext,
+  members: readonly CheckerType[],
+): { readonly candidates: readonly string[]; readonly failures: readonly { readonly name: string; readonly why: string }[] } {
+  const conventional = ["_tag", "kind", "type"]
+  const tables = members.map((m) => new Map(certain(() => ctx.adapter.properties(m)).map((p) => [ctx.adapter.symbolName(p), p] as const)))
+  const common = [...(tables[0]?.keys() ?? [])].filter((name) => tables.every((t) => t.has(name))).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+  const qualifying: string[] = []
+  const failures: { name: string; why: string }[] = []
+  for (const name of common) {
+    const symbols = tables.map((t) => t.get(name)!)
+    const tags = symbols.map((p) => tagOfSymbol(ctx, p))
+    const literals = symbols.map((p) => {
+      const type = certain(() => ctx.adapter.typeOfSymbol(p))
+      return type === undefined ? undefined : literalValue(ctx, type)
+    })
+    let why: string | undefined
+    if (symbols.some((p) => ctx.adapter.symbolFacts(p).has("optional"))) why = "is optional in a member"
+    else if (tags.some((t) => t === undefined)) {
+      why = literals.every((l) => l !== undefined) ? "is a number literal in a member, and a tag is a string or boolean literal" : "is not a literal type in every member"
+    }
+    else if (new Set(tags.map((t) => typeof t)).size > 1) why = "is a string literal in one member and a boolean literal in another"
+    else {
+      const repeated = tags.find((t, i) => tags.indexOf(t) !== i)
+      if (repeated !== undefined) why = `has the value ${JSON.stringify(repeated)} in two members`
+    }
+    if (why === undefined) qualifying.push(name)
+    else if (literals.some((l) => l !== undefined)) failures.push({ name, why })
+  }
+  return { candidates: [...conventional, ...qualifying.filter((name) => !conventional.includes(name))], failures }
+}
+
+export function mapIntersection(
+  ctx: TypeMapContext,
+  members: readonly CheckerType[],
+  at: Node,
+  depth: number,
+): TsirType | Diagnostic {
+  if (members.some((m) => !ctx.adapter.typeFacts(m).has("object"))) {
+    return typeDiagnostic(ctx, "TSL-E108", at, "intersection with a non-object member")
+  }
+  // A member that carries a call or construct signature would be merged by its properties alone, the signature dropped (T-CHK-29).
+  for (const member of members) {
+    const refusal = callableObjectRefusal(ctx, callableShape(ctx, member, true), at, "an intersection member")
+    if (refusal !== undefined) return refusal
+  }
+  // The checker refuses synthesized intersection handles ("empty type
+  // handle"), so members are merged field-by-field: a property is optional
+  // only when optional in every member, and conflicting member types refuse.
+  const merged = new Map<string, TsirField>()
+  for (const member of members) {
+    for (const prop of certain(() => ctx.adapter.properties(member))) {
+      const fieldName = exactPropertyName(ctx.adapter, ctx, prop)
+      if (fieldName === undefined) return inexactNameRefusal(ctx, at, "")
+      const propType = certain(() => ctx.adapter.typeOfSymbol(prop))
+      if (propType === undefined) {
+        return typeDiagnostic(ctx, "TSL-E116", at, `no type found for property ${fieldName}`)
+      }
+      const mapped = mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, at, depth + 1, passthroughField(ctx, prop))
+      const optional = ctx.adapter.symbolFacts(prop).has("optional")
+      const existing = merged.get(fieldName)
+      if (existing === undefined) {
+        if (isDiagnostic(mapped)) return mapped
+        merged.set(fieldName, { name: fieldName, type: mapped, optional })
+        continue
+      }
+      if (isDiagnostic(mapped)) return mapped
+      if (JSON.stringify(existing.type) !== JSON.stringify(mapped)) {
+        return typeDiagnostic(ctx, "TSL-E108", at, `conflicting types for property ${fieldName}`)
+      }
+      merged.set(fieldName, { name: fieldName, type: mapped, optional: existing.optional && optional })
+    }
+  }
+  if (merged.size === 0) {
+    return typeDiagnostic(ctx, "TSL-E108", at, "intersection has no mergeable properties")
+  }
+  const fields = [...merged.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+  const registered = registerAnonymousRecord(ctx, "Merged", fields.map((f) => f.name), fields, at)
+  if (isDiagnostic(registered)) return registered
+  return { k: "ref", decl: registered.id }
+}

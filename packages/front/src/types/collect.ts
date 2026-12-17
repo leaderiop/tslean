@@ -1,0 +1,508 @@
+import { refuse } from "../diagnostics.ts"
+import { spanOf } from "../span.ts"
+import type { Diagnostic } from "@ts-lean/tsir"
+import { declarationGroups } from "@ts-lean/tsir"
+import type { TsirTypeDecl, TsirField, TypeId } from "@ts-lean/tsir"
+import type { ClassDeclaration, EnumDeclaration, InterfaceDeclaration, Node, SourceFile, TypeAliasDeclaration } from "../tsapi.ts"
+import type { TypeNode } from "../tsapi.ts"
+import { CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind, certain } from "../tsapi.ts"
+import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessage } from "../literal-range.ts"
+import { dataClassOf, registerDataClassRecord, serviceTable } from "../adapters/effect.ts"
+import { accessorRefusal } from "../ownership/realm.ts"
+import { caches, checkpointTypeMap, declareType, noteDeclSite, retractType, rollbackTypeMap } from "./context.ts"
+import type { CheckerType, TypeMapContext } from "./context.ts"
+import { TYPE_CODES, isDiagnostic, typeDiagnostic } from "./codes.ts"
+import type { TypeDiagnosticCode } from "./codes.ts"
+import { declIdOrRefusal, declRefs, exactPropertyName, inexactNameRefusal, isGenericDeclaration, isRealmMember, literalValue, mapAliasTargetNode, mapPropertyField, nonPositiveDeclarations, passthroughField, propertyNameOf, propertyShape, typeRefs } from "./naming.ts"
+import { callableObjectRefusal, callableShape } from "./structural.ts"
+import { isAmbientClass, isErrorClassShape, isRecordClassRefusal, recordClassShape } from "./classes.ts"
+import type { RecordClassShape } from "./classes.ts"
+import { qualifiedTextOf, schemaConstTextOf } from "./schema.ts"
+
+/** Pre-pass: collect the named top-level declarations (interfaces, enums,
+ * type aliases, classes) of the mapped files into the context caches, so
+ * later `mapType` calls resolve `ref`s. Recursive declarations work: the decl
+ * id is registered before the fields map. Only top-level declarations are
+ * collected (v0 scope). */
+export function collectTypeDecls(
+  ctx: TypeMapContext,
+  files?: readonly SourceFile[],
+): ReadonlyMap<string, TsirTypeDecl> {
+  // A declaration whose type is out of the checker's reach must not end the extraction of the project in an uncaught panic.
+  // Two causes are known: it spells a numeric literal past the double range, or names something that does (`type U = T |
+  // string` with `type T = 1e999`: T-CHK-35, C09.35), and any other contained checker panic that reaches one of the
+  // `certain` reads of this collection (T-CHK-13, C09.37). The pass that hit it is rolled back, the declaration is set aside,
+  // and the collection runs again without it; the set-aside declarations are refused once the pass succeeds, `TSL-E218`
+  // for the infinite literal (decided by class) and `TSL-E241` naming the query for any other panic. Each retry sets one more
+  // declaration aside, so the loop ends. Only a `CheckerPanicError` is caught here: any other error is a defect and is thrown.
+  const asideKeys = new Set<string>()
+  const aside: { readonly statement: Node; readonly file: SourceFile; readonly panic: CheckerPanicError }[] = []
+  const checkpoint = checkpointTypeMap(ctx)
+  for (;;) {
+    const progress: CollectProgress = { current: undefined }
+    try {
+      const collected = collectTypeDeclsOnce(ctx, files, asideKeys, progress)
+      // A union refused by this pass after an object type claimed one of its variants (T-P2-77: positivity, a transitive
+      // refusal) left that object on a record the checker path no longer gives it: the pass runs again with the union
+      // unclaimable, so the object maps as if the union were never declared, whichever was declared first. Each retry
+      // makes at least one more union unclaimable, so the loop ends.
+      const refusedClaims = [...caches(ctx).claimedUnions].filter((id) => !caches(ctx).decls.has(id) && !caches(ctx).unclaimableUnions.has(id))
+      if (refusedClaims.length > 0) {
+        rollbackTypeMap(ctx, checkpoint)
+        for (const id of refusedClaims) caches(ctx).unclaimableUnions.add(id)
+        continue
+      }
+      for (const { statement, file, panic } of aside) refuseUnreadableDeclaration(ctx, statement, file, panic)
+      return collected
+    } catch (error) {
+      const culprit = progress.current
+      if (!(error instanceof CheckerPanicError) || culprit === undefined) throw error
+      const key = declarationKey(culprit.statement, culprit.file)
+      if (asideKeys.has(key)) throw error
+      rollbackTypeMap(ctx, checkpoint)
+      asideKeys.add(key)
+      aside.push({ ...culprit, panic: error })
+    }
+  }
+}
+
+/** The declaration the collection is working on, so a panic out of a pass names the one to set aside. */
+interface CollectProgress {
+  current: { readonly statement: Node; readonly file: SourceFile } | undefined
+}
+
+const declarationKey = (statement: Node, file: SourceFile): string => `${file.fileName}:${statement.getStart(file)}:${statement.getEnd()}`
+
+/** The refusal of a declaration the collection set aside: located at the statement, so the lowering's outcome for it is refused
+ * with it (`surfaceTypeRefusals`). The infinite literal is `TSL-E218`; any other contained panic is `TSL-E241` naming the query.
+ * A later reference to the name resolves to the refusal (the `aliases` entry every published refusal leaves), so a type that
+ * only names the set-aside declaration is refused with it and never maps around it. */
+function refuseUnreadableDeclaration(ctx: TypeMapContext, statement: Node, file: SourceFile, panic: CheckerPanicError): void {
+  const name = (statement as unknown as { readonly name?: { readonly text?: unknown } }).name?.text
+  const label = typeof name === "string" ? name : "this declaration"
+  const literal = panic instanceof InfiniteLiteralTypeError ? firstNonFiniteLiteral(statement) : undefined
+  const diagnostic =
+    // A declaration that spells the literal is refused at it (T-CHK-35); one that depends on it names the carrier (T-CHK-39).
+    literal !== undefined
+      ? refuse("TSL-E218", literal, file, nonFiniteLiteralMessage(literal, label), ctx.repoRoot)
+      : panic instanceof InfiniteLiteralTypeError
+      ? refuse("TSL-E218", statement, file, dependentNonFiniteMessage(ctx.adapter, statement, label, panic.message), ctx.repoRoot)
+      : refuse("TSL-E241", statement, file, `the collection of the type declaration ${label} failed: ${panic.message}`, ctx.repoRoot)
+  caches(ctx).diagnostics.push(diagnostic)
+  if (typeof name === "string" && !(panic instanceof InfiniteLiteralTypeError)) {
+    caches(ctx).aliases.set(name, diagnostic)
+    caches(ctx).unreadable.add(name)
+    // T-CHK-47 (C09.50): a set-aside enum never reached pass 3, so its members are in no refused-enum key, and a type that
+    // names them (`Mixed.A`, `Mixed.A | Mixed.B`, `Mixed.A | "z"`) would map as the bare string literals. Its keys are
+    // recorded as pass 3 records a refused enum's, from the syntax alone (no checker read: this runs after the pass succeeded).
+    if (statement.kind === SyntaxKind.EnumDeclaration) {
+      caches(ctx).refusedEnums.add(name)
+      for (const member of (statement as EnumDeclaration).members) {
+        const memberName = (member.name as unknown as { readonly text?: unknown }).text
+        if (typeof memberName !== "string") continue
+        caches(ctx).refusedEnums.add(memberName)
+        caches(ctx).refusedEnums.add(`${name}.${memberName}`)
+      }
+    }
+  }
+}
+
+/** True when an alias target can be a tagged union whose variants an object type of another alias may be (T-P2-77): a union
+ * type node, or a `typeof X.Type` query (a `Schema.Union` const's type, mapped from its text). */
+function isUnionAliasTarget(ctx: TypeMapContext, target: TypeNode | undefined): boolean {
+  if (target === undefined) return false
+  if (target.kind === SyntaxKind.UnionType) return true
+  if (target.kind !== SyntaxKind.TypeQuery) return false
+  const exprText = qualifiedTextOf((target as unknown as { exprName?: Node }).exprName) ?? ""
+  return exprText.endsWith(".Type") && schemaConstTextOf(ctx, exprText.slice(0, -".Type".length))?.startsWith("Schema.Union(") === true
+}
+
+function collectTypeDeclsOnce(
+  ctx: TypeMapContext,
+  files: readonly SourceFile[] | undefined,
+  asideKeys: ReadonlySet<string>,
+  progress: CollectProgress,
+): ReadonlyMap<string, TsirTypeDecl> {
+  type Gathered = {
+    kind: SyntaxKind
+    declaration: InterfaceDeclaration | EnumDeclaration | ClassDeclaration | TypeAliasDeclaration
+    file: SourceFile
+    name: string
+    id: TypeId
+    type: CheckerType
+  }
+  const gathered: Gathered[] = []
+  for (const file of files ?? [ctx.sourceFile]) {
+    for (const statement of file.statements ?? []) {
+      // The RPC AST types statements as a branded base, so per-kind shapes
+      // are recovered with the generated declaration interfaces.
+      const kind = statement.kind
+      const declaration =
+        kind === SyntaxKind.InterfaceDeclaration ? (statement as InterfaceDeclaration) :
+        kind === SyntaxKind.EnumDeclaration ? (statement as EnumDeclaration) :
+        kind === SyntaxKind.ClassDeclaration ? (statement as ClassDeclaration) :
+        kind === SyntaxKind.TypeAliasDeclaration ? (statement as TypeAliasDeclaration) :
+        undefined
+      if (declaration === undefined) continue
+      // A declaration that spells `1e999` is asked like any other (T-CHK-39, C09.40): the checker answers for a literal in a key
+      // position it reads (`Omit<I, 1e999>`, `{ [k in 1e999]: X }`), and a query it cannot answer is an `InfiniteLiteralTypeError`
+      // out of `certain`, which sets the declaration aside below and refuses it `TSL-E218` at the literal.
+      if (asideKeys.has(declarationKey(statement, file))) continue
+      progress.current = { statement, file }
+      const nameNode = declaration.name
+      if (nameNode === undefined) continue
+      const nameSymbol = certain(() => ctx.adapter.symbolAt(nameNode))
+      const name = nameSymbol === undefined ? undefined : ctx.adapter.symbolName(nameSymbol)
+      if (name === undefined) continue
+      const type = certain(() => ctx.adapter.typeAt(nameNode))
+      if (type === undefined) continue
+      // A declaration of a file outside the repository root has no id (an id's
+      // module is a relative path): it is refused, never given an absolute one (C09.18).
+      const declared = declIdOrRefusal(ctx, file, name, declaration)
+      if (isDiagnostic(declared)) {
+        caches(ctx).diagnostics.push(declared)
+        continue
+      }
+      gathered.push({
+        kind,
+        declaration,
+        file,
+        name,
+        id: declared,
+        type,
+      })
+    }
+  }
+
+  progress.current = undefined
+
+  // Pass 1 — names: every interface and enum enters the symbol cache before
+  // any mapping, so references from other declarations and alias targets
+  // resolve to refs regardless of processing order. Index-signature
+  // interfaces cache their refusal instead (classes: pass 4).
+  const namedAliases = caches(ctx).namedAliases
+  for (const entry of gathered) {
+    progress.current = { statement: entry.declaration, file: entry.file }
+    if (entry.kind === SyntaxKind.TypeAliasDeclaration && !isGenericDeclaration(entry.declaration)) {
+      namedAliases.add(entry.name)
+    }
+    if (entry.kind === SyntaxKind.InterfaceDeclaration) {
+      if (isGenericDeclaration(entry.declaration)) {
+        // A generic interface is not one record: every instantiation maps
+        // at its use site, to its own named declaration (T-P0-31, T-P6-13).
+        // Registering the name would make `Role<"admin">` resolve to the
+        // default-constraint shape.
+        continue
+      }
+      // An interface with a call or construct signature (its own or inherited through `extends`) is refused by kind (T-CHK-29):
+      // its record would hold the properties only and drop the signature. The refusal is cached under the name, so every
+      // reference site (a parameter, a field, a return type, an alias, an intersection member) re-refuses with it.
+      const callable = callableObjectRefusal(ctx, callableShape(ctx, entry.type, true), entry.declaration, `interface ${entry.name}`)
+      if (callable !== undefined) {
+        caches(ctx).aliases.set(entry.name, callable)
+        caches(ctx).diagnostics.push(callable)
+      } else if (certain(() => ctx.adapter.indexInfos(entry.type)).length > 0) {
+        const refusal = typeDiagnostic(ctx, "TSL-E104", entry.declaration, "numeric index signature")
+        caches(ctx).aliases.set(entry.name, refusal)
+        // T-P0-28: the refusal is a located diagnostic of the module, not
+        // only a cache entry.
+        caches(ctx).diagnostics.push(refusal)
+      } else {
+        caches(ctx).ids.set(entry.name, entry.id)
+      }
+    }
+    if (entry.kind === SyntaxKind.EnumDeclaration) {
+      caches(ctx).ids.set(entry.name, entry.id)
+    }
+    // A tagged data class (`Data.TaggedError`/`TaggedClass`/`Class`,
+    // `Schema.TaggedError`; EL-COMP-011 §6) is the record of its declared data
+    // fields, registered like an interface (T-P5-02).
+    if (entry.kind === SyntaxKind.ClassDeclaration) {
+      const data = dataClassOf(ctx.adapter, entry.declaration)
+      if (data !== undefined && !data.hasMembers) caches(ctx).ids.set(entry.name, entry.id)
+    }
+  }
+
+
+  // Pass 3 — enums: member names and initializers come from the declaration
+  // syntax (the enum type handle's property relation is unreliable here).
+  // Non-string enums register their name and member names as refused so a
+  // member-literal value type re-refuses at the field site.
+  for (const entry of gathered) {
+    progress.current = { statement: entry.declaration, file: entry.file }
+    if (entry.kind !== SyntaxKind.EnumDeclaration) continue
+    // The gathered union is narrowed by the kind guard above.
+    const enumDecl = entry.declaration as EnumDeclaration
+    const memberNames: string[] = []
+    let stringOnly = true
+    for (const member of enumDecl.members) {
+      const memberName = propertyNameOf(ctx.adapter, member.name)
+      memberNames.push(memberName)
+      const initializer = (member as { initializer?: Node }).initializer
+      if (initializer === undefined) {
+        stringOnly = false
+        break
+      }
+      const initType = certain(() => ctx.adapter.typeAt(initializer))
+      const value = initType === undefined ? undefined : literalValue(ctx, initType)
+      if (typeof value !== "string") stringOnly = false
+    }
+    if (stringOnly) {
+      declareType(ctx, { k: "enum", id: entry.id, name: entry.name, members: memberNames }, entry.declaration, true)
+    } else {
+      // T-CHK-26: the refused enum leaves `ids` (pass 2 registered every enum name), so no reference
+      // site resolves it to a `ref` whose declaration is absent; the name refuses by kind instead.
+      if (caches(ctx).ids.get(entry.name) === entry.id) caches(ctx).ids.delete(entry.name)
+      caches(ctx).refusedEnums.add(entry.name)
+      for (const memberName of memberNames) {
+        caches(ctx).refusedEnums.add(memberName)
+        // T-CHK-26: the qualified key (`Many.A`, never an identifier) is what a union's member literal is checked against.
+        caches(ctx).refusedEnums.add(`${entry.name}.${memberName}`)
+      }
+      caches(ctx).diagnostics.push(
+        typeDiagnostic(ctx, "TSL-E114", enumDecl, `enum ${entry.name}`),
+      )
+    }
+  }
+
+  // Pass 4 — classes, before any alias target or record field is mapped. The Effect adapter's are set aside: tagged data
+  // classes (records, pass 1 and pass 5) and service classes (ports, not value types; EL-COMP-011 §5/§6, T-P5-02). A user
+  // class (T-P6-05) is the record the class lowering admits it as (`recordClassShape`, the one predicate both read): the
+  // record of its readonly fields, under the lowering's id `t:<file>#<Class>` (pass 5 declares it); its methods are the
+  // lowering's functions `Class.method` over `self` of that record. A class outside the shape is refused TSL-E107 naming
+  // the lowering's own code, and the refusal is cached under the name, so every reference site (a parameter, a field, a
+  // return type, an alias) re-refuses with it instead of mapping the instance type structurally (its methods as function
+  // fields). An ambient class has no lowering verdict (its outcome is `typeOnly`) and a class merged with an interface has
+  // members its own body does not declare: each keeps the declaration-level refusal alone, as before T-P6-05.
+  // The service table is the whole project's (not one declaration's), so no declaration is "current" while it is built: a
+  // panic reading a port is kept against that port (`byDeclaration` throws for it), and the class asking about it below is
+  // the one set aside.
+  progress.current = undefined
+  const services = serviceTable(ctx.adapter, ctx.sourceFiles)
+  const recordClasses = new Map<Node, RecordClassShape>()
+  // Each cached class refusal and its class: an alias whose target maps to one is refused at the alias (pass 5).
+  const classRefusals = new Map<Diagnostic, { readonly id: TypeId; readonly name: string }>()
+  // Declaration merging joins the declarations of one name in one module scope: an interface of the class's name in its file.
+  const interfaceNames = new Set(gathered.filter((entry) => entry.kind === SyntaxKind.InterfaceDeclaration).map((entry) => `${entry.file.fileName}#${entry.name}`))
+  for (const entry of gathered) {
+    progress.current = { statement: entry.declaration, file: entry.file }
+    if (entry.kind !== SyntaxKind.ClassDeclaration) continue
+    if (dataClassOf(ctx.adapter, entry.declaration) !== undefined || services.byDeclaration.has(entry.declaration)) continue
+    if (isAmbientClass(entry.declaration) || interfaceNames.has(`${entry.file.fileName}#${entry.name}`)) {
+      caches(ctx).diagnostics.push(typeDiagnostic(ctx, "TSL-E107", entry.declaration, `class ${entry.name} (an ambient or merged class is outside v0 records)`))
+      continue
+    }
+    const shape = recordClassShape(entry.file, entry.declaration, ctx)
+    // An error class (T-P6-06) has no record: its instance is the modelled error value `new` builds (T-P6-17), which no type
+    // position names, exactly as the lib's `Error` type is not mapped to it. Its type is refused at every use.
+    if (isErrorClassShape(shape)) {
+      const refusal = typeDiagnostic(ctx, "TSL-E107", entry.declaration, `class ${entry.name} extends ${shape.error}: its instance is the modelled error value, which only \`new\` builds (a type position does not name it)`)
+      caches(ctx).aliases.set(entry.name, refusal)
+      caches(ctx).diagnostics.push(refusal)
+      classRefusals.set(refusal, { id: entry.id, name: entry.name })
+      continue
+    }
+    // A class that spells a literal past the double range is refused by the lowering TSL-E218 unless an older cause decides it
+    // (T-CHK-39, `olderCauseOrNonFinite`): outside the shape, that cause; inside it, the literal (a field type refused for
+    // another cause refuses this record in pass 5 with it).
+    if (isRecordClassRefusal(shape) || firstNonFiniteLiteral(entry.declaration) !== undefined) {
+      const cause = isRecordClassRefusal(shape) ? `${shape.code} ${shape.detail}` : "TSL-E218 spells a numeric literal that is not a finite double"
+      const refusal = typeDiagnostic(ctx, "TSL-E107", entry.declaration, `class ${entry.name}: ${cause}`)
+      caches(ctx).aliases.set(entry.name, refusal)
+      caches(ctx).diagnostics.push(refusal)
+      classRefusals.set(refusal, { id: entry.id, name: entry.name })
+      continue
+    }
+    caches(ctx).ids.set(entry.name, entry.id)
+    caches(ctx).recordClasses.set(entry.id, { name: entry.name, fields: new Set(shape.fields.map((field) => field.key)), getters: new Set(shape.getters.map((getter) => getter.key)) })
+    recordClasses.set(entry.declaration, shape)
+  }
+
+  // Pass 5 — aliases: the target is mapped once here and cached under the
+  // alias name (collection-position refusals surface as diagnostics and
+  // cache entries). Aliases are transparent: they never become decls.
+  // A union alias may be mapped EARLIER, on demand, by an object type of an
+  // alias declared before it that has one of its variants' shape
+  // (`pendingVariantRecordOf`, T-P2-77); its turn then finds it mapped.
+  const mapAlias = (entry: Gathered): void => {
+    const asking = progress.current
+    progress.current = { statement: entry.declaration, file: entry.file }
+    // The gathered union is narrowed by the kind guard of the caller.
+    const targetNode = (entry.declaration as TypeAliasDeclaration).type
+    const mapped = targetNode === undefined ? undefined : mapAliasTargetNode(ctx, targetNode, entry.declaration, 1, entry.name)
+    const refusedClass = mapped !== undefined && isDiagnostic(mapped) ? classRefusals.get(mapped) : undefined
+    if (refusedClass !== undefined) {
+      // The target re-refuses with a refused class's own diagnostic, located at the class: the alias is refused at its own
+      // statement, as an alias of a refused record is (the transitive refusal below), so its outcome is not `typeOnly`.
+      // Worded so the census groups every such alias as one construct (`type <name> depends on the refused class <name>`).
+      const derived = typeDiagnostic(ctx, "TSL-E107", entry.declaration, `type ${entry.name} depends on the refused class ${refusedClass.name} (${refusedClass.id})`)
+      caches(ctx).diagnostics.push(derived)
+      caches(ctx).aliases.set(entry.name, derived)
+    } else if (mapped !== undefined) {
+      if (isDiagnostic(mapped)) caches(ctx).diagnostics.push(mapped)
+      else caches(ctx).aliases.set(entry.name, mapped)
+    }
+    // A union alias is a declaration under its own id: its statement is its site (T-P0-27).
+    if (caches(ctx).decls.has(entry.id)) noteDeclSite(ctx, entry.id, entry.declaration, true)
+    // Restored only on a normal return: a contained checker panic leaves the culprit current (`collectTypeDecls`).
+    progress.current = asking
+  }
+  const pending = caches(ctx).pendingUnionAliases
+  // A generic alias has no one target (T-P6-13): its body maps at each use, with the use's type arguments
+  // (`namedInstanceRecord`), so mapping it here would only refuse its unbound parameters (TSL-E111) at its declaration.
+  const aliasEntries = gathered.filter((entry) => entry.kind === SyntaxKind.TypeAliasDeclaration && !isGenericDeclaration(entry.declaration))
+  const unionAliases = new Set(aliasEntries.filter((entry) => {
+    progress.current = { statement: entry.declaration, file: entry.file }
+    return isUnionAliasTarget(ctx, (entry.declaration as TypeAliasDeclaration).type)
+  }))
+  for (const entry of unionAliases) pending.set(entry.id, () => mapAlias(entry))
+  for (const entry of aliasEntries) {
+    // Already mapped on demand: no longer pending.
+    if (unionAliases.has(entry) && !pending.delete(entry.id)) continue
+    mapAlias(entry)
+  }
+
+  // Pass 5 — interfaces: fields map against the (already registered) decl
+  // ids, so self-references resolve to refs. A record whose field cannot be
+  // mapped is REFUSED as a whole (T-P0-28): emitting it without the field
+  // would make every proof about the record a proof about another type.
+  const refused = new Map<TypeId, Diagnostic>()
+  const interfaces: Gathered[] = []
+  for (const entry of gathered) {
+    progress.current = { statement: entry.declaration, file: entry.file }
+    const data = entry.kind === SyntaxKind.ClassDeclaration ? dataClassOf(ctx.adapter, entry.declaration) : undefined
+    const recordClass = recordClasses.get(entry.declaration)
+    if (entry.kind !== SyntaxKind.InterfaceDeclaration && recordClass === undefined && (data === undefined || data.hasMembers)) continue
+    if (isGenericDeclaration(entry.declaration)) continue
+    if (caches(ctx).aliases.has(entry.name)) continue
+    interfaces.push(entry)
+    const fields: TsirField[] = []
+    let failure: Diagnostic | undefined
+    const label = data === undefined && recordClass === undefined ? "interface" : "class"
+    // The declared data fields, when only they are the record: a data class's instance type also carries the Error/Pipeable
+    // members of its base (§6), and a record class's carries its methods, which are functions over `self` (T-P6-05).
+    const ownFields = data?.fields ?? (recordClass === undefined ? undefined : new Set(recordClass.fields.map((field) => field.key)))
+    for (const prop of certain(() => ctx.adapter.properties(entry.type))) {
+      if (ownFields !== undefined && !ownFields.has(ctx.adapter.symbolName(prop))) continue
+      if (isRealmMember(ctx.adapter, prop)) {
+        failure = refuse("TSL-E310", entry.declaration, ctx.sourceFile, accessorRefusal(entry.name, ctx.adapter.symbolName(prop)), ctx.repoRoot)
+        break
+      }
+      const fieldName = exactPropertyName(ctx.adapter, ctx, prop)
+      if (fieldName === undefined) {
+        failure = inexactNameRefusal(ctx, entry.declaration, `${label} ${entry.name} is refused: `)
+        break
+      }
+      const propType = certain(() => ctx.adapter.typeOfSymbol(prop))
+      const mapped =
+        propType === undefined
+          ? typeDiagnostic(ctx, "TSL-E116", entry.declaration, `no type found for property ${fieldName}`)
+          : mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, entry.declaration, 1, data === undefined && recordClass === undefined && passthroughField(ctx, prop))
+      if (isDiagnostic(mapped)) {
+        // Located at THIS record: a field type refused at collection (a callable interface, T-CHK-29) comes back from the
+        // cache located at its own declaration, which would attribute the record's refusal to the other declaration.
+        failure = { ...mapped, span: spanOf(entry.declaration, ctx.sourceFile, ctx.repoRoot), message: `${label} ${entry.name} is refused, field ${fieldName}: ${mapped.message}` }
+        break
+      }
+      fields.push({ name: fieldName, type: mapped, optional: ctx.adapter.symbolFacts(prop).has("optional") })
+    }
+    if (failure === undefined && ownFields !== undefined && fields.length !== ownFields.size) {
+      failure = typeDiagnostic(ctx, "TSL-E116", entry.declaration, `class ${entry.name}: a declared data field has no property on the instance type`)
+    }
+    if (failure !== undefined) {
+      refused.set(entry.id, failure)
+      caches(ctx).diagnostics.push(failure)
+      continue
+    }
+    // A record class's fields in its shape's order: a subclass's base fields first, then its own (T-P6-06), whatever order
+    // the checker lists the instance type's properties in.
+    if (recordClass !== undefined) {
+      const order = recordClass.fields.map((field) => field.key)
+      fields.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name))
+    }
+    declareType(ctx, { k: "record", id: entry.id, name: entry.name, fields, exact: true }, entry.declaration, true)
+    if (data !== undefined) registerDataClassRecord(ctx, entry.id, data)
+  }
+
+  progress.current = undefined
+
+  // Strict positivity of recursive groups (T-P0-29): a reference that closes
+  // a cycle through a Map/Set value or a function type refuses the
+  // declaration that holds it, with TSL-E109 at its source statement (a
+  // synthesized member of a union group reports at the union's alias).
+  const anchorOf = new Map<string, Gathered>()
+  for (const entry of gathered) anchorOf.set(entry.id, entry)
+  const groups = declarationGroups(caches(ctx).decls)
+  for (const [rawId, reason] of nonPositiveDeclarations(caches(ctx).decls)) {
+    const id = rawId as TypeId
+    if (refused.has(id)) continue
+    const decl = caches(ctx).decls.get(id)!
+    const group = groups.get(id) ?? [id]
+    const anchor = anchorOf.get(id) ?? group.map((member) => anchorOf.get(member)).find((entry) => entry !== undefined)
+    if (anchor === undefined) continue
+    const diagnostic = typeDiagnostic(ctx, "TSL-E109", anchor.declaration, `${decl.name} ${reason}`)
+    refused.set(id, diagnostic)
+    caches(ctx).diagnostics.push(diagnostic)
+  }
+
+  // Transitive refusal (T-P0-28): anything that mentions a refused type is
+  // refused with the root cause's code, to a fixpoint — a declaration, an
+  // interface or an alias, never silently emitted around a hole.
+  const nameOf = new Map<TypeId, Gathered>(interfaces.map((entry) => [entry.id, entry]))
+  const refuseDependent = (id: TypeId, at: Node, label: string, dependency: TypeId): void => {
+    const root = refused.get(dependency)!
+    const code = (root.code in TYPE_CODES ? root.code : "TSL-E116") as TypeDiagnosticCode
+    const derived: Diagnostic = {
+      ...typeDiagnostic(ctx, code, at, `${label} is refused because it depends on ${dependency}, which is refused (${root.code})`),
+      code: root.code,
+    }
+    refused.set(id, derived)
+    caches(ctx).diagnostics.push(derived)
+  }
+  for (let changed = true; changed;) {
+    changed = false
+    for (const decl of [...caches(ctx).decls.values()]) {
+      if (refused.has(decl.id)) continue
+      const dependency = declRefs(decl).find((ref) => refused.has(ref))
+      if (dependency === undefined) continue
+      const entry = nameOf.get(decl.id)
+      if (entry === undefined) {
+        // A synthesized declaration (union, inline record): no source
+        // statement of its own, so it carries the root cause without a
+        // second diagnostic.
+        refused.set(decl.id, refused.get(dependency)!)
+      } else {
+        refuseDependent(decl.id, entry.declaration, `interface ${entry.name}`, dependency)
+      }
+      changed = true
+    }
+    for (const entry of gathered) {
+      if (entry.kind !== SyntaxKind.TypeAliasDeclaration) continue
+      const target = caches(ctx).aliases.get(entry.name)
+      if (target === undefined || isDiagnostic(target)) continue
+      if (refused.has(entry.id)) {
+        // The alias IS a refused union declaration (same id): it carries that
+        // refusal, no second diagnostic.
+        caches(ctx).aliases.set(entry.name, refused.get(entry.id)!)
+        continue
+      }
+      const dependency = typeRefs(target).find((ref) => refused.has(ref))
+      if (dependency === undefined) continue
+      refuseDependent(entry.id, entry.declaration, `type alias ${entry.name}`, dependency)
+      caches(ctx).aliases.set(entry.name, refused.get(entry.id)!)
+      changed = true
+    }
+  }
+  // Publish the refusals: the declaration leaves the decl table and the
+  // name resolves to the refusal at every later reference site.
+  for (const [name, id] of [...caches(ctx).ids]) if (refused.has(id)) caches(ctx).ids.delete(name)
+  for (const [id, diagnostic] of refused) {
+    retractType(ctx, id)
+    const entry = nameOf.get(id)
+    if (entry !== undefined) {
+      caches(ctx).ids.delete(entry.name)
+      caches(ctx).aliases.set(entry.name, diagnostic)
+    }
+  }
+  return caches(ctx).decls
+}

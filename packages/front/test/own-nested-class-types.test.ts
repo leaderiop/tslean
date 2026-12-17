@@ -194,7 +194,7 @@ describe("a namespace alias is never refused with a set-aside top-level alias of
     probeNativeReads(() => {
       if (seen) return
       const asker = (new Error().stack ?? "").split("\n").slice(1).find((l) => !l.includes("/src/tsapi.ts") && !l.includes("own-nested-class-types")) ?? ""
-      if (!/\/src\/types\.ts:\d+/.test(asker)) return
+      if (!/\/src\/types(?:\.ts|\/[\w-]+\.ts):\d+/.test(asker)) return
       seen = true
       throw new Error("injected checker panic")
     })

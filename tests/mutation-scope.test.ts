@@ -42,7 +42,8 @@ const FRONT_CORE = front([
   "value-sources.ts",
 ])
 
-/** The D-16 front-rest members (decision 2c, "at the time of this record"). */
+/** The D-16 front-rest members (decision 2c, "at the time of this record"), plus the `types.ts` split files (D-16 amendment of
+ * 2026-12-16, T-P0-80: `types.ts` split up, not new code, so they keep its front-rest classification). */
 const FRONT_REST = front([
   "adapters/async.ts",
   "adapters/json.ts",
@@ -65,6 +66,14 @@ const FRONT_REST = front([
   "tsapi.ts",
   "tsir-scope.ts",
   "types.ts",
+  "types/classes.ts",
+  "types/codes.ts",
+  "types/collect.ts",
+  "types/context.ts",
+  "types/map-type.ts",
+  "types/naming.ts",
+  "types/schema.ts",
+  "types/structural.ts",
   "write.ts",
 ])
 

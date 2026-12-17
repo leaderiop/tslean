@@ -1,0 +1,780 @@
+import { refuse } from "../diagnostics.ts"
+import type { Diagnostic } from "@ts-lean/tsir"
+import { declarationGroups, idName, unaliased } from "@ts-lean/tsir"
+import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
+import type { Node, SignatureRef, SourceFile } from "../tsapi.ts"
+import type { TupleElementKind } from "../tsapi.ts"
+import { SyntaxKind, certain } from "../tsapi.ts"
+import { dataClassOfType, registerDataClassRecord } from "../adapters/effect.ts"
+import { isEsLibraryPath } from "../origin.ts"
+import { REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
+import { accessorRefusal } from "../ownership/realm.ts"
+import { encodeTypeInstance } from "../mono.ts"
+import { caches, checkpointTypeMap, declarations, declareType, noteDeclSite, noteReusedSites, retractType, rollbackTypeMap } from "./context.ts"
+import type { CheckerType, TypeMapContext } from "./context.ts"
+import { isDiagnostic, typeDiagnostic } from "./codes.ts"
+import { canonicalJson, declIdOrRefusal, declaredTypeNames, exactPropertyName, inexactNameRefusal, isGenericDeclaration, isMapKey, isRealmMember, mapPropertyField, memberKey, nonPositiveDeclarations, passthroughField, propertyShape, registerAnonymousRecord, relativeDeclFile, typeArgumentsOf } from "./naming.ts"
+import { mapType } from "./map-type.ts"
+
+/** The refusal's phrase for the kind of the first offending tuple member (`required` is never refused). */
+const TUPLE_MEMBER_PHRASE: Readonly<Record<TupleElementKind, string>> = {
+  required: "a required",
+  optional: "an optional",
+  rest: "a rest",
+  variadic: "a variadic",
+}
+
+export function mapTuple(
+  ctx: TypeMapContext,
+  type: CheckerType,
+  at: Node,
+  depth: number,
+): TsirType | Diagnostic {
+  const args = typeArgumentsOf(ctx, type)
+  if (args === undefined || args.length === 0) {
+    return typeDiagnostic(ctx, "TSL-E115", at, "tuple without element types")
+  }
+  // The adapter decodes the element kinds from `ElementFlags` (required, optional,
+  // rest, variadic). Only a fixed tuple (every member required) is admitted; the
+  // first offending member is refused by kind and index. Kinds that cannot be read
+  // are a refusal, never a guess: an unaudited reading is not admitted (T-P0-67).
+  const kinds = certain(() => ctx.adapter.tupleElements(type))
+  if (kinds === undefined) {
+    return typeDiagnostic(ctx, "TSL-E115", at, "tuple whose member kinds cannot be read")
+  }
+  const offending = kinds.findIndex((element) => element.kind !== "required")
+  if (offending >= 0) {
+    const kind = kinds[offending]!.kind
+    return typeDiagnostic(ctx, "TSL-E115", at, `tuple with ${TUPLE_MEMBER_PHRASE[kind]} member (member index ${offending})`)
+  }
+  const elems: TsirType[] = []
+  for (let i = 0; i < args.length; i += 1) {
+    const mapped = mapType(ctx, args[i]!, at, depth + 1)
+    if (isDiagnostic(mapped)) return mapped
+    elems.push(mapped)
+  }
+  return { k: "tuple", elems, readonly: false }
+}
+
+/** Whether a type named `RegExp` is the ES library's interface (every declaration of its symbol is in a lib file), not a
+ * user type of the same name. */
+function isEsLibRegExp(ctx: TypeMapContext, type: CheckerType): boolean {
+  const regExpSymbol = certain(() => ctx.adapter.typeSymbol(type))
+  const paths = regExpSymbol === undefined ? [] : ctx.adapter.declarationPaths(regExpSymbol)
+  return paths.length > 0 && paths.every(isEsLibraryPath)
+}
+
+function libTypeFor(
+  ctx: TypeMapContext,
+  type: CheckerType,
+  at: Node,
+  properties: readonly unknown[],
+  indexCount: number,
+): TsirType | undefined {
+  // Library types map to `lib` only when the handle is a NAMED reference
+  // type (an Effect class or interface). An anonymous struct carrying real
+  // properties or index signatures — e.g. the instance behind
+  // `typeof Schema.Struct({...}).Type` — falls through to the record
+  // construction in mapObject instead.
+  //
+  // A member-less object type here (the anonymous `{}` of
+  // `Object.keys(o: {})`, whose checker symbol is `__type`; a member-less
+  // library interface such as `Handle<T> {}`) has no library model: the
+  // model id is spelled in the type-only `lib:ts/<name>#type` namespace
+  // (that of `lib:ts/never#type`, which `builtinRef` does not parse), since
+  // `LibModelId` requires `lib:<module>/<path>#<export>` and a symbol name
+  // alone was rejected by the TSIR decoder, ending `ts-lean extract` in an
+  // uncaught SchemaError (T-P0-72). It stays a `lib` type, a value the
+  // model cannot see into: the translator gives it `TsLean.TslValue`, and
+  // the call-flow relation (`reachesRecord`) counts it as one that may
+  // hold a record, as before; only the spelling of the id changed.
+  if (properties.length > 0 || indexCount > 0) return undefined
+  const targetName = certain(() => ctx.adapter.referenceName(type))
+  if (targetName === undefined) return undefined
+  const args = typeArgumentsOf(ctx, type) ?? []
+  const mappedArgs: TsirType[] = []
+  for (const arg of args) {
+    const mapped = mapType(ctx, arg, at, 0)
+    if (isDiagnostic(mapped)) return undefined
+    mappedArgs.push(mapped)
+  }
+  return { k: "lib", model: `lib:ts/${targetName}#type`, args: mappedArgs }
+}
+
+export function mapObject(
+  ctx: TypeMapContext,
+  type: CheckerType,
+  at: Node,
+  depth: number,
+): TsirType | Diagnostic {
+  const refName = certain(() => ctx.adapter.referenceName(type))
+  // The ES `RegExp` (T-P6-07): the modelled regular-expression value (`TsLean.RegExp`), by the lib interface's name and
+  // origin, never by an alias's spelling. A literal is its only producer; the members the model runs are call forms.
+  if (refName === "RegExp" && isEsLibRegExp(ctx, type)) return REGEXP_VALUE_TYPE
+  if (refName === "Map" || refName === "ReadonlyMap") {
+    const args = typeArgumentsOf(ctx, type)
+    if (args === undefined || args.length !== 2) {
+      return typeDiagnostic(ctx, "TSL-E112", at, "Map without exactly two type arguments")
+    }
+    const key = mapType(ctx, args[0]!, at, depth + 1)
+    if (isDiagnostic(key)) return key
+    if (!isMapKey(key)) {
+      return typeDiagnostic(ctx, "TSL-E113", at, `map key type ${ctx.adapter.typeText(args[0]!)}`)
+    }
+    const value = mapType(ctx, args[1]!, at, depth + 1)
+    if (isDiagnostic(value)) return value
+    return { k: "map", key, value }
+  }
+  if (refName === "Set" || refName === "ReadonlySet") {
+    const args = typeArgumentsOf(ctx, type)
+    if (args === undefined || args.length !== 1) {
+      return typeDiagnostic(ctx, "TSL-E112", at, "Set without exactly one element type")
+    }
+    const elem = mapType(ctx, args[0]!, at, depth + 1)
+    if (isDiagnostic(elem)) return elem
+    return { k: "set", elem }
+  }
+  if (refName === "Record") {
+    const args = typeArgumentsOf(ctx, type)
+    if (args === undefined || args.length !== 2) {
+      return typeDiagnostic(ctx, "TSL-E112", at, "Record without exactly two type arguments")
+    }
+    const key = mapType(ctx, args[0]!, at, depth + 1)
+    if (isDiagnostic(key)) return key
+    if (!isMapKey(key)) {
+      return typeDiagnostic(ctx, "TSL-E113", at, `Record key type ${ctx.adapter.typeText(args[0]!)}`)
+    }
+    const value = mapType(ctx, args[1]!, at, depth + 1)
+    if (isDiagnostic(value)) return value
+    return { k: "map", key, value }
+  }
+
+  // An unresolved mapped-type reference carries no properties, no index
+  // signature and no supported generic shape (the `mapped` type fact is set):
+  // refuse. A checker-typed `Record<string, V>` (a field, a parameter, a
+  // result; `Readonly<…>` of one) is an instantiated mapped type with no
+  // properties but one string index signature: it maps below through that
+  // signature to the same `map` its alias declaration maps to from syntax
+  // (T-P2-25).
+  if (
+    ctx.adapter.typeFacts(type).has("mapped") &&
+    certain(() => ctx.adapter.properties(type)).length === 0 &&
+    certain(() => ctx.adapter.indexInfos(type)).length === 0
+  ) {
+    return typeDiagnostic(ctx, "TSL-E106", at, "unresolved mapped type")
+  }
+  // A plain function type (`(a: T) => R`: one call signature, nothing else) maps through `mapSignature`; any other object type
+  // that carries a call or construct signature is refused by kind (T-CHK-29), never mapped to a record or a function that drops a part.
+  // A declared interface is read as a record wherever it is mapped: one of this module was refused at collection (pass 1) and
+  // re-refuses through the name cache above; one declared in another module reaches here unregistered and is refused the same way.
+  const interfaceName = declaredInterfaceName(ctx, type)
+  const callable = callableShape(ctx, type, interfaceName !== undefined)
+  if (callable.plainCall !== undefined) return mapSignature(ctx, callable.plainCall, at, depth)
+  const callableRefusal = callableObjectRefusal(ctx, callable, at, interfaceName === undefined ? "an object type" : `interface ${interfaceName}`)
+  if (callableRefusal !== undefined) return callableRefusal
+
+  let indexInfos = certain(() => ctx.adapter.indexInfos(type))
+  let properties = certain(() => ctx.adapter.properties(type))
+  // An imported tagged data class instance (EL-COMP-011 §6, T-P5-02): only its
+  // declared data fields are the record (its own module registered the class
+  // by name; here it maps like the equivalent anonymous record).
+  const dataClass = dataClassOfType(ctx.adapter, type)
+  if (dataClass !== undefined) {
+    properties = properties.filter((p) => dataClass.fields.has(ctx.adapter.symbolName(p)))
+    indexInfos = []
+  }
+
+  // Property relations on anonymous object handles can come back empty when
+  // the handle was acquired through a schema or wrapper path; the widened
+  // (non-nullable) view carries them and is a different object, so the
+  // single rescue pass cannot loop.
+  if (properties.length === 0 && indexInfos.length === 0) {
+    const widened = certain(() => ctx.adapter.nonNullable(type))
+    if (widened !== undefined && ctx.adapter.typeId(widened) !== ctx.adapter.typeId(type)) {
+      const widenedProps = certain(() => ctx.adapter.properties(widened))
+      if (widenedProps.length > 0 || certain(() => ctx.adapter.indexInfos(widened)).length > 0) {
+        return mapType(ctx, widened, at, depth)
+      }
+    }
+  }
+
+  const lib = dataClass === undefined ? libTypeFor(ctx, type, at, properties, indexInfos.length) : undefined
+  if (lib !== undefined) return lib
+
+  if (indexInfos.length > 0) {
+    if (properties.length > 0 || indexInfos.length > 1) {
+      return typeDiagnostic(ctx, "TSL-E104", at, "index signature mixed with properties")
+    }
+    const info = indexInfos[0]!
+    if (info.key !== "string") {
+      return typeDiagnostic(ctx, "TSL-E104", at, "numeric index signature")
+    }
+    // A non-numeric key is not necessarily `string`: `symbol` (`Record<symbol, V>`, `{ [k: symbol]: V }`) and a string
+    // mapping (`Record<Uppercase<string>, V>`) also land here. The key type maps exactly as the `Record` branch above maps
+    // the alias spelling's key: `symbol` is TSL-E102, a string mapping TSL-E110, a template literal `str` (T-P0-74), so
+    // a checker-typed Record and an index signature never model a key the alias declaration refuses (T-P2-25).
+    const key = mapType(ctx, info.keyType, at, depth + 1)
+    if (isDiagnostic(key)) return key
+    // Defensive: every key that maps is `str` today (`number` is refused above, a union key is one signature per member).
+    if (!isMapKey(key)) return typeDiagnostic(ctx, "TSL-E113", at, "index signature key outside the map key types")
+    const value = mapType(ctx, info.value, at, depth + 1)
+    if (isDiagnostic(value)) return value
+    return { k: "map", key, value }
+  }
+
+  // An object type expanded in place that mentions itself has no declaration
+  // to refer to (a generic or anonymous recursive type: named non-generic
+  // declarations resolve to a `ref` before reaching here). Expanding it
+  // would only stop at the depth bound, exponentially late, so it refuses at
+  // the first re-entry (T-P0-29). An instantiation of a generic interface is the exception (T-P0-31): the instantiation
+  // itself becomes the declaration (`genericInstanceDeclaration`), so its re-entry is a `ref` to it.
+  const expanding = caches(ctx).expanding
+  const handleId = ctx.adapter.typeId(type)
+  const instance = genericInstance(ctx, type)
+  if (instance !== undefined) {
+    const registered = caches(ctx).instances.get(handleId)
+    if (registered !== undefined) {
+      const ref: TsirType = { k: "ref", decl: registered }
+      noteReusedSites(ctx, ref, at)
+      return ref
+    }
+  }
+  if (expanding.has(handleId)) {
+    if (instance !== undefined) {
+      const chosen = caches(ctx).recursiveInstances.get(handleId) ?? genericInstanceId(ctx, instance, at, depth)
+      if (isDiagnostic(chosen)) return chosen
+      caches(ctx).recursiveInstances.set(handleId, chosen)
+      return { k: "ref", decl: chosen }
+    }
+    return typeDiagnostic(
+      ctx,
+      "TSL-E118",
+      at,
+      `recursive type ${ctx.adapter.typeText(type)} has no non-generic declaration to refer to`,
+    )
+  }
+  if (instance !== undefined) {
+    const polymorphic = polymorphicRecursion(ctx, instance, at)
+    if (polymorphic !== undefined) return polymorphic
+  }
+  expanding.add(handleId)
+  if (instance !== undefined) caches(ctx).expandingInstances.set(handleId, instance)
+  // A plain record (no generic instance, no data class) may hold the `unknown` carrier in a field (T-P0-79, T-P0-46,
+  // `mapPropertyField`).
+  const unknownField = instance === undefined && dataClass === undefined
+  const fields: TsirField[] = []
+  let recursive: TypeId | undefined
+  try {
+    for (const prop of properties) {
+      if (isRealmMember(ctx.adapter, prop)) {
+        return refuse("TSL-E310", at, ctx.sourceFile, accessorRefusal(ctx.adapter.typeText(type), ctx.adapter.symbolName(prop)), ctx.repoRoot)
+      }
+      const fieldName = exactPropertyName(ctx.adapter, ctx, prop)
+      if (fieldName === undefined) return inexactNameRefusal(ctx, at, "")
+      const propType = certain(() => ctx.adapter.typeOfSymbol(prop))
+      if (propType === undefined) {
+        return typeDiagnostic(ctx, "TSL-E116", at, `no type found for property ${fieldName}`)
+      }
+      const mapped = mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, at, depth + 1, unknownField && passthroughField(ctx, prop))
+      if (isDiagnostic(mapped)) return mapped
+      fields.push({ name: fieldName, type: mapped, optional: ctx.adapter.symbolFacts(prop).has("optional") })
+    }
+  } finally {
+    expanding.delete(handleId)
+    if (instance !== undefined) {
+      caches(ctx).expandingInstances.delete(handleId)
+      recursive = caches(ctx).recursiveInstances.get(handleId)
+      caches(ctx).recursiveInstances.delete(handleId)
+    }
+  }
+  if (recursive !== undefined) {
+    const declared = genericInstanceDeclaration(ctx, recursive, fields, at)
+    if (isDiagnostic(declared)) return declared
+    caches(ctx).instances.set(handleId, recursive)
+    return { k: "ref", decl: recursive }
+  }
+  const key = memberKey(ctx, type)
+  const ownUnions = key === undefined ? undefined : caches(ctx).memberUnions.get(key)
+  if (instance !== undefined) {
+    const named = namedInstanceRecord(ctx, instance, fields, at, depth, ownUnions)
+    if (named !== undefined) {
+      if (isDiagnostic(named)) return named
+      caches(ctx).instances.set(handleId, named)
+      return { k: "ref", decl: named }
+    }
+  }
+  const record = objectRecordOf(ctx, fields, at, ownUnions)
+  if (isDiagnostic(record)) return record
+  if (dataClass !== undefined) registerDataClassRecord(ctx, record, dataClass)
+  return { k: "ref", decl: record }
+}
+
+/** The record an anonymous object type of these mapped fields denotes. The one
+ * identity rule of both paths that map an object: the checker path
+ * (`mapObjectType`) and the Schema declaration-text path (a `Schema.Struct` or
+ * `Schema.TaggedStruct` const used as a field, `mapSchemaTypeText`), so a
+ * nested schema record is the same declaration whichever path reaches it and
+ * `namedUnionOf` recognizes a text-mapped alias where a function narrows it
+ * (T-P2-62). */
+export function objectRecordOf(ctx: TypeMapContext, fields: readonly TsirField[], at: Node, ownUnions?: readonly TypeId[]): TypeId | Diagnostic {
+  // An object type whose tag literal names a variant of a collected union
+  // and whose other fields are exactly that variant's is the VARIANT (a
+  // narrowed `p` in `if (p._tag === "Rules")`, or the literal
+  // `{ _tag: "Rules", rules }` built against the union): it refs the
+  // variant's record, not a second anonymous record of the same shape
+  // (T-P0-29). The tag itself is the union's constructor, not a field.
+  // A union declared LATER than the alias being mapped is asked too
+  // (T-P2-77): the checker path maps the same object after every alias is
+  // collected, so the identity must not depend on the declaration order.
+  // A member of a collected union (a value of that union narrowed to it) is
+  // asked of its OWN union first (`ownUnions`, T-P2-82): a union declared
+  // earlier with a member of the same shape must not take it.
+  const variant = variantRecordOf(ctx, fields, ownUnions) ?? pendingVariantRecordOf(ctx, fields)
+  if (variant !== undefined) return variant
+  // An anonymous object type with exactly the fields of ONE collected
+  // interface is that interface (`{ condition, effect }` built against
+  // `Rule`): TypeScript compares records by shape, and a recursive or
+  // union-carrying record is a distinct nominal Lean type, so the literal
+  // must not become a second same-shape declaration. Two interfaces of one
+  // shape are ambiguous and left to the structural shapes (T-P2-09-F4).
+  const named = namedRecordOf(ctx, fields)
+  if (named !== undefined) return named
+  const registered = registerAnonymousRecord(ctx, "Record", fields.map((f) => f.name).sort(), fields, at)
+  return isDiagnostic(registered) ? registered : registered.id
+}
+
+/** Structural type equality for shape matching. `readonly` is not part of a
+ * TypeScript type's identity for assignability (a `T[]` flows into a
+ * `ReadonlyArray<T>` and back through a read), and Lean's `List` is the same
+ * carrier either way, so it is ignored (as in the translator's shapes). */
+const sameType = (a: TsirType, b: TsirType): boolean => shapeKey(a) === shapeKey(b)
+const shapeKey = (type: TsirType): string => JSON.stringify(type, (key, value) => (key === "readonly" ? undefined : value))
+
+/** A record's fields as one key: name, optionality and `shapeKey` of each, in name order. Two field lists with unique
+ * names have the same signature exactly when each field of one has a field of the other of the same name, optionality
+ * and `sameType` (what `namedRecordOf` matches), so the signature selects its candidates. */
+export function fieldSignature(fields: readonly TsirField[]): string {
+  const keyed = fields.map((f) => [f.name, f.optional, shapeKey(f.type)] as const)
+  keyed.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  return JSON.stringify(keyed)
+}
+
+/** The collected NAMED union (a registered alias) whose tag field, tags and
+ * variant fields equal these. Of several, the one union that has one of these
+ * member type literals as its own member (`memberUnions`, T-P2-82): `Q | undefined`
+ * flattens to `Q`'s own members, so it is `Q` even beside a union `P` of the
+ * same variants. Members of both (or of neither) leave it ambiguous. */
+export function namedUnionOf(
+  ctx: TypeMapContext,
+  tagField: string,
+  variants: readonly TsirVariant[],
+  memberDecls: readonly TsirTypeDecl[],
+  members: readonly CheckerType[],
+): TypeId | undefined {
+  const matches: TypeId[] = []
+  const wanted = new Map<TsirTag, readonly TsirField[]>()
+  for (const [i, variant] of variants.entries()) {
+    const record = memberDecls[i]
+    if (record === undefined || record.k !== "record") return undefined
+    wanted.set(variant.tag, record.fields)
+  }
+  for (const decl of caches(ctx).unions()) {
+    if (decl.k !== "union" || !caches(ctx).isNamed(decl.id) || decl.tagField !== tagField || decl.variants.length < variants.length) continue
+    // Every wanted variant is one of the named union's (a union NARROWED by
+    // control flow, `Policy` minus the tags already tested, is still a
+    // `Policy` value: same Lean type, fewer possible constructors).
+    const covered = [...wanted].every(([tag, fields]) => {
+      const own = decl.variants.find((v) => v.tag === tag)
+      const record = own === undefined ? undefined : caches(ctx).decls.get(own.record)
+      if (record === undefined || record.k !== "record" || record.fields.length !== fields.length) return false
+      return record.fields.every((f) => {
+        const given = fields.find((g) => g.name === f.name)
+        return given !== undefined && given.optional === f.optional && sameType(given.type, f.type)
+      })
+    })
+    if (covered) matches.push(decl.id)
+  }
+  if (matches.length <= 1) return matches[0]
+  const own = matches.filter((union) => members.some((member) => {
+    const key = memberKey(ctx, member)
+    return key !== undefined && caches(ctx).memberUnions.get(key)?.includes(union) === true
+  }))
+  return own.length === 1 ? own[0] : undefined
+}
+
+/** The one collected interface whose record has exactly these fields (names,
+ * optionality, types), or undefined when none or several do. */
+function namedRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]): TypeId | undefined {
+  if (fields.length === 0) return undefined
+  const matches: TypeId[] = []
+  // Only a record of the same field signature can match (the index of `decls` by signature, T-CHK-45); the check below
+  // is the definition, kept as it was.
+  for (const decl of caches(ctx).recordsShaped(fieldSignature(fields))) {
+    if (decl.k !== "record" || !caches(ctx).isNamed(decl.id) || decl.fields.length !== fields.length) continue
+    const same = decl.fields.every((own) => {
+      const given = fields.find((f) => f.name === own.name)
+      return given !== undefined && given.optional === own.optional && sameType(given.type, own.type)
+    })
+    if (same) matches.push(decl.id)
+    // A second match already makes the answer "ambiguous" (T-CHK-45: N same-shape interfaces are N candidates).
+    if (matches.length > 1) return undefined
+  }
+  return matches.length === 1 ? matches[0] : undefined
+}
+
+/** The variant record of a collected union that these mapped fields denote:
+ * a literal field (string or boolean) named like the union's tag field selects the
+ * variant, and the remaining fields must be the variant record's own (same
+ * names, optionality and types). Undefined when no union claims them. */
+function variantRecordOf(ctx: TypeMapContext, fields: readonly TsirField[], ownUnions?: readonly TypeId[]): TypeId | undefined {
+  // The fields' own unions first (T-P2-82): the unions whose member type literal they were mapped from. Only when none of
+  // them claims the fields (an instantiation whose fields differ) does every union compete.
+  if (ownUnions !== undefined) {
+    const own = claimantOf(ctx, fields, ownUnions.flatMap((id) => caches(ctx).decls.get(id) ?? []))
+    if (own !== undefined) return own
+  }
+  return claimantOf(ctx, fields, caches(ctx).unions())
+}
+
+/** The variant record of the first union of `unions` that claims these fields (`variantRecordOf`). */
+function claimantOf(ctx: TypeMapContext, fields: readonly TsirField[], unions: Iterable<TsirTypeDecl>): TypeId | undefined {
+  // The first union in declaration order that claims the fields: the unions come from an index in no order, so the
+  // claimant of the lowest rank wins, as the walk of every declaration in order found it (T-CHK-45).
+  let found: { readonly id: TypeId; readonly union: TypeId; readonly rank: number } | undefined
+  for (const decl of unions) {
+    if (decl.k !== "union" || caches(ctx).unclaimableUnions.has(decl.id)) continue
+    const rank = caches(ctx).rankOf(decl.id)
+    if (found !== undefined && found.rank < rank) continue
+    const tagged = fields.find((f) => f.name === decl.tagField)
+    if (tagged === undefined || tagged.type.k !== "lit" || (typeof tagged.type.value !== "string" && typeof tagged.type.value !== "boolean")) continue
+    const wantedTag = tagged.type.value
+    const variant = decl.variants.find((v) => v.tag === wantedTag)
+    const record = variant === undefined ? undefined : caches(ctx).decls.get(variant.record)
+    if (record === undefined || record.k !== "record") continue
+    const rest = fields.filter((f) => f.name !== decl.tagField)
+    if (rest.length !== record.fields.length) continue
+    const same = record.fields.every((own) => {
+      const given = rest.find((f) => f.name === own.name)
+      return given !== undefined && given.optional === own.optional && sameType(given.type, own.type)
+    })
+    if (same) found = { id: record.id, union: decl.id, rank }
+  }
+  if (found !== undefined) caches(ctx).claimedUnions.add(found.union)
+  return found?.id
+}
+
+/** The variant record of a union alias the alias pass has not mapped yet that claims these fields (T-P2-77): each pending
+ * union alias, in declaration order, is mapped on trial and rolled back; the first whose union claims the fields
+ * (`variantRecordOf`) is then mapped for good (the alias pass skips it later), and every other maps at its own turn exactly
+ * as before. Only an object with a literal field can be a variant (the tag), so no other object asks. */
+function pendingVariantRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]): TypeId | undefined {
+  const pending = caches(ctx).pendingUnionAliases
+  if (pending.size === 0 || caches(ctx).onDemandTrial) return undefined
+  const tagged = fields.some((f) => f.type.k === "lit" && (typeof f.type.value === "string" || typeof f.type.value === "boolean"))
+  if (!tagged) return undefined
+  for (const [id, mapAlias] of [...pending]) {
+    const before = checkpointTypeMap(ctx)
+    pending.delete(id)
+    caches(ctx).onDemandTrial = true
+    try {
+      mapAlias()
+    } finally {
+      caches(ctx).onDemandTrial = false
+    }
+    // Whatever the trial registered decides, as the checker path decides after the collection (a refused alias registers
+    // no union).
+    const claims = variantRecordOf(ctx, fields) !== undefined
+    rollbackTypeMap(ctx, before)
+    if (!claims) continue
+    // It claims: mapped again for good, now with its own object types free to ask the aliases still pending, exactly as at
+    // its own turn (the trial above did not let them).
+    pending.delete(id)
+    mapAlias()
+    return variantRecordOf(ctx, fields)
+  }
+  return undefined
+}
+
+/** The signatures and members of an object type, read once (T-CHK-29). `plainCall` is set only for a plain function type: exactly
+ * one call signature and nothing else (no construct signature, property, index signature or type argument; a generic interface's
+ * instantiation is a reference with type arguments, an anonymous function type is not). A type read as a record (a declared
+ * interface, an intersection member: only its properties are kept) is never a plain function type, even with a single call
+ * signature and no member: its record would drop the signature. */
+type CallableShape = {
+  readonly calls: number
+  readonly constructs: number
+  readonly plainCall: SignatureRef | undefined
+}
+
+export function callableShape(ctx: TypeMapContext, type: CheckerType, readAsRecord = false): CallableShape {
+  const calls = certain(() => ctx.adapter.callSignatures(type))
+  const constructs = certain(() => ctx.adapter.constructSignatures(type))
+  if (calls.length === 0 && constructs.length === 0) return { calls: 0, constructs: 0, plainCall: undefined }
+  const plain =
+    !readAsRecord &&
+    calls.length === 1 &&
+    constructs.length === 0 &&
+    certain(() => ctx.adapter.properties(type)).length === 0 &&
+    certain(() => ctx.adapter.indexInfos(type)).length === 0 &&
+    (typeArgumentsOf(ctx, type) ?? []).length === 0
+  return { calls: calls.length, constructs: constructs.length, plainCall: plain ? calls[0] : undefined }
+}
+
+/** The name of the interface `type` is an instance of, when its symbol is a declared interface (own or of another module). */
+function declaredInterfaceName(ctx: TypeMapContext, type: CheckerType): string | undefined {
+  const symbol = certain(() => ctx.adapter.typeSymbol(type))
+  if (symbol === undefined || !ctx.adapter.symbolFacts(symbol).has("interface")) return undefined
+  return ctx.adapter.symbolName(symbol)
+}
+
+/** An instantiation of a generic interface (T-P0-31): the generic's symbol id and name, and its type arguments in the
+ * checker's order (those of enclosing declarations first, then its own). */
+export interface GenericInstance {
+  readonly symbolId: number
+  readonly name: string
+  readonly args: readonly CheckerType[]
+  /** The file that declares the generic, or `undefined` when the checker does not say. */
+  readonly home: SourceFile | undefined
+}
+
+/** The generic declaration `type` instantiates (T-P6-13): a generic interface (of any module, T-P0-31), or a generic type
+ * alias of an object type declared by the module being mapped (`type Pair<A, B = string> = { … }` met as `Pair<number>`,
+ * its arguments with the defaults applied). `undefined` for any other type: a non-generic declaration, an anonymous
+ * object, a generic alias of another module (it keeps the structural record of the module that maps it). */
+function genericInstance(ctx: TypeMapContext, type: CheckerType): GenericInstance | undefined {
+  return genericInterfaceInstance(ctx, type) ?? genericAliasInstance(ctx, type)
+}
+
+/** The generic type alias of this module that `type` was named through, with the checker's alias type arguments. */
+function genericAliasInstance(ctx: TypeMapContext, type: CheckerType): GenericInstance | undefined {
+  const instanceAlias = certain(() => ctx.adapter.aliasSymbol(type))
+  if (instanceAlias === undefined) return undefined
+  const aliasDeclaration = certain(() => ctx.adapter.primaryDeclaration(instanceAlias))
+  if (aliasDeclaration === undefined || aliasDeclaration.kind !== SyntaxKind.TypeAliasDeclaration || !isGenericDeclaration(aliasDeclaration)) return undefined
+  const aliasHome = certain(() => ctx.adapter.sourceFileOf(aliasDeclaration))
+  if (aliasHome === undefined || aliasHome.fileName.toLowerCase() !== ctx.sourceFile.fileName.toLowerCase()) return undefined
+  const aliasArgs = certain(() => ctx.adapter.aliasTypeArguments(type))
+  if (aliasArgs === undefined) return undefined
+  return { symbolId: ctx.adapter.symbolId(instanceAlias), name: ctx.adapter.symbolName(instanceAlias), args: aliasArgs, home: aliasHome }
+}
+
+/** The generic interface `type` instantiates, or `undefined` for any other type (a non-generic interface, an anonymous
+ * object, a generic type alias: {@link genericAliasInstance}). */
+function genericInterfaceInstance(ctx: TypeMapContext, type: CheckerType): GenericInstance | undefined {
+  const symbol = certain(() => ctx.adapter.typeSymbol(type))
+  if (symbol === undefined || !ctx.adapter.symbolFacts(symbol).has("interface")) return undefined
+  const declaration = certain(() => ctx.adapter.primaryDeclaration(symbol))
+  if (declaration === undefined || declaration.kind !== SyntaxKind.InterfaceDeclaration || !isGenericDeclaration(declaration)) return undefined
+  const args = typeArgumentsOf(ctx, type)
+  if (args === undefined) return undefined
+  const home = certain(() => ctx.adapter.sourceFileOf(declaration))
+  return { symbolId: ctx.adapter.symbolId(symbol), name: ctx.adapter.symbolName(symbol), args, home }
+}
+
+/** The declaration id of a recursive instantiation (T-P0-31): `<generic>__<key>` in the module being mapped, the key the
+ * monomorphizer's encoding of the mapped type arguments joined by `_` (`Role<string>` → `Role__str`), so the id is a pure
+ * function of the instantiation and every context that maps it (a lowering, the mono planner's `mapArg`) chooses the
+ * same one. A name that a declaration of the module spells is refused, never shared.
+ *
+ * Only the generic's own module declares its recursive instantiations: a module that maps an instantiation of a generic
+ * declared elsewhere is refused TSL-E118 (the T-P0-29 refusal, with the reason). A declaration of its own would be a
+ * second record of the same instantiation (`t:a.ts#Chain__num` beside `t:b.ts#Chain__num`), and a value crossing the
+ * module boundary would change type, which no conversion bridges (a recursive record). */
+function genericInstanceId(ctx: TypeMapContext, instance: GenericInstance, at: Node, depth: number): TypeId | Diagnostic {
+  const home = instance.home
+  if (home === undefined || home.fileName.toLowerCase() !== ctx.sourceFile.fileName.toLowerCase()) {
+    const where = home === undefined ? "an unknown module" : (relativeDeclFile(ctx, home) ?? "a file outside the repository root")
+    return typeDiagnostic(
+      ctx,
+      "TSL-E118",
+      at,
+      `recursive instantiation of the generic ${instance.name} of another module (${where}): only that module declares its recursive instantiations, so this module has no declaration to refer to`,
+    )
+  }
+  const name = instanceName(ctx, instance, at, depth)
+  return isDiagnostic(name) ? name : instanceDeclId(ctx, name, at)
+}
+
+/** The name of an instantiation: `<generic>__<key>`, the key the monomorphizer's encoding of the mapped type arguments
+ * joined by `_` (T-P0-31), or the refusal of the first argument that does not map. */
+function instanceName(ctx: TypeMapContext, instance: GenericInstance, at: Node, depth: number): string | Diagnostic {
+  const keys: string[] = []
+  for (const arg of instance.args) {
+    const mapped = mapType(ctx, arg, at, depth + 1)
+    if (isDiagnostic(mapped)) return mapped
+    keys.push(encodeTypeInstance(mapped))
+  }
+  return `${instance.name}__${keys.join("_")}`
+}
+
+/** The declaration id of the instantiation `name` in the module being mapped; a name a declaration of the module spells
+ * is refused TSL-E108, never shared. */
+function instanceDeclId(ctx: TypeMapContext, name: string, at: Node): TypeId | Diagnostic {
+  if (declaredTypeNames(ctx.sourceFile).has(name)) {
+    return typeDiagnostic(ctx, "TSL-E108", at, `the instantiation ${name} is named like a declaration of its module`)
+  }
+  return declIdOrRefusal(ctx, ctx.sourceFile, name, at)
+}
+
+/** The named declaration of a non-recursive instantiation of a generic declared by the module being mapped (T-P6-13):
+ * `Box<string>` is the record `t:<module>#Box__str`, the way T-P0-31 names a recursive one, so every use of one
+ * instantiation is one declaration and two instantiations never share one. `undefined` (the caller keeps the structural
+ * record) when the generic is another module's (only its own module declares its instantiations, T-P0-31), when a
+ * collected union claims the fields as one of its variants (the variant is the type, T-P0-29), when a type argument
+ * does not map (an argument the body never reads: the record does not depend on it), or when a declaration of the module
+ * spells the instantiation's name (the name is never shared). */
+function namedInstanceRecord(
+  ctx: TypeMapContext,
+  instance: GenericInstance,
+  fields: readonly TsirField[],
+  at: Node,
+  depth: number,
+  ownUnions: readonly TypeId[] | undefined,
+): TypeId | Diagnostic | undefined {
+  const home = instance.home
+  if (home === undefined || home.fileName.toLowerCase() !== ctx.sourceFile.fileName.toLowerCase()) return undefined
+  if ((variantRecordOf(ctx, fields, ownUnions) ?? pendingVariantRecordOf(ctx, fields)) !== undefined) return undefined
+  const checkpoint = checkpointTypeMap(ctx)
+  const name = instanceName(ctx, instance, at, depth)
+  // A name a declaration of the module spells (`Wrap<number>` beside `interface Wrap__num`) is never shared: the
+  // instantiation keeps its structural record, as before T-P6-13 (a recursive one has no structural record and refuses).
+  if (isDiagnostic(name) || declaredTypeNames(ctx.sourceFile).has(name)) {
+    rollbackTypeMap(ctx, checkpoint)
+    return undefined
+  }
+  const id = instanceDeclId(ctx, name, at)
+  return isDiagnostic(id) ? id : genericInstanceDeclaration(ctx, id, fields, at)
+}
+
+/** Polymorphic recursion (T-P0-31): `instance` re-enters a generic whose expansion is in flight at a type argument that
+ * properly contains a type argument of that enclosing instantiation (`Nest<number>` → `Nest<Nest<number>>`, or
+ * `Nest<number[]>`). Each such step is a new instantiation, so the set never closes: it is refused, never expanded until
+ * the depth bound. Conservative: a growing argument whose own instantiation would close is refused as well. */
+function polymorphicRecursion(ctx: TypeMapContext, instance: GenericInstance, at: Node): Diagnostic | undefined {
+  for (const outer of caches(ctx).expandingInstances.values()) {
+    if (outer.symbolId !== instance.symbolId) continue
+    const outerIds = new Set(outer.args.map((arg) => ctx.adapter.typeId(arg)))
+    if (instance.args.some((arg) => properlyContains(ctx, arg, outerIds, 0))) {
+      const name = instance.name
+      return typeDiagnostic(ctx, "TSL-E118", at, `polymorphic recursion: ${name} re-enters itself at a type argument that contains an argument of the enclosing ${name} instantiation, so its instantiations never close`)
+    }
+  }
+  return undefined
+}
+
+/** Whether a type argument of `type` (of a reference: an instantiation, an array), at any depth up to the bound, has one
+ * of `ids`. A growth hidden in a union argument (`Nest<Nest<T> | undefined>`) is not seen here; it still stops, at the
+ * mapper depth bound (TSL-E118). */
+function properlyContains(ctx: TypeMapContext, type: CheckerType, ids: ReadonlySet<number>, depth: number): boolean {
+  if (depth > 16) return false
+  return (typeArgumentsOf(ctx, type) ?? []).some((part) => ids.has(ctx.adapter.typeId(part)) || properlyContains(ctx, part, ids, depth + 1))
+}
+
+/** Registers the record of a recursive instantiation under the id its re-entry chose (T-P0-31). The same instantiation
+ * mapped again registers the same record; a different record at that id is refused (TSL-E108). A recursion through a
+ * Map/Set value or a function type is refused TSL-E109, as for a named interface (T-P0-29 positivity). */
+function genericInstanceDeclaration(ctx: TypeMapContext, id: TypeId, fields: readonly TsirField[], at: Node): TypeId | Diagnostic {
+  const decl: TsirTypeDecl = { k: "record", id, name: idName(id), fields, exact: true }
+  const decls = caches(ctx).decls
+  const existing = decls.get(id)
+  if (existing !== undefined) {
+    if (canonicalJson(existing) !== canonicalJson(decl)) {
+      return typeDiagnostic(ctx, "TSL-E108", at, `${decl.name}: two different records of one instantiation have the same declaration id`)
+    }
+    noteDeclSite(ctx, id, at)
+    return id
+  }
+  declareType(ctx, decl, at)
+  const nonPositive = nonPositiveDeclarations(decls)
+  const reason = (declarationGroups(decls).get(id) ?? [id]).map((member) => nonPositive.get(member)).find((found) => found !== undefined)
+  if (reason !== undefined) {
+    retractType(ctx, id)
+    return typeDiagnostic(ctx, "TSL-E109", at, `${decl.name} ${reason}`)
+  }
+  return id
+}
+
+/** The refusal of an object type that carries a call or construct signature and is not a plain function type (T-CHK-29, C09.29):
+ * `TSL-E230` (the unsupported-shape row a type can be refused with) for a call signature, `TSL-E107` for a construct signature. */
+export function callableObjectRefusal(ctx: TypeMapContext, shape: CallableShape, at: Node, label: string): Diagnostic | undefined {
+  if (shape.plainCall !== undefined) return undefined
+  // More than one call signature (an overload set, `typeof` an overloaded declaration included) is never plain either: TSIR has
+  // one signature per function type. Refused here with its count (T-CHK-30, C09.30: `overloaded-function-types.test.ts`); only
+  // the call-visible list counts, so the implementation signature of an overloaded declaration is never an overload.
+  if (shape.calls > 1) {
+    return typeDiagnostic(ctx, "TSL-E230", at, `${label} with ${shape.calls} call signatures: an overload set is outside v0 (one signature per function type)`)
+  }
+  if (shape.calls > 0) {
+    return typeDiagnostic(ctx, "TSL-E230", at, `${label} with a call signature: a callable object type is outside v0 (its record would drop the signature)`)
+  }
+  if (shape.constructs > 0) {
+    return typeDiagnostic(ctx, "TSL-E107", at, `${label} with a construct signature: constructor signatures are outside v0`)
+  }
+  return undefined
+}
+
+function mapSignature(
+  ctx: TypeMapContext,
+  signature: SignatureRef,
+  at: Node,
+  depth: number,
+): TsirType | Diagnostic {
+  const shape = ctx.adapter.signatureShape(signature)
+  const parameterTypes: TsirType[] = []
+  const rest = certain(() => shape.rest) ?? false
+  let isRest = false
+  const parameters = certain(() => shape.parameters) ?? []
+  for (const [index, parameter] of parameters.entries()) {
+    const type = certain(() => ctx.adapter.typeOfSymbol(parameter))
+    if (type === undefined) {
+      return typeDiagnostic(ctx, "TSL-E116", at, `no type found for parameter ${ctx.adapter.symbolName(parameter)}`)
+    }
+    // A fixed parameter takes the signature's type at its position (`getTypeOfParameter`), not its symbol's: a parameter
+    // with a default value (`(x: T = d) => …`) is `T | undefined` there, as the definition's own parameter is (T-P6-31,
+    // `lower/default-params.ts`), while its symbol is the `T` the body reads. A rest parameter's symbol is its list.
+    const atCall = rest && index === parameters.length - 1 ? type : certain(() => ctx.adapter.parameterType(signature, index))
+    if (atCall === undefined) {
+      return typeDiagnostic(ctx, "TSL-E116", at, `no type found at the position of parameter ${ctx.adapter.symbolName(parameter)}`)
+    }
+    const mapped = mapType(ctx, atCall, at, depth + 1)
+    if (isDiagnostic(mapped)) return mapped
+    // A REST parameter takes its arguments as separate values (`f(1, 2)` for `(...xs: number[]) => …`): the function type
+    // carries the list as its last parameter and the rest flag (`tsir/0.6`, T-CHK-25), and a call packs the trailing
+    // arguments into one list. A TUPLE rest takes its members as separate arguments of different types, which no list
+    // models (T-P0-67, T-CHK-06): refused by kind.
+    if (rest && index === parameters.length - 1) {
+      const list = restListOf(ctx, mapped)
+      if (list.k === "list") {
+        parameterTypes.push(list.type)
+        isRest = true
+        continue
+      }
+      const name = ctx.adapter.symbolName(parameter)
+      return typeDiagnostic(
+        ctx,
+        "TSL-E230",
+        at,
+        list.k === "tuple"
+          ? `a function type with a tuple-typed rest parameter \`...${name}\`: a call passes its members as separate arguments`
+          : `a function type with a rest parameter \`...${name}\` that is neither an array nor a tuple`,
+      )
+    }
+    parameterTypes.push(mapped)
+  }
+  const returnType = certain(() => shape.returnType)
+  if (returnType === undefined) {
+    return typeDiagnostic(ctx, "TSL-E116", at, "signature without a return type")
+  }
+  const mapped = mapType(ctx, returnType, at, depth + 1)
+  if (isDiagnostic(mapped)) return mapped
+  return isRest ? { k: "fn", params: parameterTypes, result: mapped, throws: null, rest: true } : { k: "fn", params: parameterTypes, result: mapped, throws: null }
+}
+
+/** What a REST parameter's mapped type is (T-CHK-25): a list (the array, alias-resolved: a rest parameter is an ordinary list
+ * parameter and a call packs its trailing arguments into it), a tuple (refused: its members are separate arguments of
+ * their own types), or neither. */
+export function restListOf(ctx: TypeMapContext, mapped: TsirType): { readonly k: "list"; readonly type: Extract<TsirType, { readonly k: "array" }> } | { readonly k: "tuple" } | { readonly k: "other" } {
+  const resolved = unaliased(mapped, declarations(ctx))
+  if (resolved.k === "array") return { k: "list", type: resolved }
+  return resolved.k === "tuple" ? { k: "tuple" } : { k: "other" }
+}
