@@ -49,7 +49,17 @@ const goldenNames = modulesIn(GOLDEN_DIR)
 const withoutTypeSpans = (module: unknown): unknown => ({ ...(module as Json), types: ((module as Json)["types"] as Json[]).map(({ span: _span, ...decl }) => decl) })
 /** A golden module without its instance links (`tsir/0.11`, T-P4-17): refused under every older spelling, like the spans. */
 const withoutInstanceLinks = (module: unknown): unknown => ({ ...(module as Json), functions: ((module as Json)["functions"] as Json[]).map(({ instanceOf: _link, ...fn }) => fn) })
-const goldens = new Map(goldenNames.map((name) => [name, withoutInstanceLinks(withoutTypeSpans(readJson(new URL(name, GOLDEN_DIR))))] as const))
+/** A JSON value without the plain-object marker of its `map` types (`tsir/0.14`, T-P2-158): refused under every older
+ * spelling, like the spans; `version.test.ts` and `record-plain-map-codec.test.ts` pin the marker itself. */
+function withoutPlainMarkers(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutPlainMarkers)
+  if (value !== null && typeof value === "object") {
+    const isMap = (value as Json)["k"] === "map"
+    return Object.fromEntries(Object.entries(value as Json).filter(([key]) => !(isMap && key === "plain")).map(([key, child]) => [key, withoutPlainMarkers(child)]))
+  }
+  return value
+}
+const goldens = new Map(goldenNames.map((name) => [name, withoutPlainMarkers(withoutInstanceLinks(withoutTypeSpans(readJson(new URL(name, GOLDEN_DIR)))))] as const))
 const allTypes = [...goldens.values()].flatMap((module) => (module as { readonly types: never[] }).types)
 
 /* T-BLT-18 proved the `form: null` rule over test-only adapter goldens; since T-P5-03b removed the TSL-E400 gate the
