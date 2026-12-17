@@ -22,6 +22,8 @@ touches:
   - "packages/cli/test/effect-oracle*.test.ts"
   - "lean/TsLean/Oracle.lean"
   - "lean/TsLean/Lib/Effect.lean"
+  - "lean/TsLean/Lib/EffectOracle.lean"
+  - "lean/TsLean.lean"
   - "lean/TsLeanCorpus/**"
   - "lean/TsLeanCorpus.lean"
   - "spec/components/009-drt-encoding.md"
