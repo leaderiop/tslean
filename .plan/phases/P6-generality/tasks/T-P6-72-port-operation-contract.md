@@ -17,10 +17,15 @@ touches:
   - "lean/TsLeanCorpus/**"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - "proof/TsLeanProofs/SignatureHistory.lean"
+  - "packages/front/src/adapters/effect.ts"
+  - "packages/front/src/registry/effect.ts"
+  - "spec/components/007-ownership-tier1.md"
+  - "spec/components/011-effect-adapter.md"
+  - "spec/README.md"
 kpis: [TSL-C3, TSL-E3]
 adrs: [ADR-EL-016]
 evidence: []
-ccr: null
+ccr: CCR-EL-331
 ---
 
 # T-P6-72 — Judge a port operation by a declared contract under R-External; port the two blocked SignatureHistory theorems
