@@ -3,7 +3,7 @@ id: T-P0-80
 title: "Split the `packages/front/src/types.ts` hub (4302 lines) into modules under `packages/front/src/types/`, behaviour-preserving, holding the hub exclusively (D-19 §8.1)"
 phase: P0
 lane: front
-status: review
+status: done
 owner: wf101-impl-T-P0-80
 claimed_at: 2026-12-17T04:00:28Z
 size: M
@@ -67,7 +67,7 @@ This task holds the hub **exclusively** (`hub_exclusive`, §8.1 rule 1): it rena
 - [x] `pnpm typecheck:packages` and `node scripts/check-front-hygiene.mjs` exit 0.
 - [x] `wc -l packages/front/src/types.ts` well below 4302, and no file under `packages/front/src/types/` above about 1000 lines.
 - [x] `node scripts/check-plan.mjs` exits 0.
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1).
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1).
 
 ## Pitfalls
 - Import cycles: a moved helper that imports from `../types` while `types.ts` imports it back makes an ESM cycle; route shared helpers through a leaf module.
@@ -134,3 +134,10 @@ This task holds the hub **exclusively** (`hub_exclusive`, §8.1 rule 1): it rena
 - Verdict: approved (train). Not a solo exception (no §7 (a)/(b) path, not an exit task, priority normal).
 - baseline-only: n/a (full gate run by the train)
 - train: ready
+
+### 2026-12-17T08:10Z · wf101-train-1 · review → done
+- full gate: train wf101-train-1, `pnpm check` exit 0 on the stack top (main 66b292623 + T-P0-80 + T-P6-69, top 713614ef4): `run-check: all steps passed`; vitest 553 files, 17092 tests, 3 failed = the 3 known `evaluate-decision.differential` (ratchet: 0 unexpected, 3 known): baseline-only: yes. Ticks the "`pnpm check` exits 0" line.
+- Earlier run (gate 1, stack on main 8a7fe5a90, top 5ab20c40c): only extra failure `packages/drt/test/tsrunner.test.ts > … a nested timer (20 ms then 20 ms) that exits is the same: returned, one fault` (timing; load1 about 30); re-run alone on the same tree → 131/131 passed (load 22.07 before, 32.62 after), a load flake per §11.10. Main then moved (T-P5-03b, touches front/translate/spec), so the stack was rebased and gate 2 above was run (§9.1 step 6).
+- Main moved again during gate 2 by plan-only commits (66b292623..a9d4e4570: task files, trackers, PROTOCOL §14 note, D-21); stack rebased onto a9d4e4570 (code tree unchanged: `git diff 713614ef4 <new top>` equals `git diff 66b292623 a9d4e4570`, plan files only); re-run on the new top: `node scripts/check-plan.mjs` exit 0, `--step 10-plan-lint` all passed, `npx vitest run tests/check-plan.test.ts` 213 passed.
+- touches-diff on the rebased branch: `node scripts/check-plan.mjs --touches-diff T-P0-80` → 16 paths, all inside, exit 0. R4: not applicable (no regenerated artifact listed; TSIR goldens and corpus gates green in the full gate).
+- Merge: first of the train, ff-only onto main under the §5 lock.
