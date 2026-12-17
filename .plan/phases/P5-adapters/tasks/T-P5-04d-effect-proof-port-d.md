@@ -16,6 +16,7 @@ touches:
   - "proof/TsLeanProofs/SchemaUnionWidening.lean"
   - "proof/TsLeanProofs.lean"
   - ".plan/reports/P5-proof-port/T-P5-04d.md"
+  - "packages/cli/test/golden/corpus.report.digest.json"
 kpis: [TSL-E3]
 adrs: [ADR-EL-016]
 evidence: []
