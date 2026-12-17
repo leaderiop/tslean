@@ -562,10 +562,17 @@ function recordParts(x: unknown, ty: TsirType | null, types: TypeTable, path: st
  * value: the model's records are exact (EL-COMP-015 §4), so a JavaScript
  * object with an extra own property is observably different even when every
  * declared field agrees. The type-guided encoder drops such fields, so this
- * walk runs on the raw value. */
-export function undeclaredFields(x: unknown, ty: TsirType | null, types: TypeTable, path = "$"): string[] {
+ * walk runs on the raw value.
+ *
+ * T-P6-69: with `instances` (the paths where the runner saw an instance of a class admitted as a record, T-P6-49), only
+ * the parts at those paths are held to their record's keys. Any other part is a plain object at a declared plain record
+ * type (an interface, an alias, an object type), which structural typing lets hold more own keys: TypeScript does not
+ * excess-check a value that is not a fresh literal, the translation converts it to the record (D-02), and no verified code
+ * observes the keys it drops (R-Exact refuses every reflective read of a value that is not exact, EL-COMP-007 §6). */
+export function undeclaredFields(x: unknown, ty: TsirType | null, types: TypeTable, path = "$", instances?: ReadonlySet<string>): string[] {
   const out: string[] = []
   for (const part of recordParts(x, ty, types, path)) {
+    if (instances !== undefined && !instances.has(part.at)) continue
     for (const key of Object.keys(part.value)) if (!part.allowed.has(key)) out.push(`${part.at}.${key}: undeclared field on the Node value`)
   }
   return out

@@ -565,7 +565,8 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
   const error = outcome.k === "threw" && outcome.thrown.k === "error" ? outcome.thrown.error : null
   const r = { value: outcome.k === "returned" ? outcome.value : outcome.thrown.k === "value" ? outcome.thrown.value : undefined, args: outcome.argsAfter }
   const thrown = outcome.k === "threw"
-  const violations = outcome.erased.filter((e) => !recordClassInstance(e, fn, r, thrown, codec)).map(erasedText)
+  const instances = outcome.erased.filter((e) => recordClassInstance(e, fn, r, thrown, codec))
+  const violations = outcome.erased.filter((e) => !instances.includes(e)).map(erasedText)
   const bigints: string[] = []
   if (r.value !== undefined) bigintPaths(r.value, thrown ? "$<thrown>" : "$", bigints, 0)
   r.args.forEach((a, i) => bigintPaths(a, `$arg${i}`, bigints, 0))
@@ -587,7 +588,10 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
       if (!encoded.ok) return { k: "unencodable", what: thrown ? "thrown" : "result", message: `${encoded.path}: ${encoded.reason}` }
       value = encoded.value
     }
-    pushAll(violations, undeclaredFields(r.value, ty, codec.types, thrown ? "$<thrown>" : "$"))
+    // T-P6-69: in the result and the thrown value only an admitted class's instance is held to its record's keys; a plain
+    // object at a declared plain record type may hold more (`undeclaredFields`, EL-COMP-009 §8.3). An argument after the
+    // call still is, below: a key there that its type does not declare was written by the call, and no post-state holds it.
+    pushAll(violations, undeclaredFields(r.value, ty, codec.types, thrown ? "$<thrown>" : "$", new Set(instances.map((e) => e.path))))
   }
   // Post-state (ADR-EL-012, ADR-EL-014). A parameter the effect summary declares mutated is encoded at its type,
   // on the return AND on the throw path (JavaScript preserves a partial mutation): the oracle answers it and the
@@ -719,6 +723,7 @@ export const BLIND_SPOTS: readonly string[] = [
   "module-level state: a module's calls share one worker unless its effect summary says a function mutates captured state",
   "only exported declarations run: the rest are reached only through the exported ones",
   "class members (`Class.constructor`, methods, get accessors, statics) are not run on their own: they are reached through the module functions that use the class (T-P6-49)",
+  "an extra own property of a plain object at a declared plain record type (an interface, an alias, an object type) in the result or the thrown value is not compared: structural typing lets a value that is not a fresh literal hold more keys, the translation converts it to the record, and verified code never reads the others (R-Exact, EL-COMP-007 §6); an instance of a class admitted as a record and an argument after the call are still held to their declared keys (T-P6-69)",
   "an instance of a class admitted as a record is compared by its own enumerable data properties where the declared type reads that class's record; the prototype is checked by the class name, not by identity; the facts inside the instance (a nested instance, an accessor, symbol keys, a hole) are still reported (T-P6-49, T-P6-63)",
   "argument aliasing: inputs are trees, so no case holds two references to one object; under Tier-1 ownership a runnable declaration cannot observe aliasing within its contract (no forward declaration writes a parameter, identity on non-primitives is refused, a backward declaration's written parameter is uniquely owned by its precondition), EL-COMP-009 §8.7, ADR-EL-014",
   "function-typed parameters: a function has no tsl-value/0 form, so a declaration with one is not run and is listed under notRun with the form's refusal (EL-COMP-009 §7.3, ADR-EL-014)",

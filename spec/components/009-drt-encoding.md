@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.19 |
+> | Revision | 1.20 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.20 (2026-12-17): CCR-EL-326 — T-P6-69 (ADR-EL-014, TSL-C3): §8.3: in the result and in the thrown value, a plain object at a declared plain record type (an interface, an alias, an object type) is compared by its declared fields; an own key its record does not declare is no divergence. TypeScript does not excess-check a value that is not a fresh literal, the translation converts such a value to the record at the flow (D-02), and R-Exact (EL-COMP-007 §6) refuses every reflective read of a value that is not exact, so no verified code reads the keys the record drops. An instance of a class admitted as a record (CCR-EL-320) and an argument after the call are still held to their declared keys. §8.6 lists the blind spot. |
 > | Change History | 1.19 (2026-12-16): CCR-EL-323 — T-P6-63 (ADR-EL-014, TSL-C3): §8.3: the runner reports a class instance and then looks inside it as inside a plain object (except a typed array or `DataView`, whose clone keeps its elements), so a fact inside an instance whose own `instance` fact is dropped (an admitted record class at its record) is still a Node-side observation: a nested instance, an own accessor, symbol keys and an array hole each make the case a `shape` divergence naming its path. §8.6: the blind spot of 1.18 is narrowed to the prototype being checked by the class name, not by identity. Where nothing is nested, the facts, their wording and order are unchanged. |
 > | Change History | 1.18 (2026-12-16): CCR-EL-320 — T-P6-49 (ADR-EL-014, TSL-C3): programs with classes the front end admits as records (T-P6-05, T-P6-09) run under DRT. §8.3: an instance of a class is still a `divergence`, except where the declared type, walked along the Node value with the runner's own path spelling, reads a record whose name is the instance's constructor name (the root of the result, of a thrown value at its declared thrown type, or of an argument after the call at its parameter type): there the instance is the model's record and is compared by its own enumerable data properties under §8.2; an extra own property is still an undeclared field, the prototype is checked by the class name only, and every other instance (another class name, an anonymous class, a position typed by another record, a non-record, opaque or unguided position) still diverges. §8: a declaration named `Class.member` (the constructor, a method, a get accessor or a static of a class) is not a module export: its oracle entry says `exported: false` even when the class is exported, and it is listed as not run with a reason naming the member; it runs through the module functions that use the class. §8.6: two blind spots are added (class members not run on their own; an admitted-record instance compared by its own data properties, its prototype by name, with no erased-fact walk inside it). Before this, every returned instance of an admitted record class was a spurious `shape` divergence and every class member a harness failure. No input, count or verdict of the PR profile changes (no corpus declaration is a class member or returns an instance). |
 > | Change History | 1.17 (2026-12-12): CCR-EL-300 — T-P4-18 (EL-COMP-005 revision 1.30, `tsir/0.12`; ADR-EL-014, TSL-S3): §8 states that Node calls a plain function declared `export default function f(..)` (a TSIR function with `defaultExport`) through the module's `default` export, its oracle entry's `exportName`. The runner looked up an export named `f`, which such a module does not have, so every case would have been a harness failure. No input, count or verdict of the PR profile changes (no corpus function is default-exported). |
@@ -426,7 +427,17 @@ The model's records are exact and its values plain. A Node value (result,
 thrown value, or argument after the call) that holds an own field its
 declared record does not declare, an instance of a class, a function, a
 symbol key, an accessor or an array hole is a `divergence` even when the
-encoded values agree. The one exception is an instance of a class the front
+encoded values agree. The one own field that is not (CCR-EL-326): in the
+result and in the thrown value, a plain object (no admitted instance, below)
+at a declared record type is compared by its declared fields, and an own key
+its record does not declare is not observed. TypeScript does not
+excess-check a value that is not a fresh literal, so a value of a wider record
+type flows to an interface, alias or object record type, and the translation
+converts it to the record at the flow (D-02); the model claims no key set for
+it: R-Exact (EL-COMP-007 §6) makes such a value not exact and refuses every
+reflective read of it, so no verified code reads the keys the record drops (a
+blind spot, §8.6). An argument after the call is still held to its declared
+keys: a key there was written by the call, and no post-state holds it. The one exception is an instance of a class the front
 end admitted as a record (CCR-EL-320): where the declared type, walked along
 the value with the runner's own path spelling (`$`, `.<field>`, `[i]`,
 `<key #i>`, `<value #i>`, `{#i}`, through options, arrays, tuples, maps, sets,
@@ -552,7 +563,8 @@ compared and nothing else of an argument is; "argument aliasing", since the
 inputs are trees; "function-typed parameters", since such a declaration is
 not run, §8.7; "class members are not run on their own", §8; and "an instance
 of a class admitted as a record is compared by its own enumerable data
-properties … the prototype is checked by the class name, not by identity", §8.3); `divergences.json` lists each
+properties … the prototype is checked by the class name, not by identity", §8.3; and "an extra own property of a plain
+object at a declared plain record type … in the result or the thrown value is not compared", §8.3); `divergences.json` lists each
 divergence with its kind, status, occurrences, first input, minimal input,
 both sides' outcomes and a replay command (the run seed, the cases per
 declaration and the declaration: a declaration's cases per profile are

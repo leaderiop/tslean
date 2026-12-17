@@ -221,15 +221,17 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
     ])
     expect(report.verdict).toBe("fail")
     const kinds = Object.fromEntries(report.divergences.map((d) => [d.key.slice(d.key.indexOf("#") + 1), [d.kind, d.status]]))
+    // T-P6-69: `extraField` (`{ a: 1, b: n } as P`) is a plain object at the declared plain record `P`: compared by its
+    // declared fields, its extra own key `b` is no divergence (EL-COMP-009 §8.3). An admitted record class's instance with
+    // an extra own key still is (T-P6-49, `initExtra` above).
+    expect(report.functions.find((f) => f.key === "v:fx.ts#extraField")).toMatchObject({ ok: 40, divergences: 0, harness: 0 })
     expect(kinds).toEqual({
-      extraField: ["shape", "confirmed"],
       classInstance: ["shape", "confirmed"],
       mutateArg: ["shape", "confirmed"],
       typeError: ["error/ok", "confirmed"],
       wrongType: ["unencodable/ok", "confirmed"],
     })
     const detail = (name: string) => report.divergences.find((d) => d.key === `v:fx.ts#${name}`)!
-    expect(detail("extraField").detail).toContain("$.b: undeclared field")
     expect(detail("classInstance").detail).toContain("an instance of Box")
     expect(detail("mutateArg").detail).toContain("$arg0: argument mutated")
     expect(detail("typeError").detail).toContain('TypeError: "too big"')
