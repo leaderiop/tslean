@@ -41,6 +41,7 @@ import TsLeanCorpus.Apps.SchemaStructWidening.Oracle
 import TsLeanCorpus.Apps.SchemaUnionWidening.Oracle
 import TsLeanCorpus.Apps.SecurityLabel.Oracle
 import TsLeanCorpus.Apps.ServicePort.Oracle
+import TsLeanCorpus.Apps.SignatureHistory.Oracle
 import TsLeanCorpus.Apps.SimplifyPolicy.Oracle
 import TsLeanCorpus.Apps.SpecClaims.Oracle
 import TsLeanCorpus.Apps.TaggedDataUnion.Oracle
@@ -99,6 +100,7 @@ def table : List (String × TsLean.Oracle.Entry) :=
   ++ TsLeanCorpus.Oracle.Apps.SchemaUnionWidening.table
   ++ TsLeanCorpus.Oracle.Apps.SecurityLabel.table
   ++ TsLeanCorpus.Oracle.Apps.ServicePort.table
+  ++ TsLeanCorpus.Oracle.Apps.SignatureHistory.table
   ++ TsLeanCorpus.Oracle.Apps.SimplifyPolicy.table
   ++ TsLeanCorpus.Oracle.Apps.SpecClaims.table
   ++ TsLeanCorpus.Oracle.Apps.TaggedDataUnion.table

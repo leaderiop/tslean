@@ -189,19 +189,6 @@
       }
     },
     {
-      "decl": "v:apps/signature-history.ts#SignatureHistory.signaturesFor",
-      "codes": [
-        "TSL-E309"
-      ],
-      "span": {
-        "file": "apps/signature-history.ts",
-        "start": 1479,
-        "end": 1727,
-        "line": 36,
-        "column": 1
-      }
-    },
-    {
       "decl": "v:apps/signature-history.ts#SignatureHistoryNone",
       "codes": [
         "TSL-E402"
@@ -224,19 +211,6 @@
         "start": 2302,
         "end": 2991,
         "line": 59,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/signature-history.ts#signatureCount",
-      "codes": [
-        "TSL-E217"
-      ],
-      "span": {
-        "file": "apps/signature-history.ts",
-        "start": 3223,
-        "end": 3463,
-        "line": 82,
         "column": 1
       }
     }
@@ -1622,26 +1596,6 @@
         "end": 2991,
         "line": 59,
         "column": 47
-      }
-    },
-    {
-      "code": "TSL-E309",
-      "span": {
-        "file": "apps/signature-history.ts",
-        "start": 1643,
-        "end": 1725,
-        "line": 40,
-        "column": 35
-      }
-    },
-    {
-      "code": "TSL-E217",
-      "span": {
-        "file": "apps/signature-history.ts",
-        "start": 3253,
-        "end": 3463,
-        "line": 82,
-        "column": 31
       }
     }
   ],

@@ -44,6 +44,18 @@ end TsLeanCorpus.Apps.SignatureHistory.Codec
 
 namespace TsLeanCorpus.Apps.SignatureHistory
 -- generated from apps/signature-history.ts — do not edit
+def «SignatureHistory.signaturesFor» (query : TsLeanCorpus.Apps.SignatureHistory.Record_SignatureQuery) : TsLean.JsResult TsLean.TslValue (TsLean.Lib.Effect.EffM TsLeanCorpus.Apps.SignatureHistory.Record_ServicesQadi_SignatureHistoryᵤ002Dccbf1342dc46 TsLean.JsString (List TsLean.JsString)) :=
+  do
+    return (TsLean.Lib.Effect.flatMapM (fun (h : TsLeanCorpus.Apps.SignatureHistory.Record_SignatureHistoryShape) => ((fun (svc_1 : TsLeanCorpus.Apps.SignatureHistory.Record_ServicesQadi_SignatureHistoryᵤ002Dccbf1342dc46) => do
+        let op_2 ← TsLean.Lib.Effect.liftJs (h.signaturesFor query)
+        (TsLean.Lib.Effect.embed (fun _ => ()) (fun x => x) op_2) svc_1) : TsLean.Lib.Effect.EffM TsLeanCorpus.Apps.SignatureHistory.Record_ServicesQadi_SignatureHistoryᵤ002Dccbf1342dc46 TsLean.JsString (List TsLean.JsString))) (TsLean.Lib.Effect.embed (fun x => x) (fun x => _root_.Empty.elim x) (TsLean.Lib.Effect.service (fun o => o.«qadi/SignatureHistory») : (TsLean.Lib.Effect.EffM TsLeanCorpus.Apps.SignatureHistory.Record_ServicesQadi_SignatureHistoryᵤ002Dccbf1342dc46 _root_.Empty TsLeanCorpus.Apps.SignatureHistory.Record_SignatureHistoryShape))) : (TsLean.Lib.Effect.EffM TsLeanCorpus.Apps.SignatureHistory.Record_ServicesQadi_SignatureHistoryᵤ002Dccbf1342dc46 TsLean.JsString (List TsLean.JsString)))
+def signatureCount (query : TsLeanCorpus.Apps.SignatureHistory.Record_SignatureQuery) : TsLean.JsResult TsLean.TslValue (TsLean.Lib.Effect.EffM TsLeanCorpus.Apps.SignatureHistory.Record_ServicesQadi_SignatureHistoryᵤ002Dccbf1342dc46 TsLean.JsString TsLean.JsNum) :=
+  do
+    return ((fun (svc_3 : TsLeanCorpus.Apps.SignatureHistory.Record_ServicesQadi_SignatureHistoryᵤ002Dccbf1342dc46) => do
+        let SignatureHistory_signaturesFor_4 ← TsLean.Lib.Effect.liftJs (TsLeanCorpus.Apps.SignatureHistory.«SignatureHistory.signaturesFor» query)
+        let yielded_5 ← SignatureHistory_signaturesFor_4 svc_3
+        let signatures := yielded_5
+        return (TsLean.Array.length signatures)) : TsLean.Lib.Effect.EffM TsLeanCorpus.Apps.SignatureHistory.Record_ServicesQadi_SignatureHistoryᵤ002Dccbf1342dc46 TsLean.JsString TsLean.JsNum)
 end TsLeanCorpus.Apps.SignatureHistory
 
 namespace TsLeanCorpus.Apps.SignatureHistory

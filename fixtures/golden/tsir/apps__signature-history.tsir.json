@@ -1,6 +1,18 @@
 {
   "assumptions": [
     {
+      "id": "a:external.1",
+      "k": "external",
+      "note": "port operation contract (EL-COMP-011 §5, ASSUMED): the handler a Layer binds to the port operation `qadi/SignatureHistory.signaturesFor` neither writes nor retains its arguments (a Lean function of them, as the services record models it); a handler that does breaks every claim about this call (EL-COMP-007 §9 R-External)",
+      "span": {
+        "column": 33,
+        "end": 1724,
+        "file": "apps/signature-history.ts",
+        "line": 41,
+        "start": 1702
+      }
+    },
+    {
       "id": "a:realm.1",
       "k": "realm",
       "note": "builtins unmodified",
@@ -75,7 +87,573 @@
   ],
   "constants": [],
   "externals": [],
-  "functions": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "body": [
+                  {
+                    "body": [
+                      {
+                        "id": "l:signatures",
+                        "init": {
+                          "arg": {
+                            "args": [
+                              {
+                                "k": "var",
+                                "ref": "l:query",
+                                "span": {
+                                  "column": 62,
+                                  "end": 3428,
+                                  "file": "apps/signature-history.ts",
+                                  "line": 86,
+                                  "start": 3423
+                                },
+                                "type": {
+                                  "decl": "t:apps/signature-history.ts#SignatureQuery",
+                                  "k": "ref"
+                                }
+                              }
+                            ],
+                            "callee": "v:apps/signature-history.ts#SignatureHistory.signaturesFor",
+                            "k": "call",
+                            "span": {
+                              "column": 31,
+                              "end": 3429,
+                              "file": "apps/signature-history.ts",
+                              "line": 86,
+                              "start": 3392
+                            },
+                            "type": {
+                              "args": [
+                                {
+                                  "elem": {
+                                    "k": "str"
+                                  },
+                                  "k": "array",
+                                  "readonly": true
+                                },
+                                {
+                                  "k": "str"
+                                },
+                                {
+                                  "decl": "t:apps/signature-history.ts#ServicesQadi_SignatureHistory-ccbf1342dc46",
+                                  "k": "ref"
+                                }
+                              ],
+                              "k": "lib",
+                              "model": "pkg:effect/Effect#Effect"
+                            }
+                          },
+                          "k": "yieldStar",
+                          "span": {
+                            "column": 24,
+                            "end": 3429,
+                            "file": "apps/signature-history.ts",
+                            "line": 86,
+                            "start": 3385
+                          },
+                          "type": {
+                            "elem": {
+                              "k": "str"
+                            },
+                            "k": "array",
+                            "readonly": true
+                          }
+                        },
+                        "k": "let",
+                        "mutable": false,
+                        "name": "signatures",
+                        "type": {
+                          "elem": {
+                            "k": "str"
+                          },
+                          "k": "array",
+                          "readonly": true
+                        }
+                      },
+                      {
+                        "k": "return",
+                        "value": {
+                          "k": "field",
+                          "name": "length",
+                          "obj": {
+                            "k": "var",
+                            "ref": "l:signatures",
+                            "span": {
+                              "column": 12,
+                              "end": 3451,
+                              "file": "apps/signature-history.ts",
+                              "line": 87,
+                              "start": 3441
+                            },
+                            "type": {
+                              "elem": {
+                                "k": "str"
+                              },
+                              "k": "array",
+                              "readonly": true
+                            }
+                          },
+                          "optionalChain": false,
+                          "span": {
+                            "column": 12,
+                            "end": 3458,
+                            "file": "apps/signature-history.ts",
+                            "line": 87,
+                            "start": 3441
+                          },
+                          "type": {
+                            "k": "num"
+                          }
+                        }
+                      }
+                    ],
+                    "k": "genBlock",
+                    "lib": "pkg:effect/Effect#gen"
+                  }
+                ],
+                "captures": [
+                  "l:query"
+                ],
+                "k": "lambda",
+                "params": [],
+                "span": {
+                  "column": 14,
+                  "end": 3462,
+                  "file": "apps/signature-history.ts",
+                  "line": 85,
+                  "start": 3347
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [],
+                  "result": {
+                    "args": [
+                      {
+                        "k": "num"
+                      },
+                      {
+                        "k": "str"
+                      },
+                      {
+                        "decl": "t:apps/signature-history.ts#ServicesQadi_SignatureHistory-ccbf1342dc46",
+                        "k": "ref"
+                      }
+                    ],
+                    "k": "lib",
+                    "model": "pkg:effect/Effect#Effect"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "form": null,
+            "k": "libCall",
+            "model": "pkg:effect/Effect#gen",
+            "receiver": null,
+            "span": {
+              "column": 3,
+              "end": 3463,
+              "file": "apps/signature-history.ts",
+              "line": 85,
+              "start": 3336
+            },
+            "type": {
+              "args": [
+                {
+                  "k": "num"
+                },
+                {
+                  "k": "str"
+                },
+                {
+                  "decl": "t:apps/signature-history.ts#ServicesQadi_SignatureHistory-ccbf1342dc46",
+                  "k": "ref"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "pkg:effect/Effect#gen"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/signature-history.ts#signatureCount",
+      "name": "signatureCount",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:query"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:query",
+          "name": "query",
+          "type": {
+            "decl": "t:apps/signature-history.ts#SignatureQuery",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "args": [
+          {
+            "k": "num"
+          },
+          {
+            "k": "str"
+          },
+          {
+            "decl": "t:apps/signature-history.ts#ServicesQadi_SignatureHistory-ccbf1342dc46",
+            "k": "ref"
+          }
+        ],
+        "k": "lib",
+        "model": "pkg:effect/Effect#Effect"
+      },
+      "span": {
+        "column": 31,
+        "end": 3463,
+        "file": "apps/signature-history.ts",
+        "line": 82,
+        "start": 3253
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "args": [
+                  {
+                    "k": "lit",
+                    "span": {
+                      "column": 5,
+                      "end": 1690,
+                      "file": "apps/signature-history.ts",
+                      "line": 41,
+                      "start": 1674
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": "qadi/SignatureHistory"
+                    },
+                    "value": "qadi/SignatureHistory"
+                  }
+                ],
+                "form": null,
+                "k": "libCall",
+                "model": "pkg:effect/Context#Service",
+                "receiver": null,
+                "span": {
+                  "column": 5,
+                  "end": 1690,
+                  "file": "apps/signature-history.ts",
+                  "line": 41,
+                  "start": 1674
+                },
+                "type": {
+                  "args": [
+                    {
+                      "decl": "t:apps/signature-history.ts#SignatureHistoryShape",
+                      "k": "ref"
+                    },
+                    {
+                      "args": [],
+                      "k": "lib",
+                      "model": "lib:ts/never#type"
+                    },
+                    {
+                      "decl": "t:apps/signature-history.ts#ServicesQadi_SignatureHistory-ccbf1342dc46",
+                      "k": "ref"
+                    }
+                  ],
+                  "k": "lib",
+                  "model": "pkg:effect/Effect#Effect"
+                }
+              },
+              {
+                "body": {
+                  "args": [
+                    {
+                      "k": "var",
+                      "ref": "l:query",
+                      "span": {
+                        "column": 49,
+                        "end": 1723,
+                        "file": "apps/signature-history.ts",
+                        "line": 41,
+                        "start": 1718
+                      },
+                      "type": {
+                        "decl": "t:apps/signature-history.ts#SignatureQuery",
+                        "k": "ref"
+                      }
+                    }
+                  ],
+                  "form": null,
+                  "k": "libCall",
+                  "model": "pkg:effect/Context#Service.op",
+                  "receiver": {
+                    "k": "field",
+                    "name": "signaturesFor",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:h",
+                      "span": {
+                        "column": 33,
+                        "end": 1703,
+                        "file": "apps/signature-history.ts",
+                        "line": 41,
+                        "start": 1702
+                      },
+                      "type": {
+                        "decl": "t:apps/signature-history.ts#SignatureHistoryShape",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 33,
+                      "end": 1717,
+                      "file": "apps/signature-history.ts",
+                      "line": 41,
+                      "start": 1702
+                    },
+                    "type": {
+                      "k": "fn",
+                      "params": [
+                        {
+                          "decl": "t:apps/signature-history.ts#SignatureQuery",
+                          "k": "ref"
+                        }
+                      ],
+                      "result": {
+                        "args": [
+                          {
+                            "elem": {
+                              "k": "str"
+                            },
+                            "k": "array",
+                            "readonly": true
+                          },
+                          {
+                            "k": "str"
+                          },
+                          {
+                            "args": [],
+                            "k": "lib",
+                            "model": "lib:ts/never#type"
+                          }
+                        ],
+                        "k": "lib",
+                        "model": "pkg:effect/Effect#Effect"
+                      },
+                      "throws": null
+                    }
+                  },
+                  "span": {
+                    "column": 33,
+                    "end": 1724,
+                    "file": "apps/signature-history.ts",
+                    "line": 41,
+                    "start": 1702
+                  },
+                  "type": {
+                    "args": [
+                      {
+                        "elem": {
+                          "k": "str"
+                        },
+                        "k": "array",
+                        "readonly": true
+                      },
+                      {
+                        "k": "str"
+                      },
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      }
+                    ],
+                    "k": "lib",
+                    "model": "pkg:effect/Effect#Effect"
+                  }
+                },
+                "captures": [
+                  "l:query"
+                ],
+                "k": "lambda",
+                "params": [
+                  {
+                    "id": "l:h",
+                    "name": "h",
+                    "type": {
+                      "decl": "t:apps/signature-history.ts#SignatureHistoryShape",
+                      "k": "ref"
+                    }
+                  }
+                ],
+                "span": {
+                  "column": 26,
+                  "end": 1724,
+                  "file": "apps/signature-history.ts",
+                  "line": 41,
+                  "start": 1695
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [
+                    {
+                      "decl": "t:apps/signature-history.ts#SignatureHistoryShape",
+                      "k": "ref"
+                    }
+                  ],
+                  "result": {
+                    "args": [
+                      {
+                        "elem": {
+                          "k": "str"
+                        },
+                        "k": "array",
+                        "readonly": true
+                      },
+                      {
+                        "k": "str"
+                      },
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      }
+                    ],
+                    "k": "lib",
+                    "model": "pkg:effect/Effect#Effect"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "form": null,
+            "k": "libCall",
+            "model": "pkg:effect/Effect#flatMap",
+            "receiver": null,
+            "span": {
+              "column": 5,
+              "end": 1725,
+              "file": "apps/signature-history.ts",
+              "line": 41,
+              "start": 1674
+            },
+            "type": {
+              "args": [
+                {
+                  "elem": {
+                    "k": "str"
+                  },
+                  "k": "array",
+                  "readonly": true
+                },
+                {
+                  "k": "str"
+                },
+                {
+                  "decl": "t:apps/signature-history.ts#ServicesQadi_SignatureHistory-ccbf1342dc46",
+                  "k": "ref"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "pkg:effect/Effect#flatMap",
+          "pkg:effect/Context#Service",
+          "pkg:effect/Context#Service.op"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/signature-history.ts#SignatureHistory.signaturesFor",
+      "name": "SignatureHistory.signaturesFor",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:query",
+          "l:h"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:query",
+          "name": "query",
+          "type": {
+            "decl": "t:apps/signature-history.ts#SignatureQuery",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "args": [
+          {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          },
+          {
+            "k": "str"
+          },
+          {
+            "decl": "t:apps/signature-history.ts#ServicesQadi_SignatureHistory-ccbf1342dc46",
+            "k": "ref"
+          }
+        ],
+        "k": "lib",
+        "model": "pkg:effect/Effect#Effect"
+      },
+      "span": {
+        "column": 35,
+        "end": 1725,
+        "file": "apps/signature-history.ts",
+        "line": 40,
+        "start": 1643
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
   "path": "apps/signature-history.ts",
   "types": [
     {

@@ -1,6 +1,6 @@
-import { idName, isPrimitiveType, pushAll, typeTable, walkExpr, walkStmts, type DeclId, type ExternalContract, type ExternalPlace, type TsirExpr, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl, type TypeTable } from "@ts-lean/tsir"
+import { idName, isPrimitiveType, type SourceSpan, pushAll, typeTable, walkExpr, walkStmts, type DeclId, type ExternalContract, type ExternalPlace, type TsirExpr, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl, type TypeTable } from "@ts-lean/tsir"
 import { builtinCallOf, type FlowSource } from "@ts-lean/tsir/builtins"
-import { effectRowContract } from "../registry/effect.ts"
+import { effectRowContract, PORT_CONTRACT_NOTE, PORT_OPERATION_CONTRACT } from "../registry/effect.ts"
 import { freshnessWitness, isFreshStorage, isUniquelyOwned } from "../value-sources.ts"
 
 /** R-External (spec 007 §9, `TSL-E309`; T-P3-10): a value handed to code whose body is not in the program.
@@ -138,6 +138,21 @@ interface ProgramView {
   readonly externals: ReadonlyMap<string, string>
   /** The contract of each contracted external, by id (an id names one origin, so every module's record of it agrees). */
   readonly contracts: ReadonlyMap<string, ExternalContract>
+  /** The spans ({@link spanKey}) of the port operation calls that carry the port contract's ASSUMED record (T-P6-72). */
+  readonly portContracts: ReadonlySet<string>
+}
+
+const PORT_OP_MODEL = "pkg:effect/Context#Service.op"
+
+/** A span's identity: the file and the offsets. */
+const spanKey = (span: SourceSpan): string => `${span.file}:${span.start}:${span.end}`
+
+/** The contract of a port operation call (T-P6-72): {@link PORT_OPERATION_CONTRACT} when the program records its
+ * ASSUMED port contract at the call's own span (an `external` assumption whose note starts with
+ * {@link PORT_CONTRACT_NOTE}, which the Effect adapter writes), so the assumption reaches the register; else none. */
+function portOperationContract(expr: TsirExpr, view: ProgramView): ExternalContract | undefined {
+  const span = (expr as { readonly span?: SourceSpan }).span
+  return span !== undefined && view.portContracts.has(spanKey(span)) ? PORT_OPERATION_CONTRACT : undefined
 }
 
 /** Whether `expr`, a function value, has a body in the program that the other rules judge. */
@@ -181,6 +196,7 @@ export function externalHandOffViolations(program: TsirProgram): readonly Extern
   const constants = new Map<string, TsirExpr>()
   const externals = new Map<string, string>()
   const contracts = new Map<string, ExternalContract>()
+  const portContracts = new Set<string>()
   const decls: TsirTypeDecl[] = []
   for (const module of program.modules) {
     pushAll(decls, module.types)
@@ -191,8 +207,11 @@ export function externalHandOffViolations(program: TsirProgram): readonly Extern
       externals.set(external.id, origin.k === "package" ? `${origin.module}#${origin.export}` : origin.k === "lib" ? origin.name : String(external.id))
       if (external.contract !== undefined) contracts.set(external.id, external.contract)
     }
+    for (const assumption of module.assumptions) {
+      if (assumption.k === "external" && assumption.note.startsWith(PORT_CONTRACT_NOTE)) portContracts.add(spanKey(assumption.span))
+    }
   }
-  const view: ProgramView = { types: typeTable(decls), functions, constants, externals, contracts }
+  const view: ProgramView = { types: typeTable(decls), functions, constants, externals, contracts, portContracts }
   const out: ExternalHandOffViolation[] = []
 
   const scan = (decl: DeclId, name: string, root: readonly TsirStmt[] | TsirExpr, params: ReadonlySet<string>): void => {
@@ -210,9 +229,10 @@ export function externalHandOffViolations(program: TsirProgram): readonly Extern
         const builtin = builtinCallOf(expr)
         if (builtin === undefined) {
           // Case 1: an external, judged by its contract place by place; without one, every place may be written. An Effect
-          // row (T-P5-13) is a `libCall` with a contract, `EFFECT_ROWS` in `registry/effect.ts`: its captures are MODELLED.
+          // row (T-P5-13) is a `libCall` with a contract, `EFFECT_ROWS` in `registry/effect.ts`: its captures are MODELLED. A
+          // port operation (T-P6-72) has the port contract where the program records it as an assumption, else none.
           const row = expr.k === "libCall" ? effectRowContract(String(expr.model)) : undefined
-          const contract = expr.k === "extCall" ? view.contracts.get(String(expr.ext)) : row
+          const contract = expr.k === "extCall" ? view.contracts.get(String(expr.ext)) : expr.model === PORT_OP_MODEL ? portOperationContract(expr, view) : row
           const receiver = (expr as { readonly receiver?: TsirExpr | null }).receiver
           const operands: ReadonlyArray<readonly [ExternalPlace, TsirExpr]> = [
             ...(receiver === undefined || receiver === null ? [] : [["receiver", receiver] as const]),

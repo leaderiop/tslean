@@ -26,16 +26,17 @@
  * gate is gone, and the translator emits each lowered computation or refuses
  * it, located (TSL-E500), never as something else. */
 import type { Diagnostic, LibModelId, SourceSpan, TsirExpr, TsirField, TsirType, TypeId } from "@ts-lean/tsir"
+import { isPrimitiveType } from "@ts-lean/tsir"
 import { CheckerPanicError, certain, SyntaxKind } from "../tsapi.ts"
 import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "../tsapi.ts"
 import { refuse, type DiagnosticCode } from "../diagnostics.ts"
 import { spanOf } from "../span.ts"
 import { declarations, mapType, recordClassOf, registerAnonymousRecord, typeArgumentsOf, type CheckerType, type TypeMapContext } from "../types.ts"
 import type { LowerContext } from "../lower/context.ts"
-import { localOf, refuseExpr, valueDeclId } from "../lower/context.ts"
+import { freshAssumption, localOf, refuseExpr, valueDeclId } from "../lower/context.ts"
 import { lowerExpr, qualifiedText, type Lowered } from "../lower/expr.ts"
 import { lowerOpaqueCall } from "../lower/call-flows.ts"
-import { EFFECT_ROWS } from "../registry/effect.ts"
+import { EFFECT_ROWS, portContractNote } from "../registry/effect.ts"
 import { exactLiteralText, staticPropertyKey } from "../lower/literal-text.ts"
 
 // --- model ids (EL-COMP-011 §10) --------------------------------------------
@@ -826,7 +827,20 @@ function lowerPortOperation(ctx: LowerContext, node: Node, callee: Node, receive
   const type = typeAtNode(ctx, node)
   if (isLowerRefusal(type)) return type
   const field: TsirExpr = { k: "field", obj, name: member, optionalChain: false, type: fnType, span: spanAt(ctx, callee) }
-  return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: PORT_OP, form: null, receiver: field, args: lowered, type } }, node, adapterCalleeName(callee))
+  const call = lowerOpaqueCall(ctx, { call: node }, { libCall: { model: PORT_OP, form: null, receiver: field, args: lowered, type } }, node, adapterCalleeName(callee))
+  // The port operation's contract (`PORT_OPERATION_CONTRACT`, EL-COMP-011 §5; T-P6-72) is the Layer binding's ASSUMED one:
+  // recorded here, at the call's own span, whenever an operand could hold a slot the handler might write, so it reaches
+  // the assumption register; R-External applies the contract only to a call that carries this record.
+  if (!isLowerRefusal(call) && lowered.some((arg) => mayHoldSlot(arg.type))) freshAssumption(ctx, node, "external", portContractNote(`${[...new Set((table.byShapeIdentity.get(identity) ?? []).map((port) => port.key))].sort().join(" | ")}.${member}`))
+  return call
+}
+
+/** Whether a value of this type might hold a slot a callee could write: a superset of R-External's own test
+ * (`ownership/external.ts#holdsWritable`, which also resolves references), so a port operation call R-External would
+ * judge always carries its assumption. A primitive, an option of one and a function hold none. */
+function mayHoldSlot(type: TsirType): boolean {
+  if (type.k === "option") return mayHoldSlot(type.some)
+  return type.k !== "fn" && !isPrimitiveType(type)
 }
 
 function lowerRow(ctx: LowerContext, node: Node, name: string, args: readonly Node[]): Lowered {

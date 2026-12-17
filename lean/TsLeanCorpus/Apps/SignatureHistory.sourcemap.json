@@ -55,24 +55,38 @@
         "start": 1183
       },
       "tsirId": "t:apps/signature-history.ts#SignatureQuery"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.SignatureHistory.signatureCount",
+      "leanLine": 52,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 31,
+        "end": 3463,
+        "file": "apps/signature-history.ts",
+        "line": 82,
+        "start": 3253
+      },
+      "tsirId": "v:apps/signature-history.ts#signatureCount"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.SignatureHistory.«SignatureHistory.signaturesFor»",
+      "leanLine": 47,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 35,
+        "end": 1725,
+        "file": "apps/signature-history.ts",
+        "line": 40,
+        "start": 1643
+      },
+      "tsirId": "v:apps/signature-history.ts#SignatureHistory.signaturesFor"
     }
   ],
   "module": "apps/signature-history.ts",
   "refused": [
-    {
-      "codes": [
-        "TSL-E309"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 1727,
-        "file": "apps/signature-history.ts",
-        "line": 36,
-        "start": 1479
-      },
-      "tsirId": "v:apps/signature-history.ts#SignatureHistory.signaturesFor"
-    },
     {
       "codes": [
         "TSL-E402"
@@ -86,20 +100,6 @@
         "start": 1774
       },
       "tsirId": "v:apps/signature-history.ts#SignatureHistoryNone"
-    },
-    {
-      "codes": [
-        "TSL-E217"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 3463,
-        "file": "apps/signature-history.ts",
-        "line": 82,
-        "start": 3223
-      },
-      "tsirId": "v:apps/signature-history.ts#signatureCount"
     },
     {
       "codes": [

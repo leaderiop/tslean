@@ -60,11 +60,33 @@ const GEN_CONTRACT: ExternalContract = { modifies: [], captures: [0] }
 /** The R-External contract of a `libCall` model the Effect adapter lowers (T-P5-13): a row of {@link EFFECT_ROWS}
  * (`pkg:effect/Effect#<row>`) or the generator block's owner `Effect.gen` (one argument, its block lambda, captured).
  * `undefined` for every other model, the two port forms included: a service port operation is the implementation the
- * program is given, code whose body is not in the program, and stays uncontracted. */
+ * program is given, code whose body is not in the program; its contract is {@link PORT_OPERATION_CONTRACT}, an assumption
+ * that holds only at a call that records it. */
 export function effectRowContract(model: string): ExternalContract | undefined {
   if (model === "pkg:effect/Effect#gen") return GEN_CONTRACT
   const match = /^pkg:effect\/Effect#(\w+)$/.exec(model)
   return match === null || !Object.hasOwn(EFFECT_ROWS, match[1]!) ? undefined : EFFECT_ROWS[match[1]!]!.contract
+}
+
+/** The port operation's R-External contract (EL-COMP-011 §5, EL-COMP-007 §9; T-P6-72): it neither `modifies` nor
+ * `captures` any place. A port operation is the implementation a `Layer` binds to the port (`Layer.succeed`), code whose
+ * body is not in the program, so nothing the program contains holds the handler to it: it is the binding's ASSUMED
+ * contract, the one EL-COMP-011 §5 already makes (the abstract services record `R` is instantiated with the bound value,
+ * and every proof quantifies over `R`, whose operations are Lean functions of their arguments that cannot write or keep
+ * them). An assumption is never silent: the adapter records it (`k: "external"`, a note that starts with
+ * {@link PORT_CONTRACT_NOTE}) at every port operation call that hands an operand a slot could be written in, and
+ * R-External (`ownership/external.ts`) applies this contract only to a call that carries that record at its own span;
+ * every other port operation stays uncontracted. `readonly` on the port's declared parameters is no part of it (spec 007
+ * §2). */
+export const PORT_OPERATION_CONTRACT: ExternalContract = { modifies: [], captures: [] }
+
+/** The start of the note of every port-contract assumption (T-P6-72): R-External matches it, with the call's span. */
+export const PORT_CONTRACT_NOTE = "port operation contract (EL-COMP-011 §5, ASSUMED):"
+
+/** The note of the assumption the adapter records at a port operation call that hands `operation` a value a slot could be
+ * written in. */
+export function portContractNote(operation: string): string {
+  return `${PORT_CONTRACT_NOTE} the handler a Layer binds to the port operation \`${operation}\` neither writes nor retains its arguments (a Lean function of them, as the services record models it); a handler that does breaks every claim about this call (EL-COMP-007 §9 R-External)`
 }
 
 /** The label of an adapter model in a refusal: a row's own, the two port forms',
