@@ -3,9 +3,9 @@ id: T-P5-14
 title: "The Lean oracle answers an Effect function: the services record as an oracle input, the Exit on its three channels, and the port calls"
 phase: P5
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf105-impl-T-P5-14
+claimed_at: "2026-12-17T13:41Z"
 size: L
 priority: normal
 depends_on: [T-P5-03b, T-P5-03c]
@@ -28,6 +28,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-014, ADR-EL-016]
 evidence: []
+ccr: CCR-EL-332
 ---
 
 # T-P5-14 — The Lean oracle answers an Effect function
