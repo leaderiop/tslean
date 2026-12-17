@@ -310,18 +310,6 @@ export const extractSteps = defineSteps<World>(({ Given, When, Then }) => {
       assert.ok(!lastRun.stdout.includes(code), `unexpected ${code} in stdout:\n${lastRun.stdout}`)
     }
   })
-
-  Then("the summary reports the declaration refused", function* () {
-    assert.ok(lastRun !== undefined, "no extraction ran")
-    // Origin recognition, observed by negation: the renamed package callee
-    // got PAST callee resolution into the registered gen block owner (an
-    // unrecognized callee yields TSL-E251/E213 instead), and the gen-lowering
-    // refusal surfaces as exactly one refused declaration.
-    assert.ok(
-      lastRun.stdout.includes("0 extracted, 1 refused"),
-      `expected the refused summary in stdout:\n${lastRun.stdout}`,
-    )
-  })
 })
 
 /** Pending temp dir handed from a Given to the When (per-scenario lifetime). */

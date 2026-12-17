@@ -49,14 +49,15 @@ Feature: Extract contract of the `ts-lean extract` CLI
     Scenario: Renamed Effect import resolves through origin
       Given a temp project importing "Effect as E" from "effect" with an E.gen block
       When extraction runs with "--project <tsconfig>"
-      Then the exit status is 1
+      Then the exit status is 0
       And no diagnostic cites "TSL-E251" or "TSL-E213"
-      And the summary reports the declaration refused
-      # Origin recognition is observable by negation: an unrecognized callee
-      # refuses with TSL-E251 (generator outside a registered block owner) or
-      # TSL-E213 (callee does not resolve). Reaching the registered block
-      # owner THROUGH THE RENAME fails later in the gen lowering (TSL-E101,
-      # the known gen-lowering gap) — the rename did not break resolution.
+      And the summary line reads "extract: 1 declarations, 1 extracted, 0 refused, 0 error diagnostics"
+      And the output directory contains "program.tsir.json"
+      # An unrecognized callee refuses with TSL-E251 (generator outside a
+      # registered block owner) or TSL-E213 (callee does not resolve). The
+      # renamed callee reaches the registered gen block owner through its
+      # origin, and since T-P5-03b the gen block lowers, so the declaration
+      # extracts.
 
   Rule: a mutation another name can observe is refused, an unaliased local update extracts
     @BDD-S52 @UC-TOOL @cmd:extract @verdict:VERIFIED @EV:cli-extract @criticality:high @oracle:cli
