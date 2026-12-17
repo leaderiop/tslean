@@ -18,12 +18,13 @@ touches:
   - "packages/translate/test/effect-oracle*.test.ts"
   - "packages/translate/test/fixtures/effect-oracle*/**"
   - "packages/translate/test/oracle.test.ts"
+  - "packages/cli/src/pipeline/drt-corpus.ts"
+  - "packages/cli/test/effect-oracle*.test.ts"
   - "lean/TsLean/Oracle.lean"
   - "lean/TsLean/Lib/Effect.lean"
   - "lean/TsLeanCorpus/**"
   - "lean/TsLeanCorpus.lean"
   - "spec/components/009-drt-encoding.md"
-  - "spec/components/011-effect-adapter.md"
   - "spec/README.md"
 kpis: []
 adrs: [ADR-EL-014, ADR-EL-016]
