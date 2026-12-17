@@ -284,6 +284,15 @@
         }
       },
       {
+        "code": "TSL-E214",
+        "declarations": 10,
+        "libraries": {
+          "std-semver@f834d02": 5,
+          "tempo@e80e7f2": 4,
+          "zod@ca42965": 1
+        }
+      },
+      {
         "code": "TSL-E107",
         "declarations": 9,
         "libraries": {
@@ -305,15 +314,6 @@
         "libraries": {
           "tempo@e80e7f2": 6,
           "zod@ca42965": 2
-        }
-      },
-      {
-        "code": "TSL-E214",
-        "declarations": 7,
-        "libraries": {
-          "std-semver@f834d02": 2,
-          "tempo@e80e7f2": 4,
-          "zod@ca42965": 1
         }
       },
       {
@@ -348,13 +348,6 @@
       },
       {
         "code": "TSL-E303",
-        "declarations": 3,
-        "libraries": {
-          "std-semver@f834d02": 3
-        }
-      },
-      {
-        "code": "TSL-E305",
         "declarations": 3,
         "libraries": {
           "std-semver@f834d02": 3
@@ -880,6 +873,24 @@
     },
     {
       "stage": "extract",
+      "code": "TSL-E214",
+      "construct": "a read of `<name>` of a match array",
+      "class": "construct",
+      "declarations": 3,
+      "diagnostics": 3,
+      "libraries": {
+        "std-semver@f834d02": 3
+      },
+      "examples": {
+        "std-semver@f834d02": {
+          "decl": "v:semver/parse.ts#parse",
+          "message": "This expression form is outside the verified subset: a read of `.groups` of a match array: the model carries the matched substring and the captures, not the array's `index`, `input`, `groups` and `indices` properties"
+        }
+      },
+      "rank": 19
+    },
+    {
+      "stage": "extract",
       "code": "TSL-E235",
       "construct": "a switch case label must be a string, boolean, null or integer literal",
       "class": "construct",
@@ -894,7 +905,7 @@
           "message": "Switch fall-through with a non-empty case body: a switch case label must be a string, boolean, null or integer literal (an integer may be written with a leading `-` or `+`) — this one is a name or a computed value (`NaN`, `Infinity`, `undefined`, a constant, a cast, `~1`, `- -1`, `-(1 + 1)`); use an `if`/`else if` chain"
         }
       },
-      "rank": 19
+      "rank": 20
     },
     {
       "stage": "extract",
@@ -912,7 +923,7 @@
           "message": "Module-level code the model does not run: the namespace errorUtil runs its body when the module loads, and the model does not run it"
         }
       },
-      "rank": 20
+      "rank": 21
     },
     {
       "stage": "extract",
@@ -930,7 +941,7 @@
           "message": "Malformed spec annotation: `//@ts-ignore` — the keyword must be `requires`, `ensures` or `exact`, not `ts-ignore`"
         }
       },
-      "rank": 21
+      "rank": 22
     },
     {
       "stage": "extract",
@@ -948,7 +959,7 @@
           "message": "Spec annotation is not attached to a function: no declaration follows the `//@` block"
         }
       },
-      "rank": 22
+      "rank": 23
     },
     {
       "stage": "extract",
@@ -964,24 +975,6 @@
         "std-semver@f834d02": {
           "decl": "v:semver/compare.ts#compare",
           "message": "`===`/`!==` on a non-primitive-typed operand: identity comparison on non-primitive operand(s): declared type and declared type — compare a primitive field or restructure the check"
-        }
-      },
-      "rank": 23
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E305",
-      "construct": "structural flow of argument 1 of es/String#prototype.match",
-      "class": "construct",
-      "declarations": 3,
-      "diagnostics": 3,
-      "libraries": {
-        "std-semver@f834d02": 3
-      },
-      "examples": {
-        "std-semver@f834d02": {
-          "decl": "v:semver/parse.ts#parse",
-          "message": "A reflective operation on a value that is not exact: structural flow of argument 1 of es/String#prototype.match (opaque) into its parameter type Record__@match@10-b2a1cb2acb9e: the value there is an opaque value (a type outside the verified subset), not an object record, so the record's declared fields are not its own enumerable data properties (a spread copies none of them) (spec 007 R-Exact, T-P3-15)"
         }
       },
       "rank": 24
@@ -1412,7 +1405,7 @@
       "examples": {
         "std-semver@f834d02": {
           "decl": "v:semver/can_parse.ts#canParse",
-          "message": "This declaration depends on a declaration that is not extracted: canParse uses v:semver/parse.ts#parse, and it is refused (TSL-E305)"
+          "message": "This declaration depends on a declaration that is not extracted: canParse uses v:semver/parse.ts#parse, and it is refused (TSL-E214)"
         }
       }
     },
@@ -1871,7 +1864,7 @@
       "examples": {
         "std-semver@f834d02": {
           "decl": "v:semver/try_parse.ts#tryParse",
-          "message": "This declaration depends on a declaration that is not extracted: tryParse uses v:semver/parse.ts#parse, and it is refused (TSL-E305)"
+          "message": "This declaration depends on a declaration that is not extracted: tryParse uses v:semver/parse.ts#parse, and it is refused (TSL-E214)"
         }
       }
     },
