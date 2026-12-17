@@ -15,6 +15,7 @@ touches:
   - "packages/front/src/types/brand.ts"
   - ".plan/mutation-scope.json"
   - "tests/mutation-scope.test.ts"
+  - "packages/translate/test/sourcemap.test.ts"
   - "packages/front/test/branded-string-intersection*.test.ts"
   - "packages/front/test/fixtures/branded-string-intersection*/**"
   - "packages/front/test/adapter-effect.test.ts"
