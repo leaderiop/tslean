@@ -3,7 +3,7 @@ id: T-P6-69
 title: "A value of a wider record type that flows to an interface or alias record type: decide and close the DRT divergence"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf101-impl-T-P6-69
 claimed_at: 2026-12-17T04:01:46Z
 size: M
@@ -62,7 +62,7 @@ export function wideIface(n: number): IPt { const o = { x: n, y: 2, z: 3 }; retu
 
 - [x] `wideIface` and its field, element and argument variants are refused, located, or the DRT reports no divergence on them, by the decision recorded in the handoff
 - [x] a value of exactly the interface's record still flows unchanged (front test)
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -116,3 +116,11 @@ export function wideIface(n: number): IPt { const o = { x: n, y: 2, z: 3 }; retu
 - Full gate: not run (train). baseline-only: n/a until the train's run.
 - Flakes: none.
 train: ready
+
+### 2026-12-17T08:10Z · wf101-train-1 · review → done
+- full gate: train wf101-train-1, `pnpm check` exit 0 on the stack top (main 66b292623 + T-P0-80 + T-P6-69, top 713614ef4): `run-check: all steps passed`; vitest 553 files, 17092 tests, 3 failed = the 3 known `evaluate-decision.differential` (ratchet: 0 unexpected, 3 known): baseline-only: yes. Ticks the "`pnpm check` exits 0" line.
+- Earlier run (gate 1, stack on main 8a7fe5a90, top 5ab20c40c): only extra failure `packages/drt/test/tsrunner.test.ts > … a nested timer (20 ms then 20 ms) that exits is the same: returned, one fault` (timing; load1 about 30); re-run alone on the same tree → 131/131 passed (load 22.07 before, 32.62 after), a load flake per §11.10. Main then moved (T-P5-03b, touches front/translate/spec), so the stack was rebased and gate 2 above was run (§9.1 step 6).
+- Main moved again during gate 2 by plan-only commits (66b292623..a9d4e4570: task files, trackers, PROTOCOL §14 note, D-21); stack rebased onto a9d4e4570 (code tree unchanged: `git diff 713614ef4 <new top>` equals `git diff 66b292623 a9d4e4570`, plan files only); re-run on the new top: `node scripts/check-plan.mjs` exit 0, `--step 10-plan-lint` all passed, `npx vitest run tests/check-plan.test.ts` 213 passed.
+- Train rebase: the rebase onto main 66b292623 stopped on `spec/README.md` only (append-only Change History cell, against T-P5-03b's CCR-EL-325 entry). Resolved by the train per §9.1 step 2: both entries kept in stack order, this task's entry renumbered 1.328, Revision 1.328; folded into the rebased commit 'T-P6-69: DRT compares a plain object …' with the message line 'T-P6-69: train wf101-train-1 resolves append-only conflict (spec/README.md …)'. `node spec/scripts/check-registries.mjs && check-links.mjs && check-ccr.mjs` → exit 0 (318 registered, 318 cited). No other conflict.
+- touches-diff: this task's own diff over T-P0-80 (13 paths: drt src/tests, cli/front tests and fixture, spec 006/009/README, vitest.config.ts SPAWNING_TESTS) is the reviewer's 13-path list, all inside its touches on main. R4: not applicable (no regenerated artifact listed or changed). Hub: none held.
+- Merge: second of the train, ff-only onto main after T-P0-80 under the §5 lock.
