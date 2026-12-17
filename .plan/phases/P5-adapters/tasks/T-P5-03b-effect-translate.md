@@ -51,6 +51,7 @@ touches:
   - "packages/front/test/effect-adapter-golden.test.ts"
   - ".reports/tsl/census/qadi.json"
   - ".reports/tsl/verify/report.json"
+  - "scripts/check-extract-callers.mjs"
 kpis: []
 adrs: [ADR-EL-016]
 evidence: []
