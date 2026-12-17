@@ -14,6 +14,8 @@ touches:
   - "packages/front/src/ownership/external.ts"
   - "packages/front/src/registry/effect.ts"
   - "packages/front/test/effect-row-handoff*.test.ts"
+  - "packages/front/test/mutation-registry.test.ts"
+  - "packages/front/test/ownership-exact.test.ts"
   - "packages/front/test/fixtures/effect-row-handoff*/**"
   - "fixtures/README.md"
   - "spec/components/011-effect-adapter.md"
