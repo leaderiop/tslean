@@ -112,7 +112,7 @@
                       "start": 1950
                     },
                     "type": {
-                      "decl": "t:apps/schema-struct-widening.ts#RecordAdvisoryAttributesId-fd7d62be5bda",
+                      "decl": "t:apps/schema-struct-widening.ts#RecordAdvisoryAttributesId-01af014cfaf5",
                       "k": "ref"
                     }
                   },
@@ -162,7 +162,7 @@
                   "start": 1903
                 },
                 "type": {
-                  "decl": "t:apps/schema-struct-widening.ts#RecordAdvisoryAttributesId-fd7d62be5bda",
+                  "decl": "t:apps/schema-struct-widening.ts#RecordAdvisoryAttributesId-01af014cfaf5",
                   "k": "ref"
                 }
               },
@@ -209,7 +209,7 @@
                       "start": 1929
                     },
                     "type": {
-                      "decl": "t:apps/schema-struct-widening.ts#RecordAdvisoryAttributesId-fd7d62be5bda",
+                      "decl": "t:apps/schema-struct-widening.ts#RecordAdvisoryAttributesId-01af014cfaf5",
                       "k": "ref"
                     }
                   },
@@ -265,7 +265,7 @@
           "id": "l:o",
           "name": "o",
           "type": {
-            "decl": "t:apps/schema-struct-widening.ts#RecordAdvisoryAttributesId-fd7d62be5bda",
+            "decl": "t:apps/schema-struct-widening.ts#RecordAdvisoryAttributesId-01af014cfaf5",
             "k": "ref"
           }
         }
@@ -485,6 +485,7 @@
             "key": {
               "k": "str"
             },
+            "plain": true,
             "value": {
               "k": "opaque",
               "origin": {
@@ -502,9 +503,9 @@
           }
         }
       ],
-      "id": "t:apps/schema-struct-widening.ts#RecordAdvisoryAttributesId-fd7d62be5bda",
+      "id": "t:apps/schema-struct-widening.ts#RecordAdvisoryAttributesId-01af014cfaf5",
       "k": "record",
-      "name": "RecordAdvisoryAttributesId-fd7d62be5bda",
+      "name": "RecordAdvisoryAttributesId-01af014cfaf5",
       "span": {
         "column": 1,
         "end": 1504,

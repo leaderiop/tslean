@@ -11,7 +11,7 @@ Theorems about the emitted `TsLeanCorpus.Apps.SchemaStructWidening.describeOblig
 
 * `type Obligation = typeof Obligation.Type` over `Schema.Struct({ id: Schema.String, attributes:
   Schema.Record(Schema.String, Schema.Unknown), advisory: Schema.Boolean })` is the record
-  `RecordAdvisoryAttributesId-fd7d62be5bda`, Lean `Record_RecordAdvisoryAttributesIdᵤ002Dfd7d62be5bda`, the canonical
+  `RecordAdvisoryAttributesId-01af014cfaf5`, Lean `Record_RecordAdvisoryAttributesIdᵤ002D01af014cfaf5`, the canonical
   shape `Shapes.Shape_advisory_attributes_id_5a27e42a` (`advisory : Bool`, `attributes : JsMap Unknown`,
   `id : JsString`). The checker gives the type: the open attribute bag is the TSIR `map` from `string` to the `unknown`
   carrier (T-P2-25, H-14), not an opaque axiom.
@@ -45,7 +45,7 @@ namespace TsLeanProofs.SchemaStructWidening
 open TsLean TsLeanCorpus.Apps.SchemaStructWidening
 
 /-- The emitted `Obligation` record (local abbreviation for readability only). -/
-abbrev Obligation := Record_RecordAdvisoryAttributesIdᵤ002Dfd7d62be5bda
+abbrev Obligation := Record_RecordAdvisoryAttributesIdᵤ002D01af014cfaf5
 
 /-- Legacy `describeObligation_advisory`: an advisory obligation is rendered `"advisory: " ++ id`. -/
 theorem describeObligation_advisory {ε : Type} (id : JsString) (attrs : JsMap Unknown) :

@@ -2,7 +2,7 @@
   "entries": [
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.SchemaStructWidening.Record_RecordAdvisoryAttributesIdᵤ002Dfd7d62be5bda",
+      "lean": "TsLeanCorpus.Apps.SchemaStructWidening.Record_RecordAdvisoryAttributesIdᵤ002D01af014cfaf5",
       "leanLine": 11,
       "spanSource": "tsir",
       "ts": {
@@ -12,7 +12,7 @@
         "line": 30,
         "start": 1457
       },
-      "tsirId": "t:apps/schema-struct-widening.ts#RecordAdvisoryAttributesId-fd7d62be5bda"
+      "tsirId": "t:apps/schema-struct-widening.ts#RecordAdvisoryAttributesId-01af014cfaf5"
     },
     {
       "kind": "type",

@@ -8219,7 +8219,7 @@
         "codes": [],
         "status": "extracted"
       },
-      "id": "t:apps/schema-struct-widening.ts#RecordAdvisoryAttributesId-fd7d62be5bda",
+      "id": "t:apps/schema-struct-widening.ts#RecordAdvisoryAttributesId-01af014cfaf5",
       "kind": "type",
       "modelFault": "none",
       "module": "apps/schema-struct-widening.ts",
@@ -8237,7 +8237,7 @@
       ],
       "translation": {
         "codes": [],
-        "lean": "TsLeanCorpus.Apps.SchemaStructWidening.Record_RecordAdvisoryAttributesIdᵤ002Dfd7d62be5bda",
+        "lean": "TsLeanCorpus.Apps.SchemaStructWidening.Record_RecordAdvisoryAttributesIdᵤ002D01af014cfaf5",
         "status": "translated"
       }
     },
@@ -19301,7 +19301,7 @@
       ],
       "build": "built",
       "deps": [
-        "t:apps/schema-struct-widening.ts#RecordAdvisoryAttributesId-fd7d62be5bda"
+        "t:apps/schema-struct-widening.ts#RecordAdvisoryAttributesId-01af014cfaf5"
       ],
       "extraction": {
         "codes": [],
@@ -21561,7 +21561,7 @@
       },
       {
         "path": "apps/record-unknown-widening.ts",
-        "tsirHash": "05d4352b4844856fd5c594f00430774a2d7d2afba0551237eaf0e7bffbeba553"
+        "tsirHash": "2ee8a242cd68dfc07ca30b2fc7623d8b1caddb7ff2af82829966165ecc9e890a"
       },
       {
         "path": "apps/role-permissions.ts",
@@ -21577,7 +21577,7 @@
       },
       {
         "path": "apps/schema-struct-widening.ts",
-        "tsirHash": "2b13bfdff3fc72463577a0c3ad14f3d7c04bf4341d4ac3380eed3179877f52e6"
+        "tsirHash": "ef855adbeb5b0f38c1984627569116044560f9958d3d0f36eb035a1cb5e2e318"
       },
       {
         "path": "apps/schema-union-widening.ts",
@@ -21624,8 +21624,8 @@
     "scope": "fixtures/apps",
     "sourceRoot": "fixtures",
     "tsconfig": "fixtures/tsconfig.json",
-    "tsirProducedVersion": "tsir/0.13",
-    "tsirSchemaVersion": "tsir/0.13"
+    "tsirProducedVersion": "tsir/0.14",
+    "tsirSchemaVersion": "tsir/0.14"
   },
   "steps": [
     {
@@ -21635,7 +21635,7 @@
       "step": "extract"
     },
     {
-      "detail": "51 modules (TSIR tsir/0.13, strict decoder), 374 declarations translated, 0 refused by the translator; committed Lean corpus identical",
+      "detail": "51 modules (TSIR tsir/0.14, strict decoder), 374 declarations translated, 0 refused by the translator; committed Lean corpus identical",
       "failures": [],
       "status": "pass",
       "step": "translate"
@@ -45490,7 +45490,7 @@
     },
     {
       "about": [
-        "t:apps/schema-struct-widening.ts#RecordAdvisoryAttributesId-fd7d62be5bda",
+        "t:apps/schema-struct-widening.ts#RecordAdvisoryAttributesId-01af014cfaf5",
         "v:apps/schema-struct-widening.ts#describeObligation"
       ],
       "assumptions": [
@@ -45520,7 +45520,7 @@
     },
     {
       "about": [
-        "t:apps/schema-struct-widening.ts#RecordAdvisoryAttributesId-fd7d62be5bda",
+        "t:apps/schema-struct-widening.ts#RecordAdvisoryAttributesId-01af014cfaf5",
         "v:apps/schema-struct-widening.ts#describeObligation"
       ],
       "assumptions": [
