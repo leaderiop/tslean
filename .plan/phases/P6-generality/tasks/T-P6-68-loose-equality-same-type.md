@@ -3,7 +3,7 @@ id: T-P6-68
 title: "Loose equality between two operands of one primitive type (`r == 0` with `r: number`) lowers as strict equality"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf105-impl-T-P6-68
 claimed_at: 2026-12-17T13:36:04Z
 size: S

@@ -1998,19 +1998,50 @@ function lowerInOfUnknown(ctx: LowerContext, node: Node, left: Node, right: Node
   return lowerOpaqueCall(ctx, site, { libCall: { model: REFLECT_HAS, form: selected.form.id, receiver: null, args: [object, key], type } }, node, "`in`")
 }
 
+/** The TSL-E200 detail: the loose equalities that stay refused (T-P6-68). */
+const LOOSE_EQUALITY_REFUSAL = "loose equality whose operands are not both of one primitive type (`number`, `string` or `boolean`, literals included) coerces (ECMA-262 §7.2.14 steps 2-14): use `===` / `!==`"
+
+/** The primitive a loose-equality operand's mapped checker type is, or `undefined` for any other type (a union of
+ * several primitives, an option, `null`, `undefined`, `bigint`, an object, `unknown`) or a refusal. A literal counts as
+ * its primitive (the mapper inlines an alias of a primitive or a literal); a reference to an `enum` declaration (a union
+ * of string literals, a string enum: the mapper admits no other enum, TSL-E114) is a string. */
+function loosePrimitiveOf(ctx: LowerContext, typed: TypeAt): "num" | "str" | "bool" | undefined {
+  if (!("type" in typed)) return undefined
+  const type = typed.type
+  if (type.k === "ref") {
+    const resolved = typeTable(declarations(ctx.types)).resolve(type)
+    return resolved.k === "decl" && resolved.decl.k === "enum" ? "str" : undefined
+  }
+  if (type.k === "num" || type.k === "str" || type.k === "bool") return type.k
+  if (type.k !== "lit") return undefined
+  return typeof type.value === "number" ? "num" : typeof type.value === "string" ? "str" : "bool"
+}
+
+/** T-P6-68: `a == b` / `a != b` whose operands' mapped checker types are one primitive type. ECMA-262 §7.2.14
+ * IsLooselyEqual step 1: when `Type(x)` is `Type(y)` it is IsStrictlyEqual(x, y), so no coercion runs and the operator
+ * lowers as its strict counterpart. Decided on the checker types, never on spelling. */
+function sameTypeLooseEquality(ctx: LowerContext, left: Node, right: Node): boolean {
+  const l = loosePrimitiveOf(ctx, typeAt(ctx, left))
+  return l !== undefined && l === loosePrimitiveOf(ctx, typeAt(ctx, right))
+}
+
 function lowerBinary(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as {
     operatorToken: { kind: SyntaxKind }
     left: Node
     right: Node
   }
-  const operator = view.operatorToken.kind
+  const written = view.operatorToken.kind
   const left = view.left
   const right = view.right
 
-  if (operator === SyntaxKind.EqualsEqualsToken || operator === SyntaxKind.ExclamationEqualsToken) {
-    return refuseExpr(ctx, "TSL-E200", node, "loose equality")
+  if (written === SyntaxKind.EqualsEqualsToken || written === SyntaxKind.ExclamationEqualsToken) {
+    if (!sameTypeLooseEquality(ctx, left, right)) return refuseExpr(ctx, "TSL-E200", node, LOOSE_EQUALITY_REFUSAL)
   }
+  // T-P6-68: an admitted loose equality takes the strict path below (one code path, one emission).
+  const operator =
+    written === SyntaxKind.EqualsEqualsToken ? SyntaxKind.EqualsEqualsEqualsToken :
+    written === SyntaxKind.ExclamationEqualsToken ? SyntaxKind.ExclamationEqualsEqualsToken : written
   if (operator === SyntaxKind.InKeyword) {
     return lowerInOfUnknown(ctx, node, left, right) ?? refuseExpr(ctx, "TSL-E201", node, "`in` operator")
   }

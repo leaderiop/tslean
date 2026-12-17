@@ -73,22 +73,22 @@
       "project": "fixtures/generality/tempo@e80e7f2/tsconfig.ts-lean.json",
       "problem": null,
       "declarations": 220,
-      "extracted": 13,
+      "extracted": 14,
       "typeOnly": 17,
       "reexport": 72,
-      "refused": 118,
+      "refused": 117,
       "tslC3": {
         "definition": "H-15",
         "declarations": 148,
-        "endToEnd": 18,
-        "rate": 0.1216,
+        "endToEnd": 19,
+        "rate": 0.1284,
         "reexports": 72,
         "values": {
           "declarations": 123,
-          "extracted": 13,
-          "translated": 13,
-          "endToEnd": 13,
-          "frontRefused": 110,
+          "extracted": 14,
+          "translated": 14,
+          "endToEnd": 14,
+          "frontRefused": 109,
           "translatorRefused": 0
         },
         "types": {
@@ -100,12 +100,12 @@
         }
       },
       "verifyAgrees": true,
-      "errorDiagnostics": 122,
+      "errorDiagnostics": 121,
       "unattributedDiagnostics": 6,
       "translation": {
         "values": {
-          "extracted": 13,
-          "emitted": 13,
+          "extracted": 14,
+          "emitted": 14,
           "refused": 0
         },
         "types": {
@@ -169,13 +169,13 @@
     "libraries": 3,
     "measured": 3,
     "declarations": 637,
-    "extracted": 45,
+    "extracted": 46,
     "typeOnly": 133,
     "reexport": 112,
-    "refused": 347,
+    "refused": 346,
     "values": {
-      "extracted": 45,
-      "emitted": 45,
+      "extracted": 46,
+      "emitted": 46,
       "refused": 0
     },
     "types": {
@@ -186,15 +186,15 @@
     "tslC3": {
       "definition": "H-15",
       "declarations": 525,
-      "endToEnd": 68,
-      "rate": 0.1295,
+      "endToEnd": 69,
+      "rate": 0.1314,
       "reexports": 112,
       "values": {
         "declarations": 296,
-        "extracted": 44,
-        "translated": 44,
-        "endToEnd": 44,
-        "frontRefused": 252,
+        "extracted": 45,
+        "translated": 45,
+        "endToEnd": 45,
+        "frontRefused": 251,
         "translatorRefused": 0
       },
       "types": {
@@ -380,13 +380,6 @@
         "declarations": 1,
         "libraries": {
           "zod@ca42965": 1
-        }
-      },
-      {
-        "code": "TSL-E200",
-        "declarations": 1,
-        "libraries": {
-          "tempo@e80e7f2": 1
         }
       },
       {
@@ -1307,24 +1300,6 @@
     },
     {
       "stage": "extract",
-      "code": "TSL-E200",
-      "construct": "loose equality",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/diffRound.ts#diffRound",
-          "message": "Loose equality is outside the verified subset: loose equality"
-        }
-      },
-      "rank": 42
-    },
-    {
-      "stage": "extract",
       "code": "TSL-E201",
       "construct": "`in` operator",
       "class": "construct",
@@ -1339,7 +1314,7 @@
           "message": "The `in` operator is outside the verified subset: `in` operator"
         }
       },
-      "rank": 43
+      "rank": 42
     },
     {
       "stage": "extract",
@@ -1357,7 +1332,7 @@
           "message": "Identifier does not resolve to a local or a collected declaration: callee Symbol names an ambient declaration (a .d.ts value the host provides): its value is not in the program"
         }
       },
-      "rank": 44
+      "rank": 43
     },
     {
       "stage": "extract",
@@ -1375,7 +1350,7 @@
           "message": "This expression form is outside the verified subset: `[…]` read as a property of a string-keyed plain object (`Record<string, V>`, modelled as a `Map`): JavaScript reads an own key or, for a key the object does not own (`toString`, `constructor`, …), the prototype chain, and the model has no plain-object lookup (of an ES `Map` only the built-in members are read)"
         }
       },
-      "rank": 45
+      "rank": 44
     },
     {
       "stage": "extract",
@@ -1393,7 +1368,7 @@
           "message": "This expression form is outside the verified subset: callee ZodString.create reads a function-typed record field, and a call names a declaration or a local only: read the field into a local first (`const f = ZodString.create; f(…)`)"
         }
       },
-      "rank": 46
+      "rank": 45
     },
     {
       "stage": "extract",
@@ -1411,7 +1386,7 @@
           "message": "Assignment or update whose value is used, or on a non-number place: `++`/`--` whose value is used here: only the whole initializer of a declaration, the whole returned value or the whole right-hand side of an assignment statement is hoisted before its statement (T-P0-61); write the update as its own statement"
         }
       },
-      "rank": 47
+      "rank": 46
     },
     {
       "stage": "extract",
@@ -1939,7 +1914,7 @@
           "message": "Implicit ToString of a non-primitive operand: the implicit ToString of a union of primitive members depends on the kind of value it holds: narrow it to one kind with `typeof` first"
         }
       },
-      "rank": 48
+      "rank": 47
     },
     {
       "stage": "extract",
@@ -1957,7 +1932,7 @@
           "message": "This statement form is outside the verified subset: destructuring for…of bindings are outside the verified subset — bind the element, then pick fields"
         }
       },
-      "rank": 49
+      "rank": 48
     },
     {
       "stage": "extract",
@@ -1992,7 +1967,7 @@
           "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: `Object.keys` observes key presence on a value whose optional property `years` may hold an explicit undefined, with `exactOptionalPropertyTypes` off (indistinguishable from an absent key in the model)"
         }
       },
-      "rank": 50
+      "rank": 49
     },
     {
       "stage": "extract",
@@ -2010,7 +1985,7 @@
           "message": "A regular expression uses a construct the modelled engine does not carry: a lookbehind assertion, at offset 1 of `/(?<=[<>=~^])(\\s+)/g`"
         }
       },
-      "rank": 51
+      "rank": 50
     },
     {
       "stage": "extract",
@@ -2028,7 +2003,7 @@
           "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `Array#push` mutates its receiver, the local `values`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call"
         }
       },
-      "rank": 52
+      "rank": 51
     },
     {
       "stage": "extract",
@@ -2046,7 +2021,7 @@
           "message": "An interior assignment (`o.f = v`, `xs[i] = v`, `xs.length = n`) updates a value other names may hold: `part.value` is assigned in place; the emitted Lean rebinds only the root name, so another name, an element or a closure holding the same value would keep the value from before the assignment"
         }
       },
-      "rank": 53
+      "rank": 52
     }
   ],
   "typeInput": [
