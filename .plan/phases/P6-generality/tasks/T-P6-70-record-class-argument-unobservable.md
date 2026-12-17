@@ -3,9 +3,9 @@ id: T-P6-70
 title: "Admit a wider record value at a record class argument whose narrowing the callee cannot let out (post-lowering, by the callee's effects)"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf102-impl-T-P6-70
+claimed_at: 2026-12-17T07:12:58Z
 size: M
 priority: normal
 depends_on: [T-P6-67]
