@@ -3,7 +3,7 @@ id: T-P5-04e
 title: "Effect proof port: CrossModuleTaggedError, TaggedDataUnion, MatcherUnion"
 phase: P5
 lane: adapters
-status: claimed
+status: review
 owner: wf102-impl-T-P5-04e
 claimed_at: 2026-12-17T07:13:34Z
 size: L
@@ -53,10 +53,10 @@ The PRD's headline use cases must be PROVEN in the new pipeline before cutover (
 
 ## Acceptance criteria
 
-- [ ] `lake build TsLeanProofs` exits 0
-- [ ] the axiom check passes
-- [ ] every listed theorem appears in the report
-- [ ] the verify report and digest are regenerated with `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` (gate: `packages/cli/test/verify.test.ts`); the claims part changes only by the added theorems (R2/R3)
+- [x] `lake build TsLeanProofs` exits 0
+- [x] the axiom check passes
+- [x] every listed theorem appears in the report
+- [x] the verify report and digest are regenerated with `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` (gate: `packages/cli/test/verify.test.ts`); the claims part changes only by the added theorems (R2/R3)
 - [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
@@ -71,3 +71,25 @@ The PRD's headline use cases must be PROVEN in the new pipeline before cutover (
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-17T08:00Z · wf102-impl-T-P5-04e · claimed → in-progress → review
+- Scope note: the orchestrator's prompt was framed as a "reviewer requested changes" resume, but the task was `todo` on `main` with no branch, worktree or handoff. Its findings were standing instructions, not review findings. I therefore claimed it per §5 (`97da925b3`) and implemented it. D-21 (mutation runs deferred) does not park this task. No Stryker run and no spool job were involved. The only mutants were hand-applied (§7).
+- Did: `proof/TsLeanProofs/TaggedDataUnion.lean` (12 legacy theorems restated over `TsLeanCorpus.Apps.TaggedDataUnion`, + `errorCode_total`); `proof/TsLeanProofs/MatcherUnion.lean` (18 of 21 legacy theorems restated over `TsLeanCorpus.Apps.MatcherUnion`, + builder equations, `_rec` forms over the union constructors, `matcherDepth_leaf`, `matcherDepth_step_int`, `matcherKind_total`); two import lines appended to `proof/TsLeanProofs.lean`; report `.plan/reports/P5-proof-port/T-P5-04e.md` (all 35 legacy theorems, one row each); digest regenerated. Facade only (`open TsLean TsLean.Spec`, `rw [f]` on the `partial_fixpoint` equation, `simp`, `decide`). No `Nat`: depth is `JsNum` and the integer step carries `safeInt` premises.
+- Obsolete (5): `valueRefKind_{subject,action,literal}`, because `valueRefKind` is refused `TSL-E203` at `void exhaustive` (`apps/matcher-union.ts:154:7`); `failureSubjectId_{reads_own_field,concrete}`, because `AccessFailure` is refused `TSL-E101` for its `cause: Schema.Defect()` (`unknown` in a data-class field, deliberately refused by T-P0-46; T-P5-02 handoff line 103) and `failureSubjectId` is refused with it. The emitted CrossModuleTaggedError module is empty, so no proof file is created for it (no theorem can be stated). The located diagnostics come from `pnpm ts-lean extract --project fixtures/tsconfig.json --json` and are confirmed by `fixtures/golden/tsir/manifest.json` `refused`. In Node all five legacy claims still hold for the TypeScript program (probe in the report): obsolete by refusal, not false.
+- Acceptance:
+  - `lake build TsLeanProofs` → exit 0 (95 jobs)
+  - `node scripts/check-lean-axioms.mjs TsLeanProofs` → exit 0, "94 source files … clean"
+  - every listed theorem appears in the report: 35/35 rows (legacy counts CrossModuleTaggedError 2, TaggedDataUnion 12, MatcherUnion 21)
+  - `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, verdict pass, 831 theorems 831 PROVEN; TSL-C3 78.75 % (unchanged)
+  - `pnpm check` exits 0: deferred to §9 step 5 (no §7 (a)/(b) path in the diff)
+- Pre-review gate: `npx vitest run packages/cli` (the digest is under `packages/cli`) → exit 0, 36 files, 890/890 (load ~40) · `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 76-lake-proofs` → exit 0. No `packages/*/src`, TSIR, corpus or translator input changed, so steps 71-75 do not apply.
+- Cheap gates: `pnpm typecheck:packages` → exit 0 · `node scripts/check-front-hygiene.mjs` → exit 0, ok · `node scripts/check-plan.mjs` → exit 0 (warnings only) · `node scripts/check-plan.mjs --touches-diff T-P5-04e` → exit 0, 5 paths all inside touches on main.
+- Tree: `467538b3a951018109406515748d921acf9c9de8` (HEAD `82d1d439d`, before this entry); base `main` `b35c861f2`.
+- Baseline-only: n/a (no full run by the implementer, §7).
+- Probes (implementer mutations, each a `lake build` of the proof module, restored afterwards): m1 `errorCode_missingResource` expects "ACL002" → killed (TaggedDataUnion.lean:58) · m2 `isAllow_deny` expects true → killed (:95) · m3 `matcherDepth_three_layers` expects int 2 → killed (MatcherUnion.lean:223) · m4 `isLeafMatcher_someMatch` expects true → killed (:108) · m5 corpus `errorCode` "ACL003"→"ACL009" → killed (`errorCode_invalidBoundedPermits`) · m6 corpus `matcherDepth` FieldMatch arm adds 2 → killed (`matcherDepth_fieldMatch_rec`) · m7 corpus `matcherKind` "every"→"evry" → killed (`matcherKind_everyMatch`). 7/7 killed, no survivors.
+- Regenerated artifacts: `packages/cli/test/golden/corpus.report.digest.json` changed (`82d1d439d`). Claims part `main` → branch (`jq '{verdict, steps, summary, register, theorems}'`): `verdict` pass and `steps` the same; `register` the same; `theorems` +45 entries, all PROVEN (13 `TsLeanProofs.TaggedDataUnion.*`, 32 `TsLeanProofs.MatcherUnion.*`), none removed or changed; `summary` theorems/proven 786 → 831, declarationsWithProvenTheorems 179 → 197 (the 12 MatcherUnion functions and traceLabel/tracePolicyTag gain theorems), theoremsAboutNoDeclaration 157 → 158 (`matcherDepth_step_int`, about `JsNum.add` only). Determinism: the generator run twice → byte-identical digest.
+- Flakes: none.
+- Evidence: `.plan/reports/P5-proof-port/T-P5-04e.md`; commits `1d738244c`→rebased `64b8d4a52`, `82d1d439d`.
+- Deviations: (1) touches amended on `main` by plan commit `2dd509c0b`: +`packages/cli/test/golden/corpus.report.digest.json` (§8 R1/R3: the new theorems enter the digest), with the R2 acceptance line, mirroring T-P5-04b. Not an estimate miss (no `src` file). (2) `.reports/tsl/verify/report.json` is rewritten by the generator but is not in touches and no gate reads it, so it is not committed (restored). (3) No `proof/TsLeanProofs/CrossModuleTaggedError.lean` (module empty, above), although it is listed in touches.
+- Open: none filed. `valueRefKind` becomes portable if a future task admits `void` of a `never`-typed exhaustiveness witness (no open task covers `TSL-E203`); `failureSubjectId` if a data-class `unknown` field is admitted.
+- Next: review. Proof-port siblings T-P5-04a..d append import lines to `proof/TsLeanProofs.lean` (append-only, keep both on rebase), and T-P5-04b/d and T-P5-13 also regenerate the digest (regenerated artifact: rerun the generator after rebase, never hand-merge).
