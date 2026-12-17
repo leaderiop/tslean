@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 38 |
-| `claimed` | 7 |
+| `todo` | 37 |
+| `claimed` | 8 |
 | `in-progress` | 1 |
 | `blocked` | 10 |
 | `needs-human` | 0 |
@@ -531,7 +531,7 @@ Sizes: S = 175, M = 228, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-65](phases/P6-generality/tasks/T-P6-65-substitution-type-maps-through-its-base.md) | A substitution type (`NoInfer<T>`, a conditional's true-branch `T`) maps through its base type parameter's binding; the monomorphizer infers through it | front | S |  | T-P6-16, T-P2-160 |  | `todo` | — |
 | [T-P6-66](phases/P6-generality/tasks/T-P6-66-own-nested-class-types.md) | A class type of the module's own namespace or function maps by its declaration, never to the top-level class record of the same name | front | S |  | T-P6-47 |  | `done` | wf93-impl-T-P6-66 |
 | [T-P6-67](phases/P6-generality/tasks/T-P6-67-record-class-wider-value.md) | A value of a wider record type that flows to a record class type is refused, not silently narrowed to the class's record | front | M | ★ | T-P6-62 |  | `done` | wf98-impl-T-P6-67 |
-| [T-P6-68](phases/P6-generality/tasks/T-P6-68-loose-equality-same-type.md) | Loose equality between two operands of one primitive type (`r == 0` with `r: number`) lowers as strict equality | front | S |  | T-P6-58 |  | `todo` | — |
+| [T-P6-68](phases/P6-generality/tasks/T-P6-68-loose-equality-same-type.md) | Loose equality between two operands of one primitive type (`r == 0` with `r: number`) lowers as strict equality | front | S |  | T-P6-58 |  | `claimed` | wf105-impl-T-P6-68 |
 | [T-P6-69](phases/P6-generality/tasks/T-P6-69-record-wider-value-plain-target.md) | A value of a wider record type that flows to an interface or alias record type: decide and close the DRT divergence | front | M | ★ | T-P6-67 |  | `done` | wf101-impl-T-P6-69 |
 | [T-P6-70](phases/P6-generality/tasks/T-P6-70-record-class-argument-unobservable.md) | Admit a wider record value at a record class argument whose narrowing the callee cannot let out (post-lowering, by the callee's effects) | front | M |  | T-P6-67 |  | `done` | wf102-impl-T-P6-70 |
 | [T-P6-71](phases/P6-generality/tasks/T-P6-71-branded-string-intersection.md) | Admit a nominal brand on a string (`string & Brand.Brand<T>`, `Schema.brand`) as its base string, and port the four blocked SchemaAliasWidening/SchemaStructWidening facts | front | M |  | T-P5-04d |  | `claimed` | wf104-impl-T-P6-71 |

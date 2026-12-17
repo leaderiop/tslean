@@ -3,9 +3,9 @@ id: T-P6-68
 title: "Loose equality between two operands of one primitive type (`r == 0` with `r: number`) lowers as strict equality"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf105-impl-T-P6-68
+claimed_at: 2026-12-17T13:36:04Z
 size: S
 priority: normal
 depends_on: [T-P6-58]
@@ -22,7 +22,7 @@ touches:
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-329
 ---
 
 # T-P6-68 — Loose equality between two operands of one primitive type lowers as strict equality
