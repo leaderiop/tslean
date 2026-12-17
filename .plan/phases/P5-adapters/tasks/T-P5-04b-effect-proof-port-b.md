@@ -3,7 +3,7 @@ id: T-P5-04b
 title: "Effect proof port: PaymentIdempotency, AuthorizationSafety, DecisionsFailClosed"
 phase: P5
 lane: adapters
-status: claimed
+status: in-progress
 owner: wf102-impl-T-P5-04b
 claimed_at: 2026-12-17T07:12Z
 size: M

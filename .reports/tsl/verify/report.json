@@ -1626,7 +1626,24 @@
         "line": 26,
         "start": 864
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.AuthorizationSafety.authorize_denial_is_typed",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.AuthorizationSafety.authorize_revoked_denies",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.AuthorizationSafety.authorize_run",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.AuthorizationSafety.authorize_success_implies_holds",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.AuthorizationService.Record_Execution",
@@ -1660,7 +1677,24 @@
         "line": 14,
         "start": 535
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.AuthorizationSafety.authorize_denial_is_typed",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.AuthorizationSafety.authorize_revoked_denies",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.AuthorizationSafety.authorize_run",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.AuthorizationSafety.authorize_success_implies_holds",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.AuthorizationService.Record_Grant",
@@ -2191,7 +2225,20 @@
       "module": "apps/decisions-fail-closed.ts",
       "opaques": [],
       "span": null,
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.DecisionsFailClosed.anonymous_default_denies",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.DecisionsFailClosed.evaluate_denies_unless_admin",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.DecisionsFailClosed.unwired_resolver_denies",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.DecisionsFailClosed.Enum_EnumAllowDeny",
@@ -4999,7 +5046,20 @@
         "line": 33,
         "start": 989
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.PaymentIdempotency.no_additional_charge_on_stored",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.PaymentIdempotency.no_additional_charge_on_stored_key",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.PaymentIdempotency.processPayment_stored",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.PaymentService.Record_PaymentOutcome",
@@ -5067,7 +5127,24 @@
         "line": 28,
         "start": 862
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.PaymentIdempotency.findReceipt_eq",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.PaymentIdempotency.no_additional_charge_on_stored",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.PaymentIdempotency.no_additional_charge_on_stored_key",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.PaymentIdempotency.processPayment_stored",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.PaymentService.Record_PaymentState",
@@ -10876,7 +10953,12 @@
         "line": 23,
         "start": 716
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.AuthorizationSafety.authorize_run",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.AuthorizationService.authorizationDenied",
@@ -10915,7 +10997,24 @@
         "line": 31,
         "start": 975
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.AuthorizationSafety.authorize_denial_is_typed",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.AuthorizationSafety.authorize_revoked_denies",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.AuthorizationSafety.authorize_run",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.AuthorizationSafety.authorize_success_implies_holds",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.AuthorizationService.authorize",
@@ -11502,7 +11601,20 @@
         "line": 29,
         "start": 1253
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.DecisionsFailClosed.anonymous_default_denies",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.DecisionsFailClosed.evaluate_denies_unless_admin",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.DecisionsFailClosed.unwired_resolver_denies",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.DecisionsFailClosed.evaluate",
@@ -11538,7 +11650,20 @@
         "line": 47,
         "start": 1882
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.DecisionsFailClosed.fault_is_not_denial",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.DecisionsFailClosed.healthy_path_resolves",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.DecisionsFailClosed.outage_fails_typed",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.DecisionsFailClosed.resolveAttribute",
@@ -11572,7 +11697,12 @@
         "line": 40,
         "start": 1621
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.DecisionsFailClosed.anonymous_default_denies",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.DecisionsFailClosed.resolverAnonymous",
@@ -11606,7 +11736,12 @@
         "line": 37,
         "start": 1467
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.DecisionsFailClosed.unwired_resolver_denies",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.DecisionsFailClosed.resolverNever",
@@ -16127,7 +16262,12 @@
         "line": 44,
         "start": 1425
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.PaymentIdempotency.findReceipt_eq",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.PaymentService.findReceipt",
@@ -16243,7 +16383,20 @@
         "line": 61,
         "start": 1911
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.PaymentIdempotency.no_additional_charge_on_stored",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.PaymentIdempotency.no_additional_charge_on_stored_key",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.PaymentIdempotency.processPayment_stored",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.PaymentService.processPayment",
@@ -21241,7 +21394,7 @@
       "step": "audit"
     },
     {
-      "detail": "786 theorems in TsLeanProofs, 786 PROVEN, 0 UNPROVEN; kernel replay of 2261 declarations ok",
+      "detail": "802 theorems in TsLeanProofs, 802 PROVEN, 0 UNPROVEN; kernel replay of 2334 declarations ok",
       "failures": [],
       "status": "pass",
       "step": "theorems"
@@ -21250,18 +21403,203 @@
   "summary": {
     "built": 374,
     "declarations": 393,
-    "declarationsWithProvenTheorems": 179,
+    "declarationsWithProvenTheorems": 192,
     "extracted": 374,
     "extractionRefused": 19,
-    "proven": 786,
-    "theorems": 786,
-    "theoremsAboutNoDeclaration": 157,
+    "proven": 802,
+    "theorems": 802,
+    "theoremsAboutNoDeclaration": 159,
     "theoremsWithExternalHypotheses": 6,
     "translated": 374,
     "translationRefused": 0,
     "unproven": 0
   },
   "theorems": [
+    {
+      "about": [
+        "t:apps/authorization-service.ts#Execution",
+        "t:apps/authorization-service.ts#Grant",
+        "v:apps/authorization-service.ts#authorize"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/AuthorizationSafety.lean",
+      "hypotheses": [
+        {
+          "binder": "he",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLean.run (TsLeanCorpus.Apps.AuthorizationService.authorize grants user permission) = some (Except.ok eff)"
+        },
+        {
+          "binder": "hx",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLean.run (eff ()) = some (Except.error fault)"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 87,
+      "name": "TsLeanProofs.AuthorizationSafety.authorize_denial_is_typed",
+      "statement": "∀ {ε : Type} (grants : List TsLeanCorpus.Apps.AuthorizationService.Record_Grant) (user permission : TsLean.JsString)\n  (eff : TsLean.Lib.Effect.EffM Unit TsLean.JsString TsLeanCorpus.Apps.AuthorizationService.Record_Execution)\n  (fault : TsLean.JsFault (TsLean.Lib.Effect.EffFault TsLean.JsString)),\n  TsLean.run (TsLeanCorpus.Apps.AuthorizationService.authorize grants user permission) = some (Except.ok eff) →\n    TsLean.run (eff ()) = some (Except.error fault) →\n      fault = TsLean.JsFault.thrown (TsLean.Lib.Effect.EffFault.fail (TsLean.JsString.ofUtf16 \"AuthorizationDenied\"))",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/authorization-service.ts#Execution",
+        "t:apps/authorization-service.ts#Grant",
+        "v:apps/authorization-service.ts#authorize"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/AuthorizationSafety.lean",
+      "hypotheses": [
+        {
+          "binder": "hr",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLeanProofs.AuthorizationSafety.holds grants user permission = false"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 77,
+      "name": "TsLeanProofs.AuthorizationSafety.authorize_revoked_denies",
+      "statement": "∀ {ε : Type} (grants : List TsLeanCorpus.Apps.AuthorizationService.Record_Grant) (user permission : TsLean.JsString),\n  TsLeanProofs.AuthorizationSafety.holds grants user permission = false →\n    ∃ eff,\n      TsLean.run (TsLeanCorpus.Apps.AuthorizationService.authorize grants user permission) = some (Except.ok eff) ∧\n        TsLean.run (eff ()) =\n          some\n            (Except.error\n              (TsLean.JsFault.thrown (TsLean.Lib.Effect.EffFault.fail (TsLean.JsString.ofUtf16 \"AuthorizationDenied\"))))",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/authorization-service.ts#Execution",
+        "t:apps/authorization-service.ts#Grant",
+        "v:apps/authorization-service.ts#authorizationDenied",
+        "v:apps/authorization-service.ts#authorize"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/AuthorizationSafety.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 45,
+      "name": "TsLeanProofs.AuthorizationSafety.authorize_run",
+      "statement": "∀ {ε : Type} (grants : List TsLeanCorpus.Apps.AuthorizationService.Record_Grant) (user permission : TsLean.JsString),\n  ∃ eff,\n    TsLean.run (TsLeanCorpus.Apps.AuthorizationService.authorize grants user permission) = some (Except.ok eff) ∧\n      TsLean.run (eff ()) =\n        if TsLeanProofs.AuthorizationSafety.holds grants user permission = true then\n          some (Except.ok { permission := permission, user := user })\n        else\n          some\n            (Except.error\n              (TsLean.JsFault.thrown\n                (TsLean.Lib.Effect.EffFault.fail TsLeanCorpus.Apps.AuthorizationService.authorizationDenied)))",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/authorization-service.ts#Execution",
+        "t:apps/authorization-service.ts#Grant",
+        "v:apps/authorization-service.ts#authorize"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/AuthorizationSafety.lean",
+      "hypotheses": [
+        {
+          "binder": "he",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLean.run (TsLeanCorpus.Apps.AuthorizationService.authorize grants user permission) = some (Except.ok eff)"
+        },
+        {
+          "binder": "hx",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLean.run (eff ()) = some (Except.ok exec)"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 60,
+      "name": "TsLeanProofs.AuthorizationSafety.authorize_success_implies_holds",
+      "statement": "∀ {ε : Type} (grants : List TsLeanCorpus.Apps.AuthorizationService.Record_Grant) (user permission : TsLean.JsString)\n  (eff : TsLean.Lib.Effect.EffM Unit TsLean.JsString TsLeanCorpus.Apps.AuthorizationService.Record_Execution)\n  (exec : TsLeanCorpus.Apps.AuthorizationService.Record_Execution),\n  TsLean.run (TsLeanCorpus.Apps.AuthorizationService.authorize grants user permission) = some (Except.ok eff) →\n    TsLean.run (eff ()) = some (Except.ok exec) → TsLeanProofs.AuthorizationSafety.holds grants user permission = true",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/AuthorizationSafety.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 28,
+      "name": "TsLeanProofs.AuthorizationSafety.findM_pure_eq",
+      "statement": "∀ {ε α : Type} (q : α → Bool) (xs : List α), TsLean.Array.findM (fun x => pure (q x)) xs = pure (List.find? q xs)",
+      "status": "PROVEN"
+    },
     {
       "about": [
         "t:apps/policy-trees.ts#PChain",
@@ -24215,6 +24553,203 @@
       "line": 199,
       "name": "TsLeanProofs.DecisionFold.tag_cases",
       "statement": "∀ (n : TsLeanCorpus.Apps.DecisionFold.Record_PNode),\n  n.tag = TsLean.JsString.ofUtf16 \"permission\" ∨\n    n.tag = TsLean.JsString.ofUtf16 \"role\" ∨\n      n.tag = TsLean.JsString.ofUtf16 \"levelGte\" ∨\n        n.tag = TsLean.JsString.ofUtf16 \"allOf\" ∨\n          n.tag = TsLean.JsString.ofUtf16 \"anyOf\" ∨\n            n.tag ≠ TsLean.JsString.ofUtf16 \"permission\" ∧\n              n.tag ≠ TsLean.JsString.ofUtf16 \"role\" ∧\n                n.tag ≠ TsLean.JsString.ofUtf16 \"levelGte\" ∧\n                  n.tag ≠ TsLean.JsString.ofUtf16 \"allOf\" ∧ n.tag ≠ TsLean.JsString.ofUtf16 \"anyOf\"",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/decisions-fail-closed.ts#EnumAllowDeny",
+        "v:apps/decisions-fail-closed.ts#evaluate",
+        "v:apps/decisions-fail-closed.ts#resolverAnonymous"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/DecisionsFailClosed.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 43,
+      "name": "TsLeanProofs.DecisionsFailClosed.anonymous_default_denies",
+      "statement": "∀ {ε : Type} (subject : TsLean.JsString),\n  TsLean.run\n      (TsLeanCorpus.Apps.DecisionsFailClosed.resolverAnonymous subject >>=\n        TsLeanCorpus.Apps.DecisionsFailClosed.evaluate) =\n    some (Except.ok (TsLean.JsString.ofUtf16 \"Deny\"))",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/decisions-fail-closed.ts#EnumAllowDeny",
+        "v:apps/decisions-fail-closed.ts#evaluate"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/DecisionsFailClosed.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "role ≠ TsLean.JsString.ofUtf16 \"admin\""
+        }
+      ],
+      "kernelChecked": true,
+      "line": 27,
+      "name": "TsLeanProofs.DecisionsFailClosed.evaluate_denies_unless_admin",
+      "statement": "∀ {ε : Type} (role : TsLean.JsString),\n  role ≠ TsLean.JsString.ofUtf16 \"admin\" →\n    TsLean.run (TsLeanCorpus.Apps.DecisionsFailClosed.evaluate role) = some (Except.ok (TsLean.JsString.ofUtf16 \"Deny\"))",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/decisions-fail-closed.ts#resolveAttribute"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/DecisionsFailClosed.lean",
+      "hypotheses": [
+        {
+          "binder": "he",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLean.run (TsLeanCorpus.Apps.DecisionsFailClosed.resolveAttribute subject true) = some (Except.ok eff)"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 66,
+      "name": "TsLeanProofs.DecisionsFailClosed.fault_is_not_denial",
+      "statement": "∀ {ε : Type} (subject : TsLean.JsString) (eff : TsLean.Lib.Effect.EffM Unit TsLean.JsString TsLean.JsString),\n  TsLean.run (TsLeanCorpus.Apps.DecisionsFailClosed.resolveAttribute subject true) = some (Except.ok eff) →\n    ∀ (d : TsLean.JsString), TsLean.run (eff ()) ≠ some (Except.ok d)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/decisions-fail-closed.ts#resolveAttribute"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/DecisionsFailClosed.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 59,
+      "name": "TsLeanProofs.DecisionsFailClosed.healthy_path_resolves",
+      "statement": "∀ {ε : Type} (subject : TsLean.JsString),\n  ∃ eff,\n    TsLean.run (TsLeanCorpus.Apps.DecisionsFailClosed.resolveAttribute subject false) = some (Except.ok eff) ∧\n      TsLean.run (eff ()) = some (Except.ok (TsLean.JsString.ofUtf16 \"Unknown\"))",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/decisions-fail-closed.ts#resolveAttribute"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/DecisionsFailClosed.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 51,
+      "name": "TsLeanProofs.DecisionsFailClosed.outage_fails_typed",
+      "statement": "∀ {ε : Type} (subject : TsLean.JsString),\n  ∃ eff,\n    TsLean.run (TsLeanCorpus.Apps.DecisionsFailClosed.resolveAttribute subject true) = some (Except.ok eff) ∧\n      TsLean.run (eff ()) =\n        some\n          (Except.error\n            (TsLean.JsFault.thrown (TsLean.Lib.Effect.EffFault.fail (TsLean.JsString.ofUtf16 \"AttributeStoreOutage\"))))",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/decisions-fail-closed.ts#EnumAllowDeny",
+        "v:apps/decisions-fail-closed.ts#evaluate",
+        "v:apps/decisions-fail-closed.ts#resolverNever"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/DecisionsFailClosed.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 35,
+      "name": "TsLeanProofs.DecisionsFailClosed.unwired_resolver_denies",
+      "statement": "∀ {ε : Type} (subject : TsLean.JsString),\n  TsLean.run\n      (TsLeanCorpus.Apps.DecisionsFailClosed.resolverNever subject >>= TsLeanCorpus.Apps.DecisionsFailClosed.evaluate) =\n    some (Except.ok (TsLean.JsString.ofUtf16 \"Deny\"))",
       "status": "PROVEN"
     },
     {
@@ -36648,6 +37183,175 @@
       "line": 59,
       "name": "TsLeanProofs.NumberGuardErasure.isValidPermits_zero",
       "statement": "∀ {ε : Type}, TsLeanCorpus.Apps.NumberGuardErasure.isValidPermits (TsLean.JsNum.int 0) = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/PaymentIdempotency.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 32,
+      "name": "TsLeanProofs.PaymentIdempotency.findM_pure_eq",
+      "statement": "∀ {ε α : Type} (q : α → Bool) (xs : List α), TsLean.Array.findM (fun x => pure (q x)) xs = pure (List.find? q xs)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/payment-service.ts#PaymentState",
+        "v:apps/payment-service.ts#findReceipt"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/PaymentIdempotency.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 49,
+      "name": "TsLeanProofs.PaymentIdempotency.findReceipt_eq",
+      "statement": "∀ {ε : Type} (s : TsLeanCorpus.Apps.PaymentService.Record_PaymentState) (id : TsLean.JsString),\n  TsLeanCorpus.Apps.PaymentService.findReceipt s id = pure (TsLeanProofs.PaymentIdempotency.storedReceipt s id)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/payment-service.ts#PaymentOutcome",
+        "t:apps/payment-service.ts#PaymentState",
+        "v:apps/payment-service.ts#processPayment"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-36"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/PaymentIdempotency.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLeanProofs.PaymentIdempotency.storedReceipt state id = some r"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 80,
+      "name": "TsLeanProofs.PaymentIdempotency.no_additional_charge_on_stored",
+      "statement": "∀ {ε : Type} (state : TsLeanCorpus.Apps.PaymentService.Record_PaymentState) (id r : TsLean.JsString),\n  TsLeanProofs.PaymentIdempotency.storedReceipt state id = some r →\n    ∃ eff,\n      TsLean.run (TsLeanCorpus.Apps.PaymentService.processPayment state id) = some (Except.ok eff) ∧\n        ∃ out, TsLean.run (eff ()) = some (Except.ok out) ∧ out.receipt = r ∧ out.chargesIssued = TsLean.JsNum.int 0",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/payment-service.ts#PaymentOutcome",
+        "t:apps/payment-service.ts#PaymentState",
+        "v:apps/payment-service.ts#processPayment"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-36"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/PaymentIdempotency.lean",
+      "hypotheses": [
+        {
+          "binder": "hf",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLeanProofs.PaymentIdempotency.storedReceipt s id = some r"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 70,
+      "name": "TsLeanProofs.PaymentIdempotency.no_additional_charge_on_stored_key",
+      "statement": "∀ {ε : Type} (s : TsLeanCorpus.Apps.PaymentService.Record_PaymentState) (id r : TsLean.JsString),\n  TsLeanProofs.PaymentIdempotency.storedReceipt s id = some r →\n    ∃ eff,\n      TsLean.run (TsLeanCorpus.Apps.PaymentService.processPayment s id) = some (Except.ok eff) ∧\n        ∃ out, TsLean.run (eff ()) = some (Except.ok out) ∧ out.receipt = r ∧ out.chargesIssued = TsLean.JsNum.int 0",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/payment-service.ts#PaymentOutcome",
+        "t:apps/payment-service.ts#PaymentState",
+        "v:apps/payment-service.ts#processPayment"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-36"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/PaymentIdempotency.lean",
+      "hypotheses": [
+        {
+          "binder": "hf",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLeanProofs.PaymentIdempotency.storedReceipt s id = some r"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 61,
+      "name": "TsLeanProofs.PaymentIdempotency.processPayment_stored",
+      "statement": "∀ {ε : Type} (s : TsLeanCorpus.Apps.PaymentService.Record_PaymentState) (id r : TsLean.JsString),\n  TsLeanProofs.PaymentIdempotency.storedReceipt s id = some r →\n    ∃ eff,\n      TsLean.run (TsLeanCorpus.Apps.PaymentService.processPayment s id) = some (Except.ok eff) ∧\n        TsLean.run (eff ()) = some (Except.ok (TsLeanProofs.PaymentIdempotency.storedOutcome s r))",
       "status": "PROVEN"
     },
     {
