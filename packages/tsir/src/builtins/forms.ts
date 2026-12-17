@@ -7,7 +7,7 @@ import type { DeclTable } from "../decls.ts"
 import type { TsirExpr, TsirField, TsirType } from "../schema.ts"
 import { isUnknownType } from "../unknown.ts"
 import { LASTINDEX_FREE_FORMS } from "./catalogue.ts"
-import { isRegExpValueType } from "./regex.ts"
+import { isRegExpMatchResultType, isRegExpValueType } from "./regex.ts"
 
 /** Every call form of the catalogue, as data: `libCall.form` (`tsir/0.3`) is one of these or `null`. */
 export const FORM_IDS = [
@@ -42,6 +42,10 @@ export const FORM_IDS = [
   "String.split:regexp",
   "RegExp.literal",
   "RegExp.test",
+  "RegExp.exec",
+  "String.match:regexp",
+  "String.search:regexp",
+  "String.replaceAll:regexp",
   "Math.max",
   "Math.min",
   "Math.floor",
@@ -872,6 +876,63 @@ const FORMS: Record<FormId, CallForm> = {
       return call.args[0] !== undefined && isStrType(call.args[0]) ? undefined : "a `test` argument that is not a string (`ToString` of another value runs its own conversion)"
     },
   },
+  // `re.exec(s)` (ECMA-262 §22.2.6.2, RegExpBuiltinExec §22.2.7.2; T-P6-44): the first match from position 0 as a match
+  // array, `null` when there is none (`TsLean.RegExp.exec`). The array is `(string | undefined)[]`
+  // (`REGEXP_MATCH_ARRAY_TYPE`): a capture that did not participate is `undefined`. The receiver rule is `RegExp.test`'s
+  // (`CallShapeFacts.regexReceiver`, `LASTINDEX_FREE_FORMS`): from a fresh literal or a `const` bound to a literal
+  // without `g`, `lastIndex` is 0 when the call reads it and its write is unobservable.
+  "RegExp.exec": {
+    id: "RegExp.exec",
+    args: { min: 1, max: 1 },
+    accepts: (call, types) => {
+      if (call.receiver === null || !isRegExpValueType(call.receiver)) return "the receiver is not a regular expression"
+      if (call.args[0] === undefined || !isStrType(call.args[0])) return "an `exec` argument that is not a string (`ToString` of another value runs its own conversion)"
+      return isRegExpMatchResultType(types.resolve(call.result)) ? undefined : "an `exec` result that is not the match array `RegExpExecArray | null`"
+    },
+  },
+  // `s.match(re)` (ECMA-262 §22.1.3.13, RegExp.prototype[@@match] §22.2.6.8; T-P6-44): without `g` the `exec` match
+  // array, with `g` the array of every matched string (an empty match advancing one character), `null` when nothing
+  // matches (`TsLean.JsString.matchRegExp`). Under `g` the call sets `lastIndex` to 0 before its loop and leaves it 0:
+  // selected only for a fresh literal or a `const` bound to a literal without `g` (`LASTINDEX_FREE_FORMS`).
+  "String.match:regexp": {
+    id: "String.match:regexp",
+    args: { min: 1, max: 1 },
+    accepts: (call, types) => {
+      if (call.receiver === null || !isStrType(call.receiver)) return "the receiver is not a string value"
+      if (call.args[0] === undefined || !isRegExpValueType(call.args[0])) return "a `match` argument that is not a regular expression (a string is compiled by `new RegExp`)"
+      return isRegExpMatchResultType(types.resolve(call.result)) ? undefined : "a `match` result that is not the match array `RegExpMatchArray | null`"
+    },
+  },
+  // `s.search(re)` (ECMA-262 §22.1.3.21, RegExp.prototype[@@search] §22.2.6.12; T-P6-44): the position of the first match
+  // from 0, or -1 (`TsLean.JsString.searchRegExp`). The call saves `lastIndex`, sets it to 0 and restores it; the form
+  // takes the `LASTINDEX_FREE_FORMS` sources like the other members.
+  "String.search:regexp": {
+    id: "String.search:regexp",
+    args: { min: 1, max: 1 },
+    accepts: (call) => {
+      if (call.receiver === null || !isStrType(call.receiver)) return "the receiver is not a string value"
+      return call.args[0] !== undefined && isRegExpValueType(call.args[0]) ? undefined : "a `search` argument that is not a regular expression (a string is compiled by `new RegExp`)"
+    },
+  },
+  // `s.replaceAll(re, replacement)` (ECMA-262 §22.1.3.20; T-P6-44): a regular expression without `g` throws a `TypeError`
+  // (step 2.b), which the model does not throw, so the form is selected only for a literal at the call whose flags hold
+  // `g` (its `RegExp.literal` argument, read from `argExprs`): then it is `replace` under `g`
+  // (`TsLean.JsString.replaceAllRegExp`, GetSubstitution of a STRING replacement). A `const` bound to a `g` literal is not
+  // `LASTINDEX_FREE_FORMS`-free (its `lastIndex` is shared state), and one without `g` always throws.
+  "String.replaceAll:regexp": {
+    id: "String.replaceAll:regexp",
+    args: { min: 2, max: 2 },
+    accepts: (call) => {
+      if (call.receiver === null || !isStrType(call.receiver)) return "the receiver is not a string value"
+      if (call.args[0] === undefined || !isRegExpValueType(call.args[0])) return "a pattern that is not a regular expression"
+      if (call.args[1] === undefined || !isStrType(call.args[1])) return "a replacement that is not a string (a function replacement runs user code per match)"
+      const pattern = call.argExprs?.[0]
+      const flags = pattern?.k === "libCall" && pattern.form === "RegExp.literal" ? pattern.args[1] : undefined
+      return flags?.k === "lit" && typeof flags.value === "string" && flags.value.includes("g")
+        ? undefined
+        : "a `replaceAll` regular expression that is not a literal with the `g` flag at the call (without `g` the call throws a `TypeError`, ECMA-262 §22.1.3.20 step 2.b)"
+    },
+  },
   // `s.at(i)` (ECMA-262 §22.1.3.2): the same, over a string value (a string-literal-typed receiver included).
   "String.at": {
     id: "String.at",
@@ -1040,6 +1101,14 @@ export function formById(id: FormId): CallForm {
   return FORMS[id]
 }
 
+/** The `String` forms whose first argument is a regular expression (T-P6-07, T-P6-44): read from
+ * `CallShapeFacts.regexArgument`. */
+export const REGEX_ARGUMENT_FORM_IDS: ReadonlySet<string> = new Set(["String.replace:regexp", "String.split:regexp", "String.match:regexp", "String.search:regexp", "String.replaceAll:regexp"])
+
+/** The `RegExp` member forms whose receiver is the regular expression (T-P6-07, T-P6-44): read from
+ * `CallShapeFacts.regexReceiver`. */
+export const REGEX_RECEIVER_FORM_IDS: ReadonlySet<string> = new Set(["RegExp.test", "RegExp.exec"])
+
 /** The checker-free derivation (the front's `selectForm` without checker facts, shared by the `tsir/0.2` migration): which
  * forms of a row apply, in declaration order, evaluated against `FormCall`'s
  * TSIR types alone. */
@@ -1082,8 +1151,8 @@ export function selectForm(row: { readonly forms: readonly { readonly id: string
     }
     // A `:regexp` string form reads a regular expression the model represents only when it comes from a literal (at the
     // call, or the initializer of a `const`): another source may be sticky, `v`, a subclass or carry its own `exec`.
-    const regexForm = id === "String.replace:regexp" || id === "String.split:regexp"
-    const regexSource = id === "RegExp.test" ? facts?.regexReceiver : regexForm ? facts?.regexArgument : undefined
+    const regexForm = REGEX_ARGUMENT_FORM_IDS.has(id)
+    const regexSource = REGEX_RECEIVER_FORM_IDS.has(id) ? facts?.regexReceiver : regexForm ? facts?.regexArgument : undefined
     if (regexForm && regexSource === undefined) {
       lastReason = "a regular expression that is not a literal at the call or a `const` bound to one (a parameter, a field or a call result may be a value the model does not represent: a sticky or `v` regex, a subclass overriding `[Symbol.replace]`/`[Symbol.split]`, an own `exec`)"
       continue

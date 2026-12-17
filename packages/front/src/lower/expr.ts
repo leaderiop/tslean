@@ -1,6 +1,6 @@
 import { builtinConstants, builtinRef, builtinRefOfOrigin, builtinRow, canonicalModelId, constantBySpelling, constructorModelId, constructorRefusalReason, constructorOriginName, formById, globalOriginName, memberResultOf, selectForm, ERROR_VALUE_TYPE, GLOBAL_OWNER, NATIVE_ERROR_CONSTRUCTORS, isErrorValueType } from "@ts-lean/tsir/builtins"
 import type { BuiltinRef, BuiltinRow, CallShapeFacts, FormCall, FormId, TypeResolver } from "@ts-lean/tsir/builtins"
-import { compileRegex, isRegexRefusal, isRegExpValueType, REGEXP_LITERAL_MODEL, REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
+import { compileRegex, isRegexRefusal, isRegExpValueType, REGEX_ARGUMENT_FORM_IDS, REGEX_RECEIVER_FORM_IDS, REGEXP_LITERAL_MODEL, REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
 import type {
   ArrayItem,
   DeclId,
@@ -229,11 +229,18 @@ function lowerRegexLiteral(ctx: LowerContext, node: Node): Lowered {
  * `compile` is refused as a receiver mutation). Anything else is unknown (`undefined`): a parameter, a field, a call
  * result or a `let` may hold a value the model does not represent. */
 function regexSourceOf(ctx: LowerContext, expression: Node): "fresh" | "stateless" | "global" | undefined {
+  return regexSourceAt(ctx.adapter, expression)
+}
+
+/** {@link regexSourceOf} over the checker adapter alone: the one reading of a regular expression's source, shared by the
+ * lowering and the module-state scan (`module-init.ts`, T-P6-44), so a `RegExp#test`/`exec` call the lowering selects as
+ * writing nothing is the call the scan counts as writing nothing. */
+export function regexSourceAt(adapter: LowerContext["adapter"], expression: Node): "fresh" | "stateless" | "global" | undefined {
   const unwrapped = stripParens(expression)
   if (unwrapped.kind === SyntaxKind.RegularExpressionLiteral) return "fresh"
   if (unwrapped.kind !== SyntaxKind.Identifier) return undefined
-  const symbol = certain(() => ctx.adapter.symbolAt(unwrapped))
-  const declaration = symbol === undefined ? undefined : certain(() => ctx.adapter.primaryDeclaration(ctx.adapter.canonicalSymbol(symbol)))
+  const symbol = certain(() => adapter.symbolAt(unwrapped))
+  const declaration = symbol === undefined ? undefined : certain(() => adapter.primaryDeclaration(adapter.canonicalSymbol(symbol)))
   if (declaration === undefined || declaration.kind !== SyntaxKind.VariableDeclaration) return undefined
   const list = declaration.parent
   if (list === undefined || list.kind !== SyntaxKind.VariableDeclarationList || bindingKind(list) !== "const") return undefined
@@ -641,12 +648,27 @@ function detachedLibraryMethod(ctx: LowerContext, node: Node): string | undefine
 /** A member read of the modelled error value (`new Error(m).message`, `e["name"]`, T-P6-17) is refused, located: the value
  * is the error record's `tsl-value/0` view (an opaque TSIR type, carried as `TsLean.TslValue`), which no field projection
  * reads; the record's `name` and `message` are what a thrown error carries out of the function. */
+/** The own properties of a match array (ECMA-262 §22.2.7.2 steps 22–24, §22.2.7.8 `indices`), which the carrier does not
+ * hold (T-P6-44). */
+const MATCH_ARRAY_PROPERTIES: ReadonlySet<string> = new Set(["index", "input", "groups", "indices"])
+
 function refuseErrorValueRead(ctx: LowerContext, node: Node, obj: TsirExpr, name: string | undefined): Lowered | undefined {
   if (isRegExpValueType(obj.type)) {
     // A member read of the modelled regular expression (`/a/.source`, `re.lastIndex`, `re["flags"]`, T-P6-07) is refused the
     // same way: the value is opaque to TSIR (`TsLean.RegExp`), no field projection reads it, and its members the model runs
     // are call forms (EL-COMP-012 §6.1).
     return refuseExpr(ctx, "TSL-E214", node, `a member read${name === undefined ? "" : ` (\`.${name}\`)`} of a regular expression: the modelled value is read only by its call forms (\`test\`, and \`replace\`/\`split\` taking it)`)
+  }
+  if (name !== undefined && MATCH_ARRAY_PROPERTIES.has(name)) {
+    // A match array's own properties (`m.index`, `m.input`, `m.groups`, `m.indices`, T-P6-44): the carrier is the array of
+    // the match and its captures (`REGEXP_MATCH_ARRAY_TYPE`), without them. An array has no property of these names, so
+    // the read is a match array's (or a user type's the mapper made an array, which has none either).
+    const decls = declarations(ctx.types)
+    const resolved = unaliased(obj.type, decls)
+    const payload = resolved.k === "option" ? unaliased(resolved.some, decls) : resolved
+    if (payload.k === "array") {
+      return refuseExpr(ctx, "TSL-E214", node, `a read of \`.${name}\` of a match array: the model carries the matched substring and the captures, not the array's \`index\`, \`input\`, \`groups\` and \`indices\` properties`)
+    }
   }
   if (!isErrorValueType(obj.type)) return undefined
   return refuseExpr(ctx, "TSL-E214", node, `a member read${name === undefined ? "" : ` (\`.${name}\`)`} of an error value \`new Error(...)\` built: the error record is thrown, not read in the program`)
@@ -1345,11 +1367,11 @@ export function callShapeFacts(ctx: LowerContext, node: Node, row: BuiltinRow): 
     callbacks.set(position, certain(() => ({ params: shape.parameters.length, rest: shape.rest })))
   }
   const callee = (node as unknown as { expression?: Node }).expression
-  if (row.forms.some((form) => form.id === "RegExp.test") && callee !== undefined && callee.kind === SyntaxKind.PropertyAccessExpression) {
+  if (row.forms.some((form) => REGEX_RECEIVER_FORM_IDS.has(form.id)) && callee !== undefined && callee.kind === SyntaxKind.PropertyAccessExpression) {
     const regexReceiver = regexSourceOf(ctx, (callee as unknown as { expression: Node }).expression)
     if (regexReceiver === "fresh" || regexReceiver === "stateless") return { callbacks, regexReceiver }
   }
-  if (row.forms.some((form) => form.id === "String.replace:regexp" || form.id === "String.split:regexp") && args[0] !== undefined) {
+  if (row.forms.some((form) => REGEX_ARGUMENT_FORM_IDS.has(form.id)) && args[0] !== undefined) {
     const regexArgument = regexSourceOf(ctx, args[0])
     if (regexArgument !== undefined) return { callbacks, regexArgument }
   }
@@ -1392,10 +1414,11 @@ function formCallOf(ctx: LowerContext, node: Node, ref: BuiltinRef, receiver: Ts
   return { receiver: receiver === null ? null : receiver.type, args: argTypes, result: type, argExprs: args }
 }
 
-/** The string members that take a regular expression (T-P6-07): the checker resolves their parameter to the lib's
- * `{ [Symbol.replace](…) }` / `{ [Symbol.split](…) }` protocol type, which the modelled value (opaque to TSIR) cannot be
+/** The string members that take a regular expression (T-P6-07; `match`, `search`, `replaceAll` T-P6-44): the checker
+ * resolves their parameter to the lib's `{ [Symbol.replace](…) }` / `{ [Symbol.split](…) }` / `{ [Symbol.match](…) }` /
+ * `{ [Symbol.search](…) }` protocol type, which the modelled value (opaque to TSIR) cannot be
  * related to; nothing else they take is a reference. */
-const REGEXP_ARGUMENT_FORMS: ReadonlySet<FormId> = new Set<FormId>(["String.replace:regexp", "String.split:regexp"])
+const REGEXP_ARGUMENT_FORMS: ReadonlySet<FormId> = new Set<FormId>(["String.replace:regexp", "String.split:regexp", "String.match:regexp", "String.search:regexp", "String.replaceAll:regexp"])
 
 /** The own-key reads of an `unknown` value narrowed to an object (T-P0-45). */
 const UNKNOWN_OBJECT_FORMS: ReadonlySet<FormId> = new Set<FormId>(["Object.hasOwn:unknown", "Object.keys:unknown", "Object.values:unknown"])
@@ -1672,7 +1695,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
         const site = UNKNOWN_OBJECT_FORMS.has(selected.form.id)
           ? { synthesized: `${calleeName} of an \`unknown\` value (an own-key read: nothing lands at a record)` }
           : REGEXP_ARGUMENT_FORMS.has(selected.form.id)
-          ? { synthesized: `${calleeName} with a regular expression (T-P6-07: the engine value lands at the lib's \`Symbol.replace\`/\`Symbol.split\` protocol type, no declared record; the other operands are primitives)` }
+          ? { synthesized: `${calleeName} with a regular expression (T-P6-07: the engine value lands at the lib's \`Symbol.replace\`/\`Symbol.split\`/\`Symbol.match\`/\`Symbol.search\` protocol type, no declared record; the other operands are primitives)` }
           : { call: node }
         return lowerOpaqueCall(ctx, site, { libCall: { model: modelIdForOrigin(origin)!, form: selected.form.id, receiver, args, type: type! } }, node, calleeName)
       }

@@ -486,8 +486,10 @@ export function builtinRow(ref: BuiltinRef): BuiltinRow {
  * that write is unobservable (T-P6-07): the regular expression is a fresh literal (the write lands on an object no other
  * expression can reach), or a `const` bound to a literal without `g` (no write at all; `y` is refused at the literal).
  * A `libCall` with one of these forms therefore writes nothing: `builtinCallOf` reads its row with `writes: null`. The
- * same call that no form accepts stays the opaque external and keeps the write. */
-export const LASTINDEX_FREE_FORMS: ReadonlySet<string> = new Set(["RegExp.test", "String.replace:regexp"])
+ * same call that no form accepts stays the opaque external and keeps the write. T-P6-44 adds `RegExp#exec` (the receiver
+ * rule of `test`), `String#match` (sets it to 0 under `g`, §22.2.6.8), `String#search` (saves, zeroes and restores it,
+ * §22.2.6.12) and `String#replaceAll` (a literal with `g` at the call, §22.1.3.20). */
+export const LASTINDEX_FREE_FORMS: ReadonlySet<string> = new Set(["RegExp.test", "String.replace:regexp", "RegExp.exec", "String.match:regexp", "String.search:regexp", "String.replaceAll:regexp"])
 
 /** The `String` members that write the `lastIndex` of a regular-expression first argument (T-P6-07): `replace`,
  * `replaceAll` and `match` set it to 0 under `g` (§22.2.6.11, §22.2.6.8), `search` saves and restores it (§22.2.6.12).

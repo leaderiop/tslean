@@ -107,4 +107,23 @@ private def anyChar (max : Nat) : Node := .set [(0, 9), (11, 12), (14, 0x2027), 
 #guard ok? ((mk (.seq (.rep 0 none true 1 2 (.group 1 (.rep 0 none true 1 1 (ch 'x')))) (ch 'y')) 1).test
   (JsString.ofString (String.ofList (List.replicate 10 'x')))) == some false
 
+-- T-P6-44: the match array, search and replaceAll; each expected value is Node's.
+private def opt (t : String) : Option JsString := some (s t)
+-- /(a)|(b)/ exec on "b": the first capture did not participate (undefined)
+private def aOrB : RegExp := mk (.alt (.group 1 (ch 'a')) (.group 2 (ch 'b'))) 2
+#guard ok? (aOrB.exec (s "xb")) == some (some [opt "b", none, opt "b"])
+#guard ok? (aOrB.exec (s "xy")) == some none
+-- "xbab".match(/(a)|(b)/) is exec's array; with g every matched substring
+#guard ok? ((s "xbab").matchRegExp aOrB) == some (some [opt "b", none, opt "b"])
+#guard ok? ((s "xbab").matchRegExp { aOrB with global := true }) == some (some [opt "b", opt "a", opt "b"])
+#guard ok? ((s "xy").matchRegExp { aOrB with global := true }) == some none
+-- "ab".match(/x*/g) is ["", "", ""]: an empty match advances one character
+#guard ok? ((s "ab").matchRegExp (mk (.rep 0 none true 1 1 (ch 'x')) (g := true))) == some (some [opt "", opt "", opt ""])
+-- "xxab".search(/a/) is 2, "xx".search(/a/) is -1; g changes nothing
+#guard ok? ((s "xxab").searchRegExp (mk (ch 'a'))) == some (.int 2)
+#guard ok? ((s "xx").searchRegExp (mk (ch 'a') (g := true))) == some (.int (-1))
+-- "aXa".replaceAll(/a/g, "b") is "bXb"; without g the model fails (JavaScript throws a TypeError)
+#guard ok? ((s "aXa").replaceAllRegExp (mk (ch 'a') (g := true)) (s "b")) == some (s "bXb")
+#guard (match ((s "aXa").replaceAllRegExp (ε := Empty) (mk (ch 'a')) (s "b")).run with | some (.error (.model .unsupported)) => true | _ => false)
+
 end TsLean.Tests.Regex

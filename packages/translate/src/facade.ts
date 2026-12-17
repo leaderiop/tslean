@@ -191,6 +191,15 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
     names: ["TsLean.JsString.splitRegExp"],
     emit: (call) => ({ fn: "TsLean.JsString.splitRegExp", monadic: true, args: [...recv(call), call.args[0]!, call.args[1] === undefined ? "none" : `(some ${call.args[1]})`] }),
   },
+  // T-P6-44: the match array (`(string | undefined)[]`, `List (Option JsString)`), the search position and `replaceAll`.
+  // re.exec(s): `exec (re : RegExp) (s : JsString) : JsResult ε (Option (List (Option JsString)))`.
+  "RegExp.exec": { ...receiverFirst("TsLean.RegExp.exec") },
+  // s.match(re): `matchRegExp (s : JsString) (re : RegExp)`.
+  "String.match:regexp": { ...receiverFirst("TsLean.JsString.matchRegExp") },
+  // s.search(re): `searchRegExp (s : JsString) (re : RegExp) : JsResult ε JsNum`.
+  "String.search:regexp": { ...receiverFirst("TsLean.JsString.searchRegExp") },
+  // s.replaceAll(re, r): `replaceAllRegExp (s : JsString) (re : RegExp) (replacement : JsString)`.
+  "String.replaceAll:regexp": { ...receiverFirst("TsLean.JsString.replaceAllRegExp") },
   // /p/f: `RegExp.mk source flags pattern groups global multiline unicode`, from the literal's own texts (`argExprs`).
   "RegExp.literal": {
     names: ["TsLean.RegExp.mk"],

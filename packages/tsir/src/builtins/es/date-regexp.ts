@@ -16,6 +16,8 @@ registerArea(
     [
       { owner: "RegExp", member: "constructor", placement: "constructor", facts: {}, forms: ["RegExp.literal"], spec: "ECMA-262 §22.2.4 The RegExp Constructor; §13.2.7.3 a RegularExpressionLiteral evaluates to a new RegExp object" },
       { owner: "RegExp", member: "test", placement: "instance", facts: {}, forms: ["RegExp.test"], spec: "ECMA-262 §22.2.6.16 RegExp.prototype.test" },
+      // T-P6-44: the match array of the modelled engine, under `RegExp.test`'s receiver rule (`LASTINDEX_FREE_FORMS`).
+      { owner: "RegExp", member: "exec", placement: "instance", facts: {}, forms: ["RegExp.exec"], spec: "ECMA-262 §22.2.6.2 RegExp.prototype.exec" },
       { owner: "Date", member: "UTC", placement: "static", facts: {}, forms: ["Date.UTC"], spec: "ECMA-262 §21.4.3.4 Date.UTC" },
     ],
     [

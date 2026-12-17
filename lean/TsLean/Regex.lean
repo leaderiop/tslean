@@ -318,6 +318,41 @@ def replaceRegExp (s : JsString) (re : RegExp) (replacement : JsString) : JsResu
     (([] : List UInt16), 0)
   return ⟨(acc ++ units.toList.drop next).toArray⟩
 
+/-- The match array of a match (RegExpBuiltinExec, ECMA-262 §22.2.7.2 steps 22–33): the matched substring, then each
+capture in order, `none` for a capture that did not participate (JavaScript `undefined`). T-P6-44. -/
+private def matchArray (units : Array UInt16) (pos e groups : Nat) (caps : Regex.Captures) : List (Option JsString) :=
+  some ⟨(slice' units pos e).toArray⟩ ::
+    (List.range groups).map (fun i =>
+      match caps[i + 1]? with
+      | some (some (a, b)) => some ⟨(slice' units a b).toArray⟩
+      | _ => none)
+
+/-- `s.match(re)` with a regular expression (ECMA-262 §22.1.3.13, RegExp.prototype[@@match] §22.2.6.8; T-P6-44):
+without `g` the match array of the first match (`RegExp.exec`'s), with `g` the list of every matched substring (from
+`lastIndex = 0`, an empty match advancing one character), `none` (JavaScript `null`) when nothing matches. -/
+def matchRegExp (s : JsString) (re : RegExp) : JsResult ε (Option (List (Option JsString))) := do
+  if re.global then
+    let found ← re.allMatches s (s.units.size + 2) 0
+    if found.isEmpty then return none
+    return some (found.map (fun (pos, e, _) => some ⟨(slice' s.units pos e).toArray⟩))
+  else
+    match ← re.execFrom s 0 with
+    | none => return none
+    | some (pos, e, caps) => return some (matchArray s.units pos e re.groups caps)
+
+/-- `s.search(re)` (ECMA-262 §22.1.3.21, RegExp.prototype[@@search] §22.2.6.12; T-P6-44): the position of the first
+match from 0, or -1. `lastIndex` is saved and restored by the call, so `g` changes nothing. -/
+def searchRegExp (s : JsString) (re : RegExp) : JsResult ε JsNum := do
+  match ← re.execFrom s 0 with
+  | none => return .int (-1)
+  | some (pos, _, _) => return .int pos
+
+/-- `s.replaceAll(re, replacement)` with a regular expression and a string replacement (ECMA-262 §22.1.3.20; T-P6-44):
+`replace` under `g`. Without `g` the call throws a `TypeError` (step 2.b), which the model does not throw: the front
+end selects the form only for a literal with `g`, and any other value fails the model `unsupported`. -/
+def replaceAllRegExp (s : JsString) (re : RegExp) (replacement : JsString) : JsResult ε JsString :=
+  if re.global then s.replaceRegExp re replacement else failModel .unsupported
+
 /-- The captures of a split match, in order; `none` when one is undefined
 (a JavaScript `undefined` element, which a `string[]` result cannot hold). -/
 private def splitCaptures (units : Array UInt16) (caps : Regex.Captures) (groups : Nat) : Option (List JsString) :=
@@ -370,5 +405,18 @@ def splitRegExp (s : JsString) (re : RegExp) (limit : Option JsNum) : JsResult �
   splitGo re s lim (2 * s.units.size + 4) 0 0 []
 
 end JsString
+
+namespace RegExp
+
+/-- `re.exec(s)` (ECMA-262 §22.2.6.2, RegExpBuiltinExec §22.2.7.2; T-P6-44): the match array of the first match at a
+position from 0, `none` (JavaScript `null`) when there is none. The front end admits it only on a fresh literal or a
+regular expression without `g` (the receiver rule of `test`): `lastIndex` is then 0 when read and its write
+unobservable. -/
+def exec (re : RegExp) (s : JsString) : JsResult ε (Option (List (Option JsString))) := do
+  match ← re.execFrom s 0 with
+  | none => return none
+  | some (pos, e, caps) => return some (JsString.matchArray s.units pos e re.groups caps)
+
+end RegExp
 
 end TsLean

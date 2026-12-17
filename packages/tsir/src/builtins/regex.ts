@@ -49,6 +49,23 @@ export function isRegExpValueType(type: TsirType): boolean {
   return type.k === "opaque" && type.origin?.k === "lib" && type.origin.name === "es/RegExp"
 }
 
+/** The TSIR type of a match array (T-P6-44, EL-COMP-012 §6.1): the TypeScript lib's `RegExpMatchArray` and
+ * `RegExpExecArray` are `(string | undefined)[]`. The lib types the elements `string`, but a capture group that did not
+ * participate is `undefined` at run time (ECMA-262 §22.2.7.2 RegExpBuiltinExec step 33.a), so the carrier keeps the
+ * absent value: an element read at the lib's `string` type is a narrowing (a wrong one fails the model, never a wrong
+ * value), and an element read at `string | undefined` is the joined option. The array's own properties (`index`,
+ * `input`, `groups`, `indices`) are not carried: a read of one is refused like any property of an array. Every producer
+ * of the type is covered, not only the call forms: a parameter, a field and an opaque external hold the same values. */
+export const REGEXP_MATCH_ARRAY_TYPE: TsirType = { k: "array", elem: { k: "option", some: { k: "str" }, none: "undef" }, readonly: false }
+
+/** Whether a type is a match result `RegExpMatchArray | null` as the type mapper builds it: an option (absent as `null`)
+ * of {@link REGEXP_MATCH_ARRAY_TYPE}. The forms that produce one (`RegExp.exec`, `String.match:regexp`) accept only it. */
+export function isRegExpMatchResultType(type: TsirType): boolean {
+  if (type.k !== "option" || type.none !== "null") return false
+  const array = type.some
+  return array.k === "array" && array.elem.k === "option" && array.elem.none === "undef" && array.elem.some.k === "str"
+}
+
 export type CharRange = readonly [number, number]
 
 /** A compiled pattern: the shape of `TsLean.Regex.Node` (`seq`/`alt` n-ary here, balanced into binary nodes when

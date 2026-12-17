@@ -172,6 +172,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/reflection-on-const-object-literals.test.ts",
   "packages/translate/test/refused-owner.test.ts",
   "packages/translate/test/regex-literal.test.ts",
+  "packages/translate/test/regex-match.test.ts",
   "packages/translate/test/rest-params.test.ts",
   "packages/translate/test/schema-nested-record.test.ts",
   "packages/translate/test/alias-variant-order.test.ts",

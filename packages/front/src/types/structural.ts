@@ -7,7 +7,7 @@ import type { TupleElementKind } from "../tsapi.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
 import { dataClassOfType, registerDataClassRecord } from "../adapters/effect.ts"
 import { isEsLibraryPath } from "../origin.ts"
-import { REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
+import { REGEXP_MATCH_ARRAY_TYPE, REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
 import { accessorRefusal } from "../ownership/realm.ts"
 import { encodeTypeInstance } from "../mono.ts"
 import { caches, checkpointTypeMap, declarations, declareType, noteDeclSite, noteReusedSites, retractType, rollbackTypeMap } from "./context.ts"
@@ -56,8 +56,8 @@ export function mapTuple(
   return { k: "tuple", elems, readonly: false }
 }
 
-/** Whether a type named `RegExp` is the ES library's interface (every declaration of its symbol is in a lib file), not a
- * user type of the same name. */
+/** Whether a type named `RegExp` (or `RegExpMatchArray` / `RegExpExecArray`, T-P6-44) is the ES library's interface
+ * (every declaration of its symbol is in a lib file), not a user type of the same name. */
 function isEsLibRegExp(ctx: TypeMapContext, type: CheckerType): boolean {
   const regExpSymbol = certain(() => ctx.adapter.typeSymbol(type))
   const paths = regExpSymbol === undefined ? [] : ctx.adapter.declarationPaths(regExpSymbol)
@@ -111,6 +111,10 @@ export function mapObject(
   // The ES `RegExp` (T-P6-07): the modelled regular-expression value (`TsLean.RegExp`), by the lib interface's name and
   // origin, never by an alias's spelling. A literal is its only producer; the members the model runs are call forms.
   if (refName === "RegExp" && isEsLibRegExp(ctx, type)) return REGEXP_VALUE_TYPE
+  // The ES match arrays (T-P6-44): `RegExpMatchArray` / `RegExpExecArray` are `(string | undefined)[]`
+  // (`REGEXP_MATCH_ARRAY_TYPE`): the lib types the elements `string`, but a capture that did not participate is
+  // `undefined`, so the carrier keeps the absent value for every producer (a call form, a parameter, an opaque external).
+  if ((refName === "RegExpMatchArray" || refName === "RegExpExecArray") && isEsLibRegExp(ctx, type)) return REGEXP_MATCH_ARRAY_TYPE
   if (refName === "Map" || refName === "ReadonlyMap") {
     const args = typeArgumentsOf(ctx, type)
     if (args === undefined || args.length !== 2) {

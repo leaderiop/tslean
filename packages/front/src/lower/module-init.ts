@@ -6,6 +6,7 @@ import { isEsDeclaration, isEsLibraryPath, resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
 import { catalogueRows } from "@ts-lean/tsir/builtins"
 import type { DiagnosticCode } from "../diagnostics.ts"
+import { regexSourceAt } from "./expr.ts"
 
 /**
  * Module state that code the model does not run can change (T-P2-56, EL-COMP-005 §2.1).
@@ -379,7 +380,7 @@ class ModuleInitAnalysis {
       }
       case SyntaxKind.PropertyAccessExpression: {
         const view = node as unknown as { readonly expression: Node; readonly name: Node }
-        if (MUTATING_NAMES.has(textOf(view.name) ?? "") && !this.freshCall(node, inConstructor)) out.writes = true
+        if (MUTATING_NAMES.has(textOf(view.name) ?? "") && !this.freshCall(node, inConstructor) && !this.lastIndexFreeCall(node)) out.writes = true
         if (buildsCode(textOf(view.name) ?? "", node)) out.universal = true
         const base = strip(view.expression)
         if (base.kind === SyntaxKind.Identifier && this.isNamespace(base)) {
@@ -478,6 +479,20 @@ class ModuleInitAnalysis {
       default:
         return true
     }
+  }
+
+  /** A `RegExp#test` / `RegExp#exec` call whose receiver's `lastIndex` is neither observably written nor read (T-P6-44):
+   * a literal at the call, or a `const` bound to a literal without `g` (no write at all: `y` is refused at the literal).
+   * The one reading of the source is the lowering's (`regexSourceAt`, `CallShapeFacts.regexReceiver`): the call the
+   * lowering selects as `RegExp.test`/`RegExp.exec` (`LASTINDEX_FREE_FORMS`, writing nothing) is the call this scan counts
+   * as writing nothing. Any other receiver (a parameter, a field, a `let`, a `g` constant) keeps the catalogue's write. */
+  private lastIndexFreeCall(access: Node): boolean {
+    const member = textOf((access as unknown as { readonly name: Node }).name)
+    if (member !== "test" && member !== "exec") return false
+    const call = access.parent
+    if (call === undefined || call.kind !== SyntaxKind.CallExpression || !same(strip((call as unknown as { expression: Node }).expression), access)) return false
+    const source = regexSourceAt(this.adapter, (access as unknown as { readonly expression: Node }).expression)
+    return source === "fresh" || source === "stateless"
   }
 
   /** A call of a mutating member whose operand is a fresh local object. */
