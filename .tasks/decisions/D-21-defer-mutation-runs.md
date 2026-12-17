@@ -1,0 +1,29 @@
+---
+id: D-21
+title: "Defer every mutation run (runner attestations, spool surveys, equivalence and census jobs) until all other work is done, then run them once at the end"
+status: decided
+decided_by: "human owner, 2026-12-17 (chat: \"ignore running mutation test for now until we finish all then we run it to speedup the developement\")"
+date: 2026-12-17
+epics: []
+adrs: []
+reopens: ["D-16 decision 3 and D-20 decision 2 (runner and spool run continuously): suspended until the deferral ends", "PROTOCOL §14 (agent cap of 12 and the agent-quiet nightly window while a front-core job backs off): lapse while no job runs"]
+human_gate: null
+---
+
+# D-21 — Mutation runs wait until the end
+
+## Decision
+
+1. **The mutation runner is stopped.** The orchestrator stopped and disabled the systemd `--user` units `tsl-mutation-runner.{timer,service}` and `tsl-mutation-jobs.{timer,service}` on 2026-12-17. No attestation, area survey, equivalence job or guard census runs until the deferral ends. The spool `.plan/mutation-jobs.json` keeps its queued jobs unchanged; T-P2-152-survey-2 was stopped mid-run (its result is lost, it re-runs at the end).
+2. **The deferral ends** when every task that does not wait on a mutation run is `done` (or blocked only on a mutation run, a phase exit, or the P7/P8 cutover that needs those exits). The orchestrator then re-enables both units (install steps in the `scripts/mutation-runner.mjs` header) and runs the queue at full machine capacity, D-20's levers first (T-P2-160, T-P2-161 equivalence jobs), then the area surveys, the front-core attestation, the guard census and translate.
+3. **Tasks parked by this decision** (they keep their status and owner; the orchestrator does not dispatch them until the deferral ends): T-P2-69 (translate attestation), T-P2-124, T-P2-134, T-P2-135, T-P2-146, T-P2-151, T-P2-152, T-P2-153 (front-core areas), T-P2-160, T-P2-161 (cost levers, code done), T-P2-162 (guard census), and every phase exit whose criteria need an attestation or the census.
+4. **Unchanged.** The score rules of D-15, D-16 and D-20 (threshold 80, strict, no sampling) and the exit binding: deferral changes *when* mutation runs happen, not what they must show. Cheap mutation evidence that is not a mutation run stays part of every task: §7 implementer and §9 reviewer hand-applied mutants (`mutation -> killing test`), the committed `tests/mutation-*.test.ts` fixture runs inside `pnpm check`, and DRT harness mutation (`scripts/drt-mutation.mjs`, KPI-GATES P4 row 2), which is not Stryker. Nothing mutation-related on CI (owner, 2026-12-13).
+5. **While the runner is stopped**, the §14 rules tied to a backing-off front-core job (12-agent cap, agent-quiet nightly window) do not apply; the 16-agent cap and the load-24 guard stay binding.
+
+## Why
+
+The owner's call, to speed up development: on the shared machine the runner's Stryker workers kept the 1-minute load above the 24 guard for hours, which stalled every agent claim and full gate; the remaining surveys alone were estimated at 125 to 430 worker-h (D-20). Running them once at the end, on a frozen tree, also avoids re-surveying areas that later feature work changes.
+
+## Risk accepted
+
+Survivors in front-core analysis code (the D-16 T-P2-132 fixpoint class) are found later, so fixes land late and may touch code merged in the meantime. Mitigation: the hand-applied mutants of §7/§9 and the DRT harness mutation continue on every task.
