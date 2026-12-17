@@ -107,3 +107,30 @@ This task holds the hub **exclusively** (`hub_exclusive`, §8.1 rule 1): it rena
 - Hub: `hub packages/front/src/types.ts: exclusive, no co-holder` (no claimed/in-progress/review task lists it; merge-tree not applicable).
 - Deviation: Instructions step 1 asks for one small commit per module; the move is one commit (7293f9f34), produced by a deterministic splitter and verified line by line (above), with the front suite green on the result. Splitting it into 8 commits would have needed 8 front-suite runs (~12 min each under load ~30) for no extra evidence. `lower-panic.test.ts`'s doc comment example `PANIC_SITE=src/types.ts:1411` left as an example spelling.
 - Open: §8.1 hub list unchanged (Deliverable 4: replacing `types.ts` by the modules that meet the entry test is a separate plan commit after the merge). Reviewer: R4 not applicable (no regenerated artifact in touches; byte-identity proven by `--check`).
+
+### 2026-12-17T06:10Z · wf101-rev-T-P0-80 · review → review (approved (train))
+- Step 1 (diff vs Deliverables / Out of scope / Pitfalls / §7): 16 paths, `node scripts/check-plan.mjs --touches-diff T-P0-80` → all inside its touches on main, exit 0; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. D-16 amendment (2026-12-16, T-P0-80 classification) present on main; the 8 files are in front-rest. No other claimed/in-progress/review task lists `packages/front/src/types.ts` or `types/*` (T-P6-69, claimed after, touches only `lower/expr.ts` and its own test).
+- Independent move verification (own scripts, not the implementer's): non-blank lines of `main:packages/front/src/types.ts` vs the 8 modules, imports dropped and a leading `export ` normalized: multisets equal (4280 = 4280, nothing only on one side); difflib per module: each module is ONE contiguous block of the original (collect.ts two), so no statement was reordered or rewritten. Export lines 42 → 103 (61 added `export `, internal shared names). The entry's 42 re-exported names equal the original's 42 exported names (sorted diff empty). Module state: every `WeakMap`/`Map`/`Set` cache defined once (multiset equality excludes a duplicate); top-level initializers are literals, `new Map/Set` over `SyntaxKind` (tsapi, outside the cycle) or arrows; no load-time call of a cyclic import. All 30 importers use `./types.ts` / `../types.ts` (file, not directory).
+- Site-keyed files, independently recomputed: the test's own `unwrapCertain`/`bareRead` code run over the old file and the new modules, paired by the line map: 114 old sites → 114 new, 0 unmapped. Applying that id map to `main:` `lower-panic.test.ts` and `stryker.config.skip.json` reproduces the branch's files byte for byte (0 differing lines each).
+- Step 2 (acceptance, from the branch, TMPDIR=.tmp):
+  - `npx vitest run packages/front` → exit 0, 165 files, 8807 tests passed.
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` → wrote 52; `git diff --exit-code fixtures/golden/tsir` → exit 0.
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → exit 0.
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`.
+  - `wc -l`: types.ts 13; largest module map-type.ts 818.
+  - `node scripts/check-plan.mjs` → exit 0 (742 tasks valid; stale-tracker warning by design on a branch).
+  - `pnpm check` exits 0: left to the merge train (§9.1), not ticked.
+- Step 3 (independent probes, each restored with `git checkout --`):
+  - context.ts imports a private `new WeakMap` in place of `importedRecordClasses` from classes.ts (duplicated module state) → `imported-class-types.test.ts > … the members outside the record stay outside it …` fails. Killed.
+  - lower-panic UNREACHED key `src/types/map-type.ts|if (certain(() => facts.has("tuple"))) {` moved to `src/types/structural.ts|…` → `… every contained read and certain wrap of the swept files is reached by the fixtures` fails. Killed.
+  - panic-survivors `mapperFiles` filter `.ts` → `.tsx` (lookup falls back to types.ts) → 2 tests of `a set-aside enum refuses its members …` fail. Killed.
+  - stryker.config.skip.json first front named kill `src/types/naming.ts|…` back to `src/types.ts|…` → check-step 65-mutation FAILED. Killed.
+  - .plan/mutation-scope.json without `types/codes.ts` → `tests/mutation-scope.test.ts` 3 tests fail. Killed.
+  - Survivors: none.
+- Step 4 (cheap gates): typecheck 0, hygiene 0, check-plan 0, generators' check (goldens byte-identical, census --check 0), check-steps one per command: 71-census-freshness 0, 71-tsir-determinism 0, 72-tsir-goldens 0, 74-corpus-lean 0, 88-census-generality-fresh 0, 67-mutation-policy 0, 65-mutation 0; `npx vitest run tests/mutation-scope.test.ts` 4/4.
+- Deviations judged: (1) one move commit instead of eight: accepted; the evidence above (contiguous blocks, equal multisets) is stronger than per-module suite runs, and `git diff -M` cannot follow a one-into-eight split whichever way it is committed (`git blame -C -C` does). (2) own-nested-class-types.test.ts added to touches in the claim plan commit on main: confirmed on main, §6.3-conform. (3)–(5) accepted as stated (refsDecl dead on main too; historical `key: "types.ts:NNN"` labels are labels).
+- Step 5: rebased onto main 05d637e4f (old head 9952e3865); the rebase brought only plan files (T-P6-69 task file and both trackers), so the code/test tree is byte-identical to the tree tested above (`git diff 9952e3865 HEAD` touches only those 3 plan paths). R4: not applicable (no regenerated artifact in touches; goldens byte-identical). Pre-merge gate on the rebased tree: check-plan 0, touches-diff 0, tracker diff empty, typecheck 0, hygiene 0, mutation-scope test 4/4, check-steps 65-mutation + 67-mutation-policy 0; the front suite and the other check-steps carry from the identical code tree.
+- Hub: `hub packages/front/src/types.ts: exclusive, no co-holder`.
+- Verdict: approved (train). Not a solo exception (no §7 (a)/(b) path, not an exit task, priority normal).
+- baseline-only: n/a (full gate run by the train)
+- train: ready
