@@ -3,9 +3,9 @@ id: T-TRK-43
 title: "Drop `packages/front/src/types.ts` from the §8.1 shared-hub list: after the T-P0-80 split it is a 13-line re-export entry, not a hub"
 phase: TRK
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf106-impl-T-TRK-43
+claimed_at: "2026-12-17T16:36:04Z"
 size: S
 priority: normal
 depends_on: []
