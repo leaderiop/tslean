@@ -130,7 +130,7 @@
         {
           "decl": "v:packages/core/src/AuthSubject.ts#makeSubject",
           "codes": [
-            "TSL-E103"
+            "TSL-E102"
           ]
         },
         {
@@ -627,7 +627,7 @@
         {
           "decl": "v:packages/core/src/DecisionLog.ts#presented",
           "codes": [
-            "TSL-E103"
+            "TSL-E102"
           ]
         },
         {
@@ -2410,7 +2410,7 @@
         {
           "decl": "v:packages/core/src/PortRemote.ts#servingFor",
           "codes": [
-            "TSL-E103"
+            "TSL-E102"
           ]
         },
         {
@@ -3135,7 +3135,7 @@
         {
           "decl": "t:packages/core/src/RenderablePredicate.ts#Classified",
           "codes": [
-            "TSL-E401"
+            "TSL-E102"
           ]
         },
         {
@@ -4074,7 +4074,7 @@
     "codeRanking": [
       {
         "code": "TSL-E401",
-        "count": 111
+        "count": 110
       },
       {
         "code": "TSL-E118",
@@ -4117,10 +4117,6 @@
         "count": 11
       },
       {
-        "code": "TSL-E103",
-        "count": 9
-      },
-      {
         "code": "TSL-E108",
         "count": 9
       },
@@ -4129,12 +4125,20 @@
         "count": 7
       },
       {
+        "code": "TSL-E103",
+        "count": 6
+      },
+      {
         "code": "TSL-E244",
         "count": 6
       },
       {
         "code": "TSL-E313",
         "count": 5
+      },
+      {
+        "code": "TSL-E102",
+        "count": 4
       },
       {
         "code": "TSL-E107",
@@ -4230,7 +4234,7 @@
         "legacyExtracted": 1,
         "newExtracted": 0,
         "newRefusedCodes": [
-          "TSL-E103",
+          "TSL-E102",
           "TSL-E118",
           "TSL-E213",
           "TSL-E216",
@@ -4312,7 +4316,7 @@
         "legacyExtracted": 5,
         "newExtracted": 3,
         "newRefusedCodes": [
-          "TSL-E103",
+          "TSL-E102",
           "TSL-E118",
           "TSL-E401",
           "TSL-E403"
@@ -4622,7 +4626,7 @@
         "legacyExtracted": 0,
         "newExtracted": 0,
         "newRefusedCodes": [
-          "TSL-E103",
+          "TSL-E102",
           "TSL-E117",
           "TSL-E118",
           "TSL-E122",
@@ -4758,6 +4762,7 @@
         "legacyExtracted": 14,
         "newExtracted": 3,
         "newRefusedCodes": [
+          "TSL-E102",
           "TSL-E115",
           "TSL-E118",
           "TSL-E213",
