@@ -9,7 +9,7 @@
 > | Effective Date | 2026-12-17 |
 > | Status | Effective — normative behavior specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.0 (2026-12-17): CCR-EL-330 — T-P5-08: BEH-EL-025..028 give ADR-EL-016 its normative statements (the core models no library, and the Effect adapter is a closed set of modules reached through its model ids; an Effect construct is recognised by its declaration origin and export name, never by its text; an admitted Effect operation lowers to the same TSIR, `JsResult`, contracts and reporting as any other library, and a JavaScript exception while it runs is a defect, never a typed failure; everything else Effect-originated is refused, located, on its own declaration, never an opaque external), with INV-EL-021..023 and their enforcing gates, and their acceptance scenarios REQ-EL-011 BDD-S40, BDD-S66 and BDD-S67 (`features/ts_lean_extract.feature`, the real `ts-lean extract`). Three promises the new pipeline does not keep today are stated as such and named by their tasks: the governed version range (T-P5-15), the sequential-only statement in the reports (T-P5-17), and the DRT gate over Effect functions (T-P5-14, T-P5-11). |
+> | Change History | 1.0 (2026-12-17): CCR-EL-330 — T-P5-08: BEH-EL-025..028 give ADR-EL-016 its normative statements (the core models no library, and the Effect adapter is a closed set of modules reached only at a closed list of eighteen core seams, each calling the adapter or reading an Effect model id, none recognising a source name; an Effect construct is recognised by its declaration origin and export name, never by its text; an admitted Effect operation lowers to the same TSIR, `JsResult`, contracts and reporting as any other library, and a JavaScript exception while it runs is a defect, never a typed failure; everything else Effect-originated is refused, located, on its own declaration, never an opaque external), with INV-EL-021..023 and their enforcing gates, and their acceptance scenarios REQ-EL-011 BDD-S40, BDD-S66 and BDD-S67 (`features/ts_lean_extract.feature`, the real `ts-lean extract`). Three promises the new pipeline does not keep today are stated as such and named by their tasks: the governed version range (T-P5-15), the sequential-only statement in the reports (T-P5-17), and the DRT gate over Effect functions (T-P5-14, T-P5-11). |
 
 _Previous: [006 — P4 differential random testing](./006-p4-drt.md)_
 
@@ -33,9 +33,9 @@ refusal posture, §10 the TSIR encoding and the Lean emission, §11 Promise and
 lemmas) and `packages/drt/src/effect.ts` (the Node runner of an Effect
 computation).
 
-## BEH-EL-025: The core models no library; the Effect adapter is a closed set of modules reached only through its model ids
+## BEH-EL-025: The core models no library; the Effect adapter is a closed set of modules reached only at a closed list of core seams
 
-> **Invariant:** [INV-EL-021](../invariants.md#inv-el-021-the-core-models-no-library-the-effect-adapter-is-reached-only-through-its-model-ids)
+> **Invariant:** [INV-EL-021](../invariants.md#inv-el-021-the-core-models-no-library-the-effect-adapter-is-reached-only-at-a-closed-list-of-core-seams)
 > **See:** [ADR-EL-016](../decisions/016-effect-library-adapter.md)
 > **DoD:** [Merge gate](../process/definitions-of-done.md#merge-gate)
 
@@ -52,18 +52,47 @@ REQUIREMENT: The Effect adapter SHALL live in its own modules: the front-end
   the admitted rows), the translator `packages/translate/src/effect.ts`, the
   Lean model `lean/TsLean/Lib/Effect.lean` (namespace `TsLean.Lib.Effect`)
   and the DRT runner `packages/drt/src/effect.ts`.
-REQUIREMENT: Any other source of the packages SHALL reach Effect only through
-  an Effect model id, and only at the closed list of dispatch points:
-  `packages/front/src/ownership/external.ts` (R-External: an Effect operand is
-  writable through its success and error channels, CCR-EL-327),
-  `packages/translate/src/expr.ts` (a `pkg:effect/` library call is emitted by
-  the translator adapter, `emitEffectCall`),
-  `packages/translate/src/types.ts` (the adapter's types map to
-  `TsLean.Lib.Effect`, `effectLeanType`, and have no `tsl-value/0` codec) and
+REQUIREMENT: Any other source of the packages SHALL reach Effect only at a
+  closed list of core seams, each of which calls the adapter or reads an
+  Effect model id and none of which recognises a source name. A source
+  reaches Effect when its code imports or re-exports an adapter module,
+  spells an Effect model id (`pkg:effect/`) or `TsLean.Lib.Effect`, spells
+  an Effect adapter code (`TSL-E400`..`TSL-E405`), imports a binding named
+  after Effect, or spells the string literal "Effect". The seams are:
+  front end: `packages/front/src/lower/expr.ts` (a call or member reference
+  whose origin is an Effect row is lowered or refused by the adapter,
+  `lowerEffectCall`, `lowerYieldStar`, `refuseEffectMember`),
+  `packages/front/src/lower/gen.ts` (a generator block opens and closes
+  through the adapter, which gives its channel types, `effectChannels`),
+  `packages/front/src/lower/stmt.ts` (`throw` and `try` inside a generator
+  block the adapter opened are refused `TSL-E404`; the block depth is the
+  context's `genDepth`), `packages/front/src/lower/module.ts` (a Layer-typed
+  constant, a data class and a service tag are lowered by the adapter's
+  tables, `LAYER_TYPE`, `dataClassOf`, `serviceTable`),
+  `packages/front/src/types/classes.ts`, `packages/front/src/types/collect.ts`
+  and `packages/front/src/types/structural.ts` (a data class or a service tag
+  is mapped, collected and registered by the adapter, not as a program
+  class), `packages/front/src/types/map-type.ts` (a type whose origin is an
+  Effect type is mapped by the adapter first, `mapEffectType`),
+  `packages/front/src/ownership/external.ts` (R-External: an Effect operand
+  is writable through its success and error channels, the row's contract,
+  CCR-EL-327) and `packages/front/src/diagnostics.ts` (the catalogue
+  registers the adapter's codes, as for every lane); translator:
+  `packages/translate/src/expr.ts` (a `pkg:effect/` library call and
+  `yield*` are emitted by the adapter, `emitEffectCall`, `emitYieldStar`),
+  `packages/translate/src/stmt.ts` (`throw` and `try` in an Effect scope are
+  refused `TSL-E500`, `isEffectScope`), `packages/translate/src/convert.ts`
+  (a conversion between Effect types is asked of the adapter,
+  `effectConversion`), `packages/translate/src/types.ts` (the adapter's
+  types map to `TsLean.Lib.Effect`, `effectLeanType`, and have no
+  `tsl-value/0` codec, `EFFECT_NO_CODEC`), `packages/translate/src/codec.ts`
+  and `packages/translate/src/oracle.ts` (an Effect-typed field, parameter or
+  result has no codec, `mentionsEffect`); TSIR:
   `packages/tsir/src/flows.ts` (a generator block's `return` flows to the
-  success channel of its Effect result, `genBlockContext`). Adding a dispatch
-  point SHALL be a change of this behavior; recognising Effect by a source
-  name is never one.
+  success channel of its Effect result, `genBlockContext`); DRT:
+  `packages/drt/src/tsrunner.ts` (the real-TS runner embeds the adapter's
+  worker source, `EFFECT_WORKER_SOURCE`). Adding a seam SHALL be a change of
+  this behavior; recognising Effect by a source name is never one.
 REQUIREMENT: No module of the foundational Lean library SHALL import
   `TsLean.Lib.Effect` (the umbrella `lean/TsLean.lean` alone imports it, to
   build it); `TsLean.Lib.Effect` SHALL import only core modules and Lean's
@@ -81,9 +110,12 @@ REQUIREMENT: Another library SHALL be added by the same extension points,
   `lean/TsLean/Lib/Json.lean`) are the precedents.
 ```
 
-The four dispatch points are where a core pass meets an Effect value whose
-type it must name: they route the model id to the adapter or read the
-adapter's channel positions, and none recognises a source name. The schema of
+The seams are where a core pass meets an Effect construct or value: each one
+calls the adapter (whose rows were matched by declaration origin) or reads an
+Effect model id, and none recognises a source name. They are code-level call
+sites, not part of the core contract: no TSIR kind, `JsResult` shape or
+report field is specific to Effect, and a second adapter of the same shape
+adds its own seams to its own behavior. The schema of
 TSIR is written with Effect Schema (ADR-EL-004); that is the implementation
 of the contract, not a dependency of the model on Effect's semantics.
 

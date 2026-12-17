@@ -10,7 +10,7 @@
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Functional Specification |
-> | Change History | 1.15 (2026-12-17): CCR-EL-330 — T-P5-08: INV-EL-021, INV-EL-022 and INV-EL-023 give ADR-EL-016 its enforced invariants (the core models no library and reaches the Effect adapter only through its model ids at a closed list of dispatch points; an Effect construct is lowered by an adapter row matched by origin, or refused, located, never an opaque external; an exception raised while an Effect runs is a defect, never a typed failure), each naming its source and its enforcing gate: the new boundary test `tests/t-p5-08-adapter-boundary.test.ts`, the adapter's vitest suites, check-steps 50, 51 and 72, and REQ-EL-011 BDD-S40, BDD-S66, BDD-S67. INV-EL-022 states the version-range check it does not yet hold (T-P5-15). |
+> | Change History | 1.15 (2026-12-17): CCR-EL-330 — T-P5-08: INV-EL-021, INV-EL-022 and INV-EL-023 give ADR-EL-016 its enforced invariants (the core models no library and reaches the Effect adapter only at a closed list of eighteen core seams, each calling the adapter or reading an Effect model id, none recognising a source name; an Effect construct is lowered by an adapter row matched by origin, or refused, located, never an opaque external; an exception raised while an Effect runs is a defect, never a typed failure), each naming its source and its enforcing gate: the new boundary test `tests/t-p5-08-adapter-boundary.test.ts`, the adapter's vitest suites, check-steps 50, 51 and 72, and REQ-EL-011 BDD-S40, BDD-S66, BDD-S67. INV-EL-022 states the version-range check it does not yet hold (T-P5-15). |
 > | Change History | 1.14 (2026-12-10): CCR-EL-286 — T-PS-25: INV-EL-011 states its limit. The judges re-derive every level from the facts a document records and cannot authenticate the facts; one recorded fact is itself a level word: an `smt-analyze/4` row for a `spec` query whose replay returned records its confirmation only as its verdict (`recordedConfirmation`, `packages/cli/src/claims.ts`), because that confirmation rests on the ensures clauses the document does not carry. Such a row relabelled `unconfirmed` → `REFUTED` with its summary re-summed passes `claimInvariants`; the defence is check-step 90's fresh pipeline. Every other replayed row's confirmation is re-derived from its facts (a replay that threw confirms; a returned `no-fail` replay confirms iff its result is not a safe integer) and a disagreeing verdict word is a violation naming the row. The "no level from a producer's own label" sentence is narrowed to that exception; no format change (D-10 §8 allows no further `smt-analyze` bump). |
 > | Change History | 1.13 (2026-12-01): CCR-EL-274 — T-P2-61: INV-EL-016's lowering citation drops `loopWrites` (the `Loop.run`-loop refusal of `TSL-E505` is gone: a loop in a carrying `try` runs at its error type) and names `iterationTag`. |
 > | Change History | 1.12 (2026-12-01): CCR-EL-269 — T-P4-09: INV-EL-018, INV-EL-019 and INV-EL-020 give ADR-EL-014 its enforced invariants (a DRT case passes only when both sides agree through `tsl-value/0`, outside the model counted and held to the pin; `tsl-value/0` has one canonical document per value and both sides decode it alike; DRT evidence is reproducible from its seed), each naming its source, the defect class it forecloses and its enforcement (check-step 80-drt-pr, the vitest phase, `scripts/drt-mutation.mjs`, REQ-EL-014 BDD-S62..S65). |
@@ -526,31 +526,42 @@ scenarios BDD-S62 (a second run writes the report byte for byte) and BDD-S63
 (the replay command reproduces the confirmed divergence).
 **Related**: [BEH-EL-024](./behaviors/006-p4-drt.md), [ADR-EL-014](./decisions/014-differential-random-testing-gate.md)
 
-## INV-EL-021: The core models no library; the Effect adapter is reached only through its model ids
+## INV-EL-021: The core models no library; the Effect adapter is reached only at a closed list of core seams
 
 The TSIR schema has no node kind specific to a library: a library construct
 is a `libCall`, a `genBlock` or a `lib` type keyed by its library model id.
-Only the Effect adapter's own modules and a closed list of four core dispatch
-points spell an Effect model id (`pkg:effect/…`); only the front-end adapter
-names the `effect` package's declaration files; the namespace
-`TsLean.Lib.Effect` is declared in its own module, no module of the
-foundational Lean library imports it (the umbrella `lean/TsLean.lean` builds
-it), and it imports only core modules.
+Outside the Effect adapter's own modules, only a closed list of core seams
+reaches Effect: imports or re-exports an adapter module, spells an Effect
+model id (`pkg:effect/…`) or `TsLean.Lib.Effect`, spells an Effect adapter
+code (`TSL-E400`–`TSL-E405`), imports a binding named after Effect, or
+spells the string literal "Effect" (comments aside); each seam calls the
+adapter or reads a model id, and none recognises a source name. Only the
+front-end adapter names the `effect` package's declaration files; the
+namespace `TsLean.Lib.Effect` is declared in its own module, no module of
+the foundational Lean library imports it (the umbrella `lean/TsLean.lean`
+builds it), and it imports only core modules.
 **Source**: `packages/tsir/src/schema.ts` (the node kinds; `genBlock.lib`);
 the adapter: `packages/front/src/adapters/effect.ts`,
 `packages/front/src/registry/effect.ts` (`EFFECT_ROWS`),
-`packages/translate/src/effect.ts`, `lean/TsLean/Lib/Effect.lean`; the
-dispatch points: `packages/front/src/ownership/external.ts`,
-`packages/translate/src/expr.ts` (`emitEffectCall`),
-`packages/translate/src/types.ts` (`effectLeanType`, `EFFECT_NO_CODEC`),
-`packages/tsir/src/flows.ts` (`genBlockContext`).
+`packages/translate/src/effect.ts`, `packages/drt/src/effect.ts`,
+`lean/TsLean/Lib/Effect.lean`; the core seams (BEH-EL-025 gives the reason
+of each): `packages/front/src/lower/expr.ts`, `packages/front/src/lower/gen.ts`,
+`packages/front/src/lower/stmt.ts`, `packages/front/src/lower/module.ts`,
+`packages/front/src/types/classes.ts`, `packages/front/src/types/collect.ts`,
+`packages/front/src/types/structural.ts`, `packages/front/src/types/map-type.ts`,
+`packages/front/src/ownership/external.ts`, `packages/front/src/diagnostics.ts`,
+`packages/translate/src/expr.ts`, `packages/translate/src/stmt.ts`,
+`packages/translate/src/convert.ts`, `packages/translate/src/types.ts`,
+`packages/translate/src/codec.ts`, `packages/translate/src/oracle.ts`,
+`packages/tsir/src/flows.ts`, `packages/drt/src/tsrunner.ts`.
 **Implication**: forecloses an ecosystem-specific dependency entering every
 verification path: an Effect node kind in TSIR, an Effect name test in a core
 pass, the core Lean library depending on the adapter's semantics, and a new
 core dependency on Effect landing without a reviewed change of BEH-EL-025.
 **Enforcement**: the vitest phase: `tests/t-p5-08-adapter-boundary.test.ts`
-(the schema's kinds, the closed list of files that spell an Effect model id,
-the one file that names `effect/dist/`, the Lean namespace, its importers and
+(the schema's kinds, the adapter's modules and the importers of each, the
+closed list of core seams that reach Effect (`EFFECT_SEAMS`), the one file
+that names `effect/dist/`, the Lean namespace, its importers and
 its imports); `pnpm check` step 70 (`check-front-hygiene`: no identifier-text
 recognition in the front end, merge-gate 24).
 **Related**: [BEH-EL-025](./behaviors/007-p5-library-adapters.md), [ADR-EL-016](./decisions/016-effect-library-adapter.md)

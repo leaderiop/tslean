@@ -6,9 +6,11 @@
  *
  * 1. The TSIR schema has no node kind named after Effect: a library-shaped construct is carried by a generic kind keyed
  *    by a library model id (`libCall.model`, `genBlock.lib`, the `lib` type's `model`).
- * 2. The non-test sources that spell an Effect model id (`pkg:effect/…`) are a CLOSED list: the adapter modules
- *    themselves (front-end adapter and registry area, translator adapter) and the four core dispatch points that route
- *    an Effect model id to the adapter or keep its channel facts. A new file that spells one fails here, so a new
+ * 2. The adapter is a closed set of modules (`EFFECT_ADAPTER_MODULES`), and the non-test sources outside it that reach
+ *    Effect are a CLOSED list of core seams (`EFFECT_SEAMS`, each with its reason): a source reaches Effect when, in
+ *    its code (comments aside), it imports or re-exports an adapter module, spells an Effect model id (`pkg:effect/`)
+ *    or `TsLean.Lib.Effect`, spells an Effect adapter refusal code (`TSL-E400`..`TSL-E405`), imports a binding named
+ *    after Effect, or spells the string literal "Effect". A new source that does any of these fails here, so a new
  *    dependency of the core on Effect is a reviewed change of this list and of BEH-EL-025, never a silent one.
  * 3. Only the front-end Effect adapter names the `effect` package's declaration files (`effect/dist/…`): recognition is
  *    by declaration origin, in the adapter.
@@ -52,18 +54,76 @@ function packageSources(): string[] {
 
 const read = (file: string): string => readFileSync(path.join(ROOT, file), "utf8")
 
-/** The files allowed to spell an Effect model id (BEH-EL-025). Adapter modules first, then the core dispatch points. */
-const EFFECT_MODEL_SPELLERS: ReadonlyArray<string> = [
-  // the adapter: front-end lowering and registry area, translator emission
-  "packages/front/src/adapters/effect.ts",
-  "packages/front/src/registry/effect.ts",
-  "packages/translate/src/effect.ts",
-  // core dispatch points: each routes an Effect model id to the adapter or reads its channel positions
-  "packages/front/src/ownership/external.ts", // R-External: an Effect operand is writable through its success/error channel
-  "packages/translate/src/expr.ts", // a `pkg:effect/` libCall is emitted by the translator adapter (`emitEffectCall`)
-  "packages/translate/src/types.ts", // the adapter's types map to `TsLean.Lib.Effect` (`effectLeanType`), no codec
-  "packages/tsir/src/flows.ts", // a gen block's returns flow to the success channel of its Effect result
+/** The Effect adapter's own modules (BEH-EL-025 requirement 2). */
+const EFFECT_ADAPTER_MODULES: ReadonlyArray<string> = [
+  "packages/drt/src/effect.ts", // the DRT runner of Effect programs (`EFFECT_WORKER_SOURCE`)
+  "packages/front/src/adapters/effect.ts", // the front-end lowering: recognition by origin, rows, refusals
+  "packages/front/src/registry/effect.ts", // the registry area: `EFFECT_ROWS`, the one table of admitted rows
+  "packages/translate/src/effect.ts", // the translator adapter: emission into `TsLean.Lib.Effect`
 ]
+
+/**
+ * The CLOSED list of core seams (BEH-EL-025 requirement 3, INV-EL-021): the only non-adapter sources that reach
+ * Effect. A source reaches Effect when it (i) imports or re-exports an adapter module, (ii) spells an Effect model id
+ * (`pkg:effect/`) or the Lean namespace `TsLean.Lib.Effect`, (iii) spells an Effect adapter refusal code
+ * (`TSL-E400`..`TSL-E405`), (iv) imports a binding named after Effect (`mentionsEffect`, `EFFECT_NO_CODEC`, …) or
+ * (v) spells the string literal "Effect". Each seam calls the adapter or reads an Effect model id; none recognises a
+ * source name. Keep this list, BEH-EL-025 and INV-EL-021 (and the traceability §1 row) the same set.
+ */
+const EFFECT_SEAMS: Readonly<Record<string, string>> = {
+  "packages/drt/src/tsrunner.ts": "the real-TS runner embeds the adapter's worker source for Effect programs",
+  "packages/front/src/diagnostics.ts": "the diagnostic catalogue registers the adapter's codes TSL-E400..TSL-E405, as for every lane",
+  "packages/front/src/lower/expr.ts": "a call or member reference whose origin is an Effect row is lowered or refused by the adapter",
+  "packages/front/src/lower/gen.ts": "a generator block opens and closes through the adapter, which gives its channel types",
+  "packages/front/src/lower/module.ts": "a Layer-typed constant, a data class and a service tag are lowered by the adapter's tables",
+  "packages/front/src/lower/stmt.ts": "`throw`/`try` inside a generator block the adapter opened is refused TSL-E404",
+  "packages/front/src/ownership/external.ts": "R-External: an Effect operand is writable through its channels (the row's contract)",
+  "packages/front/src/types/classes.ts": "a data class or a service tag is mapped by the adapter, not as a program class",
+  "packages/front/src/types/collect.ts": "a data class or a service tag is collected by the adapter, not as a program class",
+  "packages/front/src/types/map-type.ts": "a type whose origin is an Effect type is mapped by the adapter first",
+  "packages/front/src/types/structural.ts": "the record of a data-class type is registered by the adapter",
+  "packages/translate/src/codec.ts": "a record field of an Effect type has no tsl-value/0 codec (`mentionsEffect`)",
+  "packages/translate/src/convert.ts": "a conversion between Effect types is asked of the adapter (`effectConversion`)",
+  "packages/translate/src/expr.ts": "a `pkg:effect/` library call and `yield*` are emitted by the adapter",
+  "packages/translate/src/oracle.ts": "an Effect-typed parameter or result has no oracle codec (`mentionsEffect`)",
+  "packages/translate/src/stmt.ts": "`throw`/`try` in an Effect scope is refused TSL-E500 (an exception there is a defect)",
+  "packages/translate/src/types.ts": "the adapter's lib types map to `TsLean.Lib.Effect` (`effectLeanType`) and have no codec",
+  "packages/tsir/src/flows.ts": "a generator block's `return` flows to the success channel of its Effect result",
+}
+
+/** The module specifiers a source imports or re-exports, with the names it imports from each. */
+function importsOf(file: string): Array<{ target: string; names: string[] }> {
+  const text = read(file)
+  const found: Array<{ target: string; names: string[] }> = []
+  const add = (specifier: string, clause: string): void => {
+    if (!specifier.startsWith(".")) return
+    const target = path.posix.normalize(path.posix.join(path.posix.dirname(file), specifier)).replace(/\.js$/, ".ts")
+    const names = [...clause.matchAll(/(?:^|[{,\s])(?:type\s+)?([A-Za-z_$][\w$]*)(?:\s+as\s+[A-Za-z_$][\w$]*)?(?=\s*[,}]|\s*$)/g)].map((m) => m[1]!)
+    found.push({ target, names })
+  }
+  for (const m of text.matchAll(/^\s*(?:import|export)\b([^;"']*?)\bfrom\s*["']([^"']+)["']/gm)) add(m[2]!, m[1]!)
+  for (const m of text.matchAll(/^\s*import\s*["']([^"']+)["']/gm)) add(m[1]!, "")
+  for (const m of text.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g)) add(m[1]!, "")
+  return found
+}
+
+/** The source without its comments (string and template literals are kept whole). */
+function code(file: string): string {
+  return read(file).replace(/("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (_all, literal: string | undefined) => literal ?? "")
+}
+
+/** Why a non-adapter source reaches Effect (the criteria of `EFFECT_SEAMS`, read in code, not comments), or nothing. */
+function reachesEffect(file: string): string[] {
+  const text = code(file)
+  const why: string[] = []
+  const imports = importsOf(file)
+  if (imports.some((i) => EFFECT_ADAPTER_MODULES.includes(i.target))) why.push("imports an adapter module")
+  if (text.includes("pkg:effect/") || text.includes("TsLean.Lib.Effect")) why.push("spells an Effect model id or Lean module")
+  if (/TSL-E40[0-5]\b/.test(text)) why.push("spells an Effect refusal code")
+  if (imports.some((i) => i.names.some((name) => /effect(?!s)/i.test(name)))) why.push("imports an Effect binding")
+  if (/["']Effect["']/.test(text)) why.push("spells the literal \"Effect\"")
+  return why
+}
 
 describe("T-P5-08 INV-EL-021: the core models no library; Effect lives in its adapter", () => {
   it("the TSIR schema has no node kind named after Effect; the generator block is keyed by a library model id", () => {
@@ -74,9 +134,23 @@ describe("T-P5-08 INV-EL-021: the core models no library; Effect lives in its ad
     expect(schema).toMatch(/k:\s*Schema\.Literal\("genBlock"\),\s*lib:\s*LibModelId/)
   })
 
-  it("only the adapter modules and the listed core dispatch points spell an Effect model id", () => {
-    const spellers = packageSources().filter((file) => read(file).includes("pkg:effect/"))
-    expect(spellers).toEqual([...EFFECT_MODEL_SPELLERS].sort())
+  it("the adapter modules exist, and the import scan sees each adapter module's known importers", () => {
+    const sources = packageSources()
+    for (const module of EFFECT_ADAPTER_MODULES) expect(sources).toContain(module)
+    const importersOf = (module: string): string[] => sources.filter((file) => importsOf(file).some((i) => i.target === module))
+    expect(importersOf("packages/front/src/registry/effect.ts")).toEqual(["packages/front/src/adapters/effect.ts", "packages/front/src/ownership/external.ts"])
+    expect(importersOf("packages/drt/src/effect.ts")).toEqual(["packages/drt/src/tsrunner.ts"])
+    expect(importersOf("packages/translate/src/effect.ts")).toEqual(["packages/translate/src/convert.ts", "packages/translate/src/expr.ts", "packages/translate/src/stmt.ts"])
+  })
+
+  it("only the closed list of core seams reaches Effect (imports the adapter, spells its ids, codes or name)", () => {
+    const reaching = Object.fromEntries(
+      packageSources()
+        .filter((file) => !EFFECT_ADAPTER_MODULES.includes(file))
+        .map((file) => [file, reachesEffect(file)] as const)
+        .filter(([, why]) => why.length > 0),
+    )
+    expect(Object.keys(reaching).sort()).toEqual(Object.keys(EFFECT_SEAMS).sort())
   })
 
   it("only the front-end Effect adapter names the effect package's declaration files", () => {
