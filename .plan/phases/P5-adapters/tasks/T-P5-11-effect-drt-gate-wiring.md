@@ -3,8 +3,8 @@ id: T-P5-11
 title: "Wire Effect functions into the DRT gate"
 phase: P5
 lane: drt
-status: blocked
-owner: wf103-impl-T-P5-11
+status: in-progress
+owner: wf107-impl-T-P5-11
 claimed_at: 2026-12-17T08:45Z
 size: M
 priority: normal
@@ -13,7 +13,11 @@ human_gate: null
 touches:
   - "packages/drt/src/run.ts"
   - "packages/drt/src/compare.ts"
-  - "packages/drt/test/effect-gate.test.ts"
+  - "packages/drt/src/effect-gate.ts"
+  - "packages/drt/test/effect-gate*.test.ts"
+  - "packages/cli/src/pipeline/drt-corpus.ts"
+  - "packages/cli/src/commands/drt.ts"
+  - "packages/cli/test/effect-gate*.test.ts"
 kpis: []
 adrs: [ADR-EL-014, ADR-EL-016]
 evidence: []
@@ -84,3 +88,9 @@ T-P5-03c delivered the runner half (run an Effect export with `Effect.runSyncExi
 - Acceptance: none run (no code change). `node scripts/check-plan.mjs --check-trackers` → see the plan commit.
 - Deviations: the orchestrator asked for `status: review`; PROTOCOL §10 and the task's Instruction 1 win (protocol over prompt), so the status is `blocked`.
 - Open: none beyond T-P5-14.
+
+### 2026-12-17T18:05Z · wf107-impl-T-P5-11 · blocked → in-progress
+- Unblocked: T-P5-14 is `done` (train wf105-train-2, `ef64e38d1`); its request/answer forms are EL-COMP-009 §7.6 (CCR-EL-332), `OracleEntry.effect` in `packages/translate/src/oracle.ts`.
+- Touches amended (§6.3, plan commit on `main`): +`packages/drt/src/effect-gate.ts` (new: the Effect case: stub-reply sampling, the services script built from Node's port calls, the Effect capture and classification), `packages/drt/test/effect-gate*.test.ts` (replaces the single file name), +`packages/cli/src/pipeline/drt-corpus.ts` (the corpus entry carries `effect`; the gate's view runs it), +`packages/cli/src/commands/drt.ts` (the gate asks for that view), +`packages/cli/test/effect-gate*.test.ts` (the gate on the corpus Effect functions against the real `tsl-oracle`). None is held by an active task.
+- Not taken, held by the claimed T-P5-18: `packages/cli/test/effect-oracle-drt.test.ts` (it pins that `corpusFunctions` lists an answered Effect entry as not run with `EFFECT_NOT_WIRED`) and `packages/drt/src/effect.ts`. §6.3(c), finish without them: the plain-call view of `corpusFunctions` (SMT replay through the differential probe, which cannot run an Effect) keeps that refusal; the DRT gate asks for the Effect view. `.reports/tsl/drt/pr.json` (D-14, held by T-P2-158) is not needed: the newly run Effect declarations are unpinned (`outsideDrift`), which does not fail the gate, and no module TSIR changes.
+- Owner: wf107-impl-T-P5-11 (was wf103-impl-T-P5-11).
