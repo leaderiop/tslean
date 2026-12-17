@@ -3,7 +3,7 @@ id: T-P5-04a
 title: "Effect proof port: ClassServicePort, ServicePort, PaymentPort, SignatureHistory"
 phase: P5
 lane: adapters
-status: in-progress
+status: review
 owner: wf102-impl-T-P5-04a
 claimed_at: 2026-12-17T07:12:58Z
 size: M
@@ -54,10 +54,10 @@ The PRD's headline use cases must be PROVEN in the new pipeline before cutover (
 
 ## Acceptance criteria
 
-- [ ] `lake build TsLeanProofs` exits 0
-- [ ] the axiom check passes
-- [ ] every listed theorem appears in the report
-- [ ] the verify digest is regenerated with `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` (gate: `packages/cli/test/verify.test.ts`); the claims part changes only by the added theorems (R2/R3)
+- [x] `lake build TsLeanProofs` exits 0
+- [x] the axiom check passes
+- [x] every listed theorem appears in the report
+- [x] the verify digest is regenerated with `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` (gate: `packages/cli/test/verify.test.ts`); the claims part changes only by the added theorems (R2/R3)
 - [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
@@ -72,3 +72,24 @@ The PRD's headline use cases must be PROVEN in the new pipeline before cutover (
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-17T07:50Z · wf102-impl-T-P5-04a · todo → claimed → in-progress → review
+- Did: claimed per §5 (`9825745ee`); amended touches +`packages/cli/test/golden/corpus.report.digest.json` with an R2 acceptance line (`9d3feae4f`, §6.3/R1: the new theorems enter the digest). New `proof/TsLeanProofs/ServicePort.lean` (the port observation helpers `Ok`/`runEff` and their rewriting lemmas, shared by the other three files; INV-SVC-001 and the stubs), `ClassServicePort.lean`, `PaymentPort.lean` (`findReceipt_ok`/`findReceipt_eq`, `embed_id_apply`, INV-PP-001..003, ghost-log contract and stubs), `SignatureHistory.lean` (port contract, stub, instantiation lemma); four import lines appended to `proof/TsLeanProofs.lean`; report `.plan/reports/P5-proof-port/T-P5-04a.md` (legacy → new table, 17 rows). 15 of 17 legacy theorems restated over the emitted `EffM` definitions; `signatureCount_matches_signaturesFor` and `signatureCount_stub` are not portable: `signatureCount` is refused `TSL-E217` ← `SignatureHistory.signaturesFor` `TSL-E309` (R-External; `fixtures/golden/tsir/manifest.json`), filed as T-P6-72 (`9699abe46`, §6 step 5). Facade only (`TsLean`, `TsLean.Lib.Effect`, `TsLean.Array.findM_pure_total`); no `Nat` for a translated value (amount and `chargesIssued` are `JsNum`).
+- Acceptance:
+  - `lake build TsLeanProofs` → exit 0 (100 jobs)
+  - `node scripts/check-lean-axioms.mjs TsLeanProofs` → exit 0, clean (99 source files); `#print axioms` on each of the 16 new theorems: `propext`, `Classical.choice`, `Quot.sound` at most
+  - every listed theorem appears in the report: 17/17 legacy rows (15 restated, 2 not portable with evidence)
+  - `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, verdict pass, 816 theorems 816 PROVEN; `.reports/tsl/verify/report.json` restored (not in touches; T-P5-04b holds it), digest committed
+  - `pnpm check` exits 0: deferred to §9 step 5
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0 (744 tasks valid, warnings only); `node scripts/check-plan.mjs --touches-diff T-P5-04a` → exit 0 (8 paths, all inside touches on main); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty.
+- Pre-review gate: `npx vitest run packages/cli` (the digest is under `packages/cli/`) → exit 0, 36 files, 890 tests passed (`verify.test.ts` included: the committed digest equals the regenerated one); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 76-lake-proofs` → exit 0. No other check-step input changes (no TSIR, corpus, refusal or extraction change).
+- Tree: `05698ed792662ee701ce746934dfcc82d0a9716d` (commit `3b4da0ac8`); base `9699abe46`.
+- Baseline-only: n/a (no full check; the implementer does not run it, §7).
+- Probes: implementer mutations: n/a, the diff is proofs, a report and a regenerated digest; it adds no guard, branch, refusal or fallback. No mutation runs (owner D-21, and the owner's request to defer mutation testing). Sanity probe: changing the `activate_stub_u1` expected name to "Adb" fails the build (`rfl` not definitionally equal).
+- Regenerated artifacts: changed: digest claims part vs `main`: `verdict`, `steps`, `register` unchanged; `theorems` +30 entries, all `PROVEN` (16 ported theorems + 14 helper lemmas), 0 removed, 0 changed; `summary`: theorems/proven 786 → 816, theoremsAboutNoDeclaration 157 → 169, declarationsWithProvenTheorems 179 → 197. Siblings T-P5-04b..e also add theorems to the digest and import lines to `proof/TsLeanProofs.lean` (append-only): on a conflict keep every import line and regenerate the digest (R4/R5).
+- Flakes: none (load 30–50 during the runs).
+- Evidence: `.plan/reports/P5-proof-port/T-P5-04a.md`; commits `3b4da0ac8`, `9d3feae4f`, `9699abe46`.
+- Deviations: 1. Orchestrator prompt said a reviewer had requested changes and the branch existed; on `main` the task was `todo` with no handoff and no branch, so this was a fresh claim (the prompt's NEW CLAIM line). 2. Touches amended (+digest, R1). 3. The two `signatureCount` theorems are recorded not portable rather than obsolete: the behaviour is still wanted; follow-up T-P6-72.
+- Open: T-P6-72 (port-operation contract under R-External; the two SignatureHistory theorems).
+- Next: the reviewer runs §9; `pnpm check` is the reviewer's (train or solo).
+
