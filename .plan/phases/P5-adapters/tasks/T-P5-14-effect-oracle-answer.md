@@ -3,7 +3,7 @@ id: T-P5-14
 title: "The Lean oracle answers an Effect function: the services record as an oracle input, the Exit on its three channels, and the port calls"
 phase: P5
 lane: translate
-status: review
+status: in-progress
 owner: wf105-impl-T-P5-14
 claimed_at: "2026-12-17T13:41Z"
 size: L
@@ -123,3 +123,18 @@ T-P5-11 (wire Effect functions into the DRT gate) cannot start: its Instruction 
 - Deviations: (1) EL-COMP-011 §10 not edited (held by T-P6-72) → T-P5-16. (2) `optionRow`/`resultRow` are refused with a narrower reason, not answered (no faithful Node capture of an Effect `Option`/`Result`) → T-P5-18; the acceptance's letter (no `EFFECT_NO_CODEC` notRun left) holds. (3) Touches amended (+drt-corpus.ts, +cli test) so the DRT gate stays green until T-P5-11. Load during runs: 13–28 (1-min).
 - Open / Next: T-P5-11 reads `OracleEntry.effect`, builds the services script from its sampled one-reply stubs (§7.6), removes `EFFECT_NOT_WIRED` in `drt-corpus.ts`, and may compare argument rows from Node's `portCalls`.
 
+
+### 2026-12-17T16:30Z · wf105-rev-T-P5-14 · review → in-progress (changes requested)
+- Reviewed `81fd8ea41` (merge-base `130b05a7f`; not rebased: the verdict is not approve). §9 step 1: diff inside touches on `main` (`--touches-diff T-P5-14` → 18 paths, all inside); tracker diff empty; deviations 1–6 checked and accepted (T-P5-16 under §6.3(c); `optionRow`/`resultRow` refused with `EFFECT_DATA_NO_CODEC` → T-P5-18, the acceptance's letter holds; `SPAWNING_TESTS` membership-only).
+- Acceptance re-run (reviewer, load 17–22): `npx vitest run packages/translate/test/effect-oracle.test.ts packages/cli/test/effect-oracle-drt.test.ts tests/vitest-projects.test.ts` → 3 files, 18 passed; `gen-corpus-lean.mjs --check` → 156 byte-identical; `run-check --step 74-corpus-lean` / `75-lake-corpus` / `80-lake-oracle` → each all steps passed; spec checks → exit 0 (321 registered, 321 cited).
+- Cheap gates: `pnpm typecheck:packages` → 0; `check-front-hygiene` → 0; `check-plan` → 0 (747 valid); `check-lean-axioms TsLean` → clean.
+- Reviewer mutations (independent; each hand-applied to `lean/TsLean/Oracle.lean`, `npx vitest run packages/translate/test/effect-oracle.test.ts`):
+  - R0 `observeEffect` unscripted tag not recognised (`.defect d`) → killed (scripted rows)
+  - R1 `callOp` consults the default before the rows → **SURVIVED** (no test scripts rows and a default together)
+  - R2 `observeEffect` run stage: `.error (.model _)` and `none` → `.success undef` → **SURVIVED**; reachable: a throwaway probe shows `syncRow(9007199254740991)` answers `{"fail":"unsafeNumber"}` on the branch and `{"success":{"undef":true}}` under R2 (the overflow is inside `Effect.sync`, i.e. in the run, not in the call)
+- Findings (fix all, then back to review):
+  - [ ] F1 (survivor R2, soundness-bearing: "never coerced into a value", EL-COMP-009 §7.6 Answer) — add a test that a model failure raised INSIDE the run is answered `{"fail": …}`, not a channel: e.g. `oracle.ask({fn: "v:apps/workflow-effect-rows.ts#syncRow", args: [{int: "9007199254740991"}, {rec: []}]})` → `{fail: "unsafeNumber"}` (and, if you can reach it, a `none` at the run stage → `{none: …}`). Show R2 killed.
+  - [ ] F2 (survivor R1) — add a test with BOTH rows and a default for one operation: a call matching a row answers the row's reply, a call matching no row answers the default (e.g. `checkout` with a `charge` row at `["p1", 5]` replying `authCode "ROW"` and default `"DEF"`: amount 5 → receipt `R-ROW`, amount 6 → `R-DEF`). Show R1 killed.
+  - [ ] F3 (spec contradiction on the decision that bounds the port-call arguments) — EL-COMP-009 §7.2's new row says `{"unscripted": c}` is "Compared? no — the script did not cover the run", while §7.6 Decision 2 says that with rows built from Node's calls and no default an `{"unscripted"}` answer is "a divergence of the arguments". If T-P5-11 follows the table, the only argument check Decision 2 keeps becomes a silent skip (a missed DRT divergence). Make the two agree and state exactly when `unscripted` counts as a divergence (rows built from Node's `portCalls`, no default) and when it is a script gap; keep it under CCR-EL-332 (amend the Change History entries' text, no new CCR).
+- Also: `main` moved (`130b05a7f` → `670a3117b`+); rebase before returning to review.
+- Verdict: changes requested. baseline-only: n/a (no full gate run; not approving).
