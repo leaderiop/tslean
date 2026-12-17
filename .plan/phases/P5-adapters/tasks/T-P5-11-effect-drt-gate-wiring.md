@@ -3,7 +3,7 @@ id: T-P5-11
 title: "Wire Effect functions into the DRT gate"
 phase: P5
 lane: drt
-status: review
+status: in-progress
 owner: wf107-impl-T-P5-11
 claimed_at: 2026-12-17T08:45Z
 size: M
@@ -241,3 +241,20 @@ T-P5-03c delivered the runner half (run an Effect export with `Effect.runSyncExi
 - `pnpm check` exits 0: not run here (merge train §9.1 runs the full gate); baseline-only: n/a until the train's run.
 - Verdict: approved (train). Status stays `review`.
 - train: ready
+
+### 2026-12-17T20:36+01:00 · wf107-train-1 · review → in-progress (changes requested: train red)
+- Merge train wf107-train-1 (§9.1) boarded T-P5-18 (`71f06c20f`) then T-P5-11 (`ade92d092`) on `main` `2ac497d72`; the stack applied cleanly (T-P5-11 cherry-picked onto T-P5-18, top `62b9803d0`). R4: `gen-tsir-goldens --check` byte-identical, `gen-corpus-lean` no change.
+- Full gate on the stack top: `pnpm check` → exit 1; the only failing step is `80-drt-pr` (every other step ok, no vitest failure).
+- Bisect (targeted `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 80-drt-pr`, load 48-50):
+  - prefix `main + T-P5-18` (`71f06c20f`) → exit 0: 122 functions, 23604 cases, divergences 0, PASS.
+  - prefix `main + T-P5-18 + T-P5-11` (`62b9803d0`) → exit 1, reproduced on a second run: 141 functions, 27404 cases, divergences 79, FAIL.
+  - T-P5-11 alone on `main` passed this step in its review (139 functions, 0 divergences): the failure is the interaction with T-P5-18, which answers `optionRow`/`resultRow` on Effect channels; T-P5-11's gate now runs them.
+- Failure (seed 1592606800):
+  - `DIVERGENCE v:apps/workflow-effect-rows.ts#resultRow [success/success] confirmed, 79 case(s)`; minimal input `[{"int":"0"},{"rec":[]}]`: `success: $.failure: rec vs variant`
+  - node: `success {"rec":[["_tag","Failure"],["failure",{"rec":[["_tag","NotFound"],["key",{"int":"0"}]]}]]}`
+  - lean: `{"success":{"rec":[["_tag","Failure"],["failure",{"variant":["NotFound",{"rec":[["key",{"int":"0"}]]}]}]]}}`
+  - replay: `pnpm ts-lean drt --profile pr --seed 1592606800 --cases 200 --only v:apps/workflow-effect-rows.ts#resultRow`
+- Changes requested:
+  - [ ] Rebase onto `main` once T-P5-18 has landed (or onto `tsl/T-P5-18-effect-option-result-channel`) and make `80-drt-pr` pass with both: the Node side of the Effect gate encodes the tagged error inside a `Result` failure payload as a plain record (`_tag` field) where the oracle encodes the declared variant. Encode the captured Effect success at its declared type (T-P5-18's `encodeEffectChannel`, nested payloads included), and add a test that fails on this `rec vs variant` mismatch.
+  - [ ] Re-run the pre-merge gate (`80-drt-pr`, the `packages/drt` and `packages/cli` suites) on the rebased tree.
+- The task leaves this train; T-P5-18 is not merged by it (its full gate was not green on its own prefix alone) and stays `train: ready` for the next train.
