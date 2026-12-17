@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 48 |
-| `claimed` | 7 |
+| `todo` | 47 |
+| `claimed` | 8 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
@@ -131,7 +131,7 @@ Sizes: S = 175, M = 226, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P0-77](phases/P0-front-end/tasks/T-P0-77-in-over-unknown-carrier.md) | `k in v` over the `unknown` carrier is an inspection (`TsLean.Unknown.hasProperty`), not TSL-E201 | front | M |  | T-P0-45, T-P0-79, T-P0-46, T-P0-76 |  | `done` | wf88-impl-T-P0-77 |
 | [T-P0-78](phases/P0-front-end/tasks/T-P0-78-string-includes-facade-row.md) | `String.prototype.includes` has a facade row (UTF-16 code-unit search), so `containsValue`'s string branch runs in Lean | translate | S |  | T-P0-45 |  | `done` | wf54-impl-T-P0-78 |
 | [T-P0-79](phases/P0-front-end/tasks/T-P0-79-unknown-stack-frame-pass-through.md) | Decide and implement the `unknown` pass-through in a stack frame: `iterative-json-depth-guard#exceedsJsonDepth` is extracted (or its refusal is recorded as final) | front | M |  | T-P0-45, T-P2-31 |  | `done` | wf54-impl-T-P0-79 |
-| [T-P0-80](phases/P0-front-end/tasks/T-P0-80-split-front-types-hub.md) | Split the `packages/front/src/types.ts` hub (4302 lines) into modules under `packages/front/src/types/`, behaviour-preserving, holding the hub exclusively (D-19 §8.1) | front | M |  | T-P6-67 |  | `todo` | — |
+| [T-P0-80](phases/P0-front-end/tasks/T-P0-80-split-front-types-hub.md) | Split the `packages/front/src/types.ts` hub (4302 lines) into modules under `packages/front/src/types/`, behaviour-preserving, holding the hub exclusively (D-19 §8.1) | front | M |  | T-P6-67 |  | `claimed` | wf101-impl-T-P0-80 |
 | [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `done` | omp-proc-m0-06 |
 
 ## P1 — TsLean Lean library

@@ -3,19 +3,27 @@ id: T-P0-80
 title: "Split the `packages/front/src/types.ts` hub (4302 lines) into modules under `packages/front/src/types/`, behaviour-preserving, holding the hub exclusively (D-19 §8.1)"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf101-impl-T-P0-80
+claimed_at: 2026-12-17T04:00:28Z
 size: M
 priority: normal
 depends_on: [T-P6-67]
 human_gate: null
 touches:
   - "packages/front/src/types.ts"
-  - "packages/front/src/types/**"
+  - "packages/front/src/types/classes.ts"
+  - "packages/front/src/types/codes.ts"
+  - "packages/front/src/types/collect.ts"
+  - "packages/front/src/types/context.ts"
+  - "packages/front/src/types/map-type.ts"
+  - "packages/front/src/types/naming.ts"
+  - "packages/front/src/types/schema.ts"
+  - "packages/front/src/types/structural.ts"
   - ".plan/mutation-scope.json"
   - "packages/front/test/lower-panic.test.ts"
   - "packages/front/test/panic-survivors.test.ts"
+  - "packages/front/test/own-nested-class-types.test.ts"
   - "stryker.config.skip.json"
   - "tests/mutation-scope.test.ts"
 hub_exclusive: ["packages/front/src/types.ts"]
