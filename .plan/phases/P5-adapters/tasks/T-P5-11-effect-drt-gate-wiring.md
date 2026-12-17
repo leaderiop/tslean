@@ -18,9 +18,16 @@ touches:
   - "packages/cli/src/pipeline/drt-corpus.ts"
   - "packages/cli/src/commands/drt.ts"
   - "packages/cli/test/effect-gate*.test.ts"
+  - "tests/t-p5-08-adapter-boundary.test.ts"
+  - "packages/tsir/test/spread-calls.test.ts"
+  - "spec/invariants.md"
+  - "spec/behaviors/007-p5-library-adapters.md"
+  - "spec/traceability.md"
+  - "spec/README.md"
 kpis: []
 adrs: [ADR-EL-014, ADR-EL-016]
 evidence: []
+ccr: CCR-EL-334
 ---
 
 # T-P5-11 — Wire Effect functions into the DRT gate
