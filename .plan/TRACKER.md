@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 46 |
-| `claimed` | 8 |
+| `todo` | 45 |
+| `claimed` | 9 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
@@ -444,7 +444,7 @@ Sizes: S = 175, M = 226, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P5-03b](phases/P5-adapters/tasks/T-P5-03b-effect-translate.md) | Translator Effect adapter and corpus regeneration | adapters | L |  | T-P5-02, T-P5-03a, T-P5-01b, T-P2-09, T-P3-08, T-CHK-25, T-CHK-37, T-CHK-39, T-CHK-45, T-OUT-16, T-OUT-17, T-TRK-14, T-TRK-16, T-TRK-29, T-FLOW-24, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-FLOW-28, T-BLT-21, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-BLT-35, T-PIPE-07, T-CHK-28, T-CHK-38, T-OUT-14, T-OUT-19, T-OUT-20, T-OUT-21, T-OUT-23 |  | `done` | wf97-impl-T-P5-03b |
 | [T-P5-03c](phases/P5-adapters/tasks/T-P5-03c-effect-drt.md) | DRT support for Effect functions | adapters | M |  | T-P5-02, T-P4-05, T-RUN-01 |  | `done` | wf9-impl-T-P5-03c |
 | [T-P5-04a](phases/P5-adapters/tasks/T-P5-04a-effect-proof-port-a.md) | Effect proof port: ClassServicePort, ServicePort, PaymentPort, SignatureHistory | adapters | M |  | T-P5-03b |  | `todo` | — |
-| [T-P5-04b](phases/P5-adapters/tasks/T-P5-04b-effect-proof-port-b.md) | Effect proof port: PaymentIdempotency, AuthorizationSafety, DecisionsFailClosed | adapters | M |  | T-P5-03b |  | `todo` | — |
+| [T-P5-04b](phases/P5-adapters/tasks/T-P5-04b-effect-proof-port-b.md) | Effect proof port: PaymentIdempotency, AuthorizationSafety, DecisionsFailClosed | adapters | M |  | T-P5-03b |  | `claimed` | wf102-impl-T-P5-04b |
 | [T-P5-04c](phases/P5-adapters/tasks/T-P5-04c-effect-proof-port-c.md) | Effect proof port: LedgerAccounting, TransferSafety | adapters | M |  | T-P5-03b |  | `todo` | — |
 | [T-P5-04d](phases/P5-adapters/tasks/T-P5-04d-effect-proof-port-d.md) | Effect proof port: SchemaAliasWidening, SchemaStructWidening, SchemaUnionWidening | adapters | M |  | T-P5-03b |  | `todo` | — |
 | [T-P5-04e](phases/P5-adapters/tasks/T-P5-04e-effect-proof-port-e.md) | Effect proof port: CrossModuleTaggedError, TaggedDataUnion, MatcherUnion | adapters | L |  | T-P5-03b |  | `todo` | — |
