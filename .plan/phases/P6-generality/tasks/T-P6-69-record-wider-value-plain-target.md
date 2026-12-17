@@ -3,7 +3,7 @@ id: T-P6-69
 title: "A value of a wider record type that flows to an interface or alias record type: decide and close the DRT divergence"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf101-impl-T-P6-69
 claimed_at: 2026-12-17T04:01:46Z
 size: M
@@ -29,7 +29,7 @@ ccr: CCR-EL-326
 
 # T-P6-69 — A value of a wider record type that flows to an interface or alias record type: decide and close the DRT divergence
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** front · **Priority:** critical-path
+> **Status:** `review` · **Size:** M · **Lane:** front · **Priority:** critical-path
 > **Depends on:** [T-P6-67](T-P6-67-record-class-wider-value.md)
 > **Filed by:** T-P6-67 (wf98-impl-T-P6-67), from its DRT probe of the task's claim that an interface or alias target is unaffected.
 
@@ -60,8 +60,8 @@ export function wideIface(n: number): IPt { const o = { x: n, y: 2, z: 3 }; retu
 
 ## Acceptance criteria
 
-- [ ] `wideIface` and its field, element and argument variants are refused, located, or the DRT reports no divergence on them, by the decision recorded in the handoff
-- [ ] a value of exactly the interface's record still flows unchanged (front test)
+- [x] `wideIface` and its field, element and argument variants are refused, located, or the DRT reports no divergence on them, by the decision recorded in the handoff
+- [x] a value of exactly the interface's record still flows unchanged (front test)
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -76,3 +76,31 @@ export function wideIface(n: number): IPt { const o = { x: n, y: 2, z: 3 }; retu
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-17T07:40Z · wf101-impl-T-P6-69 · in-progress → review
+- Claim: `plan(claim)` 05d637e4f (hub `packages/front/src/lower/expr.ts` shared 2/2 with T-P6-58). Touches amended on main BEFORE the edits, `plan(amend)` 8a7fe5a90: + `packages/drt/src/{run,compare}.ts`, `packages/drt/test/run.test.ts`, `packages/{drt,cli,front}/test/*record-wider-value-plain*.test.ts`, `packages/cli/test/fixtures/record-wider-value-plain*/**`, `spec/components/009-drt-encoding.md`, `spec/behaviors/006-p4-drt.md`, `spec/README.md`; − `packages/front/src/lower/expr.ts` (not edited in the end: the hub slot is released); `ccr: CCR-EL-326`. Estimate miss: a second and third package (drt, cli) and spec.
+- **Decision: a DRT comparison rule at a declared plain record type, not a front-end refusal.** In the result and the thrown value, a plain object (no admitted record-class instance at that path) at a declared record type is compared by its declared fields; its extra own keys are no `undeclared field` divergence. An admitted record class's instance (T-P6-49) and an argument after the call stay strict. Spec: EL-COMP-009 1.20 §8.3 (+ §8.6 blind spot), EL-BEH-006 1.4 (BEH-EL-021), README 1.327, CCR-EL-326.
+  - Why: (1) the model never claims that key set: R-Exact (EL-COMP-007 §6) says a value that is not a fresh literal is exact only at its own declared type (`const narrow: Point = wide` is its own example) and refuses every reflective read of a value that is not exact, so no verified code reads the dropped keys (pinned in the front test: `Object.keys`, `JSON.stringify`, `Object.hasOwn`, a spread copy reflected on → TSL-E305); (2) D-02 and the FLOW epic convert a narrowed record at every flow site, and the translator's Node-agreement tests (T-FLOW-05/06/16/17/19/20) treat that conversion as agreement: only the DRT's exact-key walk disagreed; (3) the read-only argument `wideReadArgument` (`takeI(o)`) never diverged even before.
+  - The front-end refusal was built and measured first (kept out of the branch; the attempt is `.tmp/expr.ts.front-refusal-attempt` in the worktree, not committed): extending T-P6-67's `widerRecordFlow` to interface/alias/object targets (with a union-variant tag and a field-less `object` library-argument exemption) failed 25 front-end tests in 7 files (T-P3-11 narrowing-then-widening E305 probes, T-FLOW-18 `excessField`, T-P6-14 literal-tag unions, T-P6-41 variant-shape-collision, T-CHK-43 `useAu`, T-P6-24/T-BUG-05 reflective reads, lower-panic SWEEP) and 28 translator tests in 7 files (flow-conversions T-FLOW-05/19/20, cast-option-unwrap, callee-option-unwrap, library-callback-flows, gen-type-arguments, literal-tag-unions, predicate-intersection-narrowing). TSL-C3 cost measured on the generality census (`node scripts/tsl-census.mjs --corpus generality`): 12.95 % → 12.57 % (68 → 66 of 525: `std-semver` `formatComparator` (`format(comparator)`, `Comparator extends SemVer`, a read-only argument) and `formatRange` refused); qadi census: 91/986 extracted unchanged, 2 refusal codes changed. The decision taken costs 0: no extraction outcome changes (front untouched).
+- Did: `packages/drt/src/compare.ts` `undeclaredFields(…, instances?)`: with the instance paths, only the parts at an admitted record-class instance's path are held to their record's keys. `packages/drt/src/run.ts` `captureNode`: the result/thrown walk passes the paths of the `instance` facts `recordClassInstance` admits; the argument walk is unchanged (strict); one new `BLIND_SPOTS` entry.
+- Tests: new `packages/drt/test/record-wider-value-plain.test.ts` (8: the walk with/without instance paths, root/field/element/option/thrown/union-variant plain parts skipped, admitted instances still checked (root, field, thrown, a plain object below an instance and an instance below a plain object), another erased fact at the path does not admit, an argument after the call strict (declared-mutated or not), the blind spot); new `packages/cli/test/drt-record-wider-value-plain.test.ts` + fixture `packages/cli/test/fixtures/record-wider-value-plain/` (2: all 15 functions extracted; real-Lean DRT 0 divergences, 0 harness, every wide* function agrees on > 50 cases, the Node object does hold `z`); new `packages/front/test/record-wider-value-plain.test.ts` (5: 14 wide* variants extracted (return, alias, field, element, argument, read-only argument, binding, parameter, option, spread, array, nested field, union below a field, `concat`), the value keeps its own type in TSIR (converted by the translator), 11 exact flows unchanged with TSIR pinned, R-Exact refuses the 4 reflective reads TSL-E305, a record CLASS target stays TSL-E214 (T-P6-67)); `packages/drt/test/run.test.ts`: `extraField` (`{ a: 1, b: n } as P`) now agrees (ok 40, 0 divergences) instead of `shape`. Both new spawning-reachable files added to `SPAWNING_TESTS` (membership-only hunk); `npx vitest run tests/vitest-projects.test.ts <the two files>` → exit 0.
+- DRT row (acceptance 1), `packages/cli/test/fixtures/record-wider-value-plain/input.ts`, `runDrt` profile `test`, seed `0x7e0f0669`, 100 cases, real Lean oracle: BEFORE (main drt code) 15 functions run, 572 divergences, all `shape` `undeclared field`: `wideIface` 100 (`$.z`), `wideAlias` 100, `wideField` 100 (`$.p.z`), `wideElement` 100 (`$[0].z`), `wideArgument` 100, `wideOption` 33, `wideThrow` 39 (`$<thrown>.z`); `wideReadArgument` 0; AFTER (branch): 0 divergences, 0 harness, verdict pass (1494 agree, 6 outside `fail:nonIntegral`).
+- Acceptance:
+  - `npx vitest run packages/cli/test/drt-record-wider-value-plain.test.ts packages/drt/test/record-wider-value-plain.test.ts tests/vitest-projects.test.ts` → exit 0, 3 files, 16 passed
+  - `npx vitest run packages/front/test/record-wider-value-plain.test.ts` → exit 0, 5 passed
+  - `pnpm check` exits 0: deferred to §9 step 5 (or the merge train §9.1)
+- Implementer mutations (each alone, `npx vitest run packages/drt/test/{record-wider-value-plain,run,record-class-instances,compare}.test.ts`): M1 instance filter in `undeclaredFields` removed → killed (6 tests, incl. run.test `extraField`); M2 filter inverted → killed (6, incl. record-class-instances extra-own-property); M3 `captureNode` passes no instance paths → killed (5); M4 every erased path counted as an instance → killed (2: accessor-fact test, admitted-instance test); M5 blind spot dropped → killed (1). 5/5 killed, no survivor.
+- Pre-review gate (§7), tree 2677664ea, base main 8a7fe5a90 (load 1-min 26–103, other waves):
+  - `npx vitest run packages/drt` → exit 0, 19 files, 437 passed
+  - `npx vitest run packages/cli` → exit 0, 37 files, 892 passed
+  - `npx vitest run packages/front` → exit 0, 166 files, 8812 passed
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 80-drt-pr` → exit 0 (`drt: PASS`, 23204 cases, outside pin: 120 held, 0 rise, 0 stale)
+  - No TSIR, translator, Lean or extraction input changes: steps 71/72/73/74/75/76/88 not affected (the census, goldens and corpus Lean are unchanged; `--step 72-tsir-goldens` → exit 0 on the tree with no src change).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 (ok); `node scripts/check-plan.mjs` → exit 0 (742 tasks valid); `node scripts/check-plan.mjs --touches-diff T-P6-69` → exit 0 (13 paths inside touches on main); `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (317 registered, 317 cited); no tracker change on the branch.
+- Hub: none held (expr.ts not edited, released from touches by 8a7fe5a90).
+- Regenerated artifacts: none changed. `.reports/tsl/drt/pr.json` (held by T-P5-03b) is not re-pinned: the pin compares outside counts only, and only its `blindSpots` text would differ.
+- Baseline-only: not run (the full gate is the reviewer's / train's).
+- Flakes: none.
+- Deviations: 1. the decision is the DRT rule (Deliverables' second option); T-P6-67's class-target refusal stands. 2. estimate miss (drt, cli, spec).
+- Open: none. The `std-semver` `formatComparator` case (a read-only argument) stays extracted under this decision; T-P6-70 (class arguments) is unaffected.
+- Next: reviewer: §9 step 5; the BEFORE row is reproducible by running the cli test with `packages/drt/src/{run,compare}.ts` from main.
