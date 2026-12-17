@@ -3,7 +3,7 @@ id: T-P6-71
 title: "Admit a nominal brand on a string (`string & Brand.Brand<T>`, `Schema.brand`) as its base string, and port the four blocked SchemaAliasWidening/SchemaStructWidening facts"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf104-impl-T-P6-71
 claimed_at: 2026-12-17T12:36:27Z
 size: M
@@ -190,3 +190,13 @@ train: ready
 - baseline-only: n/a (no full gate run by the reviewer; the train runs it, including every step after 67 that the bounced run never reached)
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-17T15:10Z · wf104-train-2 · review → in-progress (changes requested)
+- Merge train wf104-train-2 (§9.1), carrying T-P6-71 alone. Board: branch head 864969237 on main 670a3117b (no rebase needed). R4 on the stack top (`gen-tsir-goldens.mjs` → `gen-corpus-lean.mjs` → `pnpm ts-lean verify --gate … --digest …`): no change (the `.reports/tsl/verify/report.json` byproduct restored).
+- full gate: train wf104-train-2, `pnpm check` exit 1 (load 17.6 at start, 3.0 at end). Every check-step ok (including 67 and every step after it); the only failing step is `vitest`: 4 failed | 17140 passed, of which 3 are the KNOWN-FAILURE evaluate-decision.differential baseline and 1 is unexpected:
+  `packages/translate/test/sourcemap.test.ts > corpus source maps (52 modules) > totals: 185 functions … 19 front refusals …, no translator refusals`
+  `expected { functions: 187, constants: 7, … } to deeply equal { functions: 185, … }`: received functions 187 (expected 185), refusedFront 14 (19), types 201 (200), typesWithSpan 201 (200); constants 7, refusedTranslator 0, typesWithoutSpan 0 unchanged.
+- Bisect (targeted reruns, load 2.9): `npx vitest run packages/translate/test/sourcemap.test.ts` fails on the stack top 864969237 (1 failed | 23 passed) and passes on main 670a3117b alone (24 passed). Caused by this task: refusedFront 19 → 14 matches the digest's extractionRefused 19 → 14 (the five brand-lifted declarations). The pre-merge gate ran the front and cli vitest suites but not packages/translate, whose sourcemap totals pin the corpus.
+- Changes requested:
+  - [ ] update the totals pin of `packages/translate/test/sourcemap.test.ts` (the `totals:` test and its title) to the new corpus counts (functions 187, types 201, typesWithSpan 201, refusedFront 14), with the T-P6-71 reasons in the title like the earlier entries. The path is outside touches: amend touches first, per §6.3.
+  - [ ] run `npx vitest run packages/translate` (whole suite: the corpus change reaches translate) and return to review; the next train runs the full gate again.
