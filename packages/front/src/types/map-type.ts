@@ -12,6 +12,7 @@ import { absentKinds, anonymousRecordIdentity, canonicalJson, capitalize, declId
 import { callableObjectRefusal, callableShape, mapObject, mapTuple, namedUnionOf } from "./structural.ts"
 import { importedClassType, isOwnTopLevel, ownNestedClassType, ownsNameKey } from "./classes.ts"
 import { schemaMemberShape } from "./schema.ts"
+import { brandedStringBase } from "./brand.ts"
 
 /** mapType: checker type → TsirType, or a registered E1xx refusal. */
 export function mapType(
@@ -774,6 +775,9 @@ export function mapIntersection(
   depth: number,
 ): TsirType | Diagnostic {
   if (members.some((m) => !ctx.adapter.typeFacts(m).has("object"))) {
+    // A nominal brand on a string is its base string (T-P6-71, `./brand.ts`); every other non-object member refuses.
+    const branded = brandedStringBase(ctx, members)
+    if (branded !== undefined) return branded
     return typeDiagnostic(ctx, "TSL-E108", at, "intersection with a non-object member")
   }
   // A member that carries a call or construct signature would be merged by its properties alone, the signature dropped (T-CHK-29).
