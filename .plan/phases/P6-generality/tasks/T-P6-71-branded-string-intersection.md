@@ -3,7 +3,7 @@ id: T-P6-71
 title: "Admit a nominal brand on a string (`string & Brand.Brand<T>`, `Schema.brand`) as its base string, and port the four blocked SchemaAliasWidening/SchemaStructWidening facts"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf104-impl-T-P6-71
 claimed_at: 2026-12-17T12:36:27Z
 size: M
@@ -70,10 +70,10 @@ T-P5-04d (`.plan/reports/P5-proof-port/T-P5-04d.md`) restated 12 of the 14 legac
 
 ## Acceptance criteria
 
-- [ ] the five declarations above leave `refused` in `fixtures/golden/tsir/manifest.json`, or each remaining refusal is a different, recorded code — `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0 (check-step 72)
-- [ ] a non-brand `string & { x: number }` intersection still refuses TSL-E108 (test)
-- [ ] `lake build TsLeanProofs` exits 0 and `node scripts/check-lean-axioms.mjs TsLeanProofs` is clean
-- [ ] every one of the four facts appears in the handoff with its new theorem or an obsolete reason
+- [x] the five declarations above leave `refused` in `fixtures/golden/tsir/manifest.json`, or each remaining refusal is a different, recorded code — `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0 (check-step 72)
+- [x] a non-brand `string & { x: number }` intersection still refuses TSL-E108 (test)
+- [x] `lake build TsLeanProofs` exits 0 and `node scripts/check-lean-axioms.mjs TsLeanProofs` is clean
+- [x] every one of the four facts appears in the handoff with its new theorem or an obsolete reason
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -89,3 +89,54 @@ T-P5-04d (`.plan/reports/P5-proof-port/T-P5-04d.md`) restated 12 of the 14 legac
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-17T14:40Z · wf104-impl-T-P6-71 · in-progress → review
+- Did: claimed (6bfffb0b5, touches narrowed: `packages/front/src/types.ts` → `types/map-type.ts` + new `types/brand.ts`, after the T-P0-80 split; `types.ts` itself not edited). `mapIntersection` (`types/map-type.ts`) asks `brandedStringBase` (`types/brand.ts`) before its "non-object member" TSL-E108: an intersection of exactly one primitive `string` member with brand members maps to `{k:"str"}`. A brand member is (a) Effect's `Brand` interface by declaration origin (`node_modules/effect/dist/Brand.d.ts`, name `Brand`; covers `Brand.Brand<K>` and the `Schema.brand` output), or (b) an object type with >= 1 property, every one keyed by a `unique symbol` computed name, and no call, construct or index signature. Everything else keeps TSL-E108. New test `packages/front/test/branded-string-intersection.test.ts` + fixture `packages/front/test/fixtures/branded-string-intersection/` (4 tests: brands at parameter and record-field positions are `str`, `===` stays boolean over `str`; 13 refused shapes stay TSL-E108).
+- Deviation (plan vs reality, recorded per §10, no architecture change): Instruction 1 says the Effect brand key is a `unique symbol`. In effect 4.0.0-rc.117 it is not: `Brand<K>` is keyed by `declare const TypeId = "~effect/Brand"`, a string literal. So an Effect brand is recognised by declaration origin, not by its key. The `unique symbol` key rule applies only to the plain TypeScript brand idiom. A local interface named and spelled like Effect's (`refused.ts#localBrand`) and another declaration of the Brand module (`Brand.Constructor`, `#brandConstructor`) stay TSL-E108.
+- Touches amendments (§6.3, each a §5-locked plan commit on main before the edit; no active holder): +`packages/front/test/fixtures/branded-string-intersection*/**` (736dfedaa); +`.reports/tsl/census/qadi.json` (2e712f457, check-step 71-census-freshness); +`packages/front/test/adapter-effect.test.ts`, +`packages/front/test/lower-panic.test.ts` (4fc456da0); +`.reports/tsl/drt/pr.json` (dc10fb135, drt-gate pin). estimate miss: 4 amendments outside src (1 new src file).
+- Facts (acceptance 4):
+
+  | legacy fact | new statement |
+  |---|---|
+  | `describeRole_format` | `TsLeanProofs.SchemaAliasWidening.describeRole_format` (PROVEN, `rfl`; D1 `pure`, D2 `JsString.append`/`ofUtf16`) |
+  | `example : RoleName = String` | restated (D3): `example : (@describeRole ε : JsString → JsString → JsResult ε JsString) = describeRole`. The `RoleName`-typed parameter is `JsString`. The type-only alias has no Lean declaration (erased to `str`), so the legacy `RoleName = String` cannot be stated by name |
+  | `example : SubjectId = String` | same `example` (second parameter, typed `SubjectId`), D3 |
+  | `describeSignature_format` | `TsLeanProofs.SchemaStructWidening.describeSignature_format` for a safe-integer `signedAt := .int i` (rendered `toString i`), plus `describeSignature_eq` (every `signedAt` that renders) and `describeSignature_frac_faults` (D4: the legacy `Nat` field is now `JsNum`; `frac` fails `nonIntegral`) |
+
+  Instruction 2: `${s.signedAt}` is NOT refused once the brand is admitted. It lowers to `JsNum.toJsString` (no frontier to file).
+- Acceptance:
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0. In `fixtures/golden/tsir/manifest.json`, `t:…schema-alias-widening.ts#RoleName`, `#SubjectId` and `t:…schema-struct-widening.ts#Signature` moved from `refused` to typeOnly, and `v:…#describeRole` and `v:…#describeSignature` are extracted (functions in the goldens). The remaining refusals of those files are the unchanged `segmentBrand` TSL-E401 and `v:RoleName` TSL-E107.
+  - non-brand `string & { x: number }` → TSL-E108: `branded-string-intersection.test.ts` "a non-brand intersection … stays TSL-E108" (`refused.ts#withField` and 12 more) → pass
+  - `lake build TsLeanProofs` → exit 0 (118 jobs); `node scripts/check-lean-axioms.mjs TsLeanProofs` → clean
+  - four facts → table above
+  - `pnpm check` exits 0 → deferred to §9 step 5 (not run by the implementer; no §7 exception (a)/(b) applies: no scripts/**, package.json, lockfile, lakefile, schema.ts or vitest.config change)
+- Regenerated (R1-R3, in order TSIR → Lean → digest, rerun after the rebase onto 470e6ff15): `lean/TsLeanCorpus/Apps/SchemaAliasWidening{.lean,/Oracle.lean}`, `SchemaStructWidening{.lean,/Oracle.lean}`, `Shapes.lean` (+`Shape_meaning_signedAt_signerId_signerRole_7ef31e17`), `Oracle.lean`. Digest claims part vs main (`jq '{verdict, steps, summary, register, theorems}'`): verdict, steps and register unchanged. summary: extracted/translated/built 392→395 (describeRole, describeSignature, Signature); extractionRefused 19→14 (the five); declarations 411→409 (the two type-only brand aliases RoleName/SubjectId leave the refused count and, being erased to `str`, are no declaration); proven/theorems 931→935; declarationsWithProvenTheorems 248→251. theorems +4 PROVEN (`describeRole_format`, `describeSignature_eq`, `describeSignature_format`, `describeSignature_frac_faults`); none left PROVEN. TSL-C3 (verify log): 269/335 = 80.30 %.
+  - qadi census (`node --experimental-strip-types scripts/tsl-census.mjs`, pinned e0365e0d): extracted 91→92, typeOnly 330→350, refused 565→544. Codes: TSL-E108 137→9, TSL-E118 30→106, TSL-E101 26→45, TSL-E401 109→111, TSL-E402 17→19, TSL-E217 15→17, TSL-E230 7→10, TSL-E305 10→11, TSL-E214 19→18. Declarations that a brand held at TSL-E108 now meet their next refusal, mostly the mapper depth bound TSL-E118. Open, for the orchestrator to file if wanted: the TSL-E118 cluster (+76) is now the largest qadi type frontier behind brands.
+  - DRT pin (`pnpm ts-lean drt --profile pr`) → PASS, 0 divergences, 23604 cases. +describeRole 200/200 ok; +describeSignature 124 ok, 76 out of model (39 nonIntegral, 37 unsafeNumber `signedAt`). The `.reports/tsl/drt/divergences.json` profile-field byproduct was restored, not committed.
+- Pre-review gate:
+  - `npx vitest run packages/front` → exit 0, 169 files, 8855 tests passed
+  - `npx vitest run packages/cli` → exit 0, 37 files, 892 tests passed. The first run failed only `drt-gate.test.ts` "the committed pin is fresh", fixed by the re-pin; `drt-gate.test.ts` alone → 44/44.
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one at a time: 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 77-regeneration, 78-lean-determinism, 79-source-maps, 80-drt-pr, 80-lake-oracle, 88-census-generality-fresh, 89-generality-proofs → each exit 0 (load 9.8 to 13.9)
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0; `node scripts/check-plan.mjs --touches-diff T-P6-71` → 25 paths, all inside touches on main; no tracker in `git diff main...HEAD`.
+- Implementer mutations (hand-applied to `types/brand.ts`/`types/map-type.ts`, each reverted; killing test in `branded-string-intersection.test.ts` unless named):
+  - M1 drop the `brandedStringBase` call in `mapIntersection` → "every brand alias … extracts" (+2 more)
+  - M2 Effect origin check → `return true` → "non-brand … stays TSL-E108" (`localBrand`)
+  - M3 drop the `Brand` name check → same test (`brandConstructor`)
+  - M4 drop the Effect-brand branch → "an Effect `Brand.Brand` … are each `str`" (+2)
+  - M5 drop the call-signature guard → TSL-E108 test (`callableBrand`)
+  - M6 drop the construct-signature guard → TSL-E108 test (`constructibleBrand`)
+  - M7 drop the index-signature guard → TSL-E108 test (`indexedBrand`)
+  - M8 drop `properties.length > 0` → TSL-E108 test (`emptyObject`)
+  - M9 `every` → `some` over the properties → TSL-E108 test (`symbolAndField`)
+  - M10 drop `esSymbolLike` (key may be any non-`symbol`) → TSL-E108 test (`withComputedStringKey`)
+  - M12 drop the empty-declarations guard → TSL-E108 test (`mappedField`)
+  - M14 result `str` → `num` → "… are each `str`" (+1)
+  - M17 unwrap `certain` around the key `typeAt` → `lower-panic.test.ts` "every contained read of the swept files is certain"
+  - Survivors, each equivalent on every reachable input:
+    - M11 (drop the `object` fact check of a brand member): `mapIntersection` calls `brandedStringBase` only when some member is not an object. With one `string` member, any other non-object member reduces the intersection to `never` (`string & number`, `string & undefined`), so it never reaches here. A non-object non-string member then has no call/construct/index signature and no unique-symbol-keyed property, and fails the remaining checks.
+    - M13 (drop `strings.length !== 1`): with no string member, the non-object member is among the brand candidates and fails `isBrandMember`. Two `string` members are merged by the checker.
+    - M15 (drop the `ComputedPropertyName` kind check): only a computed property name carries `expression`, and the next guard returns false without it.
+    - M16 (drop `keyType === undefined`): `typeAt` of an expression of a type-valid program answers; a panic throws in `certain` (swept by `lower-panic` "branded-string-intersection: typeAt") instead of returning `undefined`.
+  - `lower-panic.test.ts`: `SWEEP.types` += typeSymbol, callSignatures, constructSignatures, indexInfos, properties, resolveAll (the brand reads of the `types` fixture's E108 intersections). New target `branded-string-intersection` sweeps `typeAt` → its sweep test passes.
+- Hubs: none held (`packages/front/src/types.ts` is not edited).
+- Open: TSL-E118 qadi cluster (above). Train: the regenerated artifacts (goldens, corpus, digest, census, DRT pin) need R4 after rebase.
