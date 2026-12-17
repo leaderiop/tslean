@@ -3,7 +3,7 @@ id: T-P5-11
 title: "Wire Effect functions into the DRT gate"
 phase: P5
 lane: drt
-status: review
+status: in-progress
 owner: wf107-impl-T-P5-11
 claimed_at: 2026-12-17T08:45Z
 size: M
@@ -309,3 +309,21 @@ T-P5-03c delivered the runner half (run an Effect export with `Effect.runSyncExi
 - `pnpm check` exits 0: not run here (the merge train §9.1 runs the full gate); baseline-only: n/a until the train's run. The train must board T-P5-18 before T-P5-11.
 - Verdict: approved (train). Status stays `review`.
 - train: ready
+
+### 2026-12-17T21:15Z · wf107-train-2 · review → in-progress (changes requested: train red)
+- Merge train wf107-train-2 (§9.1) boarded T-P5-18 (`b70d0eaf5`) then T-P5-11 (`2b15e4199`) on `main` `8b9bfb308`; the stack applied cleanly by cherry-pick (T-P5-18 top `bf94b7c25`, T-P5-11 top `071ee46e8`). R4: `gen-tsir-goldens --check` 53 byte-identical, `gen-corpus-lean --check` 157 byte-identical.
+- Full gate on the stack top (load 20 at start, 6-15 during): `pnpm check` → exit 1; vitest ratchet: 17244 tests, 4 unexpected failures, 3 known failures (the baseline `evaluate-decision.differential` three); every check-step otherwise ok.
+- Bisect (targeted `npx vitest run tests/t-p5-08-adapter-boundary.test.ts tests/test-tree-purity.test.ts packages/tsir/test/spread-calls.test.ts`, load 5.5):
+  - prefix `main + T-P5-18` (`bf94b7c25`) → 3 files, 46 tests passed.
+  - prefix `main + T-P5-18 + T-P5-11` (`071ee46e8`) → 3 files failed, 4 tests failed. Every offending path is this task's.
+- Failures:
+  - `tests/t-p5-08-adapter-boundary.test.ts` "the adapter modules exist, and the import scan sees each adapter module's known importers": importers of `packages/drt/src/effect.ts` are now `[packages/drt/src/effect-gate.ts, packages/drt/src/tsrunner.ts]`, the test expects only `tsrunner.ts`.
+  - same file, "only the closed list of core seams reaches Effect": `packages/drt/src/effect-gate.ts` and `packages/drt/src/run.ts` reach Effect and are not in the closed list `EFFECT_SEAMS` (18 seams, BEH-EL-025/INV-EL-021).
+  - `tests/test-tree-purity.test.ts` "no test-side file writes a repository-relative path": `packages/cli/test/effect-gate-corpus.test.ts:102-103` and `packages/drt/test/effect-gate.test.ts:159-160` (`mkdirSync(join(REPO, ".tmp"))`, `mkdtempSync(join(REPO, ".tmp", ...))`).
+  - `packages/tsir/test/spread-calls.test.ts` (T-CHK-16, C09.14): unlisted spreads `packages/drt/src/effect-gate.ts:100 fc.constantFrom(...DEFECTS)`, `:101 fc.oneof(...arms)`, `:107 fc.tuple(...effect.ports.map(...))` and `fc.tuple(...port.ops.map(...))`.
+- Changes requested:
+  - [ ] Add `packages/drt/src/effect-gate.ts` and `packages/drt/src/run.ts` to the INV-EL-021 closed seam set (spec and `EFFECT_SEAMS`, a §6.3 touches amendment for `tests/t-p5-08-adapter-boundary.test.ts` and the spec docs, with a CCR if the spec changes), or route the gate's Effect use through an existing seam.
+  - [ ] Make the two test files write under the OS temp dir (`os.tmpdir()`), not a repository-relative path.
+  - [ ] List the bounded spreads of `effect-gate.ts` in `spread-calls.test.ts`'s `BOUNDED` (touches amendment), or remove the spreads.
+  - [ ] Re-run the pre-merge gate, including these three test files, on the tree rebased onto `main` (T-P5-18 must land first or stay stacked).
+- The task leaves this train. T-P5-18 is not merged by this train (its full gate was not green on its own prefix alone) and stays `train: ready` for the next train.
