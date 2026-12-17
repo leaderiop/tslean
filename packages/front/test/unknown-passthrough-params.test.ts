@@ -83,7 +83,8 @@ describe("an `unknown` value passed through is extracted (T-P0-46)", () => {
 
   it("the bag parameter and field are the map of the carrier", async () => {
     const result = await extracted()
-    const bag = { k: "map", key: { k: "str" }, value: UNKNOWN_TYPE }
+    // A `Record` bag is a string-keyed plain object: the `map` marked `plain` (T-P2-158).
+    const bag = { k: "map", key: { k: "str" }, value: UNKNOWN_TYPE, plain: true }
     expect(fn(result, "stamp").params.map((p) => p.type)).toEqual([{ k: "str" }, bag])
     expect(record(result, "Stamped").fields.find((f) => f.name === "attributes")?.type).toEqual(bag)
   })
@@ -98,8 +99,9 @@ describe("every other use of a passed-through `unknown` value stays refused (T-P
     ["unbox", "TSL-E101", 24, "`unknown` in field `value` of a generic instance, a class, a built-in or a mapped type"],
     ["setSize", "TSL-E101", 27, "the parameter `s` holds an `unknown` value inside a set type"],
     ["defaultEnvelope", "TSL-E101", 30, "the module constant `defaultEnvelope` holds an `unknown` value"],
-    // A read of a `Record` bag is a plain-object read, refused at the read before its `unknown` use is judged (T-P2-143).
-    ["attribute", "TSL-E214", 33, "`[…]` read as a property of a string-keyed plain object"],
+    // A read of a `Record` bag is a modelled own-property read (T-P2-158; T-P2-143 refused it TSL-E214 at the read), so its
+    // `unknown` value is judged by its use again: the object of an element read.
+    ["attribute", "TSL-E101", 33, "the object of an element read"],
     ["listed", "TSL-E101", 36, "an element of an array literal (a stored `unknown` value)"],
     ["sameEnvelope", "TSL-E303", 39, "identity comparison on non-primitive operand(s)"],
     ["payloadTruthy", "TSL-E101", 42, "a condition (truthiness)"],

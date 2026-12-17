@@ -207,15 +207,24 @@ describe("clause (e): the construct x flag matrix (T-P6-27)", () => {
     }
   })
 
-  // An index-signature read (review F4: `mapNeedsValue` was refused TSL-E246 with the flag off, `mapOption` lowered from the
-  // model) reads a string-keyed plain object, an own key or the prototype chain: refused TSL-E214 at the read under every
-  // flag, before the flag's own refusal (T-P2-143).
-  it.each([["mapNeedsValue", 48], ["mapOption", 49]] as const)("%s: an index-signature read is refused TSL-E214 at the read, flag off, on or omitted (T-P2-143)", async (name, line) => {
+  // An index-signature read (review F4) reads a string-keyed plain object: T-P2-143 refused it TSL-E214 at the read; since
+  // T-P2-158 it is a modelled own-property read, so the flag's own rule applies again: with the flag off, `mapNeedsValue`
+  // (whose use needs the value) is refused TSL-E246 at the read and `mapOption` (whose use takes `undefined`) is lowered
+  // from the model, the same TSIR as flag on; with the flag on both extract.
+  it("mapNeedsValue: an index-signature read whose use needs the value is refused TSL-E246 with the flag off and extracts with it on (T-P2-158)", async () => {
     const omitted = await extract(undefined)
-    for (const result of [off, on, omitted]) {
-      expect(outcome(result, name)).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
-      expect(located(result, "TSL-E214").filter((d) => d.span.file === "index.ts" && d.span.line === line && d.message.includes("string-keyed plain object"))).toHaveLength(1)
+    for (const result of [off, omitted]) {
+      expect(outcome(result, "mapNeedsValue")).toMatchObject({ status: "refused", codes: ["TSL-E246"] })
+      expect(located(result, "TSL-E246").filter((d) => d.span.file === "index.ts" && d.span.line === 48)).toHaveLength(1)
     }
+    expect(outcome(on, "mapNeedsValue")).toMatchObject({ status: "extracted", codes: [] })
+  })
+
+  it("mapOption: an index-signature read whose use takes `undefined` is lowered from the model with the flag off, the same TSIR as flag on (T-P2-158)", async () => {
+    const omitted = await extract(undefined)
+    for (const result of [off, on, omitted]) expect(outcome(result, "mapOption")).toMatchObject({ status: "extracted", codes: [] })
+    expect(JSON.stringify(fn(off, "mapOption")?.body)).toBe(JSON.stringify(fn(on, "mapOption")?.body))
+    expect(JSON.stringify(fn(off, "mapOption")?.body)).toContain('"plain":true')
   })
 
   it("no `a:compilerOption` assumption is recorded, flags off or on", () => {

@@ -359,6 +359,15 @@ const emptyArray = (): fc.Arbitrary<unknown> => fc.constant(0).map(() => [])
 const emptySet = (): fc.Arbitrary<unknown> => fc.constant(0).map(() => new Set())
 const emptyMap = (): fc.Arbitrary<unknown> => fc.constant(0).map(() => new Map())
 
+/** The empty value of a `map` type: a fresh `Map`, or a fresh plain object `{}` for a string-keyed plain object
+ * (`Record<string, V>`, the `map` marked `plain`, T-P2-158). Fresh per draw: the slots are mutated in place. */
+const emptyMapOf = (ty: Extract<TsirType, { k: "map" }>): fc.Arbitrary<unknown> => (ty.plain === true ? fc.constant(0).map(() => ({})) : emptyMap())
+
+/** Property names a string-keyed plain object is drawn with besides the key form's own strings (T-P2-158): the names
+ * `Object.prototype` defines (a read of one the object does not own walks the prototype chain), and array-index names,
+ * which a plain object orders first, ascending ([[OwnPropertyKeys]], ECMA-262 §10.1.11.1), whatever the insertion order. */
+export const PLAIN_OBJECT_KEYS: readonly string[] = ["toString", "constructor", "__proto__", "valueOf", "hasOwnProperty", "0", "1", "2", "10"]
+
 /** The absent side of an option: `undefined` (the only none with a form;
  * an option whose none is `null` has none and never reaches a builder). */
 const noneOf = (): fc.Arbitrary<unknown> => fc.constant(undefined)
@@ -418,7 +427,7 @@ function smallestType(ty: TsirType, b: Builder, pool?: LeafPool): fc.Arbitrary<u
   switch (ty.k) {
     case "array": return emptyArray()
     case "set": return emptySet()
-    case "map": return emptyMap()
+    case "map": return emptyMapOf(ty)
     case "option": return noneOf()
     case "tuple": return fc.tuple(...ty.elems.map((elem) => smallestType(elem, b)))
     case "ref": return smallestDecl(ty.decl, b)
@@ -489,12 +498,17 @@ function buildTypeAt(ty: TsirType, level: number, b: Builder, pool?: LeafPool): 
       // behind options (`left?: Node`) is otherwise mostly empty.
       return fc.oneof({ weight: 1, arbitrary: noneOf() }, { weight: 2, arbitrary: buildTypeAt(ty.some, level, b, pool) })
     case "map": {
-      const key = keyArb(keyFormAt(ty, b.codec), b)
-      if (!finite(ty.value, b)) return emptyMap()
+      const form = keyFormAt(ty, b.codec)
+      const drawn = keyArb(form, b)
+      if (!finite(ty.value, b)) return emptyMapOf(ty)
+      // A string-keyed plain object (T-P2-158) is a plain object built by `Object.fromEntries`: an own key per name (a
+      // repeated name keeps its last value), `__proto__` an own data property, never the prototype. Its keys mix the
+      // prototype-chain and array-index names in, where the key form is `string`.
+      const key = ty.plain === true && form.k === "str" ? fc.oneof(drawn, fc.constantFrom(...PLAIN_OBJECT_KEYS)) : drawn
+      const entries = fc.array(fc.tuple(key, buildTypeAt(ty.value, level, b)), { minLength: 0, maxLength: b.maxLength })
+      if (ty.plain === true) return entries.map((pairs) => Object.fromEntries(pairs as (readonly [string, unknown])[]))
       // A `Map` keeps one entry per SameValueZero key, as the key forms require.
-      return fc
-        .array(fc.tuple(key, buildTypeAt(ty.value, level, b)), { minLength: 0, maxLength: b.maxLength })
-        .map((entries) => new Map(entries))
+      return entries.map((pairs) => new Map(pairs))
     }
     case "set": {
       const key = keyArb(keyFormAt(ty, b.codec), b)
@@ -698,6 +712,14 @@ function slotsOf(args: unknown[], params: readonly TsirType[], codec: ValueCodec
         return
       }
       case "map":
+        if (ty.plain === true) {
+          // A plain object (T-P2-158): its own keys, in [[OwnPropertyKeys]] order; a write defines the own data property.
+          if (typeof x !== "object" || x instanceof Map || Array.isArray(x)) return
+          const o = x as Record<string, unknown>
+          out.push({ key: JSON.stringify(ty), leaf: false, pinned: false, get, set })
+          for (const k of Object.keys(o)) visit(o[k], ty.value, () => o[k], (v) => { Object.defineProperty(o, k, { value: v, writable: true, enumerable: true, configurable: true }) }, depth + 1)
+          return
+        }
         if (!(x instanceof Map)) return
         out.push({ key: JSON.stringify(ty), leaf: false, pinned: false, get, set })
         for (const k of [...x.keys()]) visit(x.get(k), ty.value, () => x.get(k), (v) => { x.set(k, v) }, depth + 1)

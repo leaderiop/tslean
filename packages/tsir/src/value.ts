@@ -455,6 +455,24 @@ function decodePrimitive(v: TslValue): unknown {
   throw new TslValueError(`not a primitive key (${v.k})`, "$")
 }
 
+/** A plain object (T-P2-158): a non-null object that is not an array, whose prototype is `Object.prototype` or `null`
+ * (a `Map`, a `Set`, a class instance and a `Date` are not). */
+const isPlainObject = (x: unknown): boolean => {
+  if (x === null || typeof x !== "object" || Array.isArray(x)) return false
+  const proto = Object.getPrototypeOf(x) as unknown
+  return proto === Object.prototype || proto === null
+}
+
+/** An array index name (ECMA-262 §6.1.7: the canonical numeric string of an integer in [0, 2³² − 2]). */
+const isArrayIndexName = (k: string): boolean => /^(?:0|[1-9][0-9]*)$/.test(k) && Number(k) <= 4294967294
+
+/** String keys in [[OwnPropertyKeys]] order (ECMA-262 §10.1.11.1): array-index names first, ascending by value, then the
+ * other names in their given (creation) order. */
+const ownKeyOrder = (keys: readonly string[]): readonly string[] => [
+  ...keys.filter(isArrayIndexName).sort((a, b) => Number(a) - Number(b)),
+  ...keys.filter((k) => !isArrayIndexName(k)),
+]
+
 const describeJs = (x: unknown): string =>
   x === null ? "null" : Array.isArray(x) ? "an array" : x instanceof Map ? "a Map" : x instanceof Set ? "a Set" : `a ${typeof x}`
 
@@ -811,6 +829,15 @@ export function valueCodec(types: TypeTable): ValueCodec {
         return encodeAtPath(x, ty.some, path, new Set(opts).add(ty))
       }
       case "map": {
+        if (ty.plain === true) {
+          // A string-keyed plain object (`Record<string, V>`, T-P2-158): its own enumerable string keys, in
+          // [[OwnPropertyKeys]] order (ECMA-262 §10.1.11.1: array-index names ascending, then the rest in creation order),
+          // which `Object.keys` gives. An object whose prototype is not `Object.prototype` (or `null`) is no plain object.
+          if (!isPlainObject(x)) return fail(`expected a plain object, got ${describeJs(x)}`, path)
+          const kf = keyFormOf(ty.key)
+          const o = x as Record<string, unknown>
+          return { k: "map", entries: Object.keys(o).map((k, i) => [keyAt(k, kf, `${path}[${i}].key`), encodeAtPath(o[k], ty.value, `${path}[${i}].value`, EMPTY_TYPES)] as const) }
+        }
         if (!(x instanceof Map)) return fail(`expected a Map, got ${describeJs(x)}`, path)
         const kf = keyFormOf(ty.key)
         const entries = [...x].map(([k, v], i) => [
@@ -950,9 +977,17 @@ export function valueCodec(types: TypeTable): ValueCodec {
         if (opts.has(ty)) return mm(path, FORM_REFUSALS.aliasRecursion("<option cycle>"))
         return check(v, ty.some, path, new Set(opts).add(ty))
       case "map": {
-        if (v.k !== "map") return mm(path, `expected a Map, got ${show(v)}`)
+        if (v.k !== "map") return mm(path, `expected a ${ty.plain === true ? "plain object" : "Map"}, got ${show(v)}`)
         const badKey = checkKeys(v.entries.map(([k]) => k), keyFormOf(ty.key), path)
         if (badKey !== null) return badKey
+        // A plain object's entries are its own keys in [[OwnPropertyKeys]] order (T-P2-158): any other order is not a
+        // value a plain object has, and would not survive a decode and encode.
+        if (ty.plain === true) {
+          const keys = v.entries.map(([k]) => (k.k === "str" ? k.value : ""))
+          const ordered = ownKeyOrder(keys)
+          const at = keys.findIndex((k, i) => k !== ordered[i])
+          if (at >= 0) return mm(`${path}[${at}]`, `the own keys of a plain object in [[OwnPropertyKeys]] order (array-index names first, ascending), got ${JSON.stringify(keys)}`)
+        }
         for (let i = 0; i < v.entries.length; i += 1) {
           const bad = check(v.entries[i]![1], ty.value, `${path}[${i}].value`, EMPTY_TYPES)
           if (bad !== null) return bad
@@ -1042,9 +1077,12 @@ export function valueCodec(types: TypeTable): ValueCodec {
         return items.map((x, i) => decodeChecked(x, ty.k === "array" ? ty.elem : ty.elems[i]!))
       }
       case "option": return v.k === "undef" ? undefined : decodeChecked(v, ty.some)
-      // A `map` is decoded as a JS `Map`, also where its source is a `Record<string, V>` plain object: TSIR does not tell
-      // the two apart (T-P2-158), and the front end refuses every read that would (T-P2-143, `TSL-E214`).
-      case "map": return new Map((v as Extract<TslValue, { k: "map" }>).entries.map(([k, x]) => [decodePrimitive(k), decodeChecked(x, ty.value)]))
+      // A `map` marked `plain` (`Record<string, V>`, T-P2-158) is decoded as a plain object built by `Object.fromEntries`
+      // (each key an own data property, `__proto__` included, never the prototype); any other `map` as a JS `Map`.
+      case "map": {
+        const entries = (v as Extract<TslValue, { k: "map" }>).entries.map(([k, x]) => [decodePrimitive(k), decodeChecked(x, ty.value)] as const)
+        return ty.plain === true ? Object.fromEntries(entries) : new Map(entries)
+      }
       case "set": return new Set((v as Extract<TslValue, { k: "set" }>).values.map(decodePrimitive))
       case "lib": case "opaque": return decodeUntypedValue(v)
       case "null": case "bigint": case "fn": throw new TslValueError("unreachable: a refused type cannot be inhabited", "$")

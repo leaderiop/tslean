@@ -8,15 +8,14 @@ import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../src/translation.ts"
 import { translateOne } from "./support/translate-one.ts"
 
-/** T-P2-143: a TSIR `map` stands for an ES `Map` and for a string-keyed plain object (`Record<string, V>`, an index
- * signature; T-P2-25). A property read of the plain object (`m[k]`, `m.k`, `m?.[k]`, `m?.k`) reads an own key or, for a
- * key the object does not own (`toString`, `constructor`, …), the prototype chain; the model's `TsLean.JsMap` has
- * neither. The reads were emitted as Lean that does not elaborate (`TsLean.Array.getIndex` on a `JsMap`, a projection
- * `m.foo`), and `m.size` on a `Record` elaborated as the `Map`'s entry count where JavaScript reads the key `"size"`.
+/** T-P2-143: a TSIR `map` stood for an ES `Map` and for a string-keyed plain object (`Record<string, V>`, an index
+ * signature; T-P2-25), so a property read of the plain object (`m[k]`, `m.k`, `m?.[k]`, `m?.k`) was refused at the read,
+ * `TSL-E214`. T-P2-158 marks the plain object's `map` (`plain: true`) and models the read (`TsLean.JsMap.ownGetM`; the
+ * Lean rows against Node are `record-plain-map-reads.test.ts`).
  *
- * (1) The front end refuses each such read at the read, `TSL-E214`, decided by the read's resolved origin (a built-in
- * `Map` member is kept), with the flag `noUncheckedIndexedAccess` on and off. (2) The translator refuses the same TSIR
- * shapes, built by hand, `TSL-E500`, and keeps `size` of a `Map`. */
+ * (1) The front end now extracts each such read, with the flag `noUncheckedIndexedAccess` on, and keeps the built-in
+ * members of an ES `Map`. (2) The translator refuses an element or property read of an ES `Map` (a `map` without the
+ * marker, built by hand: no type-valid source reads one), `TSL-E500`, and keeps `size` of a `Map`. */
 
 const TSCONFIG = (unchecked: boolean): string =>
   JSON.stringify({
@@ -54,18 +53,8 @@ export function optionalMapSize(m: Map<string, number> | undefined): number | un
 export function mapGet(m: Map<string, number>, k: string): number { return m.get(k) ?? 0 }
 `
 
-/** The functions refused at the read, with the spelling of the read in their detail. */
-const REFUSED: Readonly<Record<string, string>> = {
-  indexRead: "`[…]`",
-  fieldRead: "`.foo`",
-  chainIndex: "`?.[…]`",
-  chainField: "`?.foo`",
-  aliasRead: "`[…]`",
-  sizeKey: "`.size`",
-  readonlySize: "`.size`",
-  nestedRead: "`[…]`",
-  literalKey: "`[…]`",
-}
+/** The plain-object reads, refused by T-P2-143, extracted since T-P2-158. */
+const READS = ["indexRead", "fieldRead", "chainIndex", "chainField", "aliasRead", "sizeKey", "readonlySize", "nestedRead", "literalKey"]
 const KEPT = ["passThrough", "mapSize", "readonlyMapSize", "optionalMapSize", "mapGet"]
 
 const dirs: string[] = []
@@ -86,20 +75,12 @@ async function extract(unchecked: boolean) {
 
 const lineOf = (fn: string): number => SOURCE.split("\n").findIndex((l) => l.includes(`function ${fn}(`)) + 1
 
-describe("a property read of a string-keyed plain object is refused at the read (T-P2-143)", () => {
-  for (const unchecked of [true, false]) {
-    it(`the front end refuses \`m[k]\`, \`m.k\`, \`m?.[k]\`, \`m?.k\` on a Record, and keeps the built-in members of a Map (noUncheckedIndexedAccess ${unchecked ? "on" : "off"})`, { timeout: 120000 }, async () => {
-      const { status, diagnostics } = await extract(unchecked)
-      for (const [fn, spelled] of Object.entries(REFUSED)) {
-        expect(status.get(fn), fn).toEqual({ status: "refused", codes: ["TSL-E214"] })
-        const located = diagnostics.filter((d) => d.line === lineOf(fn))
-        expect(located.map((d) => d.code), fn).toEqual(["TSL-E214"])
-        expect(located[0]!.message, fn).toContain(`${spelled} read as a property of a string-keyed plain object`)
-        expect(located[0]!.message, fn).toContain("the prototype chain")
-      }
-      for (const fn of KEPT) expect(status.get(fn), fn).toEqual({ status: "extracted", codes: [] })
-    })
-  }
+describe("a property read of a string-keyed plain object is extracted (T-P2-143, T-P2-158)", () => {
+  it("the front end extracts `m[k]`, `m.k`, `m?.[k]`, `m?.k` on a Record, and keeps the built-in members of a Map (noUncheckedIndexedAccess on)", { timeout: 120000 }, async () => {
+    const { status, diagnostics } = await extract(true)
+    for (const fn of [...READS, ...KEPT]) expect(status.get(fn), fn).toEqual({ status: "extracted", codes: [] })
+    expect(diagnostics.filter((d) => d.code === "TSL-E214")).toEqual([])
+  })
 
   it("what the refused reads would have computed: JavaScript reads the key `size` and the prototype chain, never the entry count", async () => {
     const { dir } = await extract(true)
@@ -111,12 +92,13 @@ describe("a property read of a string-keyed plain object is refused at the read 
     expect(js.mapSize!(new Map([["a", 1], ["b", 2]]))).toBe(2)
   })
 
-  it("the kept functions translate, and `size` of a Map is the entry count (`TsLean.JsMap.size`)", { timeout: 120000 }, async () => {
+  it("every function translates, `size` of a Map is the entry count (`TsLean.JsMap.size`) and `m.size` of a Record its own key", { timeout: 120000 }, async () => {
     const { program } = await extract(true)
     const translation = translate(program.modules)
-    for (const fn of KEPT) expect(translation.declarations.get(`v:input.ts#${fn}`)?.status, fn).toBe("emitted")
+    for (const fn of [...READS, ...KEPT]) expect(translation.declarations.get(`v:input.ts#${fn}`)?.status, fn).toBe("emitted")
     const text = Object.values(translation.files).join("\n")
     expect(text).toContain("return m.size")
+    expect(text).toContain('TsLean.JsMap.ownGetM m (TsLean.JsString.ofUtf16 "size")')
     expect(text).not.toContain("TsLean.Array.getIndex m")
   })
 })
@@ -131,28 +113,28 @@ const local = (name: string, type: TsirType): TsirExpr => node("var", type, { re
 const field = (obj: TsirExpr, name: string, type: TsirType, optionalChain = false): TsirExpr => node("field", type, { obj, name, optionalChain })
 const index = (arr: TsirExpr, key: TsirExpr, type: TsirType): TsirExpr => node("index", type, { arr, index: key })
 
-describe("the translator refuses an element or property read of a `map` other than `size` (T-P2-143)", () => {
+describe("the translator refuses an element or property read of an ES `Map` other than `size` (T-P2-143)", () => {
   const refused = (expr: TsirExpr, params: Readonly<Record<string, TsirType>>, needle: string): void => {
     const { outcome } = translateOne({ expr }, { params })
     expect(outcome.status).toBe("refused")
     if (outcome.status !== "refused") return
     expect(outcome.code).toBe("TSL-E500")
     expect(outcome.detail).toContain(needle)
-    expect(outcome.detail).toContain("the prototype chain")
+    expect(outcome.detail).toContain("holds its entries apart from its properties")
   }
 
   it("`m[k]`, `m?.[k]` (an option of a map) and `m[k]` through an alias", () => {
-    refused(index(local("m", MAP), local("k", STR), OPT(NUM)), { m: MAP, k: STR }, "an element read `[…]` of a `map` value")
-    refused(index(local("m", OPT(MAP)), local("k", STR), OPT(NUM)), { m: OPT(MAP), k: STR }, "an element read `[…]` of a `map` value")
+    refused(index(local("m", MAP), local("k", STR), OPT(NUM)), { m: MAP, k: STR }, "an element read `[…]` of an ES `Map` value")
+    refused(index(local("m", OPT(MAP)), local("k", STR), OPT(NUM)), { m: OPT(MAP), k: STR }, "an element read `[…]` of an ES `Map` value")
     const alias = { k: "alias", id: "t:input.ts#Lookup", name: "Lookup", target: MAP, span: SPAN } as const
     const ref: TsirType = { k: "ref", decl: "t:input.ts#Lookup" } as TsirType
     const { outcome } = translateOne({ expr: index(local("m", ref), local("k", STR), OPT(NUM)) }, { params: { m: ref, k: STR }, types: [alias as never] })
-    expect(outcome.status === "refused" ? [outcome.code, outcome.detail.includes("of a `map` value")] : outcome.status).toEqual(["TSL-E500", true])
+    expect(outcome.status === "refused" ? [outcome.code, outcome.detail.includes("of an ES `Map` value")] : outcome.status).toEqual(["TSL-E500", true])
   })
 
   it("`m.foo` and `m?.foo`", () => {
-    refused(field(local("m", MAP), "foo", OPT(NUM)), { m: MAP }, "`.foo` of a `map` value")
-    refused(field(local("m", OPT(MAP)), "foo", OPT(NUM), true), { m: OPT(MAP) }, "`.foo` of a `map` value")
+    refused(field(local("m", MAP), "foo", OPT(NUM)), { m: MAP }, "`.foo` of an ES `Map` value")
+    refused(field(local("m", OPT(MAP)), "foo", OPT(NUM), true), { m: OPT(MAP) }, "`.foo` of an ES `Map` value")
   })
 
   it("`m.size` and `m?.size` of a Map are still emitted", () => {

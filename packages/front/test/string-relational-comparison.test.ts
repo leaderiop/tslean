@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { SCHEMA_VERSION, TSIR_0_13, decodeTsirProgram, encodeTsirProgram, toCanonicalJson } from "@ts-lean/tsir"
+import { SCHEMA_VERSION, TSIR_0_13, decodeTsirProgram, encodeTsirProgram, toCanonicalJson, versionAtLeast } from "@ts-lean/tsir"
 import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/extract.ts"
 import { memoInTests } from "./support/extract-cache.ts"
@@ -135,10 +135,11 @@ describe("relational comparison on strings and string | number operands lowers t
     expect(message("objectLess")).toMatch(/a value of the record `Box`/)
   })
 
-  it("the extracted program is a tsir/0.13 document that decodes and re-encodes byte for byte", async () => {
+  it("the extracted program is a document of the current spelling, which carries `rel` (tsir/0.13 or later), and decodes and re-encodes byte for byte", async () => {
     const { program } = await extracted()
-    expect(SCHEMA_VERSION).toBe(TSIR_0_13)
-    expect(program.schemaVersion).toBe(TSIR_0_13)
+    // The current spelling is tsir/0.14 since T-P2-158; `rel` belongs to every spelling from tsir/0.13 on.
+    expect(program.schemaVersion).toBe(SCHEMA_VERSION)
+    expect(versionAtLeast(program.schemaVersion, TSIR_0_13)).toBe(true)
     const json = JSON.parse(toCanonicalJson(encodeTsirProgram(program))) as unknown
     expect(toCanonicalJson(encodeTsirProgram(decodeTsirProgram(json)))).toBe(toCanonicalJson(json))
   })

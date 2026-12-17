@@ -826,10 +826,12 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // its tag is the member's literal, a field of the member is read on the union's own variant, any other is refused.
       const member = memberFieldReceiver(expr, ctx)
       if (member !== undefined && "tag" in member) return member.tag
-      // A `map` is a `Map` (`TsLean.JsMap`): its one property read is `size` (T-P2-143). A property of a string-keyed
-      // plain object (`Record<string, V>`, also a `map`) is refused by the front end (`TSL-E214`); any other is refused here.
+      // A property of a string-keyed plain object (`Record<string, V>`, the `map` marked `plain`) is its own-property read
+      // (T-P2-158). An ES `Map` (`TsLean.JsMap`, no marker) has one property read, `size` (T-P2-143); any other is refused.
+      const plainObject = plainObjectOf(expr.obj.type, ctx)
+      if (plainObject !== undefined) return emitPlainObjectRead(expr.obj, plainObject, { name: expr.name }, expr.type, ctx, true)
       if (mapReceiver(expr.obj.type, ctx) && expr.name !== "size") {
-        return refuse("TSL-E500", `\`.${expr.name}\` of a \`map\` value has no emission: a \`map\` is modelled as a \`Map\`, whose only property read is \`size\`, and a property of a string-keyed plain object (\`Record<string, V>\`) is an own key or the prototype chain, which the model does not hold`)
+        return refuse("TSL-E500", `\`.${expr.name}\` of an ES \`Map\` value has no emission: a \`Map\` holds its entries apart from its properties, and its only property read is \`size\``)
       }
       const obj = member?.receiver ?? emitExpr(expr.obj, ctx)
       // A tuple is a Lean product, not a list or a record: its `length` is the constant arity (a built-in member row,
@@ -1818,10 +1820,12 @@ export function stringPart(term: string, type: TsirType, ctx: DeclarationScope, 
 export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx: DeclarationScope, unwrap: boolean): Emission {
   const tuple = receiverTuple(expr.arr.type, ctx)
   if (tuple !== undefined) return emitTupleRead(expr, tuple, ctx)
-  // `m[k]` on a `map` (T-P2-143): a `Map` has no element read, and a string-keyed plain object (`Record<string, V>`, also
-  // a `map`) reads an own key or the prototype chain; `getIndex` on a `JsMap` does not elaborate.
+  // `o[k]` of a string-keyed plain object (the `map` marked `plain`) is its own-property read (T-P2-158). An ES `Map` (no
+  // marker) has no element read (T-P2-143): `getIndex` on a `JsMap` does not elaborate.
+  const plainObject = plainObjectOf(expr.arr.type, ctx)
+  if (plainObject !== undefined) return emitPlainObjectRead(expr.arr, plainObject, { expr: expr.index }, expr.type, ctx, unwrap)
   if (mapReceiver(expr.arr.type, ctx)) {
-    return refuse("TSL-E500", "an element read `[…]` of a `map` value has no emission: a `map` is modelled as a `Map`, which has no element read, and a property of a string-keyed plain object (`Record<string, V>`) is an own key or the prototype chain, which the model does not hold")
+    return refuse("TSL-E500", "an element read `[…]` of an ES `Map` value has no emission: a `Map` holds its entries apart from its properties (`get` reads an entry)")
   }
   const arr = emitExpr(expr.arr, ctx)
   const idx = emitExpr(expr.index, ctx)
@@ -1913,6 +1917,65 @@ type TupleType = Extract<TsirType, { readonly k: "tuple" }>
 /** The tuple a type is, looking through aliases (`undefined` when it is not one; an option of a tuple is not). */
 function tupleOf(type: TsirType, ctx: DeclarationScope): TupleType | undefined {
   return tupleOfType(type, declsOf(ctx))
+}
+
+type MapType = Extract<TsirType, { readonly k: "map" }>
+
+/** The string-keyed plain object (`Record<string, V>`, `{ [k: string]: V }`: the `map` marked `plain`, T-P2-158) a
+ * receiver holds, aliases followed, or the payload of an option of one through an optional chain; `undefined` otherwise. */
+function plainObjectOf(type: TsirType, ctx: DeclarationScope): MapType | undefined {
+  const decls = declsOf(ctx)
+  const resolved = unaliased(type, decls)
+  const held = resolved.k === "option" ? unaliased(resolved.some, decls) : resolved
+  return held.k === "map" && held.plain === true ? held : undefined
+}
+
+/** `o[k]`, `o.k`, `o?.[k]`, `o?.k` of a string-keyed plain object (T-P2-158): `TsLean.JsMap.ownGetM`, the own value, a key
+ * the object does not own `none` (`undefined`), and a key it does not own that `Object.prototype` defines (`toString`,
+ * `constructor`, `__proto__`, …) a model failure. The read's type decides the result: an option-typed read (the
+ * `noUncheckedIndexedAccess` type, an optional chain, a value type `V | undefined`) keeps the option, joined once when the
+ * value is itself an option (one `undefined` in JavaScript); a read typed as the value (the flag off, where the front
+ * kept it) narrows it, an absent key a model failure, never a wrong value. With `unwrap` false the option is kept for the
+ * caller (`const x = o[k]`). A read at a type narrowed from the value type, and a value `V | null` (whose `null` the absent
+ * `undefined` would join), are refused. An optional-chain receiver evaluates the key only when present. */
+function emitPlainObjectRead(receiver: TsirExpr, map: MapType, key: { readonly name: string } | { readonly expr: TsirExpr }, readType: TsirType, ctx: DeclarationScope, unwrap: boolean): Emission {
+  const decls = declsOf(ctx)
+  const value = unaliased(map.value, decls)
+  if (value.k === "option" && value.none !== "undef") {
+    return refuse("TSL-E500", "a property read of a string-keyed plain object whose values are `V | null` has no emission: `null` and the absent `undefined` would become one value")
+  }
+  const read = unaliased(readType, decls)
+  const readPayload = read.k === "option" ? unaliased(read.some, decls) : read
+  const valuePayload = value.k === "option" ? unaliased(value.some, decls) : value
+  if (JSON.stringify(readPayload) !== JSON.stringify(valuePayload)) {
+    return refuse("TSL-E500", "a property read of a string-keyed plain object at a type narrowed from its value type has no emission: the own-property read yields the value type")
+  }
+  const obj = emitExpr(receiver, ctx)
+  const k: Emission = "name" in key ? { bindings: [], doc: raw(jsStringTerm(key.name)) } : emitExpr(key.expr, ctx)
+  const lookup = (o: LeanDoc): string => `TsLean.JsMap.ownGetM ${arg(o)} ${arg(k.doc)}`
+  let bindings: readonly string[]
+  let found: string
+  if (unaliased(receiver.type, decls).k !== "option") {
+    const own = bindMonadic("own", lookup(obj.doc), ctx)
+    bindings = [...obj.bindings, ...k.bindings, own.binding]
+    found = own.name
+  } else {
+    // `o?.[k]`: an absent receiver is an absent property, and the key is not evaluated (as `emitIndex` does).
+    const present = ctx.names.fresh("present")
+    const own = bindMonadic("own", "", ctx)
+    bindings = [
+      ...obj.bindings,
+      `${own.binding}match ${render(obj.doc)} with`,
+      `  | some ${present} => do`,
+      ...indentBlock([...k.bindings, lookup(ident(present))], 4),
+      "  | none => pure none",
+    ]
+    found = own.name
+  }
+  const option: LeanDoc = value.k === "option" ? app(ident("_root_.Option.join"), ident(found)) : ident(found)
+  if (!unwrap || read.k === "option") return { bindings, doc: option }
+  const some = bindMonadic("own_some", `${arg(option)}.getDM (${NARROW_FAIL})`, ctx)
+  return { bindings: [...bindings, some.binding], doc: ident(some.name) }
 }
 
 /** Is the receiver a `map` (aliases followed), or an option of one through an optional chain (T-P2-143)? */

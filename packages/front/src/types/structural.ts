@@ -146,7 +146,8 @@ export function mapObject(
     }
     const value = mapType(ctx, args[1]!, at, depth + 1)
     if (isDiagnostic(value)) return value
-    return { k: "map", key, value }
+    // A `Record` is a plain object, never an ES `Map` (T-P2-158): the marker tells the codec and the translator apart.
+    return { k: "map", key, value, plain: true }
   }
 
   // An unresolved mapped-type reference carries no properties, no index
@@ -219,7 +220,8 @@ export function mapObject(
     if (!isMapKey(key)) return typeDiagnostic(ctx, "TSL-E113", at, "index signature key outside the map key types")
     const value = mapType(ctx, info.value, at, depth + 1)
     if (isDiagnostic(value)) return value
-    return { k: "map", key, value }
+    // An index signature types a plain object (T-P2-158), as the alias spelling `Record<string, V>` does.
+    return { k: "map", key, value, plain: true }
   }
 
   // An object type expanded in place that mentions itself has no declaration

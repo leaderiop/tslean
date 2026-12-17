@@ -10,18 +10,18 @@ import { arbitraryFor } from "../src/arbitrary.ts"
 import { openTsRunner } from "../src/tsrunner.ts"
 import type { TsRunner } from "../src/tsrunner.ts"
 
-/* T-P2-143: what DRT hands a `Record<string, V>` parameter. TSIR maps `Record<string, V>` and `Map<string, V>` to the
- * same `map` type (T-P2-25) and carries no TypeScript type, so DRT cannot tell the two apart: a `map` parameter is
- * generated, decoded and run as a JS `Map` (the form the model holds). T-P2-158 adds the plain-object marker; until
- * then the skip is named at the source: every read that would see the difference (`m[k]`, `m.k`, `m?.[k]`, `m?.k`,
- * `m.size` of a `Record`) is refused by the front end (`TSL-E214`, T-P2-143), so no declaration that reads a
- * `Record` parameter reaches the oracle or Node, and what does (a `Record` passed through) cannot observe the stand-in.
- * Fixed seed (PROTOCOL §11.5). */
+/* T-P2-143, T-P2-158: what DRT hands a `Record<string, V>` parameter. T-P2-143 found TSIR mapping `Record<string, V>`
+ * and `Map<string, V>` to the same `map` type (T-P2-25), so a `map` parameter was generated, decoded and run as a JS `Map`
+ * stand-in, and every read that could observe it was refused (`TSL-E214`). T-P2-158 marks the plain object's `map`
+ * (`plain: true`): it is generated and decoded as a plain object, the reads are modelled, and an ES `Map` (no marker)
+ * stays a `Map`. The plain-object codec, generator and runner rows are `record-plain-map-values.test.ts`. Fixed seed
+ * (PROTOCOL §11.5). */
 
 const SEED = 20261215
 const RUNS = 40
 
 const MAP: TsirType = { k: "map", key: { k: "str" }, value: { k: "num" } }
+const PLAIN: TsirType = { k: "map", key: { k: "str" }, value: { k: "num" }, plain: true }
 const codec = valueCodec(typeTable([]))
 
 const TSCONFIG = JSON.stringify({
@@ -57,59 +57,61 @@ afterAll(() => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-const samples = (): unknown[] => fc.sample(arbitraryFor(MAP, codec), { numRuns: RUNS, seed: SEED })
+const samples = (ty: TsirType): unknown[] => fc.sample(arbitraryFor(ty, codec), { numRuns: RUNS, seed: SEED })
 
-describe("a `Record<string, V>` parameter under DRT (T-P2-143)", () => {
-  it("a `map` parameter is generated and decoded as a JS `Map` (the plain-object form is T-P2-158's)", () => {
-    for (const x of samples()) {
+describe("a `Record<string, V>` parameter under DRT (T-P2-143, T-P2-158)", () => {
+  it("an ES `Map` (`map` without the marker) is generated and decoded as a JS `Map`; a `Record` (`plain`) as a plain object", () => {
+    for (const x of samples(MAP)) {
       expect(x).toBeInstanceOf(Map)
-      const encoded = codec.encode(x, MAP)
-      expect(codec.decode(encoded, MAP)).toBeInstanceOf(Map)
+      expect(codec.decode(codec.encode(x, MAP), MAP)).toBeInstanceOf(Map)
+    }
+    for (const x of samples(PLAIN)) {
+      expect(x).not.toBeInstanceOf(Map)
+      expect(Object.getPrototypeOf(x)).toBe(Object.prototype)
+      expect(Object.getPrototypeOf(codec.decode(codec.encode(x, PLAIN), PLAIN))).toBe(Object.prototype)
     }
   })
 
-  it("the skip is named: a declaration that reads a `Record` parameter is refused at the read, a pass-through is extracted", { timeout: 120000 }, async () => {
+  it("the front marks the `Record` parameters `plain` and extracts the reads T-P2-143 refused", { timeout: 120000 }, async () => {
     const { outcomes, program } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
     const status = Object.fromEntries(outcomes.map((o) => [o.decl.split("#")[1], `${o.status}:${o.codes.join("+")}`]))
-    expect(status).toMatchObject({ passThrough: "extracted:", wrap: "extracted:", sizeKey: "refused:TSL-E214", ownKey: "refused:TSL-E214" })
-    const messages = (program.diagnostics as readonly { readonly code: string; readonly message: string }[]).filter((d) => d.code === "TSL-E214").map((d) => d.message)
-    expect(messages).toHaveLength(2)
-    for (const m of messages) expect(m).toContain("read as a property of a string-keyed plain object")
+    expect(status).toMatchObject({ passThrough: "extracted:", wrap: "extracted:", sizeKey: "extracted:", ownKey: "extracted:" })
+    for (const f of program.modules[0]!.functions) expect(f.params[0]!.type, f.name).toEqual(PLAIN)
   })
 
-  it("Node, given the `Map` stand-in, returns what the model returns for every admitted use (a pass-through, a field of a fresh record)", { timeout: 120000 }, async () => {
+  it("Node, given the plain object, returns what the model returns for a pass-through and a field of a fresh record", { timeout: 120000 }, async () => {
     const runner = openTsRunner(join(dir, "input.ts"), { timeoutMs: 10000, isolation: "per-module" })
     runners.push(runner)
-    const args = samples()
+    const args = samples(PLAIN)
     const calls = args.flatMap((m) => [
       { exportName: "passThrough", kind: "function" as const, async: false, args: [m] },
       { exportName: "wrap", kind: "function" as const, async: false, args: [m] },
     ])
     const outcomes = await runner.run(calls)
     args.forEach((m, i) => {
-      const expected = toJson(codec.encode(m, MAP))
+      const expected = toJson(codec.encode(m, PLAIN))
       const pass = outcomes[2 * i]!
       const wrapped = outcomes[2 * i + 1]!
       expect(pass.k).toBe("returned")
       expect(wrapped.k).toBe("returned")
       if (pass.k !== "returned" || wrapped.k !== "returned") return
-      expect(toJson(codec.encode(pass.value, MAP))).toEqual(expected)
-      expect(toJson(codec.encode((wrapped.value as { inner: unknown }).inner, MAP))).toEqual(expected)
+      expect(toJson(codec.encode(pass.value, PLAIN))).toEqual(expected)
+      expect(toJson(codec.encode((wrapped.value as { inner: unknown }).inner, PLAIN))).toEqual(expected)
     })
   })
 
-  it("the hazard the refusal closes: on the `Map` stand-in `m.size` is the entry count, on the plain object JavaScript reads the key `size`", async () => {
+  it("the hazard T-P2-143 closed stays closed: on the plain object Node reads the key `size`, never an entry count", async () => {
     const runner = openTsRunner(join(dir, "input.ts"), { timeoutMs: 10000, isolation: "per-module" })
     runners.push(runner)
-    const stand = new Map([["a", 1], ["b", 2]])
-    const plain = { a: 1, b: 2 }
-    const [onMap, onPlain, ownOnPlain] = await runner.run([
-      { exportName: "sizeKey", kind: "function", async: false, args: [stand] },
+    const plain = codec.decode(codec.encode({ a: 1, b: 2 }, PLAIN), PLAIN)
+    const sized = codec.decode(codec.encode({ size: 7 }, PLAIN), PLAIN)
+    const [onPlain, onSized, ownOnPlain] = await runner.run([
       { exportName: "sizeKey", kind: "function", async: false, args: [plain] },
+      { exportName: "sizeKey", kind: "function", async: false, args: [sized] },
       { exportName: "ownKey", kind: "function", async: false, args: [plain, "a"] },
     ])
-    expect(onMap).toMatchObject({ k: "returned", value: 2 })
     expect(onPlain).toMatchObject({ k: "returned", value: -1 })
+    expect(onSized).toMatchObject({ k: "returned", value: 7 })
     expect(ownOnPlain).toMatchObject({ k: "returned", value: 1 })
   })
 })

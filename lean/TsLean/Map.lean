@@ -1,6 +1,7 @@
 import TsLean.Num
 import TsLean.String
 import TsLean.Array
+import TsLean.Result
 /-!
 The v0 model of ECMAScript `Map` (and the shared key vocabulary) over
 primitive keys — EL-COMP-015, ADR-EL-012. `Set` lives in `TsLean.Set` on top
@@ -151,6 +152,44 @@ the copy is the same value, hence an identity definition; it is a named function
 def copy (m : JsMap α) : JsMap α := m
 
 @[simp] theorem copy_eq (m : JsMap α) : copy m = m := rfl
+
+/-! ### A string-keyed plain object (T-P2-158)
+
+A `Record<string, V>` (or an index signature `{ [k: string]: V }`) is a plain object, carried as the `JsMap` of its own
+enumerable string keys (the TSIR `map` marked `plain`). Its property read `o[k]` / `o.k` (ECMA-262 §10.1.8.1
+OrdinaryGet) reads an own key or, for a key the object does not own, walks the prototype chain to `Object.prototype`. -/
+
+/-- The own properties of `Object.prototype` (ECMA-262 §20.1.3, with the Annex B members §B.2.2): what a read of a key a
+plain object does not own finds on the prototype chain (`o["toString"]` is a function, `o["__proto__"]` the prototype).
+The same list as `TsLean.Unknown.objectPrototypeKeys`. -/
+def objectPrototypeKeys : List String :=
+  ["constructor", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "toLocaleString", "toString", "valueOf",
+   "__proto__", "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__"]
+
+/-- Whether `Object.prototype` defines the key `k` (`objectPrototypeKeys`). -/
+def isPrototypeKey (k : JsString) : Bool :=
+  objectPrototypeKeys.any (fun s => decide (JsString.ofString s = k))
+
+/-- `o[k]` of a string-keyed plain object `o` (T-P2-158): the own value at `k` (`some v`); for a key `o` does not own,
+`none` (`undefined`) when the prototype chain has no such key either, and a model failure when `Object.prototype` defines
+it (the read would be a function or the prototype, never a value of the record's type). An own key shadows the
+prototype's: an own `"__proto__"` or `"toString"` reads its own value. Keys are compared as strings, exactly. -/
+def ownGetM (m : JsMap α) (k : JsString) : JsResult ε (Option α) :=
+  match m.entries.find? (fun p => p.1 == .str k) with
+  | some p => pure (some p.2)
+  | none => if isPrototypeKey k then failModel .unsupported else pure none
+
+theorem ownGetM_own {m : JsMap α} {k : JsString} {v : α} (h : m.entries.find? (fun p => p.1 == .str k) = some (.str k, v)) :
+    (ownGetM m k : JsResult ε (Option α)) = pure (some v) := by
+  simp [ownGetM, h]
+
+theorem ownGetM_absent {m : JsMap α} {k : JsString} (h : m.entries.find? (fun p => p.1 == .str k) = none)
+    (hk : isPrototypeKey k = false) : (ownGetM m k : JsResult ε (Option α)) = pure none := by
+  simp [ownGetM, h, hk]
+
+theorem ownGetM_prototype {m : JsMap α} {k : JsString} (h : m.entries.find? (fun p => p.1 == .str k) = none)
+    (hk : isPrototypeKey k = true) : (ownGetM m k : JsResult ε (Option α)) = failModel .unsupported := by
+  simp [ownGetM, h, hk]
 
 end JsMap
 end TsLean

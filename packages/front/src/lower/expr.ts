@@ -527,6 +527,14 @@ function lowerPropertyAccess(ctx: LowerContext, node: Node): Lowered {
     return "code" in read ? read : { k: "field", obj, name, optionalChain, type: read, span: ctxSpan(ctx, node) }
   }
   const type = deferredType(typeAt(ctx, node))
+  // A property of a string-keyed plain object (T-P2-158) is read through its index signature: with
+  // `noUncheckedIndexedAccess` off the checker types `m.k` as the value, as it types `m[k]`, so the read follows the
+  // element read's rule (T-P6-27).
+  if (plainObjectReceiver(ctx, obj) && !flagEvidence(ctx).indexReads) {
+    const read = uncheckedIndexReadType(ctx, node, obj, type, () => useTakesAbsent(ctx, node))
+    if (read !== type && "code" in read) return read
+    return { k: "field", obj, name, optionalChain, type: read, span: ctxSpan(ctx, node) }
+  }
   return { k: "field", obj, name, optionalChain, type, span: ctxSpan(ctx, node) }
 }
 
@@ -568,19 +576,31 @@ function refuseFunctionProperty(ctx: LowerContext, node: Node, obj: TsirExpr, na
   return refuseExpr(ctx, "TSL-E214", node, `${what} read as a property of a function value: the model holds a function as a function, without properties (\`length\`, \`name\` and properties assigned to a function are not modelled)`)
 }
 
-/** A property read of a string-keyed plain object whose TSIR type is a `map` (`Record<string, V>` or an index signature
- * `{ [k: string]: V }`, T-P2-25): `m[k]`, `m.k`, `m?.[k]`, `m?.k` is refused, located (T-P2-143). JavaScript reads an own
- * key of the object or, for a key the object does not own (`toString`, `constructor`, `__proto__`, …), the prototype
- * chain, while the TSIR `map` is modelled as a `Map` (`TsLean.JsMap`), which has neither: the read was emitted as Lean that
- * does not elaborate (`TsLean.Array.getIndex` on a `JsMap`, a projection `m.k`), and `m.size` elaborated as the entry
- * count (`TsLean.JsMap.size`) where JavaScript reads the key `"size"`. A read is kept only when its resolved origin is a
- * built-in instance member (`Map#size` of an ES `Map`): selected by origin, never by spelling. */
-function refusePlainObjectRead(ctx: LowerContext, node: Node, obj: TsirExpr, name: string | undefined, optionalChain: boolean): Diagnostic | undefined {
+/** The `map` a receiver holds (aliases followed, through an option), or `undefined` when it holds none. */
+function heldMap(ctx: LowerContext, obj: TsirExpr): Extract<TsirType, { readonly k: "map" }> | undefined {
   if ("code" in obj.type) return undefined
   const decls = declarations(ctx.types)
   const receiver = unaliased(obj.type, decls)
   const held = receiver.k === "option" ? unaliased(receiver.some, decls) : receiver
-  if (held.k !== "map") return undefined
+  return held.k === "map" ? held : undefined
+}
+
+/** Is the receiver a string-keyed plain object (`Record<string, V>`, `{ [k: string]: V }`: a `map` marked `plain`,
+ * T-P2-158), or an option of one through an optional chain? */
+function plainObjectReceiver(ctx: LowerContext, obj: TsirExpr): boolean {
+  return heldMap(ctx, obj)?.plain === true
+}
+
+/** A property read of a receiver whose TSIR type is a `map` (T-P2-143, T-P2-158). On a string-keyed plain object
+ * (`Record<string, V>` or an index signature `{ [k: string]: V }`, the `map` marked `plain`), `m[k]`, `m.k`, `m?.[k]`
+ * and `m?.k` are modelled own-property reads (`TsLean.JsMap.ownGetM`): an own key reads its value, and a key the object
+ * does not own that `Object.prototype` defines (`toString`, `constructor`, `__proto__`, …) is a model failure, never
+ * `undefined`. On an ES `Map` (no marker) the only read kept is a built-in instance member (`Map#size`), selected by
+ * resolved origin, never by spelling; any other is refused, located: a `Map` holds its entries apart from its
+ * properties. */
+function refusePlainObjectRead(ctx: LowerContext, node: Node, obj: TsirExpr, name: string | undefined, optionalChain: boolean): Diagnostic | undefined {
+  const held = heldMap(ctx, obj)
+  if (held === undefined || held.plain === true) return undefined
   const origin = resolveOrigin(ctx.adapter, ctx.program, node)
   const ref = origin === undefined ? undefined : builtinRefOfOrigin(origin)
   if (ref !== undefined && ref.placement === "instance") return undefined
@@ -589,8 +609,18 @@ function refusePlainObjectRead(ctx: LowerContext, node: Node, obj: TsirExpr, nam
     ctx,
     "TSL-E214",
     node,
-    `${spelled} read as a property of a string-keyed plain object (\`Record<string, V>\`, modelled as a \`Map\`): JavaScript reads an own key or, for a key the object does not own (\`toString\`, \`constructor\`, …), the prototype chain, and the model has no plain-object lookup (of an ES \`Map\` only the built-in members are read)`,
+    `${spelled} read as a property of an ES \`Map\`: a \`Map\` holds its entries apart from its properties, and of an ES \`Map\` only the built-in members are read (\`get\`, \`has\`, \`size\`, …)`,
   )
+}
+
+/** The key of an element read `m[k]` of a string-keyed plain object (T-P2-158) is a property name: a string. A key of
+ * another type (`m[0]`, which JavaScript converts with ToPropertyKey) is refused, located at the key. */
+function refusePlainObjectKey(ctx: LowerContext, obj: TsirExpr, keyNode: Node, key: TsirExpr): Diagnostic | undefined {
+  if (!plainObjectReceiver(ctx, obj) || "code" in key.type) return undefined
+  const decls = declarations(ctx.types)
+  const resolved = unaliased(key.type, decls)
+  if (resolved.k === "str" || (resolved.k === "lit" && typeof resolved.value === "string")) return undefined
+  return refuseExpr(ctx, "TSL-E214", keyNode, "an element read of a string-keyed plain object (`Record<string, V>`) at a key that is not a string: JavaScript converts the key to a property name (ToPropertyKey), which the model does not")
 }
 
 /** The reason `node` is refused when it names an instance METHOD of the ES library and is read as a value instead of
@@ -642,6 +672,8 @@ function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
   }
   const index = lowerExpr(ctx, view.argumentExpression)
   if (isDiagnostic(index)) return index
+  const plainKey = refusePlainObjectKey(ctx, arr, view.argumentExpression, index)
+  if (plainKey !== undefined) return plainKey
   const checked = deferredType(typeAt(ctx, node))
   const type = flagEvidence(ctx).indexReads ? checked : uncheckedIndexReadType(ctx, node, arr, checked, () => useTakesAbsent(ctx, node))
   if (type !== checked && "code" in type) return type

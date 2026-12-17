@@ -781,7 +781,8 @@ export function mapAliasTargetNode(
       }
       const value = mapType(ctx, members[1]!, at, depth + 1)
       if (isDiagnostic(value)) return value
-      return { k: "map", key, value }
+      // `Record<K, V>` spelled in a type alias is a plain object, `Map<K, V>` an ES `Map` (T-P2-158).
+      return refName === "Record" ? { k: "map", key, value, plain: true } : { k: "map", key, value }
     }
   }
   const resolved = certain(() => ctx.adapter.typeAt(targetNode))

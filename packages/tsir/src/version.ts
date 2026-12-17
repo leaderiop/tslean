@@ -7,15 +7,24 @@
  * producer fails loudly in an older consumer instead of being read with the
  * new parts dropped. */
 
+/** `tsir/0.14` = `tsir/0.13` with the plain-object marker of a `map` type: an optional `plain: true` on a `map` whose value
+ * is a string-keyed plain object (`Record<string, V>`, an index signature `{ [k: string]: V }`), absent on an ES `Map`
+ * (EL-COMP-005 §3, §8.1; T-P2-158, CCR-EL-328). The value codec decodes a plain `map` to a plain object and encodes one
+ * back; the translator models its own-property reads. A consumer of `tsir/0.13` refuses the new key (strict decode). A
+ * feature gate names this fixed spelling, never `SCHEMA_VERSION`. */
+export const TSIR_0_14 = "tsir/0.14" as const
+
+/** The spelling every producer writes. */
+export const SCHEMA_VERSION = TSIR_0_14
+
 /** `tsir/0.13` = `tsir/0.12` with the relational comparison node `rel` (`op`: `lt`, `le`, `gt`, `ge`; `l`, `r`): `<`,
  * `<=`, `>`, `>=` on operands that are not both numbers (two strings, compared by UTF-16 code units, or a string, a number
  * and a union of string and number members, compared by ECMA-262 IsLessThan), where the front refused (`TSL-E212`)
  * (EL-COMP-005 §6, §8.1; EL-COMP-012 §2; T-P6-20, CCR-EL-306). Two numbers keep the `num` comparison. A consumer of
- * `tsir/0.12` refuses the new kind (literal union). A feature gate names this fixed spelling, never `SCHEMA_VERSION`. */
+ * `tsir/0.12` refuses the new kind (literal union). A feature gate names this fixed spelling, never `SCHEMA_VERSION`.
+ * Still accepted: a 0.13 document reads losslessly under `tsir/0.14` (it carries no plain-object marker: every `map` it
+ * holds is read as an ES `Map`, as 0.13 consumers read it). No producer writes it any more. */
 export const TSIR_0_13 = "tsir/0.13" as const
-
-/** The spelling every producer writes. */
-export const SCHEMA_VERSION = TSIR_0_13
 
 /** `tsir/0.12` = `tsir/0.11` with the default-export mark of a plain function: an optional `defaultExport: true` on a
  * `TsirFunction` that is not an instance and that the module exports as its default export (`export default function
@@ -125,7 +134,7 @@ export const TSIR_0_1 = "tsir/0.1" as const
 export const TSIR_0 = "tsir/0" as const
 
 /** Every version the decoders of this package understand, newest first. */
-export const ACCEPTED_SCHEMA_VERSIONS = [SCHEMA_VERSION, TSIR_0_12, TSIR_0_11, TSIR_0_10, TSIR_0_9, TSIR_0_8, TSIR_0_7, TSIR_0_6, TSIR_0_5, TSIR_0_4, TSIR_0_3, TSIR_0_2, TSIR_0_1, TSIR_0] as const
+export const ACCEPTED_SCHEMA_VERSIONS = [SCHEMA_VERSION, TSIR_0_13, TSIR_0_12, TSIR_0_11, TSIR_0_10, TSIR_0_9, TSIR_0_8, TSIR_0_7, TSIR_0_6, TSIR_0_5, TSIR_0_4, TSIR_0_3, TSIR_0_2, TSIR_0_1, TSIR_0] as const
 export type AcceptedSchemaVersion = (typeof ACCEPTED_SCHEMA_VERSIONS)[number]
 
 /** Whether `version` is `floor` or a later spelling (the accepted list is newest first): the one reading of "this document's

@@ -2,7 +2,7 @@ import { Schema } from "effect"
 
 import { ACCEPTED_SCHEMA_VERSIONS, STRICT_PARSE_OPTIONS, assertAcceptedSchemaVersion, isAcceptedSchemaVersion, unsupportedVersionMessage } from "./version.ts"
 import type { AcceptedSchemaVersion } from "./version.ts"
-import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5, TSIR_0_6, TSIR_0_7, TSIR_0_8, TSIR_0_9, TSIR_0_10, TSIR_0_11, TSIR_0_12, TSIR_0_13, versionAtLeast } from "./version.ts"
+import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5, TSIR_0_6, TSIR_0_7, TSIR_0_8, TSIR_0_9, TSIR_0_10, TSIR_0_11, TSIR_0_12, TSIR_0_13, TSIR_0_14, versionAtLeast } from "./version.ts"
 import { builtinRef, builtinRow } from "./builtins/index.ts"
 import { FORM_IDS, declResolver, deriveLibCallForm, formById } from "./builtins/forms.ts"
 import type { FormId } from "./builtins/forms.ts"
@@ -79,7 +79,9 @@ export type TsirType =
   | { readonly k: "array"; readonly elem: TsirType; readonly readonly: boolean }
   | { readonly k: "tuple"; readonly elems: ReadonlyArray<TsirType>; readonly readonly: boolean }
   | { readonly k: "option"; readonly some: TsirType; readonly none: "undef" | "null" | "both" }
-  | { readonly k: "map"; readonly key: TsirType; readonly value: TsirType }
+  /** `plain: true` (tsir/0.14, T-P2-158): the value is a string-keyed plain object (`Record<string, V>`, an index signature
+   * `{ [k: string]: V }`), not an ES `Map`; its entries are its own enumerable string keys. Absent: an ES `Map`. */
+  | { readonly k: "map"; readonly key: TsirType; readonly value: TsirType; readonly plain?: true }
   | { readonly k: "set"; readonly elem: TsirType }
   | { readonly k: "fn"; readonly params: ReadonlyArray<TsirType>; readonly result: TsirType; readonly throws: TsirType | null; readonly rest?: true }
   | { readonly k: "lib"; readonly model: LibModelId; readonly args: ReadonlyArray<TsirType> }
@@ -92,7 +94,7 @@ const TsirTypeUnion: Schema.Codec<TsirType> = Schema.Union([
   Schema.Struct({ k: Schema.Literal("array"), elem: TsirType, readonly: Schema.Boolean }),
   Schema.Struct({ k: Schema.Literal("tuple"), elems: Schema.Array(TsirType), readonly: Schema.Boolean }),
   Schema.Struct({ k: Schema.Literal("option"), some: TsirType, none: Schema.Literals(["undef", "null", "both"]) }),
-  Schema.Struct({ k: Schema.Literal("map"), key: TsirType, value: TsirType }),
+  Schema.Struct({ k: Schema.Literal("map"), key: TsirType, value: TsirType, plain: Schema.optionalKey(Schema.Literal(true)) }),
   Schema.Struct({ k: Schema.Literal("set"), elem: TsirType }),
   Schema.Struct({ k: Schema.Literal("fn"), params: Schema.Array(TsirType), result: TsirType, throws: Nullable(TsirType), rest: Schema.optionalKey(Schema.Literal(true)) }),
   Schema.Struct({ k: Schema.Literal("lib"), model: LibModelId, args: Schema.Array(TsirType) }),
@@ -453,6 +455,33 @@ function validateRel(modules: ReadonlyArray<TsirModule>, version: AcceptedSchema
   }
 }
 
+/** `tsir/0.14` adds the plain-object marker of a `map` type (T-P2-158, CCR-EL-328): `plain: true` on a `map` whose value is
+ * a string-keyed plain object (`Record<string, V>`, `{ [k: string]: V }`), absent on an ES `Map`. A document declaring
+ * `tsir/0.13` or older that carries the key is refused, and in every version a plain object's key is a string (`str` or a
+ * string literal): its own keys are property names. A generic JSON scan of the decoded value, like {@link forEachRestSite}:
+ * types sit in declarations, signatures, expression types and statement types alike. */
+function validatePlainMaps(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion): void {
+  const current = versionAtLeast(version, TSIR_0_14)
+  for (const module of modules) {
+    const visit = (json: unknown): void => {
+      if (Array.isArray(json)) {
+        for (const item of json) visit(item)
+        return
+      }
+      if (json === null || typeof json !== "object") return
+      const record = json as Record<string, unknown>
+      if (record["k"] === "map" && record["plain"] !== undefined) {
+        const fail = (why: string): never => { throw new Error(`ts-lean/tsir: ${module.path}: ${why}`) }
+        if (!current) fail(`a ${version} document does not carry the plain-object marker on a \`map\` type (tsir/0.14)`)
+        const key = record["key"] as { readonly k?: unknown; readonly value?: unknown }
+        if (key.k !== "str" && !(key.k === "lit" && typeof key.value === "string")) fail("a plain-object `map` type (`plain: true`) has a string key (`str` or a string literal)")
+      }
+      for (const child of Object.values(record)) visit(child)
+    }
+    visit(module)
+  }
+}
+
 /** Every object of a decoded tree that can carry a rest flag: a `fn` type, and a function's or lambda's parameter list
  * (the nodes with `params`). It is a generic JSON scan of the decoded value, not a structural TSIR walk: it visits every value,
  * and types sit in declarations, signatures, expression types, lambda parameters and statement types alike. No other TSIR
@@ -644,6 +673,7 @@ export function decodeTsirProgram(data: unknown): TsirProgram {
   validateInstanceOf(program.modules, program.schemaVersion)
   validateDefaultExport(program.modules, program.schemaVersion)
   validateRel(program.modules, program.schemaVersion)
+  validatePlainMaps(program.modules, program.schemaVersion)
   return program
 }
 
@@ -667,6 +697,7 @@ export function decodeTsirModule(schemaVersion: unknown, data: unknown, context?
   validateInstanceOf([module], schemaVersion)
   validateDefaultExport([module], schemaVersion)
   validateRel([module], schemaVersion)
+  validatePlainMaps([module], schemaVersion)
   return module
 }
 
