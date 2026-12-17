@@ -39,19 +39,20 @@ export const areaEntries: ReadonlyArray<LibraryModelEntry> = [{ id: "${id}", kin
 `
 
 describe("the Effect area's rows (registry/effect.ts, EL-COMP-011 §4/§10)", () => {
-  it("EFFECT_ROWS is the data-first arity, the admitted call and the refusal label of each of the ten rows, in order", () => {
-    // The adapter's TSL-E401 refusals spell `dataFirst` and check `arity`; `label` names a computation built by the row.
+  it("EFFECT_ROWS is the data-first arity, the admitted call, the refusal label and the R-External contract of each of the ten rows, in order", () => {
+    // The adapter's TSL-E401 refusals spell `dataFirst` and check `arity`; `label` names a computation built by the row;
+    // `contract` is the row's R-External contract (T-P5-13): every argument place captured, none modified.
     expect(Object.entries(EFFECT_ROWS)).toEqual([
-      ["succeed", { arity: 1, dataFirst: "Effect.succeed(a)", label: "Effect.succeed" }],
-      ["fail", { arity: 1, dataFirst: "Effect.fail(e)", label: "Effect.fail" }],
-      ["sync", { arity: 1, dataFirst: "Effect.sync(() => a)", label: "Effect.sync" }],
-      ["map", { arity: 2, dataFirst: "Effect.map(ea, f)", label: "Effect.map" }],
-      ["flatMap", { arity: 2, dataFirst: "Effect.flatMap(ea, f)", label: "Effect.flatMap" }],
-      ["catchTag", { arity: 3, dataFirst: "Effect.catchTag(ea, \"Tag\", handler)", label: "Effect.catchTag" }],
-      ["catch", { arity: 2, dataFirst: "Effect.catch(ea, handler)", label: "Effect.catch" }],
-      ["result", { arity: 1, dataFirst: "Effect.result(ea)", label: "Effect.result" }],
-      ["option", { arity: 1, dataFirst: "Effect.option(ea)", label: "Effect.option" }],
-      ["all", { arity: 1, dataFirst: "Effect.all([ea, eb, …])", label: "Effect.all" }],
+      ["succeed", { arity: 1, dataFirst: "Effect.succeed(a)", label: "Effect.succeed", contract: { modifies: [], captures: [0] } }],
+      ["fail", { arity: 1, dataFirst: "Effect.fail(e)", label: "Effect.fail", contract: { modifies: [], captures: [0] } }],
+      ["sync", { arity: 1, dataFirst: "Effect.sync(() => a)", label: "Effect.sync", contract: { modifies: [], captures: [0] } }],
+      ["map", { arity: 2, dataFirst: "Effect.map(ea, f)", label: "Effect.map", contract: { modifies: [], captures: [0, 1] } }],
+      ["flatMap", { arity: 2, dataFirst: "Effect.flatMap(ea, f)", label: "Effect.flatMap", contract: { modifies: [], captures: [0, 1] } }],
+      ["catchTag", { arity: 3, dataFirst: "Effect.catchTag(ea, \"Tag\", handler)", label: "Effect.catchTag", contract: { modifies: [], captures: [0, 1, 2] } }],
+      ["catch", { arity: 2, dataFirst: "Effect.catch(ea, handler)", label: "Effect.catch", contract: { modifies: [], captures: [0, 1] } }],
+      ["result", { arity: 1, dataFirst: "Effect.result(ea)", label: "Effect.result", contract: { modifies: [], captures: [0] } }],
+      ["option", { arity: 1, dataFirst: "Effect.option(ea)", label: "Effect.option", contract: { modifies: [], captures: [0] } }],
+      ["all", { arity: 1, dataFirst: "Effect.all([ea, eb, …])", label: "Effect.all", contract: { modifies: [], captures: [0] } }],
     ])
   })
 

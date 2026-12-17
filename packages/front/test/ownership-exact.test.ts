@@ -969,9 +969,9 @@ describe("a non-record value handed to a library or external call expecting a re
     const status = (name: string) => effect.outcomes.find((o) => o.decl === `v:${rel}#${name}`)
     expect(status("nrEffectSucceed")).toMatchObject({ status: "refused", codes: ["TSL-E305"] })
     expect(effect.program.diagnostics.find((d) => d.code === "TSL-E305")?.message).toContain("structural flow of argument 1 of Effect.succeed (number[]) into its parameter type Len: the value there is an array")
-    // A record argument adds no E305. With the TSL-E400 gate gone (T-P5-03b) the declaration meets R-External instead:
-    // the parameter record is handed to `Effect.succeed`, an uncontracted library callee (EL-COMP-007), TSL-E309.
-    expect(status("effectRecordSucceed")).toMatchObject({ status: "refused", codes: ["TSL-E309"] })
+    // A record argument adds no E305. R-External accepts it too (T-P5-13): `Effect.succeed` captures its operand in the
+    // Effect value it returns, which the model holds as well (EL-COMP-007 §9, *The Effect rows*).
+    expect(status("effectRecordSucceed")).toMatchObject({ status: "extracted", codes: [] })
     expect(effect.program.diagnostics.filter((d) => d.code === "TSL-E305").map((d) => d.span.line).sort()).toEqual([8, 9])
     // `Effect.map`'s callback parameter type is not mapped whole (its call
     // signature is related instead, second review): the array handed to
