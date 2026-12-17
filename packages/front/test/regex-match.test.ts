@@ -85,6 +85,7 @@ describe("regular-expression match results (T-P6-44)", () => {
     const user = program.modules.find((m) => m.path === `${DIR}/user-match.ts`)!
     const userMatch = user.functions.find((f) => f.name === "userMatch")!
     expect(userMatch.params[0]!.type.k).toBe("ref")
+    expect(user.functions.find((f) => f.name === "userExec")!.params[0]!.type.k).toBe("ref")
   })
 
   it("a read of a match array's own property (index, input, groups) is refused TSL-E214, located", async () => {

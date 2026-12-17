@@ -85,7 +85,7 @@ export function refusedGlobal(s: string): boolean {
 }
 export function refusedDetached(s: string): boolean {
   const t = DETACHED.test
-  return String.raw`${s}` !== "" && t.call(DETACHED, s)
+  return String.raw`${s}` !== "" && t !== undefined
 }
 export function rebind(): void {
   rebound = /b/

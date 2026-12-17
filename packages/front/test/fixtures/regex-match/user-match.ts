@@ -5,3 +5,12 @@ export interface RegExpMatchArray {
 export function userMatch(m: RegExpMatchArray): string {
   return m.first
 }
+export class RegExpExecArray {
+  readonly second: string
+  constructor(second: string) {
+    this.second = second
+  }
+}
+export function userExec(m: RegExpExecArray): string {
+  return m.second
+}
