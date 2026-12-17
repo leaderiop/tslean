@@ -15,6 +15,8 @@ touches:
   - "packages/front/src/types/brand.ts"
   - "packages/front/test/branded-string-intersection*.test.ts"
   - "packages/front/test/fixtures/branded-string-intersection*/**"
+  - "packages/front/test/adapter-effect.test.ts"
+  - "packages/front/test/lower-panic.test.ts"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
   - "lean/TsLeanCorpus.lean"
