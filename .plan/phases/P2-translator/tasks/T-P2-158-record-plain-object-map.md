@@ -3,8 +3,8 @@ id: T-P2-158
 title: "TSIR tells a `Record<string, V>` plain object from an ES `Map` (a marker on the `map` type): DRT decodes and encodes it as a plain object, and the translator models its own-property reads (a prototype-chain key a model failure)"
 phase: P2
 lane: translate
-status: blocked
-owner: wf104-impl-T-P2-158
+status: in-progress
+owner: wf107-impl-T-P2-158
 claimed_at: 2026-12-17T11:18Z
 size: L
 priority: normal
@@ -47,6 +47,8 @@ touches:
   - "packages/front/test/record-unknown-widening-model.test.ts"
   - "packages/front/test/types.test.ts"
   - "packages/tsir/test/rest-migration.test.ts"
+  - ".reports/tsl/drt/pr.json"
+  - "packages/tsir/test/form-migration.test.ts"
 kpis: [TSL-S2, TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-014]
 evidence: []
