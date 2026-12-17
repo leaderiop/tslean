@@ -17,6 +17,12 @@ Feature: Extract contract of the `ts-lean extract` CLI
   # functional model cannot carry is refused with a located TSL-E3xx code,
   # only the offending declaration is refused, and every extracted module
   # states the realm assumptions verbatim.
+  #
+  # S66..S67 (T-P5-08, CCR-EL-330) are the user-visible contract of the Effect
+  # library adapter of ADR-EL-016 (EL-BEH-007, BEH-EL-026..027): an Effect
+  # operation is recognised by its declaration origin, never by its name, and
+  # an Effect construct outside the admitted surface is refused, located, on
+  # its own declaration, never turned into an opaque external.
 
   Rule: a clean project extracts with exit 0 and a stable summary line
     @BDD-S37 @UC-TOOL @cmd:extract @verdict:VERIFIED @EV:cli-extract @criticality:high @oracle:cli
@@ -105,3 +111,25 @@ Feature: Extract contract of the `ts-lean extract` CLI
       And the diagnostics list contains "TSL-E310" at file "index.ts" line "3"
       And the summary line reads "extract: 3 declarations, 1 extracted, 1 refused, 1 error diagnostics"
       And the TSIR module "index.ts" states the six realm assumptions verbatim
+
+  Rule: an Effect operation is recognised by its declaration origin, never by its name
+    @BDD-S66 @UC-TOOL @cmd:extract @verdict:VERIFIED @EV:cli-extract @criticality:high @oracle:cli
+    Scenario: An aliased Effect.succeed lowers to the adapter row, and a program function named succeed in a module named Effect stays a program call
+      Given a temp project calling Effect.succeed under an alias and a program function named succeed from a program module named Effect
+      When extraction runs with "--project <tsconfig> --out <dir>"
+      Then the exit status is 0
+      And the summary line reads "extract: 3 declarations, 3 extracted, 0 refused, 0 error diagnostics"
+      And the TSIR declaration "v:index.ts#viaAdapter" calls the library model "pkg:effect/Effect#succeed"
+      And the TSIR declaration "v:index.ts#viaProgram" calls the program function "v:Effect.ts#succeed" and no Effect library model
+
+  Rule: an Effect construct outside the admitted surface is refused, located, on its own declaration
+    @BDD-S67 @UC-TOOL @cmd:extract @verdict:VERIFIED @EV:cli-extract @criticality:high @oracle:cli
+    Scenario: Effect.die is refused with a located TSL-E401 and a throw inside Effect.gen with a located TSL-E404, while an admitted gen block extracts
+      Given a temp project with an admitted Effect.gen block, an Effect.die and a throw inside an Effect.gen body
+      When extraction runs with "--project <tsconfig> --out <dir>"
+      Then the exit status is 1
+      And the diagnostics list contains "TSL-E401" at file "index.ts" line "7"
+      And the diagnostics list contains "TSL-E404" at file "index.ts" line "10"
+      And the summary line reads "extract: 3 declarations, 1 extracted, 2 refused, 2 error diagnostics"
+      And the TSIR declaration "v:index.ts#admitted" calls the library model "pkg:effect/Effect#gen"
+      And the TSIR module "index.ts" holds no external of the effect package

@@ -12,6 +12,16 @@
  * counterexample of one rule next to a declaration the rule admits, so a
  * scenario fails both when the refusal disappears and when it spreads to the
  * admitted declaration (the summary line counts both).
+ *
+ * BDD-S66..S67 (T-P5-08, REQ-EL-011): the Effect library adapter of
+ * ADR-EL-016 (EL-BEH-007). S66 sets the real `Effect.succeed`, imported
+ * under an alias, beside a program function named `succeed` in a program
+ * module named `Effect`: only the declaration-origin match lowers to the
+ * adapter's `libCall`, the look-alike stays a plain program `call`. S67 sets
+ * an admitted `Effect.gen` block beside `Effect.die` (no row, TSL-E401) and a
+ * `throw` inside a gen body (a defect, never a typed failure, TSL-E404): each
+ * refusal is located and refuses its own declaration only, and no Effect
+ * export becomes an opaque external.
  */
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
@@ -105,9 +115,61 @@ const REALM_ASSUMPTIONS_VERBATIM: readonly string[] = [
   "declared properties are own, enumerable data properties",
 ]
 
-function project(lines: readonly string[]): void {
+function project(lines: readonly string[], extra: Readonly<Record<string, readonly string[]>> = {}): void {
   lastRun = undefined
-  pendingDir = makeTempProject({ "tsconfig.json": TSCONFIG, "index.ts": `${lines.join("\n")}\n` })
+  const files: Record<string, string> = { "tsconfig.json": TSCONFIG, "index.ts": `${lines.join("\n")}\n` }
+  for (const [name, body] of Object.entries(extra)) files[name] = `${body.join("\n")}\n`
+  pendingDir = makeTempProject(files)
+}
+
+interface TsirNode {
+  readonly k?: unknown
+  readonly model?: unknown
+  readonly callee?: unknown
+}
+
+interface TsirProgram {
+  readonly modules: ReadonlyArray<{
+    readonly path: string
+    readonly functions: ReadonlyArray<{ readonly id: string }>
+    readonly constants: ReadonlyArray<{ readonly id: string }>
+    readonly externals: ReadonlyArray<{ readonly id: string }>
+  }>
+}
+
+function writtenProgram(): TsirProgram {
+  assert.ok(lastRun !== undefined, "no extraction ran")
+  assert.ok(lastRun.programJson !== undefined, "program.tsir.json was not written")
+  return JSON.parse(lastRun.programJson) as TsirProgram
+}
+
+/** The extracted declaration `id` (a function or a constant) of the written TSIR. */
+function declaration(id: string): unknown {
+  const program = writtenProgram()
+  for (const mod of program.modules) {
+    const found = [...mod.functions, ...mod.constants].find((d) => d.id === id)
+    if (found !== undefined) return found
+  }
+  assert.fail(`no extracted declaration ${id} in the written TSIR`)
+}
+
+/** Every `libCall` model and every `call` callee inside a TSIR value, in tree order. */
+function callsIn(value: unknown): { readonly models: string[]; readonly callees: string[] } {
+  const models: string[] = []
+  const callees: string[] = []
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item)
+      return
+    }
+    if (node === null || typeof node !== "object") return
+    const n = node as TsirNode
+    if (n.k === "libCall" && typeof n.model === "string") models.push(n.model)
+    if (n.k === "call" && typeof n.callee === "string") callees.push(n.callee)
+    for (const child of Object.values(node)) visit(child)
+  }
+  visit(value)
+  return { models, callees }
 }
 
 function runPending(extraFlags: readonly string[]): void {
@@ -251,6 +313,49 @@ export const extractSteps = defineSteps<World>(({ Given, When, Then }) => {
     ])
   })
 
+  // BDD-S66 (ADR-EL-016, EL-COMP-011 §1): recognition is by declaration
+  // origin plus export name. `Fx.succeed` is the real `Effect.succeed` under
+  // an alias; `succeed` of the program module `Effect.ts` has the same name
+  // and module name and is no Effect API.
+  Given(
+    "a temp project calling Effect.succeed under an alias and a program function named succeed from a program module named Effect",
+    function* () {
+      project(
+        [
+          'import { Effect as Fx } from "effect"',
+          'import { succeed } from "./Effect"',
+          "",
+          "export const viaAdapter = Fx.succeed(1)",
+          "",
+          "export function viaProgram(n: number): number {",
+          "  return succeed(n)",
+          "}",
+        ],
+        { "Effect.ts": ["export function succeed(n: number): number {", "  return n + 1", "}"] },
+      )
+    },
+  )
+
+  // BDD-S67 (ADR-EL-016, EL-COMP-011 §2, §9): an Effect export outside the
+  // admitted surface and a JavaScript exception inside a gen body (a defect in
+  // the runtime) are refused, located, beside an admitted gen block.
+  Given("a temp project with an admitted Effect.gen block, an Effect.die and a throw inside an Effect.gen body", function* () {
+    project([
+      'import { Effect } from "effect"',
+      "",
+      "export const admitted = Effect.gen(function* () {",
+      "  const n: number = yield* Effect.succeed(1)",
+      "  return n + 1",
+      "})",
+      'export const dies = Effect.die("boom")',
+      "export const throws = Effect.gen(function* () {",
+      "  const n: number = yield* Effect.succeed(1)",
+      '  if (n > 0) throw new Error("positive")',
+      "  return n",
+      "})",
+    ])
+  })
+
   When('extraction runs with "--project <tsconfig>"', function* () {
     runPending([])
   })
@@ -297,6 +402,28 @@ export const extractSteps = defineSteps<World>(({ Given, When, Then }) => {
       realm.map((a) => [a.id, a.k, a.note]),
       REALM_ASSUMPTIONS_VERBATIM.map((note, i) => [`a:realm.${i + 1}`, "realm", note]),
     )
+  })
+
+  Then("the TSIR declaration {string} calls the library model {string}", function* (id: string, model: string) {
+    const { models } = callsIn(declaration(id))
+    assert.ok(models.includes(model), `${id} calls the library models [${models.join(", ")}], not ${model}`)
+  })
+
+  Then("the TSIR declaration {string} calls the program function {string} and no Effect library model", function* (id: string, callee: string) {
+    const { models, callees } = callsIn(declaration(id))
+    assert.deepEqual(callees, [callee], `${id} calls [${callees.join(", ")}]`)
+    assert.deepEqual(
+      models.filter((m) => m.startsWith("pkg:effect/")),
+      [],
+      `${id} lowers to an Effect library model by its name: [${models.join(", ")}]`,
+    )
+  })
+
+  Then("the TSIR module {string} holds no external of the effect package", function* (modulePath: string) {
+    const mod = writtenProgram().modules.find((m) => m.path === modulePath)
+    assert.ok(mod !== undefined, `no TSIR module ${modulePath}`)
+    const effectExternals = mod.externals.map((x) => x.id).filter((x) => x.includes("effect/"))
+    assert.deepEqual(effectExternals, [], "an Effect export became an opaque external")
   })
 
   Then("the output directory was not written", function* () {
