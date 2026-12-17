@@ -283,6 +283,186 @@
       "specs": null,
       "throws": null,
       "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "strConcat",
+            "parts": [
+              {
+                "k": "field",
+                "name": "signerId",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:s",
+                  "span": {
+                    "column": 63,
+                    "end": 2022,
+                    "file": "apps/schema-struct-widening.ts",
+                    "line": 44,
+                    "start": 2021
+                  },
+                  "type": {
+                    "decl": "t:apps/schema-struct-widening.ts#RecordMeaningSignedAtSignerIdSignerRole-118ce9b7c690",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 63,
+                  "end": 2031,
+                  "file": "apps/schema-struct-widening.ts",
+                  "line": 44,
+                  "start": 2021
+                },
+                "type": {
+                  "k": "str"
+                }
+              },
+              {
+                "k": "lit",
+                "span": {
+                  "column": 60,
+                  "end": 2072,
+                  "file": "apps/schema-struct-widening.ts",
+                  "line": 44,
+                  "start": 2018
+                },
+                "type": {
+                  "k": "str"
+                },
+                "value": " attested "
+              },
+              {
+                "k": "field",
+                "name": "meaning",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:s",
+                  "span": {
+                    "column": 86,
+                    "end": 2045,
+                    "file": "apps/schema-struct-widening.ts",
+                    "line": 44,
+                    "start": 2044
+                  },
+                  "type": {
+                    "decl": "t:apps/schema-struct-widening.ts#RecordMeaningSignedAtSignerIdSignerRole-118ce9b7c690",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 86,
+                  "end": 2053,
+                  "file": "apps/schema-struct-widening.ts",
+                  "line": 44,
+                  "start": 2044
+                },
+                "type": {
+                  "k": "str"
+                }
+              },
+              {
+                "k": "lit",
+                "span": {
+                  "column": 60,
+                  "end": 2072,
+                  "file": "apps/schema-struct-widening.ts",
+                  "line": 44,
+                  "start": 2018
+                },
+                "type": {
+                  "k": "str"
+                },
+                "value": " at "
+              },
+              {
+                "k": "field",
+                "name": "signedAt",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:s",
+                  "span": {
+                    "column": 102,
+                    "end": 2061,
+                    "file": "apps/schema-struct-widening.ts",
+                    "line": 44,
+                    "start": 2060
+                  },
+                  "type": {
+                    "decl": "t:apps/schema-struct-widening.ts#RecordMeaningSignedAtSignerIdSignerRole-118ce9b7c690",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 102,
+                  "end": 2070,
+                  "file": "apps/schema-struct-widening.ts",
+                  "line": 44,
+                  "start": 2060
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            ],
+            "span": {
+              "column": 60,
+              "end": 2072,
+              "file": "apps/schema-struct-widening.ts",
+              "line": 44,
+              "start": 2018
+            },
+            "type": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/schema-struct-widening.ts#describeSignature",
+      "name": "describeSignature",
+      "ownership": {
+        "borrowedLocals": [
+          "l:s"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:s",
+          "name": "s",
+          "type": {
+            "decl": "t:apps/schema-struct-widening.ts#RecordMeaningSignedAtSignerIdSignerRole-118ce9b7c690",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 34,
+        "end": 2072,
+        "file": "apps/schema-struct-widening.ts",
+        "line": 44,
+        "start": 1992
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
     }
   ],
   "path": "apps/schema-struct-widening.ts",
@@ -331,6 +511,49 @@
         "file": "apps/schema-struct-widening.ts",
         "line": 30,
         "start": 1457
+      }
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "signerId",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "meaning",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "signerRole",
+          "optional": true,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "signedAt",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:apps/schema-struct-widening.ts#RecordMeaningSignedAtSignerIdSignerRole-118ce9b7c690",
+      "k": "record",
+      "name": "RecordMeaningSignedAtSignerIdSignerRole-118ce9b7c690",
+      "span": {
+        "column": 1,
+        "end": 1839,
+        "file": "apps/schema-struct-widening.ts",
+        "line": 40,
+        "start": 1794
       }
     }
   ]

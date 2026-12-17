@@ -163,45 +163,6 @@
       }
     },
     {
-      "decl": "t:apps/schema-alias-widening.ts#RoleName",
-      "codes": [
-        "TSL-E108"
-      ],
-      "span": {
-        "file": "apps/schema-alias-widening.ts",
-        "start": 2121,
-        "end": 2164,
-        "line": 39,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/schema-alias-widening.ts#SubjectId",
-      "codes": [
-        "TSL-E108"
-      ],
-      "span": {
-        "file": "apps/schema-alias-widening.ts",
-        "start": 2166,
-        "end": 2223,
-        "line": 41,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/schema-alias-widening.ts#describeRole",
-      "codes": [
-        "TSL-E108"
-      ],
-      "span": {
-        "file": "apps/schema-alias-widening.ts",
-        "start": 2225,
-        "end": 2330,
-        "line": 43,
-        "column": 1
-      }
-    },
-    {
       "decl": "v:apps/schema-struct-widening.ts#segmentBrand",
       "codes": [
         "TSL-E401"
@@ -211,32 +172,6 @@
         "start": 1506,
         "end": 1617,
         "line": 32,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/schema-struct-widening.ts#Signature",
-      "codes": [
-        "TSL-E108"
-      ],
-      "span": {
-        "file": "apps/schema-struct-widening.ts",
-        "start": 1794,
-        "end": 1839,
-        "line": 40,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/schema-struct-widening.ts#describeSignature",
-      "codes": [
-        "TSL-E108"
-      ],
-      "span": {
-        "file": "apps/schema-struct-widening.ts",
-        "start": 1959,
-        "end": 2072,
-        "line": 44,
         "column": 1
       }
     },
@@ -1118,6 +1053,26 @@
       }
     },
     {
+      "decl": "t:apps/schema-alias-widening.ts#RoleName",
+      "span": {
+        "file": "apps/schema-alias-widening.ts",
+        "start": 2121,
+        "end": 2164,
+        "line": 39,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/schema-alias-widening.ts#SubjectId",
+      "span": {
+        "file": "apps/schema-alias-widening.ts",
+        "start": 2166,
+        "end": 2223,
+        "line": 41,
+        "column": 1
+      }
+    },
+    {
       "decl": "v:apps/schema-struct-widening.ts#Obligation",
       "span": {
         "file": "apps/schema-struct-widening.ts",
@@ -1144,6 +1099,16 @@
         "start": 1619,
         "end": 1793,
         "line": 34,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/schema-struct-widening.ts#Signature",
+      "span": {
+        "file": "apps/schema-struct-widening.ts",
+        "start": 1794,
+        "end": 1839,
+        "line": 40,
         "column": 1
       }
     },
@@ -1620,36 +1585,6 @@
       }
     },
     {
-      "code": "TSL-E108",
-      "span": {
-        "file": "apps/schema-alias-widening.ts",
-        "start": 2254,
-        "end": 2258,
-        "line": 43,
-        "column": 30
-      }
-    },
-    {
-      "code": "TSL-E108",
-      "span": {
-        "file": "apps/schema-alias-widening.ts",
-        "start": 2121,
-        "end": 2164,
-        "line": 39,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E108",
-      "span": {
-        "file": "apps/schema-alias-widening.ts",
-        "start": 2166,
-        "end": 2223,
-        "line": 41,
-        "column": 1
-      }
-    },
-    {
       "code": "TSL-E401",
       "span": {
         "file": "apps/schema-struct-widening.ts",
@@ -1657,26 +1592,6 @@
         "end": 1557,
         "line": 32,
         "column": 39
-      }
-    },
-    {
-      "code": "TSL-E108",
-      "span": {
-        "file": "apps/schema-struct-widening.ts",
-        "start": 1993,
-        "end": 1994,
-        "line": 44,
-        "column": 35
-      }
-    },
-    {
-      "code": "TSL-E108",
-      "span": {
-        "file": "apps/schema-struct-widening.ts",
-        "start": 1794,
-        "end": 1839,
-        "line": 40,
-        "column": 1
       }
     },
     {

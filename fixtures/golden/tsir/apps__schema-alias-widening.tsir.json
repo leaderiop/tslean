@@ -75,7 +75,119 @@
   ],
   "constants": [],
   "externals": [],
-  "functions": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "strConcat",
+            "parts": [
+              {
+                "k": "var",
+                "ref": "l:subject",
+                "span": {
+                  "column": 80,
+                  "end": 2311,
+                  "file": "apps/schema-alias-widening.ts",
+                  "line": 43,
+                  "start": 2304
+                },
+                "type": {
+                  "k": "str"
+                }
+              },
+              {
+                "k": "lit",
+                "span": {
+                  "column": 77,
+                  "end": 2330,
+                  "file": "apps/schema-alias-widening.ts",
+                  "line": 43,
+                  "start": 2301
+                },
+                "type": {
+                  "k": "str"
+                },
+                "value": " has role "
+              },
+              {
+                "k": "var",
+                "ref": "l:role",
+                "span": {
+                  "column": 100,
+                  "end": 2328,
+                  "file": "apps/schema-alias-widening.ts",
+                  "line": 43,
+                  "start": 2324
+                },
+                "type": {
+                  "k": "str"
+                }
+              }
+            ],
+            "span": {
+              "column": 77,
+              "end": 2330,
+              "file": "apps/schema-alias-widening.ts",
+              "line": 43,
+              "start": 2301
+            },
+            "type": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/schema-alias-widening.ts#describeRole",
+      "name": "describeRole",
+      "ownership": {
+        "borrowedLocals": [
+          "l:role",
+          "l:subject"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:role",
+          "name": "role",
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "id": "l:subject",
+          "name": "subject",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 29,
+        "end": 2330,
+        "file": "apps/schema-alias-widening.ts",
+        "line": 43,
+        "start": 2253
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
   "path": "apps/schema-alias-widening.ts",
   "types": [
     {

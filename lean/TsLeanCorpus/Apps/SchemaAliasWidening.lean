@@ -13,6 +13,9 @@ end TsLeanCorpus.Apps.SchemaAliasWidening
 
 namespace TsLeanCorpus.Apps.SchemaAliasWidening
 -- generated from apps/schema-alias-widening.ts — do not edit
+def describeRole {ε : Type} (role : TsLean.JsString) (subject : TsLean.JsString) : TsLean.JsResult ε TsLean.JsString :=
+  do
+    return (TsLean.JsString.append (TsLean.JsString.append subject (TsLean.JsString.ofUtf16 " has role ")) role)
 end TsLeanCorpus.Apps.SchemaAliasWidening
 
 namespace TsLeanCorpus.Apps.SchemaAliasWidening

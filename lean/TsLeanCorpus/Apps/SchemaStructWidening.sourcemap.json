@@ -15,9 +15,23 @@
       "tsirId": "t:apps/schema-struct-widening.ts#RecordAdvisoryAttributesId-fd7d62be5bda"
     },
     {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.SchemaStructWidening.Record_RecordMeaningSignedAtSignerIdSignerRoleᵤ002D118ce9b7c690",
+      "leanLine": 13,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 1839,
+        "file": "apps/schema-struct-widening.ts",
+        "line": 40,
+        "start": 1794
+      },
+      "tsirId": "t:apps/schema-struct-widening.ts#RecordMeaningSignedAtSignerIdSignerRole-118ce9b7c690"
+    },
+    {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SchemaStructWidening.describeObligation",
-      "leanLine": 21,
+      "leanLine": 34,
       "spanSource": "tsir",
       "ts": {
         "column": 35,
@@ -27,38 +41,24 @@
         "start": 1875
       },
       "tsirId": "v:apps/schema-struct-widening.ts#describeObligation"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.SchemaStructWidening.describeSignature",
+      "leanLine": 37,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 34,
+        "end": 2072,
+        "file": "apps/schema-struct-widening.ts",
+        "line": 44,
+        "start": 1992
+      },
+      "tsirId": "v:apps/schema-struct-widening.ts#describeSignature"
     }
   ],
   "module": "apps/schema-struct-widening.ts",
   "refused": [
-    {
-      "codes": [
-        "TSL-E108"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 1839,
-        "file": "apps/schema-struct-widening.ts",
-        "line": 40,
-        "start": 1794
-      },
-      "tsirId": "t:apps/schema-struct-widening.ts#Signature"
-    },
-    {
-      "codes": [
-        "TSL-E108"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 2072,
-        "file": "apps/schema-struct-widening.ts",
-        "line": 44,
-        "start": 1959
-      },
-      "tsirId": "v:apps/schema-struct-widening.ts#describeSignature"
-    },
     {
       "codes": [
         "TSL-E401"

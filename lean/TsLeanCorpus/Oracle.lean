@@ -36,6 +36,7 @@ import TsLeanCorpus.Apps.PredicateTree.Oracle
 import TsLeanCorpus.Apps.RecordUnknownWidening.Oracle
 import TsLeanCorpus.Apps.RolePermissions.Oracle
 import TsLeanCorpus.Apps.RulePolicyMutual.Oracle
+import TsLeanCorpus.Apps.SchemaAliasWidening.Oracle
 import TsLeanCorpus.Apps.SchemaStructWidening.Oracle
 import TsLeanCorpus.Apps.SchemaUnionWidening.Oracle
 import TsLeanCorpus.Apps.SecurityLabel.Oracle
@@ -93,6 +94,7 @@ def table : List (String × TsLean.Oracle.Entry) :=
   ++ TsLeanCorpus.Oracle.Apps.RecordUnknownWidening.table
   ++ TsLeanCorpus.Oracle.Apps.RolePermissions.table
   ++ TsLeanCorpus.Oracle.Apps.RulePolicyMutual.table
+  ++ TsLeanCorpus.Oracle.Apps.SchemaAliasWidening.table
   ++ TsLeanCorpus.Oracle.Apps.SchemaStructWidening.table
   ++ TsLeanCorpus.Oracle.Apps.SchemaUnionWidening.table
   ++ TsLeanCorpus.Oracle.Apps.SecurityLabel.table

@@ -241,6 +241,13 @@ structure Shape_meaning_resourceId_subjectId_5bf6a62e where
   subjectId : TsLean.JsString
   deriving Repr, BEq
 
+structure Shape_meaning_signedAt_signerId_signerRole_7ef31e17 where
+  meaning : TsLean.JsString
+  signedAt : TsLean.JsNum
+  signerId : TsLean.JsString
+  signerRole : (Option TsLean.JsString)
+  deriving Repr, BEq
+
 structure Shape_resourceId_subjectId_96747652 where
   resourceId : (Option TsLean.JsString)
   subjectId : TsLean.JsString

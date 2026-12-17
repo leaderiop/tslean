@@ -13,38 +13,24 @@
         "start": 1912
       },
       "tsirId": "t:apps/schema-alias-widening.ts#EnumDenyOverridesFirstApplicablePermitOverrides"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.SchemaAliasWidening.describeRole",
+      "leanLine": 16,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 29,
+        "end": 2330,
+        "file": "apps/schema-alias-widening.ts",
+        "line": 43,
+        "start": 2253
+      },
+      "tsirId": "v:apps/schema-alias-widening.ts#describeRole"
     }
   ],
   "module": "apps/schema-alias-widening.ts",
   "refused": [
-    {
-      "codes": [
-        "TSL-E108"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 2164,
-        "file": "apps/schema-alias-widening.ts",
-        "line": 39,
-        "start": 2121
-      },
-      "tsirId": "t:apps/schema-alias-widening.ts#RoleName"
-    },
-    {
-      "codes": [
-        "TSL-E108"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 2223,
-        "file": "apps/schema-alias-widening.ts",
-        "line": 41,
-        "start": 2166
-      },
-      "tsirId": "t:apps/schema-alias-widening.ts#SubjectId"
-    },
     {
       "codes": [
         "TSL-E107"
@@ -58,20 +44,6 @@
         "start": 2072
       },
       "tsirId": "v:apps/schema-alias-widening.ts#RoleName"
-    },
-    {
-      "codes": [
-        "TSL-E108"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 2330,
-        "file": "apps/schema-alias-widening.ts",
-        "line": 43,
-        "start": 2225
-      },
-      "tsirId": "v:apps/schema-alias-widening.ts#describeRole"
     },
     {
       "codes": [

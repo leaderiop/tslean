@@ -8,10 +8,17 @@ namespace TsLeanCorpus.Oracle.Apps.SchemaStructWidening
 
 /-- `v:apps/schema-struct-widening.ts#describeObligation`: no oracle — type RecordAdvisoryAttributesId-fd7d62be5bda has no codec: the field `attributes` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45) -/
 def entry_0 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/schema-struct-widening.ts#describeObligation: type RecordAdvisoryAttributesId-fd7d62be5bda has no codec: the field `attributes` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+/-- `v:apps/schema-struct-widening.ts#describeSignature`. -/
+def entry_1 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLeanCorpus.Apps.SchemaStructWidening.Codec.dec_Record_RecordMeaningSignedAtSignerIdSignerRoleᵤ002D118ce9b7c690 a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.SchemaStructWidening.describeSignature (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/
 def table : List (String × TsLean.Oracle.Entry) := [
-  ("v:apps/schema-struct-widening.ts#describeObligation", entry_0)
+  ("v:apps/schema-struct-widening.ts#describeObligation", entry_0),
+  ("v:apps/schema-struct-widening.ts#describeSignature", entry_1)
 ]
 
 end TsLeanCorpus.Oracle.Apps.SchemaStructWidening
