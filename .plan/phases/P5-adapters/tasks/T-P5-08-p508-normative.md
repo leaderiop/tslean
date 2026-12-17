@@ -135,3 +135,21 @@ Review I6: without the normative layer, flipping the ADR violates the repo's cha
 - `pnpm check` exits 0 → deferred to §9 step 5.
 - Deviation: the gate's notion of "reaches Effect" is lexical (five criteria above); a core file that reached the adapter only through a re-export under a neutral name from a seam would not be caught. The seams re-export nothing Effect-named today (checked by the same scan).
 - Load: `cat /proc/loadavg` → 18.35 21.19 17.47 at the gate run.
+
+### 2026-12-17T15:10Z · wf105-rev-T-P5-08 · review (approved (train))
+- Reviewed head 8215b4fd4 (round 2, F1/F2); rebased onto main 185397f74 (clean, no conflict) → 6f1521f2e. §9 steps 1–4, then step 5 pre-merge gate on the rebased tree. Not a solo exception (no §7 (a)/(b) path, not an exit task, priority normal): no full check, no merge.
+- Step 1: diff (11 paths) inside touches on main (`--touches-diff T-P5-08` → exit 0); tracker diff vs main empty; no hub, no regenerated artifact (R4: nothing to regenerate). F1: the 18 seams re-derived independently by dumping the test's own `reachesEffect` reasons per file (temporary instrumentation, reverted): every one of the 18 reaches Effect for a stated reason (imports an adapter module / Effect binding / model id / E40x code), no other source does; `lower/context.ts` only in comments. Every symbol BEH-EL-025 cites for a seam exists in its file (grep, 21/21). No seam compares a source name: `grep -rnE "[\"']Effect[\"']" packages/*/src` → only `adapters/effect.ts:554` (the adapter itself, origin module `effect`); translate `types.ts`/tsir `flows.ts` key on `pkg:effect/` model ids. BEH-EL-025 req. 3, INV-EL-021 Source, traceability §1 and `EFFECT_SEAMS` name the same set. F2: `grep -rn "dispatch point\|four named\|four core"` over the six docs + test → nothing. Both findings closed.
+- Step 2 (own commands, clean worktree): `check-registries` 0, `check-links` 0, `check-ccr` 0, `check-contracts` 0, `check-doc-examples` 0, `check-dod-table` 0, `check-harness` 0; `npx vitest run features/ts_lean_extract.steps.test.ts tests/t-p5-08-adapter-boundary.test.ts tests/vitest-projects.test.ts tests/check-plan.test.ts tests/test-tree-purity.test.ts` → 5 files, 268 passed. ADR-EL-016 → BEH-EL-025..028, INV-EL-021..023, traceability §3 row: met.
+- Step 3 reviewer probes (runner the boundary test; each reverted, tree clean after):
+  - P1 `export * from "../adapters/effect.ts"` in `front/src/lower/call-flows.ts` → killed.
+  - P2 multi-line `import {\n effectConversion as conv,\n} from "./convert.ts"` in `translate/src/print.ts` → killed.
+  - P5 test: `code(file)` → `read(file)` (comments counted) → killed. P6 test: refusal-code criterion off → killed. P7 test: adapter-import criterion off → killed.
+  - P8 `"TsLean.Lib.Effect.x"` in `lower/call-flows.ts` → killed.
+  - P4 extensionless `from "../adapters/effect"` → survives; equivalent on reachable inputs (tsconfig `NodeNext` rejects extensionless relative ESM imports, TS2835, so `typecheck:packages` fails first; no extensionless relative import exists in `packages/*/src`).
+  - P3 template literal `` n === `Effect` `` in `translate/src/print.ts` → survives. Non-blocking note: criterion (v) matches only quoted `"Effect"`/`'Effect'`, not a substitution-free template literal; same lexical class as the implementer's declared deviation (a lexical gate cannot be complete; it caught round 1's probe and every plausible new importer). Recorded, not a bounce; a later hardening may add `` ` `` to the quote class.
+  - Mutations run 8: killed 6, equivalent 1 (P4), survivor 1 (P3, noted above).
+- Step 4 / step 5 pre-merge gate on 6f1521f2e: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` 0; `--touches-diff T-P5-08` 0 (11 paths); spec gates (6) all 0; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint` 0, `--step 11-dod-table` 0, `--step 70-front-hygiene` 0 (one per command); no `packages/<pkg>/` file changed (no package suite due; no step 71–76 input changed); the 5 affected vitest files → 268 passed.
+- `pnpm check` exits 0: left to the merge train's full gate (§9.1). Baseline-only: n/a (no full check run by the reviewer).
+- Load: `cat /proc/loadavg` → 26.62 23.06 18.72 at the pre-merge gate (cheap gates only).
+- Verdict: approved (train).
+train: ready
