@@ -3,7 +3,7 @@ id: T-P5-11
 title: "Wire Effect functions into the DRT gate"
 phase: P5
 lane: drt
-status: review
+status: in-progress
 owner: wf107-impl-T-P5-11
 claimed_at: 2026-12-17T08:45Z
 size: M
@@ -183,3 +183,22 @@ T-P5-03c delivered the runner half (run an Effect export with `Effect.runSyncExi
 - Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → 750 tasks valid (24 warnings, none for T-P5-11); `node scripts/check-plan.mjs --touches-diff T-P5-11` → 9 changed paths, all inside its touches on `main`.
 - `pnpm check` exits 0: deferred to §9 step 5. baseline-only: n/a (not run by the implementer).
 - Hubs: none.
+
+### 2026-12-17T20:15Z · wf107-rev-T-P5-11 · review → in-progress (changes requested, round 2)
+- Reviewed `3b3d73921` (fixes `4c21517be`), rebased onto `main` `2ac497d72` (new commits: T-TRK-43 and plan commits only, no overlap with this task's paths; branch now `7bcce76fd`). Tracker diff on the branch: empty. `node scripts/check-plan.mjs --touches-diff T-P5-11` → 9 changed paths, all inside its touches on `main`.
+- F1–F4 of round 1: the fix is correct in substance (`makeEffectCase` judges the arguments only; `argumentCheckedScript` judges each scripted reply). F2, F3 tests present and killing; T-P5-19 filed (`5cb6ddbc3`), the pr.json re-pin and the T-P5-18 note recorded. Deviation (`!c.illTyped` guard removed as equivalent) accepted: reproduced reasoning (`classifyEffect` returns harness for an ill-typed case before reading `outside`).
+- Acceptance re-run on the rebased tree (load 14–20): `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 80-drt-pr` → exit 0, `139 functions, 27004 cases: agree 24109 (ok 22794, throw 1315), outside 2895, divergences 0, flaky 0, harness 0`, PASS; `--step 90-report-claims` → exit 0. `npx vitest run packages/drt` → 20 files, 456 passed; `npx vitest run packages/cli tests/vitest-projects.test.ts` → 40 files, 906 passed.
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 751 tasks valid.
+- Reviewer mutations (independent; each restored; tests: `npx vitest run packages/drt packages/cli/test/effect-gate-corpus.test.ts`):
+  - B `makeEffectCase` `outside: null` (arguments not judged) → KILLED ("a scripted reply or argument list …");
+  - C `openEffectProbe` drops the script's `outside` (`c.outside ?? outside` → `c.outside`) → KILLED ("end to end: …");
+  - E arity check `!==` → `>` (too few arguments accepted) → KILLED ("a port call with more or fewer arguments …");
+  - F reply judged only with 2+ rows → KILLED;
+  - **D `effectChunk` (run.ts, the gate's own path) drops the script's `outside` (`c.outside ?? scripts[i]!.outside` → `c.outside`) → SURVIVED** (whole drt suite and the corpus test green);
+  - **A scripted reply judged at the success type whatever its kind (`replyType(op, reply.k)` → `replyType(op, "succeed")`) → SURVIVED**;
+  - G per-call erased filter `x.path === $port${i} || startsWith($port${i}.)` → `startsWith($port${i})` → SURVIVED (differs only from 11 port calls in one case: `$port1` vs `$port10`; nit, no change required).
+  4/7 killed, 1 nit, 2 survivors.
+- Findings (checklist):
+  - [ ] **F5 (F1 not covered on the gate path).** The new end-to-end test runs through `openCaseProbe` (`openEffectProbe`); the DRT gate itself runs `effectChunk` (`runDrt`), whose `c.outside ?? scripts[i]!.outside` is now the only place a scripted reply's `outside` is judged in the gate. Mutation D (drop `scripts[i]!.outside`) survives: in the gate, a case whose called operation's reply is a number-keyed map with two fractional keys would then be `harness` ("the oracle declined the input … but the codec says it is inside", `classifyEffect` line ~349), a red gate with no fault. Add a `runDrt` test (the `probe-map.ts#sizeOf` fixture and the fake oracle are already there) that shows, through the chunk path, a called operation's outside reply → `outside` `fail:input:nonIntegral` (harness 0), and an uncalled one → agreement; show it kills D.
+  - [ ] **F6 (reply judged at its channel's type: untested).** Mutation A survives: no test scripts a `fail` (or `die`) reply whose outside answer depends on being judged at `E` (resp. the defect type). Add a unit case to "a scripted reply or argument list …": an op with `failure` a number-keyed map (`success` e.g. a number), a sampled `fail` reply with two fractional keys and a row → `outside: nonIntegral`; show it kills A.
+- `pnpm check`: not run (bounce; §9 step 5 only when approving). baseline-only: n/a.
