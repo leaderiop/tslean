@@ -3,9 +3,9 @@ id: T-P2-158
 title: "TSIR tells a `Record<string, V>` plain object from an ES `Map` (a marker on the `map` type): DRT decodes and encodes it as a plain object, and the translator models its own-property reads (a prototype-chain key a model failure)"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf104-impl-T-P2-158
+claimed_at: 2026-12-17T11:18Z
 size: L
 priority: normal
 depends_on: [T-P2-143]
@@ -14,7 +14,8 @@ touches:
   - "packages/tsir/src/schema.ts"
   - "packages/tsir/src/version.ts"
   - "packages/tsir/src/value.ts"
-  - "packages/front/src/types.ts"
+  - "packages/front/src/types/structural.ts"
+  - "packages/front/src/types/naming.ts"
   - "packages/front/src/lower/expr.ts"
   - "packages/translate/src/expr.ts"
   - "packages/translate/src/types.ts"
@@ -32,7 +33,7 @@ touches:
 kpis: [TSL-S2, TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-014]
 evidence: []
-ccr: null
+ccr: CCR-EL-328
 ---
 
 # T-P2-158 — A Record-sourced `map` is a plain object in TSIR, DRT and the model
