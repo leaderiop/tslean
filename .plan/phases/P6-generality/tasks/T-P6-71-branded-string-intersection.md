@@ -3,7 +3,7 @@ id: T-P6-71
 title: "Admit a nominal brand on a string (`string & Brand.Brand<T>`, `Schema.brand`) as its base string, and port the four blocked SchemaAliasWidening/SchemaStructWidening facts"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf104-impl-T-P6-71
 claimed_at: 2026-12-17T12:36:27Z
 size: M
@@ -166,3 +166,15 @@ train: ready
 - Changes requested:
   - [ ] add `packages/front/src/types/brand.ts` to `front-core` in `.plan/mutation-scope.json` (D-16). That path is outside touches: amend touches first, per §6.3.
   - [ ] run check-step 67 again (exit 0), then return to review. The next train runs the full gate again: the run above stopped at the failing step, so the later steps were not run.
+
+### 2026-12-17T14:05Z · wf104-impl-T-P6-71 · in-progress → review
+- Fix for the wf104-train-1 bounce (check-step 67, D-16 2(a): a new front src file is front-core by default; `brand.ts` is new code, not part of the T-P0-80 `types.ts` split, so the D-16 front-rest amendment does not apply).
+- §6.3 amendments on main, each under the §5 lock before the edit, no active holder: 9b19b8cae `touches +.plan/mutation-scope.json`; bdacf00ac `touches +tests/mutation-scope.test.ts` (its `FRONT_CORE` pin lists the front-core members one by one, so it must name the new member). Estimate miss: 2 non-src paths after review.
+- Change: `packages/front/src/types/brand.ts` inserted in sorted order in `.plan/mutation-scope.json#front-core` (after `trust.ts`) and in `FRONT_CORE` of `tests/mutation-scope.test.ts` (comment notes the D-16 2(a) default). Rebased onto main bdacf00ac (plan-only commits since 185397f74; no regenerated-artifact input changed).
+- Checks (load 22-23):
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 67-mutation-policy` → ok (exit 0), before and after the rebase
+  - `npx vitest run tests/mutation-scope.test.ts tests/mutation-gate.test.ts tests/mutation-ledger.test.ts tests/mutation-runner.test.ts` → 4 files, 268 passed
+  - `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0; `node scripts/check-plan.mjs --touches-diff T-P6-71` → 27 paths, all inside touches on main
+- Mutation: drop `types/brand.ts` from `#front-core` → `tests/mutation-scope.test.ts` "pins front-core and front-rest to exactly the D-16 members" (and 2 more) fail; check-step 67 fails with the train's message.
+- `pnpm check` exits 0: deferred to §9 step 5 / the next train (the bounced run stopped at step 67, later steps not yet run on this stack).
+- Changes requested: [x] brand.ts in front-core; [x] check-step 67 exit 0.
