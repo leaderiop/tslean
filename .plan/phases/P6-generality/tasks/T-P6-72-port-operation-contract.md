@@ -8,7 +8,7 @@ owner: wf107-impl-T-P6-72
 claimed_at: "2026-12-17T13:36Z"
 size: M
 priority: normal
-depends_on: [T-P5-04a, T-P6-71, T-P2-158]
+depends_on: [T-P5-04a, T-P6-71, T-P2-158, T-P5-18]
 human_gate: null
 touches:
   - "packages/front/src/ownership/external.ts"
