@@ -3,7 +3,7 @@ id: T-P5-04c
 title: "Effect proof port: LedgerAccounting, TransferSafety"
 phase: P5
 lane: adapters
-status: claimed
+status: in-progress
 owner: wf102-impl-T-P5-04c
 claimed_at: "2026-12-17T07:12:55Z"
 size: M
