@@ -24,6 +24,7 @@ touches:
   - "scripts/run-check.mjs"
   - "packages/cli/test/verify.test.ts"
   - "packages/translate/test/sourcemap.test.ts"
+  - "packages/translate/test/oracle.test.ts"
 kpis: []
 adrs: []
 evidence: []
