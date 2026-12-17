@@ -219,7 +219,9 @@ Both TRACKER files are regenerated artifacts of every plan commit on `main`: a c
 ### 8.1 Shared hubs (owner-delegated panel decision, 2026-12-15, [D-19](../.tasks/decisions/D-19-touch-granularity-and-hubs.md))
 
 A **shared hub** is a source file that many independent features extend. The list is **closed** and is changed only by a plan commit. A file joins only if it appears in the `touches` of 3 or more open tasks and has 10 or more commits in the last 30 days (`git log --since=30.days --oneline -- <file> | wc -l`):
-`packages/front/src/types.ts` · `packages/front/src/lower/expr.ts` · `packages/translate/src/expr.ts` · `packages/tsir/src/builtins/forms.ts` · `packages/translate/src/facade.ts`.
+`packages/front/src/lower/expr.ts` · `packages/translate/src/expr.ts` · `packages/tsir/src/builtins/forms.ts` · `packages/translate/src/facade.ts`.
+
+`packages/front/src/types.ts` left the list on 2026-12-17 (T-TRK-43): T-P0-80 split it into `packages/front/src/types/*.ts`; tasks list the module they edit. A `done` or `dropped` task's `hub_exclusive` is history and is not re-checked against the list.
 
 1. **Cap.** At most **2** active tasks may hold a hub shared. A task that lists the hub in `hub_exclusive` excludes every other holder. The cap may rise to 3, by plan commit, after 10 hub-shared merges if rule 6 has not tripped.
 2. **Local edits only.** A shared holder adds new functions, new cases, new branches and new table rows. It does not rename, move or reformat an existing exported or dispatching symbol of the hub, and does not change its signature. A task that must do so holds the hub exclusively. The reviewer bounces an undeclared structural edit.

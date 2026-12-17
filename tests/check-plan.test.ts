@@ -1468,7 +1468,7 @@ describe("D-19 (T-TRK-42): PROTOCOL §8.1 shared hubs and the exported list", ()
     const listLines = section81.split("\n").filter((line) => /^`[^`]+`(?: · `[^`]+`)+\.$/.test(line.trim()))
     expect(listLines).toHaveLength(1)
     const listed = [...listLines[0]!.matchAll(/`([^`]+)`/g)].map((match) => match[1])
-    expect(listed).toHaveLength(5)
+    expect(listed).toHaveLength(4)
     expect(HUBS).toEqual(listed)
   })
 
@@ -1487,7 +1487,7 @@ describe("D-19 (T-TRK-42): PROTOCOL §8.1 shared hubs and the exported list", ()
 })
 
 describe("D-19 (T-TRK-42): hub_exclusive validation", () => {
-  const hub = "packages/front/src/types.ts"
+  const hub = "packages/front/src/lower/expr.ts"
 
   it("accepts an absent, empty or valid hub_exclusive in both roots", () => {
     expect(errorsOf(makePlan([{ id: "T-M0-01", touches: [hub], hub_exclusive: [hub] }], own({ id: "T-TRK-01", touches: ["a.ts"], hub_exclusive: [] })))).toEqual([])
@@ -1600,13 +1600,13 @@ describe("D-19 (T-TRK-42): shared hubs in eligibility, V8 and V10", () => {
 
   it("names each hub's active holders as k/2 or exclusive", () => {
     const root = makePlan(
-      [{ id: "T-M0-01", touches: [hub], ...active("p") }, { id: "T-M0-02", touches: ["packages/front/src/types.ts"], hub_exclusive: ["packages/front/src/types.ts"], ...active("r") }],
+      [{ id: "T-M0-01", touches: [hub], ...active("p") }, { id: "T-M0-02", touches: ["packages/front/src/lower/expr.ts"], hub_exclusive: ["packages/front/src/lower/expr.ts"], ...active("r") }],
       own({ id: "T-TRK-01", touches: [hub], ...active("q") }),
     )
     const section = eligibleNow(root)
     expect(section).toContain(`- \`${hub}\`: 2/${HUB_CAP} (T-M0-01, T-TRK-01)`)
-    expect(section).toContain("- `packages/front/src/types.ts`: exclusive (T-M0-02)")
-    expect(section).toContain(`- \`packages/front/src/lower/expr.ts\`: 0/${HUB_CAP}`)
+    expect(section).toContain("- `packages/front/src/lower/expr.ts`: exclusive (T-M0-02)")
+    expect(section).toContain(`- \`packages/tsir/src/builtins/forms.ts\`: 0/${HUB_CAP}`)
   })
 
   it("V8: two open .tasks tasks sharing only a hub pass; a hub plus a non-hub file, or an exclusive hub, fail", () => {
@@ -1632,6 +1632,61 @@ describe("D-19 (T-TRK-42): shared hubs in eligibility, V8 and V10", () => {
     const result = checkPlan({ root })
     expect(result.errors).toEqual([])
     expect(result.warnings).toContainEqual(`active overlap: T-TRK-01 and T-TRK-02: ${hub}`)
+  })
+})
+
+describe("T-TRK-43: the split packages/front/src/types.ts is an ordinary file, not a §8.1 hub", () => {
+  const types = "packages/front/src/types.ts"
+  const active = (owner: string) => ({ status: "in-progress", owner, claimed_at: "2026-12-17" })
+  const eligibleNow = (root: string) => tasksTrackerSection(renderTasksTracker(loadPlan(root)), "2. Eligible now")
+
+  it("is not in HUBS", () => {
+    expect(HUBS).not.toContain(types)
+    expect(HUBS).toHaveLength(4)
+  })
+
+  it("V8: two open .tasks tasks both listing it need a depends_on edge", () => {
+    const unordered = makePlan([], own({ id: "T-TRK-01", touches: [types] }, { id: "T-TRK-02", touches: [types] }))
+    expect(errorsOf(unordered)).toContainEqual(expect.stringContaining(`unordered overlap: T-TRK-01 and T-TRK-02 both touch ${types}`))
+    const ordered = makePlan([], own({ id: "T-TRK-01", touches: [types] }, { id: "T-TRK-02", touches: [types], depends_on: ["T-TRK-01"] }))
+    expect(errorsOf(ordered)).toEqual([])
+  })
+
+  it("V10: listing it beside an in-flight .plan task that lists it needs a wait", () => {
+    const root = makePlan([{ id: "T-M0-01", touches: [types], ...active("p") }], own({ id: "T-TRK-01", touches: [types] }))
+    expect(errorsOf(root)).toContainEqual(expect.stringContaining(`touches ${types} of in-flight T-M0-01 (p); add it to depends_on (D-01 V10)`))
+  })
+
+  it("one active holder keeps a candidate out of Eligible now, and the hub section does not name it", () => {
+    // The active holder depends on the candidate (V8 orders the pair) so that only the overlap rule can keep it out.
+    const root = makePlan([], own({ id: "T-TRK-01", touches: [types] }, { id: "T-TRK-02", touches: [types], depends_on: ["T-TRK-01"], ...active("p") }, { id: "T-TRK-03", touches: ["z.ts"] }))
+    expect(errorsOf(root)).toEqual([])
+    const section = eligibleNow(root)
+    expect(section).toContain("[T-TRK-03]")
+    expect(section).not.toContain("[T-TRK-01]")
+    expect(section).not.toContain(`\`${types}\``)
+    for (const hub of HUBS) expect(section).toContain(`- \`${hub}\`: `)
+  })
+
+  it("hub_exclusive may no longer list it", () => {
+    const root = makePlan([], own({ id: "T-TRK-01", touches: [types], hub_exclusive: [types] }))
+    expect(errorsOf(root)).toContainEqual(expect.stringContaining(`hub_exclusive lists "${types}", which is not a PROTOCOL §8.1 hub`))
+  })
+
+  it("a done or dropped task keeps its historical hub_exclusive (T-P0-80), in both roots; every open status is checked", () => {
+    // A dropped .tasks task also leaves its finding uncovered, so only the hub_exclusive errors are compared.
+    const hubErrors = (root: string) => errorsOf(root).filter((error: string) => error.includes("hub_exclusive"))
+    for (const status of ["done", "dropped"]) {
+      expect(errorsOf(makePlan([{ id: "T-M0-01", touches: [types], hub_exclusive: [types], status }])), status).toEqual([])
+      expect(hubErrors(makePlan([], own({ id: "T-TRK-01", touches: [types], hub_exclusive: [types], status }))), status).toEqual([])
+    }
+    for (const status of ["todo", "claimed", "in-progress", "blocked", "review"]) {
+      const extra = status === "todo" ? {} : { owner: "o", claimed_at: "2026-12-17" }
+      const root = makePlan([{ id: "T-M0-01", touches: [types], hub_exclusive: [types], status, ...extra }])
+      expect(errorsOf(root), status).toContainEqual(expect.stringContaining(`hub_exclusive lists "${types}", which is not a PROTOCOL §8.1 hub`))
+    }
+    // A done task's list is still shape-checked.
+    expect(errorsOf(makePlan([{ id: "T-M0-01", touches: [types], hub_exclusive: types, status: "done" }]))).toContainEqual(expect.stringContaining("hub_exclusive must be an array of strings"))
   })
 })
 

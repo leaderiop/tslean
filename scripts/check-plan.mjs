@@ -46,9 +46,10 @@ export const REGENERATED = [
 /** PROTOCOL §8.1 shared hubs (D-19), in §8.1 order: source files that many independent features extend. The list is
  * closed (a plan commit changes it, with PROTOCOL §8.1); `tests/check-plan.test.ts` pins it to §8.1. A hub is a third
  * class beside APPEND_ONLY and REGENERATED, not an exempt file: at most HUB_CAP active tasks hold one shared, and a task
- * that lists it in `hub_exclusive` holds it alone (§8.1 rule 1). An overlap beyond the cap blocks like any other. */
+ * that lists it in `hub_exclusive` holds it alone (§8.1 rule 1). An overlap beyond the cap blocks like any other.
+ * The front-end type mapper's entry file left the list on 2026-12-17 (T-TRK-43): T-P0-80 split it into per-concern
+ * modules under `packages/front/src/types/`, and a task lists the module it edits. */
 export const HUBS = [
-  "packages/front/src/types.ts",
   "packages/front/src/lower/expr.ts",
   "packages/translate/src/expr.ts",
   "packages/tsir/src/builtins/forms.ts",
@@ -460,14 +461,19 @@ export function validatePlan(plan) {
   }
 
   // `hub_exclusive` (PROTOCOL §2, §8.1; D-19), both roots: optional; an array of §8.1 hubs the task also touches.
+  // A `done` or `dropped` task's list is history: a file that has since left the closed hub list (T-TRK-43:
+  // T-P0-80 held the front type mapper's entry file exclusively to split it) is not re-checked against today's HUBS.
   const checkHubExclusive = (task, report) => {
     if (task.hub_exclusive === undefined || task.hub_exclusive === null) return
     if (!Array.isArray(task.hub_exclusive) || task.hub_exclusive.some((value) => typeof value !== "string")) {
       report("hub_exclusive must be an array of strings")
       return
     }
+    const closed = task.status === "done" || task.status === "dropped"
     for (const hub of task.hub_exclusive) {
-      if (!HUBS.includes(hub)) report(`hub_exclusive lists ${JSON.stringify(hub)}, which is not a PROTOCOL §8.1 hub`)
+      if (!HUBS.includes(hub)) {
+        if (!closed) report(`hub_exclusive lists ${JSON.stringify(hub)}, which is not a PROTOCOL §8.1 hub`)
+      }
       else if (!(Array.isArray(task.touches) && task.touches.includes(hub))) report(`hub_exclusive lists ${JSON.stringify(hub)}, which is not in its touches`)
     }
   }
