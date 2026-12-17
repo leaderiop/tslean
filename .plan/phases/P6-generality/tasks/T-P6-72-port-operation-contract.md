@@ -3,9 +3,9 @@ id: T-P6-72
 title: "Judge a Context.Service port operation by a declared contract under R-External, and port the two blocked SignatureHistory theorems"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf105-impl-T-P6-72
+claimed_at: "2026-12-17T13:36Z"
 size: M
 priority: normal
 depends_on: [T-P5-04a]
