@@ -220,3 +220,24 @@ T-P5-03c delivered the runner half (run an Effect export with `Effect.runSyncExi
 - Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → 751 tasks valid (24 warnings, none for T-P5-11); `node scripts/check-plan.mjs --touches-diff T-P5-11` → 9 changed paths, all inside its touches on `main`.
 - `pnpm check` exits 0: deferred to §9 step 5. baseline-only: n/a (not run by the implementer).
 - Hubs: none.
+
+### 2026-12-17T20:20Z · wf107-rev-T-P5-11 · review → review (approved (train))
+- Reviewed `02a9c2749` (round-2 fixes `1966db2e1`, test file only), on `main` `2ac497d72` (no rebase needed: `main` has not moved). Tracker diff on the branch: empty. `node scripts/check-plan.mjs --touches-diff T-P5-11` → 9 changed paths, all inside its touches on `main`; the `vitest.config.ts` hunk is `SPAWNING_TESTS` membership only (2 entries), so not §7 exception (b).
+- F5 and F6 of round 2: fixed. The fake-oracle change (decline exactly a map with two `frac` keys, `twoFracKeys`) is accepted as a correction of the test double, not a weakening: it matches the codec's rule (`checkDistinct`: two fractional keys in one map/set; run.ts `outside` doc), the earlier `openCaseProbe` end-to-end test still sees its two-key reply declined, and the probes T1/T2 below show the new `runDrt` test depends on it. No product code changed in this round.
+- Acceptance re-run (load 12–26, `/proc/loadavg`):
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 80-drt-pr` → exit 0: `139 functions, 27004 cases: agree 24109 (ok 22794, throw 1315), outside 2895, divergences 0, flaky 0, harness 0`, PASS. Line 1 confirmed.
+  - failure/defect swap: `npx vitest run packages/cli tests/vitest-projects.test.ts` (includes `effect-gate-corpus.test.ts`) → 40 files, 906 passed; `npx vitest run packages/drt` → 20 files, 457 passed (includes `effect-gate.test.ts`, 20 tests). Line 2 confirmed.
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 90-report-claims` → exit 0.
+- Reviewer mutations (independent; each applied by script, restored and checked with `git diff --quiet`; test `npx vitest run packages/drt/test/effect-gate.test.ts`):
+  - D `effectChunk` drops `scripts[i]!.outside` → KILLED ("in the gate (runDrt, the chunk path) …");
+  - A scripted reply judged at `replyType(op, "succeed")` → KILLED ("a scripted reply or argument list …");
+  - T1 (test) fake oracle declines one `frac` key (`>= 2` → `>= 1`) → KILLED (runDrt test: spurious harness detected);
+  - T2 (test) fake oracle never declines → KILLED (end-to-end and runDrt tests);
+  - I1 `classifyEffect` "oracle declined but codec inside → harness" removed → KILLED ("classifies channel by channel");
+  - I2 `classifyEffect` "codec outside but oracle answered → harness" removed → KILLED (same).
+  6/6 killed, 0 survivors.
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → 751 tasks valid (25 warnings, none for T-P5-11).
+- Pre-merge gate (§9 step 5, §9.1): the whole vitest suites of `packages/drt` and `packages/cli` (above), check-steps `80-drt-pr` and `90-report-claims` (above), and the cheap gate set: green. R4: the task lists no regenerated artifact; nothing to regenerate. Hubs: none.
+- `pnpm check` exits 0: not run here (merge train §9.1 runs the full gate); baseline-only: n/a until the train's run.
+- Verdict: approved (train). Status stays `review`.
+- train: ready
