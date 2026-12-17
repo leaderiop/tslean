@@ -16,6 +16,11 @@ touches:
   - "spec/invariants.md"
   - "spec/traceability.md"
   - "spec/README.md"
+  - "features/ts_lean_extract.feature"
+  - "features/ts_lean_extract.steps.test.ts"
+  - "features/step-definitions/ExtractSteps.ts"
+  - "features/README.md"
+  - "tests/t-p5-08-adapter-boundary.test.ts"
 kpis: []
 adrs: [ADR-EL-016]
 evidence: []
