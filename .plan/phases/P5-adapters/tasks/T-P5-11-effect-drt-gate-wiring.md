@@ -3,7 +3,7 @@ id: T-P5-11
 title: "Wire Effect functions into the DRT gate"
 phase: P5
 lane: drt
-status: in-progress
+status: review
 owner: wf107-impl-T-P5-11
 claimed_at: 2026-12-17T08:45Z
 size: M
@@ -202,3 +202,21 @@ T-P5-03c delivered the runner half (run an Effect export with `Effect.runSyncExi
   - [ ] **F5 (F1 not covered on the gate path).** The new end-to-end test runs through `openCaseProbe` (`openEffectProbe`); the DRT gate itself runs `effectChunk` (`runDrt`), whose `c.outside ?? scripts[i]!.outside` is now the only place a scripted reply's `outside` is judged in the gate. Mutation D (drop `scripts[i]!.outside`) survives: in the gate, a case whose called operation's reply is a number-keyed map with two fractional keys would then be `harness` ("the oracle declined the input … but the codec says it is inside", `classifyEffect` line ~349), a red gate with no fault. Add a `runDrt` test (the `probe-map.ts#sizeOf` fixture and the fake oracle are already there) that shows, through the chunk path, a called operation's outside reply → `outside` `fail:input:nonIntegral` (harness 0), and an uncalled one → agreement; show it kills D.
   - [ ] **F6 (reply judged at its channel's type: untested).** Mutation A survives: no test scripts a `fail` (or `die`) reply whose outside answer depends on being judged at `E` (resp. the defect type). Add a unit case to "a scripted reply or argument list …": an op with `failure` a number-keyed map (`success` e.g. a number), a sampled `fail` reply with two fractional keys and a row → `outside: nonIntegral`; show it kills A.
 - `pnpm check`: not run (bounce; §9 step 5 only when approving). baseline-only: n/a.
+
+### 2026-12-17T21:10Z · wf107-impl-T-P5-11 · in-progress → review
+- Fixes for round 2 (review of `7bcce76fd`), commit `1966db2e1` (branch `tsl/T-P5-11-effect-drt-gate-wiring`, worktree `/home/yopu/Project/Perso/tsl-T-P5-11`); test file only (`packages/drt/test/effect-gate.test.ts`), touches unchanged.
+  - [x] **F5.** New test "in the gate (runDrt, the chunk path): a called operation's reply the model cannot tell apart is outside, never harness; an uncalled one's agrees": `runDrt` on `probe-map.ts#sizeOf` (60 cases, faithful fake oracle). The expected counts come from the gate's own cases (`generateCases(f, functionSeed(SEED, f.key), 60, …)`): it asserts the sample holds both a called (`go`) and an uncalled (`!go`) case whose `P.get` reply has two fractional keys, then `harness` `[]`, divergences `[]`, `outside` = `{"fail:input:nonIntegral": <called count>}` exactly, `ok + throw` = 60 − called, verdict `pass`. The two helpers `sizeOfFn` / `MAP_T` are now shared by this test and the `openCaseProbe` end-to-end test. Writing it found a flaw in the test's fake oracle: it declined any request containing a `frac` (a fractional value, or one fractional key), which the codec rightly says is inside (`checkDistinct` declines two `frac` keys in one map only), so random replies gave harness. The fake oracle now declines exactly a map with two `frac` keys (`twoFracKeys`). No product code changed.
+  - [x] **F6.** Added to "a scripted reply or argument list …": an op `P.get(n: number)` with success `number` and failure a number-keyed map; a `fail` reply `Map{0.5:1, 1.5:2}` with a row → `outside: nonIntegral`; the integral map → `null`; the case is not ill-typed.
+  - Nit (per-call erased filter `startsWith($port${i})`): no change, per the review.
+- Implementer mutations (hand-applied, each restored; `npx vitest run packages/drt/test/effect-gate.test.ts`):
+  - D `effectChunk` `classifyEffect(fn, c, c.outside ?? scripts[i]!.outside, …)` → `classifyEffect(fn, c, c.outside, …)` → KILLED by "in the gate (runDrt, the chunk path) …" (1 failed, 19 passed);
+  - A `argumentCheckedScript` `replyType(op, reply.k)` → `replyType(op, "succeed")` → KILLED by "a scripted reply or argument list …" (`expected null to be 'outside: nonIntegral'`);
+  - C (re-check after the fake-oracle change) `openEffectProbe` `c.outside ?? outside` → `c.outside` → still KILLED by "end to end: …".
+  3/3 killed.
+- Pre-review gate (load 10–19, `/proc/loadavg`):
+  - `npx vitest run packages/drt` → 20 files, 457 passed;
+  - `npx vitest run packages/cli` → 39 files, 899 passed;
+  - check-steps: none whose input this round changes (a test file only); `80-drt-pr` last run in round 1, unchanged product code.
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → 751 tasks valid (24 warnings, none for T-P5-11); `node scripts/check-plan.mjs --touches-diff T-P5-11` → 9 changed paths, all inside its touches on `main`.
+- `pnpm check` exits 0: deferred to §9 step 5. baseline-only: n/a (not run by the implementer).
+- Hubs: none.
