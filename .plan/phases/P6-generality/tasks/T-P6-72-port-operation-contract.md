@@ -3,8 +3,8 @@ id: T-P6-72
 title: "Judge a Context.Service port operation by a declared contract under R-External, and port the two blocked SignatureHistory theorems"
 phase: P6
 lane: front
-status: blocked
-owner: wf107-impl-T-P6-72
+status: in-progress
+owner: wf108-impl-T-P6-72
 claimed_at: "2026-12-17T13:36Z"
 size: M
 priority: normal
@@ -26,6 +26,8 @@ touches:
   - "spec/README.md"
   - "packages/front/test/adapter-effect.test.ts"
   - "packages/translate/test/sourcemap.test.ts"
+  - ".reports/tsl/drt/pr.json"
+  - "packages/translate/test/oracle.test.ts"
 kpis: [TSL-C3, TSL-E3]
 adrs: [ADR-EL-016]
 evidence: []

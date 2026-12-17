@@ -8,8 +8,8 @@
 |---|---|
 | `todo` | 40 |
 | `claimed` | 5 |
-| `in-progress` | 2 |
-| `blocked` | 9 |
+| `in-progress` | 3 |
+| `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
 | `done` | 419 |
@@ -541,7 +541,7 @@ Sizes: S = 179, M = 230, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-69](phases/P6-generality/tasks/T-P6-69-record-wider-value-plain-target.md) | A value of a wider record type that flows to an interface or alias record type: decide and close the DRT divergence | front | M | ★ | T-P6-67 |  | `done` | wf101-impl-T-P6-69 |
 | [T-P6-70](phases/P6-generality/tasks/T-P6-70-record-class-argument-unobservable.md) | Admit a wider record value at a record class argument whose narrowing the callee cannot let out (post-lowering, by the callee's effects) | front | M |  | T-P6-67 |  | `done` | wf102-impl-T-P6-70 |
 | [T-P6-71](phases/P6-generality/tasks/T-P6-71-branded-string-intersection.md) | Admit a nominal brand on a string (`string & Brand.Brand<T>`, `Schema.brand`) as its base string, and port the four blocked SchemaAliasWidening/SchemaStructWidening facts | front | M |  | T-P5-04d |  | `done` | wf104-impl-T-P6-71 |
-| [T-P6-72](phases/P6-generality/tasks/T-P6-72-port-operation-contract.md) | Judge a Context.Service port operation by a declared contract under R-External, and port the two blocked SignatureHistory theorems | front | M |  | T-P5-04a, T-P6-71, T-P2-158, T-P5-18 |  | `blocked` | wf107-impl-T-P6-72 |
+| [T-P6-72](phases/P6-generality/tasks/T-P6-72-port-operation-contract.md) | Judge a Context.Service port operation by a declared contract under R-External, and port the two blocked SignatureHistory theorems | front | M |  | T-P5-04a, T-P6-71, T-P2-158, T-P5-18 |  | `in-progress` | wf108-impl-T-P6-72 |
 | [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33, T-P6-37, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-59, T-P6-60, T-P6-68 |  | `todo` | — |
 
 ## P7 — Cutover, legacy deletion, rename
