@@ -8,11 +8,11 @@
 |---|---|
 | `todo` | 39 |
 | `claimed` | 6 |
-| `in-progress` | 3 |
+| `in-progress` | 2 |
 | `blocked` | 9 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 417 |
+| `done` | 418 |
 | `dropped` | 17 |
 | **total** | **491** |
 
@@ -337,7 +337,7 @@ Sizes: S = 178, M = 230, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-155](phases/P2-translator/tasks/T-P2-155-front-refusal-guard-census.md) | Front refusal-guard mutation census: every mutant that removes, inverts or empties a TSL-E emission guard in front is detected or registered equivalent (100 %, KPI-GATES P2 row 11, D-16) | front | M | ★ | T-P2-94, T-P2-96, T-P2-109, T-P2-154, T-P2-156 |  | `done` | wf89-impl-T-P2-155 |
 | [T-P2-156](phases/P2-translator/tasks/T-P2-156-mutation-runner-job-spool.md) | The mutation runner serves a job spool: narrowed cold survey jobs and guard-census jobs in the second §14 slot, so no agent starts Stryker (D-16) | process | M | ★ | T-P2-96, T-P2-101, T-P4-26, T-P2-154 |  | `done` | wf78-impl-T-P2-156 |
 | [T-P2-157](phases/P2-translator/tasks/T-P2-157-verify-shared-matcher-deps.md) | `ts-lean verify` dependency closure: a Lean matcher shared by two declarations (`<decl>.match_N`) is not a corpus dependency of the declaration that reuses it | evidence | S |  | T-P0-76 |  | `done` | wf91-impl-T-P2-157 |
-| [T-P2-158](phases/P2-translator/tasks/T-P2-158-record-plain-object-map.md) | TSIR tells a `Record<string, V>` plain object from an ES `Map` (a marker on the `map` type): DRT decodes and encodes it as a plain object, and the translator models its own-property reads (a prototype-chain key a model failure) | translate | L |  | T-P2-143, T-BLT-22 |  | `in-progress` | wf107-impl-T-P2-158 |
+| [T-P2-158](phases/P2-translator/tasks/T-P2-158-record-plain-object-map.md) | TSIR tells a `Record<string, V>` plain object from an ES `Map` (a marker on the `map` type): DRT decodes and encodes it as a plain object, and the translator models its own-property reads (a prototype-chain key a model failure) | translate | L |  | T-P2-143, T-BLT-22 |  | `done` | wf107-impl-T-P2-158 |
 | [T-P2-159](phases/P2-translator/tasks/T-P2-159-mutation-runner-cost-calibration.md) | Mutation runner cost calibration (D-20): a measured cost model replaces SURVEY_COST_FACTOR = 2, a hard in-run worker-h budget, measured manifest fields, concurrency up to 6 at load ≤ 6, and job use of an idle attestation slot | process | M | ★ | T-P2-156 |  | `done` | wf87-impl-T-P2-159 |
 | [T-P2-160](phases/P2-translator/tasks/T-P2-160-front-harness-per-test-cost.md) | Front per-test cost (D-20): filter default-library file names before getSourceFile in project.ts and reuse one tsgo API session per worker in tsapi.ts, admitted only on identical mutant statuses (D-15 decision 13) | front | M |  | — |  | `claimed` | wf90-impl-T-P2-160 |
 | [T-P2-161](phases/P2-translator/tasks/T-P2-161-mutation-killer-first-sequencer.md) | Killer-first vitest sequencer for mutation runs only (D-20, optional lever): cheapest and smallest test files first, admitted only on identical mutant statuses; dropped, not forced, if order dependence breaks identity | process | S |  | T-P2-159 |  | `blocked` | wf89-impl-T-P2-161 |
