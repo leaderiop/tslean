@@ -1,0 +1,207 @@
+# TsLean P5 — Library adapters: Effect is an adapter behind declaration origin, never part of the core
+
+> **Document Control**
+>
+> | Property | Value |
+> | --- | --- |
+> | Document ID | EL-BEH-007 |
+> | Revision | 1.0 |
+> | Effective Date | 2026-12-17 |
+> | Status | Effective — normative behavior specification |
+> | Author | Effect Lean Engineering |
+> | Change History | 1.0 (2026-12-17): CCR-EL-330 — T-P5-08: BEH-EL-025..028 give ADR-EL-016 its normative statements (the core models no library, and the Effect adapter is a closed set of modules reached through its model ids; an Effect construct is recognised by its declaration origin and export name, never by its text; an admitted Effect operation lowers to the same TSIR, `JsResult`, contracts and reporting as any other library, and a JavaScript exception while it runs is a defect, never a typed failure; everything else Effect-originated is refused, located, on its own declaration, never an opaque external), with INV-EL-021..023 and their enforcing gates, and their acceptance scenarios REQ-EL-011 BDD-S40, BDD-S66 and BDD-S67 (`features/ts_lean_extract.feature`, the real `ts-lean extract`). Three promises the new pipeline does not keep today are stated as such and named by their tasks: the governed version range (T-P5-15), the sequential-only statement in the reports (T-P5-17), and the DRT gate over Effect functions (T-P5-14, T-P5-11). |
+
+_Previous: [006 — P4 differential random testing](./006-p4-drt.md)_
+
+ADR-EL-016 keeps the foundational model ecosystem-neutral: JavaScript and
+TypeScript constructs are the core's vocabulary, and a library is supported
+by an adapter at an explicit extension point. Effect is the first and largest
+adapter; the Promise/async adapter and the JSON adapter use the same
+extension points. These behaviors are the precondition for accepting
+ADR-EL-016 at the P5 exit (harness CC-P3, template T-5): each names its
+invariant, its enforcing gate and, where the behavior is user-visible, its
+acceptance scenario. The contract is
+[EL-COMP-011](../components/011-effect-adapter.md) (§1 version governance,
+§2 the carrier and its failure channels, §4–§7 the admitted surface, §9 the
+refusal posture, §10 the TSIR encoding and the Lean emission, §11 Promise and
+`async`, §12 JSON) with the recognition matrix
+[EL-COMP-001](../components/001-effect-adapter-matrix.md). The adapter is
+`packages/front/src/adapters/effect.ts` with its registry area
+`packages/front/src/registry/effect.ts` (front end),
+`packages/translate/src/effect.ts` (translator),
+`lean/TsLean/Lib/Effect.lean` (`TsLean.Lib.Effect`, the Lean model and its
+lemmas) and `packages/drt/src/effect.ts` (the Node runner of an Effect
+computation).
+
+## BEH-EL-025: The core models no library; the Effect adapter is a closed set of modules reached only through its model ids
+
+> **Invariant:** [INV-EL-021](../invariants.md#inv-el-021-the-core-models-no-library-the-effect-adapter-is-reached-only-through-its-model-ids)
+> **See:** [ADR-EL-016](../decisions/016-effect-library-adapter.md)
+> **DoD:** [Merge gate](../process/definitions-of-done.md#merge-gate)
+
+```text
+REQUIREMENT: The TSIR schema SHALL have no node kind specific to a library.
+  A library construct SHALL be carried by a kind every library shares and
+  keyed by a library model id: a library call is a `libCall` whose `model`
+  names the row (`pkg:effect/Effect#map`), a generator block a `genBlock`
+  whose `lib` names its owner (`pkg:effect/Effect#gen`), a library type a
+  `lib` type whose `model` names it (`pkg:effect/Effect#Effect`).
+REQUIREMENT: The Effect adapter SHALL live in its own modules: the front-end
+  lowering `packages/front/src/adapters/effect.ts`, the registry area
+  `packages/front/src/registry/effect.ts` (`EFFECT_ROWS`: the one table of
+  the admitted rows), the translator `packages/translate/src/effect.ts`, the
+  Lean model `lean/TsLean/Lib/Effect.lean` (namespace `TsLean.Lib.Effect`)
+  and the DRT runner `packages/drt/src/effect.ts`.
+REQUIREMENT: Any other source of the packages SHALL reach Effect only through
+  an Effect model id, and only at the closed list of dispatch points:
+  `packages/front/src/ownership/external.ts` (R-External: an Effect operand is
+  writable through its success and error channels, CCR-EL-327),
+  `packages/translate/src/expr.ts` (a `pkg:effect/` library call is emitted by
+  the translator adapter, `emitEffectCall`),
+  `packages/translate/src/types.ts` (the adapter's types map to
+  `TsLean.Lib.Effect`, `effectLeanType`, and have no `tsl-value/0` codec) and
+  `packages/tsir/src/flows.ts` (a generator block's `return` flows to the
+  success channel of its Effect result, `genBlockContext`). Adding a dispatch
+  point SHALL be a change of this behavior; recognising Effect by a source
+  name is never one.
+REQUIREMENT: No module of the foundational Lean library SHALL import
+  `TsLean.Lib.Effect` (the umbrella `lean/TsLean.lean` alone imports it, to
+  build it); `TsLean.Lib.Effect` SHALL import only core modules and Lean's
+  own, so the core never depends on the adapter and the adapter never on
+  another adapter.
+REQUIREMENT: Another library SHALL be added by the same extension points,
+  without changing the core contract: a registry area
+  (`packages/front/src/registry/<area>.ts`, discovered by directory scan),
+  a front-end adapter (`packages/front/src/adapters/<library>.ts`), a
+  translator adapter or facade row, and a Lean module under `TsLean.Lib`.
+  The Promise/async adapter (EL-COMP-011 §11: front end only,
+  `packages/front/src/adapters/async.ts`) and the JSON adapter (§12: the ES
+  built-in catalogue's `JSON` rows, `packages/front/src/adapters/json.ts`,
+  `packages/translate/src/adapters/json.ts`, `TsLean.Json` in
+  `lean/TsLean/Lib/Json.lean`) are the precedents.
+```
+
+The four dispatch points are where a core pass meets an Effect value whose
+type it must name: they route the model id to the adapter or read the
+adapter's channel positions, and none recognises a source name. The schema of
+TSIR is written with Effect Schema (ADR-EL-004); that is the implementation
+of the contract, not a dependency of the model on Effect's semantics.
+
+## BEH-EL-026: An Effect construct is recognised by its declaration origin and export name, never by its text
+
+> **Invariant:** [INV-EL-009](../invariants.md#inv-el-009-recognition-flows-only-through-origin), [INV-EL-022](../invariants.md#inv-el-022-an-effect-construct-is-lowered-by-an-adapter-row-matched-by-origin-or-refused-located)
+> **See:** [ADR-EL-016](../decisions/016-effect-library-adapter.md), [ADR-EL-005](../decisions/005-recognize-by-declaration-origin.md)
+> **DoD:** [Merge gate](../process/definitions-of-done.md#merge-gate)
+
+```text
+REQUIREMENT: The adapter SHALL match a reference to an Effect row by its
+  declaration origin (a symbol declared in the `effect` package,
+  `effect/dist/<Module>.d.ts`) plus its EXPORT name (`Effect.catch` is
+  declared `catch_` and exported as `catch`), resolved by the checker
+  adapter, never by import text, a local name or a property name. An
+  aliased import (`import { Effect as Fx } from "effect"`), a named import
+  (`import { succeed } from "effect/Effect"`) and a re-export SHALL resolve
+  to the same row.
+REQUIREMENT: A declaration of the program SHALL never be recognised as an
+  Effect row, whatever its name and its module's name: a program function
+  `succeed` of a program module `Effect.ts` is an ordinary program `call`.
+REQUIREMENT: Recognition SHALL be scoped to the governed version range of
+  EL-COMP-001 (Effect major 4, including the `4.0.0-rc.*` line; corpus pin
+  `4.0.0-rc.117`); a declaration of an `effect` package outside it SHALL be
+  refused, located, never lowered by the major-4 rows.
+SCENARIO: REQ-EL-011 BDD-S40 (a renamed Effect import reaches the gen block
+  owner through its origin and extracts), BDD-S66 (an aliased
+  `Effect.succeed` lowers to `libCall pkg:effect/Effect#succeed`, a program
+  `succeed` of a module named `Effect` stays a `call` of the program
+  function).
+```
+
+The third requirement is not kept today. The new pipeline reads the
+package's `version` (`packages/front/src/origin.ts#readPackage`) and the
+registry entry type has a `packageRange`, but no entry sets a range and no
+code compares one, so a declaration of another `effect` major with the same
+module and export names would be lowered by the major-4 rows; the legacy
+gate E050 of EL-COMP-001 lives only in the legacy pipeline.
+[T-P5-15](../../.plan/phases/P5-adapters/tasks/T-P5-15-effect-version-policy.md)
+adds the check (or amends the ADR), and the P5 exit waits on it.
+
+## BEH-EL-027: An admitted Effect operation lowers to the same TSIR, `JsResult`, contracts and reporting as any library; an exception while it runs is a defect, never a typed failure
+
+> **Invariant:** [INV-EL-023](../invariants.md#inv-el-023-an-exception-raised-while-an-effect-runs-is-a-defect-never-a-typed-failure)
+> **See:** [ADR-EL-016](../decisions/016-effect-library-adapter.md)
+> **DoD:** [Merge gate](../process/definitions-of-done.md#merge-gate)
+
+```text
+REQUIREMENT: Every admitted form (EL-COMP-011 §4–§7) SHALL lower to the §10
+  encoding: the rows to `libCall`s in data-first argument order,
+  `Effect.gen` to a `libCall` around a `genBlock` lambda, `yield*` to
+  `yieldStar` typed by the success channel, the port read and the port
+  operation to the two `Context#Service` forms, the Effect, `Result` and
+  `Option` types to `lib` types.
+REQUIREMENT: The translator SHALL emit an Effect computation as a pure term
+  of `TsLean.Lib.Effect.EffM R E A`, a function from the services record to
+  a `JsResult (EffFault E) A`, built from the `TsLean.Lib.Effect`
+  definitions of the rows; no other Lean type carries an Effect.
+REQUIREMENT: A run SHALL end in success, divergence or exactly one of the
+  three failure channels of EL-COMP-011 §2, kept distinct: the typed failure
+  `EffFault.fail e`, the defect `EffFault.die d`, and the core's
+  out-of-model failure `JsFault.model`. A JavaScript exception raised while an
+  Effect runs (in a gen body, a `sync` thunk, a row callback, a handler)
+  SHALL be a defect (`TsLean.Lib.Effect.liftJs`), or its form SHALL be
+  refused (`TSL-E404` at the front end for a `throw` or `try` in a gen body;
+  `TSL-E500` at the translator for a call that could raise into the typed
+  channel); it SHALL never be routed to `EffFault.fail`. No row turns a
+  defect into a typed failure or back.
+REQUIREMENT: Each row SHALL carry an R-External contract (`EffectRow.contract`:
+  it captures every argument place and modifies none, CCR-EL-327), judged by
+  the same ownership rules as any library call.
+REQUIREMENT: An Effect declaration SHALL be reported through the same
+  outcomes as any declaration (extracted, or refused with its located codes;
+  the census, the TSIR goldens and the verify report count it like any
+  other), and every report of a module using the adapter SHALL state the
+  sequential-only assumption of EL-COMP-011 §7 verbatim.
+SCENARIO: REQ-EL-011 BDD-S67 (an admitted `Effect.gen` block extracts as
+  `libCall pkg:effect/Effect#gen`; a `throw` inside a gen body is refused
+  with a located TSL-E404 on its own declaration).
+```
+
+Two parts of this behavior are not kept today, and the P5 exit waits on
+both. The sequential-only statement is emitted by no source of the new
+pipeline ([T-P5-17](../../.plan/phases/P5-adapters/tasks/T-P5-17-effect-sequential-assumption.md)
+records it as a located assumption, as the async adapter records
+`a:realm.4.<name>`). The DRT gate does not yet run an Effect function: an
+Effect value has no `tsl-value/0` codec (`EFFECT_NO_CODEC`,
+`packages/translate/src/types.ts`), so `ts-lean drt` lists every Effect
+declaration as not run with that reason (BEH-EL-021), and the agreement of
+Node's `Effect.runSyncExit` with the emitted Lean is checked today only by
+the vitest phase (`packages/translate/test/effect-gen-emission.test.ts`, on
+success, typed failure and defect). [T-P5-14](../../.plan/phases/P5-adapters/tasks/T-P5-14-effect-oracle-answer.md)
+gives the oracle an answer for an Effect function and
+[T-P5-11](../../.plan/phases/P5-adapters/tasks/T-P5-11-effect-drt-gate-wiring.md)
+wires it into the gate.
+
+## BEH-EL-028: Everything else Effect-originated is refused, located, on its own declaration; nothing becomes an opaque external
+
+> **Invariant:** [INV-EL-022](../invariants.md#inv-el-022-an-effect-construct-is-lowered-by-an-adapter-row-matched-by-origin-or-refused-located)
+> **See:** [ADR-EL-016](../decisions/016-effect-library-adapter.md)
+> **DoD:** [Merge gate](../process/definitions-of-done.md#merge-gate)
+
+```text
+REQUIREMENT: An Effect export, type or form outside the admitted surface
+  SHALL be refused with a located, registered diagnostic of the adapter
+  block (EL-COMP-008, `TSL-E401`–`TSL-E405`, EL-COMP-011 §9): an export that
+  is no row, a data-last or `pipe` form, a wrong arity (`TSL-E401`); Layer
+  wiring (`TSL-E402`); a service port outside its shape (`TSL-E403`); a
+  `throw` or `try` in a gen body (`TSL-E404`); composed channels that do not
+  embed (`TSL-E405`). The Schema rows keep the type mapper's own refusals.
+REQUIREMENT: A refusal SHALL refuse the declaration that holds the form and
+  no other: a declaration beside it that uses only admitted forms is
+  extracted.
+REQUIREMENT: Nothing Effect-originated SHALL become an opaque external
+  (an `x:effect/…` external) or an approximation; `TSL-E400`, which withheld
+  an admitted computation while its Lean emission did not exist, is retired
+  (EL-COMP-011 revision 1.8) and stays reserved.
+SCENARIO: REQ-EL-011 BDD-S67 (`Effect.die` refused with a located TSL-E401
+  and a `throw` inside a gen body with a located TSL-E404, the admitted gen
+  block beside them extracted, no Effect external in the written module).
+```

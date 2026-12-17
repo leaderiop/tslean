@@ -20,3 +20,6 @@ entries:
   - id: "EL-BEH-006"
     file: "006-p4-drt.md"
     title: "P4 differential random testing: every case agrees through tsl-value/0, or the gate fails with a reproducible witness"
+  - id: "EL-BEH-007"
+    file: "007-p5-library-adapters.md"
+    title: "P5 library adapters: the core models no library; Effect is recognised by origin, lowered to the same TSIR and JsResult, or refused, located"

@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-INV |
-> | Revision       | 1.14 |
+> | Revision       | 1.15 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Functional Specification |
+> | Change History | 1.15 (2026-12-17): CCR-EL-330 — T-P5-08: INV-EL-021, INV-EL-022 and INV-EL-023 give ADR-EL-016 its enforced invariants (the core models no library and reaches the Effect adapter only through its model ids at a closed list of dispatch points; an Effect construct is lowered by an adapter row matched by origin, or refused, located, never an opaque external; an exception raised while an Effect runs is a defect, never a typed failure), each naming its source and its enforcing gate: the new boundary test `tests/t-p5-08-adapter-boundary.test.ts`, the adapter's vitest suites, check-steps 50, 51 and 72, and REQ-EL-011 BDD-S40, BDD-S66, BDD-S67. INV-EL-022 states the version-range check it does not yet hold (T-P5-15). |
 > | Change History | 1.14 (2026-12-10): CCR-EL-286 — T-PS-25: INV-EL-011 states its limit. The judges re-derive every level from the facts a document records and cannot authenticate the facts; one recorded fact is itself a level word: an `smt-analyze/4` row for a `spec` query whose replay returned records its confirmation only as its verdict (`recordedConfirmation`, `packages/cli/src/claims.ts`), because that confirmation rests on the ensures clauses the document does not carry. Such a row relabelled `unconfirmed` → `REFUTED` with its summary re-summed passes `claimInvariants`; the defence is check-step 90's fresh pipeline. Every other replayed row's confirmation is re-derived from its facts (a replay that threw confirms; a returned `no-fail` replay confirms iff its result is not a safe integer) and a disagreeing verdict word is a violation naming the row. The "no level from a producer's own label" sentence is narrowed to that exception; no format change (D-10 §8 allows no further `smt-analyze` bump). |
 > | Change History | 1.13 (2026-12-01): CCR-EL-274 — T-P2-61: INV-EL-016's lowering citation drops `loopWrites` (the `Loop.run`-loop refusal of `TSL-E505` is gone: a loop in a carrying `try` runs at its error type) and names `iterationTag`. |
 > | Change History | 1.12 (2026-12-01): CCR-EL-269 — T-P4-09: INV-EL-018, INV-EL-019 and INV-EL-020 give ADR-EL-014 its enforced invariants (a DRT case passes only when both sides agree through `tsl-value/0`, outside the model counted and held to the pin; `tsl-value/0` has one canonical document per value and both sides decode it alike; DRT evidence is reproducible from its seed), each naming its source, the defect class it forecloses and its enforcement (check-step 80-drt-pr, the vitest phase, `scripts/drt-mutation.mjs`, REQ-EL-014 BDD-S62..S65). |
@@ -524,3 +525,95 @@ a non-reproducing divergence `flaky`), `packages/cli/test/drt.test.ts`
 scenarios BDD-S62 (a second run writes the report byte for byte) and BDD-S63
 (the replay command reproduces the confirmed divergence).
 **Related**: [BEH-EL-024](./behaviors/006-p4-drt.md), [ADR-EL-014](./decisions/014-differential-random-testing-gate.md)
+
+## INV-EL-021: The core models no library; the Effect adapter is reached only through its model ids
+
+The TSIR schema has no node kind specific to a library: a library construct
+is a `libCall`, a `genBlock` or a `lib` type keyed by its library model id.
+Only the Effect adapter's own modules and a closed list of four core dispatch
+points spell an Effect model id (`pkg:effect/…`); only the front-end adapter
+names the `effect` package's declaration files; the namespace
+`TsLean.Lib.Effect` is declared in its own module, no module of the
+foundational Lean library imports it (the umbrella `lean/TsLean.lean` builds
+it), and it imports only core modules.
+**Source**: `packages/tsir/src/schema.ts` (the node kinds; `genBlock.lib`);
+the adapter: `packages/front/src/adapters/effect.ts`,
+`packages/front/src/registry/effect.ts` (`EFFECT_ROWS`),
+`packages/translate/src/effect.ts`, `lean/TsLean/Lib/Effect.lean`; the
+dispatch points: `packages/front/src/ownership/external.ts`,
+`packages/translate/src/expr.ts` (`emitEffectCall`),
+`packages/translate/src/types.ts` (`effectLeanType`, `EFFECT_NO_CODEC`),
+`packages/tsir/src/flows.ts` (`genBlockContext`).
+**Implication**: forecloses an ecosystem-specific dependency entering every
+verification path: an Effect node kind in TSIR, an Effect name test in a core
+pass, the core Lean library depending on the adapter's semantics, and a new
+core dependency on Effect landing without a reviewed change of BEH-EL-025.
+**Enforcement**: the vitest phase: `tests/t-p5-08-adapter-boundary.test.ts`
+(the schema's kinds, the closed list of files that spell an Effect model id,
+the one file that names `effect/dist/`, the Lean namespace, its importers and
+its imports); `pnpm check` step 70 (`check-front-hygiene`: no identifier-text
+recognition in the front end, merge-gate 24).
+**Related**: [BEH-EL-025](./behaviors/007-p5-library-adapters.md), [ADR-EL-016](./decisions/016-effect-library-adapter.md)
+
+## INV-EL-022: An Effect construct is lowered by an adapter row matched by origin, or refused, located
+
+A reference into the `effect` package reaches an adapter row only through
+its declaration origin and export name (INV-EL-009); an admitted form lowers
+to the EL-COMP-011 §10 encoding; every other Effect export, type or form is
+refused with a located code of the adapter block (`TSL-E401`–`TSL-E405`) on
+the declaration that holds it, and on no other; nothing Effect-originated
+becomes an opaque external, and no program declaration is an Effect row
+whatever its name. The governed version range of EL-COMP-001 is not checked
+yet (T-P5-15, BEH-EL-026).
+**Source**: `packages/front/src/origin.ts` (`resolveOrigin`),
+`packages/front/src/registry/effect.ts` (`EFFECT_ROWS`, the model ids),
+`packages/front/src/adapters/effect.ts` (the lowering and its `TSL-E401`,
+`TSL-E402`, `TSL-E403`, `TSL-E405` refusals; `packages/front/src/lower/module.ts`
+for the declaration forms), `packages/front/src/lower/stmt.ts` (`TSL-E404`).
+**Implication**: forecloses textual matching (an alias missed, a same-named
+program function taken for an Effect API), an unsupported Effect operation
+silently modelled as an opaque call or approximated, and a refusal that
+spreads to an admitted declaration.
+**Enforcement**: the vitest phase: `packages/front/test/adapter-effect.test.ts`
+(every admitted row's encoding; the refusal table of §9, located, with and
+without the test-only option; a renamed, re-exported or named import
+recognised through the checker adapter; the 15 Effect fixtures with only the
+documented refusals), `packages/front/test/effect-adapter-golden.test.ts`,
+`packages/front/test/origin.test.ts`; `pnpm check` step 72 (the TSIR goldens
+of the Effect fixtures, merge-gate 27); REQ-EL-011 scenarios BDD-S40 (a
+renamed Effect import resolves through origin), BDD-S66 (an aliased
+`Effect.succeed` is the adapter row, a program `succeed` of a module named
+`Effect` a program call) and BDD-S67 (located TSL-E401 and TSL-E404 on their
+own declarations, the admitted gen block extracted, no Effect external).
+**Related**: [BEH-EL-026](./behaviors/007-p5-library-adapters.md), [BEH-EL-028](./behaviors/007-p5-library-adapters.md), [ADR-EL-016](./decisions/016-effect-library-adapter.md), [INV-EL-009](#inv-el-009-recognition-flows-only-through-origin)
+
+## INV-EL-023: An exception raised while an Effect runs is a defect, never a typed failure
+
+An Effect computation is emitted as a term of
+`TsLean.Lib.Effect.EffM R E A`; its run ends in success, divergence, or one
+of three distinct failure channels: the typed failure `EffFault.fail`, the
+defect `EffFault.die` and the core's `JsFault.model`. A JavaScript exception
+raised while it runs reaches the defect channel through `liftJs`, or its form
+is refused (`TSL-E404`, `TSL-E500`); no row turns a defect into a typed
+failure or back.
+**Source**: `lean/TsLean/Lib/Effect.lean` (`EffFault`, `EffM`, `liftJs` and
+`liftJs_throwJs`, `EffFault.fail_ne_die`, `run_throwEffect_ne_die`, the
+`*_die` and `*_outOfModel` lemmas of every row), `packages/translate/src/effect.ts`
+(`emitEffectCall`, `emitYieldStar`, `effectCallLift`: a call that can throw
+is lifted, every other way into the typed channel refused `TSL-E500`),
+`packages/front/src/lower/stmt.ts` (`TSL-E404`).
+**Implication**: forecloses a theorem about an Effect function's typed
+failures that silently covers a JavaScript exception (which the pinned
+runtime makes a defect), and a `catch`/`catchTag` model that catches what the
+runtime lets through.
+**Enforcement**: `pnpm check` steps 50 and 51 (the kernel checks
+`TsLean.Lib.Effect` and its lemmas, and `TsLean.Tests.Effect`); the vitest
+phase: `packages/translate/test/effect-gen-emission.test.ts` (every accepted
+computation's run agrees with Node's `Effect.runSyncExit` in the real Lean
+compiler on success, typed failure and defect; a `throw`/`try` in a gen body,
+a throwing callback, a declared thrower, a function value and a failing
+`sync` thunk refused, located), `packages/front/test/adapter-effect.test.ts`
+(the pinned runtime claims: a JavaScript exception in a gen body or a
+callback is a defect; only typed failures are caught); REQ-EL-011 scenario
+BDD-S67 (a `throw` inside a gen body is refused with a located TSL-E404).
+**Related**: [BEH-EL-027](./behaviors/007-p5-library-adapters.md), [ADR-EL-016](./decisions/016-effect-library-adapter.md)
