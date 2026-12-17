@@ -3,7 +3,7 @@ id: T-P5-14
 title: "The Lean oracle answers an Effect function: the services record as an oracle input, the Exit on its three channels, and the port calls"
 phase: P5
 lane: translate
-status: review
+status: in-progress
 owner: wf105-impl-T-P5-14
 claimed_at: "2026-12-17T13:41Z"
 size: L
@@ -179,3 +179,11 @@ T-P5-11 (wire Effect functions into the DRT gate) cannot start: its Instruction 
 - `pnpm check` exits 0 → the merge train's full gate (§9.1); not run by the reviewer (not a solo exception: no §7 (a)/(b) diff, not an exit task, `normal` priority).
 - Verdict: approved (train). baseline-only: n/a (full gate is the train's).
 - train: ready
+
+### 2026-12-17T16:45Z · wf105-train-1 · review → in-progress
+- Verdict: **changes requested** (merge train wf105-train-1, §9.1 step 5). This branch leaves the train; it is no longer `train: ready`.
+- Stack: detached worktree at `main` 14df59639, T-P5-08 (`tsl/T-P5-08-p508-normative` 07cc230e2) then this branch (085653343). The train resolved the append-only `spec/README.md` Change History conflict, keeping both entries in stack order with this task's entry renumbered to 1.332 and the Revision set to 1.332 (spec register checks: exit 0, 322 registered, 322 cited). That resolution is not on this branch, so the next rebase onto `main` after T-P5-08 lands will hit the same conflict. R4: `gen-tsir-goldens --check` gave 53 byte-identical goldens, and `gen-corpus-lean` regenerated 156 files with no diff.
+- Full gate on the stack top (2c110bc22): `pnpm check` exited 1, load 3.88 at start. Vitest ratchet: 17153 tests, 1 unexpected failure, 3 known failures (`evaluate-decision.differential`, baseline).
+- Failure: `tests/t-p5-08-adapter-boundary.test.ts > T-P5-08 INV-EL-021: the core models no library; Effect lives in its adapter > TsLean.Lib.Effect is declared in its own module, imported by no core module, and imports only the core`, which reports `expected [ 'lean/TsLean/Oracle.lean', 'lean/TsLean.lean' ] to deeply equal [ 'lean/TsLean.lean' ]` (test line 169). This branch's `lean/TsLean/Oracle.lean:5` `import TsLean.Lib.Effect` makes the core oracle import the Effect library module, and INV-EL-021 (T-P5-08, BEH-EL-025) forbids that.
+- Bisect (targeted reruns of that file, no full gates): prefix T-P5-08 (6a2216dbd) gave 5/5 passed; prefix T-P5-08 + T-P5-14 (2c110bc22) gave 1 failed and 4 passed. The failure repeats on every run, so it is not a load flake. The test does not exist on `main` alone.
+- [ ] Reconcile with INV-EL-021 once T-P5-08 is on `main`: either keep the oracle core free of `TsLean.Lib.Effect`, for example by moving the Effect run into an adapter-side Lean module that the core does not import, or extend T-P5-08's closed seam set (BEH-EL-025/INV-EL-021 and the test) through a §6.3 scope amendment that names this oracle seam. Then rebase onto `main` and get a fresh review (§9 step 5).
