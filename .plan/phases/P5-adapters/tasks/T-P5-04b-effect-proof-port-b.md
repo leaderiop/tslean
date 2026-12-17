@@ -3,7 +3,7 @@ id: T-P5-04b
 title: "Effect proof port: PaymentIdempotency, AuthorizationSafety, DecisionsFailClosed"
 phase: P5
 lane: adapters
-status: in-progress
+status: review
 owner: wf102-impl-T-P5-04b
 claimed_at: 2026-12-17T07:12Z
 size: M
@@ -54,10 +54,10 @@ The PRD's headline use cases must be PROVEN in the new pipeline before cutover (
 
 ## Acceptance criteria
 
-- [ ] `lake build TsLeanProofs` exits 0
-- [ ] the axiom check passes
-- [ ] every listed theorem appears in the report
-- [ ] the verify report and digest are regenerated with `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` (gate: `packages/cli/test/verify.test.ts`); the claims part changes only by the added theorems (R2/R3)
+- [x] `lake build TsLeanProofs` exits 0
+- [x] the axiom check passes
+- [x] every listed theorem appears in the report
+- [x] the verify report and digest are regenerated with `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` (gate: `packages/cli/test/verify.test.ts`); the claims part changes only by the added theorems (R2/R3)
 - [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
@@ -72,3 +72,21 @@ The PRD's headline use cases must be PROVEN in the new pipeline before cutover (
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-17T08:35Z · wf102-impl-T-P5-04b · in-progress → review
+- Note: the orchestrator prompt called this a "fix" after a change request; no prior review, branch or worktree existed (task was `todo` on `main`), so this is a fresh claim (b6ce0358d) and first implementation.
+- Did: ported all 11 legacy theorems (PaymentIdempotency 2, AuthorizationSafety 3, DecisionsFailClosed 6) over the EMITTED corpus through the `TsLean` facade; 0 obsolete. New supporting lemmas: `findM_pure_eq` (x2, namespaced), `findReceipt_eq`, `processPayment_stored`, `authorize_run`. Effect results are stated two-stage (`run (f ..) = some (.ok eff)`, then `run (eff ())`); typed failures are `.thrown (.fail "..")`. `authorize_denial_is_typed` and `fault_is_not_denial` are strengthened (whole fault channel / every success value). No external hypotheses, no `Nat`. Report: `.plan/reports/P5-proof-port/T-P5-04b.md`. Imports appended (3 lines) to `proof/TsLeanProofs.lean`.
+- Scope amendment (§6.3, f595b98fb on `main`): touches +`packages/cli/test/golden/corpus.report.digest.json` +`.reports/tsl/verify/report.json` (R1/R3: new theorems enter the digest), plus the R2 acceptance line.
+- Acceptance:
+  - `lake build TsLeanProofs` → exit 0 (Build completed successfully)
+  - `node scripts/check-lean-axioms.mjs TsLeanProofs` → exit 0, clean; `#print axioms` on all 11: `propext, Classical.choice, Quot.sound` only
+  - every listed theorem appears in the report → yes, 11/11 rows in `.plan/reports/P5-proof-port/T-P5-04b.md`
+  - `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, verdict pass, 802 theorems PROVEN (main: 786). R3 claims comparison (`jq '{verdict, steps, summary, register, theorems}'`, main vs branch): verdict, steps, register unchanged; theorems: 16 added, 0 removed, 0 changed; summary: theorems/proven 786→802, declarationsWithProvenTheorems 179→192, theoremsAboutNoDeclaration 157→159 (the two `findM_pure_eq`). Re-run twice: report and digest byte-identical (determinism).
+  - `pnpm check` exits 0 → deferred to §9 step 5 (no §7 exception (a)/(b) applies: no scripts/, package.json, lockfile, lakefile, toolchain, schema.ts or vitest.config change)
+- Pre-review gate:
+  - `npx vitest run packages/cli` → exit 0, 36 files, 890 passed (includes `verify.test.ts`)
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 76-lake-proofs` → exit 0, ok
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 (ok); `node scripts/check-plan.mjs` → exit 0; `node scripts/check-plan.mjs --touches-diff T-P5-04b` → exit 0 (8 paths, all inside touches on main); trackers unchanged on branch.
+- Implementer mutations (hand-applied to the emitted corpus module, rebuilt, `lake env lean <proof file>`, restored): M1 stored `chargesIssued 0→1` → `processPayment_stored`; M2 guard `!(existing).isNone`→`(existing).isNone` → `processPayment_stored`; M3 stored `receipt := paymentId` → `processPayment_stored`; M4 `authorize` predicate drops the permission conjunct → `authorize_run`; M5 `(hit).isNone`→`!(hit).isNone` → `authorize_run`; M6 `evaluate` default `"Deny"→"Allow"` → `evaluate_denies_unless_admin`/`unwired_resolver_denies`/`anonymous_default_denies`; M7 `resolverAnonymous "none"→"admin"` → `anonymous_default_denies`; M8 `resolverNever "Unknown"→"admin"` → `unwired_resolver_denies`; M9 `if outage`→`if !outage` → `outage_fails_typed`/`healthy_path_resolves`; M10 outage `Effect.fail`→`return "Deny"` → `outage_fails_typed`. 10/10 killed. No Stryker/spool run (D-21).
+- Hubs: none held. Append-only: `proof/TsLeanProofs.lean` import block (own 3 lines; siblings T-P5-04a/c/d/e append too: keep both on rebase).
+- Open: `.reports/tsl/verify/report.json` is not in the §8 regenerated class, but every sibling that regenerates the digest rewrites it too; on a rebase conflict regenerate it with the verify command above rather than merging by hand. baseline-only: n/a (no full run by the implementer).
