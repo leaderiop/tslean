@@ -3,7 +3,7 @@ id: T-P5-04e
 title: "Effect proof port: CrossModuleTaggedError, TaggedDataUnion, MatcherUnion"
 phase: P5
 lane: adapters
-status: review
+status: done
 owner: wf102-impl-T-P5-04e
 claimed_at: 2026-12-17T07:13:34Z
 size: L
@@ -57,7 +57,7 @@ The PRD's headline use cases must be PROVEN in the new pipeline before cutover (
 - [x] the axiom check passes
 - [x] every listed theorem appears in the report
 - [x] the verify report and digest are regenerated with `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` (gate: `packages/cli/test/verify.test.ts`); the claims part changes only by the added theorems (R2/R3)
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -109,3 +109,10 @@ The PRD's headline use cases must be PROVEN in the new pipeline before cutover (
 - Reviewer mutations (hand-applied, `lake build` of the proof module, restored; D-21 keeps these; no Stryker run): r1 `missingAttribute_concrete` expects "rol" → killed · r2 `fieldMatchField_nested` expects the inner "b" → killed · r3 `matcherKind_exists` expects "eq" → killed · r4 corpus `stampSubjectId` returns `self.event` → killed (`TaggedDataUnion.lean:117`) · r5 corpus `isLeafMatcher` SomeMatch arm returns true → killed (`MatcherUnion.lean:108`) · r6 corpus `matcherDepth` leaf returns `int 1` → killed (`MatcherUnion.lean:149`). 6/6 killed, no survivors; tree restored and rebuilt clean.
 - Tree: `5a618118857930d26c9ae948225abd935fd28539` (rebased, before this entry). Baseline-only: n/a (full gate is the train's). Flakes: none.
 train: ready
+
+### 2026-12-17T12:45Z · wf102-train-2 · review → done
+- Train: wf102-train-2 (PROTOCOL §9.1), carried T-P5-04c, T-P5-04a, T-P5-04e, T-P5-13 in that order; every branch ended with `train: ready`. Stacked on `main` `69ef76c87` for the gate (gated top `48aa66525`), then rebased onto `main` `f1f29e94f` before the merge: 4 plan-only commits (T-P2-158 claim and touches amends: its task file and `.plan/TRACKER.md`), none in this train's paths, so only `node scripts/check-plan.mjs` was re-run (exit 0) per the §9 step 3 rule.
+- Train work on this branch: the stack pick of `495a242fc` stopped on `proof/TsLeanProofs.lean` (append-only import block, both sides kept in stack order: T-P5-04a's lines, then this task's two) and of `e5cc8326d` on `packages/cli/test/golden/corpus.report.digest.json` (regenerated artifact: this branch's side taken; the stack-top R4 regeneration on T-P5-13 supersedes it). No other change.
+- full gate: train wf102-train-2, `pnpm check` on the stack top `48aa66525` → exit 1 at check-step 68-test-time-budget, baseline-only: yes (no failure is the train's). (1) Step 68: `packages/front/test/lower-panic.test.ts > … > unknown-inspection: typeAt` over its 20020 ms allowance, still over when re-run alone (27423 ms, load1 16.66); it reproduces on `main` `69ef76c87` alone (27316 ms and 30470 ms, load1 13.8-16.9) as on the stack top (24825 ms and 32024 ms, load1 14.1): not the train's (§9.1 step 5, §11 rule 10). Every other test over budget in step 68 was within budget alone (load). (2) Because the gate aborts at step 68, the rest was run on the same top: `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` 70-front-hygiene … 90-report-claims (all 21 modules) → exit 0, each ok; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --vitest-only` → 17127 tests, the 3 KNOWN-FAILURE `evaluate-decision.differential` tests (baseline) and 1 unexpected, `packages/cli/test/drt-gate.test.ts > … > leakyExit (shared worker, 3 cases)` ("expected 0 to be greater than 0" on the fault count), which passes re-run alone (`-t leakyExit`: 2 passed, load1 21.18): a load flake (§11 rule 10), outside the train's diff (no `packages/cli/src` or `packages/drt` change). Steps 10-67 and the static/Lean checks before 68 all ok in the full run (load1 19.4 at start, 51-69 during the front suite).
+- Acceptance: `pnpm check` exits 0 → ticked from the train's full gate as baseline-only (above).
+- Status: done.
