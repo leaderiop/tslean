@@ -3,7 +3,7 @@ id: T-P6-70
 title: "Admit a wider record value at a record class argument whose narrowing the callee cannot let out (post-lowering, by the callee's effects)"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf102-impl-T-P6-70
 claimed_at: 2026-12-17T07:12:58Z
 size: M
@@ -53,7 +53,7 @@ T-P6-67 refuses a value of a wider record type at every position of a record cla
 
 - [x] `viaBase` is extracted and the DRT reports 0 divergences on it (cli test)
 - [x] an argument into a callee that returns, throws or passes on the value stays refused TSL-E214 (front test)
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -121,3 +121,10 @@ T-P6-67 refuses a value of a wider record type at every position of a record cla
 - Baseline-only: not run (the full gate is the train's).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-17T14:05Z · wf102-train-3 · review → done
+- Train wf102-train-3 (§9.1), carried alone: T-P6-70. Stack: detached worktree at main 470e6ff15, the 3 branch commits cherry-picked cleanly (no conflict); no regenerated artifact listed, R4 not applied.
+- full gate: train wf102-train-3, `pnpm check` exit 0 on the stack top 3d72eb7fd (tree = this branch's tree before this entry, less main's later plan amend), `run-check: all steps passed`; vitest `Tests 3 failed | 17130 passed (17133)`, the 3 failures being the baseline KNOWN-FAILURE `evaluate-decision.differential` tests (baseline-only); load 1-min 8.8–10.2.
+- Main moved during the gate (470e6ff15 → dc10fb135): two `plan(amend)` commits editing only T-P6-71's task file; rebased this branch onto dc10fb135 (clean; diff to the gated stack top = that task file only) and re-ran what they can affect: `node scripts/check-plan.mjs` → exit 0 (745 tasks valid, stale-tracker warning only, branch).
+- Ticked "`pnpm check` exits 0" from this gate. Mutation probes stay deferred (owner request 2026-12-17), as in the reviewer entry.
+- Verdict: merged (train wf102-train-3), status done.
