@@ -82,6 +82,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/backward-mode.test.ts",
   "packages/translate/test/block-lambda.test.ts",
   "packages/translate/test/literal-alias-text.test.ts",
+  "packages/translate/test/math-computed-member.test.ts",
   "packages/translate/test/constant-alias-name.test.ts",
   "packages/translate/test/callback-recursion.test.ts",
   "packages/translate/test/capture-read.test.ts",
