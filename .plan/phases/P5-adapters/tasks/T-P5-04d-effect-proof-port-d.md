@@ -3,7 +3,7 @@ id: T-P5-04d
 title: "Effect proof port: SchemaAliasWidening, SchemaStructWidening, SchemaUnionWidening"
 phase: P5
 lane: adapters
-status: review
+status: done
 owner: wf102-impl-T-P5-04d
 claimed_at: 2026-12-17T07:13:57Z
 size: M
@@ -57,7 +57,7 @@ The PRD's headline use cases must be PROVEN in the new pipeline before cutover (
 - [x] `lake build TsLeanProofs` exits 0
 - [x] the axiom check passes
 - [x] every listed theorem appears in the report
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -103,3 +103,9 @@ The PRD's headline use cases must be PROVEN in the new pipeline before cutover (
 - baseline-only: n/a (no full run by the reviewer; the train runs it).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-17T10:20Z · wf102-train-1 · review → done
+- Train: wf102-train-1 (PROTOCOL §9.1), carried T-P5-04d then T-P5-04b; stacked on `main` `daa0e8c60` for the gate, rebased onto `3b0ab320b` before the merge (a plan-only commit: one `.tasks` task file and `.plan/TRACKER.md`; tree outside the plan files identical to the gated top `1377c282d`, so nothing to re-run beyond `check-plan`, §9 step 3 rule).
+- full gate: train wf102-train-1, `pnpm check` on the stack top `1377c282d` → exit 0, `run-check: all steps passed` (no failures, not even the known baseline; load at start 23.04, at end 15.64).
+- Acceptance: `pnpm check` exits 0 → ticked from the train's full gate.
+- Status: done.
