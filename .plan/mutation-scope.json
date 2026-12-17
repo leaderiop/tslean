@@ -20,6 +20,7 @@
     "packages/front/src/specs.ts",
     "packages/front/src/throws.ts",
     "packages/front/src/trust.ts",
+    "packages/front/src/types/brand.ts",
     "packages/front/src/unknown-holders.ts",
     "packages/front/src/value-sources.ts"
   ],
