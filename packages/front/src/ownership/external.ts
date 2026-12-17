@@ -19,7 +19,11 @@ import { freshnessWitness, isFreshStorage, isUniquelyOwned } from "../value-sour
  *     record), is UNCONTRACTED: every place may be written and retained. The exception is an Effect row
  *     (T-P5-13, `effectRowContract` of `registry/effect.ts`): it captures every place and modifies none, and its
  *     capture is MODELLED (the Effect value it returns holds the operand, in JavaScript and in the Lean
- *     encoding), so a captured operand is accepted whoever else reaches it;
+ *     encoding), so a captured operand is accepted whoever else reaches it. A port operation call (T-P6-72,
+ *     `pkg:effect/Context#Service.op`) has the port contract (`PORT_OPERATION_CONTRACT`: it modifies and captures
+ *     nothing), the ASSUMED contract of the Layer binding (EL-COMP-011 §5), only where the program records that
+ *     assumption at the call's own span (the Effect adapter does, at every call handing an operand a slot could be
+ *     written in), so it is never silently trusted; a port operation call without the record is uncontracted;
  *  2. a **function value whose body is not in the program**: a `call` whose callee is a parameter, a lambda
  *     parameter, a mutable local, a module constant that is not a lambda, or a program function that
  *     writes its own parameters (`mutatesParams`) reached through a value;

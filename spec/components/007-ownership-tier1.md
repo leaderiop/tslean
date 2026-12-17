@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.26 |
+> | Revision | 1.27 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.27 (2026-12-17): CCR-EL-331 — T-P6-72 gives a port operation call an R-External contract (§9, *A port operation*; EL-COMP-011 revision 1.10 §5): it neither modifies nor captures a place. A port operation is the implementation a Layer binds to the port, code whose body is not in the program, so nothing holds the handler to the contract: it is the Layer binding's ASSUMED contract (EL-COMP-011 §5), and it applies only to a call at whose own span the TSIR records it as an `external` assumption, which the Effect adapter writes at every port operation call that hands an operand a writable slot could be in (`packages/front/src/adapters/effect.ts`), so the assumption is in the register of every claim that rests on it. A port operation read out of the port as a value, a parameter, a local and every other function value of unknown body stay uncontracted (`TSL-E309`). `readonly` is still no contract. Status changes: `SignatureHistory.signaturesFor` (was `TSL-E309`) and `signatureCount` (was `TSL-E217`) are extracted. |
 > | Change History | 1.26 (2026-12-17): CCR-EL-327 — T-P5-13 gives the Effect rows an R-External contract (§9, *The Effect rows*): every `pkg:effect/Effect#…` row the adapter lowers to a `libCall` (and `Effect.gen`) captures every argument place and modifies none, and the capture is modelled (the row's result holds the operand, in JavaScript and in the Lean encoding of EL-COMP-011 §10), so a record handed to `Effect.fail`/`Effect.succeed` that another name reaches is accepted (T-P5-03b finding F6: `Effect.fail(e)` of a parameter was `TSL-E309`). A later write stays refused by the write rules (`TSL-E314`, `TSL-E313`, `TSL-E300`); and an Effect value is now a writable operand of an uncontracted call when its success or error channel can hold a writable slot (it was never one, T-P5-03b): code whose body is not in the program could run it and write what it fails or succeeds with (`TSL-E309`). The port forms stay uncontracted. No new diagnostic code. |
 > | Change History | 1.25 (2026-12-16): CCR-EL-321 — T-P2-140 narrows `TSL-E313` (§4a, *The owned local builder*, *A lambda's own builder*): a builder declared, updated and returned inside one lambda block body is judged in the lambda's own frame, with the same conditions as a function body's, and emitted as a `let mut` rebinding inside the lambda's `do` block (`xs.map((x) => { const out = []; out.push(x); return out })` extracts, `#guard`ed against Node). A builder of an enclosing frame that a lambda updates, reads or captures stays `TSL-E313` (the lambda may run any number of times, or never), as do a lambda's own builder read by a nested closure or stored, the map write-back inside a lambda, and a generator block's locals. No new diagnostic code. |
 > | Change History | 1.24 (2026-12-15): CCR-EL-316 — T-P2-139 narrows `TSL-E313` (§4a, *The owned local builder*, *The splice rebinding*): `Array#splice(start, deleteCount, ...items)` as a statement on an owned local builder is admitted and emitted as the fallible rebinding `out ← TsLean.Array.splice out start deleteCount items` (`lean/TsLean/Array.lean`), whose clamping of a negative, NaN, infinite or out-of-range `start` and `deleteCount` is ECMA-262 §23.1.3.31's (`#guard`ed against Node; an omitted `deleteCount` deletes to the end; a fractional bound, which the model erased, is a model failure `nonIntegral`, never a value). Admitted only when `start` is given and `start` and `deleteCount` are typed `number` or a numeric literal: a `deleteCount` that may be `undefined` (`+0` when passed, to-the-end when omitted) stays `TSL-E313`, as does a kept result (`const removed = out.splice(0, 1)`). `sort`, `reverse`, `fill`, `copyWithin` and every other writer stay `TSL-E313`. No new diagnostic code. |
@@ -780,7 +781,29 @@ holds (§3: an external's argument escapes; `TSL-E314`, `TSL-E313`, `TSL-E300`);
 body is not in the program needs the Effect value handed to it, and an Effect whose success or error
 channel can hold a writable slot is a writable operand (above, `TSL-E309`). The port forms
 (`Context#Service`, `Context#Service.op`) are not rows: a port operation is the implementation the
-program is given, uncontracted.
+program is given, and its contract is the next paragraph's.
+
+*A port operation (T-P6-72, CCR-EL-331).* A port operation call (`store.lookup(query)`, `h.op(x)` inside
+`Tag.use`; the `libCall` of `pkg:effect/Context#Service.op`, EL-COMP-011 §10) applies the implementation a
+Layer binds to the port, code whose body is not in the program. Its contract **modifies** and **captures** no
+place: the handler neither writes nor retains its arguments. Nothing in the program holds the handler to it;
+it is the Layer binding's ASSUMED contract (EL-COMP-011 §5: the abstract services record is instantiated with
+the bound value, whose operations the model holds as Lean functions of their arguments, which can neither write
+nor keep them). An assumption is never silent: the contract applies to a call only where the TSIR records it as
+an `external` assumption at the call's own span (the front end records one at every port operation call that
+hands an operand a writable slot could be in, its note naming the operation), so it enters the assumption
+register of every claim that rests on the call (EL-COMP-013). A port operation call without that record is
+uncontracted. A port operation read out of the port as a value (`const op = store.lookup; op(q)`) is a function
+value of unknown body like any other (shape 2), uncontracted. `readonly` on the port's declared parameters is
+no part of the contract (§2).
+
+> Example (the ASSUMED port contract; a function value stays uncontracted).
+>
+> ```ts
+> const count = (q: Query) => Effect.gen(function* () { const s = yield* Store; return yield* s.lookup(q) })
+> // accepted, under the recorded assumption: the handler a Layer binds to `Store.lookup` neither writes nor keeps `q`
+> const apply = (q: Query, f: (q: Query) => number) => f(q)   // refused TSL-E309: `f` is no port operation call
+> ```
 
 > Example (the capture is modelled; a later write is refused by the write rules).
 >
