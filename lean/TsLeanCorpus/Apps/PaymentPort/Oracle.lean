@@ -6,8 +6,17 @@ import TsLeanCorpus.Apps.PaymentPort
 
 namespace TsLeanCorpus.Oracle.Apps.PaymentPort
 
-/-- `v:apps/payment-port.ts#checkout`: no oracle — an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b) -/
-def entry_0 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/payment-port.ts#checkout: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+/-- `v:apps/payment-port.ts#checkout` (an Effect function: the last argument is the services script, EL-COMP-009 §7.6). -/
+def entry_0 : TsLean.Oracle.Entry
+  | [a0, a1, a2, s] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decStr a0
+      let x1 ← TsLeanCorpus.Apps.PaymentPort.Codec.dec_Record_PaymentState a1
+      let x2 ← TsLean.Oracle.decNum a2
+      let services ← TsLean.Oracle.decServices ["Gateway"] s
+      let port0 ← TsLean.Oracle.decPort services "Gateway" ["charge"]
+      let script0_0 ← TsLean.Oracle.reqField port0 "charge" (TsLean.Oracle.decOpScript (fun vs => match vs with | [v0, v1] => do let y0 ← TsLean.Oracle.decStr v0; let y1 ← TsLean.Oracle.decNum v1; pure [TsLean.Oracle.encStr y0, TsLean.Oracle.encNum y1] | vs => TsLean.Oracle.argCount 2 vs) TsLean.Oracle.decStr TsLeanCorpus.Apps.PaymentPort.Codec.dec_Record_GatewayResult)
+      pure (TsLean.Oracle.observeEffect TsLeanCorpus.Apps.PaymentPort.Codec.enc_Record_PaymentOutcome TsLean.Oracle.encStr TsLean.Oracle.encRaw false (TsLeanCorpus.Apps.PaymentPort.checkout x0 x1 x2) ({ Gateway := { charge := fun y0 y1 => TsLean.Oracle.callOp "Gateway" "charge" [TsLean.Oracle.encStr y0, TsLean.Oracle.encNum y1] script0_0 } } : TsLeanCorpus.Apps.PaymentPort.Record_ServicesGatewayᵤ002D2f4efb4dc8c1))
+  | args => TsLean.Oracle.arity 4 args
 /-- `v:apps/payment-port.ts#findReceipt`. -/
 def entry_1 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do

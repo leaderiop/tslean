@@ -6,8 +6,17 @@ import TsLeanCorpus.Apps.ServicePort
 
 namespace TsLeanCorpus.Oracle.Apps.ServicePort
 
-/-- `v:apps/service-port.ts#activate`: no oracle — an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b) -/
-def entry_0 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/service-port.ts#activate: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+/-- `v:apps/service-port.ts#activate` (an Effect function: the last argument is the services script, EL-COMP-009 §7.6). -/
+def entry_0 : TsLean.Oracle.Entry
+  | [a0, s] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decStr a0
+      let services ← TsLean.Oracle.decServices ["Audit", "Database"] s
+      let port0 ← TsLean.Oracle.decPort services "Audit" ["record"]
+      let script0_0 ← TsLean.Oracle.reqField port0 "record" (TsLean.Oracle.decOpScript (fun vs => match vs with | [v0] => do let y0 ← TsLean.Oracle.decStr v0; pure [TsLean.Oracle.encStr y0] | vs => TsLean.Oracle.argCount 1 vs) (TsLean.Oracle.decNever "Audit.record failure") TsLean.Oracle.decBool)
+      let port1 ← TsLean.Oracle.decPort services "Database" ["findUser"]
+      let script1_0 ← TsLean.Oracle.reqField port1 "findUser" (TsLean.Oracle.decOpScript (fun vs => match vs with | [v0] => do let y0 ← TsLean.Oracle.decStr v0; pure [TsLean.Oracle.encStr y0] | vs => TsLean.Oracle.argCount 1 vs) (TsLean.Oracle.decNever "Database.findUser failure") TsLeanCorpus.Apps.ServicePort.Codec.dec_Record_User)
+      pure (TsLean.Oracle.observeEffect TsLeanCorpus.Apps.ServicePort.Codec.enc_Record_User TsLean.Oracle.encStr TsLean.Oracle.encRaw false (TsLeanCorpus.Apps.ServicePort.activate x0) ({ Audit := { record := fun y0 => TsLean.Oracle.callOp "Audit" "record" [TsLean.Oracle.encStr y0] script0_0 }, Database := { findUser := fun y0 => TsLean.Oracle.callOp "Database" "findUser" [TsLean.Oracle.encStr y0] script1_0 } } : TsLeanCorpus.Apps.ServicePort.Record_ServicesAuditDatabaseᵤ002D5ba0254e660d))
+  | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/service-port.ts#inactiveUser` (a module constant). -/
 def entry_1 : TsLean.Oracle.Entry
   | [] => .ok (TsLean.Oracle.encStr TsLeanCorpus.Apps.ServicePort.inactiveUser)

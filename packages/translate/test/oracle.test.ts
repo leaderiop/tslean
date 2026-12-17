@@ -11,7 +11,7 @@ import type { TsirModule, TsirType, TsirTypeDecl, TslValue, ValueCodec } from "@
 import { SCHEMA_VERSION, decodeTsirProgram, fromJson, programTypeTable, toJson, valueCodec } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { holdsUnknown } from "../../front/src/unknown-holders.ts"
-import { argumentDecoder, UNKNOWN_NO_CODEC } from "../src/oracle.ts"
+import { argumentDecoder, EFFECT_DATA_NO_CODEC, UNKNOWN_NO_CODEC } from "../src/oracle.ts"
 import { translate } from "../src/translation.ts"
 import { EFFECT_NO_CODEC, mentionsEffect } from "../src/types.ts"
 import type { OracleEntry } from "../src/oracle.ts"
@@ -370,14 +370,21 @@ describe("oracle generation (T-P4-02)", () => {
     const expected = modules.flatMap((m) => [...m.functions.map((f) => f.id as string), ...m.constants.map((c) => c.id as string)]).sort()
     expect(table.map((e) => e.key).sort()).toEqual(expected)
     // The only corpus refusals are the positions that hold an `unknown` value (T-P0-45: no tsl-value/0 codec), itself or
-    // in a record field (T-P0-46: the reason names the codec chain down to that field), and the Effect computations
-    // (T-P5-03b: an `EffM` is no value); each carries its reason.
+    // in a record field (T-P0-46: the reason names the codec chain down to that field), and the two Effect rows whose
+    // success channel holds an Effect `Option`/`Result` value (T-P5-14: no wire form); each carries its reason. Every
+    // other Effect computation is answered (T-P5-14, EL-COMP-009 §7.6): no entry is refused `EFFECT_NO_CODEC`.
     const refused = table.filter((e) => e.refused !== null)
     const unknownField = /the field `[^`]+` holds a value typed `unknown`, which has no tsl-value\/0 codec \(T-P0-45\)$/
-    expect(refused.filter((e) => e.refused !== UNKNOWN_NO_CODEC && e.refused !== EFFECT_NO_CODEC && !unknownField.test(e.refused ?? "")).map((e) => e.key)).toEqual([])
+    const effectData = `the success channel: ${EFFECT_DATA_NO_CODEC}`
+    expect(refused.filter((e) => e.refused !== UNKNOWN_NO_CODEC && e.refused !== effectData && !unknownField.test(e.refused ?? "")).map((e) => e.key)).toEqual([])
     const decls = new Map(modules.flatMap((m) => m.types).map((t) => [t.id as string, t]))
-    expect(refused.every((e) => [...e.params, e.result].some((t) => (e.refused === EFFECT_NO_CODEC ? mentionsEffect(t) : holdsUnknown(t, decls))))).toBe(true)
-    expect(refused.filter((e) => e.refused === EFFECT_NO_CODEC).map((e) => e.key).sort()).toEqual([
+    expect(refused.every((e) => [...e.params, e.result].some((t) => (e.refused === effectData ? mentionsEffect(t) : holdsUnknown(t, decls))))).toBe(true)
+    expect(refused.filter((e) => e.refused === EFFECT_NO_CODEC)).toEqual([])
+    expect(refused.filter((e) => e.refused === effectData).map((e) => e.key).sort()).toEqual([
+      "v:apps/workflow-effect-rows.ts#optionRow",
+      "v:apps/workflow-effect-rows.ts#resultRow",
+    ])
+    expect(table.filter((e) => e.effect !== undefined && e.refused === null).map((e) => e.key).sort()).toEqual([
       "v:apps/authorization-service.ts#authorize",
       "v:apps/class-service-port.ts#Directory.findUser",
       "v:apps/class-service-port.ts#lookupName",
@@ -395,8 +402,6 @@ describe("oracle generation (T-P4-02)", () => {
       "v:apps/workflow-effect-rows.ts#genRow",
       "v:apps/workflow-effect-rows.ts#lookup",
       "v:apps/workflow-effect-rows.ts#mapRow",
-      "v:apps/workflow-effect-rows.ts#optionRow",
-      "v:apps/workflow-effect-rows.ts#resultRow",
       "v:apps/workflow-effect-rows.ts#succeedRow",
       "v:apps/workflow-effect-rows.ts#syncRow",
     ])
@@ -499,7 +504,8 @@ describe("tsl-oracle: the corpus oracle executable (T-P4-02)", () => {
     const codec = contextOf(modules)
     const decls = new Map<string, TsirTypeDecl>(modules.flatMap((m) => m.types.map((d) => [d.id as string, d] as const)))
     const rand = mulberry32(SEED)
-    const table = translate(modules, { root: DEFAULT_LEAN_ROOT }).oracle.filter((e) => e.exported && e.refused === null)
+    // An Effect entry answers the run of its Effect under a services script (T-P5-14): packages/translate/test/effect-oracle.test.ts compares it with Node's runEffect.
+    const table = translate(modules, { root: DEFAULT_LEAN_ROOT }).oracle.filter((e) => e.exported && e.refused === null && e.effect === undefined)
     const verdicts: { key: string; verdict: Verdict; args: unknown; node: Outcome; lean: Outcome }[] = []
     const illTyped: string[] = []
     // The async functions of the corpus (T-P5-05): Node awaits them.

@@ -23,8 +23,14 @@ def entry_2 : TsLean.Oracle.Entry
       let x0 ← TsLean.Oracle.decNum a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PaymentService.makeReceipt (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
-/-- `v:apps/payment-service.ts#processPayment`: no oracle — an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b) -/
-def entry_3 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/payment-service.ts#processPayment: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+/-- `v:apps/payment-service.ts#processPayment` (an Effect function: the last argument is the services script, EL-COMP-009 §7.6). -/
+def entry_3 : TsLean.Oracle.Entry
+  | [a0, a1, s] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLeanCorpus.Apps.PaymentService.Codec.dec_Record_PaymentState a0
+      let x1 ← TsLean.Oracle.decStr a1
+      let _ ← TsLean.Oracle.decServices [] s
+      pure (TsLean.Oracle.observeEffect TsLeanCorpus.Apps.PaymentService.Codec.enc_Record_PaymentOutcome TsLean.Oracle.encEmpty TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PaymentService.processPayment (ε := Empty) x0 x1) ())
+  | args => TsLean.Oracle.arity 3 args
 /-- `v:apps/payment-service.ts#withStoredReceipt`. -/
 def entry_4 : TsLean.Oracle.Entry
   | [a0, a1, a2] => TsLean.Oracle.runDecoded do

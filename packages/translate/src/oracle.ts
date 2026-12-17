@@ -1,5 +1,5 @@
 import type { TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
-import { EFFECT_NO_CODEC, mentionsEffect } from "./types.ts"
+import { EFFECT_MODEL, EFFECT_NO_CODEC, isNeverType, mentionsEffect } from "./types.ts"
 import { codecView, CodecRefused, leanCodec } from "./codec.ts"
 import { REGEXP_NO_CODEC, mentionsRegExp } from "./regex-term.ts"
 import type { CodecView } from "./codec.ts"
@@ -7,10 +7,11 @@ import { errorTypeOf } from "./funs.ts"
 import { backwardModeOf } from "./backward-mode.ts"
 import { indexProgram, referencedTypes } from "./program.ts"
 import type { Linked, ProgramIndex } from "./program.ts"
-import { exportNameOf, idModule, mentionsUnknown, typeTable } from "@ts-lean/tsir"
+import { exportNameOf, idModule, mentionsUnknown, recordOf, typeTable, unaliased } from "@ts-lean/tsir"
 import { leanNames } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
 import { docCommentText, leanStringLiteral } from "./print.ts"
+import { mangleIdent } from "./names.ts"
 
 /* ------------------------------------------------------------------ *
  * Lean DRT oracles (T-P4-02, ADR-EL-014, EL-COMP-009 §7).
@@ -73,6 +74,36 @@ export interface OracleEntry {
   readonly reachesExternal: boolean
   /** Why this declaration has no oracle (its entry answers `{"error"}`). */
   readonly refused: string | null
+  /** Present when the declaration's result (a constant's type) is an `Effect<A, E, R>` and the entry answers its RUN
+   * (T-P5-14, EL-COMP-009 §7.6): the request carries one more argument after `params`, the services script, and the
+   * answer is `{"success"}` / `{"failure"}` / `{"defect"}` / `{"unscripted"}` (or `{"throw"}` when the call throws
+   * before an Effect exists). Absent for every other entry. */
+  readonly effect?: OracleEffect
+}
+
+/** The Effect channels and the services record of an answered Effect entry (T-P5-14): what the DRT samples stub replies
+ * from (an operation's `success`/`failure` channels) and the order the services script binds the ports in. */
+export interface OracleEffect {
+  /** The success channel `A` (`never`: the run cannot succeed). */
+  readonly success: TsirType
+  /** The typed failure channel `E` (`never`: the run cannot fail typed). */
+  readonly failure: TsirType
+  /** The ports of `R`, by key, in the services record's field order (empty when `R` is `never`). */
+  readonly ports: readonly OraclePort[]
+}
+
+/** One port of the services record: its key and its operations. */
+export interface OraclePort {
+  readonly key: string
+  readonly ops: readonly OraclePortOp[]
+}
+
+/** One operation of a port: `(…params) => Effect<success, failure>` (its requirement is `never`). */
+export interface OraclePortOp {
+  readonly name: string
+  readonly params: readonly TsirType[]
+  readonly success: TsirType
+  readonly failure: TsirType
 }
 
 /** A member of a class (T-P6-09): the front end names it `Class.member`, a name no module export has (T-P6-49). */
@@ -122,6 +153,104 @@ function codecOf(type: TsirType, ctx: OracleCtx): { readonly enc: string; readon
   }
 }
 
+/** The oracle refusal of an Effect `Option` or `Result` value on an Effect entry's success or failure channel. */
+export const EFFECT_DATA_NO_CODEC = "an Effect `Option`/`Result` value has no tsl-value/0 codec: no wire form is defined for it, and the Node runner captures neither faithfully (its `_tag` is on the prototype, so a structured clone keeps only `value`/`success`/`failure`; T-P5-14)"
+
+/** The channels of an `Effect<A, E, R>` type (through aliases), or `undefined`. */
+function effectChannelsOf(type: TsirType, ctx: OracleCtx): { readonly A: TsirType; readonly E: TsirType; readonly R: TsirType } | undefined {
+  const t = unaliased(type, ctx.view.decls)
+  if (t.k !== "lib" || t.model !== EFFECT_MODEL || t.args.length !== 3) return undefined
+  const [A, E, R] = t.args as readonly [TsirType, TsirType, TsirType]
+  return { A, E, R }
+}
+
+/** The codec of an Effect channel: a `never` channel has the empty carrier (no value is encoded, no reply decodes); a
+ * channel that holds an Effect adapter value (`Option`, `Result`) has none. */
+function channelCodec(type: TsirType, what: string, ctx: OracleCtx): { readonly enc: string; readonly dec: string } {
+  if (isNeverType(type)) return { enc: `${O}.encEmpty`, dec: `(${O}.decNever ${leanStringLiteral(what)})` }
+  if (mentionsEffect(type)) throw new Refused(`the ${what} channel: ${EFFECT_DATA_NO_CODEC}`)
+  try {
+    return codecOf(type, ctx)
+  } catch (error) {
+    if (error instanceof Refused) throw new Refused(`the ${what} channel: ${error.message}`)
+    throw error
+  }
+}
+
+/** The ports of a services record `R` (EL-COMP-011 §5, §10: one field per port key, each an operations record whose
+ * operations return `Effect<A, E>` with no requirement of their own). Refused for any other shape: the oracle could
+ * not build a pure `R` the Node stubs agree with. */
+function portsOf(R: TsirType, ctx: OracleCtx): { readonly ports: readonly OraclePort[]; readonly record: string | null } {
+  if (isNeverType(R)) return { ports: [], record: null }
+  const services = recordOf(R, ctx.view.decls)
+  if (services === undefined) throw new Refused("the requirement `R` is not a services record (EL-COMP-011 §10)")
+  const ports = services.fields.map((field): OraclePort => {
+    if (field.optional) throw new Refused(`the port \`${field.name}\` is optional: the stubs bind every port of \`R\``)
+    const port = recordOf(field.type, ctx.view.decls)
+    if (port === undefined) throw new Refused(`the port \`${field.name}\` is not an operations record (EL-COMP-011 §5)`)
+    const ops = port.fields.map((op): OraclePortOp => {
+      const fn = unaliased(op.type, ctx.view.decls)
+      const where = `the operation \`${field.name}.${op.name}\``
+      if (op.optional || fn.k !== "fn") throw new Refused(`${where} is not a required function (EL-COMP-011 §5)`)
+      if (fn.rest === true) throw new Refused(`${where} has a rest parameter`)
+      const channels = effectChannelsOf(fn.result, ctx)
+      if (channels === undefined) throw new Refused(`${where} does not return an \`Effect\` (a stub answers one)`)
+      if (!isNeverType(channels.R)) throw new Refused(`${where} has a requirement of its own`)
+      return { name: op.name, params: fn.params, success: channels.A, failure: channels.E }
+    })
+    return { key: field.name, ops }
+  })
+  return { ports, record: ctx.view.names.ref(services.id as string, "record") }
+}
+
+/** The Lean lines of an Effect entry (T-P5-14, EL-COMP-009 §7.6): decode the arguments and the services script, build
+ * the pure `R` of the script, and classify the run with `observeEffect`. `call` is the generated declaration applied to
+ * the decoded arguments (`x<i>`), a `JsResult` of the `EffM`. */
+function effectEntryLines(name: string, args: readonly { readonly dec: string }[], channels: { readonly A: TsirType; readonly E: TsirType; readonly R: TsirType }, encErr: string, external: string, call: string, ctx: OracleCtx): { readonly lines: readonly string[]; readonly effect: OracleEffect } {
+  const success = channelCodec(channels.A, "success", ctx)
+  const failure = channelCodec(channels.E, "failure", ctx)
+  const { ports, record } = portsOf(channels.R, ctx)
+  const scripts: string[] = []
+  const portTerms: string[] = []
+  ports.forEach((port, p) => {
+    scripts.push(`      let port${p} ← ${O}.decPort services ${leanStringLiteral(port.key)} [${port.ops.map((o) => leanStringLiteral(o.name)).join(", ")}]`)
+    const opTerms = port.ops.map((op, o) => {
+      const where = `the operation \`${port.key}.${op.name}\``
+      const params = op.params.map((t) => {
+        try {
+          return codecOf(t, ctx)
+        } catch (error) {
+          if (error instanceof Refused) throw new Refused(`${where}: ${error.message}`)
+          throw error
+        }
+      })
+      const opSuccess = channelCodec(op.success, `${port.key}.${op.name} success`, ctx)
+      const opFailure = channelCodec(op.failure, `${port.key}.${op.name} failure`, ctx)
+      const vs = params.map((_, i) => `v${i}`)
+      const canon = params.length === 0
+        ? `(fun vs => match vs with | [] => pure [] | vs => ${O}.argCount 0 vs)`
+        : `(fun vs => match vs with | [${vs.join(", ")}] => do ${params.map((c, i) => `let y${i} ← ${c.dec} v${i}; `).join("")}pure [${params.map((c, i) => `${c.enc} y${i}`).join(", ")}] | vs => ${O}.argCount ${params.length} vs)`
+      const script = `script${p}_${o}`
+      scripts.push(`      let ${script} ← ${O}.reqField port${p} ${leanStringLiteral(op.name)} (${O}.decOpScript ${canon} ${opFailure.dec} ${opSuccess.dec})`)
+      const ys = params.length === 0 ? ["_"] : params.map((_, i) => `y${i}`)
+      return `${mangleIdent(op.name)} := fun ${ys.join(" ")} => ${O}.callOp ${leanStringLiteral(port.key)} ${leanStringLiteral(op.name)} [${params.map((c, i) => `${c.enc} y${i}`).join(", ")}] ${script}`
+    })
+    portTerms.push(`${mangleIdent(port.key)} := { ${opTerms.join(", ")} }`)
+  })
+  const servicesTerm = record === null ? "()" : `({ ${portTerms.join(", ")} } : ${record})`
+  const all = [...args.map((_, i) => `a${i}`), "s"]
+  const lines = [
+    `def ${name} : ${O}.Entry`,
+    `  | [${all.join(", ")}] => ${O}.runDecoded do`,
+    ...args.map((p, i) => `      let x${i} ← ${p.dec} a${i}`),
+    `      let ${ports.length === 0 ? "_" : "services"} ← ${O}.decServices [${ports.map((p) => leanStringLiteral(p.key)).join(", ")}] s`,
+    ...scripts,
+    `      pure (${O}.observeEffect ${success.enc} ${failure.enc} ${encErr} ${external} (${call}) ${servicesTerm})`,
+    `  | args => ${O}.arity ${all.length} args`,
+  ]
+  return { lines, effect: { success: channels.A, failure: channels.E, ports } }
+}
+
 /** The thrown type an oracle reports, from the emitter's error type. */
 function thrownOf(fn: TsirFunction, view: OracleView): TsirType | "opaque" | null {
   const kind = errorTypeOf(fn, view.index.fixedError(fn.id as string), view.index.meetsFunctionField(fn.id as string))
@@ -166,6 +295,16 @@ function renderEntries(mod: TsirModule, ctx: OracleCtx, view: OracleView): reado
       const base: OracleEntry = { key: item.id, module: mod.path, name: c.name, exportName: c.name, kind: "constant", exported: c.exported, params: [], result: c.type, throws: null, post: [], reachesExternal: false, refused: null }
       try {
         translatorRefused(item.id)
+        // An Effect constant (T-P5-14): its value is the Effect; the entry answers its run under the services script.
+        const channels = effectChannelsOf(c.type, ctx)
+        if (channels !== undefined) {
+          const rendered = effectEntryLines(name, [], channels, `${O}.encEmpty`, "false", `(pure ${ctx.view.names.ref(c.id as string)} : TsLean.JsResult Empty _)`, ctx)
+          out.push({
+            entry: { ...base, effect: rendered.effect },
+            lines: [`/-- \`${docCommentText(item.id)}\` (an Effect constant: the only argument is the services script, EL-COMP-009 §7.6). -/`, ...rendered.lines],
+          })
+          return
+        }
         const r = codecOf(c.type, ctx)
         out.push({
           entry: base,
@@ -191,11 +330,22 @@ function renderEntries(mod: TsirModule, ctx: OracleCtx, view: OracleView): reado
     try {
       translatorRefused(item.id)
       const params = fn.params.map((p) => codecOf(p.type, ctx))
-      const result = codecOf(fn.result, ctx)
       const encErr = thrown === null ? `${O}.encEmpty` : thrown === "opaque" ? `${O}.encRaw` : codecOf(thrown, ctx).enc
-      const args = params.map((_, i) => `a${i}`)
       const call = `${ctx.view.names.ref(fn.id as string)}${thrown === null ? " (ε := Empty)" : ""}${params.map((_, i) => ` x${i}`).join("")}`
       const external = view.index.reachesExternal(fn.id as string) ? "true" : "false"
+      // An Effect function (T-P5-14): the entry answers the RUN of the Effect it returns, under the services script.
+      const channels = effectChannelsOf(fn.result, ctx)
+      if (channels !== undefined) {
+        if (backwardModeOf(fn).k === "backward") throw new Refused("a backward-mode Effect function: the answer has no post-state form for an Effect run")
+        const rendered = effectEntryLines(name, params, channels, encErr, external, call, ctx)
+        out.push({
+          entry: { ...base, effect: rendered.effect },
+          lines: [`/-- \`${docCommentText(item.id)}\` (an Effect function: the last argument is the services script, EL-COMP-009 §7.6). -/`, ...rendered.lines],
+        })
+        return
+      }
+      const result = codecOf(fn.result, ctx)
+      const args = params.map((_, i) => `a${i}`)
       // A backward-mode declaration (T-OUT-03) answers `R × P` and throws `E × P`, `P` the mutated parameters' values
       // (one value, or a right-nested product, in parameter order): `observeBackward` answers the result and the
       // post-state of each mutated parameter, encoded through that parameter's own value form (T-RUN-06, ADR-EL-012).
@@ -268,6 +418,8 @@ function renderModule(mod: TsirModule, view: OracleView): ModuleOracle {
     if (e.entry.refused !== null) continue
     for (const t of [...e.entry.params, e.entry.result]) foreignCodecOwners(t, ctx, foreign)
     if (e.entry.throws !== null && e.entry.throws !== "opaque") foreignCodecOwners(e.entry.throws, ctx, foreign)
+    // An Effect entry also decodes and encodes at its ports' operation types (T-P5-14).
+    for (const port of e.entry.effect?.ports ?? []) for (const op of port.ops) for (const t of [...op.params, op.success, op.failure]) foreignCodecOwners(t, ctx, foreign)
   }
   const imports = [
     "import TsLean.Oracle",

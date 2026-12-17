@@ -19,6 +19,11 @@ export const PR_CASES = 200
 /** Nightly profile: the case floor over the whole corpus (TSL-S3). */
 export const NIGHTLY_MIN_TOTAL = 1_000_000
 
+/** Why the DRT gate does not run an answered Effect entry yet (T-P5-14 answers it; T-P5-11 wires the run): the oracle
+ * answers the RUN of the Effect under a services script (EL-COMP-009 §7.6), a request the plain call path does not make,
+ * and Node calls it through `TsRunner.runEffect`, not `run`. Until T-P5-11 the entry is listed under `notRun`. */
+export const EFFECT_NOT_WIRED = "the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
+
 /** The corpus as the DRT run sees it: every function/constant with its
  * oracle entry, effect summary and TypeScript file. */
 export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: string): { functions: DrtFunction[]; codec: ValueCodec; literals: Map<string, LiteralPools> } {
@@ -40,7 +45,7 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
       ...(fn?.params.at(-1)?.rest === true ? { rest: true } : {}),
       result: e.result,
       throws: e.throws,
-      refused: e.refused,
+      refused: e.refused ?? (e.effect !== undefined ? EFFECT_NOT_WIRED : null),
       modulePath: resolve(sourceRoot, e.module),
       mutatesParams: (fn?.params ?? []).flatMap((p, i) => (mutated.has(p.id) ? [i] : [])),
       mutatesCaptures: fn?.effects.mutatesCaptures ?? false,

@@ -10,8 +10,15 @@ namespace TsLeanCorpus.Oracle.Apps.AuthorizationService
 def entry_0 : TsLean.Oracle.Entry
   | [] => .ok (TsLean.Oracle.encStr TsLeanCorpus.Apps.AuthorizationService.authorizationDenied)
   | args => TsLean.Oracle.arity 0 args
-/-- `v:apps/authorization-service.ts#authorize`: no oracle — an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b) -/
-def entry_1 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/authorization-service.ts#authorize: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+/-- `v:apps/authorization-service.ts#authorize` (an Effect function: the last argument is the services script, EL-COMP-009 §7.6). -/
+def entry_1 : TsLean.Oracle.Entry
+  | [a0, a1, a2, s] => TsLean.Oracle.runDecoded do
+      let x0 ← (TsLean.Oracle.decList TsLeanCorpus.Apps.AuthorizationService.Codec.dec_Record_Grant) a0
+      let x1 ← TsLean.Oracle.decStr a1
+      let x2 ← TsLean.Oracle.decStr a2
+      let _ ← TsLean.Oracle.decServices [] s
+      pure (TsLean.Oracle.observeEffect TsLeanCorpus.Apps.AuthorizationService.Codec.enc_Record_Execution TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.AuthorizationService.authorize (ε := Empty) x0 x1 x2) ())
+  | args => TsLean.Oracle.arity 4 args
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/
 def table : List (String × TsLean.Oracle.Entry) := [

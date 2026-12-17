@@ -6,30 +6,81 @@ import TsLeanCorpus.Apps.WorkflowEffectRows
 
 namespace TsLeanCorpus.Oracle.Apps.WorkflowEffectRows
 
-/-- `v:apps/workflow-effect-rows.ts#allRow`: no oracle — an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b) -/
-def entry_0 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/workflow-effect-rows.ts#allRow: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
-/-- `v:apps/workflow-effect-rows.ts#catchRow`: no oracle — an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b) -/
-def entry_1 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/workflow-effect-rows.ts#catchRow: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
-/-- `v:apps/workflow-effect-rows.ts#catchTagRow`: no oracle — an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b) -/
-def entry_2 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/workflow-effect-rows.ts#catchTagRow: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
-/-- `v:apps/workflow-effect-rows.ts#failRow`: no oracle — an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b) -/
-def entry_3 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/workflow-effect-rows.ts#failRow: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
-/-- `v:apps/workflow-effect-rows.ts#flatMapRow`: no oracle — an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b) -/
-def entry_4 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/workflow-effect-rows.ts#flatMapRow: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
-/-- `v:apps/workflow-effect-rows.ts#genRow`: no oracle — an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b) -/
-def entry_5 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/workflow-effect-rows.ts#genRow: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
-/-- `v:apps/workflow-effect-rows.ts#lookup`: no oracle — an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b) -/
-def entry_6 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/workflow-effect-rows.ts#lookup: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
-/-- `v:apps/workflow-effect-rows.ts#mapRow`: no oracle — an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b) -/
-def entry_7 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/workflow-effect-rows.ts#mapRow: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
-/-- `v:apps/workflow-effect-rows.ts#optionRow`: no oracle — an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b) -/
-def entry_8 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/workflow-effect-rows.ts#optionRow: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
-/-- `v:apps/workflow-effect-rows.ts#resultRow`: no oracle — an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b) -/
-def entry_9 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/workflow-effect-rows.ts#resultRow: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
-/-- `v:apps/workflow-effect-rows.ts#succeedRow`: no oracle — an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b) -/
-def entry_10 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/workflow-effect-rows.ts#succeedRow: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
-/-- `v:apps/workflow-effect-rows.ts#syncRow`: no oracle — an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b) -/
-def entry_11 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/workflow-effect-rows.ts#syncRow: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+/-- `v:apps/workflow-effect-rows.ts#allRow` (an Effect function: the last argument is the services script, EL-COMP-009 §7.6). -/
+def entry_0 : TsLean.Oracle.Entry
+  | [a0, a1, s] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decNum a0
+      let x1 ← TsLean.Oracle.decStr a1
+      let _ ← TsLean.Oracle.decServices [] s
+      pure (TsLean.Oracle.observeEffect (TsLean.Oracle.encTuple (TsLean.Oracle.encTupCons TsLean.Oracle.encNum (TsLean.Oracle.encTupLast TsLean.Oracle.encStr))) TsLean.Oracle.encEmpty TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.WorkflowEffectRows.allRow (ε := Empty) x0 x1) ())
+  | args => TsLean.Oracle.arity 3 args
+/-- `v:apps/workflow-effect-rows.ts#catchRow` (an Effect function: the last argument is the services script, EL-COMP-009 §7.6). -/
+def entry_1 : TsLean.Oracle.Entry
+  | [a0, s] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decNum a0
+      let _ ← TsLean.Oracle.decServices [] s
+      pure (TsLean.Oracle.observeEffect TsLean.Oracle.encNum TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.WorkflowEffectRows.catchRow (ε := Empty) x0) ())
+  | args => TsLean.Oracle.arity 2 args
+/-- `v:apps/workflow-effect-rows.ts#catchTagRow` (an Effect function: the last argument is the services script, EL-COMP-009 §7.6). -/
+def entry_2 : TsLean.Oracle.Entry
+  | [a0, s] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decNum a0
+      let _ ← TsLean.Oracle.decServices [] s
+      pure (TsLean.Oracle.observeEffect TsLean.Oracle.encNum TsLeanCorpus.Apps.WorkflowEffectRows.Codec.enc_Union_LookupError TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.WorkflowEffectRows.catchTagRow (ε := Empty) x0) ())
+  | args => TsLean.Oracle.arity 2 args
+/-- `v:apps/workflow-effect-rows.ts#failRow` (an Effect function: the last argument is the services script, EL-COMP-009 §7.6). -/
+def entry_3 : TsLean.Oracle.Entry
+  | [a0, s] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decNum a0
+      let _ ← TsLean.Oracle.decServices [] s
+      pure (TsLean.Oracle.observeEffect TsLean.Oracle.encNum TsLeanCorpus.Apps.WorkflowEffectRows.Codec.enc_Union_LookupError TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.WorkflowEffectRows.failRow (ε := Empty) x0) ())
+  | args => TsLean.Oracle.arity 2 args
+/-- `v:apps/workflow-effect-rows.ts#flatMapRow` (an Effect function: the last argument is the services script, EL-COMP-009 §7.6). -/
+def entry_4 : TsLean.Oracle.Entry
+  | [a0, s] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decNum a0
+      let _ ← TsLean.Oracle.decServices [] s
+      pure (TsLean.Oracle.observeEffect TsLean.Oracle.encNum TsLeanCorpus.Apps.WorkflowEffectRows.Codec.enc_Union_LookupError TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.WorkflowEffectRows.flatMapRow (ε := Empty) x0) ())
+  | args => TsLean.Oracle.arity 2 args
+/-- `v:apps/workflow-effect-rows.ts#genRow` (an Effect function: the last argument is the services script, EL-COMP-009 §7.6). -/
+def entry_5 : TsLean.Oracle.Entry
+  | [a0, s] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decNum a0
+      let _ ← TsLean.Oracle.decServices [] s
+      pure (TsLean.Oracle.observeEffect TsLean.Oracle.encNum TsLeanCorpus.Apps.WorkflowEffectRows.Codec.enc_Union_LookupError TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.WorkflowEffectRows.genRow (ε := Empty) x0) ())
+  | args => TsLean.Oracle.arity 2 args
+/-- `v:apps/workflow-effect-rows.ts#lookup` (an Effect function: the last argument is the services script, EL-COMP-009 §7.6). -/
+def entry_6 : TsLean.Oracle.Entry
+  | [a0, s] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decNum a0
+      let _ ← TsLean.Oracle.decServices [] s
+      pure (TsLean.Oracle.observeEffect TsLean.Oracle.encNum TsLeanCorpus.Apps.WorkflowEffectRows.Codec.enc_Union_LookupError TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.WorkflowEffectRows.lookup (ε := Empty) x0) ())
+  | args => TsLean.Oracle.arity 2 args
+/-- `v:apps/workflow-effect-rows.ts#mapRow` (an Effect function: the last argument is the services script, EL-COMP-009 §7.6). -/
+def entry_7 : TsLean.Oracle.Entry
+  | [a0, s] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decNum a0
+      let _ ← TsLean.Oracle.decServices [] s
+      pure (TsLean.Oracle.observeEffect TsLean.Oracle.encNum TsLeanCorpus.Apps.WorkflowEffectRows.Codec.enc_Union_LookupError TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.WorkflowEffectRows.mapRow (ε := Empty) x0) ())
+  | args => TsLean.Oracle.arity 2 args
+/-- `v:apps/workflow-effect-rows.ts#optionRow`: no oracle — the success channel: an Effect `Option`/`Result` value has no tsl-value/0 codec: no wire form is defined for it, and the Node runner captures neither faithfully (its `_tag` is on the prototype, so a structured clone keeps only `value`/`success`/`failure`; T-P5-14) -/
+def entry_8 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/workflow-effect-rows.ts#optionRow: the success channel: an Effect `Option`/`Result` value has no tsl-value/0 codec: no wire form is defined for it, and the Node runner captures neither faithfully (its `_tag` is on the prototype, so a structured clone keeps only `value`/`success`/`failure`; T-P5-14)"
+/-- `v:apps/workflow-effect-rows.ts#resultRow`: no oracle — the success channel: an Effect `Option`/`Result` value has no tsl-value/0 codec: no wire form is defined for it, and the Node runner captures neither faithfully (its `_tag` is on the prototype, so a structured clone keeps only `value`/`success`/`failure`; T-P5-14) -/
+def entry_9 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/workflow-effect-rows.ts#resultRow: the success channel: an Effect `Option`/`Result` value has no tsl-value/0 codec: no wire form is defined for it, and the Node runner captures neither faithfully (its `_tag` is on the prototype, so a structured clone keeps only `value`/`success`/`failure`; T-P5-14)"
+/-- `v:apps/workflow-effect-rows.ts#succeedRow` (an Effect function: the last argument is the services script, EL-COMP-009 §7.6). -/
+def entry_10 : TsLean.Oracle.Entry
+  | [a0, s] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decNum a0
+      let _ ← TsLean.Oracle.decServices [] s
+      pure (TsLean.Oracle.observeEffect TsLean.Oracle.encNum TsLean.Oracle.encEmpty TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.WorkflowEffectRows.succeedRow (ε := Empty) x0) ())
+  | args => TsLean.Oracle.arity 2 args
+/-- `v:apps/workflow-effect-rows.ts#syncRow` (an Effect function: the last argument is the services script, EL-COMP-009 §7.6). -/
+def entry_11 : TsLean.Oracle.Entry
+  | [a0, s] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decNum a0
+      let _ ← TsLean.Oracle.decServices [] s
+      pure (TsLean.Oracle.observeEffect TsLean.Oracle.encNum TsLean.Oracle.encEmpty TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.WorkflowEffectRows.syncRow (ε := Empty) x0) ())
+  | args => TsLean.Oracle.arity 2 args
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/
 def table : List (String × TsLean.Oracle.Entry) := [

@@ -6,10 +6,24 @@ import TsLeanCorpus.Apps.ClassServicePort
 
 namespace TsLeanCorpus.Oracle.Apps.ClassServicePort
 
-/-- `v:apps/class-service-port.ts#Directory.findUser`: no oracle — an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b) -/
-def entry_0 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/class-service-port.ts#Directory.findUser: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
-/-- `v:apps/class-service-port.ts#lookupName`: no oracle — an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b) -/
-def entry_1 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/class-service-port.ts#lookupName: an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+/-- `v:apps/class-service-port.ts#Directory.findUser` (an Effect function: the last argument is the services script, EL-COMP-009 §7.6). -/
+def entry_0 : TsLean.Oracle.Entry
+  | [a0, s] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decStr a0
+      let services ← TsLean.Oracle.decServices ["qadi/Directory"] s
+      let port0 ← TsLean.Oracle.decPort services "qadi/Directory" ["findUser"]
+      let script0_0 ← TsLean.Oracle.reqField port0 "findUser" (TsLean.Oracle.decOpScript (fun vs => match vs with | [v0] => do let y0 ← TsLean.Oracle.decStr v0; pure [TsLean.Oracle.encStr y0] | vs => TsLean.Oracle.argCount 1 vs) TsLean.Oracle.decStr TsLeanCorpus.Apps.ClassServicePort.Codec.dec_Record_User)
+      pure (TsLean.Oracle.observeEffect TsLeanCorpus.Apps.ClassServicePort.Codec.enc_Record_User TsLean.Oracle.encStr TsLean.Oracle.encRaw false (TsLeanCorpus.Apps.ClassServicePort.«Directory.findUser» x0) ({ «qadi/Directory» := { findUser := fun y0 => TsLean.Oracle.callOp "qadi/Directory" "findUser" [TsLean.Oracle.encStr y0] script0_0 } } : TsLeanCorpus.Apps.ClassServicePort.Record_ServicesQadi_Directoryᵤ002D4831b4de3c9d))
+  | args => TsLean.Oracle.arity 2 args
+/-- `v:apps/class-service-port.ts#lookupName` (an Effect function: the last argument is the services script, EL-COMP-009 §7.6). -/
+def entry_1 : TsLean.Oracle.Entry
+  | [a0, s] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decStr a0
+      let services ← TsLean.Oracle.decServices ["qadi/Directory"] s
+      let port0 ← TsLean.Oracle.decPort services "qadi/Directory" ["findUser"]
+      let script0_0 ← TsLean.Oracle.reqField port0 "findUser" (TsLean.Oracle.decOpScript (fun vs => match vs with | [v0] => do let y0 ← TsLean.Oracle.decStr v0; pure [TsLean.Oracle.encStr y0] | vs => TsLean.Oracle.argCount 1 vs) TsLean.Oracle.decStr TsLeanCorpus.Apps.ClassServicePort.Codec.dec_Record_User)
+      pure (TsLean.Oracle.observeEffect TsLean.Oracle.encStr TsLean.Oracle.encStr TsLean.Oracle.encRaw false (TsLeanCorpus.Apps.ClassServicePort.lookupName x0) ({ «qadi/Directory» := { findUser := fun y0 => TsLean.Oracle.callOp "qadi/Directory" "findUser" [TsLean.Oracle.encStr y0] script0_0 } } : TsLeanCorpus.Apps.ClassServicePort.Record_ServicesQadi_Directoryᵤ002D4831b4de3c9d))
+  | args => TsLean.Oracle.arity 2 args
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/
 def table : List (String × TsLean.Oracle.Entry) := [

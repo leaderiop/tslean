@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.20 |
+> | Revision | 1.21 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.21 (2026-12-17): CCR-EL-332 — T-P5-14 (ADR-EL-014, ADR-EL-016; EL-COMP-011 §2, §5, §10): §7.6 (new) states how the Lean oracle answers an Effect function (a declaration, or a constant, typed `Effect<A, E, R>`, `TsLean.Lib.Effect.EffM R E A` in the model): the request carries one more value after the arguments, the **services script** (per port key of `R`, per operation, scripted replies keyed by argument list plus a default, each reply the Node stub's `StubReply` shape); the oracle builds a pure `R` from it and answers the run on the three channels of EL-COMP-011 §2, `{"success"}` at `A`, `{"failure"}` at `E`, `{"defect"}`, plus `{"unscripted"}` for a port call the script has no reply for; `{"throw"}`, `{"fail"}`, `{"none"}` keep their §7.2 meaning. Two decisions, soundness first: (1) the Node stub's reply **sequence** has no pure-`R` counterpart, so the script answers one reply per argument list's model image (a sequence of one reply, or rows keyed by argument), and a call's reply never depends on call order or count; (2) the oracle keeps **no port-call log**: in the pure model the calls a run makes are not part of its meaning except through their replies, and a compiled pure call may be shared or reordered, so a log would compare compiler choices; argument-sensitivity is observed through the script instead (rows built from the calls Node made, no default: a call the model makes with another argument list is `unscripted`). §7.2 gains the four answers; §7.1 points to §7.6 for the one more request value. An Effect value is still refused where it is not the run's result (an argument, a record field, an Effect `Option`/`Result` on a channel: no wire form). |
 > | Change History | 1.20 (2026-12-17): CCR-EL-326 — T-P6-69 (ADR-EL-014, TSL-C3): §8.3: in the result and in the thrown value, a plain object at a declared plain record type (an interface, an alias, an object type) is compared by its declared fields; an own key its record does not declare is no divergence. TypeScript does not excess-check a value that is not a fresh literal, the translation converts such a value to the record at the flow (D-02), and R-Exact (EL-COMP-007 §6) refuses every reflective read of a value that is not exact, so no verified code reads the keys the record drops. An instance of a class admitted as a record (CCR-EL-320) and an argument after the call are still held to their declared keys. §8.6 lists the blind spot. |
 > | Change History | 1.19 (2026-12-16): CCR-EL-323 — T-P6-63 (ADR-EL-014, TSL-C3): §8.3: the runner reports a class instance and then looks inside it as inside a plain object (except a typed array or `DataView`, whose clone keeps its elements), so a fact inside an instance whose own `instance` fact is dropped (an admitted record class at its record) is still a Node-side observation: a nested instance, an own accessor, symbol keys and an array hole each make the case a `shape` divergence naming its path. §8.6: the blind spot of 1.18 is narrowed to the prototype being checked by the class name, not by identity. Where nothing is nested, the facts, their wording and order are unchanged. |
 > | Change History | 1.18 (2026-12-16): CCR-EL-320 — T-P6-49 (ADR-EL-014, TSL-C3): programs with classes the front end admits as records (T-P6-05, T-P6-09) run under DRT. §8.3: an instance of a class is still a `divergence`, except where the declared type, walked along the Node value with the runner's own path spelling, reads a record whose name is the instance's constructor name (the root of the result, of a thrown value at its declared thrown type, or of an argument after the call at its parameter type): there the instance is the model's record and is compared by its own enumerable data properties under §8.2; an extra own property is still an undeclared field, the prototype is checked by the class name only, and every other instance (another class name, an anonymous class, a position typed by another record, a non-record, opaque or unguided position) still diverges. §8: a declaration named `Class.member` (the constructor, a method, a get accessor or a static of a class) is not a module export: its oracle entry says `exported: false` even when the class is exported, and it is listed as not run with a reason naming the member; it runs through the module functions that use the class. §8.6: two blind spots are added (class members not run on their own; an admitted-record instance compared by its own data properties, its prototype by name, with no erased-fact walk inside it). Before this, every returned instance of an admitted record class was a spurious `shape` divergence and every class member a harness failure. No input, count or verdict of the PR profile changes (no corpus declaration is a class member or returns an instance). |
@@ -196,7 +197,8 @@ the shared runtime is `lean/TsLean/Oracle.lean`.
 One process serves many requests. Each stdin line is one JSON object
 `{"fn": "<id>", "args": [v…]}` where `<id>` is the TSIR declaration id of a
 function or module constant (`v:<module path>#<name>`) and each `v` is a
-`tsl-value/0` value (§1), one per declared parameter (none for a constant). The
+`tsl-value/0` value (§1), one per declared parameter (none for a constant), and,
+for an Effect function or constant, one more: its services script (§7.6). The
 oracle answers every request line with exactly one stdout line and flushes it;
 blank lines are ignored and end of input ends the process.
 
@@ -213,6 +215,10 @@ An answer line is exactly one of:
 | `{"fail": "<reason>"}` | execution left the verified model (`JsFault.model`): `unsafeNumber`, `nonIntegral`, `signOfZero`, `unsupported`; or `input:<reason>` when an argument cannot enter the model faithfully (§7.4) | no — outside the model |
 | `{"none": "external" \| "divergence"}` | the run returned `none`: `external` when the function's call closure reaches an unmodelled library operation (an `opaque` whose compiled default is `none`; the model leaves the value undetermined), `divergence` otherwise (the model denotes ⊥) | no — outside the model |
 | `{"error": "<message>"}` | the request itself is wrong (unknown id, wrong arity, a malformed or ill-typed argument, a declaration with no oracle and why); nothing ran | never — a harness defect |
+| `{"success": v}` | an **Effect function**'s run (§7.6) succeeded with `v`, encoded at `A` | yes |
+| `{"failure": e}` | an Effect function's run failed **typed** (`EffFault.fail`) with `e`, encoded at `E` | yes |
+| `{"defect": d}` | an Effect function's run died (`EffFault.die`) with the untyped payload `d` | yes |
+| `{"unscripted": c}` | an Effect function's run called a port operation with an argument list its services script has no reply for; `c` is `{rec: [["key", k], ["op", o], ["args", {arr: …}]]}` | no — the script did not cover the run; it names the call |
 
 A declaration is answered with `okPost` / `throwPost` exactly when it is a
 backward-mode declaration, and with `ok` / `throw` otherwise; the two never mix
@@ -343,6 +349,83 @@ a `crash` answer whose detail begins `oracle could not start:`; the probe keeps
 that answer, so DRT counts it as `outside: crash`, and a consumer that must tell
 "the oracle never ran" from "the oracle died" (SMT replay, EL-COMP-010 §7) reads
 the detail.
+
+### 7.6 Effect functions
+
+A function whose result is `Effect<A, E, R>` (a module constant of that type
+alike) is `JsResult ε (TsLean.Lib.Effect.EffM R E A)` in the model
+(EL-COMP-011 §2, §10): the call may throw before an Effect exists, and the
+Effect is a function of the **services record** `R` (one field per port key,
+each an operations record; `R = never` is `Unit`). Its oracle entry answers the
+**run** of that Effect, not the Effect as a value (an Effect has no
+`tsl-value/0` form). `translate().oracle` marks the entry with `effect`
+(`success` = `A`, `failure` = `E`, and the ports of `R` with each operation's
+parameter types and channels), which is what the harness samples replies from.
+
+**Request.** The arguments as in §7.1, then one more value, the **services
+script**: a record holding exactly the port keys of `R` (the empty record when
+`R` is `never`); each port a record holding exactly its operations; each
+operation a script `{rec: [["replies", {arr: [row…]}], ["default", r]]}` (both
+fields optional), a row `{rec: [["args", {arr: [v…]}], ["reply", r]]}`. A reply
+`r` is the Node stub's `StubReply` (`packages/drt/src/effect.ts`) as a value:
+`{rec: [["k", "succeed"], ["value", v]]}` (at the operation's `A`), `{rec:
+[["k", "fail"], ["error", e]]}` (at its `E`) or `{rec: [["k", "die"],
+["defect", d]]}` (untyped). A port or an operation the script does not bind, an
+undeclared one, a reply at a `never` channel and a row whose arguments do not
+inhabit the operation's parameter types are malformed (`{"error"}`): on Node a
+port the stubs do not bind is the runtime's own `Service not found` defect, so
+the two sides would not run the same `R`. An operation is admitted only as a
+required function returning `Effect<A, E>` with no requirement of its own;
+any other port shape is refused (`{"error": "no oracle …"}`).
+
+**The pure `R`.** The oracle builds `R` from the script: an operation called
+with an argument list encodes it at its parameter types and answers the reply
+of the row with the same **model image** (a row's arguments are decoded at the
+parameter types and encoded again, so `-0` keys the call at `0`, §2), else the
+default. Two rows with one model image and different replies are outside the
+model (`{"fail": "input:portReplyAmbiguous"}`). A call that no row and no
+default scripts dies with a sentinel defect (a `variant` tagged
+`tsl:unscripted-port-call`, which no translated thrown value has: those are
+structural, §7.3) that no combinator catches (a defect propagates, EL-COMP-011
+§2), and the run answers `{"unscripted"}` naming the call.
+
+**Answer.** `{"throw"}` when the call throws before an Effect exists (Node's
+`threw`); else the run's `{"success"}`, `{"failure"}` or `{"defect"}` (§7.2),
+never coerced into one another; a model failure or a returned `none` at either
+stage is `{"fail"}` / `{"none"}` as in §7.2. A typed failure is encoded at `E`
+like any value (a tagged error is the record of its fields plus `_tag`, as the
+Node runner reads it, EL-COMP-011 §6).
+
+**Decision 1: reply sequences (T-P5-14).** A Node stub answers a scripted
+**sequence** of replies, the last repeating; a field of the model's `R` is a
+pure function, which answers the same reply to the same arguments however
+often and in whichever order it is called. A sequence of more than one reply
+therefore has no faithful counterpart in the model, and the script answers one
+reply per argument list's model image. A comparison runs Node with one-reply
+sequences (or, when a reply must depend on the arguments, rows keyed by
+argument) and the oracle with the same replies: the two `R` agree on every
+call. The alternative, an `R` that threads a call counter, would change the
+type of every translated port operation and the meaning the proofs are about.
+
+**Decision 2: the port-call log (T-P5-14).** Node records `portCalls`; the
+oracle keeps **no log**. In the pure model the calls a run makes to `R` are
+not part of its meaning except through their replies (`EffM R E A = R → …`),
+and the compiled oracle may share or reorder pure calls, so a log read from it
+would compare compiler choices, not the model: a source of spurious
+divergences, with no model statement to back it. The arguments of the calls
+are observed through the script instead: a comparison that wants them builds
+the rows from the calls Node made, with no default, so a call the model makes
+with an argument list Node did not use is `{"unscripted"}` (a divergence of
+the arguments), and a call Node made that the model does not make leaves that
+reply unread (seen when its reply is varied). Call order and multiplicity stay
+out of the oracle's reach, as they are out of the model's.
+
+**Still refused.** An Effect value where it is not the run's result has no
+form: an argument or a record field typed `Effect` (`codecOf`'s
+`EFFECT_NO_CODEC`), and an Effect `Option`/`Result` value on a channel (the
+Node runner captures neither faithfully: its `_tag` is on the prototype, so a
+structured clone keeps only `value`/`success`/`failure`). A backward-mode
+Effect function is refused too.
 
 ## 8. The comparator and the DRT gate
 
