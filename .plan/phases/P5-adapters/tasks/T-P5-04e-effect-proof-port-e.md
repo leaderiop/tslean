@@ -3,9 +3,9 @@ id: T-P5-04e
 title: "Effect proof port: CrossModuleTaggedError, TaggedDataUnion, MatcherUnion"
 phase: P5
 lane: adapters
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf102-impl-T-P5-04e
+claimed_at: 2026-12-17T07:13:34Z
 size: L
 priority: normal
 depends_on: [T-P5-03b]
