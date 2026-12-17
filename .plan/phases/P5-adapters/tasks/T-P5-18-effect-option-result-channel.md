@@ -176,3 +176,16 @@ train: ready
 - baseline-only: n/a (no full run; train).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-17T21:28Z · wf107-rev-T-P5-18 · review → review (approved (train), re-board after wf107-train-2)
+- Train wf107-train-2 (§9.1) recorded on T-P5-11 (843e13ec0): T-P5-18's prefix `main + T-P5-18` passed the bisect files (3 files, 46 tests); the culprit is T-P5-11; T-P5-18 is not merged only because the full gate never ran on its prefix alone. No defect in this diff.
+- Deviation judged: the implementer made no change and no handoff entry for this reboard. Correct per §9.1 step 5 (the green prefix boards the next train); the prompt asked for a handoff, the protocol needs none. Accepted; the prompt/protocol conflict is reported to the orchestrator, not a finding.
+- Review (§9 step 1): rebased onto `main` 8b9bfb308 (one plan commit, T-P5-11's task file and `.plan/TRACKER.md`; no overlap), clean; patch set unchanged. Tracker diff vs main: empty. `node scripts/check-plan.mjs --touches-diff T-P5-18` → exit 0, 13 paths inside touches on main.
+- Acceptance (rebased tree): `npx vitest run` of the 5 acceptance files → exit 0, 41 tests; `gen-corpus-lean --check` (R4, the only listed regenerated artifact) → 157 byte-identical; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` → ok for 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 77-regeneration, 80-lake-oracle, 80-drt-pr; `check-registries && check-links && check-ccr` → exit 0.
+- Train-2 bisect files on this tree: `npx vitest run tests/t-p5-08-adapter-boundary.test.ts tests/test-tree-purity.test.ts packages/tsir/test/spread-calls.test.ts tests/vitest-projects.test.ts` → exit 0, 4 files, 53 tests.
+- Reviewer mutations (new, independent; 2/2 killed): Q1 `encodeEffectChannel` Result payload always at `t.args[0]` → effect-data-capture "Option and Result: the tag first…"; Q2 `taggedRecord` key-count check removed → effect-data-capture "a value that is not the tagged record…". Earlier 21 implementer, R1-R7 and P1-P3 mutations stand (code unchanged).
+- Pre-merge gate (rebased tree; load 5-11): `npx vitest run packages/drt` → 21 files, 450 tests; `packages/cli` → 38 files, 893 tests; `packages/translate` → 198 files, 3292 tests; all exit 0. Cheap gates: `pnpm typecheck:packages` → 0; `check-front-hygiene` → ok; `check-plan.mjs` → 0; `check-lean-axioms TsLean` → 0.
+- `pnpm check` exits 0: left to the merge train (§9.1). baseline-only: n/a (no full run; train).
+- Note: T-P5-11's branch is stacked on the pre-rebase head b70d0eaf5; the train stacks by rebase, so no action here.
+- Verdict: approved (train)
+train: ready
