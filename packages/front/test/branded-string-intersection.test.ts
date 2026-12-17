@@ -7,8 +7,9 @@ import { memoInTests } from "./support/extract-cache.ts"
  * `string & { readonly [brand]: "Tag" }` keyed by a `unique symbol`) maps to its base `str` at every position, instead of
  * TSL-E108. A brand is TypeScript-only nominal typing: no object member of the intersection exists at run time, so every
  * value is the string itself; equality and string operations stay those of `JsString`. Every other intersection with a
- * non-object member (a string-keyed or an extra property, a call or index signature, a number base, an interface that is
- * spelled like Effect's `Brand` but is not declared by it) stays TSL-E108. */
+ * non-object member (a string-keyed, computed-string-keyed, mapped or extra property, no property at all, a call, construct
+ * or index signature, a number base, an interface named and spelled like Effect's `Brand` but not declared by it, another
+ * declaration of Effect's Brand module) stays TSL-E108. */
 
 const DIR = "packages/front/test/fixtures/branded-string-intersection"
 const INPUT = `${DIR}/input.ts`
@@ -77,10 +78,12 @@ describe("a nominal brand on a string maps to its base `str` (T-P6-71)", () => {
 
   it("a non-brand intersection with a non-object member stays TSL-E108", async () => {
     const { codes, messages } = await extracted()
-    for (const name of ["withField", "withStringKey", "numberBrand", "mixedMembers", "symbolAndField", "callableBrand", "indexedBrand", "localBrand"]) {
-      expect(codes.get(`v:${name}`), name).toEqual(["TSL-E108"])
-    }
-    expect(messages("TSL-E108").length).toBe(8)
+    const names = [
+      "withField", "withStringKey", "withComputedStringKey", "numberBrand", "mixedMembers", "symbolAndField", "callableBrand",
+      "constructibleBrand", "indexedBrand", "localBrand", "emptyObject", "mappedField", "brandConstructor",
+    ]
+    for (const name of names) expect(codes.get(`v:${name}`), name).toEqual(["TSL-E108"])
+    expect(messages("TSL-E108").length).toBe(names.length)
     expect(messages("TSL-E108").every((m) => m.includes("intersection with a non-object member"))).toBe(true)
   })
 })

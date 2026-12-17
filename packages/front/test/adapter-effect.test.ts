@@ -390,7 +390,9 @@ const EFFECT_FIXTURES = [
 /** The documented refusals of the 15 Effect fixtures once the encoding is kept:
  * Layer wiring (§5, TSL-E402), a `Schema.Defect()` field typed `unknown`
  * (TSL-E101), and the Schema §6 refusals the type mapper owned before P5
- * (untagged Schema unions, brands, regex-checked schema builders). A
+ * (untagged Schema unions, regex-checked schema builders). A brand on a
+ * string is its base string since T-P6-71 (`RoleName`, `SubjectId`,
+ * `Signature`, `describeRole`, `describeSignature` extract). A
  * `Schema.Unknown` field is the `unknown` carrier passed through since
  * T-P0-46. No E213 and no unexpected code. */
 const DOCUMENTED: Readonly<Record<string, readonly string[]>> = {
@@ -402,12 +404,7 @@ const DOCUMENTED: Readonly<Record<string, readonly string[]>> = {
   "v:apps/matcher-union.ts#valueRefKind": ["TSL-E203"],
   "v:apps/schema-alias-widening.ts#segmentBrand": ["TSL-E401"],
   "v:apps/schema-alias-widening.ts#RoleName": ["TSL-E107"],
-  "t:apps/schema-alias-widening.ts#RoleName": ["TSL-E108"],
-  "t:apps/schema-alias-widening.ts#SubjectId": ["TSL-E108"],
-  "v:apps/schema-alias-widening.ts#describeRole": ["TSL-E108"],
   "v:apps/schema-struct-widening.ts#segmentBrand": ["TSL-E401"],
-  "t:apps/schema-struct-widening.ts#Signature": ["TSL-E108"],
-  "v:apps/schema-struct-widening.ts#describeSignature": ["TSL-E108"],
   "t:apps/schema-union-widening.ts#ValueRef": ["TSL-E103"],
   "v:apps/signature-history.ts#SignatureHistoryNone": ["TSL-E402"],
   "v:apps/signature-history.ts#signatureHistoryFromSignatures": ["TSL-E402"],

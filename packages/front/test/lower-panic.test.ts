@@ -139,6 +139,10 @@ const FIXTURES: readonly Target[] = [
   // TSL-E111 refusals that name an unbound parameter, its generic, or a substitution type, so a lost read of the parameter's declaration
   // or of its owner never maps an unbound parameter.
   { fixture: "type-parameters-in-bodies" },
+  // T-P6-71: nominal brands on a string (Effect `Brand.Brand`, `Schema.brand`, a unique-symbol key) and the intersections that stay
+  // TSL-E108 (a string or extra key, a call or index signature, a local interface spelled like Effect's), so a lost read of a
+  // brand member's origin, signatures or key never admits a non-brand intersection as `str`.
+  { fixture: "branded-string-intersection" },
 ]
 const nameOf = (target: Target): string => `${target.fixture}${target.package === undefined ? "" : `/${target.package}`}${target.only === undefined ? "" : `[${target.only.split("/").pop()}]`}`
 const tsconfigOf = (fixture: string): string => `packages/front/test/fixtures/${fixture}/tsconfig.json`
@@ -525,7 +529,7 @@ const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "literal-node-text": ["typeAt", "properties", "symbolAt", "parentOf", "contextualType", "primaryDeclaration", "aliasSymbol", "conditionalCheckType", "typeText", "callSignatures", "parameterType"],
   "expr": ["typeAt", "typeText", "symbolAt", "nonNullable", "callSignatures", "nodeText", "typeSymbol"],
   "hardening": ["typeAt", "symbolAt", "typeOfSymbol", "properties"],
-  "types": ["typeText"],
+  "types": ["typeText", "typeSymbol", "callSignatures", "constructSignatures", "indexInfos", "properties", "resolveAll"],
   "module-statements": ["nodeText", "resolveAll", "symbolAt", "typesAt"],
   "mono-defaults": ["typeParameterDefault", "typeAt", "callSignatures", "get returnType [as returnType]", "symbolAt", "nodeText", "aliasTypeArguments"],
   "mono-inference": ["nonNullable"],
@@ -543,6 +547,7 @@ const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "class-member-kinds": ["parentOf", "symbolAt", "primaryDeclaration", "sourceFileOf"],
   "conditional-types": ["resolvedSignature", "declaredSignature", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]"],
   "type-parameters-in-bodies": ["typeText"],
+  "branded-string-intersection": ["typeAt"],
 }
 
 afterAll(() => {
