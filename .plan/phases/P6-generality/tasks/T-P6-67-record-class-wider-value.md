@@ -3,7 +3,7 @@ id: T-P6-67
 title: "A value of a wider record type that flows to a record class type is refused, not silently narrowed to the class's record"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf98-impl-T-P6-67
 claimed_at: 2026-12-16T20:21:17Z
 size: M
@@ -60,7 +60,7 @@ export function widePtLocal(): Pt { const o = { x: 1, y: 2, z: 3 }; return o }
 - [x] `viaLocal` and `widePtLocal` are refused with the chosen code, located (front test)
 - [x] a value of the class type and a fresh instance flow to every class-typed position unchanged (front test)
 - [x] the DRT reports no divergence on the admitted functions of the new fixture
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1): train wf98-train-1, exit 0, baseline-only
 
 ## Pitfalls
 
@@ -159,3 +159,9 @@ export function widePtLocal(): Pt { const o = { x: 1, y: 2, z: 3 }; return o }
 - `pnpm check`: not run (merge train §9.1 runs the full gate). baseline-only: n/a (train).
 - Verdict: approved (train).
 - train: ready
+
+### 2026-12-17T03:55Z · wf98-train-1 · review → done
+- full gate: train wf98-train-1, `pnpm check` exit 0 (`run-check: all steps passed`) on stack top d77b86813 (main 4b22f583d + this branch); vitest 17070 passed, 3 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests (baseline, `fiber.succeedWith is not a function`): baseline-only. Load 1-min 24–93 during the run (other waves).
+- Main moved during the gate (f137cfc06: plan amend of T-P5-03b's task file only): §9.1 step 6, re-ran what it can affect: `node scripts/check-plan.mjs` → exit 0 on the stack rebased onto f137cfc06 (tree bfc7bc56e identical to this branch's).
+- R4: no regenerated artifact listed; n/a. No append-only or rebase conflict.
+- Status done; merged by the train (`git merge --ff-only`).
