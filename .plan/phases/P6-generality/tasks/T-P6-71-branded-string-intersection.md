@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/types/map-type.ts"
   - "packages/front/src/types/brand.ts"
   - "packages/front/test/branded-string-intersection*.test.ts"
+  - "packages/front/test/fixtures/branded-string-intersection*/**"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
   - "lean/TsLeanCorpus.lean"
