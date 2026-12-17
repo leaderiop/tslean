@@ -3,7 +3,7 @@ id: T-P6-68
 title: "Loose equality between two operands of one primitive type (`r == 0` with `r: number`) lowers as strict equality"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf105-impl-T-P6-68
 claimed_at: 2026-12-17T13:36:04Z
 size: S
@@ -94,3 +94,22 @@ ECMA-262 §7.2.14 IsLooselyEqual, step 1: if `Type(x)` is `Type(y)`, return `IsS
 - Deviations: 1. The *Instructions* list literal types of `num`/`str`/`bool`; a literal union of strings and a string enum are also admitted as `string` (the *Pitfalls* name the literal union; both map to the mapper's `enum` declaration, which is string-valued only, since every other enum is `TSL-E114`), covered by Node-vs-Lean rows. A literal union of numbers maps to `num` and is admitted the same way. 2. The task text says the worktree existed; it did not (the task was `todo`), so this run claimed it fresh.
 - Open: `packages/translate/test/fixtures/math-computed-member/input.ts` still says the original `r == 0` is `TSL-E200` (a comment outside this task's touches; harmless, now stale).
 - Next: reviewer: §9 steps 1-5; the train runs the full gate.
+
+### 2026-12-17T15:40Z · wf105-rev-T-P6-68 · review → in-progress (changes requested)
+- Reviewed: branch `tsl/T-P6-68-loose-equality-same-type` at 6d006b00f (base 282668d8a; `main` moved by plan commits only). §9 step 1: diff matches the Deliverables, nothing out of scope, tracker diff empty, `node scripts/check-plan.mjs --touches-diff T-P6-68` exit 0 (14 paths inside touches on main), the `SPAWNING_TESTS` hunk is membership-only. Deviation 1 (literal union of strings and string enum admitted as `string`) accepted: the mapper's `enum` declaration is string-only (`types/collect.ts` pass 3, `map-type.ts` literal-union arm), so ECMA-262 §7.2.14 step 1 applies; deviations 2-4 accepted.
+- Acceptance re-run (§9 step 2):
+  - `pnpm ts-lean extract --project 'fixtures/generality/tempo@e80e7f2/tsconfig.ts-lean.json' --out .tmp/rev-tempo-tsir --json` → exit 1 (other declarations refused, as on main); `v:src/diffRound.ts#diffRound` `extracted`
+  - `npx vitest run packages/front/test/loose-equality-same-type.test.ts packages/translate/test/loose-equality-same-type.test.ts tests/vitest-projects.test.ts` → exit 0, 17 passed
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (69/525 = 13.14 %; the census diff on the branch is tempo's `diffRound` only)
+- Probes (§9 step 3), at the public interface (`extractProgram` on a throwaway project): `Number` / `String` / `Boolean` wrappers, `{}`, `Object`, `symbol`, `never`, a branded `number & {…}` stay refused (by the mapper or `TSL-E200`); a monomorphized `T extends number`, a template literal type, `true` vs `boolean`, two number-literal unions extract; `"a"|"b"` vs `1`, `string` vs `boolean` and `number` vs `"1"` under `@ts-ignore` stay `TSL-E200`.
+- Mutations (independent of the implementer's list), against the front and translate tests of the task:
+  - R1 `l !== undefined &&` dropped (two refused types admitted) → killed ("… is refused")
+  - R2 a boolean literal operand read as `str` (`typeof type.value === "string" ? "str" : "bool"` → `"str"`) → **SURVIVED** (front + translate tests both green)
+  - R3 the `==` → `===` remap removed → killed ("every admitted declaration extracts", +2)
+  - R4 the gate applied to `==` only (`!=` unguarded) → killed ("… is refused", "the refusal names …")
+  - R5 the `enum` ref read as `num` → killed ("every admitted …", "a literal union of strings …")
+- Cheap gates (§9 step 4): `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0; `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0.
+- Step 5 not run (outcome is not approve). Baseline-only: n/a.
+- Findings:
+  - [ ] **F1 (survivor R2, soundness-bearing branch untested).** The `bool` arm of the literal case in `loosePrimitiveOf` (`packages/front/src/lower/expr.ts`, the last line of the function) has no killing test. Reproduced under mutant R2 on a throwaway project: `function f(a: boolean) { return a == true }` turns `refused TSL-E200` (incompleteness), and `function g(s: string) { // @ts-ignore TS2367\n return s == true }` turns **extracted**, lowered as the strict `s === true` (Lean `false` for `s = "1"`, while Node's `"1" == true` is `true`): a silent wrong translation. Add (a) an admitted front row and a Node-vs-Lean row for a boolean literal operand (`a == true`, `false != a` with `a: boolean`), and (b) a refused front case `s == true` with `s: string` under `@ts-ignore` (and, ideally, `n == true` with `n: number`, `"1" == 1`-style mixes of a literal against the other primitive) to `CASES` of `packages/front/test/loose-equality-same-type.test.ts` and the refused fixture; then show R2 killed and record it in the handoff as `mutation → killing test`.
+- Next: implementer fixes F1 (test-only change inside touches); the next review repeats steps 1-4 for the new diff, runs R2 and the finding-specific tests, then the pre-merge gate.
