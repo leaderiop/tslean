@@ -89,6 +89,15 @@ function activate([id, script]) {
   if (stamped.value === false) return fail("InactiveUser")
   return MODE === "ok" ? { ok: user } : { success: user }
 }
+// \`sizeOf\`: the oracle decodes the whole request first; a map with two fractional keys anywhere in it is declined.
+function sizeOf([go, script]) {
+  if (JSON.stringify(script).includes('"frac"')) return { fail: "input:nonIntegral" }
+  if (go === false) return { success: { int: "0" } }
+  const got = call(script, "P", "get", [{ int: "1" }])
+  if (got.unscripted) return got
+  if (got.defect !== undefined) return { defect: got.defect }
+  return { success: { int: String(got.value.map.length) } }
+}
 let buf = ""
 let hung = false
 process.stdin.setEncoding("utf8")
@@ -98,7 +107,7 @@ process.stdin.on("data", (chunk) => {
   while ((nl = buf.indexOf("\n")) >= 0) {
     const req = JSON.parse(buf.slice(0, nl)); buf = buf.slice(nl + 1)
     if (hung || (req.fn === "v:apps/service-port.ts#activate" && hangOnce())) { hung = true; continue }
-    const answer = req.fn === "v:apps/service-port.ts#activate" ? activate(req.args) : req.fn === "v:slow.ts#slowOnce" ? { success: req.args[0] } : { error: "unknown function " + req.fn }
+    const answer = req.fn === "v:apps/service-port.ts#activate" ? activate(req.args) : req.fn === "v:slow.ts#slowOnce" ? { success: req.args[0] } : req.fn === "v:probe-map.ts#sizeOf" ? sizeOf(req.args) : { error: "unknown function " + req.fn }
     process.stdout.write(JSON.stringify(answer) + "\n")
   }
 })
@@ -113,6 +122,18 @@ export const activate = (id: string) => Effect.flatMap(Effect.exit(base.activate
   if (first !== undefined && Cause.isFailReason(first)) return Effect.die(first.error)
   if (first !== undefined && Cause.isDieReason(first)) return Effect.fail(first.defect)
   return Effect.failCause(exit.cause)
+})
+`
+
+/** A port whose reply is a number-keyed map: `sizeOf(go)` calls `P.get(1)` only when `go`. */
+const MAP_MODULE = `import { Context, Effect } from "effect"
+export interface PService { get(n: number): Effect.Effect<Map<number, number>> }
+export const P = Context.Service<PService>("P")
+export const sizeOf = (go: boolean) => Effect.gen(function* () {
+  if (!go) return 0
+  const p = yield* P
+  const m = yield* p.get(1)
+  return m.size
 })
 `
 
@@ -136,6 +157,7 @@ beforeAll(() => {
   writeFileSync(join(dir, "fake-oracle.mjs"), FAKE_ORACLE)
   writeFileSync(join(dir, "swapped.ts"), SWAPPED_MODULE(fixture))
   writeFileSync(join(dir, "slow.ts"), SLOW_MODULE(join(dir, "slow-marker")))
+  writeFileSync(join(dir, "probe-map.ts"), MAP_MODULE)
 })
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
@@ -273,19 +295,44 @@ describe("T-P5-11: sampling an Effect case", () => {
     })
   })
 
-  it("a reply or a scripted argument list the model cannot tell apart is outside the model, as such an argument is", () => {
+  it("a scripted reply or argument list the model cannot tell apart is outside the model, as such an argument is; a reply of an operation Node did not call is never judged", () => {
     const MAP: TsirType = { k: "map", key: NUM, value: NUM } as unknown as TsirType
     const effect: DrtEffect = { success: NUM, failure: NEVER, ports: [{ key: "P", ops: [{ name: "get", params: [MAP], success: MAP, failure: NEVER }] }] }
     const f: EffectFunction = { ...fn, params: [NUM], effect }
     const fractional = new Map([[0.5, 1], [1.5, 2]])
     const integral = new Map([[1, 1], [2, 2]])
-    expect(makeEffectCase(f, { args: [1], replies: [[{ k: "succeed", value: fractional }]] }, 0, codec).outside).not.toBeNull()
+    // The case's own `outside` judges the arguments only: a reply reaches the compared request only through a row.
+    const outsideReply = makeEffectCase(f, { args: [1], replies: [[{ k: "succeed", value: fractional }]] }, 0, codec)
+    expect(outsideReply.outside).toBeNull()
+    expect(makeEffectCase({ ...f, params: [MAP] }, { args: [fractional], replies: [[{ k: "succeed", value: integral }]] }, 0, codec).outside).not.toBeNull()
     const inside = makeEffectCase(f, { args: [1], replies: [[{ k: "succeed", value: integral }]] }, 0, codec)
     expect(inside.outside).toBeNull()
-    const rows = (m: Map<number, number>) => argumentCheckedScript(effect, inside, [{ port: 0, op: 0, args: [codec.encode(m, MAP)] }], codec).outside
-    expect(rows(fractional)).not.toBeNull()
-    expect(rows(integral)).toBeNull()
+    const row = (m: Map<number, number>) => [{ port: 0, op: 0, args: [codec.encode(m, MAP)] }]
+    // A scripted argument list, and a scripted reply, the model cannot tell apart.
+    expect(argumentCheckedScript(effect, inside, row(fractional), codec).outside).not.toBeNull()
+    expect(argumentCheckedScript(effect, inside, row(integral), codec).outside).toBeNull()
+    expect(argumentCheckedScript(effect, outsideReply, row(integral), codec).outside).toBe("outside: nonIntegral")
+    // No call of the operation: no row, so its reply is not in the request and not judged.
+    expect(argumentCheckedScript(effect, outsideReply, [], codec).outside).toBeNull()
   })
+
+  it("end to end: a reply the model cannot tell apart is outside when Node calls its operation, and agrees when Node does not", async () => {
+    const MAP: TsirType = { k: "map", key: NUM, value: NUM } as unknown as TsirType
+    const f: EffectFunction = {
+      key: "v:probe-map.ts#sizeOf", module: "probe-map.ts", name: "sizeOf", kind: "function", exported: true, params: [BOOL], result: NUM, throws: null, refused: null,
+      modulePath: join(dir, "probe-map.ts"), mutatesParams: [], mutatesCaptures: false, async: false,
+      effect: { success: NUM, failure: NEVER, ports: [{ key: "P", ops: [{ name: "get", params: [NUM], success: MAP, failure: NEVER }] }] },
+    }
+    const fractional = new Map([[0.5, 1], [1.5, 2]])
+    const caseOf = (go: boolean) => makeEffectCase(f, { args: [go], replies: [[{ k: "succeed", value: fractional }]] }, 0, codec)
+    const probe = openCaseProbe({ codec, timeoutMs: 5000, oracle: oracleOf("faithful") }, "per-module")
+    try {
+      expect((await probe.runCase(f, caseOf(true))).verdict).toEqual({ bucket: "outside", reason: "fail:input:nonIntegral" })
+      expect((await probe.runCase(f, caseOf(false))).verdict).toEqual({ bucket: "agree", outcome: "success" })
+    } finally {
+      probe.close()
+    }
+  }, 120000)
 
   it("the compared script is argument-checked: each operation's rows are exactly Node's calls (once each), and no default", () => {
     const c = crafted(fn, { k: "succeed", value: true }, { k: "die", value: "defect" })
@@ -334,6 +381,36 @@ describe("T-P5-11: the Node capture and the classification of an Effect case", (
     expect(erased.k === "ran" && erased.node.violations).toEqual(["$port0.arg0: an instance of Box (the model has plain values only)"])
     const node = erased as EffectNode
     expect(classifyEffect(fn, c, null, node, lean({ success: toJson(enc(user(true), USER_T)) }), codec)).toMatchObject({ bucket: "divergence", kind: "shape" })
+  })
+
+  it("a port call with more or fewer arguments than its operation declares leaves the declared types (unencodable), never silently trimmed", () => {
+    for (const args of [["u1", "extra"], []]) {
+      const got = captureEffect(fn, c, exit({ k: "success", value: user(true) }, { portCalls: [{ key: "Database", op: "findUser", args }] }), codec)
+      expect(got).toMatchObject({ k: "other", node: { k: "unencodable", what: "result", message: `$port0: Database.findUser was called with ${args.length} argument(s); it declares 1` } })
+    }
+    expect(captureEffect(fn, c, exit({ k: "success", value: user(true) }, { portCalls: [{ key: "Database", op: "findUser", args: ["u1"] }] }), codec)).toMatchObject({ k: "ran" })
+  })
+
+  it("an erased fact under a port-call argument is judged against that call only: reported once, admitted by that call's parameter type", () => {
+    const calls = [{ key: "Database", op: "findUser", args: ["u1"] }, { key: "Audit", op: "record", args: ["activated:Ada"] }]
+    const once = captureEffect(fn, c, exit({ k: "success", value: user(true) }, { portCalls: calls, erased: [{ path: "$port1.arg0", what: "instance", detail: "Box" }] }), codec)
+    expect(once.k === "ran" && once.node.violations).toEqual(["$port1.arg0: an instance of Box (the model has plain values only)"])
+    // The second call's argument is a record the front end admits as a class's record; the first call's is a string.
+    const recordPort: EffectFunction = { ...fn, effect: { ...EFFECT, ports: [EFFECT.ports[1]!, { key: "Audit", ops: [{ name: "record", params: [USER_T], success: BOOL, failure: NEVER }] }] } }
+    const admitted = captureEffect(recordPort, c, exit({ k: "success", value: user(true) }, {
+      portCalls: [{ key: "Database", op: "findUser", args: ["u1"] }, { key: "Audit", op: "record", args: [user(true)] }],
+      erased: [{ path: "$port1.arg0", what: "instance", detail: "User" }],
+    }), codec)
+    expect(admitted).toMatchObject({ k: "ran", channel: "success", node: { violations: [] } })
+  })
+
+  it("an admitted class instance on the failure channel is read at the thrown position, typed at `E`: no violation", () => {
+    const recordFailure: EffectFunction = { ...fn, effect: { ...EFFECT, failure: USER_T } }
+    const got = captureEffect(recordFailure, c, exit({ k: "failure", error: user(false) }, { erased: [{ path: "$<failure>", what: "instance", detail: "User" }] }), codec)
+    expect(got).toMatchObject({ k: "ran", channel: "failure", node: { k: "throw", value: enc(user(false), USER_T), violations: [] } })
+    // An instance of another class there is still a violation, named at the thrown position.
+    const other = captureEffect(recordFailure, c, exit({ k: "failure", error: user(false) }, { erased: [{ path: "$<failure>", what: "instance", detail: "Box" }] }), codec)
+    expect(other.k === "ran" && other.node.violations).toEqual(["$<thrown>: an instance of Box (the model has plain values only)"])
   })
 
   it("classifies channel by channel: the same channel compares values, two channels never agree, unscripted is a divergence, the model's own faults are outside", () => {

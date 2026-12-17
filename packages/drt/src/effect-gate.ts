@@ -122,12 +122,12 @@ export function defaultScript(effect: DrtEffect, replies: readonly (readonly Enc
 
 /** An Effect case from a raw sample: the arguments encoded and checked as for any case (`makeCase`), and every reply
  * encoded at its operation's channel and checked against the oracle's decoders. A reply that does not encode or that
- * the decoders reject makes the case ill-typed (a generator defect: harness). `outside` also judges the replies: a
- * reply the model cannot tell apart (two fractional keys in one map) is declined by the oracle like such an argument. */
+ * the decoders reject makes the case ill-typed (a generator defect: harness). `outside` judges the ARGUMENTS only: a
+ * reply reaches the compared request only when Node called its operation, so whether a reply the model cannot tell
+ * apart (two fractional keys in one map) is outside is judged where it is scripted ({@link argumentCheckedScript}). */
 export function makeEffectCase(fn: DrtFunction & { readonly effect: DrtEffect }, raw: EffectSample, index: number, codec: ValueCodec): EffectCase {
   const base = makeCase(fn, raw.args, index, codec)
   let illTypedReason = base.illTypedReason
-  let outside = base.outside
   const replies = fn.effect.ports.map((port, p) => port.ops.map((op, o): EncodedReply => {
     const r = raw.replies[p]?.[o]
     const at = `${port.key}.${op.name}`
@@ -147,7 +147,6 @@ export function makeEffectCase(fn: DrtFunction & { readonly effect: DrtEffect },
     }
     const mismatch = codec.inhabits(encoded.value, ty)
     if (mismatch !== null) illTypedReason ??= `the ${r.k} reply of ${at} is not accepted by the oracle's decoders: ${mismatch}`
-    outside ??= codec.outside(encoded.value, ty)
     return { k: r.k, payload: encoded.value }
   }))
   const illTyped = illTypedReason !== null
@@ -156,7 +155,7 @@ export function makeEffectCase(fn: DrtFunction & { readonly effect: DrtEffect },
     request: JSON.stringify({ fn: fn.key, args: [...base.args.map(toJson), defaultScript(fn.effect, replies)] }),
     illTyped,
     illTypedReason,
-    outside: illTyped ? null : outside,
+    outside: illTyped ? null : base.outside,
     replies,
   }
 }
@@ -283,7 +282,9 @@ export function captureEffect(fn: DrtFunction & { readonly effect: DrtEffect }, 
 
 /** The services script of the comparison (EL-COMP-009 §7.6 Decision 2): every operation ARGUMENT-CHECKED, its rows
  * exactly the calls Node made to it (each argument list once, with the operation's one reply), no default. An operation
- * Node never called has no row. `outside` is a row's argument list the model cannot tell apart, or `null`. */
+ * Node never called has no row. `outside` is the codec's `outside` answer for what the rows carry (an argument list, or
+ * the reply of an operation that has a row, that the model cannot tell apart), or `null`: an operation Node never called
+ * puts no reply in the request, so its reply is never judged (the oracle never sees it). */
 export function argumentCheckedScript(effect: DrtEffect, c: EffectCase, calls: readonly EncodedCall[], codec: ValueCodec): { readonly script: unknown; readonly outside: string | null } {
   let outside: string | null = null
   const script = {
@@ -299,6 +300,10 @@ export function argumentCheckedScript(effect: DrtEffect, c: EffectCase, calls: r
           call.args.forEach((a, j) => (outside ??= codec.outside(a, op.params[j]!)))
           rows.push({ rec: [["args", { arr: call.args.map(toJson) }], ["reply", wireReply(c.replies[p]![o]!)]] })
         }
+        // The reply is scripted (in every row, the same reply): judged as the oracle will decode it. (An ill-typed case's
+        // placeholder payload is never outside, and such a case is a harness verdict before `outside` is read.)
+        const reply = c.replies[p]![o]!
+        if (rows.length > 0) outside ??= codec.outside(reply.payload, replyType(op, reply.k))
         return [op.name, { rec: [["replies", { arr: rows }]] }]
       }),
     }]),
@@ -329,7 +334,8 @@ function onChannel(v: Verdict, channel: EffectChannel): Verdict {
 }
 
 /** Put one Effect case in exactly one bucket (EL-COMP-009 §7.2, §7.6, §8.1). `outside` is the codec's `outside` answer
- * for everything the request carries (the arguments, the replies, the scripted rows). */
+ * for everything the compared request carries (the arguments, then the scripted rows: their argument lists and
+ * replies, {@link argumentCheckedScript}). */
 export function classifyEffect(fn: DrtFunction & { readonly effect: DrtEffect }, c: EffectCase, outside: string | null, node: EffectNode, lean: LeanAnswer, codec: ValueCodec): Verdict {
   if (c.illTyped) return { bucket: "harness", detail: `the generated sample does not inhabit its declared types (generator defect${c.illTypedReason === null ? "" : `: ${c.illTypedReason}`})` }
   // 1. Nothing comparable ran.
