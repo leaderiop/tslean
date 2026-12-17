@@ -3,7 +3,7 @@ id: T-P6-71
 title: "Admit a nominal brand on a string (`string & Brand.Brand<T>`, `Schema.brand`) as its base string, and port the four blocked SchemaAliasWidening/SchemaStructWidening facts"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf104-impl-T-P6-71
 claimed_at: 2026-12-17T12:36:27Z
 size: M
@@ -200,3 +200,15 @@ train: ready
 - Changes requested:
   - [ ] update the totals pin of `packages/translate/test/sourcemap.test.ts` (the `totals:` test and its title) to the new corpus counts (functions 187, types 201, typesWithSpan 201, refusedFront 14), with the T-P6-71 reasons in the title like the earlier entries. The path is outside touches: amend touches first, per §6.3.
   - [ ] run `npx vitest run packages/translate` (whole suite: the corpus change reaches translate) and return to review; the next train runs the full gate again.
+
+### 2026-12-17T16:25Z · wf104-impl-T-P6-71 · in-progress → review
+- Fix for the wf104-train-2 bounce (`packages/translate/test/sourcemap.test.ts` corpus totals pin).
+- §6.3 amendment on main under the §5 lock before the edit, no active holder (checked against every claimed/in-progress/review/blocked task file): af576438e `plan(amend): T-P6-71 touches +packages/translate/test/sourcemap.test.ts`; `node scripts/check-plan.mjs --check-trackers` → 0. Estimate miss: 1 more non-src path after review (3 in total after review).
+- Rebased onto main af576438e (14df59639 T-BLT-EXIT and the amendment: plan/report-only since 670a3117b, no regenerated-artifact input changed; no R4 regeneration needed).
+- Change (0cacc231b): the `totals:` test now pins `{ functions: 187, constants: 7, types: 201, typesWithSpan: 201, typesWithoutSpan: 0, refusedFront: 14, refusedTranslator: 0 }`; its title gains the T-P6-71 reasons: +2 functions `describeRole`, `describeSignature`; +1 type, the record `Signature`; front refusals 14 (19 before T-P6-71: `RoleName`, `SubjectId` type-only, `Signature`, `describeRole`, `describeSignature` extract). Matches the digest's extractionRefused 19 → 14.
+- Checks (load 2.3-8.2):
+  - `npx vitest run packages/translate` (whole suite) → exit 0, 194 files, 3268 passed
+  - mutation: restore `refusedFront: 19` → `sourcemap.test.ts` "totals: 187 functions …" fails (1 failed | 23 passed); reverted
+  - `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0; `node scripts/check-plan.mjs --touches-diff T-P6-71` → 28 paths, all inside touches on main; no tracker in `git diff main...HEAD`
+- `pnpm check` exits 0: deferred to §9 step 5 / the next train (the wf104-train-2 run had every check-step ok and only this vitest failure beyond the 3 KNOWN-FAILURE baseline).
+- Changes requested: [x] totals pin updated (with T-P6-71 reasons in the title); [x] `npx vitest run packages/translate` green.
