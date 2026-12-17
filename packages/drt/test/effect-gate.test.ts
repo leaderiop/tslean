@@ -313,6 +313,12 @@ describe("T-P5-11: the Node capture and the classification of an Effect case", (
     expect(captureEffect(fn, c, exit({ k: "failure", error: "InactiveUser" }), codec)).toMatchObject({ k: "ran", channel: "failure", node: { k: "throw", value: { k: "str", value: "InactiveUser" } } })
     expect(captureEffect(fn, c, exit({ k: "defect", defect: { k: "value", value: "boom" } }), codec)).toMatchObject({ k: "ran", channel: "defect", node: { k: "throw", value: { k: "str", value: "boom" } } })
     expect(captureEffect(fn, c, exit({ k: "defect", defect: { k: "error", error: { ctor: "TypeError", name: "TypeError", message: "x" } } }), codec)).toMatchObject({ k: "ran", channel: "defect", node: { k: "error" } })
+    // The success value is captured at `A`: a plain object with an extra own key is the record (T-P6-69: not held to its
+    // keys), and a value outside `A` leaves the declared type.
+    const wider = captureEffect(fn, c, exit({ k: "success", value: { ...user(true), extra: 1 } }), codec)
+    expect(wider).toMatchObject({ k: "ran", channel: "success", node: { k: "ok", value: enc(user(true), USER_T), violations: [] } })
+    expect(classifyEffect(fn, c, null, wider, parseLeanLine(JSON.stringify({ success: toJson(enc(user(true), USER_T)) })), codec)).toEqual({ bucket: "agree", outcome: "success" })
+    expect(captureEffect(fn, c, exit({ k: "success", value: 7 }), codec)).toMatchObject({ k: "other", node: { k: "unencodable", what: "result" } })
     // A failure outside `E` leaves the declared type.
     expect(captureEffect(fn, c, exit({ k: "failure", error: "Other" }), codec)).toMatchObject({ k: "other", node: { k: "unencodable" } })
     expect(captureEffect(fn, c, { k: "threw", thrown: { k: "value", value: "early" }, argsAfter: ["u1"], erased: [] }, codec)).toMatchObject({ k: "ran", channel: "threw", node: { k: "throw" }, calls: [] })
