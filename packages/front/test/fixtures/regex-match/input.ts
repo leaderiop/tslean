@@ -4,8 +4,11 @@
 const ISO = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/
 const TESTED = /^[a-z]+$/
 const EXECUTED = /^(x)(y)?$/
+const DETACHED = /^[0-9]+$/
 // A `g` constant: `test` / `exec` write its `lastIndex`.
 const GLOBAL_TESTED = /a/g
+const GLOBAL_EXECUTED = /b/g
+const GLOBAL_REPLACED = /c/g
 let rebound = /a/
 
 export function year(s: string): string | undefined {
@@ -48,7 +51,7 @@ export function groups(s: string): unknown {
 
 // Not a form: the call stays the opaque external (and keeps its `lastIndex` write).
 export function replaceAllConst(s: string): string {
-  return s.replaceAll(GLOBAL_TESTED, "b")
+  return s.replaceAll(GLOBAL_REPLACED, "b")
 }
 export function replaceAllNoG(s: string): string {
   return s.replaceAll(/a/, "b")
@@ -58,6 +61,12 @@ export function execParam(re: RegExp, s: string): RegExpExecArray | null {
 }
 export function matchLet(s: string): RegExpMatchArray | null {
   return s.match(rebound)
+}
+export function execGlobalConst(s: string): boolean {
+  return GLOBAL_EXECUTED.exec(s) !== null
+}
+export function searchParam(re: RegExp, s: string): number {
+  return s.search(re)
 }
 export function matchString(s: string): RegExpMatchArray | null {
   return s.match("a")
@@ -74,6 +83,11 @@ export function refusedExec(s: string): boolean {
 export function refusedGlobal(s: string): boolean {
   return String.raw`${s}` !== "" && GLOBAL_TESTED.test(s)
 }
+export function refusedDetached(s: string): boolean {
+  const t = DETACHED.test
+  return String.raw`${s}` !== "" && t.call(DETACHED, s)
+}
 export function rebind(): void {
   rebound = /b/
 }
+

@@ -80,6 +80,13 @@ describe("regular-expression match results (T-P6-44)", () => {
     expect(input.functions.find((f) => f.name === "captureOf")!.params[0]!.type).toEqual(REGEXP_MATCH_ARRAY_TYPE)
   })
 
+  it("a program type named RegExpMatchArray is the program's, not the lib's match array", async () => {
+    const { program } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() })
+    const user = program.modules.find((m) => m.path === `${DIR}/user-match.ts`)!
+    const userMatch = user.functions.find((f) => f.name === "userMatch")!
+    expect(userMatch.params[0]!.type.k).toBe("ref")
+  })
+
   it("a read of a match array's own property (index, input, groups) is refused TSL-E214, located", async () => {
     const { codes, messages } = await extracted()
     for (const [name, property] of [["idx", "index"], ["input", "input"], ["groups", "groups"]] as const) {
@@ -92,11 +99,17 @@ describe("regular-expression match results (T-P6-44)", () => {
     const { codes, messages } = await extracted()
     // a `g` constant is shared `lastIndex` state; a literal without `g` throws a TypeError in `replaceAll`
     expect(codes.get("replaceAllConst")).toEqual(["TSL-E313"])
-    expect(messages.get("replaceAllConst")).toContain("`String#replaceAll` mutates its first argument, the module constant `GLOBAL_TESTED`")
+    expect(messages.get("replaceAllConst")).toContain("`String#replaceAll` mutates its first argument, the module constant `GLOBAL_REPLACED`")
     expect(codes.get("replaceAllNoG")).toEqual(["TSL-E313"])
     // a parameter may be sticky, a subclass or carry its own `exec`
     expect(codes.get("execParam")).toEqual(["TSL-E313"])
     expect(messages.get("execParam")).toContain("`RegExp#exec` mutates its receiver, the parameter `re`")
+    // a `g` constant: `exec` writes its `lastIndex` (RegExp.test's receiver rule)
+    expect(codes.get("execGlobalConst")).toEqual(["TSL-E313"])
+    expect(messages.get("execGlobalConst")).toContain("`RegExp#exec` mutates its receiver, the module constant `GLOBAL_EXECUTED`")
+    // a parameter given to `search`: no `:regexp` form, the lib's protocol record (TSL-E305)
+    expect(codes.get("searchParam")).toEqual(["TSL-E305"])
+    expect(messages.get("searchParam")).toContain("es/String#prototype.search")
     // a string argument is no regular expression: no form, the opaque external
     expect(codes.get("matchString")).toEqual([])
     expect(await formsOf("matchString")).toEqual(["extCall"])
@@ -110,5 +123,9 @@ describe("regular-expression match results (T-P6-44)", () => {
     expect(codes.get("ISO")).toEqual([])
     expect(codes.get("GLOBAL_TESTED")).toEqual(["TSL-E244"])
     expect(messages.get("GLOBAL_TESTED")).toContain("the function refusedGlobal, which is not extracted")
+    // `test` taken as a value, not called here: the write stays counted
+    expect(codes.get("refusedDetached")).toEqual(["TSL-E214"])
+    expect(codes.get("DETACHED")).toEqual(["TSL-E244"])
+    expect(messages.get("DETACHED")).toContain("the function refusedDetached, which is not extracted")
   })
 })
