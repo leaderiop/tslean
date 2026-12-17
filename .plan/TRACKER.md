@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 41 |
-| `claimed` | 15 |
+| `claimed` | 13 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 403 |
+| `done` | 405 |
 | `dropped` | 17 |
 | **total** | **485** |
 
@@ -131,7 +131,7 @@ Sizes: S = 175, M = 228, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P0-77](phases/P0-front-end/tasks/T-P0-77-in-over-unknown-carrier.md) | `k in v` over the `unknown` carrier is an inspection (`TsLean.Unknown.hasProperty`), not TSL-E201 | front | M |  | T-P0-45, T-P0-79, T-P0-46, T-P0-76 |  | `done` | wf88-impl-T-P0-77 |
 | [T-P0-78](phases/P0-front-end/tasks/T-P0-78-string-includes-facade-row.md) | `String.prototype.includes` has a facade row (UTF-16 code-unit search), so `containsValue`'s string branch runs in Lean | translate | S |  | T-P0-45 |  | `done` | wf54-impl-T-P0-78 |
 | [T-P0-79](phases/P0-front-end/tasks/T-P0-79-unknown-stack-frame-pass-through.md) | Decide and implement the `unknown` pass-through in a stack frame: `iterative-json-depth-guard#exceedsJsonDepth` is extracted (or its refusal is recorded as final) | front | M |  | T-P0-45, T-P2-31 |  | `done` | wf54-impl-T-P0-79 |
-| [T-P0-80](phases/P0-front-end/tasks/T-P0-80-split-front-types-hub.md) | Split the `packages/front/src/types.ts` hub (4302 lines) into modules under `packages/front/src/types/`, behaviour-preserving, holding the hub exclusively (D-19 §8.1) | front | M |  | T-P6-67 |  | `claimed` | wf101-impl-T-P0-80 |
+| [T-P0-80](phases/P0-front-end/tasks/T-P0-80-split-front-types-hub.md) | Split the `packages/front/src/types.ts` hub (4302 lines) into modules under `packages/front/src/types/`, behaviour-preserving, holding the hub exclusively (D-19 §8.1) | front | M |  | T-P6-67 |  | `done` | wf101-impl-T-P0-80 |
 | [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `done` | omp-proc-m0-06 |
 
 ## P1 — TsLean Lean library
@@ -531,7 +531,7 @@ Sizes: S = 175, M = 228, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-66](phases/P6-generality/tasks/T-P6-66-own-nested-class-types.md) | A class type of the module's own namespace or function maps by its declaration, never to the top-level class record of the same name | front | S |  | T-P6-47 |  | `done` | wf93-impl-T-P6-66 |
 | [T-P6-67](phases/P6-generality/tasks/T-P6-67-record-class-wider-value.md) | A value of a wider record type that flows to a record class type is refused, not silently narrowed to the class's record | front | M | ★ | T-P6-62 |  | `done` | wf98-impl-T-P6-67 |
 | [T-P6-68](phases/P6-generality/tasks/T-P6-68-loose-equality-same-type.md) | Loose equality between two operands of one primitive type (`r == 0` with `r: number`) lowers as strict equality | front | S |  | T-P6-58 |  | `todo` | — |
-| [T-P6-69](phases/P6-generality/tasks/T-P6-69-record-wider-value-plain-target.md) | A value of a wider record type that flows to an interface or alias record type: decide and close the DRT divergence | front | M | ★ | T-P6-67 |  | `claimed` | wf101-impl-T-P6-69 |
+| [T-P6-69](phases/P6-generality/tasks/T-P6-69-record-wider-value-plain-target.md) | A value of a wider record type that flows to an interface or alias record type: decide and close the DRT divergence | front | M | ★ | T-P6-67 |  | `done` | wf101-impl-T-P6-69 |
 | [T-P6-70](phases/P6-generality/tasks/T-P6-70-record-class-argument-unobservable.md) | Admit a wider record value at a record class argument whose narrowing the callee cannot let out (post-lowering, by the callee's effects) | front | M |  | T-P6-67 |  | `claimed` | wf102-impl-T-P6-70 |
 | [T-P6-71](phases/P6-generality/tasks/T-P6-71-branded-string-intersection.md) | Admit a nominal brand on a string (`string & Brand.Brand<T>`, `Schema.brand`) as its base string, and port the four blocked SchemaAliasWidening/SchemaStructWidening facts | front | M |  | T-P5-04d |  | `todo` | — |
 | [T-P6-72](phases/P6-generality/tasks/T-P6-72-port-operation-contract.md) | Judge a Context.Service port operation by a declared contract under R-External, and port the two blocked SignatureHistory theorems | front | M |  | T-P5-04a |  | `todo` | — |
