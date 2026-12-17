@@ -3,9 +3,9 @@ id: T-P6-44
 title: "Regular-expression match results: `RegExp#exec`, `String#match`/`matchAll`/`search`, `replaceAll` and a function replacement through the modelled engine, and the `lastIndex`-free module-state scan"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf108-impl-T-P6-44
+claimed_at: 2026-12-17T22:43:21Z
 size: L
 priority: normal
 depends_on: [T-P6-07]
@@ -13,7 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/lower/expr.ts"
   - "packages/front/src/lower/module-init.ts"
-  - "packages/front/src/types.ts"
+  - "packages/front/src/types/structural.ts"
   - "packages/tsir/src/builtins/forms.ts"
   - "packages/tsir/src/builtins/catalogue.ts"
   - "packages/tsir/src/builtins/es/string.ts"
@@ -36,7 +36,7 @@ touches:
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-009, ADR-EL-015]
 evidence: []
-ccr: null
+ccr: CCR-EL-335
 ---
 
 # T-P6-44 — regular-expression match results and the `lastIndex`-free module-state scan
