@@ -283,3 +283,29 @@ T-P5-03c delivered the runner half (run an Effect export with `Effect.runSyncExi
 - Deviation: the branch is stacked on T-P5-18's branch (not on `main`); if T-P5-18 changes before it merges, rebase T-P5-11's own commits (`git rebase --onto <new T-P5-18> b70d0eaf5`).
 - Note to T-P5-18 (unchanged from round 1): its `packages/cli/test/effect-oracle-drt.test.ts` describe text "until T-P5-11" is stale.
 - Hubs: none.
+
+### 2026-12-17T20:32Z · wf107-rev-T-P5-11 · review → review (approved (train))
+- Reviewed `f4f7335d8` (train-bounce fix `c7e60e6ee`), stacked on `tsl/T-P5-18-effect-option-result-channel` `b70d0eaf5` (T-P5-18's train-ready head, on `main` `eda54e1e3`). Tracker diff on the branch (`main...HEAD`): empty.
+- Diff read: `captureNode` takes an optional value encoder (default `codec.encodeAt`, unchanged for every plain case; arguments and post-state stay `encodeAt`'s); `encodeChannelAt` wraps `encodeEffectChannel` with `encodeAt`'s own error mapping (checked against `packages/tsir/src/value.ts` `encodeAt`); `captureEffect` uses it for success and failure, the defect channel stays untyped. Matches the train's changes-requested line and the Pitfall (a tagged error is encoded at `E`, now through the Result payload's declared type).
+- Deviations judged:
+  - Stacked base (T-P5-18's branch, not `main`): accepted; the fix needs T-P5-18's `encodeEffectChannel`, `depends_on` += T-P5-18 is on `main` (`8b9bfb308`), and a train must board T-P5-18 first. Not rebased onto `main`: `main` moved from `eda54e1e3` only by that plan commit (this task file's `depends_on`, already identical on the branch, and `.plan/TRACKER.md`); `git merge-tree --write-tree --name-only main HEAD` → clean; no code or generator input changed, so the gate below holds for the rebased tree. A rebase would rewrite T-P5-18's commits inside this branch.
+  - `--touches-diff T-P5-11` against `main` lists only T-P5-18's paths (12 errors, each a T-P5-18 path); `git diff --name-only tsl/T-P5-18-effect-option-result-channel...HEAD` → 9 paths, all inside T-P5-11's touches; `vitest.config.ts` hunk is `SPAWNING_TESTS` membership only (2 entries). Accepted.
+  - Report files restored, not committed: confirmed (`git status` clean after each step; I restored them myself after the replay).
+  - Corpus test assertion replaced (`optionRow`/`resultRow` now run and agree): accepted, it follows T-P5-18.
+- Acceptance re-run (load 8–13, `/proc/loadavg`):
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 80-drt-pr` → exit 0: `141 functions, 27404 cases: agree 24377 (ok 23062, throw 1315), outside the model 3027, divergences 0, flaky 0, harness 0`, PASS (main + T-P5-18 + T-P5-11, the train's failing configuration). Line 1 confirmed.
+  - The train's replay `pnpm ts-lean drt --profile pr --seed 1592606800 --cases 200 --only v:apps/workflow-effect-rows.ts#resultRow` → `agree 137, outside 63, divergences 0, harness 0`, PASS (was 79 divergences).
+  - failure/defect swap: `npx vitest run packages/drt` → 22 files, 471 passed; `npx vitest run packages/cli tests/vitest-projects.test.ts` → 40 files, 906 passed (includes `effect-gate-corpus.test.ts`, real `tsl-oracle`). Line 2 confirmed.
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 90-report-claims` → exit 0.
+- Reviewer mutations (independent; applied by script, restored, `git diff --quiet` checked):
+  - R1 `encodeChannelAt` swallows a `TslValueError` as `{ok: true, undef}` → KILLED (effect-gate.test.ts: "an Effect Result/Option on a channel …", "captures each channel at its type …", "a swap … on the Node side");
+  - R2 `captureNode` uses the encoder only on the return path (`thrown ? codec.encodeAt : encodeValue`) → KILLED ("an Effect Result/Option on a channel …");
+  - R10 `encodeChannelAt` delegates to `codec.encodeAt` → KILLED (same);
+  - R9 success captured without `channelAt` → KILLED by the real-oracle `effect-gate-corpus.test.ts` "every corpus Effect function runs … the report is green";
+  - R8 `encodeChannelAt` rethrows a non-`TslValueError` → SURVIVED (the implementer's recorded survivor). Nit, no change required: the branch mirrors `codec.encodeAt`'s own fallback and the code is correct as written; only a pathologically deep value (past `bigintPaths`' depth cap 64) could reach it.
+  4/5 killed, 1 nit survivor.
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → 752 tasks valid (24 warnings).
+- Pre-merge gate (§9 step 5, §9.1): `packages/drt` and `packages/cli` suites, check-steps `80-drt-pr` and `90-report-claims`, cheap gates: green. (`packages/translate` and the Lean files in this branch's range are T-P5-18's, gated by its own review.) R4: the task lists no regenerated artifact. Hubs: none.
+- `pnpm check` exits 0: not run here (the merge train §9.1 runs the full gate); baseline-only: n/a until the train's run. The train must board T-P5-18 before T-P5-11.
+- Verdict: approved (train). Status stays `review`.
+- train: ready
