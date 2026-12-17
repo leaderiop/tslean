@@ -3,7 +3,7 @@ id: T-BLT-22
 title: "When T-P5-03b lifts the TSL-E400 gate, move or supersede the pkg: libCall adapter goldens into the corpus and re-point their tests"
 phase: BLT
 lane: evidence
-status: claimed
+status: review
 owner: wf102-impl-T-BLT-22
 claimed_at: 2026-12-17T07:13Z
 size: S
@@ -55,10 +55,10 @@ T-BLT-18 merged the `form: null` goldens for `pkg:` libCalls under `packages/tsi
 - `fixtures/README.md`: provenance row updated.
 
 ## Acceptance criteria
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check` exit 0 after regeneration in D-11 order; every digest claims-part change is justified in the handoff.
-- [ ] `pnpm vitest run packages/tsir/test/form-migration.test.ts` exit 0 with the `pkg:` count assertion non-vacuous.
-- [ ] Mutation: producers writing `form: undefined` for `pkg:` calls (`adapters/effect.ts`, `lower/gen.ts`) are still killed, now by a corpus-reading test.
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check` exit 0 after regeneration in D-11 order; every digest claims-part change is justified in the handoff.
+- [x] `pnpm vitest run packages/tsir/test/form-migration.test.ts` exit 0 with the `pkg:` count assertion non-vacuous.
+- [x] Mutation: producers writing `form: undefined` for `pkg:` calls (`adapters/effect.ts`, `lower/gen.ts`) are still killed, now by a corpus-reading test.
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
 - The `form: undefined` mutations are killed today only by the front-side golden test (see the BLT README Known limits, "two tests need each other"). Keep a front-running kill when moving them.
@@ -69,3 +69,28 @@ T-BLT-18 merged the `form: null` goldens for `pkg:` libCalls under `packages/tsi
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-17T09:41Z · wf102-impl-T-BLT-22 · claimed → in-progress → review
+- Did:
+  - New corpus module `fixtures/apps/workflow-effect-rows.ts` (12 functions, no front or translator refusal): a typed `lookup` over a `_tag` union `LookupError = NotFound | TooLarge` and one export per Effect row (`succeed`, `fail`, `sync`, `map`, `flatMap`, `catchTag`, `catch`, `result`, `option`, `all`, `gen`). Each failure is a fresh literal widened with `as LookupError`: a failure value held in a local, a parameter or a call result is `TSL-E309` (R-External, the value goes to the uncontracted `Effect.fail`), and a bare literal is `TSL-E500` in the translator (record into a union channel, no emission in v0). The cast is recorded as an ASSUMED `a:cast.N` (TSL-S4). The `catchTag` handler takes no parameter, because a variant-record parameter is `TSL-E500`. The name sorts after every other `apps/` module, so no other golden's `a:trust-N` ids shift.
+  - Mapping of the deleted goldens (`packages/tsir/test/fixtures/effect-adapter/`, 3 files). `rows`: every model it held (`Effect#succeed`, `fail`, `sync`, `map`, `flatMap`, `catchTag`, `catch`, `result`, `option`, `all`, `gen`) is moved into `apps__workflow-effect-rows.tsir.json`. `services`: superseded. `Context#Service` and `Context#Service.op` were already in the corpus goldens 4 times each (`service-port`, `class-service-port`, `payment-port`, `signature-history`), and `Effect#gen`, `Effect#flatMap` and `Effect#map` are there too. `data`: superseded. It held no `libCall`, so it carried no `form: null` evidence; the tagged-data lowering it pinned is still covered by `packages/front/test/adapter-effect.test.ts` over the fixture sources, which stay. Corpus `pkg:` libCalls: 20 on main, 40 now.
+  - `packages/front/test/effect-adapter-golden.test.ts` now points at the corpus. It extracts `fixtures/tsconfig.json` fresh with `extractTypeValid` and holds every `pkg:` libCall to `form: null` (at least 30, every Effect row and both port rows). It then checks the committed corpus goldens record the same `[model, "form" in call, form]` per module. The byte-compare generator and `TSL_UPDATE_EFFECT_GOLDENS` are gone.
+  - `packages/tsir/test/form-migration.test.ts` reads the corpus goldens only. The `pkg:` count of at least 30 and the every-row assertion are now over the corpus. Case (b) for `pkg:` calls re-derives them over the stripped corpus goldens (at least 30). Case (e) takes its `pkg:effect/Effect#succeed` call from `apps__workflow-effect-rows.tsir.json`.
+  - Regenerated in D-11 order: TSIR goldens (the new module and its manifest entries only), Lean corpus (new `Apps/WorkflowEffectRows{,.sourcemap.json,/Oracle.lean}`, `TsLeanCorpus.lean`, `Oracle.lean`, `Shapes.lean` +4 shapes), digest. The DRT pr pin `.reports/tsl/drt/pr.json` was re-pinned: the stale-pin gate requires it for a new module, and the 12 functions are `not run: no oracle` because an Effect value has no tsl-value/0 codec (EL-COMP-011 §2, T-P5-03c). Other edits: module and total counts in `packages/cli/test/verify.test.ts` (52 modules) and `packages/translate/test/sourcemap.test.ts` (52 modules, 185 functions, 200 types); the Effect no-codec list in `packages/translate/test/oracle.test.ts`; a legacy SKIP entry in `scripts/run-check.mjs` (the legacy pipeline refuses the module deterministically, check-step 14); `fixtures/README.md` (the T-BLT-18 row marked superseded with the mapping, and a provenance row for the new app).
+  - Touches amended on main before the edits (§6.3): `7852506b9` and `3b0ab320b` (oracle.test.ts, found by the full run).
+- Acceptance:
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` exit 0; `gen-corpus-lean.mjs --check` exit 0; `gen-loop-examples.mjs --check` exit 0 (on the rebased tree, after regeneration in D-11 order). Digest claims part against main: `register` gains `a:trust-54` … `a:trust-65` (numberInput, the 12 new functions' numeric inputs; no id removed); `summary` declarations 393→411, extracted/translated/built 374→392 (the 12 functions and 6 types of the new module); `verdict` pass and `steps` and `theorems` unchanged (786 PROVEN, 0 UNPROVEN). TSL-C3 79.70 % (267/335).
+  - `npx vitest run packages/tsir/test/form-migration.test.ts` exit 0, 28 passed. The `pkg:` count is 40, at least 30 asserted.
+  - Mutation, `form: null` → `form: undefined` at each pkg producer, run with `npx vitest run packages/front/test/effect-adapter-golden.test.ts`, which reads the corpus. Both of its tests fail on each of the 5 sites: `adapters/effect.ts:905` (Effect rows), `lower/gen.ts:82` (gen), `adapters/effect.ts:829` (port op), `:708` (port read), `:798` (Tag.use). On the TSIR side, under the `effect.ts:905` mutant with regenerated goldens, `gen-tsir-goldens --check` reports 2 stale goldens and `form-migration.test.ts` fails 5 tests: the pkg-null test, both (b) tests, and (e) string-form and missing-form. All restored.
+  - `node scripts/check-plan.mjs` exit 0 (745 tasks valid); `--touches-diff T-BLT-22` → 21 paths, all inside its touches on main.
+  - `pnpm check` exits 0: run once by the implementer per §7 exception (a) (`scripts/run-check.mjs` changed). It ran on the tree before rebase and `oracle.test.ts`, with 2 failed files / 4 tests out of 550 / 17079. The 3 known `evaluate-decision.differential` (baseline) and `packages/translate/test/oracle.test.ts` "dispatches every corpus function" (the new module's 12 functions were missing from the Effect no-codec list). That one is fixed in `T-BLT-22: oracle.test.ts …` and passes: the file alone is 16/16 and the whole `packages/translate` suite is green. No second full run (§7: optional, load 40–54). The reviewer's §9 step 5 run is the one that ticks this line.
+- Pre-review gate (rebased onto main 3b0ab320b, which carries the train's T-P0-80 and T-P6-69 merges): `npx vitest run packages/tsir` exit 0 (2069 passed); `packages/translate` exit 0 (3265); `packages/front` exit 0 (8812); `packages/cli` exit 0 (892). `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` exit 0 for each of 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 77-regeneration, 79-source-maps, 80-lake-oracle, 80-drt-pr, 53-loop-examples, 12-fixture-types, 14-determinism. Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0. Rerunning `ts-lean verify --gate` on the rebased tree leaves the digest byte-identical.
+- Tree: b79f867d2dc9bacb2e57e2de45a95ebd74c94c3d (code, before this task-file commit); base main 3b0ab320b.
+- Baseline-only: yes, after the oracle.test.ts fix (the full run's only other failures are the 3 known evaluate-decision.differential tests).
+- Probes: 5 producer mutants, all killed (above); no survivors.
+- Regenerated artifacts: changed. TSIR goldens, Lean corpus, digest (claims diff above, all additive), DRT pr pin (+1 module, 12 not-run declarations, the existing pins unchanged). `.reports/tsl/verify/report.json` was not committed: no gate reads it, and T-P5-04b (claimed) lists it.
+- Flakes: none.
+- Evidence: this branch.
+- Deviations: 1. Scope grew past the filed touches (amended twice on main, §6.3): `estimate miss`, more than 3 non-test paths (corpus app, regenerated artifacts, DRT pin, `scripts/run-check.mjs`). 2. The Effect rows' failures go through an ASSUMED upcast (`as LookupError`, 3 `a:cast.N` in the module's assumptions) because v0 has no union injection into an Effect error channel (translator TSL-E500) and R-External refuses a non-fresh failure value (TSL-E309). T-P5-13 (claimed, effect-row hand-off contract) may make the cast unnecessary.
+- Open: the BLT README Known limits note "two tests need each other" still describes the T-BLT-18 adapter-golden pair (outside touches; for T-BLT-EXIT). T-P5-13 changes R-External for `pkg:` calls: if it lands after this, its regeneration may change this module's outcomes, which are regenerated artifacts and need no edge.
+- Next: the reviewer should run the full gate solo (§7 exception (a): `scripts/run-check.mjs`), re-run the 5 producer mutants against `effect-adapter-golden.test.ts`, and compare the digest claims part after rebasing (R4).
