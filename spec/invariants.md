@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-INV |
-> | Revision       | 1.15 |
+> | Revision       | 1.16 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Functional Specification |
+> | Change History | 1.16 (2026-12-17): CCR-EL-334 — T-P5-11 (ADR-EL-014, ADR-EL-016): INV-EL-021's adapter gains `packages/drt/src/effect-gate.ts` (the DRT gate of an Effect run: port-reply sampling, channel capture, classification) and its closed list of core seams gains `packages/drt/src/run.ts` (an Effect function's cases are run through that gate), nineteen seams in all; `tests/t-p5-08-adapter-boundary.test.ts` holds both lists. |
 > | Change History | 1.15 (2026-12-17): CCR-EL-330 — T-P5-08: INV-EL-021, INV-EL-022 and INV-EL-023 give ADR-EL-016 its enforced invariants (the core models no library and reaches the Effect adapter only at a closed list of eighteen core seams, each calling the adapter or reading an Effect model id, none recognising a source name; an Effect construct is lowered by an adapter row matched by origin, or refused, located, never an opaque external; an exception raised while an Effect runs is a defect, never a typed failure), each naming its source and its enforcing gate: the new boundary test `tests/t-p5-08-adapter-boundary.test.ts`, the adapter's vitest suites, check-steps 50, 51 and 72, and REQ-EL-011 BDD-S40, BDD-S66, BDD-S67. INV-EL-022 states the version-range check it does not yet hold (T-P5-15). |
 > | Change History | 1.14 (2026-12-10): CCR-EL-286 — T-PS-25: INV-EL-011 states its limit. The judges re-derive every level from the facts a document records and cannot authenticate the facts; one recorded fact is itself a level word: an `smt-analyze/4` row for a `spec` query whose replay returned records its confirmation only as its verdict (`recordedConfirmation`, `packages/cli/src/claims.ts`), because that confirmation rests on the ensures clauses the document does not carry. Such a row relabelled `unconfirmed` → `REFUTED` with its summary re-summed passes `claimInvariants`; the defence is check-step 90's fresh pipeline. Every other replayed row's confirmation is re-derived from its facts (a replay that threw confirms; a returned `no-fail` replay confirms iff its result is not a safe integer) and a disagreeing verdict word is a violation naming the row. The "no level from a producer's own label" sentence is narrowed to that exception; no format change (D-10 §8 allows no further `smt-analyze` bump). |
 > | Change History | 1.13 (2026-12-01): CCR-EL-274 — T-P2-61: INV-EL-016's lowering citation drops `loopWrites` (the `Loop.run`-loop refusal of `TSL-E505` is gone: a loop in a carrying `try` runs at its error type) and names `iterationTag`. |
@@ -544,7 +545,7 @@ builds it), and it imports only core modules.
 the adapter: `packages/front/src/adapters/effect.ts`,
 `packages/front/src/registry/effect.ts` (`EFFECT_ROWS`),
 `packages/translate/src/effect.ts`, `packages/drt/src/effect.ts`,
-`lean/TsLean/Lib/Effect.lean`; the core seams (BEH-EL-025 gives the reason
+`packages/drt/src/effect-gate.ts`, `lean/TsLean/Lib/Effect.lean`; the core seams (BEH-EL-025 gives the reason
 of each): `packages/front/src/lower/expr.ts`, `packages/front/src/lower/gen.ts`,
 `packages/front/src/lower/stmt.ts`, `packages/front/src/lower/module.ts`,
 `packages/front/src/types/classes.ts`, `packages/front/src/types/collect.ts`,
@@ -553,7 +554,8 @@ of each): `packages/front/src/lower/expr.ts`, `packages/front/src/lower/gen.ts`,
 `packages/translate/src/expr.ts`, `packages/translate/src/stmt.ts`,
 `packages/translate/src/convert.ts`, `packages/translate/src/types.ts`,
 `packages/translate/src/codec.ts`, `packages/translate/src/oracle.ts`,
-`packages/tsir/src/flows.ts`, `packages/drt/src/tsrunner.ts`.
+`packages/tsir/src/flows.ts`, `packages/drt/src/tsrunner.ts`,
+`packages/drt/src/run.ts`.
 **Implication**: forecloses an ecosystem-specific dependency entering every
 verification path: an Effect node kind in TSIR, an Effect name test in a core
 pass, the core Lean library depending on the adapter's semantics, and a new

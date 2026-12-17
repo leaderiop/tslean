@@ -1,5 +1,7 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
-import { join, resolve } from "node:path"
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { createRequire } from "node:module"
+import { tmpdir } from "node:os"
+import { dirname, join, resolve } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import * as fc from "fast-check"
 import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
@@ -24,6 +26,17 @@ const ENV = (globalThis as unknown as { readonly process: { readonly execPath: s
 const REPO = resolve(import.meta.dirname, "../../..")
 const SEED = 0x5eed4051
 const MODULES: DrtOptions["modules"] = [{ path: "apps/service-port.ts", tsirHash: "a".repeat(64) }]
+
+/** The repository's `effect` package. A scratch module lives under the OS temp dir (never the repository) and links
+ * it as `node_modules/effect`, so it, the runner's `require.resolve("effect")` from it, and the corpus fixture it
+ * imports all load the one runtime (Node resolves the link to its real path). */
+const EFFECT_PACKAGE = dirname(createRequire(join(REPO, "package.json")).resolve("effect/package.json"))
+const scratchDir = (prefix: string): string => {
+  const made = mkdtempSync(join(tmpdir(), prefix))
+  mkdirSync(join(made, "node_modules"))
+  symlinkSync(EFFECT_PACKAGE, join(made, "node_modules", "effect"), "dir")
+  return made
+}
 
 const USER = "t:apps/service-port.ts#User" as TypeId
 const decls: TsirTypeDecl[] = [
@@ -155,9 +168,7 @@ const fixture = join(REPO, "fixtures/apps/service-port.ts")
 const oracleOf = (mode: string): DrtOptions["oracle"] => ({ command: ENV.execPath, args: [join(dir, "fake-oracle.mjs"), mode, join(dir, `marker-${mode}`)], cwd: dir })
 
 beforeAll(() => {
-  // Under the repository's .tmp: the swapped module must resolve `effect` from the repository.
-  mkdirSync(join(REPO, ".tmp"), { recursive: true })
-  dir = mkdtempSync(join(REPO, ".tmp", "drt-effect-gate-"))
+  dir = scratchDir("drt-effect-gate-")
   writeFileSync(join(dir, "fake-oracle.mjs"), FAKE_ORACLE)
   writeFileSync(join(dir, "swapped.ts"), SWAPPED_MODULE(fixture))
   writeFileSync(join(dir, "slow.ts"), SLOW_MODULE(join(dir, "slow-marker")))

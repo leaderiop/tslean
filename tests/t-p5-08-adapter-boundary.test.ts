@@ -57,6 +57,7 @@ const read = (file: string): string => readFileSync(path.join(ROOT, file), "utf8
 /** The Effect adapter's own modules (BEH-EL-025 requirement 2). */
 const EFFECT_ADAPTER_MODULES: ReadonlyArray<string> = [
   "packages/drt/src/effect.ts", // the DRT runner of Effect programs (`EFFECT_WORKER_SOURCE`)
+  "packages/drt/src/effect-gate.ts", // the DRT gate of an Effect run: port-reply sampling, channel capture, classification
   "packages/front/src/adapters/effect.ts", // the front-end lowering: recognition by origin, rows, refusals
   "packages/front/src/registry/effect.ts", // the registry area: `EFFECT_ROWS`, the one table of admitted rows
   "packages/translate/src/effect.ts", // the translator adapter: emission into `TsLean.Lib.Effect`
@@ -71,6 +72,7 @@ const EFFECT_ADAPTER_MODULES: ReadonlyArray<string> = [
  * source name. Keep this list, BEH-EL-025 and INV-EL-021 (and the traceability §1 row) the same set.
  */
 const EFFECT_SEAMS: Readonly<Record<string, string>> = {
+  "packages/drt/src/run.ts": "an Effect function's cases are sampled, captured and classified by the adapter's DRT gate",
   "packages/drt/src/tsrunner.ts": "the real-TS runner embeds the adapter's worker source for Effect programs",
   "packages/front/src/diagnostics.ts": "the diagnostic catalogue registers the adapter's codes TSL-E400..TSL-E405, as for every lane",
   "packages/front/src/lower/expr.ts": "a call or member reference whose origin is an Effect row is lowered or refused by the adapter",
@@ -139,7 +141,8 @@ describe("T-P5-08 INV-EL-021: the core models no library; Effect lives in its ad
     for (const module of EFFECT_ADAPTER_MODULES) expect(sources).toContain(module)
     const importersOf = (module: string): string[] => sources.filter((file) => importsOf(file).some((i) => i.target === module))
     expect(importersOf("packages/front/src/registry/effect.ts")).toEqual(["packages/front/src/adapters/effect.ts", "packages/front/src/ownership/external.ts"])
-    expect(importersOf("packages/drt/src/effect.ts")).toEqual(["packages/drt/src/tsrunner.ts"])
+    expect(importersOf("packages/drt/src/effect.ts")).toEqual(["packages/drt/src/effect-gate.ts", "packages/drt/src/tsrunner.ts"])
+    expect(importersOf("packages/drt/src/effect-gate.ts")).toEqual(["packages/drt/src/run.ts"])
     expect(importersOf("packages/translate/src/effect.ts")).toEqual(["packages/translate/src/convert.ts", "packages/translate/src/expr.ts", "packages/translate/src/stmt.ts"])
   })
 

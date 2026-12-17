@@ -233,6 +233,14 @@ const BOUNDED: ReadonlyArray<{ readonly file: string; readonly call: string; rea
     // A union of primitive members (T-P6-08): at most four members, one per `typeof` tag.
     "fc.oneof(...decl.members.map(",
   ].map((call) => ({ file: "packages/drt/src/arbitrary.ts", call, why: "fast-check's variadic combinators: the arity is the member count of ONE declared union, tuple or literal pool, never a count of declarations; the front refuses a union past the checker's own limit (TS2590) before a DRT run reads it" })),
+  // The Effect gate's reply generator (T-P5-11).
+  { file: "packages/drt/src/effect-gate.ts", call: "fc.constantFrom(...DEFECTS)", why: "a constant table of the generator (two defect payloads)" },
+  { file: "packages/drt/src/effect-gate.ts", call: "fc.oneof(...arms)", why: "at most three arms by construction (succeed, fail, die)" },
+  ...["fc.tuple(...effect.ports.map(", "fc.tuple(...port.ops.map("].map((call) => ({
+    file: "packages/drt/src/effect-gate.ts",
+    call,
+    why: "the arity is the port count of ONE Effect function's requirements `R`, or the operation count of ONE declared service interface, never a count of declarations",
+  })),
 ]
 
 describe("the bounded-stack helpers (T-CHK-16)", () => {

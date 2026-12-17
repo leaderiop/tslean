@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-BEH-007 |
-> | Revision | 1.0 |
+> | Revision | 1.1 |
 > | Effective Date | 2026-12-17 |
 > | Status | Effective — normative behavior specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.1 (2026-12-17): CCR-EL-334 — T-P5-11 (ADR-EL-014, ADR-EL-016): BEH-EL-025's adapter gains the DRT gate `packages/drt/src/effect-gate.ts` (an Effect function's port replies are sampled, its run captured channel by channel and classified against the oracle's answer) and its closed list of core seams gains `packages/drt/src/run.ts` (the DRT engine runs an Effect function's cases through that gate), nineteen seams in all. |
 > | Change History | 1.0 (2026-12-17): CCR-EL-330 — T-P5-08: BEH-EL-025..028 give ADR-EL-016 its normative statements (the core models no library, and the Effect adapter is a closed set of modules reached only at a closed list of eighteen core seams, each calling the adapter or reading an Effect model id, none recognising a source name; an Effect construct is recognised by its declaration origin and export name, never by its text; an admitted Effect operation lowers to the same TSIR, `JsResult`, contracts and reporting as any other library, and a JavaScript exception while it runs is a defect, never a typed failure; everything else Effect-originated is refused, located, on its own declaration, never an opaque external), with INV-EL-021..023 and their enforcing gates, and their acceptance scenarios REQ-EL-011 BDD-S40, BDD-S66 and BDD-S67 (`features/ts_lean_extract.feature`, the real `ts-lean extract`). Three promises the new pipeline does not keep today are stated as such and named by their tasks: the governed version range (T-P5-15), the sequential-only statement in the reports (T-P5-17), and the DRT gate over Effect functions (T-P5-14, T-P5-11). |
 
 _Previous: [006 — P4 differential random testing](./006-p4-drt.md)_
@@ -30,8 +31,9 @@ refusal posture, §10 the TSIR encoding and the Lean emission, §11 Promise and
 `packages/front/src/registry/effect.ts` (front end),
 `packages/translate/src/effect.ts` (translator),
 `lean/TsLean/Lib/Effect.lean` (`TsLean.Lib.Effect`, the Lean model and its
-lemmas) and `packages/drt/src/effect.ts` (the Node runner of an Effect
-computation).
+lemmas), `packages/drt/src/effect.ts` (the Node runner of an Effect
+computation) and `packages/drt/src/effect-gate.ts` (the DRT gate of an
+Effect run).
 
 ## BEH-EL-025: The core models no library; the Effect adapter is a closed set of modules reached only at a closed list of core seams
 
@@ -51,7 +53,9 @@ REQUIREMENT: The Effect adapter SHALL live in its own modules: the front-end
   `packages/front/src/registry/effect.ts` (`EFFECT_ROWS`: the one table of
   the admitted rows), the translator `packages/translate/src/effect.ts`, the
   Lean model `lean/TsLean/Lib/Effect.lean` (namespace `TsLean.Lib.Effect`)
-  and the DRT runner `packages/drt/src/effect.ts`.
+  the DRT runner `packages/drt/src/effect.ts` and the DRT gate
+  `packages/drt/src/effect-gate.ts` (the port replies sampled, the run
+  captured channel by channel and classified against the oracle's answer).
 REQUIREMENT: Any other source of the packages SHALL reach Effect only at a
   closed list of core seams, each of which calls the adapter or reads an
   Effect model id and none of which recognises a source name. A source
@@ -91,7 +95,10 @@ REQUIREMENT: Any other source of the packages SHALL reach Effect only at a
   `packages/tsir/src/flows.ts` (a generator block's `return` flows to the
   success channel of its Effect result, `genBlockContext`); DRT:
   `packages/drt/src/tsrunner.ts` (the real-TS runner embeds the adapter's
-  worker source, `EFFECT_WORKER_SOURCE`). Adding a seam SHALL be a change of
+  worker source, `EFFECT_WORKER_SOURCE`), `packages/drt/src/run.ts` (an
+  Effect function's cases are sampled, captured and classified by the
+  adapter's gate, `effectCaseArbitrary`, `captureEffect`, `classifyEffect`).
+  Adding a seam SHALL be a change of
   this behavior; recognising Effect by a source name is never one.
 REQUIREMENT: No module of the foundational Lean library SHALL import
   `TsLean.Lib.Effect` (the umbrella `lean/TsLean.lean` alone imports it, to

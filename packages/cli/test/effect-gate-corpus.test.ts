@@ -1,5 +1,7 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { join, resolve } from "node:path"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { createRequire } from "node:module"
+import { tmpdir } from "node:os"
+import { dirname, join, resolve } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { runDrt } from "@ts-lean/drt"
 import type { DrtFunction, DrtOptions, DrtReport } from "@ts-lean/drt"
@@ -22,6 +24,17 @@ import { runDrtCommand } from "../src/commands/drt.ts"
 const REPO = resolve(import.meta.dirname, "../../..")
 const ENV = (globalThis as unknown as { readonly process: { readonly execPath: string } }).process
 const SEED = 0x5eed4051
+
+/** The repository's `effect` package. A scratch module lives under the OS temp dir (never the repository) and links
+ * it as `node_modules/effect`, so it, the runner's `require.resolve("effect")` from it, and the corpus fixture it
+ * imports all load the one runtime (Node resolves the link to its real path). */
+const EFFECT_PACKAGE = dirname(createRequire(join(REPO, "package.json")).resolve("effect/package.json"))
+const scratchDir = (prefix: string): string => {
+  const made = mkdtempSync(join(tmpdir(), prefix))
+  mkdirSync(join(made, "node_modules"))
+  symlinkSync(EFFECT_PACKAGE, join(made, "node_modules", "effect"), "dir")
+  return made
+}
 
 const scopeModules = readTsirGoldens(join(REPO, CORPUS.goldens)).modules.filter((m) => m.path.startsWith(CORPUS.scopePrefix))
 const MODULES: DrtOptions["modules"] = scopeModules.map((m) => ({ path: m.path as string, tsirHash: moduleHash(m) }))
@@ -98,9 +111,7 @@ beforeAll(() => {
   const built = buildOracle(processToolchain(resolveLake()), REPO)
   if (!isOracleCommand(built)) throw new Error(built.detail)
   ORACLE = built.command
-  // Under the repository's .tmp: the swapped module must resolve `effect` from the repository.
-  mkdirSync(join(REPO, ".tmp"), { recursive: true })
-  dir = mkdtempSync(join(REPO, ".tmp", "effect-gate-corpus-"))
+  dir = scratchDir("effect-gate-corpus-")
   writeFileSync(join(dir, "proxy.mjs"), PROXY)
   writeFileSync(join(dir, "checkout.ts"), SWAPPED(join(REPO, "fixtures/apps/payment-port.ts"), "checkout", "id: string, state: unknown, amount: number"))
 }, 900000)
