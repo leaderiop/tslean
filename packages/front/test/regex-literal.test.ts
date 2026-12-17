@@ -113,12 +113,15 @@ describe("regular-expression literals (T-P6-07)", () => {
   it("a pattern that is not a literal at the call or a const bound to one keeps replace and split off the :regexp forms", async () => {
     const { codes, messages } = await extracted()
     // a parameter may be sticky, `v`, a subclass overriding [Symbol.replace]/[Symbol.split] or carry an own `exec`: the
-    // opaque external, whose parameter type is the lib's protocol record (TSL-E305)
+    // opaque external. The lib's `[Symbol.replace]`/`[Symbol.split]` protocol member is no record field (T-P6-44 review F1,
+    // `symbolKeyOf`), so no record flow (TSL-E305) is found there: `replace` keeps the catalogue's write of its first
+    // argument (TSL-E313), and `split`, which writes none, is the opaque external call
     // `replace` with a `g` const writes its `lastIndex`: not the modelled form either
-    for (const name of ["replaceParam", "splitParam", "replaceGlobalConst"]) expect(codes.get(name), name).toEqual(["TSL-E305"])
-    expect(messages.get("replaceParam")).toContain("argument 1 of es/String#prototype.replace (opaque)")
-    expect(messages.get("splitParam")).toContain("argument 1 of es/String#prototype.split (opaque)")
-    expect(messages.get("replaceGlobalConst")).toContain("argument 1 of es/String#prototype.replace (opaque)")
+    for (const name of ["replaceParam", "replaceGlobalConst"]) expect(codes.get(name), name).toEqual(["TSL-E313"])
+    expect(messages.get("replaceParam")).toContain("`String#replace` mutates its first argument, the parameter `re`")
+    expect(messages.get("replaceGlobalConst")).toContain("`String#replace` mutates its first argument, the module constant `GLOBAL`")
+    expect(codes.get("splitParam")).toEqual([])
+    expect(await formsOf("splitParam")).toEqual(["extCall"])
   })
 
   it("a call-result, member, conditional or as source is of unknown provenance: never RegExp.test or a :regexp form", async () => {
@@ -129,13 +132,14 @@ describe("regular-expression literals (T-P6-07)", () => {
     expect(messages.get("callResultTest")).toContain("`RegExp#test` mutates its receiver, the result of a call")
     expect(codes.get("memberTest")).toEqual(["TSL-E313"])
     expect(messages.get("memberTest")).toContain("`RegExp#test` mutates its receiver, the field `re` of the parameter `o`")
-    // a conditional, a member or an `as` pattern: the opaque external, whose parameter type is the protocol record
+    // a conditional, a member or an `as` pattern: the opaque external, which keeps the catalogue's write of `replace`'s
+    // first argument (the protocol member is no record field, T-P6-44 review F1)
     for (const name of ["replaceConditional", "replaceAs"]) {
-      expect(codes.get(name), name).toEqual(["TSL-E305"])
-      expect(messages.get(name), name).toContain("argument 1 of es/String#prototype.replace (opaque)")
+      expect(codes.get(name), name).toEqual(["TSL-E313"])
+      expect(messages.get(name), name).toContain("`String#replace` mutates its first argument")
     }
-    expect(codes.get("splitMember")).toEqual(["TSL-E305"])
-    expect(messages.get("splitMember")).toContain("argument 1 of es/String#prototype.split (opaque)")
+    expect(codes.get("splitMember")).toEqual([])
+    expect(await formsOf("splitMember")).toEqual(["extCall"])
   })
 
   it("a receiver whose lastIndex may be observed keeps the receiver write: TSL-E313", async () => {
