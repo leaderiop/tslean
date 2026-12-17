@@ -54,6 +54,16 @@ export function boolNe(a: boolean, b: boolean): boolean {
   return a != b
 }
 
+/** A boolean against a boolean literal. */
+export function boolTrue(a: boolean): boolean {
+  return a == true
+}
+
+/** A boolean literal against a boolean (literal on the left), negated. */
+export function falseNe(a: boolean): boolean {
+  return false != a
+}
+
 /** tempo's `DiffRoundingMethod`-like literal union against a string: the mapper's `enum` declaration, string-valued. */
 export function literalUnion(k: DiffRoundingMethod, s: string): boolean {
   return k == s

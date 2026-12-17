@@ -50,7 +50,7 @@ function shape(expr: unknown): unknown {
   return JSON.parse(JSON.stringify(expr, (key, value) => (key === "span" ? undefined : value)))
 }
 
-const ADMITTED = ["diffRound", "numEq", "numNe", "isZero", "notZero", "strEq", "strNe", "isEmpty", "boolEq", "boolNe", "literalUnion", "enumStr", "aliasNum", "numberLiterals"]
+const ADMITTED = ["diffRound", "numEq", "numNe", "isZero", "notZero", "strEq", "strNe", "isEmpty", "boolEq", "boolNe", "boolTrue", "falseNe", "literalUnion", "enumStr", "aliasNum", "numberLiterals"]
 
 describe("a loose equality between two operands of one primitive type lowers as strict equality (T-P6-68)", () => {
   it("every admitted declaration extracts, tempo's `diffRound` (`r == 0 ? 0 : r`) included", async () => {
@@ -66,11 +66,13 @@ describe("a loose equality between two operands of one primitive type lowers as 
     expect(shape(returned(mod, "notZero"))).toMatchObject({ k: "num", op: "ne", args: [{ k: "lit", value: 0 }, { k: "var", ref: "l:a" }] })
   })
 
-  it("two strings and two booleans lower to the strict `eq` node, negated for `!=`", async () => {
+  it("two strings and two booleans (a boolean literal on either side included) lower to the strict `eq` node, negated for `!=`", async () => {
     const { mod } = await extracted(DIR)
     for (const [name, negate] of [["strEq", false], ["strNe", true], ["boolEq", false], ["boolNe", true]] as const) {
       expect(shape(returned(mod, name)), name).toMatchObject({ k: "eq", strict: true, negate, l: { k: "var", ref: "l:a" }, r: { k: "var", ref: "l:b" } })
     }
+    expect(shape(returned(mod, "boolTrue"))).toMatchObject({ k: "eq", strict: true, negate: false, l: { k: "var", ref: "l:a" }, r: { k: "lit", value: true } })
+    expect(shape(returned(mod, "falseNe"))).toMatchObject({ k: "eq", strict: true, negate: true, l: { k: "lit", value: false }, r: { k: "var", ref: "l:a" } })
     expect(shape(returned(mod, "isEmpty"))).toMatchObject({ k: "eq", strict: true, negate: false, l: { k: "var", ref: "l:s" }, r: { k: "lit", value: "" } })
   })
 
@@ -99,9 +101,9 @@ describe("a loose equality between two operands of one primitive type lowers as 
 })
 
 describe("a loose equality whose operands are not one primitive type stays TSL-E200 (T-P6-68)", () => {
-  const CASES = ["unionNum", "unionStr", "optionNum", "eqNull", "eqUndefined", "unknownNum", "objects", "bigintMix", "bigints", "mixedLiterals", "differentPrimitives", "anyNum", "bigintLiteral"]
+  const CASES = ["unionNum", "unionStr", "optionNum", "eqNull", "eqUndefined", "unknownNum", "objects", "bigintMix", "bigints", "mixedLiterals", "differentPrimitives", "anyNum", "bigintLiteral", "strTrue", "numTrue", "boolNeStr", "strOne"]
 
-  it("a union of several primitives, an option, `null` / `undefined`, `unknown`, an object, a `bigint`, two different primitives or an operand of a refused type is refused", async () => {
+  it("a union of several primitives, an option, `null` / `undefined`, `unknown`, an object, a `bigint`, two different primitives (a primitive against a literal of another primitive included: `s == true`, `n == true`) or an operand of a refused type is refused", async () => {
     const { status } = await extracted(REFUSED)
     for (const name of CASES) expect(status(name), name).toEqual(["refused", ["TSL-E200"]])
   })

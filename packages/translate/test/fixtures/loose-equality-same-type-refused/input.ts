@@ -65,3 +65,27 @@ export function anyNum(a: number): boolean {
 export function bigintLiteral(a: bigint): boolean {
   return a == 1n
 }
+
+/** A string against a boolean literal, the checker's error suppressed: `"1" == true` is `true` in JS (ToNumber on both). */
+export function strTrue(s: string): boolean {
+  // @ts-ignore TS2367: the comparison is the point of this case
+  return s == true
+}
+
+/** A number against a boolean literal, the checker's error suppressed: `1 == true` is `true` in JS. */
+export function numTrue(n: number): boolean {
+  // @ts-ignore TS2367: the comparison is the point of this case
+  return n == true
+}
+
+/** A boolean against a string literal, negated, the checker's error suppressed: `false != ""` is `false` in JS. */
+export function boolNeStr(a: boolean): boolean {
+  // @ts-ignore TS2367: the comparison is the point of this case
+  return a != ""
+}
+
+/** A string against a number literal, the checker's error suppressed: `"1" == 1` is `true` in JS. */
+export function strOne(s: string): boolean {
+  // @ts-ignore TS2367: the comparison is the point of this case
+  return s == 1
+}

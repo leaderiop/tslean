@@ -11,7 +11,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 /** T-P6-68: `a == b` / `a != b` over two operands of one primitive type lowers as `a === b` / `a !== b` (ECMA-262
  * §7.2.14 step 1). Each row runs the fixture function in a FRESH Node import and turns the answer into a `#guard` on the
  * emitted Lean, in the real Lean compiler: numbers over NaN (`NaN == NaN` is `false`), `-0 == 0` (`true`) and ±Infinity,
- * strings, booleans, a literal union of strings, a string enum, and tempo's `diffRound` as tempo writes it
+ * strings, booleans (a boolean literal on either side included), a literal union of strings, a string enum, and tempo's `diffRound` as tempo writes it
  * (`const r = Math[method](value); return r == 0 ? 0 : r`) for every rounding key.
  *
  * The model's number domain (EL-COMP-006 §2, §3.1): integers, NaN and the infinities are exact; `-0` folds to `0`; a
@@ -59,6 +59,10 @@ const ROWS: readonly Row[] = [
     { fn: "boolEq", args: [a, b], node: a === b },
     { fn: "boolNe", args: [a, b], node: a !== b },
   ])),
+  ...[true, false].flatMap((a): Row[] => [
+    { fn: "boolTrue", args: [a], node: a === true },
+    { fn: "falseNe", args: [a], node: a !== false },
+  ]),
   ...KEYS.flatMap((k) => ["floor", "trunc", "", "Floor"].map((s): Row => ({ fn: "literalUnion", args: [k, s], node: k === s }))),
   ...["a", "b"].flatMap((e) => ["a", "b", "A", ""].map((s): Row => ({ fn: "enumStr", args: [e, s], node: e !== s }))),
 ]
@@ -117,6 +121,7 @@ describe("loose equality over one primitive type in the real Lean compiler again
       { fn: "diffRound", args: [NaN, "trunc"], node: 0 },
       { fn: "strEq", args: ["a", "ab"], node: true },
       { fn: "literalUnion", args: ["floor", "Floor"], node: true },
+      { fn: "boolTrue", args: [false], node: true },
     ] satisfies Row[]) {
       const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${guardFor(wrong, generic)}\n`)
       expect(result.status, JSON.stringify(wrong)).not.toBe(0)
