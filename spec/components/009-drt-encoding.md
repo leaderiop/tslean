@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.21 |
+> | Revision | 1.22 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.22 (2026-12-17): CCR-EL-333 — T-P5-18 (ADR-EL-014, ADR-EL-016; EL-COMP-011 §4, §6): §7.6 states the wire form of an Effect `Option`/`Result` value on an Effect run's channel, which 1.21 refused (`EFFECT_DATA_NO_CODEC`): the **tagged record** `{rec: [["_tag", "None"]]}`, `{rec: [["_tag", "Some"], ["value", v]]}`, `{rec: [["_tag", "Success"], ["success", v]]}`, `{rec: [["_tag", "Failure"], ["failure", e]]}`, the tag first and the payload encoded at its own type (an `Option`/`Result` nested directly in one is encoded the same way). The Lean oracle encodes `Option A` / `TsLean.Lib.Effect.Either E A` so (`TsLean.Lib.EffectOracle.encOption` / `encResult`); the Node runner reads the runtime value inside an Effect outcome as that record (its `_tag` is on the prototype in effect 4.0.0-rc.117, so a structured clone kept only `value` / `success` / `failure`, and `Option.some(undefined)` and `Option.none()` captured almost alike), and `encodeEffectChannel` (`packages/drt/src/effect.ts`) encodes the capture at the channel's declared type. `optionRow` and `resultRow` of the corpus are answered. Still refused: an Effect `Option`/`Result` inside another value on a channel (an array, a tuple, a record field) and on a port operation's channel (a scripted reply would reach the Node program as a plain record, not an instance). |
 > | Change History | 1.21 (2026-12-17): CCR-EL-332 — T-P5-14 (ADR-EL-014, ADR-EL-016; EL-COMP-011 §2, §5, §10): §7.6 (new) states how the Lean oracle answers an Effect function (a declaration, or a constant, typed `Effect<A, E, R>`, `TsLean.Lib.Effect.EffM R E A` in the model): the request carries one more value after the arguments, the **services script** (per port key of `R`, per operation, scripted replies keyed by argument list plus a default, each reply the Node stub's `StubReply` shape); the oracle builds a pure `R` from it and answers the run on the three channels of EL-COMP-011 §2, `{"success"}` at `A`, `{"failure"}` at `E`, `{"defect"}`, plus `{"unscripted"}` for a port call the script has no reply for; `{"throw"}`, `{"fail"}`, `{"none"}` keep their §7.2 meaning. Two decisions, soundness first: (1) the Node stub's reply **sequence** has no pure-`R` counterpart, so the script answers one reply per argument list's model image (a sequence of one reply, or rows keyed by argument), and a call's reply never depends on call order or count; (2) the oracle keeps **no port-call log**: in the pure model the calls a run makes are not part of its meaning except through their replies, and a compiled pure call may be shared or reordered, so a log would compare compiler choices; argument-sensitivity is observed through the script instead: an operation is argument-checked when its script has no default and its rows are exactly the calls Node made to it in the same case, and an `{"unscripted"}` naming an argument-checked operation is a `divergence` (the model called the port with an argument list Node did not use), while one naming any other operation is a gap in the harness's script, a `harness` failure, never an agreement or a silent skip (the §7.2 row and Decision 2 say the same). §7.2 gains the four answers; §7.1 points to §7.6 for the one more request value. An Effect value is still refused where it is not the run's result (an argument, a record field, an Effect `Option`/`Result` on a channel: no wire form). The Effect half of the oracle runtime is its own module, `lean/TsLean/Lib/EffectOracle.lean` (namespace `TsLean.Lib.EffectOracle`), beside the Effect adapter, so the core runtime `lean/TsLean/Oracle.lean` imports no library (INV-EL-021); the core keeps the channel outcomes and the `never` channel's decoder. |
 > | Change History | 1.20 (2026-12-17): CCR-EL-326 — T-P6-69 (ADR-EL-014, TSL-C3): §8.3: in the result and in the thrown value, a plain object at a declared plain record type (an interface, an alias, an object type) is compared by its declared fields; an own key its record does not declare is no divergence. TypeScript does not excess-check a value that is not a fresh literal, the translation converts such a value to the record at the flow (D-02), and R-Exact (EL-COMP-007 §6) refuses every reflective read of a value that is not exact, so no verified code reads the keys the record drops. An instance of a class admitted as a record (CCR-EL-320) and an argument after the call are still held to their declared keys. §8.6 lists the blind spot. |
 > | Change History | 1.19 (2026-12-16): CCR-EL-323 — T-P6-63 (ADR-EL-014, TSL-C3): §8.3: the runner reports a class instance and then looks inside it as inside a plain object (except a typed array or `DataView`, whose clone keeps its elements), so a fact inside an instance whose own `instance` fact is dropped (an admitted record class at its record) is still a Node-side observation: a nested instance, an own accessor, symbol keys and an array hole each make the case a `shape` divergence naming its path. §8.6: the blind spot of 1.18 is narrowed to the prototype being checked by the class name, not by identity. Where nothing is nested, the facts, their wording and order are unchanged. |
@@ -401,6 +402,29 @@ stage is `{"fail"}` / `{"none"}` as in §7.2. A typed failure is encoded at `E`
 like any value (a tagged error is the record of its fields plus `_tag`, as the
 Node runner reads it, EL-COMP-011 §6).
 
+**An Effect `Option` or `Result` on a channel (T-P5-18).** When the success
+channel `A` or the failure channel `E` is an Effect `Option<T>` or
+`Result<T, F>` (`Option T` and `TsLean.Lib.Effect.Either F T` in the model,
+EL-COMP-011 §4), through aliases, the value is encoded as the **tagged
+record** the Node runner reads the runtime value as: `{rec: [["_tag",
+"None"]]}`, `{rec: [["_tag", "Some"], ["value", v]]}` (`v` at `T`), `{rec:
+[["_tag", "Success"], ["success", v]]}` (at `T`) or `{rec: [["_tag",
+"Failure"], ["failure", f]]}` (at `F`), the tag first. A payload that is itself
+an Effect `Option`/`Result` is encoded the same way; any other payload by its
+own value form (§7.3), a `never` payload by the empty carrier. The Lean
+encoders are `TsLean.Lib.EffectOracle.encOption` and `encResult`. On Node an
+`Option`/`Result` instance keeps its `_tag` on its prototype (effect
+4.0.0-rc.117), so a structured clone would keep only the own key (`value`,
+`success`, `failure`) and `Option.some(undefined)` would capture as
+`Option.none()` plus one key; the runner therefore reads every `Option`/`Result`
+inside an Effect outcome (the success, the failure, a defect value, an argument
+after the call, a port call's argument) as its tagged record in the worker, at
+any depth, and reports no erased fact for it. `encodeEffectChannel`
+(`packages/drt/src/effect.ts`) encodes such a capture at the channel's declared
+type and rejects (`TslValueError`) a value that is not exactly the tagged record
+the type needs (an unknown tag, a missing or extra key). `Some(undefined)` and
+`None` never encode alike: the tag differs.
+
 **Decision 1: reply sequences (T-P5-14).** A Node stub answers a scripted
 **sequence** of replies, the last repeating; a field of the model's `R` is a
 pure function, which answers the same reply to the same arguments however
@@ -436,9 +460,11 @@ out of the oracle's reach, as they are out of the model's.
 
 **Still refused.** An Effect value where it is not the run's result has no
 form: an argument or a record field typed `Effect` (`codecOf`'s
-`EFFECT_NO_CODEC`), and an Effect `Option`/`Result` value on a channel (the
-Node runner captures neither faithfully: its `_tag` is on the prototype, so a
-structured clone keeps only `value`/`success`/`failure`). A backward-mode
+`EFFECT_NO_CODEC`); an Effect `Option`/`Result` value inside another value on
+a channel (an array, a tuple, a record field: those positions are read by the
+value forms of §7.3, which have no `Option`/`Result` form) and on a port
+operation's channel (a scripted reply would reach the Node program as a plain
+record, not as an `Option`/`Result` instance), both `EFFECT_DATA_NO_CODEC`. A backward-mode
 Effect function is refused too.
 
 ## 8. The comparator and the DRT gate

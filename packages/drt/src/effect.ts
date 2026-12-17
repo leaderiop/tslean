@@ -1,3 +1,5 @@
+import { TslValueError } from "@ts-lean/tsir"
+import type { TslValue, TsirType, ValueCodec } from "@ts-lean/tsir"
 import type { Erased, Thrown } from "./tsrunner.ts"
 
 /* T-P5-03c — the DRT runner's Effect support (ADR-EL-014, ADR-EL-016, EL-COMP-011 §2, §5, §10).
@@ -41,7 +43,54 @@ import type { Erased, Thrown } from "./tsrunner.ts"
  * structured clone would keep only its message; a `Data.Class`/`Data.TaggedClass` instance would be flagged as a
  * class instance. Both are the RECORD of their own enumerable fields (plus `_tag`) in the model, so inside an
  * Effect outcome the runner reads them as records: they are not erased facts, and an `Error`-based one is copied
- * to a plain record before it leaves the worker. Every other class instance is still an `instance` fact. */
+ * to a plain record before it leaves the worker. Every other class instance is still an `instance` fact.
+ *
+ * An Effect `Option`/`Result` (T-P5-18, EL-COMP-009 §7.6) keeps its `_tag` on the prototype, so the structured clone
+ * would keep only `value` / `success` / `failure` (and `Option.some(undefined)` would capture as `Option.none()` with
+ * one key more). Inside an Effect outcome the runner reads it as its tagged record, built in the worker:
+ * `{_tag: "None"}`, `{_tag: "Some", value}`, `{_tag: "Success", success}`, `{_tag: "Failure", failure}`, the tag
+ * first; it is no erased fact. `encodeEffectChannel` encodes such a record at the channel's declared type, the wire
+ * form the Lean oracle answers (`TsLean.Lib.EffectOracle.encOption` / `encResult`). */
+
+/** The library models of an Effect `Option` and `Result` (EL-COMP-011 §4, §10): `Option<A>` has one argument,
+ * `Result<A, E>` two, the success first. */
+export const EFFECT_OPTION_MODEL = "pkg:effect/Option#Option"
+export const EFFECT_RESULT_MODEL = "pkg:effect/Result#Result"
+
+const isPlainRecord = (x: unknown): x is Record<string, unknown> =>
+  typeof x === "object" && x !== null && !Array.isArray(x) && [Object.prototype, null].includes(Object.getPrototypeOf(x))
+
+/** The tagged record `x` must be: exactly `_tag` (one of `tags`) and the tag's payload key, or throw at `path`. */
+function taggedRecord(x: unknown, tags: Readonly<Record<string, string | null>>, what: string, path: string): { readonly tag: string; readonly payload: string | null } {
+  if (!isPlainRecord(x) || typeof x._tag !== "string" || !Object.hasOwn(tags, x._tag)) throw new TslValueError(`not the tagged record of an Effect ${what}`, path)
+  const payload = tags[x._tag]!
+  const expected = payload === null ? ["_tag"] : ["_tag", payload]
+  const keys = Object.keys(x)
+  if (keys.length !== expected.length || !expected.every((k) => keys.includes(k))) throw new TslValueError(`an Effect ${what} ${x._tag} has exactly the keys ${expected.join(", ")}`, path)
+  return { tag: x._tag, payload }
+}
+
+/** Encode a value of an Effect run's success or failure channel at the channel's declared type (T-P5-18, EL-COMP-009
+ * §7.6): an Effect `Option`/`Result` (through aliases, and nested directly in one another), as the runner captured it,
+ * is `{rec: [["_tag", tag], [payload, v]]}` with the payload at its own type; any other type is `codec.encode`'s.
+ * Throws `TslValueError` when `x` is not the tagged record the type needs. */
+export function encodeEffectChannel(codec: ValueCodec, x: unknown, ty: TsirType, path = "$"): TslValue {
+  const resolved = codec.types.resolve(ty)
+  const t = resolved.k === "type" ? resolved.ty : ty
+  const at = (tag: string, payload: string | null, payloadType: TsirType | undefined): TslValue => ({
+    k: "rec",
+    fields: [["_tag", { k: "str", value: tag }], ...(payload === null ? [] : [[payload, encodeEffectChannel(codec, (x as Record<string, unknown>)[payload], payloadType!, `${path}.${payload}`)] as const])],
+  })
+  if (t.k === "lib" && t.model === EFFECT_OPTION_MODEL && t.args.length === 1) {
+    const { tag, payload } = taggedRecord(x, { None: null, Some: "value" }, "Option", path)
+    return at(tag, payload, t.args[0])
+  }
+  if (t.k === "lib" && t.model === EFFECT_RESULT_MODEL && t.args.length === 2) {
+    const { tag, payload } = taggedRecord(x, { Success: "success", Failure: "failure" }, "Result", path)
+    return at(tag, payload, tag === "Success" ? t.args[0] : t.args[1])
+  }
+  return codec.encode(x, ty)
+}
 
 /** A `Layer` the module exports: a constant (`args` absent) or a builder function called with `args`. */
 export interface LayerRef {
@@ -131,43 +180,55 @@ function effectRuntime() {
         // The bases of the tagged data classes (EL-COMP-011 §6): Data.Class/TaggedClass, and the yieldable error every
         // Data.Error/TaggedError/Schema.TaggedError extends.
         const bases = [lib.Data.Class.prototype, Object.getPrototypeOf(lib.Data.Error.prototype)]
-        return { lib, bases }
+        // An Effect Option/Result (T-P5-18) keeps its _tag on the prototype: it is read as its tagged record (taggedOf).
+        const taggedOf = (v) => {
+          if (lib.Option.isOption(v)) return lib.Option.isSome(v) ? { _tag: "Some", value: v.value } : { _tag: "None" }
+          if (lib.Result.isResult(v)) return lib.Result.isSuccess(v) ? { _tag: "Success", success: v.success } : { _tag: "Failure", failure: v.failure }
+          return null
+        }
+        return { lib, bases, taggedOf }
       })
   }
   return effectLib
 }
-function isDataOf(bases) {
+function isDataOf(bases, taggedOf) {
   return (v) => {
+    if (taggedOf(v) !== null) return true
     for (let p = Object.getPrototypeOf(v); p !== null; p = Object.getPrototypeOf(p)) if (bases.includes(p)) return true
     return false
   }
 }
-// A copy of v in which every Error-based data instance is the record of its own enumerable fields (the clone would keep only its message). A container is rebuilt only when it holds one; anything else is v itself, so the clone (and the erased facts already read from v) are unchanged.
-function asRecords(v, isData, depth, seen) {
+// A copy of v in which every Error-based data instance is the record of its own enumerable fields (the clone would keep only its message), and every Effect Option/Result the tagged record taggedOf reads (T-P5-18: the clone would drop its prototype's _tag, so Some(undefined) and None would capture alike). A container is rebuilt only when it holds one; anything else is v itself, so the clone (and the erased facts already read from v) are unchanged.
+function asRecords(v, isData, taggedOf, depth, seen) {
   if (v === null || typeof v !== "object" || depth > 64 || seen.has(v)) return v
   seen.add(v)
   try {
+    const tagged = taggedOf(v)
+    if (tagged !== null) {
+      for (const key of Object.keys(tagged)) if (key !== "_tag") tagged[key] = asRecords(tagged[key], isData, taggedOf, depth + 1, seen)
+      return tagged
+    }
     if (v instanceof Error && isData(v)) {
       const out = {}
-      for (const key of Object.keys(v)) out[key] = asRecords(v[key], isData, depth + 1, seen)
+      for (const key of Object.keys(v)) out[key] = asRecords(v[key], isData, taggedOf, depth + 1, seen)
       return out
     }
     if (Array.isArray(v)) {
       let changed = false
       const out = new Array(v.length)
-      for (let i = 0; i < v.length; i += 1) if (i in v) { out[i] = asRecords(v[i], isData, depth + 1, seen); changed = changed || out[i] !== v[i] }
+      for (let i = 0; i < v.length; i += 1) if (i in v) { out[i] = asRecords(v[i], isData, taggedOf, depth + 1, seen); changed = changed || out[i] !== v[i] }
       return changed ? out : v
     }
     if (v instanceof Map) {
       let changed = false
       const out = new Map()
-      for (const [k, x] of v) { const k2 = asRecords(k, isData, depth + 1, seen), x2 = asRecords(x, isData, depth + 1, seen); changed = changed || k2 !== k || x2 !== x; out.set(k2, x2) }
+      for (const [k, x] of v) { const k2 = asRecords(k, isData, taggedOf, depth + 1, seen), x2 = asRecords(x, isData, taggedOf, depth + 1, seen); changed = changed || k2 !== k || x2 !== x; out.set(k2, x2) }
       return changed ? out : v
     }
     if (v instanceof Set) {
       let changed = false
       const out = new Set()
-      for (const x of v) { const x2 = asRecords(x, isData, depth + 1, seen); changed = changed || x2 !== x; out.add(x2) }
+      for (const x of v) { const x2 = asRecords(x, isData, taggedOf, depth + 1, seen); changed = changed || x2 !== x; out.add(x2) }
       return changed ? out : v
     }
     const proto = Object.getPrototypeOf(v)
@@ -177,7 +238,7 @@ function asRecords(v, isData, depth, seen) {
     for (const key of Object.keys(v)) {
       const d = Object.getOwnPropertyDescriptor(v, key)
       if (d && (d.get || d.set)) return v
-      out[key] = asRecords(v[key], isData, depth + 1, seen)
+      out[key] = asRecords(v[key], isData, taggedOf, depth + 1, seen)
       changed = changed || out[key] !== v[key]
     }
     return changed ? out : v
@@ -210,8 +271,8 @@ async function effectCall(mod, call) {
     effectLib = null
     return { runner: "effect-runtime", message: "cannot load the effect runtime the module imports: " + describe(failure) }
   }
-  const { lib, bases } = runtime
-  const isData = isDataOf(bases)
+  const { lib, bases, taggedOf } = runtime
+  const isData = isDataOf(bases, taggedOf)
   const target = mod[call.exportName]
   let eff
   try {
@@ -274,7 +335,7 @@ async function effectCall(mod, call) {
   call.args.forEach((a, i) => walk(a, "$arg" + i, erased, isData))
   portCalls.forEach((c, i) => c.args.forEach((a, j) => walk(a, "$port" + i + ".arg" + j, erased, isData)))
   const seen = new Set()
-  const out = (v) => asRecords(v, isData, 0, seen)
+  const out = (v) => asRecords(v, isData, taggedOf, 0, seen)
   if (encoded.k === "success") encoded = { k: "success", value: out(encoded.value) }
   else if (encoded.k === "failure") encoded = { k: "failure", error: out(encoded.error) }
   else if (encoded.k === "defect" && encoded.defect.k === "value") encoded = { k: "defect", defect: { k: "value", value: out(encoded.defect.value) } }

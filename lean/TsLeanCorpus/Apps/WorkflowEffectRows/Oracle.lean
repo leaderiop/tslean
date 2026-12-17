@@ -64,10 +64,20 @@ def entry_7 : TsLean.Oracle.Entry
       let _ ← TsLean.Lib.EffectOracle.decServices [] s
       pure (TsLean.Lib.EffectOracle.observeEffect TsLean.Oracle.encNum TsLeanCorpus.Apps.WorkflowEffectRows.Codec.enc_Union_LookupError TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.WorkflowEffectRows.mapRow (ε := Empty) x0) ())
   | args => TsLean.Oracle.arity 2 args
-/-- `v:apps/workflow-effect-rows.ts#optionRow`: no oracle — the success channel: an Effect `Option`/`Result` value has no tsl-value/0 codec: no wire form is defined for it, and the Node runner captures neither faithfully (its `_tag` is on the prototype, so a structured clone keeps only `value`/`success`/`failure`; T-P5-14) -/
-def entry_8 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/workflow-effect-rows.ts#optionRow: the success channel: an Effect `Option`/`Result` value has no tsl-value/0 codec: no wire form is defined for it, and the Node runner captures neither faithfully (its `_tag` is on the prototype, so a structured clone keeps only `value`/`success`/`failure`; T-P5-14)"
-/-- `v:apps/workflow-effect-rows.ts#resultRow`: no oracle — the success channel: an Effect `Option`/`Result` value has no tsl-value/0 codec: no wire form is defined for it, and the Node runner captures neither faithfully (its `_tag` is on the prototype, so a structured clone keeps only `value`/`success`/`failure`; T-P5-14) -/
-def entry_9 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/workflow-effect-rows.ts#resultRow: the success channel: an Effect `Option`/`Result` value has no tsl-value/0 codec: no wire form is defined for it, and the Node runner captures neither faithfully (its `_tag` is on the prototype, so a structured clone keeps only `value`/`success`/`failure`; T-P5-14)"
+/-- `v:apps/workflow-effect-rows.ts#optionRow` (an Effect function: the last argument is the services script, EL-COMP-009 §7.6). -/
+def entry_8 : TsLean.Oracle.Entry
+  | [a0, s] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decNum a0
+      let _ ← TsLean.Lib.EffectOracle.decServices [] s
+      pure (TsLean.Lib.EffectOracle.observeEffect (TsLean.Lib.EffectOracle.encOption TsLean.Oracle.encNum) TsLean.Oracle.encEmpty TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.WorkflowEffectRows.optionRow (ε := Empty) x0) ())
+  | args => TsLean.Oracle.arity 2 args
+/-- `v:apps/workflow-effect-rows.ts#resultRow` (an Effect function: the last argument is the services script, EL-COMP-009 §7.6). -/
+def entry_9 : TsLean.Oracle.Entry
+  | [a0, s] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decNum a0
+      let _ ← TsLean.Lib.EffectOracle.decServices [] s
+      pure (TsLean.Lib.EffectOracle.observeEffect (TsLean.Lib.EffectOracle.encResult TsLeanCorpus.Apps.WorkflowEffectRows.Codec.enc_Union_LookupError TsLean.Oracle.encNum) TsLean.Oracle.encEmpty TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.WorkflowEffectRows.resultRow (ε := Empty) x0) ())
+  | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/workflow-effect-rows.ts#succeedRow` (an Effect function: the last argument is the services script, EL-COMP-009 §7.6). -/
 def entry_10 : TsLean.Oracle.Entry
   | [a0, s] => TsLean.Oracle.runDecoded do

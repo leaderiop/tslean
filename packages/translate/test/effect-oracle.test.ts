@@ -7,7 +7,6 @@ import { createInterface } from "node:readline"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { TsirModule, TsirType, ValueCodec } from "@ts-lean/tsir"
 import { SCHEMA_VERSION, decodeTsirProgram, programTypeTable, toJson, valueCodec } from "@ts-lean/tsir"
-import { EFFECT_DATA_NO_CODEC } from "../src/oracle.ts"
 import type { OracleEntry, OraclePortOp } from "../src/oracle.ts"
 import { translate } from "../src/translation.ts"
 import { EFFECT_MODEL, EFFECT_NO_CODEC, NEVER_MODEL } from "../src/types.ts"
@@ -114,9 +113,11 @@ describe("Effect oracle entries (T-P5-14): generation", () => {
     expect(byKey.get("v:apps/workflow-effect-rows.ts#genRow")?.effect?.ports).toEqual([])
   })
 
-  it("refuses only what still has no codec: an Effect value as an argument, an Effect `Option`/`Result` on a channel", () => {
-    expect(byKey.get("v:apps/workflow-effect-rows.ts#optionRow")?.refused).toBe(`the success channel: ${EFFECT_DATA_NO_CODEC}`)
-    expect(byKey.get("v:apps/workflow-effect-rows.ts#resultRow")?.refused).toBe(`the success channel: ${EFFECT_DATA_NO_CODEC}`)
+  it("refuses only what still has no codec: an Effect value as an argument (an Effect `Option`/`Result` channel is answered, T-P5-18)", () => {
+    // T-P5-18: an Effect `Option`/`Result` as a whole channel has a wire form (effect-data-channel.test.ts); the
+    // refusals left for it (inside another value, on a port operation's channel) are pinned there.
+    expect(byKey.get("v:apps/workflow-effect-rows.ts#optionRow")?.refused).toBeNull()
+    expect(byKey.get("v:apps/workflow-effect-rows.ts#resultRow")?.refused).toBeNull()
     const path = "apps/effect-probe.ts"
     const svc = `t:${path}#Svc`
     const port = `t:${path}#Port`

@@ -156,8 +156,13 @@ function codecOf(type: TsirType, ctx: OracleCtx): { readonly enc: string; readon
   }
 }
 
-/** The oracle refusal of an Effect `Option` or `Result` value on an Effect entry's success or failure channel. */
-export const EFFECT_DATA_NO_CODEC = "an Effect `Option`/`Result` value has no tsl-value/0 codec: no wire form is defined for it, and the Node runner captures neither faithfully (its `_tag` is on the prototype, so a structured clone keeps only `value`/`success`/`failure`; T-P5-14)"
+/** The oracle refusal of an Effect `Option` or `Result` value anywhere but as a whole channel of an Effect entry's run
+ * (T-P5-18, EL-COMP-009 §7.6): inside another value, or on a port operation's channel. */
+export const EFFECT_DATA_NO_CODEC = "an Effect `Option`/`Result` value has a wire form only as a whole success or failure channel of an Effect run, or nested directly in one (EL-COMP-009 §7.6, T-P5-18): inside another value it has no tsl-value/0 codec, and on a port operation's channel a scripted reply would reach the program as a plain record, not as an `Option`/`Result` instance"
+
+/** The library models of an Effect `Option` and `Result` (EL-COMP-011 §4, §10). */
+const OPTION_MODEL = "pkg:effect/Option#Option"
+const RESULT_MODEL = "pkg:effect/Result#Result"
 
 /** The channels of an `Effect<A, E, R>` type (through aliases), or `undefined`. */
 function effectChannelsOf(type: TsirType, ctx: OracleCtx): { readonly A: TsirType; readonly E: TsirType; readonly R: TsirType } | undefined {
@@ -167,8 +172,9 @@ function effectChannelsOf(type: TsirType, ctx: OracleCtx): { readonly A: TsirTyp
   return { A, E, R }
 }
 
-/** The codec of an Effect channel: a `never` channel has the empty carrier (no value is encoded, no reply decodes); a
- * channel that holds an Effect adapter value (`Option`, `Result`) has none. */
+/** The codec of a port operation's channel: a `never` channel has the empty carrier (no value is encoded, no reply
+ * decodes); a channel that holds an Effect adapter value (`Option`, `Result`) has none (a scripted reply is a plain
+ * record on Node, `EFFECT_DATA_NO_CODEC`). */
 function channelCodec(type: TsirType, what: string, ctx: OracleCtx): { readonly enc: string; readonly dec: string } {
   if (isNeverType(type)) return { enc: `${O}.encEmpty`, dec: `(${O}.decNever ${leanStringLiteral(what)})` }
   if (mentionsEffect(type)) throw new Refused(`the ${what} channel: ${EFFECT_DATA_NO_CODEC}`)
@@ -178,6 +184,20 @@ function channelCodec(type: TsirType, what: string, ctx: OracleCtx): { readonly 
     if (error instanceof Refused) throw new Refused(`the ${what} channel: ${error.message}`)
     throw error
   }
+}
+
+/** The encoder of an Effect entry's success or failure channel (T-P5-18, EL-COMP-009 §7.6): an Effect `Option` or
+ * `Result` (through aliases, and nested directly in one another) is the tagged record the Node runner reads it as
+ * (`TsLean.Lib.EffectOracle.encOption` / `encResult`), its payloads at their own channel encoders; any other type is
+ * `channelCodec`'s. */
+function channelEnc(type: TsirType, what: string, ctx: OracleCtx): string {
+  const t = unaliased(type, ctx.view.decls)
+  if (t.k === "lib" && t.model === OPTION_MODEL && t.args.length === 1) return `(${EO}.encOption ${channelEnc(t.args[0]!, what, ctx)})`
+  if (t.k === "lib" && t.model === RESULT_MODEL && t.args.length === 2) {
+    const [a, e] = t.args as readonly [TsirType, TsirType]
+    return `(${EO}.encResult ${channelEnc(e, what, ctx)} ${channelEnc(a, what, ctx)})`
+  }
+  return channelCodec(type, what, ctx).enc
 }
 
 /** The ports of a services record `R` (EL-COMP-011 §5, §10: one field per port key, each an operations record whose
@@ -210,8 +230,8 @@ function portsOf(R: TsirType, ctx: OracleCtx): { readonly ports: readonly Oracle
  * the pure `R` of the script, and classify the run with `observeEffect`. `call` is the generated declaration applied to
  * the decoded arguments (`x<i>`), a `JsResult` of the `EffM`. */
 function effectEntryLines(name: string, args: readonly { readonly dec: string }[], channels: { readonly A: TsirType; readonly E: TsirType; readonly R: TsirType }, encErr: string, external: string, call: string, ctx: OracleCtx): { readonly lines: readonly string[]; readonly effect: OracleEffect } {
-  const success = channelCodec(channels.A, "success", ctx)
-  const failure = channelCodec(channels.E, "failure", ctx)
+  const success = channelEnc(channels.A, "success", ctx)
+  const failure = channelEnc(channels.E, "failure", ctx)
   const { ports, record } = portsOf(channels.R, ctx)
   const scripts: string[] = []
   const portTerms: string[] = []
@@ -248,7 +268,7 @@ function effectEntryLines(name: string, args: readonly { readonly dec: string }[
     ...args.map((p, i) => `      let x${i} ← ${p.dec} a${i}`),
     `      let ${ports.length === 0 ? "_" : "services"} ← ${EO}.decServices [${ports.map((p) => leanStringLiteral(p.key)).join(", ")}] s`,
     ...scripts,
-    `      pure (${EO}.observeEffect ${success.enc} ${failure.enc} ${encErr} ${external} (${call}) ${servicesTerm})`,
+    `      pure (${EO}.observeEffect ${success} ${failure} ${encErr} ${external} (${call}) ${servicesTerm})`,
     `  | args => ${O}.arity ${all.length} args`,
   ]
   return { lines, effect: { success: channels.A, failure: channels.E, ports } }

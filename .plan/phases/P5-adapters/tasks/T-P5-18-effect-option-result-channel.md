@@ -3,7 +3,7 @@ id: T-P5-18
 title: "An Effect Option or Result value on an Effect channel: a faithful Node capture and an oracle wire form"
 phase: P5
 lane: drt
-status: claimed
+status: in-progress
 owner: wf107-impl-T-P5-18
 claimed_at: 2026-12-17T17:26Z
 size: M

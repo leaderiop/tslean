@@ -21,7 +21,9 @@ describe("the DRT corpus keeps an answered Effect entry out of the gate until T-
     expect(answered.map((e) => e.key)).toContain("v:apps/service-port.ts#activate")
     for (const e of answered) expect(byKey.get(e.key)?.refused, e.key).toBe(EFFECT_NOT_WIRED)
     for (const e of table.filter((x) => x.effect === undefined || x.refused !== null)) expect(byKey.get(e.key)?.refused, e.key).toBe(e.refused)
-    expect(byKey.get("v:apps/workflow-effect-rows.ts#optionRow")?.refused).not.toBe(EFFECT_NOT_WIRED)
+    // T-P5-18: an Effect `Option`/`Result` channel is answered by the oracle, so those rows wait for T-P5-11 too.
+    expect(byKey.get("v:apps/workflow-effect-rows.ts#optionRow")?.refused).toBe(EFFECT_NOT_WIRED)
+    expect(byKey.get("v:apps/workflow-effect-rows.ts#resultRow")?.refused).toBe(EFFECT_NOT_WIRED)
     expect(byKey.get("v:apps/predicate-tree.ts#evalTree")?.refused).toBeNull()
   })
 })

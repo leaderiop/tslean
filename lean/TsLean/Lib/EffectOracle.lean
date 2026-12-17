@@ -5,7 +5,9 @@ import TsLean.Lib.Effect
 
 The Effect half of the DRT oracle runtime: the services record `R` of an
 Effect function built from scripted stub replies (`OpScript`, `callOp`), and
-the run classified on the three channels of EL-COMP-011 §2 (`observeEffect`).
+the run classified on the three channels of EL-COMP-011 §2 (`observeEffect`),
+and the wire form of an Effect `Option`/`Result` on a channel (`encOption`,
+`encResult`, T-P5-18).
 
 It lives beside the Effect adapter (`TsLean.Lib.Effect`), not in the core
 runtime `TsLean.Oracle`: no core module imports `TsLean.Lib.Effect`
@@ -132,6 +134,30 @@ def callOp {ε E A : Type} (key op : String) (args : List TslValue) (script : Op
     match script.default with
     | some reply => pure reply.toEff
     | none => pure (TsLean.Lib.Effect.die (unscriptedDefect key op args))
+
+/-! ## An Effect `Option` or `Result` value on a channel (T-P5-18, EL-COMP-009 §7.6)
+
+A run whose success (or typed failure) channel holds an Effect `Option A` or
+`Result A E` (`Option A`, `TsLean.Lib.Effect.Either E A` in the model) answers
+it as the **tagged record** the Node runner reads the runtime value as
+(EL-COMP-011 §6): `{_tag: "None"}`, `{_tag: "Some", value}`,
+`{_tag: "Success", success}`, `{_tag: "Failure", failure}`, the tag first, the
+payload encoded at its own type. `some x` and `none` never encode alike, even
+when `x` encodes as `{"undef": true}` (the tag differs). -/
+
+/-- The tag field of an Effect `Option`/`Result` wire form. -/
+def effectTag (tag : String) : String × TslValue := ("_tag", .str (JsString.ofString tag))
+
+/-- An Effect `Option` on a channel: `{_tag: "None"}` or `{_tag: "Some", value}`. -/
+def encOption {A : Type} (enc : A → TslValue) : Option A → TslValue
+  | none => .recV [effectTag "None"]
+  | some a => .recV [effectTag "Some", ("value", enc a)]
+
+/-- An Effect `Result` on a channel (`Either.right` is a success, `Either.left` a failure, EL-COMP-011 §4):
+`{_tag: "Success", success}` or `{_tag: "Failure", failure}`. -/
+def encResult {E A : Type} (encE : E → TslValue) (enc : A → TslValue) : TsLean.Lib.Effect.Either E A → TslValue
+  | .right a => .recV [effectTag "Success", ("success", enc a)]
+  | .left e => .recV [effectTag "Failure", ("failure", encE e)]
 
 /-- Classify one run of a translated Effect function (EL-COMP-011 §2): the call (`JsResult ε`, which may throw before
 an Effect exists), then the Effect run on `services`: `success` at `A`, `failure` (a typed `EffFault.fail`) at `E`,
