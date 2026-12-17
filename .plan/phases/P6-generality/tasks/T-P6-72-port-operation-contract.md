@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/ownership/external.ts"
   - "packages/front/test/port-operation-contract*.test.ts"
+  - "fixtures/README.md"
   - "packages/front/test/fixtures/port-operation-contract*/**"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
