@@ -124,9 +124,12 @@ describe("T-P5-11: the DRT gate runs the corpus Effect functions against the rea
       expect(plain.functions.find((x) => x.key === f.key)?.effect, f.key).toBeUndefined()
     }
     expect(pick(ACTIVATE).effect?.ports.map((p) => p.key)).toEqual(["Audit", "Database"])
-    // A refused Effect entry keeps its own reason in both views (T-P5-18 owns it).
-    expect(pick("v:apps/workflow-effect-rows.ts#optionRow").refused).not.toBeNull()
-    expect(pick("v:apps/workflow-effect-rows.ts#optionRow").effect).toBeUndefined()
+    // An Effect Option/Result on a channel is answered since T-P5-18 (EL-COMP-009 §7.6): the gate's view runs both rows,
+    // their success at `Option<number>` / `Result<number, LookupError>`.
+    for (const key of ["v:apps/workflow-effect-rows.ts#optionRow", "v:apps/workflow-effect-rows.ts#resultRow"]) {
+      expect(pick(key).refused, key).toBeNull()
+      expect(pick(key).effect?.success, key).toMatchObject({ k: "lib" })
+    }
   })
 
   it("every corpus Effect function runs (none listed as not run but the class member) and agrees: the report is green", async () => {
@@ -137,6 +140,9 @@ describe("T-P5-11: the DRT gate runs the corpus Effect functions against the rea
     expect(report.notRun.map((n) => n.key)).toEqual(["v:apps/class-service-port.ts#Directory.findUser"])
     const run = new Map(report.functions.map((f) => [f.key, f]))
     for (const f of effects.filter((x) => !x.name.includes("."))) expect(run.get(f.key)?.cases, f.key).toBe(40)
+    // The Option/Result rows (T-P5-18) agreed on their success, a `Result` failure holding the declared `LookupError`
+    // variant on both sides.
+    for (const key of ["v:apps/workflow-effect-rows.ts#optionRow", "v:apps/workflow-effect-rows.ts#resultRow"]) expect(run.get(key)!.ok, key).toBeGreaterThan(0)
     // The services ports ran on both channels: successes and failures or defects agreed.
     for (const key of [ACTIVATE, CHECKOUT, LOOKUP_NAME]) {
       expect(run.get(key)!.ok, key).toBeGreaterThan(0)

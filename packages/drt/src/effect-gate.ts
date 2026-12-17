@@ -1,10 +1,11 @@
 import * as fc from "fast-check"
-import { toJson } from "@ts-lean/tsir"
-import type { TslValue, TsirType, ValueCodec } from "@ts-lean/tsir"
+import { TslValueError, toJson } from "@ts-lean/tsir"
+import type { EncodeResult, TslValue, TsirType, ValueCodec } from "@ts-lean/tsir"
 import { arbitraryFor } from "./arbitrary.ts"
 import type { LiteralPools } from "./arbitrary.ts"
 import { classify, recordClassPaths } from "./compare.ts"
 import type { CompareSignature, DivergenceKind, EffectChannel, LeanAnswer, NodeCapture, Verdict } from "./compare.ts"
+import { encodeEffectChannel } from "./effect.ts"
 import type { EffectCall, EffectOutcome, PortStub, StubReply } from "./effect.ts"
 import { captureNode, erasedText, makeCase } from "./run.ts"
 import type { DrtCase, DrtFunction } from "./run.ts"
@@ -202,6 +203,21 @@ export type EffectNode =
  * position it captures the channel value at. */
 const asThrown = (erased: readonly Erased[], from: string): Erased[] => erased.map((e) => (e.path.startsWith(from) ? { ...e, path: `$<thrown>${e.path.slice(from.length)}` } : e))
 
+/** A value of an Effect run's success or failure channel encoded at the channel's declared type, as the oracle answers
+ * it (T-P5-18, EL-COMP-009 §7.6): an Effect `Option`/`Result` the runner captured as its tagged record is encoded with
+ * its payload at the payload's own type (a tagged error inside a `Result` failure is the declared variant, not the
+ * record of its fields plus `_tag`); any other type is `codec.encodeAt`'s. */
+export function encodeChannelAt(codec: ValueCodec): (x: unknown, ty: TsirType) => EncodeResult {
+  return (x, ty) => {
+    try {
+      return { ok: true, value: encodeEffectChannel(codec, x, ty) }
+    } catch (e) {
+      if (e instanceof TslValueError) return { ok: false, path: e.path, reason: e.reason }
+      return { ok: false, path: "$", reason: e instanceof Error ? e.message : String(e) }
+    }
+  }
+}
+
 /** Encode what Node's run produced into an {@link EffectNode}. The channel value is captured exactly as a result or a
  * thrown value is (`captureNode`: typed at `A` / `E`, untyped for a defect; an `Error` defect kept as the error it is;
  * the arguments after the call held to being unchanged, every erased fact a violation); the port calls are encoded at
@@ -258,14 +274,17 @@ export function captureEffect(fn: DrtFunction & { readonly effect: DrtEffect }, 
       if (!admitted) violations.push(erasedText(e))
     }
   }
+  // The success and failure values are encoded at their channel's type as the oracle answers them (an Effect
+  // `Option`/`Result` with its payload at the payload's type, T-P5-18).
+  const channelAt = encodeChannelAt(codec)
   // A channel value is captured where `captureNode` captures a thrown value, typed at `as` (`opaque`: untyped).
   const thrownAt = (as: TsirType | "opaque", thrown: Thrown, from: string): NodeCapture =>
-    captureNode({ ...fn, throws: as }, c, { k: "threw", thrown, argsAfter: outcome.argsAfter, erased: asThrown(rest, from) }, codec)
+    captureNode({ ...fn, throws: as }, c, { k: "threw", thrown, argsAfter: outcome.argsAfter, erased: asThrown(rest, from) }, codec, channelAt)
   let channel: EffectChannel
   let node: NodeCapture
   if (x.k === "success") {
     channel = "success"
-    node = captureNode({ ...fn, result: fn.effect.success }, c, { k: "returned", value: x.value, argsAfter: outcome.argsAfter, erased: rest }, codec)
+    node = captureNode({ ...fn, result: fn.effect.success }, c, { k: "returned", value: x.value, argsAfter: outcome.argsAfter, erased: rest }, codec, channelAt)
   } else if (x.k === "failure") {
     channel = "failure"
     node = thrownAt(fn.effect.failure, { k: "value", value: x.error }, "$<failure>")

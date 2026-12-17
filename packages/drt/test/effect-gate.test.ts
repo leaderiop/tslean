@@ -452,6 +452,33 @@ describe("T-P5-11: the Node capture and the classification of an Effect case", (
     expect(other.k === "ran" && other.node.violations).toEqual(["$<thrown>: an instance of Box (the model has plain values only)"])
   })
 
+  it("an Effect Result/Option on a channel is captured at its declared type, as the oracle answers it: a tagged error inside a Result failure is the declared variant, never the record of its fields plus `_tag` (T-P5-18)", () => {
+    // `v:apps/workflow-effect-rows.ts#resultRow`'s types: `Effect<Result<number, LookupError>>`, LookupError a tagged union.
+    const LOOKUP = "t:apps/workflow-effect-rows.ts#LookupError" as TypeId
+    const rec = (id: string): TsirTypeDecl => ({ k: "record", id, name: id.split("#")[1], exact: true, fields: [{ name: "key", type: NUM, optional: false }] }) as unknown as TsirTypeDecl
+    const rowsCodec = valueCodec(typeTable([
+      ...decls,
+      rec("t:apps/workflow-effect-rows.ts#LookupErrorNotFound"),
+      rec("t:apps/workflow-effect-rows.ts#LookupErrorTooLarge"),
+      { k: "union", id: LOOKUP, name: "LookupError", tagField: "_tag", variants: [{ record: "t:apps/workflow-effect-rows.ts#LookupErrorNotFound", tag: "NotFound" }, { record: "t:apps/workflow-effect-rows.ts#LookupErrorTooLarge", tag: "TooLarge" }] } as unknown as TsirTypeDecl,
+    ]))
+    const result = (a: TsirType, e: TsirType): TsirType => ({ k: "lib", model: "pkg:effect/Result#Result", args: [a, e] }) as unknown as TsirType
+    const option = (a: TsirType): TsirType => ({ k: "lib", model: "pkg:effect/Option#Option", args: [a] }) as unknown as TsirType
+    const rows: EffectFunction = { ...fn, effect: { ...EFFECT, success: result(NUM, { k: "ref", decl: LOOKUP } as unknown as TsirType), failure: option(STR) } }
+    const notFound = { rec: [["_tag", "Failure"], ["failure", { variant: ["NotFound", { rec: [["key", { int: "0" }]] }] }]] }
+    // The runner's capture (T-P5-18): the Result as its tagged record, the tagged error inside it the record of its fields.
+    const success = captureEffect(rows, c, exit({ k: "success", value: { _tag: "Failure", failure: { _tag: "NotFound", key: 0 } } }), rowsCodec)
+    expect(success.k === "ran" && success.node.k === "ok" && toJson(success.node.value)).toEqual(notFound)
+    expect(classifyEffect(rows, c, null, success, lean({ success: notFound }), rowsCodec)).toEqual({ bucket: "agree", outcome: "success" })
+    // A tag the union does not declare is a value outside the declared type, never compared.
+    expect(captureEffect(rows, c, exit({ k: "success", value: { _tag: "Failure", failure: { _tag: "Gone", key: 0 } } }), rowsCodec)).toMatchObject({ k: "other", node: { k: "unencodable", what: "result" } })
+    expect(captureEffect(rows, c, exit({ k: "success", value: { _tag: "Success", success: 7 } }), rowsCodec)).toMatchObject({ k: "ran", node: { k: "ok", value: { k: "rec", fields: [["_tag", { k: "str", value: "Success" }], ["success", { k: "int", digits: "7" }]] } } })
+    // The failure channel is encoded the same way, at `E`.
+    const failure = captureEffect(rows, c, exit({ k: "failure", error: { _tag: "Some", value: "e" } }), rowsCodec)
+    expect(failure.k === "ran" && failure.node.k === "throw" && toJson(failure.node.value)).toEqual({ rec: [["_tag", "Some"], ["value", "e"]] })
+    expect(captureEffect(rows, c, exit({ k: "failure", error: { _tag: "Success", success: "e" } }), rowsCodec)).toMatchObject({ k: "other", node: { k: "unencodable", what: "thrown" } })
+  })
+
   it("classifies channel by channel: the same channel compares values, two channels never agree, unscripted is a divergence, the model's own faults are outside", () => {
     const node = (x: Extract<EffectOutcome, { k: "exit" }>["exit"]) => captureEffect(fn, c, exit(x), codec)
     const ok = node({ k: "success", value: user(true) })

@@ -3,7 +3,7 @@ import { spawn } from "node:child_process"
 import type { DrtChild, DrtSpawn } from "node:child_process"
 import * as fc from "fast-check"
 import { TslValueError, fromJson, toJson } from "@ts-lean/tsir"
-import type { TslValue, TsirModule, TsirType, ValueCodec } from "@ts-lean/tsir"
+import type { EncodeResult, TslValue, TsirModule, TsirType, ValueCodec } from "@ts-lean/tsir"
 import { argumentsArbitrary } from "./arbitrary.ts"
 import type { LeafPool, LiteralPools } from "./arbitrary.ts"
 import { DEFAULT_SETTLE_MS, openTsRunner } from "./tsrunner.ts"
@@ -584,8 +584,11 @@ function recordClassInstance(e: Erased, fn: DrtFunction, r: { readonly value: un
 }
 
 /** Encode what the worker saw into a `NodeCapture` (type-guided), with the
- * Node-side observations the model has no counterpart for as violations. */
-export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, codec: ValueCodec): NodeCapture {
+ * Node-side observations the model has no counterpart for as violations. `encodeValue` encodes the result or thrown
+ * value at its declared type (default `codec.encodeAt`); the Effect gate passes the encoder of an Effect channel, which
+ * reads an Effect `Option`/`Result` as the tagged record the runner captured (T-P5-18, EL-COMP-009 §7.6). The
+ * arguments and the post-state are always `codec.encodeAt`'s. */
+export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, codec: ValueCodec, encodeValue: (x: unknown, ty: TsirType) => EncodeResult = (x, ty) => codec.encodeAt(x, ty)): NodeCapture {
   switch (outcome.k) {
     case "timeout": return { k: "timeout", ms: outcome.ms }
     case "stack": return { k: "stack" }
@@ -619,7 +622,7 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
         return { k: "unencodable", what: thrown ? "thrown" : "result", message: failure instanceof Error ? failure.message : String(failure) }
       }
     } else {
-      const encoded = codec.encodeAt(r.value, ty)
+      const encoded = encodeValue(r.value, ty)
       if (!encoded.ok) return { k: "unencodable", what: thrown ? "thrown" : "result", message: `${encoded.path}: ${encoded.reason}` }
       value = encoded.value
     }
