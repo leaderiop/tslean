@@ -8225,7 +8225,16 @@
       "module": "apps/schema-struct-widening.ts",
       "opaques": [],
       "span": null,
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.SchemaStructWidening.describeObligation_eq",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaStructWidening.describeObligation_ignores_attributes",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.SchemaStructWidening.Record_RecordAdvisoryAttributesIdᵤ002Dfd7d62be5bda",
@@ -8401,7 +8410,12 @@
       "module": "apps/schema-union-widening.ts",
       "opaques": [],
       "span": null,
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_ActionRef",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_RecordActionRefᵤ002D2d9b305be449",
@@ -8429,7 +8443,12 @@
       "module": "apps/schema-union-widening.ts",
       "opaques": [],
       "span": null,
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_LiteralRef",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_RecordLiteralRefᵤ002Daf1ad33ac32d",
@@ -8457,7 +8476,12 @@
       "module": "apps/schema-union-widening.ts",
       "opaques": [],
       "span": null,
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_ResourceRef",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_RecordResourceRefᵤ002D376040968c75",
@@ -8485,7 +8509,12 @@
       "module": "apps/schema-union-widening.ts",
       "opaques": [],
       "span": null,
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_SubjectIdRef",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_RecordSubjectIdRefᵤ002D2d9b305be449",
@@ -8513,7 +8542,12 @@
       "module": "apps/schema-union-widening.ts",
       "opaques": [],
       "span": null,
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_SubjectRef",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_RecordSubjectRefᵤ002D376040968c75",
@@ -8547,7 +8581,88 @@
       "module": "apps/schema-union-widening.ts",
       "opaques": [],
       "span": null,
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.action_eq",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.isPathRef_action",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.isPathRef_literal",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.isPathRef_resource",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.isPathRef_subject",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.isPathRef_subjectId",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.literal_eq",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_ActionRef",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_LiteralRef",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_ResourceRef",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_SubjectIdRef",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_SubjectRef",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_action",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_literal",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_resource",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_subject",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_subjectId",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.resource_eq",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.subjectId_eq",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.subject_eq",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728",
@@ -19204,7 +19319,24 @@
         "line": 42,
         "start": 1875
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.SchemaStructWidening.describeObligation_advisory",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaStructWidening.describeObligation_binding",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaStructWidening.describeObligation_eq",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaStructWidening.describeObligation_ignores_attributes",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.SchemaStructWidening.describeObligation",
@@ -19317,7 +19449,20 @@
         "line": 37,
         "start": 2040
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.action_eq",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.isPathRef_action",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_action",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.action",
@@ -19358,7 +19503,28 @@
         "line": 59,
         "start": 2851
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.isPathRef_action",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.isPathRef_literal",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.isPathRef_resource",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.isPathRef_subject",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.isPathRef_subjectId",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.isPathRef",
@@ -19399,7 +19565,20 @@
         "line": 39,
         "start": 2128
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.isPathRef_literal",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.literal_eq",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_literal",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.literal",
@@ -19440,7 +19619,48 @@
         "line": 43,
         "start": 2348
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_ActionRef",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_LiteralRef",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_ResourceRef",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_SubjectIdRef",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_SubjectRef",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_action",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_literal",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_resource",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_subject",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_subjectId",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.refText",
@@ -19481,7 +19701,20 @@
         "line": 35,
         "start": 1903
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.isPathRef_resource",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_resource",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.resource_eq",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.resource",
@@ -19522,7 +19755,20 @@
         "line": 31,
         "start": 1649
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.isPathRef_subject",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_subject",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.subject_eq",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.subject",
@@ -19563,7 +19809,20 @@
         "line": 33,
         "start": 1781
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.isPathRef_subjectId",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_subjectId",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.subjectId_eq",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.subjectId",
@@ -21394,7 +21653,7 @@
       "step": "audit"
     },
     {
-      "detail": "802 theorems in TsLeanProofs, 802 PROVEN, 0 UNPROVEN; kernel replay of 2334 declarations ok",
+      "detail": "826 theorems in TsLeanProofs, 826 PROVEN, 0 UNPROVEN; kernel replay of 2401 declarations ok",
       "failures": [],
       "status": "pass",
       "step": "theorems"
@@ -21403,11 +21662,11 @@
   "summary": {
     "built": 374,
     "declarations": 393,
-    "declarationsWithProvenTheorems": 192,
+    "declarationsWithProvenTheorems": 207,
     "extracted": 374,
     "extractionRefused": 19,
-    "proven": 802,
-    "theorems": 802,
+    "proven": 826,
+    "theorems": 826,
     "theoremsAboutNoDeclaration": 159,
     "theoremsWithExternalHypotheses": 6,
     "translated": 374,
@@ -45169,6 +45428,736 @@
       "line": 40,
       "name": "TsLeanProofs.RulePolicyMutual.tsTag_Rules",
       "statement": "∀ (v : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyRules),\n  (TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy.Rules v).tsTag = TsLean.JsString.ofUtf16 \"Rules\"",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/schema-struct-widening.ts#describeObligation"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/SchemaStructWidening.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 40,
+      "name": "TsLeanProofs.SchemaStructWidening.describeObligation_advisory",
+      "statement": "∀ {ε : Type} (id : TsLean.JsString) (attrs : TsLean.JsMap TsLean.Unknown),\n  TsLeanCorpus.Apps.SchemaStructWidening.describeObligation { advisory := true, attributes := attrs, id := id } =\n    pure ((TsLean.JsString.ofUtf16 \"advisory: \").append id)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/schema-struct-widening.ts#describeObligation"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/SchemaStructWidening.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 45,
+      "name": "TsLeanProofs.SchemaStructWidening.describeObligation_binding",
+      "statement": "∀ {ε : Type} (id : TsLean.JsString) (attrs : TsLean.JsMap TsLean.Unknown),\n  TsLeanCorpus.Apps.SchemaStructWidening.describeObligation { advisory := false, attributes := attrs, id := id } =\n    pure ((TsLean.JsString.ofUtf16 \"binding: \").append id)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/schema-struct-widening.ts#RecordAdvisoryAttributesId-fd7d62be5bda",
+        "v:apps/schema-struct-widening.ts#describeObligation"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/SchemaStructWidening.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 58,
+      "name": "TsLeanProofs.SchemaStructWidening.describeObligation_eq",
+      "statement": "∀ {ε : Type} (o : TsLeanProofs.SchemaStructWidening.Obligation),\n  TsLeanCorpus.Apps.SchemaStructWidening.describeObligation o =\n    pure\n      (if o.advisory = true then (TsLean.JsString.ofUtf16 \"advisory: \").append o.id\n      else (TsLean.JsString.ofUtf16 \"binding: \").append o.id)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/schema-struct-widening.ts#RecordAdvisoryAttributesId-fd7d62be5bda",
+        "v:apps/schema-struct-widening.ts#describeObligation"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/SchemaStructWidening.lean",
+      "hypotheses": [
+        {
+          "binder": "hid",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "o1.id = o2.id"
+        },
+        {
+          "binder": "hadv",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "o1.advisory = o2.advisory"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 50,
+      "name": "TsLeanProofs.SchemaStructWidening.describeObligation_ignores_attributes",
+      "statement": "∀ {ε : Type} (o1 o2 : TsLeanProofs.SchemaStructWidening.Obligation),\n  o1.id = o2.id →\n    o1.advisory = o2.advisory →\n      TsLeanCorpus.Apps.SchemaStructWidening.describeObligation o1 =\n        TsLeanCorpus.Apps.SchemaStructWidening.describeObligation o2",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "v:apps/schema-union-widening.ts#action"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 55,
+      "name": "TsLeanProofs.SchemaUnionWidening.action_eq",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SchemaUnionWidening.action =\n    pure\n      (TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.ActionRef\n        { })",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "v:apps/schema-union-widening.ts#action",
+        "v:apps/schema-union-widening.ts#isPathRef"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 119,
+      "name": "TsLeanProofs.SchemaUnionWidening.isPathRef_action",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SchemaUnionWidening.action >>= TsLeanCorpus.Apps.SchemaUnionWidening.isPathRef = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "v:apps/schema-union-widening.ts#isPathRef",
+        "v:apps/schema-union-widening.ts#literal"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 123,
+      "name": "TsLeanProofs.SchemaUnionWidening.isPathRef_literal",
+      "statement": "∀ {ε : Type} (v : TsLean.Unknown),\n  TsLeanCorpus.Apps.SchemaUnionWidening.literal v >>= TsLeanCorpus.Apps.SchemaUnionWidening.isPathRef = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "v:apps/schema-union-widening.ts#isPathRef",
+        "v:apps/schema-union-widening.ts#resource"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 111,
+      "name": "TsLeanProofs.SchemaUnionWidening.isPathRef_resource",
+      "statement": "∀ {ε : Type} (p : TsLean.JsString),\n  TsLeanCorpus.Apps.SchemaUnionWidening.resource p >>= TsLeanCorpus.Apps.SchemaUnionWidening.isPathRef = pure true",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "v:apps/schema-union-widening.ts#isPathRef",
+        "v:apps/schema-union-widening.ts#subject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 107,
+      "name": "TsLeanProofs.SchemaUnionWidening.isPathRef_subject",
+      "statement": "∀ {ε : Type} (p : TsLean.JsString),\n  TsLeanCorpus.Apps.SchemaUnionWidening.subject p >>= TsLeanCorpus.Apps.SchemaUnionWidening.isPathRef = pure true",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "v:apps/schema-union-widening.ts#isPathRef",
+        "v:apps/schema-union-widening.ts#subjectId"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 115,
+      "name": "TsLeanProofs.SchemaUnionWidening.isPathRef_subjectId",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SchemaUnionWidening.subjectId >>= TsLeanCorpus.Apps.SchemaUnionWidening.isPathRef = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "v:apps/schema-union-widening.ts#literal"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 59,
+      "name": "TsLeanProofs.SchemaUnionWidening.literal_eq",
+      "statement": "∀ {ε : Type} (v : TsLean.Unknown),\n  TsLeanCorpus.Apps.SchemaUnionWidening.literal v =\n    pure\n      (TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.LiteralRef\n        { value := v })",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/schema-union-widening.ts#RecordActionRef-2d9b305be449",
+        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "v:apps/schema-union-widening.ts#refText"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 76,
+      "name": "TsLeanProofs.SchemaUnionWidening.refText_ActionRef",
+      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.SchemaUnionWidening.Record_RecordActionRefᵤ002D2d9b305be449),\n  TsLeanCorpus.Apps.SchemaUnionWidening.refText\n      (TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.ActionRef\n        r) =\n    pure (TsLean.JsString.ofUtf16 \"action\")",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/schema-union-widening.ts#RecordLiteralRef-af1ad33ac32d",
+        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "v:apps/schema-union-widening.ts#refText"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 79,
+      "name": "TsLeanProofs.SchemaUnionWidening.refText_LiteralRef",
+      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.SchemaUnionWidening.Record_RecordLiteralRefᵤ002Daf1ad33ac32d),\n  TsLeanCorpus.Apps.SchemaUnionWidening.refText\n      (TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.LiteralRef\n        r) =\n    pure (TsLean.JsString.ofUtf16 \"literal\")",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/schema-union-widening.ts#RecordResourceRef-376040968c75",
+        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "v:apps/schema-union-widening.ts#refText"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 72,
+      "name": "TsLeanProofs.SchemaUnionWidening.refText_ResourceRef",
+      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.SchemaUnionWidening.Record_RecordResourceRefᵤ002D376040968c75),\n  TsLeanCorpus.Apps.SchemaUnionWidening.refText\n      (TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.ResourceRef\n        r) =\n    pure ((TsLean.JsString.ofUtf16 \"resource.\").append r.path)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/schema-union-widening.ts#RecordSubjectIdRef-2d9b305be449",
+        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "v:apps/schema-union-widening.ts#refText"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 69,
+      "name": "TsLeanProofs.SchemaUnionWidening.refText_SubjectIdRef",
+      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.SchemaUnionWidening.Record_RecordSubjectIdRefᵤ002D2d9b305be449),\n  TsLeanCorpus.Apps.SchemaUnionWidening.refText\n      (TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.SubjectIdRef\n        r) =\n    pure (TsLean.JsString.ofUtf16 \"subject.id\")",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/schema-union-widening.ts#RecordSubjectRef-376040968c75",
+        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "v:apps/schema-union-widening.ts#refText"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 65,
+      "name": "TsLeanProofs.SchemaUnionWidening.refText_SubjectRef",
+      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.SchemaUnionWidening.Record_RecordSubjectRefᵤ002D376040968c75),\n  TsLeanCorpus.Apps.SchemaUnionWidening.refText\n      (TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.SubjectRef\n        r) =\n    pure ((TsLean.JsString.ofUtf16 \"subject.\").append r.path)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "v:apps/schema-union-widening.ts#action",
+        "v:apps/schema-union-widening.ts#refText"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 99,
+      "name": "TsLeanProofs.SchemaUnionWidening.refText_action",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SchemaUnionWidening.action >>= TsLeanCorpus.Apps.SchemaUnionWidening.refText =\n    pure (TsLean.JsString.ofUtf16 \"action\")",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "v:apps/schema-union-widening.ts#literal",
+        "v:apps/schema-union-widening.ts#refText"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 103,
+      "name": "TsLeanProofs.SchemaUnionWidening.refText_literal",
+      "statement": "∀ {ε : Type} (v : TsLean.Unknown),\n  TsLeanCorpus.Apps.SchemaUnionWidening.literal v >>= TsLeanCorpus.Apps.SchemaUnionWidening.refText =\n    pure (TsLean.JsString.ofUtf16 \"literal\")",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "v:apps/schema-union-widening.ts#refText",
+        "v:apps/schema-union-widening.ts#resource"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 94,
+      "name": "TsLeanProofs.SchemaUnionWidening.refText_resource",
+      "statement": "∀ {ε : Type} (p : TsLean.JsString),\n  TsLeanCorpus.Apps.SchemaUnionWidening.resource p >>= TsLeanCorpus.Apps.SchemaUnionWidening.refText =\n    pure ((TsLean.JsString.ofUtf16 \"resource.\").append p)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "v:apps/schema-union-widening.ts#refText",
+        "v:apps/schema-union-widening.ts#subject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 85,
+      "name": "TsLeanProofs.SchemaUnionWidening.refText_subject",
+      "statement": "∀ {ε : Type} (p : TsLean.JsString),\n  TsLeanCorpus.Apps.SchemaUnionWidening.subject p >>= TsLeanCorpus.Apps.SchemaUnionWidening.refText =\n    pure ((TsLean.JsString.ofUtf16 \"subject.\").append p)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "v:apps/schema-union-widening.ts#refText",
+        "v:apps/schema-union-widening.ts#subjectId"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 90,
+      "name": "TsLeanProofs.SchemaUnionWidening.refText_subjectId",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SchemaUnionWidening.subjectId >>= TsLeanCorpus.Apps.SchemaUnionWidening.refText =\n    pure (TsLean.JsString.ofUtf16 \"subject.id\")",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "v:apps/schema-union-widening.ts#resource"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 51,
+      "name": "TsLeanProofs.SchemaUnionWidening.resource_eq",
+      "statement": "∀ {ε : Type} (p : TsLean.JsString),\n  TsLeanCorpus.Apps.SchemaUnionWidening.resource p =\n    pure\n      (TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.ResourceRef\n        { path := p })",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "v:apps/schema-union-widening.ts#subjectId"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 47,
+      "name": "TsLeanProofs.SchemaUnionWidening.subjectId_eq",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SchemaUnionWidening.subjectId =\n    pure\n      (TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.SubjectIdRef\n        { })",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "v:apps/schema-union-widening.ts#subject"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "axioms": [],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 43,
+      "name": "TsLeanProofs.SchemaUnionWidening.subject_eq",
+      "statement": "∀ {ε : Type} (p : TsLean.JsString),\n  TsLeanCorpus.Apps.SchemaUnionWidening.subject p =\n    pure\n      (TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.SubjectRef\n        { path := p })",
       "status": "PROVEN"
     },
     {
