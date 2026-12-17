@@ -73,17 +73,17 @@ describe("a class that extends an admitted program class is the record of its ba
     expect(fieldsOf(record(RECORDS, "Pair"))).toEqual([["x", "num", false], ["y", "num", false]])
   })
 
-  it("functions over subclass records read their own and inherited fields; a subclass value where its base is expected is refused (T-P6-67)", { timeout: 60000 }, async () => {
+  it("functions over subclass records read their own and inherited fields; a subclass value where its base is expected is admitted when the callee cannot let it out (T-P6-70)", { timeout: 60000 }, async () => {
     const { program, outcome, fn } = await fixture()
     for (const name of ["sum3", "sum4", "nameLength", "baseX", "pairX"]) expect(outcome(RECORDS, name), name).toMatchObject({ status: "extracted" })
     expect(fn(RECORDS, "sum3")?.params.map((p) => p.type)).toEqual([ref(RECORDS, "Point3")])
     expect(fn(RECORDS, "nameLength")?.params.map((p) => p.type)).toEqual([ref(RECORDS, "Named")])
-    // T-P6-67: the record of Point holds x and y only, so `baseX(p)` with `p: Point3` would drop `z`, an own property the
-    // object keeps. Refused TSL-E214 at the argument (T-P6-70 is to admit an argument the callee cannot let out).
-    expect(outcome(RECORDS, "viaBase")).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
-    const at = program.diagnostics.find((d) => d.code === "TSL-E214" && d.span?.file === RECORDS)
-    expect(at?.span?.line).toBe(lineOf(RECORDS, "return baseX(p) + p.z"))
-    expect(at?.message).toContain("a value of type `Point3` with its own property `z` flows to the class type Point")
+    // T-P6-67: the record of Point holds x and y only, so `baseX(p)` with `p: Point3` drops `z`, an own property the object
+    // keeps. T-P6-70: `baseX` returns a number, throws nothing and only reads `p.x` and `p.y`, so the narrowed value never
+    // leaves it: `viaBase` is extracted again, its argument the Point3 itself.
+    expect(outcome(RECORDS, "viaBase")).toMatchObject({ status: "extracted", codes: [] })
+    expect(fn(RECORDS, "viaBase")?.params.map((p) => p.type)).toEqual([ref(RECORDS, "Point3")])
+    expect(program.diagnostics.filter((d) => d.code === "TSL-E214" && d.span?.file === RECORDS && d.span.line === lineOf(RECORDS, "return baseX(p) + p.z"))).toEqual([])
   })
 })
 

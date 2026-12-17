@@ -1,4 +1,4 @@
-import { alignFunctionParams, fieldValueType, isPrimitiveType, isUnknownType, programFlows, recordOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
+import { alignFunctionParams, exprParts, fieldValueType, isPrimitiveType, isUnknownType, programFlows, recordOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf } from "@ts-lean/tsir/builtins"
 import { identitySources, isFreshStorage, valueShape, writeCallOf } from "../value-sources.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
@@ -1149,4 +1149,145 @@ function walkExternals(value: unknown, out: Set<string>): void {
   const node = value as Record<string, unknown>
   if (node["k"] === "extCall" && typeof node["ext"] === "string") out.add(node["ext"])
   for (const key of Object.keys(node)) walkExternals(node[key], out)
+}
+
+// ---------------------------------------------------------------------------
+// A wider record value at a record class argument (T-P6-70)
+// ---------------------------------------------------------------------------
+
+/** A wider record value at an argument of a program function's call whose parameter is a record class (T-P6-67's
+ * refusal, deferred by the lowering, `lower/expr.ts` `widerRecordClassValue`): the conversion to the class's record
+ * drops an own property the JavaScript object keeps, which is unobservable when the narrowed value never leaves the
+ * callee. `message` is T-P6-67's refusal text; `span` the argument's. */
+export interface ArgumentNarrowing {
+  readonly callee: DeclId | LocalId
+  readonly index: number
+  readonly message: string
+  readonly span: SourceSpan
+}
+
+type CallExpr = Extract<TsirExpr, { readonly k: "call" }>
+
+/** The deferred narrowings of each call node, keyed by the call's span object: a rewrite of the lowered program copies a
+ * node's fields (`{ ...call, args }`), and the span object with them, so the key survives it. Written only by the
+ * lowering (`noteArgumentNarrowings`), read only by `argumentNarrowingRefusals`. */
+const ARGUMENT_NARROWINGS = new WeakMap<SourceSpan, readonly ArgumentNarrowing[]>()
+
+/** The lowering's hand-off (T-P6-70): the arguments of `call` whose wider record value it did not refuse. */
+export function noteArgumentNarrowings(call: CallExpr, narrowings: readonly Omit<ArgumentNarrowing, "callee">[]): void {
+  if (narrowings.length === 0) return
+  ARGUMENT_NARROWINGS.set(call.span, narrowings.map((narrowing) => ({ ...narrowing, callee: call.callee })))
+}
+
+/** One post-lowering `TSL-E214` refusal: the declaration holding the call, and the reason. */
+export interface ArgumentNarrowingRefusal {
+  readonly decl: DeclId
+  readonly code: "TSL-E214"
+  readonly message: string
+}
+
+/** T-P6-70: every deferred narrowing of the program whose callee can let the narrowed value out (`narrowingEscape`),
+ * as a `TSL-E214` refusal of the declaration that holds the call (T-P6-67's message, the argument's position and the
+ * reason). A narrowing whose callee cannot let it out is admitted: the callee reads only fields the class's record holds,
+ * and they agree on both sides. Deterministic: declarations in program order, calls in walk order; a repeated finding is
+ * folded by `ownershipFindings`. */
+export function argumentNarrowingRefusals(program: TsirProgram): readonly ArgumentNarrowingRefusal[] {
+  const functions = new Map<string, TsirFunction>(program.modules.flatMap((m) => m.functions.map((fn) => [fn.id as string, fn] as const)))
+  const decls = new Map<string, TsirTypeDecl>(program.modules.flatMap((m) => m.types.map((t) => [t.id as string, t] as const)))
+  const out: ArgumentNarrowingRefusal[] = []
+  const scan = (decl: DeclId, visit: (visitor: TsirVisitor) => void): void => {
+    visit({
+      expr: (expr) => {
+        if (expr.k !== "call") return
+        for (const narrowing of ARGUMENT_NARROWINGS.get(expr.span) ?? []) {
+          if (narrowing.callee !== expr.callee) continue
+          const callee = functions.get(expr.callee)
+          const reason = narrowingEscape(callee, narrowing.index, decls)
+          if (reason === undefined) continue
+          const name = callee?.name ?? String(expr.callee)
+          const message = `${narrowing.message}; it is argument ${narrowing.index + 1} of the call of ${name} at ${narrowing.span.file}:${narrowing.span.line}:${narrowing.span.column}, and ${name} can let the narrowed value out: ${reason} (T-P6-70)`
+          out.push({ decl, code: "TSL-E214", message })
+        }
+      },
+    })
+  }
+  for (const module of program.modules) {
+    for (const fn of module.functions) scan(fn.id, (visitor) => walkStmts(fn.body, visitor))
+    for (const constant of module.constants) scan(constant.id, (visitor) => walkExpr(constant.value, visitor))
+  }
+  return out
+}
+
+/** Why the callee `fn` can let the value at its parameter `index` out of the call, or `undefined` when it cannot (T-P6-70).
+ * It cannot when: it throws nothing (its effect summary's `throws`: transitive over its callees, and set by any external
+ * call, since `refineThrowEffects`; it agrees with the typed `TsirFunction.throws` by construction, `effects.ts`); its
+ * result type and its other parameters' types hold no record (a narrowed value has nowhere to go but those, and the throw
+ * channel: module state and parameter writes are refused at lowering, TSL-E231, TSL-E313); and its body uses the
+ * parameter only as the object of field reads (it returns, throws, stores, captures or passes on nothing of it). A callee
+ * that is not a function of the program (a refused one, a constant's function value) is judged able to. */
+function narrowingEscape(fn: TsirFunction | undefined, index: number, decls: ReadonlyMap<string, TsirTypeDecl>): string | undefined {
+  if (fn === undefined) return "it is no function of the extracted program, so its body cannot be judged"
+  const param = fn.params[index]
+  if (param === undefined || param.rest === true) return "the argument is no parameter of its own"
+  if (fn.effects.throws) return "it may throw, and a thrown value can be the narrowed one"
+  if (holdsRecord(fn.result, decls, 0)) return "its result type holds a record, which can be the narrowed value"
+  for (const other of fn.params) {
+    if (other !== param && holdsRecord(other.type, decls, 0)) return `its parameter ${other.name} holds a record, which can be given the narrowed value`
+  }
+  if (usedBeyondFieldReads(fn.body, param.id)) return `it uses ${param.name} other than by reading its fields (it returns, throws, stores, captures or passes it on)`
+  return undefined
+}
+
+/** Whether a value of `type` can hold a record (or any value the analysis cannot see into): a reference to a record, a
+ * union of records or an unresolved declaration, a library or opaque value (`unknown`, `{}`, an Effect: the model does not
+ * see into it), or a container or function type over one. An enum or a primitive union holds none. */
+function holdsRecord(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, depth: number): boolean {
+  if (depth > 16) return true
+  const holds = (inner: TsirType): boolean => holdsRecord(inner, decls, depth + 1)
+  switch (type.k) {
+    case "ref": {
+      const decl = decls.get(type.decl)
+      if (decl === undefined) return true
+      if (decl.k === "alias") return holds(decl.target)
+      if (decl.k === "enum") return false
+      if (decl.k === "typeofUnion") return decl.members.some(holds)
+      return true
+    }
+    case "array":
+    case "set":
+      return holds(type.elem)
+    case "option":
+      return holds(type.some)
+    case "tuple":
+      return type.elems.some(holds)
+    case "map":
+      return holds(type.key) || holds(type.value)
+    case "fn":
+      // Not its thrown type: a function value the callee returns is built or referenced in its body, and a throw of
+      // either is the callee's own (`refineThrowEffects` walks lambda bodies and counts a reference as a call).
+      return type.params.some(holds) || holds(type.result)
+    case "lib":
+    case "opaque":
+      return true
+    default:
+      return false
+  }
+}
+
+/** Whether the body uses the local `id` other than as the object of a field read (`p.x`): any statement or expression
+ * with it as a direct child that is not such a read. A node reachable twice is visited once by the walk, so the test is
+ * on each (node, child) pair, which does not depend on where the node sits. */
+function usedBeyondFieldReads(body: readonly TsirStmt[], id: LocalId): boolean {
+  const isIt = (part: unknown): boolean => !Array.isArray(part) && (part as TsirExpr).k === "var" && (part as { readonly ref: string }).ref === id
+  let used = false
+  walkStmts(body, {
+    stmt: (statement) => {
+      if (stmtParts(statement).some(isIt)) used = true
+    },
+    expr: (expr) => {
+      if (expr.k === "field") return
+      if (exprParts(expr).some(isIt)) used = true
+    },
+  })
+  return used
 }

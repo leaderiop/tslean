@@ -1,7 +1,7 @@
 import { walkExpr, walkStmts, type TsirVisitor, type DeclId, type TsirExpr, type TsirProgram, type TsirType } from "@ts-lean/tsir"
 import { builtinCallOf } from "@ts-lean/tsir/builtins"
 import type { LibraryRegistry } from "../registry/index.ts"
-import { analyzeExactness, type ExactnessAssumption, type ExactnessViolation, type RealmReliance } from "./exact.ts"
+import { analyzeExactness, argumentNarrowingRefusals, type ExactnessAssumption, type ExactnessViolation, type RealmReliance } from "./exact.ts"
 import { externalHandOffViolations } from "./external.ts"
 import { checkIdentityKey, isPrimitiveIdentityType, type IdentityOptions } from "./identity.ts"
 import { analyzeLocalMutation } from "./local.ts"
@@ -38,12 +38,17 @@ import { analyzeParamOwnership } from "./params.ts"
  *    admitted under realm assumption 6 and returned as a reliance, not a
  *    finding; everything else R-Exact finds refuses its declaration.
  *
+ *  - a wider record value at a record class argument (`exact.ts`, `TSL-E214`,
+ *    T-P6-70): the lowering defers T-P6-67's refusal of an argument of a
+ *    program function's call to here, where the callee's TSIR shows whether
+ *    the narrowed value can leave it (result, other parameters, throws, uses).
+ *
  * Today the lowering already refuses every in-place write (`TSL-E313`,
  * `TSL-E314`, T-P0-47), so on programs it extracts the mutation rules find
  * nothing; they are the net for the shapes those refusals will stop covering
  * (T-P2-31, T-P0-48) and for TSIR produced by other front-ends. */
 
-export type OwnershipRefusalCode = "TSL-E300" | "TSL-E301" | "TSL-E304" | "TSL-E305" | "TSL-E306" | "TSL-E307" | "TSL-E309"
+export type OwnershipRefusalCode = "TSL-E214" | "TSL-E300" | "TSL-E301" | "TSL-E304" | "TSL-E305" | "TSL-E306" | "TSL-E307" | "TSL-E309"
 
 export interface OwnershipRefusal {
   readonly decl: DeclId
@@ -82,6 +87,7 @@ export function ownershipFindings(program: TsirProgram, options: OwnershipOption
     ...identityKeyViolations(program),
     ...externalHandOffViolations(program),
     ...exactness,
+    ...argumentNarrowingRefusals(program),
   ]
   const seen = new Set<string>()
   const refusals = findings

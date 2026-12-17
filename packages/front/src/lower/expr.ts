@@ -32,6 +32,7 @@ import { lowerOpaqueCall } from "./call-flows.ts"
 import { exactLiteralText, staticPropertyKey } from "./literal-text.ts"
 import { lowerEffectCall, lowerTagReference, lowerYieldStar, refuseDataClassMember, refuseEffectMember } from "../adapters/effect.ts"
 import { realmOperationRefusal } from "../ownership/realm.ts"
+import { noteArgumentNarrowings } from "../ownership/exact.ts"
 import { jsonParseCallType } from "../adapters/json.ts"
 import { asyncLambdaRefusal, awaitedCallType, awaitedContextualType, crossAwaitStateRefusal, lowerAwait, schedulingRefusal } from "../adapters/async.ts"
 import { bindLocal, findEmbeddedDiagnostic, flagEvidence, freshAssumption, localOf, localSourceName, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestCall, refuseTupleRestParameter, resolveModuleDecl, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
@@ -1532,10 +1533,17 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     if ("code" in packed) return packed
     for (const arg of packed) args.push(arg)
   } else {
-    for (const arg of view.arguments) {
-      const lowered = lowerExpr(ctx, arg)
-      if (isDiagnostic(lowered)) return lowered
-      args.push(lowered)
+    // T-P6-70: a wider record value at an argument of a program function is judged after lowering, by the callee.
+    const deferrable = deferrableProgramCall(ctx, node, callee) ? view.arguments : []
+    for (const arg of deferrable) DEFERRABLE_ARGUMENTS.add(arg)
+    try {
+      for (const arg of view.arguments) {
+        const lowered = lowerExpr(ctx, arg)
+        if (isDiagnostic(lowered)) return lowered
+        args.push(lowered)
+      }
+    } finally {
+      for (const arg of deferrable) DEFERRABLE_ARGUMENTS.delete(arg)
     }
   }
 
@@ -1692,7 +1700,9 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
       const typed = userCallType(ctx, node)
       if ("refusal" in typed) return typed.refusal
       const type = typed.type
-      return shortCircuitOptionalCall(ctx, node, { k: "call", callee: declId, args, type, span: ctxSpan(ctx, node) })
+      const call = { k: "call", callee: declId, args, type, span: ctxSpan(ctx, node) } as const
+      noteNarrowedArguments(view.arguments, call)
+      return shortCircuitOptionalCall(ctx, node, call)
     }
     const local = localOf(ctx, callee)
     if (local !== undefined) {
@@ -2549,11 +2559,30 @@ interface WiderRecordFlow {
  * so the check registers no declaration. A key beyond the record is a field of the value's record, or the tag of a union
  * it is a variant of (the variant record leaves the tag out; the object holds it). `undefined` when nothing is dropped. */
 function widerRecordClassValue(ctx: LowerContext, node: Node): Diagnostic | undefined {
+  const flows = widerRecordClassFlows(ctx, node)
+  const found = flows[0]
+  if (found === undefined) return undefined
+  const { cls, key, path } = found
+  const where = path === "" ? "" : ` (at \`${path}\` of the value)`
+  const message = `a value of type \`${found.type}\` with its own property \`${key}\`${where} flows to the class type ${cls.name}: TypeScript does not excess-check a value that is not a fresh literal, and the record of ${cls.name} holds only its readonly fields (${[...cls.fields].join(", ")}), so it would drop the own property the object keeps; build the value with \`new ${cls.name}(…)\`, or give the position an interface or alias type`
+  // T-P6-70: the value itself (no flow below it) at an argument of a program function's call is judged after lowering,
+  // by the callee's TSIR (`argumentNarrowingRefusals`, `ownership/exact.ts`): not refused here, a refusal cannot be withdrawn.
+  if (DEFERRABLE_ARGUMENTS.has(node) && flows.every((flow) => flow.path === "")) {
+    PENDING_NARROWINGS.set(node, { message, span: ctxSpan(ctx, node) })
+    return undefined
+  }
+  return refuseExpr(ctx, "TSL-E214", node, message)
+}
+
+/** T-P6-67: every flow of the value at `node` to a record class (`widerRecordFlow`), one per union part of the value and
+ * contextual part it is assignable to, in that order; `[]` when nothing is dropped. */
+function widerRecordClassFlows(ctx: LowerContext, node: Node): readonly (WiderRecordFlow & { readonly type: string })[] {
   const contextual = certain(() => ctx.adapter.contextualType(node))
-  if (contextual === undefined) return undefined
+  if (contextual === undefined) return []
   const value = certain(() => ctx.adapter.typeAt(node))
-  if (value === undefined) return undefined
-  const found = withDetachedMapper(ctx.types, (scratch): (WiderRecordFlow & { readonly type: string }) | undefined => {
+  if (value === undefined) return []
+  return withDetachedMapper(ctx.types, (scratch): (WiderRecordFlow & { readonly type: string })[] => {
+    const found: (WiderRecordFlow & { readonly type: string })[] = []
     const targets = certain(() => ctx.adapter.unionParts(contextual))
     for (const part of certain(() => ctx.adapter.unionParts(value))) {
       for (const target of targets) {
@@ -2562,20 +2591,42 @@ function widerRecordClassValue(ctx: LowerContext, node: Node): Diagnostic | unde
         const from = to === undefined ? undefined : scratch.map(part, node)
         if (to === undefined || from === undefined) continue
         const flow = widerRecordFlow(ctx, from, to, declarations(ctx.types), "", 0)
-        if (flow !== undefined) return { ...flow, type: certain(() => ctx.adapter.typeText(part, node)) }
+        if (flow !== undefined) found.push({ ...flow, type: certain(() => ctx.adapter.typeText(part, node)) })
       }
     }
-    return undefined
+    return found
   })
-  if (found === undefined) return undefined
-  const { cls, key, path } = found
-  const where = path === "" ? "" : ` (at \`${path}\` of the value)`
-  return refuseExpr(
-    ctx,
-    "TSL-E214",
-    node,
-    `a value of type \`${found.type}\` with its own property \`${key}\`${where} flows to the class type ${cls.name}: TypeScript does not excess-check a value that is not a fresh literal, and the record of ${cls.name} holds only its readonly fields (${[...cls.fields].join(", ")}), so it would drop the own property the object keeps; build the value with \`new ${cls.name}(…)\`, or give the position an interface or alias type`,
-  )
+}
+
+/** T-P6-70: the argument nodes of the call being lowered whose wider record value is judged after lowering: every
+ * argument of a call that `lowerCall` turns into a `call` of a program function declaration (`deferrableProgramCall`). */
+const DEFERRABLE_ARGUMENTS = new WeakSet<Node>()
+
+/** T-P6-70: a deferrable argument found wider (`widerRecordClassValue`), until its call node is built: its refusal text
+ * and its span. */
+const PENDING_NARROWINGS = new WeakMap<Node, { readonly message: string; readonly span: SourceSpan }>()
+
+/** T-P6-70: whether `lowerCall` lowers the call `node`, of no rest parameter (its caller's branch: a rest call's arguments
+ * are packed), to a `call` of a program function declaration with its arguments one for one: a call whose callee is an
+ * identifier naming a collected module-level declaration (a function or a variable: never a class, so a `new` is never
+ * one), of no monomorphized instance (a generic's argument is judged at lowering, as before). Exactly the conditions of the `resolveModuleDecl` arm of `lowerCall`, so a deferred argument always reaches a
+ * call node that carries it (`noteNarrowedArguments`), or the call is refused. */
+function deferrableProgramCall(ctx: LowerContext, node: Node, callee: Node): boolean {
+  if (callee.kind !== SyntaxKind.Identifier) return false
+  if (ctx.mono?.instanceByCall.get(node) !== undefined) return false
+  return resolveModuleDecl(ctx, callee) !== undefined
+}
+
+/** T-P6-70: hands the deferred arguments of `argumentNodes` to the post-lowering judgement, on the call node built. */
+function noteNarrowedArguments(argumentNodes: readonly Node[], call: Extract<TsirExpr, { readonly k: "call" }>): void {
+  const narrowings: { readonly index: number; readonly message: string; readonly span: SourceSpan }[] = []
+  for (const [index, arg] of argumentNodes.entries()) {
+    const pending = PENDING_NARROWINGS.get(arg)
+    if (pending === undefined) continue
+    PENDING_NARROWINGS.delete(arg)
+    narrowings.push({ index, ...pending })
+  }
+  noteArgumentNarrowings(call, narrowings)
 }
 
 /** The iterable library types an unmappable contextual part is read through as its first type argument's array

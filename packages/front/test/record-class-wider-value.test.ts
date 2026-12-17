@@ -344,7 +344,6 @@ function siteOf(anchor: string, text: string): { readonly line: number; readonly
 const REFUSED: readonly (readonly [string, string, string])[] = [
   ["viaLocal", "return o", "o"],
   ["widePtLocal", "return o", "o"],
-  ["argument", "take(o)", "o"],
   ["binding", "const p: Pt = o", "o"],
   ["assignment", "p = o", "o"],
   ["field", "{ p: o }", "o"],
@@ -445,7 +444,10 @@ describe("a value of a wider record type at a record class type is refused TSL-E
 
   it("a value of exactly the class type, a fresh instance and a literal-typed local with the class's fields flow unchanged", { timeout: 120000 }, async () => {
     const { outcome, fn } = await fixture()
-    const admitted = ["okReturn", "okArgument", "okBinding", "okField", "okElement", "okArraySpread", "okOption", "okAwaited", "okSpread", "okFresh", "okFreshRect", "okRect", "okGeneric", "okUnion", "okExactLocal", "okImported", "okConcat", "okFrom", "okFromMap"]
+    // T-P6-70: `argument` passes a wider local to `take`, which reads only `p.x`: the narrowing is unobservable, admitted
+    // after lowering (T-P6-67 refused it at the argument). The refused argument cases are
+    // record-class-argument-unobservable.test.ts's.
+    const admitted = ["argument", "okReturn", "okArgument", "okBinding", "okField", "okElement", "okArraySpread", "okOption", "okAwaited", "okSpread", "okFresh", "okFreshRect", "okRect", "okGeneric", "okUnion", "okExactLocal", "okImported", "okConcat", "okFrom", "okFromMap"]
     for (const name of admitted) expect(outcome(name)?.status, name).toBe("extracted")
     expect(fn("okReturn")?.body).toMatchObject([{ k: "return", value: { k: "var", ref: "l:p", type: { k: "ref", decl: "t:input.ts#Pt" } } }])
     expect(fn("okFresh")?.body).toMatchObject([{ k: "return", value: { type: { k: "ref", decl: "t:input.ts#Pt" } } }])
