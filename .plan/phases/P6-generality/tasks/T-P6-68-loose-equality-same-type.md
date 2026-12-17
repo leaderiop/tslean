@@ -127,3 +127,24 @@ ECMA-262 §7.2.14 IsLooselyEqual, step 1: if `Type(x)` is `Type(y)`, return `IsS
 - Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (745 tasks valid, warnings only); `node scripts/check-plan.mjs --touches-diff T-P6-68` exit 0 (14 paths inside touches on main); `npx vitest run tests/vitest-projects.test.ts` exit 0; `node scripts/tsl-census.mjs --corpus generality --check` exit 0 (the new fixtures are test fixtures, outside the corpus).
 - Baseline-only: n/a (implementer runs no full check, §7). Hub: `hub packages/front/src/lower/expr.ts: clean` (no source change in this round). Flakes: none (load 15-26 during the run).
 - Next: reviewer: §9 steps 1-4 for the new diff, R2, then the pre-merge gate (train).
+
+### 2026-12-17T16:05Z · wf105-rev-T-P6-68 · review → review (approved (train))
+- Reviewed: branch `tsl/T-P6-68-loose-equality-same-type`, F1 fix a8b38ec17 (test-only: `packages/front/src` unchanged since the first review), rebased onto `main` 670a3117b (the 12 new `main` commits are plan commits on other task files and `.plan/TRACKER.md` only) → `69a62355f`. §9 step 1: the new diff adds two admitted fixture functions (`boolTrue`, `falseNe`), four refused ones (`strTrue`, `numTrue`, `boolNeStr`, `strOne`, each under `@ts-ignore TS2367`), their front rows (`ADMITTED`, TSIR shape, `CASES`) and Node-vs-Lean rows + one control row; all inside touches; tracker diff empty; `SPAWNING_TESTS` hunk membership-only (not a §7 (b) solo exception); priority `normal` → train. TSIR `lit` type values are `string | number | boolean` only (`packages/tsir/src/schema.ts` l.77), so the literal arm's `bool` fallback is exhaustive.
+- Acceptance re-run (§9 step 2):
+  - `pnpm ts-lean extract --project 'fixtures/generality/tempo@e80e7f2/tsconfig.ts-lean.json' --out .tmp/rev2-tempo --json` → exit 1 (other declarations refused, as on main); `v:src/diffRound.ts#diffRound` `extracted`
+  - `npx vitest run packages/front/test/loose-equality-same-type.test.ts packages/translate/test/loose-equality-same-type.test.ts tests/vitest-projects.test.ts` → exit 0, 17 passed (the refused cases incl. `s == true`, `n == true` stay `TSL-E200`)
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (69/525 = 13.14 %)
+  - `pnpm check` exits 0: the merge train's full gate (§9.1)
+- Mutations (§9 step 3, F1-specific and new probes), against both test files of the task:
+  - R2 boolean literal read as `str` → killed (6 of 10: front "every admitted …", "two strings and two booleans …", "… is refused", "the refusal names …"; translate "every row agrees with Node", "control: …")
+  - R2' boolean literal read as `num` → killed (same 6)
+  - R6 the `bool` base type dropped from the primitive arm → killed (4: translate both, front "every admitted …", "two strings and two booleans …")
+  - T1 (test mutation) fixture `falseNe` written `false == a` → killed (front TSIR-shape row, translate "every row agrees with Node": Node answer differs from the documented row)
+  - source and fixtures restored after each (`git status --short` empty)
+- Cheap gates (§9 step 4, on the rebased tree): `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0; `node scripts/check-plan.mjs --touches-diff T-P6-68` exit 0 (14 paths inside touches on main); `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0; `npx vitest run tests/vitest-projects.test.ts` exit 0 (7 passed).
+- Pre-merge gate (§9 step 5, rebased tree `69a62355f`): `npx vitest run packages/front` → exit 0 (170 files, 8856 passed); `npx vitest run packages/translate` → exit 0 (195 files, 3270 passed); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` → exit 0 for each of 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 88-census-generality-fresh (one per command).
+- R4: the only regenerated artifact listed is `.reports/tsl/census/generality/**`; its `--check` is exit 0 after the rebase (no change, no regeneration commit). TSIR goldens, Lean corpus and digest not in the diff.
+- Hub: `hub packages/front/src/lower/expr.ts: clean` (no co-holder claimed, in progress or in review).
+- Baseline-only: n/a (no full run by the reviewer; the train runs it). Flakes: none (load 11-20).
+- Verdict: approved (train)
+train: ready
