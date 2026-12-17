@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 45 |
-| `claimed` | 9 |
+| `todo` | 44 |
+| `claimed` | 10 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
@@ -445,7 +445,7 @@ Sizes: S = 175, M = 226, L = 82 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P5-03c](phases/P5-adapters/tasks/T-P5-03c-effect-drt.md) | DRT support for Effect functions | adapters | M |  | T-P5-02, T-P4-05, T-RUN-01 |  | `done` | wf9-impl-T-P5-03c |
 | [T-P5-04a](phases/P5-adapters/tasks/T-P5-04a-effect-proof-port-a.md) | Effect proof port: ClassServicePort, ServicePort, PaymentPort, SignatureHistory | adapters | M |  | T-P5-03b |  | `todo` | — |
 | [T-P5-04b](phases/P5-adapters/tasks/T-P5-04b-effect-proof-port-b.md) | Effect proof port: PaymentIdempotency, AuthorizationSafety, DecisionsFailClosed | adapters | M |  | T-P5-03b |  | `claimed` | wf102-impl-T-P5-04b |
-| [T-P5-04c](phases/P5-adapters/tasks/T-P5-04c-effect-proof-port-c.md) | Effect proof port: LedgerAccounting, TransferSafety | adapters | M |  | T-P5-03b |  | `todo` | — |
+| [T-P5-04c](phases/P5-adapters/tasks/T-P5-04c-effect-proof-port-c.md) | Effect proof port: LedgerAccounting, TransferSafety | adapters | M |  | T-P5-03b |  | `claimed` | wf102-impl-T-P5-04c |
 | [T-P5-04d](phases/P5-adapters/tasks/T-P5-04d-effect-proof-port-d.md) | Effect proof port: SchemaAliasWidening, SchemaStructWidening, SchemaUnionWidening | adapters | M |  | T-P5-03b |  | `todo` | — |
 | [T-P5-04e](phases/P5-adapters/tasks/T-P5-04e-effect-proof-port-e.md) | Effect proof port: CrossModuleTaggedError, TaggedDataUnion, MatcherUnion | adapters | L |  | T-P5-03b |  | `todo` | — |
 | [T-P5-05](phases/P5-adapters/tasks/T-P5-05-async-adapter.md) | Promise/async adapter (sequential semantics) | adapters | M |  | T-P3-06, T-P2-06, T-P4-05, T-P2-10, T-P5-01 |  | `done` | wf7-impl-T-P5-05 |
