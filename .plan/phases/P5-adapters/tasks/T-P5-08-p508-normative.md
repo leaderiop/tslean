@@ -153,3 +153,21 @@ Review I6: without the normative layer, flipping the ADR violates the repo's cha
 - Load: `cat /proc/loadavg` → 26.62 23.06 18.72 at the pre-merge gate (cheap gates only).
 - Verdict: approved (train).
 train: ready
+
+### 2026-12-17T16:58Z · wf105-rev-T-P5-08 · review (approved (train), re-board after wf105-train-1)
+- Context: train wf105-train-1 bounced T-P5-14 only (d32711b83 on `tsl/T-P5-14-effect-oracle-answer`: its `lean/TsLean/Oracle.lean` import of `TsLean.Lib.Effect` fails this task's INV-EL-021 Lean case); its bisect recorded the T-P5-08 prefix green (boundary test 5/5). Under §9.1 step 5 the green prefix boards the next train; it does not go back to its implementer. The implementer (wf105-impl-T-P5-08) changed nothing this round and did not append an entry: accepted, an entry would have pushed `train: ready` off the end (§9.1 step 1). Verified independently: no new commit on the branch since 07cc230e2 before my rebase.
+- Rebased onto main 25df7dc99 (was 185397f74; clean, no conflict) → head c60f372ab before this entry. main's new commits touch only `.plan/`/`.tasks/` files (`git diff --name-only 185397f74 25df7dc99`: GLOSSARY, both trackers, T-P5-18/T-P5-EXIT/T-P6-71/T-P6-72/T-BLT-EXIT task files, BLT exit report): no input of this diff's gates changed.
+- Step 1: 11 paths, all inside touches on main (`--touches-diff T-P5-08` → exit 0); tracker diff vs main empty; no hub, no regenerated artifact (R4: nothing to regenerate); no `packages/` path. Deliverables (BEH/INV/scenarios/CCR row) present; ADR flip not done (out of scope, respected).
+- Step 2 (own commands, rebased tree): `check-registries` 0, `check-links` 0, `check-ccr` 0 (321 registered, 321 cited), `check-contracts` 0, `check-doc-examples` 0, `check-dod-table` 0, `check-harness` 0; ADR-EL-016 → BEH-EL-025..028, INV-EL-021..023, `spec/traceability.md:108` ADR row → met. `npx vitest run features/ts_lean_extract.steps.test.ts tests/t-p5-08-adapter-boundary.test.ts tests/vitest-projects.test.ts tests/check-plan.test.ts tests/test-tree-purity.test.ts` → 5 files, 268 passed.
+- Step 3 independent probes (each reverted, tree clean after):
+  - R1 impl: `lower/stmt.ts:171` throw-in-gen refusal `TSL-E404` → `TSL-E405` → BDD-S67 fails (1 failed, 10 passed). Killed.
+  - R4 impl: new file `packages/front/src/lower/zzprobe.ts` importing `LAYER_TYPE as L` from `../adapters/effect.ts` → "only the closed list of core seams reaches Effect" fails. Killed.
+  - R6 test: criterion (iv) (Effect-named imported binding) off → same test fails (codec.ts/oracle.ts drop out). Killed.
+  - R5 test: criterion (iv) regex `/effect(?!s)/i` → `/^effect(?!s)/i` → 5/5 pass. Survivor, non-blocking: on today's tree every seam whose only criterion is (iv) also imports `EFFECT_NO_CODEC`, so a mid-word binding (`mentionsEffect`) has no unique witness; same lexical class as the declared deviation and round 2's P3 (template literal). A later hardening may add a self-test of the scanner on synthetic inputs.
+  - R2 impl: `import TsLean.Lib.Effect` prepended to `lean/TsLean/Lib/Json.lean` → 5/5 pass. Survivor, non-blocking: BEH-EL-025 req. 4 forbids imports by the *foundational* library and constrains Effect's own imports; another adapter under `TsLean.Lib` importing Effect is not stated as forbidden, so the gate matches the spec as written. Noted for the P5 exit (the "no adapter depends on another" direction is only checked one way).
+  - Mutations run 5: killed 3, survivors 2 (non-blocking, above).
+- Step 4 / step 5 pre-merge gate on the rebased tree: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` 0; `--touches-diff T-P5-08` 0; spec gates 0 (above); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint` 0, `--step 11-dod-table` 0, `--step 70-front-hygiene` 0 (one per command); no `packages/<pkg>/` file changed (no package suite due; no step 71–76 input changed); the 5 affected vitest files → 268 passed.
+- Not a solo exception (no §7 (a)/(b) path, not an exit task, priority normal): no full check, no merge. `pnpm check` exits 0: left to the next train's full gate (§9.1). Baseline-only: n/a (no full check run by the reviewer).
+- Load: `cat /proc/loadavg` → 10.76 9.58 10.21 at the pre-merge gate.
+- Verdict: approved (train).
+train: ready
