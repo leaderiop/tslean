@@ -91,9 +91,9 @@
     "h:TsLeanProofs.GroupByHead.MapGetSpec": "external-hypothesis"
   },
   "report": {
-    "bytes": 1635104,
+    "bytes": 1638938,
     "format": "tsl-report/1",
-    "sha256": "f6f46d83d651193b3841f9c655b0dc879ad5c44b72fe3540e81d84626bb05df1"
+    "sha256": "81cc9869b4939584f47822c3177154347163d10eab33b794093601fc5c66c85d"
   },
   "steps": {
     "audit": "pass",
@@ -103,16 +103,16 @@
     "translate": "pass"
   },
   "summary": {
-    "built": 392,
-    "declarations": 411,
-    "declarationsWithProvenTheorems": 248,
-    "extracted": 392,
-    "extractionRefused": 19,
-    "proven": 931,
-    "theorems": 931,
+    "built": 395,
+    "declarations": 409,
+    "declarationsWithProvenTheorems": 251,
+    "extracted": 395,
+    "extractionRefused": 14,
+    "proven": 935,
+    "theorems": 935,
     "theoremsAboutNoDeclaration": 176,
     "theoremsWithExternalHypotheses": 6,
-    "translated": 392,
+    "translated": 395,
     "translationRefused": 0,
     "unproven": 0
   },
@@ -903,10 +903,14 @@
     "TsLeanProofs.RulePolicyMutual.tsTag_HasRole": "PROVEN",
     "TsLeanProofs.RulePolicyMutual.tsTag_Not": "PROVEN",
     "TsLeanProofs.RulePolicyMutual.tsTag_Rules": "PROVEN",
+    "TsLeanProofs.SchemaAliasWidening.describeRole_format": "PROVEN",
     "TsLeanProofs.SchemaStructWidening.describeObligation_advisory": "PROVEN",
     "TsLeanProofs.SchemaStructWidening.describeObligation_binding": "PROVEN",
     "TsLeanProofs.SchemaStructWidening.describeObligation_eq": "PROVEN",
     "TsLeanProofs.SchemaStructWidening.describeObligation_ignores_attributes": "PROVEN",
+    "TsLeanProofs.SchemaStructWidening.describeSignature_eq": "PROVEN",
+    "TsLeanProofs.SchemaStructWidening.describeSignature_format": "PROVEN",
+    "TsLeanProofs.SchemaStructWidening.describeSignature_frac_faults": "PROVEN",
     "TsLeanProofs.SchemaUnionWidening.action_eq": "PROVEN",
     "TsLeanProofs.SchemaUnionWidening.isPathRef_action": "PROVEN",
     "TsLeanProofs.SchemaUnionWidening.isPathRef_literal": "PROVEN",
