@@ -36,7 +36,7 @@ ccr: null
 
 ## Why
 
-T-P5-04d (`.plan/reports/P5-proof-port/T-P5-04d.md`) ported 10 of the 14 legacy schema-widening theorems; the other four sit on declarations the front end refuses TSL-E108. A brand (`string & Brand.Brand<"Tag">`, or the type `Schema.brand` gives) is TypeScript-only nominal typing: `Brand.nominal` does no runtime check, and the value at run time is the string itself. T-P5-12's *Out of scope* names "branded refinements" as type-mapper work; no task owned it.
+T-P5-04d (`.plan/reports/P5-proof-port/T-P5-04d.md`) restated 12 of the 14 legacy schema-widening theorems and recorded one legacy `example` obsolete; two theorems and two `example`s sit on declarations the front end refuses TSL-E108. A brand (`string & Brand.Brand<"Tag">`, or the type `Schema.brand` gives) is TypeScript-only nominal typing: `Brand.nominal` does no runtime check, and the value at run time is the string itself. T-P5-12's *Out of scope* names "branded refinements" as type-mapper work; no task owned it.
 
 ## Read first
 
