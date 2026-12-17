@@ -3,7 +3,7 @@ id: T-P6-72
 title: "Judge a Context.Service port operation by a declared contract under R-External, and port the two blocked SignatureHistory theorems"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf108-impl-T-P6-72
 claimed_at: "2026-12-17T13:36Z"
 size: M
@@ -69,10 +69,10 @@ T-P5-04a (`.plan/reports/P5-proof-port/T-P5-04a.md`) restated 15 of the 17 legac
 
 ## Acceptance criteria
 
-- [ ] `signaturesFor` and `signatureCount` leave `refused` in `fixtures/golden/tsir/manifest.json`, or each remaining refusal is recorded with its reason — `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0 (check-step 72)
-- [ ] an uncontracted function value handed a writable record still refuses `TSL-E309` (test)
-- [ ] `lake build TsLeanProofs` exits 0 and `node scripts/check-lean-axioms.mjs TsLeanProofs` is clean
-- [ ] both theorems appear in the handoff with their new theorem or an obsolete reason
+- [x] `signaturesFor` and `signatureCount` leave `refused` in `fixtures/golden/tsir/manifest.json`, or each remaining refusal is recorded with its reason — `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0 (check-step 72)
+- [x] an uncontracted function value handed a writable record still refuses `TSL-E309` (test)
+- [x] `lake build TsLeanProofs` exits 0 and `node scripts/check-lean-axioms.mjs TsLeanProofs` is clean
+- [x] both theorems appear in the handoff with their new theorem or an obsolete reason
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -120,3 +120,23 @@ T-P5-04a (`.plan/reports/P5-proof-port/T-P5-04a.md`) restated 15 of the 17 legac
 - Mutation (re-pin): `portOperationContract` returns no contract (`false ? … : undefined`) → `adapter-effect.test.ts` "the production extraction withholds none of them" fails. The earlier list of mutations (handoff above) stands; the rebase did not change the source files.
 - **Blocked (PROTOCOL §6.3(c)).** Unblocking condition: **T-P2-158 done and T-P5-18 done**. Then: a §6.3 plan commit adds `.reports/tsl/drt/pr.json` and `packages/translate/test/oracle.test.ts` to touches; rebase; R4 again (goldens → corpus → digest); in `oracle.test.ts`, accept the two entries' reason (or, if T-P5-18 or a follow-up makes the oracle answer a port with an optional data field, add them to the answered Effect list); re-pin `pnpm ts-lean drt --profile pr` → commit `.reports/tsl/drt/pr.json`; re-run `npx vitest run packages/front`, `packages/translate`, `packages/cli` and step 80-drt-pr; `status: review`. `pnpm check` exits 0: deferred to §9 step 5.
 - Open (not filed): the DRT oracle refuses any Effect computation whose port record has a non-function field (here the optional `name?: string` of `SignatureHistoryShape`), so signaturesFor/signatureCount get no DRT run. Coverage gap, not a soundness issue; the orchestrator may file it against the P5 adapters.
+
+### 2026-12-18T00:05Z · wf108-impl-T-P6-72 · blocked → in-progress → review
+- Unblocked (§10): T-P2-158 and T-P5-18 are `done` on main. Plan commit 9ffd00dab on main: `status: in-progress`, owner wf108-impl-T-P6-72, touches += `.reports/tsl/drt/pr.json` (D-14 exclusive; no other active task lists it), `packages/translate/test/oracle.test.ts` (no other active task lists it). Branch rebased onto 9ffd00dab: `spec/README.md` Change History resolved append-only (CCR-EL-331 renumbered to revision 1.336, prepended above T-P5-18's 1.335; Revision bumped to 1.336); the digest conflict resolved by regeneration.
+- R4 after rebase, in order: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` → 53 goldens, no change; `node --experimental-strip-types scripts/gen-corpus-lean.mjs` → 158 files, no change; `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, verdict pass (TSL-C3 271/335, 80.90 %), digest regenerated (commit 200667c70). Claims part vs main 9ffd00dab: summary extracted/translated/built 395→397, extractionRefused 14→12, theorems/proven 935→937, declarationsWithProvenTheorems 251→253; register +`a:external.1` (external); theorems +`TsLeanProofs.SignatureHistory.signatureCount_matches_signaturesFor`, +`…signatureCount_stub` (both PROVEN); verdict and steps unchanged. Every change comes from the two declarations this task extracts and the two theorems it restates. `.reports/tsl/verify/report.json` restored (not in touches).
+- `oracle.test.ts` (commit 49665bead): after T-P5-18 the oracle still refuses the two new Effect entries with "the operation `qadi/SignatureHistory.name` is not a required function (EL-COMP-011 §5)" (the port record's optional data field `name`). The test now pins exactly these two keys to that reason and keeps every other assertion (only `unknown`-codec refusals otherwise, the answered Effect list unchanged). Mutations: reason string altered in the test → "dispatches every corpus function…" fails; refusal reason altered in `packages/translate/src/oracle.ts` `portsOf` → same test fails.
+- DRT re-pin (commit 664340c4e): `pnpm ts-lean drt --profile pr` → exit 0, `drt: PASS (seed 1592606800)`, 122 functions, 23604 cases, divergences 0, flaky 0, harness 0. `pr.json`: `apps/signature-history.ts` tsirHash moves; not-run += `SignatureHistory.signaturesFor` (class member, reached through `signatureCount`) and `signatureCount` (the oracle reason above); `optionRow`/`resultRow` not-run reasons follow main's T-P5-18 wording ("the DRT gate does not run an Effect function yet (T-P5-11)"). `.reports/tsl/drt/divergences.json` (rewritten by the run, profile nightly→pr) restored: not in touches.
+- Follow-up filed (§6 step 5): **T-P5-21** (plan commit 9cb7e7c66 on main, T-P5-EXIT depends_on += T-P5-21): the DRT oracle and the Node stubs run an Effect computation whose port record has a data field, so `signatureCount` gets a DRT run. Coverage gap, not soundness.
+- Pre-review gate (load 11-20, one command at a time):
+  - `npx vitest run packages/front` → 173 files, 8891 passed
+  - `npx vitest run packages/translate` → 198 files, 3292 passed
+  - `npx vitest run packages/cli` → 38 files, 893 passed
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one per command, each exit 0: 72-tsir-goldens, 71-tsir-determinism, 73-assumptions, 71-census-freshness, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 77-regeneration, 78-lean-determinism, 79-source-maps, 80-lake-oracle, 80-drt-pr, 88-census-generality-fresh
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0 (acceptance 1: both leave `refused`)
+  - `npx vitest run packages/front/test/port-operation-contract.test.ts` → 20 passed (acceptance 2: an uncontracted function value still refuses TSL-E309)
+  - `lake build TsLeanProofs` → exit 0 (119 jobs); `node scripts/check-lean-axioms.mjs TsLeanProofs` → clean (acceptance 3)
+  - theorem table: second handoff entry above, unchanged (acceptance 4)
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0; `node scripts/check-plan.mjs --touches-diff T-P6-72` → 23 paths, all inside its touches on main; `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → 0; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty.
+- Implementer mutations: the lists in the two entries above stand (source unchanged by this continuation); new ones above for the oracle pin.
+- `pnpm check` exits 0: deferred to §9 step 5 (the merge train). Branch base 9ffd00dab; main has since gained plan commits only (9cb7e7c66 and others' plan/claim commits).
+- Open: none.
