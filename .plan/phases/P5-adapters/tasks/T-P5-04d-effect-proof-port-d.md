@@ -3,7 +3,7 @@ id: T-P5-04d
 title: "Effect proof port: SchemaAliasWidening, SchemaStructWidening, SchemaUnionWidening"
 phase: P5
 lane: adapters
-status: in-progress
+status: review
 owner: wf102-impl-T-P5-04d
 claimed_at: 2026-12-17T07:13:57Z
 size: M
@@ -54,9 +54,9 @@ The PRD's headline use cases must be PROVEN in the new pipeline before cutover (
 
 ## Acceptance criteria
 
-- [ ] `lake build TsLeanProofs` exits 0
-- [ ] the axiom check passes
-- [ ] every listed theorem appears in the report
+- [x] `lake build TsLeanProofs` exits 0
+- [x] the axiom check passes
+- [x] every listed theorem appears in the report
 - [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
@@ -71,3 +71,23 @@ The PRD's headline use cases must be PROVEN in the new pipeline before cutover (
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-17T07:25Z · wf102-impl-T-P5-04d · claimed → in-progress → review
+- Context: the orchestrator prompt framed this as a "changes requested" fix round, but no branch, worktree or reviewer finding existed (the task was `todo` on `main` `c2d7b3b85`); worked as a NEW CLAIM per §5, as the same prompt also says. Claim `7fde2a356`; touches amendment `f720f97ae` (+ the verify digest, R1/R3).
+- Did: `proof/TsLeanProofs/SchemaStructWidening.lean` (4 theorems over the emitted `describeObligation`), `proof/TsLeanProofs/SchemaUnionWidening.lean` (20 theorems: 5 constructor equations, 5 per-variant `refText` equations, the 9 legacy statements as `ctor >>= refText/isPathRef = pure _`, `isPathRef_literal`), `proof/TsLeanProofs/SchemaAliasWidening.lean` (no theorem: the obsolete carrier fact as an `example`); three import lines appended to `proof/TsLeanProofs.lean`; report `.plan/reports/P5-proof-port/T-P5-04d.md` (legacy table: 12 of 14 theorems R, 2 B; of 3 legacy `example`s 1 O, 2 B); digest regenerated. Imports: `TsLean` facade + the corpus module only.
+- Acceptance:
+  - `lake build TsLeanProofs` → exit 0 (98 jobs)
+  - `node scripts/check-lean-axioms.mjs TsLeanProofs` → exit 0, clean (97 files, 8251 kernel-replayed)
+  - every listed theorem in the report → yes: 14 legacy theorems + 3 legacy `example`s, each with status R/O/B and the new statement or reason
+  - `pnpm check` exits 0 → deferred to §9 step 5 (no §7 exception (a)/(b) applies)
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 (ok); `node scripts/check-plan.mjs` → exit 0 (warnings only); `node scripts/check-plan.mjs --touches-diff T-P5-04d` → exit 0 (7 paths, all inside touches on main).
+- Pre-review gate: `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 76-lake-proofs` → exit 0; `npx vitest run packages/cli` (the only package with a changed path: its digest golden) → 889 passed, 1 failed: `drt-gate.test.ts > … a request that never answers is div? (outside) …` (timing; passed alone, see Flakes); `packages/cli/test/verify.test.ts` (digest staleness gate) passed. Steps 71/72/73/74/75 not run: the diff changes none of their inputs (no TSIR, fixture, front or translator change).
+- Tree: rebased on `main` `f595b98fb` (main moved by plan-only commits after the claim).
+- Baseline-only: n/a for the implementer (no full check, §7); vitest: the single failure is a load flake.
+- Probes: no implementation guard/branch is added (proof-only task), so no §7 implementation mutant applies. Statement probes: four false variants in a scratch file (`refText_subject` with `"resource."`, `isPathRef_subjectId` = `true`, `refText_literal` = `"action"`, `describeObligation_advisory` = `"binding: "`) → each rejected by Lean (`Type mismatch`), so the `rfl` proofs are not vacuous.
+- Regenerated artifacts: `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, verdict pass. Claims part vs `main`: `theorems` +24 (all PROVEN: SchemaStructWidening 4, SchemaUnionWidening 20); `summary.theorems`/`proven` 786 → 810; `summary.declarationsWithProvenTheorems` 179 → 194 (the newly covered declarations of the two modules); verdict, steps, register unchanged; no theorem left PROVEN. Second run to a scratch path → byte-identical digest. TSIR goldens and Lean corpus: no input changed. `.reports/tsl/verify/report.json` was rewritten by the command and restored (not in touches; not gated, `verify.test.ts` says the report is regenerated explicitly).
+- Flakes: `packages/cli/test/drt-gate.test.ts` "a request that never answers …" failed in the package run, passed alone (`-t`), load average 29.62 29.70 27.46 (§11.10).
+- Evidence: report `.plan/reports/P5-proof-port/T-P5-04d.md`; branch commits.
+- Deviations: 1. Two legacy theorems (`describeRole_format`, `describeSignature_format`) and two legacy `example`s (`RoleName = String`, `SubjectId = String`) are BLOCKED, not ported or obsolete: their declarations are refused TSL-E108 (branded strings) in `fixtures/golden/tsir/manifest.json`. Follow-up filed: T-P6-71 (`7dc15d111`, wording fix `96b884327`), depends on this task.
+- Open: T-P6-71. Sibling tasks T-P5-04a..e append to `proof/TsLeanProofs.lean` (append-only) and regenerate the digest (regenerated class): a rebase keeps every import line and regenerates the digest.
+- Next: reviewer re-runs `lake build TsLeanProofs`, the axiom check and the digest generator after rebasing (R4).
