@@ -3,7 +3,7 @@ id: T-P5-11
 title: "Wire Effect functions into the DRT gate"
 phase: P5
 lane: drt
-status: review
+status: in-progress
 owner: wf107-impl-T-P5-11
 claimed_at: 2026-12-17T08:45Z
 size: M
@@ -146,3 +146,19 @@ T-P5-03c delivered the runner half (run an Effect export with `Effect.runSyncExi
   - (2) EL-COMP-009 §8 (divergence kinds) is held by T-P4-28 and was not edited; the new kinds (`<channel>/<channel>`, `unscripted`) follow §7.2/§7.6, and a spec note is needed later.
   - (3) `.reports/tsl/drt/pr.json` was not re-pinned; the Effect functions are `unpinned`.
 - Hubs: none.
+
+### 2026-12-17T19:20Z · wf107-rev-T-P5-11 · review → in-progress (changes requested)
+- Reviewed `49cfc2b11` (base `d96211de8`; `main` at `088ce50d3` moved by one plan commit only). Tracker diff on the branch: empty. `node scripts/check-plan.mjs --touches-diff T-P5-11` → all 9 paths inside its touches on `main`; the `vitest.config.ts` hunk is `SPAWNING_TESTS` membership only.
+- Acceptance re-run (clean worktree, load 24–36):
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 80-drt-pr` → exit 0: `139 functions, 27004 cases: agree 24109 (ok 22794, throw 1315), outside 2895, divergences 0, flaky 0, harness 0`, PASS; the corpus Effect entries run (only `Directory.findUser` and the T-P5-18-refused rows not run). Ticked line 1 confirmed.
+  - failure/defect swap: `npx vitest run packages/drt/test/effect-gate.test.ts packages/cli/test/effect-gate-corpus.test.ts` → 2 files, 21 passed (the real-oracle proxy swap and the Node-side swap both confirmed). Ticked line 2 confirmed.
+  - `npx vitest run packages/drt` → 20 files, 452 passed; `npx vitest run packages/cli/test/drt.test.ts packages/cli/test/drt-gate.test.ts packages/cli/test/effect-oracle-drt.test.ts tests/vitest-projects.test.ts` → 4 files, 82 passed.
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` 750 tasks valid.
+- Reviewer mutations (independent; each restored; tests: the two new files): others>0 → >=0 KILLED; compared script built with no Node calls KILLED; failure channel captured untyped KILLED; `die` reply arm removed KILLED; agreement always `success` KILLED; refused-entry guard of the gate view removed SURVIVED (equivalent: a refused entry carries no `effect` and is not run anyway); `never`-channel reply check removed KILLED; row de-duplication removed KILLED; `success` / `failure` parse swapped KILLED; unencodable port argument skipped KILLED; Effect retry run as a plain case KILLED; **per-call erased-fact filter widened to every `$port` SURVIVED; port-call arity check removed SURVIVED; `asThrown` root rename removed SURVIVED**. 11/14 killed, 1 equivalent, 3 survivors.
+- Findings (checklist):
+  - [ ] **F1 (correctness, spurious harness).** `makeEffectCase` folds `codec.outside` of EVERY sampled reply into `c.outside`, and `effectChunk` / `openEffectProbe` pass `c.outside ?? scripts[i].outside` to `classifyEffect`, but the request the gate compares (`argumentCheckedScript`) carries only the replies of the operations Node called. When a reply the model cannot tell apart (a number-keyed map/set with two fractional keys) belongs to an operation Node did not call in that case, the oracle never sees it, answers the run, and `classifyEffect` returns `harness` ("the codec says the input is outside: nonIntegral, but the oracle answered success"): a red gate with no fault in the program. Reproduced with a throwaway unit probe (port op `get: (n: number) => Effect<Map<number, number>>`, reply `new Map([[0.5,1],[1.5,2]])`, no Node call, Lean `{"success"}` → `bucket: "harness"`). Not reached by today's corpus. Fix: judge a reply's `outside` where it is scripted (in `argumentCheckedScript`, for each emitted row's reply as well as its args), and keep `c.outside` to the arguments for the compared request; adjust the test "a reply or a scripted argument list the model cannot tell apart…" accordingly and add an end-to-end case (called op → `outside`, uncalled op → agreement).
+  - [ ] **F2 (§7 implementer mutations: untested guard).** `captureEffect`'s arity check (`call.args.length !== op.params.length` → `unencodable`) has no killing test: removed, an extra argument of a port call is silently dropped from the compared script. Add a test (more and fewer arguments than declared).
+  - [ ] **F3 (untested branches).** (a) The per-call erased-fact filter (`x.path === \`$port${i}\` || x.path.startsWith(\`$port${i}.\`)`) survives widening to every `$port` path: with two port calls (as `activate` makes) an erased fact of call 1 is then reported twice and judged for admission against call 0's argument. (b) `asThrown` (renaming `$<failure>`/`$<defect>` to `$<thrown>`) survives as identity: an admitted record-class instance on the failure channel would be reported as a violation. Add a test for each (two port calls each with an erased fact; an admitted class instance at `E`).
+  - [ ] **F4 (scope, §6 step 5).** Deviation (2) says the new divergence kinds (`<channel>/<channel>`, `unscripted`, `timeout/<channel>`, `unencodable/<channel>`) "need a spec note later", but no follow-up is filed: file it (plan commit on `main`, depends on T-P4-28, which holds EL-COMP-009 §8) and cite its id here. Likewise record where the re-pin of the newly run Effect declarations in `.reports/tsl/drt/pr.json` is tracked (after T-P2-158), and the stale "until T-P5-11" describe text of `packages/cli/test/effect-oracle-drt.test.ts` as a note to T-P5-18.
+- Deviations (1) (plain-call view keeps `EFFECT_NOT_WIRED`) and (4) (`SPAWNING_TESTS` membership) accepted: reproduced, consistent with T-P5-18 holding the pinning test.
+- `pnpm check`: not run (bounce, §9 step 5 only when approving). baseline-only: n/a.
