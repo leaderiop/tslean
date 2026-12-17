@@ -158,3 +158,24 @@ T-P5-11 (wire Effect functions into the DRT gate) cannot start: its Instruction 
 - Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (749 valid); `node scripts/check-plan.mjs --touches-diff T-P5-14` → 18 paths, all inside touches on main; `node scripts/check-lean-axioms.mjs TsLean` → clean.
 - Deviations: none new. Hubs: none held.
 - Next: reviewer §9 (T-P5-11 must classify `unscripted` per the §7.2 row: divergence for an argument-checked operation, harness otherwise).
+
+### 2026-12-17T16:55Z · wf105-rev-T-P5-14 · review → review (approved (train))
+- Reviewed `b160a85a0` (the F1–F3 fix commit) on the full diff `main...HEAD`; HEAD already on `main` `670a3117b` (no rebase needed, `main` unmoved). §9 step 1: diff inside touches on `main` (`--touches-diff T-P5-14` → 18 paths, all inside); tracker diff empty; no new deviations; hubs: none held.
+- Findings of the previous review:
+  - [x] F1 (R2): new test asserts `syncRow(9007199254740990)` → `{success}` and `syncRow(9007199254740991)` → `{fail: "unsafeNumber"}`, and the synthetic `syncExternal` → `{none: "external"}` at the run stage. Accepted: the helper `viaExternal` is needed (an external called directly inside an Effect is TSL-E500); the Effect library has no defect-catching combinator, so the unscripted sentinel cannot be swallowed by a handler.
+  - [x] F2 (R1): new test, `charge` row at `["p1", 5]` (`ROW`) plus default (`DEF`): amount 5 → `R-ROW`, 6 → `R-DEF`.
+  - [x] F3: EL-COMP-009 §7.2 `{"unscripted"}` row and §7.6 Decision 2 now agree (argument-checked operation → `divergence`; otherwise `harness`; never an agreement or a skip); Change History text amended under CCR-EL-332 in EL-COMP-009 1.21 and `spec/README.md` 1.331; `Outcome.unscripted` doc comment matches.
+- Acceptance re-run (reviewer, load 13–19): `npx vitest run packages/translate/test/effect-oracle.test.ts packages/cli/test/effect-oracle-drt.test.ts tests/vitest-projects.test.ts` → 3 files, 20 passed; `gen-corpus-lean.mjs --check` → 156 byte-identical; `run-check --step 74-corpus-lean` / `75-lake-corpus` / `80-lake-oracle` → each all steps passed; `check-registries && check-links && check-ccr` → exit 0 (321 registered, 321 cited).
+- Reviewer mutations (hand-applied to `lean/TsLean/Oracle.lean`, `npx vitest run packages/translate/test/effect-oracle.test.ts`, file restored after each, tree clean):
+  - R1 `callOp` reads the default before the rows → killed (rows AND a default)
+  - R2a run-stage `.error (.model _)` → `.success undef` → killed (model failure/none inside the run)
+  - R2b run-stage `none` → `.success undef` → killed (same test)
+  - R5 run-stage `none` → `bottom "divergence"` regardless of `reachesExternal` → killed (same test, `{none: "external"}`)
+  - R6 run-stage `.error (.model _)` → `.defect undef` → killed (same test)
+  - survivors: none
+- R4: the task lists `lean/TsLeanCorpus/**` + `lean/TsLeanCorpus.lean`: `gen-corpus-lean.mjs --check` on the tree at `main` → byte-identical, nothing to regenerate; TSIR goldens and digest not listed (cli `verify.test.ts` passes, digest unchanged).
+- Pre-merge gate (§9 step 5, train): `npx vitest run packages/translate` → 195 files, 3280 passed; `npx vitest run packages/cli` → 38 files, 893 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` `74-corpus-lean` / `75-lake-corpus` / `80-lake-oracle` / `50-lake-tslean` / `51-lake-tslean-tests` / `76-lake-proofs` / `80-drt-pr` → each all steps passed.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (749 valid); `node scripts/check-lean-axioms.mjs TsLean` → clean.
+- `pnpm check` exits 0 → the merge train's full gate (§9.1); not run by the reviewer (not a solo exception: no §7 (a)/(b) diff, not an exit task, `normal` priority).
+- Verdict: approved (train). baseline-only: n/a (full gate is the train's).
+- train: ready
