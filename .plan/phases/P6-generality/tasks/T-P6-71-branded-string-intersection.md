@@ -3,7 +3,7 @@ id: T-P6-71
 title: "Admit a nominal brand on a string (`string & Brand.Brand<T>`, `Schema.brand`) as its base string, and port the four blocked SchemaAliasWidening/SchemaStructWidening facts"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf104-impl-T-P6-71
 claimed_at: 2026-12-17T12:36:27Z
 size: M
