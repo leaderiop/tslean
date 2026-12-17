@@ -138,3 +138,18 @@ T-P5-14 refuses them with `EFFECT_DATA_NO_CODEC`: in effect 4.0.0-rc.117 an `Opt
 - baseline-only: n/a (no full run; train).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-17T22:10Z · wf107-impl-T-P5-18 · in-progress → review (train bounce: reboard)
+- Finding (merge train wf107-train-1): "reboard: its prefix is green on the targeted 80-drt-pr rerun, but the train's full gate never ran on that prefix alone, so it is not merged." No defect in this diff: no code change. Per §9.1 step 5 the green prefix boards the next train.
+- Found while checking: `main` moved (T-P2-158 merged, eda54e1e3) and `git merge-tree --write-tree main 71f06c20f` reported a conflict, in `spec/README.md` (Change History cell, §8 append-only); `vitest.config.ts` (`SPAWNING_TESTS`) auto-merged. Rebased onto main eda54e1e3: kept both Change History entries, T-P2-158's CCR-EL-328 as 1.334 and this task's CCR-EL-333 renumbered to 1.335, Revision bumped to 1.335. New head chain fff946bf1, cefdf5a66, 7796eb135 (same diff as 71f06c20f apart from the renumber).
+- R4 on the rebased tree: `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 157 corpus files byte-identical (no regeneration needed after T-P2-158's tsir/0.14 corpus).
+- Pre-review gate (rebased tree, load 14-41):
+  - `npx vitest run packages/drt` → exit 0, 21 files, 450 tests.
+  - `npx vitest run packages/cli` → exit 0, 38 files, 893 tests.
+  - `npx vitest run packages/translate` → exit 0, 198 files, 3292 tests.
+  - `npx vitest run tests/vitest-projects.test.ts packages/translate/test/effect-data-channel.test.ts` → exit 0, 12 tests (SPAWNING_TESTS hunk membership-only).
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one per command → all passed for 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 77-regeneration, 80-lake-oracle, 80-drt-pr.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (752 tasks; stale-tracker warning only, by design on a branch); `node scripts/check-plan.mjs --touches-diff T-P5-18` → exit 0, 13 paths inside touches on main; `node scripts/check-lean-axioms.mjs TsLean` → clean; `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (325 registered, 325 cited). Tracker diff vs main: empty.
+- Mutations: none new (no code change); the 21 implementer and 7 reviewer mutations above stand.
+- `pnpm check` exits 0: deferred to §9 step 5 / the merge train.
+- Open: none. Next: reviewer re-approves the rebased tree (the rebase replaced the `train: ready` head 71f06c20f); then the next train.
