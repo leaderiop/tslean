@@ -61,6 +61,15 @@ const INSPECTING_FORMS: ReadonlySet<FormId> = new Set<FormId>([
   "Array.every",
 ])
 
+/** The library forms that MOVE values of a passthrough shape without inspecting them (T-P6-74): `Object.entries` of a
+ * string-keyed plain object and `Object.fromEntries` into one (T-P6-46's `:record` forms, the carrier's own `obj` order kept
+ * by `TsLean.JsMap.ownEntries` / `fromEntries`), `Array#map` and `Array#filter` (a callback judged by this same pass: its
+ * parameters must be passthrough shapes, its body's uses are judged at their own positions, and a `filter` callback
+ * returns a boolean, `elementCallbackForm`'s predicate rule, so no `unknown` value is tested for truthiness by the call).
+ * Their receiver, arguments and result must be passthrough shapes ({@link admittedShape}); every other library call over
+ * an `unknown` value stays refused. */
+const PASSTHROUGH_FORMS: ReadonlySet<FormId> = new Set<FormId>(["Object.entries:record", "Object.fromEntries:record", "Array.map", "Array.filter"])
+
 /** The `Array` members that keep a holder record in a local list or take one out of it (T-P0-79). */
 const HOLDER_LIST_MEMBERS: ReadonlySet<string> = new Set(["push", "unshift", "pop", "shift"])
 
@@ -336,7 +345,7 @@ function expr(e: TsirExpr, position: Position, w: Walk): void {
         return
       }
       const inspecting = e.form !== null && INSPECTING_FORMS.has(e.form)
-      const at = inspecting ? ADMITTED : refused(`an argument of the library call \`${e.model}\``)
+      const at = inspecting || passthroughCall(e, w) ? ADMITTED : refused(`an argument of the library call \`${e.model}\``)
       if (e.receiver !== null) sub(e.receiver, at)
       for (const a of e.args) sub(a, at)
       return
@@ -389,9 +398,10 @@ function expr(e: TsirExpr, position: Position, w: Walk): void {
       return
     }
     case "array": {
-      // The holder records of a list literal of them (T-P0-79); a spread copies a list, which is not admitted.
-      const holders = isHolderList(e.type, w)
-      for (const item of e.items) sub(item.value, holders && item.k === "item" ? ADMITTED : refused("an element of an array literal (a stored `unknown` value)"))
+      // The holder records of a list literal of them (T-P0-79), a passthrough tuple or a list of passthrough tuples or
+      // records (T-P6-74); a spread copies a list, which is not admitted.
+      const stored = isHolderList(e.type, w) || storesInLiteral(e.type, w)
+      for (const item of e.items) sub(item.value, stored && item.k === "item" ? ADMITTED : refused("an element of an array literal (a stored `unknown` value)"))
       return
     }
     case "lambda":
@@ -434,6 +444,25 @@ function objectSource(source: ObjectSourceOf, stored: boolean, sub: (child: Tsir
       for (const s of source.else) objectSource(s, stored, sub)
       return
   }
+}
+
+/** Is `e` (a library call) one of the {@link PASSTHROUGH_FORMS} whose receiver, arguments and result are passthrough
+ * shapes (T-P6-74)? Then each is admitted at the call and judged at its own uses (a callback's parameters and body by
+ * the `lambda` case). */
+function passthroughCall(e: Extract<TsirExpr, { readonly k: "libCall" }>, w: Walk): boolean {
+  if (e.form === null || !PASSTHROUGH_FORMS.has(e.form) || !admittedShape(e.type, w)) return false
+  if (e.receiver !== null && !admittedShape(e.receiver.type, w)) return false
+  return e.args.every((a) => admittedShape(a.type, w))
+}
+
+/** Does an array literal of type `type` store its `unknown` values in a passthrough shape (T-P6-74)? A tuple of
+ * passthrough shapes (`readonly [string, unknown]`), or a list of passthrough shapes whose element is no bare `unknown`
+ * (a list of such tuples or records). A list literal of bare `unknown` values (`[v]` as `unknown[]`) stays refused: an
+ * element of an array literal of bare `unknown` values is not modelled (spec 008 TSL-E101). */
+function storesInLiteral(type: TsirType, w: Walk): boolean {
+  const t = unaliased(type, w.decls)
+  if (t.k === "tuple") return admittedShape(t, w)
+  return t.k === "array" && !isUnknownType(t.elem) && admittedShape(t, w)
 }
 
 /** The located TSL-E101 of a use of an `unknown` value that does not inspect it (T-P0-45), recorded in the module's

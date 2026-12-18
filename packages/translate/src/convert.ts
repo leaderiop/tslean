@@ -265,6 +265,18 @@ function intoUnknown(src: TsirType, scope: DeclarationScope, depth: number, call
       const some = inner === "identity" ? "_root_.id" : `(fun x => ${inner.apply("x")})`
       return { apply: (term) => `(_root_.Option.elim ${term} ${none} ${some})`, absent: inner === "identity" ? [] : inner.absent }
     }
+    case "map": {
+      // A string-keyed plain object (`Record<string, V>`, the `map` marked `plain`, T-P2-158) is the carrier's `obj` of its
+      // own entries (T-P6-74): `JsMap.ownEntries` reads them in [[OwnPropertyKeys]] order, the order the carrier's `obj`
+      // keeps (`lean/TsLean/Value.lean`), each value converted in turn. An ES `Map` (no `plain` mark) is no plain object:
+      // no conversion.
+      if (src.plain !== true || unaliased(src.key, scope.program.facts.types).k !== "str") return undefined
+      const inner = plan(src.value, UNKNOWN_TYPE, scope, depth + 1, calling)
+      if (inner === undefined) return undefined
+      return inner === "identity"
+        ? { apply: (term) => `(TsLean.Unknown.obj (TsLean.JsMap.ownEntries ${term}))`, absent: [] }
+        : { apply: (term) => `(TsLean.Unknown.obj (_root_.List.map (fun p => (p.1, ${inner.apply("p.2")})) (TsLean.JsMap.ownEntries ${term})))`, absent: inner.absent }
+    }
     default:
       return undefined
   }
@@ -355,6 +367,27 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
     const inner = plan(src.elem, dst.elem, scope, depth + 1, calling)
     if (inner === undefined || inner === "identity") return inner
     return { apply: (term) => `(_root_.List.map (fun x => ${inner.apply("x")}) ${term})`, absent: inner.absent.map((p) => `[].${p}`) }
+  }
+
+  // A tuple into a tuple of the same length (T-P6-74: `[key, record]` at a `readonly [string, unknown]` slot): element by
+  // element, under a `match` on the Lean product (`a × b × c` is `a × (b × c)`, which the anonymous constructor pattern
+  // spells flat). An element whose conversion leaves an optional field absent has no total rebuild here: no conversion.
+  if (dst.k === "tuple" && src.k === "tuple" && dst.elems.length === src.elems.length && src.elems.length >= 2) {
+    const inner: ("identity" | Exclude<Planned, undefined | "identity">)[] = []
+    for (const [i, elem] of src.elems.entries()) {
+      const planned = plan(elem, dst.elems[i]!, scope, depth + 1, calling)
+      if (planned === undefined || (planned !== "identity" && planned.absent.length > 0)) return undefined
+      inner.push(planned)
+    }
+    if (inner.every((p) => p === "identity")) return "identity"
+    return {
+      apply: (term) => {
+        const names = inner.map(() => scope.names.fresh("e"))
+        const parts = inner.map((p, i) => (p === "identity" ? names[i]! : p.apply(names[i]!)))
+        return `(match ${term} with | (${names.join(", ")}) => (${parts.join(", ")}))`
+      },
+      absent: [],
+    }
   }
 
   if (dst.k === "fn" && src.k === "fn") return etaFunction(src, dst, scope, depth, calling)

@@ -1701,7 +1701,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
           ? undefined
           : errorValue
           ? { type: ERROR_VALUE_TYPE }
-          : unknownValuesType(ref, args) ?? matchAllCallType(node, ref) ?? jsonParseCallType(ctx, node, ref) ?? typeAt(ctx, node)
+          : unknownValuesType(ref, args) ?? matchAllCallType(node, ref) ?? jsonParseCallType(ctx, node, ref) ?? emptyFromEntriesUnknownType(ctx, node) ?? typeAt(ctx, node)
       // `selectForm` never sees a refused result type (T-BLT-24, C03.22): it decides before any form is tried.
       // A Map or Set constructor with an argument is refused TSL-E205 naming the argument's kind (C03.26:
       // `new Map(null)`, `new Map(setValue)`, `new Map<string | number, number>(m)`); one with nothing to name
@@ -2466,10 +2466,41 @@ function lowerConditional(ctx: LowerContext, node: Node): Lowered {
     if (resolved === undefined) return refuseType(ctx, typed)
     type = resolved
   } else {
-    type = typed.type
+    type = [thenBranch.type, elseBranch.type].reduce((t, branch) => carrierLifted(t, branch) ?? t, typed.type)
   }
   return { k: "cond", test, then: thenBranch, else: elseBranch, type, span: ctxSpan(ctx, node) }
 }
+
+/** The checker's type of a conditional, `checker`, with the carrier where the branch's own lowered type `branch` holds
+ * it (T-P6-74): `starOne ? [key, child] : undefined` with `child: unknown` narrowed to `object` is typed by the checker
+ * `[string, object] | undefined`, yet its `then` branch is the tuple literal of the carrier ({@link carrierSlots}), so
+ * the conditional holds the carrier there, never the narrowed record. `undefined` when `branch` is not `checker` (or its
+ * option's `some`) with only carrier positions differing, or when nothing differs: the checker's type stands. */
+function carrierLifted(checker: TsirType, branch: TsirType): TsirType | undefined {
+  let changed = false
+  const lift = (c: TsirType, b: TsirType): TsirType | undefined => {
+    if (isUnknownType(b)) {
+      if (isUnknownType(c)) return c
+      if (c.k !== "ref") return undefined
+      changed = true
+      return b
+    }
+    if (c.k === "tuple" && b.k === "tuple" && c.elems.length === b.elems.length) {
+      const elems: TsirType[] = []
+      for (let i = 0; i < c.elems.length; i += 1) {
+        const elem = lift(c.elems[i]!, b.elems[i]!)
+        if (elem === undefined) return undefined
+        elems.push(elem)
+      }
+      return { ...c, elems }
+    }
+    return JSON.stringify(c) === JSON.stringify(b) ? c : undefined
+  }
+  const lifted = checker.k === "option" && branch.k !== "option" ? mapSome(checker, lift(checker.some, branch)) : lift(checker, branch)
+  return changed ? lifted : undefined
+}
+
+const mapSome = (option: Extract<TsirType, { readonly k: "option" }>, some: TsirType | undefined): TsirType | undefined => (some === undefined ? undefined : { ...option, some })
 
 // Runtime SyntaxKind values of the object-literal member forms (the unstable
 // declarations do not export them).
@@ -3346,8 +3377,8 @@ function lowerArrayLiteral(ctx: LowerContext, node: Node): Lowered {
   // optional or nullable context the literal is typed by what it IS, the
   // non-nullish list constituent, and its flow site converts it `some …`
   // (D-02 Decision 8c, T-FLOW-35).
-  const contextual = "type" in typed ? undefined : (fromEntriesLiteralType(ctx, node) ?? literalListContext(contextualType(ctx, node)))
-  const type = "type" in typed ? typed.type : contextual !== undefined && findEmbeddedDiagnostic(contextual) === undefined ? contextual : undefined
+  const contextual = "type" in typed ? undefined : (fromEntriesLiteralType(ctx, node) ?? emptyFromEntriesTupleType(ctx, view.elements, items) ?? literalListContext(contextualType(ctx, node)))
+  const type = "type" in typed ? carrierSlots(ctx, node, typed.type, items) : contextual !== undefined && findEmbeddedDiagnostic(contextual) === undefined ? contextual : undefined
   if (type === undefined) return refuseType(ctx, typed as { readonly refusal: Diagnostic })
   return { k: "array", items, type, span: ctxSpan(ctx, node) }
 }
@@ -3369,11 +3400,79 @@ function fromEntriesLiteralType(ctx: LowerContext, node: Node): TsirType | undef
   const origin = resolveOrigin(ctx.adapter, ctx.program, view.expression)
   const ref = origin?.k === "lib" ? builtinRefOfOrigin(origin) : undefined
   if (ref === undefined || ref.owner !== "Object" || ref.member !== "fromEntries" || ref.placement !== "static") return undefined
-  const typed = typeAt(ctx, call)
+  const typed = emptyFromEntriesUnknownType(ctx, call) ?? typeAt(ctx, call)
   if (!("type" in typed)) return undefined
   const result = typeResolverOf(ctx).resolve(typed.type)
   if (result.k !== "map" || result.plain !== true) return undefined
   return { k: "array", elem: { k: "tuple", elems: [{ k: "str" }, result.value], readonly: false }, readonly: false }
+}
+
+/** The plain object of `unknown` values (`Record<string, unknown>`) of `Object.fromEntries([])` whose context takes an
+ * `unknown` value (T-P6-74): `(): unknown => Object.fromEntries([])`, `[key, Object.fromEntries([])]` in a
+ * `readonly [string, unknown]` slot. The checker infers the call's `T` as `never` (`{ [k: string]: never }`, no TSIR type),
+ * yet the call builds the empty plain object whatever `T` is (ECMA-262 §20.1.2.7 over no entry: OrdinaryObjectCreate of
+ * %Object.prototype%, no own key), so it is typed as the empty plain object of the carrier, which the one conversion point
+ * (`convert.ts#plan`) widens to `TsLean.Unknown.obj []` exactly as it widens any `Record<string, unknown>` in an `unknown`
+ * slot. `undefined` for every other call: another callee (by resolved origin, never by spelling), an argument that is not
+ * the empty literal, a call the checker types (its own `T`), and a call with no context or another one (T-P6-46's
+ * `noContext` row stays TSL-E116). */
+function emptyFromEntriesUnknownType(ctx: LowerContext, call: Node): TypeAt | undefined {
+  if (call.kind !== SyntaxKind.CallExpression) return undefined
+  const view = call as unknown as { expression: Node; arguments: readonly Node[] }
+  if (view.arguments.length !== 1) return undefined
+  let arg: Node = view.arguments[0]!
+  while (arg.kind === SyntaxKind.ParenthesizedExpression) arg = childOf(arg, 0)
+  if (arg.kind !== SyntaxKind.ArrayLiteralExpression || (arg as unknown as { elements: readonly Node[] }).elements.length !== 0) return undefined
+  const origin = resolveOrigin(ctx.adapter, ctx.program, view.expression)
+  const ref = origin?.k === "lib" ? builtinRefOfOrigin(origin) : undefined
+  if (ref === undefined || ref.owner !== "Object" || ref.member !== "fromEntries" || ref.placement !== "static") return undefined
+  if ("type" in typeAt(ctx, call)) return undefined
+  let site: Node = call
+  while (site.parent !== undefined && site.parent.kind === SyntaxKind.ParenthesizedExpression) site = site.parent
+  const contextual = contextualType(ctx, site)
+  if (contextual === undefined || !isUnknownType(contextual)) return undefined
+  return { type: { k: "map", key: { k: "str" }, value: UNKNOWN_TYPE, plain: true } }
+}
+
+/** A tuple literal's checker type with each element that holds an `unknown` value in an `unknown` slot typed as the
+ * carrier (T-P6-74): in `[key, child]` at a `readonly [string, unknown]` slot, with `child: unknown` narrowed to `object`
+ * by `typeof child === "object" && child !== null`, the checker types the element by the narrowing (`object`, the empty
+ * record), yet the lowered read of `child` is the carrier itself (`TsLean.Unknown`, the narrowing does not convert it)
+ * and the slot takes the carrier: the literal is typed by what it holds, so no value flows into the narrowed record (a
+ * flow `nonRecordFlow` refuses, TSL-E305). Only an element whose lowered item is the carrier and whose slot in the
+ * literal's contextual tuple (nullish constituents stripped) is the carrier, and whose checker type is a record (the
+ * narrowing's image), changes; every other literal keeps the checker's type. */
+function carrierSlots(ctx: LowerContext, node: Node, type: TsirType, items: readonly ArrayItem[]): TsirType {
+  if (type.k !== "tuple" || type.elems.length !== items.length) return type
+  const stored = (i: number): boolean => {
+    const item = items[i]!
+    return item.k === "item" && isUnknownType(item.value.type) && type.elems[i]!.k === "ref"
+  }
+  if (!type.elems.some((_, i) => stored(i))) return type
+  let contextual = contextualType(ctx, node)
+  while (contextual !== undefined && contextual.k === "option") contextual = contextual.some
+  if (contextual === undefined) return type
+  const slots = typeResolverOf(ctx).resolve(contextual)
+  if (slots.k !== "tuple" || slots.elems.length !== items.length) return type
+  return { ...type, elems: type.elems.map((elem, i) => (stored(i) && isUnknownType(slots.elems[i]!) ? UNKNOWN_TYPE : elem)) }
+}
+
+/** The type of a tuple literal holding `Object.fromEntries([])` in an `unknown` slot (T-P6-74:
+ * `starOne ? [key, Object.fromEntries([])] : undefined` at a `readonly [string, unknown] | undefined` result): under that
+ * context the checker infers the call's `T` as `any`, so the literal's own type holds `any` (TSL-E100) although no value
+ * of it does. The literal is typed by what it IS, the tuple of its lowered items' types ({@link
+ * emptyFromEntriesUnknownType} types the call as the empty plain object of the carrier), and its flow site converts it to
+ * the slot's type at the one conversion point, as for a checker-typed `[key, record]`. `undefined` for every other literal:
+ * a spread, or no item that is such a call (a literal whose `any` comes from elsewhere keeps its TSL-E100). */
+function emptyFromEntriesTupleType(ctx: LowerContext, elements: readonly Node[], items: readonly ArrayItem[]): TsirType | undefined {
+  if (items.some((item) => item.k !== "item")) return undefined
+  const isEmptyFromEntries = (element: Node): boolean => {
+    let at = element
+    while (at.kind === SyntaxKind.ParenthesizedExpression) at = childOf(at, 0)
+    return emptyFromEntriesUnknownType(ctx, at) !== undefined
+  }
+  if (!elements.some(isEmptyFromEntries)) return undefined
+  return { k: "tuple", elems: items.map((item) => item.value.type), readonly: false }
 }
 
 /** The type an array literal without a checker type takes from its mapped
