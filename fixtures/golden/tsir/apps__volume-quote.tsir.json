@@ -145,6 +145,18 @@
       }
     },
     {
+      "id": "a:realm.7",
+      "k": "realm",
+      "note": "a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/volume-quote.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
       "id": "a:realm.4.basePrice",
       "k": "realm",
       "note": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)",

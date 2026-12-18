@@ -22,6 +22,7 @@
     "a:realm.6": "realm",
     "a:realm.6.simplify.1": "realm-reliance",
     "a:realm.6.withStoredReceipt.1": "realm-reliance",
+    "a:realm.7": "realm",
     "a:trust-1": "any",
     "a:trust-10": "numberInput",
     "a:trust-11": "numberInput",
@@ -92,9 +93,9 @@
     "h:TsLeanProofs.GroupByHead.MapGetSpec": "external-hypothesis"
   },
   "report": {
-    "bytes": 1643978,
+    "bytes": 1670828,
     "format": "tsl-report/1",
-    "sha256": "3af04b2415554462dcd92bc42cc4f17244035cea08d6216ec0ef8362c16729d5"
+    "sha256": "f9eb0e4405bf60f20e0ccf2eac8486e8df2447c7c2c020f0ba1d1829ccf529ea"
   },
   "steps": {
     "audit": "pass",

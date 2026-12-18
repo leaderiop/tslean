@@ -674,6 +674,23 @@ describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
     expect(d("g").theorems).toEqual([{ name: "TsLeanProofs.Probe.g_sorry", status: "UNPROVEN" }])
   })
 
+  it("a located reliance on realm assumption 7 (a `Date` member call, T-P6-52) is a realm-reliance row of its declaration, next to the module-wide a:realm.7", () => {
+    const dated = {
+      ...mod,
+      assumptions: [
+        ...mod.assumptions,
+        { id: "a:realm.7", k: "realm", span: span(path, 0, 0), note: "a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)" },
+        { id: "a:realm.7.f.1", k: "realm", span: span(path, 10, 20), note: "`Date#getTime` is called on a `Date` that is not a fresh `new Date(…)`" },
+      ],
+    } as unknown as TsirModule
+    const report = assembleReport({ ...ctx, modules: [dated], manifest: { ...ctx.manifest, realmReliances: [...ctx.manifest.realmReliances, { decl: `v:${path}#f`, assumption: "a:realm.7", id: "a:realm.7.f.1", span: span(path, 10, 20) }] } }, steps) as Report
+    expect(validateReport(report)).toEqual([])
+    const f = report.declarations.find((x) => x.id === `v:${path}#f`)!
+    expect(f.assumptions).toEqual(["a:exact.f.x", "a:realm.1", "a:realm.7", "a:realm.7.f.1"])
+    expect(report.assumptions.find((a) => a.id === "a:realm.7.f.1")).toMatchObject({ kind: "realm-reliance", decls: [`v:${path}#f`] })
+    expect(report.assumptions.find((a) => a.id === "a:realm.7")).toMatchObject({ kind: "realm" })
+  })
+
   /** T-TRK-19: the report cites a fixture-deviation row by its module id; a README edit above the row must not move it. */
   const provenanceReport = (readme: string): { text: string; entry: Record<string, unknown> | undefined } => {
     const root = tempDir("tsl-verify-provenance-")

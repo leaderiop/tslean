@@ -71,6 +71,18 @@
         "line": 1,
         "start": 0
       }
+    },
+    {
+      "id": "a:realm.7",
+      "k": "realm",
+      "note": "a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/policy-relationship-signature.ts",
+        "line": 1,
+        "start": 0
+      }
     }
   ],
   "constants": [],

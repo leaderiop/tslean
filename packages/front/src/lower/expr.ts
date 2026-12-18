@@ -3654,12 +3654,12 @@ function lowerAsCast(ctx: LowerContext, node: Node): Lowered {
   }
   const cast = mapType(ctx.types, declaredCast, view.type, 0)
   const mapped = deferredType("code" in cast ? { refusal: cast } : { type: cast })
-  // T-P6-52 (realm.7, spec 007 §10): a cast never makes a `Date` of something else. Realm assumption 7 covers ES-lib
+  // T-P6-52 (realm.7, spec 007 §10): a cast never makes a `Date` of something else. Realm assumption 7 speaks of ES-lib
   // `Date` values by origin only; a value of another type asserted to be one has no [[DateValue]] slot the model could
   // read (`Object.create(Date.prototype).getTime()` throws a TypeError), so the flow is refused like a non-record value
   // flowing into a declared record (T-P3-15, `TSL-E305`). The source is judged with its `undefined`/`null` side removed.
   if (!isTypeDiagnostic(mapped) && isDateValueType(optionPayload(mapped)) && !isTypeDiagnostic(inner.type) && !isDateValueType(optionPayload(inner.type))) {
-    return refuseExpr(ctx, "TSL-E305", node, "a cast into `Date` of a value that is not a `Date`: realm assumption 7 covers ES-lib `Date` values only (spec 007 §10)")
+    return refuseExpr(ctx, "TSL-E305", node, "a cast into `Date` of a value that is not a `Date`: realm assumption 7 speaks of ES-lib `Date` values only (spec 007 §10)")
   }
   const assumption = freshAssumption(ctx, node, "cast", "`as` cast recorded for TSL-S4")
   return { k: "assumeCast", arg: inner, to: mapped, assumption, type: mapped, span: ctxSpan(ctx, node) }
