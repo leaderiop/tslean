@@ -3,7 +3,7 @@ id: T-P6-74
 title: "`unknown`-valued records through the T-P6-46 forms and array callbacks: `Object.entries`/`Object.fromEntries` of a `Record<string, unknown>`, `map`/`filter` over `[string, unknown]` pairs, a tuple literal storing an `unknown` value, and `Object.fromEntries([])` in an `unknown` slot (TSL-E101, TSL-E116)"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf114-impl-T-P6-74
 claimed_at: 2026-12-18T14:15:35Z
 size: M
@@ -245,3 +245,24 @@ design reason (unlike `===`, R-Identity, `TSL-E303`). The Lean side is generic: 
     On main each was TSL-E101 (filter was no admitted form). `PASSTHROUGH_FORMS`'s doc ("a filter callback returns a boolean … no `unknown` value is tested") and the survivor argument "the form's result shape is a function of its argument shapes" both miss that a predicate changes the element type. Fix: in `passthroughCall`, admit `Array.filter` only when its result element equals the receiver element at every carrier position (the option-stripping predicate of `present`, `Pair | undefined` → `Pair`, stays admitted), else keep TSL-E101 at the call; or model the narrowing in the translator by extraction (`asStr`/… per element, a wrong narrowing a model failure) with Node-vs-Lean rows. Either way add the four shapes as rows (refused with code/line, or `#guard`ed against Node), and a mutation showing the new guard is killed.
   - [ ] **F2 (test gap): `plainObjectSlotRead`'s `ParenthesizedExpression` walk survives its removal.** Add a row that reads the narrowed value parenthesised at the slot (e.g. `isPlainObject(c) ? sizeOf((c)) : -1`, `#guard`ed) or drop the walk.
 - Not run (bounce before §9 step 5): rebase, R4, pre-merge gate. Probe sources kept outside the repo.
+
+### 2026-12-18T16:05Z · wf114-impl-T-P6-74 · in-progress → review (review findings F1, F2)
+- Did (commit dbeba8ecf):
+  - [x] **F1** `packages/front/src/lower/unknown-uses.ts`: `passthroughCall` admits `Array.filter` only when `keepsElement(receiver, result)`: the result's element is the receiver's (structural `sameType`, aliases resolved at every level, nominal declarations by name), or the payload of an optional receiver element (`present`: `Pair | undefined` → `Pair`, which the translator unwraps by `predicatePayload`). Any other type predicate (explicit or checker-inferred) keeps TSL-E101 at the call, as on main. Chose the refusal over modelling the narrowing in the translator (narrower, no new Lean). `PASSTHROUGH_FORMS` doc updated.
+    New refused rows (`packages/front/test/fixtures/unknown-record-entries/refused.ts`, code, line and message asserted): the reviewer's four shapes `onlyStrings` (`x is string` over `unknown[]`, l.35), `onlyObjects` (`x is object`, l.38), `stringPairs` (`p is readonly [string, string]` over `Pair[]`, l.41), `numbersOf` (inferred `typeof c === "number"` after `Object.entries(v).map(...)`, l.44); plus `taggedOnly` (a union of records holding `unknown` narrowed to one, l.49) and `emptyLists` (`unknown[]` elements narrowed to `string[]`, l.52), all TSL-E101 "an argument of the library call `lib:es/(Readonly)Array#prototype.filter`". New extracted row `withoutA` (a non-narrowing filter over pairs), `#guard`ed against Node in the translate suite (and a control row rejected).
+  - [x] **F2** the `ParenthesizedExpression` walk in `expr.ts#plainObjectSlotRead` is dropped: the checker's contextual type of a parenthesised expression is its parentheses' own (TS `getContextualType` recurses through a `ParenthesizedExpression` parent), so the walk was equivalent (it survived its removal with the new row too). Row `sizeIfPlainParen` (`isPlainObject(c) ? sizeOf((c)) : -1`) added: front extracted with the read at the plain object asserted; translate `#guard`ed against Node over the same 12 values as `sizeIfPlain` (and a control row rejected).
+- Mutations (each alone, `$SCRATCH/mut.py`, front suites unknown-record-entries + unknown-passthrough-params + unknown-holder-records + object-entries-records; mutation → killing test):
+  - `keepsElement` guard line removed → `onlyStrings`/`onlyObjects`/`stringPairs`/`numbersOf`/`taggedOnly`/`emptyLists is refused TSL-E101`;
+  - `keepsElement` always true → the same six rows;
+  - option-strip branch removed → `present is extracted` (+ the forms test);
+  - same-element branch removed → `withoutA is extracted` (+ the forms test);
+  - `sameType` tuple case always true → `stringPairs is refused`; default (nominal/leaf) case always true → `taggedOnly is refused`; array case always true → `emptyLists is refused`.
+  - Survivors: none. (The paren walk is removed, not mutated: see F2.)
+- Gates:
+  - `npx vitest run packages/front/test/unknown-record-entries.test.ts` → exit 0 (40 tests); `npx vitest run packages/translate/test/unknown-record-entries.test.ts` → exit 0 (5 tests, real Lean)
+  - pre-review gate: `npx vitest run packages/front` → exit 0 (181 files, 9001 tests); `npx vitest run packages/translate` → exit 0 (205 files, 3319 tests); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` exit 0 for each of 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 74-corpus-lean, 88-census-generality-fresh (one per command; no regenerated artifact changed: the corpus has no narrowing filter over `unknown`)
+  - cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` 759 tasks valid (20 warnings, none of this task); `node scripts/check-plan.mjs --touches-diff T-P6-74` 28 paths, all inside touches on main.
+  - `pnpm check` exits 0: deferred to §9 step 5.
+- Baseline-only: n/a (no full run by the implementer, §7). Flakes: none. Load 6.5-8.5 throughout.
+- Tree: dbeba8ecf (base main 9d093508a).
+- Open: none. Next: reviewer — finding-specific re-check of F1/F2, then §9 step 5.
