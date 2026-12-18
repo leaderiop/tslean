@@ -3,7 +3,7 @@ id: T-P5-12
 title: "Wire schema input domains into the DRT run and the verify report (ASSUMED → validated)"
 phase: P5
 lane: adapters
-status: review
+status: in-progress
 owner: wf109-impl-T-P5-12
 claimed_at: 2026-12-18T01:42:44Z
 size: M
@@ -171,3 +171,23 @@ T-P5-07 delivered the two halves inside its `touches`: `schemaInputDomains` (`pa
 - Open: T-P5-22 (spec). Risk: schemas that are not exported stay ASSUMED by design (6 of 7 corpus domains).
 - Next: reviewer runs `pnpm check` (§9 step 5) or the train (§9.1). On a rebase onto a main that changed corpus TSIR or `pr.json`, regenerate the goldens, then the digest, then re-pin `pr.json` on the rebased tree (never merge it by hand).
 
+
+### 2026-12-18T04:40Z · wf109-rev-T-P5-12 · review → in-progress (changes requested)
+- Reviewed head 4b39f8840 (base dadc6a81a; main since then has only plan commits). §9 steps 1-4 done; step 5 not run (not approving).
+- Step 1: diff inside touches on main (`node scripts/check-plan.mjs --touches-diff T-P5-12` → 16 paths, all inside); tracker diff empty; `vitest.config.ts` hunk is SPAWNING_TESTS membership only. Deviations 1-6 judged against reproduced evidence and accepted: describeRole is extracted, translated, built, with 1 theorem, and its `role` is ASSUMED → validated (deviation 1); no gate reads `.reports/tsl/verify/report.json` (deviation 2, only check-plan's generator table names it); a passing DRT verdict implies 0 divergences and 0 harness for every function (`finalizeReport`), so the pin's 19 Effect rows and describeRole's 178→200 do not hide a failure (deviation 6).
+- Step 2 (re-run, clean branch checkout):
+  - `node --experimental-strip-types packages/cli/src/main.ts verify --gate --report .tmp/rev/report.json --digest .tmp/rev/digest.json` → exit 0, verdict pass, `input domain s:apps/schema-alias-widening.ts#describeRole.role: ASSUMED → validated (200 cases …)`, the 6 others ASSUMED → ASSUMED; the digest is byte-identical to the committed golden.
+  - `npx vitest run packages/cli/test/schema-domain-report.test.ts packages/drt/test/schema-gate.test.ts` → 34 passed (the handoff says 13 + 22; schema-gate.test.ts has 12).
+  - check-step 80-drt-pr → exit 0 (PASS, 27404 cases); check-step 90-report-claims → exit 0; `npx vitest run packages/cli/test/drt-gate.test.ts -t "the committed pin is fresh"` → 1 passed.
+- Step 4 cheap gates: `pnpm -s typecheck:packages` 0, `node scripts/check-front-hygiene.mjs` 0, `node scripts/check-plan.mjs` 0 (26 warnings, pre-existing), `npx vitest run tests/vitest-projects.test.ts` 7 passed.
+- Step 3 reviewer mutations (16 hand-applied, independent of the implementer's list). Killed: judge drops the divergence check; ill-typed argument not checked as undefined; caseArbitrary drops the literal pools; mergeReports dedupes by decl only; corpus keeps refused functions' domains; freshness ignores the hash; evidence record matched by param only.
+  - Equivalent on reachable inputs: verify ignores the pin's `fn.divergences` or `fn.harness` (a `pass` verdict implies both are 0); `inputDomainsOf` sort removed (`finalizeReport` sorts again); a project run reading the DRT evidence path (no pin under a project root, so the same "no DRT report" reason).
+  - **Survivors**: these 5 survive the new test files and also `verify.test.ts`, `cast-assumption-report.test.ts`, `report.test.ts`, `claims.test.ts`, `main.test.ts` and `packages/tsir/test` (2360 passed under each).
+- Findings (each needs a killing test; record `mutation → killing test` in the next handoff):
+  - [ ] **B** `packages/cli/src/commands/verify.ts` `validateReport`: delete the line `if (a.discharge !== undefined && !keys(…discharge…, ["before","after","reason","schema","evidence"])) return`. Nothing fails, so a discharge with an extra or missing key passes schema validation. Add a test where `validateReport` refuses a discharge with an undeclared key and one with a missing key.
+  - [ ] **C** `verify.ts` `textSummary`: replace `if (a.kind !== INPUT_DOMAIN_KIND || d === undefined) continue` with `continue`. Nothing fails, so the `verify: input domain <id>: ASSUMED → validated (…)` line is untested, even though acceptance 1 is about what `verify --gate` lists and the line is new user-visible behaviour (§7 DoD). Add a test that pins the printed line for describeRole (validated, with the evidence detail) and for one ASSUMED domain (with its reason).
+  - [ ] **G** `packages/cli/src/claims.ts` `inputDomainEvidenceOf`: delete the `drawn` shape check. Nothing fails. Add a `claimInvariants` case with `evidence.drawn: "bogus"` that expects `drawn is not schema, type or null`.
+  - [ ] **H** `claims.ts` `inputDomainEvidenceOf`: drop `"verdict"` from the string keys. Nothing fails. Add a case with a non-string `verdict` (and ideally one that covers the `nums` loop, e.g. `cases: "200"`).
+  - [ ] **N** `packages/tsir/src/goldens.ts` `decodeManifest`: delete the `schemaDomains` entry's `span(\`${p}.span\`, o.span)`. Nothing fails. Extend the strict-decode test with a malformed `schemaDomains[0].span` (e.g. `line: "x"`).
+  - [ ] **Generator order** (process, no code): since verify now reads `.reports/tsl/drt/pr.json`, the digest depends on the pin. The order is now TSIR goldens → Lean corpus → **re-pin pr.json → digest**. The handoff's "Next" line (goldens → digest → re-pin) and acceptance 4's literal order would leave the digest stale whenever a TSIR change flips `fresh`: describeRole would be ASSUMED in the digest and validated after the re-pin, and `verify.test.ts` would fail. Correct the Next line in the handoff. Name the dependency in T-P5-22's scope or in a note for T-P6-52, which changes every module's TSIR hash (realm.7) and will need both the re-pin and the digest after it.
+- Baseline-only: n/a (no full gate run). Load during review: 10-24.
