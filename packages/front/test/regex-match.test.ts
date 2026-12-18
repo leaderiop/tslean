@@ -92,9 +92,9 @@ describe("regular-expression match results (T-P6-44)", () => {
     expect(user.functions.find((f) => f.name === "userExec")!.params[0]!.type.k).toBe("ref")
   })
 
-  it("a read of a match array's own property (index, input, groups) is refused TSL-E214, located", async () => {
+  it("a read of a match array's own property (index, input, groups, indices) is refused TSL-E214, located", async () => {
     const { codes, messages } = await extracted()
-    for (const [name, property] of [["idx", "index"], ["input", "input"], ["groups", "groups"]] as const) {
+    for (const [name, property] of [["idx", "index"], ["input", "input"], ["groups", "groups"], ["indices", "indices"]] as const) {
       expect(codes.get(name), name).toEqual(["TSL-E214"])
       expect(messages.get(name), name).toContain(`a read of \`.${property}\` of a match array`)
     }
@@ -139,6 +139,11 @@ describe("regular-expression match results (T-P6-44)", () => {
     expect(messages.get("PASSED")).toContain("the function refusedPassed, which is not extracted")
     expect(codes.get("HANDED")).toEqual(["TSL-E244"])
     expect(messages.get("HANDED")).toContain("the function refusedHanded, which is not extracted")
+    // `test` / `exec` on a literal written at the call (review F3): the fresh receiver's `lastIndex` write is unobservable,
+    // so the refused function writes no module state and the constants it only reads keep no code
+    for (const name of ["refusedFresh", "refusedFreshExec"]) expect(codes.get(name), name).toEqual(["TSL-E206"])
+    expect(codes.get("READ_ONLY")).toEqual([])
+    expect(codes.get("READ_ONLY_EXEC")).toEqual([])
   })
 
   it("a symbol-keyed member is no record field: refused TSL-E102 on every record path, its checker name in no message (review F1)", async () => {

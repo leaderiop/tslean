@@ -3,7 +3,7 @@ id: T-P6-44
 title: "Regular-expression match results: `RegExp#exec`, `String#match`/`matchAll`/`search`, `replaceAll` and a function replacement through the modelled engine, and the `lastIndex`-free module-state scan"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf108-impl-T-P6-44
 claimed_at: 2026-12-17T22:43:21Z
 size: L
@@ -197,3 +197,19 @@ reads `RegExp#test` on a `const` literal without `g` as the non-writing call T-P
   - [ ] **F4 (nit, optional):** `"indices"` in `MATCH_ARRAY_PROPERTIES` is untested; a `m.indices` case asserting `TSL-E214` (or a note that `TSL-E104` is the accepted fallback) would pin the documented message.
   - Observation (pre-existing, not this task's): `isRealmMember` runs before `symbolKeyOf` at the structural and collected-declaration sites, and its `TSL-E310` message prints `ctx.adapter.symbolName(prop)`; a user accessor keyed by a symbol (`get [Symbol.toPrimitive]()`, `get [k]()`) would still print `__@<name>@<id>`. No census or golden carries one today. Worth a follow-up if the orchestrator wants the F1 rule complete; it is not required for this task.
 - Baseline-only: n/a (no full gate: changes requested before §9 step 5).
+
+### 2026-12-18T01:55Z · wf108-impl-T-P6-44 · in-progress → review
+- Did: review F3 and F4 (test-only; no `src` change). `packages/front/test/fixtures/regex-match/input.ts`: constants `READ_ONLY` / `READ_ONLY_EXEC` read by refused functions `refusedFresh` (`/^q+$/.test(s)`) and `refusedFreshExec` (`/^(v)$/.exec(s)`), and `indices(m: RegExpExecArray)` reading `m.indices`. `packages/front/test/regex-match.test.ts`: `READ_ONLY` and `READ_ONLY_EXEC` carry no code, the two refused functions `TSL-E206`; `indices` refused `TSL-E214` with the located message.
+- Acceptance:
+  - `npx vitest run packages/front/test/regex-match.test.ts packages/front/test/regex-literal.test.ts` → exit 0, 2 files, 16 passed.
+  - `pnpm check` exits 0: deferred to §9 step 5 (no §7 exception).
+- Pre-review gate: `npx vitest run packages/front` → exit 0, 173 files, 8878 passed. Check-steps: none (the diff changes only a front test and its fixture, which no check-step reads; census, TSIR goldens, Lean corpus and digest unchanged).
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0; `node scripts/check-plan.mjs --touches-diff T-P6-44` → 0 (32 paths inside its touches on `main`).
+- Mutations → killing test (`packages/front/test/regex-match.test.ts`):
+  - F3: `lastIndexFreeCall` returns `source === "stateless"` (the reviewer's survivor) → killed by `the module-state scan …` (`READ_ONLY` `["TSL-E244"]` ≠ `[]`); with the `READ_ONLY` assertion removed, also killed by `READ_ONLY_EXEC` alone (the `.exec` variant).
+  - F4: `MATCH_ARRAY_PROPERTIES` without `"indices"` → killed by `a read of a match array's own property …` (`indices`: `["TSL-E104"]` ≠ `["TSL-E214"]`).
+- Observation (isRealmMember's `TSL-E310` message for a symbol-keyed user accessor): pre-existing, not filed by this entry; left to the orchestrator as the reviewer suggested.
+- Tree: `da9bf67c52b29e2fe43acc8cca94b9612c66521e` before this commit; base `main` `f5b04da5a` (unmoved).
+- Baseline-only: n/a (no full run by the implementer, §7).
+- Flakes: none. Deviations: none new.
+- Next: reviewer — F3, F4.

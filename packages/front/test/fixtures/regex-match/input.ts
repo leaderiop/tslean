@@ -7,6 +7,8 @@ const EXECUTED = /^(x)(y)?$/
 const DETACHED = /^[0-9]+$/
 const PASSED = /^[a-f]+$/
 const HANDED = /^[g-k]+$/
+const READ_ONLY = /^[m-p]+$/
+const READ_ONLY_EXEC = /^[r-u]+$/
 // A `g` constant: `test` / `exec` write its `lastIndex`.
 const GLOBAL_TESTED = /a/g
 const GLOBAL_EXECUTED = /b/g
@@ -49,6 +51,9 @@ export function input(s: string): string | undefined {
 }
 export function groups(s: string): unknown {
   return s.match(ISO)?.groups
+}
+export function indices(m: RegExpExecArray): unknown {
+  return m.indices
 }
 
 // Not a form: the call stays the opaque external (and keeps its `lastIndex` write).
@@ -99,6 +104,14 @@ function keep(f: (s: string) => boolean): boolean {
 }
 export function refusedHanded(s: string): boolean {
   return String.raw`${s}` !== "" && keep(HANDED.test)
+}
+// `test` / `exec` on a regular-expression literal written at the call (review F3): a fresh object, so the call writes
+// nothing the module can observe, and a constant the refused function only reads keeps no `TSL-E244`.
+export function refusedFresh(s: string): boolean {
+  return String.raw`${s}` !== "" && READ_ONLY.source !== "" && /^q+$/.test(s)
+}
+export function refusedFreshExec(s: string): boolean {
+  return String.raw`${s}` !== "" && READ_ONLY_EXEC.source !== "" && /^(v)$/.exec(s) !== null
 }
 export function rebind(): void {
   rebound = /b/
