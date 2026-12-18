@@ -3,7 +3,7 @@ id: T-P5-16
 title: "EL-COMP-011 §10 states the Lean oracle's answer for an Effect function (T-P5-14's encoding)"
 phase: P5
 lane: adapters
-status: review
+status: done
 owner: wf110-impl-T-P5-16
 claimed_at: 2026-12-18T05:49Z
 size: S
@@ -48,7 +48,7 @@ T-P5-14 had to record its two semantic decisions (stub reply sequences vs a pure
 ## Acceptance criteria
 
 - [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -119,3 +119,10 @@ train: ready
 - baseline-only: n/a (full gate is the train's, §9.1).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-18T08:55Z · wf110-train-2 · review → done
+- Merge train wf110-train-2 (§9.1), carrying T-P6-73, T-P5-16, T-P5-21 in that order onto `main` 58b3e4776; this agent reviewed none of them.
+- Stack position 2: on T-P6-73. Append-only conflict in `spec/README.md` (Change History cell and Revision) in the rebased forms of 82448be66 and 206282a33, resolved by the train per §9.1 step 2: both entries kept in stack order, T-P5-16's CCR-EL-338 entry renumbered 1.341 → 1.342 above T-P6-73's CCR-EL-340 (1.341), Revision 1.342; each such rebased commit message names the resolution (`T-P5-16: train wf110-train-2 resolves append-only conflict (spec/README.md)`); `check-registries`, `check-links`, `check-ccr` exit 0 (332 registered, 332 cited). The 'revision 1.341' in the implementer entry above now reads 1.342.
+- R4 on the stack top (0be818523): `gen-tsir-goldens.mjs`, `gen-corpus-lean.mjs`, `tsl-census.mjs --corpus generality` → no diff (no regeneration commit; digest inputs unchanged, `verify.test.ts` green in the gate).
+- full gate: train wf110-train-2, `pnpm check` on the stack top 0be818523 (detached worktree ../tsl-train-wf110-2): exit 0, run-check: all steps passed; vitest 3 failed | 17368 passed (17371), the 3 failures are the known baseline KNOWN-FAILURE evaluate-decision.differential tests only (baseline-only); no flake re-runs needed. Load during the run: 1-min 14.5-21.0 (loadavg samples 18.57 at start, 20.93, 19.43, 16.01, 15.84, 17.59, 15.20 at end). `main` did not move during the gate.
+- Ticks the "`pnpm check` exits 0" acceptance line. Status: done; merged with `git merge --ff-only` in stack order.
