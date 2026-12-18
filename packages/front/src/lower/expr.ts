@@ -2471,12 +2471,12 @@ function lowerConditional(ctx: LowerContext, node: Node): Lowered {
   return { k: "cond", test, then: thenBranch, else: elseBranch, type, span: ctxSpan(ctx, node) }
 }
 
-/** The checker's type of a conditional, `checker`, with the carrier where the branch's own lowered type `branch` holds
+/** The checker's type of a conditional, `typed`, with the carrier where the branch's own lowered type `branch` holds
  * it (T-P6-74): `starOne ? [key, child] : undefined` with `child: unknown` narrowed to `object` is typed by the checker
  * `[string, object] | undefined`, yet its `then` branch is the tuple literal of the carrier ({@link carrierSlots}), so
- * the conditional holds the carrier there, never the narrowed record. `undefined` when `branch` is not `checker` (or its
+ * the conditional holds the carrier there, never the narrowed record. `undefined` when `branch` is not `typed` (or its
  * option's `some`) with only carrier positions differing, or when nothing differs: the checker's type stands. */
-function carrierLifted(checker: TsirType, branch: TsirType): TsirType | undefined {
+function carrierLifted(typed: TsirType, branch: TsirType): TsirType | undefined {
   let changed = false
   const lift = (c: TsirType, b: TsirType): TsirType | undefined => {
     if (isUnknownType(b)) {
@@ -2496,7 +2496,7 @@ function carrierLifted(checker: TsirType, branch: TsirType): TsirType | undefine
     }
     return JSON.stringify(c) === JSON.stringify(b) ? c : undefined
   }
-  const lifted = checker.k === "option" && branch.k !== "option" ? mapSome(checker, lift(checker.some, branch)) : lift(checker, branch)
+  const lifted = typed.k === "option" && branch.k !== "option" ? mapSome(typed, lift(typed.some, branch)) : lift(typed, branch)
   return changed ? lifted : undefined
 }
 
