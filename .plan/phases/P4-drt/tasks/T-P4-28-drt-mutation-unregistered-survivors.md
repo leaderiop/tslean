@@ -3,7 +3,7 @@ id: T-P4-28
 title: "The full DRT mutation run exits 0 on main again: kill or register the 7 unregistered survivors"
 phase: P4
 lane: drt
-status: in-progress
+status: review
 owner: wf90-impl-T-P4-28
 claimed_at: "2026-12-16T05:24:22Z"
 size: S
@@ -177,3 +177,48 @@ PROTOCOL §9 has reviewers sample the DRT mutation run. A red full run hides new
   - [ ] **F6 (blocking): the committed report must come from the final tree.** `.reports/tsl/drt/mutation.json`'s `corpus` digest is `2ac497d72`'s (`93f218405b05aa45`); the tree that merges gives `c33ff911cfc452ec`. Every mutant record is otherwise identical. Commit the report of a full run on the final tree. The reviewer's run above is one: `/home/yopu/Project/Perso/tsl-T-P4-28/.tmp/rev-full.mutation.json`, exit 0, on `f5b04da5a` + this branch's script. Copy it if main's corpus inputs have not moved since; otherwise re-run. The committed-report pin test must still pass.
 - Flakes: none (no test failure in steps 2–4).
 - Next: F4–F6 are test and report changes only, and `scripts/drt-mutation.mjs` stays as it is. Then the pre-review gate, `status: review`. Solo merge stays (§7 exception (a)). Under §9 step 2, the next review re-runs the full command if the script changes; this run is the reference for the unchanged script.
+
+### 2026-12-18T17:25Z · wf96-impl-T-P4-28 · in-progress → review
+- Did: fixed F4, F5 and F6 of the 04:25Z review. Rebased three times with no conflict; the final base is main `9d093508a`. Commits: `79ad5ca5f` (F4, F5), `5265ee208` (the register after T-P5-11, see Deviation 1), `4298943a1` (F6, the report).
+  - **F4 (fixed):** `tests/drt-mutation-survivors-nightly-baseline.test.ts`, `it.each(["fail", "null"])` "an unmutated nightly baseline that does not pass (report: %s) stops the run (exit 2) before any nightly mutant run". The stub `drt` answers the first nightly call with `verdict: "fail"`, or with `report: null`. The test expects exit 2, `the UNMUTATED oracle fails the nightly gate` on stderr, and the DRT calls `["pr", "pr", "nightly"]` (no nightly mutant run).
+  - **F5 (fixed):** the same file, "with --jobs 2, the rebuilt tree is the one the nightly baseline runs in (the PR baseline's), from the unmutated sources". It runs two mutants (`bump:const+1:0`, `bump:const-1:0`) with `--jobs 2`, so each tree ends on a mutant build. It asserts that the PR baseline's tree ran one of the mutants, and that the nightly baseline runs in that tree with `builtFrom` equal to the PR baseline's and different from that mutant's.
+  - **F6 (fixed, by a new run and not the reviewer's copy):** main's corpus inputs and gate had moved since `f5b04da5a` (T-P5-11, T-P6-72, T-P6-44, T-P2-163, T-P5-15, T-P5-20, then T-P5-21, T-P6-73, T-P5-12, T-P6-52, T-P5-17, T-P6-46). The committed report comes from one full run, `node scripts/drt-mutation.mjs --jobs 3 --out .tmp/full-run8.mutation.json`, on main `57cfc50e1` + this branch's final script (2026-12-18 13:39 → 17:37 CET, load 4–20) → **exit 0**. Result: `551 mutants: killed 413 (4 by the nightly profile), survived 0, equivalent 9, uncompared 122, outside-only 5, unreachable 2, stillborn 0, errors 0; score 100 %, kill rate 76.48 %`, with `wrongEquivalenceClaims` 0, `staleEquivalenceClaims` 0 and `corpus` `09260e4eb1c41d03`.
+    - Main then moved to `9d093508a`. That range has plan commits and T-P5-22 (spec) and T-P6-53. T-P6-53 changes only `packages/front/src/lower/receiver-mutation.ts`, `packages/translate/src/{builders,expr}.ts`, its tests and spec: no `lean/`, `fixtures/`, `.reports/`, `packages/drt` or `packages/cli/src` path.
+    - The `corpus` digest on the final tree is still `09260e4eb1c41d03` (`digest(corpusFiles(root))`, `.tmp/digest.mts`). So this run is the final tree's run under the review's own rule.
+  - Nightly escalation: the same 4 kills. `entryCount:drop-right-and:0` is an outside-drift kill (`fail:unsupported 0 -> 16`). `scoreOf:const±1:0` are killed at nightly case 334, and `isBoundedValue:drop-left-and:0` at case 315. The 13 escalated records' nightly case counts differ from the 13:28 run (`.tmp/full-run5.mutation.json`, base `4272e189c`), because the gate on main changed (T-P5-21, T-P5-12). Every status is the same.
+- **Deviation 1 (the register follows T-P5-11; inside touches, `scripts/drt-mutation.mjs`):** T-P5-11 merged after the review, and the gate now runs Effect functions. The first full run on the rebased tree, `.tmp/full-run4.log` on `4272e189c`, **exited 1**:
+  - **`model:nat-sub`: WRONG EQUIVALENCE CLAIM.** It is killed at `v:apps/ledger-service.ts#transfer` (`success/success`, case 73), the site the claim had already declared not equivalent. As the claim's own text prescribed, the entry is removed, and the mutant now counts as killed. The T-P5-11 reviewer note about narrowing this claim is therefore moot.
+  - **`apps/workflow-effect-rows.ts#genRow:const+1:0` survived** PR (2400 cases) and nightly (87600 cases); `genRow` is now compared. Registered in `EQUIVALENT` with this argument:
+    - `n > 100` versus `n > 101` differ only for `n` in (100, 101]. `n` is `lookup(key)` = `JsNum.mul key (int 10)` after `key <= 0`.
+    - An `int` key gives a multiple of 10, NaN gives NaN, and an infinity stays an infinity. In each case both comparisons agree.
+    - A `frac` key fails `nonIntegral` at `JsNum.le` (Num.lean:300) before the guard (outside). `JsNum.mul` with a `frac` also fails `nonIntegral` (Num.lean:130). An unsafe product fails `unsafeNumber` in both.
+    - JavaScript's `10.1 * 10 === 101` distinguishes them, but that key is outside the model, so no compared input reaches the difference.
+    - The other 6 `genRow` mutants are killed (`gt->ge` and `const-1` at key 10, n = 100), which shows the boundary is reached.
+  - New tests in `tests/drt-mutation-survivors.test.ts`:
+    - "the genRow claim names a current mutant, and the generated Lean it argues from still has that shape". It pins `lookup`'s `JsNum.le key (int 0)` before `JsNum.mul key (int 10)`, and `genRow`'s `n := yielded_15` and `JsNum.gt n (int 100)`.
+    - "`model:nat-sub` has no claim once `transfer` is compared (T-P5-11): the committed report records it killed at transfer". It also checks that genRow is `survived` with its claim.
+  - Reviewer: accept, or ask for a kill instead. A kill would need a generator for the model's integer keys that gives `n = 101`, and `n = 10·key` never does.
+- Acceptance:
+  - [x] `node scripts/drt-mutation.mjs` exits 0: the full run above (`.tmp/full-run8.log`, exit 0).
+    - A targeted cross-check on the `d2dd28a2b` tree, `--only` every Effect module, `schema-*-widening` and `model:` (80 mutants, `.tmp/sub6.log`) → exit 0.
+    - Its records match the 13:28 full run, except genRow's nightly case count, as explained above.
+  - [ ] `pnpm check` exits 0: this is the reviewer's line (§9 step 5, solo). Under §7 exception (a) (`scripts/**`), the implementer ran it a second and last time, in the worktree on `9d093508a` + branch (17:39 CET, load 9.0) → **exit 0**, `run-check: all steps passed`. Vitest: `3 failed | 17443 passed (17446)`. The 3 failures are the known `evaluate-decision.differential` baseline. The `RangeError: Maximum call stack size exceeded` lines are the `asyncStack` behaviour fixture's expected output. **baseline-only: yes.**
+- Tree: `b9ff4ce1cfded47d8f2f739681ef3d379ab0cf57` before this handoff commit; base `9d093508a`.
+- Pre-review gate and cheap gates (final tree):
+  - `npx vitest run tests/drt-mutation-survivors.test.ts tests/drt-mutation-survivors-nightly-baseline.test.ts tests/drt-mutation-post-state.test.ts packages/drt/test/mutation.test.ts tests/vitest-projects.test.ts` → exit 0, 85/85.
+  - The diff touches no `packages/*`, and no check-step reads the report.
+  - `pnpm typecheck:packages` → exit 0.
+  - `node scripts/check-front-hygiene.mjs` → exit 0.
+  - `node scripts/check-plan.mjs` → exit 0 (759 tasks valid, 19 warnings).
+  - `node scripts/check-plan.mjs --touches-diff T-P4-28` → exit 0 (6 paths, all inside its touches on main).
+- Implementer mutations (this round; each was hand-applied and then restored, and `git diff scripts/` was empty afterwards):
+  - P9: `nightlyBaseline.report.verdict !== "pass"` → `false` → the `fail` case of "an unmutated nightly baseline that does not pass …" fails.
+  - P2: `build(base)` → `build(trees[trees.length - 1])` → "with --jobs 2, the rebuilt tree is …" fails.
+  - The `report === null` disjunct dropped (`false || report?.verdict !== "pass"`) → all 5 pass. This is equivalent: `undefined !== "pass"` holds, so a null report still exits 2.
+  - `model:nat-sub` re-registered → "`model:nat-sub` has no claim …" fails.
+  - The genRow claim removed → "the genRow claim names a current mutant …" and "`model:nat-sub` has no claim …" (its genRow expectation) fail.
+- Regenerated artifacts: `.reports/tsl/drt/mutation.json` (from the full run). No D-11 artifact.
+- Flakes: none.
+- Evidence (worktree `.tmp/`, not committed): `full-run8.log`/`.mutation.json` (the committed report), `full-run4.log` (exit 1 before Deviation 1), `full-run5.*` (exit 0 on `4272e189c`), `sub6.*`, `full-check2.log`/`.exit`.
+- Open: none.
+- Next: the reviewer's §9 step 2 re-runs the full command (the script changed). If main's corpus moves again before the merge, re-check that the digest is `09260e4eb1c41d03`. Solo merge stays (§7 exception (a)).
