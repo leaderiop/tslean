@@ -965,7 +965,11 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // function (`g === undefined ? -1 : g(n)`), and Lean's `Option` does not follow narrowing: it is unwrapped like
       // a narrowed variable, so a wrong narrowing is a model failure, never a skipped call or a default (T-FLOW-17).
       // The arguments are evaluated first: JavaScript evaluates them before it finds that the callee is not callable.
-      const unwrapped = optionCallee(callee, ctx) ? bindMonadic(`${name}_some`, `${optionRef(callee, ctx)}.getDM (${NARROW_FAIL})`, ctx) : undefined
+      // A callee declared `F | null | undefined` (`TsLean.Nilable`, T-P6-56) is unwrapped through `val?` (either nil a
+      // narrowing failure, as for an `Option`).
+      const calleeDeclared = localType(callee, ctx)
+      const calleeRef = calleeDeclared !== undefined && bothOption(calleeDeclared, ctx) !== undefined ? `(TsLean.Nilable.val? ${optionRef(callee, ctx)})` : optionRef(callee, ctx)
+      const unwrapped = optionCallee(callee, ctx) ? bindMonadic(`${name}_some`, `${calleeRef}.getDM (${NARROW_FAIL})`, ctx) : undefined
       assertCalleeApplicable(callee, unwrapped !== undefined, ctx)
       const calleeBindings = unwrapped === undefined ? [] : [unwrapped.binding]
       // A local callee is a function VALUE (a lambda, a parameter): with no

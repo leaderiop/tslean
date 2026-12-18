@@ -400,7 +400,7 @@ export const FORM_REFUSALS = {
   null: "`null` is not a tsl-value/0 value (EL-COMP-009 §1)",
   bigint: "`bigint` has no tsl-value/0 encoding (EL-COMP-009 §1)",
   fn: "a function value cannot cross the oracle boundary",
-  option: (none: string): string => `an option whose none is ${none} has no tsl-value/0 encoding (null is a value only beside undefined, in a T | null | undefined, EL-COMP-009 §1)`,
+  option: (none: string): string => `an option whose none is ${none} has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)`,
   noDeclaration: (id: string): string => `type ${id} has no declaration`,
   aliasRecursion: (name: string): string => `type alias ${name} is recursive through aliases only`,
   noCodec: (name: string, why: string): string => `type ${name} has no codec: ${why}`,

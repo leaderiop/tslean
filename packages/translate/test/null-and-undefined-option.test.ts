@@ -75,6 +75,7 @@ const ROWS: readonly Row[] = [
   { fn: "passNull", args: [], result: "plain" },
   ...[0, 6].map((n): Row => ({ fn: "passValue", args: [[n, "plain"]], result: "plain" })),
   ...[0, 1, 2, 9].map((k): Row => ({ fn: "boxNOf", args: [[k, "plain"]], result: "undef" })),
+  ...[0, 1, 2, 9].map((k): Row => ({ fn: "callOrOf", args: [[k, "plain"]], result: "plain" })),
   ...[0, 1, 2, 9].map((k): Row => ({ fn: "boxOrOf", args: [[k, "plain"]], result: "plain" })),
   ...over("withDefault", NILS_AND([0, 8]), "plain"),
   { fn: "withDefaultOmit", args: [], result: "plain" },

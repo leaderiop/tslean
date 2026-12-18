@@ -135,3 +135,14 @@ export function fallsOff(k: number): number | null | undefined {
   if (k === 1) return null
   if (k > 1) return k
 }
+
+// A callee that may be either nil, called where the checker narrowed both away.
+export function callOr(f: ((n: number) => number) | null | undefined, n: number): number {
+  return f ? f(n) : -1
+}
+export function double(n: number): number {
+  return n * 2
+}
+export function callOrOf(k: number): number {
+  return callOr(k === 0 ? undefined : k === 1 ? null : double, k)
+}
