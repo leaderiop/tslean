@@ -29,9 +29,15 @@ touches:
   - "packages/cli/src/pipeline/drt-corpus.ts"
   - "packages/cli/src/commands/drt.ts"
   - "packages/cli/test/schema-domain-report.test.ts"
+  - "tests/t-p5-08-adapter-boundary.test.ts"
+  - "spec/behaviors/007-p5-library-adapters.md"
+  - "spec/invariants.md"
+  - "spec/traceability.md"
+  - "spec/README.md"
 kpis: [TSL-S4]
 adrs: [ADR-EL-016, ADR-EL-014]
 evidence: []
+ccr: CCR-EL-337
 ---
 
 # T-P5-12 — Wire schema input domains into the DRT run and the verify report (ASSUMED → validated)
