@@ -3,7 +3,7 @@ id: T-P6-74
 title: "`unknown`-valued records through the T-P6-46 forms and array callbacks: `Object.entries`/`Object.fromEntries` of a `Record<string, unknown>`, `map`/`filter` over `[string, unknown]` pairs, a tuple literal storing an `unknown` value, and `Object.fromEntries([])` in an `unknown` slot (TSL-E101, TSL-E116)"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf114-impl-T-P6-74
 claimed_at: 2026-12-18T14:15:35Z
 size: M
@@ -141,7 +141,7 @@ design reason (unlike `===`, R-Identity, `TSL-E303`). The Lean side is generic: 
 - [x] `fixtures/golden/tsir/manifest.json` no longer lists `v:apps/field-path-project.ts#projectRec` or `#project` under `refused`; generators re-run (TSIR goldens `gen-tsir-goldens.mjs`, check-step 72 → Lean corpus `gen-corpus-lean.mjs`, check-steps 74, 77 → digest `ts-lean verify --gate … --digest …`, `packages/cli/test/verify.test.ts`; qadi census check-step 71-census-freshness; generality census check-step 88), D-11 R3 claims diff listed
 - [x] `lake build TsLeanCorpus` and `node scripts/check-lean-axioms.mjs TsLeanCorpus` exit 0
 - [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -373,3 +373,8 @@ train: ready
 - Flakes: none. Full gate: not run (merge train §9.1; no solo exception). `pnpm check` exits 0: left to the train.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-18T19:19Z · wf114-train-2 · review → done
+- Train wf114-train-2 (§9.1) carried T-P6-74 alone at 149f20079 (stack = fast-forward of main f0789cf93, no rebase needed; main unmoved during the gate). R4 on the stack top in order: `gen-tsir-goldens.mjs` exit 0 → `gen-corpus-lean.mjs` exit 0 → `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` exit 0 (verdict pass); goldens, Lean corpus and digest byte-identical, no regeneration commit; `report.json` rewrite restored.
+- full gate: train wf114-train-2, `pnpm check` exit 0 ("run-check: all steps passed"; Test Files 1 failed | 592 passed, Tests 3 failed | 17470 passed: the 3 failures are the baseline KNOWN-FAILURE evaluate-decision.differential tests, baseline-only; load 21-41 during the run). Ticks "`pnpm check` exits 0".
+- Flakes: none.
