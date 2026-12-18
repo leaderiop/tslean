@@ -37,6 +37,7 @@ touches:
   - "packages/translate/test/fixtures/null-and-undefined-option/**"
   - "packages/tsir/test/null-and-undefined-option.test.ts"
   - "packages/tsir/test/version.test.ts"
+  - "packages/cli/test/analyze.test.ts"
   - "packages/tsir/test/value.codec.test.ts"
   - "packages/tsir/test/sample.tsir.json"
   - "packages/tsir/test/schema.test.ts"
