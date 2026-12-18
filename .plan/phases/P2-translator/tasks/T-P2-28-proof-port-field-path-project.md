@@ -3,7 +3,7 @@ id: T-P2-28
 title: "Proof port follow-up: FieldPathProject project / projectRec once open records over unknown are extracted"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf115-impl-T-P2-28
 claimed_at: 2026-12-13T17:27:36Z
 size: M
@@ -33,8 +33,10 @@ In `apps/field-path-project.ts`, `isPlainObject` (type predicate to `Record<stri
 
 ## Acceptance criteria
 
-- [ ] `~/.elan/bin/lake build TsLeanProofs`, `node scripts/check-lean-axioms.mjs TsLeanProofs`, `pnpm check` exit 0
-- [ ] `project_empty_specs` (and each further legacy/new theorem) listed in `.plan/reports/P2-proof-port/T-P2-28.md`; or the task closed `dropped` if the module stays refused by design
+- [x] `~/.elan/bin/lake build TsLeanProofs`, `node scripts/check-lean-axioms.mjs TsLeanProofs` exit 0
+- [ ] `pnpm check` exits 0
+- [x] `project_empty_specs` (and each further legacy/new theorem) listed in `.plan/reports/P2-proof-port/T-P2-28.md`; or the task closed `dropped` if the module stays refused by design
+- [x] (R2, regenerated artifact) `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` regenerates the digest; its gate `packages/cli/test/verify.test.ts` passes; the claims-part diff against `main` is listed in the handoff
 
 ## Handoff log
 
@@ -64,3 +66,26 @@ In `apps/field-path-project.ts`, `isPlainObject` (type predicate to `Record<stri
 - `depends_on` += T-P6-74.
 - **Blocked** (§10). Unblocking condition: T-P6-74 is `done` and the regenerated `fixtures/golden/tsir/manifest.json` no longer lists `v:apps/field-path-project.ts#projectRec` or `#project` under `refused`. When resuming, also refresh the refusal table in `proof/TsLeanProofs/FieldPathProject.lean`'s docstring, which still names E101/E106.
 - Acceptance: none ticked. Gates: `node scripts/check-plan.mjs --check-trackers` → exit 0 after the plan commit (in the commit script's output).
+
+### 2026-12-18T22:05Z · wf115-impl-T-P2-28 · blocked → in-progress → review
+- Did: unblocked per §10 by plan commit `ca86e04d5` on `main` (T-P6-74 `done`; `fixtures/golden/tsir/manifest.json` lists nothing of `apps/field-path-project.ts` under `refused`; `projectRec` is emitted as a `partial_fixpoint`, `project` as its wrapper), owner wf115-impl-T-P2-28; touches amended on `main` before each edit: + `packages/cli/test/golden/corpus.report.digest.json` (R1/R3), + `.reports/tsl/verify/report.json` (`a7be3d059`, written by the digest generator), + `packages/cli/test/verify.test.ts` (`e0628cc64`, it pins the theorems under external hypotheses). Worktree `../tsl-T-P2-28`, branch `tsl/T-P2-28-proof-port-field-path-project`.
+  - `proof/TsLeanProofs/FieldPathProject.lean`: 21 theorems over the emitted `projectRec`/`project` through the `TsLean` facade only (14 → 35 `^theorem`). Legacy `project_empty_specs` ported (`project ⟨[(.str "a", .str "x")]⟩ [] = pure JsMap.empty`), generalised by `project_nil` (every object) and `project_nil_empty_data` (no hypothesis). Branch order of `projectRec` (`grantsWhole(tails)` → `childTails === undefined` → `grantsWhole(childTails)` → non-object → recurse): `projectRec_of_grantsWhole`, `project_starstar` (no hypothesis), `project_drops_unrequested`, `project_star`, `project_grant_before_object`, `project_non_object_dropped`, `project_recurse`, plus the general `projectRec_one_segment` and `projectRec_nil`. One new named hypothesis, `ReadonlyMapGetSpec` (the opaque `ReadonlyMap#get` external is `JsMap.get`), satisfiable (`readonlyMapGetSpec_satisfiable`). The docstring's stale refusal table (E101/E106) is replaced by the extraction status and the branch-to-theorem table.
+  - `.plan/reports/P2-proof-port/T-P2-28.md`: legacy table, new-theorem table, the assumption, proof technique, Node values, digest claims diff.
+  - `packages/cli/test/verify.test.ts`: the external-hypothesis list gains the 9 new names; each external theorem's `h:` assumptions are pinned exactly (`ReadonlyMapGetSpec` only for `projectRec_nil`/`project_nil`/`project_empty_specs`, both for the other `project*` theorems, `MapGetSpec` for the `groupByHead` ones), and the register must contain both ids.
+- Acceptance:
+  - `~/.elan/bin/lake build TsLeanProofs` → exit 0 (119 jobs); `node scripts/check-lean-axioms.mjs TsLeanProofs` → exit 0, clean (9701 declarations).
+  - `pnpm check` → deferred to §9 step 5 (§7; the diff matches neither exception (a) nor (b)).
+  - every theorem listed in `.plan/reports/P2-proof-port/T-P2-28.md` → yes (1 legacy ported, 21 added).
+  - `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, verdict pass; a second run is byte-identical (digest and report `cmp` equal).
+- Pre-review gate: `npx vitest run packages/cli` → exit 0, 41 files, 927 passed (an earlier run before the test update failed only `verify.test.ts` on the pinned list, which this task fixes); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 76-lake-proofs` → exit 0. No TSIR, corpus or census input changed (steps 71-75 and 88 are not affected).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0 (759 valid, 19 pre-existing warnings); `node scripts/check-plan.mjs --touches-diff T-P2-28` → exit 0 (5 paths, all inside touches on `main`).
+- Tree: `a7420e56dc04b649242d6e107b277a719911cc90` (code commit `61f47c9db`), base `main` `e0628cc64`.
+- Baseline-only: n/a (no full run; §7).
+- Probes (implementer mutations, each applied to a copy and compiled with `lake env lean`, or rebuilt for the test): changed claimed results: `project_star` without `c` → killed (`rfl`); `project_recurse` keeping `c` → killed; `project_non_object_dropped` keeping `a` → killed; `project_drops_unrequested` keeping `b` → killed; `project_grant_before_object` with the child projected to `{}` → killed; `projectRec_one_segment` with `!=` → killed; `projectRec_nil` = `some value` → killed; `project_empty_specs` non-empty → killed; `project_starstar` = empty → killed; `projectRec_of_grantsWhole` from `pure false` → killed; `h1` / `h2` dropped from the proof of `projectRec_one_segment` → killed (both); `project_starstar` given a needless `ReadonlyMapGetSpec` binder → killed by `packages/cli/test/verify.test.ts` (1 failed). 13 killed out of 13, none survived.
+- Node cross-check: `node --experimental-strip-types` on `fixtures/apps/field-path-project.ts` gives each value a theorem states (in the report).
+- Regenerated artifacts: digest changed by additions only: register + `h:TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec`; summary `theorems`/`proven` 937 → 958, `theoremsAboutNoDeclaration` 176 → 184, `theoremsWithExternalHypotheses` 6 → 15, `declarationsWithProvenTheorems` 253 → 255; `theorems` + 21 `TsLeanProofs.FieldPathProject.*` entries, all PROVEN; verdict and steps unchanged; no theorem left PROVEN; no register id removed. `.reports/tsl/verify/report.json` was also stale on `main` after T-P6-74 (it showed `project` refused); it is regenerated here.
+- Flakes: none.
+- Evidence: `.plan/reports/P2-proof-port/T-P2-28.md`.
+- Deviations: (1) the first acceptance line is split into the Lean line (ticked) and `pnpm check exits 0` (the reviewer's, §7). Accepted: the meaning is the same. (2) R2 acceptance line added for the digest (§8 R2). Accepted. (3) The touches amendments add 3 paths, no `src` file and no new package, so this is not an estimate miss.
+- Open: none.
+- Next: the reviewer runs §9 with R4 (no TSIR or corpus input changed; re-run the digest generator after the rebase and compare the claims part).
