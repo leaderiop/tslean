@@ -62,8 +62,69 @@ def groupByHead (tails : (List (List TsLean.JsString))) : TsLean.JsResult TsLean
 def isPlainObject {ε : Type} (value : TsLean.Unknown) : TsLean.JsResult ε Bool :=
   do
     return ((((TsLean.Unknown.typeOf value) == (TsLean.JsString.ofUtf16 "object")) && (!(TsLean.Unknown.isNull value))) && (!(TsLean.Unknown.isArray value)))
--- TSL-E512: function projectRec: parameter at body[1].then[2].init.receiver.args[0].body[6].then[0].init.args[0]: an opaque type → Map<str, an opaque type> has no conversion
--- TSL-E507: function project: uses projectRec, which the translator refused (TSL-E512)
+def projectRec (value : (TsLean.JsMap TsLean.Unknown)) (tails : (List (List TsLean.JsString))) : TsLean.JsResult TsLean.TslValue (Option (TsLean.JsMap TsLean.Unknown)) :=
+  do
+    let grantsWhole_12 ← TsLeanCorpus.Apps.FieldPathProject.grantsWhole tails
+    if grantsWhole_12 then
+      return (some value)
+    if ((true && true) && (!false)) then
+      let filterM_16 ← TsLean.Array.filterM (fun (t : (List TsLean.JsString)) => do
+          let eq_13 ← TsLean.JsNum.strictEq (TsLean.Array.length t) (TsLean.JsNum.int 1)
+          let and_15 ← if ((if eq_13 then TsLean.Array.getIndex t (TsLean.JsNum.int 0) else (some (TsLean.JsString.ofUtf16 ""))) != (TsLean.JsString.ofUtf16 "*")) then do
+              let eq_14 ← TsLean.JsNum.strictEq (TsLean.Array.length t) (TsLean.JsNum.int 1)
+              pure ((if eq_14 then TsLean.Array.getIndex t (TsLean.JsNum.int 0) else (some (TsLean.JsString.ofUtf16 ""))) != (TsLean.JsString.ofUtf16 "**"))
+            else do
+              pure false
+          pure and_15) tails
+      let groupByHead_17 ← TsLeanCorpus.Apps.FieldPathProject.groupByHead filterM_16
+      let deeper := groupByHead_17
+      let someM_19 ← TsLean.Array.someM (fun (t : (List TsLean.JsString)) => do
+          let eq_18 ← TsLean.JsNum.strictEq (TsLean.Array.length t) (TsLean.JsNum.int 1)
+          pure ((if eq_18 then TsLean.Array.getIndex t (TsLean.JsNum.int 0) else (some (TsLean.JsString.ofUtf16 ""))) == (TsLean.JsString.ofUtf16 "*"))) tails
+      let starOne := someM_19
+      let mapM_32 ← TsLean.Array.mapM (fun (pat' : (TsLean.JsString × TsLean.Unknown)) => do
+          let key := pat'.1
+          let child := pat'.2
+          let es_ReadonlyMap_prototype_get_20 ← TsLeanCorpus.External.ext_es_ReadonlyMap_prototype_get_f5d10786 deeper key
+          let childTails := es_ReadonlyMap_prototype_get_20
+          if (childTails).isNone then
+            return (if starOne then (some (key, (if ((((TsLean.Unknown.typeOf child) == (TsLean.JsString.ofUtf16 "object")) && (!(TsLean.Unknown.isNull child))) && (!(TsLean.Unknown.isArray child))) then (TsLean.Unknown.obj (TsLean.JsMap.ownEntries (TsLean.JsMap.fromEntries (TsLean.List.ofArray [] : (List (TsLean.JsString × TsLean.Unknown)))))) else child))) else none)
+          let childTails_some_21 ← childTails.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+          let grantsWhole_22 ← TsLeanCorpus.Apps.FieldPathProject.grantsWhole childTails_some_21
+          if grantsWhole_22 then
+            return (some (key, child))
+          if (!((((TsLean.Unknown.typeOf child) == (TsLean.JsString.ofUtf16 "object")) && (!(TsLean.Unknown.isNull child))) && (!(TsLean.Unknown.isArray child)))) then
+            return (if starOne then (some (key, child)) else none)
+          let isPlainObject_23 ← TsLeanCorpus.Apps.FieldPathProject.isPlainObject child
+          if isPlainObject_23 then
+            let child_kind_24 ← (TsLean.Unknown.asObj child).getDM (TsLean.failModel TsLean.ModelError.unsupported)
+            let childTails_some_25 ← childTails.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+            let projectRec_26 ← TsLeanCorpus.Apps.FieldPathProject.projectRec child_kind_24 childTails_some_25
+            let projected := projectRec_26
+            if (projected).isNone then
+              return (if starOne then (some (match (key, (TsLean.JsMap.fromEntries (TsLean.List.ofArray [] : (List (TsLean.JsString × TsLean.Unknown))))) with | (e_27, e_28) => (e_27, (TsLean.Unknown.obj (TsLean.JsMap.ownEntries e_28))))) else none)
+            let projected_some_29 ← projected.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+            return (some (match (key, projected_some_29) with | (e_30, e_31) => (e_30, (TsLean.Unknown.obj (TsLean.JsMap.ownEntries e_31)))))
+          return (if starOne then (some (key, child)) else none)) (TsLean.JsMap.ownEntries value)
+      let filterM_33 ← TsLean.Array.filterM (fun (entry : (Option (TsLean.JsString × TsLean.Unknown))) => do
+          pure (!(entry).isNone)) mapM_32
+      let present_35 ← TsLean.Array.mapM (fun kept_34 => kept_34.getDM (TsLean.failModel TsLean.ModelError.unsupported)) filterM_33
+      let entries := present_35
+      let eq_36 ← TsLean.JsNum.strictEq (TsLean.Array.length entries) (TsLean.JsNum.int 0)
+      return (if eq_36 then none else (some (TsLean.JsMap.fromEntries entries)))
+    return none
+partial_fixpoint
+def project (data : (TsLean.JsMap TsLean.Unknown)) (specs : (List TsLean.JsString)) : TsLean.JsResult TsLean.TslValue (TsLean.JsMap TsLean.Unknown) :=
+  do
+    let mapM_38 ← TsLean.Array.mapM (fun (s : TsLean.JsString) => do
+        let split_37 ← TsLean.JsString.split s (some (TsLean.JsString.ofUtf16 ".")) none
+        pure split_37) specs
+    let projectRec_39 ← TsLeanCorpus.Apps.FieldPathProject.projectRec data mapM_38
+    let result := projectRec_39
+    if (result).isNone then
+      return (TsLean.JsMap.fromEntries (TsLean.List.ofArray [] : (List (TsLean.JsString × TsLean.Unknown))))
+    let result_some_40 ← result.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    return result_some_40
 end TsLeanCorpus.Apps.FieldPathProject
 
 namespace TsLeanCorpus.Apps.FieldPathProject

@@ -31,7 +31,7 @@
     },
     {
       "path": "apps/field-path-project.ts",
-      "tsirHash": "32333a5aaadf26c6f34598fb31827ffea158bddbf7011da733ce6f237b5a6bf9"
+      "tsirHash": "83b51ef57866d9038453f1e3ed58d2ab05645e03b02804ea9a086d5aa72511e0"
     },
     {
       "path": "apps/field-path-shape.ts",
@@ -2262,7 +2262,7 @@
     },
     {
       "key": "v:apps/field-path-project.ts#project",
-      "reason": "no oracle: the translator refused it (TSL-E507: uses projectRec, which the translator refused (TSL-E512))"
+      "reason": "no oracle: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
     },
     {
       "key": "v:apps/field-path-project.ts#projectRec",

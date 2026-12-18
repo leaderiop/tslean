@@ -4377,10 +4377,17 @@
                                       "start": 6120
                                     },
                                     "type": {
-                                      "k": "opaque",
-                                      "origin": {
-                                        "k": "lib",
-                                        "name": "unknown"
+                                      "k": "map",
+                                      "key": {
+                                        "k": "str"
+                                      },
+                                      "plain": true,
+                                      "value": {
+                                        "k": "opaque",
+                                        "origin": {
+                                          "k": "lib",
+                                          "name": "unknown"
+                                        }
                                       }
                                     }
                                   },

@@ -69,17 +69,12 @@
         "start": 4860
       },
       "tsirId": "v:apps/field-path-project.ts#isPlainObject"
-    }
-  ],
-  "module": "apps/field-path-project.ts",
-  "refused": [
+    },
     {
-      "codes": [
-        "TSL-E507"
-      ],
-      "leanLine": 66,
-      "message": "uses projectRec, which the translator refused (TSL-E512)",
-      "reporter": "translator",
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.FieldPathProject.project",
+      "leanLine": 117,
+      "spanSource": "tsir",
       "ts": {
         "column": 24,
         "end": 6805,
@@ -90,12 +85,10 @@
       "tsirId": "v:apps/field-path-project.ts#project"
     },
     {
-      "codes": [
-        "TSL-E512"
-      ],
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.FieldPathProject.projectRec",
       "leanLine": 65,
-      "message": "parameter at body[1].then[2].init.receiver.args[0].body[6].then[0].init.args[0]: an opaque type → Map<str, an opaque type> has no conversion",
-      "reporter": "translator",
+      "spanSource": "tsir",
       "ts": {
         "column": 20,
         "end": 6533,
@@ -106,5 +99,7 @@
       "tsirId": "v:apps/field-path-project.ts#projectRec"
     }
   ],
+  "module": "apps/field-path-project.ts",
+  "refused": [],
   "version": "tsl-map/1"
 }

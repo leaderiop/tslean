@@ -20,10 +20,10 @@ def entry_1 : TsLean.Oracle.Entry
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/field-path-project.ts#isPlainObject`: no oracle — a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45) -/
 def entry_2 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/field-path-project.ts#isPlainObject: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
-/-- `v:apps/field-path-project.ts#project`: no oracle — the translator refused it (TSL-E507: uses projectRec, which the translator refused (TSL-E512)) -/
-def entry_3 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/field-path-project.ts#project: the translator refused it (TSL-E507: uses projectRec, which the translator refused (TSL-E512))"
-/-- `v:apps/field-path-project.ts#projectRec`: no oracle — the translator refused it (TSL-E512: parameter at body[1].then[2].init.receiver.args[0].body[6].then[0].init.args[0]: an opaque type → Map<str, an opaque type> has no conversion) -/
-def entry_4 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/field-path-project.ts#projectRec: the translator refused it (TSL-E512: parameter at body[1].then[2].init.receiver.args[0].body[6].then[0].init.args[0]: an opaque type → Map<str, an opaque type> has no conversion)"
+/-- `v:apps/field-path-project.ts#project`: no oracle — a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45) -/
+def entry_3 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/field-path-project.ts#project: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
+/-- `v:apps/field-path-project.ts#projectRec`: no oracle — a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45) -/
+def entry_4 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/field-path-project.ts#projectRec: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/
 def table : List (String × TsLean.Oracle.Entry) := [
