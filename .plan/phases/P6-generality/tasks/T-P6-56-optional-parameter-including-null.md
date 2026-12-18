@@ -3,7 +3,7 @@ id: T-P6-56
 title: "Optional parameter whose type includes null (`x?: T | null`): lower the null-and-undefined option that `TSL-E123` refuses today (29 tempo declarations, including every core `inputDate`)"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf115-impl-T-P6-56
 claimed_at: 2026-12-18T21:17Z
 size: M
@@ -182,3 +182,24 @@ D-17 (panel measurement, confirmed by grepping the plan): `TSL-E123` (null with 
   - The `leanKey` no-carrier fallback in `packages/translate/src/convert.ts` (catch → `undefined` / the chain's last alias) has no type that reaches it any more, only a record-shape-name collision. It is a cleanup candidate for a later task.
   - `?.` whose result is both nils, `&&` over both nils, `typeof` and string concatenation of both nils stay TSL-E500.
 - Next: the reviewer runs `pnpm check` (§9 step 5). The DRT exception of §9 applies (`packages/drt/**` and `lean/TsLean/**` changed), but mutation runs are deferred (D-21).
+
+### 2026-12-19T00:20Z · wf115-rev-T-P6-56 · review → in-progress (changes requested)
+- Reviewed the branch at fd46a683d (base 096f10f97 = main, so no rebase was needed). The tracker diff vs main is empty. `node scripts/check-plan.mjs --touches-diff T-P6-56` → exit 0 (59 paths). `pnpm typecheck:packages` → exit 0. `lake build TsLean` → OK.
+- Acceptance, re-run: `npx vitest run tests/vitest-projects.test.ts packages/{translate,drt,tsir,front}/test/null-and-undefined-option.test.ts` → exit 0, 27 tests.
+- Reviewer probes, at the public interface: a throwaway fixture extracted, translated and elaborated with `lake env lean`; it is not committed.
+  - Correct, by reading the emission and elaborating it: `x ?? null`, `x ?? undefined`, `x || null`, a mutable `let y: number | null | undefined`, `x !== undefined && x === null` on a local, `x === null ? 1 : x === undefined ? 2 : x`, `!!x`, conversion to `unknown`, `[x, null, undefined]`, a `{ v: x }` record, a callee parameter `(x?: number | null) => number` called with `null` and with no argument, and a local relay.
+  - FAILED: a record field declared `f: number | null | undefined` (not optional). Before T-P6-56 it was TSL-E123; it now maps to `Nilable`. Read where the checker narrowed it, it is reported `emitted` by `translate()`, but the Lean does not elaborate:
+    - `r.f !== undefined && r.f === null` emits `(r.f).isNone`.
+    - `r.f !== undefined && r.f !== null ? r.f + 1 : 0` emits `r.f.getDM`.
+    - `if (r.f) return r.f` emits `r.f.getDM`.
+    - `r.f !== undefined ? r.f : 0` emits `if … then r.f else …` at `Option JsNum`.
+    - Lean: "Invalid field `isNone`/`getDM` … of type `Nilable JsNum`" and "Application type mismatch: r.f has type Nilable JsNum but is expected to have type Option JsNum".
+    - Cause: `nilableCarrier` (eq) and `narrow` (expr.ts) recognise only a `var` whose local is declared both. A member read carries only its narrowed TSIR type, so `optionNone` and the option paths treat it as a one-nil `Option`.
+    - Effect: a declaration that was a clean per-declaration refusal on main is now "emitted" Lean that breaks the elaboration of its whole module.
+- Mutations (independent of the implementer's list):
+  - `tsir/src/value.ts` check: `v.k === "null" && ty.none === "both"` → `v.k === "null"`. Killed by `packages/tsir/test/null-and-undefined-option.test.ts`.
+  - `translate/src/convert.ts`: the out-of-both refusal `if (src.k === "option" && src.none === "both") return undefined` removed. SURVIVED the whole `npx vitest run packages/translate` (207 files, 3328 tests).
+- Not run, because of the bounce (§9 order): the generality census `--check`, the check-steps, the whole suites of the other packages, and the pre-merge gate. Baseline-only: n/a.
+- Findings (changes requested):
+  - [ ] F1: a narrowed read of a `T | null | undefined` value that is not a local (at least a record field `f: T | null | undefined`; check element and other member reads too) must either be emitted through the `Nilable` carrier (`isNull`/`isUndef` for `===`, `notUndef?`/`notNull?`/`val?` for the narrowed read, as `narrow` does for a local) or be refused (TSL-E500, or TSL-E123 at the front for such a field). It must never be reported `emitted` with Lean that fails to elaborate. Add Node-vs-Lean rows (or refusal assertions) to `packages/translate/test/null-and-undefined-option.test.ts` for the four forms above: `r.f === null` after `r.f !== undefined`, the payload after both tests, truthiness then read, and `r.f !== undefined ? r.f : 0`.
+  - [ ] F2: the convert.ts out-of-both refusal (`plan`, `src.none === "both"` → `undefined`) has no killing test. Add a test that pins the refusal, or record why the mutant is equivalent on every reachable input.
