@@ -3,7 +3,7 @@ id: T-P6-53
 title: "Date setters on a local receiver: a spec 007 §4a change (own CCR) admits a `Date` writer on a local exactly where §2-§4 admit a field write to a local record of the same provenance; `TSL-E313` elsewhere; alias grid"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf113-impl-T-P6-53
 claimed_at: 2026-12-18T12:37:57Z
 size: M

@@ -135,6 +135,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/error-constructors.test.ts",
   "packages/translate/test/date-intl-model.test.ts",
   "packages/translate/test/date-objects.test.ts",
+  "packages/translate/test/date-setters-local.test.ts",
   "packages/translate/test/unary-plus.test.ts",
   "packages/translate/test/library-callback-flows.test.ts",
   "packages/translate/test/libconst-rows.test.ts",

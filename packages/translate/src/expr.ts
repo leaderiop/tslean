@@ -960,6 +960,9 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       return { bindings: [...bindings, ...calleeBindings, bound.binding], doc: ident(bound.name) }
     }
     case "libCall": {
+      // A `Date` setter on an owned local `Date` is that local's rebinding (T-P6-53, `builders.ts#REBINDINGS`).
+      const rebinding = ctx.rebindings.get(expr)
+      if (rebinding !== undefined) return emitRebinding(expr, rebinding, ctx)
       refuseDroppedLocalWrite(expr, ctx)
       // An Effect row (EL-COMP-011 §4, §10): the adapter's emission (`effect.ts`, T-P5-03b).
       if (expr.model.startsWith("pkg:effect/")) return emitEffectCall(expr, ctx)
@@ -2497,9 +2500,9 @@ function emitArgs(
  * (`rebindStatements`) assigns to it. The receiver is the local's current value; the arguments are evaluated first, in
  * order, each converted at its flow site (an element, a key, a value of the receiver's type: the catalogue's value
  * flows); a fallible update (a numeric key) is bound with `←`. */
-function emitRebinding(expr: Extract<TsirExpr, { readonly k: "extCall" }>, rebinding: Rebinding, ctx: DeclarationScope): Emission {
+function emitRebinding(expr: Extract<TsirExpr, { readonly k: "extCall" | "libCall" }>, rebinding: Rebinding, ctx: DeclarationScope): Emission {
   const row = rebindingRow(rebinding.owner, rebinding.member)
-  if (row === undefined || expr.receiver === undefined) return refuse("TSL-E500", `the update \`${rebinding.owner}#${rebinding.member}\` of a local builder has no emission`)
+  if (row === undefined || expr.receiver === undefined || expr.receiver === null) return refuse("TSL-E500", `the update \`${rebinding.owner}#${rebinding.member}\` of a local builder has no emission`)
   const receiver = emitExpr(expr.receiver, ctx)
   const { bindings, argDocs } = emitArgs(expr.args, ctx, "library")
   const type = declResolver(declsOf(ctx)).resolve(expr.receiver.type)

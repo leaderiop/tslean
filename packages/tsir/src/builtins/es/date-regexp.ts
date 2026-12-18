@@ -1,4 +1,4 @@
-import { registerArea } from "../catalogue.ts"
+import { registerArea, type BuiltinFacts } from "../catalogue.ts"
 import { classified, VALUE_OF_OPERAND } from "./members.ts"
 
 // `Date` (T-P6-32): the static `Date.UTC` (`Date.UTC`) runs the time-value model of `lean/TsLean/Lib/Date.lean`, reading no
@@ -11,6 +11,12 @@ import { classified, VALUE_OF_OPERAND } from "./members.ts"
 // modelled engine of `lean/TsLean/Regex.lean` (EL-COMP-012 §6.1). The mutating members (the `Date#set*` table,
 // `RegExp#compile`/`exec`/`test`) are ported into `catalogue.ts`'s cross-cutting tables; every lib member is still
 // listed (D-03 §3).
+/** The result of `getTime` and of the UTC getters (T-P6-53): a Number computed from the receiver's [[DateValue]] slot
+ * (ECMA-262 §21.4.4.10, §21.4.4.12-19), a primitive that shares no storage with the receiver. The ownership passes read
+ * such a call as a READ of its receiver (`isReceiverRead`, spec 007 §4a), so `d.setUTCDate(d.getUTCDate() + 1)` keeps
+ * `d` an owned local builder. `valueOf` keeps `VALUE_OF_OPERAND` (the catalogue's one reading of every `valueOf`). */
+const TIME_VALUE_RESULT: Partial<BuiltinFacts> = { result: { k: "value" } }
+
 registerArea(
   classified(
     [
@@ -24,9 +30,9 @@ registerArea(
       // time-value cell of `lean/TsLean/Lib/Date.lean`. A setter writes its receiver (the `Date#set*` row of `catalogue.ts`'s
       // writers): R-ReceiverMutation admits it on fresh storage only (`TSL-E313`).
       { owner: "Date", member: "constructor", placement: "constructor", facts: {}, forms: ["Date.new:time", "Date.new:copy"], spec: "ECMA-262 §21.4.2.1 Date ( ...values ) (step 4.a reads a Date argument's [[DateValue]] slot; step 4.b-c TimeClip(ToNumber(v)))" },
-      { owner: "Date", member: "getTime", placement: "instance", facts: {}, forms: ["Date.timeValue"], spec: "ECMA-262 §21.4.4.10 Date.prototype.getTime" },
+      { owner: "Date", member: "getTime", placement: "instance", facts: TIME_VALUE_RESULT, forms: ["Date.timeValue"], spec: "ECMA-262 §21.4.4.10 Date.prototype.getTime" },
       { owner: "Date", member: "valueOf", placement: "instance", facts: VALUE_OF_OPERAND, forms: ["Date.timeValue"], spec: "ECMA-262 §21.4.4.44 Date.prototype.valueOf" },
-      ...["FullYear", "Month", "Date", "Day", "Hours", "Minutes", "Seconds", "Milliseconds"].map((field) => ({ owner: "Date", member: `getUTC${field}`, placement: "instance" as const, facts: {}, forms: ["Date.getUTC" as const], spec: `ECMA-262 §21.4.4 Date.prototype.getUTC${field}` })),
+      ...["FullYear", "Month", "Date", "Day", "Hours", "Minutes", "Seconds", "Milliseconds"].map((field) => ({ owner: "Date", member: `getUTC${field}`, placement: "instance" as const, facts: TIME_VALUE_RESULT, forms: ["Date.getUTC" as const], spec: `ECMA-262 §21.4.4 Date.prototype.getUTC${field}` })),
       { owner: "Date", member: "setTime", placement: "instance", facts: {}, forms: ["Date.setUTC"], spec: "ECMA-262 §21.4.4.27 Date.prototype.setTime" },
       ...["FullYear", "Month", "Date", "Hours", "Minutes", "Seconds", "Milliseconds"].map((field) => ({ owner: "Date", member: `setUTC${field}`, placement: "instance" as const, facts: {}, forms: ["Date.setUTC" as const], spec: `ECMA-262 §21.4.4 Date.prototype.setUTC${field}` })),
     ],

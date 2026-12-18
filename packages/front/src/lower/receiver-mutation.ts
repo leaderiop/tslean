@@ -311,6 +311,12 @@ export const REBINDABLE_MEMBERS: { readonly [owner: string]: readonly string[] }
   Array: ["push", "unshift", "pop", "shift", "splice"],
   Map: ["set", "delete", "clear"],
   Set: ["add", "delete", "clear"],
+  // T-P6-53 (spec 007 §4a, CCR-EL-313, D-17): the `Date` writers the value model has, `setTime` and the `setUTC*` setters
+  // (T-P6-52's `Date.setUTC` form). A `Date` is a one-slot record (its [[DateValue]]); a setter on an owned, non-escaping
+  // local `Date` is admitted exactly where a write to a local builder is, and rebinds the local to the cell of the new time
+  // value (`d := new Date(d.setUTCDate(n))`). The local-time setters (`setDate`, `setMonth`, …) are refused before this rule
+  // (`TSL-E214`, realm.8, T-P6-54) and are no rows here.
+  Date: ["setTime", "setUTCFullYear", "setUTCMonth", "setUTCDate", "setUTCHours", "setUTCMinutes", "setUTCSeconds", "setUTCMilliseconds"],
 }
 
 const isRebindable = (owner: string, member: string): boolean => Object.hasOwn(REBINDABLE_MEMBERS, owner) && REBINDABLE_MEMBERS[owner]!.includes(member)

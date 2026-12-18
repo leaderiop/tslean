@@ -1,4 +1,4 @@
-import { builtinCallOf } from "@ts-lean/tsir/builtins"
+import { builtinCallOf, DATE_FORM_MEMBERS } from "@ts-lean/tsir/builtins"
 import { exprParts, FIELD_ROLES, stmtParts, type TsirExpr, type TsirFunction, type TsirStmt, type TsirType } from "@ts-lean/tsir"
 import type { FacadeEmission } from "./facade.ts"
 import { setKey } from "./facade.ts"
@@ -47,6 +47,22 @@ const keyed = (pure: string, fallible: string, valueArgs: number): RebindingRow 
   return { fn: numeric ? fallible : pure, monadic: numeric, args: [call.receiver, `(${key} ${call.args[0]})`, ...call.args.slice(1, 1 + valueArgs)] }
 }
 
+/** The `Date` setters a local builder may be updated by (T-P6-53): the members of T-P6-52's `Date.setUTC` form. */
+const DATE_SETTERS: readonly string[] = [...DATE_FORM_MEMBERS].filter(([, row]) => row.form === "Date.setUTC").map(([member]) => member)
+
+/** A `Date` setter's update (T-P6-53, spec 007 §4a): the cell of the new time value the setter returns,
+ * `TsLean.JsDate.ofTime =<< TsLean.JsDate.<member> d a (some b | none) …`. ECMA-262 §21.4.4.27-36: each setter stores
+ * `TimeClip(…)` in the [[DateValue]] slot and returns that same Number, so the rebound cell is `new Date(returned)`
+ * (`ofTime` of a time value is that time value: TimeClip is the identity on one). The arguments are the facade's
+ * (`facade.ts`, `Date.setUTC`, whose form takes at least one): the first as given, every later one an `Option`, `none` when absent (the date's own
+ * field). Fallible like the setter itself (a non-integral argument fails `nonIntegral`). The member count of optional
+ * arguments is the catalogue form's (`DATE_FORM_MEMBERS`, the lib signature's most arguments). */
+const dateSetter = (member: string): RebindingRow => (call) => {
+  const optional = (DATE_FORM_MEMBERS.get(member)?.maxArgs ?? 1) - 1
+  const rest = Array.from({ length: optional }, (_, i) => (call.args[i + 1] === undefined ? "none" : `(some ${call.args[i + 1]})`))
+  return { fn: `TsLean.JsDate.ofTime =<< TsLean.JsDate.${member}`, monadic: true, args: [call.receiver, call.args[0]!, ...rest] }
+}
+
 /** The update term of each rebindable member, by the catalogue's canonical owner and member (the same table as the
  * front end's `REBINDABLE_MEMBERS`; `local-builder-rebinding.test.ts` pins that the two agree). Each is the
  * ECMA-262 effect of the member on its receiver, as a function of the receiver's value:
@@ -59,7 +75,9 @@ const keyed = (pure: string, fallible: string, valueArgs: number): RebindingRow 
  *   (`posInf`, step 9). The front end admits only a `number` `start` and `deleteCount` (`rebindableArgs`);
  * - `Map#set(k, v)` / `delete(k)` / `clear()` (§24.1.3) and `Set#add(v)` / `delete(v)` / `clear()` (§24.2.4) are the
  *   `JsMap` / `JsSet` functional updates (`lean/TsLean/Map.lean`, `Set.lean`): an existing key keeps its position, a new
- *   one is appended, so insertion order is JavaScript's. */
+ *   one is appended, so insertion order is JavaScript's;
+ * - `Date#setTime(t)` and `setUTC<Field>(…)` (§21.4.4.27-36, T-P6-53) store the new time value in the cell
+ *   ({@link dateSetter}). */
 export const REBINDINGS: { readonly [owner: string]: { readonly [member: string]: RebindingRow } } = {
   Array: {
     push: (call) => ({ fn: "TsLean.Array.concat", monadic: false, args: [call.receiver, listOf(call.bareArgs)] }),
@@ -82,6 +100,7 @@ export const REBINDINGS: { readonly [owner: string]: { readonly [member: string]
     delete: keyed("TsLean.JsSet.delete", "TsLean.JsSet.deleteM", 0),
     clear: () => ({ fn: "TsLean.JsSet.empty", monadic: false, args: [] }),
   },
+  Date: Object.fromEntries(DATE_SETTERS.map((member) => [member, dateSetter(member)])),
 }
 
 /** The element a TAKING call hands out (T-P0-79): `const x = xs.pop()` keeps the removed element, the last one or
@@ -140,6 +159,8 @@ export const REBINDING_NAMES: readonly string[] = [
   "TsLean.JsKey.bool",
   "_root_.List.getLast?",
   "_root_.List.head?",
+  "TsLean.JsDate.ofTime",
+  ...DATE_SETTERS.map((member) => `TsLean.JsDate.${member}`),
 ]
 
 /** A rebinding: the local the call updates, and the member (canonical owner and name) whose row emits it. */
