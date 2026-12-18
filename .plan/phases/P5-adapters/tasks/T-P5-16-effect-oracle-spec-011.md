@@ -3,7 +3,7 @@ id: T-P5-16
 title: "EL-COMP-011 §10 states the Lean oracle's answer for an Effect function (T-P5-14's encoding)"
 phase: P5
 lane: adapters
-status: review
+status: in-progress
 owner: wf110-impl-T-P5-16
 claimed_at: 2026-12-18T05:49Z
 size: S
@@ -21,7 +21,7 @@ ccr: CCR-EL-338
 
 # T-P5-16 — EL-COMP-011 §10 states the Lean oracle's answer for an Effect function
 
-> **Status:** `review` · **Size:** S · **Lane:** adapters · **Priority:** normal
+> **Status:** `in-progress` · **Size:** S · **Lane:** adapters · **Priority:** normal
 > **Depends on:** [T-P5-14](T-P5-14-effect-oracle-answer.md), [T-P6-72](../../P6-generality/tasks/T-P6-72-port-operation-contract.md)
 
 ## Goal
@@ -79,3 +79,10 @@ T-P5-14 had to record its two semantic decisions (stub reply sequences vs a pure
 - Deviations: the Deliverables list "a constant" among the positions with no codec; on `main` (T-P5-14, `oracle.ts` constant branch) a module constant whose type IS `Effect<…>` is answered like a function's result, so the text says "a constant whose type holds an Effect inside another type" and names the answered constant explicitly. The narrowed list also names the two refusals §7.6 adds beyond the Deliverables (port shape, backward mode) and T-P5-18's `Option`/`Result` positions, so §10 claims no more than the code answers.
 - Open: none.
 - Next: reviewer (§9); train candidate.
+
+### 2026-12-18T13:30Z · wf110-rev-T-P5-16 · review → in-progress (changes requested)
+- Reviewed: diff `main...181eb0491` (3 paths, all inside touches on main: `check-plan --touches-diff T-P5-16` → exit 0; tracker diff empty). Acceptance re-run from the branch: `check-registries` → exit 0, `check-links` → exit 0 (288 links), `check-ccr` → exit 0 (331/331); `node scripts/check-plan.mjs` → exit 0. Probes: CCR-EL-338 renamed in `spec/README.md` → `check-ccr` exit 1 (killed), restored; a bogus target in the new EL-COMP-009 link → `check-links` still exit 0 (confirms the implementer's note: pre-existing gap of the gate, not this task's). Deviations 1 and 2 accepted (the Effect constant is answered on main: `oracle.ts` constant branch, `effectChannelsOf(c.type)`).
+- Findings:
+  - [ ] **§10 over-claims "only".** The new paragraph says the oracle refuses "only the positions EL-COMP-009 §7.6 still refuses" and then lists, for ports, only "a port whose operations are not required functions returning `Effect<A, E>` with no requirement of their own". `packages/translate/src/oracle.ts#portsOf` also refuses, with tests pinning each reason in `packages/translate/test/effect-oracle.test.ts` (lines 146-158): (a) a requirement `R` that is not a services record ("the requirement `R` is not a services record"); (b) an optional port ("the port `P` is optional"); (c) a port that is not an operations record; (d) an operation that IS a required function returning `Effect<A, E>` with no requirement but has a rest parameter ("has a rest parameter"). (a)–(c) are not "a port whose operations are …", and (d) satisfies the stated admission condition yet is refused, so the text names positions as answered that the code refuses (contrary to the handoff's "§10 claims no more than the code does"). Fix: replace that clause with a non-enumerating one, e.g. "a requirement `R` or a port shape the oracle does not admit (EL-COMP-009 §7.6: a services record of required, non-optional ports, each an operations record of required functions with no rest parameter returning `Effect<A, E>` with no requirement of their own)", or simply "a services record or port shape EL-COMP-009 §7.6 does not admit", so the list neither restates nor contradicts §7.6 (Pitfall) and stays true when T-P5-21 (claimed; `oracle.ts`, port records with a data field) widens the admitted port shape. Mirror the wording in the CCR-EL-338 rows of EL-COMP-011 and `spec/README.md`. Re-run the three spec gates.
+- Mutations (reviewer, independent): 1 run, 1 killed (CCR rename → check-ccr); link-target probe not caught by check-links (pre-existing gate scope).
+- baseline-only: n/a (no full gate: changes requested).
