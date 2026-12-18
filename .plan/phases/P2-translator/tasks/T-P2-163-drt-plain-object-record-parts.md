@@ -3,7 +3,7 @@ id: T-P2-163
 title: "DRT's record walk (`recordParts`, `packages/drt/src/compare.ts`) descends into the values of a string-keyed plain object (the `map` marked `plain`), as it does into an ES `Map`"
 phase: P2
 lane: drt
-status: review
+status: in-progress
 owner: wf109-impl-T-P2-163
 claimed_at: 2026-12-18T01:42:38Z
 size: S
@@ -153,3 +153,12 @@ values (`<key #i>`, `<value #i>`).
 - Baseline-only: n/a (no full check: merge train §9.1).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-18T04:00Z · wf109-train-1 · review → in-progress (changes requested)
+- Merge train wf109-train-1 (stack on main `b67586212`: T-P2-163, then T-P5-20). Full gate `pnpm check` on the stack top `386f9285f` → exit 1: ratchet 17284 tests, **1 unexpected failure**, 3 known failures (the baseline evaluate-decision.differential tests).
+- The failure: `tests/vitest-projects.test.ts > vitest project classification > (d) a test file outside the list must not reach a child-process API (classify it as spawning)`:
+  `packages/drt/test/plain-object-record-parts.test.ts (reaches a child-process API via packages/drt/src/run.ts): add it to SPAWNING_TESTS in vitest.config.ts`.
+- Bisect (targeted `npx vitest run tests/vitest-projects.test.ts` on stack prefixes, load 19.7): main `b67586212` → 7 passed; prefix T-P2-163 (`d480f5380`) → 1 failed; stack top → 1 failed. Deterministic, not load-related. T-P2-163 is the first red prefix.
+- Changes requested:
+  - [ ] add `packages/drt/test/plain-object-record-parts.test.ts` to `SPAWNING_TESTS` in `vitest.config.ts` (membership-only change: no touches amendment, §8; run `npx vitest run tests/vitest-projects.test.ts packages/drt/test/plain-object-record-parts.test.ts`, §7 (b)), or make the test not import a module that reaches `packages/drt/src/run.ts`;
+  - [ ] re-review (§9), then `train: ready`.
