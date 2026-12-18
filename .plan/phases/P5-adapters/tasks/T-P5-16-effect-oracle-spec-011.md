@@ -3,9 +3,9 @@ id: T-P5-16
 title: "EL-COMP-011 §10 states the Lean oracle's answer for an Effect function (T-P5-14's encoding)"
 phase: P5
 lane: adapters
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf110-impl-T-P5-16
+claimed_at: 2026-12-18T05:49Z
 size: S
 priority: normal
 depends_on: [T-P5-14, T-P6-72]
@@ -16,6 +16,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-014, ADR-EL-016]
 evidence: []
+ccr: CCR-EL-338
 ---
 
 # T-P5-16 — EL-COMP-011 §10 states the Lean oracle's answer for an Effect function
