@@ -3,9 +3,9 @@ id: T-P5-20
 title: "The T-P5-03c Effect runner test writes its scratch module under the OS temp dir, and the test-tree purity tripwire sees a repository root by its value, not its name"
 phase: P5
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf109-impl-T-P5-20
+claimed_at: 2026-12-18T01:42Z
 size: S
 priority: normal
 depends_on: []

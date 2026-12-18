@@ -43,6 +43,7 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
 | T-P4-28 | `in-progress` | wf90-impl-T-P4-28 | T-RUN-07, T-PIPE-11 |
+| T-P5-20 | `claimed` | wf109-impl-T-P5-20 | T-TRK-15 |
 
 ## 4. Fulfils ledger
 
@@ -420,7 +421,7 @@ T-RUN-07 → T-PIPE-11 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
 | [T-TRK-12](epics/TRK/tasks/T-TRK-12-federated-tracker-snippets.md) | Update claim/merge snippets for federated trackers (PROTOCOL §5/§9 and .tasks/README.md) | `done` | claude-impl-TRK12 | S |  | W19 | T-TRK-17, T-BLT-09, T-TRK-11 | D-01 | T13 | — |
 | [T-TRK-13](epics/TRK/tasks/T-TRK-13-step10-spawn-adapter.md) | Move the child-process import out of check-step 10 behind a thin spawn adapter, so a behavioural test drives run() with injected git and runNode (kills the P1/P2 survivors of the source-text pin) | `done` | claude-impl-TRK13 | S |  | W1 | T-TRK-11 | D-01 | T14 | — |
 | [T-TRK-14](epics/TRK/tasks/T-TRK-14-step10-spawn-adapter-test.md) | Test the real check-step 10 spawn adapter and step wrapper in a SPAWNING_TESTS test (exit-status propagation, cwd, stderr, root) | `done` | wf2-impl-T-TRK-14 | S |  | W34 | T-TRK-13, T-FLOW-05, T-PIPE-07, T-FLOW-19, T-OUT-16, T-CHK-25, T-BLT-25 | D-01 | T15 | — |
-| [T-TRK-15](epics/TRK/tasks/T-TRK-15-spec-scratch-under-tmpdir.md) | The spec-bench scratch directories live under os.tmpdir(), not the project root; the purity guard stays strict | `todo` | — | S |  | W50 | T-TRK-08, T-TRK-09, T-RUN-05, T-P3-13, T-BLT-23, T-P0-27, T-P0-45, T-P0-79, T-P6-20 | D-01 | T16 | — |
+| [T-TRK-15](epics/TRK/tasks/T-TRK-15-spec-scratch-under-tmpdir.md) | The spec-bench scratch directories live under os.tmpdir(), not the project root; the purity guard stays strict | `todo` | — | S |  | W50 | T-TRK-08, T-TRK-09, T-RUN-05, T-P3-13, T-BLT-23, T-P0-27, T-P0-45, T-P0-79, T-P6-20, T-P5-20 | D-01 | T16 | — |
 | [T-TRK-16](epics/TRK/tasks/T-TRK-16-census-read-only-qadi.md) | The qadi census builds its Lean cache outside ../qadi, so ../qadi is read-only for every census run | `done` | wf14-impl-T-TRK-16 | S |  | W42 | T-PIPE-07, T-P0-64, T-P6-02, T-TRK-14, T-FLOW-19, T-OUT-16, T-CHK-25, T-OUT-21, T-FLOW-25, T-FLOW-24, T-FLOW-28, T-BLT-35 | D-01 | T17 | — |
 | [T-TRK-17](epics/TRK/tasks/T-TRK-17-ccr-reservation-order-free.md) | CCR reservations are unique but order-free: check-plan no longer forces independent tasks to merge in CCR order | `done` | impl-T-TRK-17 | S | soundness | W0 | — | D-01 | T18 | — |
 | [T-TRK-18](epics/TRK/tasks/T-TRK-18-ccr-check-survivor-tests.md) | Pin checkCcr: a 4-digit CCR is rejected and a duplicate register row is rejected | `done` | impl-T-TRK-18 | S |  | W1 | T-TRK-17 | D-01 | T18 | — |
