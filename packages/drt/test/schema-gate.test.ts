@@ -1,11 +1,13 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import * as fc from "fast-check"
-import { beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 import { typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
 import { argumentsArbitrary } from "../src/arbitrary.ts"
-import { caseArbitrary, functionSeed, generateCases, inputDomainDischarges, loadSchema, makeCase, mergeReports } from "../src/run.ts"
+import { caseArbitrary, functionSeed, generateCases, inputDomainDischarges, loadSchema, makeCase, mergeReports, runDrt } from "../src/run.ts"
 import type { DrtFunction, DrtReport, InputDomainDischarge, SchemaParam } from "../src/run.ts"
 
 /** T-P5-12 — the DRT run draws a schema input domain from its schema, and its report records one discharge per
@@ -56,6 +58,13 @@ describe("caseArbitrary draws a loaded schema domain from its schema (T-P5-12)",
     expect(tuples.every((t) => typeof t[0] === "string" && /^[a-z]+$/.test(t[0]))).toBe(true)
     // `subject` keeps the type-derived strings: some of them are not RoleNames (it is not drawn from the schema).
     expect(tuples.some((t) => typeof t[1] === "string" && !/^[a-z]+$/.test(t[1]))).toBe(true)
+  })
+
+  it("the parameters not drawn from a schema keep the module's literal pools", () => {
+    const literals = { strings: ["literal-Subject-1"] }
+    const tuples = fc.sample(caseArbitrary(describeRole([roleName]), codec, literals), { seed: SEED, numRuns: CASES })
+    expect(tuples.some((t) => t[1] === "literal-Subject-1")).toBe(true)
+    expect(tuples.every((t) => /^[a-z]+$/.test(t[0] as string))).toBe(true)
   })
 
   it("the run's cases discharge the domain: ASSUMED → validated, every case checked, none outside", () => {
@@ -135,6 +144,43 @@ describe("the report records one discharge per domain (DrtReport.inputDomains)",
     const a = base("v:m#b", [dis("v:m#b", 1, "validated"), dis("v:m#b", 0, "validated"), dis("v:m#z", 0, "ASSUMED")], notRun)
     const b = base("v:m#a", [dis("v:m#a", 0, "validated"), dis("v:m#z", 0, "ASSUMED")], notRun)
     expect(mergeReports([a, b]).inputDomains).toEqual([dis("v:m#a", 0, "validated"), dis("v:m#b", 0, "validated"), dis("v:m#b", 1, "validated"), dis("v:m#z", 0, "ASSUMED")])
+  })
+
+  it("runDrt records a not-run declaration's domain ASSUMED, in every shard (no oracle is started: nothing runs)", async () => {
+    const hidden: DrtFunction = { ...describeRole([roleName]), exported: false }
+    const opts = { functions: [hidden], modules: [{ path: MODULE, tsirHash: "h" }], codec, oracle: { command: "/nonexistent/tsl-oracle", args: [], cwd: REPO }, seed: SEED, casesPerFunction: 2, timeoutMs: 1000, profile: "pr" }
+    const want = [{ decl: DECL, param: 0, schemaId: SCHEMA_ID, before: "ASSUMED", after: "ASSUMED", cases: 0, outside: 0, reason: "no case was run" }]
+    expect((await runDrt(opts)).inputDomains).toEqual(want)
+    expect((await runDrt({ ...opts, shard: { index: 1, count: 2 } })).inputDomains).toEqual(want)
+    // A declaration with no domain adds none.
+    expect((await runDrt({ ...opts, functions: [{ ...describeRole(undefined), exported: false }] })).inputDomains).toEqual([])
+  })
+
+  describe("a run of the real fixture module against an oracle that answers outside the model", () => {
+    // The oracle declines every request for the declaration (`fail unsupported`): every case is counted outside the
+    // model, never compared, and the run passes; what is under test is that the run's own cases discharge the domain.
+    // Any other id (the run's synchronization probe, EL-COMP-009 §7.1) is an unknown declaration: `error`.
+    let dir = ""
+    beforeAll(() => {
+      dir = mkdtempSync(join(tmpdir(), "tsl-schema-gate-"))
+      writeFileSync(join(dir, "oracle.mjs"), [
+        "let buf = \"\"",
+        "const answer = (req) => (req.fn === " + JSON.stringify(DECL) + " ? { fail: \"unsupported\" } : { error: \"unknown function \" + req.fn })",
+        "process.stdin.setEncoding(\"utf8\")",
+        "process.stdin.on(\"data\", (c) => { buf += c; let nl; while ((nl = buf.indexOf(\"\\n\")) >= 0) { const req = JSON.parse(buf.slice(0, nl)); buf = buf.slice(nl + 1); process.stdout.write(JSON.stringify(answer(req)) + \"\\n\") } })",
+        "",
+      ].join("\n"))
+    })
+    afterAll(() => {
+      if (dir !== "") rmSync(dir, { recursive: true, force: true })
+    })
+
+    it("the report records the run's discharge: ASSUMED → validated over every case drawn from the schema", async () => {
+      const report = await runDrt({ functions: [describeRole([roleName])], modules: [{ path: MODULE, tsirHash: "h" }], codec, oracle: { command: process.execPath, args: [join(dir, "oracle.mjs")], cwd: dir }, seed: SEED, casesPerFunction: 12, timeoutMs: 5000, profile: "test" })
+      expect(report.verdict).toBe("pass")
+      expect(report.functions.map((f) => [f.key, f.cases, f.outOfModel])).toEqual([[DECL, 12, 12]])
+      expect(report.inputDomains).toEqual([{ decl: DECL, param: 0, schemaId: SCHEMA_ID, before: "ASSUMED", after: "validated", cases: 12, outside: 0, reason: null }])
+    }, 60_000)
   })
 
   it("a shard report from before T-P5-12 (no inputDomains) merges to an empty list", () => {

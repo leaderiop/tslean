@@ -443,7 +443,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
     const fn = d.decl.slice(d.decl.indexOf("#") + 1)
     const schema = `${d.schema.module}#${d.schema.name}`
     const hash = hashes.get(row.module)
-    const evidence = ctx.drt === undefined || ctx.drt === null || ctx.drt.doc === null || hash === undefined ? null : inputDomainEvidence(ctx.drt.report, ctx.drt.doc, d, { path: row.module, tsirHash: hash })
+    const evidence = ctx.drt === undefined || ctx.drt === null || hash === undefined ? null : inputDomainEvidence(ctx.drt.report, ctx.drt.doc, d, { path: row.module, tsirHash: hash })
     const judged = judgeInputDomain(evidence)
     const id = addRegister({
       id: `s:${d.decl.slice(2)}.${d.paramName}`,
