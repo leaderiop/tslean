@@ -3,7 +3,7 @@ id: T-P6-56
 title: "Optional parameter whose type includes null (`x?: T | null`): lower the null-and-undefined option that `TSL-E123` refuses today (29 tempo declarations, including every core `inputDate`)"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf115-impl-T-P6-56
 claimed_at: 2026-12-18T21:17Z
 size: M
@@ -203,3 +203,52 @@ D-17 (panel measurement, confirmed by grepping the plan): `TSL-E123` (null with 
 - Findings (changes requested):
   - [ ] F1: a narrowed read of a `T | null | undefined` value that is not a local (at least a record field `f: T | null | undefined`; check element and other member reads too) must either be emitted through the `Nilable` carrier (`isNull`/`isUndef` for `===`, `notUndef?`/`notNull?`/`val?` for the narrowed read, as `narrow` does for a local) or be refused (TSL-E500, or TSL-E123 at the front for such a field). It must never be reported `emitted` with Lean that fails to elaborate. Add Node-vs-Lean rows (or refusal assertions) to `packages/translate/test/null-and-undefined-option.test.ts` for the four forms above: `r.f === null` after `r.f !== undefined`, the payload after both tests, truthiness then read, and `r.f !== undefined ? r.f : 0`.
   - [ ] F2: the convert.ts out-of-both refusal (`plan`, `src.none === "both"` → `undefined`) has no killing test. Add a test that pins the refusal, or record why the mutant is equivalent on every reachable input.
+
+### 2026-12-19T00:58Z · wf115-impl-T-P6-56 · in-progress → review
+- Fixed the review findings on 9468f2b4b (base still 096f10f97 = main). No touches amendment: every changed path was already in touches.
+- F1, fixed by emitting through the carrier (`packages/translate/src/expr.ts`, `types.ts`):
+  - A record field declared `T | null | undefined` (plain `.f` read, nested `o.s.f` included) is read like a local declared both (`narrow`). Narrowed to `T | null`, it is `(TsLean.Nilable.notUndef? r.f).getDM`. Narrowed to `T | undefined`, it is `notNull?`. Narrowed to the payload, it is `(TsLean.Nilable.val? r.f).getDM`. The `val?` read covers all three existing unwrap paths: plain, union variant and `typeof` member.
+  - A tuple member declared both and read at a literal index works the same way (`emitTupleRead`). `tupleReadNarrows` (types.ts) now counts the one-nil narrowing as an unwrap.
+  - `=== null` / `=== undefined` on such a narrowed read keeps the existing option test: the read is already the one-nil `Option`, so `isNone` is exact. `nilableCarrier` is unchanged.
+  - Other non-local reads were already refused TSL-E500, so they need no change: array element of `(T | null | undefined)[]`, plain-object property of `Record<string, T | null | undefined>`, and `?.f` whose value is both.
+  - Rows: the fixture `packages/front/test/fixtures/null-and-undefined-option/input.ts` gains `Slot`/`Outer` and 13 functions. Each runs as Node-vs-Lean rows over {undefined, null, 0, 3} in `packages/translate/test/null-and-undefined-option.test.ts`.
+  - The reviewer's four forms are covered: `fieldIsNull` (a), `fieldPlusOne` (b), `fieldTruthy` (c) and `fieldNotUndef` (d).
+  - Also covered: `fieldIsUndef`, `fieldNotNull`, `fieldNested`, `fieldWhole`, `fieldNullArm`, `fieldUndefArm`, `memberPlusOne`, `memberNotUndef`, `memberIsNull`.
+- F2, test added: `packages/translate/test/mutation-convert.test.ts`, "out of an option of both nils … there is no conversion, never the identity". It pins TSL-E512 for both → `num | undefined`, both → `num | null`, `Src | null | undefined` → `Dst | undefined`, and record `Both` → record `OneNil`. The mutant that removes `if (src.k === "option" && src.none === "both") return undefined` now fails it: received `v`, the identity.
+- Implementer mutations (hand-applied, each restored), as `mutation → killing test`:
+  - field one-nil narrowing dropped → translate `null-and-undefined-option` "every row agrees with Node"
+  - field `notUndef?`↔`notNull?` → same test
+  - field `val?` dropped → same test
+  - field `storedBoth` forced true → `expr.test.ts` / `mutation-expr-s0*` (optional and union field reads)
+  - tuple one-nil narrowing dropped → "every row agrees"
+  - tuple `notUndef?`↔`notNull?` → same test
+  - tuple `val?` dropped → same test
+  - tuple `both` forced true → `expr.test.ts` / tuple tests
+  - `tupleReadNarrows` both line dropped → "every row agrees"
+  - convert out-of-both refusal removed → `mutation-convert` (F2 test)
+  - 10/10 killed.
+  - Design note: a first version also read the field raw, as the carrier, for `=== nil`. Its mutants survived because the narrowed `Option` test is equivalent, so that code was removed.
+- Acceptance:
+  - `npx vitest run tests/vitest-projects.test.ts packages/translate/test/null-and-undefined-option.test.ts packages/front/test/null-and-undefined-option.test.ts`: exit 0, 18 tests.
+  - DRT generator: unchanged by this fix. `packages/drt` suite exit 0.
+  - `node scripts/tsl-census.mjs --corpus generality --check`: exit 0.
+  - tempo's 29 declarations: unchanged from the entry above.
+  - `pnpm check` exits 0: deferred to §9 step 5.
+- Pre-review gate, whole suites (`npx vitest run packages/<pkg>`):
+  - translate exit 0 (207 files, 3329 tests)
+  - front exit 0 (9016)
+  - cli exit 0 (927)
+  - drt exit 0 (499)
+  - tsir exit 0 (2097)
+- Check-steps, each `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` alone, all exit 0: 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs.
+- Cheap gates:
+  - `pnpm typecheck:packages` exit 0
+  - `node scripts/check-front-hygiene.mjs` exit 0
+  - `node scripts/check-plan.mjs` exit 0 (759 tasks valid; warnings only)
+  - `node scripts/check-plan.mjs --touches-diff T-P6-56` exit 0 (59 paths inside touches)
+- Hubs: `hub packages/translate/src/expr.ts shared 1/2`: no other active holder, clean. `packages/translate/src/types.ts` is held by no other active task.
+- Tree: `4b30b420fc51c5b631863586d0ce11ba992dfdda` (at 9468f2b4b, before this entry).
+- Baseline-only: n/a (no full check run, §7). Flakes: none. Load during the gates was 10 to 20.
+- Findings:
+  - [x] F1
+  - [x] F2
