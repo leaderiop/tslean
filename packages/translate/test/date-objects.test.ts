@@ -2,10 +2,13 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
-import { isDateValueType } from "@ts-lean/tsir/builtins"
+import { DATE_VALUE_TYPE, ERROR_VALUE_TYPE, isDateValueType } from "@ts-lean/tsir/builtins"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { DATE_NO_CODEC, mentionsDate } from "../src/codec.ts"
+import { translate } from "../src/translation.ts"
+import { functionOf, moduleOf } from "./support/translate-one.ts"
 
 /** T-P6-52: `Date` objects under realm.7 (spec 007 §10, D-17). A `Date` is the time-value cell `TsLean.JsDate.Cell` of
  * `lean/TsLean/Lib/Date.lean`: `new Date(t)` (TimeClip of a Number), `new Date(d)` (the slot read of ECMA-262 §21.4.2.1
@@ -158,5 +161,40 @@ describe("`Date` objects (realm.7) in the real Lean compiler against fresh Node 
     const wrong = `#guard (match (utcFields (ε := Empty) (TsLean.JsDate.cellOfInt 0)).run with | some (.ok v) => v == [TsLean.JsNum.int 1970, TsLean.JsNum.int 0, TsLean.JsNum.int 1, TsLean.JsNum.int 3, TsLean.JsNum.int 0, TsLean.JsNum.int 0, TsLean.JsNum.int 0, TsLean.JsNum.int 0] | _ => false)`
     const outcome = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\n${wrong}\n`, { name: "DateObjectsControl" })
     expect(outcome.status).not.toBe(0)
+  })
+})
+
+describe("a `Date` has no tsl-value/0 codec (T-P6-52): the DRT never builds one, so realm.7 rests on its located reliances", () => {
+  const SPAN = { file: "p.ts", start: 0, end: 0, line: 1, column: 1 }
+  const NUM: TsirType = { k: "num" }
+  const id = (name: string): `t:${string}#${string}` => `t:p.ts#${name}`
+  const record = (name: string, fields: readonly { readonly name: string; readonly type: TsirType }[]) =>
+    ({ k: "record", id: id(name), name, exact: true, fields: fields.map((f) => ({ name: f.name, type: f.type, optional: false, readonly: false })) }) as never
+  const one = (name: string, params: Record<string, TsirType>) => functionOf("p.ts", name, { params, result: NUM, body: [{ k: "return", value: { k: "lit", value: 1, type: NUM, span: SPAN } }] as never })
+
+  it("mentionsDate sees the cell inside elements, options, tuples, maps and functions, and no other opaque value", () => {
+    expect(mentionsDate(DATE_VALUE_TYPE)).toBe(true)
+    expect(mentionsDate({ k: "array", elem: DATE_VALUE_TYPE, readonly: true })).toBe(true)
+    expect(mentionsDate({ k: "option", some: DATE_VALUE_TYPE, none: "undef" } as never)).toBe(true)
+    expect(mentionsDate({ k: "tuple", elems: [NUM, DATE_VALUE_TYPE] } as never)).toBe(true)
+    expect(mentionsDate({ k: "map", key: { k: "str" }, value: DATE_VALUE_TYPE } as never)).toBe(true)
+    expect(mentionsDate({ k: "fn", params: [], result: DATE_VALUE_TYPE, throws: null } as never)).toBe(true)
+    expect(mentionsDate(ERROR_VALUE_TYPE)).toBe(false)
+    expect(mentionsDate({ k: "array", elem: NUM, readonly: true })).toBe(false)
+    expect(isDateValueType(ERROR_VALUE_TYPE)).toBe(false)
+  })
+
+  it("a record holding one is a codec comment with the reason; an oracle position of that type is refused", () => {
+    const types = [record("Stamp", [{ name: "at", type: DATE_VALUE_TYPE }]), record("Ok", [{ name: "n", type: NUM }])]
+    const translation = translate([moduleOf("p.ts", { types, functions: [one("takesDate", { d: DATE_VALUE_TYPE }), one("takesStamp", { s: { k: "ref", decl: id("Stamp") } as never }), one("takesNum", { n: NUM })] })])
+    const file = translation.files[translation.modules.get("p.ts")!.file]!
+    expect(file).toContain("-- no codec for Stamp: ")
+    expect(file).toContain(DATE_NO_CODEC)
+    expect(file).toContain("def enc_Record_Ok ")
+    expect(file).not.toMatch(/def (enc|dec)_Record_Stamp /)
+    const refused = new Map(translation.oracle.map((e) => [e.key.replace(/.*#/, ""), e.refused]))
+    expect(refused.get("takesDate")).toBe(DATE_NO_CODEC)
+    expect(refused.get("takesStamp")).not.toBeNull()
+    expect(refused.get("takesNum")).toBeNull()
   })
 })

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest"
-import { builtinRef, builtinRow, DATE_VALUE_TYPE, formById, selectForm } from "@ts-lean/tsir/builtins"
+import { builtinRef, builtinRow, DATE_VALUE_TYPE, ERROR_VALUE_TYPE, formById, selectForm } from "@ts-lean/tsir/builtins"
 import type { TsirType } from "@ts-lean/tsir"
 import { REALM_ASSUMPTIONS } from "../src/ownership/realm.ts"
 import { extractCached, type Extraction } from "./support/extract-cache.ts"
@@ -51,6 +51,14 @@ describe("Date objects under realm.7 (T-P6-52)", () => {
     expect(fn("timeOf")?.params[0]?.type).toEqual(DATE_VALUE_TYPE)
     expect(fn("copyOf")?.result).toEqual(DATE_VALUE_TYPE)
     expect(fn("maybeTime")?.params[0]?.type).toEqual({ k: "option", some: DATE_VALUE_TYPE, none: "undef" })
+  })
+
+  it("a module's own type named `Date` is no `Date`: realm.7 speaks of the ES-lib interface by origin", () => {
+    const shadowed = extraction.program.modules.find((m) => m.path === "packages/front/test/fixtures/date-objects/shadowed.ts")!
+    const local = shadowed.functions.find((f) => f.name === "localDate")!
+    expect(local.params[0]?.type).not.toEqual(DATE_VALUE_TYPE)
+    expect(local.params[0]?.type).toMatchObject({ k: "ref" })
+    expect(shadowed.assumptions.filter((a) => a.id.startsWith("a:realm.7."))).toEqual([])
   })
 
   it("the admitted members and coercions are call forms, never externals", () => {
@@ -170,6 +178,7 @@ describe("Date objects under realm.7 (T-P6-52)", () => {
     expect(construct([num])).toMatchObject({ k: "form", form: { id: "Date.new:time" } })
     expect(construct([{ k: "lit", value: 0 }])).toMatchObject({ k: "form", form: { id: "Date.new:time" } })
     expect(construct([DATE_VALUE_TYPE])).toMatchObject({ k: "form", form: { id: "Date.new:copy" } })
+    expect(construct([ERROR_VALUE_TYPE]).k).not.toBe("form")
     expect(construct([]).k).not.toBe("form")
     expect(construct([str]).k).not.toBe("form")
     expect(construct([num, num]).k).not.toBe("form")
