@@ -3,7 +3,7 @@ id: T-P5-15
 title: "Govern the Effect version in the new pipeline: an Effect outside the governed range is refused, never recognised"
 phase: P5
 lane: adapters
-status: in-progress
+status: review
 owner: wf109-impl-T-P5-15
 claimed_at: 2026-12-18T01:42:51Z
 size: M
@@ -35,7 +35,7 @@ ccr: CCR-EL-336
 
 # T-P5-15 — Govern the Effect version in the new pipeline: an Effect outside the governed range is refused, never recognised
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** adapters · **Priority:** normal
+> **Status:** `review` · **Size:** M · **Lane:** adapters · **Priority:** normal
 > **Depends on:** [T-P5-08](T-P5-08-p508-normative.md)
 > **Unblocks:** [T-P5-EXIT](T-P5-EXIT-p5-exit.md)
 
@@ -131,3 +131,29 @@ ADR-EL-016: "Adapter matching uses declaration origin and a governed package-ver
   - [ ] **F2 (follows F1): the entries' `packageRange` is read by no matching code** (only `assertGovernable` validates it); the adapter imports the `EFFECT_PACKAGE_RANGE` constant. Instruction 2 keeps the range "in one place (the registry entries)": the comparison should read the matched entry's `packageRange`, so the spec's "the range is enforced where a declaration is matched to the adapter" is literally true.
 - Deviations judged: 1 (fresh claim) accepted, reproduced (no prior branch/review entry). 2 (amendments 113aa2c22, 092552519, b67586212) accepted, all on main before the edits. 3 (no committed tsconfig/node_modules in the fixture) accepted. 4 (renamed named import of the governed package refused `TSL-E401`) accepted as pre-existing; recommend filing it.
 - baseline-only: n/a (no full gate; bounce).
+
+### 2026-12-18T05:10Z · wf109-impl-T-P5-15 · in-progress → review (fixes F1, F2)
+- **F1 fixed: membership of the `effect` package is decided by its package root, and an un-governed version never reaches a `pkg:effect/…` entry or an `x:effect…` external.** `origin.ts#declarationPackage(adapter, path)` (replaces `packageAt`) gives a declaration file's installed package: the innermost `node_modules/<name>` (or `@scope/<name>`) directory and the nearest `package.json` that names a package, searched from the file up to that directory and no further (the root `resolveOrigin` attributes the file to; an enclosing project's manifest is never the package's; a nameless `{"type":"commonjs"}` is skipped). `adapters/effect.ts#effectDeclarationAt` takes every file under a package whose `package.json` names `effect` (an npm alias included) or under a `node_modules/effect` directory as the `effect` package's, whatever the layout (`dist/`, `dist/dts/`, the root): an un-governed one is refused `TSL-E408` at each reference (call, block owner `Effect.gen`, value read, type) in `lowerEffectCall`, which `lowerCall` runs before `registry.lookup` and the block-owner branch, so the major-4 path regex `EFFECT_DIST` is gone. Within the governed range a row's module is `dist/<Module>.d.ts` or `<Module>.d.ts` under the package root. That covers the pre-existing limit the reviewer named: a governed package with root-level declarations is now recognised (`pkg:effect/Effect#succeed`, not `x:effect/Effect#succeed`). A governed package's nested directories (`dist/internal/`, `dist/unstable/`, `dist/testing/`, or a `dist/dts/` layout at 4.x) are not an Effect module's and keep the generic rules, unchanged (EL-COMP-011 §1 states this limit).
+- **F2 fixed: the range is read from the registry entries.** `registry/index.ts#packageRangeOf(entries, pkg)` returns the one `packageRange` every `pkg:<pkg>/…` entry carries. Entries of one package that disagree (two ranges, or a range on some and none on others) throw, and the `LibraryRegistry` constructor checks every package this way. The adapter's `EFFECT_RANGE` is `packageRangeOf(areaEntries, "effect")`, so the adapter no longer imports `EFFECT_PACKAGE_RANGE`: that constant only builds the entries. No change to `lower/expr.ts` (a §8.1 hub held by T-P6-52): the comparison sits at the adapter's match, inside `lowerCall`, before the registry is consulted, which is the reviewer's second option.
+- Spec (same CCR-EL-336, no new revision bump: the text of this branch's revisions is corrected): EL-COMP-011 §1 (membership by package root, the range read from the entries, the nested-directory limit) and §10 (recognition sentence), BEH-EL-026 (enforced statement and gate list), EL-COMP-001 pin policy 1, EL-COMP-008 (`TSL-E408` row and source note), INV-EL-022 (Source: `declarationPackage`, `packageRangeOf`), and the Change History cells of README/011/008/BEH-007/invariants that named `packageAt`, `EFFECT_PACKAGE_RANGE` or the directory's own `package.json`.
+- Tests (`packages/front/test/t-p5-15-effect-version-policy.test.ts`, 14 → 24). The installer gains a layout (`dist`, `dist/dts`, `root`), an install directory (npm alias) and an extra module. New un-governed cases, each `TSL-E408` with every Effect-using declaration refused, no `pkg:effect/…` model and no `x:effect…` external: (a) `3.10.0` in the `dist/dts/` layout 3.x ships; (b) `5.0.0` with its declarations at the package root; `3.10.0` under an npm alias (`node_modules/effect3`); no `package.json` with root declarations. New governed cases, recognised and lowered to the rows: `4.0.0-rc.117` at the package root, under an npm alias, and with its package root below its install directory (`node_modules/vendor/effect`). Also: a governed `dist/dts/` declaration gets no adapter or version code and no `TSL-E241`; unit tests for `packageRangeOf` (one range, scoped package, disagreement refused by it and by the constructor); and `declarationPackage` (scoped, nested `node_modules`, nameless `package.json`, no walk past the installed directory). Run against the pre-fix `adapters/effect.ts` + `origin.ts`, 6 of the new cases fail (both reviewer cases included).
+- Acceptance:
+  - `npx vitest run packages/front/test/t-p5-15*.test.ts` → exit 0, 24 passed
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 53 goldens byte-identical
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
+  - `pnpm check` exits 0 → deferred to §9 step 5 (no §7 exception (a)/(b))
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (755 tasks valid, 27 warnings, none about T-P5-15; trackers stale on the branch by design); `node scripts/check-plan.mjs --touches-diff T-P5-15` → exit 0 (21 paths, all inside touches on main; no amendment needed).
+- Pre-review gate: `npx vitest run packages/front` → exit 0, 175 files, 8921 tests passed (run before the last case, the vendor-directory one, was added to the task's own file; that file re-run alone: 24 passed); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness 71-tsir-determinism 72-tsir-goldens 73-assumptions` → all steps passed (census fresh, 53 goldens byte-identical, 0 undeclared assumptions). No translator, Lean or DRT input changed.
+- Implementer mutations, each applied by a script, then `npx vitest run packages/front/test/t-p5-15-effect-version-policy.test.ts`, then reverted. All 15 were killed:
+  - M20 `declarationPackage` walks past the installed directory → killed by "no package.json …" ×3 (the enclosing manifest's name);
+  - M21 a scoped package taken as one segment, M22 no guard for a file directly in `node_modules`, M23 no guard for a path with no `node_modules` → each killed by "declarationPackage: …";
+  - M24 membership only by the `node_modules/effect` directory → killed by both npm-alias cases;
+  - M25 membership only by the manifest name → killed by "no package.json", "naming another package" and "no package.json, declarations at the package root";
+  - M26 `dist/` required in the module file → killed by "effect@4.0.0-rc.117 with its declarations at the package root";
+  - M28 the version taken from a manifest that names another package → killed by "a package.json naming another package";
+  - M30 `packageRangeOf` tolerates two ranges, M31 no per-package check in the constructor, M32 a scoped package id read as `@s` → each killed by "packageRangeOf …";
+  - M33 the entries' range set to `3.x` → killed by 10 tests (the adapter follows the entries; F2);
+  - M34 a non-module file of a governed package taken as an Effect name → killed by the "nested directory" case (`TSL-E241`, the lowering crashed).
+  - M29 the module path taken relative to the install directory instead of the package root → killed by "effect@4.0.0-rc.117 whose package root lies below its install directory".
+- Hubs: none held (no §8.1 hub in the diff).
+- Open: none. / Next: reviewer (§9); `pnpm check` from §9 step 5 or the train.

@@ -213,13 +213,41 @@ function packageDirectoriesOf(scope: Program | CheckerAdapter): Map<string, Pack
   return directories
 }
 
-/** The package whose root is `directory`: the `name` its own `package.json` records, with its `version` (absent when it
- * records none), or `undefined` when the directory has no `package.json` that names a package. No parent directory is
- * consulted: a package root is its own `package.json` (T-P5-15: the Effect adapter governs the version of the `effect`
- * package directory a declaration lies in, EL-COMP-001; an enclosing project's `package.json` is not that package's).
- * Read once per directory for one checker session (scoped to the adapter, never to the module, for the reason
- * `packageDirectoriesOf` gives). */
-export function packageAt(adapter: CheckerAdapter, directory: string): { readonly name: string; readonly version?: string } | undefined {
-  const metadata = readPackage(packageDirectoriesOf(adapter), directory)
-  return metadata === null ? undefined : { name: metadata.name, ...(metadata.version === undefined ? {} : { version: metadata.version }) }
+/** The installed package a declaration file lies in (T-P5-15), or `undefined` for a file under no `node_modules`. `directory`
+ * is the innermost `node_modules/<name>` (or `node_modules/@scope/<name>`) directory of its path, `installedAs` that
+ * `<name>`; `manifest` is the nearest `package.json` that names a package, searched from the file's directory up to
+ * `directory` and no further (the package root `resolveOrigin` attributes the file to; an enclosing project's
+ * `package.json` is never the installed package's), with its `version` (absent when it records none), or `undefined`
+ * when none names a package. Every file under the package root is in the package, whatever its layout (`dist/`,
+ * `dist/dts/`, the root): the Effect adapter governs the version of the `effect` package a declaration lies in by it
+ * (EL-COMP-001, EL-COMP-011 §1). Read once per directory for one checker session (scoped to the adapter, never to the
+ * module, for the reason `packageDirectoriesOf` gives). */
+export function declarationPackage(adapter: CheckerAdapter, path: string): DeclarationPackage | undefined {
+  const file = slash(path)
+  const at = file.lastIndexOf("/node_modules/")
+  if (at < 0) return undefined
+  const rest = file.slice(at + "/node_modules/".length).split("/")
+  const scoped = rest[0]!.startsWith("@")
+  const segments = scoped ? 2 : 1
+  if (rest.length <= segments) return undefined
+  const installedAs = rest.slice(0, segments).join("/")
+  const directory = file.slice(0, at + "/node_modules/".length + installedAs.length)
+  const directories = packageDirectoriesOf(adapter)
+  let manifest: PackageMetadata | null = null
+  for (let dir = dirname(file); manifest === null; dir = dirname(dir)) {
+    manifest = readPackage(directories, dir)
+    if (canonical(dir) === canonical(directory) || dirname(dir) === dir) break
+  }
+  return {
+    directory,
+    installedAs,
+    manifest: manifest === null ? undefined : { root: slash(manifest.root), name: manifest.name, ...(manifest.version === undefined ? {} : { version: manifest.version }) },
+  }
+}
+
+/** See {@link declarationPackage}. */
+export interface DeclarationPackage {
+  readonly directory: string
+  readonly installedAs: string
+  readonly manifest: { readonly root: string; readonly name: string; readonly version?: string } | undefined
 }

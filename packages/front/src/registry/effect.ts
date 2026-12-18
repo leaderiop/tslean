@@ -99,9 +99,11 @@ export function effectModelLabel(model: string): string {
 
 /** The governed version range of the `effect` package (ADR-EL-016; EL-COMP-001's matrix row `4.x`, incl. `4.0.0-rc.*`,
  * is its specification; EL-COMP-011 §1; T-P5-15): Effect major 4, its prereleases included (corpus pin `4.0.0-rc.117`).
- * Every `pkg:effect/…` entry carries it, and the adapter (`adapters/effect.ts`) recognises a declaration of the `effect`
- * package only when the package's version is inside it (`admitsPackageVersion`); a declaration of any other version, or
- * of an `effect` package with no version, is refused `TSL-E408`, never lowered by these rows. A second governed major is
+ * Every `pkg:effect/…` entry carries it, and only through them is it read: the adapter (`adapters/effect.ts`) takes the
+ * range from these entries (`packageRangeOf(areaEntries, "effect")`) and recognises a declaration of the `effect` package
+ * (any file under its package root, whatever its layout) only when the package's version is inside it
+ * (`admitsPackageVersion`); a declaration of any other version, or of an `effect` package with no version, is refused
+ * `TSL-E408`, never lowered by these rows nor an opaque external. A second governed major is
  * the matrix's controlled change (EL-COMP-001 pin policy 3), not an edit of this string. */
 export const EFFECT_PACKAGE_RANGE = "4.x"
 

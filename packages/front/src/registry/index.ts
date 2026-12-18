@@ -16,8 +16,9 @@ export interface LibraryModelEntry {
   readonly status: "modelled" | "opaque" | "block-owner" | "adapter"
   /** The governed version range of the package a `pkg:` entry models (ADR-EL-016, EL-COMP-001 pin policy; T-P5-15): a
    * major range `<N>.x`, which admits every version of major N, its prereleases included (`4.x` admits `4.0.0-rc.117` and
-   * `4.1.0`). A declaration of the package at a version outside it (or with no version) is never matched to the entry:
-   * {@link admitsPackageVersion} is the one comparison. Absent = no version is governed (the ES and `lib:` entries). */
+   * `4.1.0`). Every entry of one package carries the same range ({@link packageRangeOf} reads it; the constructor refuses a
+   * disagreement). A declaration of the package at a version outside it (or with no version) is never matched to the
+   * entry: {@link admitsPackageVersion} is the one comparison. Absent = no version is governed (the ES and `lib:` entries). */
   readonly packageRange?: string
   /** The built-in error a `pkg:` entry throws (T-P0-18). An ES built-in's thrown error is its
    * selected form's (the catalogue owns it, T-BLT-02), never recorded here. Absent = never throws. */
@@ -62,6 +63,24 @@ export function admitsPackageVersion(range: string, version: string | undefined)
   return parsed !== null && parsed[1] === major[1]
 }
 
+/** The governed range of a package, read from its registry entries (T-P5-15; ADR-EL-016: the range lives on the entries
+ * and nowhere else): the one `packageRange` every `pkg:<pkg>/…` entry carries, or `undefined` when none carries one (no
+ * version of the package is governed). Entries of one package that disagree (two ranges, or a range on some and none on
+ * others) are a registry error: a reference would be governed or not by which entry it happened to match. */
+export function packageRangeOf(entries: Iterable<LibraryModelEntry>, pkg: string): string | undefined {
+  const prefix = `pkg:${pkg}/`
+  const ranges = new Set<string | undefined>()
+  for (const entry of entries) if (entry.id.startsWith(prefix)) ranges.add(entry.packageRange)
+  if (ranges.size > 1) throw new Error(`package ${pkg}: its registry entries disagree on the governed range (${[...ranges].map((r) => r ?? "none").join(", ")})`)
+  return ranges.values().next().value
+}
+
+/** The package a `pkg:` model id names (`pkg:effect/Effect#gen` → `effect`, `pkg:@s/p/M#x` → `@s/p`). */
+function packageOfModelId(id: string): string {
+  const path = id.slice("pkg:".length).split("/")
+  return path[0]!.startsWith("@") ? `${path[0]}/${path[1]}` : path[0]!
+}
+
 const kindOfPlacement = (placement: BuiltinRef["placement"]): LibraryModelEntry["kind"] => (placement === "instance" ? "method" : "fn")
 
 /** The derived entry of an ES id (D-03 §7): `modelled` iff the catalogue row has call forms. */
@@ -99,6 +118,8 @@ export class LibraryRegistry {
       if (entry.packageRange !== undefined) assertGovernable(entry, entry.packageRange)
       indexed.set(entry.id, entry)
     }
+    // One range per package (`packageRangeOf` throws on a disagreement).
+    for (const pkg of new Set([...indexed.keys()].filter((id) => id.startsWith("pkg:")).map(packageOfModelId))) packageRangeOf(indexed.values(), pkg)
     this.#entries = indexed
   }
 

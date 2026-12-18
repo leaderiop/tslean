@@ -10,7 +10,7 @@
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Functional Specification |
-> | Change History | 1.17 (2026-12-18): CCR-EL-336 — T-P5-15: INV-EL-022 holds the governed version range of EL-COMP-001: a declaration of an `effect` package outside the registry entries' `packageRange` (`4.x`) is never matched to a row and is refused `TSL-E408`, located; its **Source** names `packages/front/src/registry/index.ts` (`admitsPackageVersion`) and `origin.ts#packageAt`, and its **Enforcement** gains `packages/front/test/t-p5-15-effect-version-policy.test.ts`. |
+> | Change History | 1.17 (2026-12-18): CCR-EL-336 — T-P5-15: INV-EL-022 holds the governed version range of EL-COMP-001: a declaration of an `effect` package outside the registry entries' `packageRange` (`4.x`) is never matched to a row and is refused `TSL-E408`, located; its **Source** names `packages/front/src/registry/index.ts` (`admitsPackageVersion`) and `origin.ts#declarationPackage`, and its **Enforcement** gains `packages/front/test/t-p5-15-effect-version-policy.test.ts`. |
 > | Change History | 1.16 (2026-12-17): CCR-EL-334 — T-P5-11 (ADR-EL-014, ADR-EL-016): INV-EL-021's adapter gains `packages/drt/src/effect-gate.ts` (the DRT gate of an Effect run: port-reply sampling, channel capture, classification) and its closed list of core seams gains `packages/drt/src/run.ts` (an Effect function's cases are run through that gate), nineteen seams in all; `tests/t-p5-08-adapter-boundary.test.ts` holds both lists. |
 > | Change History | 1.15 (2026-12-17): CCR-EL-330 — T-P5-08: INV-EL-021, INV-EL-022 and INV-EL-023 give ADR-EL-016 its enforced invariants (the core models no library and reaches the Effect adapter only at a closed list of eighteen core seams, each calling the adapter or reading an Effect model id, none recognising a source name; an Effect construct is lowered by an adapter row matched by origin, or refused, located, never an opaque external; an exception raised while an Effect runs is a defect, never a typed failure), each naming its source and its enforcing gate: the new boundary test `tests/t-p5-08-adapter-boundary.test.ts`, the adapter's vitest suites, check-steps 50, 51 and 72, and REQ-EL-011 BDD-S40, BDD-S66, BDD-S67. INV-EL-022 states the version-range check it does not yet hold (T-P5-15). |
 > | Change History | 1.14 (2026-12-10): CCR-EL-286 — T-PS-25: INV-EL-011 states its limit. The judges re-derive every level from the facts a document records and cannot authenticate the facts; one recorded fact is itself a level word: an `smt-analyze/4` row for a `spec` query whose replay returned records its confirmation only as its verdict (`recordedConfirmation`, `packages/cli/src/claims.ts`), because that confirmation rests on the ensures clauses the document does not carry. Such a row relabelled `unconfirmed` → `REFUTED` with its summary re-summed passes `claimInvariants`; the defence is check-step 90's fresh pipeline. Every other replayed row's confirmation is re-derived from its facts (a replay that threw confirms; a returned `no-fail` replay confirms iff its result is not a safe integer) and a disagreeing verdict word is a violation naming the row. The "no level from a producer's own label" sentence is narrowed to that exception; no format change (D-10 §8 allows no further `smt-analyze` bump). |
@@ -578,14 +578,14 @@ refused with a located code of the adapter block (`TSL-E401`–`TSL-E405`) on
 the declaration that holds it, and on no other; nothing Effect-originated
 becomes an opaque external, and no program declaration is an Effect row
 whatever its name. Recognition is scoped to the governed version range of
-EL-COMP-001: a declaration of an `effect` package whose directory's own
-`package.json` records a version outside the `packageRange` of the registry
+EL-COMP-001: a declaration of an `effect` package (any file under its package
+root, whatever its layout) whose `package.json` records a version outside the `packageRange` of the registry
 entries (`4.x`), or records none, is matched to no row and each reference to
 it is refused `TSL-E408`, located (T-P5-15, BEH-EL-026).
-**Source**: `packages/front/src/origin.ts` (`resolveOrigin`, `packageAt`),
+**Source**: `packages/front/src/origin.ts` (`resolveOrigin`, `declarationPackage`),
 `packages/front/src/registry/effect.ts` (`EFFECT_ROWS`, the model ids,
-`EFFECT_PACKAGE_RANGE`), `packages/front/src/registry/index.ts`
-(`admitsPackageVersion`),
+the entries' `packageRange`), `packages/front/src/registry/index.ts`
+(`packageRangeOf`, `admitsPackageVersion`),
 `packages/front/src/adapters/effect.ts` (the lowering and its `TSL-E401`,
 `TSL-E402`, `TSL-E403`, `TSL-E405`, `TSL-E408` refusals; `packages/front/src/lower/module.ts`
 for the declaration forms), `packages/front/src/lower/stmt.ts` (`TSL-E404`).

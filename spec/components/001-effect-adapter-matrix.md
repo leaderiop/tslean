@@ -36,9 +36,9 @@ Lean meaning is normative in [EL-COMP-011](011-effect-adapter.md).
    un-governed major is a hard extraction refusal (E050; in the new pipeline
    `TSL-E408`, located at each reference), never a best-effort guess (R6:
    silent API drift is the risk being mitigated). The governed range is
-   `4.x`: the major of the version the `effect` package directory's own
-   `package.json` records, prereleases included; a missing version is not
-   governed.
+   `4.x`: the major of the version recorded by the `package.json` at the
+   root of the `effect` package the declaration lies in (whatever its file
+   layout), prereleases included; a missing version is not governed.
 2. **Minor/patch drift is tolerated**: recognition matches qualified name
    shape (`Effect.gen`), so `4.0.0-rc.117` → `4.1.0` needs no adapter change —
    but the corpus suite must stay green; the merge gate proves it per commit.

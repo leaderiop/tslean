@@ -36,9 +36,9 @@ import type { LowerContext } from "../lower/context.ts"
 import { freshAssumption, localOf, refuseExpr, valueDeclId } from "../lower/context.ts"
 import { lowerExpr, qualifiedText, type Lowered } from "../lower/expr.ts"
 import { lowerOpaqueCall } from "../lower/call-flows.ts"
-import { EFFECT_PACKAGE_RANGE, EFFECT_ROWS, portContractNote } from "../registry/effect.ts"
-import { admitsPackageVersion } from "../registry/index.ts"
-import { packageAt } from "../origin.ts"
+import { areaEntries, EFFECT_ROWS, portContractNote } from "../registry/effect.ts"
+import { admitsPackageVersion, packageRangeOf } from "../registry/index.ts"
+import { declarationPackage } from "../origin.ts"
 import { exactLiteralText, staticPropertyKey } from "../lower/literal-text.ts"
 
 // --- model ids (EL-COMP-011 §10) --------------------------------------------
@@ -70,37 +70,56 @@ interface EffectName {
   readonly name: string
 }
 
-const EFFECT_DIST = /(\/node_modules\/effect)\/dist\/([^/]+)\.d\.ts$/i
+/** The governed range of the `effect` package, read from its registry entries (the one place it lives, ADR-EL-016;
+ * `packageRangeOf` refuses entries that disagree), never from a constant of its own (T-P5-15). */
+const EFFECT_RANGE: string = (() => {
+  const range = packageRangeOf(areaEntries, "effect")
+  if (range === undefined) throw new Error("the effect registry entries carry no governed range (EL-COMP-001)")
+  return range
+})()
+
+/** A module file of the governed package, relative to its root: `dist/<Module>.d.ts` (the major-4 layout) or
+ * `<Module>.d.ts`. A declaration in a nested directory (`dist/internal/…`, `dist/unstable/…`) is no Effect module's. */
+const EFFECT_MODULE_FILE = /^(?:dist\/)?([^/]+)\.d\.ts$/i
 
 /** A declaration of the `effect` package: the module file it is declared in, and the package's version verdict. */
 interface EffectDeclaration {
-  /** Lower-cased module file name (`effect`, `context`…). */
-  readonly module: string
-  /** `undefined` when the package's version is inside the governed range ({@link EFFECT_PACKAGE_RANGE}); otherwise the
-   * version found, spelled for the refusal (`effect@3.10.0`, or an `effect` package that records no version). */
+  /** Lower-cased module file name (`effect`, `context`…); `undefined` for a file of the package that is no module file
+   * ({@link EFFECT_MODULE_FILE}). */
+  readonly module: string | undefined
+  /** `undefined` when the package's version is inside the governed range ({@link EFFECT_RANGE}); otherwise the version
+   * found, spelled for the refusal (`effect@3.10.0`, or an `effect` package that records no version). */
   readonly ungoverned: string | undefined
 }
 
-/** Whether a declaration file lies in an `effect` package's `dist/`, and if so whether that package is governed
- * (ADR-EL-016, EL-COMP-001 pin policy 1, EL-COMP-011 §1; T-P5-15). The version is the one the package directory's own
- * `package.json` records (`origin.ts#packageAt`), compared with the registry entries' range (`admitsPackageVersion`);
- * a directory with no `package.json`, one that names another package, or one that records no version is not governed. */
+/** Whether a declaration file lies in the `effect` package, and if so whether that package is governed (ADR-EL-016,
+ * EL-COMP-001 pin policy 1, EL-COMP-011 §1; T-P5-15). Membership is decided by the package root, never by a layout:
+ * every file under an installed package whose `package.json` names `effect` (`origin.ts#declarationPackage`, the root
+ * `resolveOrigin` attributes it to), or under a `node_modules/effect` directory, is the package's, whether it ships
+ * `dist/<Module>.d.ts` (major 4), `dist/dts/<Module>.d.ts` (major 3) or `<Module>.d.ts`. The version is the one that
+ * `package.json` records, compared with the registry entries' range (`admitsPackageVersion`); a `node_modules/effect`
+ * directory with no `package.json`, one that names another package, or a package that records no version is not
+ * governed. */
 function effectDeclarationAt(adapter: CheckerAdapter, path: string): EffectDeclaration | undefined {
-  const file = path.replaceAll("\\", "/")
-  const m = EFFECT_DIST.exec(file)
-  if (m === null) return undefined
-  const pkg = packageAt(adapter, file.slice(0, m.index + m[1]!.length))
-  const version = pkg?.name === "effect" ? pkg.version : undefined
-  const ungoverned = admitsPackageVersion(EFFECT_PACKAGE_RANGE, version)
+  const installed = declarationPackage(adapter, path)
+  if (installed === undefined) return undefined
+  const manifest = installed.manifest
+  const named = manifest?.name === "effect"
+  if (!named && installed.installedAs !== "effect") return undefined
+  const version = named ? manifest.version : undefined
+  const ungoverned = admitsPackageVersion(EFFECT_RANGE, version)
     ? undefined
-    : pkg === undefined
+    : manifest === undefined
       ? "an `effect` package directory with no package.json"
-      : pkg.name !== "effect"
-        ? `a package named ${JSON.stringify(pkg.name)} in an \`effect\` directory`
+      : !named
+        ? `a package named ${JSON.stringify(manifest.name)} in an \`effect\` directory`
         : version === undefined
           ? "an `effect` package that records no version"
           : `effect@${version}`
-  return { module: m[2]!.toLowerCase(), ungoverned }
+  const root = named ? manifest.root : installed.directory
+  const file = path.replaceAll("\\", "/")
+  const m = EFFECT_MODULE_FILE.exec(file.slice(root.length + 1))
+  return { module: m === null ? undefined : m[1]!.toLowerCase(), ungoverned }
 }
 
 /** The Effect declaration of a symbol, recognised only inside the governed version range: a declaration of an
@@ -111,7 +130,7 @@ function effectNameOfSymbol(adapter: CheckerAdapter, symbol: SymbolRef | undefin
   const path = adapter.declarationPaths(symbol)[0]
   if (typeof path !== "string") return undefined
   const declared = effectDeclarationAt(adapter, path)
-  return declared === undefined || declared.ungoverned !== undefined ? undefined : { module: declared.module, name: adapter.symbolName(symbol) }
+  return declared?.module === undefined || declared.ungoverned !== undefined ? undefined : { module: declared.module, name: adapter.symbolName(symbol) }
 }
 
 /** The found version of an un-governed `effect` package a symbol is declared in, `undefined` for every other symbol
@@ -138,7 +157,7 @@ function ungovernedEffectAt(adapter: CheckerAdapter, node: Node): string | undef
 
 /** The TSL-E408 detail: the declaration, the version found and the governed range. */
 const ungovernedDetail = (what: string, found: string): string =>
-  `${what} is declared in ${found}, outside the governed Effect range ${EFFECT_PACKAGE_RANGE} (EL-COMP-001): only that range is recognised`
+  `${what} is declared in ${found}, outside the governed Effect range ${EFFECT_RANGE} (EL-COMP-001): only that range is recognised`
 
 /** The Effect export a name node (an identifier, or the name of a property
  * access) refers to, through import aliases. The NAME is the export's (the
