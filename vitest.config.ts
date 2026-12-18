@@ -93,6 +93,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/math-computed-member.test.ts",
   "packages/translate/test/loose-equality-same-type.test.ts",
   "packages/translate/test/record-plain-map-reads.test.ts",
+  "packages/translate/test/object-entries-records.test.ts",
   "packages/translate/test/constant-alias-name.test.ts",
   "packages/translate/test/callback-recursion.test.ts",
   "packages/translate/test/capture-read.test.ts",

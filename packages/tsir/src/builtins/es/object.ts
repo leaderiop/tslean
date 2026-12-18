@@ -23,6 +23,11 @@ const rows: RowSeed[] = [
   { owner: "Object", member: "hasOwn", placement: "static", facts: { throws: { k: "never" } }, forms: ["Object.hasOwn:unknown"], spec: "ECMA-262 §20.1.2.13 Object.hasOwn" },
   { owner: "Object", member: "keys", placement: "static", facts: { throws: { k: "never" } }, forms: ["Object.keys:unknown"], spec: "ECMA-262 §20.1.2.18 Object.keys" },
   { owner: "Object", member: "values", placement: "static", facts: { throws: { k: "never" } }, forms: ["Object.values:unknown"], spec: "ECMA-262 §20.1.2.23 Object.values" },
+  // T-P6-46: the own-key pairs of a string-keyed plain object (`Record<string, V>`), and the plain object an array of
+  // `[string, V]` pairs builds. `entries` keeps its group's facts (a non-throwing read, below); `fromEntries` keeps the
+  // conservative facts for the opaque calls (an iterable argument may run user code), and its form throws nothing.
+  { owner: "Object", member: "entries", placement: "static", facts: { throws: { k: "never" } }, forms: ["Object.entries:record"], spec: "ECMA-262 §20.1.2.5 Object.entries" },
+  { owner: "Object", member: "fromEntries", placement: "static", facts: {}, forms: ["Object.fromEntries:record"], spec: "ECMA-262 §20.1.2.7 Object.fromEntries" },
   // T-P0-77: `k in v` of an `unknown` value narrowed to an object is HasProperty, the operation of `Reflect.has` (the object
   // first, the key second). Only the `in` operator reaches the form: the row stays realm-refused for a source call (TSL-E310).
   // HasProperty of an object never throws under the realm assumptions (no Proxy `has` trap) and keeps neither operand.
@@ -39,7 +44,7 @@ registerArea(
       placement: "static",
       spec: "ECMA-262 §20.1.2 Properties of the Object Constructor",
       names:
-        "assign create defineProperties defineProperty freeze fromEntries getOwnPropertyDescriptor getOwnPropertyDescriptors getOwnPropertySymbols getPrototypeOf is preventExtensions seal setPrototypeOf",
+        "assign create defineProperties defineProperty freeze getOwnPropertyDescriptor getOwnPropertyDescriptors getOwnPropertySymbols getPrototypeOf is preventExtensions seal setPrototypeOf",
     },
     // The statics that only read their operand (`local.ts#NON_RETAINING_OBJECT_STATICS`) keep nothing, and
     // ToObject (ECMA-262 §7.1.18) can only throw for `null` / `undefined`, which a well-typed object
@@ -48,8 +53,8 @@ registerArea(
     {
       owner: "Object",
       placement: "static",
-      spec: "ECMA-262 §20.1.2 Properties of the Object Constructor (entries, getOwnPropertyNames, isExtensible, isFrozen, isSealed)",
-      names: "entries getOwnPropertyNames isExtensible isFrozen isSealed",
+      spec: "ECMA-262 §20.1.2 Properties of the Object Constructor (getOwnPropertyNames, isExtensible, isFrozen, isSealed)",
+      names: "getOwnPropertyNames isExtensible isFrozen isSealed",
       facts: { throws: { k: "never" } },
     },
     { owner: "Object", placement: "static", spec: "ECMA-262 §20.1.2.11 Object.groupBy", names: "groupBy", facts: GROUP_BY_CALLBACK },

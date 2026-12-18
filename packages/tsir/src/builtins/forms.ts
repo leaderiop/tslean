@@ -73,6 +73,8 @@ export const FORM_IDS = [
   "Object.hasOwn:unknown",
   "Object.keys:unknown",
   "Object.values:unknown",
+  "Object.entries:record",
+  "Object.fromEntries:record",
   "Reflect.has:unknown",
   "globalThis.parseInt",
   "globalThis.parseFloat",
@@ -200,6 +202,61 @@ function unknownObjectForm(id: FormId, args: number, name: string): CallForm {
       return undefined
     },
   }
+}
+
+/** The string-keyed plain object a type is (T-P2-158: a TSIR `map` marked `plain`, `Record<string, V>` or an index
+ * signature `{ [k: string]: V }`), aliases followed; `undefined` for every other type, an ES `Map` included. */
+function plainObjectOf(type: TsirType | undefined, types: TypeResolver): Extract<TsirType, { readonly k: "map" }> | undefined {
+  if (type === undefined || !isTypeShaped(type)) return undefined
+  const resolved = types.resolve(type)
+  return resolved.k === "map" && resolved.plain === true && stringCarried(resolved.key, types) ? resolved : undefined
+}
+
+/** The `[K, V]` pair type of a list of pairs (aliases followed), else `undefined`. */
+function pairListOf(type: TsirType | undefined, types: TypeResolver): readonly [TsirType, TsirType] | undefined {
+  if (type === undefined || !isTypeShaped(type)) return undefined
+  const list = types.resolve(type)
+  if (list.k !== "array") return undefined
+  const pair = types.resolve(list.elem)
+  return pair.k === "tuple" && pair.elems.length === 2 ? [pair.elems[0]!, pair.elems[1]!] : undefined
+}
+
+/** `Object.entries(m)` of a string-keyed plain object (T-P6-46, ECMA-262 §20.1.2.5): the `[key, value]` pairs of its own
+ * enumerable string keys in [[OwnPropertyKeys]] order (§10.1.11.1), which the carrier keeps. The operand is the plain
+ * object (never an ES `Map`, whose `entries` is the iterator member `Map#entries`, nor a record), and the result the list
+ * of `[string, V]` pairs of its value type. */
+const OBJECT_ENTRIES_RECORD: CallForm = {
+  id: "Object.entries:record",
+  args: { min: 1, max: 1 },
+  accepts: (call, types) => {
+    if (call.receiver !== null) return "`Object.entries` is a static call"
+    const source = plainObjectOf(call.args[0], types)
+    if (source === undefined) return "an `Object.entries` operand that is not a string-keyed plain object (`Record<string, V>`)"
+    const pair = pairListOf(call.result, types)
+    if (pair === undefined || !stringCarried(pair[0], types) || !sameType(pair[1], source.value, types)) return "an `Object.entries` result that is not the list of the object's `[string, V]` pairs"
+    return undefined
+  },
+}
+
+/** `Object.fromEntries(xs)` of an array of `[string, V]` pairs into a string-keyed plain object (T-P6-46, ECMA-262
+ * §20.1.2.7): each pair is defined in order by CreateDataPropertyOrThrow (§7.3.7), so a later duplicate key overwrites the
+ * value and keeps the first key's position, and the object's own keys are in [[OwnPropertyKeys]] order. A key that is not
+ * a string (ToPropertyKey of a number or a symbol), an argument that is not an array (an iterator or another iterable,
+ * whose iteration may run user code) and a value of another type than the result's keep the opaque external. Over an
+ * array of pairs nothing throws: an entry is a pair, an object (step 4.c of AddEntriesFromIterable). */
+const OBJECT_FROM_ENTRIES_RECORD: CallForm = {
+  id: "Object.fromEntries:record",
+  args: { min: 1, max: 1 },
+  accepts: (call, types) => {
+    if (call.receiver !== null) return "`Object.fromEntries` is a static call"
+    const result = plainObjectOf(call.result, types)
+    if (result === undefined) return "an `Object.fromEntries` result that is not a string-keyed plain object (`Record<string, V>`)"
+    const pair = pairListOf(call.args[0], types)
+    if (pair === undefined) return "an `Object.fromEntries` argument that is not an array of `[key, value]` pairs (an iterator or another iterable)"
+    if (!stringCarried(pair[0], types)) return "an `Object.fromEntries` key that is not a string (ToPropertyKey is not modelled)"
+    if (!sameType(pair[1], result.value, types)) return "an `Object.fromEntries` value that is not of the result's value type"
+    return undefined
+  },
 }
 
 const isNumType = (type: TsirType): boolean => type.k === "num" || (type.k === "lit" && typeof type.value === "number")
@@ -839,6 +896,8 @@ const FORMS: Record<FormId, CallForm> = {
   "Object.hasOwn:unknown": unknownObjectForm("Object.hasOwn:unknown", 2, "hasOwn"),
   "Object.keys:unknown": unknownObjectForm("Object.keys:unknown", 1, "keys"),
   "Object.values:unknown": unknownObjectForm("Object.values:unknown", 1, "values"),
+  "Object.entries:record": OBJECT_ENTRIES_RECORD,
+  "Object.fromEntries:record": OBJECT_FROM_ENTRIES_RECORD,
   // `k in v` of an `unknown` value narrowed to an object (T-P0-77, ECMA-262 §13.10.1: HasProperty §7.3.12 of the object at
   // the key), on the row of `Reflect.has` (§28.1.9: the same HasProperty of an object target, the object first, the key
   // second). The front end builds it from the `in` operator alone: a source `Reflect.has` call is refused TSL-E310 by the

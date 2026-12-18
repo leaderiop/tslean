@@ -375,6 +375,12 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   "Object.hasOwn:unknown": receiverFirst("TsLean.Unknown.hasOwn"),
   "Object.keys:unknown": receiverFirst("TsLean.Unknown.keys"),
   "Object.values:unknown": receiverFirst("TsLean.Unknown.values"),
+  // `Object.entries(o)` / `Object.fromEntries(xs)` of a string-keyed plain object (T-P6-46, `lean/TsLean/Map.lean`): the
+  // own `[key, value]` pairs in the carrier's [[OwnPropertyKeys]] order, and the plain object an array of `[string, V]`
+  // pairs builds (a later duplicate key overwrites the value at the first key's position; array-index keys first,
+  // ascending). Both pure: no user code runs and nothing throws over the operands the forms accept.
+  "Object.entries:record": pureFirst("TsLean.JsMap.ownEntries"),
+  "Object.fromEntries:record": pureFirst("TsLean.JsMap.fromEntries"),
   // `k in v` of an `unknown` value the checker narrowed to an object (T-P0-77): `TsLean.Unknown.hasProperty` (an own key, or
   // a key of `Object.prototype`), `none` where the carrier erased the answer (an array, an `other` object): a model failure
   // there, never a guess (the failure term is `convert.ts#NARROW_FAIL`'s, which this file may not import).

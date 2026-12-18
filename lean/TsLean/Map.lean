@@ -191,5 +191,95 @@ theorem ownGetM_prototype {m : JsMap α} {k : JsString} (h : m.entries.find? (fu
     (hk : isPrototypeKey k = true) : (ownGetM m k : JsResult ε (Option α)) = failModel .unsupported := by
   simp [ownGetM, h, hk]
 
+/-! ### `Object.entries` and `Object.fromEntries` over a plain object (T-P6-46)
+
+A plain object's own string keys are in [[OwnPropertyKeys]] order (ECMA-262 §10.1.11.1 OrdinaryOwnPropertyKeys): the
+array-index names first, ascending by value, then the other names in creation order. The carrier keeps that order: the
+`tsl-value/0` codec checks it on every plain object it encodes (T-P2-158), and `fromEntries` establishes it
+(`fromEntries_ordered`). So `ownEntries` reads the entries as they are: re-ordering on read would be the identity on
+every carrier (`ownKeyOrder_idem`). -/
+
+/-- The value of an array-index name (ECMA-262 §6.1.7: the canonical numeric string of an integer in [0, 2³² − 2]):
+`"0"`, `"7"`, `"4294967294"`; `none` for `""`, `"01"`, `"-1"`, `"1.5"`, `"4294967295"` and every other string. -/
+def arrayIndex? (k : JsString) : Option Nat :=
+  let us := k.units.toList
+  if us.isEmpty || us.any (fun u => u < 48 || u > 57) || (us.length > 1 && us.head? == some 48) then none
+  else
+    let n := us.foldl (fun acc u => acc * 10 + (u.toNat - 48)) 0
+    if n ≤ 4294967294 then some n else none
+
+/-- Whether an entry's key is an array-index name (only a string key can be one). -/
+def isIndexEntry (p : JsKey × α) : Bool :=
+  match p.1 with
+  | .str s => (arrayIndex? s).isSome
+  | _ => false
+
+/-- The index an entry's key names (`0` for a key that names none: `isIndexEntry` tells them apart). -/
+def entryIndex (p : JsKey × α) : Nat :=
+  match p.1 with
+  | .str s => (arrayIndex? s).getD 0
+  | _ => 0
+
+/-- The order of the array-index entries: ascending by the index. -/
+def indexLe (a b : JsKey × α) : Bool := decide (entryIndex a ≤ entryIndex b)
+
+/-- [[OwnPropertyKeys]] order (ECMA-262 §10.1.11.1) of a plain object's entries: the array-index entries ascending by
+index, then the others in their given (creation) order. -/
+def ownKeyOrder (es : List (JsKey × α)) : List (JsKey × α) :=
+  (es.filter isIndexEntry).mergeSort indexLe ++ es.filter (fun p => !isIndexEntry p)
+
+theorem indexLe_trans (a b c : JsKey × α) : indexLe a b → indexLe b c → indexLe a c := by
+  simp only [indexLe, decide_eq_true_eq]; omega
+
+theorem indexLe_total (a b : JsKey × α) : (indexLe a b || indexLe b a) = true := by
+  simp only [indexLe, Bool.or_eq_true, decide_eq_true_eq]; omega
+
+/-- The order lemma: [[OwnPropertyKeys]] order is a normal form, so a carrier already in it is left as it is. -/
+theorem ownKeyOrder_idem (es : List (JsKey × α)) : ownKeyOrder (ownKeyOrder es) = ownKeyOrder es := by
+  have hS : ∀ p ∈ (es.filter isIndexEntry).mergeSort indexLe, isIndexEntry p = true := by
+    intro p hp
+    rw [List.mem_mergeSort] at hp
+    exact (List.mem_filter.mp hp).2
+  have hR : ∀ p ∈ es.filter (fun p => !isIndexEntry p), isIndexEntry p = false := by
+    intro p hp
+    simpa using (List.mem_filter.mp hp).2
+  have hSorted : ((es.filter isIndexEntry).mergeSort indexLe).mergeSort indexLe = (es.filter isIndexEntry).mergeSort indexLe :=
+    List.mergeSort_of_pairwise (List.pairwise_mergeSort indexLe_trans indexLe_total _)
+  have h1 : ((es.filter isIndexEntry).mergeSort indexLe).filter isIndexEntry = (es.filter isIndexEntry).mergeSort indexLe :=
+    List.filter_eq_self.mpr hS
+  have h2 : (es.filter (fun p => !isIndexEntry p)).filter isIndexEntry = [] :=
+    List.filter_eq_nil_iff.mpr (fun p hp => by simp [hR p hp])
+  have h3 : ((es.filter isIndexEntry).mergeSort indexLe).filter (fun p => !isIndexEntry p) = [] :=
+    List.filter_eq_nil_iff.mpr (fun p hp => by simp [hS p hp])
+  have h4 : (es.filter (fun p => !isIndexEntry p)).filter (fun p => !isIndexEntry p) = es.filter (fun p => !isIndexEntry p) :=
+    List.filter_eq_self.mpr (fun p hp => by simp [hR p hp])
+  simp only [ownKeyOrder, List.filter_append, h1, h2, h3, h4, List.append_nil, List.nil_append, hSorted]
+
+/-- JS `Object.entries(o)` of a string-keyed plain object `o` (ECMA-262 §20.1.2.5, EnumerableOwnProperties with
+`key+value`): the `[key, value]` pairs of its own enumerable string keys, in the carrier's [[OwnPropertyKeys]] order. A
+plain object's carrier has only string keys; any other key (none) is skipped. Pure: a well-typed operand is an object
+(ToObject does not throw) whose own properties are data properties (realm assumption 6). -/
+def ownEntries (m : JsMap α) : List (JsString × α) :=
+  m.entries.filterMap (fun p => match p.1 with
+    | .str s => some (s, p.2)
+    | _ => none)
+
+/-- JS `Object.fromEntries(xs)` over an array of `[string, value]` pairs (ECMA-262 §20.1.2.7, AddEntriesFromIterable
+with CreateDataPropertyOrThrow, §7.3.7): each pair is defined in order on a fresh plain object, so a later duplicate key
+overwrites the value and keeps the first key's position (`ofEntries`, string keys compared exactly), and the object's
+keys are then in [[OwnPropertyKeys]] order: array-index names first, ascending. A key `"__proto__"` is an own data
+property like any other (CreateDataProperty, never the `__proto__` setter). Pure: an entry of a well-typed array is a
+pair, an object. -/
+def fromEntries (xs : List (JsString × α)) : JsMap α :=
+  ⟨ownKeyOrder (ofEntries (xs.map (fun p => (JsKey.str p.1, p.2)))).entries⟩
+
+/-- `fromEntries` builds a carrier in [[OwnPropertyKeys]] order, the order `ownEntries` reads. -/
+theorem fromEntries_ordered (xs : List (JsString × α)) : ownKeyOrder (fromEntries xs).entries = (fromEntries xs).entries :=
+  ownKeyOrder_idem _
+
+/-- `Object.fromEntries([])` is the empty object. -/
+@[simp] theorem fromEntries_nil : (fromEntries ([] : List (JsString × α))) = empty := by
+  simp [fromEntries, ofEntries, ownKeyOrder, empty]
+
 end JsMap
 end TsLean

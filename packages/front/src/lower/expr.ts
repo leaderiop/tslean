@@ -1439,6 +1439,9 @@ function matchAllCallType(node: Node, ref: BuiltinRef): TypeAt | undefined {
   return consumed ? { type: REGEXP_MATCH_LIST_TYPE } : undefined
 }
 
+/** The forms over a string-keyed plain object (T-P6-46): `Object.entries` of one and `Object.fromEntries` into one. */
+const RECORD_OBJECT_FORMS: ReadonlySet<FormId> = new Set<FormId>(["Object.entries:record", "Object.fromEntries:record"])
+
 /** The own-key reads of an `unknown` value narrowed to an object (T-P0-45). */
 const UNKNOWN_OBJECT_FORMS: ReadonlySet<FormId> = new Set<FormId>(["Object.hasOwn:unknown", "Object.keys:unknown", "Object.values:unknown"])
 
@@ -1738,6 +1741,8 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
         // parameter is no declared record, so the non-record relation has nothing to relate (spec 007 §6).
         const site = UNKNOWN_OBJECT_FORMS.has(selected.form.id)
           ? { synthesized: `${calleeName} of an \`unknown\` value (an own-key read: nothing lands at a record)` }
+          : RECORD_OBJECT_FORMS.has(selected.form.id)
+          ? { synthesized: `${calleeName} of a string-keyed plain object or its \`[string, V]\` pairs (T-P6-46: the operand lands at the lib's \`{ [s: string]: T }\` or \`Iterable<readonly [PropertyKey, T]>\` with \`T\` the object's own value type, no declared record)` }
           : REGEXP_ARGUMENT_FORMS.has(selected.form.id)
           ? { synthesized: `${calleeName} with a regular expression (T-P6-07: the engine value lands at the lib's \`Symbol.replace\`/\`Symbol.split\`/\`Symbol.match\`/\`Symbol.search\` protocol type, no declared record; the other operands are primitives)` }
           : { call: node }
@@ -3341,10 +3346,34 @@ function lowerArrayLiteral(ctx: LowerContext, node: Node): Lowered {
   // optional or nullable context the literal is typed by what it IS, the
   // non-nullish list constituent, and its flow site converts it `some …`
   // (D-02 Decision 8c, T-FLOW-35).
-  const contextual = "type" in typed ? undefined : literalListContext(contextualType(ctx, node))
+  const contextual = "type" in typed ? undefined : (fromEntriesLiteralType(ctx, node) ?? literalListContext(contextualType(ctx, node)))
   const type = "type" in typed ? typed.type : contextual !== undefined && findEmbeddedDiagnostic(contextual) === undefined ? contextual : undefined
   if (type === undefined) return refuseType(ctx, typed as { readonly refusal: Diagnostic })
   return { k: "array", items, type, span: ctxSpan(ctx, node) }
+}
+
+/** The type of the empty literal `[]` that is the argument of `Object.fromEntries` (T-P6-46): the checker types it
+ * `never[]`, and its contextual type is the lib's `Iterable<readonly [PropertyKey, T]>`, neither of them a TSIR type. The
+ * call's own result fixes the element: a string-keyed plain object of value `V` (`Record<string, V>`, its `T` inferred
+ * from the call's context) is built from `[string, V]` pairs, so the literal is the empty list of them. `undefined` for
+ * every other literal, and for a call whose result is no such object (its `T` unfixed: `any` or `never`, refused at the
+ * call by the mapper). The callee is the library's own `Object.fromEntries`, by resolved origin, never by spelling. */
+function fromEntriesLiteralType(ctx: LowerContext, node: Node): TsirType | undefined {
+  if ((node as unknown as { elements: readonly Node[] }).elements.length !== 0) return undefined
+  let at: Node = node
+  while (at.parent !== undefined && at.parent.kind === SyntaxKind.ParenthesizedExpression) at = at.parent
+  const call = at.parent
+  if (call === undefined || call.kind !== SyntaxKind.CallExpression) return undefined
+  const view = call as unknown as { expression: Node; arguments: readonly Node[] }
+  if (view.arguments.length !== 1 || view.arguments[0] !== at) return undefined
+  const origin = resolveOrigin(ctx.adapter, ctx.program, view.expression)
+  const ref = origin?.k === "lib" ? builtinRefOfOrigin(origin) : undefined
+  if (ref === undefined || ref.owner !== "Object" || ref.member !== "fromEntries" || ref.placement !== "static") return undefined
+  const typed = typeAt(ctx, call)
+  if (!("type" in typed)) return undefined
+  const result = typeResolverOf(ctx).resolve(typed.type)
+  if (result.k !== "map" || result.plain !== true) return undefined
+  return { k: "array", elem: { k: "tuple", elems: [{ k: "str" }, result.value], readonly: false }, readonly: false }
 }
 
 /** The type an array literal without a checker type takes from its mapped
