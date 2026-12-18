@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-015 |
-> | Revision | 1.6 |
+> | Revision | 1.7 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.7 (2026-12-18): CCR-EL-342 — T-P6-46 (ADR-EL-001, ADR-EL-009) adds the call forms of a string-keyed plain object (§5; a `Record<string, V>` or a string index signature, the TSIR `map` marked `plain`, T-P2-158): `Object.entries(o)` is `Object.entries:record` (`TsLean.JsMap.ownEntries`, the own `[key, value]` pairs, ECMA-262 §20.1.2.5) and `Object.fromEntries(xs)` over an array of `[string, V]` pairs is `Object.fromEntries:record` (`TsLean.JsMap.fromEntries`, §20.1.2.7: a later duplicate key overwrites the value at the first key's position). The carrier keeps its own keys in [[OwnPropertyKeys]] order (§10.1.11.1: array-index names first, ascending, then creation order), which `fromEntries` establishes and `ownEntries` reads (`ownKeyOrder_idem`, `fromEntries_ordered`). A key that is not a string, an iterable that is not an array and a value of another type keep the opaque external; an ES `Map` is never routed through these forms. |
 > | Change History | 1.6 (2026-12-16): CCR-EL-319 — T-P0-77 names the call form of the `in` operator over the carrier `TsLean.Unknown` (§5; EL-COMP-008 `TSL-E201`): `k in v`, where `v` is a local read typed `unknown` that the checker narrowed to an object and `k` is a string, is `Reflect.has:unknown` (`TsLean.Unknown.hasProperty`, ECMA-262 §13.10.1 and §28.1.9), a model failure where the carrier erased the answer; a source `Reflect.has(v, k)` call stays realm-refused `TSL-E310`; the other rows are unchanged. |
 > | Change History | 1.5 (2026-12-12): CCR-EL-294 — T-P0-45 names the call forms of §5 over the carrier `TsLean.Unknown` (EL-COMP-008 `TSL-E101`): `Object.hasOwn(v, k)`, `Object.keys(v)` and `Object.values(v)` of a value typed `unknown` that the checker narrowed to an object are `Object.hasOwn:unknown`, `Object.keys:unknown` and `Object.values:unknown` (`TsLean.Unknown.hasOwn` / `keys` / `values`); the exact-record rows are unchanged. |
 > | Change History | 1.4 (2026-10-06): CCR-EL-211 — T-BLT-08 (C03.5, C03.11; D-03 §4; fulfils T-P2-59) models the constructor argument forms (§2, §3): `new Map(m)` is `Map.new:copy` (`JsMap.copy`), `new Map(entries)` over an array of `[K, V]` tuples is `Map.new:entries` (`JsMap.ofEntries`, `ofEntriesM` for number keys), `new Set(s)` is `Set.new:copy` (`JsSet.copy`); every other argument (a string, an iterator, a non-array iterable, a mismatched element type) is refused TSL-E205 with the argument's kind. |
@@ -172,6 +173,24 @@ source call of the `Reflect` member stays realm-refused `TSL-E310`:
 | Form | Source | Emission |
 | --- | --- | --- |
 | `Reflect.has:unknown` | `k in v`, `k` a string | `TsLean.Unknown.hasProperty v k` (`none` a model failure) |
+
+A **string-keyed plain object** (`Record<string, V>`, an index signature `{ [k: string]: V }`: the TSIR `map` marked
+`plain`, EL-COMP-005, T-P2-158) is carried as the `JsMap` of its own enumerable string keys, in [[OwnPropertyKeys]]
+order (ECMA-262 §10.1.11.1: the array-index names, canonical numeric strings of an integer in [0, 2³² − 2], first and
+ascending by value, then the other names in creation order). The `tsl-value/0` codec checks that order on every plain
+object it encodes, and `fromEntries` establishes it; re-ordering is the identity on such a carrier (`ownKeyOrder_idem`).
+Two calls over it are their own call forms (T-P6-46); every other shape of these calls (a key that is not a string, whose
+ToPropertyKey is not modelled; an iterable that is not an array, whose iteration may run user code; a value of another type
+than the result's) keeps the opaque external, and an ES `Map` (whose `entries` is the iterator member) is never one:
+
+| Form | Source | Emission |
+| --- | --- | --- |
+| `Object.entries:record` | `Object.entries(o)`, `o` a plain object, the result its `[string, V]` pairs (§20.1.2.5) | `TsLean.JsMap.ownEntries o` (pure) |
+| `Object.fromEntries:record` | `Object.fromEntries(xs)`, `xs` an array of `[string, V]` pairs, the result a plain object of `V` (§20.1.2.7) | `TsLean.JsMap.fromEntries xs` (pure: a later duplicate key overwrites the value at the first key's position; `__proto__` is an own key) |
+
+The empty literal of `Object.fromEntries([])` (checker type `never[]`) is the empty list of the result's `[string, V]`
+pairs; with no context fixing the result's value type it stays refused (EL-COMP-008 `TSL-E116`). `Object.keys` and
+`Object.values` of a plain object stay R-Exact findings (EL-COMP-007 §6, `TSL-E305`).
 
 ## 6. Explicitly refused operations
 

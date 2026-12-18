@@ -100,7 +100,7 @@
     {
       "decl": "v:apps/field-path-project.ts#project",
       "codes": [
-        "TSL-E116"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/field-path-project.ts",
@@ -1509,7 +1509,7 @@
       }
     },
     {
-      "code": "TSL-E116",
+      "code": "TSL-E101",
       "span": {
         "file": "apps/field-path-project.ts",
         "start": 6778,
