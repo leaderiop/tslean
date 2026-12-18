@@ -131,3 +131,20 @@ train: ready
 - `pnpm check` exits 0 → deferred to §9 step 5 (merge train). The reviewer verdict `approved (train)` above stands unchanged (orchestrator finding: stays train: ready).
 - Open: none. / Next: board the next merge train.
 train: ready
+
+### 2026-12-18T04:10Z · wf109-rev-T-P5-20 · review → review (approved (train), re-review after train wf109-train-1)
+- Verdict: approved (train). Rebased onto main `43de18d15` (plan-only commits since `092552519`; no conflict). Branch content outside the task file unchanged from the previous review.
+- Step 1 (diff): Deliverables met; Out of scope respected; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty; `node scripts/check-plan.mjs --touches-diff T-P5-20` → exit 0 (4 paths inside touches on main). Deviations (implementer's reboard entry: status left `review`, repeated `train: ready`, no rebase) confirmed: the bounce was the stack position, not this diff.
+- Step 2 (acceptance, TMPDIR=<scratchpad>/outside-tmp): `npx vitest run packages/drt/test/effect.test.ts packages/drt/test/effect-data-capture.test.ts tests/test-tree-purity.test.ts` → exit 0, 3 files, 84 passed; `drt-effect-*` under `<worktree>/.tmp`, `<primary>/.tmp` and the outside TMPDIR → 0 before and after. Mutation acceptance: Q5 below. `pnpm check` → merge train (§9.1).
+- Step 3 (independent probes, new set, each restored, TMPDIR outside the repository):
+  - Q2 file-less rule accepts any segments → killed (V3)
+  - Q4 `known.has(text)` alias lookup dropped → killed (V2)
+  - Q5 effect.test.ts scratch back to `mkdtempSync(path.join(root, ".tmp", "drt-effect-"))` → killed ("holds for every test-side .ts file")
+  - Q6 data-capture scratch as `` mkdtempSync(`${root}/.tmp/drt-effect-data-`) `` → killed (same)
+  - public-interface probe: throwaway `packages/drt/test/zz-rev2-probe.test.ts` with `const top = new URL("../../..", import.meta.url).pathname` and `` writeFileSync(`${top}/.tmp/x`) `` → flagged at line 3; `const here = import.meta.dirname` + `writeFileSync(join(here, "out.txt"))` → quiet. Deleted.
+  - survivors (3), none blocking: Q1 `"."` segments kept in `literalSegments` (equivalent whenever a file path is given, which both walks always pass: `path.posix.normalize` drops `.`); Q3 `repositoryRootNames`' temp-rebinding regex reduced to `tmpdir` (equivalent on the V3 control, which rebinds through `tmpdir()`; only widens detection); Q7 `viaRoot`'s template-literal branch removed (survives alone and together with Q6: no test pins `` `${ROOT}/…` `` writes; the branch predates this task for REPO names). Nit for a future touch of the file: a template-literal write control in V1/V2.
+- Step 4 (cheap gates): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0 (756 tasks valid, 28 warnings, stale trackers by design on a branch); touches-diff → exit 0. No generator output can change.
+- Step 5 (pre-merge gate, rebased tree): `npx vitest run packages/drt` → exit 0, 22 files, 471 passed (TMPDIR in the worktree; again with TMPDIR outside the repository: 471 passed); `npx vitest run tests/test-tree-purity.test.ts` → exit 0, 36 passed. Check-steps: none (no refusal code, TSIR, translator or Lean input change). R4: no regenerated artifact listed. Load 9–16.
+- Not a solo exception (test files only, no §7 (a)/(b), not an exit, normal priority).
+- baseline-only: n/a (full gate by the train)
+train: ready
