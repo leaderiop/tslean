@@ -3,7 +3,7 @@ id: T-P6-56
 title: "Optional parameter whose type includes null (`x?: T | null`): lower the null-and-undefined option that `TSL-E123` refuses today (29 tempo declarations, including every core `inputDate`)"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf115-impl-T-P6-56
 claimed_at: 2026-12-18T21:17Z
 size: M
@@ -99,10 +99,10 @@ D-17 (panel measurement, confirmed by grepping the plan): `TSL-E123` (null with 
 
 ## Acceptance criteria
 
-- [ ] Node-vs-Lean rows over {undefined, null, a present value} for `===`/`!==` against both nils, truthiness, `??`, `?.`, and default-parameter interaction (T-P6-31) — `pnpm vitest run packages/translate/test/null-and-undefined-option.test.ts` → exit 0
-- [ ] the DRT generator produces both nils for such a type
-- [ ] the handoff lists tempo's 29 declarations and the code each is refused with after the change
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 after regeneration
+- [x] Node-vs-Lean rows over {undefined, null, a present value} for `===`/`!==` against both nils, truthiness, `??`, `?.`, and default-parameter interaction (T-P6-31) — `pnpm vitest run packages/translate/test/null-and-undefined-option.test.ts` → exit 0
+- [x] the DRT generator produces both nils for such a type
+- [x] the handoff lists tempo's 29 declarations and the code each is refused with after the change
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 after regeneration
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -119,3 +119,66 @@ D-17 (panel measurement, confirmed by grepping the plan): `TSL-E123` (null with 
 
 ### 2026-12-15T21:48Z · orchestrator (plan editor, D-19) · todo → todo (re-filed, D-19)
 - Re-filed by [D-19](../../../../.tasks/decisions/D-19-touch-granularity-and-hubs.md) (owner-delegated panel, 2026-12-15: file-granular touches and shared hubs): `touches` set to the file-granular list of PROTOCOL §5.1; now touches `packages/tsir/src/schema.ts`: a TSIR form change, §7 exception (a), solo review. Reason (judge): The two-nil option is a TSIR form change: `schema.ts`, `value.ts` and `version.ts`, with §7 exception (a) solo review. It also covers the translate option consumers (`types.ts`; `expr.ts` and `stmt.ts` for `??` and truthiness; `convert.ts`; `codec.ts` and `oracle.ts`) and `drt/arbitrary.ts`. `tsir/src/**` and `translate/src/**` are replaced by these files. It still waits for T-P0-76 on `translate/stmt.ts`, which is not a hub, and it goes before T-P6-22.
+
+### 2026-12-18T22:55Z · wf115-impl-T-P6-56 · in-progress → review
+- Premise: the workflow prompt framed this as "a reviewer requested changes", but the task was `todo` with no branch, worktree or earlier entry. It was claimed fresh per §5 (plan commit ad2c73614), and touches were amended under the lock (4dbb3f306, a67bb8d8d, 7aeeaf8e9, 096f10f97).
+- Did:
+  - TSIR: `T | null | undefined` is the option whose `none` is `both`, so TSL-E123 is no longer raised for it (front `types/map-type.ts`). TSL-E123 stays for a nil beneath an option's nil (an instantiated type parameter or `void`), now also beneath `both`, and for an optional field `x?: T | null`.
+  - Version: `tsir/0.15` (`version.ts`; 0.14 and older are still accepted; "both" is read in every version). `schema.ts` is net unchanged.
+  - Default parameter (`default-params.ts`): `x: T | null = d` lowers to `x' === undefined ? d : x'`. `null` passes through, as in Node.
+  - Front hub `lower/expr.ts`: the message only (TSL-E214 for `g?.()` over both nils).
+  - New Lean carrier `TsLean.Nilable` (`lean/TsLean/Nullish.lean`: `undef | null | val`, with `isUndef`/`isNull`/`val?`/`notUndef?`/`notNull?`/`ofUndefOption`/`ofNullOption`/`map`/`elim` and `Logic.Nullish`).
+  - Wire: tsl-value gains `{"null":true}` (`TslValue.null` in `Value.lean` and `tsir/src/value.ts`; the form `nilable`; `encNilable`/`decNilable` in `Oracle.lean`).
+  - Translator (`types.ts`, `convert.ts`, `expr.ts` hub, `stmt.ts`, `codec.ts`):
+    - `===`/`!==` against either nil uses `isNull`/`isUndef`. Narrowing goes through `notUndef?`/`notNull?`/`val?`.
+    - Truthiness is `Option.any` over `val?`.
+    - `??` and `||` work through `val?`. An omitted argument and falling off the end both give `Nilable.undef`. A callee is unwrapped through `val?`.
+    - Conversions into and out of `Nilable` (from each nil, from a one-nil option, from a value, and to `unknown`).
+    - Refused TSL-E500 where no emission exists: `===` with a non-nil, `&&`, a both-valued `??`/`||`/`?.` result, `typeof`, string concatenation, an element read of `(T | null)[]`.
+  - DRT (`arbitrary.ts`): draws `undefined`, `null` and present values. `compare.ts` reports `null` vs `undefined` as a mismatch. The `analyze` printer prints `null`.
+  - Specs (CCR-EL-346): 005 rev 1.34, 008 rev 1.95, 009 rev 1.25, 016 rev 1.21, README rev 1.351.
+- Tests:
+  - New tests: front, translate, tsir and drt `null-and-undefined-option.test.ts`, plus the fixture `packages/front/test/fixtures/null-and-undefined-option/`. The translate test is classified in `SPAWNING_TESTS` (membership-only).
+  - 23 shared tests updated from TSL-E123, or the retired "no Lean carrier" internal errors, to the new behaviour. Where the both-option served as a probe of an undecided type (truthiness), it was replaced by a reference to an undeclared type.
+- Acceptance:
+  - `pnpm vitest run packages/translate/test/null-and-undefined-option.test.ts`: exit 0, 5 tests (via `npx vitest run tests/vitest-projects.test.ts packages/translate/test/null-and-undefined-option.test.ts`: exit 0, 12 tests). The Node-vs-Lean rows cover {undefined, null, present} for `===`/`!==` on both nils, truthiness, `??`, `||`, `?.`, narrowing, relay, omitted arguments, a callee of both nils, the fall-off, and the default parameter (`withDefault`/`Omit`/`Null`/`Given`).
+  - DRT generator: `packages/drt/test/null-and-undefined-option.test.ts` exit 0 (400 draws: `undefined`, `null` and numbers, each encodable at the type).
+  - `node scripts/tsl-census.mjs --corpus generality --check`: exit 0.
+    - TSL-E123: 35 → 4 (tempo 1, zod 3); E103: 32 → 62; E117: 8 → 9.
+    - TSL-C3: 13.33 % (70/525), unchanged from main. The tempo declarations move from E123 to their next refusal, E103 (`string | Date`, T-P6-57). H-15 is untouched.
+  - `pnpm check` exits 0: deferred to §9 step 5.
+  - Pre-review gate, whole suites: `npx vitest run packages/tsir` exit 0 (2097 tests); `packages/drt` exit 0 (499); `packages/front` exit 0 (9016); `packages/translate` exit 0 (3328); `packages/cli` exit 0 (927).
+  - Check-steps, each `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, each exit 0: 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs.
+  - Cheap gates:
+    - `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0.
+    - `node scripts/check-plan.mjs` exit 0 (759 tasks valid); `node scripts/check-plan.mjs --touches-diff T-P6-56` exit 0 (59 paths, all inside touches).
+    - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0 (341 registered/cited).
+    - `node scripts/check-lean-axioms.mjs TsLean` exit 0 (clean).
+    - `lake build TsLean` and `lake build TsLean.Tests.Value TsLean.Tests.Oracle TsLean.Tests.Facade TsLean.Tests.Unknown` both OK.
+- tempo's 29 TSL-E123 declarations, with the code each gets after the change:
+  - 28 are refused TSL-E103, the `string | Date` union `MaybeDateInput`, which is T-P6-57's: addDay, addHour, addMillisecond, addMinute, addMonth, addSecond, addYear, applyOffset, date, dayEnd, dayOfYear, dayStart, handleOverflow (`handleDateOverflow.ts`), hourEnd, hourStart, minuteEnd, minuteStart, monthDays, monthEnd, monthStart, offset, removeOffset, weekEnd, weekNumber, weekStart, yearDays, yearEnd, yearStart.
+  - `t:src/relative.ts#RelativeOptions` stays TSL-E123: its optional field `base?: MaybeDateInput` (an optional key that also admits `null`).
+- Tree: `fd3e79956e08b05ac14fbd295288615763478c57` (before this entry); base `096f10f97`.
+- Baseline-only: no. No full check was run (§7: `schema.ts` net unchanged; `vitest.config.ts` is membership-only).
+- Probes: 15 hand-applied mutants, 15 killed:
+  - default-params cond→nullish (front test)
+  - eq isNull↔isUndef (`mutation-expr-s02`)
+  - truthiness payload test dropped (`mutation-expr-s06`)
+  - narrow notUndef?↔notNull?; omitted argument undef→null; fall-off undef→null; convert ofNullOption↔ofUndefOption; convert nil constants swapped; `&&` refusal dropped; Lean `decNilable` null→undef (all by the translate test)
+  - value.ts encode null→undef and decode null→undefined (tsir test)
+  - arbitrary both→undefined only; compare `case "null"` dropped (drt test)
+  - analyze null printer (`analyze.test.ts`)
+  - Two equivalent mutants were removed as redundant code: the `none === "both" ||` disjunct of the nil-beneath guard (no nil kind equals `both`) and the null disjunct of the DRT option comparison (two nulls are equal in the `switch`).
+- Regenerated artifacts:
+  - `fixtures/golden/tsir/**` (`schemaVersion` tsir/0.15).
+  - `.reports/tsl/census/generality/**`.
+  - `packages/cli/test/golden/corpus.report.digest.json`: report sha only, claims part unchanged. It was written by `pnpm ts-lean verify --gate --report .tmp/verify-report.json --digest ...`. The committed `.reports/tsl/verify/report.json` is held by T-P2-28 and was not rewritten; no gate reads it.
+- Flakes: none.
+- Hubs: `hub packages/front/src/lower/expr.ts shared 1/2`, `hub packages/translate/src/expr.ts shared 1/2`. No other active holder, so `git merge-tree` has no co-holder to run against: clean.
+- Deviations:
+  1. Estimate miss: the touches grew by the Lean carrier files, `drt/compare.ts`, `cli/analyze.ts`, and 24 shared test files plus the digest (four §6.3 amends). Accepted.
+  2. `RelativeOptions` (an optional field of both nils) stays TSL-E123: an optional key that also admits `null` is out of this task's carrier. Follow-up candidate.
+- Open:
+  - The `leanKey` no-carrier fallback in `packages/translate/src/convert.ts` (catch → `undefined` / the chain's last alias) has no type that reaches it any more, only a record-shape-name collision. It is a cleanup candidate for a later task.
+  - `?.` whose result is both nils, `&&` over both nils, `typeof` and string concatenation of both nils stay TSL-E500.
+- Next: the reviewer runs `pnpm check` (§9 step 5). The DRT exception of §9 applies (`packages/drt/**` and `lean/TsLean/**` changed), but mutation runs are deferred (D-21).
