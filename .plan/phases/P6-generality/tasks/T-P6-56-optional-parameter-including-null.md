@@ -3,17 +3,18 @@ id: T-P6-56
 title: "Optional parameter whose type includes null (`x?: T | null`): lower the null-and-undefined option that `TSL-E123` refuses today (29 tempo declarations, including every core `inputDate`)"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf115-impl-T-P6-56
+claimed_at: 2026-12-18T21:17Z
 size: M
 priority: normal
 depends_on: [T-P6-01b]
 human_gate: null
 touches:
-  - "packages/front/src/types.ts"
+  - "packages/front/src/types/map-type.ts"
   - "packages/front/src/lower/expr.ts"
   - "packages/front/src/lower/stmt.ts"
+  - "packages/front/src/lower/default-params.ts"
   - "packages/tsir/src/schema.ts"
   - "packages/tsir/src/value.ts"
   - "packages/tsir/src/version.ts"
@@ -24,20 +25,28 @@ touches:
   - "packages/translate/src/codec.ts"
   - "packages/translate/src/oracle.ts"
   - "packages/drt/src/arbitrary.ts"
+  - "lean/TsLean/Nullish.lean"
+  - "lean/TsLean.lean"
+  - "lean/TsLean/Value.lean"
+  - "lean/TsLean/Oracle.lean"
   - "packages/front/test/null-and-undefined-option.test.ts"
   - "packages/front/test/fixtures/null-and-undefined-option/**"
   - "packages/translate/test/null-and-undefined-option.test.ts"
   - "packages/translate/test/fixtures/null-and-undefined-option/**"
+  - "packages/tsir/test/null-and-undefined-option.test.ts"
+  - "packages/drt/test/null-and-undefined-option.test.ts"
   - "fixtures/golden/tsir/**"
   - "spec/components/005-tsir-v0.md"
   - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/009-drt-encoding.md"
   - "spec/components/016-construct-coverage.md"
   - "spec/README.md"
   - ".reports/tsl/census/generality/**"
+hub_exclusive: []
 kpis: [TSL-C3, TSL-S3]
 adrs: [ADR-EL-001, ADR-EL-004]
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-346
 ---
 
 # T-P6-56 — Optional parameter whose type includes null
