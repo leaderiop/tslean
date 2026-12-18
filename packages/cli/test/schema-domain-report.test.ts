@@ -8,11 +8,12 @@ import type { GoldenManifest, TsirModule } from "@ts-lean/tsir"
 import type { DrtFunction } from "@ts-lean/drt"
 import { claimInvariants, judgeInputDomain } from "../src/claims.ts"
 import type { InputDomainEvidence } from "../src/claims.ts"
-import { DRT_EVIDENCE, assembleReport, inputDomainEvidence, validateReport } from "../src/commands/verify.ts"
+import { DRT_EVIDENCE, assembleReport, inputDomainEvidence, textSummary, validateReport } from "../src/commands/verify.ts"
 import type { ReportStep } from "../src/commands/verify.ts"
 import { runDrtCommand } from "../src/commands/drt.ts"
 import { readTsirGoldens, tsirGoldenFiles } from "../src/corpus.ts"
 import { withSchemaDomains } from "../src/pipeline/drt-corpus.ts"
+import { reportDeclarations, tslC3 } from "../src/tsl-c3.ts"
 
 /** T-P5-12 — a schema input domain from extraction to the verify report: the golden manifest records the extracted
  * functions' domains, DRT draws a loaded one from its schema, and `verify` registers each input-domain assumption
@@ -99,6 +100,8 @@ describe("the golden manifest records the extracted functions' schema domains", 
     expect(read((m) => ((m.schemaDomains as Record<string, unknown>[])[0]!.extra = 1))).toThrow(/schemaDomains\[0\]: undeclared key "extra"/)
     expect(read((m) => ((m.schemaDomains as Record<string, unknown>[])[0]!.param = -1))).toThrow(/schemaDomains\[0\]\.param: not a parameter index/)
     expect(read((m) => (((m.schemaDomains as Record<string, unknown>[])[0]!.schema as Record<string, unknown>).exported = "yes"))).toThrow(/schemaDomains\[0\]\.schema\.exported: not a boolean/)
+    expect(read((m) => (((m.schemaDomains as Record<string, unknown>[])[0]!.span as Record<string, unknown>).line = "x"))).toThrow(/schemaDomains\[0\]\.span\.line: not an integer/)
+    expect(read((m) => delete ((m.schemaDomains as Record<string, unknown>[])[0]!.span as Record<string, unknown>).file)).toThrow(/schemaDomains\[0\]\.span/)
   })
 
   it("the committed corpus manifest records describeRole's exported RoleName domain", () => {
@@ -202,8 +205,40 @@ describe("verify registers each input-domain assumption with its DRT discharge",
     const broken = structuredClone(r)
     ;(broken.assumptions[at(ROLE_ID)]!.discharge!.evidence as unknown as Record<string, unknown>).fresh = "yes"
     expect(claimInvariants(broken)).toContain(`assumptions[${at(ROLE_ID)}].discharge.evidence: fresh is not a boolean`)
+    // every field of the evidence record is shape-checked: drawn, a string key (verdict) and a number key (cases)
+    const malformed = (k: string, v: unknown): readonly string[] => {
+      const m = structuredClone(r)
+      ;(m.assumptions[at(ROLE_ID)]!.discharge!.evidence as unknown as Record<string, unknown>)[k] = v
+      return claimInvariants(m)
+    }
+    expect(malformed("drawn", "bogus")).toContain(`assumptions[${at(ROLE_ID)}].discharge.evidence: drawn is not schema, type or null`)
+    expect(malformed("verdict", 1)).toContain(`assumptions[${at(ROLE_ID)}].discharge.evidence: verdict is not a string`)
+    expect(malformed("cases", "200")).toContain(`assumptions[${at(ROLE_ID)}].discharge.evidence: cases is not a number`)
+    expect(malformed("outside", Number.NaN)).toContain(`assumptions[${at(ROLE_ID)}].discharge.evidence: outside is not a number`)
     // the untouched report has no discharge violation
     expect(claimInvariants(r).filter((v) => v.includes("discharge"))).toEqual([])
+  })
+})
+
+describe("validateReport and the printed summary carry the discharge", () => {
+  it("validateReport refuses a discharge with an undeclared key or a missing key", () => {
+    const r = report({ report: DRT_EVIDENCE, doc: pin })
+    const i = r.assumptions.findIndex((a) => a.id === ROLE_ID)
+    const extra = structuredClone(r)
+    ;(extra.assumptions[i]!.discharge as unknown as Record<string, unknown>).extra = 1
+    expect(validateReport(extra)).toContain(`report.assumptions[${i}].discharge.extra: undeclared key`)
+    const missing = structuredClone(r)
+    delete (missing.assumptions[i]!.discharge as unknown as Record<string, unknown>).schema
+    expect(validateReport(missing)).toContain(`report.assumptions[${i}].discharge.schema: missing`)
+  })
+
+  it("verify prints each input domain's discharge: describeRole validated with its evidence, an unexported schema ASSUMED with its reason", () => {
+    const r = report({ report: DRT_EVIDENCE, doc: pin })
+    const rows = r.declarations as unknown as Parameters<typeof reportDeclarations>[1]
+    const text = textSummary(r as unknown as Record<string, unknown>, true, tslC3(reportDeclarations(manifest, rows))).split("\n")
+    expect(text).toContain(`verify: input domain ${ROLE_ID}: ASSUMED → validated (200 cases drawn from apps/schema-alias-widening.ts#RoleName in ${DRT_EVIDENCE} (profile pr, seed ${String(pin.seed)}), every one accepted by Schema.is)`)
+    expect(text).toContain("verify: input domain s:apps/schema-struct-widening.ts#describeSignature.s: ASSUMED → ASSUMED (the run drew it from its TSIR type: the schema is not exported or not an Effect schema)")
+    expect(text.filter((l) => l.startsWith("verify: input domain "))).toHaveLength(manifest.schemaDomains!.length)
   })
 })
 

@@ -717,7 +717,8 @@ export function validateReport(report: unknown): string[] {
   return problems
 }
 
-function textSummary(report: Record<string, unknown>, gate: boolean, c3: TslC3): string {
+/** The text summary `verify` prints (exported for its test, T-P5-12: the input-domain lines). */
+export function textSummary(report: Record<string, unknown>, gate: boolean, c3: TslC3): string {
   const lines: string[] = []
   const steps = report.steps as readonly ReportStep[]
   for (const s of steps) {
