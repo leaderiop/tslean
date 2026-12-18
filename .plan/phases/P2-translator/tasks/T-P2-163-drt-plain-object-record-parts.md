@@ -3,7 +3,7 @@ id: T-P2-163
 title: "DRT's record walk (`recordParts`, `packages/drt/src/compare.ts`) descends into the values of a string-keyed plain object (the `map` marked `plain`), as it does into an ES `Map`"
 phase: P2
 lane: drt
-status: in-progress
+status: review
 owner: wf109-impl-T-P2-163
 claimed_at: 2026-12-18T01:42:38Z
 size: S
@@ -160,5 +160,16 @@ train: ready
   `packages/drt/test/plain-object-record-parts.test.ts (reaches a child-process API via packages/drt/src/run.ts): add it to SPAWNING_TESTS in vitest.config.ts`.
 - Bisect (targeted `npx vitest run tests/vitest-projects.test.ts` on stack prefixes, load 19.7): main `b67586212` → 7 passed; prefix T-P2-163 (`d480f5380`) → 1 failed; stack top → 1 failed. Deterministic, not load-related. T-P2-163 is the first red prefix.
 - Changes requested:
-  - [ ] add `packages/drt/test/plain-object-record-parts.test.ts` to `SPAWNING_TESTS` in `vitest.config.ts` (membership-only change: no touches amendment, §8; run `npx vitest run tests/vitest-projects.test.ts packages/drt/test/plain-object-record-parts.test.ts`, §7 (b)), or make the test not import a module that reaches `packages/drt/src/run.ts`;
+  - [x] add `packages/drt/test/plain-object-record-parts.test.ts` to `SPAWNING_TESTS` in `vitest.config.ts` (membership-only change: no touches amendment, §8; run `npx vitest run tests/vitest-projects.test.ts packages/drt/test/plain-object-record-parts.test.ts`, §7 (b)), or make the test not import a module that reaches `packages/drt/src/run.ts`;
   - [ ] re-review (§9), then `train: ready`.
+
+### 2026-12-18T04:10Z · wf109-impl-T-P2-163 · in-progress → review
+- Fix for wf109-train-1's finding: `vitest.config.ts` `SPAWNING_TESTS` gains `packages/drt/test/plain-object-record-parts.test.ts`
+  (it imports `captureNode` from `packages/drt/src/run.ts`, which reaches a child-process API), commit `8703d7213`. Membership-only
+  config change: no touches amendment (§8), §7 (b) targeted run instead of a full check.
+- `npx vitest run tests/vitest-projects.test.ts packages/drt/test/plain-object-record-parts.test.ts` exit 0, 2 files, 13 tests.
+- Mutation: entry removed → `tests/vitest-projects.test.ts` rule (d) fails (1 failed / 7); restored → 7/7.
+- Cheap gates: `pnpm typecheck:packages` exit 0 · `node scripts/check-front-hygiene.mjs` exit 0 · `node scripts/check-plan.mjs`
+  exit 0 · `node scripts/check-plan.mjs --touches-diff T-P2-163` exit 0 (4 paths, all inside) · `npx vitest run packages/drt`
+  exit 0, 23 files, 477 tests. Load 17.8-22.7.
+- `pnpm check` exits 0: deferred to §9 step 5 (merge train).
