@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-008 |
-> | Revision | 1.89 |
+> | Revision | 1.90 |
 > | Effective Date | 2026-10-04 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.90 (2026-12-18): CCR-EL-336 — T-P5-15 (ADR-EL-016; EL-COMP-001 pin policy, EL-COMP-011 revision 1.11 §1 and §9, EL-COMP-001 revision 1.2, EL-BEH-007 revision 1.2 BEH-EL-026) registers `TSL-E408` in the adapter block: a reference (a call, a value read or a type) to a declaration of an `effect` package whose version is outside the governed range of the registry entries (`4.x`, its prereleases included) is refused, located at the reference and naming the version found and the range, and is never lowered by the major-4 rows nor as an opaque external. The version is the one the `effect` package directory's own `package.json` records; a directory with no `package.json`, one that names another package, or one that records no version or no semantic version is outside the range and refused the same way. This is the new pipeline's form of the legacy project-level gate E050 (EL-COMP-001). `TSL-E409`–`TSL-E499` stay reserved. |
 > | Change History | 1.89 (2026-12-17): CCR-EL-328 — T-P2-158 (ADR-EL-001, ADR-EL-014; EL-COMP-005 revision 1.32, `tsir/0.14`) narrows `TSL-E214` and `TSL-E500`, no new code. The TSIR `map` of a string-keyed plain object (`Record<string, V>`, an index signature) now carries `plain: true`, so a property read of the plain object (`m[k]`, `m.k`, `m?.[k]`, `m?.k`, `m.size` included), refused `TSL-E214` at the read since T-P2-143, is a modelled own-property read (`TsLean.JsMap.ownGetM`): the own value, an absent key `undefined`, and a key the object does not own that `Object.prototype` defines (`toString`, `constructor`, `__proto__`, …) a model failure, never a value; with `noUncheckedIndexedAccess` off a read whose use needs the value is `TSL-E246`, as for an array element. `TSL-E214` stays for a read of an ES `Map` other than a built-in member (selected by resolved origin), and newly for an element read of a plain object at a key that is not a string (`m[0]`: ToPropertyKey is not modelled). `TSL-E500` stays for an element read of an ES `Map` and a property read other than `size` (hand-built TSIR only), and newly for a plain-object read whose values are `V \| null` (its `null` and the absent `undefined` would join) or whose type is narrowed from the value type (hand-built TSIR only). Tests: `packages/translate/test/record-plain-map-reads.test.ts` (Node-vs-Lean rows), `packages/drt/test/record-plain-map-values.test.ts`, `packages/tsir/test/record-plain-map-codec.test.ts`. |
 > | Change History | 1.88 (2026-12-17): CCR-EL-329 — T-P6-68 (TSL-C3; ADR-EL-001) narrows `TSL-E200`: a loose equality whose operands' mapped checker types are one primitive type lowers exactly as its strict counterpart (ECMA-262 §7.2.14 IsLooselyEqual step 1), one code path in `packages/front/src/lower/expr.ts#lowerBinary` (`sameTypeLooseEquality`). Every other loose equality keeps the code, with the narrowed detail. |
 > | Change History | 1.87 (2026-12-16): CCR-EL-325 — T-P5-03b (EL-COMP-011 revision 1.8) retires `TSL-E400`: the translator emits every admitted Effect computation (EL-COMP-011 §10 *Lean emission*) or refuses it with `TSL-E500`, so no declaration is withheld any more and the code is no longer emitted (it stays reserved). `TSL-E500` gains the Effect triggers: an Effect row or form with no emission (a `catchTag` that narrows the error type, a callback that is not an expression-bodied arrow of one parameter, `Effect.all` over anything but a tuple literal), a `sync` thunk that may fail, and, inside an Effect computation, a `throw`, a `try`, a call of a declared thrower, of a function value, of an external or of a backward function (a JavaScript exception there is a defect, never a typed failure). No new code. |
@@ -320,7 +321,7 @@ Registered by T-P0-37 (CCR-EL-148). Emitted by `packages/front/src/types.ts` (`m
 Registered by T-P0-09 (CCR-EL-122). Emitted by
 `packages/front/src/lower/gen.ts` and `packages/front/src/lower/expr.ts`.
 
-## Adapter block (`TSL-E400`–`TSL-E499`): the Effect adapter (`TSL-E400`–`TSL-E405`) and the async adapter (`TSL-E406`–`TSL-E407`)
+## Adapter block (`TSL-E400`–`TSL-E499`): the Effect adapter (`TSL-E400`–`TSL-E405`, `TSL-E408`) and the async adapter (`TSL-E406`–`TSL-E407`)
 
 The library-adapter lane (ADR-EL-016, CONVENTIONS §5) owns this block; the
 Effect adapter's refusal posture is EL-COMP-011 §9. Every row is a located
@@ -336,6 +337,7 @@ Effect adapter's refusal posture is EL-COMP-011 §9. Every row is a located
 | `TSL-E405` | adapters | The channels of a composed Effect do not embed (EL-COMP-011 §4, composition widening). | `Effect.catchTag(ea, "A", h)` where the error type is not a `_tag` union with an `"A"` variant, or `h` succeeds with another type | Make the error type of every composed effect `never` or a sub-union of the enclosing one, catch a tag only on a `_tag` union that has it, and keep a handler's success type equal to the protected effect's. |
 | `TSL-E406` | adapters | A Promise is used outside `await` (EL-COMP-011 §11): a call of an async function that is not awaited where it is created, `await` of anything but a call of an async function of the program, a `Promise.all` that is not awaited, whose elements are not calls of async functions that do not await, or whose later elements take an argument that is not a local, a parameter or a literal, a function that returns a Promise without being `async`, an async lambda, method or generator, `for await`, a top-level `await`. | `f(a)` as a statement; `const p = f(a)`; `return f(a)` in an async function; `await a`; `await Promise.all([g(a), f(a)])` where `g` awaits; `xs.map(async (x) => x)`; `for await (const x of xs)` | Await every call of an async function where it is created (`const x = await f(a)`, `return await f(a)`), run independent calls with `await Promise.all([f(a), g(b)])` over async functions that do not await, and declare async functions at module level. |
 | `TSL-E407` | adapters | A scheduling operation the sequential model does not run (EL-COMP-011 §11): a `Promise` static other than `all`, `new Promise`, `then`/`catch`/`finally`, a timer or `queueMicrotask`, an event registration. | `await Promise.race([f(a), g(a)])`; `f(a).then(h)`; `await new Promise((r) => r(1))`; `await Promise.resolve(a)`; `setTimeout(cb, 0)`; `el.addEventListener("x", h)` | Await calls of async functions instead: only `await` and `Promise.all` are modelled. |
+| `TSL-E408` | adapters | An Effect declaration comes from an `effect` version outside the governed range (EL-COMP-001 pin policy, EL-COMP-011 §1): the `effect` package directory's own `package.json` records a version outside the range `4.x` of the registry entries (`4.0.0-rc.*` included), records none, names another package, or is missing. Located at the reference (the call, the value read or the type); the message names the version found and the range. | `Effect.succeed(1)` with `effect@3.10.0` or `effect@5.0.0` installed; `x: Effect.Effect<number>` with an `effect` package that records no version | Install an `effect` version inside the governed range of EL-COMP-001 (major 4, `4.0.0-rc.*` included); a new major is a controlled change of the adapter matrix (EL-COMP-001 pin policy 3). |
 
 Registered by T-P5-02 (CCR-EL-156). Emitted by
 `packages/front/src/adapters/effect.ts`, `packages/front/src/lower/gen.ts`,
@@ -345,7 +347,12 @@ each row has a negative test in `packages/front/test/adapter-effect.test.ts`.
 `packages/front/src/adapters/async.ts` (called from `lower/expr.ts`,
 `lower/stmt.ts` and `lower/module.ts`); each has negative tests in
 `packages/front/test/adapter-async.test.ts`.
-`TSL-E408`–`TSL-E499` are reserved for the adapter lane and MUST NOT be
+`TSL-E408` is registered by T-P5-15 (CCR-EL-336) and emitted by
+`packages/front/src/adapters/effect.ts` (the range is `EFFECT_PACKAGE_RANGE` on
+the entries of `packages/front/src/registry/effect.ts`, compared by
+`admitsPackageVersion` of `packages/front/src/registry/index.ts`); its negative
+tests are in `packages/front/test/t-p5-15-effect-version-policy.test.ts`.
+`TSL-E409`–`TSL-E499` are reserved for the adapter lane and MUST NOT be
 emitted until registered here.
 
 > **Revision 1.6 note (T-P1-14, CCR-EL-131):** no codes added or changed.

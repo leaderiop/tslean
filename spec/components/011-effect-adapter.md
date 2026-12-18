@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-011 |
-> | Revision | 1.10 |
+> | Revision | 1.11 |
 > | Effective Date | 2026-09-28 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.11 (2026-12-18): CCR-EL-336 — T-P5-15 enforces §1 in the new pipeline: the governed range is a field of the registry entries (`packageRange: "4.x"` on every `pkg:effect/…` entry, `EFFECT_PACKAGE_RANGE` in `packages/front/src/registry/effect.ts`, compared by `admitsPackageVersion`), the adapter recognises a declaration of the `effect` package only when the version the package directory's own `package.json` records is inside it, and a reference to a declaration of any other version (or of an `effect` package with no version or no `package.json`) is refused `TSL-E408`, located, never lowered by the major-4 rows (§9 gains the code). E050, the legacy project-level gate, stays the legacy pipeline's. |
 > | Change History | 1.10 (2026-12-17): CCR-EL-331 — T-P6-72 (EL-COMP-007 revision 1.27 §9, *A port operation*) names the contract the Layer binding assumes of a port operation (§5): the handler neither writes nor retains the arguments of its operations. R-External applies it, as the contract that modifies and captures no place, to each port operation call at whose span the TSIR records it as an `external` assumption; the front end records one at every call that hands an operand a writable slot could be in, so the assumption is in the register of every claim about the call. `SignatureHistory.signaturesFor` and `signatureCount` (`fixtures/apps/signature-history.ts`) are extracted and emitted. |
 > | Change History | 1.9 (2026-12-17): CCR-EL-327 — T-P5-13 (EL-COMP-007 revision 1.26) states how R-External judges a row's operands (§10, *Ownership of a row's operands*): each row the adapter lowers to a `libCall`, and `Effect.gen`, captures every argument place and modifies none, and the capture is modelled, so `Effect.fail(e)` of a record another name reaches is accepted (`rows.ts#failRow`, `#genRow`; T-P5-03b finding F6); a later write is refused by the write rules, and an Effect whose success or error channel can hold a writable slot is a writable operand of an uncontracted callee. |
 > | Change History | 1.8 (2026-12-16): CCR-EL-325 — T-P5-03b implements the translator half of §10 and retires the `TSL-E400` gate (EL-COMP-008 revision 1.87). §10 gains the Lean emission of every admitted form: an Effect computation is a pure term of `TsLean.Lib.Effect.EffM R E A` (`never` is `_root_.Empty`, `Unit` as a requirement), an `Effect.gen` block a `fun (r : R) => do …` in `JsResult (EffFault E)`, `yield*` the run of the yielded effect on `r` after `TsLean.Lib.Effect.embed` of its channels, the port read a field of `r`, the port operation `TsLean.Lib.Effect.liftJs` of the operation call, the §4 rows their `TsLean.Lib.Effect` definitions. §2 holds in the emission: a JavaScript exception inside a gen body or a row callback is a defect (`liftJs` routes an opaque thrown value to `EffFault.die`), never a typed failure; a `sync` thunk must be a pure, total term; every other way an exception could reach the typed channel (a `throw`/`try`, a declared thrower, a function value, an external, a backward function) is refused `TSL-E500`. `TsLean.Lib.Effect` gains `liftJs` and `embed` and the rev-1.1 docstring spellings (`Effect.flatMap`, `Effect.catch`, `Effect.result`), no other definition change. §9 retires `TSL-E400`: the code is no longer emitted. The 10 corpus declarations it withheld: `authorize`, `resolveAttribute`, `transfer`, `processPayment`, `lookupName`, `checkout`, `activate` and `Directory.findUser` are extracted and emitted; `SignatureHistory.signaturesFor` is `TSL-E309` (it hands a record to a port operation, EL-COMP-007 R-External) and `signatureCount`, its caller, `TSL-E217`. The review round adds: a `never` success converts by `Lib.mapM Empty.elim` in `catch` and `flatMap`; `catch`/`catchTag` handlers and `map`/`flatMap` callbacks may take no parameter; a `sync` thunk with model-only bindings is emitted; the v0 limits are listed after the effect scope, R-External's treatment of the rows (`Effect.fail(e)` of a record parameter is `TSL-E309`) among them. |
@@ -40,6 +41,23 @@ controlled change (new recognition surface, corpus re-verification, matrix row;
 E050 otherwise). Because Effect 4 is an RC line, every semantic statement below
 is scoped to the pinned range and re-verified by the corpus suite per commit;
 a behavioral change in a newer RC is a matrix event, not a silent model update.
+
+The range is enforced where a declaration is matched to the adapter: every
+registry entry of the Effect area (`pkg:effect/…`) carries it as its
+`packageRange` (`4.x`, one constant, `EFFECT_PACKAGE_RANGE` in
+`packages/front/src/registry/effect.ts`; EL-COMP-001's matrix row is its
+specification), and the adapter recognises a symbol declared in
+`effect/dist/<Module>.d.ts` only when the version recorded by that `effect`
+package directory's own `package.json` is inside it (`admitsPackageVersion`:
+a semantic version of major 4, prereleases included). A declaration of an
+`effect` package at any other version, or whose directory has no
+`package.json`, whose `package.json` names another package or records no
+semantic version, is never an Effect name: no row, type, port or data class
+matches it, and each reference to it (a call, the block owner `Effect.gen`
+included, a value read, a type) is refused `TSL-E408` (§9), located at the
+reference and naming the version found and the range. In the new pipeline
+this refusal is the form of the legacy project-level gate E050
+(EL-COMP-001).
 
 ## 2. The carrier
 
@@ -375,7 +393,10 @@ nothing Effect-originated becomes an opaque external or an approximation:
 - `TSL-E405` — composed channels that do not embed (§4 "Composition widens
   the channels"): `catchTag` off a `_tag` union with the tag, a handler whose
   success type is not the protected effect's or whose error type does not
-  embed.
+  embed;
+- `TSL-E408` — a declaration of an `effect` package outside the governed
+  version range of §1 (EL-COMP-001): every reference to it, whatever its
+  module and export name, before any other rule of this section.
 
 `TSL-E400` is retired (revision 1.8, T-P5-03b): it withheld an ADMITTED Effect
 computation (§10) while its Lean emission did not exist. The translator now
