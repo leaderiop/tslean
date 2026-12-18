@@ -3,7 +3,7 @@ id: T-P5-22
 title: "Specify the schema input-domain discharge (EL-COMP-005 manifest, EL-COMP-009 §8.6, EL-COMP-013 §4)"
 phase: P5
 lane: adapters
-status: review
+status: done
 owner: wf113-impl-T-P5-22
 claimed_at: "2026-12-18T12:35:22Z"
 size: S
@@ -24,7 +24,7 @@ ccr: CCR-EL-343
 
 # T-P5-22 — Specify the schema input-domain discharge (EL-COMP-005 manifest, EL-COMP-009 §8.6, EL-COMP-013 §4)
 
-> **Status:** `review` · **Size:** S · **Lane:** adapters · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** adapters · **Priority:** normal
 > **Depends on:** [T-P5-12](T-P5-12-schema-domain-report-wiring.md), [T-P6-52](../../P6-generality/tasks/T-P6-52-date-objects-realm-7.md)
 > **Unblocks:** [T-P5-EXIT](T-P5-EXIT-p5-exit.md)
 
@@ -61,7 +61,7 @@ T-P5-12 wired schema input domains through extraction, DRT and `verify` without 
 ## Acceptance criteria
 
 - [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -102,3 +102,9 @@ T-P5-12 wired schema input domains through extraction, DRT and `verify` without 
 - Full gate: not run (merge train §9.1; not a solo exception). baseline-only: n/a until the train's run.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-18T14:13Z · wf113-train-1 · review → done
+- Merge train wf113-train-1 (§9.1), carrying T-P5-22 then T-P6-53; not the reviewer of either task. Boarded on main 0a20ec5d1 with head 39f7adb11 (handoff ends `train: ready`). Stack position 1: the two commits cherry-picked cleanly onto main 0a20ec5d1; branch head becomes the stack commit d571ecf5c, then this entry.
+- R4 applied once on the stack top (T-P6-53's branch, see its handoff): TSIR goldens, Lean corpus and generality census fresh (`--check` exit 0), nothing regenerated; this task lists no regenerated artifact.
+- full gate: train wf113-train-1, `pnpm check` exit 0 on the stack top 47adf6d75 (run-check: all steps passed; vitest 17421 passed, 3 failed = the 3 known `evaluate-decision.differential` KNOWN-FAILURE tests; baseline-only: yes). Load during the run: 1-min peak about 29, 8.2 at the end.
+- `pnpm check` exits 0 ticked from that run. Main did not move during the gate.
