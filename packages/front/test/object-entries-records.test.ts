@@ -1,9 +1,10 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirFunction, TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/extract.ts"
+import { memoInTests } from "./support/extract-cache.ts"
 
 /** T-P6-46: `Object.entries(m)` of a string-keyed plain object (`Record<string, V>`, the TSIR `map` marked `plain`) and
  * `Object.fromEntries(xs)` of an array of `[string, V]` pairs into one lower to the `libCall` forms
@@ -54,7 +55,6 @@ afterAll(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
 })
 
-type Extracted = Awaited<ReturnType<typeof extract>>
 async function extract() {
   const dir = mkdtempSync(join(tmpdir(), "tsl-object-entries-records-"))
   dirs.push(dir)
@@ -81,17 +81,17 @@ function returned(fn: TsirFunction | undefined): TsirExpr {
 const PLAIN: TsirType = { k: "map", key: { k: "str" }, value: { k: "num" }, plain: true }
 const PAIRS: TsirType = { k: "array", elem: { k: "tuple", elems: [{ k: "str" }, { k: "num" }], readonly: false }, readonly: false }
 
-let x: Extracted
-beforeAll(async () => {
-  x = await extract()
-}, 120000)
+/** The one extraction every test reads, run inside the first test that needs it (T-P2-121). */
+const extracted = memoInTests(extract)
 
 describe("`Object.entries` / `Object.fromEntries` over a plain object lower to their forms (T-P6-46)", () => {
-  it("the acceptance declarations extract", () => {
+  it("the acceptance declarations extract", { timeout: 120000 }, async () => {
+    const x = await extracted()
     for (const name of ["entriesLength", "entriesOf", "sigEntries", "fromPairs", "emptyObject", "emptyParenthesised", "literalPairs", "roundTrip"]) expect(x.status(name), name).toBe("extracted:")
   })
 
-  it("`Object.entries(m)` is the `Object.entries:record` libCall over the plain object, typed as its `[string, V]` pairs", () => {
+  it("`Object.entries(m)` is the `Object.entries:record` libCall over the plain object, typed as its `[string, V]` pairs", { timeout: 120000 }, async () => {
+    const x = await extracted()
     for (const name of ["entriesOf", "sigEntries"]) {
       const call = returned(x.fn(name)) as Extract<TsirExpr, { readonly k: "libCall" }>
       expect(call).toMatchObject({ k: "libCall", model: "lib:es/ObjectConstructor#entries", form: "Object.entries:record", receiver: null, type: PAIRS })
@@ -99,7 +99,8 @@ describe("`Object.entries` / `Object.fromEntries` over a plain object lower to t
     }
   })
 
-  it("`Object.fromEntries(xs)` is the `Object.fromEntries:record` libCall typed as the plain object", () => {
+  it("`Object.fromEntries(xs)` is the `Object.fromEntries:record` libCall typed as the plain object", { timeout: 120000 }, async () => {
+    const x = await extracted()
     const call = returned(x.fn("fromPairs")) as Extract<TsirExpr, { readonly k: "libCall" }>
     expect(call).toMatchObject({ k: "libCall", model: "lib:es/ObjectConstructor#fromEntries", form: "Object.fromEntries:record", type: PLAIN })
     const nested = returned(x.fn("roundTrip")) as Extract<TsirExpr, { readonly k: "libCall" }>
@@ -107,7 +108,8 @@ describe("`Object.entries` / `Object.fromEntries` over a plain object lower to t
     expect(nested.args[0]).toMatchObject({ k: "libCall", form: "Object.entries:record" })
   })
 
-  it("the empty literal of `Object.fromEntries([])` is the empty list of the result's `[string, V]` pairs, parentheses or not", () => {
+  it("the empty literal of `Object.fromEntries([])` is the empty list of the result's `[string, V]` pairs, parentheses or not", { timeout: 120000 }, async () => {
+    const x = await extracted()
     for (const name of ["emptyObject", "emptyParenthesised"]) {
       const call = returned(x.fn(name)) as Extract<TsirExpr, { readonly k: "libCall" }>
       expect(call.form, name).toBe("Object.fromEntries:record")
@@ -118,21 +120,25 @@ describe("`Object.entries` / `Object.fromEntries` over a plain object lower to t
 })
 
 describe("the shapes the forms do not model keep their outcome (T-P6-46)", () => {
-  it("`Object.fromEntries([])` whose result no context fixes stays refused `TSL-E116` (`never`) at the call", () => {
+  it("`Object.fromEntries([])` whose result no context fixes stays refused `TSL-E116` (`never`) at the call", { timeout: 120000 }, async () => {
+    const x = await extracted()
     expect(x.status("noContext")).toBe("refused:TSL-E116")
     expect(x.diagnosticsAt("noContext").map((d) => d.code)).toEqual(["TSL-E116"])
   })
 
-  it("an `[]` argument of a user function with an iterable parameter is not typed by the `Object.fromEntries` rule", () => {
+  it("an `[]` argument of a user function with an iterable parameter is not typed by the `Object.fromEntries` rule", { timeout: 120000 }, async () => {
+    const x = await extracted()
     expect(x.status("userEmpty")).toBe("refused:TSL-E116")
   })
 
-  it("number keys keep the opaque external (ToPropertyKey is not modelled)", () => {
+  it("number keys keep the opaque external (ToPropertyKey is not modelled)", { timeout: 120000 }, async () => {
+    const x = await extracted()
     expect(x.status("numberKeys")).toBe("extracted:")
     expect(returned(x.fn("numberKeys"))).toMatchObject({ k: "extCall", ext: "x:es/ObjectConstructor#fromEntries" })
   })
 
-  it("`Object.entries` of a declared record and `Object.keys` of a plain object stay R-Exact findings (`TSL-E305`)", () => {
+  it("`Object.entries` of a declared record and `Object.keys` of a plain object stay R-Exact findings (`TSL-E305`)", { timeout: 120000 }, async () => {
+    const x = await extracted()
     expect(x.status("recordEntries")).toBe("refused:TSL-E305")
     expect(x.status("recordKeys")).toBe("refused:TSL-E305")
   })
