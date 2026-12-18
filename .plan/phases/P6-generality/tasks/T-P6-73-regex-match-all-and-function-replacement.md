@@ -3,7 +3,7 @@ id: T-P6-73
 title: "Regular expressions: `String#matchAll` (an iterator of match arrays) and a function replacement of `replace`/`replaceAll` through the modelled engine"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf110-impl-T-P6-73
 claimed_at: 2026-12-18T05:52:53Z
 size: M
@@ -72,7 +72,7 @@ step 14.k) run the engine, each with its claim level stated and DRT rows against
 
 - [x] `npx vitest run packages/front/test/regex-match-all.test.ts packages/translate/test/regex-match-all.test.ts` → exit 0
 - [x] `node scripts/tsl-census.mjs --corpus generality` then `--check` → exit 0; the handoff lists the groups that moved
-- [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
 
 ## Out of scope
 
@@ -130,3 +130,10 @@ step 14.k) run the engine, each with its claim level stated and DRT rows against
 - Baseline-only: n/a (full gate is the train's).
 - Verdict: approved (train). Status stays review; the train runs `pnpm check` and merges.
 - train: ready
+
+### 2026-12-18T08:55Z · wf110-train-2 · review → done
+- Merge train wf110-train-2 (§9.1), carrying T-P6-73, T-P5-16, T-P5-21 in that order onto `main` 58b3e4776; this agent reviewed none of them.
+- Stack position 1: rebased onto `main` 58b3e4776 with no conflict (main had moved by the T-P5-21 task-file amendment only).
+- R4 on the stack top (0be818523): `gen-tsir-goldens.mjs`, `gen-corpus-lean.mjs`, `tsl-census.mjs --corpus generality` → no diff (no regeneration commit; digest inputs unchanged, `verify.test.ts` green in the gate).
+- full gate: train wf110-train-2, `pnpm check` on the stack top 0be818523 (detached worktree ../tsl-train-wf110-2): exit 0, run-check: all steps passed; vitest 3 failed | 17368 passed (17371), the 3 failures are the known baseline KNOWN-FAILURE evaluate-decision.differential tests only (baseline-only); no flake re-runs needed. Load during the run: 1-min 14.5-21.0 (loadavg samples 18.57 at start, 20.93, 19.43, 16.01, 15.84, 17.59, 15.20 at end). `main` did not move during the gate.
+- Ticks the "`pnpm check` exits 0" acceptance line. Status: done; merged with `git merge --ff-only` in stack order.
