@@ -85,32 +85,6 @@
       }
     },
     {
-      "decl": "v:apps/field-path-project.ts#projectRec",
-      "codes": [
-        "TSL-E116"
-      ],
-      "span": {
-        "file": "apps/field-path-project.ts",
-        "start": 4987,
-        "end": 6534,
-        "line": 92,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/field-path-project.ts#project",
-      "codes": [
-        "TSL-E101"
-      ],
-      "span": {
-        "file": "apps/field-path-project.ts",
-        "start": 6536,
-        "end": 6806,
-        "line": 129,
-        "column": 1
-      }
-    },
-    {
       "decl": "t:apps/matcher-union.ts#ValueRef",
       "codes": [
         "TSL-E103"
@@ -1496,26 +1470,6 @@
         "end": 1753,
         "line": 31,
         "column": 1
-      }
-    },
-    {
-      "code": "TSL-E116",
-      "span": {
-        "file": "apps/field-path-project.ts",
-        "start": 5787,
-        "end": 5789,
-        "line": 106,
-        "column": 109
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/field-path-project.ts",
-        "start": 6778,
-        "end": 6780,
-        "line": 132,
-        "column": 31
       }
     },
     {

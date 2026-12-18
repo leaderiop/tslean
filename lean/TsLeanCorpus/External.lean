@@ -18,4 +18,7 @@ namespace TsLeanCorpus.External
 /-- `x:es/Map#prototype.get` -/
 opaque ext_es_Map_prototype_get_f5d10786 {ε : Type} (p0 : (TsLean.JsMap (List (List TsLean.JsString)))) (p1 : TsLean.JsString) : TsLean.JsResult ε (Option (List (List TsLean.JsString)))
 
+/-- `x:es/ReadonlyMap#prototype.get` -/
+opaque ext_es_ReadonlyMap_prototype_get_f5d10786 {ε : Type} (p0 : (TsLean.JsMap (List (List TsLean.JsString)))) (p1 : TsLean.JsString) : TsLean.JsResult ε (Option (List (List TsLean.JsString)))
+
 end TsLeanCorpus.External

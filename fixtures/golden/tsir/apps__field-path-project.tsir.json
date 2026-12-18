@@ -155,6 +155,34 @@
         }
       },
       "throws": null
+    },
+    {
+      "id": "x:es/ReadonlyMap#prototype.get",
+      "origin": {
+        "k": "lib",
+        "name": "es/ReadonlyMap#prototype.get"
+      },
+      "params": [
+        {
+          "k": "str"
+        }
+      ],
+      "result": {
+        "k": "option",
+        "none": "undef",
+        "some": {
+          "elem": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          },
+          "k": "array",
+          "readonly": true
+        }
+      },
+      "throws": null
     }
   ],
   "functions": [
@@ -1623,6 +1651,3792 @@
       },
       "specs": null,
       "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "id": "l:result",
+          "init": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:data",
+                "span": {
+                  "column": 29,
+                  "end": 6683,
+                  "file": "apps/field-path-project.ts",
+                  "line": 130,
+                  "start": 6679
+                },
+                "type": {
+                  "k": "map",
+                  "key": {
+                    "k": "str"
+                  },
+                  "plain": true,
+                  "value": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                }
+              },
+              {
+                "args": [
+                  {
+                    "body": {
+                      "args": [
+                        {
+                          "k": "lit",
+                          "span": {
+                            "column": 60,
+                            "end": 6713,
+                            "file": "apps/field-path-project.ts",
+                            "line": 130,
+                            "start": 6710
+                          },
+                          "type": {
+                            "k": "lit",
+                            "value": "."
+                          },
+                          "value": "."
+                        }
+                      ],
+                      "form": "String.split",
+                      "k": "libCall",
+                      "model": "lib:es/String#prototype.split",
+                      "receiver": {
+                        "k": "var",
+                        "ref": "l:s",
+                        "span": {
+                          "column": 52,
+                          "end": 6703,
+                          "file": "apps/field-path-project.ts",
+                          "line": 130,
+                          "start": 6702
+                        },
+                        "type": {
+                          "k": "str"
+                        }
+                      },
+                      "span": {
+                        "column": 52,
+                        "end": 6714,
+                        "file": "apps/field-path-project.ts",
+                        "line": 130,
+                        "start": 6702
+                      },
+                      "type": {
+                        "elem": {
+                          "k": "str"
+                        },
+                        "k": "array",
+                        "readonly": false
+                      }
+                    },
+                    "captures": [],
+                    "k": "lambda",
+                    "params": [
+                      {
+                        "id": "l:s",
+                        "name": "s",
+                        "type": {
+                          "k": "str"
+                        }
+                      }
+                    ],
+                    "span": {
+                      "column": 45,
+                      "end": 6714,
+                      "file": "apps/field-path-project.ts",
+                      "line": 130,
+                      "start": 6695
+                    },
+                    "type": {
+                      "k": "fn",
+                      "params": [
+                        {
+                          "k": "str"
+                        }
+                      ],
+                      "result": {
+                        "elem": {
+                          "k": "str"
+                        },
+                        "k": "array",
+                        "readonly": false
+                      },
+                      "throws": null
+                    }
+                  }
+                ],
+                "form": "Array.map",
+                "k": "libCall",
+                "model": "lib:es/ReadonlyArray#prototype.map",
+                "receiver": {
+                  "k": "var",
+                  "ref": "l:specs",
+                  "span": {
+                    "column": 35,
+                    "end": 6690,
+                    "file": "apps/field-path-project.ts",
+                    "line": 130,
+                    "start": 6685
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                },
+                "span": {
+                  "column": 35,
+                  "end": 6715,
+                  "file": "apps/field-path-project.ts",
+                  "line": 130,
+                  "start": 6685
+                },
+                "type": {
+                  "elem": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  },
+                  "k": "array",
+                  "readonly": false
+                }
+              }
+            ],
+            "callee": "v:apps/field-path-project.ts#projectRec",
+            "k": "call",
+            "span": {
+              "column": 18,
+              "end": 6716,
+              "file": "apps/field-path-project.ts",
+              "line": 130,
+              "start": 6668
+            },
+            "type": {
+              "k": "option",
+              "none": "undef",
+              "some": {
+                "k": "map",
+                "key": {
+                  "k": "str"
+                },
+                "plain": true,
+                "value": {
+                  "k": "opaque",
+                  "origin": {
+                    "k": "lib",
+                    "name": "unknown"
+                  }
+                }
+              }
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "result",
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "k": "map",
+              "key": {
+                "k": "str"
+              },
+              "plain": true,
+              "value": {
+                "k": "opaque",
+                "origin": {
+                  "k": "lib",
+                  "name": "unknown"
+                }
+              }
+            }
+          }
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "var",
+              "ref": "l:result",
+              "span": {
+                "column": 7,
+                "end": 6730,
+                "file": "apps/field-path-project.ts",
+                "line": 131,
+                "start": 6724
+              },
+              "type": {
+                "k": "option",
+                "none": "undef",
+                "some": {
+                  "k": "map",
+                  "key": {
+                    "k": "str"
+                  },
+                  "plain": true,
+                  "value": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                }
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "libConst",
+              "model": "lib:es/undefined#value",
+              "span": {
+                "column": 18,
+                "end": 6744,
+                "file": "apps/field-path-project.ts",
+                "line": 131,
+                "start": 6735
+              },
+              "type": {
+                "k": "undef"
+              }
+            },
+            "span": {
+              "column": 7,
+              "end": 6744,
+              "file": "apps/field-path-project.ts",
+              "line": 131,
+              "start": 6724
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "items": [],
+                    "k": "array",
+                    "span": {
+                      "column": 31,
+                      "end": 6780,
+                      "file": "apps/field-path-project.ts",
+                      "line": 132,
+                      "start": 6778
+                    },
+                    "type": {
+                      "elem": {
+                        "elems": [
+                          {
+                            "k": "str"
+                          },
+                          {
+                            "k": "opaque",
+                            "origin": {
+                              "k": "lib",
+                              "name": "unknown"
+                            }
+                          }
+                        ],
+                        "k": "tuple",
+                        "readonly": false
+                      },
+                      "k": "array",
+                      "readonly": false
+                    }
+                  }
+                ],
+                "form": "Object.fromEntries:record",
+                "k": "libCall",
+                "model": "lib:es/ObjectConstructor#fromEntries",
+                "receiver": null,
+                "span": {
+                  "column": 12,
+                  "end": 6781,
+                  "file": "apps/field-path-project.ts",
+                  "line": 132,
+                  "start": 6759
+                },
+                "type": {
+                  "k": "map",
+                  "key": {
+                    "k": "str"
+                  },
+                  "plain": true,
+                  "value": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "var",
+            "ref": "l:result",
+            "span": {
+              "column": 10,
+              "end": 6802,
+              "file": "apps/field-path-project.ts",
+              "line": 134,
+              "start": 6796
+            },
+            "type": {
+              "k": "map",
+              "key": {
+                "k": "str"
+              },
+              "plain": true,
+              "value": {
+                "k": "opaque",
+                "origin": {
+                  "k": "lib",
+                  "name": "unknown"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/ReadonlyArray#prototype.map",
+          "lib:es/String#prototype.split",
+          "lib:es/ObjectConstructor#fromEntries"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": true
+      },
+      "exported": true,
+      "id": "v:apps/field-path-project.ts#project",
+      "name": "project",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:data",
+          "l:specs"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:data",
+          "name": "data",
+          "type": {
+            "k": "map",
+            "key": {
+              "k": "str"
+            },
+            "plain": true,
+            "value": {
+              "k": "opaque",
+              "origin": {
+                "k": "lib",
+                "name": "unknown"
+              }
+            }
+          }
+        },
+        {
+          "id": "l:specs",
+          "name": "specs",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "result": {
+        "k": "map",
+        "key": {
+          "k": "str"
+        },
+        "plain": true,
+        "value": {
+          "k": "opaque",
+          "origin": {
+            "k": "lib",
+            "name": "unknown"
+          }
+        }
+      },
+      "span": {
+        "column": 24,
+        "end": 6805,
+        "file": "apps/field-path-project.ts",
+        "line": 129,
+        "start": 6559
+      },
+      "specs": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "cond": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:tails",
+                "span": {
+                  "column": 19,
+                  "end": 5156,
+                  "file": "apps/field-path-project.ts",
+                  "line": 96,
+                  "start": 5151
+                },
+                "type": {
+                  "elem": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  },
+                  "k": "array",
+                  "readonly": true
+                }
+              }
+            ],
+            "callee": "v:apps/field-path-project.ts#grantsWhole",
+            "k": "call",
+            "span": {
+              "column": 7,
+              "end": 5157,
+              "file": "apps/field-path-project.ts",
+              "line": 96,
+              "start": 5139
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "var",
+                "ref": "l:value",
+                "span": {
+                  "column": 12,
+                  "end": 5177,
+                  "file": "apps/field-path-project.ts",
+                  "line": 97,
+                  "start": 5172
+                },
+                "type": {
+                  "k": "map",
+                  "key": {
+                    "k": "str"
+                  },
+                  "plain": true,
+                  "value": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "logic",
+            "l": {
+              "k": "logic",
+              "l": {
+                "arg": {
+                  "k": "var",
+                  "ref": "l:value",
+                  "span": {
+                    "column": 14,
+                    "end": 5201,
+                    "file": "apps/field-path-project.ts",
+                    "line": 99,
+                    "start": 5196
+                  },
+                  "type": {
+                    "k": "map",
+                    "key": {
+                      "k": "str"
+                    },
+                    "plain": true,
+                    "value": {
+                      "k": "opaque",
+                      "origin": {
+                        "k": "lib",
+                        "name": "unknown"
+                      }
+                    }
+                  }
+                },
+                "k": "typeTest",
+                "op": "typeof",
+                "span": {
+                  "column": 24,
+                  "end": 5214,
+                  "file": "apps/field-path-project.ts",
+                  "line": 99,
+                  "start": 5206
+                },
+                "type": {
+                  "k": "bool"
+                },
+                "value": "object"
+              },
+              "op": "and",
+              "r": {
+                "k": "eq",
+                "l": {
+                  "k": "var",
+                  "ref": "l:value",
+                  "span": {
+                    "column": 36,
+                    "end": 5223,
+                    "file": "apps/field-path-project.ts",
+                    "line": 99,
+                    "start": 5218
+                  },
+                  "type": {
+                    "k": "map",
+                    "key": {
+                      "k": "str"
+                    },
+                    "plain": true,
+                    "value": {
+                      "k": "opaque",
+                      "origin": {
+                        "k": "lib",
+                        "name": "unknown"
+                      }
+                    }
+                  }
+                },
+                "negate": true,
+                "r": {
+                  "k": "lit",
+                  "span": {
+                    "column": 46,
+                    "end": 5232,
+                    "file": "apps/field-path-project.ts",
+                    "line": 99,
+                    "start": 5228
+                  },
+                  "type": {
+                    "k": "null"
+                  },
+                  "value": null
+                },
+                "span": {
+                  "column": 36,
+                  "end": 5232,
+                  "file": "apps/field-path-project.ts",
+                  "line": 99,
+                  "start": 5218
+                },
+                "strict": true,
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "span": {
+                "column": 7,
+                "end": 5232,
+                "file": "apps/field-path-project.ts",
+                "line": 99,
+                "start": 5189
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "op": "and",
+            "r": {
+              "arg": {
+                "arg": {
+                  "k": "var",
+                  "ref": "l:value",
+                  "span": {
+                    "column": 69,
+                    "end": 5256,
+                    "file": "apps/field-path-project.ts",
+                    "line": 99,
+                    "start": 5251
+                  },
+                  "type": {
+                    "k": "map",
+                    "key": {
+                      "k": "str"
+                    },
+                    "plain": true,
+                    "value": {
+                      "k": "opaque",
+                      "origin": {
+                        "k": "lib",
+                        "name": "unknown"
+                      }
+                    }
+                  }
+                },
+                "k": "typeTest",
+                "op": "isArray",
+                "span": {
+                  "column": 55,
+                  "end": 5257,
+                  "file": "apps/field-path-project.ts",
+                  "line": 99,
+                  "start": 5237
+                },
+                "type": {
+                  "k": "bool"
+                },
+                "value": null
+              },
+              "k": "not",
+              "span": {
+                "column": 54,
+                "end": 5257,
+                "file": "apps/field-path-project.ts",
+                "line": 99,
+                "start": 5236
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 7,
+              "end": 5257,
+              "file": "apps/field-path-project.ts",
+              "line": 99,
+              "start": 5189
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "id": "l:deeper",
+              "init": {
+                "args": [
+                  {
+                    "args": [
+                      {
+                        "body": {
+                          "k": "logic",
+                          "l": {
+                            "k": "eq",
+                            "l": {
+                              "else": {
+                                "k": "lit",
+                                "span": {
+                                  "column": 77,
+                                  "end": 5339,
+                                  "file": "apps/field-path-project.ts",
+                                  "line": 100,
+                                  "start": 5337
+                                },
+                                "type": {
+                                  "k": "lit",
+                                  "value": ""
+                                },
+                                "value": ""
+                              },
+                              "k": "cond",
+                              "span": {
+                                "column": 53,
+                                "end": 5339,
+                                "file": "apps/field-path-project.ts",
+                                "line": 100,
+                                "start": 5313
+                              },
+                              "test": {
+                                "args": [
+                                  {
+                                    "k": "field",
+                                    "name": "length",
+                                    "obj": {
+                                      "k": "var",
+                                      "ref": "l:t",
+                                      "span": {
+                                        "column": 53,
+                                        "end": 5314,
+                                        "file": "apps/field-path-project.ts",
+                                        "line": 100,
+                                        "start": 5313
+                                      },
+                                      "type": {
+                                        "elem": {
+                                          "k": "str"
+                                        },
+                                        "k": "array",
+                                        "readonly": true
+                                      }
+                                    },
+                                    "optionalChain": false,
+                                    "span": {
+                                      "column": 53,
+                                      "end": 5321,
+                                      "file": "apps/field-path-project.ts",
+                                      "line": 100,
+                                      "start": 5313
+                                    },
+                                    "type": {
+                                      "k": "num"
+                                    }
+                                  },
+                                  {
+                                    "k": "lit",
+                                    "span": {
+                                      "column": 66,
+                                      "end": 5327,
+                                      "file": "apps/field-path-project.ts",
+                                      "line": 100,
+                                      "start": 5326
+                                    },
+                                    "type": {
+                                      "k": "lit",
+                                      "value": 1
+                                    },
+                                    "value": 1
+                                  }
+                                ],
+                                "k": "num",
+                                "op": "eq",
+                                "span": {
+                                  "column": 53,
+                                  "end": 5327,
+                                  "file": "apps/field-path-project.ts",
+                                  "line": 100,
+                                  "start": 5313
+                                },
+                                "type": {
+                                  "k": "bool"
+                                }
+                              },
+                              "then": {
+                                "arr": {
+                                  "k": "var",
+                                  "ref": "l:t",
+                                  "span": {
+                                    "column": 70,
+                                    "end": 5331,
+                                    "file": "apps/field-path-project.ts",
+                                    "line": 100,
+                                    "start": 5330
+                                  },
+                                  "type": {
+                                    "elem": {
+                                      "k": "str"
+                                    },
+                                    "k": "array",
+                                    "readonly": true
+                                  }
+                                },
+                                "index": {
+                                  "k": "lit",
+                                  "span": {
+                                    "column": 72,
+                                    "end": 5333,
+                                    "file": "apps/field-path-project.ts",
+                                    "line": 100,
+                                    "start": 5332
+                                  },
+                                  "type": {
+                                    "k": "lit",
+                                    "value": 0
+                                  },
+                                  "value": 0
+                                },
+                                "k": "index",
+                                "span": {
+                                  "column": 70,
+                                  "end": 5334,
+                                  "file": "apps/field-path-project.ts",
+                                  "line": 100,
+                                  "start": 5330
+                                },
+                                "type": {
+                                  "k": "option",
+                                  "none": "undef",
+                                  "some": {
+                                    "k": "str"
+                                  }
+                                }
+                              },
+                              "type": {
+                                "k": "option",
+                                "none": "undef",
+                                "some": {
+                                  "k": "str"
+                                }
+                              }
+                            },
+                            "negate": true,
+                            "r": {
+                              "k": "lit",
+                              "span": {
+                                "column": 85,
+                                "end": 5348,
+                                "file": "apps/field-path-project.ts",
+                                "line": 100,
+                                "start": 5345
+                              },
+                              "type": {
+                                "k": "lit",
+                                "value": "*"
+                              },
+                              "value": "*"
+                            },
+                            "span": {
+                              "column": 52,
+                              "end": 5348,
+                              "file": "apps/field-path-project.ts",
+                              "line": 100,
+                              "start": 5312
+                            },
+                            "strict": true,
+                            "type": {
+                              "k": "bool"
+                            }
+                          },
+                          "op": "and",
+                          "r": {
+                            "k": "eq",
+                            "l": {
+                              "else": {
+                                "k": "lit",
+                                "span": {
+                                  "column": 117,
+                                  "end": 5379,
+                                  "file": "apps/field-path-project.ts",
+                                  "line": 100,
+                                  "start": 5377
+                                },
+                                "type": {
+                                  "k": "lit",
+                                  "value": ""
+                                },
+                                "value": ""
+                              },
+                              "k": "cond",
+                              "span": {
+                                "column": 93,
+                                "end": 5379,
+                                "file": "apps/field-path-project.ts",
+                                "line": 100,
+                                "start": 5353
+                              },
+                              "test": {
+                                "args": [
+                                  {
+                                    "k": "field",
+                                    "name": "length",
+                                    "obj": {
+                                      "k": "var",
+                                      "ref": "l:t",
+                                      "span": {
+                                        "column": 93,
+                                        "end": 5354,
+                                        "file": "apps/field-path-project.ts",
+                                        "line": 100,
+                                        "start": 5353
+                                      },
+                                      "type": {
+                                        "elem": {
+                                          "k": "str"
+                                        },
+                                        "k": "array",
+                                        "readonly": true
+                                      }
+                                    },
+                                    "optionalChain": false,
+                                    "span": {
+                                      "column": 93,
+                                      "end": 5361,
+                                      "file": "apps/field-path-project.ts",
+                                      "line": 100,
+                                      "start": 5353
+                                    },
+                                    "type": {
+                                      "k": "num"
+                                    }
+                                  },
+                                  {
+                                    "k": "lit",
+                                    "span": {
+                                      "column": 106,
+                                      "end": 5367,
+                                      "file": "apps/field-path-project.ts",
+                                      "line": 100,
+                                      "start": 5366
+                                    },
+                                    "type": {
+                                      "k": "lit",
+                                      "value": 1
+                                    },
+                                    "value": 1
+                                  }
+                                ],
+                                "k": "num",
+                                "op": "eq",
+                                "span": {
+                                  "column": 93,
+                                  "end": 5367,
+                                  "file": "apps/field-path-project.ts",
+                                  "line": 100,
+                                  "start": 5353
+                                },
+                                "type": {
+                                  "k": "bool"
+                                }
+                              },
+                              "then": {
+                                "arr": {
+                                  "k": "var",
+                                  "ref": "l:t",
+                                  "span": {
+                                    "column": 110,
+                                    "end": 5371,
+                                    "file": "apps/field-path-project.ts",
+                                    "line": 100,
+                                    "start": 5370
+                                  },
+                                  "type": {
+                                    "elem": {
+                                      "k": "str"
+                                    },
+                                    "k": "array",
+                                    "readonly": true
+                                  }
+                                },
+                                "index": {
+                                  "k": "lit",
+                                  "span": {
+                                    "column": 112,
+                                    "end": 5373,
+                                    "file": "apps/field-path-project.ts",
+                                    "line": 100,
+                                    "start": 5372
+                                  },
+                                  "type": {
+                                    "k": "lit",
+                                    "value": 0
+                                  },
+                                  "value": 0
+                                },
+                                "k": "index",
+                                "span": {
+                                  "column": 110,
+                                  "end": 5374,
+                                  "file": "apps/field-path-project.ts",
+                                  "line": 100,
+                                  "start": 5370
+                                },
+                                "type": {
+                                  "k": "option",
+                                  "none": "undef",
+                                  "some": {
+                                    "k": "str"
+                                  }
+                                }
+                              },
+                              "type": {
+                                "k": "option",
+                                "none": "undef",
+                                "some": {
+                                  "k": "str"
+                                }
+                              }
+                            },
+                            "negate": true,
+                            "r": {
+                              "k": "lit",
+                              "span": {
+                                "column": 125,
+                                "end": 5389,
+                                "file": "apps/field-path-project.ts",
+                                "line": 100,
+                                "start": 5385
+                              },
+                              "type": {
+                                "k": "lit",
+                                "value": "**"
+                              },
+                              "value": "**"
+                            },
+                            "span": {
+                              "column": 92,
+                              "end": 5389,
+                              "file": "apps/field-path-project.ts",
+                              "line": 100,
+                              "start": 5352
+                            },
+                            "strict": true,
+                            "type": {
+                              "k": "bool"
+                            }
+                          },
+                          "span": {
+                            "column": 52,
+                            "end": 5389,
+                            "file": "apps/field-path-project.ts",
+                            "line": 100,
+                            "start": 5312
+                          },
+                          "type": {
+                            "k": "bool"
+                          }
+                        },
+                        "captures": [],
+                        "k": "lambda",
+                        "params": [
+                          {
+                            "id": "l:t",
+                            "name": "t",
+                            "type": {
+                              "elem": {
+                                "k": "str"
+                              },
+                              "k": "array",
+                              "readonly": true
+                            }
+                          }
+                        ],
+                        "span": {
+                          "column": 45,
+                          "end": 5389,
+                          "file": "apps/field-path-project.ts",
+                          "line": 100,
+                          "start": 5305
+                        },
+                        "type": {
+                          "k": "fn",
+                          "params": [
+                            {
+                              "elem": {
+                                "k": "str"
+                              },
+                              "k": "array",
+                              "readonly": true
+                            }
+                          ],
+                          "result": {
+                            "k": "bool"
+                          },
+                          "throws": null
+                        }
+                      }
+                    ],
+                    "form": "Array.filter",
+                    "k": "libCall",
+                    "model": "lib:es/ReadonlyArray#prototype.filter",
+                    "receiver": {
+                      "k": "var",
+                      "ref": "l:tails",
+                      "span": {
+                        "column": 32,
+                        "end": 5297,
+                        "file": "apps/field-path-project.ts",
+                        "line": 100,
+                        "start": 5292
+                      },
+                      "type": {
+                        "elem": {
+                          "elem": {
+                            "k": "str"
+                          },
+                          "k": "array",
+                          "readonly": true
+                        },
+                        "k": "array",
+                        "readonly": true
+                      }
+                    },
+                    "span": {
+                      "column": 32,
+                      "end": 5390,
+                      "file": "apps/field-path-project.ts",
+                      "line": 100,
+                      "start": 5292
+                    },
+                    "type": {
+                      "elem": {
+                        "elem": {
+                          "k": "str"
+                        },
+                        "k": "array",
+                        "readonly": true
+                      },
+                      "k": "array",
+                      "readonly": false
+                    }
+                  }
+                ],
+                "callee": "v:apps/field-path-project.ts#groupByHead",
+                "k": "call",
+                "span": {
+                  "column": 20,
+                  "end": 5391,
+                  "file": "apps/field-path-project.ts",
+                  "line": 100,
+                  "start": 5280
+                },
+                "type": {
+                  "k": "map",
+                  "key": {
+                    "k": "str"
+                  },
+                  "value": {
+                    "elem": {
+                      "elem": {
+                        "k": "str"
+                      },
+                      "k": "array",
+                      "readonly": true
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                }
+              },
+              "k": "let",
+              "mutable": false,
+              "name": "deeper",
+              "type": {
+                "k": "map",
+                "key": {
+                  "k": "str"
+                },
+                "value": {
+                  "elem": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  },
+                  "k": "array",
+                  "readonly": true
+                }
+              }
+            },
+            {
+              "id": "l:starOne",
+              "init": {
+                "args": [
+                  {
+                    "body": {
+                      "k": "eq",
+                      "l": {
+                        "else": {
+                          "k": "lit",
+                          "span": {
+                            "column": 64,
+                            "end": 5458,
+                            "file": "apps/field-path-project.ts",
+                            "line": 101,
+                            "start": 5456
+                          },
+                          "type": {
+                            "k": "lit",
+                            "value": ""
+                          },
+                          "value": ""
+                        },
+                        "k": "cond",
+                        "span": {
+                          "column": 40,
+                          "end": 5458,
+                          "file": "apps/field-path-project.ts",
+                          "line": 101,
+                          "start": 5432
+                        },
+                        "test": {
+                          "args": [
+                            {
+                              "k": "field",
+                              "name": "length",
+                              "obj": {
+                                "k": "var",
+                                "ref": "l:t#2",
+                                "span": {
+                                  "column": 40,
+                                  "end": 5433,
+                                  "file": "apps/field-path-project.ts",
+                                  "line": 101,
+                                  "start": 5432
+                                },
+                                "type": {
+                                  "elem": {
+                                    "k": "str"
+                                  },
+                                  "k": "array",
+                                  "readonly": true
+                                }
+                              },
+                              "optionalChain": false,
+                              "span": {
+                                "column": 40,
+                                "end": 5440,
+                                "file": "apps/field-path-project.ts",
+                                "line": 101,
+                                "start": 5432
+                              },
+                              "type": {
+                                "k": "num"
+                              }
+                            },
+                            {
+                              "k": "lit",
+                              "span": {
+                                "column": 53,
+                                "end": 5446,
+                                "file": "apps/field-path-project.ts",
+                                "line": 101,
+                                "start": 5445
+                              },
+                              "type": {
+                                "k": "lit",
+                                "value": 1
+                              },
+                              "value": 1
+                            }
+                          ],
+                          "k": "num",
+                          "op": "eq",
+                          "span": {
+                            "column": 40,
+                            "end": 5446,
+                            "file": "apps/field-path-project.ts",
+                            "line": 101,
+                            "start": 5432
+                          },
+                          "type": {
+                            "k": "bool"
+                          }
+                        },
+                        "then": {
+                          "arr": {
+                            "k": "var",
+                            "ref": "l:t#2",
+                            "span": {
+                              "column": 57,
+                              "end": 5450,
+                              "file": "apps/field-path-project.ts",
+                              "line": 101,
+                              "start": 5449
+                            },
+                            "type": {
+                              "elem": {
+                                "k": "str"
+                              },
+                              "k": "array",
+                              "readonly": true
+                            }
+                          },
+                          "index": {
+                            "k": "lit",
+                            "span": {
+                              "column": 59,
+                              "end": 5452,
+                              "file": "apps/field-path-project.ts",
+                              "line": 101,
+                              "start": 5451
+                            },
+                            "type": {
+                              "k": "lit",
+                              "value": 0
+                            },
+                            "value": 0
+                          },
+                          "k": "index",
+                          "span": {
+                            "column": 57,
+                            "end": 5453,
+                            "file": "apps/field-path-project.ts",
+                            "line": 101,
+                            "start": 5449
+                          },
+                          "type": {
+                            "k": "option",
+                            "none": "undef",
+                            "some": {
+                              "k": "str"
+                            }
+                          }
+                        },
+                        "type": {
+                          "k": "option",
+                          "none": "undef",
+                          "some": {
+                            "k": "str"
+                          }
+                        }
+                      },
+                      "negate": false,
+                      "r": {
+                        "k": "lit",
+                        "span": {
+                          "column": 72,
+                          "end": 5467,
+                          "file": "apps/field-path-project.ts",
+                          "line": 101,
+                          "start": 5464
+                        },
+                        "type": {
+                          "k": "lit",
+                          "value": "*"
+                        },
+                        "value": "*"
+                      },
+                      "span": {
+                        "column": 39,
+                        "end": 5467,
+                        "file": "apps/field-path-project.ts",
+                        "line": 101,
+                        "start": 5431
+                      },
+                      "strict": true,
+                      "type": {
+                        "k": "bool"
+                      }
+                    },
+                    "captures": [],
+                    "k": "lambda",
+                    "params": [
+                      {
+                        "id": "l:t#2",
+                        "name": "t",
+                        "type": {
+                          "elem": {
+                            "k": "str"
+                          },
+                          "k": "array",
+                          "readonly": true
+                        }
+                      }
+                    ],
+                    "span": {
+                      "column": 32,
+                      "end": 5467,
+                      "file": "apps/field-path-project.ts",
+                      "line": 101,
+                      "start": 5424
+                    },
+                    "type": {
+                      "k": "fn",
+                      "params": [
+                        {
+                          "elem": {
+                            "k": "str"
+                          },
+                          "k": "array",
+                          "readonly": true
+                        }
+                      ],
+                      "result": {
+                        "k": "bool"
+                      },
+                      "throws": null
+                    }
+                  }
+                ],
+                "form": "Array.some",
+                "k": "libCall",
+                "model": "lib:es/ReadonlyArray#prototype.some",
+                "receiver": {
+                  "k": "var",
+                  "ref": "l:tails",
+                  "span": {
+                    "column": 21,
+                    "end": 5418,
+                    "file": "apps/field-path-project.ts",
+                    "line": 101,
+                    "start": 5413
+                  },
+                  "type": {
+                    "elem": {
+                      "elem": {
+                        "k": "str"
+                      },
+                      "k": "array",
+                      "readonly": true
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                },
+                "span": {
+                  "column": 21,
+                  "end": 5468,
+                  "file": "apps/field-path-project.ts",
+                  "line": 101,
+                  "start": 5413
+                },
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "k": "let",
+              "mutable": false,
+              "name": "starOne",
+              "type": {
+                "k": "bool"
+              }
+            },
+            {
+              "id": "l:entries",
+              "init": {
+                "args": [
+                  {
+                    "body": {
+                      "k": "eq",
+                      "l": {
+                        "k": "var",
+                        "ref": "l:entry",
+                        "span": {
+                          "column": 63,
+                          "end": 6416,
+                          "file": "apps/field-path-project.ts",
+                          "line": 123,
+                          "start": 6411
+                        },
+                        "type": {
+                          "k": "option",
+                          "none": "undef",
+                          "some": {
+                            "elems": [
+                              {
+                                "k": "str"
+                              },
+                              {
+                                "k": "opaque",
+                                "origin": {
+                                  "k": "lib",
+                                  "name": "unknown"
+                                }
+                              }
+                            ],
+                            "k": "tuple",
+                            "readonly": false
+                          }
+                        }
+                      },
+                      "negate": true,
+                      "r": {
+                        "k": "libConst",
+                        "model": "lib:es/undefined#value",
+                        "span": {
+                          "column": 73,
+                          "end": 6430,
+                          "file": "apps/field-path-project.ts",
+                          "line": 123,
+                          "start": 6421
+                        },
+                        "type": {
+                          "k": "undef"
+                        }
+                      },
+                      "span": {
+                        "column": 63,
+                        "end": 6430,
+                        "file": "apps/field-path-project.ts",
+                        "line": 123,
+                        "start": 6411
+                      },
+                      "strict": true,
+                      "type": {
+                        "k": "bool"
+                      }
+                    },
+                    "captures": [],
+                    "k": "lambda",
+                    "params": [
+                      {
+                        "id": "l:entry",
+                        "name": "entry",
+                        "type": {
+                          "k": "option",
+                          "none": "undef",
+                          "some": {
+                            "elems": [
+                              {
+                                "k": "str"
+                              },
+                              {
+                                "k": "opaque",
+                                "origin": {
+                                  "k": "lib",
+                                  "name": "unknown"
+                                }
+                              }
+                            ],
+                            "k": "tuple",
+                            "readonly": false
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "column": 15,
+                      "end": 6430,
+                      "file": "apps/field-path-project.ts",
+                      "line": 123,
+                      "start": 6363
+                    },
+                    "type": {
+                      "k": "fn",
+                      "params": [
+                        {
+                          "k": "option",
+                          "none": "undef",
+                          "some": {
+                            "elems": [
+                              {
+                                "k": "str"
+                              },
+                              {
+                                "k": "opaque",
+                                "origin": {
+                                  "k": "lib",
+                                  "name": "unknown"
+                                }
+                              }
+                            ],
+                            "k": "tuple",
+                            "readonly": false
+                          }
+                        }
+                      ],
+                      "result": {
+                        "k": "bool"
+                      },
+                      "throws": null
+                    }
+                  }
+                ],
+                "form": "Array.filter",
+                "k": "libCall",
+                "model": "lib:es/Array#prototype.filter",
+                "receiver": {
+                  "args": [
+                    {
+                      "body": [
+                        {
+                          "id": "l:key",
+                          "init": {
+                            "arr": {
+                              "k": "var",
+                              "ref": "l:pat'",
+                              "span": {
+                                "column": 48,
+                                "end": 5529,
+                                "file": "apps/field-path-project.ts",
+                                "line": 102,
+                                "start": 5517
+                              },
+                              "type": {
+                                "elems": [
+                                  {
+                                    "k": "str"
+                                  },
+                                  {
+                                    "k": "opaque",
+                                    "origin": {
+                                      "k": "lib",
+                                      "name": "unknown"
+                                    }
+                                  }
+                                ],
+                                "k": "tuple",
+                                "readonly": false
+                              }
+                            },
+                            "index": {
+                              "k": "lit",
+                              "span": {
+                                "column": 49,
+                                "end": 5521,
+                                "file": "apps/field-path-project.ts",
+                                "line": 102,
+                                "start": 5518
+                              },
+                              "type": {
+                                "k": "lit",
+                                "value": 0
+                              },
+                              "value": 0
+                            },
+                            "k": "index",
+                            "span": {
+                              "column": 49,
+                              "end": 5521,
+                              "file": "apps/field-path-project.ts",
+                              "line": 102,
+                              "start": 5518
+                            },
+                            "type": {
+                              "k": "str"
+                            }
+                          },
+                          "k": "let",
+                          "mutable": false,
+                          "name": "key",
+                          "type": {
+                            "k": "str"
+                          }
+                        },
+                        {
+                          "id": "l:child",
+                          "init": {
+                            "arr": {
+                              "k": "var",
+                              "ref": "l:pat'",
+                              "span": {
+                                "column": 48,
+                                "end": 5529,
+                                "file": "apps/field-path-project.ts",
+                                "line": 102,
+                                "start": 5517
+                              },
+                              "type": {
+                                "elems": [
+                                  {
+                                    "k": "str"
+                                  },
+                                  {
+                                    "k": "opaque",
+                                    "origin": {
+                                      "k": "lib",
+                                      "name": "unknown"
+                                    }
+                                  }
+                                ],
+                                "k": "tuple",
+                                "readonly": false
+                              }
+                            },
+                            "index": {
+                              "k": "lit",
+                              "span": {
+                                "column": 54,
+                                "end": 5528,
+                                "file": "apps/field-path-project.ts",
+                                "line": 102,
+                                "start": 5523
+                              },
+                              "type": {
+                                "k": "lit",
+                                "value": 1
+                              },
+                              "value": 1
+                            },
+                            "k": "index",
+                            "span": {
+                              "column": 54,
+                              "end": 5528,
+                              "file": "apps/field-path-project.ts",
+                              "line": 102,
+                              "start": 5523
+                            },
+                            "type": {
+                              "k": "opaque",
+                              "origin": {
+                                "k": "lib",
+                                "name": "unknown"
+                              }
+                            }
+                          },
+                          "k": "let",
+                          "mutable": false,
+                          "name": "child",
+                          "type": {
+                            "k": "opaque",
+                            "origin": {
+                              "k": "lib",
+                              "name": "unknown"
+                            }
+                          }
+                        },
+                        {
+                          "id": "l:childTails",
+                          "init": {
+                            "args": [
+                              {
+                                "k": "var",
+                                "ref": "l:key",
+                                "span": {
+                                  "column": 37,
+                                  "end": 5615,
+                                  "file": "apps/field-path-project.ts",
+                                  "line": 103,
+                                  "start": 5612
+                                },
+                                "type": {
+                                  "k": "str"
+                                }
+                              }
+                            ],
+                            "ext": "x:es/ReadonlyMap#prototype.get",
+                            "k": "extCall",
+                            "receiver": {
+                              "k": "var",
+                              "ref": "l:deeper",
+                              "span": {
+                                "column": 26,
+                                "end": 5607,
+                                "file": "apps/field-path-project.ts",
+                                "line": 103,
+                                "start": 5601
+                              },
+                              "type": {
+                                "k": "map",
+                                "key": {
+                                  "k": "str"
+                                },
+                                "value": {
+                                  "elem": {
+                                    "elem": {
+                                      "k": "str"
+                                    },
+                                    "k": "array",
+                                    "readonly": true
+                                  },
+                                  "k": "array",
+                                  "readonly": true
+                                }
+                              }
+                            },
+                            "span": {
+                              "column": 26,
+                              "end": 5616,
+                              "file": "apps/field-path-project.ts",
+                              "line": 103,
+                              "start": 5601
+                            },
+                            "type": {
+                              "k": "option",
+                              "none": "undef",
+                              "some": {
+                                "elem": {
+                                  "elem": {
+                                    "k": "str"
+                                  },
+                                  "k": "array",
+                                  "readonly": true
+                                },
+                                "k": "array",
+                                "readonly": true
+                              }
+                            }
+                          },
+                          "k": "let",
+                          "mutable": false,
+                          "name": "childTails",
+                          "type": {
+                            "k": "option",
+                            "none": "undef",
+                            "some": {
+                              "elem": {
+                                "elem": {
+                                  "k": "str"
+                                },
+                                "k": "array",
+                                "readonly": true
+                              },
+                              "k": "array",
+                              "readonly": true
+                            }
+                          }
+                        },
+                        {
+                          "cond": {
+                            "k": "eq",
+                            "l": {
+                              "k": "var",
+                              "ref": "l:childTails",
+                              "span": {
+                                "column": 11,
+                                "end": 5638,
+                                "file": "apps/field-path-project.ts",
+                                "line": 104,
+                                "start": 5628
+                              },
+                              "type": {
+                                "k": "option",
+                                "none": "undef",
+                                "some": {
+                                  "elem": {
+                                    "elem": {
+                                      "k": "str"
+                                    },
+                                    "k": "array",
+                                    "readonly": true
+                                  },
+                                  "k": "array",
+                                  "readonly": true
+                                }
+                              }
+                            },
+                            "negate": false,
+                            "r": {
+                              "k": "libConst",
+                              "model": "lib:es/undefined#value",
+                              "span": {
+                                "column": 26,
+                                "end": 5652,
+                                "file": "apps/field-path-project.ts",
+                                "line": 104,
+                                "start": 5643
+                              },
+                              "type": {
+                                "k": "undef"
+                              }
+                            },
+                            "span": {
+                              "column": 11,
+                              "end": 5652,
+                              "file": "apps/field-path-project.ts",
+                              "line": 104,
+                              "start": 5628
+                            },
+                            "strict": true,
+                            "type": {
+                              "k": "bool"
+                            }
+                          },
+                          "else": [],
+                          "k": "if",
+                          "then": [
+                            {
+                              "k": "return",
+                              "value": {
+                                "else": {
+                                  "k": "libConst",
+                                  "model": "lib:es/undefined#value",
+                                  "span": {
+                                    "column": 13,
+                                    "end": 5821,
+                                    "file": "apps/field-path-project.ts",
+                                    "line": 107,
+                                    "start": 5812
+                                  },
+                                  "type": {
+                                    "k": "undef"
+                                  }
+                                },
+                                "k": "cond",
+                                "span": {
+                                  "column": 16,
+                                  "end": 5821,
+                                  "file": "apps/field-path-project.ts",
+                                  "line": 105,
+                                  "start": 5671
+                                },
+                                "test": {
+                                  "k": "var",
+                                  "ref": "l:starOne",
+                                  "span": {
+                                    "column": 16,
+                                    "end": 5678,
+                                    "file": "apps/field-path-project.ts",
+                                    "line": 105,
+                                    "start": 5671
+                                  },
+                                  "type": {
+                                    "k": "bool"
+                                  }
+                                },
+                                "then": {
+                                  "items": [
+                                    {
+                                      "k": "item",
+                                      "value": {
+                                        "k": "var",
+                                        "ref": "l:key",
+                                        "span": {
+                                          "column": 14,
+                                          "end": 5695,
+                                          "file": "apps/field-path-project.ts",
+                                          "line": 106,
+                                          "start": 5692
+                                        },
+                                        "type": {
+                                          "k": "str"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "k": "item",
+                                      "value": {
+                                        "else": {
+                                          "k": "var",
+                                          "ref": "l:child",
+                                          "span": {
+                                            "column": 115,
+                                            "end": 5798,
+                                            "file": "apps/field-path-project.ts",
+                                            "line": 106,
+                                            "start": 5793
+                                          },
+                                          "type": {
+                                            "k": "opaque",
+                                            "origin": {
+                                              "k": "lib",
+                                              "name": "unknown"
+                                            }
+                                          }
+                                        },
+                                        "k": "cond",
+                                        "span": {
+                                          "column": 19,
+                                          "end": 5798,
+                                          "file": "apps/field-path-project.ts",
+                                          "line": 106,
+                                          "start": 5697
+                                        },
+                                        "test": {
+                                          "k": "logic",
+                                          "l": {
+                                            "k": "logic",
+                                            "l": {
+                                              "arg": {
+                                                "k": "var",
+                                                "ref": "l:child",
+                                                "span": {
+                                                  "column": 26,
+                                                  "end": 5709,
+                                                  "file": "apps/field-path-project.ts",
+                                                  "line": 106,
+                                                  "start": 5704
+                                                },
+                                                "type": {
+                                                  "k": "opaque",
+                                                  "origin": {
+                                                    "k": "lib",
+                                                    "name": "unknown"
+                                                  }
+                                                }
+                                              },
+                                              "k": "typeTest",
+                                              "op": "typeof",
+                                              "span": {
+                                                "column": 36,
+                                                "end": 5722,
+                                                "file": "apps/field-path-project.ts",
+                                                "line": 106,
+                                                "start": 5714
+                                              },
+                                              "type": {
+                                                "k": "bool"
+                                              },
+                                              "value": "object"
+                                            },
+                                            "op": "and",
+                                            "r": {
+                                              "k": "eq",
+                                              "l": {
+                                                "k": "var",
+                                                "ref": "l:child",
+                                                "span": {
+                                                  "column": 48,
+                                                  "end": 5731,
+                                                  "file": "apps/field-path-project.ts",
+                                                  "line": 106,
+                                                  "start": 5726
+                                                },
+                                                "type": {
+                                                  "k": "opaque",
+                                                  "origin": {
+                                                    "k": "lib",
+                                                    "name": "unknown"
+                                                  }
+                                                }
+                                              },
+                                              "negate": true,
+                                              "r": {
+                                                "k": "lit",
+                                                "span": {
+                                                  "column": 58,
+                                                  "end": 5740,
+                                                  "file": "apps/field-path-project.ts",
+                                                  "line": 106,
+                                                  "start": 5736
+                                                },
+                                                "type": {
+                                                  "k": "null"
+                                                },
+                                                "value": null
+                                              },
+                                              "span": {
+                                                "column": 48,
+                                                "end": 5740,
+                                                "file": "apps/field-path-project.ts",
+                                                "line": 106,
+                                                "start": 5726
+                                              },
+                                              "strict": true,
+                                              "type": {
+                                                "k": "bool"
+                                              }
+                                            },
+                                            "span": {
+                                              "column": 19,
+                                              "end": 5740,
+                                              "file": "apps/field-path-project.ts",
+                                              "line": 106,
+                                              "start": 5697
+                                            },
+                                            "type": {
+                                              "k": "bool"
+                                            }
+                                          },
+                                          "op": "and",
+                                          "r": {
+                                            "arg": {
+                                              "arg": {
+                                                "k": "var",
+                                                "ref": "l:child",
+                                                "span": {
+                                                  "column": 81,
+                                                  "end": 5764,
+                                                  "file": "apps/field-path-project.ts",
+                                                  "line": 106,
+                                                  "start": 5759
+                                                },
+                                                "type": {
+                                                  "k": "opaque",
+                                                  "origin": {
+                                                    "k": "lib",
+                                                    "name": "unknown"
+                                                  }
+                                                }
+                                              },
+                                              "k": "typeTest",
+                                              "op": "isArray",
+                                              "span": {
+                                                "column": 67,
+                                                "end": 5765,
+                                                "file": "apps/field-path-project.ts",
+                                                "line": 106,
+                                                "start": 5745
+                                              },
+                                              "type": {
+                                                "k": "bool"
+                                              },
+                                              "value": null
+                                            },
+                                            "k": "not",
+                                            "span": {
+                                              "column": 66,
+                                              "end": 5765,
+                                              "file": "apps/field-path-project.ts",
+                                              "line": 106,
+                                              "start": 5744
+                                            },
+                                            "type": {
+                                              "k": "bool"
+                                            }
+                                          },
+                                          "span": {
+                                            "column": 19,
+                                            "end": 5765,
+                                            "file": "apps/field-path-project.ts",
+                                            "line": 106,
+                                            "start": 5697
+                                          },
+                                          "type": {
+                                            "k": "bool"
+                                          }
+                                        },
+                                        "then": {
+                                          "args": [
+                                            {
+                                              "items": [],
+                                              "k": "array",
+                                              "span": {
+                                                "column": 109,
+                                                "end": 5789,
+                                                "file": "apps/field-path-project.ts",
+                                                "line": 106,
+                                                "start": 5787
+                                              },
+                                              "type": {
+                                                "elem": {
+                                                  "elems": [
+                                                    {
+                                                      "k": "str"
+                                                    },
+                                                    {
+                                                      "k": "opaque",
+                                                      "origin": {
+                                                        "k": "lib",
+                                                        "name": "unknown"
+                                                      }
+                                                    }
+                                                  ],
+                                                  "k": "tuple",
+                                                  "readonly": false
+                                                },
+                                                "k": "array",
+                                                "readonly": false
+                                              }
+                                            }
+                                          ],
+                                          "form": "Object.fromEntries:record",
+                                          "k": "libCall",
+                                          "model": "lib:es/ObjectConstructor#fromEntries",
+                                          "receiver": null,
+                                          "span": {
+                                            "column": 90,
+                                            "end": 5790,
+                                            "file": "apps/field-path-project.ts",
+                                            "line": 106,
+                                            "start": 5768
+                                          },
+                                          "type": {
+                                            "k": "map",
+                                            "key": {
+                                              "k": "str"
+                                            },
+                                            "plain": true,
+                                            "value": {
+                                              "k": "opaque",
+                                              "origin": {
+                                                "k": "lib",
+                                                "name": "unknown"
+                                              }
+                                            }
+                                          }
+                                        },
+                                        "type": {
+                                          "k": "opaque",
+                                          "origin": {
+                                            "k": "lib",
+                                            "name": "unknown"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  ],
+                                  "k": "array",
+                                  "span": {
+                                    "column": 13,
+                                    "end": 5799,
+                                    "file": "apps/field-path-project.ts",
+                                    "line": 106,
+                                    "start": 5691
+                                  },
+                                  "type": {
+                                    "elems": [
+                                      {
+                                        "k": "str"
+                                      },
+                                      {
+                                        "k": "opaque",
+                                        "origin": {
+                                          "k": "lib",
+                                          "name": "unknown"
+                                        }
+                                      }
+                                    ],
+                                    "k": "tuple",
+                                    "readonly": false
+                                  }
+                                },
+                                "type": {
+                                  "k": "option",
+                                  "none": "undef",
+                                  "some": {
+                                    "elems": [
+                                      {
+                                        "k": "str"
+                                      },
+                                      {
+                                        "k": "opaque",
+                                        "origin": {
+                                          "k": "lib",
+                                          "name": "unknown"
+                                        }
+                                      }
+                                    ],
+                                    "k": "tuple",
+                                    "readonly": false
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "cond": {
+                            "args": [
+                              {
+                                "k": "var",
+                                "ref": "l:childTails",
+                                "span": {
+                                  "column": 23,
+                                  "end": 5863,
+                                  "file": "apps/field-path-project.ts",
+                                  "line": 109,
+                                  "start": 5853
+                                },
+                                "type": {
+                                  "elem": {
+                                    "elem": {
+                                      "k": "str"
+                                    },
+                                    "k": "array",
+                                    "readonly": true
+                                  },
+                                  "k": "array",
+                                  "readonly": true
+                                }
+                              }
+                            ],
+                            "callee": "v:apps/field-path-project.ts#grantsWhole",
+                            "k": "call",
+                            "span": {
+                              "column": 11,
+                              "end": 5864,
+                              "file": "apps/field-path-project.ts",
+                              "line": 109,
+                              "start": 5841
+                            },
+                            "type": {
+                              "k": "bool"
+                            }
+                          },
+                          "else": [],
+                          "k": "if",
+                          "then": [
+                            {
+                              "k": "return",
+                              "value": {
+                                "items": [
+                                  {
+                                    "k": "item",
+                                    "value": {
+                                      "k": "var",
+                                      "ref": "l:key",
+                                      "span": {
+                                        "column": 17,
+                                        "end": 5887,
+                                        "file": "apps/field-path-project.ts",
+                                        "line": 110,
+                                        "start": 5884
+                                      },
+                                      "type": {
+                                        "k": "str"
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "k": "item",
+                                    "value": {
+                                      "k": "var",
+                                      "ref": "l:child",
+                                      "span": {
+                                        "column": 22,
+                                        "end": 5894,
+                                        "file": "apps/field-path-project.ts",
+                                        "line": 110,
+                                        "start": 5889
+                                      },
+                                      "type": {
+                                        "k": "opaque",
+                                        "origin": {
+                                          "k": "lib",
+                                          "name": "unknown"
+                                        }
+                                      }
+                                    }
+                                  }
+                                ],
+                                "k": "array",
+                                "span": {
+                                  "column": 16,
+                                  "end": 5895,
+                                  "file": "apps/field-path-project.ts",
+                                  "line": 110,
+                                  "start": 5883
+                                },
+                                "type": {
+                                  "elems": [
+                                    {
+                                      "k": "str"
+                                    },
+                                    {
+                                      "k": "opaque",
+                                      "origin": {
+                                        "k": "lib",
+                                        "name": "unknown"
+                                      }
+                                    }
+                                  ],
+                                  "k": "tuple",
+                                  "readonly": false
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "cond": {
+                            "arg": {
+                              "k": "logic",
+                              "l": {
+                                "k": "logic",
+                                "l": {
+                                  "arg": {
+                                    "k": "var",
+                                    "ref": "l:child",
+                                    "span": {
+                                      "column": 20,
+                                      "end": 5929,
+                                      "file": "apps/field-path-project.ts",
+                                      "line": 112,
+                                      "start": 5924
+                                    },
+                                    "type": {
+                                      "k": "opaque",
+                                      "origin": {
+                                        "k": "lib",
+                                        "name": "unknown"
+                                      }
+                                    }
+                                  },
+                                  "k": "typeTest",
+                                  "op": "typeof",
+                                  "span": {
+                                    "column": 30,
+                                    "end": 5942,
+                                    "file": "apps/field-path-project.ts",
+                                    "line": 112,
+                                    "start": 5934
+                                  },
+                                  "type": {
+                                    "k": "bool"
+                                  },
+                                  "value": "object"
+                                },
+                                "op": "and",
+                                "r": {
+                                  "k": "eq",
+                                  "l": {
+                                    "k": "var",
+                                    "ref": "l:child",
+                                    "span": {
+                                      "column": 42,
+                                      "end": 5951,
+                                      "file": "apps/field-path-project.ts",
+                                      "line": 112,
+                                      "start": 5946
+                                    },
+                                    "type": {
+                                      "k": "opaque",
+                                      "origin": {
+                                        "k": "lib",
+                                        "name": "unknown"
+                                      }
+                                    }
+                                  },
+                                  "negate": true,
+                                  "r": {
+                                    "k": "lit",
+                                    "span": {
+                                      "column": 52,
+                                      "end": 5960,
+                                      "file": "apps/field-path-project.ts",
+                                      "line": 112,
+                                      "start": 5956
+                                    },
+                                    "type": {
+                                      "k": "null"
+                                    },
+                                    "value": null
+                                  },
+                                  "span": {
+                                    "column": 42,
+                                    "end": 5960,
+                                    "file": "apps/field-path-project.ts",
+                                    "line": 112,
+                                    "start": 5946
+                                  },
+                                  "strict": true,
+                                  "type": {
+                                    "k": "bool"
+                                  }
+                                },
+                                "span": {
+                                  "column": 13,
+                                  "end": 5960,
+                                  "file": "apps/field-path-project.ts",
+                                  "line": 112,
+                                  "start": 5917
+                                },
+                                "type": {
+                                  "k": "bool"
+                                }
+                              },
+                              "op": "and",
+                              "r": {
+                                "arg": {
+                                  "arg": {
+                                    "k": "var",
+                                    "ref": "l:child",
+                                    "span": {
+                                      "column": 75,
+                                      "end": 5984,
+                                      "file": "apps/field-path-project.ts",
+                                      "line": 112,
+                                      "start": 5979
+                                    },
+                                    "type": {
+                                      "k": "opaque",
+                                      "origin": {
+                                        "k": "lib",
+                                        "name": "unknown"
+                                      }
+                                    }
+                                  },
+                                  "k": "typeTest",
+                                  "op": "isArray",
+                                  "span": {
+                                    "column": 61,
+                                    "end": 5985,
+                                    "file": "apps/field-path-project.ts",
+                                    "line": 112,
+                                    "start": 5965
+                                  },
+                                  "type": {
+                                    "k": "bool"
+                                  },
+                                  "value": null
+                                },
+                                "k": "not",
+                                "span": {
+                                  "column": 60,
+                                  "end": 5985,
+                                  "file": "apps/field-path-project.ts",
+                                  "line": 112,
+                                  "start": 5964
+                                },
+                                "type": {
+                                  "k": "bool"
+                                }
+                              },
+                              "span": {
+                                "column": 13,
+                                "end": 5985,
+                                "file": "apps/field-path-project.ts",
+                                "line": 112,
+                                "start": 5917
+                              },
+                              "type": {
+                                "k": "bool"
+                              }
+                            },
+                            "k": "not",
+                            "span": {
+                              "column": 11,
+                              "end": 5986,
+                              "file": "apps/field-path-project.ts",
+                              "line": 112,
+                              "start": 5915
+                            },
+                            "type": {
+                              "k": "bool"
+                            }
+                          },
+                          "else": [],
+                          "k": "if",
+                          "then": [
+                            {
+                              "k": "return",
+                              "value": {
+                                "else": {
+                                  "k": "libConst",
+                                  "model": "lib:es/undefined#value",
+                                  "span": {
+                                    "column": 41,
+                                    "end": 6039,
+                                    "file": "apps/field-path-project.ts",
+                                    "line": 113,
+                                    "start": 6030
+                                  },
+                                  "type": {
+                                    "k": "undef"
+                                  }
+                                },
+                                "k": "cond",
+                                "span": {
+                                  "column": 16,
+                                  "end": 6039,
+                                  "file": "apps/field-path-project.ts",
+                                  "line": 113,
+                                  "start": 6005
+                                },
+                                "test": {
+                                  "k": "var",
+                                  "ref": "l:starOne",
+                                  "span": {
+                                    "column": 16,
+                                    "end": 6012,
+                                    "file": "apps/field-path-project.ts",
+                                    "line": 113,
+                                    "start": 6005
+                                  },
+                                  "type": {
+                                    "k": "bool"
+                                  }
+                                },
+                                "then": {
+                                  "items": [
+                                    {
+                                      "k": "item",
+                                      "value": {
+                                        "k": "var",
+                                        "ref": "l:key",
+                                        "span": {
+                                          "column": 27,
+                                          "end": 6019,
+                                          "file": "apps/field-path-project.ts",
+                                          "line": 113,
+                                          "start": 6016
+                                        },
+                                        "type": {
+                                          "k": "str"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "k": "item",
+                                      "value": {
+                                        "k": "var",
+                                        "ref": "l:child",
+                                        "span": {
+                                          "column": 32,
+                                          "end": 6026,
+                                          "file": "apps/field-path-project.ts",
+                                          "line": 113,
+                                          "start": 6021
+                                        },
+                                        "type": {
+                                          "k": "opaque",
+                                          "origin": {
+                                            "k": "lib",
+                                            "name": "unknown"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  ],
+                                  "k": "array",
+                                  "span": {
+                                    "column": 26,
+                                    "end": 6027,
+                                    "file": "apps/field-path-project.ts",
+                                    "line": 113,
+                                    "start": 6015
+                                  },
+                                  "type": {
+                                    "elems": [
+                                      {
+                                        "k": "str"
+                                      },
+                                      {
+                                        "k": "opaque",
+                                        "origin": {
+                                          "k": "lib",
+                                          "name": "unknown"
+                                        }
+                                      }
+                                    ],
+                                    "k": "tuple",
+                                    "readonly": false
+                                  }
+                                },
+                                "type": {
+                                  "k": "option",
+                                  "none": "undef",
+                                  "some": {
+                                    "elems": [
+                                      {
+                                        "k": "str"
+                                      },
+                                      {
+                                        "k": "opaque",
+                                        "origin": {
+                                          "k": "lib",
+                                          "name": "unknown"
+                                        }
+                                      }
+                                    ],
+                                    "k": "tuple",
+                                    "readonly": false
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "cond": {
+                            "args": [
+                              {
+                                "k": "var",
+                                "ref": "l:child",
+                                "span": {
+                                  "column": 25,
+                                  "end": 6078,
+                                  "file": "apps/field-path-project.ts",
+                                  "line": 115,
+                                  "start": 6073
+                                },
+                                "type": {
+                                  "k": "opaque",
+                                  "origin": {
+                                    "k": "lib",
+                                    "name": "unknown"
+                                  }
+                                }
+                              }
+                            ],
+                            "callee": "v:apps/field-path-project.ts#isPlainObject",
+                            "k": "call",
+                            "span": {
+                              "column": 11,
+                              "end": 6079,
+                              "file": "apps/field-path-project.ts",
+                              "line": 115,
+                              "start": 6059
+                            },
+                            "type": {
+                              "k": "bool"
+                            }
+                          },
+                          "else": [],
+                          "k": "if",
+                          "then": [
+                            {
+                              "id": "l:projected",
+                              "init": {
+                                "args": [
+                                  {
+                                    "k": "var",
+                                    "ref": "l:child",
+                                    "span": {
+                                      "column": 38,
+                                      "end": 6125,
+                                      "file": "apps/field-path-project.ts",
+                                      "line": 116,
+                                      "start": 6120
+                                    },
+                                    "type": {
+                                      "k": "opaque",
+                                      "origin": {
+                                        "k": "lib",
+                                        "name": "unknown"
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "k": "var",
+                                    "ref": "l:childTails",
+                                    "span": {
+                                      "column": 45,
+                                      "end": 6137,
+                                      "file": "apps/field-path-project.ts",
+                                      "line": 116,
+                                      "start": 6127
+                                    },
+                                    "type": {
+                                      "elem": {
+                                        "elem": {
+                                          "k": "str"
+                                        },
+                                        "k": "array",
+                                        "readonly": true
+                                      },
+                                      "k": "array",
+                                      "readonly": true
+                                    }
+                                  }
+                                ],
+                                "callee": "v:apps/field-path-project.ts#projectRec",
+                                "k": "call",
+                                "span": {
+                                  "column": 27,
+                                  "end": 6138,
+                                  "file": "apps/field-path-project.ts",
+                                  "line": 116,
+                                  "start": 6109
+                                },
+                                "type": {
+                                  "k": "option",
+                                  "none": "undef",
+                                  "some": {
+                                    "k": "map",
+                                    "key": {
+                                      "k": "str"
+                                    },
+                                    "plain": true,
+                                    "value": {
+                                      "k": "opaque",
+                                      "origin": {
+                                        "k": "lib",
+                                        "name": "unknown"
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "k": "let",
+                              "mutable": false,
+                              "name": "projected",
+                              "type": {
+                                "k": "option",
+                                "none": "undef",
+                                "some": {
+                                  "k": "map",
+                                  "key": {
+                                    "k": "str"
+                                  },
+                                  "plain": true,
+                                  "value": {
+                                    "k": "opaque",
+                                    "origin": {
+                                      "k": "lib",
+                                      "name": "unknown"
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "cond": {
+                                "k": "eq",
+                                "l": {
+                                  "k": "var",
+                                  "ref": "l:projected",
+                                  "span": {
+                                    "column": 13,
+                                    "end": 6161,
+                                    "file": "apps/field-path-project.ts",
+                                    "line": 117,
+                                    "start": 6152
+                                  },
+                                  "type": {
+                                    "k": "option",
+                                    "none": "undef",
+                                    "some": {
+                                      "k": "map",
+                                      "key": {
+                                        "k": "str"
+                                      },
+                                      "plain": true,
+                                      "value": {
+                                        "k": "opaque",
+                                        "origin": {
+                                          "k": "lib",
+                                          "name": "unknown"
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                "negate": false,
+                                "r": {
+                                  "k": "libConst",
+                                  "model": "lib:es/undefined#value",
+                                  "span": {
+                                    "column": 27,
+                                    "end": 6175,
+                                    "file": "apps/field-path-project.ts",
+                                    "line": 117,
+                                    "start": 6166
+                                  },
+                                  "type": {
+                                    "k": "undef"
+                                  }
+                                },
+                                "span": {
+                                  "column": 13,
+                                  "end": 6175,
+                                  "file": "apps/field-path-project.ts",
+                                  "line": 117,
+                                  "start": 6152
+                                },
+                                "strict": true,
+                                "type": {
+                                  "k": "bool"
+                                }
+                              },
+                              "else": [],
+                              "k": "if",
+                              "then": [
+                                {
+                                  "k": "return",
+                                  "value": {
+                                    "else": {
+                                      "k": "libConst",
+                                      "model": "lib:es/undefined#value",
+                                      "span": {
+                                        "column": 60,
+                                        "end": 6247,
+                                        "file": "apps/field-path-project.ts",
+                                        "line": 118,
+                                        "start": 6238
+                                      },
+                                      "type": {
+                                        "k": "undef"
+                                      }
+                                    },
+                                    "k": "cond",
+                                    "span": {
+                                      "column": 18,
+                                      "end": 6247,
+                                      "file": "apps/field-path-project.ts",
+                                      "line": 118,
+                                      "start": 6196
+                                    },
+                                    "test": {
+                                      "k": "var",
+                                      "ref": "l:starOne",
+                                      "span": {
+                                        "column": 18,
+                                        "end": 6203,
+                                        "file": "apps/field-path-project.ts",
+                                        "line": 118,
+                                        "start": 6196
+                                      },
+                                      "type": {
+                                        "k": "bool"
+                                      }
+                                    },
+                                    "then": {
+                                      "items": [
+                                        {
+                                          "k": "item",
+                                          "value": {
+                                            "k": "var",
+                                            "ref": "l:key",
+                                            "span": {
+                                              "column": 29,
+                                              "end": 6210,
+                                              "file": "apps/field-path-project.ts",
+                                              "line": 118,
+                                              "start": 6207
+                                            },
+                                            "type": {
+                                              "k": "str"
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "k": "item",
+                                          "value": {
+                                            "args": [
+                                              {
+                                                "items": [],
+                                                "k": "array",
+                                                "span": {
+                                                  "column": 53,
+                                                  "end": 6233,
+                                                  "file": "apps/field-path-project.ts",
+                                                  "line": 118,
+                                                  "start": 6231
+                                                },
+                                                "type": {
+                                                  "elem": {
+                                                    "elems": [
+                                                      {
+                                                        "k": "str"
+                                                      },
+                                                      {
+                                                        "k": "opaque",
+                                                        "origin": {
+                                                          "k": "lib",
+                                                          "name": "unknown"
+                                                        }
+                                                      }
+                                                    ],
+                                                    "k": "tuple",
+                                                    "readonly": false
+                                                  },
+                                                  "k": "array",
+                                                  "readonly": false
+                                                }
+                                              }
+                                            ],
+                                            "form": "Object.fromEntries:record",
+                                            "k": "libCall",
+                                            "model": "lib:es/ObjectConstructor#fromEntries",
+                                            "receiver": null,
+                                            "span": {
+                                              "column": 34,
+                                              "end": 6234,
+                                              "file": "apps/field-path-project.ts",
+                                              "line": 118,
+                                              "start": 6212
+                                            },
+                                            "type": {
+                                              "k": "map",
+                                              "key": {
+                                                "k": "str"
+                                              },
+                                              "plain": true,
+                                              "value": {
+                                                "k": "opaque",
+                                                "origin": {
+                                                  "k": "lib",
+                                                  "name": "unknown"
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ],
+                                      "k": "array",
+                                      "span": {
+                                        "column": 28,
+                                        "end": 6235,
+                                        "file": "apps/field-path-project.ts",
+                                        "line": 118,
+                                        "start": 6206
+                                      },
+                                      "type": {
+                                        "elems": [
+                                          {
+                                            "k": "str"
+                                          },
+                                          {
+                                            "k": "map",
+                                            "key": {
+                                              "k": "str"
+                                            },
+                                            "plain": true,
+                                            "value": {
+                                              "k": "opaque",
+                                              "origin": {
+                                                "k": "lib",
+                                                "name": "unknown"
+                                              }
+                                            }
+                                          }
+                                        ],
+                                        "k": "tuple",
+                                        "readonly": false
+                                      }
+                                    },
+                                    "type": {
+                                      "k": "option",
+                                      "none": "undef",
+                                      "some": {
+                                        "elems": [
+                                          {
+                                            "k": "str"
+                                          },
+                                          {
+                                            "k": "opaque",
+                                            "origin": {
+                                              "k": "lib",
+                                              "name": "unknown"
+                                            }
+                                          }
+                                        ],
+                                        "k": "tuple",
+                                        "readonly": false
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "k": "return",
+                              "value": {
+                                "items": [
+                                  {
+                                    "k": "item",
+                                    "value": {
+                                      "k": "var",
+                                      "ref": "l:key",
+                                      "span": {
+                                        "column": 17,
+                                        "end": 6278,
+                                        "file": "apps/field-path-project.ts",
+                                        "line": 120,
+                                        "start": 6275
+                                      },
+                                      "type": {
+                                        "k": "str"
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "k": "item",
+                                    "value": {
+                                      "k": "var",
+                                      "ref": "l:projected",
+                                      "span": {
+                                        "column": 22,
+                                        "end": 6289,
+                                        "file": "apps/field-path-project.ts",
+                                        "line": 120,
+                                        "start": 6280
+                                      },
+                                      "type": {
+                                        "k": "map",
+                                        "key": {
+                                          "k": "str"
+                                        },
+                                        "plain": true,
+                                        "value": {
+                                          "k": "opaque",
+                                          "origin": {
+                                            "k": "lib",
+                                            "name": "unknown"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                ],
+                                "k": "array",
+                                "span": {
+                                  "column": 16,
+                                  "end": 6290,
+                                  "file": "apps/field-path-project.ts",
+                                  "line": 120,
+                                  "start": 6274
+                                },
+                                "type": {
+                                  "elems": [
+                                    {
+                                      "k": "str"
+                                    },
+                                    {
+                                      "k": "map",
+                                      "key": {
+                                        "k": "str"
+                                      },
+                                      "plain": true,
+                                      "value": {
+                                        "k": "opaque",
+                                        "origin": {
+                                          "k": "lib",
+                                          "name": "unknown"
+                                        }
+                                      }
+                                    }
+                                  ],
+                                  "k": "tuple",
+                                  "readonly": false
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "k": "return",
+                          "value": {
+                            "else": {
+                              "k": "libConst",
+                              "model": "lib:es/undefined#value",
+                              "span": {
+                                "column": 39,
+                                "end": 6347,
+                                "file": "apps/field-path-project.ts",
+                                "line": 122,
+                                "start": 6338
+                              },
+                              "type": {
+                                "k": "undef"
+                              }
+                            },
+                            "k": "cond",
+                            "span": {
+                              "column": 14,
+                              "end": 6347,
+                              "file": "apps/field-path-project.ts",
+                              "line": 122,
+                              "start": 6313
+                            },
+                            "test": {
+                              "k": "var",
+                              "ref": "l:starOne",
+                              "span": {
+                                "column": 14,
+                                "end": 6320,
+                                "file": "apps/field-path-project.ts",
+                                "line": 122,
+                                "start": 6313
+                              },
+                              "type": {
+                                "k": "bool"
+                              }
+                            },
+                            "then": {
+                              "items": [
+                                {
+                                  "k": "item",
+                                  "value": {
+                                    "k": "var",
+                                    "ref": "l:key",
+                                    "span": {
+                                      "column": 25,
+                                      "end": 6327,
+                                      "file": "apps/field-path-project.ts",
+                                      "line": 122,
+                                      "start": 6324
+                                    },
+                                    "type": {
+                                      "k": "str"
+                                    }
+                                  }
+                                },
+                                {
+                                  "k": "item",
+                                  "value": {
+                                    "k": "var",
+                                    "ref": "l:child",
+                                    "span": {
+                                      "column": 30,
+                                      "end": 6334,
+                                      "file": "apps/field-path-project.ts",
+                                      "line": 122,
+                                      "start": 6329
+                                    },
+                                    "type": {
+                                      "k": "opaque",
+                                      "origin": {
+                                        "k": "lib",
+                                        "name": "unknown"
+                                      }
+                                    }
+                                  }
+                                }
+                              ],
+                              "k": "array",
+                              "span": {
+                                "column": 24,
+                                "end": 6335,
+                                "file": "apps/field-path-project.ts",
+                                "line": 122,
+                                "start": 6323
+                              },
+                              "type": {
+                                "elems": [
+                                  {
+                                    "k": "str"
+                                  },
+                                  {
+                                    "k": "opaque",
+                                    "origin": {
+                                      "k": "lib",
+                                      "name": "unknown"
+                                    }
+                                  }
+                                ],
+                                "k": "tuple",
+                                "readonly": false
+                              }
+                            },
+                            "type": {
+                              "k": "option",
+                              "none": "undef",
+                              "some": {
+                                "elems": [
+                                  {
+                                    "k": "str"
+                                  },
+                                  {
+                                    "k": "opaque",
+                                    "origin": {
+                                      "k": "lib",
+                                      "name": "unknown"
+                                    }
+                                  }
+                                ],
+                                "k": "tuple",
+                                "readonly": false
+                              }
+                            }
+                          }
+                        }
+                      ],
+                      "captures": [
+                        "l:deeper",
+                        "l:starOne"
+                      ],
+                      "k": "lambda",
+                      "params": [
+                        {
+                          "id": "l:pat'",
+                          "name": "pat'",
+                          "type": {
+                            "elems": [
+                              {
+                                "k": "str"
+                              },
+                              {
+                                "k": "opaque",
+                                "origin": {
+                                  "k": "lib",
+                                  "name": "unknown"
+                                }
+                              }
+                            ],
+                            "k": "tuple",
+                            "readonly": false
+                          }
+                        }
+                      ],
+                      "span": {
+                        "column": 47,
+                        "end": 6354,
+                        "file": "apps/field-path-project.ts",
+                        "line": 102,
+                        "start": 5516
+                      },
+                      "type": {
+                        "k": "fn",
+                        "params": [
+                          {
+                            "elems": [
+                              {
+                                "k": "str"
+                              },
+                              {
+                                "k": "opaque",
+                                "origin": {
+                                  "k": "lib",
+                                  "name": "unknown"
+                                }
+                              }
+                            ],
+                            "k": "tuple",
+                            "readonly": false
+                          }
+                        ],
+                        "result": {
+                          "k": "option",
+                          "none": "undef",
+                          "some": {
+                            "elems": [
+                              {
+                                "k": "str"
+                              },
+                              {
+                                "k": "opaque",
+                                "origin": {
+                                  "k": "lib",
+                                  "name": "unknown"
+                                }
+                              }
+                            ],
+                            "k": "tuple",
+                            "readonly": false
+                          }
+                        },
+                        "throws": null
+                      }
+                    }
+                  ],
+                  "form": "Array.map",
+                  "k": "libCall",
+                  "model": "lib:es/Array#prototype.map",
+                  "receiver": {
+                    "args": [
+                      {
+                        "k": "var",
+                        "ref": "l:value",
+                        "span": {
+                          "column": 36,
+                          "end": 5510,
+                          "file": "apps/field-path-project.ts",
+                          "line": 102,
+                          "start": 5505
+                        },
+                        "type": {
+                          "k": "map",
+                          "key": {
+                            "k": "str"
+                          },
+                          "plain": true,
+                          "value": {
+                            "k": "opaque",
+                            "origin": {
+                              "k": "lib",
+                              "name": "unknown"
+                            }
+                          }
+                        }
+                      }
+                    ],
+                    "form": "Object.entries:record",
+                    "k": "libCall",
+                    "model": "lib:es/ObjectConstructor#entries",
+                    "receiver": null,
+                    "span": {
+                      "column": 21,
+                      "end": 5511,
+                      "file": "apps/field-path-project.ts",
+                      "line": 102,
+                      "start": 5490
+                    },
+                    "type": {
+                      "elem": {
+                        "elems": [
+                          {
+                            "k": "str"
+                          },
+                          {
+                            "k": "opaque",
+                            "origin": {
+                              "k": "lib",
+                              "name": "unknown"
+                            }
+                          }
+                        ],
+                        "k": "tuple",
+                        "readonly": false
+                      },
+                      "k": "array",
+                      "readonly": false
+                    }
+                  },
+                  "span": {
+                    "column": 21,
+                    "end": 6355,
+                    "file": "apps/field-path-project.ts",
+                    "line": 102,
+                    "start": 5490
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "option",
+                      "none": "undef",
+                      "some": {
+                        "elems": [
+                          {
+                            "k": "str"
+                          },
+                          {
+                            "k": "opaque",
+                            "origin": {
+                              "k": "lib",
+                              "name": "unknown"
+                            }
+                          }
+                        ],
+                        "k": "tuple",
+                        "readonly": false
+                      }
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                },
+                "span": {
+                  "column": 21,
+                  "end": 6431,
+                  "file": "apps/field-path-project.ts",
+                  "line": 102,
+                  "start": 5490
+                },
+                "type": {
+                  "elem": {
+                    "elems": [
+                      {
+                        "k": "str"
+                      },
+                      {
+                        "k": "opaque",
+                        "origin": {
+                          "k": "lib",
+                          "name": "unknown"
+                        }
+                      }
+                    ],
+                    "k": "tuple",
+                    "readonly": false
+                  },
+                  "k": "array",
+                  "readonly": false
+                }
+              },
+              "k": "let",
+              "mutable": false,
+              "name": "entries",
+              "type": {
+                "elem": {
+                  "elems": [
+                    {
+                      "k": "str"
+                    },
+                    {
+                      "k": "opaque",
+                      "origin": {
+                        "k": "lib",
+                        "name": "unknown"
+                      }
+                    }
+                  ],
+                  "k": "tuple",
+                  "readonly": false
+                },
+                "k": "array",
+                "readonly": false
+              }
+            },
+            {
+              "k": "return",
+              "value": {
+                "else": {
+                  "args": [
+                    {
+                      "k": "var",
+                      "ref": "l:entries",
+                      "span": {
+                        "column": 66,
+                        "end": 6505,
+                        "file": "apps/field-path-project.ts",
+                        "line": 124,
+                        "start": 6498
+                      },
+                      "type": {
+                        "elem": {
+                          "elems": [
+                            {
+                              "k": "str"
+                            },
+                            {
+                              "k": "opaque",
+                              "origin": {
+                                "k": "lib",
+                                "name": "unknown"
+                              }
+                            }
+                          ],
+                          "k": "tuple",
+                          "readonly": false
+                        },
+                        "k": "array",
+                        "readonly": false
+                      }
+                    }
+                  ],
+                  "form": "Object.fromEntries:record",
+                  "k": "libCall",
+                  "model": "lib:es/ObjectConstructor#fromEntries",
+                  "receiver": null,
+                  "span": {
+                    "column": 47,
+                    "end": 6506,
+                    "file": "apps/field-path-project.ts",
+                    "line": 124,
+                    "start": 6479
+                  },
+                  "type": {
+                    "k": "map",
+                    "key": {
+                      "k": "str"
+                    },
+                    "plain": true,
+                    "value": {
+                      "k": "opaque",
+                      "origin": {
+                        "k": "lib",
+                        "name": "unknown"
+                      }
+                    }
+                  }
+                },
+                "k": "cond",
+                "span": {
+                  "column": 12,
+                  "end": 6506,
+                  "file": "apps/field-path-project.ts",
+                  "line": 124,
+                  "start": 6444
+                },
+                "test": {
+                  "args": [
+                    {
+                      "k": "field",
+                      "name": "length",
+                      "obj": {
+                        "k": "var",
+                        "ref": "l:entries",
+                        "span": {
+                          "column": 12,
+                          "end": 6451,
+                          "file": "apps/field-path-project.ts",
+                          "line": 124,
+                          "start": 6444
+                        },
+                        "type": {
+                          "elem": {
+                            "elems": [
+                              {
+                                "k": "str"
+                              },
+                              {
+                                "k": "opaque",
+                                "origin": {
+                                  "k": "lib",
+                                  "name": "unknown"
+                                }
+                              }
+                            ],
+                            "k": "tuple",
+                            "readonly": false
+                          },
+                          "k": "array",
+                          "readonly": false
+                        }
+                      },
+                      "optionalChain": false,
+                      "span": {
+                        "column": 12,
+                        "end": 6458,
+                        "file": "apps/field-path-project.ts",
+                        "line": 124,
+                        "start": 6444
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    },
+                    {
+                      "k": "lit",
+                      "span": {
+                        "column": 31,
+                        "end": 6464,
+                        "file": "apps/field-path-project.ts",
+                        "line": 124,
+                        "start": 6463
+                      },
+                      "type": {
+                        "k": "lit",
+                        "value": 0
+                      },
+                      "value": 0
+                    }
+                  ],
+                  "k": "num",
+                  "op": "eq",
+                  "span": {
+                    "column": 12,
+                    "end": 6464,
+                    "file": "apps/field-path-project.ts",
+                    "line": 124,
+                    "start": 6444
+                  },
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "then": {
+                  "k": "libConst",
+                  "model": "lib:es/undefined#value",
+                  "span": {
+                    "column": 35,
+                    "end": 6476,
+                    "file": "apps/field-path-project.ts",
+                    "line": 124,
+                    "start": 6467
+                  },
+                  "type": {
+                    "k": "undef"
+                  }
+                },
+                "type": {
+                  "k": "option",
+                  "none": "undef",
+                  "some": {
+                    "k": "map",
+                    "key": {
+                      "k": "str"
+                    },
+                    "plain": true,
+                    "value": {
+                      "k": "opaque",
+                      "origin": {
+                        "k": "lib",
+                        "name": "unknown"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "libConst",
+            "model": "lib:es/undefined#value",
+            "span": {
+              "column": 10,
+              "end": 6530,
+              "file": "apps/field-path-project.ts",
+              "line": 126,
+              "start": 6521
+            },
+            "type": {
+              "k": "undef"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/ReadonlyArray#prototype.filter",
+          "lib:es/ReadonlyArray#prototype.some",
+          "lib:es/Array#prototype.filter",
+          "lib:es/Array#prototype.map",
+          "lib:es/ObjectConstructor#entries",
+          "lib:es/ObjectConstructor#fromEntries"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": true
+      },
+      "exported": false,
+      "id": "v:apps/field-path-project.ts#projectRec",
+      "name": "projectRec",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:tails",
+          "l:value",
+          "l:deeper",
+          "l:starOne",
+          "l:pat'",
+          "l:child",
+          "l:childTails",
+          "l:projected",
+          "l:entries"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:value",
+          "name": "value",
+          "type": {
+            "k": "map",
+            "key": {
+              "k": "str"
+            },
+            "plain": true,
+            "value": {
+              "k": "opaque",
+              "origin": {
+                "k": "lib",
+                "name": "unknown"
+              }
+            }
+          }
+        },
+        {
+          "id": "l:tails",
+          "name": "tails",
+          "type": {
+            "elem": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": true
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "result": {
+        "k": "option",
+        "none": "undef",
+        "some": {
+          "k": "map",
+          "key": {
+            "k": "str"
+          },
+          "plain": true,
+          "value": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      },
+      "span": {
+        "column": 20,
+        "end": 6533,
+        "file": "apps/field-path-project.ts",
+        "line": 92,
+        "start": 5006
+      },
+      "specs": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
       "typeParams": []
     }
   ],

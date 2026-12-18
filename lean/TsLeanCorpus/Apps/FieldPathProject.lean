@@ -62,10 +62,13 @@ def groupByHead (tails : (List (List TsLean.JsString))) : TsLean.JsResult TsLean
 def isPlainObject {ε : Type} (value : TsLean.Unknown) : TsLean.JsResult ε Bool :=
   do
     return ((((TsLean.Unknown.typeOf value) == (TsLean.JsString.ofUtf16 "object")) && (!(TsLean.Unknown.isNull value))) && (!(TsLean.Unknown.isArray value)))
+-- TSL-E512: function projectRec: parameter at body[1].then[2].init.receiver.args[0].body[6].then[0].init.args[0]: an opaque type → Map<str, an opaque type> has no conversion
+-- TSL-E507: function project: uses projectRec, which the translator refused (TSL-E512)
 end TsLeanCorpus.Apps.FieldPathProject
 
 namespace TsLeanCorpus.Apps.FieldPathProject
 -- extern signatures for apps/field-path-project.ts (T-P2-07 regeneration)
 -- extern x:es/Map#prototype.get
 -- extern x:es/Map#prototype.set
+-- extern x:es/ReadonlyMap#prototype.get
 end TsLeanCorpus.Apps.FieldPathProject

@@ -75,29 +75,33 @@
   "refused": [
     {
       "codes": [
-        "TSL-E101"
+        "TSL-E507"
       ],
-      "reporter": "front",
+      "leanLine": 66,
+      "message": "uses projectRec, which the translator refused (TSL-E512)",
+      "reporter": "translator",
       "ts": {
-        "column": 1,
-        "end": 6806,
+        "column": 24,
+        "end": 6805,
         "file": "apps/field-path-project.ts",
         "line": 129,
-        "start": 6536
+        "start": 6559
       },
       "tsirId": "v:apps/field-path-project.ts#project"
     },
     {
       "codes": [
-        "TSL-E116"
+        "TSL-E512"
       ],
-      "reporter": "front",
+      "leanLine": 65,
+      "message": "parameter at body[1].then[2].init.receiver.args[0].body[6].then[0].init.args[0]: an opaque type → Map<str, an opaque type> has no conversion",
+      "reporter": "translator",
       "ts": {
-        "column": 1,
-        "end": 6534,
+        "column": 20,
+        "end": 6533,
         "file": "apps/field-path-project.ts",
         "line": 92,
-        "start": 4987
+        "start": 5006
       },
       "tsirId": "v:apps/field-path-project.ts#projectRec"
     }
