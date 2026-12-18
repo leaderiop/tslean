@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import { builtinCallOf, builtinRef, builtinRow } from "@ts-lean/tsir/builtins"
 import type { TsirExpr } from "@ts-lean/tsir"
 import { REBINDABLE_MEMBERS } from "../src/lower/receiver-mutation.ts"
@@ -21,7 +21,7 @@ function repositoryRoot(): string {
 
 describe("Date setters on a local receiver (T-P6-53)", () => {
   let extraction!: Extraction
-  beforeAll(async () => {
+  beforeEach(async () => {
     extraction = await extractCached(`${DIR}/tsconfig.json`, repositoryRoot())
   })
   const outcome = (file: string, name: string) => extraction.outcomes.find((o) => o.decl === `v:${file}#${name}`)
