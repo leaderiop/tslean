@@ -3,7 +3,7 @@ id: T-P5-11
 title: "Wire Effect functions into the DRT gate"
 phase: P5
 lane: drt
-status: review
+status: done
 owner: wf107-impl-T-P5-11
 claimed_at: 2026-12-17T08:45Z
 size: M
@@ -66,7 +66,7 @@ T-P5-03c delivered the runner half (run an Effect export with `Effect.runSyncExi
 
 - [x] `pnpm ts-lean drt --profile pr` runs the corpus Effect functions (the report lists them as run, not refused) and stays green
 - [x] a mutation that swaps the failure and defect channels on either side is a divergence the gate reports
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -410,3 +410,10 @@ T-P5-03c delivered the runner half (run an Effect export with `Effect.runSyncExi
 - `pnpm check` exits 0: not run by the reviewer (merge train, §9.1); the train's full gate ticks it. baseline-only: n/a (train).
 - Verdict: approved (train).
 - train: ready
+
+### 2026-12-18T02:50Z · wf108-train-1 · review → done
+- Merge train wf108-train-1 (PROTOCOL §9.1), carrying T-P5-11 then T-P6-72; boarded at main d054fa4d1. T-P5-11 cherry-picked onto main with no conflict (position 1 of the stack).
+- R4 on the stack top: `gen-tsir-goldens.mjs` → 53 goldens, no change; `gen-corpus-lean.mjs` → 158 files, no change; `pnpm ts-lean verify --gate --report … --digest …` → verdict pass (TSL-C3 271/335, 80.90 %), digest unchanged. No regeneration commit.
+- full gate: train wf108-train-1, `pnpm check` on the stack top e2334cd2e → exit 0, `run-check: all steps passed` (36 steps ok, incl. 80-drt-pr, 90-report-claims); vitest 3 failed | 17261 passed (17264), the 3 failures being the KNOWN-FAILURE `evaluate-decision.differential` tests. baseline-only: yes. Load at start 24.2, peak about 61 during the run.
+- main moved during the gate (d054fa4d1 → f5b04da5a): two `plan(amend)` commits on T-P6-44's task file only; nothing the train touches; the stack was rebased onto f5b04da5a with no conflict (§9 step 3 rule: nothing to re-run beyond `check-plan`).
+- Acceptance line "`pnpm check` exits 0" ticked from that run. Status: done.
