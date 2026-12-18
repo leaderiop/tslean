@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { moduleHash } from "@ts-lean/tsir"
 import type { GoldenSchemaDomain, TsirModule } from "@ts-lean/tsir"
-import { describeDischarge, isObservabilityWarning, mergeReports, outsideDrift, runDrt } from "@ts-lean/drt"
+import { isObservabilityWarning, mergeReports, outsideDrift, runDrt } from "@ts-lean/drt"
 import type { DrtReport, OutsideDrift } from "@ts-lean/drt"
 import { readTsirGoldens } from "../corpus.ts"
 import { NIGHTLY_MIN_TOTAL, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS, PR_CASES, boundedToolchain, buildOracleAsync, corpusFunctions, isOracleCommand, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, profileCases, toolchainProblem, withSchemaDomains } from "../pipeline/drt-corpus.ts"
@@ -427,7 +427,7 @@ function printSummary(report: DrtReport, floorMet: boolean, pinned: { readonly f
   console.log(summaryLine(report))
   const t = report.totals
   for (const n of report.notRun) console.log(`drt: not run: ${n.key}: ${n.reason}`)
-  for (const d of report.inputDomains ?? []) console.log(`drt: input domain ${describeDischarge(d)}`)
+  for (const d of report.inputDomains ?? []) console.log(`drt: input domain ${d.decl} #${d.param}: drawn from ${d.drawn === "schema" ? d.schemaId : `its TSIR type (${d.schemaId} did not load)`}, ${d.cases} argument(s) checked by Schema.is, ${d.outside} outside`)
   for (const w of report.warnings) console.log(`drt: warning: ${w}`)
   for (const d of report.divergences) {
     console.log(`drt: DIVERGENCE ${d.key} [${d.kind}] ${d.status}, ${d.occurrences} case(s), first #${d.caseIndex} (function seed ${d.functionSeed}): ${d.detail}`)

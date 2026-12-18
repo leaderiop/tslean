@@ -2449,71 +2449,57 @@
       "decl": "v:apps/matcher-union.ts#eq",
       "param": 0,
       "schemaId": "apps/matcher-union.ts#ValueRef",
-      "before": "ASSUMED",
-      "after": "ASSUMED",
+      "drawn": "type",
       "cases": 0,
-      "outside": 0,
-      "reason": "the schema apps/matcher-union.ts#ValueRef is not exported: DRT cannot draw from it"
+      "outside": 0
     },
     {
       "decl": "v:apps/matcher-union.ts#neq",
       "param": 0,
       "schemaId": "apps/matcher-union.ts#ValueRef",
-      "before": "ASSUMED",
-      "after": "ASSUMED",
+      "drawn": "type",
       "cases": 0,
-      "outside": 0,
-      "reason": "the schema apps/matcher-union.ts#ValueRef is not exported: DRT cannot draw from it"
+      "outside": 0
     },
     {
       "decl": "v:apps/schema-alias-widening.ts#describeRole",
       "param": 0,
       "schemaId": "apps/schema-alias-widening.ts#RoleName",
-      "before": "ASSUMED",
-      "after": "validated",
+      "drawn": "schema",
       "cases": 200,
-      "outside": 0,
-      "reason": null
+      "outside": 0
     },
     {
       "decl": "v:apps/schema-struct-widening.ts#describeObligation",
       "param": 0,
       "schemaId": "apps/schema-struct-widening.ts#Obligation",
-      "before": "ASSUMED",
-      "after": "ASSUMED",
+      "drawn": "type",
       "cases": 0,
-      "outside": 0,
-      "reason": "the schema apps/schema-struct-widening.ts#Obligation is not exported: DRT cannot draw from it"
+      "outside": 0
     },
     {
       "decl": "v:apps/schema-struct-widening.ts#describeSignature",
       "param": 0,
       "schemaId": "apps/schema-struct-widening.ts#Signature",
-      "before": "ASSUMED",
-      "after": "ASSUMED",
+      "drawn": "type",
       "cases": 0,
-      "outside": 0,
-      "reason": "the schema apps/schema-struct-widening.ts#Signature is not exported: DRT cannot draw from it"
+      "outside": 0
     },
     {
       "decl": "v:apps/schema-union-widening.ts#isPathRef",
       "param": 0,
       "schemaId": "apps/schema-union-widening.ts#ValueRef",
-      "before": "ASSUMED",
-      "after": "ASSUMED",
+      "drawn": "type",
       "cases": 0,
-      "outside": 0,
-      "reason": "the schema apps/schema-union-widening.ts#ValueRef is not exported: DRT cannot draw from it"
+      "outside": 0
     },
     {
       "decl": "v:apps/schema-union-widening.ts#refText",
       "param": 0,
       "schemaId": "apps/schema-union-widening.ts#ValueRef",
-      "before": "ASSUMED",
-      "after": "ASSUMED",
+      "drawn": "type",
       "cases": 0,
-      "outside": 0,
-      "reason": "the schema apps/schema-union-widening.ts#ValueRef is not exported: DRT cannot draw from it"
+      "outside": 0
     }
   ],
   "warnings": [

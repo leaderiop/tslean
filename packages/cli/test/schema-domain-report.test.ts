@@ -41,7 +41,7 @@ beforeAll(() => {
 })
 
 const evidence = (over: Partial<InputDomainEvidence> = {}): InputDomainEvidence => ({
-  report: DRT_EVIDENCE, profile: "pr", seed: 7, verdict: "pass", fresh: true, drt: "validated", drtReason: null, cases: 200, outside: 0, divergences: 0, harness: 0, ...over,
+  report: DRT_EVIDENCE, profile: "pr", seed: 7, verdict: "pass", fresh: true, drawn: "schema", cases: 200, outside: 0, divergences: 0, harness: 0, ...over,
 })
 
 describe("judgeInputDomain: the one rule of a discharge", () => {
@@ -49,8 +49,8 @@ describe("judgeInputDomain: the one rule of a discharge", () => {
     ["no evidence", null, "no DRT report to rest on"],
     ["stale", evidence({ fresh: false }), `stale: ${DRT_EVIDENCE} tested another TSIR of the declaration's module`],
     ["a failing run", evidence({ verdict: "fail" }), `the DRT run ${DRT_EVIDENCE} did not pass`],
-    ["no record", evidence({ drt: null }), `${DRT_EVIDENCE} records no discharge of this parameter`],
-    ["a record that stayed ASSUMED", evidence({ drt: "ASSUMED", drtReason: "no case was run" }), "the DRT run did not validate it: no case was run"],
+    ["no record", evidence({ drawn: null }), `${DRT_EVIDENCE} records no input domain of this parameter`],
+    ["drawn from the TSIR type", evidence({ drawn: "type", cases: 0 }), "the run drew it from its TSIR type: the schema is not exported or not an Effect schema"],
     ["no case", evidence({ cases: 0 }), "no case was drawn from the schema"],
     ["an argument outside", evidence({ outside: 3 }), "3 of 200 arguments are outside the schema's domain"],
     ["a divergence", evidence({ divergences: 1 }), `the declaration diverged or hit the harness in ${DRT_EVIDENCE}`],
@@ -135,13 +135,13 @@ describe("verify registers each input-domain assumption with its DRT discharge",
     expect(role).toMatchObject({ kind: "input-domain", level: "ASSUMED", decls: [DECL], source: { file: "fixtures/apps/schema-alias-widening.ts", line: 43, column: 30 } })
     expect(role.discharge).toEqual({
       before: "ASSUMED", after: "validated", reason: null, schema: "apps/schema-alias-widening.ts#RoleName",
-      evidence: { report: DRT_EVIDENCE, profile: "pr", seed: pin.seed, verdict: "pass", fresh: true, drt: "validated", drtReason: null, cases: 200, outside: 0, divergences: 0, harness: 0 },
+      evidence: { report: DRT_EVIDENCE, profile: "pr", seed: pin.seed, verdict: "pass", fresh: true, drawn: "schema", cases: 200, outside: 0, divergences: 0, harness: 0 },
     })
     expect(r.declarations.find((d) => d.id === DECL)!.assumptions).toContain(ROLE_ID)
     // Every recorded domain is registered; the unexported schemas stay ASSUMED with the DRT run's reason.
     const domains = r.assumptions.filter((a) => a.kind === "input-domain")
     expect(domains.map((a) => a.id)).toHaveLength(manifest.schemaDomains!.length)
-    for (const a of domains.filter((x) => x.id !== ROLE_ID)) expect(a.discharge).toMatchObject({ after: "ASSUMED", reason: expect.stringMatching(/^the DRT run did not validate it: the schema .* is not exported/) })
+    for (const a of domains.filter((x) => x.id !== ROLE_ID)) expect(a.discharge).toMatchObject({ after: "ASSUMED", reason: "the run drew it from its TSIR type: the schema is not exported or not an Effect schema" })
   })
 
   it("with no DRT evidence (a project's run) every domain stays ASSUMED", () => {
@@ -170,9 +170,9 @@ describe("verify registers each input-domain assumption with its DRT discharge",
   it("inputDomainEvidence reads the pin: fresh against the verified module hash; not a DRT report → null", () => {
     const mod = modules.find((m) => m.path === "apps/schema-alias-widening.ts")!
     const e = inputDomainEvidence(DRT_EVIDENCE, pin, { decl: DECL, param: 0 }, { path: mod.path, tsirHash: moduleHash(mod) })
-    expect(e).toMatchObject({ fresh: true, drt: "validated", cases: 200, outside: 0 })
+    expect(e).toMatchObject({ fresh: true, drawn: "schema", cases: 200, outside: 0 })
     expect(judgeInputDomain(e)).toEqual({ after: "validated", reason: null })
-    expect(inputDomainEvidence(DRT_EVIDENCE, pin, { decl: DECL, param: 1 }, { path: mod.path, tsirHash: moduleHash(mod) })).toMatchObject({ drt: null, cases: 0 })
+    expect(inputDomainEvidence(DRT_EVIDENCE, pin, { decl: DECL, param: 1 }, { path: mod.path, tsirHash: moduleHash(mod) })).toMatchObject({ drawn: null, cases: 0 })
     expect(inputDomainEvidence(DRT_EVIDENCE, { format: "tsl-drt-report/0", modules: [], functions: [] }, { decl: DECL, param: 0 }, { path: mod.path, tsirHash: "h" })).toBeNull()
   })
 
@@ -208,7 +208,7 @@ describe("verify registers each input-domain assumption with its DRT discharge",
 })
 
 describe("ts-lean drt wires the manifest's domains into the run", () => {
-  it("--only describeRole draws `role` from RoleName and the written report records ASSUMED → validated", async () => {
+  it("--only describeRole draws `role` from RoleName and the written report records it, every argument accepted", async () => {
     // A fake oracle (an executable speaking the protocol): it declines the declaration's requests (outside the model)
     // and answers any other id, the run's synchronization probe, as an unknown declaration.
     const dir = mkdtempSync(join(tmpdir(), "tsl-schema-domain-drt-"))
@@ -226,7 +226,7 @@ describe("ts-lean drt wires the manifest's domains into the run", () => {
       const out = join(dir, "out")
       expect(await runDrtCommand(["--profile", "pr", "--only", DECL, "--cases", "12", "--oracle", oracle, "--root", REPO, "--out", out])).toBe(0)
       const written = JSON.parse(readFileSync(join(out, "pr.json"), "utf8")) as { inputDomains: unknown[] }
-      expect(written.inputDomains).toEqual([{ decl: DECL, param: 0, schemaId: "apps/schema-alias-widening.ts#RoleName", before: "ASSUMED", after: "validated", cases: 12, outside: 0, reason: null }])
+      expect(written.inputDomains).toEqual([{ decl: DECL, param: 0, schemaId: "apps/schema-alias-widening.ts#RoleName", drawn: "schema", cases: 12, outside: 0 }])
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

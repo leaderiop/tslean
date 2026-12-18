@@ -241,7 +241,7 @@ interface InputDomainDischargeRecord {
 export const DRT_EVIDENCE = ".reports/tsl/drt/pr.json"
 
 /** The DRT evidence of one schema input domain in a `tsl-drt-report/1` document: its run parameters and verdict,
- * whether it tested the verified TSIR of the module (`tsirHash`), its discharge record of the parameter and the
+ * whether it tested the verified TSIR of the module (`tsirHash`), its record of the parameter's domain and the
  * declaration's divergence and harness counts. `null` when the document is not a DRT report. */
 export function inputDomainEvidence(report: string, doc: unknown, domain: { readonly decl: string; readonly param: number }, module: { readonly path: string; readonly tsirHash: string }): InputDomainEvidence | null {
   const o = (v: unknown): v is Readonly<Record<string, unknown>> => typeof v === "object" && v !== null && !Array.isArray(v)
@@ -251,15 +251,14 @@ export function inputDomainEvidence(report: string, doc: unknown, domain: { read
   const record = list(doc.inputDomains).find((d) => d.decl === domain.decl && d.param === domain.param)
   const fn = list(doc.functions).find((f) => f.key === domain.decl)
   const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0)
-  const after = record?.after
+  const drawn = record?.drawn
   return {
     report,
     profile: String(doc.profile),
     seed: num(doc.seed),
     verdict: String(doc.verdict),
     fresh,
-    drt: after === "validated" || after === "ASSUMED" ? after : null,
-    drtReason: typeof record?.reason === "string" ? record.reason : null,
+    drawn: drawn === "schema" || drawn === "type" ? drawn : null,
     cases: num(record?.cases),
     outside: num(record?.outside),
     divergences: num(fn?.divergences),

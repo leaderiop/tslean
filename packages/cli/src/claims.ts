@@ -201,10 +201,9 @@ export interface InputDomainEvidence {
   readonly verdict: string
   /** The report names the declaration's module with the TSIR hash of the verified program. */
   readonly fresh: boolean
-  /** The report's discharge of this parameter (its `inputDomains` record's `after`, with its reason); `null`: it
-   * records none. */
-  readonly drt: "validated" | "ASSUMED" | null
-  readonly drtReason: string | null
+  /** How the run drew this parameter (its `inputDomains` record): from the schema, or from its TSIR type (the schema
+   * did not load); `null`: the report records no such domain. */
+  readonly drawn: "schema" | "type" | null
   /** The cases whose argument the run checked against the schema, and how many were outside its domain. */
   readonly cases: number
   readonly outside: number
@@ -218,17 +217,16 @@ export interface InputDomainEvidence {
  * exercised, never that a property holds. */
 export type InputDomainJudgement = { readonly after: "validated"; readonly reason: null } | { readonly after: "ASSUMED"; readonly reason: string }
 
-/** The one rule of an input-domain discharge: `validated` only on a passing, fresh DRT run that drew every case's
- * argument from the schema (its own record says `validated`: the schema was reachable and accepted each) with at
- * least one case, none outside the domain, and no divergence or harness error of the declaration. Otherwise ASSUMED,
- * with the first failing condition as the reason. */
+/** The one rule of an input-domain discharge: `validated` only on a passing, fresh DRT run that drew the parameter
+ * from the schema, checked at least one case's argument against it, found none outside its domain, and saw no
+ * divergence or harness error of the declaration. Otherwise ASSUMED, with the first failing condition as the reason. */
 export function judgeInputDomain(e: InputDomainEvidence | null): InputDomainJudgement {
   const assumed = (reason: string): InputDomainJudgement => ({ after: "ASSUMED", reason })
   if (e === null) return assumed("no DRT report to rest on")
   if (!e.fresh) return assumed(`stale: ${e.report} tested another TSIR of the declaration's module`)
   if (e.verdict !== "pass") return assumed(`the DRT run ${e.report} did not pass`)
-  if (e.drt === null) return assumed(`${e.report} records no discharge of this parameter`)
-  if (e.drt !== "validated") return assumed(`the DRT run did not validate it: ${e.drtReason ?? "no reason recorded"}`)
+  if (e.drawn === null) return assumed(`${e.report} records no input domain of this parameter`)
+  if (e.drawn !== "schema") return assumed("the run drew it from its TSIR type: the schema is not exported or not an Effect schema")
   if (e.cases < 1) return assumed("no case was drawn from the schema")
   if (e.outside > 0) return assumed(`${e.outside} of ${e.cases} arguments are outside the schema's domain`)
   if (e.divergences > 0 || e.harness > 0) return assumed(`the declaration diverged or hit the harness in ${e.report}`)
@@ -244,8 +242,7 @@ function inputDomainEvidenceOf(v: unknown): InputDomainEvidence | null | string 
   for (const k of strs) if (typeof v[k] !== "string") return `${k} is not a string`
   for (const k of nums) if (typeof v[k] !== "number" || !Number.isFinite(v[k])) return `${k} is not a number`
   if (typeof v.fresh !== "boolean") return "fresh is not a boolean"
-  if (v.drt !== null && v.drt !== "validated" && v.drt !== "ASSUMED") return "drt is not validated, ASSUMED or null"
-  if (v.drtReason !== null && typeof v.drtReason !== "string") return "drtReason is not a string or null"
+  if (v.drawn !== null && v.drawn !== "schema" && v.drawn !== "type") return "drawn is not schema, type or null"
   return v as unknown as InputDomainEvidence
 }
 
