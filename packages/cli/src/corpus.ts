@@ -21,8 +21,8 @@
 
 import { lstatSync, mkdirSync, readFileSync, readdirSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import type { ExtractResult } from "@ts-lean/front"
-import type { GoldenManifest, SourceSpan, TsirModule } from "@ts-lean/tsir"
+import type { ExtractResult, SchemaInputDomain } from "@ts-lean/front"
+import type { GoldenManifest, GoldenSchemaDomain, SourceSpan, TsirModule } from "@ts-lean/tsir"
 import { GOLDEN_VERSION, GoldenError, PROGRAM_INDEX, SCHEMA_VERSION, decodeGoldens, goldenFileName, idModule, toCanonicalJson } from "@ts-lean/tsir"
 import { buildSourceMap, renderSourceMap, translate } from "@ts-lean/translate"
 import type { Translation } from "@ts-lean/translate"
@@ -69,9 +69,9 @@ const moduleSpan = (modulePath: string): SourceSpan => ({ file: modulePath, star
 /** The TSIR goldens of an extraction (T-P0-14): one canonical JSON per module
  * whose path starts with `prefix`, plus a manifest carrying the declaration
  * outcomes the TSIR does not (front-end refusals, type statement spans, error
- * diagnostics, realm-assumption-6 reliances). */
+ * diagnostics, realm-assumption-6 reliances, schema input domains). */
 export function tsirGoldenFiles(
-  result: Pick<ExtractResult, "program" | "outcomes" | "realmReliances">,
+  result: Pick<ExtractResult, "program" | "outcomes" | "realmReliances"> & { readonly schemaDomains?: readonly SchemaInputDomain[] },
   options: { readonly prefix: string; readonly source: string; readonly scope: string },
 ): { readonly files: Readonly<Record<string, string>>; readonly manifest: GoldenManifest } {
   const inScope = (decl: string): boolean => (idModule(decl) ?? "").startsWith(options.prefix)
@@ -115,6 +115,14 @@ export function tsirGoldenFiles(
   const realmReliances = result.realmReliances
     .filter((r) => inScope(r.decl))
     .map((r) => ({ decl: r.decl as string, assumption: r.assumption as string, id: r.id as string, span: r.span }))
+  // T-P5-12: the schema input domains of the functions that were EXTRACTED (a refused function has no TSIR and no
+  // oracle entry, so no run draws its inputs), sorted by declaration then parameter: DRT draws each from its schema
+  // and `verify` registers its input-domain assumption (EL-COMP-011 §6).
+  const extracted = new Set(result.program.modules.flatMap((m) => m.functions.map((f) => f.id as string)))
+  const schemaDomains = (result.schemaDomains ?? [])
+    .filter((d) => inScope(d.decl) && extracted.has(d.decl))
+    .map((d): GoldenSchemaDomain => ({ decl: d.decl, param: d.param, paramName: d.paramName, schema: { module: d.schema.module, name: d.schema.name, exported: d.schema.exported }, span: d.span }))
+    .sort((a, b) => (a.decl < b.decl ? -1 : a.decl > b.decl ? 1 : a.param - b.param))
   const manifest: GoldenManifest = {
     goldenVersion: GOLDEN_VERSION,
     // The module goldens are envelope-less TSIR modules: this is the version
@@ -128,6 +136,7 @@ export function tsirGoldenFiles(
     typeSpans,
     errorDiagnostics,
     realmReliances,
+    schemaDomains,
     // The program's content hash is deliberately NOT recorded: it hashes the in-memory program
     // (incl. advisory diagnostics, which depend on the local TypeScript
     // patch, review I4) and would make the committed manifest environment-sensitive.

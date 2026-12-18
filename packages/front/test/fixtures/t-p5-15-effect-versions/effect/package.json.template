@@ -1,0 +1,9 @@
+{
+  "name": "effect",
+  "version": "@VERSION@",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts" },
+    "./Effect": { "types": "./dist/Effect.d.ts" }
+  }
+}

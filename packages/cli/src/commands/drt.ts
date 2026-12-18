@@ -4,11 +4,11 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { moduleHash } from "@ts-lean/tsir"
-import type { TsirModule } from "@ts-lean/tsir"
+import type { GoldenSchemaDomain, TsirModule } from "@ts-lean/tsir"
 import { isObservabilityWarning, mergeReports, outsideDrift, runDrt } from "@ts-lean/drt"
 import type { DrtReport, OutsideDrift } from "@ts-lean/drt"
 import { readTsirGoldens } from "../corpus.ts"
-import { NIGHTLY_MIN_TOTAL, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS, PR_CASES, boundedToolchain, buildOracleAsync, corpusFunctions, isOracleCommand, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, profileCases, toolchainProblem } from "../pipeline/drt-corpus.ts"
+import { NIGHTLY_MIN_TOTAL, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS, PR_CASES, boundedToolchain, buildOracleAsync, corpusFunctions, isOracleCommand, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, profileCases, toolchainProblem, withSchemaDomains } from "../pipeline/drt-corpus.ts"
 import { CORPUS } from "../pipeline/layout.ts"
 import { installInterruptCleanup, removeTree } from "../pipeline/oracle-build.ts"
 import type { InterruptGuard } from "../pipeline/oracle-build.ts"
@@ -222,8 +222,11 @@ export async function runDrtCommand(argv: readonly string[]): Promise<number> {
 async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: number, guard: InterruptGuard): Promise<number> {
   const root = resolve(args.root)
   let modules: readonly TsirModule[]
+  let schemaDomains: readonly GoldenSchemaDomain[]
   try {
-    modules = readTsirGoldens(resolve(root, args.tsir)).modules.filter((m) => m.path.startsWith(CORPUS.scopePrefix))
+    const goldens = readTsirGoldens(resolve(root, args.tsir))
+    modules = goldens.modules.filter((m) => m.path.startsWith(CORPUS.scopePrefix))
+    schemaDomains = goldens.manifest.schemaDomains ?? []
   } catch (error) {
     console.error(`drt: TSIR refused: ${error instanceof Error ? error.message : String(error)}`)
     return 2
@@ -265,9 +268,11 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
   }
   // The gate's view: an answered Effect function runs through its Effect path (T-P5-11, EL-COMP-009 §7.6).
   const corpus = corpusFunctions(modules, join(root, CORPUS.sourceRoot), { effects: "run" })
-  const functions = args.only.length === 0
+  const selected = args.only.length === 0
     ? corpus.functions
     : corpus.functions.filter((f) => args.only.some((o) => f.key === o || f.key.startsWith(`${o}#`)))
+  // A parameter declared with an exported Effect schema's decoded type is drawn from the schema (T-P5-12).
+  const functions = await withSchemaDomains(selected, schemaDomains, join(root, CORPUS.sourceRoot))
   if (functions.length === 0) {
     console.error(`drt: --only matches no declaration`)
     return 2
@@ -422,6 +427,7 @@ function printSummary(report: DrtReport, floorMet: boolean, pinned: { readonly f
   console.log(summaryLine(report))
   const t = report.totals
   for (const n of report.notRun) console.log(`drt: not run: ${n.key}: ${n.reason}`)
+  for (const d of report.inputDomains ?? []) console.log(`drt: input domain ${d.decl} #${d.param}: drawn from ${d.drawn === "schema" ? d.schemaId : `its TSIR type (${d.schemaId} did not load)`}, ${d.cases} argument(s) checked by Schema.is, ${d.outside} outside`)
   for (const w of report.warnings) console.log(`drt: warning: ${w}`)
   for (const d of report.divergences) {
     console.log(`drt: DIVERGENCE ${d.key} [${d.kind}] ${d.status}, ${d.occurrences} case(s), first #${d.caseIndex} (function seed ${d.functionSeed}): ${d.detail}`)

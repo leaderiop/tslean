@@ -92,10 +92,23 @@ export interface OracleEffect {
   readonly ports: readonly OraclePort[]
 }
 
-/** One port of the services record: its key and its operations. */
+/** One port of the services record: its key, its operations and its data (non-function) fields. */
 export interface OraclePort {
   readonly key: string
   readonly ops: readonly OraclePortOp[]
+  /** The port's data fields and optional fields (T-P5-21, EL-COMP-009 §7.6), in the operations record's field order. */
+  readonly data: readonly OraclePortData[]
+}
+
+/** A field of a port's operations record that is no required operation (T-P5-21, EL-COMP-009 §7.6). An optional field
+ * (`optional: true`, a data field or an operation) is absent on both sides: the oracle's `R` holds `none`, no Node stub
+ * binds it, and the services script carries no value for it. A required data field takes its value from the services
+ * script (the port's record carries it under the field's name): the oracle decodes it at `type`, the Node stub binds the
+ * same value decoded by the codec. */
+export interface OraclePortData {
+  readonly name: string
+  readonly type: TsirType
+  readonly optional: boolean
 }
 
 /** One operation of a port: `(…params) => Effect<success, failure>` (its requirement is `never`). */
@@ -212,17 +225,24 @@ function portsOf(R: TsirType, ctx: OracleCtx): { readonly ports: readonly Oracle
     if (field.optional) throw new Refused(`the port \`${field.name}\` is optional: the stubs bind every port of \`R\``)
     const port = recordOf(field.type, ctx.view.decls)
     if (port === undefined) throw new Refused(`the port \`${field.name}\` is not an operations record (EL-COMP-011 §5)`)
-    const ops = port.fields.map((op): OraclePortOp => {
+    const ops: OraclePortOp[] = []
+    const data: OraclePortData[] = []
+    for (const op of port.fields) {
       const fn = unaliased(op.type, ctx.view.decls)
+      // T-P5-21: an optional field is absent on both sides (`none`, no stub binds it); a required data field is a value
+      // of the services script (EL-COMP-009 §7.6). Only a required function is an operation a stub answers.
+      if (op.optional || fn.k !== "fn") {
+        data.push({ name: op.name, type: op.type, optional: op.optional })
+        continue
+      }
       const where = `the operation \`${field.name}.${op.name}\``
-      if (op.optional || fn.k !== "fn") throw new Refused(`${where} is not a required function (EL-COMP-011 §5)`)
       if (fn.rest === true) throw new Refused(`${where} has a rest parameter`)
       const channels = effectChannelsOf(fn.result, ctx)
       if (channels === undefined) throw new Refused(`${where} does not return an \`Effect\` (a stub answers one)`)
       if (!isNeverType(channels.R)) throw new Refused(`${where} has a requirement of its own`)
-      return { name: op.name, params: fn.params, success: channels.A, failure: channels.E }
-    })
-    return { key: field.name, ops }
+      ops.push({ name: op.name, params: fn.params, success: channels.A, failure: channels.E })
+    }
+    return { key: field.name, ops, data }
   })
   return { ports, record: ctx.view.names.ref(services.id as string, "record") }
 }
@@ -237,7 +257,22 @@ function effectEntryLines(name: string, args: readonly { readonly dec: string }[
   const scripts: string[] = []
   const portTerms: string[] = []
   ports.forEach((port, p) => {
-    scripts.push(`      let port${p} ← ${EO}.decPort services ${leanStringLiteral(port.key)} [${port.ops.map((o) => leanStringLiteral(o.name)).join(", ")}]`)
+    const required = port.data.filter((d) => !d.optional)
+    scripts.push(`      let port${p} ← ${EO}.decPort services ${leanStringLiteral(port.key)} [${[...port.ops, ...required].map((o) => leanStringLiteral(o.name)).join(", ")}]`)
+    // A data field (T-P5-21): a required one is decoded from the port's record of the services script at its own type
+    // (the Node stub binds the same value); an optional one is `none` (absent on Node: no stub binds it).
+    const dataTerms = port.data.map((d, i) => {
+      if (d.optional) return `${mangleIdent(d.name)} := none`
+      let dec: string
+      try {
+        dec = codecOf(d.type, ctx).dec
+      } catch (error) {
+        if (error instanceof Refused) throw new Refused(`the data field \`${port.key}.${d.name}\`: ${error.message}`)
+        throw error
+      }
+      scripts.push(`      let data${p}_${i} ← ${O}.reqField port${p} ${leanStringLiteral(d.name)} ${dec}`)
+      return `${mangleIdent(d.name)} := data${p}_${i}`
+    })
     const opTerms = port.ops.map((op, o) => {
       const where = `the operation \`${port.key}.${op.name}\``
       const params = op.params.map((t) => {
@@ -259,7 +294,7 @@ function effectEntryLines(name: string, args: readonly { readonly dec: string }[
       const ys = params.length === 0 ? ["_"] : params.map((_, i) => `y${i}`)
       return `${mangleIdent(op.name)} := fun ${ys.join(" ")} => ${EO}.callOp ${leanStringLiteral(port.key)} ${leanStringLiteral(op.name)} [${params.map((c, i) => `${c.enc} y${i}`).join(", ")}] ${script}`
     })
-    portTerms.push(`${mangleIdent(port.key)} := { ${opTerms.join(", ")} }`)
+    portTerms.push(`${mangleIdent(port.key)} := { ${[...opTerms, ...dataTerms].join(", ")} }`)
   })
   const servicesTerm = record === null ? "()" : `({ ${portTerms.join(", ")} } : ${record})`
   const all = [...args.map((_, i) => `a${i}`), "s"]

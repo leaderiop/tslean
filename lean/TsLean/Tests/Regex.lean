@@ -126,4 +126,35 @@ private def aOrB : RegExp := mk (.alt (.group 1 (ch 'a')) (.group 2 (ch 'b'))) 2
 #guard ok? ((s "aXa").replaceAllRegExp (mk (ch 'a') (g := true)) (s "b")) == some (s "bXb")
 #guard (match ((s "aXa").replaceAllRegExp (ε := Empty) (mk (ch 'a')) (s "b")).run with | some (.error (.model .unsupported)) => true | _ => false)
 
+-- T-P6-73: matchAll and a function replacement; each expected value is Node's.
+-- [..."xbab".matchAll(/(a)|(b)/g)] is [["b", undefined, "b"], ["a", "a", undefined], ["b", undefined, "b"]]
+#guard ok? ((s "xbab").matchAllRegExp { aOrB with global := true }) ==
+  some [[opt "b", none, opt "b"], [opt "a", opt "a", none], [opt "b", none, opt "b"]]
+#guard ok? ((s "xy").matchAllRegExp { aOrB with global := true }) == some []
+-- [..."ab".matchAll(/x*/g)] is three empty matches; without g the model fails (JavaScript throws a TypeError)
+#guard ok? ((s "ab").matchAllRegExp (mk (.rep 0 none true 1 1 (ch 'x')) (g := true))) == some [[opt ""], [opt ""], [opt ""]]
+#guard (match ((s "ab").matchAllRegExp (ε := Empty) aOrB).run with | some (.error (.model .unsupported)) => true | _ => false)
+-- "xbab".replace(/(a)|(b)/g, (m, p1, p2, off) => `[${p1 ?? "u"}${off}]`) is "x[u1][a2][u3]"
+private def cat (a b : JsString) : JsString := ⟨a.units ++ b.units⟩
+private def showCall (c : JsString.ReplacerCall) : JsResult Empty JsString := do
+  let p1 ← c.opt 1
+  let off ← c.num 3
+  let whole ← c.str 4
+  let offText := match off with | .int n => s (toString n) | _ => s "?"
+  return cat (cat (cat (cat (s "[") (p1.getD (s "u"))) offText) (if whole == s "xbab" then s "" else s "!")) (s "]")
+#guard ok? ((s "xbab").replaceRegExpFn { aOrB with global := true } showCall) == some (s "x[u1][a2][u3]")
+-- without g only the first match: "xbab".replace(/(a)|(b)/, …) is "x[u1]ab"
+#guard ok? ((s "xbab").replaceRegExpFn aOrB showCall) == some (s "x[u1]ab")
+-- a string parameter given an undefined capture, a number parameter given a string: the model fails
+#guard (match ((s "xb").replaceRegExpFn (ε := Empty) aOrB (fun c => c.str 1)).run with | some (.error (.model .unsupported)) => true | _ => false)
+#guard (match ((s "xb").replaceRegExpFn (ε := Empty) aOrB (fun c => do let _ ← c.num 1; return s "")).run with | some (.error (.model .unsupported)) => true | _ => false)
+-- a missing argument (beyond the string) is undefined at a `string | undefined` parameter
+#guard ok? ((s "xb").replaceRegExpFn aOrB (fun c => do return (if (← c.opt 5).isNone then s "N" else s "S"))) == some (s "xN")
+-- at a `string | undefined` parameter the position (a number) fails the model; the string is read as itself
+#guard (match ((s "xb").replaceRegExpFn (ε := Empty) aOrB (fun c => do let _ ← c.opt 3; return s "")).run with | some (.error (.model .unsupported)) => true | _ => false)
+#guard ok? ((s "xb").replaceRegExpFn aOrB (fun c => do return ((← c.opt 4).getD (s "N")))) == some (s "xxb")
+-- replaceAll without g fails the model
+#guard (match ((s "xb").replaceAllRegExpFn (ε := Empty) aOrB (fun c => c.str 0)).run with | some (.error (.model .unsupported)) => true | _ => false)
+#guard ok? ((s "xbab").replaceAllRegExpFn { aOrB with global := true } (fun c => c.str 0)) == some (s "xbab")
+
 end TsLean.Tests.Regex

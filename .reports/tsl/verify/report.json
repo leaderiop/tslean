@@ -1905,6 +1905,258 @@
         "line": 53
       },
       "statement": "a hypothesis on opaque external(s) ext_es_Map_prototype_get_f5d10786: TsLeanProofs.GroupByHead.MapGetSpec"
+    },
+    {
+      "decls": [
+        "v:apps/matcher-union.ts#eq"
+      ],
+      "discharge": {
+        "after": "ASSUMED",
+        "before": "ASSUMED",
+        "evidence": {
+          "cases": 0,
+          "divergences": 0,
+          "drawn": "type",
+          "fresh": false,
+          "harness": 0,
+          "outside": 0,
+          "profile": "pr",
+          "report": ".reports/tsl/drt/pr.json",
+          "seed": 1592606800,
+          "verdict": "pass"
+        },
+        "reason": "stale: .reports/tsl/drt/pr.json tested another TSIR of the declaration's module",
+        "schema": "apps/matcher-union.ts#ValueRef"
+      },
+      "id": "s:apps/matcher-union.ts#eq.ref",
+      "kind": "input-domain",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/matcher-union.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 20,
+        "file": "fixtures/apps/matcher-union.ts",
+        "line": 57
+      },
+      "statement": "the argument ref of eq is a value of the Effect schema apps/matcher-union.ts#ValueRef (not exported): the model keeps the shape of its decoded type and drops the schema's checks (EL-COMP-011 §6), so the input domain is ASSUMED unless a DRT run drew every case from the schema and its validator accepted each"
+    },
+    {
+      "decls": [
+        "v:apps/matcher-union.ts#neq"
+      ],
+      "discharge": {
+        "after": "ASSUMED",
+        "before": "ASSUMED",
+        "evidence": {
+          "cases": 0,
+          "divergences": 0,
+          "drawn": "type",
+          "fresh": false,
+          "harness": 0,
+          "outside": 0,
+          "profile": "pr",
+          "report": ".reports/tsl/drt/pr.json",
+          "seed": 1592606800,
+          "verdict": "pass"
+        },
+        "reason": "stale: .reports/tsl/drt/pr.json tested another TSIR of the declaration's module",
+        "schema": "apps/matcher-union.ts#ValueRef"
+      },
+      "id": "s:apps/matcher-union.ts#neq.ref",
+      "kind": "input-domain",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/matcher-union.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 21,
+        "file": "fixtures/apps/matcher-union.ts",
+        "line": 58
+      },
+      "statement": "the argument ref of neq is a value of the Effect schema apps/matcher-union.ts#ValueRef (not exported): the model keeps the shape of its decoded type and drops the schema's checks (EL-COMP-011 §6), so the input domain is ASSUMED unless a DRT run drew every case from the schema and its validator accepted each"
+    },
+    {
+      "decls": [
+        "v:apps/schema-alias-widening.ts#describeRole"
+      ],
+      "discharge": {
+        "after": "ASSUMED",
+        "before": "ASSUMED",
+        "evidence": {
+          "cases": 200,
+          "divergences": 0,
+          "drawn": "schema",
+          "fresh": false,
+          "harness": 0,
+          "outside": 0,
+          "profile": "pr",
+          "report": ".reports/tsl/drt/pr.json",
+          "seed": 1592606800,
+          "verdict": "pass"
+        },
+        "reason": "stale: .reports/tsl/drt/pr.json tested another TSIR of the declaration's module",
+        "schema": "apps/schema-alias-widening.ts#RoleName"
+      },
+      "id": "s:apps/schema-alias-widening.ts#describeRole.role",
+      "kind": "input-domain",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/schema-alias-widening.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 30,
+        "file": "fixtures/apps/schema-alias-widening.ts",
+        "line": 43
+      },
+      "statement": "the argument role of describeRole is a value of the Effect schema apps/schema-alias-widening.ts#RoleName: the model keeps the shape of its decoded type and drops the schema's checks (EL-COMP-011 §6), so the input domain is ASSUMED unless a DRT run drew every case from the schema and its validator accepted each"
+    },
+    {
+      "decls": [
+        "v:apps/schema-struct-widening.ts#describeObligation"
+      ],
+      "discharge": {
+        "after": "ASSUMED",
+        "before": "ASSUMED",
+        "evidence": {
+          "cases": 0,
+          "divergences": 0,
+          "drawn": "type",
+          "fresh": false,
+          "harness": 0,
+          "outside": 0,
+          "profile": "pr",
+          "report": ".reports/tsl/drt/pr.json",
+          "seed": 1592606800,
+          "verdict": "pass"
+        },
+        "reason": "stale: .reports/tsl/drt/pr.json tested another TSIR of the declaration's module",
+        "schema": "apps/schema-struct-widening.ts#Obligation"
+      },
+      "id": "s:apps/schema-struct-widening.ts#describeObligation.o",
+      "kind": "input-domain",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/schema-struct-widening.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 36,
+        "file": "fixtures/apps/schema-struct-widening.ts",
+        "line": 42
+      },
+      "statement": "the argument o of describeObligation is a value of the Effect schema apps/schema-struct-widening.ts#Obligation (not exported): the model keeps the shape of its decoded type and drops the schema's checks (EL-COMP-011 §6), so the input domain is ASSUMED unless a DRT run drew every case from the schema and its validator accepted each"
+    },
+    {
+      "decls": [
+        "v:apps/schema-struct-widening.ts#describeSignature"
+      ],
+      "discharge": {
+        "after": "ASSUMED",
+        "before": "ASSUMED",
+        "evidence": {
+          "cases": 0,
+          "divergences": 0,
+          "drawn": "type",
+          "fresh": false,
+          "harness": 0,
+          "outside": 0,
+          "profile": "pr",
+          "report": ".reports/tsl/drt/pr.json",
+          "seed": 1592606800,
+          "verdict": "pass"
+        },
+        "reason": "stale: .reports/tsl/drt/pr.json tested another TSIR of the declaration's module",
+        "schema": "apps/schema-struct-widening.ts#Signature"
+      },
+      "id": "s:apps/schema-struct-widening.ts#describeSignature.s",
+      "kind": "input-domain",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/schema-struct-widening.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 35,
+        "file": "fixtures/apps/schema-struct-widening.ts",
+        "line": 44
+      },
+      "statement": "the argument s of describeSignature is a value of the Effect schema apps/schema-struct-widening.ts#Signature (not exported): the model keeps the shape of its decoded type and drops the schema's checks (EL-COMP-011 §6), so the input domain is ASSUMED unless a DRT run drew every case from the schema and its validator accepted each"
+    },
+    {
+      "decls": [
+        "v:apps/schema-union-widening.ts#isPathRef"
+      ],
+      "discharge": {
+        "after": "ASSUMED",
+        "before": "ASSUMED",
+        "evidence": {
+          "cases": 0,
+          "divergences": 0,
+          "drawn": "type",
+          "fresh": false,
+          "harness": 0,
+          "outside": 0,
+          "profile": "pr",
+          "report": ".reports/tsl/drt/pr.json",
+          "seed": 1592606800,
+          "verdict": "pass"
+        },
+        "reason": "stale: .reports/tsl/drt/pr.json tested another TSIR of the declaration's module",
+        "schema": "apps/schema-union-widening.ts#ValueRef"
+      },
+      "id": "s:apps/schema-union-widening.ts#isPathRef.ref",
+      "kind": "input-domain",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/schema-union-widening.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 27,
+        "file": "fixtures/apps/schema-union-widening.ts",
+        "line": 59
+      },
+      "statement": "the argument ref of isPathRef is a value of the Effect schema apps/schema-union-widening.ts#ValueRef (not exported): the model keeps the shape of its decoded type and drops the schema's checks (EL-COMP-011 §6), so the input domain is ASSUMED unless a DRT run drew every case from the schema and its validator accepted each"
+    },
+    {
+      "decls": [
+        "v:apps/schema-union-widening.ts#refText"
+      ],
+      "discharge": {
+        "after": "ASSUMED",
+        "before": "ASSUMED",
+        "evidence": {
+          "cases": 0,
+          "divergences": 0,
+          "drawn": "type",
+          "fresh": false,
+          "harness": 0,
+          "outside": 0,
+          "profile": "pr",
+          "report": ".reports/tsl/drt/pr.json",
+          "seed": 1592606800,
+          "verdict": "pass"
+        },
+        "reason": "stale: .reports/tsl/drt/pr.json tested another TSIR of the declaration's module",
+        "schema": "apps/schema-union-widening.ts#ValueRef"
+      },
+      "id": "s:apps/schema-union-widening.ts#refText.ref",
+      "kind": "input-domain",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/schema-union-widening.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 25,
+        "file": "fixtures/apps/schema-union-widening.ts",
+        "line": 43
+      },
+      "statement": "the argument ref of refText is a value of the Effect schema apps/schema-union-widening.ts#ValueRef (not exported): the model keeps the shape of its decoded type and drops the schema's checks (EL-COMP-011 §6), so the input domain is ASSUMED unless a DRT run drew every case from the schema and its validator accepted each"
     }
   ],
   "declarations": [
@@ -16791,7 +17043,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/matcher-union.ts#eq.ref"
       ],
       "build": "built",
       "deps": [
@@ -17505,7 +17758,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/matcher-union.ts#neq.ref"
       ],
       "build": "built",
       "deps": [
@@ -20925,7 +21179,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/schema-alias-widening.ts#describeRole.role"
       ],
       "build": "built",
       "deps": [],
@@ -21002,7 +21257,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/schema-struct-widening.ts#describeObligation.o"
       ],
       "build": "built",
       "deps": [
@@ -21056,7 +21312,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/schema-struct-widening.ts#describeSignature.s"
       ],
       "build": "built",
       "deps": [
@@ -21198,7 +21455,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/schema-union-widening.ts#isPathRef.ref"
       ],
       "build": "built",
       "deps": [
@@ -21316,7 +21574,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/schema-union-widening.ts#refText.ref"
       ],
       "build": "built",
       "deps": [
@@ -40524,7 +40783,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/matcher-union.ts#eq.ref"
       ],
       "axioms": [],
       "boundaries": [
@@ -40608,7 +40868,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/matcher-union.ts#eq.ref"
       ],
       "axioms": [
         "Classical.choice",
@@ -40643,7 +40904,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/matcher-union.ts#eq.ref"
       ],
       "axioms": [
         "Classical.choice",
@@ -40801,7 +41063,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/matcher-union.ts#eq.ref"
       ],
       "axioms": [
         "Classical.choice",
@@ -41033,7 +41296,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/matcher-union.ts#eq.ref"
       ],
       "axioms": [
         "Classical.choice",
@@ -41358,7 +41622,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/matcher-union.ts#eq.ref"
       ],
       "axioms": [
         "Classical.choice",
@@ -41392,7 +41657,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/matcher-union.ts#eq.ref"
       ],
       "axioms": [
         "Classical.choice",
@@ -50759,7 +51025,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/schema-alias-widening.ts#describeRole.role"
       ],
       "axioms": [
         "Classical.choice",
@@ -50789,7 +51056,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/schema-struct-widening.ts#describeObligation.o"
       ],
       "axioms": [
         "Classical.choice",
@@ -50819,7 +51087,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/schema-struct-widening.ts#describeObligation.o"
       ],
       "axioms": [
         "Classical.choice",
@@ -50850,7 +51119,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/schema-struct-widening.ts#describeObligation.o"
       ],
       "axioms": [
         "Classical.choice",
@@ -50881,7 +51151,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/schema-struct-widening.ts#describeObligation.o"
       ],
       "axioms": [
         "Classical.choice",
@@ -50929,7 +51200,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/schema-struct-widening.ts#describeSignature.s"
       ],
       "axioms": [
         "Classical.choice",
@@ -50968,7 +51240,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/schema-struct-widening.ts#describeSignature.s"
       ],
       "axioms": [
         "Classical.choice",
@@ -51007,7 +51280,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/schema-struct-widening.ts#describeSignature.s"
       ],
       "axioms": [
         "Classical.choice",
@@ -51066,7 +51340,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/schema-union-widening.ts#isPathRef.ref"
       ],
       "axioms": [
         "Classical.choice",
@@ -51098,7 +51373,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/schema-union-widening.ts#isPathRef.ref"
       ],
       "axioms": [
         "Classical.choice",
@@ -51130,7 +51406,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/schema-union-widening.ts#isPathRef.ref"
       ],
       "axioms": [
         "Classical.choice",
@@ -51162,7 +51439,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/schema-union-widening.ts#isPathRef.ref"
       ],
       "axioms": [
         "Classical.choice",
@@ -51194,7 +51472,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/schema-union-widening.ts#isPathRef.ref"
       ],
       "axioms": [
         "Classical.choice",
@@ -51253,7 +51532,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/schema-union-widening.ts#refText.ref"
       ],
       "axioms": [
         "Classical.choice",
@@ -51285,7 +51565,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/schema-union-widening.ts#refText.ref"
       ],
       "axioms": [
         "Classical.choice",
@@ -51317,7 +51598,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/schema-union-widening.ts#refText.ref"
       ],
       "axioms": [
         "Classical.choice",
@@ -51349,7 +51631,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/schema-union-widening.ts#refText.ref"
       ],
       "axioms": [
         "Classical.choice",
@@ -51381,7 +51664,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/schema-union-widening.ts#refText.ref"
       ],
       "axioms": [
         "Classical.choice",
@@ -51413,7 +51697,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/schema-union-widening.ts#refText.ref"
       ],
       "axioms": [
         "Classical.choice",
@@ -51445,7 +51730,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/schema-union-widening.ts#refText.ref"
       ],
       "axioms": [
         "Classical.choice",
@@ -51477,7 +51763,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/schema-union-widening.ts#refText.ref"
       ],
       "axioms": [
         "Classical.choice",
@@ -51509,7 +51796,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/schema-union-widening.ts#refText.ref"
       ],
       "axioms": [
         "Classical.choice",
@@ -51541,7 +51829,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:realm.7"
+        "a:realm.7",
+        "s:apps/schema-union-widening.ts#refText.ref"
       ],
       "axioms": [
         "Classical.choice",

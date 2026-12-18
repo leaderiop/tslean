@@ -31,10 +31,10 @@ _None._
 
 Shared hubs (PROTOCOL §8.1), active holders in either root:
 
-- `packages/front/src/lower/expr.ts`: 0/2
-- `packages/translate/src/expr.ts`: 0/2
-- `packages/tsir/src/builtins/forms.ts`: 0/2
-- `packages/translate/src/facade.ts`: 0/2
+- `packages/front/src/lower/expr.ts`: 1/2 (T-P6-52)
+- `packages/translate/src/expr.ts`: 1/2 (T-P6-52)
+- `packages/tsir/src/builtins/forms.ts`: 1/2 (T-P6-52)
+- `packages/translate/src/facade.ts`: 1/2 (T-P6-52)
 
 ## 3. External waits
 
@@ -43,7 +43,6 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
 | T-P4-28 | `in-progress` | wf90-impl-T-P4-28 | T-RUN-07, T-PIPE-11 |
-| T-P5-20 | `claimed` | wf109-impl-T-P5-20 | T-TRK-15 |
 
 ## 4. Fulfils ledger
 

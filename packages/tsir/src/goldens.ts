@@ -52,6 +52,20 @@ export interface GoldenManifest {
   readonly typeSpans: readonly { readonly decl: string; readonly span: SourceSpan }[]
   readonly errorDiagnostics: readonly { readonly code: string; readonly span: SourceSpan }[]
   readonly realmReliances: readonly { readonly decl: string; readonly assumption: string; readonly id: string; readonly span: SourceSpan }[]
+  /** The extracted functions' parameters declared with an Effect schema's decoded type (`typeof S.Type`, the front's
+   * `schemaInputDomains`, EL-COMP-011 §6), sorted by declaration then parameter (T-P5-12): DRT draws each from its
+   * schema, and `verify` registers its input-domain assumption. Absent in a manifest written before T-P5-12: none. */
+  readonly schemaDomains?: readonly GoldenSchemaDomain[]
+}
+
+/** One schema input domain of the manifest: the parameter `param` (named `paramName`) of the function `decl` is
+ * declared as the decoded type of the const `schema.name` of `schema.module` (`exported`: a harness can import it). */
+export interface GoldenSchemaDomain {
+  readonly decl: string
+  readonly param: number
+  readonly paramName: string
+  readonly schema: { readonly module: string; readonly name: string; readonly exported: boolean }
+  readonly span: SourceSpan
 }
 
 /** Golden file name for one module path (`apps/ledger-service.ts` →
@@ -86,7 +100,7 @@ function decodeManifest(data: unknown): GoldenManifest {
     str(`${path}.file`, o.file)
     for (const k of ["start", "end", "line", "column"]) if (!Number.isInteger(o[k])) fail(`${path}.${k}`, "not an integer")
   }
-  const m = record("manifest", data, ["goldenVersion", "schemaVersion", "source", "scope", "modules", "refused", "typeSpans", "errorDiagnostics", "realmReliances"])
+  const m = record("manifest", data, ["goldenVersion", "schemaVersion", "source", "scope", "modules", "refused", "typeSpans", "errorDiagnostics", "realmReliances"], ["schemaDomains"])
   for (const k of ["goldenVersion", "schemaVersion", "source", "scope"]) str(k, m[k])
   arr("modules", m.modules, str)
   arr("refused", m.refused, (p, x) => {
@@ -108,6 +122,17 @@ function decodeManifest(data: unknown): GoldenManifest {
   arr("realmReliances", m.realmReliances, (p, x) => {
     const o = record(p, x, ["decl", "assumption", "id", "span"])
     for (const k of ["decl", "assumption", "id"]) str(`${p}.${k}`, o[k])
+    span(`${p}.span`, o.span)
+  })
+  if (m.schemaDomains !== undefined) arr("schemaDomains", m.schemaDomains, (p, x) => {
+    const o = record(p, x, ["decl", "param", "paramName", "schema", "span"])
+    str(`${p}.decl`, o.decl)
+    if (!Number.isInteger(o.param) || (o.param as number) < 0) fail(`${p}.param`, "not a parameter index")
+    str(`${p}.paramName`, o.paramName)
+    const schema = record(`${p}.schema`, o.schema, ["module", "name", "exported"])
+    str(`${p}.schema.module`, schema.module)
+    str(`${p}.schema.name`, schema.name)
+    if (typeof schema.exported !== "boolean") fail(`${p}.schema.exported`, "not a boolean")
     span(`${p}.span`, o.span)
   })
   return m as unknown as GoldenManifest

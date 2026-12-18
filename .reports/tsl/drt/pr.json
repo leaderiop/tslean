@@ -216,15 +216,15 @@
   "timeoutMs": 5000,
   "verdict": "pass",
   "totals": {
-    "functions": 122,
-    "cases": 23604,
-    "agree": 21147,
-    "ok": 20961,
-    "throw": 186,
-    "outOfModel": 2457,
+    "functions": 142,
+    "cases": 27604,
+    "agree": 24577,
+    "ok": 23183,
+    "throw": 1394,
+    "outOfModel": 3027,
     "outside": {
-      "fail:nonIntegral": 1617,
-      "fail:unsafeNumber": 664,
+      "fail:nonIntegral": 1978,
+      "fail:unsafeNumber": 873,
       "fail:unsupported": 34,
       "none:external": 142
     },
@@ -233,6 +233,32 @@
     "harness": 0
   },
   "functions": [
+    {
+      "key": "v:apps/authorization-service.ts#authorize",
+      "seed": 1021252949,
+      "cases": 200,
+      "distinctInputs": 191,
+      "ok": 87,
+      "throw": 113,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/class-service-port.ts#lookupName",
+      "seed": 1278191716,
+      "cases": 200,
+      "distinctInputs": 196,
+      "ok": 118,
+      "throw": 82,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
     {
       "key": "v:apps/combining-algorithms.ts#batchDecide",
       "seed": 13040064,
@@ -307,6 +333,19 @@
       "distinctInputs": 32,
       "ok": 200,
       "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/decisions-fail-closed.ts#resolveAttribute",
+      "seed": 209787002,
+      "cases": 200,
+      "distinctInputs": 178,
+      "ok": 99,
+      "throw": 101,
       "outOfModel": 0,
       "outside": {},
       "outOfModelRatio": 0,
@@ -979,6 +1018,22 @@
       "harness": 0
     },
     {
+      "key": "v:apps/ledger-service.ts#transfer",
+      "seed": 739234558,
+      "cases": 200,
+      "distinctInputs": 200,
+      "ok": 172,
+      "throw": 0,
+      "outOfModel": 28,
+      "outside": {
+        "fail:nonIntegral": 23,
+        "fail:unsafeNumber": 5
+      },
+      "outOfModelRatio": 0.14,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
       "key": "v:apps/matcher-eval.ts#evaluateMExpr",
       "seed": 2145849450,
       "cases": 200,
@@ -1061,6 +1116,19 @@
       "harness": 0
     },
     {
+      "key": "v:apps/payment-port.ts#checkout",
+      "seed": 499878109,
+      "cases": 200,
+      "distinctInputs": 200,
+      "ok": 162,
+      "throw": 38,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
       "key": "v:apps/payment-port.ts#findReceipt",
       "seed": 2131774709,
       "cases": 200,
@@ -1112,6 +1180,19 @@
         "fail:unsafeNumber": 41
       },
       "outOfModelRatio": 0.415,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/payment-service.ts#processPayment",
+      "seed": 1331290742,
+      "cases": 200,
+      "distinctInputs": 197,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
       "divergences": 0,
       "harness": 0
     },
@@ -1621,7 +1702,7 @@
       "key": "v:apps/schema-alias-widening.ts#describeRole",
       "seed": 2015524585,
       "cases": 200,
-      "distinctInputs": 178,
+      "distinctInputs": 200,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -1703,6 +1784,32 @@
         "fail:nonIntegral": 48
       },
       "outOfModelRatio": 0.24,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/service-port.ts#activate",
+      "seed": 1509462673,
+      "cases": 200,
+      "distinctInputs": 200,
+      "ok": 30,
+      "throw": 170,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/signature-history.ts#signatureCount",
+      "seed": 1447934944,
+      "cases": 200,
+      "distinctInputs": 199,
+      "ok": 121,
+      "throw": 79,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
       "divergences": 0,
       "harness": 0
     },
@@ -1943,6 +2050,189 @@
       "outOfModelRatio": 0.31,
       "divergences": 0,
       "harness": 0
+    },
+    {
+      "key": "v:apps/workflow-effect-rows.ts#allRow",
+      "seed": 1968465516,
+      "cases": 200,
+      "distinctInputs": 199,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/workflow-effect-rows.ts#catchRow",
+      "seed": 1794975886,
+      "cases": 200,
+      "distinctInputs": 90,
+      "ok": 77,
+      "throw": 59,
+      "outOfModel": 64,
+      "outside": {
+        "fail:nonIntegral": 38,
+        "fail:unsafeNumber": 26
+      },
+      "outOfModelRatio": 0.32,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/workflow-effect-rows.ts#catchTagRow",
+      "seed": 490416570,
+      "cases": 200,
+      "distinctInputs": 94,
+      "ok": 138,
+      "throw": 0,
+      "outOfModel": 62,
+      "outside": {
+        "fail:nonIntegral": 37,
+        "fail:unsafeNumber": 25
+      },
+      "outOfModelRatio": 0.31,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/workflow-effect-rows.ts#failRow",
+      "seed": 1622078517,
+      "cases": 200,
+      "distinctInputs": 95,
+      "ok": 0,
+      "throw": 200,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/workflow-effect-rows.ts#flatMapRow",
+      "seed": 1070972479,
+      "cases": 200,
+      "distinctInputs": 89,
+      "ok": 70,
+      "throw": 63,
+      "outOfModel": 67,
+      "outside": {
+        "fail:nonIntegral": 43,
+        "fail:unsafeNumber": 24
+      },
+      "outOfModelRatio": 0.335,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/workflow-effect-rows.ts#genRow",
+      "seed": 2050817192,
+      "cases": 200,
+      "distinctInputs": 95,
+      "ok": 44,
+      "throw": 92,
+      "outOfModel": 64,
+      "outside": {
+        "fail:nonIntegral": 40,
+        "fail:unsafeNumber": 24
+      },
+      "outOfModelRatio": 0.32,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/workflow-effect-rows.ts#lookup",
+      "seed": 1518426945,
+      "cases": 200,
+      "distinctInputs": 33,
+      "ok": 58,
+      "throw": 129,
+      "outOfModel": 13,
+      "outside": {
+        "fail:nonIntegral": 9,
+        "fail:unsafeNumber": 4
+      },
+      "outOfModelRatio": 0.065,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/workflow-effect-rows.ts#mapRow",
+      "seed": 386252145,
+      "cases": 200,
+      "distinctInputs": 98,
+      "ok": 62,
+      "throw": 82,
+      "outOfModel": 56,
+      "outside": {
+        "fail:nonIntegral": 34,
+        "fail:unsafeNumber": 22
+      },
+      "outOfModelRatio": 0.28,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/workflow-effect-rows.ts#optionRow",
+      "seed": 908669032,
+      "cases": 200,
+      "distinctInputs": 99,
+      "ok": 131,
+      "throw": 0,
+      "outOfModel": 69,
+      "outside": {
+        "fail:nonIntegral": 42,
+        "fail:unsafeNumber": 27
+      },
+      "outOfModelRatio": 0.345,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/workflow-effect-rows.ts#resultRow",
+      "seed": 1572504505,
+      "cases": 200,
+      "distinctInputs": 98,
+      "ok": 137,
+      "throw": 0,
+      "outOfModel": 63,
+      "outside": {
+        "fail:nonIntegral": 44,
+        "fail:unsafeNumber": 19
+      },
+      "outOfModelRatio": 0.315,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/workflow-effect-rows.ts#succeedRow",
+      "seed": 303612068,
+      "cases": 200,
+      "distinctInputs": 102,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/workflow-effect-rows.ts#syncRow",
+      "seed": 269463711,
+      "cases": 200,
+      "distinctInputs": 99,
+      "ok": 116,
+      "throw": 0,
+      "outOfModel": 84,
+      "outside": {
+        "fail:nonIntegral": 51,
+        "fail:unsafeNumber": 33
+      },
+      "outOfModelRatio": 0.42,
+      "divergences": 0,
+      "harness": 0
     }
   ],
   "notRun": [
@@ -1951,24 +2241,12 @@
       "reason": "not exported: Node cannot call it (reached through the exported functions)"
     },
     {
-      "key": "v:apps/authorization-service.ts#authorize",
-      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
-    },
-    {
       "key": "v:apps/class-service-port.ts#Directory.findUser",
       "reason": "a class member (Directory.findUser): Node cannot call it as a module export; it runs through the exported functions that use the class"
     },
     {
-      "key": "v:apps/class-service-port.ts#lookupName",
-      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
-    },
-    {
       "key": "v:apps/decisions-fail-closed.ts#attributeStoreOutage",
       "reason": "not exported: Node cannot call it (reached through the exported functions)"
-    },
-    {
-      "key": "v:apps/decisions-fail-closed.ts#resolveAttribute",
-      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
     },
     {
       "key": "v:apps/field-path-project.ts#grantsWhole",
@@ -2035,10 +2313,6 @@
       "reason": "no oracle: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
     },
     {
-      "key": "v:apps/ledger-service.ts#transfer",
-      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
-    },
-    {
       "key": "v:apps/matcher-union.ts#eq",
       "reason": "no oracle: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
     },
@@ -2085,14 +2359,6 @@
     {
       "key": "v:apps/matcher-union.ts#someMatch",
       "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-    },
-    {
-      "key": "v:apps/payment-port.ts#checkout",
-      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
-    },
-    {
-      "key": "v:apps/payment-service.ts#processPayment",
-      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
     },
     {
       "key": "v:apps/permission-provenance.ts#visit",
@@ -2163,20 +2429,12 @@
       "reason": "not exported: Node cannot call it (reached through the exported functions)"
     },
     {
-      "key": "v:apps/service-port.ts#activate",
-      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
-    },
-    {
       "key": "v:apps/service-port.ts#inactiveUser",
       "reason": "not exported: Node cannot call it (reached through the exported functions)"
     },
     {
       "key": "v:apps/signature-history.ts#SignatureHistory.signaturesFor",
       "reason": "a class member (SignatureHistory.signaturesFor): Node cannot call it as a module export; it runs through the exported functions that use the class"
-    },
-    {
-      "key": "v:apps/signature-history.ts#signatureCount",
-      "reason": "no oracle: the operation `qadi/SignatureHistory.name` is not a required function (EL-COMP-011 §5)"
     },
     {
       "key": "v:apps/simplify-policy.ts#flattenAllOf",
@@ -2193,54 +2451,64 @@
     {
       "key": "v:apps/simplify-policy.ts#flattenOneAnyOf",
       "reason": "not exported: Node cannot call it (reached through the exported functions)"
+    }
+  ],
+  "inputDomains": [
+    {
+      "decl": "v:apps/matcher-union.ts#eq",
+      "param": 0,
+      "schemaId": "apps/matcher-union.ts#ValueRef",
+      "drawn": "type",
+      "cases": 0,
+      "outside": 0
     },
     {
-      "key": "v:apps/workflow-effect-rows.ts#allRow",
-      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
+      "decl": "v:apps/matcher-union.ts#neq",
+      "param": 0,
+      "schemaId": "apps/matcher-union.ts#ValueRef",
+      "drawn": "type",
+      "cases": 0,
+      "outside": 0
     },
     {
-      "key": "v:apps/workflow-effect-rows.ts#catchRow",
-      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
+      "decl": "v:apps/schema-alias-widening.ts#describeRole",
+      "param": 0,
+      "schemaId": "apps/schema-alias-widening.ts#RoleName",
+      "drawn": "schema",
+      "cases": 200,
+      "outside": 0
     },
     {
-      "key": "v:apps/workflow-effect-rows.ts#catchTagRow",
-      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
+      "decl": "v:apps/schema-struct-widening.ts#describeObligation",
+      "param": 0,
+      "schemaId": "apps/schema-struct-widening.ts#Obligation",
+      "drawn": "type",
+      "cases": 0,
+      "outside": 0
     },
     {
-      "key": "v:apps/workflow-effect-rows.ts#failRow",
-      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
+      "decl": "v:apps/schema-struct-widening.ts#describeSignature",
+      "param": 0,
+      "schemaId": "apps/schema-struct-widening.ts#Signature",
+      "drawn": "type",
+      "cases": 0,
+      "outside": 0
     },
     {
-      "key": "v:apps/workflow-effect-rows.ts#flatMapRow",
-      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
+      "decl": "v:apps/schema-union-widening.ts#isPathRef",
+      "param": 0,
+      "schemaId": "apps/schema-union-widening.ts#ValueRef",
+      "drawn": "type",
+      "cases": 0,
+      "outside": 0
     },
     {
-      "key": "v:apps/workflow-effect-rows.ts#genRow",
-      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
-    },
-    {
-      "key": "v:apps/workflow-effect-rows.ts#lookup",
-      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
-    },
-    {
-      "key": "v:apps/workflow-effect-rows.ts#mapRow",
-      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
-    },
-    {
-      "key": "v:apps/workflow-effect-rows.ts#optionRow",
-      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
-    },
-    {
-      "key": "v:apps/workflow-effect-rows.ts#resultRow",
-      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
-    },
-    {
-      "key": "v:apps/workflow-effect-rows.ts#succeedRow",
-      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
-    },
-    {
-      "key": "v:apps/workflow-effect-rows.ts#syncRow",
-      "reason": "no oracle: the DRT gate does not run an Effect function yet (T-P5-11): the oracle answers its run under a services script (EL-COMP-009 §7.6), Node through TsRunner.runEffect"
+      "decl": "v:apps/schema-union-widening.ts#refText",
+      "param": 0,
+      "schemaId": "apps/schema-union-widening.ts#ValueRef",
+      "drawn": "type",
+      "cases": 0,
+      "outside": 0
     }
   ],
   "warnings": [
@@ -2259,7 +2527,8 @@
     "an extra own property of a plain object at a declared plain record type (an interface, an alias, an object type) in the result or the thrown value is not compared: structural typing lets a value that is not a fresh literal hold more keys, the translation converts it to the record, and verified code never reads the others (R-Exact, EL-COMP-007 §6); an instance of a class admitted as a record and an argument after the call are still held to their declared keys (T-P6-69)",
     "an instance of a class admitted as a record is compared by its own enumerable data properties where the declared type reads that class's record; the prototype is checked by the class name, not by identity; the facts inside the instance (a nested instance, an accessor, symbol keys, a hole) are still reported (T-P6-49, T-P6-63)",
     "argument aliasing: inputs are trees, so no case holds two references to one object; under Tier-1 ownership a runnable declaration cannot observe aliasing within its contract (no forward declaration writes a parameter, identity on non-primitives is refused, a backward declaration's written parameter is uniquely owned by its precondition), EL-COMP-009 §8.7, ADR-EL-014",
-    "function-typed parameters: a function has no tsl-value/0 form, so a declaration with one is not run and is listed under notRun with the form's refusal (EL-COMP-009 §7.3, ADR-EL-014)"
+    "function-typed parameters: a function has no tsl-value/0 form, so a declaration with one is not run and is listed under notRun with the form's refusal (EL-COMP-009 §7.3, ADR-EL-014)",
+    "Effect functions run under sampled port stubs, never the module's own Layers; each port operation answers one reply per case, whatever its arguments; the arguments of the model's port calls are checked against Node's, but their order and multiplicity, and a call Node made that the model does not make, are not compared (EL-COMP-009 §7.6 Decisions 1 and 2, T-P5-11)"
   ],
   "divergences": [],
   "harness": []

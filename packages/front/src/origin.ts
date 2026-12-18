@@ -21,7 +21,7 @@ interface PackageMetadata {
   readonly version?: string
 }
 
-const packageDirectoriesByProgram = new WeakMap<Program, Map<string, PackageMetadata | null>>()
+const packageDirectoriesByProgram = new WeakMap<Program | CheckerAdapter, Map<string, PackageMetadata | null>>()
 const programPaths = new WeakMap<Program, ReadonlyMap<string, string>>()
 
 function slash(value: string): string {
@@ -204,11 +204,50 @@ export function resolveOrigin(adapter: CheckerAdapter, program: Program, node: N
  * extraction that resolved a library origin under a directory read its `package.json` (and a test run credited
  * `readPackage` to whichever test came first in file order, or kept a stale name after the file changed). Each
  * extraction now re-reads the package files it resolves through, once per directory. */
-function packageDirectoriesOf(program: Program): Map<string, PackageMetadata | null> {
-  let directories = packageDirectoriesByProgram.get(program)
+function packageDirectoriesOf(scope: Program | CheckerAdapter): Map<string, PackageMetadata | null> {
+  let directories = packageDirectoriesByProgram.get(scope)
   if (directories === undefined) {
     directories = new Map()
-    packageDirectoriesByProgram.set(program, directories)
+    packageDirectoriesByProgram.set(scope, directories)
   }
   return directories
+}
+
+/** The installed package a declaration file lies in (T-P5-15), or `undefined` for a file under no `node_modules`. `directory`
+ * is the innermost `node_modules/<name>` (or `node_modules/@scope/<name>`) directory of its path, `installedAs` that
+ * `<name>`; `manifest` is the nearest `package.json` that names a package, searched from the file's directory up to
+ * `directory` and no further (the package root `resolveOrigin` attributes the file to; an enclosing project's
+ * `package.json` is never the installed package's), with its `version` (absent when it records none), or `undefined`
+ * when none names a package. Every file under the package root is in the package, whatever its layout (`dist/`,
+ * `dist/dts/`, the root): the Effect adapter governs the version of the `effect` package a declaration lies in by it
+ * (EL-COMP-001, EL-COMP-011 §1). Read once per directory for one checker session (scoped to the adapter, never to the
+ * module, for the reason `packageDirectoriesOf` gives). */
+export function declarationPackage(adapter: CheckerAdapter, path: string): DeclarationPackage | undefined {
+  const file = slash(path)
+  const at = file.lastIndexOf("/node_modules/")
+  if (at < 0) return undefined
+  const rest = file.slice(at + "/node_modules/".length).split("/")
+  const scoped = rest[0]!.startsWith("@")
+  const segments = scoped ? 2 : 1
+  if (rest.length <= segments) return undefined
+  const installedAs = rest.slice(0, segments).join("/")
+  const directory = file.slice(0, at + "/node_modules/".length + installedAs.length)
+  const directories = packageDirectoriesOf(adapter)
+  let manifest: PackageMetadata | null = null
+  for (let dir = dirname(file); manifest === null; dir = dirname(dir)) {
+    manifest = readPackage(directories, dir)
+    if (canonical(dir) === canonical(directory) || dirname(dir) === dir) break
+  }
+  return {
+    directory,
+    installedAs,
+    manifest: manifest === null ? undefined : { root: slash(manifest.root), name: manifest.name, ...(manifest.version === undefined ? {} : { version: manifest.version }) },
+  }
+}
+
+/** See {@link declarationPackage}. */
+export interface DeclarationPackage {
+  readonly directory: string
+  readonly installedAs: string
+  readonly manifest: { readonly root: string; readonly name: string; readonly version?: string } | undefined
 }

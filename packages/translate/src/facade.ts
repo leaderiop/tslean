@@ -1,4 +1,4 @@
-import { builtinRef, conversionKind, defaultSortKind, ownResultOf, NATIVE_ERROR_CONSTRUCTORS } from "@ts-lean/tsir/builtins"
+import { builtinRef, conversionKind, defaultSortKind, ownResultOf, replacerParamKind, NATIVE_ERROR_CONSTRUCTORS } from "@ts-lean/tsir/builtins"
 import type { FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { TranslatorRefusal } from "./refusal.ts"
@@ -124,6 +124,40 @@ const withEquality = (fn: string, eq: string): FacadeRow => ({
   emit: (call) => ({ fn, monadic: true, args: [eq, ...recv(call), ...call.args] }),
 })
 
+/** The `ReplacerCall` reader of each replacer parameter kind (`replacerParamKind`, T-P6-73). */
+const REPLACER_READERS = { str: "TsLean.JsString.ReplacerCall.str", opt: "TsLean.JsString.ReplacerCall.opt", num: "TsLean.JsString.ReplacerCall.num" } as const
+
+/** A function replacement (`String.replace:regexp:fn`, `String.replaceAll:regexp:fn`, T-P6-73): the program's replacer is
+ * adapted to the model's one-argument callback `ReplacerCall → JsResult ε JsString`. Each declared parameter `i` is read
+ * from the call by its kind (`replacerParamKind`, the form's own decision), in order, and the replacer is applied to them:
+ * `fun c => ReplacerCall.str c 0 >>= fun a0 => … >>= fun ak => f a0 … ak`; a replacer of no parameter is applied to `()`
+ * (`types.ts`: a function of no parameter is a function of `Unit`). The binders come from the declaration's name supply,
+ * so they never capture a name the replacer's own term reads. */
+function replacerRow(fn: string): FacadeRow {
+  return {
+    names: [fn, ...Object.values(REPLACER_READERS)],
+    emit: (call) => {
+      const replacer = call.argTypes[1]
+      if (replacer === undefined || replacer.k !== "fn" || call.args[1] === undefined) return new TranslatorRefusal("TSL-E500", `the library call form \`${call.form}\` has no function replacement`)
+      if (call.lean === undefined || call.types === undefined) return new TranslatorRefusal("TSL-E500", `the library call form \`${call.form}\` needs the declaration's name supply and types`)
+      const lean = call.lean
+      const types = call.types
+      const c = lean.fresh("c")
+      const reads: string[] = []
+      const binders: string[] = []
+      for (const [index, param] of replacer.params.entries()) {
+        const kind = replacerParamKind(param, types)
+        if (kind === undefined) return new TranslatorRefusal("TSL-E500", `the library call form \`${call.form}\`: replacer parameter ${index + 1} has no reader`)
+        const binder = lean.fresh("a")
+        reads.push(`${REPLACER_READERS[kind]} ${c} ${index} >>= fun ${binder} => `)
+        binders.push(binder)
+      }
+      const applied = `${call.args[1]} ${binders.length === 0 ? "()" : binders.join(" ")}`
+      return { fn, monadic: true, args: [...recv(call), call.args[0]!, `(fun ${c} => ${reads.join("")}${applied})`] }
+    },
+  }
+}
+
 export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   "Array.map": receiverLast("TsLean.Array.mapM"),
   "Array.map:idx": receiverLast("TsLean.Array.mapIdxM"),
@@ -215,6 +249,13 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   "String.search:regexp": { ...receiverFirst("TsLean.JsString.searchRegExp") },
   // s.replaceAll(re, r): `replaceAllRegExp (s : JsString) (re : RegExp) (replacement : JsString)`.
   "String.replaceAll:regexp": { ...receiverFirst("TsLean.JsString.replaceAllRegExp") },
+  // T-P6-73: `matchAll` where its iterator is consumed at once (the list of every match array) and a function replacement.
+  // s.matchAll(re): `matchAllRegExp (s : JsString) (re : RegExp) : JsResult ε (List (List (Option JsString)))`.
+  "String.matchAll:regexp": { ...receiverFirst("TsLean.JsString.matchAllRegExp") },
+  // s.replace(re, fn): `replaceRegExpFn (s : JsString) (re : RegExp) (f : ReplacerCall → JsResult ε JsString)`.
+  "String.replace:regexp:fn": replacerRow("TsLean.JsString.replaceRegExpFn"),
+  // s.replaceAll(re, fn): `replaceAllRegExpFn`, the same under `g`.
+  "String.replaceAll:regexp:fn": replacerRow("TsLean.JsString.replaceAllRegExpFn"),
   // /p/f: `RegExp.mk source flags pattern groups global multiline unicode`, from the literal's own texts (`argExprs`).
   "RegExp.literal": {
     names: ["TsLean.RegExp.mk"],

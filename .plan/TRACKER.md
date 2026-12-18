@@ -6,13 +6,13 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 38 |
-| `claimed` | 9 |
-| `in-progress` | 1 |
-| `blocked` | 9 |
+| `todo` | 35 |
+| `claimed` | 5 |
+| `in-progress` | 2 |
+| `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 422 |
+| `done` | 429 |
 | `dropped` | 17 |
 | **total** | **496** |
 
@@ -342,7 +342,7 @@ Sizes: S = 181, M = 232, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-160](phases/P2-translator/tasks/T-P2-160-front-harness-per-test-cost.md) | Front per-test cost (D-20): filter default-library file names before getSourceFile in project.ts and reuse one tsgo API session per worker in tsapi.ts, admitted only on identical mutant statuses (D-15 decision 13) | front | M |  | — |  | `claimed` | wf90-impl-T-P2-160 |
 | [T-P2-161](phases/P2-translator/tasks/T-P2-161-mutation-killer-first-sequencer.md) | Killer-first vitest sequencer for mutation runs only (D-20, optional lever): cheapest and smallest test files first, admitted only on identical mutant statuses; dropped, not forced, if order dependence breaks identity | process | S |  | T-P2-159 |  | `blocked` | wf89-impl-T-P2-161 |
 | [T-P2-162](phases/P2-translator/tasks/T-P2-162-front-guard-census-record.md) | Front refusal-guard census record at a main commit (100 %) and the kills of its survivors (split from T-P2-155, reviewer F4) | front | M | ★ | T-P2-155 |  | `blocked` | wf94-impl-T-P2-162 |
-| [T-P2-163](phases/P2-translator/tasks/T-P2-163-drt-plain-object-record-parts.md) | DRT's record walk (`recordParts`, `packages/drt/src/compare.ts`) descends into the values of a string-keyed plain object (the `map` marked `plain`), as it does into an ES `Map` | drt | S |  | T-P2-158, T-P5-11 |  | `claimed` | wf109-impl-T-P2-163 |
+| [T-P2-163](phases/P2-translator/tasks/T-P2-163-drt-plain-object-record-parts.md) | DRT's record walk (`recordParts`, `packages/drt/src/compare.ts`) descends into the values of a string-keyed plain object (the `map` marked `plain`), as it does into an ES `Map` | drt | S |  | T-P2-158, T-P5-11 |  | `done` | wf109-impl-T-P2-163 |
 | [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32, T-P2-50, T-P2-56, T-BUG-04, T-P2-61, T-P2-63, T-P2-64, T-P2-65, T-P2-68, T-P2-69, T-P2-70, T-P2-71, T-P2-72, T-P2-73, T-P2-74, T-P2-75, T-P2-76, T-P2-83, T-P2-84, T-P2-85, T-P2-86, T-P2-87, T-P2-88, T-P2-89, T-P2-90, T-P2-91, T-P2-92, T-P2-100, T-P2-107, T-P2-108, T-P2-119, T-P2-154, T-P2-155, T-P2-162 |  | `todo` | — |
 
 ## P3 — Tier-1 ownership, identity and exactness
@@ -456,16 +456,16 @@ Sizes: S = 181, M = 232, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P5-09](phases/P5-adapters/tasks/T-P5-09-json-parse-boundary.md) | JSON.parse boundary: a guarded unknown result and the ASSUMED cast | adapters | L |  | T-P5-06, T-P0-45 |  | `done` | wf48-impl-T-P5-09 |
 | [T-P5-10](phases/P5-adapters/tasks/T-P5-10-json-stringify-records.md) | JSON.stringify of exact records: the runtime key order | adapters | M |  | T-P5-06 |  | `done` | wf12-impl-T-P5-10 |
 | [T-P5-11](phases/P5-adapters/tasks/T-P5-11-effect-drt-gate-wiring.md) | Wire Effect functions into the DRT gate | drt | M |  | T-P5-03c, T-P5-03b, T-P5-14, T-P5-18 |  | `done` | wf107-impl-T-P5-11 |
-| [T-P5-12](phases/P5-adapters/tasks/T-P5-12-schema-domain-report-wiring.md) | Wire schema input domains into the DRT run and the verify report (ASSUMED → validated) | adapters | M |  | T-P5-07, T-P5-11 |  | `claimed` | wf109-impl-T-P5-12 |
+| [T-P5-12](phases/P5-adapters/tasks/T-P5-12-schema-domain-report-wiring.md) | Wire schema input domains into the DRT run and the verify report (ASSUMED → validated) | adapters | M |  | T-P5-07, T-P5-11 |  | `done` | wf109-impl-T-P5-12 |
 | [T-P5-13](phases/P5-adapters/tasks/T-P5-13-effect-row-handoff-contract.md) | R-External: an Effect row as a contracted callee (Effect.fail(e) of a record another name reaches) | adapters | M |  | T-P5-03b |  | `done` | wf102-impl-T-P5-13 |
 | [T-P5-14](phases/P5-adapters/tasks/T-P5-14-effect-oracle-answer.md) | The Lean oracle answers an Effect function: the services record as an oracle input, the Exit on its three channels, and the port calls | translate | L |  | T-P5-03b, T-P5-03c |  | `done` | wf105-impl-T-P5-14 |
-| [T-P5-15](phases/P5-adapters/tasks/T-P5-15-effect-version-policy.md) | Govern the Effect version in the new pipeline: an Effect outside the governed range is refused, never recognised | adapters | M |  | T-P5-08 |  | `claimed` | wf109-impl-T-P5-15 |
-| [T-P5-16](phases/P5-adapters/tasks/T-P5-16-effect-oracle-spec-011.md) | EL-COMP-011 §10 states the Lean oracle's answer for an Effect function (T-P5-14's encoding) | adapters | S |  | T-P5-14, T-P6-72 |  | `todo` | — |
+| [T-P5-15](phases/P5-adapters/tasks/T-P5-15-effect-version-policy.md) | Govern the Effect version in the new pipeline: an Effect outside the governed range is refused, never recognised | adapters | M |  | T-P5-08 |  | `done` | wf109-impl-T-P5-15 |
+| [T-P5-16](phases/P5-adapters/tasks/T-P5-16-effect-oracle-spec-011.md) | EL-COMP-011 §10 states the Lean oracle's answer for an Effect function (T-P5-14's encoding) | adapters | S |  | T-P5-14, T-P6-72 |  | `done` | wf110-impl-T-P5-16 |
 | [T-P5-17](phases/P5-adapters/tasks/T-P5-17-effect-sequential-assumption.md) | Record the Effect adapter's sequential-only assumption (EL-COMP-011 §7) on every extracted Effect computation | adapters | S |  | T-P5-08, T-P6-72 |  | `todo` | — |
 | [T-P5-18](phases/P5-adapters/tasks/T-P5-18-effect-option-result-channel.md) | An Effect Option or Result value on an Effect channel: a faithful Node capture and an oracle wire form | drt | M |  | T-P5-14 |  | `done` | wf107-impl-T-P5-18 |
 | [T-P5-19](phases/P5-adapters/tasks/T-P5-19-effect-divergence-kinds-spec.md) | EL-COMP-009 §8 states the Effect divergence kinds and verdicts the DRT gate reports (T-P5-11) | drt | S |  | T-P5-11, T-P5-18, T-P4-28, T-P4-29 |  | `todo` | — |
-| [T-P5-20](phases/P5-adapters/tasks/T-P5-20-effect-test-scratch-tmpdir.md) | The T-P5-03c Effect runner test writes its scratch module under the OS temp dir, and the test-tree purity tripwire sees a repository root by its value, not its name | drt | S |  | — |  | `claimed` | wf109-impl-T-P5-20 |
-| [T-P5-21](phases/P5-adapters/tasks/T-P5-21-effect-oracle-port-data-field.md) | The Lean DRT oracle and the Node stubs run an Effect computation whose port record has a data (non-function) field | drt | M |  | T-P6-72 |  | `todo` | — |
+| [T-P5-20](phases/P5-adapters/tasks/T-P5-20-effect-test-scratch-tmpdir.md) | The T-P5-03c Effect runner test writes its scratch module under the OS temp dir, and the test-tree purity tripwire sees a repository root by its value, not its name | drt | S |  | — |  | `done` | wf109-impl-T-P5-20 |
+| [T-P5-21](phases/P5-adapters/tasks/T-P5-21-effect-oracle-port-data-field.md) | The Lean DRT oracle and the Node stubs run an Effect computation whose port record has a data (non-function) field | drt | M |  | T-P6-72 |  | `done` | wf110-impl-T-P5-21 |
 | [T-P5-22](phases/P5-adapters/tasks/T-P5-22-schema-domain-spec.md) | Specify the schema input-domain discharge (EL-COMP-005 manifest, EL-COMP-009 §8.6, EL-COMP-013 §4) | adapters | S |  | T-P5-12, T-P6-52 |  | `todo` | — |
 | [T-P5-EXIT](phases/P5-adapters/tasks/T-P5-EXIT-p5-exit.md) | P5 exit: adapters, Effect proof port, ADR-EL-016 Accepted | adapters | S |  | T-P5-04a, T-P5-04b, T-P5-04c, T-P5-04d, T-P5-04e, T-P5-03c, T-P5-05, T-P5-06, T-P5-07, T-P5-08, T-P5-09, T-P5-10, T-P5-11, T-P5-12, T-P5-14, T-P5-15, T-P5-16, T-P5-17, T-P5-18, T-P5-19, T-P5-20, T-P5-21, T-P5-22, T-P3-EXIT, T-P4-EXIT |  | `todo` | — |
 
@@ -524,7 +524,7 @@ Sizes: S = 181, M = 232, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-49](phases/P6-generality/tasks/T-P6-49-drt-record-class-members.md) | The DRT runs programs with admitted record classes: an instance compared by its record, class members not run as Node exports | drt | M | ★ | T-P6-09 |  | `done` | wf88-impl-T-P6-49 |
 | [T-P6-50](phases/P6-generality/tasks/T-P6-50-mixed-logical-condition.md) | A mixed `&&`/`\|\|` read only for its truthiness (an `if` test, `!`, another condition) translates: std-semver `checkIdentifier` | translate | M |  | — |  | `done` | wf86-impl-T-P6-50 |
 | [T-P6-51](phases/P6-generality/tasks/T-P6-51-generality-proofs-gate.md) | The generality proof libraries are gated: a check-step re-runs `verify --project --proofs` for each D-13 library with a proof library | evidence | S |  | T-P6-03a |  | `done` | wf80-impl-T-P6-51 |
-| [T-P6-52](phases/P6-generality/tasks/T-P6-52-date-objects-realm-7.md) | Date objects under realm.7: `new Date(t)`, `new Date(d)`, the UTC members, `setTime`, number-hint coercion and NaN time values over a modelled time-value cell, with located `a:realm.7` reliances | translate | L |  | T-P6-32, T-P5-12 |  | `blocked` | wf109-impl-T-P6-52 |
+| [T-P6-52](phases/P6-generality/tasks/T-P6-52-date-objects-realm-7.md) | Date objects under realm.7: `new Date(t)`, `new Date(d)`, the UTC members, `setTime`, number-hint coercion and NaN time values over a modelled time-value cell, with located `a:realm.7` reliances | translate | L |  | T-P6-32, T-P5-12 |  | `in-progress` | wf111-impl-T-P6-52 |
 | [T-P6-53](phases/P6-generality/tasks/T-P6-53-date-setters-on-a-local-receiver.md) | Date setters on a local receiver: a spec 007 §4a change (own CCR) admits a `Date` writer on a local exactly where §2-§4 admit a field write to a local record of the same provenance; `TSL-E313` elsewhere; alias grid | front | M |  | T-P6-52 |  | `todo` | — |
 | [T-P6-54](phases/P6-generality/tasks/T-P6-54-local-time-parametric-zone-realm-8.md) | Local time behind a parametric `Zone` (realm.8): `TsLean.JsDate.Zone` with law fields, LocalTime and UTC per ECMA-262 §21.4.1.25-26, local get*/set*, `getTimezoneOffset` as an exact JsNum; multi-zone Node grids and a per-zone DRT | lean | L |  | T-P6-52, T-P6-53 |  | `todo` | — |
 | [T-P6-55](phases/P6-generality/tasks/T-P6-55-date-time-string-format-parse.md) | Date Time String Format parse (ECMA-262 §21.4.1.32) for `new Date(str)`: a date-only string is UTC, a date-time without offset is local (realm.8), a string outside the format fails `unsupported` | front | M |  | T-P6-54, T-P6-44 |  | `todo` | — |
@@ -545,7 +545,7 @@ Sizes: S = 181, M = 232, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-70](phases/P6-generality/tasks/T-P6-70-record-class-argument-unobservable.md) | Admit a wider record value at a record class argument whose narrowing the callee cannot let out (post-lowering, by the callee's effects) | front | M |  | T-P6-67 |  | `done` | wf102-impl-T-P6-70 |
 | [T-P6-71](phases/P6-generality/tasks/T-P6-71-branded-string-intersection.md) | Admit a nominal brand on a string (`string & Brand.Brand<T>`, `Schema.brand`) as its base string, and port the four blocked SchemaAliasWidening/SchemaStructWidening facts | front | M |  | T-P5-04d |  | `done` | wf104-impl-T-P6-71 |
 | [T-P6-72](phases/P6-generality/tasks/T-P6-72-port-operation-contract.md) | Judge a Context.Service port operation by a declared contract under R-External, and port the two blocked SignatureHistory theorems | front | M |  | T-P5-04a, T-P6-71, T-P2-158, T-P5-18 |  | `done` | wf108-impl-T-P6-72 |
-| [T-P6-73](phases/P6-generality/tasks/T-P6-73-regex-match-all-and-function-replacement.md) | Regular expressions: `String#matchAll` (an iterator of match arrays) and a function replacement of `replace`/`replaceAll` through the modelled engine | front | M |  | T-P6-44 |  | `todo` | — |
+| [T-P6-73](phases/P6-generality/tasks/T-P6-73-regex-match-all-and-function-replacement.md) | Regular expressions: `String#matchAll` (an iterator of match arrays) and a function replacement of `replace`/`replaceAll` through the modelled engine | front | M |  | T-P6-44 |  | `done` | wf110-impl-T-P6-73 |
 | [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33, T-P6-37, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-59, T-P6-60, T-P6-68 |  | `todo` | — |
 
 ## P7 — Cutover, legacy deletion, rename

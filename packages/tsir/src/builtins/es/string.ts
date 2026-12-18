@@ -7,12 +7,15 @@ const rows: RowSeed[] = [
   { owner: "String", member: "split", placement: "instance", facts: {}, forms: ["String.split", "String.split:regexp"], spec: "ECMA-262 §22.1.3.22" },
   // T-P6-07: a regular expression and a string replacement (RegExp.prototype[@@replace], §22.2.6.11); a string pattern
   // has no form (it stays the opaque external).
-  { owner: "String", member: "replace", placement: "instance", facts: {}, forms: ["String.replace:regexp"], spec: "ECMA-262 §22.1.3.19" },
+  // T-P6-73: a function replacement (`String.replace:regexp:fn`, GetSubstitution's function branch, §22.2.6.11 step 14.k).
+  { owner: "String", member: "replace", placement: "instance", facts: {}, forms: ["String.replace:regexp", "String.replace:regexp:fn"], spec: "ECMA-262 §22.1.3.19" },
   // T-P6-44: a regular-expression argument runs the modelled engine (RegExp.prototype[@@match] §22.2.6.8, [@@search]
   // §22.2.6.12, `replaceAll` with a `g` literal §22.1.3.20); a string argument has no form (it stays the opaque external).
   { owner: "String", member: "match", placement: "instance", facts: {}, forms: ["String.match:regexp"], spec: "ECMA-262 §22.1.3.13" },
   { owner: "String", member: "search", placement: "instance", facts: {}, forms: ["String.search:regexp"], spec: "ECMA-262 §22.1.3.21" },
-  { owner: "String", member: "replaceAll", placement: "instance", facts: {}, forms: ["String.replaceAll:regexp"], spec: "ECMA-262 §22.1.3.20" },
+  { owner: "String", member: "replaceAll", placement: "instance", facts: {}, forms: ["String.replaceAll:regexp", "String.replaceAll:regexp:fn"], spec: "ECMA-262 §22.1.3.20" },
+  // T-P6-73: the list of every match array where the iterator is consumed at once (`for…of`, an array spread).
+  { owner: "String", member: "matchAll", placement: "instance", facts: {}, forms: ["String.matchAll:regexp"], spec: "ECMA-262 §22.1.3.14" },
   { owner: "String", member: "at", placement: "instance", facts: {}, forms: ["String.at"], spec: "ECMA-262 §22.1.3.2" },
   // T-P0-78: a search over UTF-16 code units, `TsLean.JsString.includes` (EL-COMP-012 §6, §8).
   { owner: "String", member: "includes", placement: "instance", facts: {}, forms: ["String.includes"], spec: "ECMA-262 §22.1.3.8" },

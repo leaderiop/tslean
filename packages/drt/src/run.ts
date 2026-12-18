@@ -5,6 +5,8 @@ import * as fc from "fast-check"
 import { TslValueError, fromJson, toJson } from "@ts-lean/tsir"
 import type { EncodeResult, TslValue, TsirModule, TsirType, ValueCodec } from "@ts-lean/tsir"
 import { argumentsArbitrary } from "./arbitrary.ts"
+import { dischargeInputDomain, schemaArgumentsArbitrary } from "./schema.ts"
+import type { SchemaParam } from "./schema.ts"
 import type { LeafPool, LiteralPools } from "./arbitrary.ts"
 import { DEFAULT_SETTLE_MS, openTsRunner } from "./tsrunner.ts"
 import type { Erased, TsCall, TsFault, TsOutcome, TsRunner } from "./tsrunner.ts"
@@ -12,10 +14,14 @@ import { classify, parseLeanLine, recordClassPaths, undeclaredFields, verdictLab
 import { openDifferentialProbe } from "./probe.ts"
 import type { ProbeEnv } from "./probe.ts"
 import type { CompareSignature, DivergenceKind, JsErrorInfo, LeanAnswer, NodeCapture, Verdict } from "./compare.ts"
-import { argumentCheckedScript, captureEffect, classifyEffect, defaultScript, describeEffectNode, effectCall, effectCaseArbitrary, effectRequest, isEffectCase, makeEffectCase } from "./effect-gate.ts"
+import { argumentCheckedScript, captureEffect, classifyEffect, defaultScript, describeEffectNode, effectCall, effectCaseArbitrary, effectRequest, isEffectCase, makeEffectCase, requiredData } from "./effect-gate.ts"
 import type { DrtEffect, EffectCase, EffectSample } from "./effect-gate.ts"
 
 export type { DrtEffect, DrtPort, DrtPortOp, EffectCase } from "./effect-gate.ts"
+// Effect Schema input domains (T-P5-07): the CLI loads a domain's schema (`loadSchema`); `schema.ts` stays the one
+// module importing Effect's unstable arbitrary.
+export { inSchemaDomain, loadSchema } from "./schema.ts"
+export type { InputSchema, SchemaParam } from "./schema.ts"
 
 /* T-P4-05 — the DRT run: generate → Node (the real TypeScript) → Lean (the
  * `tsl-oracle`) → compare, per exported function, seeded and deterministic
@@ -82,6 +88,12 @@ export interface DrtFunction {
    * RUN (T-P5-14, EL-COMP-009 §7.6): the channels and the ports of `R`. The gate runs it through `TsRunner.runEffect`
    * under sampled port replies and compares the run channel by channel (`effect-gate.ts`, T-P5-11). */
   readonly effect?: DrtEffect
+  /** The parameters declared with an Effect schema's decoded type (the manifest's `schemaDomains`, T-P5-12), each with
+   * its schema value when the harness could load it (`loadSchema`; undefined: not exported, or not a schema). A
+   * parameter with a loaded schema is drawn from the schema (`schemaArgumentsArbitrary`), and the report records one
+   * {@link DrtInputDomain} per domain (`DrtReport.inputDomains`). Absent or empty: every parameter is drawn from its
+   * TSIR type. */
+  readonly schemaDomains?: readonly SchemaParam[]
 }
 
 /** A {@link DrtFunction} the gate runs as an Effect. */
@@ -89,7 +101,7 @@ export type EffectFunction = DrtFunction & { readonly effect: DrtEffect }
 export const isEffectFunction = (fn: DrtFunction): fn is EffectFunction => fn.effect !== undefined
 
 /** Whether a declaration has inputs to sample: parameters, or (an Effect function) a port operation whose reply varies. */
-export const hasInputs = (fn: DrtFunction): boolean => fn.params.length > 0 || (fn.effect?.ports.some((p) => p.ops.length > 0) ?? false)
+export const hasInputs = (fn: DrtFunction): boolean => fn.params.length > 0 || (fn.effect?.ports.some((p) => p.ops.length > 0 || requiredData(p).length > 0) ?? false)
 
 export interface OracleCommand {
   readonly command: string
@@ -264,8 +276,14 @@ export function functionSeed(seed: number, key: string): number {
 /** The generator of one function's inputs (the argument tuple): the
  * T-P4-03 deriver with the module's literal pools, the function's
  * parameter-directed pools and correlated values (`argumentsArbitrary`,
- * T-P4-07). */
+ * T-P4-07). A function with a loaded schema domain (T-P5-12) draws that
+ * parameter from its schema and every other one from its TSIR type with the
+ * module's literal pools (`schemaArgumentsArbitrary`): no directed pool and no
+ * correlation, which would replace a schema-drawn value by one the schema
+ * never produced. */
 export function caseArbitrary(fn: DrtFunction, codec: ValueCodec, literals: LiteralPools | undefined): fc.Arbitrary<unknown[]> {
+  const domains = fn.schemaDomains ?? []
+  if (domains.some((d) => d.schema !== undefined)) return schemaArgumentsArbitrary(fn.params, codec, domains, literals === undefined ? {} : { literals })
   if (literals === undefined) return argumentsArbitrary(fn.params, codec)
   const paramPools = literals.params?.[fn.key]
   return argumentsArbitrary(fn.params, codec, paramPools === undefined ? { literals } : { literals, paramPools })
@@ -288,7 +306,7 @@ export function caseOf(fn: DrtFunction, raw: unknown, index: number, codec: Valu
  * scripts the same replies by Node's port calls instead). */
 export function inputOf(fn: DrtFunction, c: DrtCase): unknown[] {
   const args = c.args.map(toJson)
-  return isEffectFunction(fn) && isEffectCase(c) ? [...args, defaultScript(fn.effect, c.replies)] : args
+  return isEffectFunction(fn) && isEffectCase(c) ? [...args, defaultScript(fn.effect, c.replies, c.data)] : args
 }
 
 /* ---------------- the Lean side: a pipelined oracle process ---------------- */
@@ -672,6 +690,20 @@ export const signatureOf = (fn: DrtFunction): CompareSignature => ({
 
 /* ---------------- the report ---------------- */
 
+/** The DRT evidence of one schema input domain (T-P5-12): raw facts, no claim level (D-08: the DRT report is raw
+ * evidence). `drawn`: `schema` when the run drew the parameter from its loaded schema, `type` when the schema did not
+ * load (not exported, or not an Effect schema) and the parameter was drawn from its TSIR type. `cases`: the cases whose
+ * argument was checked against the schema's validator (`Schema.is`; 0 when drawn from the type or not run); `outside`:
+ * how many of them it rejected. */
+export interface DrtInputDomain {
+  readonly decl: string
+  readonly param: number
+  readonly schemaId: string
+  readonly drawn: "schema" | "type"
+  readonly cases: number
+  readonly outside: number
+}
+
 export interface FunctionReport {
   readonly key: string
   readonly seed: number
@@ -740,6 +772,12 @@ export interface DrtReport {
   }
   readonly functions: readonly FunctionReport[]
   readonly notRun: readonly { readonly key: string; readonly reason: string }[]
+  /** One record per schema input domain of a declaration the run read (T-P5-12, EL-COMP-011 §6), sorted by
+   * declaration then parameter: raw evidence (how the parameter was drawn, how many arguments were checked against
+   * the schema and how many it rejected), never a level; `claims.judgeInputDomain` in the CLI decides whether it
+   * discharges the input-domain assumption. Every report this module writes has it; absent (a report from before
+   * T-P5-12): no domain was recorded. */
+  readonly inputDomains?: readonly DrtInputDomain[]
   readonly warnings: readonly string[]
   readonly blindSpots: readonly string[]
   readonly divergences: readonly DivergenceRecord[]
@@ -772,6 +810,8 @@ export const BLIND_SPOTS: readonly string[] = [
 
 interface FunctionRun {
   readonly report: FunctionReport
+  /** The evidence of each of the function's schema input domains, from its cases (T-P5-12). */
+  readonly inputDomains: readonly DrtInputDomain[]
   readonly divergent: Map<DivergenceKind, { first: DrtCase; firstVerdict: Verdict; count: number }>
   readonly harness: HarnessRecord[]
   /** The runner faults placed on this function's cases, read when its module's runner closed (D-06 A1). */
@@ -897,6 +937,20 @@ export const isObservabilityWarning = (w: string): boolean => w.startsWith(FAULT
  * constant: it has exactly one input). */
 export const casesFor = (fn: DrtFunction, perFunction: number): number => (hasInputs(fn) ? perFunction : 1)
 
+/** The evidence of each schema input domain of `fn` from the cases it ran (T-P5-12): the argument a case checks is the
+ * value Node is called with (the case's tsl-value decoded at the parameter's type, as {@link nodeCall} decodes it; an
+ * ill-typed case's placeholder is `undefined`, which no schema of a parameter accepts), counted by T-P5-07's
+ * `dischargeInputDomain`. No case (a declaration that was not run): 0 checked. */
+export function inputDomainsOf(fn: DrtFunction, cases: readonly DrtCase[], codec: ValueCodec): DrtInputDomain[] {
+  const domains = [...(fn.schemaDomains ?? [])].sort((a, b) => a.param - b.param)
+  if (domains.length === 0) return []
+  const tuples = cases.map((c) => (c.illTyped ? c.args.map(() => undefined) : c.args.map((a, i) => codec.decode(a, fn.params[i]!))))
+  return domains.map((d) => {
+    const checked = dischargeInputDomain(fn.key, d, tuples)
+    return { decl: fn.key, param: d.param, schemaId: d.schemaId, drawn: d.schema === undefined ? "type" : "schema", cases: checked.cases, outside: checked.outside }
+  })
+}
+
 /** Generate a function's cases: sample `i` is fast-check's run `i` under the
  * function seed, so `path: String(i)` replays it (shrinking). */
 export function generateCases(fn: DrtFunction, seed: number, n: number, codec: ValueCodec, literals: LiteralPools | undefined): DrtCase[] {
@@ -983,7 +1037,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
     divergences,
     harness: harness.length,
   }
-  return { report, divergent, harness, faults: [] }
+  return { report, inputDomains: inputDomainsOf(fn, cases, opts.codec), divergent, harness, faults: [] }
 }
 
 /** A request no oracle can answer with a value: an unknown declaration id
@@ -1317,7 +1371,11 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
   // Records with no run of their own follow the runs' (the order `mergeReports` restores).
   const harness = runnable.flatMap((f) => runs.get(f.key)!.harness)
   if (unsolicited > 0) harness.push({ key: "(oracle)", caseIndex: -1, input: [], detail: `the oracle wrote ${unsolicited} answer line(s) with no request pending: answers cannot be paired with requests (EL-COMP-009 §7.1)` })
-  return finalizeReport(opts, functions, notRun, divergenceRecords, harness, faultWarnings)
+  // Every domain of a declaration this run read: a run one from its cases, a not-run one with none checked. A shard
+  // lists the not-run ones of the whole selection, as it lists `notRun`; a runnable one of another shard is that shard's.
+  const notRunKeys = new Set(notRun.map((n) => n.key))
+  const inputDomains = [...runnable.flatMap((f) => runs.get(f.key)!.inputDomains), ...sorted.filter((f) => notRunKeys.has(f.key)).flatMap((f) => inputDomainsOf(f, [], opts.codec))]
+  return finalizeReport(opts, functions, notRun, divergenceRecords, harness, faultWarnings, inputDomains)
 }
 
 /** The modules as the report records them: sorted by path, each a fresh `{path, tsirHash}` record. */
@@ -1335,6 +1393,7 @@ function finalizeReport(
   divergences: readonly DivergenceRecord[],
   harness: readonly HarnessRecord[],
   faultWarnings: readonly string[] = [],
+  inputDomains: readonly DrtInputDomain[] = [],
 ): DrtReport {
   const outside = new Map<string, number>()
   for (const f of functions) for (const [r, c] of Object.entries(f.outside)) outside.set(r, (outside.get(r) ?? 0) + c)
@@ -1371,6 +1430,7 @@ function finalizeReport(
     totals,
     functions,
     notRun,
+    inputDomains: [...inputDomains].sort((a, b) => (a.decl < b.decl ? -1 : a.decl > b.decl ? 1 : a.param - b.param)),
     warnings,
     blindSpots: BLIND_SPOTS,
     divergences,
@@ -1393,7 +1453,9 @@ export function mergeReports(parts: readonly DrtReport[]): DrtReport {
   const order = new Map(functions.map((f, i) => [f.key, i] as const))
   const harness = parts.flatMap((p) => p.harness).map((h, i) => [h, i] as const)
     .sort(([a, i], [b, j]) => (order.get(a.key) ?? Infinity) - (order.get(b.key) ?? Infinity) || i - j).map(([h]) => h)
-  return finalizeReport(first, functions, notRun, divergences, harness, parts.flatMap((p) => p.warnings.filter(isObservabilityWarning)))
+  // A not-run declaration's discharge is in every shard's report (each lists the whole notRun): one per domain.
+  const inputDomains = [...new Map(parts.flatMap((p) => p.inputDomains ?? []).map((d) => [`${d.decl}\u0000${d.param}`, d] as const)).values()]
+  return finalizeReport(first, functions, notRun, divergences, harness, parts.flatMap((p) => p.warnings.filter(isObservabilityWarning)), inputDomains)
 }
 
 /* ---------------- the outside pin (T-P4-13) ---------------- */

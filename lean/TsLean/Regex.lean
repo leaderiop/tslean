@@ -353,6 +353,77 @@ end selects the form only for a literal with `g`, and any other value fails the 
 def replaceAllRegExp (s : JsString) (re : RegExp) (replacement : JsString) : JsResult ε JsString :=
   if re.global then s.replaceRegExp re replacement else failModel .unsupported
 
+/-- `s.matchAll(re)` (ECMA-262 §22.1.3.14, RegExp.prototype[@@matchAll] §22.2.6.9, %RegExpStringIteratorPrototype%.next
+§22.2.9.2.1; T-P6-73): the match array of every match, in order, from `lastIndex = 0`, an empty match advancing one
+character; the list the iterator yields. Without `g` the call throws a `TypeError` (§22.1.3.14 step 2.b.iii), which the
+model does not throw: the front end selects the form only for a literal with `g`, and any other value fails the model
+`unsupported`. -/
+def matchAllRegExp (s : JsString) (re : RegExp) : JsResult ε (List (List (Option JsString))) := do
+  if re.global then
+    let found ← re.allMatches s (s.units.size + 2) 0
+    return found.map (fun (pos, e, caps) => matchArray s.units pos e re.groups caps)
+  else failModel .unsupported
+
+/-- The arguments RegExp.prototype[@@replace] calls a replacer function with (ECMA-262 §22.2.6.11 step 14.k; T-P6-73):
+the match array (the matched substring, then each capture, `none` for one that did not participate), the position of
+the match and the string searched. Argument `i` is the match for `0`, a capture for `1 … n`, the position for `n + 1`,
+the string for `n + 2`, and JavaScript `undefined` beyond (a missing argument). -/
+structure ReplacerCall where
+  matched : List (Option JsString)
+  position : Nat
+  input : JsString
+
+namespace ReplacerCall
+
+/-- Argument `i` read at a `string` parameter: the match, a capture that participated or the string. An undefined
+capture, the position (a number) or a missing argument is no string: the model fails `unsupported`. -/
+def str (c : ReplacerCall) (i : Nat) : JsResult ε JsString :=
+  match c.matched[i]? with
+  | some (some v) => pure v
+  | some none => failModel .unsupported
+  | none => if i == c.matched.length + 1 then pure c.input else failModel .unsupported
+
+/-- Argument `i` read at a `string | undefined` parameter: a capture (`none` when it did not participate), the match,
+the string, or `none` for a missing argument. The position (a number) fails the model `unsupported`. -/
+def opt (c : ReplacerCall) (i : Nat) : JsResult ε (Option JsString) :=
+  match c.matched[i]? with
+  | some v => pure v
+  | none =>
+    if i == c.matched.length then failModel .unsupported
+    else if i == c.matched.length + 1 then pure (some c.input)
+    else pure none
+
+/-- Argument `i` read at a `number` parameter: the position. Any other argument fails the model `unsupported`. -/
+def num (c : ReplacerCall) (i : Nat) : JsResult ε JsNum :=
+  if i == c.matched.length then pure (.int c.position) else failModel .unsupported
+
+end ReplacerCall
+
+/-- `s.replace(re, fn)` with a regular expression and a function replacement (ECMA-262 §22.1.3.19, RegExp.prototype[@@replace]
+§22.2.6.11; T-P6-73): every match is found first (the first one, or all of them under `g`), then `f` is called once per
+match, in order, and its result replaces the match. A model failure of the engine therefore comes before any call. -/
+def replaceRegExpFn (s : JsString) (re : RegExp) (f : ReplacerCall → JsResult ε JsString) : JsResult ε JsString := do
+  let units := s.units
+  let found ←
+    if re.global then re.allMatches s (units.size + 2) 0
+    else do
+      match ← re.execFrom s 0 with
+      | none => pure []
+      | some hit => pure [hit]
+  let mut acc : List UInt16 := []
+  let mut next := 0
+  for (pos, e, caps) in found do
+    let replacement ← f ⟨matchArray units pos e re.groups caps, pos, s⟩
+    acc := acc ++ slice' units next pos ++ replacement.units.toList
+    next := e
+  return ⟨(acc ++ units.toList.drop next).toArray⟩
+
+/-- `s.replaceAll(re, fn)` with a regular expression and a function replacement (ECMA-262 §22.1.3.20; T-P6-73):
+`replaceRegExpFn` under `g`; without `g` the call throws a `TypeError`, which the model does not throw (the front end
+selects the form only for a literal with `g`): the model fails `unsupported`. -/
+def replaceAllRegExpFn (s : JsString) (re : RegExp) (f : ReplacerCall → JsResult ε JsString) : JsResult ε JsString :=
+  if re.global then s.replaceRegExpFn re f else failModel .unsupported
+
 /-- The captures of a split match, in order; `none` when one is undefined
 (a JavaScript `undefined` element, which a `string[]` result cannot hold). -/
 private def splitCaptures (units : Array UInt16) (caps : Regex.Captures) (groups : Nat) : Option (List JsString) :=

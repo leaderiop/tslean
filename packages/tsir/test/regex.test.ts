@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest"
 import "../src/builtins/es/index.ts"
 import { builtinCallOf, builtinRow } from "../src/builtins/catalogue.ts"
 import { builtinRef } from "../src/builtins/ref.ts"
-import { formById, selectForm } from "../src/builtins/forms.ts"
+import { formById, replacerParamKind, selectForm, REGEXP_MATCH_LIST_TYPE } from "../src/builtins/forms.ts"
 import type { FormCall, TypeResolver } from "../src/builtins/forms.ts"
-import { compileRegex, isRegexRefusal, normalizeRanges, REGEXP_VALUE_TYPE } from "../src/builtins/regex.ts"
+import { compileRegex, isRegexRefusal, normalizeRanges, REGEXP_MATCH_ARRAY_TYPE, REGEXP_VALUE_TYPE } from "../src/builtins/regex.ts"
 import type { CompiledRegex, RegexNode } from "../src/builtins/regex.ts"
 import type { TsirExpr, TsirType } from "../src/schema.ts"
 
@@ -316,11 +316,13 @@ describe("the RegExp call forms (T-P6-07)", () => {
     expect(formById("String.split:regexp").accepts(call([str]), identity)).toMatch(/not a regular expression/)
   })
 
-  it("String.replace:regexp takes a regular expression and a string replacement, never a function or a string pattern", () => {
+  it("String.replace:regexp takes a regular expression and a string replacement, never a string pattern; a function replacement is the :fn form (T-P6-73)", () => {
     const call = (args: TsirType[]): FormCall => ({ receiver: lit("ab"), args, result: str })
     const literal = { callbacks: noCallbacks, regexArgument: "fresh" as const }
     expect(formOf("lib:es/String#prototype.replace", call([REGEXP_VALUE_TYPE, str]), literal)).toBe("String.replace:regexp")
-    expect(formOf("lib:es/String#prototype.replace", call([REGEXP_VALUE_TYPE, { k: "fn", params: [str], result: str, throws: null }]), literal)).toMatch(/function replacement/)
+    expect(formOf("lib:es/String#prototype.replace", call([REGEXP_VALUE_TYPE, { k: "fn", params: [str], result: str, throws: null }]), literal)).toBe("String.replace:regexp:fn")
+    // a replacer parameter no reader reads: neither form; the row's last reason is the :fn form's
+    expect(formOf("lib:es/String#prototype.replace", call([REGEXP_VALUE_TYPE, { k: "fn", params: [{ k: "bool" }], result: str, throws: null }]), literal)).toMatch(/parameter 1 is not a `string`/)
     expect(formOf("lib:es/String#prototype.replace", call([str, str]), literal)).toMatch(/not a regular expression/)
     expect(formOf("lib:es/String#prototype.replace", { ...call([REGEXP_VALUE_TYPE, str]), receiver: num }, literal)).toMatch(/receiver/)
   })
@@ -329,20 +331,24 @@ describe("the RegExp call forms (T-P6-07)", () => {
     const replace: FormCall = { receiver: str, args: [REGEXP_VALUE_TYPE, str], result: str }
     const split: FormCall = { receiver: str, args: [REGEXP_VALUE_TYPE], result: { k: "array", elem: str, readonly: false } }
     const from = (regexArgument?: "fresh" | "stateless" | "global") => (regexArgument === undefined ? { callbacks: noCallbacks } : { callbacks: noCallbacks, regexArgument })
-    // a parameter, a field, a call result: no source, so neither form (the opaque external)
-    expect(formOf("lib:es/String#prototype.replace", replace, from())).toMatch(/not a literal at the call/)
-    expect(formOf("lib:es/String#prototype.replace", replace)).toMatch(/not a literal at the call/)
+    // a parameter, a field, a call result: no source, so neither form (the opaque external); with a string replacement the
+    // row's last form (`String.replace:regexp:fn`, T-P6-73) gives the last reason, so the function-replacement call is the
+    // one that shows the source rule
+    const replaceFn: FormCall = { ...replace, args: [REGEXP_VALUE_TYPE, { k: "fn", params: [str], result: str, throws: null }] }
+    expect(formOf("lib:es/String#prototype.replace", replace, from())).toMatch(/not a function value/)
+    expect(formOf("lib:es/String#prototype.replace", replaceFn, from())).toMatch(/not a literal at the call/)
+    expect(formOf("lib:es/String#prototype.replace", replaceFn)).toMatch(/not a literal at the call/)
     expect(formOf("lib:es/String#prototype.split", split, from())).toMatch(/not a literal at the call/)
     expect(formOf("lib:es/String#prototype.split", split)).toMatch(/not a literal at the call/)
     // a const bound to a `g` literal: split never writes it, replace sets its lastIndex
     expect(formOf("lib:es/String#prototype.split", split, from("global"))).toBe("String.split:regexp")
-    expect(formOf("lib:es/String#prototype.replace", replace, from("global"))).toMatch(/lastIndex/)
+    expect(formOf("lib:es/String#prototype.replace", replaceFn, from("global"))).toMatch(/lastIndex/)
     for (const source of ["fresh", "stateless"] as const) {
       expect(formOf("lib:es/String#prototype.replace", replace, from(source))).toBe("String.replace:regexp")
       expect(formOf("lib:es/String#prototype.split", split, from(source))).toBe("String.split:regexp")
     }
     // the receiver rule of RegExp#test is not the argument rule
-    expect(formOf("lib:es/String#prototype.replace", replace, { callbacks: noCallbacks, regexReceiver: "fresh" })).toMatch(/not a literal at the call/)
+    expect(formOf("lib:es/String#prototype.replace", replaceFn, { callbacks: noCallbacks, regexReceiver: "fresh" })).toMatch(/not a literal at the call/)
     expect(formOf("lib:es/RegExp#prototype.test", { receiver: REGEXP_VALUE_TYPE, args: [str], result: { k: "bool" } }, from("fresh"))).toMatch(/lastIndex/)
   })
 
@@ -387,5 +393,82 @@ describe("the RegExp call forms (T-P6-07)", () => {
     const lib: TsirExpr = { k: "libCall", model: "lib:es/String#prototype.replace", form: "String.replace:regexp", receiver: s, args: [re, text], type: str, span }
     expect(builtinCallOf(lib)?.row.facts.writes).toBeNull()
     expect(builtinCallOf(lib)?.written).toBeUndefined()
+  })
+})
+
+describe("matchAll and the function replacements (T-P6-73)", () => {
+  const identity: TypeResolver = { resolve: (t) => t }
+  const str: TsirType = { k: "str" }
+  const num: TsirType = { k: "num" }
+  const noCallbacks = new Map()
+  const fresh = { callbacks: noCallbacks, regexArgument: "fresh" as const }
+  const literal = (flags: string): TsirExpr =>
+    ({ k: "libCall", model: "lib:es/RegExp#constructor", form: "RegExp.literal", receiver: null, args: [{ k: "lit", value: "a", type: { k: "lit", value: "a" } }, { k: "lit", value: flags, type: { k: "lit", value: flags } }], type: REGEXP_VALUE_TYPE }) as unknown as TsirExpr
+  const reference = { k: "ref", name: "re", type: REGEXP_VALUE_TYPE } as unknown as TsirExpr
+  const formOf = (id: string, call: FormCall, facts?: Parameters<typeof selectForm>[3]) => {
+    const selected = selectForm(builtinRow(builtinRef(id)!), call, identity, facts)
+    return selected.k === "form" ? selected.form.id : selected.reason
+  }
+  const replacer = (params: TsirType[], result: TsirType = str, rest = false): TsirType => ({ k: "fn", params, result, throws: null, ...(rest ? { rest: true as const } : {}) })
+
+  it("String.matchAll:regexp: a string receiver, a literal with g at the call, a result consumed as the list of match arrays", () => {
+    const call = (over: Partial<FormCall> = {}): FormCall => ({ receiver: str, args: [REGEXP_VALUE_TYPE], result: REGEXP_MATCH_LIST_TYPE, argExprs: [literal("g")], ...over })
+    expect(formOf("lib:es/String#prototype.matchAll", call(), fresh)).toBe("String.matchAll:regexp")
+    expect(formOf("lib:es/String#prototype.matchAll", call({ argExprs: [literal("gu")] }), fresh)).toBe("String.matchAll:regexp")
+    expect(formOf("lib:es/String#prototype.matchAll", call({ receiver: num }), fresh)).toMatch(/receiver is not a string/)
+    expect(formOf("lib:es/String#prototype.matchAll", call({ args: [str] }), fresh)).toMatch(/not a regular expression/)
+    expect(formOf("lib:es/String#prototype.matchAll", call({ argExprs: [literal("u")] }), fresh)).toMatch(/not a literal with the `g` flag/)
+    expect(formOf("lib:es/String#prototype.matchAll", call({ argExprs: [reference] }), fresh)).toMatch(/not a literal with the `g` flag/)
+    const { argExprs: _absent, ...withoutExprs } = call()
+    expect(formOf("lib:es/String#prototype.matchAll", withoutExprs, fresh)).toMatch(/not a literal with the `g` flag/)
+    // the iterator's own type (any type but the list) is no form's
+    expect(formOf("lib:es/String#prototype.matchAll", call({ result: { k: "array", elem: str, readonly: false } }), fresh)).toMatch(/not consumed at once/)
+    expect(formOf("lib:es/String#prototype.matchAll", call({ result: REGEXP_MATCH_ARRAY_TYPE }), fresh)).toMatch(/not consumed at once/)
+    // matchAll writes no argument (it matches on a clone): no form, no write either way
+    const node = { k: "libCall", model: "lib:es/String#prototype.matchAll", form: "String.matchAll:regexp", receiver: { k: "ref", name: "s", type: str }, args: [literal("g")], type: REGEXP_MATCH_LIST_TYPE } as unknown as TsirExpr
+    expect(builtinCallOf(node)?.written).toBeUndefined()
+    expect(builtinCallOf({ ...node, form: null } as unknown as TsirExpr)?.written).toBeUndefined()
+  })
+
+  it("String.replace:regexp:fn: a replacer of string, string | undefined and number parameters returning a string", () => {
+    const call = (fn: TsirType, over: Partial<FormCall> = {}): FormCall => ({ receiver: str, args: [REGEXP_VALUE_TYPE, fn], result: str, argExprs: [literal(""), reference], ...over })
+    const optional: TsirType = { k: "option", some: str, none: "undef" }
+    expect(formOf("lib:es/String#prototype.replace", call(replacer([str, optional, num, str])), fresh)).toBe("String.replace:regexp:fn")
+    expect(formOf("lib:es/String#prototype.replace", call(replacer([])), fresh)).toBe("String.replace:regexp:fn")
+    expect(formOf("lib:es/String#prototype.replace", call(replacer([str], { k: "lit", value: "x" })), fresh)).toBe("String.replace:regexp:fn")
+    expect(formOf("lib:es/String#prototype.replace", call(replacer([str]), { receiver: num }), fresh)).toMatch(/receiver is not a string/)
+    expect(formById("String.replace:regexp:fn").accepts(call(replacer([str]), { args: [str, replacer([str])] }), identity)).toMatch(/pattern that is not a regular expression/)
+    expect(formOf("lib:es/String#prototype.replace", call(replacer([str, { k: "bool" }])), fresh)).toMatch(/parameter 2 is not a `string`/)
+    expect(formOf("lib:es/String#prototype.replace", call(replacer([{ k: "array", elem: str, readonly: false }], str, true)), fresh)).toMatch(/rest parameter/)
+    expect(formOf("lib:es/String#prototype.replace", call(replacer([str], num)), fresh)).toMatch(/does not return a string/)
+    // a string replacement is String.replace:regexp; a function one under a g constant is shared lastIndex state
+    expect(formById("String.replace:regexp:fn").accepts(call(str), identity)).toMatch(/not a function value/)
+    expect(formOf("lib:es/String#prototype.replace", call(replacer([str])), { callbacks: noCallbacks, regexArgument: "global" })).toMatch(/lastIndex/)
+    expect(formOf("lib:es/String#prototype.replace", call(replacer([str])), { callbacks: noCallbacks, regexArgument: "stateless" })).toBe("String.replace:regexp:fn")
+    // the call writes nothing (LASTINDEX_FREE_FORMS); the same call no form accepts keeps the write on the pattern
+    const node = { k: "libCall", model: "lib:es/String#prototype.replace", form: "String.replace:regexp:fn", receiver: { k: "ref", name: "s", type: str }, args: [literal("g"), reference], type: str } as unknown as TsirExpr
+    expect(builtinCallOf(node)?.written).toBeUndefined()
+    expect(builtinCallOf({ ...node, form: null } as unknown as TsirExpr)?.written).toBeDefined()
+  })
+
+  it("String.replaceAll:regexp:fn: the replacer rule and a literal with g at the call", () => {
+    const call = (flags: string, fn: TsirType = replacer([str])): FormCall => ({ receiver: str, args: [REGEXP_VALUE_TYPE, fn], result: str, argExprs: [literal(flags), reference] })
+    expect(formOf("lib:es/String#prototype.replaceAll", call("g"), fresh)).toBe("String.replaceAll:regexp:fn")
+    expect(formOf("lib:es/String#prototype.replaceAll", call(""), fresh)).toMatch(/not a literal with the `g` flag/)
+    expect(formOf("lib:es/String#prototype.replaceAll", call("g", replacer([{ k: "bool" }])), fresh)).toMatch(/parameter 1 is not a `string`/)
+    const node = { k: "libCall", model: "lib:es/String#prototype.replaceAll", form: "String.replaceAll:regexp:fn", receiver: { k: "ref", name: "s", type: str }, args: [literal("g"), reference], type: str } as unknown as TsirExpr
+    expect(builtinCallOf(node)?.written).toBeUndefined()
+  })
+
+  it("replacerParamKind reads string, string | undefined and number, aliases followed", () => {
+    const alias = { k: "ref", decl: "t:a#S", args: [] } as unknown as TsirType
+    const types: TypeResolver = { resolve: (t) => (t === alias ? str : t) }
+    expect(replacerParamKind(str, types)).toBe("str")
+    expect(replacerParamKind(alias, types)).toBe("str")
+    expect(replacerParamKind(num, types)).toBe("num")
+    expect(replacerParamKind({ k: "option", some: alias, none: "undef" }, types)).toBe("opt")
+    expect(replacerParamKind({ k: "option", some: str, none: "null" }, types)).toBeUndefined()
+    expect(replacerParamKind({ k: "option", some: num, none: "undef" }, types)).toBeUndefined()
+    expect(replacerParamKind({ k: "bool" }, types)).toBeUndefined()
   })
 })

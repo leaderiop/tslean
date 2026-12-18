@@ -146,7 +146,7 @@ describe("fixtures/** and features/** are never written by the S04/S05 mutate ->
 const REPO_PREFIXES = [...WALKED, ...BDD_TREES, "spec"].map((dir) => `${dir}/`)
 /** A bare directory name (no trailing slash) is a repository-relative path too: `const D = "fixtures"; join(D, "apps")` (T-TRK-08, S3). */
 const REPO_DIRS = [...WALKED, ...BDD_TREES, "spec"]
-/** Identifiers that hold the repository root: a scratch dir made under one of them is inside the worktree. */
+/** Identifiers that hold the repository root by name: a scratch dir made under one of them is inside the worktree. */
 const REPO_ROOT_NAMES = ["REPO_ROOT", "REPO"]
 const WRITE_CALLS = ["writeFileSync", "writeFile", "mkdirSync", "mkdir", "mkdtempSync", "mkdtemp", "rmSync", "rm", "unlinkSync", "renameSync", "copyFileSync", "cpSync", "symlinkSync", "appendFileSync", "createWriteStream"]
 const WRITE_CALL_OPEN = new RegExp(`\\b(${WRITE_CALLS.join("|")})\\(`, "g")
@@ -155,6 +155,78 @@ const WRITE_CALL_OPEN = new RegExp(`\\b(${WRITE_CALLS.join("|")})\\(`, "g")
 const ALLOWED: readonly string[] = []
 
 const IDENT = "[\\w$]+"
+
+/** The scanned file's own directory: `import.meta.dirname`, `__dirname`, `[path.]dirname(fileURLToPath(import.meta.url))`. */
+const OWN_DIRECTORY = /^(?:import\.meta\.dirname|__dirname|(?:\w+\.)?dirname\(\s*(?:\w+\.)?fileURLToPath\(\s*import\.meta\.url\s*\)\s*\))$/
+/** `new URL("<relative>", import.meta.url)`: the file's directory joined with the relative path of its first argument. */
+const OWN_URL = /\bnew URL\(\s*(["'`][^"'`]*["'`])\s*,\s*import\.meta\.url\s*\)/
+
+/** The segments of a plain relative string literal (`".."`, `"../../.."`, `"./"`, `"../.tmp"`), else undefined (absolute, interpolated, not a literal). */
+function literalSegments(literal: string): readonly string[] | undefined {
+  const body = /^(["'`])([^"'`]*)\1$/.exec(literal.trim())?.[2]
+  if (body === undefined || body.startsWith("/") || body.includes("${")) return undefined
+  return body.split("/").filter((segment) => segment !== "" && segment !== ".")
+}
+
+/**
+ * The path of `expression` relative to the scanned file's own directory, as segments (`["..", "..", ".."]`), when it is
+ * that directory joined with literal relative segments only; else undefined. `known` maps the names already resolved.
+ */
+function segmentsFromOwnDirectory(expression: string, known: ReadonlyMap<string, readonly string[]>): readonly string[] | undefined {
+  const text = expression.trim()
+  if (OWN_DIRECTORY.test(text)) return []
+  if (known.has(text)) return known.get(text)
+  const url = OWN_URL.exec(text)
+  // `new URL("..", import.meta.url)`, also wrapped (`fileURLToPath(…)`, `.pathname`, `decodeURIComponent(…)`), but not joined onward.
+  if (url !== null) return /\b(?:join|resolve)\(/.test(text.replace(url[0], "")) ? undefined : literalSegments(url[1]!)
+  const call = /^(?:\w+\.)?(?:resolve|join)\(/.exec(text)
+  if (call === null || !text.endsWith(")")) return undefined
+  const args = callArguments(text, call[0].length)
+  // the call must span the whole expression (`resolve(a, "..").replace(…)` is not a directory)
+  if (args.join(",").length !== text.length - call[0].length - 1) return undefined
+  const base = args[0] === undefined ? undefined : segmentsFromOwnDirectory(args[0], known)
+  if (base === undefined) return undefined
+  const segments = [...base]
+  for (const arg of args.slice(1)) {
+    const more = literalSegments(arg)
+    if (more === undefined) return undefined
+    segments.push(...more)
+  }
+  return segments
+}
+
+/**
+ * T-P5-20: the repository root is also known by its value, whatever the identifier holding it. A binding whose value is
+ * the scanned file's own directory joined with literal relative segments (`path.resolve(path.dirname(fileURLToPath(
+ * import.meta.url)), "../../..")`, `resolve(import.meta.dirname, "..", "..")`, `new URL("..", import.meta.url)` with its
+ * `fileURLToPath`, `.pathname` and `decodeURIComponent` wrappers, or an alias of one) names a place fixed by the file's
+ * location `file` (repository-relative); when the segments lead to the root, the name is a root name like REPO. Without
+ * `file` (the detector self-tests) a binding of `..` segments only is taken for the root. A name also bound to a
+ * temp-rooted value in the same file is ambiguous and is not tracked, as for the constants. A binding that leads
+ * below the root (`resolve(import.meta.dirname, "fixtures")`) is not tracked: the tripwire is not scope-aware, and on
+ * the tree of 2026-12-18 the only two hits it would add are a reused name (`root`, rebound to a temp dir in another
+ * test of project-outside-root.test.ts) and mutation-catalogue.test.ts's env-gated golden update (accepted gap).
+ */
+function repositoryRootNames(source: string, file?: string): readonly string[] {
+  const resolved = new Map<string, readonly string[]>()
+  const bindings = [...source.matchAll(/\b(?:const|let|var)\s+(\w+)\s*(?::\s*[\w<>[\]| ]+)?=\s*([^\n]*?)\s*;?\s*$/gm)].map((match) => ({ name: match[1]!, value: match[2]! }))
+  for (let changed = true; changed; ) {
+    changed = false
+    for (const { name, value } of bindings) {
+      if (resolved.has(name)) continue
+      const found = segmentsFromOwnDirectory(value, resolved)
+      if (found !== undefined) { resolved.set(name, found); changed = true }
+    }
+  }
+  for (const match of source.matchAll(/\b(\w+)\s*=\s*[^\n]*\b(?:tmpdir|mkdtempSync|mkdtemp)\b/g)) resolved.delete(match[1]!)
+  const roots = new Set<string>(REPO_ROOT_NAMES)
+  for (const [name, segments] of resolved) {
+    const atRoot = file === undefined ? segments.every((segment) => segment === "..") : path.posix.normalize(path.posix.join(path.posix.dirname(file.split(path.sep).join("/")), ...segments)) === "."
+    if (atRoot) roots.add(name)
+  }
+  return [...roots]
+}
+
 const isRepositoryLiteral = (text: string): boolean => REPO_PREFIXES.some((prefix) => text.startsWith(prefix)) || REPO_DIRS.includes(text)
 
 /**
@@ -164,13 +236,14 @@ const isRepositoryLiteral = (text: string): boolean => REPO_PREFIXES.some((prefi
  * `import { PAYMENT_FIXTURE as FIX }`). `known` seeds the set (constants imported from other files). The aliases
  * and joins are followed to a fixed point, so a chain of renames is still one constant.
  */
-function repositoryRelativeConstants(source: string, known: readonly string[] = []): readonly string[] {
+function repositoryRelativeConstants(source: string, known: readonly string[] = [], file?: string): readonly string[] {
   const names = new Set<string>()
+  const rootNames = repositoryRootNames(source, file)
   for (const match of source.matchAll(/\b(?:const|let|var)\s+(\w+)\s*(?::\s*[\w<>[\]| ]+)?=\s*(["'`])([^"'`]*)\2/g)) {
     if (isRepositoryLiteral(match[3]!)) names.add(match[1]!)
   }
   const literalNames = new Set(names)
-  const seeds = new Set<string>([...known, ...REPO_ROOT_NAMES])
+  const seeds = new Set<string>([...known, ...rootNames])
   const aliases: { name: string; of: string }[] = []
   const joins: { name: string; first: string; second: string }[] = []
   for (const match of source.matchAll(new RegExp(`\\b(?:const|let|var)\\s+(\\w+)\\s*(?::\\s*[\\w<>[\\]| ]+)?=\\s*(${IDENT})\\s*(?:;|$)`, "gm"))) aliases.push({ name: match[1]!, of: match[2]! })
@@ -188,10 +261,10 @@ function repositoryRelativeConstants(source: string, known: readonly string[] = 
   }
   for (let changed = true; changed; ) {
     changed = false
-    for (const { name, of } of aliases) if (!names.has(name) && (names.has(of) || known.includes(of) || REPO_ROOT_NAMES.includes(of))) { names.add(name); changed = true }
+    for (const { name, of } of aliases) if (!names.has(name) && (names.has(of) || seeds.has(of))) { names.add(name); changed = true }
     for (const { name, first, second } of joins) {
       // `join(REPO, ".reports", ...)` is not a tracked tree: a root-based join counts only when its next segment names one.
-      const underRoot = REPO_ROOT_NAMES.includes(first) ? /^["'`]/.test(second) && isRepositoryLiteral(second.slice(1).replace(/["'`].*$/, "").replace(/\/.*$/, "")) : true
+      const underRoot = rootNames.includes(first) ? /^["'`]/.test(second) && isRepositoryLiteral(second.slice(1).replace(/["'`].*$/, "").replace(/\/.*$/, "")) : true
       if (!names.has(name) && underRoot && holds(first)) { names.add(name); changed = true }
     }
   }
@@ -215,8 +288,9 @@ function repositoryRelativeConstants(source: string, known: readonly string[] = 
  * TMPDIR=<worktree>/.tmp node resolves `effect` by walking up, so dropping the symlink survives there (and is
  * killed by `env -u TMPDIR vitest run features/idempotent_payment.steps.test.ts`).
  */
-function repositoryRelativeWrites(source: string, importedConstants: readonly string[] = []): readonly { line: number; text: string }[] {
-  const constants = new Set<string>(repositoryRelativeConstants(source, importedConstants))
+function repositoryRelativeWrites(source: string, importedConstants: readonly string[] = [], file?: string): readonly { line: number; text: string }[] {
+  const constants = new Set<string>(repositoryRelativeConstants(source, importedConstants, file))
+  const rootNames = repositoryRootNames(source, file)
   for (const name of importedConstants) constants.add(name)
   const hits: { line: number; text: string }[] = []
   for (const match of source.matchAll(WRITE_CALL_OPEN)) {
@@ -229,11 +303,16 @@ function repositoryRelativeWrites(source: string, importedConstants: readonly st
       const first = /^(?:(?:\w+\.)?(?:join|resolve)\()?\s*([^,)\n]*)/.exec(target.trim())![1]!.trim()
       const literal = /^[\"'`]/.test(first) && (REPO_PREFIXES.some((prefix) => first.slice(1).startsWith(prefix)) || REPO_DIRS.some((dir) => new RegExp(`^${dir}["'\`]?$`).test(first.slice(1))))
       const viaConstant = [...constants].some((name) => first === name || first.startsWith(`\`\${${name}}`) || first.startsWith(`${name} +`))
-      const viaRoot = REPO_ROOT_NAMES.some((name) => first === name || first.startsWith(`\`\${${name}}`) || first.startsWith(`${name} +`))
+      const viaRoot = rootNames.some((name) => first === name || first.startsWith(`\`\${${name}}`) || first.startsWith(`${name} +`))
       if (literal || viaConstant || viaRoot) hits.push({ line: source.slice(0, match.index).split("\n").length, text: `${call}(${target.trim().split("\n")[0]}` })
     }
   }
   return hits
+}
+
+/** The walks' verdict on one file: `<file>:<line>  <call>` per flagged write, judged at its repository-relative path `rel` (which fixes where a root value leads, T-P5-20). */
+function fileOffenders(rel: string, source: string, importedConstants: readonly string[]): readonly string[] {
+  return repositoryRelativeWrites(source, importedConstants, rel).map((hit) => `${rel}:${hit.line}  ${hit.text.trim()}`)
 }
 
 /** Top-level arguments of the call whose `(` ends just before `from` (balanced over (), [], {} and quotes; enough for the shapes scanned). */
@@ -284,7 +363,7 @@ function* testSideFiles(): Generator<string> {
 function featuresConstants(): readonly string[] {
   const names = new Set<string>()
   for (const file of filesBelow(path.join(REPO, "features"))) {
-    if (file.endsWith(".ts")) for (const name of repositoryRelativeConstants(readFileSync(file, "utf8"))) names.add(name)
+    if (file.endsWith(".ts")) for (const name of repositoryRelativeConstants(readFileSync(file, "utf8"), [], path.relative(REPO, file))) names.add(name)
   }
   return [...names]
 }
@@ -336,6 +415,63 @@ describe("no test-side file writes a repository-relative path (static tripwire)"
     expect(repositoryRelativeWrites(`const D = "${FX}-other"\nwriteFileSync(path.join(D, "x"), text)`)).toHaveLength(0)
   })
 
+  // T-P5-20: the root by its value. The `..` literals are built from pieces so that this file's own walk sees no anchored binding.
+  const up = (levels: number): string => Array.from({ length: levels }, () => "..").join("/")
+  const OWN_DIR = "path.dirname(fileURLToPath(import.meta.url))"
+  const EFFECT_TEST = "packages/drt/test/effect.test.ts"
+  // The pre-fix packages/drt/test/effect.test.ts (T-P5-03c) shape: the root is named `root`, not REPO or REPO_ROOT.
+  const preFixEffect = [`const root = path.resolve(${OWN_DIR}, "${up(3)}")`, `mkdirSync(path.join(root, ".tmp"), { recursive: true })`, `const dir = mkdtempSync(path.join(root, ".tmp", "drt-effect-"))`, `writeFileSync(path.join(dir, "edges.ts"), text)`].join("\n")
+
+  it("V1: a binding whose value is the repository root counts as a root name, whatever its identifier (the pre-fix effect.test.ts shape)", () => {
+    expect(repositoryRelativeWrites(preFixEffect, [], EFFECT_TEST).map((hit) => hit.line)).toEqual([2, 3])
+    expect(repositoryRelativeWrites(preFixEffect.replaceAll("root", "base"), [], EFFECT_TEST)).toHaveLength(2)
+    // without the file's path every anchored binding is taken for the root
+    expect(repositoryRelativeWrites(preFixEffect)).toHaveLength(2)
+    // the fixed shape: the scratch dir under the OS temp dir, the root only read (a symlink source, createRequire)
+    const fixed = [`const root = path.resolve(${OWN_DIR}, "${up(3)}")`, `const EFFECT_PACKAGE = path.dirname(createRequire(path.join(root, "package.json")).resolve("effect/package.json"))`, `const dir = mkdtempSync(path.join(os.tmpdir(), "drt-effect-"))`, `mkdirSync(path.join(dir, "node_modules"))`, `symlinkSync(EFFECT_PACKAGE, path.join(dir, "node_modules", "effect"))`].join("\n")
+    expect(repositoryRelativeWrites(fixed, [], EFFECT_TEST)).toHaveLength(0)
+  })
+
+  it("V2: the other spellings of a root value: resolve/join with several `..` arguments, import.meta.dirname, __dirname, new URL and its wrappers, an alias", () => {
+    const write = 'mkdtempSync(path.join(here, ".tmp", "x-"))'
+    expect(repositoryRelativeWrites(`const here = resolve(import.meta.dirname, "..", "..", "..")\n${write}`, [], EFFECT_TEST)).toHaveLength(1)
+    expect(repositoryRelativeWrites(`const here = join(__dirname, "${up(2)}/", "..")\n${write}`, [], EFFECT_TEST)).toHaveLength(1)
+    expect(repositoryRelativeWrites(`const here = fileURLToPath(new URL("${up(1)}", import.meta.url))\n${write}`, [], "tests/a.test.ts")).toHaveLength(1)
+    expect(repositoryRelativeWrites(`const here = decodeURIComponent(new URL("${up(1)}/", import.meta.url).pathname.replace(/\\/$/, ""))\n${write}`, [], "tests/a.test.ts")).toHaveLength(1)
+    expect(repositoryRelativeWrites(`const dirOf = ${OWN_DIR}\nconst top = path.resolve(dirOf, "${up(3)}")\nconst here = top\n${write}`, [], EFFECT_TEST)).toHaveLength(1)
+    // a URL joined onward is not the directory itself
+    expect(repositoryRelativeWrites(`const here = join(fileURLToPath(new URL("${up(1)}", import.meta.url)), "fixtures")\n${write}`, [], "tests/a.test.ts")).toHaveLength(0)
+    // a root-based const keeps the root's rule: only a tracked tree as its next segment makes it a repository path
+    expect(repositoryRelativeWrites(`const top = resolve(import.meta.dirname, "${up(1)}")\nconst D = path.join(top, ".reports", "x")\nmkdirSync(D)`, [], "tests/a.test.ts")).toHaveLength(0)
+    expect(repositoryRelativeWrites(`const top = resolve(import.meta.dirname, "${up(1)}")\nconst D = path.join(top, "${FX}")\nmkdirSync(path.join(D, "x"))`, [], "tests/a.test.ts")).toHaveLength(1)
+  })
+
+  it("V3: the file's depth decides: the same binding is the root in one file and not in another; controls stay quiet", () => {
+    const write = 'mkdtempSync(path.join(top, ".tmp", "x-"))'
+    const three = `const top = resolve(import.meta.dirname, "${up(3)}")\n${write}`
+    expect(repositoryRelativeWrites(three, [], EFFECT_TEST)).toHaveLength(1)
+    expect(repositoryRelativeWrites(three, [], "tests/a.test.ts")).toHaveLength(0)
+    expect(repositoryRelativeWrites(three, [], "packages/drt/test/sub/a.test.ts")).toHaveLength(0)
+    // segments that climb, descend and climb back to the root still lead there
+    expect(repositoryRelativeWrites(`const top = resolve(import.meta.dirname, "${up(2)}", "drt", "${up(2)}")\n${write}`, [], EFFECT_TEST)).toHaveLength(1)
+    // controls: a directory below the root (accepted gap, see repositoryRootNames), without the file a binding that is
+    // not only `..`, an absolute segment, a call chained onward, a base that is not the file's directory, a name rebound to a temp dir
+    expect(repositoryRelativeWrites(`const top = resolve(import.meta.dirname, "${up(1)}")\n${write}`, [], EFFECT_TEST)).toHaveLength(0)
+    expect(repositoryRelativeWrites(`const top = resolve(import.meta.dirname, "${up(1)}", "fixtures")\n${write}`)).toHaveLength(0)
+    expect(repositoryRelativeWrites(`const top = resolve(import.meta.dirname, "/abs")\n${write}`)).toHaveLength(0)
+    expect(repositoryRelativeWrites(`const top = resolve(import.meta.dirname, "/a", "${up(4)}")\n${write}`, [], EFFECT_TEST)).toHaveLength(0)
+    expect(repositoryRelativeWrites(`const top = resolve(import.meta.dirname, \`\${sub}\`, "${up(4)}")\n${write}`, [], EFFECT_TEST)).toHaveLength(0)
+    expect(repositoryRelativeWrites(`const top = resolve(import.meta.dirname, "${up(3)}").trim()\n${write}`, [], EFFECT_TEST)).toHaveLength(0)
+    expect(repositoryRelativeWrites(`const top = resolve(other, "${up(3)}")\n${write}`, [], EFFECT_TEST)).toHaveLength(0)
+    expect(repositoryRelativeWrites(`const top = resolve(import.meta.dirname, "${up(3)}")\nfunction f() { const top = mkdtempSync(join(tmpdir(), "x-"))\n${write} }`, [], EFFECT_TEST)).toHaveLength(0)
+  })
+
+  it("V4: the walks judge each file at its own path (fileOffenders passes it on)", () => {
+    const three = `const top = resolve(import.meta.dirname, "${up(3)}")\nmkdtempSync(path.join(top, ".tmp", "x-"))`
+    expect(fileOffenders(EFFECT_TEST, three, [])).toEqual([`${EFFECT_TEST}:2  mkdtempSync(path.join(top, ".tmp", "x-")`])
+    expect(fileOffenders("tests/a.test.ts", three, [])).toEqual([])
+  })
+
   it("the destination of symlink/copy/rename is judged, not the source", () => {
     expect(repositoryRelativeWrites(`symlinkSync(${ROOT}_NODE_MODULES, path.join(tmp, "node_modules"), "dir")`)).toHaveLength(0)
     expect(repositoryRelativeWrites(`copyFileSync(path.join(${ROOT}, "a.ts"), path.join(tmp, "a.ts"))`)).toHaveLength(0)
@@ -355,10 +491,7 @@ describe("no test-side file writes a repository-relative path (static tripwire)"
     const offenders: string[] = []
     const shared = featuresConstants()
     for (const file of testSideFiles()) {
-      for (const hit of repositoryRelativeWrites(readFileSync(file, "utf8"), shared)) {
-        const key = `${path.relative(REPO, file)}:${hit.line}`
-        if (!ALLOWED.includes(key)) offenders.push(`${key}  ${hit.text.trim()}`)
-      }
+      for (const offender of fileOffenders(path.relative(REPO, file), readFileSync(file, "utf8"), shared)) if (!ALLOWED.includes(offender.split("  ")[0]!)) offenders.push(offender)
     }
     expect(offenders).toEqual([])
   })
@@ -442,7 +575,7 @@ describe("no script writes a repository-relative path (static tripwire over scri
       const rel = path.relative(REPO, file)
       if (allowedFiles.includes(rel)) continue
       const source = readFileSync(file, "utf8")
-      for (const hit of repositoryRelativeWrites(source, shared.filter((name) => importedNames(source).includes(name)))) offenders.push(`${rel}:${hit.line}  ${hit.text.trim()}`)
+      offenders.push(...fileOffenders(rel, source, shared.filter((name) => importedNames(source).includes(name))))
     }
     expect(offenders).toEqual([])
   })

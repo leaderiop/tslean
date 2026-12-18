@@ -5,10 +5,12 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-BEH-007 |
-> | Revision | 1.1 |
+> | Revision | 1.3 |
 > | Effective Date | 2026-12-17 |
 > | Status | Effective — normative behavior specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.3 (2026-12-18): CCR-EL-337 — T-P5-12 (ADR-EL-016, ADR-EL-014): BEH-EL-025's closed list of core seams gains the front end's package barrel `packages/front/src/index.ts`, which re-exports the adapter's `schemaInputDomains` (the parameters declared with an Effect Schema's decoded type, read from syntax) so that the CLI records each schema input domain in the TSIR manifest and the DRT run draws that parameter from its schema (twenty seams). |
+> | Change History | 1.2 (2026-12-18): CCR-EL-336 — T-P5-15: BEH-EL-026's third requirement (recognition scoped to the governed version range of EL-COMP-001) is kept: the gap paragraph is replaced by the enforced statement (the range is the `packageRange` of the Effect registry entries, read from those entries and compared with the version recorded by the `package.json` at the root of the `effect` package the declaration lies in, whatever its layout; a reference to a declaration outside it is refused `TSL-E408`, located, and nothing of it lowers as an adapter row), with its test `packages/front/test/t-p5-15-effect-version-policy.test.ts`. |
 > | Change History | 1.1 (2026-12-17): CCR-EL-334 — T-P5-11 (ADR-EL-014, ADR-EL-016): BEH-EL-025's adapter gains the DRT gate `packages/drt/src/effect-gate.ts` (an Effect function's port replies are sampled, its run captured channel by channel and classified against the oracle's answer) and its closed list of core seams gains `packages/drt/src/run.ts` (the DRT engine runs an Effect function's cases through that gate), nineteen seams in all. BEH-EL-027 no longer states the DRT gate over Effect functions as a promise not kept: it states what the gate runs (one sampled reply per port operation, Node through `TsRunner.runEffect`, the oracle's EL-COMP-009 §7.6 answer under the argument-checked services script, the run compared on its success, failure and defect channels) and what it still does not run (a class member; an Effect `Option`/`Result` inside another value or on a port operation's channel, `EFFECT_DATA_NO_CODEC`); only the sequential-only statement (T-P5-17) remains not kept. |
 > | Change History | 1.0 (2026-12-17): CCR-EL-330 — T-P5-08: BEH-EL-025..028 give ADR-EL-016 its normative statements (the core models no library, and the Effect adapter is a closed set of modules reached only at a closed list of eighteen core seams, each calling the adapter or reading an Effect model id, none recognising a source name; an Effect construct is recognised by its declaration origin and export name, never by its text; an admitted Effect operation lowers to the same TSIR, `JsResult`, contracts and reporting as any other library, and a JavaScript exception while it runs is a defect, never a typed failure; everything else Effect-originated is refused, located, on its own declaration, never an opaque external), with INV-EL-021..023 and their enforcing gates, and their acceptance scenarios REQ-EL-011 BDD-S40, BDD-S66 and BDD-S67 (`features/ts_lean_extract.feature`, the real `ts-lean extract`). Three promises the new pipeline does not keep today are stated as such and named by their tasks: the governed version range (T-P5-15), the sequential-only statement in the reports (T-P5-17), and the DRT gate over Effect functions (T-P5-14, T-P5-11). |
 
@@ -80,7 +82,9 @@ REQUIREMENT: Any other source of the packages SHALL reach Effect only at a
   Effect type is mapped by the adapter first, `mapEffectType`),
   `packages/front/src/ownership/external.ts` (R-External: an Effect operand
   is writable through its success and error channels, the row's contract,
-  CCR-EL-327) and `packages/front/src/diagnostics.ts` (the catalogue
+  CCR-EL-327), `packages/front/src/index.ts` (the package barrel re-exports
+  the adapter's `schemaInputDomains`, so the CLI records each schema input
+  domain, T-P5-12) and `packages/front/src/diagnostics.ts` (the catalogue
   registers the adapter's codes, as for every lane); translator:
   `packages/translate/src/expr.ts` (a `pkg:effect/` library call and
   `yield*` are emitted by the adapter, `emitEffectCall`, `emitYieldStar`),
@@ -135,7 +139,7 @@ of the contract, not a dependency of the model on Effect's semantics.
 ```text
 REQUIREMENT: The adapter SHALL match a reference to an Effect row by its
   declaration origin (a symbol declared in the `effect` package,
-  `effect/dist/<Module>.d.ts`) plus its EXPORT name (`Effect.catch` is
+  `effect/dist/<Module>.d.ts` or `effect/<Module>.d.ts`) plus its EXPORT name (`Effect.catch` is
   declared `catch_` and exported as `catch`), resolved by the checker
   adapter, never by import text, a local name or a property name. An
   aliased import (`import { Effect as Fx } from "effect"`), a named import
@@ -155,14 +159,28 @@ SCENARIO: REQ-EL-011 BDD-S40 (a renamed Effect import reaches the gen block
   function).
 ```
 
-The third requirement is not kept today. The new pipeline reads the
-package's `version` (`packages/front/src/origin.ts#readPackage`) and the
-registry entry type has a `packageRange`, but no entry sets a range and no
-code compares one, so a declaration of another `effect` major with the same
-module and export names would be lowered by the major-4 rows; the legacy
-gate E050 of EL-COMP-001 lives only in the legacy pipeline.
-[T-P5-15](../../.plan/phases/P5-adapters/tasks/T-P5-15-effect-version-policy.md)
-adds the check (or amends the ADR), and the P5 exit waits on it.
+The third requirement is kept by the registry and the adapter
+(T-P5-15, EL-COMP-011 §1): every Effect registry entry carries the governed
+range as its `packageRange` (`4.x`, in `packages/front/src/registry/effect.ts`),
+and the adapter reads it from those entries (`packageRangeOf`). A declaration
+belongs to the `effect` package by its package root (every file under the
+`package.json` that names `effect`, or under a `node_modules/effect`
+directory, whatever the layout: `dist/`, `dist/dts/`, the root), and the
+adapter recognises it only when the version that `package.json` records is
+inside the range (`admitsPackageVersion`). A reference to a declaration of an
+`effect` package at another version, or with no recorded version or no
+`package.json`, is refused `TSL-E408` at the reference, naming the version
+found and the range, before the registry is consulted; no row, type or port
+matches it, so nothing of it lowers as an adapter row, the block owner
+`Effect.gen` included, and nothing of it becomes an opaque external. The gate
+is `packages/front/test/t-p5-15-effect-version-policy.test.ts` (a `3.x`, a
+`5.x`, a `5.x` prerelease, a non-semantic version, no version, no
+`package.json` and another package's name refused, located; a `3.x` in the
+`dist/dts/` layout, a `5.x` with its declarations at the package root, a
+`3.x` under an npm alias refused the same way; `4.0.0-rc.117`, `4.0.0` and
+`4.1.0` of the same declarations, and `4.0.0-rc.117` at the package root or
+under an npm alias, recognised and lowered to the rows). The legacy
+gate E050 of EL-COMP-001 stays the legacy pipeline's.
 
 ## BEH-EL-027: An admitted Effect operation lowers to the same TSIR, `JsResult`, contracts and reporting as any library; an exception while it runs is a defect, never a typed failure
 

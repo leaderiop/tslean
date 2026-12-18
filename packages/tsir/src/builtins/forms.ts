@@ -7,7 +7,7 @@ import type { DeclTable } from "../decls.ts"
 import type { TsirExpr, TsirField, TsirType } from "../schema.ts"
 import { isUnknownType } from "../unknown.ts"
 import { LASTINDEX_FREE_FORMS } from "./catalogue.ts"
-import { isRegExpMatchResultType, isRegExpValueType } from "./regex.ts"
+import { isRegExpMatchResultType, isRegExpValueType, REGEXP_MATCH_ARRAY_TYPE } from "./regex.ts"
 
 /** Every call form of the catalogue, as data: `libCall.form` (`tsir/0.3`) is one of these or `null`. */
 export const FORM_IDS = [
@@ -46,6 +46,9 @@ export const FORM_IDS = [
   "String.match:regexp",
   "String.search:regexp",
   "String.replaceAll:regexp",
+  "String.matchAll:regexp",
+  "String.replace:regexp:fn",
+  "String.replaceAll:regexp:fn",
   "Math.max",
   "Math.min",
   "Math.floor",
@@ -968,6 +971,45 @@ const FORMS: Record<FormId, CallForm> = {
         : "a `replaceAll` regular expression that is not a literal with the `g` flag at the call (without `g` the call throws a `TypeError`, ECMA-262 §22.1.3.20 step 2.b)"
     },
   },
+  // `s.matchAll(re)` (ECMA-262 §22.1.3.14, RegExp.prototype[@@matchAll] §22.2.6.9, %RegExpStringIteratorPrototype%.next
+  // §22.2.9.2.1; T-P6-73): the list of every match array, from `lastIndex = 0`, an empty match advancing one character
+  // (`TsLean.JsString.matchAllRegExp`). The call returns an iterator, which TSIR has no value for: the front end types the
+  // call as the list (`REGEXP_MATCH_LIST_TYPE`) only where the iterator is consumed at once (`for (const m of
+  // s.matchAll(re))`, `[...s.matchAll(re)]`), so the list and the one pass over the iterator are the same values; any
+  // other use keeps the iterator's own type, which no form accepts. Without `g` the call throws a `TypeError` (step
+  // 2.b.iii): selected only for a literal with `g` at the call (`replaceAll`'s rule), whose clone starts at `lastIndex` 0.
+  "String.matchAll:regexp": {
+    id: "String.matchAll:regexp",
+    args: { min: 1, max: 1 },
+    accepts: (call, types) => {
+      if (call.receiver === null || !isStrType(call.receiver)) return "the receiver is not a string value"
+      if (call.args[0] === undefined || !isRegExpValueType(call.args[0])) return "a `matchAll` argument that is not a regular expression (a string is compiled by `new RegExp`)"
+      if (!globalLiteralAtCall(call)) return "a `matchAll` regular expression that is not a literal with the `g` flag at the call (without `g` the call throws a `TypeError`, ECMA-262 §22.1.3.14 step 2.b.iii)"
+      return isRegExpMatchListType(types.resolve(call.result)) ? undefined : "a `matchAll` result that is not consumed at once by `for…of` or an array spread (the iterator is no TSIR value)"
+    },
+  },
+  // `s.replace(re, fn)` (ECMA-262 §22.1.3.19, RegExp.prototype[@@replace] §22.2.6.11 step 14.k; T-P6-73): every match
+  // found first (all of them under `g`), then the function called once per match, in order, with the match, each capture
+  // (`undefined` when it did not participate), the position and the string (`TsLean.JsString.replaceRegExpFn`). A
+  // callback declaring fewer parameters takes a prefix; each declared parameter is read at its own type
+  // (`replacerParamKind`): a `string` one that receives an undefined capture or the position, or a `number` one that
+  // receives a string, fails the model, never a wrong value. The regular-expression rule is `String.replace:regexp`'s.
+  "String.replace:regexp:fn": {
+    id: "String.replace:regexp:fn",
+    args: { min: 2, max: 2 },
+    accepts: (call, types) => replacerFormRejection("replace", call, types),
+  },
+  // `s.replaceAll(re, fn)` (ECMA-262 §22.1.3.20; T-P6-73): `String.replace:regexp:fn` under `g`, selected only for a literal
+  // with `g` at the call (`String.replaceAll:regexp`'s rule).
+  "String.replaceAll:regexp:fn": {
+    id: "String.replaceAll:regexp:fn",
+    args: { min: 2, max: 2 },
+    accepts: (call, types) => {
+      const rejection = replacerFormRejection("replaceAll", call, types)
+      if (rejection !== undefined) return rejection
+      return globalLiteralAtCall(call) ? undefined : "a `replaceAll` regular expression that is not a literal with the `g` flag at the call (without `g` the call throws a `TypeError`, ECMA-262 §22.1.3.20 step 2.b)"
+    },
+  },
   // `s.at(i)` (ECMA-262 §22.1.3.2): the same, over a string value (a string-literal-typed receiver included).
   "String.at": {
     id: "String.at",
@@ -1189,11 +1231,57 @@ export function formById(id: FormId): CallForm {
 
 /** The `String` forms whose first argument is a regular expression (T-P6-07, T-P6-44): read from
  * `CallShapeFacts.regexArgument`. */
-export const REGEX_ARGUMENT_FORM_IDS: ReadonlySet<string> = new Set(["String.replace:regexp", "String.split:regexp", "String.match:regexp", "String.search:regexp", "String.replaceAll:regexp"])
+export const REGEX_ARGUMENT_FORM_IDS: ReadonlySet<string> = new Set(["String.replace:regexp", "String.split:regexp", "String.match:regexp", "String.search:regexp", "String.replaceAll:regexp", "String.matchAll:regexp", "String.replace:regexp:fn", "String.replaceAll:regexp:fn"])
 
 /** The `RegExp` member forms whose receiver is the regular expression (T-P6-07, T-P6-44): read from
  * `CallShapeFacts.regexReceiver`. */
 export const REGEX_RECEIVER_FORM_IDS: ReadonlySet<string> = new Set(["RegExp.test", "RegExp.exec"])
+
+/** The TSIR type `String#matchAll` is lowered at where its iterator is consumed at once (T-P6-73): the list of its match
+ * arrays, each `(string | undefined)[]` (`REGEXP_MATCH_ARRAY_TYPE`). */
+export const REGEXP_MATCH_LIST_TYPE: TsirType = { k: "array", elem: REGEXP_MATCH_ARRAY_TYPE, readonly: false }
+
+/** Whether a type is {@link REGEXP_MATCH_LIST_TYPE} (the `String.matchAll:regexp` result). */
+function isRegExpMatchListType(type: TsirType): boolean {
+  return type.k === "array" && isRegExpMatchResultType({ k: "option", some: type.elem, none: "null" })
+}
+
+/** Whether the regular-expression argument of a call is a literal at the call whose flags hold `g` (its `RegExp.literal`
+ * expression, read from `argExprs`): the rule of the members that throw a `TypeError` without `g` (`replaceAll`,
+ * `matchAll`). Absent argument expressions: no. */
+function globalLiteralAtCall(call: FormCall): boolean {
+  const pattern = call.argExprs?.[0]
+  const flags = pattern?.k === "libCall" && pattern.form === "RegExp.literal" ? pattern.args[1] : undefined
+  return flags?.k === "lit" && typeof flags.value === "string" && flags.value.includes("g")
+}
+
+/** How a replacer function's parameter reads its argument (T-P6-73): `str` a `string` (the match, a capture that
+ * participated, or the string searched), `opt` a `string | undefined` (a capture, `undefined` when it did not
+ * participate), `num` a `number` (the match position). Aliases followed. `undefined` for every other type, which no
+ * `:fn` form accepts. The one decision the forms and the translator's `FACADE` rows share, so the emitted reader always
+ * matches the accepted parameter. */
+export function replacerParamKind(type: TsirType, types: TypeResolver): "str" | "opt" | "num" | undefined {
+  const resolved = types.resolve(type)
+  if (resolved.k === "str") return "str"
+  if (resolved.k === "num") return "num"
+  if (resolved.k === "option" && resolved.none === "undef" && types.resolve(resolved.some).k === "str") return "opt"
+  return undefined
+}
+
+/** Why a `replace`/`replaceAll` call with a function replacement is not the `:fn` form, or `undefined` (T-P6-73). */
+function replacerFormRejection(member: string, call: FormCall, types: TypeResolver): string | undefined {
+  if (call.receiver === null || !isStrType(call.receiver)) return "the receiver is not a string value"
+  if (call.args[0] === undefined || !isRegExpValueType(call.args[0])) return "a pattern that is not a regular expression"
+  const replacer = call.args[1]
+  if (replacer === undefined || replacer.k !== "fn") return `a \`${member}\` replacement that is not a function value`
+  if (replacer.rest === true) return `the \`${member}\` replacer declares a rest parameter (the call passes the match, the captures, the position and the string)`
+  for (const [index, param] of replacer.params.entries()) {
+    if (replacerParamKind(param, types) === undefined) return `the \`${member}\` replacer's parameter ${index + 1} is not a \`string\`, a \`string | undefined\` or a \`number\``
+  }
+  // A string, a string literal or a string enum: carried as `TsLean.JsString` (`conversionKind`). The checker already
+  // requires a string-assignable result of the lib's replacer type; this keeps the form's own reading total.
+  return conversionKind(replacer.result, types) === "str" ? undefined : `the \`${member}\` replacer does not return a string (the call converts its result with \`ToString\`)`
+}
 
 /** The checker-free derivation (the front's `selectForm` without checker facts, shared by the `tsir/0.2` migration): which
  * forms of a row apply, in declaration order, evaluated against `FormCall`'s

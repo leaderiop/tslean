@@ -90,12 +90,19 @@
     "a:trust-9": "any",
     "b:model-fault": "model-boundary",
     "d:fixture.apps/permission-provenance.ts": "fixture-deviation",
-    "h:TsLeanProofs.GroupByHead.MapGetSpec": "external-hypothesis"
+    "h:TsLeanProofs.GroupByHead.MapGetSpec": "external-hypothesis",
+    "s:apps/matcher-union.ts#eq.ref": "input-domain",
+    "s:apps/matcher-union.ts#neq.ref": "input-domain",
+    "s:apps/schema-alias-widening.ts#describeRole.role": "input-domain",
+    "s:apps/schema-struct-widening.ts#describeObligation.o": "input-domain",
+    "s:apps/schema-struct-widening.ts#describeSignature.s": "input-domain",
+    "s:apps/schema-union-widening.ts#isPathRef.ref": "input-domain",
+    "s:apps/schema-union-widening.ts#refText.ref": "input-domain"
   },
   "report": {
-    "bytes": 1670828,
+    "bytes": 1682164,
     "format": "tsl-report/1",
-    "sha256": "f9eb0e4405bf60f20e0ccf2eac8486e8df2447c7c2c020f0ba1d1829ccf529ea"
+    "sha256": "d7f287d86b9494ddfc30fe5fcae58abe4b5f9e55358ac94b8364bfd0a9948d0a"
   },
   "steps": {
     "audit": "pass",
