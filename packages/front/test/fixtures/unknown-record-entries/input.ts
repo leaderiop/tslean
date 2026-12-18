@@ -30,3 +30,10 @@ export const objectInPair = (k: string, c: unknown): Pair | undefined => (typeof
 export const roundTrip = (v: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(v))
 
 export const pairList = (k: string, c: unknown): readonly Pair[] => [[k, c]]
+
+export const nonNullInPair = (k: string, c: unknown): Pair | undefined => (c !== null && c !== undefined ? [k, c] : undefined)
+
+export const strInPair = (k: string, c: unknown): Pair | undefined => (typeof c === "string" ? [k, c] : undefined)
+
+// A call the checker types (`T` given) keeps its own type: the empty object of numbers, widened to the carrier at the return.
+export const typedEmpty = (): unknown => Object.fromEntries<number>([])

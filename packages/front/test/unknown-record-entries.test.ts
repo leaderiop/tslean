@@ -70,7 +70,7 @@ function returned(f: TsirFunction): TsirExpr {
 const CARRIER_RECORD: TsirType = { k: "map", key: { k: "str" }, value: UNKNOWN_TYPE, plain: true }
 
 describe("`unknown`-valued records through the passthrough forms and tuple literals are extracted (T-P6-74)", () => {
-  it.each(["entriesOf", "projectedPairs", "indexedPairs", "present", "fromPairs", "emptyRecord", "pairOf", "pairOfRecord", "emptyUnknown", "emptyInPair", "emptyInOptionalPair", "objectInPair", "roundTrip", "pairList"])("%s is extracted", async (name) => {
+  it.each(["entriesOf", "projectedPairs", "indexedPairs", "present", "fromPairs", "emptyRecord", "pairOf", "pairOfRecord", "emptyUnknown", "emptyInPair", "emptyInOptionalPair", "objectInPair", "roundTrip", "pairList", "nonNullInPair", "strInPair", "typedEmpty"])("%s is extracted", async (name) => {
     expect(outcomeOf(await extracted(), "input.ts", name)).toEqual({ status: "extracted", codes: [] })
   })
 
@@ -92,6 +92,8 @@ describe("`unknown`-valued records through the passthrough forms and tuple liter
       expect((call as Extract<TsirExpr, { k: "libCall" }>).args[0]).toMatchObject({ k: "array", items: [], type: { k: "array", elem: { k: "tuple", elems: [{ k: "str" }, UNKNOWN_TYPE] } } })
     }
     expect(fn(result, "emptyUnknown").result).toEqual(UNKNOWN_TYPE)
+    // A call the checker types keeps the checker's `T` (`Object.fromEntries<number>([])`): no carrier typing.
+    expect(returned(fn(result, "typedEmpty"))).toMatchObject({ k: "libCall", form: "Object.fromEntries:record", type: { k: "map", key: { k: "str" }, value: { k: "num" }, plain: true } })
   })
 
   it("a tuple holding `Object.fromEntries([])` (checker type `any`) is typed by its items; a narrowed `object` in a carrier slot is the carrier", async () => {
