@@ -16,6 +16,7 @@ touches:
   - "packages/tsir/src/builtins/catalogue.ts"
   - "packages/tsir/src/builtins/es/string.ts"
   - "packages/tsir/test/fixtures/mutation-catalogue/**"
+  - "packages/tsir/test/regex.test.ts"
   - "packages/translate/src/facade.ts"
   - "lean/TsLean/Regex.lean"
   - "lean/TsLean/Tests/Regex.lean"
