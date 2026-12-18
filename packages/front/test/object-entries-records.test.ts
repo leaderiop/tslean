@@ -43,6 +43,7 @@ export function emptyParenthesised(): Lookup { return Object.fromEntries(([])) }
 export function literalPairs(): Record<string, number> { return Object.fromEntries([["b", 1], ["1", 2]]) }
 export function roundTrip(m: Record<string, number>): Record<string, number> { return Object.fromEntries(Object.entries(m)) }
 export function noContext() { return Object.fromEntries([]) }
+export function mixedKeys(): Record<string, number> { return Object.fromEntries([["a", 1], [2, 3]]) }
 export function numberKeys(xs: ReadonlyArray<readonly [number, number]>): Record<string, number> { return Object.fromEntries(xs) }
 export function recordEntries(p: Pt): [string, number][] { return Object.entries(p) }
 export function recordKeys(m: Record<string, number>): string[] { return Object.keys(m) }
@@ -124,6 +125,11 @@ describe("the shapes the forms do not model keep their outcome (T-P6-46)", () =>
     const x = await extracted()
     expect(x.status("noContext")).toBe("refused:TSL-E116")
     expect(x.diagnosticsAt("noContext").map((d) => d.code)).toEqual(["TSL-E116"])
+  })
+
+  it("a non-empty literal keeps its own checker type: pairs with a number key stay refused (`TSL-E103`), never typed as `[string, V]` pairs", { timeout: 120000 }, async () => {
+    const x = await extracted()
+    expect(x.status("mixedKeys")).toBe("refused:TSL-E103")
   })
 
   it("an `[]` argument of a user function with an iterable parameter is not typed by the `Object.fromEntries` rule", { timeout: 120000 }, async () => {
