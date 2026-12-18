@@ -3,7 +3,7 @@ id: T-P5-16
 title: "EL-COMP-011 §10 states the Lean oracle's answer for an Effect function (T-P5-14's encoding)"
 phase: P5
 lane: adapters
-status: claimed
+status: review
 owner: wf110-impl-T-P5-16
 claimed_at: 2026-12-18T05:49Z
 size: S
@@ -21,7 +21,7 @@ ccr: CCR-EL-338
 
 # T-P5-16 — EL-COMP-011 §10 states the Lean oracle's answer for an Effect function
 
-> **Status:** `todo` · **Size:** S · **Lane:** adapters · **Priority:** normal
+> **Status:** `review` · **Size:** S · **Lane:** adapters · **Priority:** normal
 > **Depends on:** [T-P5-14](T-P5-14-effect-oracle-answer.md), [T-P6-72](../../P6-generality/tasks/T-P6-72-port-operation-contract.md)
 
 ## Goal
@@ -47,7 +47,7 @@ T-P5-14 had to record its two semantic decisions (stub reply sequences vs a pure
 
 ## Acceptance criteria
 
-- [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
+- [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -68,3 +68,14 @@ T-P5-14 had to record its two semantic decisions (stub reply sequences vs a pure
 - Deviations: none
 - Open: none
 - Next: eligible once T-P5-14 and T-P6-72 are `done`.
+
+### 2026-12-18T12:00Z · wf110-impl-T-P5-16 · claimed → in-progress → review
+- Did: claimed in plan commit 04d3c20cd (CCR-EL-338 reserved; touches unchanged: both are files, no §5.1 glob). EL-COMP-011 §10 (revision 1.12): the sentence "An Effect value is no `tsl-value/0` value: the DRT oracle and the record codecs refuse a position that holds one" becomes the paragraph **The DRT oracle (T-P5-14, CCR-EL-338)**: an Effect function's result, and a module constant of Effect type, are answered by the run under a services script (success / typed failure / defect / unscripted port call); the wire forms and T-P5-14's two decisions (one reply per argument list; no port-call log) are only pointed to, normative in EL-COMP-009 §7.6 (Pitfall: no second statement of the encoding). The refusal is narrowed to what §7.6 "Still refused" and `packages/translate/src/oracle.ts` still refuse (`codecOf` `EFFECT_NO_CODEC` on a parameter / record field / element / constant whose type holds an Effect below its top level; `channelCodec` `EFFECT_DATA_NO_CODEC`; the port shape refusal; the backward-mode refusal). CCR-EL-338 prepended to the Change History of EL-COMP-011 and `spec/README.md` (revision 1.341).
+- Acceptance:
+  - `node spec/scripts/check-registries.mjs` → exit 0 (5 registries OK); `node spec/scripts/check-links.mjs` → exit 0 (288 active links OK); `node spec/scripts/check-ccr.mjs` → exit 0 (coverage OK)
+  - `pnpm check` exits 0: deferred to §9 step 5 (or the §9.1 train); the diff is spec text only, no §7 exception (a)/(b)
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 (front hygiene: ok); `node scripts/check-plan.mjs` → see commit; `node scripts/check-plan.mjs --touches-diff T-P5-16` → see commit. Pre-review gate: no `packages/*` file changed, so no package vitest suite applies; no check-step's input (refusal codes, TSIR, translator output, Lean) changes.
+- Mutations (text-only task, the gates are the guards): CCR-EL-338 citation in EL-COMP-011 renamed → `check-ccr` FAIL ("CCR-EL-338 registered but never cited"), restored → OK. Probe: a broken target in the new EL-COMP-009 link is not reported by `check-links` (it checks no link inside `spec/components/`; observed, pre-existing scope of the gate, not changed here); the target `spec/components/009-drt-encoding.md` and its heading `### 7.6 Effect functions` (slug `76-effect-functions`) were checked by hand.
+- Deviations: the Deliverables list "a constant" among the positions with no codec; on `main` (T-P5-14, `oracle.ts` constant branch) a module constant whose type IS `Effect<…>` is answered like a function's result, so the text says "a constant whose type holds an Effect inside another type" and names the answered constant explicitly. The narrowed list also names the two refusals §7.6 adds beyond the Deliverables (port shape, backward mode) and T-P5-18's `Option`/`Result` positions, so §10 claims no more than the code answers.
+- Open: none.
+- Next: reviewer (§9); train candidate.
