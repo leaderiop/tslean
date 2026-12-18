@@ -108,7 +108,7 @@ describe("Effect oracle entries (T-P5-14): generation", () => {
     expect(text).toContain('(TsLean.Oracle.decNever "Audit.record failure")')
     // A two-parameter operation: both arguments are part of the scripted key.
     const checkout = byKey.get("v:apps/payment-port.ts#checkout")!
-    expect(checkout.effect?.ports).toEqual([{ key: "Gateway", ops: [expect.objectContaining({ name: "charge", params: [{ k: "str" }, { k: "num" }] })] }])
+    expect(checkout.effect?.ports).toEqual([{ key: "Gateway", ops: [expect.objectContaining({ name: "charge", params: [{ k: "str" }, { k: "num" }] })], data: [] }])
     // `R = never`: the services script is the empty record, and no port is bound.
     expect(byKey.get("v:apps/workflow-effect-rows.ts#genRow")?.effect?.ports).toEqual([])
   })
