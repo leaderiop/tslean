@@ -3,9 +3,9 @@ id: T-P6-74
 title: "`unknown`-valued records through the T-P6-46 forms and array callbacks: `Object.entries`/`Object.fromEntries` of a `Record<string, unknown>`, `map`/`filter` over `[string, unknown]` pairs, a tuple literal storing an `unknown` value, and `Object.fromEntries([])` in an `unknown` slot (TSL-E101, TSL-E116)"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf114-impl-T-P6-74
+claimed_at: 2026-12-18T14:15:35Z
 size: M
 priority: normal
 depends_on: [T-P0-46, T-P6-45, T-P6-46]
@@ -32,7 +32,7 @@ touches:
 kpis: [TSL-C3, TSL-E3]
 adrs: [ADR-EL-001]
 evidence: []
-ccr: null
+ccr: CCR-EL-344
 ---
 
 # T-P6-74 — `unknown`-valued records through `Object.entries`/`fromEntries` and array callbacks
