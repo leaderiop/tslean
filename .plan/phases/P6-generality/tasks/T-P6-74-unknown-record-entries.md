@@ -13,7 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/lower/unknown-uses.ts"
   - "packages/front/src/lower/expr.ts"
-  - "packages/translate/src/facade.ts"
+  - "packages/translate/src/convert.ts"
   - "packages/front/test/unknown-record-entries.test.ts"
   - "packages/front/test/fixtures/unknown-record-entries/**"
   - "packages/translate/test/unknown-record-entries.test.ts"
