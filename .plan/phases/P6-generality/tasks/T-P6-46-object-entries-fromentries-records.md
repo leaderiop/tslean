@@ -3,7 +3,7 @@ id: T-P6-46
 title: "`Object.entries(m)` and `Object.fromEntries(xs)` over a string-keyed plain object (`Record<string, V>`, a TSIR `map`) run with the ECMA-262 own-key order, and the empty literal of `Object.fromEntries([])` (checker type `never[]`, TSL-E116) is typed from the call"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf112-impl-T-P6-46
 claimed_at: 2026-12-18T10:48Z
 size: L
@@ -91,7 +91,7 @@ whose checker type is `never[]` (`Object.fromEntries([])`) is typed from the cal
 - [x] `lake build TsLean TsLeanCorpus TsLeanProofs` and `node scripts/check-lean-axioms.mjs TsLean` exit 0
 - [x] generators re-run (TSIR goldens → Lean corpus → digest, D-11 R3 claims diff listed); check-steps 72, 74, 77, 80, 71-census-freshness, 88 exit 0
 - [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -150,3 +150,11 @@ whose checker type is `never[]` (`Object.fromEntries([])`) is typed from the cal
 - Findings (non-blocking): none requiring change.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-18T13:35Z · wf112-train-1 · review → done
+- Merge train wf112-train-1 (§9.1), carrying T-P5-17 then T-P6-46; not the reviewer of either task. Boarded on main d2dd28a2b with head 088cf4bbc (handoff ends `train: ready`). Stack position 2: rebased onto T-P5-17 (dbfd1232a).
+- Rebase stop at 3fa0a0cb1 on §8 append-only and regenerated files only, resolved by the train (§9.1 step 2) inside the rebased commit 39355e61b: `spec/README.md` keeps both Change History entries in stack order, this task's CCR-EL-342 entry renumbered 1.345 → 1.346 and the Revision bumped to 1.346 (`check-registries` 5 OK, `check-links` 288 OK, `check-ccr` 336/336, all exit 0); `packages/cli/test/golden/corpus.report.digest.json` took T-P5-17's side and was then regenerated.
+- R4 on the stack top: `gen-tsir-goldens.mjs` (53) and `gen-corpus-lean.mjs` (158) → no change; `pnpm ts-lean verify --gate --report … --digest …` → verdict pass, 937 PROVEN, TSL-C3 271/335 (80.90 %); digest claims part identical to T-P5-17's (sha256 6eec29ce…), only the report sha changes. Committed as 8cb0f0f33 (af289bdce in the gated stack) `T-P6-46: train wf112-train-1 regenerates packages/cli/test/golden/corpus.report.digest.json after rebase onto T-P5-17`. `.reports/tsl/verify/report.json` (T-P5-17's touch, not this task's) is not committed, as the reviewer accepted (deviation 3): it lags only in its bytes; no gate reads it.
+- full gate: train wf112-train-1, `pnpm check` exit 0 on the stack top af289bdce (run-check: all steps passed; vitest 17411 passed, 3 failed = the 3 known `evaluate-decision.differential` tests; baseline-only: yes). Load during the run: 1-min peak about 46, 9.2 at the end.
+- After T-P5-17's status commit (task file only) this branch was rebased onto it again without conflict; the tree differs from the gated tree only in T-P5-17's task file.
+- `pnpm check` exits 0 ticked from that run. Main did not move during the gate.
