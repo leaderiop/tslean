@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 35 |
-| `claimed` | 8 |
+| `claimed` | 5 |
 | `in-progress` | 1 |
 | `blocked` | 9 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 426 |
+| `done` | 429 |
 | `dropped` | 17 |
 | **total** | **496** |
 
@@ -460,12 +460,12 @@ Sizes: S = 181, M = 232, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P5-13](phases/P5-adapters/tasks/T-P5-13-effect-row-handoff-contract.md) | R-External: an Effect row as a contracted callee (Effect.fail(e) of a record another name reaches) | adapters | M |  | T-P5-03b |  | `done` | wf102-impl-T-P5-13 |
 | [T-P5-14](phases/P5-adapters/tasks/T-P5-14-effect-oracle-answer.md) | The Lean oracle answers an Effect function: the services record as an oracle input, the Exit on its three channels, and the port calls | translate | L |  | T-P5-03b, T-P5-03c |  | `done` | wf105-impl-T-P5-14 |
 | [T-P5-15](phases/P5-adapters/tasks/T-P5-15-effect-version-policy.md) | Govern the Effect version in the new pipeline: an Effect outside the governed range is refused, never recognised | adapters | M |  | T-P5-08 |  | `done` | wf109-impl-T-P5-15 |
-| [T-P5-16](phases/P5-adapters/tasks/T-P5-16-effect-oracle-spec-011.md) | EL-COMP-011 §10 states the Lean oracle's answer for an Effect function (T-P5-14's encoding) | adapters | S |  | T-P5-14, T-P6-72 |  | `claimed` | wf110-impl-T-P5-16 |
+| [T-P5-16](phases/P5-adapters/tasks/T-P5-16-effect-oracle-spec-011.md) | EL-COMP-011 §10 states the Lean oracle's answer for an Effect function (T-P5-14's encoding) | adapters | S |  | T-P5-14, T-P6-72 |  | `done` | wf110-impl-T-P5-16 |
 | [T-P5-17](phases/P5-adapters/tasks/T-P5-17-effect-sequential-assumption.md) | Record the Effect adapter's sequential-only assumption (EL-COMP-011 §7) on every extracted Effect computation | adapters | S |  | T-P5-08, T-P6-72 |  | `todo` | — |
 | [T-P5-18](phases/P5-adapters/tasks/T-P5-18-effect-option-result-channel.md) | An Effect Option or Result value on an Effect channel: a faithful Node capture and an oracle wire form | drt | M |  | T-P5-14 |  | `done` | wf107-impl-T-P5-18 |
 | [T-P5-19](phases/P5-adapters/tasks/T-P5-19-effect-divergence-kinds-spec.md) | EL-COMP-009 §8 states the Effect divergence kinds and verdicts the DRT gate reports (T-P5-11) | drt | S |  | T-P5-11, T-P5-18, T-P4-28, T-P4-29 |  | `todo` | — |
 | [T-P5-20](phases/P5-adapters/tasks/T-P5-20-effect-test-scratch-tmpdir.md) | The T-P5-03c Effect runner test writes its scratch module under the OS temp dir, and the test-tree purity tripwire sees a repository root by its value, not its name | drt | S |  | — |  | `done` | wf109-impl-T-P5-20 |
-| [T-P5-21](phases/P5-adapters/tasks/T-P5-21-effect-oracle-port-data-field.md) | The Lean DRT oracle and the Node stubs run an Effect computation whose port record has a data (non-function) field | drt | M |  | T-P6-72 |  | `claimed` | wf110-impl-T-P5-21 |
+| [T-P5-21](phases/P5-adapters/tasks/T-P5-21-effect-oracle-port-data-field.md) | The Lean DRT oracle and the Node stubs run an Effect computation whose port record has a data (non-function) field | drt | M |  | T-P6-72 |  | `done` | wf110-impl-T-P5-21 |
 | [T-P5-22](phases/P5-adapters/tasks/T-P5-22-schema-domain-spec.md) | Specify the schema input-domain discharge (EL-COMP-005 manifest, EL-COMP-009 §8.6, EL-COMP-013 §4) | adapters | S |  | T-P5-12, T-P6-52 |  | `todo` | — |
 | [T-P5-EXIT](phases/P5-adapters/tasks/T-P5-EXIT-p5-exit.md) | P5 exit: adapters, Effect proof port, ADR-EL-016 Accepted | adapters | S |  | T-P5-04a, T-P5-04b, T-P5-04c, T-P5-04d, T-P5-04e, T-P5-03c, T-P5-05, T-P5-06, T-P5-07, T-P5-08, T-P5-09, T-P5-10, T-P5-11, T-P5-12, T-P5-14, T-P5-15, T-P5-16, T-P5-17, T-P5-18, T-P5-19, T-P5-20, T-P5-21, T-P5-22, T-P3-EXIT, T-P4-EXIT |  | `todo` | — |
 
@@ -545,7 +545,7 @@ Sizes: S = 181, M = 232, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-70](phases/P6-generality/tasks/T-P6-70-record-class-argument-unobservable.md) | Admit a wider record value at a record class argument whose narrowing the callee cannot let out (post-lowering, by the callee's effects) | front | M |  | T-P6-67 |  | `done` | wf102-impl-T-P6-70 |
 | [T-P6-71](phases/P6-generality/tasks/T-P6-71-branded-string-intersection.md) | Admit a nominal brand on a string (`string & Brand.Brand<T>`, `Schema.brand`) as its base string, and port the four blocked SchemaAliasWidening/SchemaStructWidening facts | front | M |  | T-P5-04d |  | `done` | wf104-impl-T-P6-71 |
 | [T-P6-72](phases/P6-generality/tasks/T-P6-72-port-operation-contract.md) | Judge a Context.Service port operation by a declared contract under R-External, and port the two blocked SignatureHistory theorems | front | M |  | T-P5-04a, T-P6-71, T-P2-158, T-P5-18 |  | `done` | wf108-impl-T-P6-72 |
-| [T-P6-73](phases/P6-generality/tasks/T-P6-73-regex-match-all-and-function-replacement.md) | Regular expressions: `String#matchAll` (an iterator of match arrays) and a function replacement of `replace`/`replaceAll` through the modelled engine | front | M |  | T-P6-44 |  | `claimed` | wf110-impl-T-P6-73 |
+| [T-P6-73](phases/P6-generality/tasks/T-P6-73-regex-match-all-and-function-replacement.md) | Regular expressions: `String#matchAll` (an iterator of match arrays) and a function replacement of `replace`/`replaceAll` through the modelled engine | front | M |  | T-P6-44 |  | `done` | wf110-impl-T-P6-73 |
 | [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33, T-P6-37, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-59, T-P6-60, T-P6-68 |  | `todo` | — |
 
 ## P7 — Cutover, legacy deletion, rename
