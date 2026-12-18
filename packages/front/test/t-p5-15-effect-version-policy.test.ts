@@ -1,6 +1,6 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
 import { admitsPackageVersion, LibraryRegistry } from "../src/registry/index.ts"
@@ -29,10 +29,13 @@ type Install = { readonly packageJson: "none" } | { readonly packageJson: "named
 function project(install: Install): string {
   const dir = mkdtempSync(join(tmpdir(), "tsl-t-p5-15-"))
   scratch.push(dir)
-  cpSync(join(FIXTURE, "src"), join(dir, "src"), { recursive: true })
+  const copy = (from: string, to: string): void => {
+    mkdirSync(dirname(join(dir, to)), { recursive: true })
+    writeFileSync(join(dir, to), readFileSync(join(FIXTURE, from), "utf8"))
+  }
+  copy("src/index.ts", "src/index.ts")
+  for (const file of ["index.d.ts", "Effect.d.ts"]) copy(`effect/dist/${file}`, `node_modules/effect/dist/${file}`)
   const pkg = join(dir, "node_modules", "effect")
-  mkdirSync(pkg, { recursive: true })
-  cpSync(join(FIXTURE, "effect", "dist"), join(pkg, "dist"), { recursive: true })
   const tsconfig = JSON.parse(readFileSync(join(FIXTURE, "tsconfig.template.json"), "utf8")) as { compilerOptions: Record<string, unknown> }
   if (install.packageJson === "named") {
     const manifest = JSON.parse(readFileSync(join(FIXTURE, "effect", "package.json.template"), "utf8")) as Record<string, unknown>
@@ -122,7 +125,7 @@ describe("T-P5-15: an effect declaration outside the governed range is refused, 
     expect(sites).toEqual([
       [at("return Effect.succeed(1)"), "Effect.succeed"],
       [at("return succeed(2)"), "succeed"],
-      [at("export function twice(e: Effect.Effect<number>)"), "the type Effect<number, never, never>"],
+      [at("export function twice(e: Effect.Effect<number>)"), "the type Effect"],
       [at("return Effect.gen("), "Effect.gen"],
       [at("const f = Effect.succeed"), "Effect.succeed"],
     ])

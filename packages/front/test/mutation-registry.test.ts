@@ -57,15 +57,17 @@ describe("the Effect area's rows (registry/effect.ts, EL-COMP-011 §4/§10)", ()
   })
 
   it("areaEntries is gen (the block owner), one adapter fn per row, the two port forms and the five adapter types", () => {
+    // Every `pkg:effect` entry carries the governed version range (T-P5-15, EL-COMP-001); the `never` type models no package.
+    const packageRange = "4.x"
     expect(areaEntries).toEqual([
-      { id: "pkg:effect/Effect#gen", kind: "fn", status: "block-owner" },
-      ...["succeed", "fail", "sync", "map", "flatMap", "catchTag", "catch", "result", "option", "all"].map((name) => ({ id: `pkg:effect/Effect#${name}`, kind: "fn", status: "adapter" })),
-      { id: "pkg:effect/Context#Service", kind: "fn", status: "adapter" },
-      { id: "pkg:effect/Context#Service.op", kind: "method", status: "adapter" },
-      { id: "pkg:effect/Effect#Effect", kind: "type", status: "adapter" },
-      { id: "pkg:effect/Result#Result", kind: "type", status: "adapter" },
-      { id: "pkg:effect/Option#Option", kind: "type", status: "adapter" },
-      { id: "pkg:effect/Layer#Layer", kind: "type", status: "adapter" },
+      { id: "pkg:effect/Effect#gen", kind: "fn", status: "block-owner", packageRange },
+      ...["succeed", "fail", "sync", "map", "flatMap", "catchTag", "catch", "result", "option", "all"].map((name) => ({ id: `pkg:effect/Effect#${name}`, kind: "fn", status: "adapter", packageRange })),
+      { id: "pkg:effect/Context#Service", kind: "fn", status: "adapter", packageRange },
+      { id: "pkg:effect/Context#Service.op", kind: "method", status: "adapter", packageRange },
+      { id: "pkg:effect/Effect#Effect", kind: "type", status: "adapter", packageRange },
+      { id: "pkg:effect/Result#Result", kind: "type", status: "adapter", packageRange },
+      { id: "pkg:effect/Option#Option", kind: "type", status: "adapter", packageRange },
+      { id: "pkg:effect/Layer#Layer", kind: "type", status: "adapter", packageRange },
       { id: "lib:ts/never#type", kind: "type", status: "adapter" },
     ])
   })
@@ -194,7 +196,7 @@ describe("registry area discovery (registry/index.ts)", () => {
     expect((await discoverAreaEntries()).map(({ id }) => id)).toEqual(areaEntries.map(({ id }) => id))
     for (const registry of [await libraryRegistry, await loadLibraryRegistry()]) {
       expect(registry.entries().slice(0, areaEntries.length)).toEqual(areaEntries)
-      expect(registry.get("pkg:effect/Effect#gen")).toEqual({ id: "pkg:effect/Effect#gen", kind: "fn", status: "block-owner" })
+      expect(registry.get("pkg:effect/Effect#gen")).toEqual({ id: "pkg:effect/Effect#gen", kind: "fn", status: "block-owner", packageRange: "4.x" })
     }
   })
 })

@@ -122,6 +122,12 @@ function ungovernedEffectOfSymbol(adapter: CheckerAdapter, symbol: SymbolRef | u
   return typeof path === "string" ? effectDeclarationAt(adapter, path)?.ungoverned : undefined
 }
 
+/** A type symbol of an un-governed `effect` package: its name and the found version. */
+function ungovernedTypeSymbol(adapter: CheckerAdapter, symbol: SymbolRef | undefined): { readonly name: string; readonly found: string } | undefined {
+  const found = ungovernedEffectOfSymbol(adapter, symbol)
+  return found === undefined || symbol === undefined ? undefined : { name: adapter.symbolName(symbol), found }
+}
+
 /** The refusal detail of a reference (a name node, or a property access by its name) to a declaration of an un-governed
  * `effect` package (T-P5-15), resolved through import aliases like {@link effectNameAt}; `undefined` otherwise. */
 function ungovernedEffectAt(adapter: CheckerAdapter, node: Node): string | undefined {
@@ -573,8 +579,9 @@ function mapRequirements(ctx: TypeMapContext, type: CheckerType, at: Node, depth
 interface TypeFacts {
   readonly name: (EffectName & { readonly alias: boolean }) | undefined
   readonly identity: string | undefined
-  /** The found version when the type names a declaration of an un-governed `effect` package (T-P5-15). */
-  readonly ungoverned: string | undefined
+  /** The declared name and the found version when the type names a declaration of an un-governed `effect` package
+   * (T-P5-15): its alias symbol's, else its own symbol's, like {@link effectTypeName}. */
+  readonly ungoverned: { readonly name: string; readonly found: string } | undefined
 }
 
 /** Per checker session, the adapter-relevant facts of a type handle by id: the
@@ -592,7 +599,7 @@ function factsOf(adapter: CheckerAdapter, type: CheckerType): TypeFacts {
   const hit = cache.get(id)
   if (hit !== undefined) return hit
   const name = effectTypeName(adapter, type)
-  const ungoverned = name === undefined ? (ungovernedEffectOfSymbol(adapter, certain(() => adapter.aliasSymbol(type))) ?? ungovernedEffectOfSymbol(adapter, certain(() => adapter.typeSymbol(type)))) : undefined
+  const ungoverned = name === undefined ? (ungovernedTypeSymbol(adapter, certain(() => adapter.aliasSymbol(type))) ?? ungovernedTypeSymbol(adapter, certain(() => adapter.typeSymbol(type)))) : undefined
   const facts: TypeFacts = { name, identity: identityOfType(adapter, type), ungoverned }
   cache.set(id, facts)
   return facts
@@ -602,7 +609,7 @@ function factsOf(adapter: CheckerAdapter, type: CheckerType): TypeFacts {
  * the type is not the adapter's (the ordinary mapping applies). */
 export function mapEffectType(ctx: TypeMapContext, type: CheckerType, at: Node, depth: number): TsirType | Diagnostic | undefined {
   const { name, identity, ungoverned } = factsOf(ctx.adapter, type)
-  if (ungoverned !== undefined) return typeRefusal(ctx, "TSL-E408", at, ungovernedDetail(`the type ${certain(() => ctx.adapter.typeText(type))}`, ungoverned))
+  if (ungoverned !== undefined) return typeRefusal(ctx, "TSL-E408", at, ungovernedDetail(`the type ${ungoverned.name}`, ungoverned.found))
   if (name === undefined) {
     // A class-form service tag used as a value TYPE (its instance type).
     if (identity !== undefined) {

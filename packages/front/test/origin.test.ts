@@ -110,7 +110,7 @@ describe("library model registry", () => {
     expect(registry.get("lib:es/NotAnEsOwner#prototype.map")).toBeUndefined()
     expect(registry.lookup({ k: "local", module: "input.ts", name: "map" })).toBeUndefined()
     expect(registry.lookup({ k: "package", pkg: "nobody", module: "nobody", export: "map" })).toBeUndefined()
-    expect(registry.get("pkg:effect/Effect#gen")).toEqual({ id: "pkg:effect/Effect#gen", kind: "fn", status: "block-owner" })
+    expect(registry.get("pkg:effect/Effect#gen")).toEqual({ id: "pkg:effect/Effect#gen", kind: "fn", status: "block-owner", packageRange: "4.x" })
   })
 
   it("lists the adapter entries, then one derived entry per catalogue row", async () => {
