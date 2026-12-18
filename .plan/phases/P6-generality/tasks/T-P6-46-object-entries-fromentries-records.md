@@ -3,21 +3,23 @@ id: T-P6-46
 title: "`Object.entries(m)` and `Object.fromEntries(xs)` over a string-keyed plain object (`Record<string, V>`, a TSIR `map`) run with the ECMA-262 own-key order, and the empty literal of `Object.fromEntries([])` (checker type `never[]`, TSL-E116) is typed from the call"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf112-impl-T-P6-46
+claimed_at: 2026-12-18T10:48Z
 size: L
 priority: normal
 depends_on: [T-P2-143, T-P2-158]
 human_gate: null
 touches:
   - "packages/front/src/lower/expr.ts"
-  - "packages/front/src/types.ts"
+  - "packages/front/src/ownership/exact.ts"
   - "packages/tsir/src/builtins/forms.ts"
   - "packages/tsir/src/builtins/catalogue.ts"
   - "packages/tsir/src/builtins/es/object.ts"
-  - "packages/translate/src/**"
-  - "lean/TsLean/**"
+  - "packages/translate/src/facade.ts"
+  - "lean/TsLean/Map.lean"
+  - "packages/tsir/test/object-entries-records.test.ts"
+  - "packages/tsir/test/fixtures/mutation-catalogue/catalogue.golden.json"
   - "packages/front/test/object-entries-records.test.ts"
   - "packages/front/test/fixtures/object-entries-records/**"
   - "packages/translate/test/object-entries-records.test.ts"
@@ -26,15 +28,17 @@ touches:
   - "lean/TsLeanCorpus/**"
   - "lean/TsLeanCorpus.lean"
   - "packages/cli/test/golden/corpus.report.digest.json"
-  - ".reports/tsl/drt/pr.json"
   - ".reports/tsl/census/qadi.json"
   - ".reports/tsl/census/generality/**"
+  - "spec/components/007-ownership-tier1.md"
   - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/015-jscollections-semantics.md"
+  - "spec/components/016-construct-coverage.md"
   - "spec/README.md"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-009]
 evidence: []
-ccr: null
+ccr: CCR-EL-342
 ---
 
 # T-P6-46 — `Object.entries` / `Object.fromEntries` over records
