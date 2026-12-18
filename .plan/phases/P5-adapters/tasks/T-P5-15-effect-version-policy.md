@@ -17,6 +17,8 @@ touches:
   - "packages/front/src/adapters/effect.ts"
   - "packages/front/src/diagnostics.ts"
   - "packages/front/test/t-p5-15*.test.ts"
+  - "packages/front/test/mutation-registry.test.ts"
+  - "packages/front/test/origin.test.ts"
   - "packages/front/test/fixtures/t-p5-15*/**"
   - "spec/components/001-effect-adapter-matrix.md"
   - "spec/components/011-effect-adapter.md"
@@ -24,6 +26,7 @@ touches:
   - "spec/behaviors/007-p5-library-adapters.md"
   - "spec/README.md"
   - "spec/invariants.md"
+  - "fixtures/README.md"
 kpis: []
 adrs: [ADR-EL-016]
 evidence: []

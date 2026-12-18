@@ -51,6 +51,8 @@ touches:
   - "packages/front/test/ownership-realm.test.ts"
   - "packages/front/test/mutation-ownership-params-realm.test.ts"
   - "packages/front/test/ownership-integration.test.ts"
+  - "spec/components/006-jsnum-semantics.md"
+  - "packages/front/test/date-intl-model.test.ts"
 hub_exclusive: []
 kpis: [TSL-C3, TSL-S3]
 adrs: [ADR-EL-001, ADR-EL-005, ADR-EL-008]
