@@ -3,7 +3,7 @@ id: T-P4-28
 title: "The full DRT mutation run exits 0 on main again: kill or register the 7 unregistered survivors"
 phase: P4
 lane: drt
-status: review
+status: in-progress
 owner: wf90-impl-T-P4-28
 claimed_at: "2026-12-16T05:24:22Z"
 size: S
@@ -144,3 +144,36 @@ PROTOCOL §9 has reviewers sample the DRT mutation run. A red full run hides new
   - `f.ok + f.throw === 0` → `f.ok === 0` (the reviewer's F3 probe) → "a reaching declaration whose compared cases all throw …" fails.
   - The 9 mutations of the 09:45Z entry are unchanged.
 - Flakes: none. Evidence (`.tmp/` in the worktree, not committed): `full-run3.log`, `full-run3-final.mutation.json`, `full-run2*.`, `esc.log`/`esc.json`, `repro.log`, `full-check.log`.
+
+### 2026-12-18T04:25Z · wf96-rev-T-P4-28 · review → in-progress
+- Verdict: **changes requested**. F1 and F3 of the 11:09Z review are fixed, and the full run is green and reproduces the committed report. Two guards of the new escalation in `main()` still have no killing test (§7 implementer mutations), and the committed report's `corpus` digest is from an older tree. All three fixes are in tests or the report; none changes `scripts/drt-mutation.mjs`.
+- Step 1 (diff vs Deliverables / §7): rebased onto main `f5b04da5a` with no conflict. Main moved only by plan commits since `32d81cf16`, so the code tree is the implementer's final tree. The diff is `scripts/drt-mutation.mjs`, `tests/drt-mutation-survivors.test.ts`, `tests/drt-mutation-survivors-nightly-baseline.test.ts`, `.reports/tsl/drt/mutation.json`, the task file, and a `SPAWNING_TESTS`-only `vitest.config.ts` hunk (2 entries). `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. `node scripts/check-plan.mjs --touches-diff T-P4-28` → exit 0 (6 paths, all inside the touches on main).
+  - The F1 fix (`build(base)` before the nightly-baseline `drt`, exit 2 on a failed rebuild) is correct. `runMutant`'s doc now states that the binary is not restored.
+  - **Deviation 1 (`model:nat-sub` claim text): accepted.** `transfer`'s `a.balance - amount` (fixtures/apps/ledger-service.ts:66) is checked: the guard reads `lookupBalance`'s first match, and a later account of the same name can go negative, so the site is not equivalent. The new text says so, names why the gate cannot see it today (`transfer` is in `notRun`, Effect, T-P5-11), and names the tripwire (WRONG EQUIVALENCE CLAIM once it is compared). The record in both runs is `survived` at PR (1200 cases) and nightly (50850 cases). The tripwire fires only if T-P5-11's inputs produce a duplicate account name. Whoever reviews T-P5-11 should check that this claim is narrowed to `shapeOf` once `transfer` is compared.
+  - Deviation 2 (several full runs while main moved): superseded by the reviewer's run below. Deviation 3 (`SPAWNING_TESTS` entry): accepted (§8, membership-only).
+- Step 2 (acceptance; the diff changes `scripts/drt-mutation.mjs`, so the reviewer re-runs the full command):
+  - `node scripts/drt-mutation.mjs --jobs 3 --out .tmp/rev-full.mutation.json`, on the rebased tree `f5b04da5a` + branch, from 2026-12-18 01:26Z to about 04:20Z at load 5–44 → **exit 0**. Summary: `551 mutants: killed 361 (4 by the nightly profile), survived 0, equivalent 9, uncompared 174, outside-only 5, unreachable 2, stillborn 0, errors 0; score 100 %, kill rate 66.85 %`. `wrongEquivalenceClaims` 0, `staleEquivalenceClaims` 0. Nightly: the same 4 kills (`entryCount` outside-drift `fail:unsupported 0 -> 19`; `scoreOf:const±1:0` at case 334; `isBoundedValue:drop-left-and:0` at case 315). The 9 registered claims survive both profiles.
+  - Compared with the committed report: the same 551 ids, and all 551 mutant records are byte-identical (`json.dumps(sort_keys)` per id: 0 differ). **The only difference in the file is the top-level `"corpus"` digest**: committed `93f218405b05aa45` (tree `2ac497d72`), and the final tree gives `c33ff911cfc452ec`. See F6.
+  - `pnpm check`: not run. The outcome is not approve, so §9 step 5 does not apply.
+- Step 3 probes (reviewer, independent; a detached probe worktree; `tests/drt-mutation-survivors-nightly-baseline.test.ts` + `tests/drt-mutation-survivors.test.ts`, 17 tests):
+  - Killed:
+    - rebuild moved after the nightly-baseline `drt` call → both nightly-baseline tests fail;
+    - `return 2` after a failed rebuild dropped → "the unmutated oracle that does not rebuild…" fails;
+    - `f.ok + f.throw === 0` → `f.throw === 0` → 3 tests fail.
+  - **Survived (2):**
+    - **P9:** the nightly-baseline guard `nightlyBaseline.report === null || nightlyBaseline.report.verdict !== "pass"` → `nightlyBaseline.report === null || false`. 17/17 pass.
+    - **P2:** `build(base)` → `build(trees[trees.length - 1])`, which rebuilds the wrong tree when `--jobs` > 1. 17/17 pass, because both tests use `--jobs 1`, where the two are the same tree.
+  - Both survivors are killable with the existing stubs. A throwaway probe test (not committed) killed each:
+    - P9: the stub `drt` answers `verdict: "fail"` for the first nightly call, and the test expects exit 2;
+    - P2: `--jobs 2`, and the test expects the nightly baseline's `builtFrom` to equal the PR baseline's in `pr[0].dir`. It fails on the mutant and passes on the branch.
+- Step 4 cheap gates (rebased tree):
+  - `pnpm typecheck:packages` → exit 0;
+  - `node scripts/check-front-hygiene.mjs` → exit 0;
+  - `node scripts/check-plan.mjs` → exit 0 (755 valid, 28 warnings, the stale-tracker warning expected on a branch);
+  - `npx vitest run tests/vitest-projects.test.ts tests/drt-mutation-survivors.test.ts tests/drt-mutation-survivors-nightly-baseline.test.ts tests/drt-mutation-post-state.test.ts packages/drt/test/mutation.test.ts` → 80/80.
+- Findings (checklist):
+  - [ ] **F4 (blocking, §7 implementer mutations): pin the nightly-baseline verdict guard.** In `tests/drt-mutation-survivors-nightly-baseline.test.ts`, add a case where the stub `drt` answers a non-`pass` verdict, and a `report: null`, for the unmutated nightly baseline (the first `nightly` call). Expect exit 2, the `the UNMUTATED oracle fails the nightly gate` message, and no nightly mutant run. Reviewer mutation P9 must then fail it.
+  - [ ] **F5 (minor): pin the rebuilt tree at `--jobs` > 1.** Add a run of the first test, or a new one, with `--jobs 2`. Assert that the nightly baseline runs in the PR baseline's tree, built from the same unmutated sources. Reviewer mutation P2 must then fail it.
+  - [ ] **F6 (blocking): the committed report must come from the final tree.** `.reports/tsl/drt/mutation.json`'s `corpus` digest is `2ac497d72`'s (`93f218405b05aa45`); the tree that merges gives `c33ff911cfc452ec`. Every mutant record is otherwise identical. Commit the report of a full run on the final tree. The reviewer's run above is one: `/home/yopu/Project/Perso/tsl-T-P4-28/.tmp/rev-full.mutation.json`, exit 0, on `f5b04da5a` + this branch's script. Copy it if main's corpus inputs have not moved since; otherwise re-run. The committed-report pin test must still pass.
+- Flakes: none (no test failure in steps 2–4).
+- Next: F4–F6 are test and report changes only, and `scripts/drt-mutation.mjs` stays as it is. Then the pre-review gate, `status: review`. Solo merge stays (§7 exception (a)). Under §9 step 2, the next review re-runs the full command if the script changes; this run is the reference for the unchanged script.
