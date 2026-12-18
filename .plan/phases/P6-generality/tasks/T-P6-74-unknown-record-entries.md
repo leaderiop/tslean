@@ -3,7 +3,7 @@ id: T-P6-74
 title: "`unknown`-valued records through the T-P6-46 forms and array callbacks: `Object.entries`/`Object.fromEntries` of a `Record<string, unknown>`, `map`/`filter` over `[string, unknown]` pairs, a tuple literal storing an `unknown` value, and `Object.fromEntries([])` in an `unknown` slot (TSL-E101, TSL-E116)"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf114-impl-T-P6-74
 claimed_at: 2026-12-18T14:15:35Z
 size: M
@@ -266,3 +266,20 @@ design reason (unlike `===`, R-Identity, `TSL-E303`). The Lean side is generic: 
 - Baseline-only: n/a (no full run by the implementer, §7). Flakes: none. Load 6.5-8.5 throughout.
 - Tree: dbeba8ecf (base main 9d093508a).
 - Open: none. Next: reviewer — finding-specific re-check of F1/F2, then §9 step 5.
+
+### 2026-12-18T17:20Z · wf114-rev-T-P6-74 · review → in-progress (changes requested, second review)
+- Reviewed tree 3233ac018 (fix dbeba8ecf; base main 9d093508a, main unmoved, no rebase needed). §9 step 1: tracker diff empty; `node scripts/check-plan.mjs --touches-diff T-P6-74` → 28 paths, all inside touches on main; the `expr.ts` hub change is local to `plainObjectSlotRead` (this task's function). F1 approach (refuse a narrowing `filter`, no translator change) accepted: the front's `keepsElement` option branch matches the translator's `predicatePayload` (TSIR-equal implies `tyOf`-equal).
+- Acceptance re-run: `npx vitest run packages/front/test/unknown-record-entries.test.ts packages/translate/test/unknown-record-entries.test.ts` → exit 0 (2 files, 45 tests); `npx vitest run packages/front/test/unknown-passthrough-params.test.ts packages/front/test/object-entries-records.test.ts packages/translate/test/unknown-passthrough-params.test.ts packages/translate/test/object-entries-records.test.ts` → exit 0 (4 files, 73 tests). Generators/Lean/spec acceptance unchanged by dbeba8ecf (no source of a regenerated artifact changed; first review's runs stand).
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` 759 valid (20 warnings).
+- Probes (throwaway fixture, extractTypeValid → translate → real Lean, removed): F1's four shapes refused TSL-E101; also refused: an optional-pair receiver narrowed to `[string, string]`, `unknown[]` narrowed to `{}`. Extracted, elaborated and `#guard`ed against Node: an inferred presence predicate over `(Pair | undefined)[]`, an alias-kept `p is P2`, `(readonly unknown[] | undefined)[]` and `(Rec | undefined)[]` presence filters, `x is unknown`, and F2's read with double parentheses `sizeOf(((c)))` (12 values; a control row rejected). **F2 resolved** (walk equivalent, removed; row added).
+- Reviewer mutations on `keepsElement`/`sameType` (each alone; suites: front unknown-record-entries, unknown-passthrough-params, unknown-holder-records, object-entries-records; translate unknown-record-entries, unknown-passthrough-params):
+  - S1 option branch's `sameType(elem.some, t.elem)` dropped (any filter over an optional element admitted) → **SURVIVED**; reachable: `(xs: ReadonlyArray<Pair | undefined>) => xs.filter((p): p is readonly [string, string] => p !== undefined && typeof p[1] === "string")` then extracts, the translator emits, Lean rejects (Type mismatch).
+  - S2 `sameType` map case's value comparison dropped → **SURVIVED**; reachable: `(xs: readonly Record<string, unknown>[]): readonly Record<string, string>[] => xs.filter((r): r is Record<string, string> => r !== undefined)` extracts, Lean Type mismatch.
+  - S3 `sameType` option case → `true` → **SURVIVED**; reachable: `(xs: ReadonlyArray<Pair | undefined>) => xs.filter((p): p is readonly [string, string] | undefined => p === undefined || typeof p[1] === "string")` extracts, Lean Type mismatch.
+  - Equivalent survivors (accepted): S4 tuple length check dropped (a tuple predicate of another length is not assignable, an optional/rest tuple is TSL-E115 first); S5 `receiver === null` admitted (a `filter` always has a receiver); S6 map `plain` check dropped (an ES `Map` holding `unknown` is refused TSL-E101 at its own use; no predicate turns a `Map` into a `Record`).
+- Findings (changes requested):
+  - [x] F1 resolved (base refuses every narrowing shape probed).
+  - [x] F2 resolved.
+  - [ ] **F3 (test gap, soundness guard): three reachable branches of `keepsElement`/`sameType` have no killing test.** The implementer's list ("no survivors") did not mutate them. Add refused rows (code, line, message) to `packages/front/test/fixtures/unknown-record-entries/refused.ts` for the three shapes above (an optional receiver narrowed past its payload; a `Record<string, unknown>` element narrowed to `Record<string, string>`; an optional element narrowed to another optional), and record S1–S3 as killed by them.
+  - [ ] Nit: the implementer's previous entry is stamped `16:05Z`, before the review it answers (`16:55Z`); stamp entries in order.
+- Not run (bounce before §9 step 5): rebase, R4, pre-merge gate.
