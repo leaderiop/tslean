@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 33 |
-| `claimed` | 7 |
+| `claimed` | 5 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 432 |
+| `done` | 434 |
 | `dropped` | 17 |
 | **total** | **498** |
 
@@ -466,7 +466,7 @@ Sizes: S = 181, M = 234, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P5-19](phases/P5-adapters/tasks/T-P5-19-effect-divergence-kinds-spec.md) | EL-COMP-009 §8 states the Effect divergence kinds and verdicts the DRT gate reports (T-P5-11) | drt | S |  | T-P5-11, T-P5-18, T-P4-28, T-P4-29 |  | `todo` | — |
 | [T-P5-20](phases/P5-adapters/tasks/T-P5-20-effect-test-scratch-tmpdir.md) | The T-P5-03c Effect runner test writes its scratch module under the OS temp dir, and the test-tree purity tripwire sees a repository root by its value, not its name | drt | S |  | — |  | `done` | wf109-impl-T-P5-20 |
 | [T-P5-21](phases/P5-adapters/tasks/T-P5-21-effect-oracle-port-data-field.md) | The Lean DRT oracle and the Node stubs run an Effect computation whose port record has a data (non-function) field | drt | M |  | T-P6-72 |  | `done` | wf110-impl-T-P5-21 |
-| [T-P5-22](phases/P5-adapters/tasks/T-P5-22-schema-domain-spec.md) | Specify the schema input-domain discharge (EL-COMP-005 manifest, EL-COMP-009 §8.6, EL-COMP-013 §4) | adapters | S |  | T-P5-12, T-P6-52 |  | `claimed` | wf113-impl-T-P5-22 |
+| [T-P5-22](phases/P5-adapters/tasks/T-P5-22-schema-domain-spec.md) | Specify the schema input-domain discharge (EL-COMP-005 manifest, EL-COMP-009 §8.6, EL-COMP-013 §4) | adapters | S |  | T-P5-12, T-P6-52 |  | `done` | wf113-impl-T-P5-22 |
 | [T-P5-EXIT](phases/P5-adapters/tasks/T-P5-EXIT-p5-exit.md) | P5 exit: adapters, Effect proof port, ADR-EL-016 Accepted | adapters | S |  | T-P5-04a, T-P5-04b, T-P5-04c, T-P5-04d, T-P5-04e, T-P5-03c, T-P5-05, T-P5-06, T-P5-07, T-P5-08, T-P5-09, T-P5-10, T-P5-11, T-P5-12, T-P5-14, T-P5-15, T-P5-16, T-P5-17, T-P5-18, T-P5-19, T-P5-20, T-P5-21, T-P5-22, T-P3-EXIT, T-P4-EXIT |  | `todo` | — |
 
 ## P6 — Generality corpus
@@ -525,7 +525,7 @@ Sizes: S = 181, M = 234, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-50](phases/P6-generality/tasks/T-P6-50-mixed-logical-condition.md) | A mixed `&&`/`\|\|` read only for its truthiness (an `if` test, `!`, another condition) translates: std-semver `checkIdentifier` | translate | M |  | — |  | `done` | wf86-impl-T-P6-50 |
 | [T-P6-51](phases/P6-generality/tasks/T-P6-51-generality-proofs-gate.md) | The generality proof libraries are gated: a check-step re-runs `verify --project --proofs` for each D-13 library with a proof library | evidence | S |  | T-P6-03a |  | `done` | wf80-impl-T-P6-51 |
 | [T-P6-52](phases/P6-generality/tasks/T-P6-52-date-objects-realm-7.md) | Date objects under realm.7: `new Date(t)`, `new Date(d)`, the UTC members, `setTime`, number-hint coercion and NaN time values over a modelled time-value cell, with located `a:realm.7` reliances | translate | L |  | T-P6-32, T-P5-12 |  | `done` | wf111-impl-T-P6-52 |
-| [T-P6-53](phases/P6-generality/tasks/T-P6-53-date-setters-on-a-local-receiver.md) | Date setters on a local receiver: a spec 007 §4a change (own CCR) admits a `Date` writer on a local exactly where §2-§4 admit a field write to a local record of the same provenance; `TSL-E313` elsewhere; alias grid | front | M |  | T-P6-52 |  | `claimed` | wf113-impl-T-P6-53 |
+| [T-P6-53](phases/P6-generality/tasks/T-P6-53-date-setters-on-a-local-receiver.md) | Date setters on a local receiver: a spec 007 §4a change (own CCR) admits a `Date` writer on a local exactly where §2-§4 admit a field write to a local record of the same provenance; `TSL-E313` elsewhere; alias grid | front | M |  | T-P6-52 |  | `done` | wf113-impl-T-P6-53 |
 | [T-P6-54](phases/P6-generality/tasks/T-P6-54-local-time-parametric-zone-realm-8.md) | Local time behind a parametric `Zone` (realm.8): `TsLean.JsDate.Zone` with law fields, LocalTime and UTC per ECMA-262 §21.4.1.25-26, local get*/set*, `getTimezoneOffset` as an exact JsNum; multi-zone Node grids and a per-zone DRT | lean | L |  | T-P6-52, T-P6-53 |  | `todo` | — |
 | [T-P6-55](phases/P6-generality/tasks/T-P6-55-date-time-string-format-parse.md) | Date Time String Format parse (ECMA-262 §21.4.1.32) for `new Date(str)`: a date-only string is UTC, a date-time without offset is local (realm.8), a string outside the format fails `unsupported` | front | M |  | T-P6-54, T-P6-44 |  | `todo` | — |
 | [T-P6-56](phases/P6-generality/tasks/T-P6-56-optional-parameter-including-null.md) | Optional parameter whose type includes null (`x?: T \| null`): lower the null-and-undefined option that `TSL-E123` refuses today (29 tempo declarations, including every core `inputDate`) | front | M |  | T-P6-01b |  | `todo` | — |
