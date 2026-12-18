@@ -263,3 +263,30 @@ train: ready
 - `pnpm check`: deferred to §9 step 5 (the train's full gate).
 - Baseline-only: n/a (no full gate here).
 - Next: re-review; run the root `tests/*.test.ts` files that scan `packages/**` (as the train asked), then the train.
+
+### 2026-12-18T06:25Z · wf109-rev-T-P5-12 · review (approved (train), re-review after wf109-train-3)
+- Reviewed 98be9bea4, based on main 1dcac918d (main has not moved; merge-base = main, so no rebase was needed). §9 steps 1 to 5 in train form (§9.1). This is not a solo exception: the diff has no §7 (a)/(b) path (the `vitest.config.ts` hunk adds SPAWNING_TESTS entries only), it is not an exit task, and its priority is normal.
+- Step 1: this round's diff is commit 0168b2208.
+  - The `EFFECT_SEAMS` entry for `packages/front/src/index.ts` is in place, with its reason. BEH-EL-025, INV-EL-021, the BEH-EL-025 traceability row and the `spec/README.md` Change History (CCR-EL-337) name it. No body text still states a seam count.
+  - The rename `dir` → `goldenDir` is in place.
+  - Deviation (touches amendment by plan commit 1dcac918d, CCR-EL-337 reserved) accepted. BEH-EL-025 requires that adding a seam be a reviewed spec change. T-P5-11 / CCR-EL-334 is the precedent. Routing the import around the scan would have hidden a real reach into the adapter.
+  - `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty.
+  - `node scripts/check-plan.mjs --touches-diff T-P5-12` → 0 (21 paths, all inside its touches on main).
+  - No §8.1 hub touched.
+- Step 2: `node spec/scripts/check-registries.mjs` 0; `check-links.mjs` 0 (288); `check-ccr.mjs` 0 (330 registered, 330 cited). `npx vitest run tests/t-p5-08-adapter-boundary.test.ts tests/test-tree-purity.test.ts tests/vitest-projects.test.ts` → 48 passed. The earlier acceptance runs (verify --gate, re-pin, digest) stand: no generator input changed (see R4 below).
+- Step 3: independent probes, each hand-applied and then reverted. All were killed:
+  - the barrel re-export line removed from `packages/front/src/index.ts` → the adapter-boundary "closed list" test fails, because a stale seam is caught as well;
+  - the seam key renamed to `packages/front/src/indexx.ts` → the same test fails;
+  - the temp `dir` of the drt-wiring test replaced by `join(REPO, "fixtures/probe")` → test-tree-purity flags `schema-domain-report.test.ts:252` and `:266`.
+  - Survivors: none.
+  - Note, outside this task: the tripwire does not flag `join(REPO, ".tmp-probe")`, because it keys on repository directory names.
+- Step 4, cheap gates: `pnpm -s typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0; `node scripts/check-plan.mjs` 0 (756 tasks valid, 24 warnings).
+- Step 5, pre-merge gate on 98be9bea4:
+  - Whole suites: `npx vitest run packages/cli` 923 passed; `packages/drt` 489 passed; `packages/tsir` 2079 passed; `packages/front` 8922 passed; root `tests` 1321 passed, 3 failed. All 3 failures are the known KNOWN-FAILURE `evaluate-decision.differential` tests (baseline).
+  - Check-steps (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one at a time): 71-tsir-determinism 0, 71-census-freshness 0, 72-tsir-goldens 0, 73-assumptions 0, 74-corpus-lean 0, 80-drt-pr 0 (pin fresh), 90-report-claims 0.
+  - R4: `scripts/gen-tsir-goldens.mjs` 0 and `scripts/gen-corpus-lean.mjs` 0, with no diff (`git status` clean). The digest is checked by `verify.test.ts`, which passed within the cli suite.
+- Flakes: none (load 7-11).
+- `pnpm check`: not run by the reviewer (merge train, §9.1). The train's full gate ticks acceptance 3.
+- Baseline-only: n/a (no full gate here). The root suite's only failures are the baseline.
+- Verdict: approved (train).
+train: ready
