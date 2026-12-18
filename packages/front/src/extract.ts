@@ -13,6 +13,8 @@ import type { LoadedProject } from "./project.ts"
 import { extractProgram as extractProgramInternal, refuseAfterLowering, refuseUnmodelledModuleState, type DeclarationOutcome as LoweredOutcome, type LateRefusal } from "./lower/module.ts"
 import { listExactConstantReflection, REALM_SIX, type ExactnessViolation, type RealmReliance } from "./ownership/exact.ts"
 import { attachOwnershipFacts, ownershipFindings } from "./ownership/integrate.ts"
+import { programFreshResults } from "./ownership/local.ts"
+import { provisionalBuilderRefusals } from "./lower/receiver-mutation.ts"
 import { dateReliances, realmAssumptions, REALM_SEVEN } from "./ownership/realm.ts"
 import { asyncAssumptions } from "./adapters/async.ts"
 import { effectAssumptions } from "./adapters/effect.ts"
@@ -140,6 +142,10 @@ export async function extractProgram(
         outcomes,
         refused.map((r) => ({ decl: r.decl, code: r.code, message: r.message, ...(spans.has(r.decl) ? { span: spans.get(r.decl) as SourceSpan } : {}) })),
       )
+      // A user call's result is a local builder's fresh storage only when the callee returns fresh, unshared values
+      // (T-P6-75, spec 007 §4a): the lowering admitted such builders provisionally, one declaration at a time; the
+      // whole program's fact re-judges them here, before any pass reads the program as final.
+      refuseAfterLowering(program, outcomes, provisionalRefusals(program))
       // The declared exact boundaries (`//@ exact <param>`, T-P3-11) feed
       // R-Exact, so they are scanned before the passes run.
       const boundaries = collectExactBoundaries(program, options.repoRoot)
@@ -225,6 +231,21 @@ export async function extractProgram(
     options.repoRoot,
     registry,
   )
+}
+
+/** The declarations whose local builder the lowering admitted on its provisional reading of a user call's result and the
+ * program's fresh-result fact does not (T-P6-75): each is refused `TSL-E313` at the first such call. A callee refused
+ * at extraction is not in the program, so it contributes no fact (its callers are refused `TSL-E217` in any case). */
+function provisionalRefusals(program: TsirProgram): LateRefusal[] {
+  const fresh = programFreshResults(program)
+  const refusals: LateRefusal[] = []
+  for (const module of program.modules) {
+    for (const fn of module.functions) {
+      const refused = provisionalBuilderRefusals(fn.body, new Set(fn.params.map((p) => String(p.id))), fresh)
+      if (refused !== undefined) refusals.push({ decl: fn.id, code: "TSL-E313", message: refused.message, span: refused.span })
+    }
+  }
+  return refusals
 }
 
 /** Internal error unless the program's declaration ids are unique (T-P6-35): every function and constant id across

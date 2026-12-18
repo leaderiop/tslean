@@ -9,7 +9,7 @@ import type {
   TsirType,
 } from "@ts-lean/tsir"
 import { builtinCallOf } from "@ts-lean/tsir/builtins"
-import { everyRoot, isFreshStorage, valueRoots, valueShape, writeCallOf, type WriteCall } from "../value-sources.ts"
+import { everyRoot, isFreshStorage, isUniquelyOwned, NO_FRESH_RESULTS, valueRoots, valueShape, writeCallOf, type FreshResults, type WriteCall } from "../value-sources.ts"
 import { PRIMITIVE_KINDS, exprParts, placeExprs, stmtParts, walkExpr, walkStmts, type TsirPart, type TsirVisitor } from "@ts-lean/tsir"
 
 /** The ownership codes this analysis emits. They are registered
@@ -155,7 +155,7 @@ const isFunctionValue = (expr: TsirExpr): boolean => (expr as { readonly type?: 
 /** "Locally allocated" (spec 007 §1) is `isFreshStorage` (`value-sources.ts`) of a value with slots a write can reach. A function
  * value is fresh storage too (a closure holds its captures), but it has no slots: no write through a local reaches it, and a
  * local naming it is not an owned container, so it never makes its local allocated. */
-const allocatesStorage = (expr: TsirExpr): boolean => isFreshStorage(expr) && !isFunctionValue(expr)
+const allocatesStorage = (expr: TsirExpr, fresh: FreshResults = NO_FRESH_RESULTS): boolean => isFreshStorage(expr, fresh) && !isFunctionValue(expr)
 
 /** Whether a kept result of this receiver call reaches the receiver's own slots:
  * a live view (`xs.values()`), or `valueOf`, which returns an object receiver
@@ -242,8 +242,8 @@ function joinContents(all: readonly Contents[], unknown = false): Contents {
  * `value-sources.ts`), the captures of a closure, and "unknown" for anything
  * whose origin the function cannot see. An operand that is only READ (a `cond`
  * test, an index key, a `when` test) brings nothing: it is not a source of the value. */
-function valueContents(expr: TsirExpr): Contents {
-  const roots = valueRoots(expr)
+function valueContents(expr: TsirExpr, fresh: FreshResults = NO_FRESH_RESULTS): Contents {
+  const roots = valueRoots(expr, fresh)
   return { locals: everyRoot(roots), unknown: roots.opaque }
 }
 
@@ -512,7 +512,10 @@ interface ExcludedArgument {
   readonly local: LocalId
 }
 
-function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: ExcludedArgument): Facts {
+function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: ExcludedArgument, fresh: FreshResults = NO_FRESH_RESULTS): Facts {
+  // A call of a user function with a fresh result (T-P6-75) allocates what it returns and holds nothing: a local it
+  // initialises is locally allocated (spec 007 §1), and a value it is stored into holds nothing from it.
+  const contentsOf = (expr: TsirExpr): Contents => valueContents(expr, fresh)
   const locals = new Set<LocalId>()
   const allocated = new Set<LocalId>()
   const escaped = new Set<LocalId>()
@@ -566,17 +569,17 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
   const storeAllocation = (root: LocalId, value: TsirExpr, anchor: object): void => {
     const isRoot = (expr: TsirExpr): boolean => expr.k === "var" && String(expr.ref) === root
     if (value.k === "object" || (value.k === "spreadUpdate" && isRoot(value.base))) {
-      for (const f of value.fields) store(root, valueContents(f.value), anchor, f.name)
+      for (const f of value.fields) store(root, contentsOf(f.value), anchor, f.name)
       return
     }
     if (value.k === "array") {
       const spreads = value.items.filter((item) => item.k === "spread" && isRoot(item.value))
       if (spreads.length === 1) {
-        store(root, joinContents(value.items.filter((item) => !spreads.includes(item)).map((item) => valueContents(item.value))), anchor)
+        store(root, joinContents(value.items.filter((item) => !spreads.includes(item)).map((item) => contentsOf(item.value))), anchor)
         return
       }
     }
-    store(root, valueContents(value), anchor)
+    store(root, contentsOf(value), anchor)
   }
   /** Locals reassigned (a whole-local assignment) to something that does not
    * allocate: not every reaching definition allocates (spec 007 §1). */
@@ -763,7 +766,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
     if (statement.k === "let") {
       locals.add(statement.id)
       if (statement.init !== null) {
-        if (allocatesStorage(statement.init)) {
+        if (allocatesStorage(statement.init, fresh)) {
           allocated.add(statement.id)
           allocatedInit.add(statement.id)
           storeAllocation(statement.id, statement.init, statement)
@@ -782,10 +785,10 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
         if (depth > 0) {
           const step = placeStep(statement.target)
           deepMutations.push({ root, via: "assign", depth, step, anchor: statement })
-          store(root, valueContents(statement.value), statement, step)
+          store(root, contentsOf(statement.value), statement, step)
         } else {
           reassigned.add(root)
-          if (allocatesStorage(statement.value)) {
+          if (allocatesStorage(statement.value, fresh)) {
             storeAllocation(root, statement.value, statement)
             // A parameter reassigned to a fresh value is rebound all the same: a
             // later write reaches that value, not the caller's argument (T-P3-16).
@@ -830,7 +833,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
         // elements may still be those of locals (`xs.slice()`, `m.values()`):
         // an escape of the binding is one of theirs.
         else scanExpr(statement.iterable, undefined)
-        const sources = [...valueContents(statement.iterable).locals]
+        const sources = [...contentsOf(statement.iterable).locals]
         if (sources.length > 0) elementSources.set(statement.binding, sources)
       }
       walk(statement.body)
@@ -881,7 +884,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
         // A fresh temporary (`[...new Set([...a, ...b])].sort()`) is written, not
         // what it was built from.
         if (call.indirect === true || call.operand === null || isFreshStorage(call.operand)) return
-        for (const reached of valueContents(call.operand).locals) {
+        for (const reached of contentsOf(call.operand).locals) {
           deepMutations.push({ root: reached, via: "call", depth: 2, step: null, anchor: expr })
         }
         return
@@ -894,7 +897,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
       // The call may store any other operand into the operand's storage; a
       // writer that puts one value in several slots (`fill`) or copies slots
       // onto slots (`copyWithin`) makes the operand hold one value twice.
-      const stored = joinContents(exprParts(expr).filter((p) => !Array.isArray(p) && p !== call.operand).map((p) => valueContents(p as TsirExpr)))
+      const stored = joinContents(exprParts(expr).filter((p) => !Array.isArray(p) && p !== call.operand).map((p) => contentsOf(p as TsirExpr)))
       if (call.duplicatesSlots === true) selfStored.add(root)
       store(root, call.duplicatesSlots ? { locals: stored.locals, unknown: true } : stored, expr, step)
     },
@@ -911,7 +914,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
       if (expr.k !== "extCall" && expr.k !== "libCall") return
       const parts = exprParts(expr).filter((p): p is TsirExpr => !Array.isArray(p))
       const values = parts.filter((p) => p.k !== "lambda" && !isFunctionValue(p))
-      const sources = [...joinContents(values.map(valueContents)).locals]
+      const sources = [...joinContents(values.map(contentsOf)).locals]
       if (sources.length === 0) return
       for (const p of parts) {
         if (p.k === "lambda") for (const param of p.params) elementSources.set(param.id, sources)
@@ -1079,6 +1082,90 @@ function retentionFixpoint(functions: readonly TsirFunction[]): { readonly facts
   }
 }
 
+/** The `return` statements of a function's own body: every nested block of a statement, never a function value's
+ * body (its `return` leaves the lambda). */
+function ownReturns(body: readonly TsirStmt[]): Extract<TsirStmt, { readonly k: "return" }>[] {
+  const out: Extract<TsirStmt, { readonly k: "return" }>[] = []
+  const visit = (statements: readonly TsirStmt[]): void => {
+    for (const statement of statements) {
+      if (statement.k === "return") out.push(statement)
+      for (const part of stmtParts(statement)) if (Array.isArray(part)) visit(part as readonly TsirStmt[])
+    }
+  }
+  visit(body)
+  return out
+}
+
+/** Whether `fn` may have a fresh result at all (T-P6-75): a plain function whose result can hold a reference. An async
+ * function returns a promise, and a body with a generator block (`Effect.gen`) or a `yield*` returns what that machinery
+ * builds, not its `return` value: neither is judged here. */
+function freshResultCandidate(fn: TsirFunction): boolean {
+  if (PRIMITIVE_KINDS.has(fn.result.k) || fn.effects.async) return false
+  let generator = false
+  walkStmts(fn.body, {
+    stmt: (statement) => {
+      if (statement.k === "genBlock") generator = true
+    },
+    expr: (expr) => {
+      if (expr.k === "yieldStar") generator = true
+    },
+  })
+  return !generator
+}
+
+/** The user functions whose every call result is fresh storage the caller alone holds (T-P6-75, spec 007 §1 *Fresh
+ * result*): every `return` of the function's own body hands back
+ *
+ * - a uniquely owned value (`isUniquelyOwned`: `new Date(t)`, `new Date(d)`, `{ n: 1 }`, `[]`), where a call of a
+ *   function of the set counts as one (`return fromISO(s)`), or `undefined` (`return;`); or
+ * - a bare local the function owns and only returns: locally allocated (every definition fresh storage), with no escape
+ *   anywhere in the body (no store into another value, module state or a parameter, no capture, no binding to another
+ *   name, no `throw`, no retaining call) and holding nothing another name reaches (no local, parameter or value of
+ *   unknown origin stored into it), so the callee keeps no reference to what it returns, on any path.
+ *
+ * The greatest fixpoint: start from every candidate and drop a function while one of its returns fails under the current
+ * set. A recursive function is kept only when every return is fresh assuming its recursive calls are: an induction on
+ * the depth of the calls that return, so a function that never returns (`f() { return f() }`) is vacuously in the set.
+ * A function outside the program (an external, a function refused at extraction), a function value (`l:` callee) and a
+ * module constant holding one are never in it: their bodies are not here to judge. `retains` is the program's
+ * retention summary (`retentionFixpoint`). */
+export function freshResults(functions: readonly TsirFunction[], retains: RetentionOracle): ReadonlySet<string> {
+  const candidates = functions.filter(freshResultCandidate)
+  let fresh = new Set<string>(candidates.map((fn) => String(fn.id)))
+  for (;;) {
+    const next = new Set<string>()
+    for (const fn of candidates) {
+      if (!fresh.has(String(fn.id))) continue
+      const returns = ownReturns(fn.body)
+      let facts: Facts | undefined
+      const ownedOnlyReturned = (value: TsirExpr): boolean => {
+        if (value.k !== "var" || !String(value.ref).startsWith("l:")) return false
+        const local = String(value.ref) as LocalId
+        facts ??= collect(fn, retains, undefined, fresh)
+        const held = facts.contents.get(local)
+        return (
+          facts.allocated.has(local) &&
+          !facts.escaped.has(local) &&
+          !facts.params.includes(local) &&
+          !facts.selfStored.has(local) &&
+          (held === undefined || (held.locals.size === 0 && !held.unknown))
+        )
+      }
+      const ok = returns.every((r) => r.value === null || isUniquelyOwned(r.value, fresh) || ownedOnlyReturned(r.value))
+      if (ok) next.add(String(fn.id))
+    }
+    if (next.size === fresh.size) return fresh
+    fresh = next
+  }
+}
+
+/** {@link freshResults} of a whole program, over its own retention summary: the fact the lowering's builder rule is
+ * re-judged by (`provisionalBuilderRefusals`, `lower/receiver-mutation.ts`, from `extract.ts`). */
+export function programFreshResults(program: TsirProgram): ReadonlySet<string> {
+  const functions = program.modules.flatMap((m) => m.functions)
+  return freshResults(functions, retentionFixpoint(functions).oracle)
+}
+
 /** The TSL-E300 finding of one deep mutation, or `undefined` (T-P0-44: every
  * rule is "can precede", see `canPrecede`). A write through a `for...of` binding
  * over a place of a local is a write of that local's interior; a parameter
@@ -1216,7 +1303,12 @@ export function analyzeLocalMutation(program: TsirProgram): LocalMutationAnalysi
   const violations: LocalMutationViolation[] = []
 
   const functions = program.modules.flatMap((m) => m.functions)
-  const factsByFn = retentionFixpoint(functions).facts
+  const retention = retentionFixpoint(functions)
+  // A local initialised by a call of a function with a fresh result is locally allocated (T-P6-75): the facts are
+  // collected again under that set when it is not empty. The retention summary stays the one computed without it, a
+  // superset (a fresh result only removes what a value is known to hold, never adds an escape).
+  const fresh = freshResults(functions, retention.oracle)
+  const factsByFn = fresh.size === 0 ? retention.facts : new Map(functions.map((fn) => [fn.id, collect(fn, retention.oracle, undefined, fresh)] as const))
 
   for (const module of program.modules) {
     for (const fn of module.functions) {

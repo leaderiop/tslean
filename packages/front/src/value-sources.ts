@@ -38,7 +38,8 @@ export interface ValueShape {
 
 /** How the result of a built-in call relates to its operands. */
 type ResultRelation =
-  | { readonly k: "fresh" } // allocates its result (a constructor, a member returning a new container)
+  | { readonly k: "fresh"; readonly holds: boolean } // allocates its result (a constructor, a member returning a new container); `holds`: it may hold its operands
+
   | { readonly k: "operand"; readonly operand: TsirExpr } // returns one of its operands itself (`arr.sort()`, `o.valueOf()`)
   | { readonly k: "view"; readonly receiver: TsirExpr } // a live iterator over the receiver's storage
   | { readonly k: "other" } // a result that may be, or be part of, any operand
@@ -53,7 +54,7 @@ function resultRelation(expr: Extract<TsirExpr, { readonly k: "libCall" | "extCa
   const receiver = expr.receiver ?? undefined
   switch (result.k) {
     case "fresh":
-      return { k: "fresh" }
+      return { k: "fresh", holds: !isDateConstructor(call.ref) }
     case "view":
       return receiver === undefined ? { k: "other" } : { k: "view", receiver }
     case "operand": {
@@ -64,6 +65,11 @@ function resultRelation(expr: Extract<TsirExpr, { readonly k: "libCall" | "extCa
       return { k: "other" }
   }
 }
+
+/** `new Date(…)` (T-P6-75, spec 007 §1): a `Date` is a record of one slot, its [[DateValue]], a Number (ECMA-262
+ * §21.4.2.1: step 4.a READS a `Date` argument's slot, steps 4.b-c compute a time value; nothing else is stored), so the new
+ * object holds no reference to any operand. `new Date(x)` of a `Date` `x` is fresh storage holding nothing: uniquely owned. */
+const isDateConstructor = (ref: BuiltinRef): boolean => ref.owner === "Date" && ref.member === "constructor" && ref.placement === "constructor"
 
 /** A call of an ES built-in that writes one of its operands in place (`xs.push(x)`,
  * `Object.assign(t, s)`, `m.set(k, v)`): the catalogue row's `writes` fact, with the operand
@@ -150,9 +156,21 @@ function callbackResults(expr: TsirExpr): ValueSource[] {
   return returnsReference ? [{ k: "opaque" }] : []
 }
 
+/** The user functions whose call result is fresh storage holding nothing another name reaches (T-P6-75, spec 007
+ * §1 *Fresh result*): a program-wide fact (`freshResults`, `ownership/local.ts`), keyed by the callee's declaration id.
+ * {@link NO_FRESH_RESULTS}, the default of every predicate below, reads every user call result as a value of unknown
+ * origin; a `ReadonlySet<DeclId>` is one. */
+export interface FreshResults {
+  readonly has: (callee: string) => boolean
+}
+
+/** No user call has a fresh result: the conservative reading (spec 007 §1 before T-P6-75). */
+export const NO_FRESH_RESULTS: FreshResults = { has: () => false }
+
 /** How the value of `expr` relates to the values of its direct operands: one
- * level, exhaustive over `TsirExpr["k"]` (a new kind is a compile error here). */
-export function valueShape(expr: TsirExpr): ValueShape {
+ * level, exhaustive over `TsirExpr["k"]` (a new kind is a compile error here). A call of a user function `fresh`
+ * names allocates its result and holds nothing (its every return is uniquely owned). */
+export function valueShape(expr: TsirExpr, fresh: FreshResults = NO_FRESH_RESULTS): ValueShape {
   if (isPrimitive(expr)) return { primitive: true, allocates: false, sources: [] }
   const shape = (allocates: boolean, sources: readonly ValueSource[]): ValueShape => ({ primitive: false, allocates, sources })
   switch (expr.k) {
@@ -177,6 +195,9 @@ export function valueShape(expr: TsirExpr): ValueShape {
     case "index":
       return shape(false, part([expr.arr]))
     case "call":
+      // T-P6-75: the callee allocates what it returns and keeps no reference to it (`freshResults`); the arguments
+      // still escape into the call as the callee's retention says (`ownership/local.ts`), but the result holds none.
+      if (fresh.has(String(expr.callee))) return shape(true, [])
       return shape(false, [...part(expr.args), { k: "opaque" }])
     case "yieldStar":
       return shape(false, [...part([expr.arg]), { k: "opaque" }])
@@ -204,7 +225,7 @@ export function valueShape(expr: TsirExpr): ValueShape {
       const relation = resultRelation(expr)
       switch (relation.k) {
         case "fresh":
-          return shape(true, [...held(operands(expr)), ...callbackResults(expr)])
+          return shape(true, relation.holds ? [...held(operands(expr)), ...callbackResults(expr)] : [])
         case "operand":
           return shape(false, [{ k: "is", of: relation.operand, retyped: false }, ...part(operands(expr, relation.operand))])
         case "view":
@@ -245,9 +266,9 @@ const emptyRoots = (): MutableRoots => ({ same: new Set(), part: new Set(), view
 export const everyRoot = (roots: ValueRoots): Set<LocalId> => new Set([...roots.same, ...roots.part, ...roots.view, ...roots.held])
 
 /** The roots of the value of `expr`, folding {@link valueShape} transitively. */
-export function valueRoots(expr: TsirExpr): ValueRoots {
+export function valueRoots(expr: TsirExpr, fresh: FreshResults = NO_FRESH_RESULTS): ValueRoots {
   const out = emptyRoots()
-  for (const source of valueShape(expr).sources) {
+  for (const source of valueShape(expr, fresh).sources) {
     switch (source.k) {
       case "local":
         out.same.add(source.local)
@@ -259,7 +280,7 @@ export function valueRoots(expr: TsirExpr): ValueRoots {
         out.opaque = true
         break
       case "is": {
-        const child = valueRoots(source.of)
+        const child = valueRoots(source.of, fresh)
         for (const root of child.same) out.same.add(root)
         for (const root of child.part) out.part.add(root)
         for (const root of child.view) out.view.add(root)
@@ -268,19 +289,19 @@ export function valueRoots(expr: TsirExpr): ValueRoots {
         break
       }
       case "part": {
-        const child = valueRoots(source.of)
+        const child = valueRoots(source.of, fresh)
         for (const root of everyRoot(child)) out.part.add(root)
         if (child.opaque) out.opaque = true
         break
       }
       case "view": {
-        const child = valueRoots(source.of)
+        const child = valueRoots(source.of, fresh)
         for (const root of everyRoot(child)) out.view.add(root)
         if (child.opaque) out.opaque = true
         break
       }
       case "held": {
-        const child = valueRoots(source.of)
+        const child = valueRoots(source.of, fresh)
         for (const root of everyRoot(child)) out.held.add(root)
         if (child.opaque) out.opaque = true
         break
@@ -300,11 +321,11 @@ const isSource = (source: ValueSource): source is Extract<ValueSource, { readonl
  * (through `is` sources, casts included) fresh storage. A `part` source of a
  * returns-operand call (`[…].sort(cmp)`'s comparator) does not make the returned
  * operand any less fresh. */
-export function isFreshStorage(expr: TsirExpr): boolean {
-  const shape = valueShape(expr)
+export function isFreshStorage(expr: TsirExpr, fresh: FreshResults = NO_FRESH_RESULTS): boolean {
+  const shape = valueShape(expr, fresh)
   if (shape.allocates) return true
   const identical = shape.sources.filter(isSource)
-  return identical.length > 0 && identical.every((source) => isFreshStorage(source.of))
+  return identical.length > 0 && identical.every((source) => isFreshStorage(source.of, fresh))
 }
 
 /** Fresh storage that holds no value another name can reach: no local held (a
@@ -313,9 +334,9 @@ export function isFreshStorage(expr: TsirExpr): boolean {
  * other operands of a returns-operand mutator are (`new Map().set(k, a)`, `[].fill(a)`):
  * the call stores them into the fresh operand, so the container now holds `a`. A
  * `part` root of a fresh value is therefore a held value, never a harmless one. */
-export function isUniquelyOwned(expr: TsirExpr): boolean {
-  if (!isFreshStorage(expr)) return false
-  const roots = valueRoots(expr)
+export function isUniquelyOwned(expr: TsirExpr, fresh: FreshResults = NO_FRESH_RESULTS): boolean {
+  if (!isFreshStorage(expr, fresh)) return false
+  const roots = valueRoots(expr, fresh)
   return roots.held.size === 0 && roots.part.size === 0 && roots.view.size === 0 && !roots.opaque
 }
 

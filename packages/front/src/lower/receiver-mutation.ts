@@ -1,7 +1,7 @@
 import { exprParts, isPrimitiveType, placeExprs, stmtParts, walkExpr, walkStmts, type Diagnostic, type Place, type TsirExpr, type TsirStmt } from "@ts-lean/tsir"
 import { builtinCallOf, builtinRef } from "@ts-lean/tsir/builtins"
 import { CODES } from "../diagnostics.ts"
-import { freshnessWitness, isFreshStorage, writeCallOf, type WriteCall } from "../value-sources.ts"
+import { freshnessWitness, isFreshStorage, writeCallOf, type FreshResults, type WriteCall } from "../value-sources.ts"
 import { localSourceName } from "./context.ts"
 
 /** Receiver mutation is never silently dropped (T-P0-47, TSL-E313).
@@ -47,15 +47,24 @@ export interface ReceiverMutation {
   readonly what: string
 }
 
+/** The lowering's reading of a user call's result (T-P6-75): it judges one declaration before the program is whole, so
+ * it reads every call of a module-level declaration (`v:` callee) as a fresh result, PROVISIONALLY. A builder admitted on
+ * that reading only is re-judged once the program is whole, by {@link provisionalBuilderRefusals} under the program's
+ * `freshResults` (`ownership/local.ts`), from `extract.ts`: a callee that is not in that set refuses the declaration
+ * `TSL-E313` there. A function value (`l:` callee) is never read so. */
+export const PROVISIONAL_FRESH_RESULTS: FreshResults = { has: (callee) => callee.startsWith("v:") }
+
 /** Every receiver-mutating call in `root` whose mutated operand is not fresh
  * storage (`isFreshStorage`, `value-sources.ts`), in walk order. `params` are the ids of the function's parameters
- * (they only sharpen the message). */
+ * (they only sharpen the message). `fresh` is the user calls with a fresh result the builder rule reads
+ * ({@link admittedLocalBuilders}); the default is the lowering's provisional reading. */
 export function findReceiverMutations(
   root: readonly TsirStmt[] | TsirExpr,
   params: ReadonlySet<string> = new Set(),
+  fresh: FreshResults = PROVISIONAL_FRESH_RESULTS,
 ): ReceiverMutation[] {
   const found: ReceiverMutation[] = []
-  const builders = Array.isArray(root) ? admittedLocalBuilders(root as readonly TsirStmt[]) : new Set<TsirExpr>()
+  const builders = Array.isArray(root) ? admittedLocalBuilders(root as readonly TsirStmt[], fresh) : new Set<TsirExpr>()
   const visit = (expr: TsirExpr): void => {
     const write = writeCallOf(expr)
     if (write === undefined) return
@@ -85,21 +94,41 @@ export function refuseReceiverMutation(
   const [first, ...rest] = findReceiverMutations(root, params)
   if (first === undefined) return undefined
   const registered = CODES["TSL-E313"]
-  const target = first.write.target === "receiver" ? "its receiver" : "its first argument"
-  const more = rest.length === 0 ? "" : ` (and ${rest.length} more in this declaration)`
-  const { ref } = first.write
-  const label = `${ref.spelledOwner}${ref.placement === "instance" ? "#" : "."}${ref.member}`
-  const detail =
-    first.write.indirect === true
-      ? `\`${label}\` invokes a function value the IR does not carry, so a receiver-mutating callee (\`xs.push.call(xs, 1)\`) or a callee that writes its arguments would vanish; the value semantics cannot carry that update${more}`
-      : `\`${label}\` mutates ${target}, ${first.what}; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call${more}`
   return {
     code: "TSL-E313",
     category: "error",
-    message: `${registered.title}: ${detail}`,
+    message: `${registered.title}: ${receiverMutationDetail(first, rest.length)}`,
     span: first.call.span,
     hint: registered.hint,
   }
+}
+
+/** The `TSL-E313` message of `first` (without the code's title), `more` other offending calls in the declaration. */
+function receiverMutationDetail(first: ReceiverMutation, more: number): string {
+  const target = first.write.target === "receiver" ? "its receiver" : "its first argument"
+  const others = more === 0 ? "" : ` (and ${more} more in this declaration)`
+  const { ref } = first.write
+  const label = `${ref.spelledOwner}${ref.placement === "instance" ? "#" : "."}${ref.member}`
+  return first.write.indirect === true
+    ? `\`${label}\` invokes a function value the IR does not carry, so a receiver-mutating callee (\`xs.push.call(xs, 1)\`) or a callee that writes its arguments would vanish; the value semantics cannot carry that update${others}`
+    : `\`${label}\` mutates ${target}, ${first.what}; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call${others}`
+}
+
+/** The re-judgement of a lowered body's builders once the program is whole (T-P6-75, spec 007 §4a *A user call's fresh
+ * result*): the `TSL-E313` message (without the code's title) and span of the first receiver-mutating call that the
+ * lowering admitted on its provisional reading of a user call ({@link PROVISIONAL_FRESH_RESULTS}) and that `fresh`, the
+ * program's `freshResults`, no longer admits, or `undefined` when there is none. Only those calls count: every other
+ * call was judged by the lowering already, under the same rule. */
+export function provisionalBuilderRefusals(
+  body: readonly TsirStmt[],
+  params: ReadonlySet<string>,
+  fresh: FreshResults,
+): { readonly message: string; readonly span: Diagnostic["span"] } | undefined {
+  const provisional = new Set(findReceiverMutations(body, params).map((found) => found.call))
+  const refused = findReceiverMutations(body, params, fresh).filter((found) => !provisional.has(found.call))
+  const [first] = refused
+  if (first === undefined) return undefined
+  return { message: receiverMutationDetail(first, refused.length - 1), span: first.call.span }
 }
 
 /** An interior assignment (`o.n = v`, `xs[i] = v`, `xs.length = 0`, and their
@@ -410,7 +439,7 @@ function isReceiverRead(expr: TsirExpr): boolean {
  * callee can observe `x`'s own slots, and the rebinding IS the JavaScript update. The ownership passes (spec 007 §13)
  * still run on the declaration (R-Escape, R-LiveIteration), and `desugarMapWriteBacks` has already turned the
  * get-then-push idiom into a `set` of the map. */
-export function admittedLocalBuilders(body: readonly TsirStmt[]): ReadonlySet<TsirExpr> {
+export function admittedLocalBuilders(body: readonly TsirStmt[], fresh: FreshResults = PROVISIONAL_FRESH_RESULTS): ReadonlySet<TsirExpr> {
   type Frame = object
   const root: Frame = {}
   /** The frames whose builders the translator rebinds (T-P2-140): the function body and each lambda's block body. A
@@ -435,7 +464,8 @@ export function admittedLocalBuilders(body: readonly TsirStmt[]): ReadonlySet<Ts
     }
     switch (s.k) {
       case "let":
-        if (s.init !== null && isFreshStorage(s.init)) declared.set(String(s.id), frame)
+        // T-P6-75: the result of a user call whose callee returns only fresh, unshared values is fresh storage here too.
+        if (s.init !== null && isFreshStorage(s.init, fresh)) declared.set(String(s.id), frame)
         if (s.init !== null) visitExpr(s.init, frame)
         return
       case "assign":
