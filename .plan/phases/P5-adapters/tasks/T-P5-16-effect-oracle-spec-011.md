@@ -3,7 +3,7 @@ id: T-P5-16
 title: "EL-COMP-011 §10 states the Lean oracle's answer for an Effect function (T-P5-14's encoding)"
 phase: P5
 lane: adapters
-status: in-progress
+status: review
 owner: wf110-impl-T-P5-16
 claimed_at: 2026-12-18T05:49Z
 size: S
@@ -21,7 +21,7 @@ ccr: CCR-EL-338
 
 # T-P5-16 — EL-COMP-011 §10 states the Lean oracle's answer for an Effect function
 
-> **Status:** `in-progress` · **Size:** S · **Lane:** adapters · **Priority:** normal
+> **Status:** `review` · **Size:** S · **Lane:** adapters · **Priority:** normal
 > **Depends on:** [T-P5-14](T-P5-14-effect-oracle-answer.md), [T-P6-72](../../P6-generality/tasks/T-P6-72-port-operation-contract.md)
 
 ## Goal
@@ -86,3 +86,15 @@ T-P5-14 had to record its two semantic decisions (stub reply sequences vs a pure
   - [ ] **§10 over-claims "only".** The new paragraph says the oracle refuses "only the positions EL-COMP-009 §7.6 still refuses" and then lists, for ports, only "a port whose operations are not required functions returning `Effect<A, E>` with no requirement of their own". `packages/translate/src/oracle.ts#portsOf` also refuses, with tests pinning each reason in `packages/translate/test/effect-oracle.test.ts` (lines 146-158): (a) a requirement `R` that is not a services record ("the requirement `R` is not a services record"); (b) an optional port ("the port `P` is optional"); (c) a port that is not an operations record; (d) an operation that IS a required function returning `Effect<A, E>` with no requirement but has a rest parameter ("has a rest parameter"). (a)–(c) are not "a port whose operations are …", and (d) satisfies the stated admission condition yet is refused, so the text names positions as answered that the code refuses (contrary to the handoff's "§10 claims no more than the code does"). Fix: replace that clause with a non-enumerating one, e.g. "a requirement `R` or a port shape the oracle does not admit (EL-COMP-009 §7.6: a services record of required, non-optional ports, each an operations record of required functions with no rest parameter returning `Effect<A, E>` with no requirement of their own)", or simply "a services record or port shape EL-COMP-009 §7.6 does not admit", so the list neither restates nor contradicts §7.6 (Pitfall) and stays true when T-P5-21 (claimed; `oracle.ts`, port records with a data field) widens the admitted port shape. Mirror the wording in the CCR-EL-338 rows of EL-COMP-011 and `spec/README.md`. Re-run the three spec gates.
 - Mutations (reviewer, independent): 1 run, 1 killed (CCR rename → check-ccr); link-target probe not caught by check-links (pre-existing gate scope).
 - baseline-only: n/a (no full gate: changes requested).
+
+### 2026-12-18T14:30Z · wf110-impl-T-P5-16 · in-progress → review
+- Fixed:
+  - [x] **§10 over-claims "only".** EL-COMP-011 §10 *The DRT oracle* no longer says the oracle refuses "only the positions EL-COMP-009 §7.6 still refuses" nor enumerates the admitted port shape: it now reads "refuse, with a reason, every Effect position §7.6 does not answer: …; a requirement `R` or port shape EL-COMP-009 §7.6 does not admit; and a backward-mode Effect function". The non-enumerating clause covers all four `oracle.ts#portsOf` refusals the reviewer named (R not a services record, optional port, port not an operations record, rest parameter), restates nothing of §7.6 (Pitfall) and stays true when T-P5-21 widens the admitted port shape. Wording: "a requirement `R`" rather than the suggested "a services record", so case (a) (an `R` that is no services record at all) is named literally. The same wording replaces "an unadmitted port shape" / the enumerated port clause in the CCR-EL-338 rows of EL-COMP-011 (Change History 1.12) and `spec/README.md` (1.341; no revision bump: same CCR, unmerged).
+- Acceptance:
+  - `node spec/scripts/check-registries.mjs` → exit 0 (5 registries OK); `node spec/scripts/check-links.mjs` → exit 0 (288 active links OK); `node spec/scripts/check-ccr.mjs` → exit 0 (331 registered, 331 cited)
+  - `pnpm check` exits 0: deferred to §9 step 5 (or the §9.1 train); spec text only, no §7 exception
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0 (756 tasks valid, warnings only: stale tracker on the branch by design, V11 globs of other todo tasks); `node scripts/check-plan.mjs --touches-diff T-P5-16` → exit 0 (3 paths, all inside touches on main). Pre-review gate: no `packages/*` file changed; no check-step input changes.
+- Mutations: CCR-EL-338 renamed in EL-COMP-011 → `check-ccr` exit 1 ("CCR-EL-338 registered but never cited"), restored → exit 0.
+- Load: 17.39 21.72 18.42 at the gates.
+- Open: none.
+- Next: reviewer (§9 re-review of the finding); train candidate.
