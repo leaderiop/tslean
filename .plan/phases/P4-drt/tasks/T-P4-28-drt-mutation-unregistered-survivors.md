@@ -3,7 +3,7 @@ id: T-P4-28
 title: "The full DRT mutation run exits 0 on main again: kill or register the 7 unregistered survivors"
 phase: P4
 lane: drt
-status: in-progress
+status: review
 owner: wf90-impl-T-P4-28
 claimed_at: "2026-12-16T05:24:22Z"
 size: S
@@ -110,3 +110,37 @@ PROTOCOL §9 has reviewers sample the DRT mutation run. A red full run hides new
 - Flakes: the 2 mutation-run errors above (load about 400, both agree with the committed report when run alone at load about 22, §11.10); in `pnpm check`, `test-time-budget` over budget on `panic-survivors.test.ts`, within budget alone (load 16): load.
 - Branch state: rebased onto `66b292623` (no conflict); the report is unchanged from the implementer's commit.
 - Next: fix F1, add the F3 case, rebase, run the full `node scripts/drt-mutation.mjs` once on the final tree and commit the report, then the pre-review gate; `status: review`. Solo merge stays (§7 exception (a)).
+
+### 2026-12-18T00:30Z · wf96-impl-T-P4-28 · in-progress → review
+- Fixed every finding of the 11:09Z review. The branch is rebased onto main `32d81cf16` with no conflict. Commits: `b3a2cfe6a` (F1, F3), `b74898d45` and `8eee292d2` (the `model:nat-sub` claim text, see Deviation), `1a38e6f2a` (F2, the report). The two earlier report commits `4ddae943f` and `acb467205` are superseded by `1a38e6f2a`: main moved during each run.
+- **F1 (fixed):** in `main()` of `scripts/drt-mutation.mjs`, the run now does `build(base)` before the nightly-baseline `drt(...)` call. A failed rebuild exits 2 (`does not rebuild for the nightly baseline`). `main(argv, deps)` gains the `deps.build` and `deps.drt` seams, and `runMutant` takes them as `tools`. The real ones are renamed `buildTree` and `drtRun`. The synthetic path keeps `buildTree`.
+  - Pinned by the new `tests/drt-mutation-survivors-nightly-baseline.test.ts` (in-process, stubbed seams, light corpus root, nothing built or spawned). It is classified in `SPAWNING_TESTS`, because rule (d) flags its import of the script. That is a membership-only `vitest.config.ts` hunk (§8).
+  - Its first test runs one translator mutant with `--jobs 1`. The mutant survives under PR and is escalated. The test checks that the nightly baseline ran in the first scratch tree against an oracle built from the unmutated sources, the same as the PR baseline's and not the mutant's. It also checks that the nightly mutant run is built from the mutated sources.
+  - Its second test fails the rebuild and expects exit 2 before any nightly run.
+  - The reviewer's repro on the rebased tree: `node scripts/drt-mutation.mjs --only 'apps/json-parse.ts#scoreOf:const+1:0' --only 'apps/json-parse.ts#settingsRetries:const+1:0' --jobs 1 --out .tmp/repro.json` → **exit 0**: `killed 2 (1 by the nightly profile)`, with `scoreOf:const+1:0` killed at nightly case 334 (the review saw exit 2 before the fix).
+- **F3 (fixed):** in `tests/drt-mutation-survivors.test.ts`, the case "a reaching declaration whose compared cases all throw (ok 0, throw n) is compared: judged (survived), not uncompared".
+- **F2 (fixed):** `.reports/tsl/drt/mutation.json` comes from one full run, `node scripts/drt-mutation.mjs --jobs 3`, on the tree rebased onto main `2ac497d72` (2026-12-17 19:24Z → 23:23Z, load 10–24) → **exit 0**: `551 mutants: killed 361 (4 by the nightly profile), survived 0, equivalent 9, uncompared 174, outside-only 5, unreachable 2, stillborn 0, errors 0; score 100 %, kill rate 66.85 %`, with `wrongEquivalenceClaims` 0 and `staleEquivalenceClaims` 0.
+  - Nightly escalation of the 13 PR survivors: the same 4 kills as before. `entryCount:drop-right-and:0` is an outside-drift kill (`fail:unsupported` 0 → 19, now judged against a rebuilt unmutated baseline). `scoreOf:const±1:0` are killed at nightly case 334 and `isBoundedValue:drop-left-and:0` at case 315. The 9 registered claims survive both profiles.
+  - Triage of the new mutants: 52 new since the 499 report (30 from T-P5-03b in authorization-service, decisions-fail-closed, ledger-service, payment-port, payment-service and service-port, plus 22 in workflow-effect-rows). All 52 are `uncompared`, none survived: their declarations are Effect functions the gate lists under `notRun`, which T-P5-11 wires. None is killable today, so there is nothing to register and nothing to file: T-P5-11 and T-P5-19 already own the Effect run.
+  - Every pre-existing mutant has the same status as in the `af576438e` full run (also exit 0, 551 mutants, same totals).
+  - Main then moved to `32d81cf16`, which changes `packages/drt/src/arbitrary.ts`, `TsLean/Map.lean` and `SchemaStructWidening`. I rebased and checked:
+    - `--list` gives the same 551 ids as the report.
+    - The 13 escalated mutants were re-run with `--only` (each exact id, `--jobs 3`, out `.tmp/esc.json`) → exit 0, and all 13 records are **byte-identical** to the committed report.
+  - Main is now at `f5b04da5a`. The reviewer's full re-run (§9, the diff changes `scripts/drt-mutation.mjs`) on the final tree is authoritative.
+- **Deviation: the `model:nat-sub` claim.** T-P5-03b added a second `JsNum.sub` site, `transfer`'s `a.balance - amount` in ledger-service. The claim's old text said that `shapeOf` held the only site, which is now false. The site is **not** equivalent in general: with two accounts of the same name, the guard reads the first one's balance, and the debit can make a later one negative. It is unobservable only because the gate does not run Effect functions yet. I rewrote the claim to say exactly that, and it stays registered. Once T-P5-11 lets the gate compare `transfer`, a kill makes it a WRONG EQUIVALENCE CLAIM and fails the run, and the claim is then removed or narrowed to `shapeOf`. Reviewer: accept this, or ask for a different classification, such as a model-mutant counterpart of the declaration-level `uncompared` rule. That would be a follow-up.
+- Acceptance:
+  - [x] `node scripts/drt-mutation.mjs` exits 0: the full run above (exit 0 on `2ac497d72`, and on `af576438e` before it).
+  - [ ] `pnpm check` exits 0: this is the reviewer's line (§9 step 5, solo). The implementer ran it once under §7 exception (a) (`scripts/**`), in the worktree on `32d81cf16` + branch, starting at load 16.6 → **exit 0**, `run-check: all steps passed`. Vitest: `3 failed | 17231 passed (17234)`. The 3 failures are the known `evaluate-decision.differential` baseline. **baseline-only: yes.**
+- Pre-review gate and cheap gates (final tree):
+  - `npx vitest run tests/vitest-projects.test.ts tests/drt-mutation-survivors.test.ts tests/drt-mutation-survivors-nightly-baseline.test.ts tests/drt-mutation-post-state.test.ts packages/drt/test/mutation.test.ts` → 80/80.
+  - The diff touches no `packages/*`, and no check-step reads the report.
+  - `pnpm typecheck:packages` → exit 0.
+  - `node scripts/check-front-hygiene.mjs` → exit 0.
+  - `node scripts/check-plan.mjs` → exit 0 (755 tasks valid).
+  - `node scripts/check-plan.mjs --touches-diff T-P4-28` → exit 0 (6 changed paths, all inside its touches on main; the `vitest.config.ts` hunk is `SPAWNING_TESTS` only).
+- Implementer mutations (new in this round):
+  - nightly rebuild removed (`rebuilt = { ok: true }`) → "a PR survivor run in the first scratch tree is escalated, and the nightly baseline's oracle is built from the unmutated sources" fails.
+  - rebuild-failure branch disabled (`if (false)`) → "the unmutated oracle that does not rebuild … stops the run (exit 2)" fails.
+  - `f.ok + f.throw === 0` → `f.ok === 0` (the reviewer's F3 probe) → "a reaching declaration whose compared cases all throw …" fails.
+  - The 9 mutations of the 09:45Z entry are unchanged.
+- Flakes: none. Evidence (`.tmp/` in the worktree, not committed): `full-run3.log`, `full-run3-final.mutation.json`, `full-run2*.`, `esc.log`/`esc.json`, `repro.log`, `full-check.log`.
