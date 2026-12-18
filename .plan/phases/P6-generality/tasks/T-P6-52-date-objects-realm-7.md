@@ -3,7 +3,7 @@ id: T-P6-52
 title: "Date objects under realm.7: `new Date(t)`, `new Date(d)`, the UTC members, `setTime`, number-hint coercion and NaN time values over a modelled time-value cell, with located `a:realm.7` reliances"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf111-impl-T-P6-52
 claimed_at: 2026-12-18T01:45Z
 size: L
@@ -114,13 +114,13 @@ Update `spec/README.md` (Change History), and run check-registries, check-links 
 
 ## Acceptance criteria
 
-- [ ] the grid agrees with Node, including NaN, TimeClip edges and the alias row — `pnpm vitest run packages/translate/test/date-objects.test.ts` → exit 0; `~/.elan/bin/lake build TsLean` → exit 0
-- [ ] `node scripts/check-lean-axioms.mjs TsLean` → exit 0
-- [ ] every module carries `a:realm.1`…`a:realm.7`, and a method call on a non-fresh `Date` names a located `a:realm.7.<name>.<n>` in `report.json` — `packages/front/test/date-objects.test.ts`, `packages/cli/test/verify.test.ts`
-- [ ] an object literal or user-class value flowing into `Date` is refused; `d + 1`, `` `${d}` ``, `String(d)`, `d == 0`, `d.toString()` stay refused — front tests
-- [ ] the catalogue golden is regenerated and byte-stable
-- [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
-- [ ] the generality census is regenerated: `node scripts/tsl-census.mjs --corpus generality --check` → exit 0
+- [x] the grid agrees with Node, including NaN, TimeClip edges and the alias row — `pnpm vitest run packages/translate/test/date-objects.test.ts` → exit 0; `~/.elan/bin/lake build TsLean` → exit 0
+- [x] `node scripts/check-lean-axioms.mjs TsLean` → exit 0
+- [x] every module carries `a:realm.1`…`a:realm.7`, and a method call on a non-fresh `Date` names a located `a:realm.7.<name>.<n>` in `report.json` — `packages/front/test/date-objects.test.ts`, `packages/cli/test/verify.test.ts`
+- [x] an object literal or user-class value flowing into `Date` is refused; `d + 1`, `` `${d}` ``, `String(d)`, `d == 0`, `d.toString()` stay refused — front tests
+- [x] the catalogue golden is regenerated and byte-stable
+- [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
+- [x] the generality census is regenerated: `node scripts/tsl-census.mjs --corpus generality --check` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -153,3 +153,21 @@ Update `spec/README.md` (Change History), and run check-registries, check-links 
 - Deviations: (1) BLOCKED (PROTOCOL §6 step 3(c)): `.reports/tsl/drt/pr.json` must be re-pinned (`pnpm ts-lean drt --profile pr`; check-step 80 and drt-gate's fresh-pin test), but it is exclusive (D-14) and held by T-P5-12 (claimed); T-P5-12 added to `depends_on`. Unblocking condition: T-P5-12 `done`; then merge main into the branch, amend touches `+.reports/tsl/drt/pr.json`, re-pin, re-run check-step 80 and `packages/cli/test/drt-gate.test.ts`, set `review`. (2) The task was `todo` with no branch when the workflow called it a change request; claimed fresh (a052f7c88). (3) `spec/invariants.md` (INV-EL-015's realm count) is not edited: T-P5-15 holds it; README r1.339 says so; follow it after T-P5-15 merges. (4) The Node grid is a new generator `scripts/grids/date-objects.mjs` (touch-amended at claim), not an extension of T-P6-32's `date.mjs`. (5) A `Date` has no tsl-value/0 codec (DRT never generates one; realm.7 rests on the located reliances, as the task's Pitfalls expect). (6) `typeof d` of a Date extracts and the translator refuses it `TSL-E500`; a module constant `new Date(0)` gets translator `TSL-E502`. (7) Estimate miss: amendments added `spec/components/006-jsnum-semantics.md` (check-step 83), `date-intl-model.test.ts`, `form-migration.test.ts`, `rest-migration.test.ts`, `lower-expr.test.ts`, `fixtures/unknown-inspection/refused.ts`. (8) `packages/translate/src/expr.ts` (hub, shared 1/2) was not changed.
 - Open: none filed.
 - Next: hubs `packages/front/src/lower/expr.ts`, `packages/translate/src/expr.ts`, `packages/tsir/src/builtins/forms.ts`, `packages/translate/src/facade.ts`: clean (`git merge-tree` against main 43de18d15). After T-P5-12 merges, its TSIR/DRT changes and these must be regenerated together (TSIR goldens, digest, census, then the pin).
+
+### 2026-12-18T10:45Z · wf111-impl-T-P6-52 · blocked → in-progress → review
+- Did: unblocked per §10 (T-P5-12 done; T-P5-21 done and released `.reports/tsl/drt/pr.json`): plan commit 12da52cf6 on main (status in-progress, owner wf111-impl-T-P6-52, touches `+.reports/tsl/drt/pr.json`; no active task listed it). Merged main (38740ace7) into the branch (5e9b6179a): `translate/src/oracle.ts`, `forms.ts`, `front/lower/expr.ts`, `facade.ts`, `vitest.config.ts` auto-merged; append-only conflicts kept both entries (`spec/README.md`: T-P6-52's entry renumbered 1.339 → 1.344, revision 1.344; spec 008: entry 1.90 → 1.91, revision 1.91, the README entry cites 1.91); regenerated conflicts taken from main and regenerated: catalogue golden (`TSL_UPDATE_CATALOGUE_GOLDEN=1 npx vitest run packages/tsir/test/mutation-catalogue.test.ts`, then the plain run 13/13), verify report and digest. R4 order: `gen-tsir-goldens.mjs` (53 goldens) and `gen-corpus-lean.mjs` (158 files) byte-identical to the merge result; `lake build TsLean TsLean.Tests TsLeanCorpus` exit 0. Re-pin (3c86b2737): `pnpm ts-lean drt --profile pr --out .tmp/repin` → PASS, 27604 cases, 0 divergences; the pin diff is exactly the 52 module `tsirHash` values (`jq -S 'del(.. | .tsirHash?)'` of old and new are identical), copied to `.reports/tsl/drt/pr.json` (`divergences.json` not taken: the committed one is the nightly report, as T-P5-21). Then `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → verdict pass; the four schema input domains that read "stale" before the re-pin are fresh again. Deviation (3) of the previous entry closed: plan commit 61b5cc6ac (touches `+spec/invariants.md`; T-P5-15 done, no active holder), `spec/invariants.md` r1.19 (CCR-EL-312): INV-EL-015 states seven assumptions `a:realm.1` … `a:realm.7` (statement, enforcement text, realm-7 register rows); the README entry's deferred note replaced by the revision (1580b0810).
+- Digest claims part vs main (`jq '{verdict, steps, summary, register, theorems}'`): only `register` gains `"a:realm.7": "realm"`; summary, verdict, steps and theorems identical (397 extracted/translated/built, 937/937 PROVEN). Report bytes/sha change only.
+- Acceptance:
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 80-drt-pr` → exit 0 (all steps passed)
+  - `npx vitest run packages/cli/test/drt-gate.test.ts` → exit 0, 44/44
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (334 registered, 334 cited)
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0
+  - `node scripts/check-lean-axioms.mjs TsLean` → clean
+  - `pnpm check` exits 0: deferred to §9 step 5 (or the train).
+- Pre-review gate (final tree 1580b0810 + this commit, load 16-35): `npx vitest run packages/tsir` 33 files 2083/2083; `packages/translate` 202 files 3308/3308; `packages/cli` 41 files 927/927; `packages/front` 177 files 8938/8938; `features/ts_lean_extract.steps.test.ts tests/vitest-projects.test.ts` 18/18; all exit 0. Check-steps, one per command (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`): 49-lean-grids, 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 77-regeneration, 80-drt-pr, 83-builtin-ids, 88-census-generality-fresh: each exit 0.
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` exit 0 (23 V11 warnings, other tasks); `node scripts/check-plan.mjs --touches-diff T-P6-52` → 101 paths, all inside its touches on main.
+- Mutations (this round): the stale pin (main's pre-re-pin `pr.json` restored) → `packages/cli/test/drt-gate.test.ts` "the committed pin is fresh (T-P4-14)" fails (killed); restored. No new guard or branch in this round (merge, re-pin, spec text); the 14 earlier mutants stand.
+- Hubs: hub packages/front/src/lower/expr.ts shared 1/2; hub packages/translate/src/expr.ts shared 1/2; hub packages/tsir/src/builtins/forms.ts shared 1/2; hub packages/translate/src/facade.ts shared 1/2. No other active task lists any of them; `git merge-tree --write-tree --name-only main HEAD` → clean (tree only, no conflicted path).
+- Baseline-only: n/a (no full check run by the implementer, §7).
+- Flakes: none.
+- Open: none. Next: T-P5-17, T-P6-46, T-P6-56 wait on these files.
