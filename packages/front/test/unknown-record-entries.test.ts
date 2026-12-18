@@ -143,6 +143,11 @@ describe("every other use stays refused (T-P6-74)", () => {
     ["numbersOf", "TSL-E101", 44, "an argument of the library call `lib:es/Array#prototype.filter`"],
     ["taggedOnly", "TSL-E101", 49, "an argument of the library call `lib:es/ReadonlyArray#prototype.filter`"],
     ["emptyLists", "TSL-E101", 52, "an argument of the library call `lib:es/ReadonlyArray#prototype.filter`"],
+    // Review F3: an optional element narrowed past its payload (S1), a record's values narrowed (S2), an optional
+    // element narrowed to another optional (S3).
+    ["presentStringPairs", "TSL-E101", 56, "an argument of the library call `lib:es/ReadonlyArray#prototype.filter`"],
+    ["stringRecords", "TSL-E101", 60, "an argument of the library call `lib:es/ReadonlyArray#prototype.filter`"],
+    ["optionalStringPairs", "TSL-E101", 64, "an argument of the library call `lib:es/ReadonlyArray#prototype.filter`"],
   ] as const)("%s is refused %s at line %i", async (name, code, line, message) => {
     const result = await extracted()
     expect(outcomeOf(result, "refused.ts", name)).toEqual({ status: "refused", codes: [code] })

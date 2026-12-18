@@ -50,3 +50,15 @@ export const taggedOnly = (xs: readonly (Tagged | Other)[]): readonly Tagged[] =
 
 // A predicate narrowing a list of `unknown` values to a list of strings.
 export const emptyLists = (xs: readonly (readonly unknown[])[]): readonly (readonly string[])[] => xs.filter((x): x is readonly string[] => x.length === 0)
+
+// A predicate narrowing an optional pair past its payload (to a pair of strings): neither the element nor its payload.
+export const presentStringPairs = (xs: ReadonlyArray<Pair | undefined>): readonly (readonly [string, string])[] =>
+  xs.filter((p): p is readonly [string, string] => p !== undefined && typeof p[1] === "string")
+
+// A predicate narrowing the `unknown` values of a record element to strings (same keys, other values).
+export const stringRecords = (xs: readonly Record<string, unknown>[]): readonly Record<string, string>[] =>
+  xs.filter((r): r is Record<string, string> => r !== undefined)
+
+// A predicate narrowing an optional pair to another optional (an optional pair of strings).
+export const optionalStringPairs = (xs: ReadonlyArray<Pair | undefined>): ReadonlyArray<readonly [string, string] | undefined> =>
+  xs.filter((p): p is readonly [string, string] | undefined => p === undefined || typeof p[1] === "string")
