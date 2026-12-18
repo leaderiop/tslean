@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-011 |
-> | Revision | 1.13 |
+> | Revision | 1.14 |
 > | Effective Date | 2026-09-28 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.14 (2026-12-18): CCR-EL-343 — T-P5-22 (ADR-EL-016, ADR-EL-014; EL-COMP-005 revision 1.33, EL-COMP-009 revision 1.24, EL-COMP-013 revision 1.17): §6's "ASSUMED unless validated" names the mechanism T-P5-12 shipped: a parameter declared with a schema's decoded type is a manifest `schemaDomains` row, DRT draws it from the schema and records its `inputDomains` evidence, and `verify` registers an `input-domain` assumption whose `discharge` is `validated` only on a passing, fresh DRT run that drew every case from the schema and saw its validator accept each. |
 > | Change History | 1.13 (2026-12-18): CCR-EL-341 — T-P5-17 (ADR-EL-016; EL-BEH-007 revision 1.4) makes §7's statement a recorded assumption: every declaration that survives extraction and builds or returns an Effect computation (its type, a parameter or a node of its body holds the carrier type `pkg:effect/Effect#Effect`) carries one located `realm` assumption `a:effect.sequential.<name>` at its span, whose note is the statement verbatim, the way every async function carries `a:realm.4.<name>` (§11). The front end's adapter builds it (`effectAssumptions`) and the extraction collects it beside the async adapter's, so the verify report's assumption register lists it on each such declaration. No TSIR kind is added (an existing kind, EL-COMP-005 §7). |
 > | Change History | 1.12 (2026-12-18): CCR-EL-338 — T-P5-16 brings §10 in line with T-P5-14 (EL-COMP-009 §7.6): the sentence that the DRT oracle refuses every position holding an Effect value becomes the paragraph *The DRT oracle*. An Effect function's result, and a module constant of Effect type, are answered by the run of the Effect under a services script (success, typed failure, defect, or an unscripted port call); the request and answer forms and T-P5-14's two decisions (one reply per argument list instead of a reply sequence; no port-call log, the arguments checked through the script) stay normative in EL-COMP-009 §7.6 alone, and §10 points to them. The refusal is narrowed to the Effect positions §7.6 does not answer: an Effect value anywhere but that result (a parameter, a record field, an element, a constant whose type holds an Effect inside another type), an Effect `Option`/`Result` inside another value on a channel or on a port operation's channel, a requirement `R` or port shape EL-COMP-009 §7.6 does not admit, and a backward-mode Effect function. Text only: no code, test or diagnostic change. |
 > | Change History | 1.11 (2026-12-18): CCR-EL-336 — T-P5-15 enforces §1 in the new pipeline: the governed range is a field of the registry entries (`packageRange: "4.x"` on every `pkg:effect/…` entry, in `packages/front/src/registry/effect.ts`, compared by `admitsPackageVersion`), the adapter reads the range from those entries (`packageRangeOf`) and decides membership of the `effect` package by its package root (every file under the `package.json` naming `effect`, or a `node_modules/effect` directory, whatever its layout: `dist/`, `dist/dts/`, the root), recognising a declaration only when the version that `package.json` records is inside the range, and a reference to a declaration of any other version (or of an `effect` package with no version or no `package.json`) is refused `TSL-E408`, located, never lowered by the major-4 rows (§9 gains the code). E050, the legacy project-level gate, stays the legacy pipeline's. |
@@ -306,7 +307,18 @@ corpus use.
   type mapper consumes and are erased from runtime semantics. A schema value
   used as a VALUE (decoded, validated, serialized) crosses the decode
   boundary: the boundary is ASSUMED unless validated (P5-07's schema-
-  validated exactness lane) — the report names the crossing.
+  validated exactness lane) — the report names the crossing. A function
+  parameter declared with a schema's decoded type (`typeof S.Type`) is such a
+  domain: the model keeps the decoded type's shape and drops the schema's
+  checks. The adapter records it (`schemaInputDomains`), the golden manifest
+  carries it (`schemaDomains`, EL-COMP-005 §8.2), DRT draws the parameter from
+  the schema when the schema const is exported and records how many drawn
+  arguments its validator accepted (`inputDomains`, EL-COMP-009 §8.6, §8.7),
+  and `verify` registers an `input-domain` assumption whose `discharge` is
+  `validated` only on a passing, fresh DRT run that drew every case from the
+  schema and saw `Schema.is` accept each (EL-COMP-013 §4). The register entry
+  stays ASSUMED either way: `validated` says the domain was exercised, never
+  that a property holds (D-08).
 - **`Schema.Defect`** types a defect payload: the value flows to the defect
   channel (§2), never the typed `E` channel.
 - **`Schema.isPattern`** is an opaque predicate: it lowers to a boolean-

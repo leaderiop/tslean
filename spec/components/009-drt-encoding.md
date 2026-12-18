@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.23 |
+> | Revision | 1.24 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.24 (2026-12-18): CCR-EL-343 — T-P5-22 (ADR-EL-014, ADR-EL-016; EL-COMP-005 revision 1.33, EL-COMP-011 revision 1.14, EL-COMP-013 revision 1.17) states what T-P5-12 shipped without a spec change: §8.6 *The input domains*, the report's `inputDomains` (one raw record `{decl, param, schemaId, drawn, cases, outside}` per schema input domain of a declaration the run read, sorted by declaration then parameter, no claim level; a declaration not run records 0 cases), and §8.7 *Schema-drawn parameters*: a parameter whose schema the harness loads is drawn from the schema (`schemaArgumentsArbitrary`), every other parameter of that declaration from its TSIR type with the module's literal pools, with no directed pool and no tie. |
 > | Change History | 1.23 (2026-12-18): CCR-EL-339 — T-P5-21 (ADR-EL-014, ADR-EL-016; EL-COMP-011 §5): §7.6 admits a port whose operations record has a field that is no required operation. A required data field is a value of the services script (the port's record carries it, the oracle decodes it into `R`, the Node stub binds the same value; sampled per case, judged `outside` like an argument); an optional field, data or operation, is absent on both sides (`none` in the oracle's `R`, unbound on Node, not in the script); a data field with no value form refuses the entry, naming the field. `SignatureHistory.signaturesFor` and `signatureCount` of the corpus, refused before ("not a required function"), are answered, and `signatureCount` runs under the PR profile. |
 > | Change History | 1.22 (2026-12-17): CCR-EL-333 — T-P5-18 (ADR-EL-014, ADR-EL-016; EL-COMP-011 §4, §6): §7.6 states the wire form of an Effect `Option`/`Result` value on an Effect run's channel, which 1.21 refused (`EFFECT_DATA_NO_CODEC`): the **tagged record** `{rec: [["_tag", "None"]]}`, `{rec: [["_tag", "Some"], ["value", v]]}`, `{rec: [["_tag", "Success"], ["success", v]]}`, `{rec: [["_tag", "Failure"], ["failure", e]]}`, the tag first and the payload encoded at its own type (an `Option`/`Result` nested directly in one is encoded the same way). The Lean oracle encodes `Option A` / `TsLean.Lib.Effect.Either E A` so (`TsLean.Lib.EffectOracle.encOption` / `encResult`); the Node runner reads the runtime value inside an Effect outcome as that record (its `_tag` is on the prototype in effect 4.0.0-rc.117, so a structured clone kept only `value` / `success` / `failure`, and `Option.some(undefined)` and `Option.none()` captured almost alike), and `encodeEffectChannel` (`packages/drt/src/effect.ts`) encodes the capture at the channel's declared type. `optionRow` and `resultRow` of the corpus are answered. Still refused: an Effect `Option`/`Result` inside another value on a channel (an array, a tuple, a record field) and on a port operation's channel (a scripted reply would reach the Node program as a plain record, not an instance). |
 > | Change History | 1.21 (2026-12-17): CCR-EL-332 — T-P5-14 (ADR-EL-014, ADR-EL-016; EL-COMP-011 §2, §5, §10): §7.6 (new) states how the Lean oracle answers an Effect function (a declaration, or a constant, typed `Effect<A, E, R>`, `TsLean.Lib.Effect.EffM R E A` in the model): the request carries one more value after the arguments, the **services script** (per port key of `R`, per operation, scripted replies keyed by argument list plus a default, each reply the Node stub's `StubReply` shape); the oracle builds a pure `R` from it and answers the run on the three channels of EL-COMP-011 §2, `{"success"}` at `A`, `{"failure"}` at `E`, `{"defect"}`, plus `{"unscripted"}` for a port call the script has no reply for; `{"throw"}`, `{"fail"}`, `{"none"}` keep their §7.2 meaning. Two decisions, soundness first: (1) the Node stub's reply **sequence** has no pure-`R` counterpart, so the script answers one reply per argument list's model image (a sequence of one reply, or rows keyed by argument), and a call's reply never depends on call order or count; (2) the oracle keeps **no port-call log**: in the pure model the calls a run makes are not part of its meaning except through their replies, and a compiled pure call may be shared or reordered, so a log would compare compiler choices; argument-sensitivity is observed through the script instead: an operation is argument-checked when its script has no default and its rows are exactly the calls Node made to it in the same case, and an `{"unscripted"}` naming an argument-checked operation is a `divergence` (the model called the port with an argument list Node did not use), while one naming any other operation is a gap in the harness's script, a `harness` failure, never an agreement or a silent skip (the §7.2 row and Decision 2 say the same). §7.2 gains the four answers; §7.1 points to §7.6 for the one more request value. An Effect value is still refused where it is not the run's result (an argument, a record field, an Effect `Option`/`Result` on a channel: no wire form). The Effect half of the oracle runtime is its own module, `lean/TsLean/Lib/EffectOracle.lean` (namespace `TsLean.Lib.EffectOracle`), beside the Effect adapter, so the core runtime `lean/TsLean/Oracle.lean` imports no library (INV-EL-021); the core keeps the channel outcomes and the `never` channel's decoder. |
@@ -780,6 +781,30 @@ evidence about other TSIR (EL-COMP-013 §7, `claims.freshness`) compares the
 hashes per module path, so a path in one list and not the other is a scope
 difference, never a stale hash.
 
+**The input domains (T-P5-12).** A parameter declared with an Effect schema's
+decoded type has a narrower domain than the TSIR type the model keeps (the
+schema's checks are dropped, EL-COMP-011 §6); the manifest lists each one
+(`schemaDomains`, EL-COMP-005 §8.2). The report's `inputDomains` holds one
+record `{ decl, param, schemaId, drawn, cases, outside }` per such domain of a
+declaration the run read, run or not run, sorted by `decl` (code-unit order)
+then `param`: `schemaId` is `<module>#<name>` of the schema const; `drawn` is
+`schema` when the harness loaded the schema (the const is exported and
+`Schema.isSchema` holds of it, `loadSchema`) and drew the parameter from it
+(§8.7), `type` when it did not and drew it from its TSIR type; `cases` is the
+number of cases whose argument at `param` was checked against the schema's
+validator (`Schema.is`, refinements and brands included; the argument is the
+value Node is called with, an ill-typed case's placeholder `undefined`), and
+`outside` how many of them the validator rejected. A domain drawn from its
+type, and every domain of a declaration that was not run, records `cases: 0`
+and `outside: 0`. The record is raw evidence and names no level (D-08):
+whether it discharges the input-domain assumption is judged where the report
+is read (`claims.judgeInputDomain`, EL-COMP-013 §4). `mergeReports` keeps one
+record per `(decl, param)`. The records are not held by the pin (§8.6, *The
+outside pin*), and a report written before T-P5-12, without the key, records
+no domain. `ts-lean drt` prints one line per record (`drt: input domain <decl>
+#<param>: drawn from <schemaId> | its TSIR type (…), <cases> argument(s)
+checked by Schema.is, <outside> outside`).
+
 **TESTED(K, seed).** The claim a DRT run supports for one declaration, judged
 by `claims.judgeFidelity` (`packages/cli/src/claims.ts`; the level is defined
 in EL-COMP-013 §3 and §7 and ADR-EL-015): K is the declaration's agreeing cases
@@ -829,6 +854,17 @@ failure, §8.1):
   mix ASCII, astral, lone-surrogate and high-BMP characters (a code-unit
   and a code-point order disagree only where an astral character meets one
   above the surrogate block, EV-11).
+- **Schema-drawn parameters (T-P5-12).** A declaration with at least one
+  input domain whose schema the harness loaded (§8.6, *The input domains*)
+  draws its argument tuple with `schemaArgumentsArbitrary`
+  (`packages/drt/src/schema.ts`; `caseArbitrary` in `packages/drt/src/run.ts`
+  chooses it): each such parameter from its schema (`schemaArbitrary`: Effect's
+  schema arbitrary sampled under a seed fast-check draws, so the case stays
+  reproducible from the declaration's seed), every other parameter from its TSIR type with the module's
+  literal pools. Neither the parameter-directed pools nor the ties apply to
+  that declaration, since either would replace a schema-drawn value by one the
+  schema never produced. A declaration whose domains all failed to load draws
+  as every other declaration does.
 - **Trees, and no function values.** Every case is a tree: no object is
   reachable twice, across parameters, fields, elements and map values (a
   tie copies a structure, never shares it). No shared reference is drawn,

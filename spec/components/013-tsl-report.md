@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.16 |
+> | Revision | 1.17 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.17 (2026-12-18): CCR-EL-343 — T-P5-22 (ADR-EL-016, ADR-EL-014; EL-COMP-005 revision 1.33, EL-COMP-009 revision 1.24, EL-COMP-011 revision 1.14) states the register kind `input-domain` that T-P5-12 added without a spec change (§4): id `s:<module>#<fn>.<param name>`, scope the declaration, one entry per manifest `schemaDomains` row of an extracted declaration, with an optional `discharge` `{before, after, reason, schema, evidence}` that only `input-domain` entries carry; `after` and `reason` are `claims.judgeInputDomain` of the recorded `evidence` (for the corpus, `.reports/tsl/drt/pr.json`), the level stays ASSUMED; §6: `validateReport` admits the key and `claimInvariants` re-judges every discharge. |
 > | Change History | 1.16 (2026-12-18): CCR-EL-312 — T-P6-52 (realm.7, EL-COMP-007 §10): the `realm` register rows run `a:realm.1` … `a:realm.7`, and a `realm-reliance` row is also a located `a:realm.7.<name>.<n>` (a member call on a `Date` that is not a fresh `new Date(…)`), from the manifest's `realmReliances` like the sixth's. |
 > | Change History | 1.15 (2026-12-10): CCR-EL-286 — T-PS-25 (INV-EL-011): §7's "What a document alone CANNOT bind" gains (3), the confirmation of an smt row's replay for a `spec` query whose replay returned. An `smt-analyze/4` row records it only as its verdict word (`recordedConfirmation`, `packages/cli/src/claims.ts`), since it is confirmed against ensures clauses no input document carries; such a row relabelled `unconfirmed` → `REFUTED` with its smt summary re-summed passes `claimInvariants` and is headlined REFUTED (the verdict fails), and only the gate's no-argument mode, which re-runs `analyze`, rules it out. Every other replayed row's confirmation is re-derived from its facts (a replay that threw confirms; a returned `no-fail` replay confirms iff its result is not a safe integer), and a disagreeing verdict word fails `claimInvariants`, naming the row. No format change. |
 > | Change History | 1.14 (2026-12-01): CCR-EL-266 — T-P6-27 (ADR-EL-006 clause (e)) retires the `compilerOption` assumption: the front-end no longer produces it, so no report, register or digest carries an `a:compilerOption:<flag>` id. The kind stays in the assumption-kind table only for a `tsir/0.x` document that carries it (removing the literal is a `tsir/1` change, EL-COMP-005 §8). |
@@ -355,6 +356,7 @@ such inputs only as far as its statement says.
 | --- | --- | --- | --- |
 | `realm` | `a:realm.1` … `a:realm.7` | every module | TSIR module `assumptions` (EL-COMP-007 §10) |
 | `realm-reliance` | `a:realm.6.<name>.<n>`, `a:realm.7.<name>.<n>` | the relying declaration | manifest `realmReliances` (T-P3-11, T-P6-52) |
+| `input-domain` | `s:<module>#<fn>.<param name>` | `<fn>` (scope `declaration`) | manifest `schemaDomains` (EL-COMP-005 §8.2, T-P5-12): a parameter declared with an Effect schema's decoded type, of an extracted declaration; carries a `discharge` (below) |
 | `exact-boundary` | `a:exact.<fn>.<param>` | `<fn>` | a `//@ exact` boundary, an assumption of kind `exact` (a `cast` in a `tsir/0.3` document) |
 | `cast`, `nonNull`, `any`, `tsIgnore`, `external`, `numberInput`, `compilerOption` | `a:…` | the declaration whose span contains the assumption or whose TSIR names it; the module otherwise | TSIR module `assumptions` (`compilerOption` is retired, CCR-EL-266: no producer emits it since ADR-EL-006 clause (e); it is read only from a `tsir/0.x` document that carries it) |
 | `fixture-deviation` | `d:fixture.<module>` | the module | a `fixtures/README.md` provenance row saying the fixture **Deviates from** its origin, with its human gate (e.g. H-11); the row is cited by the module in the id, and `source` is the file (`line: 1, column: 1`), never a line of the README (T-TRK-19) |
@@ -366,6 +368,31 @@ Each entry has `level`, `statement`, `modules`, `decls` and `source`
 (`judgeAssumption`): a register entry is a trust point the claims beside it
 rest on, listed with the property and never a headline (§7, T-CLAIM-05, prints
 it per property). A report whose entry says anything else is refused (§6).
+
+**Input-domain discharge (T-P5-12, EL-COMP-011 §6).** An `input-domain` entry,
+and no other, carries `discharge: { before, after, reason, schema, evidence }`:
+`before` is `ASSUMED`; `schema` is `<module>#<name>` of the schema const;
+`evidence` is the DRT record `verify` read, or `null`; `after` (`validated` or
+`ASSUMED`) and `reason` (`null` when validated, otherwise the first failing
+condition) are `claims.judgeInputDomain(evidence)`. For the corpus the
+evidence comes from the committed PR report `.reports/tsl/drt/pr.json` (the
+report check-step 80 holds the gate's run to, EL-COMP-009 §8.6); `verify
+--project` reads none, so its entries stay ASSUMED with the reason "no DRT
+report to rest on". The record (`inputDomainEvidence`,
+`packages/cli/src/commands/verify.ts`) is `{ report, profile, seed, verdict,
+fresh, drawn, cases, outside, divergences, harness }`: the report path, its
+profile, seed and gate verdict; `fresh`, whether the report's `modules` list
+the declaration's module with the `tsirHash` of the verified TSIR; the
+report's `inputDomains` record of the parameter (`drawn`: `schema`, `type`, or
+`null` when it has none; `cases`, `outside`); and the declaration's divergence
+and harness counts in that run (0 when it was not run). A document that is not
+a `tsl-drt-report/1` report gives `null`. The judgement is `validated` only
+when the evidence exists, is fresh, the run passed, the parameter was drawn
+from the schema, at least one case was checked, none was outside the domain,
+and the declaration had no divergence and no harness failure. `validated` is
+not a claim level: the entry's `level` stays `ASSUMED` (D-08), and the text
+summary prints `verify: input domain <id>: ASSUMED → <after> (<detail>)` for
+each entry, in gate mode too.
 
 ## 5. Locating failures
 
@@ -381,12 +408,17 @@ failure as `<lean file>:<line>:<col>: <message> [in <theorem>] — at
 ## 6. Validation and regression
 
 `validateReport` (`packages/cli/src/commands/verify.ts`) checks the shape
-(every required key, no undeclared key, value domains), that the verdict is
+(every required key, no undeclared key, value domains; a register entry's
+optional `discharge` has exactly the keys of §4), that the verdict is
 `pass` exactly when every step passed, that every assumption id used is in the
 register and every external hypothesis is registered, and then re-judges the
 document through `claimInvariants` (`packages/cli/src/claims.ts`): each
 theorem's status must be what `judgeTheorem` says of its recorded `kernelChecked`
-and `axioms`, every register entry's level must be ASSUMED, `project.claimLevels`
+and `axioms`, every register entry's level must be ASSUMED, every
+`input-domain` entry must carry a `discharge` whose `before` is `ASSUMED`,
+whose `evidence` is `null` or a well-formed record and whose `after` and
+`reason` are what `judgeInputDomain` says of that evidence, no other entry may
+carry a `discharge` (§4), `project.claimLevels`
 must be `CLAIM_LEVEL_DEFINITIONS`, and `project.modules` must be sorted, unique
 and non-empty on a `pass`, with 64-hex hashes. It refuses any `format` other
 than `tsl-report/1`: a `tsl-report/0` document is answered with `report.format:
