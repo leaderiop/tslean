@@ -3,7 +3,7 @@ id: T-P6-46
 title: "`Object.entries(m)` and `Object.fromEntries(xs)` over a string-keyed plain object (`Record<string, V>`, a TSIR `map`) run with the ECMA-262 own-key order, and the empty literal of `Object.fromEntries([])` (checker type `never[]`, TSL-E116) is typed from the call"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf112-impl-T-P6-46
 claimed_at: 2026-12-18T10:48Z
 size: L
