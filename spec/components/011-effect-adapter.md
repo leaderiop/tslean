@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-011 |
-> | Revision | 1.12 |
+> | Revision | 1.13 |
 > | Effective Date | 2026-09-28 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.13 (2026-12-18): CCR-EL-341 — T-P5-17 (ADR-EL-016; EL-BEH-007 revision 1.4) makes §7's statement a recorded assumption: every declaration that survives extraction and builds or returns an Effect computation (its type, a parameter or a node of its body holds the carrier type `pkg:effect/Effect#Effect`) carries one located `realm` assumption `a:effect.sequential.<name>` at its span, whose note is the statement verbatim, the way every async function carries `a:realm.4.<name>` (§11). The front end's adapter builds it (`effectAssumptions`) and the extraction collects it beside the async adapter's, so the verify report's assumption register lists it on each such declaration. No TSIR kind is added (an existing kind, EL-COMP-005 §7). |
 > | Change History | 1.12 (2026-12-18): CCR-EL-338 — T-P5-16 brings §10 in line with T-P5-14 (EL-COMP-009 §7.6): the sentence that the DRT oracle refuses every position holding an Effect value becomes the paragraph *The DRT oracle*. An Effect function's result, and a module constant of Effect type, are answered by the run of the Effect under a services script (success, typed failure, defect, or an unscripted port call); the request and answer forms and T-P5-14's two decisions (one reply per argument list instead of a reply sequence; no port-call log, the arguments checked through the script) stay normative in EL-COMP-009 §7.6 alone, and §10 points to them. The refusal is narrowed to the Effect positions §7.6 does not answer: an Effect value anywhere but that result (a parameter, a record field, an element, a constant whose type holds an Effect inside another type), an Effect `Option`/`Result` inside another value on a channel or on a port operation's channel, a requirement `R` or port shape EL-COMP-009 §7.6 does not admit, and a backward-mode Effect function. Text only: no code, test or diagnostic change. |
 > | Change History | 1.11 (2026-12-18): CCR-EL-336 — T-P5-15 enforces §1 in the new pipeline: the governed range is a field of the registry entries (`packageRange: "4.x"` on every `pkg:effect/…` entry, in `packages/front/src/registry/effect.ts`, compared by `admitsPackageVersion`), the adapter reads the range from those entries (`packageRangeOf`) and decides membership of the `effect` package by its package root (every file under the `package.json` naming `effect`, or a `node_modules/effect` directory, whatever its layout: `dist/`, `dist/dts/`, the root), recognising a declaration only when the version that `package.json` records is inside the range, and a reference to a declaration of any other version (or of an `effect` package with no version or no `package.json`) is refused `TSL-E408`, located, never lowered by the major-4 rows (§9 gains the code). E050, the legacy project-level gate, stays the legacy pipeline's. |
 > | Change History | 1.10 (2026-12-17): CCR-EL-331 — T-P6-72 (EL-COMP-007 revision 1.27 §9, *A port operation*) names the contract the Layer binding assumes of a port operation (§5): the handler neither writes nor retains the arguments of its operations. R-External applies it, as the contract that modifies and captures no place, to each port operation call at whose span the TSIR records it as an `external` assumption; the front end records one at every call that hands an operand a writable slot could be in, so the assumption is in the register of every claim about the call. `SignatureHistory.signaturesFor` and `signatureCount` (`fixtures/apps/signature-history.ts`) are extracted and emitted. |
@@ -328,6 +329,17 @@ parallel-looking syntax and lowers to sequential binds: a left-to-right chain
 of `flatMapM` whose last continuation returns the tuple of the bound values,
 so the first typed failure (or defect) short-circuits the rest, as in the
 pinned runtime. It has no combinator row of its own and none in the model.
+
+**Assumption.** The statement is recorded where it is relied on (T-P5-17,
+CCR-EL-341): every declaration that survives extraction and builds or returns
+an Effect computation (its type, a parameter or a node of its body holds the
+carrier type `pkg:effect/Effect#Effect`) carries one located `realm`
+assumption `a:effect.sequential.<name>`, at the declaration's span, whose note
+is the statement above verbatim, as every async function carries
+`a:realm.4.<name>` (§11). It rides in the module's `assumptions` with an
+existing kind (EL-COMP-005 §7), so the verify report's assumption register
+lists it on each such declaration, and a declaration that holds no Effect
+carries none.
 
 ## 8. Fixture API coverage
 

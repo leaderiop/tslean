@@ -76,6 +76,7 @@ const EFFECT_SEAMS: Readonly<Record<string, string>> = {
   "packages/drt/src/tsrunner.ts": "the real-TS runner embeds the adapter's worker source for Effect programs",
   "packages/front/src/index.ts": "the package barrel re-exports the adapter's `schemaInputDomains`, so the CLI records each schema input domain (T-P5-12)",
   "packages/front/src/diagnostics.ts": "the diagnostic catalogue registers the adapter's codes TSL-E400..TSL-E405, as for every lane",
+  "packages/front/src/extract.ts": "every surviving declaration holding an Effect computation carries the adapter's sequential-only assumption (`effectAssumptions`, T-P5-17)",
   "packages/front/src/lower/expr.ts": "a call or member reference whose origin is an Effect row is lowered or refused by the adapter",
   "packages/front/src/lower/gen.ts": "a generator block opens and closes through the adapter, which gives its channel types",
   "packages/front/src/lower/module.ts": "a Layer-typed constant, a data class and a service tag are lowered by the adapter's tables",

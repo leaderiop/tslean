@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-INV |
-> | Revision       | 1.19 |
+> | Revision       | 1.20 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Functional Specification |
+> | Change History | 1.20 (2026-12-18): CCR-EL-341 — T-P5-17 (ADR-EL-016; EL-BEH-007 revision 1.4): INV-EL-021's closed list of core seams gains `packages/front/src/extract.ts` (it collects the Effect adapter's located sequential-only assumption `a:effect.sequential.<name>`, `effectAssumptions`, EL-COMP-011 §7). |
 > | Change History | 1.19 (2026-12-18): CCR-EL-312 — T-P6-52 (H-17 / D-17, realm.7; EL-COMP-007 revision 1.28 §10): INV-EL-015's count becomes seven, `a:realm.1` … `a:realm.7`; the seventh assumption is a value typed `Date` (by origin, the ES-lib `Date`) has a [[DateValue]] slot and this realm's %Date.prototype% on its chain, and a member call on a `Date` that is not a fresh `new Date(…)` records a located `a:realm.7.<name>.<n>`. |
 > | Change History | 1.18 (2026-12-18): CCR-EL-337 — T-P5-12 (ADR-EL-016, ADR-EL-014): INV-EL-021's closed list of core seams gains `packages/front/src/index.ts` (the front end's package barrel re-exports the adapter's `schemaInputDomains`, so the CLI records each schema input domain). |
 > | Change History | 1.17 (2026-12-18): CCR-EL-336 — T-P5-15: INV-EL-022 holds the governed version range of EL-COMP-001: a declaration of an `effect` package outside the registry entries' `packageRange` (`4.x`) is never matched to a row and is refused `TSL-E408`, located; its **Source** names `packages/front/src/registry/index.ts` (`admitsPackageVersion`) and `origin.ts#declarationPackage`, and its **Enforcement** gains `packages/front/test/t-p5-15-effect-version-policy.test.ts`. |
@@ -554,7 +555,7 @@ of each): `packages/front/src/lower/expr.ts`, `packages/front/src/lower/gen.ts`,
 `packages/front/src/types/classes.ts`, `packages/front/src/types/collect.ts`,
 `packages/front/src/types/structural.ts`, `packages/front/src/types/map-type.ts`,
 `packages/front/src/ownership/external.ts`, `packages/front/src/diagnostics.ts`,
-`packages/front/src/index.ts`,
+`packages/front/src/index.ts`, `packages/front/src/extract.ts`,
 `packages/translate/src/expr.ts`, `packages/translate/src/stmt.ts`,
 `packages/translate/src/convert.ts`, `packages/translate/src/types.ts`,
 `packages/translate/src/codec.ts`, `packages/translate/src/oracle.ts`,

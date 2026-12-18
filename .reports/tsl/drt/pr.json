@@ -3,11 +3,11 @@
   "modules": [
     {
       "path": "apps/authorization-service.ts",
-      "tsirHash": "029090ae796e5f692c0e94310b93feb750d9e1519c5248eafba486e8b3d693ec"
+      "tsirHash": "04c5f6aaa7f82eebd57e2a3a31f908c43f6f9e49a897e960e9829c4574397188"
     },
     {
       "path": "apps/class-service-port.ts",
-      "tsirHash": "6388c128fa9e9a2b9a9ebfadf4f03cdac1f2ff5d6a963107ccb59da768c53a03"
+      "tsirHash": "19ff2f648f7dfc70735df48c225b40a181bf72227f5c6bc310c5037b6d250c87"
     },
     {
       "path": "apps/combining-algorithms.ts",
@@ -23,7 +23,7 @@
     },
     {
       "path": "apps/decisions-fail-closed.ts",
-      "tsirHash": "7ce80dc3e302681de33882d3e0ebf16205cf7881fe1795d0f40daf1354bcb717"
+      "tsirHash": "7c3ff7326cca39f5fb7790e74639bf595a6909f2030a82c9aa0dd80dffd1bf8f"
     },
     {
       "path": "apps/evaluator-kernels.ts",
@@ -83,7 +83,7 @@
     },
     {
       "path": "apps/ledger-service.ts",
-      "tsirHash": "e355332c8ca37793423603c920d8d16f12d099ac44f71761b4b84147292a64b5"
+      "tsirHash": "f3da250fdf68481ca3410acd7b220284c691b149affff287c6f6a08d90969eb8"
     },
     {
       "path": "apps/matcher-eval.ts",
@@ -103,11 +103,11 @@
     },
     {
       "path": "apps/payment-port.ts",
-      "tsirHash": "4361d1b06b64d336244d809c238e109b7cb51ef80389cd5142299d79fd503d4d"
+      "tsirHash": "b1212bfa0c381255ed26fc5b80c3f5bd74bbabc931ec509c54cb58585e257e60"
     },
     {
       "path": "apps/payment-service.ts",
-      "tsirHash": "c5db9d307f8749e9aeedd68630d77e2b81cdebf1d78f9814ad799742bdfe0bc7"
+      "tsirHash": "782f23c49244e31ccfa1d1d8d1ff381b43d76f4292266d80a07aba4e71219573"
     },
     {
       "path": "apps/permission-key.ts",
@@ -175,11 +175,11 @@
     },
     {
       "path": "apps/service-port.ts",
-      "tsirHash": "5c7262167bedbaa96af9b59e196d61b2936edff8a5bd7df7cfae93682a0736c7"
+      "tsirHash": "8aee8fac1330bdc70e8d84231885d6043325f373e9824d50b4ddaf03cb411a3c"
     },
     {
       "path": "apps/signature-history.ts",
-      "tsirHash": "fde36660fee0aabd0417a1e44cc5f5b58f27e7ff924ab7f0167367aaed23725a"
+      "tsirHash": "5675d78f4a60af2dc947020a01a9b2101bb78cae6d5327700f26acb00ca98ead"
     },
     {
       "path": "apps/simplify-policy.ts",
@@ -207,7 +207,7 @@
     },
     {
       "path": "apps/workflow-effect-rows.ts",
-      "tsirHash": "1915dc0c537d5e446d64e28dc03cb100f4213d26a31f25a276ad4643f1e6fa5d"
+      "tsirHash": "7069ff1de7d169cdd955dc2cb24e8c9bce3406dc00dbaed7b23eba61cbb54e11"
     }
   ],
   "profile": "pr",

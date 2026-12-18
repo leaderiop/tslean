@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-BEH-007 |
-> | Revision | 1.3 |
+> | Revision | 1.4 |
 > | Effective Date | 2026-12-17 |
 > | Status | Effective — normative behavior specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.4 (2026-12-18): CCR-EL-341 — T-P5-17 (ADR-EL-016; EL-COMP-011 revision 1.13 §7): BEH-EL-027's sequential-only statement is kept: its gap paragraph becomes the enforced statement (every extracted declaration that builds or returns an Effect computation carries the located `realm` assumption `a:effect.sequential.<name>` whose note is EL-COMP-011 §7's statement verbatim, collected by the extraction beside the async adapter's `a:realm.4.<name>`). BEH-EL-025's closed list of core seams gains `packages/front/src/extract.ts` (it collects the adapter's assumption, `effectAssumptions`). |
 > | Change History | 1.3 (2026-12-18): CCR-EL-337 — T-P5-12 (ADR-EL-016, ADR-EL-014): BEH-EL-025's closed list of core seams gains the front end's package barrel `packages/front/src/index.ts`, which re-exports the adapter's `schemaInputDomains` (the parameters declared with an Effect Schema's decoded type, read from syntax) so that the CLI records each schema input domain in the TSIR manifest and the DRT run draws that parameter from its schema (twenty seams). |
 > | Change History | 1.2 (2026-12-18): CCR-EL-336 — T-P5-15: BEH-EL-026's third requirement (recognition scoped to the governed version range of EL-COMP-001) is kept: the gap paragraph is replaced by the enforced statement (the range is the `packageRange` of the Effect registry entries, read from those entries and compared with the version recorded by the `package.json` at the root of the `effect` package the declaration lies in, whatever its layout; a reference to a declaration outside it is refused `TSL-E408`, located, and nothing of it lowers as an adapter row), with its test `packages/front/test/t-p5-15-effect-version-policy.test.ts`. |
 > | Change History | 1.1 (2026-12-17): CCR-EL-334 — T-P5-11 (ADR-EL-014, ADR-EL-016): BEH-EL-025's adapter gains the DRT gate `packages/drt/src/effect-gate.ts` (an Effect function's port replies are sampled, its run captured channel by channel and classified against the oracle's answer) and its closed list of core seams gains `packages/drt/src/run.ts` (the DRT engine runs an Effect function's cases through that gate), nineteen seams in all. BEH-EL-027 no longer states the DRT gate over Effect functions as a promise not kept: it states what the gate runs (one sampled reply per port operation, Node through `TsRunner.runEffect`, the oracle's EL-COMP-009 §7.6 answer under the argument-checked services script, the run compared on its success, failure and defect channels) and what it still does not run (a class member; an Effect `Option`/`Result` inside another value or on a port operation's channel, `EFFECT_DATA_NO_CODEC`); only the sequential-only statement (T-P5-17) remains not kept. |
@@ -84,8 +85,11 @@ REQUIREMENT: Any other source of the packages SHALL reach Effect only at a
   is writable through its success and error channels, the row's contract,
   CCR-EL-327), `packages/front/src/index.ts` (the package barrel re-exports
   the adapter's `schemaInputDomains`, so the CLI records each schema input
-  domain, T-P5-12) and `packages/front/src/diagnostics.ts` (the catalogue
-  registers the adapter's codes, as for every lane); translator:
+  domain, T-P5-12), `packages/front/src/extract.ts` (every surviving
+  declaration that holds an Effect computation carries the adapter's
+  sequential-only assumption, `effectAssumptions`, T-P5-17) and
+  `packages/front/src/diagnostics.ts` (the catalogue registers the adapter's
+  codes, as for every lane); translator:
   `packages/translate/src/expr.ts` (a `pkg:effect/` library call and
   `yield*` are emitted by the adapter, `emitEffectCall`, `emitYieldStar`),
   `packages/translate/src/stmt.ts` (`throw` and `try` in an Effect scope are
@@ -222,11 +226,16 @@ SCENARIO: REQ-EL-011 BDD-S67 (an admitted `Effect.gen` block extracts as
   with a located TSL-E404 on its own declaration).
 ```
 
-One part of this behavior is not kept today, and the P5 exit waits on it.
-The sequential-only statement is emitted by no source of the new pipeline
-([T-P5-17](../../.plan/phases/P5-adapters/tasks/T-P5-17-effect-sequential-assumption.md)
-records it as a located assumption, as the async adapter records
-`a:realm.4.<name>`).
+The sequential-only statement is a recorded assumption
+([T-P5-17](../../.plan/phases/P5-adapters/tasks/T-P5-17-effect-sequential-assumption.md),
+EL-COMP-011 §7): every declaration that survives extraction and builds or
+returns an Effect computation (its type, a parameter or a node of its body
+holds the carrier type `pkg:effect/Effect#Effect`) carries one located
+`realm` assumption `a:effect.sequential.<name>` at its span, whose note is
+the statement verbatim, as the async adapter records `a:realm.4.<name>`; the
+verify report's assumption register lists it on each such declaration, and a
+declaration that holds no Effect carries none
+(`packages/front/test/t-p5-17-effect-sequential-assumption.test.ts`).
 
 The DRT gate runs an Effect function the oracle answers
 ([T-P5-14](../../.plan/phases/P5-adapters/tasks/T-P5-14-effect-oracle-answer.md),

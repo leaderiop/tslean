@@ -81,6 +81,314 @@
     },
     {
       "decls": [
+        "v:apps/class-service-port.ts#Directory.findUser"
+      ],
+      "id": "a:effect.sequential.Directory.findUser",
+      "kind": "realm",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/class-service-port.ts"
+      ],
+      "scope": "declaration",
+      "source": null,
+      "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
+    },
+    {
+      "decls": [
+        "v:apps/signature-history.ts#SignatureHistory.signaturesFor"
+      ],
+      "id": "a:effect.sequential.SignatureHistory.signaturesFor",
+      "kind": "realm",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/signature-history.ts"
+      ],
+      "scope": "declaration",
+      "source": null,
+      "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
+    },
+    {
+      "decls": [
+        "v:apps/service-port.ts#activate"
+      ],
+      "id": "a:effect.sequential.activate",
+      "kind": "realm",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/service-port.ts"
+      ],
+      "scope": "declaration",
+      "source": null,
+      "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
+    },
+    {
+      "decls": [
+        "v:apps/workflow-effect-rows.ts#allRow"
+      ],
+      "id": "a:effect.sequential.allRow",
+      "kind": "realm",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "scope": "declaration",
+      "source": null,
+      "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
+    },
+    {
+      "decls": [
+        "v:apps/authorization-service.ts#authorize"
+      ],
+      "id": "a:effect.sequential.authorize",
+      "kind": "realm",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/authorization-service.ts"
+      ],
+      "scope": "declaration",
+      "source": null,
+      "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
+    },
+    {
+      "decls": [
+        "v:apps/workflow-effect-rows.ts#catchRow"
+      ],
+      "id": "a:effect.sequential.catchRow",
+      "kind": "realm",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "scope": "declaration",
+      "source": null,
+      "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
+    },
+    {
+      "decls": [
+        "v:apps/workflow-effect-rows.ts#catchTagRow"
+      ],
+      "id": "a:effect.sequential.catchTagRow",
+      "kind": "realm",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "scope": "declaration",
+      "source": null,
+      "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
+    },
+    {
+      "decls": [
+        "v:apps/payment-port.ts#checkout"
+      ],
+      "id": "a:effect.sequential.checkout",
+      "kind": "realm",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/payment-port.ts"
+      ],
+      "scope": "declaration",
+      "source": null,
+      "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
+    },
+    {
+      "decls": [
+        "v:apps/workflow-effect-rows.ts#failRow"
+      ],
+      "id": "a:effect.sequential.failRow",
+      "kind": "realm",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "scope": "declaration",
+      "source": null,
+      "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
+    },
+    {
+      "decls": [
+        "v:apps/workflow-effect-rows.ts#flatMapRow"
+      ],
+      "id": "a:effect.sequential.flatMapRow",
+      "kind": "realm",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "scope": "declaration",
+      "source": null,
+      "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
+    },
+    {
+      "decls": [
+        "v:apps/workflow-effect-rows.ts#genRow"
+      ],
+      "id": "a:effect.sequential.genRow",
+      "kind": "realm",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "scope": "declaration",
+      "source": null,
+      "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
+    },
+    {
+      "decls": [
+        "v:apps/workflow-effect-rows.ts#lookup"
+      ],
+      "id": "a:effect.sequential.lookup",
+      "kind": "realm",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "scope": "declaration",
+      "source": null,
+      "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
+    },
+    {
+      "decls": [
+        "v:apps/class-service-port.ts#lookupName"
+      ],
+      "id": "a:effect.sequential.lookupName",
+      "kind": "realm",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/class-service-port.ts"
+      ],
+      "scope": "declaration",
+      "source": null,
+      "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
+    },
+    {
+      "decls": [
+        "v:apps/workflow-effect-rows.ts#mapRow"
+      ],
+      "id": "a:effect.sequential.mapRow",
+      "kind": "realm",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "scope": "declaration",
+      "source": null,
+      "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
+    },
+    {
+      "decls": [
+        "v:apps/workflow-effect-rows.ts#optionRow"
+      ],
+      "id": "a:effect.sequential.optionRow",
+      "kind": "realm",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "scope": "declaration",
+      "source": null,
+      "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
+    },
+    {
+      "decls": [
+        "v:apps/payment-service.ts#processPayment"
+      ],
+      "id": "a:effect.sequential.processPayment",
+      "kind": "realm",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/payment-service.ts"
+      ],
+      "scope": "declaration",
+      "source": null,
+      "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
+    },
+    {
+      "decls": [
+        "v:apps/decisions-fail-closed.ts#resolveAttribute"
+      ],
+      "id": "a:effect.sequential.resolveAttribute",
+      "kind": "realm",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/decisions-fail-closed.ts"
+      ],
+      "scope": "declaration",
+      "source": null,
+      "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
+    },
+    {
+      "decls": [
+        "v:apps/workflow-effect-rows.ts#resultRow"
+      ],
+      "id": "a:effect.sequential.resultRow",
+      "kind": "realm",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "scope": "declaration",
+      "source": null,
+      "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
+    },
+    {
+      "decls": [
+        "v:apps/signature-history.ts#signatureCount"
+      ],
+      "id": "a:effect.sequential.signatureCount",
+      "kind": "realm",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/signature-history.ts"
+      ],
+      "scope": "declaration",
+      "source": null,
+      "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
+    },
+    {
+      "decls": [
+        "v:apps/workflow-effect-rows.ts#succeedRow"
+      ],
+      "id": "a:effect.sequential.succeedRow",
+      "kind": "realm",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "scope": "declaration",
+      "source": null,
+      "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
+    },
+    {
+      "decls": [
+        "v:apps/workflow-effect-rows.ts#syncRow"
+      ],
+      "id": "a:effect.sequential.syncRow",
+      "kind": "realm",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "scope": "declaration",
+      "source": null,
+      "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
+    },
+    {
+      "decls": [
+        "v:apps/ledger-service.ts#transfer"
+      ],
+      "id": "a:effect.sequential.transfer",
+      "kind": "realm",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/ledger-service.ts"
+      ],
+      "scope": "declaration",
+      "source": null,
+      "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
+    },
+    {
+      "decls": [
         "v:apps/signature-history.ts#SignatureHistory.signaturesFor"
       ],
       "id": "a:external.1",
@@ -12570,6 +12878,7 @@
     },
     {
       "assumptions": [
+        "a:effect.sequential.authorize",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -12627,6 +12936,7 @@
     },
     {
       "assumptions": [
+        "a:effect.sequential.Directory.findUser",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -12666,6 +12976,7 @@
     },
     {
       "assumptions": [
+        "a:effect.sequential.lookupName",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -13246,6 +13557,7 @@
     },
     {
       "assumptions": [
+        "a:effect.sequential.resolveAttribute",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -16743,6 +17055,7 @@
     },
     {
       "assumptions": [
+        "a:effect.sequential.transfer",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -18143,6 +18456,7 @@
     },
     {
       "assumptions": [
+        "a:effect.sequential.checkout",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -18371,6 +18685,7 @@
     },
     {
       "assumptions": [
+        "a:effect.sequential.processPayment",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -22098,6 +22413,7 @@
     },
     {
       "assumptions": [
+        "a:effect.sequential.activate",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -22189,6 +22505,7 @@
     },
     {
       "assumptions": [
+        "a:effect.sequential.SignatureHistory.signaturesFor",
         "a:external.1",
         "a:realm.1",
         "a:realm.2",
@@ -22266,6 +22583,7 @@
     },
     {
       "assumptions": [
+        "a:effect.sequential.signatureCount",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -23504,6 +23822,7 @@
     },
     {
       "assumptions": [
+        "a:effect.sequential.allRow",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -23540,6 +23859,7 @@
     },
     {
       "assumptions": [
+        "a:effect.sequential.catchRow",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -23582,6 +23902,7 @@
     },
     {
       "assumptions": [
+        "a:effect.sequential.catchTagRow",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -23624,6 +23945,7 @@
     {
       "assumptions": [
         "a:cast.2",
+        "a:effect.sequential.failRow",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -23664,6 +23986,7 @@
     },
     {
       "assumptions": [
+        "a:effect.sequential.flatMapRow",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -23706,6 +24029,7 @@
     {
       "assumptions": [
         "a:cast.3",
+        "a:effect.sequential.genRow",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -23748,6 +24072,7 @@
     {
       "assumptions": [
         "a:cast.1",
+        "a:effect.sequential.lookup",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -23788,6 +24113,7 @@
     },
     {
       "assumptions": [
+        "a:effect.sequential.mapRow",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -23829,6 +24155,7 @@
     },
     {
       "assumptions": [
+        "a:effect.sequential.optionRow",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -23870,6 +24197,7 @@
     },
     {
       "assumptions": [
+        "a:effect.sequential.resultRow",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -23911,6 +24239,7 @@
     },
     {
       "assumptions": [
+        "a:effect.sequential.succeedRow",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -23947,6 +24276,7 @@
     },
     {
       "assumptions": [
+        "a:effect.sequential.syncRow",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -24000,11 +24330,11 @@
     "modules": [
       {
         "path": "apps/authorization-service.ts",
-        "tsirHash": "029090ae796e5f692c0e94310b93feb750d9e1519c5248eafba486e8b3d693ec"
+        "tsirHash": "04c5f6aaa7f82eebd57e2a3a31f908c43f6f9e49a897e960e9829c4574397188"
       },
       {
         "path": "apps/class-service-port.ts",
-        "tsirHash": "6388c128fa9e9a2b9a9ebfadf4f03cdac1f2ff5d6a963107ccb59da768c53a03"
+        "tsirHash": "19ff2f648f7dfc70735df48c225b40a181bf72227f5c6bc310c5037b6d250c87"
       },
       {
         "path": "apps/combining-algorithms.ts",
@@ -24020,7 +24350,7 @@
       },
       {
         "path": "apps/decisions-fail-closed.ts",
-        "tsirHash": "7ce80dc3e302681de33882d3e0ebf16205cf7881fe1795d0f40daf1354bcb717"
+        "tsirHash": "7c3ff7326cca39f5fb7790e74639bf595a6909f2030a82c9aa0dd80dffd1bf8f"
       },
       {
         "path": "apps/evaluator-kernels.ts",
@@ -24080,7 +24410,7 @@
       },
       {
         "path": "apps/ledger-service.ts",
-        "tsirHash": "e355332c8ca37793423603c920d8d16f12d099ac44f71761b4b84147292a64b5"
+        "tsirHash": "f3da250fdf68481ca3410acd7b220284c691b149affff287c6f6a08d90969eb8"
       },
       {
         "path": "apps/matcher-eval.ts",
@@ -24100,11 +24430,11 @@
       },
       {
         "path": "apps/payment-port.ts",
-        "tsirHash": "4361d1b06b64d336244d809c238e109b7cb51ef80389cd5142299d79fd503d4d"
+        "tsirHash": "b1212bfa0c381255ed26fc5b80c3f5bd74bbabc931ec509c54cb58585e257e60"
       },
       {
         "path": "apps/payment-service.ts",
-        "tsirHash": "c5db9d307f8749e9aeedd68630d77e2b81cdebf1d78f9814ad799742bdfe0bc7"
+        "tsirHash": "782f23c49244e31ccfa1d1d8d1ff381b43d76f4292266d80a07aba4e71219573"
       },
       {
         "path": "apps/permission-key.ts",
@@ -24172,11 +24502,11 @@
       },
       {
         "path": "apps/service-port.ts",
-        "tsirHash": "5c7262167bedbaa96af9b59e196d61b2936edff8a5bd7df7cfae93682a0736c7"
+        "tsirHash": "8aee8fac1330bdc70e8d84231885d6043325f373e9824d50b4ddaf03cb411a3c"
       },
       {
         "path": "apps/signature-history.ts",
-        "tsirHash": "fde36660fee0aabd0417a1e44cc5f5b58f27e7ff924ab7f0167367aaed23725a"
+        "tsirHash": "5675d78f4a60af2dc947020a01a9b2101bb78cae6d5327700f26acb00ca98ead"
       },
       {
         "path": "apps/simplify-policy.ts",
@@ -24204,7 +24534,7 @@
       },
       {
         "path": "apps/workflow-effect-rows.ts",
-        "tsirHash": "1915dc0c537d5e446d64e28dc03cb100f4213d26a31f25a276ad4643f1e6fa5d"
+        "tsirHash": "7069ff1de7d169cdd955dc2cb24e8c9bce3406dc00dbaed7b23eba61cbb54e11"
       }
     ],
     "proofLibrary": "TsLeanProofs",
@@ -24268,6 +24598,7 @@
         "v:apps/authorization-service.ts#authorize"
       ],
       "assumptions": [
+        "a:effect.sequential.authorize",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -24317,6 +24648,7 @@
         "v:apps/authorization-service.ts#authorize"
       ],
       "assumptions": [
+        "a:effect.sequential.authorize",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -24359,6 +24691,7 @@
         "v:apps/authorization-service.ts#authorize"
       ],
       "assumptions": [
+        "a:effect.sequential.authorize",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -24391,6 +24724,7 @@
         "v:apps/authorization-service.ts#authorize"
       ],
       "assumptions": [
+        "a:effect.sequential.authorize",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -25288,6 +25622,8 @@
         "v:apps/class-service-port.ts#lookupName"
       ],
       "assumptions": [
+        "a:effect.sequential.Directory.findUser",
+        "a:effect.sequential.lookupName",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -25336,6 +25672,8 @@
         "v:apps/class-service-port.ts#lookupName"
       ],
       "assumptions": [
+        "a:effect.sequential.Directory.findUser",
+        "a:effect.sequential.lookupName",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -27665,6 +28003,7 @@
         "v:apps/decisions-fail-closed.ts#resolveAttribute"
       ],
       "assumptions": [
+        "a:effect.sequential.resolveAttribute",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -27704,6 +28043,7 @@
         "v:apps/decisions-fail-closed.ts#resolveAttribute"
       ],
       "assumptions": [
+        "a:effect.sequential.resolveAttribute",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -27734,6 +28074,7 @@
         "v:apps/decisions-fail-closed.ts#resolveAttribute"
       ],
       "assumptions": [
+        "a:effect.sequential.resolveAttribute",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -39160,6 +39501,7 @@
         "v:apps/ledger-service.ts#transfer"
       ],
       "assumptions": [
+        "a:effect.sequential.transfer",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -39235,6 +39577,7 @@
         "v:apps/ledger-service.ts#transfer"
       ],
       "assumptions": [
+        "a:effect.sequential.transfer",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -42531,6 +42874,7 @@
         "v:apps/payment-service.ts#processPayment"
       ],
       "assumptions": [
+        "a:effect.sequential.processPayment",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -42573,6 +42917,7 @@
         "v:apps/payment-service.ts#processPayment"
       ],
       "assumptions": [
+        "a:effect.sequential.processPayment",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -42615,6 +42960,7 @@
         "v:apps/payment-service.ts#processPayment"
       ],
       "assumptions": [
+        "a:effect.sequential.processPayment",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -42658,6 +43004,7 @@
         "v:apps/payment-port.ts#checkout"
       ],
       "assumptions": [
+        "a:effect.sequential.checkout",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -42701,6 +43048,7 @@
         "v:apps/payment-port.ts#checkout"
       ],
       "assumptions": [
+        "a:effect.sequential.checkout",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -42752,6 +43100,7 @@
         "v:apps/payment-port.ts#checkout"
       ],
       "assumptions": [
+        "a:effect.sequential.checkout",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -42787,6 +43136,7 @@
         "v:apps/payment-port.ts#checkout"
       ],
       "assumptions": [
+        "a:effect.sequential.checkout",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -42847,6 +43197,7 @@
         "v:apps/payment-port.ts#checkout"
       ],
       "assumptions": [
+        "a:effect.sequential.checkout",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -52859,6 +53210,7 @@
         "v:apps/service-port.ts#activate"
       ],
       "assumptions": [
+        "a:effect.sequential.activate",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -52910,6 +53262,7 @@
         "v:apps/service-port.ts#activate"
       ],
       "assumptions": [
+        "a:effect.sequential.activate",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -52944,6 +53297,7 @@
         "v:apps/service-port.ts#activate"
       ],
       "assumptions": [
+        "a:effect.sequential.activate",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -52978,6 +53332,7 @@
         "v:apps/service-port.ts#activate"
       ],
       "assumptions": [
+        "a:effect.sequential.activate",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -53201,6 +53556,8 @@
         "v:apps/signature-history.ts#signatureCount"
       ],
       "assumptions": [
+        "a:effect.sequential.SignatureHistory.signaturesFor",
+        "a:effect.sequential.signatureCount",
         "a:external.1",
         "a:realm.1",
         "a:realm.2",
@@ -53243,6 +53600,8 @@
         "v:apps/signature-history.ts#signatureCount"
       ],
       "assumptions": [
+        "a:effect.sequential.SignatureHistory.signaturesFor",
+        "a:effect.sequential.signatureCount",
         "a:external.1",
         "a:realm.1",
         "a:realm.2",
@@ -54909,6 +55268,7 @@
         "v:apps/ledger-service.ts#transfer"
       ],
       "assumptions": [
+        "a:effect.sequential.transfer",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -54952,6 +55312,7 @@
         "v:apps/ledger-service.ts#transfer"
       ],
       "assumptions": [
+        "a:effect.sequential.transfer",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -54995,6 +55356,7 @@
         "v:apps/ledger-service.ts#transfer"
       ],
       "assumptions": [
+        "a:effect.sequential.transfer",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -55038,6 +55400,7 @@
         "v:apps/ledger-service.ts#transfer"
       ],
       "assumptions": [
+        "a:effect.sequential.transfer",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -55113,6 +55476,7 @@
         "v:apps/ledger-service.ts#transfer"
       ],
       "assumptions": [
+        "a:effect.sequential.transfer",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -55147,6 +55511,7 @@
         "v:apps/ledger-service.ts#transfer"
       ],
       "assumptions": [
+        "a:effect.sequential.transfer",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -55190,6 +55555,7 @@
         "v:apps/ledger-service.ts#transfer"
       ],
       "assumptions": [
+        "a:effect.sequential.transfer",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
