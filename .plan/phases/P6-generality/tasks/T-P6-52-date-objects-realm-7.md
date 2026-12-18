@@ -3,9 +3,9 @@ id: T-P6-52
 title: "Date objects under realm.7: `new Date(t)`, `new Date(d)`, the UTC members, `setTime`, number-hint coercion and NaN time values over a modelled time-value cell, with located `a:realm.7` reliances"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf109-impl-T-P6-52
+claimed_at: 2026-12-18T01:45Z
 size: L
 priority: normal
 depends_on: [T-P6-32]
@@ -16,7 +16,7 @@ touches:
   - "packages/tsir/src/builtins/es/index.ts"
   - "packages/tsir/test/fixtures/mutation-catalogue/**"
   - "packages/front/src/lower/expr.ts"
-  - "packages/front/src/types.ts"
+  - "packages/front/src/types/structural.ts"
   - "packages/front/src/ownership/realm.ts"
   - "packages/front/src/extract.ts"
   - "packages/translate/src/facade.ts"
@@ -37,10 +37,21 @@ touches:
   - "spec/components/013-tsl-report.md"
   - "spec/components/016-construct-coverage.md"
   - "spec/behaviors/004-tier1-ownership.md"
-  - "spec/invariants.md"
   - "spec/README.md"
   - "packages/cli/test/verify.test.ts"
   - ".reports/tsl/census/generality/**"
+  - "scripts/grids/date-objects.mjs"
+  - "fixtures/golden/tsir/**"
+  - "lean/TsLeanCorpus/**"
+  - "lean/TsLeanCorpus.lean"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/verify/report.json"
+  - "features/step-definitions/ExtractSteps.ts"
+  - "features/ts_lean_extract.feature"
+  - "packages/front/test/ownership-realm.test.ts"
+  - "packages/front/test/mutation-ownership-params-realm.test.ts"
+  - "packages/front/test/ownership-integration.test.ts"
+hub_exclusive: []
 kpis: [TSL-C3, TSL-S3]
 adrs: [ADR-EL-001, ADR-EL-005, ADR-EL-008]
 evidence: []
