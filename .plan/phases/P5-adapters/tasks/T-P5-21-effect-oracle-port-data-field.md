@@ -3,7 +3,7 @@ id: T-P5-21
 title: "The Lean DRT oracle and the Node stubs run an Effect computation whose port record has a data (non-function) field"
 phase: P5
 lane: drt
-status: review
+status: in-progress
 owner: wf110-impl-T-P5-21
 claimed_at: 2026-12-18T05:49Z
 size: M
@@ -107,3 +107,11 @@ After T-P6-72 both declarations extract and translate, but `portsOf` (`packages/
 - §9 step 5 (pre-merge gate on the rebased tree): R4: `node --experimental-strip-types scripts/gen-corpus-lean.mjs` → 158 files, no diff (no regeneration commit); digest not listed, `verify.test.ts` green in the cli suite. `npx vitest run packages/drt` → 25 files, 496/496; `npx vitest run packages/translate` → 200 files, 3300/3300; `npx vitest run packages/cli` → 41 files, 926/926; `npx vitest run tests/vitest-projects.test.ts` → 7/7; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 74-corpus-lean 75-lake-corpus 77-regeneration 78-lean-determinism 79-source-maps 80-lake-oracle 80-drt-pr` → all ok. No flakes.
 - Baseline-only: n/a (no full run; the train runs it).
 - train: ready
+
+### 2026-12-18T07:50Z · wf110-train-1 · review → in-progress (changes requested)
+- Merge train wf110-train-1 (§9.1), stack `main` ca1926fb6 + T-P5-16 + T-P5-21 (stack top d49639965; the stack's `spec/README.md` Change History conflict with T-P5-16's CCR-EL-338 entry was append-only and resolved by the train on the stack only: CCR-EL-339 renumbered 1.342, Revision 1.342; this branch is not rebased, so the next rebase after T-P5-16 lands meets the same append-only conflict). R4: `gen-corpus-lean.mjs` → 158 files, no diff; `gen-tsir-goldens.mjs --check` → 53 byte-identical.
+- Full gate: `pnpm check` on the stack top → exit 1. vitest: 4 failed | 17355 passed (17359); 3 are the KNOWN-FAILURE `evaluate-decision.differential` baseline; ratchet "1 unexpected failure(s)": every other check-step ok.
+- Findings:
+  - [ ] **`packages/tsir/test/spread-calls.test.ts` (T-CHK-16, C09.14) fails: an unlisted array spread into a call.** `no input-sized array is spread into a call in a package source > every call that still spreads an array is listed as bounded, and every listed call still exists` → `expected [] , received ["packages/drt/src/effect-gate.ts:131: fc.tuple(...requiredData(port).map((d) => arbitraryFor(d.type, codec, options)))"]`. This branch's `effectCaseArbitrary` adds the spread; the pre-merge gate ran the drt, translate and cli suites but this tsir test scans every `packages/*/src`. Bisect (targeted `npx vitest run packages/tsir/test/spread-calls.test.ts`): `main` ca1926fb6 → 9/9; prefix T-P5-16 (7613b16da) → 9/9; stack top with T-P5-21 → 1 failed. Deterministic, not a load flake (load 7.41 at the rerun). Fix (either): add `"fc.tuple(...requiredData(port).map("` to the `effect-gate.ts` entry of `BOUNDED` (its arity is the required data-field count of ONE declared port, same bound as `fc.tuple(...port.ops.map(`), which needs `packages/tsir/test/spread-calls.test.ts` in touches by a §6.3 amendment on `main` first; or build the data tuple without a spread. Re-run the pre-merge gate including `packages/tsir/test/spread-calls.test.ts`.
+- Load: 7.41 12.43 17.12 at the bisect.
+- train: bounced (wf110-train-1)
