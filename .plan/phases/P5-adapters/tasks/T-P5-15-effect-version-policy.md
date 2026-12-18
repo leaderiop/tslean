@@ -24,6 +24,7 @@ touches:
   - "spec/behaviors/007-p5-library-adapters.md"
   - "spec/README.md"
   - "spec/invariants.md"
+  - "fixtures/README.md"
 kpis: []
 adrs: [ADR-EL-016]
 evidence: []
