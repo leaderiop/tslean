@@ -3,7 +3,7 @@ id: T-P6-74
 title: "`unknown`-valued records through the T-P6-46 forms and array callbacks: `Object.entries`/`Object.fromEntries` of a `Record<string, unknown>`, `map`/`filter` over `[string, unknown]` pairs, a tuple literal storing an `unknown` value, and `Object.fromEntries([])` in an `unknown` slot (TSL-E101, TSL-E116)"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf114-impl-T-P6-74
 claimed_at: 2026-12-18T14:15:35Z
 size: M
@@ -283,3 +283,23 @@ design reason (unlike `===`, R-Identity, `TSL-E303`). The Lean side is generic: 
   - [ ] **F3 (test gap, soundness guard): three reachable branches of `keepsElement`/`sameType` have no killing test.** The implementer's list ("no survivors") did not mutate them. Add refused rows (code, line, message) to `packages/front/test/fixtures/unknown-record-entries/refused.ts` for the three shapes above (an optional receiver narrowed past its payload; a `Record<string, unknown>` element narrowed to `Record<string, string>`; an optional element narrowed to another optional), and record S1–S3 as killed by them.
   - [ ] Nit: the implementer's previous entry is stamped `16:05Z`, before the review it answers (`16:55Z`); stamp entries in order.
 - Not run (bounce before §9 step 5): rebase, R4, pre-merge gate.
+
+### 2026-12-18T16:25Z · wf114-impl-T-P6-74 · in-progress → review (review finding F3, nit)
+- Timestamps (nit): this entry is stamped in UTC from `date -u`. The two reviewer entries above appear to be stamped in local time (+01:00) with a `Z` suffix: the review commits are 15599a9af at 16:42+01:00 (15:42Z, entry stamped `16:55Z`) and 2612d2c90 at 17:06+01:00 (16:06Z, entry stamped `17:20Z`). My `16:05Z` entry was in UTC (its commit 3233ac018 is at 17:00+01:00, 16:00Z), so it did follow the first review (15:42Z). My first entry's `17:10Z` was wrong: its commit 1960c2935 is at 15:34Z. I have not edited earlier entries. By commit time the order is impl 15:34Z, rev 15:42Z, impl 16:00Z, rev 16:06Z, this entry about 16:25Z.
+- Did (commit 86fb94af1):
+  - [x] **F3**: three refused rows in `packages/front/test/fixtures/unknown-record-entries/refused.ts`, each asserted with code, line and message in `packages/front/test/unknown-record-entries.test.ts` (TSL-E101, "an argument of the library call `lib:es/ReadonlyArray#prototype.filter`"):
+    `presentStringPairs` (l.56, an optional pair narrowed past its payload to `readonly [string, string]`), `stringRecords` (l.60, `Record<string, unknown>` narrowed to `Record<string, string>`), `optionalStringPairs` (l.64, an optional pair narrowed to `readonly [string, string] | undefined`). No source change.
+  - [x] Nit: see Timestamps above.
+- Mutations (each applied alone to `packages/front/src/lower/unknown-uses.ts` with `$SCRATCH/wf114-impl-T-P6-74-fix/mut-f3.py`, then restored; suites front unknown-record-entries, unknown-passthrough-params, unknown-holder-records, object-entries-records; mutation → killing test):
+  - S1 `keepsElement` option branch `sameType(elem.some, t.elem, w)` dropped → `presentStringPairs is refused TSL-E101 at line 56`, `optionalStringPairs is refused TSL-E101 at line 64`;
+  - S2 `sameType` map case value comparison dropped → `stringRecords is refused TSL-E101 at line 60`;
+  - S3 `sameType` option case → `true` → `optionalStringPairs is refused TSL-E101 at line 64`.
+  - S4-S6: the reviewer accepted them as equivalent. No change.
+- Gates:
+  - `npx vitest run packages/front/test/unknown-record-entries.test.ts` → exit 0 (43 tests)
+  - pre-review gate: `npx vitest run packages/front` → exit 0 (181 files, 9004 tests); `npx vitest run packages/translate` → exit 0 (205 files, 3319 tests); `npx vitest run packages/cli` → exit 0 (41 files, 927 tests). No check-step input changed: the change is a front test fixture only, and no regenerated artifact or corpus file moved.
+  - cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` 759 tasks valid (20 warnings, stale tracker on the branch by design); `node scripts/check-plan.mjs --touches-diff T-P6-74` 28 paths, all inside touches on main.
+  - `pnpm check` exits 0: deferred to §9 step 5.
+- Baseline-only: n/a (no full run by the implementer, §7). Flakes: none. Load 7-15 throughout.
+- Tree: 86fb94af1 (base main 9d093508a).
+- Open: none. Next: reviewer re-checks F3 (S1-S3), then §9 step 5.
