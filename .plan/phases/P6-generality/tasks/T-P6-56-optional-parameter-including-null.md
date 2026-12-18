@@ -25,6 +25,8 @@ touches:
   - "packages/translate/src/codec.ts"
   - "packages/translate/src/oracle.ts"
   - "packages/drt/src/arbitrary.ts"
+  - "packages/drt/src/compare.ts"
+  - "packages/cli/src/commands/analyze.ts"
   - "lean/TsLean/Nullish.lean"
   - "lean/TsLean.lean"
   - "lean/TsLean/Value.lean"
