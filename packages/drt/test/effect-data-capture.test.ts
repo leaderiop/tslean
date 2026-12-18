@@ -1,4 +1,6 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { createRequire } from "node:module"
+import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { afterAll, describe, expect, it } from "vitest"
@@ -15,11 +17,14 @@ import type { EffectCall, EffectOutcome } from "../src/effect.ts"
  * own key (`value`, `success`, `failure`), so `Option.some(undefined)` and `Option.none()` would capture almost alike
  * and `Result.succeed(x)` would lose its tag. The runner reads each as its tagged record, the tag first, and
  * `encodeEffectChannel` encodes that record at the channel's declared type: the wire form the Lean oracle answers. The
- * edge cases use a module written under the repository's `.tmp/` (it must resolve `effect` from the repository). */
+ * edge cases use a module written under the OS temp dir, never the repository (T-P5-20); it links the repository's
+ * `effect` as `node_modules/effect`, so it loads the one runtime the runner and the corpus fixture load. */
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..")
-mkdirSync(path.join(root, ".tmp"), { recursive: true })
-const dir = mkdtempSync(path.join(root, ".tmp", "drt-effect-data-"))
+const EFFECT_PACKAGE = path.dirname(createRequire(path.join(root, "package.json")).resolve("effect/package.json"))
+const dir = mkdtempSync(path.join(os.tmpdir(), "drt-effect-data-"))
+mkdirSync(path.join(dir, "node_modules"))
+symlinkSync(EFFECT_PACKAGE, path.join(dir, "node_modules", "effect"))
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
 const file = path.join(dir, "data.ts")

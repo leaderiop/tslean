@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { createRequire } from "node:module"
 import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
@@ -10,12 +11,17 @@ import type { EffectCall, EffectOutcome, EffectServices, PortStub } from "../src
 /* T-P5-03c: the DRT runner runs an Effect-returning export with `Effect.runSyncExit` of the module's own `effect`
  * runtime, binds its ports from the module's Layer exports or from generated stubs, and encodes the Exit as
  * success / failure (E) / defect (EL-COMP-011 §2). The corpus fixtures (`fixtures/apps`) are run as they are; the
- * edge cases use a module written under the repository's `.tmp/` (it must resolve `effect` from the repository). */
+ * edge cases use a module written under the OS temp dir, never the repository (T-P5-20). It must load the
+ * repository's `effect`, so the scratch dir links it as `node_modules/effect` (Node resolves the link to its real
+ * path, so the module, the runner's `require.resolve("effect")` from it and the corpus fixtures share one runtime),
+ * as T-P5-11's effect-gate tests do. */
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..")
 const fixture = (name: string): string => path.join(root, "fixtures/apps", name)
-mkdirSync(path.join(root, ".tmp"), { recursive: true })
-const dir = mkdtempSync(path.join(root, ".tmp", "drt-effect-"))
+const EFFECT_PACKAGE = path.dirname(createRequire(path.join(root, "package.json")).resolve("effect/package.json"))
+const dir = mkdtempSync(path.join(os.tmpdir(), "drt-effect-"))
+mkdirSync(path.join(dir, "node_modules"))
+symlinkSync(EFFECT_PACKAGE, path.join(dir, "node_modules", "effect"))
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
 const edges = path.join(dir, "edges.ts")
