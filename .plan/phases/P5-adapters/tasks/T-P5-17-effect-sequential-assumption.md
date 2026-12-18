@@ -3,9 +3,9 @@ id: T-P5-17
 title: "Record the Effect adapter's sequential-only assumption (EL-COMP-011 §7) on every extracted Effect computation"
 phase: P5
 lane: adapters
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf112-impl-T-P5-17
+claimed_at: 2026-12-18T10:45:13Z
 size: S
 priority: normal
 depends_on: [T-P5-08, T-P6-72]
@@ -13,7 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/adapters/effect.ts"
   - "packages/front/src/extract.ts"
-  - "packages/front/test/t-p5-16*.test.ts"
+  - "packages/front/test/t-p5-17-effect-sequential-assumption.test.ts"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
   - "lean/TsLeanCorpus.lean"
@@ -24,6 +24,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-016]
 evidence: []
+ccr: CCR-EL-341
 ---
 
 # T-P5-17 — Record the Effect adapter's sequential-only assumption (EL-COMP-011 §7) on every extracted Effect computation

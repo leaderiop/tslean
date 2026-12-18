@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 35 |
-| `claimed` | 5 |
+| `todo` | 34 |
+| `claimed` | 6 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
@@ -461,7 +461,7 @@ Sizes: S = 181, M = 232, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P5-14](phases/P5-adapters/tasks/T-P5-14-effect-oracle-answer.md) | The Lean oracle answers an Effect function: the services record as an oracle input, the Exit on its three channels, and the port calls | translate | L |  | T-P5-03b, T-P5-03c |  | `done` | wf105-impl-T-P5-14 |
 | [T-P5-15](phases/P5-adapters/tasks/T-P5-15-effect-version-policy.md) | Govern the Effect version in the new pipeline: an Effect outside the governed range is refused, never recognised | adapters | M |  | T-P5-08 |  | `done` | wf109-impl-T-P5-15 |
 | [T-P5-16](phases/P5-adapters/tasks/T-P5-16-effect-oracle-spec-011.md) | EL-COMP-011 §10 states the Lean oracle's answer for an Effect function (T-P5-14's encoding) | adapters | S |  | T-P5-14, T-P6-72 |  | `done` | wf110-impl-T-P5-16 |
-| [T-P5-17](phases/P5-adapters/tasks/T-P5-17-effect-sequential-assumption.md) | Record the Effect adapter's sequential-only assumption (EL-COMP-011 §7) on every extracted Effect computation | adapters | S |  | T-P5-08, T-P6-72 |  | `todo` | — |
+| [T-P5-17](phases/P5-adapters/tasks/T-P5-17-effect-sequential-assumption.md) | Record the Effect adapter's sequential-only assumption (EL-COMP-011 §7) on every extracted Effect computation | adapters | S |  | T-P5-08, T-P6-72 |  | `claimed` | wf112-impl-T-P5-17 |
 | [T-P5-18](phases/P5-adapters/tasks/T-P5-18-effect-option-result-channel.md) | An Effect Option or Result value on an Effect channel: a faithful Node capture and an oracle wire form | drt | M |  | T-P5-14 |  | `done` | wf107-impl-T-P5-18 |
 | [T-P5-19](phases/P5-adapters/tasks/T-P5-19-effect-divergence-kinds-spec.md) | EL-COMP-009 §8 states the Effect divergence kinds and verdicts the DRT gate reports (T-P5-11) | drt | S |  | T-P5-11, T-P5-18, T-P4-28, T-P4-29 |  | `todo` | — |
 | [T-P5-20](phases/P5-adapters/tasks/T-P5-20-effect-test-scratch-tmpdir.md) | The T-P5-03c Effect runner test writes its scratch module under the OS temp dir, and the test-tree purity tripwire sees a repository root by its value, not its name | drt | S |  | — |  | `done` | wf109-impl-T-P5-20 |
