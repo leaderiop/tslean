@@ -3,7 +3,7 @@ id: T-P6-44
 title: "Regular-expression match results: `RegExp#exec`, `String#match`/`matchAll`/`search`, `replaceAll` and a function replacement through the modelled engine, and the `lastIndex`-free module-state scan"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf108-impl-T-P6-44
 claimed_at: 2026-12-17T22:43:21Z
 size: L
@@ -179,3 +179,21 @@ reads `RegExp#test` on a `const` literal without `g` as the non-writing call T-P
 - Deviations: 1, 2 as in the previous entry. 3: F1 fixed at its root (all record paths) rather than only the census message; the touches amendments are listed above (`estimate miss`: 3 `src` files added, one package).
 - Open: none new.
 - Next: reviewer — F1 and F2 above; note the behaviour change at non-form `replace`/`search`/`split` arguments (E305 → E313 / opaque external) and the 4 qadi first-code moves.
+
+### 2026-12-18T01:40Z · wf108-rev-T-P6-44 · review → in-progress (changes requested, second review)
+- Reviewed tree `f1bebba80` (base `main` `f5b04da5a`, unmoved). §9 step 1: `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty; `node scripts/check-plan.mjs --touches-diff T-P6-44` → exit 0 (32 paths inside its touches on `main`; `vitest.config.ts` is a `SPAWNING_TESTS` membership hunk). Deviation 3 (F1 fixed at the root, all four record paths; the touches amendments on `main`, `estimate miss` logged) accepted: a refusal is the conservative side, and TSL-C3 (70/525) and qadi extraction (93/986) are unchanged. The behaviour moves (non-form `replace`/`search` E305 → E313, non-form `split` → opaque external, tuples row 9 E118 → E102, 4 qadi first codes) are each asserted and justified.
+- F1 verified: `node scripts/tsl-census.mjs --corpus generality` → exit 0 and the tree stays clean (byte-identical to the committed census); then `--check` three consecutive runs → exit 0, 0, 0. `grep -rlE '__@[^"@ ]*@[0-9]+'` over `fixtures/golden/tsir`, `lean/TsLeanCorpus*`, `packages/cli/test/golden`, `.reports/tsl/census` → no file.
+- F2 verified: `PASSED` / `HANDED` assert `TSL-E244`.
+- Acceptance re-run: `npx vitest run packages/front/test/regex-match.test.ts packages/translate/test/regex-match.test.ts packages/front/test/regex-literal.test.ts packages/translate/test/tuples.test.ts` → exit 0, 4 files, 35 passed.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0; `node scripts/check-lean-axioms.mjs TsLean` → 0; spec registries/links/ccr → 0.
+- Reviewer mutations (targeted run: front `regex-match.test.ts` + `regex-literal.test.ts`):
+  - `symbolKeyOf` returns the full checker name (`late[0]`) → killed (`a symbol-keyed member is no record field …`);
+  - union path: the symbol-keyed member skipped (`continue`) instead of refused → killed (same test);
+  - intersection path: skipped instead of refused → killed (same test);
+  - `MATCH_ARRAY_PROPERTIES` without `"indices"` → survives; throwaway probe (`m.indices` on a `RegExpExecArray` parameter): still refused, `TSL-E104` (index signature mixed with properties) instead of `TSL-E214`. Refused either way: recorded as a nit, not a finding.
+  - `lastIndexFreeCall` admitting only `"stateless"` (the `"fresh"` source, a literal at the call, dropped) → **survives**, and is not equivalent: throwaway probe `const READ_ONLY = /^[m-p]+$/` read by a refused function that also calls `/^q+$/.test(s)` — branch: `READ_ONLY` `[]`; mutant: `READ_ONLY` `["TSL-E244"]` ("… the function refusedFresh, which is not extracted … can write"). Probes reverted.
+- Findings:
+  - [ ] **F3 (test gap, §7 "new user-visible behaviour has a test"):** the `"fresh"` arm of `lastIndexFreeCall` (`packages/front/src/lower/module-init.ts`, a `test`/`exec` on a regex literal at the call) has no killing test. Add a fixture case to `packages/front/test/fixtures/regex-match/input.ts`, e.g. `const READ_ONLY = /^[m-p]+$/` plus a refused function `refusedFresh(s)` that reads `READ_ONLY` (e.g. `READ_ONLY.source !== ""`) and calls `/^q+$/.test(s)` (and one with `.exec`), and assert in `regex-match.test.ts` that `READ_ONLY` carries no code (`[]`). Show the mutant `return source === "stateless"` is killed.
+  - [ ] **F4 (nit, optional):** `"indices"` in `MATCH_ARRAY_PROPERTIES` is untested; a `m.indices` case asserting `TSL-E214` (or a note that `TSL-E104` is the accepted fallback) would pin the documented message.
+  - Observation (pre-existing, not this task's): `isRealmMember` runs before `symbolKeyOf` at the structural and collected-declaration sites, and its `TSL-E310` message prints `ctx.adapter.symbolName(prop)`; a user accessor keyed by a symbol (`get [Symbol.toPrimitive]()`, `get [k]()`) would still print `__@<name>@<id>`. No census or golden carries one today. Worth a follow-up if the orchestrator wants the F1 rule complete; it is not required for this task.
+- Baseline-only: n/a (no full gate: changes requested before §9 step 5).
