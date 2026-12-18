@@ -115,7 +115,7 @@ function formDecls(form: ValueForm): readonly string[] {
   switch (form.k) {
     case "record": case "union": return [form.decl]
     case "list": return formDecls(form.elem)
-    case "option": return formDecls(form.some)
+    case "option": case "nilable": return formDecls(form.some)
     case "tuple": return form.elems.flatMap(formDecls)
     case "map": return formDecls(form.value)
     default: return []
@@ -156,6 +156,8 @@ export function leanEncoder(form: ValueForm, view: CodecView, mode: "typed" | "s
     case "undef": return `${O}.encUnit`
     case "list": return `(${O}.encList ${leanEncoder(form.elem, view, mode)})`
     case "option": return `(${O}.encOption ${leanEncoder(form.some, view, mode)})`
+    // `T | null | undefined` (`TsLean.Nilable`, T-P6-56): each nil its own tag, the payload by its form.
+    case "nilable": return `(${O}.encNilable ${leanEncoder(form.some, view, mode)})`
     case "map": return `(${O}.encMap ${leanEncoder(form.value, view, mode)})`
     case "set": return `${O}.encSet`
     case "tuple": return leanTupleEncoder(form.elems.map((e) => leanEncoder(e, view, mode)))
@@ -202,6 +204,7 @@ export function leanDecoder(form: ValueForm, view: CodecView): string {
     case "strIn": return form.members.length === 1 ? `(${O}.decLitStr ${leanLit(form.members[0]!)})` : `(${O}.decEnum [${form.members.map(leanLit).join(", ")}])`
     case "list": return `(${O}.decList ${leanDecoder(form.elem, view)})`
     case "option": return `(${O}.decOption ${leanDecoder(form.some, view)})`
+    case "nilable": return `(${O}.decNilable ${leanDecoder(form.some, view)})`
     case "map": return `(${O}.decMap ${leanKeyKind(form.key)} ${leanDecoder(form.value, view)})`
     case "set": return `(${O}.decSet ${leanKeyKind(form.key)})`
     case "tuple": return leanTupleDecoder(form.elems.map((e) => leanDecoder(e, view)))

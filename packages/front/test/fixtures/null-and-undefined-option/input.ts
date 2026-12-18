@@ -129,3 +129,9 @@ export function orCall(x?: number | null): number {
 export function orFive(x?: number | null): number {
   return x || 5
 }
+
+// Falling off the end of a `T | null | undefined` function returns `undefined`.
+export function fallsOff(k: number): number | null | undefined {
+  if (k === 1) return null
+  if (k > 1) return k
+}

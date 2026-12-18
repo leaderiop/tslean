@@ -368,9 +368,11 @@ const emptyMapOf = (ty: Extract<TsirType, { k: "map" }>): fc.Arbitrary<unknown> 
  * which a plain object orders first, ascending ([[OwnPropertyKeys]], ECMA-262 §10.1.11.1), whatever the insertion order. */
 export const PLAIN_OBJECT_KEYS: readonly string[] = ["toString", "constructor", "__proto__", "valueOf", "hasOwnProperty", "0", "1", "2", "10"]
 
-/** The absent side of an option: `undefined` (the only none with a form;
- * an option whose none is `null` has none and never reaches a builder). */
-const noneOf = (): fc.Arbitrary<unknown> => fc.constant(undefined)
+/** The absent side of an option: `undefined` for `T | undefined`; for `T | null | undefined` (the option whose `none` is
+ * `both`, T-P6-56) each nil, `undefined` and `null`, equally often (`null === undefined` is false, so each is its own
+ * case). An option whose none is `null` alone has no form and never reaches a builder. */
+const noneOf = (ty?: Extract<TsirType, { readonly k: "option" }>): fc.Arbitrary<unknown> =>
+  ty?.none === "both" ? fc.constantFrom<unknown>(undefined, null) : fc.constant(undefined)
 
 /** The values a key form admits, and only those (`KeyForm`): the primitive
  * kinds draw as a leaf of that kind (literal pools included), the `*In`
@@ -428,7 +430,7 @@ function smallestType(ty: TsirType, b: Builder, pool?: LeafPool): fc.Arbitrary<u
     case "array": return emptyArray()
     case "set": return emptySet()
     case "map": return emptyMapOf(ty)
-    case "option": return noneOf()
+    case "option": return noneOf(ty)
     case "tuple": return fc.tuple(...ty.elems.map((elem) => smallestType(elem, b)))
     case "ref": return smallestDecl(ty.decl, b)
     default: throw new Error(`ts-lean internal error: no smallest value for ${ty.k}`)
@@ -493,10 +495,10 @@ function buildTypeAt(ty: TsirType, level: number, b: Builder, pool?: LeafPool): 
     case "tuple":
       return fc.tuple(...ty.elems.map((elem) => buildTypeAt(elem, level, b)))
     case "option":
-      if (!finite(ty.some, b)) return noneOf()
+      if (!finite(ty.some, b)) return noneOf(ty)
       // The present side twice as often (T-P4-07): a recursive structure
       // behind options (`left?: Node`) is otherwise mostly empty.
-      return fc.oneof({ weight: 1, arbitrary: noneOf() }, { weight: 2, arbitrary: buildTypeAt(ty.some, level, b, pool) })
+      return fc.oneof({ weight: 1, arbitrary: noneOf(ty) }, { weight: 2, arbitrary: buildTypeAt(ty.some, level, b, pool) })
     case "map": {
       const form = keyFormAt(ty, b.codec)
       const drawn = keyArb(form, b)

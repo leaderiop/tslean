@@ -30,7 +30,9 @@ export const TSL_VALUE_FORMAT = "tsl-value/0"
  * A captured root may additionally be `{ shared: { slots: [v, …], root: v } }`
  * (acyclic; a slot may reference earlier slots). JSON numbers occur only for
  * UTF-16 code units and slot indices — never for modeled values — so no
- * encoding depends on float precision. `null` is not a modeled value.
+ * encoding depends on float precision. `null` is a modeled value only inside a
+ * value whose type also admits `undefined` (`T | null | undefined`, the TSIR option
+ * whose `none` is `both`, T-P6-56): `{ null: true }`. Anywhere else it is refused.
  *
  * Canonical rule (spec 009 §6). `int` digits are `-?(0|[1-9][0-9]*)` and never
  * `-0` (negative zero is `{negZero: true}` only); `{negZero}` and `{undef}`
@@ -62,6 +64,8 @@ export type TslValue =
   | { readonly k: "negInf" }
   | { readonly k: "bool"; readonly value: boolean }
   | { readonly k: "undef" }
+  /** `null`, encoded only as a nil of a `T | null | undefined` value (T-P6-56; spec 009 §1). */
+  | { readonly k: "null" }
   | { readonly k: "str"; readonly value: string }
   | { readonly k: "arr"; readonly items: ReadonlyArray<TslValue> }
   | { readonly k: "rec"; readonly fields: ReadonlyArray<readonly [string, TslValue]> }
@@ -172,6 +176,9 @@ function decode(raw: unknown, path: string, scope: number | undefined): TslValue
     case "undef":
       if (payload !== true) throw new TslValueError("{undef} payload must be true", at)
       return { k: "undef" }
+    case "null":
+      if (payload !== true) throw new TslValueError("{null} payload must be true", at)
+      return { k: "null" }
     case "utf16": {
       if (!Array.isArray(payload)) throw new TslValueError("{utf16} payload must be a unit array", at)
       let value = ""
@@ -285,6 +292,7 @@ export function toJson(v: TslValue): unknown {
     case "negInf": return "-Inf"
     case "bool": return v.value
     case "undef": return { undef: true }
+    case "null": return { null: true }
     case "str":
       return hasLoneSurrogate(v.value) || NUMBER_SENTINEL_TEXTS.has(v.value)
         ? { utf16: utf16Units(v.value) }
@@ -348,6 +356,8 @@ export type ValueForm =
   | { readonly k: "boolLit"; readonly value: boolean }
   | { readonly k: "list"; readonly elem: ValueForm } | { readonly k: "tuple"; readonly elems: readonly ValueForm[] }
   | { readonly k: "option"; readonly some: ValueForm }
+  /** `T | null | undefined` (the option whose `none` is `both`, T-P6-56): `{undef}`, `{null}` or the payload's encoding. */
+  | { readonly k: "nilable"; readonly some: ValueForm }
   | { readonly k: "map"; readonly key: KeyForm; readonly value: ValueForm } | { readonly k: "set"; readonly key: KeyForm }
   | { readonly k: "record"; readonly decl: TypeId } | { readonly k: "union"; readonly decl: TypeId } // by id: recursion stays finite
   /** A `typeofUnion` declaration (`tsir/0.7`): the value is its member's own encoding, the member chosen by the value's
@@ -390,7 +400,7 @@ export const FORM_REFUSALS = {
   null: "`null` is not a tsl-value/0 value (EL-COMP-009 §1)",
   bigint: "`bigint` has no tsl-value/0 encoding (EL-COMP-009 §1)",
   fn: "a function value cannot cross the oracle boundary",
-  option: (none: string): string => `an option whose none is ${none} has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)`,
+  option: (none: string): string => `an option whose none is ${none} has no tsl-value/0 encoding (null is a value only beside undefined, in a T | null | undefined, EL-COMP-009 §1)`,
   noDeclaration: (id: string): string => `type ${id} has no declaration`,
   aliasRecursion: (name: string): string => `type alias ${name} is recursive through aliases only`,
   noCodec: (name: string, why: string): string => `type ${name} has no codec: ${why}`,
@@ -542,9 +552,10 @@ export function valueCodec(types: TypeTable): ValueCodec {
         return { form: { k: "tuple", elems } }
       }
       case "option": {
-        if (ty.none !== "undef") return { refused: FORM_REFUSALS.option(ty.none) }
+        if (ty.none === "null") return { refused: FORM_REFUSALS.option(ty.none) }
         const inner = build(ty.some, aliases, deps)
-        return "refused" in inner ? inner : { form: { k: "option", some: inner.form } }
+        if ("refused" in inner) return inner
+        return { form: ty.none === "both" ? { k: "nilable", some: inner.form } : { k: "option", some: inner.form } }
       }
       case "map": {
         const value = build(ty.value, aliases, deps)
@@ -822,8 +833,9 @@ export function valueCodec(types: TypeTable): ValueCodec {
         return { k: "arr", items: ty.elems.map((t, i) => encodeAtPath(x[i], t, `${path}[${i}]`, EMPTY_TYPES)) }
       }
       case "option": {
-        if (ty.none !== "undef") return fail(FORM_REFUSALS.option(ty.none), path)
+        if (ty.none === "null") return fail(FORM_REFUSALS.option(ty.none), path)
         if (x === undefined) return { k: "undef" }
+        if (x === null && ty.none === "both") return { k: "null" }
         // `option` consumes no component: meeting the same option again is an alias cycle.
         if (opts.has(ty)) return fail(FORM_REFUSALS.aliasRecursion("<option cycle>"), path)
         return encodeAtPath(x, ty.some, path, new Set(opts).add(ty))
@@ -972,8 +984,9 @@ export function valueCodec(types: TypeTable): ValueCodec {
         return null
       }
       case "option":
-        if (ty.none !== "undef") return mm(path, FORM_REFUSALS.option(ty.none))
+        if (ty.none === "null") return mm(path, FORM_REFUSALS.option(ty.none))
         if (v.k === "undef") return null
+        if (v.k === "null" && ty.none === "both") return null
         if (opts.has(ty)) return mm(path, FORM_REFUSALS.aliasRecursion("<option cycle>"))
         return check(v, ty.some, path, new Set(opts).add(ty))
       case "map": {
@@ -1045,6 +1058,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
       case "int": case "negZero": case "frac": case "nan": case "posInf": case "negInf": return decodeNumber(v)
       case "bool": case "str": return v.value
       case "undef": return undefined
+      case "null": return null
       case "arr": return v.items.map(decodeUntypedValue)
       case "rec": return Object.fromEntries(v.fields.map(([k, x]) => [k, decodeUntypedValue(x)]))
       case "map": return new Map(v.entries.map(([k, x]) => [decodeUntypedValue(k), decodeUntypedValue(x)]))
@@ -1076,7 +1090,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
         const items = (v as Extract<TslValue, { k: "arr" }>).items
         return items.map((x, i) => decodeChecked(x, ty.k === "array" ? ty.elem : ty.elems[i]!))
       }
-      case "option": return v.k === "undef" ? undefined : decodeChecked(v, ty.some)
+      case "option": return v.k === "undef" ? undefined : v.k === "null" ? null : decodeChecked(v, ty.some)
       // A `map` marked `plain` (`Record<string, V>`, T-P2-158) is decoded as a plain object built by `Object.fromEntries`
       // (each key an own data property, `__proto__` included, never the prototype); any other `map` as a JS `Map`.
       case "map": {

@@ -395,6 +395,7 @@ export function formatTsl(v: TslValue): string {
     case "negInf": return "-Infinity"
     case "bool": return String(v.value)
     case "undef": return "undefined"
+    case "null": return "null"
     // JSON.stringify writes a lone surrogate as a well-formed `\udXXX` escape.
     case "str": return JSON.stringify(v.value)
     case "arr": return `[${v.items.map(formatTsl).join(", ")}]`

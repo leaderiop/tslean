@@ -1,6 +1,7 @@
 import Lean.Data.Json
 import TsLean.Result
 import TsLean.Value
+import TsLean.Nullish
 import TsLean.Set
 /-!
 # The DRT oracle runtime (EL-COMP-009 §7, ADR-EL-014)
@@ -152,6 +153,18 @@ def encOption {α : Type} (enc : α → TslValue) : Option α → TslValue
 def decOption {α : Type} (dec : Dec α) : Dec (Option α)
   | .undef => .ok none
   | v => some <$> dec v
+
+/-- `T | null | undefined` is `Nilable T` (T-P6-56): `undefined` and `null` are each their own value, never one
+`none` (`null === undefined` is false). -/
+def encNilable {α : Type} (enc : α → TslValue) : Nilable α → TslValue
+  | .undef => .undef
+  | .null => .null
+  | .val x => enc x
+
+def decNilable {α : Type} (dec : Dec α) : Dec (Nilable α)
+  | .undef => .ok .undef
+  | .null => .ok .null
+  | v => Nilable.val <$> dec v
 
 /-- Which primitive keys a TSIR `Map`/`Set` key type admits: every key of a
 kind (`number`, `string`, `boolean`), or only the members of an enum or a

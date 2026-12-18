@@ -246,8 +246,9 @@ export function compareValues(node: TslValue, lean: TslValue, ty: TsirType | nul
 
 function cmp(node: TslValue, lean: TslValue, declared: TsirType | null, g: Guide, path: string): ValueMismatch {
   const { ty, decl } = resolveGuide(declared, g)
-  // `T | undefined`: both `undefined`, or both a `T` (one-sided is a kind mismatch below).
-  if (ty !== null && ty.k === "option") return cmp(node, lean, node.k === "undef" && lean.k === "undef" ? null : ty.some, g, path)
+  // `T | undefined`: both `undefined`, or both a `T` (one-sided is a kind mismatch below). `T | null | undefined`
+  // (T-P6-56): both the same nil, or both a `T`; `null` against `undefined` is a kind mismatch below.
+  if (ty !== null && ty.k === "option") return cmp(node, lean, (node.k === "undef" && lean.k === "undef") || (node.k === "null" && lean.k === "null") ? null : ty.some, g, path)
   const guided = !structural(ty)
   if (isNumber(node) || isNumber(lean)) {
     if (!isNumber(node) || !isNumber(lean)) return `${path}: ${show(node)} vs ${show(lean)} (number on one side only)`
@@ -269,6 +270,7 @@ function cmp(node: TslValue, lean: TslValue, declared: TsirType | null, g: Guide
     case "bool":
       return node.value === (lean as typeof node).value ? null : `${path}: ${node.value} vs ${(lean as typeof node).value}`
     case "undef":
+    case "null":
       return null
     case "arr": {
       const other = lean as typeof node

@@ -31,6 +31,8 @@ inductive TslValue where
   | negInf
   | bool (value : Bool)
   | undef
+  /-- `null`, a nil of a `T | null | undefined` value only (T-P6-56, spec 009 §1): `{"null": true}`. -/
+  | null
   | str (value : JsString)
   | arr (items : List TslValue)
   | recV (fields : List (String × TslValue))
@@ -108,6 +110,7 @@ def toJsonWith : Nat → TslValue → Lean.Json
     | .negInf => .str "-Inf"
     | .bool b => .bool b
     | .undef => Lean.Json.mkObj [("undef", .bool true)]
+    | .null => Lean.Json.mkObj [("null", .bool true)]
     | .str s =>
         match JsString.toString? s with
         | some plain =>
@@ -211,6 +214,7 @@ def decodeTagged (decode : List TslValue → Lean.Json → Option TslValue)
       let _ ← payload.getStr?.toOption
       some .frac
   | "undef" => if payload == .bool true then some .undef else none
+  | "null" => if payload == .bool true then some .null else none
   | "utf16" => do
       let arr ← payload.getArr?.toOption
       let units ← arr.toList.mapM jsonToUInt16

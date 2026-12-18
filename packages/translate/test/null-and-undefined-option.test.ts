@@ -1,9 +1,11 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import type { TsirModule } from "@ts-lean/tsir"
+import type { TsirModule, TsirType } from "@ts-lean/tsir"
+import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
+import { leanCodec } from "../src/codec.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
@@ -65,6 +67,7 @@ const ROWS: readonly Row[] = [
   ...over("undefOr", NILS_AND([0, 4]), "undef"),
   ...over("relay", NILS_AND([0, 4]), "both"),
   ...[0, 1, 2, 9].map((k): Row => ({ fn: "pick", args: [[k, "plain"]], result: "both" })),
+  ...[0, 1, 2, 9].map((k): Row => ({ fn: "fallsOff", args: [[k, "plain"]], result: "both" })),
   ...[0, 1, 2, 9].map((k): Row => ({ fn: "roundTrip", args: [[k, "plain"]], result: "plain" })),
   ...[null, 0, 5].map((v): Row => ({ fn: "fromNull", args: [[v, "null"]], result: "plain" })),
   ...[undefined, 0, 5].map((v): Row => ({ fn: "fromUndef", args: [[v, "undef"]], result: "plain" })),
@@ -131,6 +134,28 @@ describe("a value of `T | null | undefined` keeps its two nils apart (T-P6-56)",
       return [f.name, t.status, t.code]
     })
     expect(got.sort()).toEqual(["againstValue", "andIt", "chainNullField", "concat", "sameNilable", "typeOfIt"].map((name) => [name, "refused", "TSL-E500"]))
+  })
+
+  it("the DRT wire: Lean decodes and re-encodes `{undef}`, `{null}` and a present value exactly as the Node codec writes them", { timeout: 900000 }, async () => {
+    const both: TsirType = { k: "option", some: { k: "num" }, none: "both" }
+    const codec = valueCodec(typeTable([]))
+    const form = codec.form(both)
+    if (!("form" in form)) throw new Error(form.refused)
+    const { enc, dec } = leanCodec(form.form, { decls: new Map(), names: undefined as never, structural: new Set() } as never)
+    expect({ enc, dec }).toEqual({ enc: "(TsLean.Oracle.encNilable TsLean.Oracle.encNum)", dec: "(TsLean.Oracle.decNilable TsLean.Oracle.decNum)" })
+    const guards = [undefined, null, 0, -3, 12].map((x) => {
+      const wire = JSON.stringify(toJson(codec.encode(x, both)))
+      const value = term(x, "both")
+      return [
+        `-- ${String(x)} — Node wire ${wire}`,
+        `#guard (match TsLean.TslValue.fromJsonString ${JSON.stringify(wire)} with | some v => (match ${dec} v with | .ok r => decide (r = ${value}) | _ => false) | none => false)`,
+        `#guard (TsLean.TslValue.toJson (${enc} ${value})).compress == ${JSON.stringify(wire)}`,
+      ].join("\n")
+    })
+    const result = await lean(["import TsLean", "open TsLean", ...guards].join("\n"))
+    if (result.output.includes("error")) console.log(result.output.slice(0, 3000))
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
   })
 
   it("control: a guard that reads `null` as `undefined` is rejected by the same probe", { timeout: 900000 }, async () => {
