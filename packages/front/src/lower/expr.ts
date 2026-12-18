@@ -1,4 +1,4 @@
-import { builtinConstants, builtinRef, builtinRefOfOrigin, builtinRow, canonicalModelId, constantBySpelling, constructorModelId, constructorRefusalReason, constructorOriginName, formById, globalOriginName, memberResultOf, selectForm, ERROR_VALUE_TYPE, GLOBAL_OWNER, NATIVE_ERROR_CONSTRUCTORS, isErrorValueType } from "@ts-lean/tsir/builtins"
+import { builtinConstants, builtinRef, builtinRefOfOrigin, builtinRow, canonicalModelId, constantBySpelling, constructorModelId, constructorRefusalReason, constructorOriginName, formById, globalOriginName, memberResultOf, selectForm, ERROR_VALUE_TYPE, GLOBAL_OWNER, NATIVE_ERROR_CONSTRUCTORS, isDateValueType, isErrorValueType } from "@ts-lean/tsir/builtins"
 import type { BuiltinRef, BuiltinRow, CallShapeFacts, FormCall, FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import { compileRegex, isRegexRefusal, isRegExpValueType, REGEX_ARGUMENT_FORM_IDS, REGEX_RECEIVER_FORM_IDS, REGEXP_LITERAL_MODEL, REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
 import type {
@@ -1508,6 +1508,26 @@ const DATE_HOST_STATICS: ReadonlyMap<string, string> = new Map([
   ["parse", "`Date.parse(s)` reads the host time zone (a date-time string without an offset is local time) and is implementation-defined off the ISO format, so no model value stands for it (T-P6-32)"],
 ])
 
+/** The `Date` instance members that read the host time zone (LocalTime, ECMA-262 §21.4.1.25): realm.8 (T-P6-54). */
+const DATE_LOCAL_TIME_MEMBERS: ReadonlySet<string> = new Set(["getDate", "getDay", "getFullYear", "getHours", "getMilliseconds", "getMinutes", "getMonth", "getSeconds", "getTimezoneOffset", "getYear", "setDate", "setFullYear", "setHours", "setMilliseconds", "setMinutes", "setMonth", "setSeconds", "setYear"])
+
+/** Why a `Date` call that selects no form is refused (T-P6-52), by what the call would read: the host time zone, the
+ * clock, a string parse, an implementation-defined string, or an operand the form does not take. */
+function dateRefusal(ref: BuiltinRef, arity: number, args: readonly TsirExpr[], reason: string): string {
+  if (ref.placement === "constructor") {
+    if (arity === 0) return "`new Date()` reads the host clock: no model value stands for it (H-18, T-P6-60)"
+    if (arity >= 2) return "`new Date(year, month, …)` reads its fields in the host time zone (LocalTime, realm.8, T-P6-54)"
+    const arg = args[0]
+    if (arg !== undefined && !isTypeDiagnostic(arg.type) && (arg.type.k === "str" || (arg.type.k === "lit" && typeof arg.type.value === "string"))) {
+      return "`new Date(s)` parses a string, in the host time zone when it has no offset (ECMA-262 §21.4.3.2; T-P6-55)"
+    }
+    return `\`new Date(v)\`: ${reason}`
+  }
+  if (DATE_LOCAL_TIME_MEMBERS.has(ref.member)) return `\`Date#${ref.member}\` reads the host time zone (LocalTime, ECMA-262 §21.4.1.25; realm.8, T-P6-54)`
+  if (ref.member.startsWith("to")) return `\`Date#${ref.member}\` builds a string whose format (and, for the local forms, time-zone name) the model does not have`
+  return `\`Date#${ref.member}\`: ${reason}`
+}
+
 function lowerCall(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as { expression: Node; arguments: readonly Node[] }
   const callee = view.expression
@@ -1688,6 +1708,11 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
           if (errorValue) {
             return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: canonicalModelId(ref), form: selected.form.id, receiver: null, args, type: type! } }, node, calleeName)
           }
+          // `new Date(t)` / `new Date(d)` (T-P6-52, realm.7): a fresh `Date` cell. `Date(…)` without `new` returns a string
+          // (§21.4.2.1 step 1), never the cell: it selects no form (its result is no `Date`).
+          if (ref.owner === "Date" && isNew) {
+            return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: canonicalModelId(ref), form: selected.form.id, receiver: null, args, type: type! } }, node, calleeName)
+          }
           return refuseExpr(ctx, "TSL-E205", node, `new ${ref.spelledOwner}: no lowering for the ${selected.form.id} form`)
         }
         // An own-key read of an `unknown` value (T-P0-45) reads its operand and lands nothing at a parameter: its `object`
@@ -1698,6 +1723,11 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
           ? { synthesized: `${calleeName} with a regular expression (T-P6-07: the engine value lands at the lib's \`Symbol.replace\`/\`Symbol.split\`/\`Symbol.match\`/\`Symbol.search\` protocol type, no declared record; the other operands are primitives)` }
           : { call: node }
         return lowerOpaqueCall(ctx, site, { libCall: { model: modelIdForOrigin(origin)!, form: selected.form.id, receiver, args, type: type! } }, node, calleeName)
+      }
+      // A `Date` no form models (T-P6-52) is refused, located, by what it reads (`TSL-E214`): never an opaque external,
+      // which would be one fixed function of its arguments.
+      if (ref.owner === "Date" && (ref.placement === "instance" || (ref.placement === "constructor" && isNew))) {
+        return refuseExpr(ctx, "TSL-E214", node, dateRefusal(ref, view.arguments.length, args, selected.reason))
       }
       // A constructor no form accepts refuses with the form's own reason (T-P2-59: never an ill-typed `libCall`).
       if (ref.placement === "constructor") return refuseExpr(ctx, "TSL-E205", node, `new ${ref.spelledOwner}: ${selected.reason}`)
@@ -2018,6 +2048,21 @@ function refuseExplicitConversion(ctx: LowerContext, name: "String" | "Number", 
 /** The model of `a ** b`: the catalogue's `Math.pow` row (`lib:es/Math#pow`). */
 const MATH_POW = canonicalModelId({ owner: "Math", member: "pow", placement: "static" })
 
+/** The model of a `Date`'s number-hint coercion: the catalogue's `Date#valueOf` row (`lib:es/Date#valueOf`, T-P6-52). */
+const DATE_VALUE_OF = canonicalModelId({ owner: "Date", member: "valueOf", placement: "instance" })
+
+/** The number-hint coercion of a `Date` operand (T-P6-52, D-17 §5): unary `+` and `-`, the relational operators and
+ * every arithmetic operator but binary `+` apply ToPrimitive with hint number (ECMA-262 §7.1.1, §7.1.4), which for a
+ * `Date` calls `Date.prototype[@@toPrimitive]("number")` (§21.4.4.45), i.e. OrdinaryToPrimitive's `valueOf` first: under
+ * realm.1 and realm.7 the intrinsic one, the time value. The operand becomes that `valueOf` call (the `Date.timeValue`
+ * form), which carries the call's realm.7 reliance like any member call. Any other operand is returned unchanged. The
+ * default and string hints (binary `+`, `==` with a primitive, a template literal, `String(d)`) stay refused where they
+ * are judged. */
+function dateNumberHint(ctx: LowerContext, operand: TsirExpr, node: Node, operator: string): Lowered {
+  if (isTypeDiagnostic(operand.type) || !isDateValueType(operand.type)) return operand
+  return lowerOpaqueCall(ctx, { synthesized: `the number-hint coercion of a \`Date\` by ${operator}` }, { libCall: { model: DATE_VALUE_OF, form: "Date.timeValue", receiver: operand, args: [], type: { k: "num" } } }, node, operator)
+}
+
 /** Where an update's value may be used (`stmt.ts` `lowerUpdateValue`). */
 const VALUE_POSITION = "only the whole initializer of a declaration, the whole returned value or the whole right-hand side of an assignment statement is hoisted before its statement (T-P0-61); write the update as its own statement"
 
@@ -2080,6 +2125,21 @@ function sameTypeLooseEquality(ctx: LowerContext, left: Node, right: Node): bool
   return l !== undefined && l === loosePrimitiveOf(ctx, typeAt(ctx, right))
 }
 
+/** The binary operators whose operands are converted with ToPrimitive hint number (ECMA-262 §13.6-§13.10: `**`, `*`, `/`,
+ * `%`, `-` by ApplyStringOrNumericBinaryOperator's ToNumeric, the relational operators by IsLessThan), by spelling for
+ * the coercion's site name (T-P6-52). Binary `+` (hint default) and the equalities are not among them. */
+const NUMBER_HINT_OPERATORS: ReadonlyMap<SyntaxKind, string> = new Map([
+  [SyntaxKind.AsteriskAsteriskToken, "`**`"],
+  [SyntaxKind.AsteriskToken, "`*`"],
+  [SyntaxKind.SlashToken, "`/`"],
+  [SyntaxKind.PercentToken, "`%`"],
+  [SyntaxKind.MinusToken, "`-`"],
+  [SyntaxKind.LessThanToken, "`<`"],
+  [SyntaxKind.LessThanEqualsToken, "`<=`"],
+  [SyntaxKind.GreaterThanToken, "`>`"],
+  [SyntaxKind.GreaterThanEqualsToken, "`>=`"],
+])
+
 function lowerBinary(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as {
     operatorToken: { kind: SyntaxKind }
@@ -2104,11 +2164,17 @@ function lowerBinary(ctx: LowerContext, node: Node): Lowered {
     return refuseExpr(ctx, "TSL-E204", node, "comma operator")
   }
 
-  const l = lowerExpr(ctx, left)
-  if (isDiagnostic(l)) return l
-  const r = lowerExpr(ctx, right)
-  if (isDiagnostic(r)) return r
+  const lowerL = lowerExpr(ctx, left)
+  if (isDiagnostic(lowerL)) return lowerL
+  const lowerR = lowerExpr(ctx, right)
+  if (isDiagnostic(lowerR)) return lowerR
   const type = deferredType(typeAt(ctx, node))
+  // T-P6-52: a `Date` operand of a number-hint operator is its time value; every other operator sees the `Date` itself.
+  const numberHint = NUMBER_HINT_OPERATORS.get(operator)
+  const l = numberHint === undefined ? lowerL : dateNumberHint(ctx, lowerL, left, numberHint)
+  if (isDiagnostic(l)) return l
+  const r = numberHint === undefined ? lowerR : dateNumberHint(ctx, lowerR, right, numberHint)
+  if (isDiagnostic(r)) return r
 
   if (operator === SyntaxKind.PlusToken) {
     if (isNumType(l.type) && isNumType(r.type)) {
@@ -2282,7 +2348,10 @@ function holdsTypeofUnion(ctx: LowerContext, type: TsirType): boolean {
 function lowerPrefixUnary(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as { operator: SyntaxKind; operand: Node }
   if (view.operator === SyntaxKind.MinusToken) {
-    const operand = lowerExpr(ctx, view.operand)
+    const lowered = lowerExpr(ctx, view.operand)
+    if (isDiagnostic(lowered)) return lowered
+    // T-P6-52: `-d` negates the time value of a `Date` (ToNumeric, hint number).
+    const operand = dateNumberHint(ctx, lowered, view.operand, "unary `-`")
     if (isDiagnostic(operand)) return operand
     // T-P6-08: `-x` on `number | bigint` negates whichever kind `x` holds; the model's `neg` is the number operation.
     if (holdsTypeofUnion(ctx, operand.type)) return refuseExpr(ctx, "TSL-E212", node, "arithmetic on a union of primitive members: narrow it to one kind with `typeof` first")
@@ -2307,6 +2376,8 @@ function lowerPrefixUnary(ctx: LowerContext, node: Node): Lowered {
   if (view.operator === SyntaxKind.PlusToken) {
     const operand = lowerExpr(ctx, view.operand)
     if (isDiagnostic(operand)) return operand
+    // T-P6-52: `+d` is the time value of a `Date` (ToNumber, hint number).
+    if (!isTypeDiagnostic(operand.type) && isDateValueType(operand.type)) return dateNumberHint(ctx, operand, view.operand, "unary `+`")
     return lowerUnaryPlus(ctx, node, operand)
   }
   return refuseExpr(ctx, "TSL-E214", node, `unsupported unary operator (SyntaxKind ${view.operator})`)
@@ -3570,6 +3641,9 @@ function collectCaptures(initializers: readonly Node[], body: Node, ctx: LowerCo
   }
 }
 
+/** A type with its `undefined` / `null` side removed (an option's payload), else the type itself. */
+const optionPayload = (type: TsirType): TsirType => (type.k === "option" ? type.some : type)
+
 function lowerAsCast(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as { expression: Node; type: Node }
   const inner = lowerExpr(ctx, view.expression)
@@ -3580,6 +3654,13 @@ function lowerAsCast(ctx: LowerContext, node: Node): Lowered {
   }
   const cast = mapType(ctx.types, declaredCast, view.type, 0)
   const mapped = deferredType("code" in cast ? { refusal: cast } : { type: cast })
+  // T-P6-52 (realm.7, spec 007 §10): a cast never makes a `Date` of something else. Realm assumption 7 covers ES-lib
+  // `Date` values by origin only; a value of another type asserted to be one has no [[DateValue]] slot the model could
+  // read (`Object.create(Date.prototype).getTime()` throws a TypeError), so the flow is refused like a non-record value
+  // flowing into a declared record (T-P3-15, `TSL-E305`). The source is judged with its `undefined`/`null` side removed.
+  if (!isTypeDiagnostic(mapped) && isDateValueType(optionPayload(mapped)) && !isTypeDiagnostic(inner.type) && !isDateValueType(optionPayload(inner.type))) {
+    return refuseExpr(ctx, "TSL-E305", node, "a cast into `Date` of a value that is not a `Date`: realm assumption 7 covers ES-lib `Date` values only (spec 007 §10)")
+  }
   const assumption = freshAssumption(ctx, node, "cast", "`as` cast recorded for TSL-S4")
   return { k: "assumeCast", arg: inner, to: mapped, assumption, type: mapped, span: ctxSpan(ctx, node) }
 }

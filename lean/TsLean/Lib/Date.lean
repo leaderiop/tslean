@@ -225,6 +225,172 @@ def utc (y m dt h min s milli : JsNum) : JsResult ε JsNum :=
         pure (timeClip tv)
     | _ => failModel .nonIntegral
 
+/-! ### `Date` objects (T-P6-52, realm.7)
+
+A value typed `Date` is a `Cell`: one time value (§21.4.1.1), NaN or an
+integral Number at most `8.64e15` in magnitude, the invariant every
+constructor and setter establishes through TimeClip. Realm assumption 7 (spec
+007 §10) makes a `Date`-typed value such an object (a [[DateValue]] slot, the
+intrinsic prototype chain) and realm.1 its members the intrinsic ones. Only the
+members that read no host state are here: the constructor from a Number or a
+`Date`, the time value (`getTime`, `valueOf`, number-hint coercion), the UTC
+fields and the setters `setTime` / `setUTC*`. A setter returns the new time
+value; the verified subset calls one only on a fresh `new Date(…)` (spec 007
+§4a, `TSL-E313` elsewhere), so no other name observes the write and the cell is
+a value. -/
+
+/-- Whether a Number is a time value (§21.4.1.1): NaN, or an integer at most
+`maxTimeValue` in magnitude. -/
+def validTime : JsNum → Bool
+  | .nan => true
+  | .int i => decide (-maxTimeValue ≤ i ∧ i ≤ maxTimeValue)
+  | _ => false
+
+/-- TimeClip of an integral time is a time value. -/
+theorem timeClip_valid (t : Int) : validTime (timeClip t) = true := by
+  unfold timeClip
+  split
+  · rfl
+  · simp only [validTime, decide_eq_true_eq]; omega
+
+/-- A `Date` object's [[DateValue]] slot (§21.4.4): a time value. -/
+structure Cell where
+  tv : JsNum
+  valid : validTime tv = true
+
+instance : DecidableEq Cell := fun a b =>
+  if h : a.tv = b.tv then isTrue (by cases a; cases b; simp only at h; subst h; rfl)
+  else isFalse (fun e => h (e ▸ rfl))
+
+instance : Repr Cell := ⟨fun d _ => "JsDate.Cell " ++ repr d.tv⟩
+
+/-- The invalid date: time value NaN. -/
+def nanCell : Cell := ⟨.nan, rfl⟩
+
+/-- The cell of an integral time, TimeClip-ped (§21.4.1.31). -/
+def cellOfInt (t : Int) : Cell := ⟨timeClip t, timeClip_valid t⟩
+
+/-- `TimeClip(ToNumber(t))` of a Number (§21.4.1.31): NaN when not finite;
+a finite non-integral Number fails `nonIntegral` (ToIntegerOrInfinity
+truncates a value the JsNum domain has erased, and so does the magnitude test). -/
+def clipNum (t : JsNum) : JsResult ε Cell :=
+  match t with
+  | .int i => pure (cellOfInt i)
+  | .frac => failModel .nonIntegral
+  | _ => pure nanCell
+
+/-- `new Date(t)` of a Number (§21.4.2.1 step 4.b-c). -/
+def ofTime (t : JsNum) : JsResult ε Cell := clipNum t
+
+/-- `new Date(d)` of a `Date` (§21.4.2.1 step 4.a): the slot is read
+directly (`thisTimeValue`, no member is called) and TimeClip-ped, which keeps a
+time value as it is: a new cell with the same time value. -/
+def copy (d : Cell) : Cell := ⟨d.tv, d.valid⟩
+
+/-- `d.getTime()` / `d.valueOf()` (§21.4.4.10, §21.4.4.44), and the number-hint
+coercion of a `Date` (§21.4.4.45, OrdinaryToPrimitive calls `valueOf`). -/
+def timeValue (d : Cell) : JsNum := d.tv
+
+/-- A UTC field of a date: `f` of the time value, NaN for an invalid date. -/
+def utcField (f : Int → Int) (d : Cell) : JsNum :=
+  match d.tv with
+  | .int t => .int (f t)
+  | _ => .nan
+
+/-- `getUTCFullYear` (§21.4.4.14). -/
+def getUTCFullYear (d : Cell) : JsNum := utcField yearFromTime d
+/-- `getUTCMonth` (§21.4.4.18). -/
+def getUTCMonth (d : Cell) : JsNum := utcField monthFromTime d
+/-- `getUTCDate` (§21.4.4.12). -/
+def getUTCDate (d : Cell) : JsNum := utcField dateFromTime d
+/-- `getUTCDay` (§21.4.4.13). -/
+def getUTCDay (d : Cell) : JsNum := utcField weekDay d
+/-- `getUTCHours` (§21.4.4.15). -/
+def getUTCHours (d : Cell) : JsNum := utcField hourFromTime d
+/-- `getUTCMinutes` (§21.4.4.17). -/
+def getUTCMinutes (d : Cell) : JsNum := utcField minFromTime d
+/-- `getUTCSeconds` (§21.4.4.19). -/
+def getUTCSeconds (d : Cell) : JsNum := utcField secFromTime d
+/-- `getUTCMilliseconds` (§21.4.4.16). -/
+def getUTCMilliseconds (d : Cell) : JsNum := utcField msFromTime d
+
+/-- The arguments of a `Make*` operation as integers, handed to `k`: NaN when
+one is not finite (every `Make*` operation checks finiteness first), a
+`nonIntegral` failure when a finite one is not an integer. -/
+def withInts (args : List JsNum) (k : List Int → JsResult ε JsNum) : JsResult ε JsNum :=
+  if args.any (fun a => !a.isFinite) then pure .nan
+  else
+    match args.mapM (fun a => match a with | .int i => some i | _ => none) with
+    | some is => k is
+    | none => failModel .nonIntegral
+
+/-- `TimeClip(MakeDate(day, time))` as a Number. -/
+def clipDate (d time : Int) : JsResult ε JsNum := do
+  let v ← makeDate d time
+  pure (timeClip v)
+
+/-- `d.setTime(t)` (§21.4.4.27): `TimeClip(ToNumber(t))`, whatever the old
+time value; the new time value. -/
+def setTime (_d : Cell) (t : JsNum) : JsResult ε JsNum := do
+  let c ← clipNum t
+  pure c.tv
+
+/-- `d.setUTCMilliseconds(ms)` (§21.4.4.33). -/
+def setUTCMilliseconds (d : Cell) (ms : JsNum) : JsResult ε JsNum :=
+  match d.tv with
+  | .int t => withInts [ms] fun
+      | [ms] => do let tm ← makeTime (hourFromTime t) (minFromTime t) (secFromTime t) ms; clipDate (day t) tm
+      | _ => pure .nan
+  | _ => pure .nan
+
+/-- `d.setUTCSeconds(s, ms?)` (§21.4.4.35): an absent `ms` is the date's. -/
+def setUTCSeconds (d : Cell) (s : JsNum) (ms : Option JsNum) : JsResult ε JsNum :=
+  match d.tv with
+  | .int t => withInts [s, ms.getD (.int (msFromTime t))] fun
+      | [s, ms] => do let tm ← makeTime (hourFromTime t) (minFromTime t) s ms; clipDate (day t) tm
+      | _ => pure .nan
+  | _ => pure .nan
+
+/-- `d.setUTCMinutes(m, s?, ms?)` (§21.4.4.34): absent fields are the date's. -/
+def setUTCMinutes (d : Cell) (m : JsNum) (s ms : Option JsNum) : JsResult ε JsNum :=
+  match d.tv with
+  | .int t => withInts [m, s.getD (.int (secFromTime t)), ms.getD (.int (msFromTime t))] fun
+      | [m, s, ms] => do let tm ← makeTime (hourFromTime t) m s ms; clipDate (day t) tm
+      | _ => pure .nan
+  | _ => pure .nan
+
+/-- `d.setUTCHours(h, m?, s?, ms?)` (§21.4.4.32): absent fields are the date's. -/
+def setUTCHours (d : Cell) (h : JsNum) (m s ms : Option JsNum) : JsResult ε JsNum :=
+  match d.tv with
+  | .int t => withInts [h, m.getD (.int (minFromTime t)), s.getD (.int (secFromTime t)), ms.getD (.int (msFromTime t))] fun
+      | [h, m, s, ms] => do let tm ← makeTime h m s ms; clipDate (day t) tm
+      | _ => pure .nan
+  | _ => pure .nan
+
+/-- `d.setUTCDate(dt)` (§21.4.4.30). -/
+def setUTCDate (d : Cell) (dt : JsNum) : JsResult ε JsNum :=
+  match d.tv with
+  | .int t => withInts [dt] fun
+      | [dt] => do let dd ← makeDay (yearFromTime t) (monthFromTime t) dt; clipDate dd (timeWithinDay t)
+      | _ => pure .nan
+  | _ => pure .nan
+
+/-- `d.setUTCMonth(m, dt?)` (§21.4.4.36): an absent date is the date's. -/
+def setUTCMonth (d : Cell) (m : JsNum) (dt : Option JsNum) : JsResult ε JsNum :=
+  match d.tv with
+  | .int t => withInts [m, dt.getD (.int (dateFromTime t))] fun
+      | [m, dt] => do let dd ← makeDay (yearFromTime t) m dt; clipDate dd (timeWithinDay t)
+      | _ => pure .nan
+  | _ => pure .nan
+
+/-- `d.setUTCFullYear(y, m?, dt?)` (§21.4.4.31): an invalid date starts from
+`+0` (step 4), and absent fields are that time's; no `MakeFullYear`. -/
+def setUTCFullYear (d : Cell) (y : JsNum) (m dt : Option JsNum) : JsResult ε JsNum :=
+  let t : Int := match d.tv with | .int t => t | _ => 0
+  withInts [y, m.getD (.int (monthFromTime t)), dt.getD (.int (dateFromTime t))] fun
+    | [y, m, dt] => do let dd ← makeDay y m dt; clipDate dd (timeWithinDay t)
+    | _ => pure .nan
+
 end JsDate
 
 end TsLean

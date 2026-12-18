@@ -80,6 +80,11 @@ export const FORM_IDS = [
   "globalThis.Boolean",
   "Error.new",
   "Date.UTC",
+  "Date.new:time",
+  "Date.new:copy",
+  "Date.timeValue",
+  "Date.getUTC",
+  "Date.setUTC",
 ] as const
 
 export type FormId = (typeof FORM_IDS)[number]
@@ -100,6 +105,36 @@ export const ERROR_VALUE_TYPE: TsirType = { k: "opaque", origin: { k: "lib", nam
 export function isErrorValueType(type: TsirType): boolean {
   return type.k === "opaque" && type.origin.k === "lib" && type.origin.name === "es/Error"
 }
+
+/** The TSIR type of a `Date` object (T-P6-52, realm.7, spec 007 §10): the type mapper maps the ES-lib `Date` interface to it
+ * by origin (ADR-EL-005), never by spelling. Opaque to TSIR; the translator carries it as the time-value cell
+ * `TsLean.JsDate.Cell` (`lean/TsLean/Lib/Date.lean`): one time value, an integral Number within ±8.64e15 or NaN. A
+ * `Date` is mutable storage, but the verified subset has no update of one that another name could observe: a setter on
+ * anything but a fresh `new Date(…)` is refused (`TSL-E313`, spec 007 §4a), so the cell is a value. */
+export const DATE_VALUE_TYPE: TsirType = { k: "opaque", origin: { k: "lib", name: "es/Date" } }
+
+/** Whether a type is {@link DATE_VALUE_TYPE}. Total over every value the translator's type printer meets: a hand-built
+ * opaque without its origin is not the Date value. */
+export function isDateValueType(type: TsirType): boolean {
+  return type.k === "opaque" && type.origin?.k === "lib" && type.origin.name === "es/Date"
+}
+
+/** The `Date` instance members a form models (T-P6-52), by form: the time value (`getTime`, `valueOf`), the UTC fields
+ * (`getUTC*`, §21.4.4) and the setters that read no host time zone (`setTime`, `setUTC*`), each with the most arguments
+ * its lib signature takes. The local-time members stay unmodelled (realm.8, T-P6-54). */
+export const DATE_FORM_MEMBERS: ReadonlyMap<string, { readonly form: FormId; readonly maxArgs: number }> = new Map<string, { readonly form: FormId; readonly maxArgs: number }>([
+  ["getTime", { form: "Date.timeValue" as const, maxArgs: 0 }],
+  ["valueOf", { form: "Date.timeValue" as const, maxArgs: 0 }],
+  ...["getUTCFullYear", "getUTCMonth", "getUTCDate", "getUTCDay", "getUTCHours", "getUTCMinutes", "getUTCSeconds", "getUTCMilliseconds"].map((m) => [m, { form: "Date.getUTC" as const, maxArgs: 0 }] as [string, { readonly form: FormId; readonly maxArgs: number }]),
+  ["setTime", { form: "Date.setUTC" as const, maxArgs: 1 }],
+  ["setUTCFullYear", { form: "Date.setUTC" as const, maxArgs: 3 }],
+  ["setUTCMonth", { form: "Date.setUTC" as const, maxArgs: 2 }],
+  ["setUTCDate", { form: "Date.setUTC" as const, maxArgs: 1 }],
+  ["setUTCHours", { form: "Date.setUTC" as const, maxArgs: 4 }],
+  ["setUTCMinutes", { form: "Date.setUTC" as const, maxArgs: 3 }],
+  ["setUTCSeconds", { form: "Date.setUTC" as const, maxArgs: 2 }],
+  ["setUTCMilliseconds", { form: "Date.setUTC" as const, maxArgs: 1 }],
+])
 
 export interface CallForm {
   readonly id: FormId
@@ -1060,6 +1095,57 @@ const FORMS: Record<FormId, CallForm> = {
   // a calendar date, `TsLean.JsDate.utc` over the time-value model of `lean/TsLean/Lib/Date.lean`. It reads no host
   // state (no clock, no time zone). Every argument is a plain number: `ToNumber` of an object would run its `valueOf`.
   "Date.UTC": { id: "Date.UTC", args: { min: 1, max: 7 }, accepts: (call) => (call.args.every(isNumType) ? undefined : "a `Date.UTC` argument that is not a plain number") },
+  // `new Date(t)` with a plain number `t` (ECMA-262 §21.4.2.1 step 4.b-c: `ToPrimitive` of a number is itself, then
+  // `TimeClip(ToNumber(t))`; T-P6-52): the cell `TsLean.JsDate.ofTime t`. A string `t` is parsed (`Date.parse`, T-P6-55)
+  // and an object runs its own `valueOf`: neither selects the form.
+  "Date.new:time": {
+    id: "Date.new:time",
+    args: { min: 1, max: 1 },
+    accepts: (call, types) => {
+      if (call.receiver !== null) return "a `Date` is constructed with `new`, not on a receiver"
+      if (!isDateValueType(call.result)) return "the constructed value is not the modelled `Date`"
+      return call.args[0] !== undefined && isNumType(types.resolve(call.args[0])) ? undefined : "a `new Date` argument that is not a plain number (a string is parsed in the host time zone, an object runs its own `valueOf`)"
+    },
+  },
+  // `new Date(d)` of a `Date` (§21.4.2.1 step 4.a: a value with a [[DateValue]] slot is read directly, `thisTimeValue`,
+  // never through an overridable member; T-P6-52): a copy of the cell, `TsLean.JsDate.copy d`. The slot exists by
+  // realm.7 for a `Date`-typed value.
+  "Date.new:copy": {
+    id: "Date.new:copy",
+    args: { min: 1, max: 1 },
+    accepts: (call) => {
+      if (call.receiver !== null) return "a `Date` is constructed with `new`, not on a receiver"
+      if (!isDateValueType(call.result)) return "the constructed value is not the modelled `Date`"
+      return call.args[0] !== undefined && isDateValueType(call.args[0]) ? undefined : "a `new Date` argument that is not a `Date`"
+    },
+  },
+  // `d.getTime()` / `d.valueOf()` (§21.4.4.10, §21.4.4.44; T-P6-52): the time value, NaN included. The front end also
+  // selects it for the number-hint coercion of a `Date` (`+d`, `d - e`, `d < e`: ToPrimitive with hint number calls
+  // `valueOf`, §21.4.4.45 and §7.1.1.1, under realm.1 the intrinsic one).
+  "Date.timeValue": {
+    id: "Date.timeValue",
+    args: { min: 0, max: 0 },
+    accepts: (call) => (call.receiver !== null && isDateValueType(call.receiver) ? undefined : "the receiver is not a `Date`"),
+  },
+  // `d.getUTCFullYear()` … `d.getUTCMilliseconds()`, `d.getUTCDay()` (§21.4.4.11-19; T-P6-52): a UTC field of the time
+  // value, NaN for an invalid date (`TsLean.JsDate.getUTC*`). The member is the call's model.
+  "Date.getUTC": {
+    id: "Date.getUTC",
+    args: { min: 0, max: 0 },
+    accepts: (call) => (call.receiver !== null && isDateValueType(call.receiver) ? undefined : "the receiver is not a `Date`"),
+  },
+  // `d.setTime(t)` and `d.setUTC*(…)` (§21.4.4.27-35; T-P6-52): the new time value, TimeClip-ped, NaN kept on an invalid
+  // date (except `setUTCFullYear`, which starts from +0, step 4). Every argument is a plain number (`ToNumber` of an
+  // object runs its `valueOf`). The call WRITES its receiver: R-ReceiverMutation (`TSL-E313`, spec 007 §4a) admits it
+  // only on fresh storage, where the result is the only thing anyone sees. The member is the call's model.
+  "Date.setUTC": {
+    id: "Date.setUTC",
+    args: { min: 1, max: 4 },
+    accepts: (call, types) => {
+      if (call.receiver === null || !isDateValueType(call.receiver)) return "the receiver is not a `Date`"
+      return call.args.every((a) => isNumType(types.resolve(a))) ? undefined : "a `Date` setter argument that is not a plain number (`ToNumber` of an object runs its own `valueOf`)"
+    },
+  },
   "Error.new": {
     id: "Error.new",
     args: { min: 0, max: 2 },

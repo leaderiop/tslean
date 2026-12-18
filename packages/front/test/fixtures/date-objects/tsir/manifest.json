@@ -1,0 +1,517 @@
+{
+  "goldenVersion": "tsir-goldens/1",
+  "schemaVersion": "tsir/0.14",
+  "source": "tsconfig.json",
+  "scope": ".",
+  "modules": [
+    "input.ts"
+  ],
+  "refused": [
+    {
+      "decl": "v:input.ts#concat",
+      "codes": [
+        "TSL-E219"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 347,
+        "end": 407,
+        "line": 16,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#tmpl",
+      "codes": [
+        "TSL-E219"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 408,
+        "end": 465,
+        "line": 19,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#eqNum",
+      "codes": [
+        "TSL-E200"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 533,
+        "end": 613,
+        "line": 25,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#same",
+      "codes": [
+        "TSL-E303"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 667,
+        "end": 735,
+        "line": 31,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#localSet",
+      "codes": [
+        "TSL-E313"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 900,
+        "end": 971,
+        "line": 40,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#aliasSet",
+      "codes": [
+        "TSL-E313"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 972,
+        "end": 1067,
+        "line": 43,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#localGet",
+      "codes": [
+        "TSL-E214"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 1068,
+        "end": 1135,
+        "line": 48,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#str",
+      "codes": [
+        "TSL-E219"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 1136,
+        "end": 1195,
+        "line": 51,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#toStr",
+      "codes": [
+        "TSL-E214"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 1196,
+        "end": 1260,
+        "line": 54,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#iso",
+      "codes": [
+        "TSL-E214"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 1261,
+        "end": 1326,
+        "line": 57,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#literalDate",
+      "codes": [
+        "TSL-E305"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 1327,
+        "end": 1415,
+        "line": 60,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#viaClass",
+      "codes": [
+        "TSL-E305"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 1464,
+        "end": 1565,
+        "line": 64,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#clock",
+      "codes": [
+        "TSL-E214"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 1566,
+        "end": 1619,
+        "line": 68,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#parsed",
+      "codes": [
+        "TSL-E214"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 1620,
+        "end": 1686,
+        "line": 71,
+        "column": 1
+      }
+    }
+  ],
+  "typeSpans": [
+    {
+      "decl": "t:input.ts#MyDate",
+      "span": {
+        "file": "input.ts",
+        "start": 1416,
+        "end": 1463,
+        "line": 63,
+        "column": 1
+      }
+    }
+  ],
+  "errorDiagnostics": [
+    {
+      "code": "TSL-E219",
+      "span": {
+        "file": "input.ts",
+        "start": 398,
+        "end": 399,
+        "line": 17,
+        "column": 10
+      }
+    },
+    {
+      "code": "TSL-E219",
+      "span": {
+        "file": "input.ts",
+        "start": 460,
+        "end": 461,
+        "line": 20,
+        "column": 13
+      }
+    },
+    {
+      "code": "TSL-E200",
+      "span": {
+        "file": "input.ts",
+        "start": 584,
+        "end": 611,
+        "line": 26,
+        "column": 10
+      }
+    },
+    {
+      "code": "TSL-E303",
+      "span": {
+        "file": "input.ts",
+        "start": 726,
+        "end": 733,
+        "line": 32,
+        "column": 10
+      }
+    },
+    {
+      "code": "TSL-E313",
+      "span": {
+        "file": "input.ts",
+        "start": 953,
+        "end": 969,
+        "line": 41,
+        "column": 10
+      }
+    },
+    {
+      "code": "TSL-E313",
+      "span": {
+        "file": "input.ts",
+        "start": 1032,
+        "end": 1044,
+        "line": 45,
+        "column": 3
+      }
+    },
+    {
+      "code": "TSL-E214",
+      "span": {
+        "file": "input.ts",
+        "start": 1121,
+        "end": 1133,
+        "line": 49,
+        "column": 10
+      }
+    },
+    {
+      "code": "TSL-E219",
+      "span": {
+        "file": "input.ts",
+        "start": 1191,
+        "end": 1192,
+        "line": 52,
+        "column": 17
+      }
+    },
+    {
+      "code": "TSL-E214",
+      "span": {
+        "file": "input.ts",
+        "start": 1246,
+        "end": 1258,
+        "line": 55,
+        "column": 10
+      }
+    },
+    {
+      "code": "TSL-E214",
+      "span": {
+        "file": "input.ts",
+        "start": 1309,
+        "end": 1324,
+        "line": 58,
+        "column": 10
+      }
+    },
+    {
+      "code": "TSL-E305",
+      "span": {
+        "file": "input.ts",
+        "start": 1374,
+        "end": 1413,
+        "line": 61,
+        "column": 10
+      }
+    },
+    {
+      "code": "TSL-E305",
+      "span": {
+        "file": "input.ts",
+        "start": 1542,
+        "end": 1562,
+        "line": 66,
+        "column": 17
+      }
+    },
+    {
+      "code": "TSL-E214",
+      "span": {
+        "file": "input.ts",
+        "start": 1607,
+        "end": 1617,
+        "line": 69,
+        "column": 10
+      }
+    },
+    {
+      "code": "TSL-E214",
+      "span": {
+        "file": "input.ts",
+        "start": 1662,
+        "end": 1684,
+        "line": 72,
+        "column": 10
+      }
+    }
+  ],
+  "realmReliances": [
+    {
+      "decl": "v:input.ts#diff",
+      "assumption": "a:realm.7",
+      "id": "a:realm.7.diff.1",
+      "span": {
+        "file": "input.ts",
+        "start": 319,
+        "end": 330,
+        "line": 14,
+        "column": 10
+      }
+    },
+    {
+      "decl": "v:input.ts#diff",
+      "assumption": "a:realm.7",
+      "id": "a:realm.7.diff.2",
+      "span": {
+        "file": "input.ts",
+        "start": 333,
+        "end": 344,
+        "line": 14,
+        "column": 24
+      }
+    },
+    {
+      "decl": "v:input.ts#less",
+      "assumption": "a:realm.7",
+      "id": "a:realm.7.less.1",
+      "span": {
+        "file": "input.ts",
+        "start": 525,
+        "end": 526,
+        "line": 23,
+        "column": 10
+      }
+    },
+    {
+      "decl": "v:input.ts#less",
+      "assumption": "a:realm.7",
+      "id": "a:realm.7.less.2",
+      "span": {
+        "file": "input.ts",
+        "start": 529,
+        "end": 530,
+        "line": 23,
+        "column": 14
+      }
+    },
+    {
+      "decl": "v:input.ts#neg",
+      "assumption": "a:realm.7",
+      "id": "a:realm.7.neg.1",
+      "span": {
+        "file": "input.ts",
+        "start": 663,
+        "end": 664,
+        "line": 29,
+        "column": 11
+      }
+    },
+    {
+      "decl": "v:input.ts#plus",
+      "assumption": "a:realm.7",
+      "id": "a:realm.7.plus.1",
+      "span": {
+        "file": "input.ts",
+        "start": 257,
+        "end": 258,
+        "line": 11,
+        "column": 11
+      }
+    },
+    {
+      "decl": "v:input.ts#sameDay",
+      "assumption": "a:realm.7",
+      "id": "a:realm.7.sameDay.1",
+      "span": {
+        "file": "input.ts",
+        "start": 1749,
+        "end": 1767,
+        "line": 75,
+        "column": 10
+      }
+    },
+    {
+      "decl": "v:input.ts#sameDay",
+      "assumption": "a:realm.7",
+      "id": "a:realm.7.sameDay.2",
+      "span": {
+        "file": "input.ts",
+        "start": 1772,
+        "end": 1790,
+        "line": 75,
+        "column": 33
+      }
+    },
+    {
+      "decl": "v:input.ts#sameDay",
+      "assumption": "a:realm.7",
+      "id": "a:realm.7.sameDay.3",
+      "span": {
+        "file": "input.ts",
+        "start": 1794,
+        "end": 1809,
+        "line": 75,
+        "column": 55
+      }
+    },
+    {
+      "decl": "v:input.ts#sameDay",
+      "assumption": "a:realm.7",
+      "id": "a:realm.7.sameDay.4",
+      "span": {
+        "file": "input.ts",
+        "start": 1814,
+        "end": 1829,
+        "line": 75,
+        "column": 75
+      }
+    },
+    {
+      "decl": "v:input.ts#sameDay",
+      "assumption": "a:realm.7",
+      "id": "a:realm.7.sameDay.5",
+      "span": {
+        "file": "input.ts",
+        "start": 1833,
+        "end": 1847,
+        "line": 75,
+        "column": 94
+      }
+    },
+    {
+      "decl": "v:input.ts#sameDay",
+      "assumption": "a:realm.7",
+      "id": "a:realm.7.sameDay.6",
+      "span": {
+        "file": "input.ts",
+        "start": 1852,
+        "end": 1866,
+        "line": 75,
+        "column": 113
+      }
+    },
+    {
+      "decl": "v:input.ts#timeOf",
+      "assumption": "a:realm.7",
+      "id": "a:realm.7.timeOf.1",
+      "span": {
+        "file": "input.ts",
+        "start": 193,
+        "end": 204,
+        "line": 8,
+        "column": 10
+      }
+    },
+    {
+      "decl": "v:input.ts#utcHours",
+      "assumption": "a:realm.7",
+      "id": "a:realm.7.utcHours.1",
+      "span": {
+        "file": "input.ts",
+        "start": 789,
+        "end": 804,
+        "line": 35,
+        "column": 10
+      }
+    }
+  ]
+}

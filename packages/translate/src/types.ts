@@ -1,5 +1,5 @@
 import { isUnknownType, unaliased } from "@ts-lean/tsir"
-import { isRegExpValueType } from "@ts-lean/tsir/builtins"
+import { isDateValueType, isRegExpValueType } from "@ts-lean/tsir/builtins"
 import type { TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { LeanNames } from "./lean-names.ts"
 
@@ -97,6 +97,8 @@ export function leanType(type: TsirType, ctx: TypeContext): string {
     default:
       // A regular-expression value (T-P6-07): the modelled `TsLean.RegExp` (`lean/TsLean/Regex.lean`).
       if (isRegExpValueType(type)) return "TsLean.RegExp"
+      // A `Date` object (T-P6-52, realm.7): the time-value cell `TsLean.JsDate.Cell` (`lean/TsLean/Lib/Date.lean`).
+      if (isDateValueType(type)) return "TsLean.JsDate.Cell"
       return isUnknownType(type) ? "TsLean.Unknown" : "TsLean.TslValue"
   }
 }

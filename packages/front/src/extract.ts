@@ -13,7 +13,7 @@ import type { LoadedProject } from "./project.ts"
 import { extractProgram as extractProgramInternal, refuseAfterLowering, refuseUnmodelledModuleState, type DeclarationOutcome as LoweredOutcome, type LateRefusal } from "./lower/module.ts"
 import { listExactConstantReflection, REALM_SIX, type ExactnessViolation, type RealmReliance } from "./ownership/exact.ts"
 import { attachOwnershipFacts, ownershipFindings } from "./ownership/integrate.ts"
-import { realmAssumptions } from "./ownership/realm.ts"
+import { dateReliances, realmAssumptions, REALM_SEVEN } from "./ownership/realm.ts"
 import { asyncAssumptions } from "./adapters/async.ts"
 import { libraryRegistry, type LibraryRegistry } from "./registry/index.ts"
 import { refineMutationEffects, refineThrowEffects } from "./effects.ts"
@@ -42,13 +42,14 @@ export interface DeclarationOutcome {
   readonly span?: SourceSpan
 }
 
-/** One declaration's reliance on realm assumption 6 (T-P3-11, spec 007 §6):
- * the located `realm` assumption `id` its module carries (next to the
- * module-wide `a:realm.6`), so a report names which declarations, and so
- * which theorems about them, are conditional on it. */
+/** One declaration's reliance on realm assumption 6 (T-P3-11, spec 007 §6)
+ * or 7 (T-P6-52, spec 007 §10, a member call on a `Date` that is not a fresh
+ * `new Date(…)`): the located `realm` assumption `id` its module carries (next
+ * to the module-wide `a:realm.6` / `a:realm.7`), so a report names which
+ * declarations, and so which theorems about them, are conditional on it. */
 export interface RealmRelianceRecord {
   readonly decl: DeclId
-  readonly assumption: typeof REALM_SIX
+  readonly assumption: typeof REALM_SIX | typeof REALM_SEVEN
   readonly id: Assumption["id"]
   readonly span: SourceSpan
   readonly note: string
@@ -62,7 +63,8 @@ export interface ExtractResult {
    * ownership round's findings are kept. */
   readonly exactnessFindings: readonly ExactnessViolation[]
   /** The declarations of the extracted program that rely on realm
-   * assumption 6, sorted by declaration then position (T-P3-11). */
+   * assumption 6, sorted by declaration then position (T-P3-11), then those
+   * that rely on realm assumption 7, by declaration then position (T-P6-52). */
   readonly realmReliances: readonly RealmRelianceRecord[]
 }
 
@@ -187,6 +189,15 @@ export async function extractProgram(
         counters.set(reliance.decl, n)
         const name = idName(reliance.decl)
         records.push({ decl: reliance.decl, assumption: REALM_SIX, id: `${REALM_SIX}.${name}.${n}` as Assumption["id"], span: reliance.span, note: reliance.note })
+      }
+      // The per-call reliances on the seventh (T-P6-52): one located `a:realm.7.<name>.<n>` per `Date` member call on a
+      // receiver that is not a fresh `new Date(…)`, read off the final program (every declaration in it survived).
+      const sevens = dateReliances(program).sort((a, b) => (a.decl < b.decl ? -1 : a.decl > b.decl ? 1 : a.span.start - b.span.start))
+      const sevenCounters = new Map<string, number>()
+      for (const reliance of sevens) {
+        const n = (sevenCounters.get(reliance.decl) ?? 0) + 1
+        sevenCounters.set(reliance.decl, n)
+        records.push({ decl: reliance.decl, assumption: REALM_SEVEN, id: `${REALM_SEVEN}.${idName(reliance.decl)}.${n}` as Assumption["id"], span: reliance.span, note: reliance.note })
       }
       realmReliances = records
       for (const module of program.modules) {

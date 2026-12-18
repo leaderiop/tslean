@@ -1,0 +1,1838 @@
+{
+  "assumptions": [
+    {
+      "id": "a:cast.1",
+      "k": "cast",
+      "note": "`as` cast recorded for TSL-S4",
+      "span": {
+        "column": 10,
+        "end": 1405,
+        "file": "input.ts",
+        "line": 61,
+        "start": 1374
+      }
+    },
+    {
+      "id": "a:cast.2",
+      "k": "cast",
+      "note": "`as` cast recorded for TSL-S4",
+      "span": {
+        "column": 17,
+        "end": 1554,
+        "file": "input.ts",
+        "line": 66,
+        "start": 1542
+      }
+    },
+    {
+      "id": "a:trust-1",
+      "k": "numberInput",
+      "note": "freshSet: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 1,
+        "end": 899,
+        "file": "input.ts",
+        "line": 37,
+        "start": 807
+      }
+    },
+    {
+      "id": "a:trust-2",
+      "k": "numberInput",
+      "note": "fromTime: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 1,
+        "end": 78,
+        "file": "input.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.1",
+      "k": "realm",
+      "note": "builtins unmodified",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "input.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.2",
+      "k": "realm",
+      "note": "no Proxies",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "input.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.3",
+      "k": "realm",
+      "note": "no accessors/`valueOf` on data types",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "input.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.4",
+      "k": "realm",
+      "note": "no cross-`await` shared mutable state",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "input.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.5",
+      "k": "realm",
+      "note": "bounded recursion depth (no `RangeError` stack overflow)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "input.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.6",
+      "k": "realm",
+      "note": "declared properties are own, enumerable data properties",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "input.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.7",
+      "k": "realm",
+      "note": "a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "input.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.7.diff.1",
+      "k": "realm",
+      "note": "v:input.ts#diff relies on realm assumption 7 (a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)): `Date#getTime` is called on a `Date` that is not a fresh `new Date(…)`, so its [[DateValue]] slot and intrinsic member are assumed (spec 007 §10)",
+      "span": {
+        "column": 10,
+        "end": 330,
+        "file": "input.ts",
+        "line": 14,
+        "start": 319
+      }
+    },
+    {
+      "id": "a:realm.7.diff.2",
+      "k": "realm",
+      "note": "v:input.ts#diff relies on realm assumption 7 (a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)): `Date#getTime` is called on a `Date` that is not a fresh `new Date(…)`, so its [[DateValue]] slot and intrinsic member are assumed (spec 007 §10)",
+      "span": {
+        "column": 24,
+        "end": 344,
+        "file": "input.ts",
+        "line": 14,
+        "start": 333
+      }
+    },
+    {
+      "id": "a:realm.7.less.1",
+      "k": "realm",
+      "note": "v:input.ts#less relies on realm assumption 7 (a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)): `Date#valueOf` is called on a `Date` that is not a fresh `new Date(…)`, so its [[DateValue]] slot and intrinsic member are assumed (spec 007 §10)",
+      "span": {
+        "column": 10,
+        "end": 526,
+        "file": "input.ts",
+        "line": 23,
+        "start": 525
+      }
+    },
+    {
+      "id": "a:realm.7.less.2",
+      "k": "realm",
+      "note": "v:input.ts#less relies on realm assumption 7 (a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)): `Date#valueOf` is called on a `Date` that is not a fresh `new Date(…)`, so its [[DateValue]] slot and intrinsic member are assumed (spec 007 §10)",
+      "span": {
+        "column": 14,
+        "end": 530,
+        "file": "input.ts",
+        "line": 23,
+        "start": 529
+      }
+    },
+    {
+      "id": "a:realm.7.neg.1",
+      "k": "realm",
+      "note": "v:input.ts#neg relies on realm assumption 7 (a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)): `Date#valueOf` is called on a `Date` that is not a fresh `new Date(…)`, so its [[DateValue]] slot and intrinsic member are assumed (spec 007 §10)",
+      "span": {
+        "column": 11,
+        "end": 664,
+        "file": "input.ts",
+        "line": 29,
+        "start": 663
+      }
+    },
+    {
+      "id": "a:realm.7.plus.1",
+      "k": "realm",
+      "note": "v:input.ts#plus relies on realm assumption 7 (a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)): `Date#valueOf` is called on a `Date` that is not a fresh `new Date(…)`, so its [[DateValue]] slot and intrinsic member are assumed (spec 007 §10)",
+      "span": {
+        "column": 11,
+        "end": 258,
+        "file": "input.ts",
+        "line": 11,
+        "start": 257
+      }
+    },
+    {
+      "id": "a:realm.7.sameDay.1",
+      "k": "realm",
+      "note": "v:input.ts#sameDay relies on realm assumption 7 (a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)): `Date#getUTCFullYear` is called on a `Date` that is not a fresh `new Date(…)`, so its [[DateValue]] slot and intrinsic member are assumed (spec 007 §10)",
+      "span": {
+        "column": 10,
+        "end": 1767,
+        "file": "input.ts",
+        "line": 75,
+        "start": 1749
+      }
+    },
+    {
+      "id": "a:realm.7.sameDay.2",
+      "k": "realm",
+      "note": "v:input.ts#sameDay relies on realm assumption 7 (a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)): `Date#getUTCFullYear` is called on a `Date` that is not a fresh `new Date(…)`, so its [[DateValue]] slot and intrinsic member are assumed (spec 007 §10)",
+      "span": {
+        "column": 33,
+        "end": 1790,
+        "file": "input.ts",
+        "line": 75,
+        "start": 1772
+      }
+    },
+    {
+      "id": "a:realm.7.sameDay.3",
+      "k": "realm",
+      "note": "v:input.ts#sameDay relies on realm assumption 7 (a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)): `Date#getUTCMonth` is called on a `Date` that is not a fresh `new Date(…)`, so its [[DateValue]] slot and intrinsic member are assumed (spec 007 §10)",
+      "span": {
+        "column": 55,
+        "end": 1809,
+        "file": "input.ts",
+        "line": 75,
+        "start": 1794
+      }
+    },
+    {
+      "id": "a:realm.7.sameDay.4",
+      "k": "realm",
+      "note": "v:input.ts#sameDay relies on realm assumption 7 (a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)): `Date#getUTCMonth` is called on a `Date` that is not a fresh `new Date(…)`, so its [[DateValue]] slot and intrinsic member are assumed (spec 007 §10)",
+      "span": {
+        "column": 75,
+        "end": 1829,
+        "file": "input.ts",
+        "line": 75,
+        "start": 1814
+      }
+    },
+    {
+      "id": "a:realm.7.sameDay.5",
+      "k": "realm",
+      "note": "v:input.ts#sameDay relies on realm assumption 7 (a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)): `Date#getUTCDate` is called on a `Date` that is not a fresh `new Date(…)`, so its [[DateValue]] slot and intrinsic member are assumed (spec 007 §10)",
+      "span": {
+        "column": 94,
+        "end": 1847,
+        "file": "input.ts",
+        "line": 75,
+        "start": 1833
+      }
+    },
+    {
+      "id": "a:realm.7.sameDay.6",
+      "k": "realm",
+      "note": "v:input.ts#sameDay relies on realm assumption 7 (a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)): `Date#getUTCDate` is called on a `Date` that is not a fresh `new Date(…)`, so its [[DateValue]] slot and intrinsic member are assumed (spec 007 §10)",
+      "span": {
+        "column": 113,
+        "end": 1866,
+        "file": "input.ts",
+        "line": 75,
+        "start": 1852
+      }
+    },
+    {
+      "id": "a:realm.7.timeOf.1",
+      "k": "realm",
+      "note": "v:input.ts#timeOf relies on realm assumption 7 (a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)): `Date#getTime` is called on a `Date` that is not a fresh `new Date(…)`, so its [[DateValue]] slot and intrinsic member are assumed (spec 007 §10)",
+      "span": {
+        "column": 10,
+        "end": 204,
+        "file": "input.ts",
+        "line": 8,
+        "start": 193
+      }
+    },
+    {
+      "id": "a:realm.7.utcHours.1",
+      "k": "realm",
+      "note": "v:input.ts#utcHours relies on realm assumption 7 (a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)): `Date#getUTCHours` is called on a `Date` that is not a fresh `new Date(…)`, so its [[DateValue]] slot and intrinsic member are assumed (spec 007 §10)",
+      "span": {
+        "column": 10,
+        "end": 804,
+        "file": "input.ts",
+        "line": 35,
+        "start": 789
+      }
+    }
+  ],
+  "constants": [],
+  "externals": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:d",
+                "span": {
+                  "column": 19,
+                  "end": 138,
+                  "file": "input.ts",
+                  "line": 5,
+                  "start": 137
+                },
+                "type": {
+                  "k": "opaque",
+                  "origin": {
+                    "k": "lib",
+                    "name": "es/Date"
+                  }
+                }
+              }
+            ],
+            "form": "Date.new:copy",
+            "k": "libCall",
+            "model": "lib:es/Date#constructor",
+            "receiver": null,
+            "span": {
+              "column": 10,
+              "end": 139,
+              "file": "input.ts",
+              "line": 5,
+              "start": 128
+            },
+            "type": {
+              "k": "opaque",
+              "origin": {
+                "k": "lib",
+                "name": "es/Date"
+              }
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/Date#constructor"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:input.ts#copyOf",
+      "name": "copyOf",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:d"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:d",
+          "name": "d",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "es/Date"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "es/Date"
+        }
+      },
+      "span": {
+        "column": 1,
+        "end": 141,
+        "file": "input.ts",
+        "line": 4,
+        "start": 79
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "args": [],
+                "form": "Date.timeValue",
+                "k": "libCall",
+                "model": "lib:es/Date#prototype.getTime",
+                "receiver": {
+                  "k": "var",
+                  "ref": "l:a",
+                  "span": {
+                    "column": 10,
+                    "end": 320,
+                    "file": "input.ts",
+                    "line": 14,
+                    "start": 319
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "es/Date"
+                    }
+                  }
+                },
+                "span": {
+                  "column": 10,
+                  "end": 330,
+                  "file": "input.ts",
+                  "line": 14,
+                  "start": 319
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              {
+                "args": [],
+                "form": "Date.timeValue",
+                "k": "libCall",
+                "model": "lib:es/Date#prototype.getTime",
+                "receiver": {
+                  "k": "var",
+                  "ref": "l:b",
+                  "span": {
+                    "column": 24,
+                    "end": 334,
+                    "file": "input.ts",
+                    "line": 14,
+                    "start": 333
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "es/Date"
+                    }
+                  }
+                },
+                "span": {
+                  "column": 24,
+                  "end": 344,
+                  "file": "input.ts",
+                  "line": 14,
+                  "start": 333
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            ],
+            "k": "num",
+            "op": "sub",
+            "span": {
+              "column": 10,
+              "end": 344,
+              "file": "input.ts",
+              "line": 14,
+              "start": 319
+            },
+            "type": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/Date#prototype.getTime"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:input.ts#diff",
+      "name": "diff",
+      "ownership": {
+        "borrowedLocals": [
+          "l:a",
+          "l:b"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:a",
+          "name": "a",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "es/Date"
+            }
+          }
+        },
+        {
+          "id": "l:b",
+          "name": "b",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "es/Date"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 1,
+        "end": 346,
+        "file": "input.ts",
+        "line": 13,
+        "start": 261
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "lit",
+                "span": {
+                  "column": 34,
+                  "end": 887,
+                  "file": "input.ts",
+                  "line": 38,
+                  "start": 886
+                },
+                "type": {
+                  "k": "lit",
+                  "value": 0
+                },
+                "value": 0
+              },
+              {
+                "k": "lit",
+                "span": {
+                  "column": 37,
+                  "end": 890,
+                  "file": "input.ts",
+                  "line": 38,
+                  "start": 889
+                },
+                "type": {
+                  "k": "lit",
+                  "value": 0
+                },
+                "value": 0
+              },
+              {
+                "k": "lit",
+                "span": {
+                  "column": 40,
+                  "end": 893,
+                  "file": "input.ts",
+                  "line": 38,
+                  "start": 892
+                },
+                "type": {
+                  "k": "lit",
+                  "value": 0
+                },
+                "value": 0
+              },
+              {
+                "k": "lit",
+                "span": {
+                  "column": 43,
+                  "end": 896,
+                  "file": "input.ts",
+                  "line": 38,
+                  "start": 895
+                },
+                "type": {
+                  "k": "lit",
+                  "value": 0
+                },
+                "value": 0
+              }
+            ],
+            "form": "Date.setUTC",
+            "k": "libCall",
+            "model": "lib:es/Date#prototype.setUTCHours",
+            "receiver": {
+              "args": [
+                {
+                  "k": "var",
+                  "ref": "l:t",
+                  "span": {
+                    "column": 19,
+                    "end": 872,
+                    "file": "input.ts",
+                    "line": 38,
+                    "start": 871
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              ],
+              "form": "Date.new:time",
+              "k": "libCall",
+              "model": "lib:es/Date#constructor",
+              "receiver": null,
+              "span": {
+                "column": 10,
+                "end": 873,
+                "file": "input.ts",
+                "line": 38,
+                "start": 862
+              },
+              "type": {
+                "k": "opaque",
+                "origin": {
+                  "k": "lib",
+                  "name": "es/Date"
+                }
+              }
+            },
+            "span": {
+              "column": 10,
+              "end": 897,
+              "file": "input.ts",
+              "line": 38,
+              "start": 862
+            },
+            "type": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/Date#prototype.setUTCHours",
+          "lib:es/Date#constructor"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:input.ts#freshSet",
+      "name": "freshSet",
+      "ownership": {
+        "borrowedLocals": [
+          "l:t"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:t",
+          "name": "t",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 1,
+        "end": 899,
+        "file": "input.ts",
+        "line": 37,
+        "start": 807
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [],
+            "form": "Date.timeValue",
+            "k": "libCall",
+            "model": "lib:es/Date#prototype.getTime",
+            "receiver": {
+              "args": [
+                {
+                  "k": "var",
+                  "ref": "l:t",
+                  "span": {
+                    "column": 19,
+                    "end": 65,
+                    "file": "input.ts",
+                    "line": 2,
+                    "start": 64
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              ],
+              "form": "Date.new:time",
+              "k": "libCall",
+              "model": "lib:es/Date#constructor",
+              "receiver": null,
+              "span": {
+                "column": 10,
+                "end": 66,
+                "file": "input.ts",
+                "line": 2,
+                "start": 55
+              },
+              "type": {
+                "k": "opaque",
+                "origin": {
+                  "k": "lib",
+                  "name": "es/Date"
+                }
+              }
+            },
+            "span": {
+              "column": 10,
+              "end": 76,
+              "file": "input.ts",
+              "line": 2,
+              "start": 55
+            },
+            "type": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/Date#prototype.getTime",
+          "lib:es/Date#constructor"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:input.ts#fromTime",
+      "name": "fromTime",
+      "ownership": {
+        "borrowedLocals": [
+          "l:t"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:t",
+          "name": "t",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 1,
+        "end": 78,
+        "file": "input.ts",
+        "line": 1,
+        "start": 0
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "args": [],
+                "form": "Date.timeValue",
+                "k": "libCall",
+                "model": "lib:es/Date#prototype.valueOf",
+                "receiver": {
+                  "k": "var",
+                  "ref": "l:a",
+                  "span": {
+                    "column": 10,
+                    "end": 526,
+                    "file": "input.ts",
+                    "line": 23,
+                    "start": 525
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "es/Date"
+                    }
+                  }
+                },
+                "span": {
+                  "column": 10,
+                  "end": 526,
+                  "file": "input.ts",
+                  "line": 23,
+                  "start": 525
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              {
+                "args": [],
+                "form": "Date.timeValue",
+                "k": "libCall",
+                "model": "lib:es/Date#prototype.valueOf",
+                "receiver": {
+                  "k": "var",
+                  "ref": "l:b",
+                  "span": {
+                    "column": 14,
+                    "end": 530,
+                    "file": "input.ts",
+                    "line": 23,
+                    "start": 529
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "es/Date"
+                    }
+                  }
+                },
+                "span": {
+                  "column": 14,
+                  "end": 530,
+                  "file": "input.ts",
+                  "line": 23,
+                  "start": 529
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            ],
+            "k": "num",
+            "op": "lt",
+            "span": {
+              "column": 10,
+              "end": 530,
+              "file": "input.ts",
+              "line": 23,
+              "start": 525
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/Date#prototype.valueOf"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:input.ts#less",
+      "name": "less",
+      "ownership": {
+        "borrowedLocals": [
+          "l:a",
+          "l:b"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:a",
+          "name": "a",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "es/Date"
+            }
+          }
+        },
+        {
+          "id": "l:b",
+          "name": "b",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "es/Date"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 1,
+        "end": 532,
+        "file": "input.ts",
+        "line": 22,
+        "start": 466
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "decl": "t:input.ts#MyDate",
+            "fields": [],
+            "k": "object",
+            "span": {
+              "column": 1,
+              "end": 1463,
+              "file": "input.ts",
+              "line": 63,
+              "start": 1416
+            },
+            "type": {
+              "decl": "t:input.ts#MyDate",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": false,
+      "id": "v:input.ts#MyDate.constructor",
+      "name": "MyDate.constructor",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [],
+      "result": {
+        "decl": "t:input.ts#MyDate",
+        "k": "ref"
+      },
+      "span": {
+        "column": 1,
+        "end": 1463,
+        "file": "input.ts",
+        "line": 63,
+        "start": 1416
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "lit",
+            "span": {
+              "column": 43,
+              "end": 1459,
+              "file": "input.ts",
+              "line": 63,
+              "start": 1458
+            },
+            "type": {
+              "k": "lit",
+              "value": 1
+            },
+            "value": 1
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": false,
+      "id": "v:input.ts#MyDate.getTime",
+      "name": "MyDate.getTime",
+      "ownership": {
+        "borrowedLocals": [
+          "l:self"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:self",
+          "name": "self",
+          "type": {
+            "decl": "t:input.ts#MyDate",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 16,
+        "end": 1461,
+        "file": "input.ts",
+        "line": 63,
+        "start": 1431
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "args": [],
+                "form": "Date.timeValue",
+                "k": "libCall",
+                "model": "lib:es/Date#prototype.valueOf",
+                "receiver": {
+                  "k": "var",
+                  "ref": "l:d",
+                  "span": {
+                    "column": 11,
+                    "end": 664,
+                    "file": "input.ts",
+                    "line": 29,
+                    "start": 663
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "es/Date"
+                    }
+                  }
+                },
+                "span": {
+                  "column": 11,
+                  "end": 664,
+                  "file": "input.ts",
+                  "line": 29,
+                  "start": 663
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            ],
+            "k": "num",
+            "op": "neg",
+            "span": {
+              "column": 10,
+              "end": 664,
+              "file": "input.ts",
+              "line": 29,
+              "start": 662
+            },
+            "type": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/Date#prototype.valueOf"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:input.ts#neg",
+      "name": "neg",
+      "ownership": {
+        "borrowedLocals": [
+          "l:d"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:d",
+          "name": "d",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "es/Date"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 1,
+        "end": 666,
+        "file": "input.ts",
+        "line": 28,
+        "start": 614
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [],
+            "form": "Date.timeValue",
+            "k": "libCall",
+            "model": "lib:es/Date#prototype.valueOf",
+            "receiver": {
+              "k": "var",
+              "ref": "l:d",
+              "span": {
+                "column": 11,
+                "end": 258,
+                "file": "input.ts",
+                "line": 11,
+                "start": 257
+              },
+              "type": {
+                "k": "opaque",
+                "origin": {
+                  "k": "lib",
+                  "name": "es/Date"
+                }
+              }
+            },
+            "span": {
+              "column": 11,
+              "end": 258,
+              "file": "input.ts",
+              "line": 11,
+              "start": 257
+            },
+            "type": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/Date#prototype.valueOf"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:input.ts#plus",
+      "name": "plus",
+      "ownership": {
+        "borrowedLocals": [
+          "l:d"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:d",
+          "name": "d",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "es/Date"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 1,
+        "end": 260,
+        "file": "input.ts",
+        "line": 10,
+        "start": 207
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "logic",
+            "l": {
+              "k": "logic",
+              "l": {
+                "args": [
+                  {
+                    "args": [],
+                    "form": "Date.getUTC",
+                    "k": "libCall",
+                    "model": "lib:es/Date#prototype.getUTCFullYear",
+                    "receiver": {
+                      "k": "var",
+                      "ref": "l:a",
+                      "span": {
+                        "column": 10,
+                        "end": 1750,
+                        "file": "input.ts",
+                        "line": 75,
+                        "start": 1749
+                      },
+                      "type": {
+                        "k": "opaque",
+                        "origin": {
+                          "k": "lib",
+                          "name": "es/Date"
+                        }
+                      }
+                    },
+                    "span": {
+                      "column": 10,
+                      "end": 1767,
+                      "file": "input.ts",
+                      "line": 75,
+                      "start": 1749
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  },
+                  {
+                    "args": [],
+                    "form": "Date.getUTC",
+                    "k": "libCall",
+                    "model": "lib:es/Date#prototype.getUTCFullYear",
+                    "receiver": {
+                      "k": "var",
+                      "ref": "l:b",
+                      "span": {
+                        "column": 33,
+                        "end": 1773,
+                        "file": "input.ts",
+                        "line": 75,
+                        "start": 1772
+                      },
+                      "type": {
+                        "k": "opaque",
+                        "origin": {
+                          "k": "lib",
+                          "name": "es/Date"
+                        }
+                      }
+                    },
+                    "span": {
+                      "column": 33,
+                      "end": 1790,
+                      "file": "input.ts",
+                      "line": 75,
+                      "start": 1772
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "k": "num",
+                "op": "eq",
+                "span": {
+                  "column": 10,
+                  "end": 1790,
+                  "file": "input.ts",
+                  "line": 75,
+                  "start": 1749
+                },
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "op": "and",
+              "r": {
+                "args": [
+                  {
+                    "args": [],
+                    "form": "Date.getUTC",
+                    "k": "libCall",
+                    "model": "lib:es/Date#prototype.getUTCMonth",
+                    "receiver": {
+                      "k": "var",
+                      "ref": "l:a",
+                      "span": {
+                        "column": 55,
+                        "end": 1795,
+                        "file": "input.ts",
+                        "line": 75,
+                        "start": 1794
+                      },
+                      "type": {
+                        "k": "opaque",
+                        "origin": {
+                          "k": "lib",
+                          "name": "es/Date"
+                        }
+                      }
+                    },
+                    "span": {
+                      "column": 55,
+                      "end": 1809,
+                      "file": "input.ts",
+                      "line": 75,
+                      "start": 1794
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  },
+                  {
+                    "args": [],
+                    "form": "Date.getUTC",
+                    "k": "libCall",
+                    "model": "lib:es/Date#prototype.getUTCMonth",
+                    "receiver": {
+                      "k": "var",
+                      "ref": "l:b",
+                      "span": {
+                        "column": 75,
+                        "end": 1815,
+                        "file": "input.ts",
+                        "line": 75,
+                        "start": 1814
+                      },
+                      "type": {
+                        "k": "opaque",
+                        "origin": {
+                          "k": "lib",
+                          "name": "es/Date"
+                        }
+                      }
+                    },
+                    "span": {
+                      "column": 75,
+                      "end": 1829,
+                      "file": "input.ts",
+                      "line": 75,
+                      "start": 1814
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "k": "num",
+                "op": "eq",
+                "span": {
+                  "column": 55,
+                  "end": 1829,
+                  "file": "input.ts",
+                  "line": 75,
+                  "start": 1794
+                },
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "span": {
+                "column": 10,
+                "end": 1829,
+                "file": "input.ts",
+                "line": 75,
+                "start": 1749
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "op": "and",
+            "r": {
+              "args": [
+                {
+                  "args": [],
+                  "form": "Date.getUTC",
+                  "k": "libCall",
+                  "model": "lib:es/Date#prototype.getUTCDate",
+                  "receiver": {
+                    "k": "var",
+                    "ref": "l:a",
+                    "span": {
+                      "column": 94,
+                      "end": 1834,
+                      "file": "input.ts",
+                      "line": 75,
+                      "start": 1833
+                    },
+                    "type": {
+                      "k": "opaque",
+                      "origin": {
+                        "k": "lib",
+                        "name": "es/Date"
+                      }
+                    }
+                  },
+                  "span": {
+                    "column": 94,
+                    "end": 1847,
+                    "file": "input.ts",
+                    "line": 75,
+                    "start": 1833
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                },
+                {
+                  "args": [],
+                  "form": "Date.getUTC",
+                  "k": "libCall",
+                  "model": "lib:es/Date#prototype.getUTCDate",
+                  "receiver": {
+                    "k": "var",
+                    "ref": "l:b",
+                    "span": {
+                      "column": 113,
+                      "end": 1853,
+                      "file": "input.ts",
+                      "line": 75,
+                      "start": 1852
+                    },
+                    "type": {
+                      "k": "opaque",
+                      "origin": {
+                        "k": "lib",
+                        "name": "es/Date"
+                      }
+                    }
+                  },
+                  "span": {
+                    "column": 113,
+                    "end": 1866,
+                    "file": "input.ts",
+                    "line": 75,
+                    "start": 1852
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              ],
+              "k": "num",
+              "op": "eq",
+              "span": {
+                "column": 94,
+                "end": 1866,
+                "file": "input.ts",
+                "line": 75,
+                "start": 1833
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 10,
+              "end": 1866,
+              "file": "input.ts",
+              "line": 75,
+              "start": 1749
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/Date#prototype.getUTCFullYear",
+          "lib:es/Date#prototype.getUTCMonth",
+          "lib:es/Date#prototype.getUTCDate"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:input.ts#sameDay",
+      "name": "sameDay",
+      "ownership": {
+        "borrowedLocals": [
+          "l:a",
+          "l:b"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:a",
+          "name": "a",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "es/Date"
+            }
+          }
+        },
+        {
+          "id": "l:b",
+          "name": "b",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "es/Date"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 1,
+        "end": 1868,
+        "file": "input.ts",
+        "line": 74,
+        "start": 1687
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [],
+            "form": "Date.timeValue",
+            "k": "libCall",
+            "model": "lib:es/Date#prototype.getTime",
+            "receiver": {
+              "k": "var",
+              "ref": "l:d",
+              "span": {
+                "column": 10,
+                "end": 194,
+                "file": "input.ts",
+                "line": 8,
+                "start": 193
+              },
+              "type": {
+                "k": "opaque",
+                "origin": {
+                  "k": "lib",
+                  "name": "es/Date"
+                }
+              }
+            },
+            "span": {
+              "column": 10,
+              "end": 204,
+              "file": "input.ts",
+              "line": 8,
+              "start": 193
+            },
+            "type": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/Date#prototype.getTime"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:input.ts#timeOf",
+      "name": "timeOf",
+      "ownership": {
+        "borrowedLocals": [
+          "l:d"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:d",
+          "name": "d",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "es/Date"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 1,
+        "end": 206,
+        "file": "input.ts",
+        "line": 7,
+        "start": 142
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [],
+            "form": "Date.getUTC",
+            "k": "libCall",
+            "model": "lib:es/Date#prototype.getUTCHours",
+            "receiver": {
+              "k": "var",
+              "ref": "l:d",
+              "span": {
+                "column": 10,
+                "end": 790,
+                "file": "input.ts",
+                "line": 35,
+                "start": 789
+              },
+              "type": {
+                "k": "opaque",
+                "origin": {
+                  "k": "lib",
+                  "name": "es/Date"
+                }
+              }
+            },
+            "span": {
+              "column": 10,
+              "end": 804,
+              "file": "input.ts",
+              "line": 35,
+              "start": 789
+            },
+            "type": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/Date#prototype.getUTCHours"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:input.ts#utcHours",
+      "name": "utcHours",
+      "ownership": {
+        "borrowedLocals": [
+          "l:d"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:d",
+          "name": "d",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "es/Date"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 1,
+        "end": 806,
+        "file": "input.ts",
+        "line": 34,
+        "start": 736
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
+  "path": "input.ts",
+  "types": [
+    {
+      "exact": true,
+      "fields": [],
+      "id": "t:input.ts#MyDate",
+      "k": "record",
+      "name": "MyDate",
+      "span": {
+        "column": 1,
+        "end": 1463,
+        "file": "input.ts",
+        "line": 63,
+        "start": 1416
+      }
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "getTime",
+          "optional": false,
+          "type": {
+            "k": "fn",
+            "params": [],
+            "result": {
+              "k": "num"
+            },
+            "throws": null
+          }
+        }
+      ],
+      "id": "t:input.ts#RecordGetTime-0cf01b6964d9",
+      "k": "record",
+      "name": "RecordGetTime-0cf01b6964d9",
+      "span": {
+        "column": 10,
+        "end": 1394,
+        "file": "input.ts",
+        "line": 61,
+        "start": 1374
+      }
+    }
+  ]
+}

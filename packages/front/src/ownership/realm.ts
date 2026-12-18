@@ -2,21 +2,25 @@
 // model assumes a benign realm: builtins unmodified, no Proxies, no
 // accessors/valueOf on data types, no cross-await shared mutable state,
 // bounded recursion, and (T-P3-11, H-12 option b) declared properties are
-// own, enumerable data properties. Two of the six are enforced structurally
+// own, enumerable data properties, and (T-P6-52, H-17 / D-17) a value typed `Date`
+// is a Date object of this realm. Two of the seven are enforced structurally
 // where possible (accessor/valueOf on user data types → TSL-E310; shared
 // mutable state across await → TSL-E308, P5-05's lane); the rest are
 // reported — every verification report states them verbatim. The sixth is
 // what a first-position spread over a non-exact value relies on (spec 007
 // §6): each declaration that does carries its own located `a:realm.6.…`
-// reliance besides the module-wide `a:realm.6`.
+// reliance besides the module-wide `a:realm.6`. The seventh is what a member call
+// on a `Date` that is not a fresh `new Date(…)` relies on: each such call carries
+// a located `a:realm.7.…` reliance besides the module-wide `a:realm.7`.
 //
 // `class` getters in library `.d.ts` files (e.g. `Map.prototype.size`) are
 // fine: modelled built-ins. Only user data types matter (the pitfall).
 
-import type { Assumption, SourceSpan, TsirProgram } from "@ts-lean/tsir"
+import type { Assumption, DeclId, SourceSpan, TsirProgram } from "@ts-lean/tsir"
+import { builtinRef } from "@ts-lean/tsir/builtins"
 import type { BuiltinRef } from "@ts-lean/tsir/builtins"
 
-/** The six realm assumptions, verbatim from spec 007 §10. */
+/** The seven realm assumptions, verbatim from spec 007 §10. */
 export const REALM_ASSUMPTIONS: readonly string[] = [
   "builtins unmodified",
   "no Proxies",
@@ -24,9 +28,70 @@ export const REALM_ASSUMPTIONS: readonly string[] = [
   "no cross-`await` shared mutable state",
   "bounded recursion depth (no `RangeError` stack overflow)",
   "declared properties are own, enumerable data properties",
+  "a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)",
 ]
 
-/** Build the six `realm` assumptions for one module span. Ids are stable
+/** The module-wide id of realm assumption 7 (T-P6-52); a located reliance is `a:realm.7.<name>.<n>`. */
+export const REALM_SEVEN = "a:realm.7"
+
+/** One member call that relies on realm assumption 7 (spec 007 §10): a `Date` instance member (the number-hint
+ * coercion's `valueOf` included) called on a receiver that is not a fresh intrinsic `Date` of verified code. */
+export interface DateReliance {
+  readonly decl: DeclId
+  readonly span: SourceSpan
+  readonly note: string
+}
+
+/** Whether an expression is a fresh `new Date(…)` of verified code: the constructor's `libCall` itself, whose result is
+ * the intrinsic Date the constructor allocated (§21.4.2.1), never a value from elsewhere. */
+function isFreshDate(expr: unknown): boolean {
+  if (expr === null || typeof expr !== "object") return false
+  const node = expr as { readonly k?: unknown; readonly model?: unknown }
+  if (node.k !== "libCall" || typeof node.model !== "string") return false
+  const ref = builtinRef(node.model as never)
+  return ref !== undefined && ref.owner === "Date" && ref.placement === "constructor"
+}
+
+/** The realm.7 reliances of a program (T-P6-52, spec 007 §10): every `libCall` of a `Date` instance member whose receiver
+ * is not a fresh `new Date(…)`, per declaration (function or constant) in source order. A call on a fresh Date reads the
+ * slot the constructor just wrote through the intrinsic member (realm.1 suffices); any other receiver is a `Date`-typed
+ * value whose slot and prototype chain realm.7 assumes. `new Date(d)` reads `d`'s slot directly and relies on nothing. */
+export function dateReliances(program: TsirProgram): DateReliance[] {
+  const out: DateReliance[] = []
+  for (const module of program.modules) {
+    const decls: { readonly id: DeclId; readonly body: unknown }[] = [
+      ...module.functions.map((fn) => ({ id: fn.id as DeclId, body: fn })),
+      ...module.constants.map((c) => ({ id: c.id as DeclId, body: c })),
+    ]
+    for (const decl of decls) {
+      const found: { readonly span: SourceSpan; readonly member: string }[] = []
+      const walk = (value: unknown): void => {
+        if (value === null || typeof value !== "object") return
+        if (Array.isArray(value)) return value.forEach(walk)
+        const node = value as Record<string, unknown>
+        if (node["k"] === "libCall" && typeof node["model"] === "string") {
+          const ref = builtinRef(node["model"] as never)
+          if (ref !== undefined && ref.owner === "Date" && ref.placement === "instance" && !isFreshDate(node["receiver"])) {
+            found.push({ span: node["span"] as SourceSpan, member: ref.member })
+          }
+        }
+        for (const key of Object.keys(node)) walk(node[key])
+      }
+      walk(decl.body)
+      found.sort((a, b) => a.span.start - b.span.start)
+      for (const f of found) {
+        out.push({
+          decl: decl.id,
+          span: f.span,
+          note: `${decl.id} relies on realm assumption 7 (${REALM_ASSUMPTIONS[6]}): \`Date#${f.member}\` is called on a \`Date\` that is not a fresh \`new Date(…)\`, so its [[DateValue]] slot and intrinsic member are assumed (spec 007 §10)`,
+        })
+      }
+    }
+  }
+  return out
+}
+
+/** Build the seven `realm` assumptions for one module span. Ids are stable
  * (`realm.<n>`) and deterministic — no timestamps. */
 export function realmAssumptions(span: SourceSpan): readonly Assumption[] {
   return REALM_ASSUMPTIONS.map((note, i) => ({

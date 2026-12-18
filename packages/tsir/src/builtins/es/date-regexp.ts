@@ -1,11 +1,11 @@
 import { registerArea } from "../catalogue.ts"
 import { classified, VALUE_OF_OPERAND } from "./members.ts"
 
-// `Date` (T-P6-32): the static `Date.UTC` (`Date.UTC`) runs the time-value model of `lean/TsLean/Lib/Date.lean`; it is the
-// one member tempo's core reaches that reads no host state. Every `Date` object member stays refused: the local-time
-// getters and setters read the host time zone, `new Date()` / `Date.now()` the clock, `Date.parse` is
-// implementation-defined off its ISO format, and a `Date`-typed value at a boundary may be any object of that structural
-// type (owner gate H-17). `RegExp` (T-P6-07): the literal (the constructor row's
+// `Date` (T-P6-32): the static `Date.UTC` (`Date.UTC`) runs the time-value model of `lean/TsLean/Lib/Date.lean`, reading no
+// host state. `Date` objects (T-P6-52, realm.7): `new Date(t)`, `new Date(d)`, the time value, the UTC getters, `setTime`
+// and the `setUTC*` setters run the time-value cell of the same module. The rest stays refused: the local-time getters
+// and setters read the host time zone (realm.8, T-P6-54), `new Date()` / `Date.now()` the clock (T-P6-60), `Date.parse`
+// and `new Date(s)` parse strings (T-P6-55), and the string conversions carry an implementation-defined format. `RegExp` (T-P6-07): the literal (the constructor row's
 // `RegExp.literal` form, built only by the front end's literal lowering; `new RegExp(…)` itself stays refused) and
 // `RegExp#test` (`RegExp.test`, selected only where `lastIndex` is unobservable, `LASTINDEX_FREE_FORMS`) run the
 // modelled engine of `lean/TsLean/Regex.lean` (EL-COMP-012 §6.1). The mutating members (the `Date#set*` table,
@@ -19,6 +19,16 @@ registerArea(
       // T-P6-44: the match array of the modelled engine, under `RegExp.test`'s receiver rule (`LASTINDEX_FREE_FORMS`).
       { owner: "RegExp", member: "exec", placement: "instance", facts: {}, forms: ["RegExp.exec"], spec: "ECMA-262 §22.2.6.2 RegExp.prototype.exec" },
       { owner: "Date", member: "UTC", placement: "static", facts: {}, forms: ["Date.UTC"], spec: "ECMA-262 §21.4.3.4 Date.UTC" },
+      // T-P6-52 (realm.7, spec 007 §10): `new Date(t)` of a plain number and `new Date(d)` of a `Date` (the slot read of
+      // §21.4.2.1 step 4.a), the time value, the UTC fields and the setters that read no host time zone, over the
+      // time-value cell of `lean/TsLean/Lib/Date.lean`. A setter writes its receiver (the `Date#set*` row of `catalogue.ts`'s
+      // writers): R-ReceiverMutation admits it on fresh storage only (`TSL-E313`).
+      { owner: "Date", member: "constructor", placement: "constructor", facts: {}, forms: ["Date.new:time", "Date.new:copy"], spec: "ECMA-262 §21.4.2.1 Date ( ...values ) (step 4.a reads a Date argument's [[DateValue]] slot; step 4.b-c TimeClip(ToNumber(v)))" },
+      { owner: "Date", member: "getTime", placement: "instance", facts: {}, forms: ["Date.timeValue"], spec: "ECMA-262 §21.4.4.10 Date.prototype.getTime" },
+      { owner: "Date", member: "valueOf", placement: "instance", facts: VALUE_OF_OPERAND, forms: ["Date.timeValue"], spec: "ECMA-262 §21.4.4.44 Date.prototype.valueOf" },
+      ...["FullYear", "Month", "Date", "Day", "Hours", "Minutes", "Seconds", "Milliseconds"].map((field) => ({ owner: "Date", member: `getUTC${field}`, placement: "instance" as const, facts: {}, forms: ["Date.getUTC" as const], spec: `ECMA-262 §21.4.4 Date.prototype.getUTC${field}` })),
+      { owner: "Date", member: "setTime", placement: "instance", facts: {}, forms: ["Date.setUTC"], spec: "ECMA-262 §21.4.4.27 Date.prototype.setTime" },
+      ...["FullYear", "Month", "Date", "Hours", "Minutes", "Seconds", "Milliseconds"].map((field) => ({ owner: "Date", member: `setUTC${field}`, placement: "instance" as const, facts: {}, forms: ["Date.setUTC" as const], spec: `ECMA-262 §21.4.4 Date.prototype.setUTC${field}` })),
     ],
     [
       {

@@ -68,6 +68,21 @@ export interface FacadeRow {
  * one to seven arguments). */
 const DATE_UTC_DEFAULTS: readonly string[] = ["(TsLean.JsNum.int 0)", "(TsLean.JsNum.int 0)", "(TsLean.JsNum.int 1)", "(TsLean.JsNum.int 0)", "(TsLean.JsNum.int 0)", "(TsLean.JsNum.int 0)", "(TsLean.JsNum.int 0)"]
 
+/** The UTC getters of a `Date` (T-P6-52), each `TsLean.JsDate.<member> : Cell → JsNum`. */
+const DATE_GETTERS: readonly string[] = ["getUTCFullYear", "getUTCMonth", "getUTCDate", "getUTCDay", "getUTCHours", "getUTCMinutes", "getUTCSeconds", "getUTCMilliseconds"]
+/** The UTC setters of a `Date` (T-P6-52) besides `setTime`, and how many OPTIONAL arguments each takes after its first. */
+const DATE_SETTER_OPTIONALS: ReadonlyMap<string, number> = new Map([["setTime", 0], ["setUTCMilliseconds", 0], ["setUTCSeconds", 1], ["setUTCMinutes", 2], ["setUTCHours", 3], ["setUTCDate", 0], ["setUTCMonth", 1], ["setUTCFullYear", 2]])
+const DATE_SETTERS: readonly string[] = [...DATE_SETTER_OPTIONALS.keys()].filter((m) => m !== "setTime")
+
+/** The `Date` instance member a call's model names, when it is one of `members`. */
+function dateMember(call: FacadeCall, members: readonly string[]): string | undefined {
+  const ref = call.model === undefined ? undefined : builtinRef(call.model)
+  return ref !== undefined && ref.owner === "Date" && ref.placement === "instance" && members.includes(ref.member) ? ref.member : undefined
+}
+
+const dateNoEmission = (call: FacadeCall, form: FormId): TranslatorRefusal =>
+  new TranslatorRefusal("TSL-E500", `the library call form \`${form}\` has no emission for ${call.model === undefined ? "a call whose member is not named" : `\`${call.model}\` with ${call.args.length} argument(s)`}`)
+
 const JS_KEY_NUM = "TsLean.JsKey.num"
 const JS_KEY_BOOL = "TsLean.JsKey.bool"
 const JS_KEY_STR = "TsLean.JsKey.str"
@@ -280,6 +295,34 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   "Date.UTC": {
     names: ["TsLean.JsDate.utc", "TsLean.JsNum.int"],
     emit: (call) => ({ fn: "TsLean.JsDate.utc", monadic: true, args: DATE_UTC_DEFAULTS.map((fallback, i) => call.args[i] ?? fallback) }),
+  },
+  // `Date` objects (T-P6-52, realm.7): the time-value cell `TsLean.JsDate.Cell` of `lean/TsLean/Lib/Date.lean`.
+  // `new Date(t)` of a Number: `ofTime t`, TimeClip(ToNumber(t)); fallible (a non-integral `t` fails `nonIntegral`).
+  "Date.new:time": { names: ["TsLean.JsDate.ofTime"], emit: (call) => ({ fn: "TsLean.JsDate.ofTime", monadic: true, args: [...call.args] }) },
+  // `new Date(d)` of a `Date`: the slot read of §21.4.2.1 step 4.a, a cell with the same time value. Pure.
+  "Date.new:copy": { names: ["TsLean.JsDate.copy"], emit: (call) => ({ fn: "TsLean.JsDate.copy", monadic: false, args: [...call.args] }) },
+  // `d.getTime()`, `d.valueOf()` and the number-hint coercion of `d`: the time value. Pure.
+  "Date.timeValue": pureFirst("TsLean.JsDate.timeValue"),
+  // `d.getUTC<Field>()`: `TsLean.JsDate.getUTC<Field> d`, the member read from the call's model. Pure.
+  "Date.getUTC": {
+    names: DATE_GETTERS.map((m) => `TsLean.JsDate.${m}`),
+    emit: (call) => {
+      const member = dateMember(call, DATE_GETTERS)
+      return member === undefined ? dateNoEmission(call, "Date.getUTC") : { fn: `TsLean.JsDate.${member}`, monadic: false, args: [...recv(call)] }
+    },
+  },
+  // `d.setTime(t)` / `d.setUTC<Field>(…)`: the new time value, `TsLean.JsDate.<member> d a (some b | none) …`, every
+  // optional argument an `Option` (an absent one is the date's own field). Fallible like `Date.UTC`. The front end selects
+  // it on a fresh receiver only (`TSL-E313` elsewhere), so the written cell is unobservable.
+  "Date.setUTC": {
+    names: ["TsLean.JsDate.setTime", ...DATE_SETTERS.map((m) => `TsLean.JsDate.${m}`)],
+    emit: (call) => {
+      const member = dateMember(call, ["setTime", ...DATE_SETTERS])
+      const optional = member === undefined ? undefined : DATE_SETTER_OPTIONALS.get(member)
+      if (member === undefined || optional === undefined || call.args.length < 1 || call.args.length > 1 + optional) return dateNoEmission(call, "Date.setUTC")
+      const rest = Array.from({ length: optional }, (_, i) => (call.args[i + 1] === undefined ? "none" : `(some ${call.args[i + 1]})`))
+      return { fn: `TsLean.JsDate.${member}`, monadic: true, args: [...recv(call), call.args[0]!, ...rest] }
+    },
   },
   // `JSON.stringify(v)`: the JSON adapter's row (`adapters/json.ts`, T-P5-06), the encoder spelled from `v`'s type.
   "JSON.stringify": JSON_STRINGIFY_ROW,

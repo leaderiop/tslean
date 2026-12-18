@@ -3,7 +3,7 @@ id: T-P6-52
 title: "Date objects under realm.7: `new Date(t)`, `new Date(d)`, the UTC members, `setTime`, number-hint coercion and NaN time values over a modelled time-value cell, with located `a:realm.7` reliances"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf109-impl-T-P6-52
 claimed_at: 2026-12-18T01:45Z
 size: L

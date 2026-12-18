@@ -1,7 +1,7 @@
 import { mentionsUnknown, pushAll } from "@ts-lean/tsir"
 import { EFFECT_NO_CODEC, mentionsEffect } from "./types.ts"
 import { declEdges, declarationGroups } from "@ts-lean/tsir"
-import type { KeyForm, TsirModule, TsirTypeDecl, ValueCodec, ValueForm } from "@ts-lean/tsir"
+import type { KeyForm, TsirModule, TsirType, TsirTypeDecl, ValueCodec, ValueForm } from "@ts-lean/tsir"
 import { FORM_REFUSALS, variantName } from "@ts-lean/tsir"
 import type { LayoutProblem, LeanNames } from "./lean-names.ts"
 import { moduleNamespace } from "./lean-names.ts"
@@ -11,6 +11,7 @@ import type { ProgramIndex } from "./program.ts"
 import { idModule } from "@ts-lean/tsir"
 import { typeofCtorName } from "./typeof-unions.ts"
 import { REGEXP_NO_CODEC, mentionsRegExp } from "./regex-term.ts"
+import { isDateValueType } from "@ts-lean/tsir/builtins"
 import { ctorIdent } from "./unions.ts"
 
 /* ------------------------------------------------------------------ *
@@ -260,6 +261,8 @@ function declCodec(decl: CodecDecl, view: CodecView, keyword: "def" | "partial d
     if (regex !== undefined) throw new CodecRefused(`the field \`${regex.name}\` holds ${REGEXP_NO_CODEC}`)
     const effect = decl.fields.find((f) => mentionsEffect(f.type))
     if (effect !== undefined) throw new CodecRefused(`the field \`${effect.name}\` holds ${EFFECT_NO_CODEC}`)
+    const date = decl.fields.find((f) => mentionsDate(f.type))
+    if (date !== undefined) throw new CodecRefused(`the field \`${date.name}\` holds ${DATE_NO_CODEC}`)
     const shape = codec.recordForm(decl.id)
     if (shape.fields === undefined) throw new CodecRefused((shape as { readonly refused: string }).refused)
     const fields = shape.fields.map((f, i) => {
@@ -427,4 +430,33 @@ export function codecClashProblems(program: ProgramIndex, view: CodecView, skip:
     })
   }
   return problems
+}
+
+/** Why a `Date` has no codec (T-P6-52): the tsl-value/0 wire format has no `Date` value, and realm.7 is no DRT premise (a
+ * generator only produces real Dates, so the assumption cannot be falsified by one; spec 007 §10). */
+export const DATE_NO_CODEC = "a `Date` (`TsLean.JsDate.Cell`) has no tsl-value/0 codec (the wire format has no `Date` value; T-P6-52)"
+
+/** Does `type` mention the `Date` value anywhere inside it (an element, a component, a parameter or the result of a
+ * function type, a library type argument)? References are not followed: a declaration's codec is refused on its own
+ * field, and the codec closure refuses every declaration that holds it (as for the regular expression, `mentionsRegExp`). */
+export function mentionsDate(type: TsirType): boolean {
+  switch (type.k) {
+    case "opaque":
+      return isDateValueType(type)
+    case "array":
+    case "set":
+      return mentionsDate(type.elem)
+    case "tuple":
+      return type.elems.some(mentionsDate)
+    case "option":
+      return mentionsDate(type.some)
+    case "map":
+      return mentionsDate(type.key) || mentionsDate(type.value)
+    case "fn":
+      return type.params.some(mentionsDate) || mentionsDate(type.result) || (type.throws !== null && mentionsDate(type.throws))
+    case "lib":
+      return type.args.some(mentionsDate)
+    default:
+      return false
+  }
 }
