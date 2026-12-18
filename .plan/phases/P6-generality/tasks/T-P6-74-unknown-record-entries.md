@@ -23,6 +23,8 @@ touches:
   - "packages/front/test/unknown-passthrough-params.test.ts"
   - "packages/front/test/unknown-holder-records.test.ts"
   - "packages/translate/test/sourcemap.test.ts"
+  - "packages/tsir/test/version.test.ts"
+  - "packages/tsir/test/form-migration.test.ts"
   - "packages/front/test/fixtures/unknown-passthrough-params/refused.ts"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
