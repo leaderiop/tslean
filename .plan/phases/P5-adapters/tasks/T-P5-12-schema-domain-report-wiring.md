@@ -3,7 +3,7 @@ id: T-P5-12
 title: "Wire schema input domains into the DRT run and the verify report (ASSUMED → validated)"
 phase: P5
 lane: adapters
-status: claimed
+status: review
 owner: wf109-impl-T-P5-12
 claimed_at: 2026-12-18T01:42:44Z
 size: M
@@ -74,10 +74,10 @@ T-P5-07 delivered the two halves inside its `touches`: `schemaInputDomains` (`pa
 
 ## Acceptance criteria
 
-- [ ] `pnpm ts-lean verify --gate` on the corpus lists the fixture's schema-typed parameter with `ASSUMED → validated`; the digest's claims change is justified in the handoff (PROTOCOL §8 R3)
-- [ ] a mutation that draws that parameter from its TSIR type instead of its schema leaves it ASSUMED
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
-- [ ] `.reports/tsl/drt/pr.json` re-pinned in this change, after the other generators it runs (TSIR goldens → Lean corpus → digest) (EL-COMP-009 §8.6, T-P4-14): `pnpm ts-lean drt --profile pr --out .tmp/drt-repin`, copy only `pr.json`; check-step 80 (`node -e 'import("./scripts/check-steps/80-drt-pr.mjs").then(async m=>process.exit(await m.run()))'`) → exit 0 with `0 stale module(s)`, and `pnpm vitest run packages/cli/test/drt-gate.test.ts` ("the committed pin is fresh") → exit 0; every rise and every changed per-declaration count of the re-pin is justified in the handoff
+- [x] `pnpm ts-lean verify --gate` on the corpus lists the fixture's schema-typed parameter with `ASSUMED → validated`; the digest's claims change is justified in the handoff (PROTOCOL §8 R3)
+- [x] a mutation that draws that parameter from its TSIR type instead of its schema leaves it ASSUMED
+- [ ] `pnpm check` exits 0 on the branch (deferred to §9 step 5), and PROTOCOL §7 Definition of Done is satisfied (implementer part: see handoff)
+- [x] `.reports/tsl/drt/pr.json` re-pinned in this change, after the other generators it runs (TSIR goldens → Lean corpus → digest) (EL-COMP-009 §8.6, T-P4-14): `pnpm ts-lean drt --profile pr --out .tmp/drt-repin`, copy only `pr.json`; check-step 80 (`node -e 'import("./scripts/check-steps/80-drt-pr.mjs").then(async m=>process.exit(await m.run()))'`) → exit 0 with `0 stale module(s)`, and `pnpm vitest run packages/cli/test/drt-gate.test.ts` ("the committed pin is fresh") → exit 0; every rise and every changed per-declaration count of the re-pin is justified in the handoff
 
 ## Pitfalls
 
@@ -95,3 +95,79 @@ T-P5-07 delivered the two halves inside its `touches`: `schemaInputDomains` (`pa
 ### 2026-11-30T08:54Z · wf13-hygiene · todo (plan amendment, PROTOCOL §6.3)
 - Scope: `.reports/tsl/drt/pr.json` added to `touches`, and one acceptance criterion (the re-pin). Reason: T-P4-14 pin freshness: re-pin after changing corpus TSIR. Since T-P4-14 (EL-COMP-009 revision 1.12 §8.6, CCR-EL-251) `ts-lean drt --pin` (check-step 80) and the drt-gate freshness test fail on a pin whose `modules` (`{path, tsirHash}`) differ from the run's; this task changes corpus TSIR (its `touches` include the TSIR goldens or a new corpus module), so it re-pins in the same change.
 - `pr.json` is not a D-11 regenerated artifact (D-11 lists it as excluded; T-P4-14 decision (3) keeps it outside the closed class), so it is listed here and concurrent re-pinning tasks do not run together (§3.4). No ordering edge is added: V8 binds `.tasks` pairs only. On a rebase onto a `main` that re-pinned, regenerate the pin on the rebased tree; never merge it by hand.
+
+### 2026-12-18T02:55Z · wf109-impl-T-P5-12 · claimed → review
+- Did: D-08 decision (Instructions 1): `validated` is a **discharge field beside ASSUMED**, not a new claim level. Every register entry stays `level: "ASSUMED"`, so no superseding decision is needed (§10 not triggered). Data path, mirroring `realmReliances`:
+  - front `schemaInputDomains` is exported from `packages/front/src/index.ts`;
+  - the CLI extraction door captures it in `onLoaded` (`packages/cli/src/pipeline/extract.ts`);
+  - `tsirGoldenFiles` (`packages/cli/src/corpus.ts`) writes the manifest's optional `schemaDomains` (`{decl, param, paramName, schema:{module,name,exported}, span}`), keeping only extracted in-scope functions, sorted by decl then param; `packages/tsir/src/goldens.ts` decodes it strictly;
+  - `ts-lean drt` loads the exported schemas (`withSchemaDomains`, `packages/cli/src/pipeline/drt-corpus.ts`) into `DrtFunction.schemaDomains`;
+  - `caseArbitrary` (`packages/drt/src/run.ts`) draws from `schemaArgumentsArbitrary` when any domain's schema loaded, and otherwise keeps the type/literal-pool path;
+  - the DRT report gains `inputDomains`: one **raw evidence record** per domain, `{decl, param, schemaId, drawn: "schema"|"type", cases, outside}`, sorted, deduped by `mergeReports`, with not-run declarations included. It holds no claim-level word, because check-step 90 refuses one in the DRT report (D-08: the DRT report is raw evidence);
+  - `verify` (`packages/cli/src/commands/verify.ts`) registers one `input-domain` entry per manifest row of an extracted declaration (`s:<module>#<fn>.<param>`, scope declaration, source at the parameter) with `discharge {before: "ASSUMED", after, reason, schema, evidence}`. The evidence is read from the committed pin `.reports/tsl/drt/pr.json` (corpus layout only) and is fresh only when its `tsirHash` matches the verified module;
+  - `claims.judgeInputDomain` is the one judge. `validated` only when the run passed, the record is fresh, the parameter was drawn from the schema, cases ≥ 1, 0 outside, and the declaration had no divergence or harness error. `claimInvariants` (`dischargeViolations`) re-judges every discharge and refuses a discharge on another kind, a missing discharge, `before` ≠ ASSUMED, a malformed evidence, or a recorded after/reason that differs from the re-judgement. `validateReport` checks the field.
+  - Tests: new `packages/drt/test/schema-gate.test.ts` (13) and `packages/cli/test/schema-domain-report.test.ts` (22), both classified spawning in `vitest.config.ts` `SPAWNING_TESTS` (rule (d): fake oracle spawn; toolchain import).
+- Acceptance:
+  - `node --experimental-strip-types packages/cli/src/main.ts verify --gate --report .tmp/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` exit 0, verdict pass, printing `verify: input domain s:apps/schema-alias-widening.ts#describeRole.role: ASSUMED → validated (200 cases drawn from apps/schema-alias-widening.ts#RoleName in .reports/tsl/drt/pr.json (profile pr, seed 1592606800), every one accepted by Schema.is)`. The other 6 domains print `ASSUMED → ASSUMED (the run drew it from its TSIR type: the schema is not exported or not an Effect schema)`.
+  - Mutation "draw from the TSIR type": `schema-gate.test.ts` "the mutation that draws the parameter from its TSIR type ..." (outside > 0 → judged ASSUMED). Mutants R1/R2 (schema branch removed or inverted) and C4 (drawn ignored) are killed (Probes).
+  - `pnpm check`: deferred to §9 step 5 (§7 amended: no implementer full check; this change touches no scripts/**, and its vitest.config.ts change is SPAWNING_TESTS membership only, exception (b)).
+  - Re-pin: `node --experimental-strip-types packages/cli/src/main.ts drt --profile pr --out .tmp/drt-repin2` exit 0, PASS, 141 functions, 27404 cases, 0 divergences/flaky/harness; only `pr.json` copied.
+  - Check-step 80 exit 0 (`141 declaration(s) held ..., 0 rise(s), 0 stale module(s), 0 unpinned`; re-run after the final re-pin: exit 0, PASS).
+  - `npx vitest run packages/cli/test/drt-gate.test.ts -t "the committed pin is fresh"`: 1 passed.
+  - Cheap gates:
+    - `pnpm -s typecheck:packages` exit 0
+    - `node scripts/check-front-hygiene.mjs` exit 0
+    - `node scripts/check-plan.mjs` exit 0 (755 tasks valid, 25 pre-existing warnings)
+    - `node scripts/check-plan.mjs --touches-diff T-P5-12` exit 0 (all paths inside touches on main)
+    - `npx vitest run tests/vitest-projects.test.ts packages/cli/test/schema-domain-report.test.ts packages/drt/test/schema-gate.test.ts` exit 0 (41 passed; §7 exception (b))
+  - Pre-review gate, whole suites:
+    - `npx vitest run packages/tsir` 2079 passed
+    - `packages/front` 8898 passed
+    - `packages/drt` 483 passed (re-run on the final tree)
+    - `packages/cli` 40 files, 921 passed (re-run on the final tree)
+  - Pre-review gate, check-steps (`TSL_PARTIAL_OK=1`, run one module at a time): 71-tsir-determinism 0, 72-tsir-goldens 0, 73-assumptions 0, 74-corpus-lean 0, 71-census-freshness 0, 80-drt-pr 0, 90-report-claims 0 (`ok (409 declarations, 52 module hashes ...)`).
+  - Step 90 first failed (exit 1) on the original record shape (`before`/`after: "ASSUMED"` in the DRT report is a claim-level word). That failure is why the report now records raw evidence.
+- Tree: 83b71805a58c4952eef9225ccf0fb172cb4bb0a7 (code commit 60019f5c1); base dadc6a81a.
+- Baseline-only: no.
+- Probes: 42 hand-applied mutants (D-21: no Stryker), all killed; mutation → killing test:
+  - drt `run.ts`:
+    - R1 schema branch removed, R2 condition inverted → "every `role` drawn is a RoleName ..."; R3 literal pools dropped → "the parameters not drawn from a schema keep the module's literal pools"
+    - R4 ill-typed decoded anyway → "an ill-typed case's argument is checked as undefined"
+    - R5 not-run records dropped → "runDrt records a not-run declaration's domain ..."; R6 run record dropped → "the report records the run's evidence ..." (fake-oracle runDrt)
+    - R7 sort removed, R8 dedupe removed → "merging shard reports ..."
+    - R9 drawn always schema → "a domain whose schema did not load ..."
+  - `claims.ts`:
+    - C1 fresh, C2 verdict, C3 no record, C4 drawn type, C5 cases<1, C6 outside, C7 divergences, C8 harness, C9 null evidence → the judgeInputDomain table (C1 also "a pin that tested another TSIR ...", C4/C6 also the corpus test)
+    - C10–C14 dischargeViolations (check removed, other kind allowed, missing allowed, before unchecked, reason not compared) and C15 evidence shape (fresh unchecked) → "claimInvariants re-judges every discharge ..."
+  - `verify.ts`:
+    - V1 hash ignored → stale-pin test
+    - V2 non-DRT doc accepted, V3 record matched by decl only → inputDomainEvidence test
+    - V5 not attached to row → corpus test; V6 refused rows registered → "a domain of a declaration the front end refused ..."; V7 drawn not read → corpus test
+  - `corpus.ts`: K1 extracted filter, K2 scope filter, K3 sort → tsirGoldenFiles test
+  - `goldens.ts`: G1 param index, G2 exported, G3 extra key → strict decode test
+  - `drt-corpus.ts`: D1 unexported loaded → "a domain the manifest records as not exported is never imported"; D2 always copied → same-object check
+  - `drt.ts`: W1 withSchemaDomains not called, W2 manifest domains dropped → "--only describeRole draws `role` from RoleName ..." (in-process `runDrtCommand` with a fake oracle)
+  - `extract.ts`: X1 domains not captured → check-step 72 (`stale golden: fixtures/golden/tsir/manifest.json`) and verify.test.ts (digest)
+  - V4 (a redundant null check) was equivalent, so the check was removed.
+  - Survivors: none.
+- Regenerated artifacts: changed.
+  - TSIR goldens: `fixtures/golden/tsir/manifest.json` only (+`schemaDomains`, 7 rows).
+  - Lean corpus: unchanged.
+  - Digest: R3 `jq '{verdict, steps, summary, register, theorems}'` diff is exactly 7 new register ids of kind `input-domain` (matcher-union eq/neq, describeRole, describeObligation, describeSignature, isPathRef, refText); no theorem, verdict, step or summary change.
+  - pr.json re-pin vs main, every change justified:
+    - (1) new `inputDomains` (7 records; describeRole drawn schema 200/0 outside; 6 drawn type, schema not exported);
+    - (2) describeRole `distinctInputs` 178→200: its `role` is now drawn from the RoleName schema (pattern `^[a-z]+$`), which repeats fewer values than the type-derived string draw; `ok` stays 200, nothing rises;
+    - (3) 19 Effect functions moved from `notRun` ("DRT gate does not run an Effect function yet (T-P5-11)") to run, all 0 divergences. They are authorize, lookupName, resolveAttribute, transfer, checkout, processPayment, activate and the workflow-effect-rows allRow, catchRow, catchTagRow, failRow, flatMapRow, genRow, lookup, mapRow, optionRow, resultRow, succeedRow, syncRow. This is main's drift: T-P5-11 merged without re-pinning. Their outside counts are new rows (unpinned before), not rises;
+    - (4) T-P5-11's Effect blind-spot line added, for the same reason;
+    - `modules` unchanged.
+- Flakes: none (suites at load 14–24, steps at load 22–34).
+- Evidence: `.reports/tsl/drt/pr.json` (re-pinned, commit 60019f5c1); the verify report went to `.tmp/verify/report.json` (not committed, see Deviations 2).
+- Deviations:
+  1. No new fixture `fixtures/apps/schema-input-domain.ts` (`fixtures/README.md` untouched). The Why's premise no longer holds: `describeRole(role: RoleName, …)` in the existing `fixtures/apps/schema-alias-widening.ts`, where RoleName is an exported branded `Schema.String.check(isPattern(…))`, is extracted today and is the corpus witness. A new corpus module would also change T-P6-52's `packages/cli/test/verify.test.ts` module counts. Accepted (smaller change, same acceptance).
+  2. `.reports/tsl/verify/report.json` was not regenerated: T-P6-52 holds it. It is stale relative to the digest until T-P6-52 or the next holder regenerates it; no gate compares the two. Follow-up: the reviewer or the train regenerates it after T-P6-52 merges.
+  3. Touches amended on main (dadc6a81a, before editing): +front/src/index.ts, cli extract.ts, corpus.ts, tsir goldens.ts, drt-corpus.ts, commands/drt.ts, cli/test/schema-domain-report.test.ts. This was an estimate miss: the manifest is the only door from extraction to the DRT command.
+  4. No spec change: EL-COMP-013 is held by T-P6-52, and the touches named no spec. Follow-up T-P5-22 was filed on main (6f951c62b): it specifies the manifest key, `inputDomains` and the `input-domain` register kind with its discharge, and T-P5-EXIT depends on it.
+  5. The DRT report records raw evidence (`drawn`, `cases`, `outside`) instead of T-P5-07's `InputDomainDischarge` (`before`/`after`/`reason`), because step 90 forbids claim-level words in the DRT report. `dischargeInputDomain` is still used for the counting; `describeDischarge` and `InputDomainDischarge` are no longer re-exported from `run.ts` (they remain in `schema.ts`).
+- Open: T-P5-22 (spec). Risk: schemas that are not exported stay ASSUMED by design (6 of 7 corpus domains).
+- Next: reviewer runs `pnpm check` (§9 step 5) or the train (§9.1). On a rebase onto a main that changed corpus TSIR or `pr.json`, regenerate the goldens, then the digest, then re-pin `pr.json` on the rebased tree (never merge it by hand).
+
