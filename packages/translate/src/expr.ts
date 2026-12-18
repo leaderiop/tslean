@@ -615,7 +615,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
     case "eq": {
       // `null` and `undefined` are different values (ECMA-262 §7.2.14), and an
       // `option`'s `none` stands for exactly one of them (`none: "undef" |
-      // "null"`; the front-end refuses a type that holds both, TSL-E123). A
+      // "null"`; a type that holds both is `TsLean.Nilable`, tested below, T-P6-56). A
       // comparison with a nil constant is therefore `isNone` only when the
       // constant is the option's own absent value; against the other one it is
       // statically false (`null === undefined`). An operand typed `null` or
@@ -1800,7 +1800,8 @@ function valueLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, l: Emissio
 function landedTest(expr: Extract<TsirExpr, { readonly k: "logic" }>, landed: TsirType, optionL: boolean, ctx: DeclarationScope): ((term: string) => string | undefined) | undefined {
   const decls = declsOf(ctx)
   const resolve = (t: TsirType): TsirType => declResolver(decls).resolve(t)
-  // `null` and `undefined` are both `none` (an option of both has no Lean carrier: the front-end refuses it, TSL-E123).
+  // The left operand's absent value is `none` here: a `T | null | undefined` left operand (`TsLean.Nilable`, T-P6-56) is
+  // read through `val?` before (`nilableLogic`), both nils `none`.
   const inOption = (inner: (term: string) => string | undefined) => (term: string): string | undefined => {
     const payload = ctx.names.fresh("present")
     const some = inner(payload)
@@ -1956,7 +1957,7 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
  * JavaScript has one `undefined`: an element `undefined` and an index out of range (or a `find` that misses) are the same
  * value, so the Lean read of an element, `Option (Option W)`, is joined to `Option W`. That is only sound when the element's
  * own absent value IS `undefined`; an element `W | null` would conflate `null` with the absent index, so it is refused
- * (the front never produces one: `W | null | undefined` is TSL-E123). A payload that is an option too is refused, loud:
+ * (an element of `W | null` read as `W | null | undefined`, the option of both nils since T-P6-56, is that case). A payload that is an option too is refused, loud:
  * no path may emit a nested option. */
 function elementOptionOf(receiver: TsirType, types: TypeResolver, construct: string): Extract<TsirType, { readonly k: "option" }> | undefined {
   const resolved = types.resolve(receiver)

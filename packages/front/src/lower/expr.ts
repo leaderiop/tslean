@@ -1954,7 +1954,7 @@ function shortCircuitOptionalCall(ctx: LowerContext, node: Node, call: Extract<T
   if (held.k !== "option") return call
   const fn = types.resolve(held.some)
   if (fn.k !== "fn") return refuseExpr(ctx, "TSL-E214", node, "an optional call `f?.(…)` of a callee whose function type the model cannot see")
-  if (held.none === "both") return refuseExpr(ctx, "TSL-E214", callee, "an optional callee that is both `null` and `undefined` has no Lean carrier (its type is refused earlier, TSL-E123)")
+  if (held.none === "both") return refuseExpr(ctx, "TSL-E214", callee, "an optional callee that may be `null` or `undefined` (`T | null | undefined`, T-P6-56) has no call emission")
   const span = ctxSpan(ctx, node)
   const absent: TsirExpr = held.none === "null" ? { k: "lit", value: null, type: { k: "null" }, span } : libConstUndefined(span)
   const test: TsirExpr = { k: "eq", strict: true, negate: false, l: value, r: absent, type: { k: "bool" }, span }

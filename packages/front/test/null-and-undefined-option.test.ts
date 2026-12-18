@@ -64,4 +64,9 @@ describe("`T | null | undefined` is the option whose `none` is `both` (T-P6-56)"
     expect(status("still-refused.ts", "readOpt")).toMatchObject({ status: "refused", codes: ["TSL-E123"] })
     expect(status("still-refused.ts", "idU__opt(num,null)")).toMatchObject({ status: "refused", codes: ["TSL-E123"] })
   })
+
+  it("an optional call of a callee that may be either nil is refused TSL-E214 (no call emission)", async () => {
+    const { status } = await extracted()
+    expect(status("still-refused.ts", "callIt")).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
+  })
 })

@@ -15,3 +15,8 @@ export function idU<T>(x: T | undefined): T | undefined {
 export function nested(): number | null | undefined {
   return idU<number | null>(null)
 }
+
+// An optional call of a callee that may be either nil: no call emission (TSL-E214).
+export function callIt(f?: (() => number) | null): number | undefined {
+  return f?.()
+}
