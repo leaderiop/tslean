@@ -3,7 +3,7 @@ id: T-P6-75
 title: "The result of a user call as an owned local: a callee whose every return is a fresh, unshared value hands the caller an owned `Date` (tempo's `const d = date(x); d.setDate(…)`)"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf114-impl-T-P6-75
 claimed_at: 2026-12-18T19:20:24Z
 size: M
@@ -67,7 +67,7 @@ D-17 decision 4 (ownership enforced, not assumed) admits tempo's setters only th
 - [x] every refused row of the grid stays refused with its code; no row is modelled as a copy — `pnpm vitest run packages/translate/test/call-result-provenance*.test.ts` → exit 0
 - [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 after regeneration
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -116,3 +116,8 @@ D-17 decision 4 (ownership enforced, not assumed) admits tempo's setters only th
 - Full gate: not run by the reviewer (merge train §9.1; not a solo exception: the `vitest.config.ts` change is `SPAWNING_TESTS` membership only, priority normal, not an exit task). baseline-only: n/a until the train's run.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-18T21:15Z · wf114-train-3 · review → done
+- Train wf114-train-3 (§9.1) carried T-P6-75 alone at cace2a569 (stack = fast-forward of main 2e5e33f30, no rebase needed; main unmoved during the gate). R4: the only listed regenerated artifact is `.reports/tsl/census/generality/**`; `node scripts/tsl-census.mjs --corpus generality --check` exit 0 on the stack top, nothing to regenerate, no regeneration commit. No TSIR golden, Lean corpus or digest listed.
+- full gate: train wf114-train-3, `pnpm check` exit 0 ("run-check: all steps passed"; Test Files 1 failed | 594 passed, Tests 3 failed | 17480 passed: the 3 failures are the baseline KNOWN-FAILURE evaluate-decision.differential tests, baseline-only; load 4-18 during the run). Ticks "`pnpm check` exits 0".
+- Flakes: none.
