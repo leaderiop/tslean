@@ -575,6 +575,20 @@ describe("an inner identity is the identity, over a record whose field is `T | n
     const BOTH = { k: "option", some: NUM, none: "both" } as TsirType
     expect(conversion({ k: "tuple", elems: [BOTH], readonly: true } as TsirType, tuple(BOTH), SITE, scope())).toEqual({ k: "identity" })
   })
+
+  it("out of an option of both nils (`TsLean.Nilable`) into an option of one nil there is no conversion, never the identity (T-P6-56 review F2)", () => {
+    // A `TsLean.Nilable` value is no `Option`: its payload has the same Lean type, so without the refusal the plan would
+    // fall into the option row and call the carrier change the identity (or an `Option.map` over a `Nilable`).
+    const BOTH = { k: "option", some: NUM, none: "both" } as TsirType
+    expect(show(BOTH, option(NUM))).toBe(refused("num | null | undefined", "num | undefined"))
+    expect(show(BOTH, option(NUM, "null"))).toBe(refused("num | null | undefined", "num | null"))
+    expect(show({ k: "option", some: R("Src"), none: "both" } as TsirType, option(R("Dst")))).toBe(
+      refused("Src | null | undefined", "Dst | undefined"),
+    )
+    // Through a container: a record field of both nils into a record whose field is the option of one nil.
+    const s = scope([...TYPES, rec("OneNil", [["x", option(NUM)]])])
+    expect(show(R("Both"), R("OneNil"), SITE, s)).toBe(refused("Both", "OneNil"))
+  })
 })
 
 describe("the tag a record has, for a union target (tagOfRecord)", () => {

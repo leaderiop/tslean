@@ -146,3 +146,68 @@ export function double(n: number): number {
 export function callOrOf(k: number): number {
   return callOr(k === 0 ? undefined : k === 1 ? null : double, k)
 }
+
+// A field declared `T | null | undefined` (not optional) read where the checker narrowed it (review F1): the field
+// holds the three-case carrier whatever type the read is narrowed to, as a local declared both does.
+export interface Slot {
+  readonly f: number | null | undefined
+}
+export interface Outer {
+  readonly s: Slot
+}
+export function fieldIsNull(x?: number | null): boolean {
+  const r: Slot = { f: x }
+  return r.f !== undefined && r.f === null
+}
+export function fieldIsUndef(x?: number | null): boolean {
+  const r: Slot = { f: x }
+  return r.f !== null && r.f === undefined
+}
+export function fieldPlusOne(x?: number | null): number {
+  const r: Slot = { f: x }
+  return r.f !== undefined && r.f !== null ? r.f + 1 : 0
+}
+export function fieldTruthy(x?: number | null): number {
+  const r: Slot = { f: x }
+  if (r.f) return r.f
+  return -1
+}
+export function fieldNotUndef(x?: number | null): number | null {
+  const r: Slot = { f: x }
+  return r.f !== undefined ? r.f : 0
+}
+export function fieldNotNull(x?: number | null): number | undefined {
+  const r: Slot = { f: x }
+  return r.f !== null ? r.f : 0
+}
+export function fieldNested(x?: number | null): number {
+  const o: Outer = { s: { f: x } }
+  if (o.s.f === undefined) return -2
+  if (o.s.f === null) return -1
+  return o.s.f * 2
+}
+export function fieldWhole(x?: number | null): number | null | undefined {
+  const r: Slot = { f: x }
+  return r.f
+}
+export function fieldNullArm(x?: number | null): number | null {
+  const r: Slot = { f: x }
+  return r.f === null ? r.f : 0
+}
+export function fieldUndefArm(x?: number | null): number | undefined {
+  const r: Slot = { f: x }
+  return r.f === undefined ? r.f : 1
+}
+// A tuple member declared `T | null | undefined`, read at a literal index where the checker narrowed it.
+export function memberPlusOne(x?: number | null): number {
+  const t: [string, number | null | undefined] = ["a", x]
+  return t[1] !== undefined && t[1] !== null ? t[1] + 1 : -1
+}
+export function memberNotUndef(x?: number | null): number | null {
+  const t: [string, number | null | undefined] = ["a", x]
+  return t[1] !== undefined ? t[1] : 7
+}
+export function memberIsNull(x?: number | null): boolean {
+  const t: [string, number | null | undefined] = ["a", x]
+  return t[1] !== undefined && t[1] === null
+}

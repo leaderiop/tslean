@@ -903,6 +903,18 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       const plainLength = expr.name === "length" ? lengthRowOf(expr.obj.type) : undefined
       if (plainLength !== undefined) return { bindings: obj.bindings, doc: raw(`(${plainLength} ${arg(obj.doc)})`) }
       const stored = fieldTypeOf(expr.obj.type, expr.name, ctx)
+      // A field declared `T | null | undefined` (the carrier `TsLean.Nilable`, T-P6-56, review F1) read where the checker
+      // narrowed it, as a local declared both (`narrow`): narrowed away one nil (`T | null`, `T | undefined`), the option
+      // of the other; narrowed away both, its payload is read through `val?` below. A wrong narrowing is a model failure.
+      const storedBoth = stored !== undefined && bothOption(stored, ctx) !== undefined
+      const narrowedTo = declResolver(declsOf(ctx)).resolve(expr.type)
+      if (storedBoth && narrowedTo.k === "option" && narrowedTo.none !== "both") {
+        const narrowing = narrowedTo.none === "null" ? "notUndef?" : "notNull?"
+        const bound = bindMonadic(`${expr.name}_some`, `(TsLean.Nilable.${narrowing} ${arg(proj(obj.doc, expr.name))}).getDM (${NARROW_FAIL})`, ctx)
+        return { bindings: [...obj.bindings, bound.binding], doc: ident(bound.name) }
+      }
+      // The field's option payload, unwrapped below where the checker narrowed the read to it.
+      const fieldSome = storedBoth ? `(TsLean.Nilable.val? ${arg(proj(obj.doc, expr.name))})` : arg(proj(obj.doc, expr.name))
       // A union field read at one of its variants (`o.inner._tag === "Ok" ? o.inner.data : …`, T-P2-80): the checker
       // narrowed the path, as it narrows a union local (`narrow`), and Lean's inductive does not follow it: the variant
       // record is extracted through the union's `tsAs_<tag>` (through the field's option first when it is optional),
@@ -913,7 +925,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         const storedUnion = unionOf(optional ? stored.some : stored, declsOf(ctx))
         const pathVariant = storedUnion === undefined ? undefined : variantNarrowing(storedUnion, expr.type, ctx)
         if (pathVariant !== undefined) {
-          const some = optional ? bindMonadic(`${expr.name}_some`, `${arg(proj(obj.doc, expr.name))}.getDM (${NARROW_FAIL})`, ctx) : undefined
+          const some = optional ? bindMonadic(`${expr.name}_some`, `${fieldSome}.getDM (${NARROW_FAIL})`, ctx) : undefined
           const read = some === undefined ? arg(proj(obj.doc, expr.name)) : some.name
           return narrowedVariant(expr.name, read, pathVariant, [...obj.bindings, ...(some === undefined ? [] : [some.binding])], ctx)
         }
@@ -936,7 +948,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         const optional = stored.k === "option"
         const member = typeofNarrowing(optional ? stored.some : stored, expr.type, declsOf(ctx), ctx.lean)
         if (member !== undefined) {
-          const some = optional ? bindMonadic(`${expr.name}_some`, `${arg(proj(obj.doc, expr.name))}.getDM (${NARROW_FAIL})`, ctx) : undefined
+          const some = optional ? bindMonadic(`${expr.name}_some`, `${fieldSome}.getDM (${NARROW_FAIL})`, ctx) : undefined
           const read = some === undefined ? arg(proj(obj.doc, expr.name)) : some.name
           const bound = bindMonadic(`${expr.name}_kind`, `(${member} ${read}).getDM (${NARROW_FAIL})`, ctx)
           return { bindings: [...obj.bindings, ...(some === undefined ? [] : [some.binding]), bound.binding], doc: ident(bound.name) }
@@ -947,7 +959,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         // (`o.k === undefined ? … : o.k`), and Lean's `Option` does not follow
         // narrowing. Unwrap it like a narrowed local: a wrong narrowing is a
         // model failure, never a wrong value.
-        const bound = bindMonadic(`${expr.name}_some`, `${arg(proj(obj.doc, expr.name))}.getDM (${NARROW_FAIL})`, ctx)
+        const bound = bindMonadic(`${expr.name}_some`, `${fieldSome}.getDM (${NARROW_FAIL})`, ctx)
         return { bindings: [...obj.bindings, bound.binding], doc: ident(bound.name) }
       }
       return { bindings: obj.bindings, doc: proj(obj.doc, expr.name) }
@@ -2093,9 +2105,18 @@ function emitTupleRead(expr: Extract<TsirExpr, { readonly k: "index" }>, tuple: 
   const arr = emitExpr(expr.arr, ctx)
   const read = raw(tupleProjection(arg(arr.doc), Object.is(k, -0) ? 0 : k, tuple.elems.length))
   if (!tupleReadNarrows(expr, declsOf(ctx))) return { bindings: arr.bindings, doc: read }
+  // A `T | null | undefined` member (`TsLean.Nilable`, T-P6-56, review F1) read where the checker narrowed away one nil:
+  // the option of the other, as for a local (`narrow`) or a record field.
+  const both = bothOption(tuple.elems[Object.is(k, -0) ? 0 : k]!, ctx) !== undefined
+  const narrowedTo = declResolver(declsOf(ctx)).resolve(expr.type)
+  if (both && narrowedTo.k === "option") {
+    const narrowing = narrowedTo.none === "null" ? "notUndef?" : "notNull?"
+    const some = bindMonadic("tup_some", `(TsLean.Nilable.${narrowing} ${arg(read)}).getDM (${NARROW_FAIL})`, ctx)
+    return { bindings: [...arr.bindings, some.binding], doc: ident(some.name) }
+  }
   // An optional member read at its value type: the checker narrowed it; unwrap like a narrowed local (a wrong
-  // narrowing is a model failure, never a wrong value).
-  const some = bindMonadic("tup_some", `${arg(read)}.getDM (${NARROW_FAIL})`, ctx)
+  // narrowing is a model failure, never a wrong value). A `T | null | undefined` member's payload is its `val?`.
+  const some = bindMonadic("tup_some", `${both ? `(TsLean.Nilable.val? ${arg(read)})` : arg(read)}.getDM (${NARROW_FAIL})`, ctx)
   return { bindings: [...arr.bindings, some.binding], doc: ident(some.name) }
 }
 
@@ -2156,7 +2177,8 @@ function optionNone(expr: TsirExpr, ctx: DeclarationScope): "undef" | "null" | "
 }
 
 /** Is the Lean value of `expr` a `TsLean.Nilable` (T-P6-56): of a `T | null | undefined` type, or a local declared at one and
- * read where the checker narrowed it (the local still holds the three-case carrier)? */
+ * read where the checker narrowed it (the local still holds the three-case carrier)? A record field or a tuple member
+ * declared at one is not: its read is emitted at the narrowed type (`notUndef?` / `notNull?` / `val?`, review F1). */
 function nilableCarrier(expr: TsirExpr, ctx: DeclarationScope): boolean {
   const both = (t: TsirType): boolean => {
     const resolved = declResolver(declsOf(ctx)).resolve(t)

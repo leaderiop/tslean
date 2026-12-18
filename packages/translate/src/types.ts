@@ -184,5 +184,9 @@ export function tupleReadNarrows(expr: TsirExpr, decls: TypeDecls): boolean {
   const k = expr.index.k === "lit" && typeof expr.index.value === "number" ? expr.index.value : undefined
   if (k === undefined || !Number.isInteger(k) || k < 0 || k >= tuple.elems.length) return false
   const member = unaliased(tuple.elems[Object.is(k, -0) ? 0 : k]!, decls)
-  return isOptionType(member) && !isOptionType(unaliased(expr.type, decls)) && !isNilType(unaliased(expr.type, decls))
+  const read = unaliased(expr.type, decls)
+  // A `T | null | undefined` member (`TsLean.Nilable`, T-P6-56) narrowed to the option of one nil is unwrapped too
+  // (`notUndef?` / `notNull?`).
+  if (member.k === "option" && member.none === "both" && read.k === "option" && read.none !== "both") return true
+  return isOptionType(member) && !isOptionType(read) && !isNilType(read)
 }

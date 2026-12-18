@@ -81,6 +81,21 @@ const ROWS: readonly Row[] = [
   { fn: "withDefaultOmit", args: [], result: "plain" },
   { fn: "withDefaultNull", args: [], result: "plain" },
   ...[0, 3].map((n): Row => ({ fn: "withDefaultGiven", args: [[n, "plain"]], result: "plain" })),
+  // A record field and a tuple member declared `T | null | undefined`, read where the checker narrowed them (review F1):
+  // they hold the carrier `TsLean.Nilable` whatever the read is narrowed to, as a local declared both does.
+  ...over("fieldIsNull", NILS_AND([0, 3]), "plain"),
+  ...over("fieldIsUndef", NILS_AND([0, 3]), "plain"),
+  ...over("fieldPlusOne", NILS_AND([0, 3]), "plain"),
+  ...over("fieldTruthy", NILS_AND([0, 3]), "plain"),
+  ...over("fieldNotUndef", NILS_AND([0, 3]), "null"),
+  ...over("fieldNotNull", NILS_AND([0, 3]), "undef"),
+  ...over("fieldNested", NILS_AND([0, 3]), "plain"),
+  ...over("fieldWhole", NILS_AND([0, 3]), "both"),
+  ...over("fieldNullArm", NILS_AND([0, 3]), "null"),
+  ...over("fieldUndefArm", NILS_AND([0, 3]), "undef"),
+  ...over("memberPlusOne", NILS_AND([0, 3]), "plain"),
+  ...over("memberNotUndef", NILS_AND([0, 3]), "null"),
+  ...over("memberIsNull", NILS_AND([0, 3]), "plain"),
 ]
 
 function guardFor(row: Row, f: Fn, generic: ReadonlySet<string>): string {
