@@ -123,3 +123,33 @@ values (`<key #i>`, `<value #i>`).
 - Next: reviewer per §9; §9.1 train (one `src` file in `packages/drt`, no hub). DRT-harness diff: §9 DRT mutation
   sampling exception applies only if an acceptance command runs `scripts/drt-mutation.mjs`, which this task's does not.
 
+
+### 2026-12-18T03:05Z · wf109-rev-T-P2-163 · review → review (approved (train))
+- Step 1 (diff): `packages/drt/src/compare.ts` `recordParts` gains the plain-object branch (after Map/Set, before the
+  record/union part logic; Map branch unchanged) and one new test file; matches Deliverables, Out of scope respected (no
+  `cmp`, front-end or translator change), Pitfall honoured (`Object.keys` + own-key read). Path spelling `<at>.<key>`
+  checked against `tsrunner.ts` `visit` (`path + "." + key`, same `Object.keys` order). Tracker diff vs main: empty.
+  `node scripts/check-plan.mjs --touches-diff T-P2-163` exit 0 (3 paths, all inside touches). Deviation 1 (fresh claim
+  rather than a rework): reproduced from main's history (claim 2fe838ad1 from `status: todo`); accepted. Deviation 2
+  (no "Map at a plain type is not walked" assertion): correct, the task keeps the Map branch unchanged; accepted.
+- Rebased onto main a052f7c88 (only plan commits moved; no conflict); implementation commit 9382de6ae.
+- Step 2 (acceptance, rebased tree): `npx vitest run packages/drt/test/plain-object-record-parts.test.ts` exit 0, 6/6;
+  `npx vitest run packages/drt` exit 0, 23 files, 477 tests; `pnpm check`: left to the merge train (§9.1).
+- Step 3 (independent probes, reviewer's own list, implementation):
+  - R3 path `<at>[<key>]` → killed (5 fail) · R4 `plain === true` dropped → killed (unmarked-map row) · R6 only the first
+    own key walked → killed (3 fail) · R7 branch gated on `v instanceof Map` (never reached) → killed (5 fail) · R8 values
+    walked at `null` type → killed (5 fail)
+  - survivors, judged equivalent on every reachable input: R1 `return` after the loop dropped (falls through to the part
+    logic, where a `map` type resolves to no record/union decl, so `part` is undefined and the walk returns);
+    R2 `depth + 1` → `depth` (only the 64-deep bound; same as the Map/Set branches, no reachable acyclic corpus value
+    reaches it); R5 `Object.keys` → `Object.getOwnPropertyNames` (a structured clone's plain object has only enumerable
+    own string keys).
+  - test mutations: `plain: true` dropped from the test's `PLAIN` type → 5/6 fail; pitfall keys replaced by `a` → 1 fails.
+- Step 4/5 (cheap gates + pre-merge gate, rebased tree): `pnpm typecheck:packages` exit 0 · `node scripts/check-front-hygiene.mjs`
+  exit 0 · `node scripts/check-plan.mjs` exit 0 (755 valid, warnings only: stale trackers by design on a branch) ·
+  `npx vitest run packages/drt` exit 0 (477) · `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 80-drt-pr` exit 0
+  (27404 cases, all steps passed). Load 9.5-12.7. No other check-step's input changes (DRT harness only).
+- R4: no regenerated artifact listed or touched. Hubs: none held.
+- Baseline-only: n/a (no full check: merge train §9.1).
+- Verdict: approved (train)
+train: ready
