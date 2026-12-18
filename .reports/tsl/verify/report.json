@@ -2202,6 +2202,20 @@
     },
     {
       "decls": [],
+      "id": "h:TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec",
+      "kind": "external-hypothesis",
+      "level": "ASSUMED",
+      "modules": [],
+      "scope": "theorem",
+      "source": {
+        "column": 1,
+        "file": "proof/TsLeanProofs/FieldPathProject.lean",
+        "line": 186
+      },
+      "statement": "a hypothesis on opaque external(s) ext_es_ReadonlyMap_prototype_get_f5d10786: TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec"
+    },
+    {
+      "decls": [],
       "id": "h:TsLeanProofs.GroupByHead.MapGetSpec",
       "kind": "external-hypothesis",
       "level": "ASSUMED",
@@ -14060,6 +14074,10 @@
         {
           "name": "TsLeanProofs.FieldPathProject.grantsWhole_of_starstar",
           "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.FieldPathProject.projectRec_of_grantsWhole",
+          "status": "PROVEN"
         }
       ],
       "translation": {
@@ -14167,31 +14185,74 @@
         "a:realm.6",
         "a:realm.7"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "v:apps/field-path-project.ts#grantsWhole",
+        "v:apps/field-path-project.ts#groupByHead",
+        "v:apps/field-path-project.ts#isPlainObject",
+        "v:apps/field-path-project.ts#projectRec"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E116"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/field-path-project.ts#project",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/field-path-project.ts",
-      "opaques": [],
+      "opaques": [
+        "TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786",
+        "TsLeanCorpus.External.ext_es_ReadonlyMap_prototype_get_f5d10786"
+      ],
       "span": {
-        "column": 1,
-        "end": 6806,
+        "column": 24,
+        "end": 6805,
         "file": "apps/field-path-project.ts",
         "line": 129,
-        "start": 6536
+        "start": 6559
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.FieldPathProject.project_drops_unrequested",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.FieldPathProject.project_empty_specs",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.FieldPathProject.project_grant_before_object",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.FieldPathProject.project_nil",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.FieldPathProject.project_nil_empty_data",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.FieldPathProject.project_non_object_dropped",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.FieldPathProject.project_recurse",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.FieldPathProject.project_star",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.FieldPathProject.project_starstar",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.FieldPathProject.project",
+        "status": "translated"
       }
     },
     {
@@ -14204,31 +14265,53 @@
         "a:realm.6",
         "a:realm.7"
       ],
-      "build": "not-reached",
-      "deps": [],
+      "build": "built",
+      "deps": [
+        "v:apps/field-path-project.ts#grantsWhole",
+        "v:apps/field-path-project.ts#groupByHead",
+        "v:apps/field-path-project.ts#isPlainObject"
+      ],
       "extraction": {
-        "codes": [
-          "TSL-E116"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
       "id": "v:apps/field-path-project.ts#projectRec",
-      "kind": "value",
-      "modelFault": "not-determined",
+      "kind": "function",
+      "modelFault": "possible",
       "module": "apps/field-path-project.ts",
-      "opaques": [],
+      "opaques": [
+        "TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786",
+        "TsLeanCorpus.External.ext_es_ReadonlyMap_prototype_get_f5d10786"
+      ],
       "span": {
-        "column": 1,
-        "end": 6534,
+        "column": 20,
+        "end": 6533,
         "file": "apps/field-path-project.ts",
         "line": 92,
-        "start": 4987
+        "start": 5006
       },
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.FieldPathProject.projectRec_nil",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.FieldPathProject.projectRec_nil_empty_data",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.FieldPathProject.projectRec_of_grantsWhole",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.FieldPathProject.projectRec_one_segment",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.FieldPathProject.projectRec",
+        "status": "translated"
       }
     },
     {
@@ -24358,7 +24441,7 @@
       },
       {
         "path": "apps/field-path-project.ts",
-        "tsirHash": "b3fa77e5c21595c0ac354e917f93bb184e1c3d18d225b18d0490e2e4f259543a"
+        "tsirHash": "83b51ef57866d9038453f1e3ed58d2ab05645e03b02804ea9a086d5aa72511e0"
       },
       {
         "path": "apps/field-path-shape.ts",
@@ -24546,13 +24629,13 @@
   },
   "steps": [
     {
-      "detail": "fixtures/tsconfig.json: 52 modules in fixtures/apps, 335 declaration outcomes (12 refused); committed goldens identical",
+      "detail": "fixtures/tsconfig.json: 52 modules in fixtures/apps, 335 declaration outcomes (10 refused); committed goldens identical",
       "failures": [],
       "status": "pass",
       "step": "extract"
     },
     {
-      "detail": "52 modules (TSIR tsir/0.14, strict decoder), 397 declarations translated, 0 refused by the translator; committed Lean corpus identical",
+      "detail": "52 modules (TSIR tsir/0.14, strict decoder), 399 declarations translated, 0 refused by the translator; committed Lean corpus identical",
       "failures": [],
       "status": "pass",
       "step": "translate"
@@ -24570,23 +24653,23 @@
       "step": "audit"
     },
     {
-      "detail": "937 theorems in TsLeanProofs, 937 PROVEN, 0 UNPROVEN; kernel replay of 2811 declarations ok",
+      "detail": "958 theorems in TsLeanProofs, 958 PROVEN, 0 UNPROVEN; kernel replay of 2853 declarations ok",
       "failures": [],
       "status": "pass",
       "step": "theorems"
     }
   ],
   "summary": {
-    "built": 397,
+    "built": 399,
     "declarations": 409,
-    "declarationsWithProvenTheorems": 253,
-    "extracted": 397,
-    "extractionRefused": 12,
-    "proven": 937,
-    "theorems": 937,
-    "theoremsAboutNoDeclaration": 176,
-    "theoremsWithExternalHypotheses": 6,
-    "translated": 397,
+    "declarationsWithProvenTheorems": 255,
+    "extracted": 399,
+    "extractionRefused": 10,
+    "proven": 958,
+    "theorems": 958,
+    "theoremsAboutNoDeclaration": 184,
+    "theoremsWithExternalHypotheses": 15,
+    "translated": 399,
     "translationRefused": 0,
     "unproven": 0
   },
@@ -28686,7 +28769,7 @@
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 72,
+      "line": 80,
       "name": "TsLeanProofs.FieldPathProject.empty_ne_starstar",
       "statement": "(TsLean.JsString.ofUtf16 \"\" == TsLean.JsString.ofUtf16 \"**\") = false",
       "status": "PROVEN"
@@ -28701,9 +28784,35 @@
       "boundaries": [],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "∀ (x : α), p x = pure (q x)"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 205,
+      "name": "TsLeanProofs.FieldPathProject.filterM_pure",
+      "statement": "∀ {ε α : Type} (p : α → TsLean.JsResult ε Bool) (q : α → Bool),\n  (∀ (x : α), p x = pure (q x)) → ∀ (xs : List α), TsLean.Array.filterM p xs = pure (List.filter q xs)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/FieldPathProject.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 56,
+      "line": 64,
       "name": "TsLeanProofs.FieldPathProject.getIndex_zero",
       "statement": "∀ {α : Type} (xs : List α), TsLean.Array.getIndex xs (TsLean.JsNum.int 0) = xs[0]?",
       "status": "PROVEN"
@@ -28733,7 +28842,7 @@
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 143,
+      "line": 151,
       "name": "TsLeanProofs.FieldPathProject.grantsWhole_append",
       "statement": "∀ {ε : Type} (a b : List (List TsLean.JsString)),\n  TsLeanCorpus.Apps.FieldPathProject.grantsWhole (a ++ b) =\n    pure\n      (a.any TsLeanProofs.FieldPathProject.isEmptyTail || a.any TsLeanProofs.FieldPathProject.isStarStarTail ||\n        (b.any TsLeanProofs.FieldPathProject.isEmptyTail || b.any TsLeanProofs.FieldPathProject.isStarStarTail))",
       "status": "PROVEN"
@@ -28763,7 +28872,7 @@
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 90,
+      "line": 98,
       "name": "TsLeanProofs.FieldPathProject.grantsWhole_eq",
       "statement": "∀ {ε : Type} (tails : List (List TsLean.JsString)),\n  TsLeanCorpus.Apps.FieldPathProject.grantsWhole tails =\n    pure (tails.any TsLeanProofs.FieldPathProject.isEmptyTail || tails.any TsLeanProofs.FieldPathProject.isStarStarTail)",
       "status": "PROVEN"
@@ -28793,7 +28902,7 @@
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 135,
+      "line": 143,
       "name": "TsLeanProofs.FieldPathProject.grantsWhole_false_example",
       "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.FieldPathProject.grantsWhole\n      [[TsLean.JsString.ofUtf16 \"a\", TsLean.JsString.ofUtf16 \"**\"], [TsLean.JsString.ofUtf16 \"*\"]] =\n    pure false",
       "status": "PROVEN"
@@ -28823,7 +28932,7 @@
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 115,
+      "line": 123,
       "name": "TsLeanProofs.FieldPathProject.grantsWhole_nil",
       "statement": "∀ {ε : Type}, TsLeanCorpus.Apps.FieldPathProject.grantsWhole [] = pure false",
       "status": "PROVEN"
@@ -28862,7 +28971,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 119,
+      "line": 127,
       "name": "TsLeanProofs.FieldPathProject.grantsWhole_of_empty_tail",
       "statement": "∀ {ε : Type} (tails : List (List TsLean.JsString)),\n  [] ∈ tails → TsLeanCorpus.Apps.FieldPathProject.grantsWhole tails = pure true",
       "status": "PROVEN"
@@ -28901,7 +29010,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 127,
+      "line": 135,
       "name": "TsLeanProofs.FieldPathProject.grantsWhole_of_starstar",
       "statement": "∀ {ε : Type} (tails : List (List TsLean.JsString)),\n  [TsLean.JsString.ofUtf16 \"**\"] ∈ tails → TsLeanCorpus.Apps.FieldPathProject.grantsWhole tails = pure true",
       "status": "PROVEN"
@@ -28930,7 +29039,7 @@
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 163,
+      "line": 171,
       "name": "TsLeanProofs.FieldPathProject.groupByHead_drops_empty",
       "statement": "∀ (rest : List (List TsLean.JsString)),\n  TsLeanCorpus.Apps.FieldPathProject.groupByHead ([] :: rest) = TsLeanCorpus.Apps.FieldPathProject.groupByHead rest",
       "status": "PROVEN"
@@ -28959,7 +29068,7 @@
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 154,
+      "line": 162,
       "name": "TsLeanProofs.FieldPathProject.groupByHead_eq_app",
       "statement": "TsLeanCorpus.Apps.FieldPathProject.groupByHead = TsLeanCorpus.Apps.GroupByHead.groupByHead",
       "status": "PROVEN"
@@ -29011,7 +29120,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 157,
+      "line": 165,
       "name": "TsLeanProofs.FieldPathProject.groupByHead_mem",
       "statement": "TsLeanProofs.GroupByHead.MapGetSpec →\n  ∀ (tails : List (List TsLean.JsString)) (h : TsLean.JsString) (t : List TsLean.JsString),\n    h :: t ∈ tails →\n      ∃ m vs,\n        TsLeanCorpus.Apps.FieldPathProject.groupByHead tails = pure m ∧ m.get (TsLean.JsKey.str h) = some vs ∧ t ∈ vs",
       "status": "PROVEN"
@@ -29055,9 +29164,682 @@
         }
       ],
       "kernelChecked": true,
-      "line": 168,
+      "line": 176,
       "name": "TsLeanProofs.FieldPathProject.groupByHead_witness",
       "statement": "TsLeanProofs.GroupByHead.MapGetSpec →\n  TsLeanCorpus.Apps.FieldPathProject.groupByHead\n      [[TsLean.JsString.ofUtf16 \"a\", TsLean.JsString.ofUtf16 \"x\"],\n        [TsLean.JsString.ofUtf16 \"b\", TsLean.JsString.ofUtf16 \"y\"],\n        [TsLean.JsString.ofUtf16 \"a\", TsLean.JsString.ofUtf16 \"z\"]] =\n    pure\n      {\n        entries :=\n          [(TsLean.JsKey.str (TsLean.JsString.ofUtf16 \"a\"),\n              [[TsLean.JsString.ofUtf16 \"x\"], [TsLean.JsString.ofUtf16 \"z\"]]),\n            (TsLean.JsKey.str (TsLean.JsString.ofUtf16 \"b\"), [[TsLean.JsString.ofUtf16 \"y\"]])] }",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/FieldPathProject.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 212,
+      "name": "TsLeanProofs.FieldPathProject.mapM_getDM_filter_isSome",
+      "statement": "∀ {ε β : Type} (e : TsLean.JsResult ε β) (l : List (Option β)),\n  TsLean.Array.mapM (fun o => o.getDM e) (List.filter Option.isSome l) = pure (List.filterMap id l)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/FieldPathProject.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "∀ (x : α), f x = pure (g x)"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 198,
+      "name": "TsLeanProofs.FieldPathProject.mapM_pure",
+      "statement": "∀ {ε α β : Type} (f : α → TsLean.JsResult ε β) (g : α → β),\n  (∀ (x : α), f x = pure (g x)) → ∀ (xs : List α), TsLean.Array.mapM f xs = pure (List.map g xs)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/field-path-project.ts#projectRec"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "h:TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [
+        "TsLeanCorpus.External.ext_es_ReadonlyMap_prototype_get_f5d10786"
+      ],
+      "file": "proof/TsLeanProofs/FieldPathProject.lean",
+      "hypotheses": [
+        {
+          "binder": "hget",
+          "constant": "TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec",
+          "externals": [
+            "TsLeanCorpus.External.ext_es_ReadonlyMap_prototype_get_f5d10786"
+          ],
+          "kind": "external",
+          "register": "h:TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec",
+          "type": "TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 231,
+      "name": "TsLeanProofs.FieldPathProject.projectRec_nil",
+      "statement": "TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec →\n  ∀ (value : TsLean.JsMap TsLean.Unknown), TsLeanCorpus.Apps.FieldPathProject.projectRec value [] = pure none",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/field-path-project.ts#projectRec"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/FieldPathProject.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 246,
+      "name": "TsLeanProofs.FieldPathProject.projectRec_nil_empty_data",
+      "statement": "TsLeanCorpus.Apps.FieldPathProject.projectRec TsLean.JsMap.empty [] = pure none",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/field-path-project.ts#grantsWhole",
+        "v:apps/field-path-project.ts#projectRec"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/FieldPathProject.lean",
+      "hypotheses": [
+        {
+          "binder": "h",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "TsLeanCorpus.Apps.FieldPathProject.grantsWhole tails = pure true"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 225,
+      "name": "TsLeanProofs.FieldPathProject.projectRec_of_grantsWhole",
+      "statement": "∀ (value : TsLean.JsMap TsLean.Unknown) (tails : List (List TsLean.JsString)),\n  TsLeanCorpus.Apps.FieldPathProject.grantsWhole tails = pure true →\n    TsLeanCorpus.Apps.FieldPathProject.projectRec value tails = pure (some value)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/field-path-project.ts#projectRec"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "h:TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec",
+        "h:TsLeanProofs.GroupByHead.MapGetSpec"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [
+        "TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786",
+        "TsLeanCorpus.External.ext_es_ReadonlyMap_prototype_get_f5d10786"
+      ],
+      "file": "proof/TsLeanProofs/FieldPathProject.lean",
+      "hypotheses": [
+        {
+          "binder": "hget",
+          "constant": "TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec",
+          "externals": [
+            "TsLeanCorpus.External.ext_es_ReadonlyMap_prototype_get_f5d10786"
+          ],
+          "kind": "external",
+          "register": "h:TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec",
+          "type": "TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec"
+        },
+        {
+          "binder": "hm",
+          "constant": "TsLeanProofs.GroupByHead.MapGetSpec",
+          "externals": [
+            "TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786"
+          ],
+          "kind": "external",
+          "register": "h:TsLeanProofs.GroupByHead.MapGetSpec",
+          "type": "TsLeanProofs.GroupByHead.MapGetSpec"
+        },
+        {
+          "binder": "h1",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "k ≠ TsLean.JsString.ofUtf16 \"*\""
+        },
+        {
+          "binder": "h2",
+          "constant": null,
+          "externals": [],
+          "kind": "premise",
+          "register": null,
+          "type": "k ≠ TsLean.JsString.ofUtf16 \"**\""
+        }
+      ],
+      "kernelChecked": true,
+      "line": 250,
+      "name": "TsLeanProofs.FieldPathProject.projectRec_one_segment",
+      "statement": "TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec →\n  TsLeanProofs.GroupByHead.MapGetSpec →\n    ∀ (v : TsLean.JsMap TsLean.Unknown) (k : TsLean.JsString),\n      k ≠ TsLean.JsString.ofUtf16 \"*\" →\n        k ≠ TsLean.JsString.ofUtf16 \"**\" →\n          TsLeanCorpus.Apps.FieldPathProject.projectRec v [[k]] =\n            pure\n              (if (List.filter (fun p => p.fst.units == k.units) v.ownEntries).isEmpty = true then none\n              else some (TsLean.JsMap.fromEntries (List.filter (fun p => p.fst.units == k.units) v.ownEntries)))",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/field-path-project.ts#project"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "h:TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec",
+        "h:TsLeanProofs.GroupByHead.MapGetSpec"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [
+        "TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786",
+        "TsLeanCorpus.External.ext_es_ReadonlyMap_prototype_get_f5d10786"
+      ],
+      "file": "proof/TsLeanProofs/FieldPathProject.lean",
+      "hypotheses": [
+        {
+          "binder": "hget",
+          "constant": "TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec",
+          "externals": [
+            "TsLeanCorpus.External.ext_es_ReadonlyMap_prototype_get_f5d10786"
+          ],
+          "kind": "external",
+          "register": "h:TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec",
+          "type": "TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec"
+        },
+        {
+          "binder": "hm",
+          "constant": "TsLeanProofs.GroupByHead.MapGetSpec",
+          "externals": [
+            "TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786"
+          ],
+          "kind": "external",
+          "register": "h:TsLeanProofs.GroupByHead.MapGetSpec",
+          "type": "TsLeanProofs.GroupByHead.MapGetSpec"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 323,
+      "name": "TsLeanProofs.FieldPathProject.project_drops_unrequested",
+      "statement": "TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec →\n  TsLeanProofs.GroupByHead.MapGetSpec →\n    TsLeanCorpus.Apps.FieldPathProject.project\n        {\n          entries :=\n            [(TsLean.JsKey.str (TsLean.JsString.ofUtf16 \"a\"), TsLean.Unknown.str (TsLean.JsString.ofUtf16 \"x\")),\n              (TsLean.JsKey.str (TsLean.JsString.ofUtf16 \"b\"), TsLean.Unknown.str (TsLean.JsString.ofUtf16 \"y\"))] }\n        [TsLean.JsString.ofUtf16 \"a\"] =\n      pure (TsLean.JsMap.fromEntries [(TsLean.JsString.ofUtf16 \"a\", TsLean.Unknown.str (TsLean.JsString.ofUtf16 \"x\"))])",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/field-path-project.ts#project"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "h:TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [
+        "TsLeanCorpus.External.ext_es_ReadonlyMap_prototype_get_f5d10786"
+      ],
+      "file": "proof/TsLeanProofs/FieldPathProject.lean",
+      "hypotheses": [
+        {
+          "binder": "hget",
+          "constant": "TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec",
+          "externals": [
+            "TsLeanCorpus.External.ext_es_ReadonlyMap_prototype_get_f5d10786"
+          ],
+          "kind": "external",
+          "register": "h:TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec",
+          "type": "TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 293,
+      "name": "TsLeanProofs.FieldPathProject.project_empty_specs",
+      "statement": "TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec →\n  TsLeanCorpus.Apps.FieldPathProject.project\n      {\n        entries :=\n          [(TsLean.JsKey.str (TsLean.JsString.ofUtf16 \"a\"), TsLean.Unknown.str (TsLean.JsString.ofUtf16 \"x\"))] }\n      [] =\n    pure TsLean.JsMap.empty",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/field-path-project.ts#project"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "h:TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec",
+        "h:TsLeanProofs.GroupByHead.MapGetSpec"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [
+        "TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786",
+        "TsLeanCorpus.External.ext_es_ReadonlyMap_prototype_get_f5d10786"
+      ],
+      "file": "proof/TsLeanProofs/FieldPathProject.lean",
+      "hypotheses": [
+        {
+          "binder": "hget",
+          "constant": "TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec",
+          "externals": [
+            "TsLeanCorpus.External.ext_es_ReadonlyMap_prototype_get_f5d10786"
+          ],
+          "kind": "external",
+          "register": "h:TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec",
+          "type": "TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec"
+        },
+        {
+          "binder": "hm",
+          "constant": "TsLeanProofs.GroupByHead.MapGetSpec",
+          "externals": [
+            "TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786"
+          ],
+          "kind": "external",
+          "register": "h:TsLeanProofs.GroupByHead.MapGetSpec",
+          "type": "TsLeanProofs.GroupByHead.MapGetSpec"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 337,
+      "name": "TsLeanProofs.FieldPathProject.project_grant_before_object",
+      "statement": "TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec →\n  TsLeanProofs.GroupByHead.MapGetSpec →\n    TsLeanCorpus.Apps.FieldPathProject.project\n        {\n          entries :=\n            [(TsLean.JsKey.str (TsLean.JsString.ofUtf16 \"a\"),\n                TsLean.Unknown.obj [(TsLean.JsString.ofUtf16 \"b\", TsLean.Unknown.str (TsLean.JsString.ofUtf16 \"x\"))])] }\n        [TsLean.JsString.ofUtf16 \"a\"] =\n      pure\n        (TsLean.JsMap.fromEntries\n          [(TsLean.JsString.ofUtf16 \"a\",\n              TsLean.Unknown.obj [(TsLean.JsString.ofUtf16 \"b\", TsLean.Unknown.str (TsLean.JsString.ofUtf16 \"x\"))])])",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/field-path-project.ts#project"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "h:TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [
+        "TsLeanCorpus.External.ext_es_ReadonlyMap_prototype_get_f5d10786"
+      ],
+      "file": "proof/TsLeanProofs/FieldPathProject.lean",
+      "hypotheses": [
+        {
+          "binder": "hget",
+          "constant": "TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec",
+          "externals": [
+            "TsLeanCorpus.External.ext_es_ReadonlyMap_prototype_get_f5d10786"
+          ],
+          "kind": "external",
+          "register": "h:TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec",
+          "type": "TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 286,
+      "name": "TsLeanProofs.FieldPathProject.project_nil",
+      "statement": "TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec →\n  ∀ (data : TsLean.JsMap TsLean.Unknown), TsLeanCorpus.Apps.FieldPathProject.project data [] = pure TsLean.JsMap.empty",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/field-path-project.ts#project"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/FieldPathProject.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 298,
+      "name": "TsLeanProofs.FieldPathProject.project_nil_empty_data",
+      "statement": "TsLeanCorpus.Apps.FieldPathProject.project TsLean.JsMap.empty [] = pure TsLean.JsMap.empty",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/field-path-project.ts#project"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "h:TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec",
+        "h:TsLeanProofs.GroupByHead.MapGetSpec"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [
+        "TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786",
+        "TsLeanCorpus.External.ext_es_ReadonlyMap_prototype_get_f5d10786"
+      ],
+      "file": "proof/TsLeanProofs/FieldPathProject.lean",
+      "hypotheses": [
+        {
+          "binder": "hget",
+          "constant": "TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec",
+          "externals": [
+            "TsLeanCorpus.External.ext_es_ReadonlyMap_prototype_get_f5d10786"
+          ],
+          "kind": "external",
+          "register": "h:TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec",
+          "type": "TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec"
+        },
+        {
+          "binder": "hm",
+          "constant": "TsLeanProofs.GroupByHead.MapGetSpec",
+          "externals": [
+            "TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786"
+          ],
+          "kind": "external",
+          "register": "h:TsLeanProofs.GroupByHead.MapGetSpec",
+          "type": "TsLeanProofs.GroupByHead.MapGetSpec"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 352,
+      "name": "TsLeanProofs.FieldPathProject.project_non_object_dropped",
+      "statement": "TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec →\n  TsLeanProofs.GroupByHead.MapGetSpec →\n    TsLeanCorpus.Apps.FieldPathProject.project\n        {\n          entries :=\n            [(TsLean.JsKey.str (TsLean.JsString.ofUtf16 \"a\"), TsLean.Unknown.str (TsLean.JsString.ofUtf16 \"x\"))] }\n        [TsLean.JsString.ofUtf16 \"a.b\"] =\n      pure (TsLean.JsMap.fromEntries [])",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/field-path-project.ts#project"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "h:TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec",
+        "h:TsLeanProofs.GroupByHead.MapGetSpec"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [
+        "TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786",
+        "TsLeanCorpus.External.ext_es_ReadonlyMap_prototype_get_f5d10786"
+      ],
+      "file": "proof/TsLeanProofs/FieldPathProject.lean",
+      "hypotheses": [
+        {
+          "binder": "hget",
+          "constant": "TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec",
+          "externals": [
+            "TsLeanCorpus.External.ext_es_ReadonlyMap_prototype_get_f5d10786"
+          ],
+          "kind": "external",
+          "register": "h:TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec",
+          "type": "TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec"
+        },
+        {
+          "binder": "hm",
+          "constant": "TsLeanProofs.GroupByHead.MapGetSpec",
+          "externals": [
+            "TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786"
+          ],
+          "kind": "external",
+          "register": "h:TsLeanProofs.GroupByHead.MapGetSpec",
+          "type": "TsLeanProofs.GroupByHead.MapGetSpec"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 381,
+      "name": "TsLeanProofs.FieldPathProject.project_recurse",
+      "statement": "TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec →\n  TsLeanProofs.GroupByHead.MapGetSpec →\n    TsLeanCorpus.Apps.FieldPathProject.project\n        {\n          entries :=\n            [(TsLean.JsKey.str (TsLean.JsString.ofUtf16 \"a\"),\n                TsLean.Unknown.obj\n                  [(TsLean.JsString.ofUtf16 \"b\", TsLean.Unknown.str (TsLean.JsString.ofUtf16 \"x\")),\n                    (TsLean.JsString.ofUtf16 \"c\", TsLean.Unknown.str (TsLean.JsString.ofUtf16 \"y\"))])] }\n        [TsLean.JsString.ofUtf16 \"a.b\"] =\n      pure\n        (TsLean.JsMap.fromEntries\n          [(TsLean.JsString.ofUtf16 \"a\",\n              TsLean.Unknown.obj\n                (TsLean.JsMap.fromEntries\n                    [(TsLean.JsString.ofUtf16 \"b\", TsLean.Unknown.str (TsLean.JsString.ofUtf16 \"x\"))]).ownEntries)])",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/field-path-project.ts#project"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "h:TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec",
+        "h:TsLeanProofs.GroupByHead.MapGetSpec"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [
+        "TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786",
+        "TsLeanCorpus.External.ext_es_ReadonlyMap_prototype_get_f5d10786"
+      ],
+      "file": "proof/TsLeanProofs/FieldPathProject.lean",
+      "hypotheses": [
+        {
+          "binder": "hget",
+          "constant": "TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec",
+          "externals": [
+            "TsLeanCorpus.External.ext_es_ReadonlyMap_prototype_get_f5d10786"
+          ],
+          "kind": "external",
+          "register": "h:TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec",
+          "type": "TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec"
+        },
+        {
+          "binder": "hm",
+          "constant": "TsLeanProofs.GroupByHead.MapGetSpec",
+          "externals": [
+            "TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786"
+          ],
+          "kind": "external",
+          "register": "h:TsLeanProofs.GroupByHead.MapGetSpec",
+          "type": "TsLeanProofs.GroupByHead.MapGetSpec"
+        }
+      ],
+      "kernelChecked": true,
+      "line": 365,
+      "name": "TsLeanProofs.FieldPathProject.project_star",
+      "statement": "TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec →\n  TsLeanProofs.GroupByHead.MapGetSpec →\n    TsLeanCorpus.Apps.FieldPathProject.project\n        {\n          entries :=\n            [(TsLean.JsKey.str (TsLean.JsString.ofUtf16 \"a\"),\n                TsLean.Unknown.obj [(TsLean.JsString.ofUtf16 \"b\", TsLean.Unknown.str (TsLean.JsString.ofUtf16 \"x\"))]),\n              (TsLean.JsKey.str (TsLean.JsString.ofUtf16 \"c\"), TsLean.Unknown.str (TsLean.JsString.ofUtf16 \"y\"))] }\n        [TsLean.JsString.ofUtf16 \"*\"] =\n      pure\n        (TsLean.JsMap.fromEntries\n          [(TsLean.JsString.ofUtf16 \"a\", TsLean.Unknown.obj (TsLean.JsMap.fromEntries []).ownEntries),\n            (TsLean.JsString.ofUtf16 \"c\", TsLean.Unknown.str (TsLean.JsString.ofUtf16 \"y\"))])",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/field-path-project.ts#project"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7"
+      ],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/FieldPathProject.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 315,
+      "name": "TsLeanProofs.FieldPathProject.project_starstar",
+      "statement": "∀ (data : TsLean.JsMap TsLean.Unknown),\n  TsLeanCorpus.Apps.FieldPathProject.project data [TsLean.JsString.ofUtf16 \"**\"] = pure data",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/FieldPathProject.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 192,
+      "name": "TsLeanProofs.FieldPathProject.readonlyMapGetSpec_satisfiable",
+      "statement": "∃ g,\n  ∀ {ε : Type} (m : TsLean.JsMap (List (List TsLean.JsString))) (k : TsLean.JsString),\n    g m k = pure (m.get (TsLean.JsKey.str k))",
       "status": "PROVEN"
     },
     {
@@ -29081,7 +29863,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 78,
+      "line": 86,
       "name": "TsLeanProofs.FieldPathProject.someM_pure",
       "statement": "∀ {ε α : Type} (p : α → TsLean.JsResult ε Bool) (q : α → Bool),\n  (∀ (x : α), p x = pure (q x)) → ∀ (xs : List α), TsLean.Array.someM p xs = pure (xs.any q)",
       "status": "PROVEN"
@@ -29099,7 +29881,79 @@
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 75,
+      "line": 303,
+      "name": "TsLeanProofs.FieldPathProject.split_a",
+      "statement": "(TsLean.JsString.ofUtf16 \"a\").split (some (TsLean.JsString.ofUtf16 \".\")) none = pure [TsLean.JsString.ofUtf16 \"a\"]",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/FieldPathProject.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 306,
+      "name": "TsLeanProofs.FieldPathProject.split_ab",
+      "statement": "(TsLean.JsString.ofUtf16 \"a.b\").split (some (TsLean.JsString.ofUtf16 \".\")) none =\n  pure [TsLean.JsString.ofUtf16 \"a\", TsLean.JsString.ofUtf16 \"b\"]",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/FieldPathProject.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 309,
+      "name": "TsLeanProofs.FieldPathProject.split_star",
+      "statement": "(TsLean.JsString.ofUtf16 \"*\").split (some (TsLean.JsString.ofUtf16 \".\")) none = pure [TsLean.JsString.ofUtf16 \"*\"]",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/FieldPathProject.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 312,
+      "name": "TsLeanProofs.FieldPathProject.split_starstar",
+      "statement": "(TsLean.JsString.ofUtf16 \"**\").split (some (TsLean.JsString.ofUtf16 \".\")) none = pure [TsLean.JsString.ofUtf16 \"**\"]",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/FieldPathProject.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 83,
       "name": "TsLeanProofs.FieldPathProject.star_ne_starstar",
       "statement": "(TsLean.JsString.ofUtf16 \"*\" == TsLean.JsString.ofUtf16 \"**\") = false",
       "status": "PROVEN"
