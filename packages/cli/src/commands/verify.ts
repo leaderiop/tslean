@@ -7,7 +7,8 @@ import type { SourceSpan, TsirModule } from "@ts-lean/tsir"
 import { SCHEMA_VERSION, idModule, moduleHash, toCanonicalJson } from "@ts-lean/tsir"
 import { leanRootProblem } from "@ts-lean/translate"
 import type { GoldenManifest } from "../corpus.ts"
-import { CLAIM_LEVEL_DEFINITIONS, claimInvariants, judgeAssumption, judgeTheorem } from "../claims.ts"
+import { CLAIM_LEVEL_DEFINITIONS, INPUT_DOMAIN_KIND, claimInvariants, judgeAssumption, judgeInputDomain, judgeTheorem } from "../claims.ts"
+import type { InputDomainEvidence } from "../claims.ts"
 import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersionAsync, readLakefile, toolchainHint } from "../lean/index.ts"
 import type { Introspection, IntrospectedTheorem, LeanToolchain } from "../lean/index.ts"
 import { CORPUS, PROJECT_LEAN_ROOT, projectLayout } from "../pipeline/layout.ts"
@@ -220,6 +221,50 @@ interface RegisterEntry {
   modules: string[]
   decls: string[]
   source: Location | null
+  /** An `input-domain` entry only (T-P5-12): whether the DRT evidence discharges it (`claims.judgeInputDomain`). */
+  discharge?: InputDomainDischargeRecord
+}
+
+/** The discharge of an input-domain assumption, as the report records it: ASSUMED before; after it, `validated` or
+ * still ASSUMED (with the reason), the schema the parameter is drawn from, and the DRT evidence the judgement rests on
+ * (`null`: none). The entry's level stays ASSUMED either way (D-08). */
+interface InputDomainDischargeRecord {
+  readonly before: "ASSUMED"
+  readonly after: "validated" | "ASSUMED"
+  readonly reason: string | null
+  readonly schema: string
+  readonly evidence: InputDomainEvidence | null
+}
+
+/** The DRT report `verify` reads the corpus' input-domain discharges from (T-P5-12): the committed PR report, which
+ * check-step 80 holds the gate's run to and the drt-gate test holds fresh (EL-COMP-009 §8.6). */
+export const DRT_EVIDENCE = ".reports/tsl/drt/pr.json"
+
+/** The DRT evidence of one schema input domain in a `tsl-drt-report/1` document: its run parameters and verdict,
+ * whether it tested the verified TSIR of the module (`tsirHash`), its discharge record of the parameter and the
+ * declaration's divergence and harness counts. `null` when the document is not a DRT report. */
+export function inputDomainEvidence(report: string, doc: unknown, domain: { readonly decl: string; readonly param: number }, module: { readonly path: string; readonly tsirHash: string }): InputDomainEvidence | null {
+  const o = (v: unknown): v is Readonly<Record<string, unknown>> => typeof v === "object" && v !== null && !Array.isArray(v)
+  if (!o(doc) || doc.format !== "tsl-drt-report/1" || !Array.isArray(doc.modules) || !Array.isArray(doc.functions)) return null
+  const list = (v: unknown): readonly Readonly<Record<string, unknown>>[] => (Array.isArray(v) ? v.filter(o) : [])
+  const fresh = list(doc.modules).some((m) => m.path === module.path && m.tsirHash === module.tsirHash)
+  const record = list(doc.inputDomains).find((d) => d.decl === domain.decl && d.param === domain.param)
+  const fn = list(doc.functions).find((f) => f.key === domain.decl)
+  const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0)
+  const after = record?.after
+  return {
+    report,
+    profile: String(doc.profile),
+    seed: num(doc.seed),
+    verdict: String(doc.verdict),
+    fresh,
+    drt: after === "validated" || after === "ASSUMED" ? after : null,
+    drtReason: typeof record?.reason === "string" ? record.reason : null,
+    cases: num(record?.cases),
+    outside: num(record?.outside),
+    divergences: num(fn?.divergences),
+    harness: num(fn?.harness),
+  }
 }
 
 /* ---------------- the report ---------------- */
@@ -280,6 +325,9 @@ export interface BuildContext {
   /** The Lean module name of each TS module (`Translation.modules`), by TS module path. */
   readonly leanModules: ReadonlyMap<string, string>
   readonly intro: Introspection | null
+  /** The DRT evidence of the schema input domains (T-P5-12): the report read (repository-relative) and its parsed
+   * document (`null`: missing or unreadable). Absent: no DRT evidence (a project's run), every domain stays ASSUMED. */
+  readonly drt?: { readonly report: string; readonly doc: unknown } | null
 }
 
 export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]): unknown {
@@ -384,6 +432,28 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
     addRegister({ id, kind: "fixture-deviation", statement: `the fixture deviates from its origin (${provenance} provenance row${dev.gate === null ? "" : `, human gate ${dev.gate}`}): theorems about it are about the fixture as changed`, scope: "module", // File-level source: the row is cited by the id, the position is the file's start (`line` is required by the schema).
       source: { file: provenance, line: 1, column: 1 } }, dev.module, null)
     for (const row of rows) if (row.module === dev.module) row.assumptions.push(id)
+  }
+  // The schema input domains (T-P5-12, EL-COMP-011 §6): a parameter declared with an Effect schema's decoded type has
+  // a narrower domain than the type the model keeps (the schema's checks are dropped). Its assumption is ASSUMED, and
+  // discharged as `validated` only by a passing, fresh DRT run that drew every case from the schema (judgeInputDomain).
+  const hashes = new Map(ctx.modules.map((m) => [m.path as string, moduleHash(m)] as const))
+  for (const d of ctx.manifest.schemaDomains ?? []) {
+    const row = rowById.get(d.decl)
+    if (row === undefined || row.extraction.status !== "extracted") continue
+    const fn = d.decl.slice(d.decl.indexOf("#") + 1)
+    const schema = `${d.schema.module}#${d.schema.name}`
+    const hash = hashes.get(row.module)
+    const evidence = ctx.drt === undefined || ctx.drt === null || ctx.drt.doc === null || hash === undefined ? null : inputDomainEvidence(ctx.drt.report, ctx.drt.doc, d, { path: row.module, tsirHash: hash })
+    const judged = judgeInputDomain(evidence)
+    const id = addRegister({
+      id: `s:${d.decl.slice(2)}.${d.paramName}`,
+      kind: INPUT_DOMAIN_KIND,
+      statement: `the argument ${d.paramName} of ${fn} is a value of the Effect schema ${schema}${d.schema.exported ? "" : " (not exported)"}: the model keeps the shape of its decoded type and drops the schema's checks (EL-COMP-011 §6), so the input domain is ASSUMED unless a DRT run drew every case from the schema and its validator accepted each`,
+      scope: "declaration",
+      source: { file: tsPath(layout.sourceRoot, d.span.file), line: d.span.line, column: d.span.column },
+    }, row.module, d.decl)
+    register.get(id)!.discharge = { before: "ASSUMED", after: judged.after, reason: judged.reason, schema, evidence }
+    row.assumptions.push(id)
   }
   const hypDefs = new Map((ctx.intro?.hypotheses ?? []).map((h) => [h.constant, h]))
   const proofs = ctx.proofs
@@ -591,7 +661,8 @@ export function validateReport(report: unknown): string[] {
   }
   if (!Array.isArray(report.assumptions)) problems.push("report.assumptions: not an array")
   else report.assumptions.forEach((a, i) => {
-    if (!keys(`report.assumptions[${i}]`, a, ["id", "kind", "level", "statement", "scope", "modules", "decls", "source"])) return
+    if (!keys(`report.assumptions[${i}]`, a, ["id", "kind", "level", "statement", "scope", "modules", "decls", "source"], ["discharge"])) return
+    if (a.discharge !== undefined && !keys(`report.assumptions[${i}].discharge`, a.discharge, ["before", "after", "reason", "schema", "evidence"])) return
     str(`report.assumptions[${i}].id`, a.id)
     str(`report.assumptions[${i}].kind`, a.kind)
     str(`report.assumptions[${i}].level`, a.level)
@@ -668,6 +739,15 @@ function textSummary(report: Record<string, unknown>, gate: boolean, c3: TslC3):
       lines.push(`  ${d.id}: ${ex} · ${tr} · ${d.build} · ${proven} PROVEN / ${d.theorems.length} theorems${d.assumptions.length === 0 ? "" : ` · assumptions ${d.assumptions.join(" ")}`}`)
     }
   }
+  // The schema input domains and their discharges (T-P5-12), in gate mode too: `ASSUMED → validated` is the claim.
+  for (const a of report.assumptions as readonly (RegisterEntry & { readonly level: string })[]) {
+    const d = a.discharge
+    if (a.kind !== INPUT_DOMAIN_KIND || d === undefined) continue
+    const detail = d.after === "validated" && d.evidence !== null
+      ? `${d.evidence.cases} cases drawn from ${d.schema} in ${d.evidence.report} (profile ${d.evidence.profile}, seed ${d.evidence.seed}), every one accepted by Schema.is`
+      : d.reason ?? ""
+    lines.push(`verify: input domain ${a.id}: ${d.before} → ${d.after} (${detail})`)
+  }
   const s = report.summary as Record<string, number>
   lines.push(`verify: ${s.declarations} declarations: ${s.extracted} extracted, ${s.extractionRefused} refused by the front end; ${s.translated} translated, ${s.translationRefused} refused by the translator; ${s.built} built; ${s.theorems} theorems: ${s.proven} PROVEN, ${s.unproven} UNPROVEN (${s.theoremsWithExternalHypotheses} under external hypotheses, ${s.theoremsAboutNoDeclaration} lemmas about no declaration); ${s.declarationsWithProvenTheorems} declarations have PROVEN theorems`)
   // TSL-C3 counted the one way the generality census counts it (T-P6-33, H-15).
@@ -712,7 +792,18 @@ export function reportDigest(text: string): unknown {
 /** The evidence of one pipeline run as the report assembler reads it. */
 export function evidenceContext(root: string, target: Pick<VerifyTarget, "layout" | "workspace" | "proofs">, evidence: VerifyEvidence): BuildContext {
   const intro = evidence.introspection !== null && !("failure" in evidence.introspection) ? evidence.introspection : null
-  return { root, lakeRoot: target.workspace, proofs: target.proofs, layout: target.layout, manifest: evidence.manifest, modules: evidence.modules, maps: evidence.maps, leanModules: evidence.leanModules, intro }
+  // The corpus' DRT evidence is its committed PR report (T-P5-12); a project has none.
+  const drt = target.layout === CORPUS.layout ? { report: DRT_EVIDENCE, doc: readJson(join(root, DRT_EVIDENCE)) } : null
+  return { root, lakeRoot: target.workspace, proofs: target.proofs, layout: target.layout, manifest: evidence.manifest, modules: evidence.modules, maps: evidence.maps, leanModules: evidence.leanModules, intro, drt }
+}
+
+/** A JSON file's value, or `null` when it is missing or not JSON. */
+function readJson(path: string): unknown {
+  try {
+    return JSON.parse(readFileSync(path, "utf8")) as unknown
+  } catch {
+    return null
+  }
 }
 
 /** The `tsl-report/1` document of one pipeline run: evidence in, report out. */

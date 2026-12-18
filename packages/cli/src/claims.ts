@@ -185,6 +185,95 @@ export function judgeAssumption(e: RegisterEntry): Extract<Claim, { level: "ASSU
   return { level: "ASSUMED", register: e.id, kind: e.kind }
 }
 
+/* ---------------- input-domain discharge (T-P5-12, EL-COMP-011 §6) ---------------- */
+
+/** The register kind of a schema input domain: a parameter declared with an Effect schema's decoded type. */
+export const INPUT_DOMAIN_KIND = "input-domain"
+
+/** The DRT evidence a schema input domain's discharge rests on, as `verify` reads it from a `tsl-drt-report/1`
+ * document (the committed PR report for the corpus) and records it beside the register entry. */
+export interface InputDomainEvidence {
+  /** The DRT report read (repository-relative). */
+  readonly report: string
+  readonly profile: string
+  readonly seed: number
+  /** The report's gate verdict (`pass` | `fail`). */
+  readonly verdict: string
+  /** The report names the declaration's module with the TSIR hash of the verified program. */
+  readonly fresh: boolean
+  /** The report's discharge of this parameter (its `inputDomains` record's `after`, with its reason); `null`: it
+   * records none. */
+  readonly drt: "validated" | "ASSUMED" | null
+  readonly drtReason: string | null
+  /** The cases whose argument the run checked against the schema, and how many were outside its domain. */
+  readonly cases: number
+  readonly outside: number
+  /** The declaration's divergences and harness errors in that run (its function report; 0 when it was not run). */
+  readonly divergences: number
+  readonly harness: number
+}
+
+/** A discharge: the input-domain assumption stays ASSUMED (with why), or it is `validated`. Not a claim level: the
+ * register entry is ASSUMED either way (D-08: ASSUMED is what a property rests on); `validated` says the domain was
+ * exercised, never that a property holds. */
+export type InputDomainJudgement = { readonly after: "validated"; readonly reason: null } | { readonly after: "ASSUMED"; readonly reason: string }
+
+/** The one rule of an input-domain discharge: `validated` only on a passing, fresh DRT run that drew every case's
+ * argument from the schema (its own record says `validated`: the schema was reachable and accepted each) with at
+ * least one case, none outside the domain, and no divergence or harness error of the declaration. Otherwise ASSUMED,
+ * with the first failing condition as the reason. */
+export function judgeInputDomain(e: InputDomainEvidence | null): InputDomainJudgement {
+  const assumed = (reason: string): InputDomainJudgement => ({ after: "ASSUMED", reason })
+  if (e === null) return assumed("no DRT report to rest on")
+  if (!e.fresh) return assumed(`stale: ${e.report} tested another TSIR of the declaration's module`)
+  if (e.verdict !== "pass") return assumed(`the DRT run ${e.report} did not pass`)
+  if (e.drt === null) return assumed(`${e.report} records no discharge of this parameter`)
+  if (e.drt !== "validated") return assumed(`the DRT run did not validate it: ${e.drtReason ?? "no reason recorded"}`)
+  if (e.cases < 1) return assumed("no case was drawn from the schema")
+  if (e.outside > 0) return assumed(`${e.outside} of ${e.cases} arguments are outside the schema's domain`)
+  if (e.divergences > 0 || e.harness > 0) return assumed(`the declaration diverged or hit the harness in ${e.report}`)
+  return { after: "validated", reason: null }
+}
+
+/** The evidence record of a document, or why it is not one (a forged or truncated `discharge.evidence`). */
+function inputDomainEvidenceOf(v: unknown): InputDomainEvidence | null | string {
+  if (v === null) return null
+  if (!obj(v)) return "not an evidence record"
+  const strs = ["report", "profile", "verdict"] as const
+  const nums = ["seed", "cases", "outside", "divergences", "harness"] as const
+  for (const k of strs) if (typeof v[k] !== "string") return `${k} is not a string`
+  for (const k of nums) if (typeof v[k] !== "number" || !Number.isFinite(v[k])) return `${k} is not a number`
+  if (typeof v.fresh !== "boolean") return "fresh is not a boolean"
+  if (v.drt !== null && v.drt !== "validated" && v.drt !== "ASSUMED") return "drt is not validated, ASSUMED or null"
+  if (v.drtReason !== null && typeof v.drtReason !== "string") return "drtReason is not a string or null"
+  return v as unknown as InputDomainEvidence
+}
+
+/** The input-domain entries of a register, re-judged (T-P5-12): an `input-domain` entry carries a `discharge`
+ * (`before` ASSUMED, `after`, `reason`, `evidence`) whose `after` and `reason` are the judgement of its evidence;
+ * no other entry carries one. Each string is a located violation. */
+function dischargeViolations(assumptions: readonly unknown[]): string[] {
+  const out: string[] = []
+  assumptions.forEach((a, i) => {
+    if (!obj(a)) return
+    const at = `assumptions[${i}]`
+    if (a.kind !== INPUT_DOMAIN_KIND) {
+      if (a.discharge !== undefined) out.push(`${at}: a ${String(a.kind)} entry carries a discharge (only ${INPUT_DOMAIN_KIND} entries are discharged)`)
+      return
+    }
+    const d = a.discharge
+    if (!obj(d)) return void out.push(`${at}: an ${INPUT_DOMAIN_KIND} entry without a discharge`)
+    if (d.before !== "ASSUMED") out.push(`${at}.discharge.before: ${JSON.stringify(d.before)}, not ASSUMED`)
+    const evidence = inputDomainEvidenceOf(d.evidence)
+    if (typeof evidence === "string") return void out.push(`${at}.discharge.evidence: ${evidence}`)
+    const judged = judgeInputDomain(evidence)
+    if (d.after !== judged.after || d.reason !== judged.reason) {
+      out.push(`${at}.discharge: recorded ${JSON.stringify(d.after)} (${JSON.stringify(d.reason)}), re-judged ${judged.after} (${JSON.stringify(judged.reason)})`)
+    }
+  })
+  return out
+}
+
 /**
  * Independent evidence for ONE property is headlined by the strongest sound
  * level: REFUTED > PROVEN > BOUNDED > TESTED (the first of that level wins).
@@ -640,6 +729,7 @@ function verifyViolations(doc: Readonly<Record<string, unknown>>): string[] {
     doc.assumptions.forEach((a, i) => {
       if (!obj(a) || a.level !== judgeAssumption({ id: String(obj(a) ? a.id : ""), kind: String(obj(a) ? a.kind : "") }).level) out.push(`assumptions[${i}]: level is not ASSUMED`)
     })
+    pushAll(out, dischargeViolations(doc.assumptions))
   }
   return out
 }

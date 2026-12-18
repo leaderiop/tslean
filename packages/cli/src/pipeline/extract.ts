@@ -1,6 +1,11 @@
-import { extractTypeValid as extractTypeValidFront, ProjectErrors } from "@ts-lean/front"
-import type { ExtractResult } from "@ts-lean/front"
+import { extractTypeValid as extractTypeValidFront, ProjectErrors, schemaInputDomains } from "@ts-lean/front"
+import type { ExtractResult, SchemaInputDomain } from "@ts-lean/front"
 import { ProjectRefused } from "../corpus.ts"
+
+/** An extraction as the CLI reads it: the front's result, plus the candidate schema input domains of the project's
+ * functions (`schemaInputDomains`, T-P5-07), read from the same opened project (T-P5-12). `tsirGoldenFiles` keeps
+ * those of the functions that were extracted and records them in the manifest. */
+export type CliExtractResult = ExtractResult & { readonly schemaDomains: readonly SchemaInputDomain[] }
 
 /** Extract a project that type-checks (ADR-EL-006, INV-EL-010): the front loader's project errors (`TSL-E001` for
  * every error-category TypeScript diagnostic, `TSL-E002` without `strict`) and a project it could not open for
@@ -11,9 +16,12 @@ import { ProjectRefused } from "../corpus.ts"
  * as `extractTypeValid`, T-PIPE-07, so package tests that may not import the CLI use it too): every command
  * extracts through here, and `pipeline.test.ts` fails if another file of `packages/cli/src` imports
  * `extractProgram`. */
-export async function extractTypeValid(tsconfig: string, projectDir: string): Promise<ExtractResult> {
+export async function extractTypeValid(tsconfig: string, projectDir: string): Promise<CliExtractResult> {
+  let schemaDomains: readonly SchemaInputDomain[] = []
   try {
-    return await extractTypeValidFront(tsconfig, { repoRoot: projectDir })
+    // The recognizer reads syntax only: it runs on the project the extraction opened, once it is type-valid.
+    const result = await extractTypeValidFront(tsconfig, { repoRoot: projectDir, onLoaded: (project) => void (schemaDomains = schemaInputDomains(project.sourceFiles, projectDir)) })
+    return { ...result, schemaDomains }
   } catch (error) {
     if (error instanceof ProjectErrors) throw new ProjectRefused("project refused", error.errors.map((e) => ({ code: e.code, message: e.message, span: e.span })))
     throw error

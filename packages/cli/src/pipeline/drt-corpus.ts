@@ -5,9 +5,9 @@
 
 import { resolve } from "node:path"
 import { programTypeTable, valueCodec } from "@ts-lean/tsir"
-import type { TsirModule, ValueCodec } from "@ts-lean/tsir"
-import { literalPools } from "@ts-lean/drt"
-import type { DrtFunction, LiteralPools, OracleCommand } from "@ts-lean/drt"
+import type { GoldenSchemaDomain, TsirModule, ValueCodec } from "@ts-lean/tsir"
+import { literalPools, loadSchema } from "@ts-lean/drt"
+import type { DrtFunction, LiteralPools, OracleCommand, SchemaParam } from "@ts-lean/drt"
 import { DEFAULT_LEAN_ROOT, translate } from "@ts-lean/translate"
 import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, LeanToolchainTimeout, checkToolchainVersion, checkToolchainVersionAsync, processToolchain, readLakefile, resolveLake, toolchainHint } from "../lean/index.ts"
 import type { LeanRun, LeanToolchain } from "../lean/index.ts"
@@ -64,6 +64,23 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
   })
   const literals = new Map(modules.map((m) => [m.path as string, literalPools(m)] as const))
   return { functions, codec, literals }
+}
+
+/** The functions with their schema input domains (T-P5-12, EL-COMP-011 §6): each domain the manifest records
+ * (`schemaDomains`) is attached to its function as a {@link SchemaParam}, with the schema value imported from the
+ * module under `sourceRoot` when the const is exported and `Schema.isSchema` holds of it (`loadSchema`); otherwise the
+ * schema is undefined, the parameter keeps its TSIR-type inputs and its discharge stays ASSUMED. A module that does
+ * not import throws (the run cannot say what its domain is). A function with no domain is returned as it was. */
+export async function withSchemaDomains(functions: readonly DrtFunction[], domains: readonly GoldenSchemaDomain[], sourceRoot: string): Promise<DrtFunction[]> {
+  const byDecl = new Map<string, SchemaParam[]>()
+  for (const d of domains) {
+    const schema = d.schema.exported ? await loadSchema(resolve(sourceRoot, d.schema.module), d.schema.name) : undefined
+    byDecl.set(d.decl, [...(byDecl.get(d.decl) ?? []), { param: d.param, schemaId: `${d.schema.module}#${d.schema.name}`, schema }])
+  }
+  return functions.map((f) => {
+    const own = byDecl.get(f.key)
+    return own === undefined ? f : { ...f, schemaDomains: own }
+  })
 }
 
 /** Cases per function with parameters: `--cases`, else the profile's (PR:

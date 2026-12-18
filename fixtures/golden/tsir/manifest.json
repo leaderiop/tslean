@@ -1624,5 +1624,126 @@
         "column": 12
       }
     }
+  ],
+  "schemaDomains": [
+    {
+      "decl": "v:apps/matcher-union.ts#eq",
+      "param": 0,
+      "paramName": "ref",
+      "schema": {
+        "module": "apps/matcher-union.ts",
+        "name": "ValueRef",
+        "exported": false
+      },
+      "span": {
+        "file": "apps/matcher-union.ts",
+        "start": 3152,
+        "end": 3165,
+        "line": 57,
+        "column": 20
+      }
+    },
+    {
+      "decl": "v:apps/matcher-union.ts#neq",
+      "param": 0,
+      "paramName": "ref",
+      "schema": {
+        "module": "apps/matcher-union.ts",
+        "name": "ValueRef",
+        "exported": false
+      },
+      "span": {
+        "file": "apps/matcher-union.ts",
+        "start": 3221,
+        "end": 3234,
+        "line": 58,
+        "column": 21
+      }
+    },
+    {
+      "decl": "v:apps/schema-alias-widening.ts#describeRole",
+      "param": 0,
+      "paramName": "role",
+      "schema": {
+        "module": "apps/schema-alias-widening.ts",
+        "name": "RoleName",
+        "exported": true
+      },
+      "span": {
+        "file": "apps/schema-alias-widening.ts",
+        "start": 2254,
+        "end": 2268,
+        "line": 43,
+        "column": 30
+      }
+    },
+    {
+      "decl": "v:apps/schema-struct-widening.ts#describeObligation",
+      "param": 0,
+      "paramName": "o",
+      "schema": {
+        "module": "apps/schema-struct-widening.ts",
+        "name": "Obligation",
+        "exported": false
+      },
+      "span": {
+        "file": "apps/schema-struct-widening.ts",
+        "start": 1876,
+        "end": 1889,
+        "line": 42,
+        "column": 36
+      }
+    },
+    {
+      "decl": "v:apps/schema-struct-widening.ts#describeSignature",
+      "param": 0,
+      "paramName": "s",
+      "schema": {
+        "module": "apps/schema-struct-widening.ts",
+        "name": "Signature",
+        "exported": false
+      },
+      "span": {
+        "file": "apps/schema-struct-widening.ts",
+        "start": 1993,
+        "end": 2005,
+        "line": 44,
+        "column": 35
+      }
+    },
+    {
+      "decl": "v:apps/schema-union-widening.ts#isPathRef",
+      "param": 0,
+      "paramName": "ref",
+      "schema": {
+        "module": "apps/schema-union-widening.ts",
+        "name": "ValueRef",
+        "exported": false
+      },
+      "span": {
+        "file": "apps/schema-union-widening.ts",
+        "start": 2852,
+        "end": 2865,
+        "line": 59,
+        "column": 27
+      }
+    },
+    {
+      "decl": "v:apps/schema-union-widening.ts#refText",
+      "param": 0,
+      "paramName": "ref",
+      "schema": {
+        "module": "apps/schema-union-widening.ts",
+        "name": "ValueRef",
+        "exported": false
+      },
+      "span": {
+        "file": "apps/schema-union-widening.ts",
+        "start": 2349,
+        "end": 2362,
+        "line": 43,
+        "column": 25
+      }
+    }
   ]
 }
