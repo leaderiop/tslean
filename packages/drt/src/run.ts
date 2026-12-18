@@ -14,7 +14,7 @@ import { classify, parseLeanLine, recordClassPaths, undeclaredFields, verdictLab
 import { openDifferentialProbe } from "./probe.ts"
 import type { ProbeEnv } from "./probe.ts"
 import type { CompareSignature, DivergenceKind, JsErrorInfo, LeanAnswer, NodeCapture, Verdict } from "./compare.ts"
-import { argumentCheckedScript, captureEffect, classifyEffect, defaultScript, describeEffectNode, effectCall, effectCaseArbitrary, effectRequest, isEffectCase, makeEffectCase } from "./effect-gate.ts"
+import { argumentCheckedScript, captureEffect, classifyEffect, defaultScript, describeEffectNode, effectCall, effectCaseArbitrary, effectRequest, isEffectCase, makeEffectCase, requiredData } from "./effect-gate.ts"
 import type { DrtEffect, EffectCase, EffectSample } from "./effect-gate.ts"
 
 export type { DrtEffect, DrtPort, DrtPortOp, EffectCase } from "./effect-gate.ts"
@@ -101,7 +101,7 @@ export type EffectFunction = DrtFunction & { readonly effect: DrtEffect }
 export const isEffectFunction = (fn: DrtFunction): fn is EffectFunction => fn.effect !== undefined
 
 /** Whether a declaration has inputs to sample: parameters, or (an Effect function) a port operation whose reply varies. */
-export const hasInputs = (fn: DrtFunction): boolean => fn.params.length > 0 || (fn.effect?.ports.some((p) => p.ops.length > 0) ?? false)
+export const hasInputs = (fn: DrtFunction): boolean => fn.params.length > 0 || (fn.effect?.ports.some((p) => p.ops.length > 0 || requiredData(p).length > 0) ?? false)
 
 export interface OracleCommand {
   readonly command: string
@@ -306,7 +306,7 @@ export function caseOf(fn: DrtFunction, raw: unknown, index: number, codec: Valu
  * scripts the same replies by Node's port calls instead). */
 export function inputOf(fn: DrtFunction, c: DrtCase): unknown[] {
   const args = c.args.map(toJson)
-  return isEffectFunction(fn) && isEffectCase(c) ? [...args, defaultScript(fn.effect, c.replies)] : args
+  return isEffectFunction(fn) && isEffectCase(c) ? [...args, defaultScript(fn.effect, c.replies, c.data)] : args
 }
 
 /* ---------------- the Lean side: a pipelined oracle process ---------------- */

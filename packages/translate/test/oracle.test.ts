@@ -369,20 +369,15 @@ describe("oracle generation (T-P4-02)", () => {
     const table = translate(modules, { root: DEFAULT_LEAN_ROOT }).oracle
     const expected = modules.flatMap((m) => [...m.functions.map((f) => f.id as string), ...m.constants.map((c) => c.id as string)]).sort()
     expect(table.map((e) => e.key).sort()).toEqual(expected)
-    // Apart from the two port-data-field entries below, the only corpus refusals are the positions that hold an `unknown` value (T-P0-45: no tsl-value/0 codec), itself or
+    // The only corpus refusals are the positions that hold an `unknown` value (T-P0-45: no tsl-value/0 codec), itself or
     // in a record field (T-P0-46: the reason names the codec chain down to that field); each carries its reason. Every
     // Effect computation is answered (T-P5-14, EL-COMP-009 §7.6), the two whose success channel holds an Effect
     // `Option`/`Result` value too (T-P5-18: its tagged-record wire form): no entry is refused `EFFECT_NO_CODEC` or
     // `EFFECT_DATA_NO_CODEC`.
-    // T-P6-72: `SignatureHistory.signaturesFor` and `signatureCount` extract (a port operation call under its Layer
-    // binding's ASSUMED contract); their port record has the optional data field `name`, which no stub binds, so the
-    // oracle refuses exactly these two by that reason (a DRT coverage gap, not a codec refusal).
-    const portDataField = "the operation `qadi/SignatureHistory.name` is not a required function (EL-COMP-011 §5)"
-    expect(table.filter((e) => e.refused === portDataField).map((e) => e.key).sort()).toEqual([
-      "v:apps/signature-history.ts#SignatureHistory.signaturesFor",
-      "v:apps/signature-history.ts#signatureCount",
-    ])
-    const refused = table.filter((e) => e.refused !== null && e.refused !== portDataField)
+    // T-P5-21: no entry is refused for a port's data field any more (the optional `name` of `SignatureHistoryShape` is
+    // absent on both sides, EL-COMP-009 §7.6); the two SignatureHistory entries are answered (the list below).
+    expect(table.filter((e) => (e.refused ?? "").includes("is not a required function"))).toEqual([])
+    const refused = table.filter((e) => e.refused !== null)
     const unknownField = /the field `[^`]+` holds a value typed `unknown`, which has no tsl-value\/0 codec \(T-P0-45\)$/
     expect(refused.filter((e) => e.refused !== UNKNOWN_NO_CODEC && !unknownField.test(e.refused ?? "")).map((e) => e.key)).toEqual([])
     const decls = new Map(modules.flatMap((m) => m.types).map((t) => [t.id as string, t]))
@@ -397,6 +392,9 @@ describe("oracle generation (T-P4-02)", () => {
       "v:apps/payment-port.ts#checkout",
       "v:apps/payment-service.ts#processPayment",
       "v:apps/service-port.ts#activate",
+      // T-P5-21: a port whose operations record has an optional data field (`name`), absent on both sides.
+      "v:apps/signature-history.ts#SignatureHistory.signaturesFor",
+      "v:apps/signature-history.ts#signatureCount",
       // T-BLT-22: the Effect rows of fixtures/apps/workflow-effect-rows.ts, each returning an Effect value.
       "v:apps/workflow-effect-rows.ts#allRow",
       "v:apps/workflow-effect-rows.ts#catchRow",

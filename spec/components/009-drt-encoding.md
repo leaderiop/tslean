@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.22 |
+> | Revision | 1.23 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.23 (2026-12-18): CCR-EL-339 — T-P5-21 (ADR-EL-014, ADR-EL-016; EL-COMP-011 §5): §7.6 admits a port whose operations record has a field that is no required operation. A required data field is a value of the services script (the port's record carries it, the oracle decodes it into `R`, the Node stub binds the same value; sampled per case, judged `outside` like an argument); an optional field, data or operation, is absent on both sides (`none` in the oracle's `R`, unbound on Node, not in the script); a data field with no value form refuses the entry, naming the field. `SignatureHistory.signaturesFor` and `signatureCount` of the corpus, refused before ("not a required function"), are answered, and `signatureCount` runs under the PR profile. |
 > | Change History | 1.22 (2026-12-17): CCR-EL-333 — T-P5-18 (ADR-EL-014, ADR-EL-016; EL-COMP-011 §4, §6): §7.6 states the wire form of an Effect `Option`/`Result` value on an Effect run's channel, which 1.21 refused (`EFFECT_DATA_NO_CODEC`): the **tagged record** `{rec: [["_tag", "None"]]}`, `{rec: [["_tag", "Some"], ["value", v]]}`, `{rec: [["_tag", "Success"], ["success", v]]}`, `{rec: [["_tag", "Failure"], ["failure", e]]}`, the tag first and the payload encoded at its own type (an `Option`/`Result` nested directly in one is encoded the same way). The Lean oracle encodes `Option A` / `TsLean.Lib.Effect.Either E A` so (`TsLean.Lib.EffectOracle.encOption` / `encResult`); the Node runner reads the runtime value inside an Effect outcome as that record (its `_tag` is on the prototype in effect 4.0.0-rc.117, so a structured clone kept only `value` / `success` / `failure`, and `Option.some(undefined)` and `Option.none()` captured almost alike), and `encodeEffectChannel` (`packages/drt/src/effect.ts`) encodes the capture at the channel's declared type. `optionRow` and `resultRow` of the corpus are answered. Still refused: an Effect `Option`/`Result` inside another value on a channel (an array, a tuple, a record field) and on a port operation's channel (a scripted reply would reach the Node program as a plain record, not an instance). |
 > | Change History | 1.21 (2026-12-17): CCR-EL-332 — T-P5-14 (ADR-EL-014, ADR-EL-016; EL-COMP-011 §2, §5, §10): §7.6 (new) states how the Lean oracle answers an Effect function (a declaration, or a constant, typed `Effect<A, E, R>`, `TsLean.Lib.Effect.EffM R E A` in the model): the request carries one more value after the arguments, the **services script** (per port key of `R`, per operation, scripted replies keyed by argument list plus a default, each reply the Node stub's `StubReply` shape); the oracle builds a pure `R` from it and answers the run on the three channels of EL-COMP-011 §2, `{"success"}` at `A`, `{"failure"}` at `E`, `{"defect"}`, plus `{"unscripted"}` for a port call the script has no reply for; `{"throw"}`, `{"fail"}`, `{"none"}` keep their §7.2 meaning. Two decisions, soundness first: (1) the Node stub's reply **sequence** has no pure-`R` counterpart, so the script answers one reply per argument list's model image (a sequence of one reply, or rows keyed by argument), and a call's reply never depends on call order or count; (2) the oracle keeps **no port-call log**: in the pure model the calls a run makes are not part of its meaning except through their replies, and a compiled pure call may be shared or reordered, so a log would compare compiler choices; argument-sensitivity is observed through the script instead: an operation is argument-checked when its script has no default and its rows are exactly the calls Node made to it in the same case, and an `{"unscripted"}` naming an argument-checked operation is a `divergence` (the model called the port with an argument list Node did not use), while one naming any other operation is a gap in the harness's script, a `harness` failure, never an agreement or a silent skip (the §7.2 row and Decision 2 say the same). §7.2 gains the four answers; §7.1 points to §7.6 for the one more request value. An Effect value is still refused where it is not the run's result (an argument, a record field, an Effect `Option`/`Result` on a channel: no wire form). The Effect half of the oracle runtime is its own module, `lean/TsLean/Lib/EffectOracle.lean` (namespace `TsLean.Lib.EffectOracle`), beside the Effect adapter, so the core runtime `lean/TsLean/Oracle.lean` imports no library (INV-EL-021); the core keeps the channel outcomes and the `never` channel's decoder. |
 > | Change History | 1.20 (2026-12-17): CCR-EL-326 — T-P6-69 (ADR-EL-014, TSL-C3): §8.3: in the result and in the thrown value, a plain object at a declared plain record type (an interface, an alias, an object type) is compared by its declared fields; an own key its record does not declare is no divergence. TypeScript does not excess-check a value that is not a fresh literal, the translation converts such a value to the record at the flow (D-02), and R-Exact (EL-COMP-007 §6) refuses every reflective read of a value that is not exact, so no verified code reads the keys the record drops. An instance of a class admitted as a record (CCR-EL-320) and an argument after the call are still held to their declared keys. §8.6 lists the blind spot. |
@@ -363,12 +364,13 @@ each an operations record; `R = never` is `Unit`). Its oracle entry answers the
 **run** of that Effect, not the Effect as a value (an Effect has no
 `tsl-value/0` form). `translate().oracle` marks the entry with `effect`
 (`success` = `A`, `failure` = `E`, and the ports of `R` with each operation's
-parameter types and channels), which is what the harness samples replies from.
+parameter types and channels, and each port's data fields), which is what the
+harness samples replies and data values from.
 
 **Request.** The arguments as in §7.1, then one more value, the **services
 script**: a record holding exactly the port keys of `R` (the empty record when
-`R` is `never`); each port a record holding exactly its operations; each
-operation a script `{rec: [["replies", {arr: [row…]}], ["default", r]]}` (both
+`R` is `never`); each port a record holding exactly its operations and its
+required data fields (below); each operation a script `{rec: [["replies", {arr: [row…]}], ["default", r]]}` (both
 fields optional), a row `{rec: [["args", {arr: [v…]}], ["reply", r]]}`. A reply
 `r` is the Node stub's `StubReply` (`packages/drt/src/effect.ts`) as a value:
 `{rec: [["k", "succeed"], ["value", v]]}` (at the operation's `A`), `{rec:
@@ -380,6 +382,27 @@ port the stubs do not bind is the runtime's own `Service not found` defect, so
 the two sides would not run the same `R`. An operation is admitted only as a
 required function returning `Effect<A, E>` with no requirement of its own;
 any other port shape is refused (`{"error": "no oracle …"}`).
+
+**Port data fields (T-P5-21).** A field of a port's operations record that is
+not a required function is a **data field**. A required data field is part of
+the script: the port's record carries its value under the field's name, encoded
+at the field's type; the oracle decodes it into `R` (a value that does not
+inhabit the type, or a missing one, is malformed), and the Node stub binds the
+same value, decoded by the codec, in the port's record. The harness samples one
+value per case, as for an argument; it is in every request, so it is judged
+`outside` like an argument (§8.6). A data field with no value form (§7.3: a
+function, an Effect, a `bigint`, …) refuses the entry, the reason naming the
+field. An **optional** field (`name?: T`, a data field or an operation) is
+**absent on both sides**: the oracle's `R` holds `none`, no Node stub binds it
+(reading it gives `undefined`), and the script carries nothing for it (a script
+that does is malformed, like an undeclared operation). Absence is one sound
+point of the quantification over `R`: the model's proofs hold for every
+handler, and a handler that leaves an optional field out is one of them; a
+computation that reads the field sees `none` and `undefined` alike. Before
+T-P5-21 every such port was refused ("not a required function"), so
+`SignatureHistory.signaturesFor` and `signatureCount`
+(`fixtures/apps/signature-history.ts`, the optional `name` of
+`SignatureHistoryShape`) had no run.
 
 **The pure `R`.** The oracle builds `R` from the script: an operation called
 with an argument list encodes it at its parameter types and answers the reply

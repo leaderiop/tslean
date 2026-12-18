@@ -26,7 +26,8 @@ import type { Erased, Thrown } from "./tsrunner.ts"
  * - the module's own `Layer` exports (`layers`, a constant or a builder called with its arguments): the
  *   fixture's real wiring;
  * - generated stubs (`stubs`): one operations record per key, each operation answering a scripted sequence of
- *   replies (the last one repeats), the shape the DRT samples from the operation's declared result type.
+ *   replies (the last one repeats), the shape the DRT samples from the operation's declared result type, and each
+ *   required data field of the port bound to a plain value (T-P5-21; an optional field is left unbound).
  *
  * A port a layer binds wins over a stub of the same key (the layer is provided inside the stubs). Every stub
  * operation call is recorded in `portCalls`, in call order, with the argument values it received (read when the run
@@ -104,10 +105,13 @@ export type StubReply =
   | { readonly k: "fail"; readonly error: unknown }
   | { readonly k: "die"; readonly defect: unknown }
 
-/** A generated port: the operations record bound to `key`. Each operation answers its replies in order; the last repeats. */
+/** A generated port: the operations record bound to `key`. Each operation answers its replies in order; the last repeats.
+ * `data` (T-P5-21, EL-COMP-009 §7.6): the port's required data fields, bound in the same record as plain values (an
+ * optional field of the port is never bound: it is absent, as the oracle's `none`). */
 export interface PortStub {
   readonly key: string
   readonly ops: Readonly<Record<string, readonly [StubReply, ...StubReply[]]>>
+  readonly data?: Readonly<Record<string, unknown>>
 }
 
 export interface EffectServices {
@@ -261,6 +265,8 @@ function stubOf(lib, port, calls) {
       return lib.Effect.die(reply.defect)
     }
   }
+  // T-P5-21: a required data field of the port is a plain value of the same record (never a call, never recorded).
+  if (port.data !== undefined) for (const name of Object.keys(port.data)) ops[name] = port.data[name]
   return ops
 }
 async function effectCall(mod, call) {

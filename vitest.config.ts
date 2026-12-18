@@ -48,6 +48,7 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/drt.test.ts",
   "packages/cli/test/effect-gate-corpus.test.ts",
   "packages/cli/test/effect-oracle-drt.test.ts",
+  "packages/cli/test/effect-oracle-port-data.test.ts",
   "packages/cli/test/extract-crash-freedom.test.ts",
   "packages/cli/test/extract.test.ts",
   "packages/cli/test/lean-audit.test.ts",

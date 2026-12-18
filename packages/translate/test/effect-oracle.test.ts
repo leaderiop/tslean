@@ -141,8 +141,10 @@ describe("Effect oracle entries (T-P5-14): generation", () => {
     expect(good.run).toBeNull()
     expect(reasons(probe([{ name: "get", type: op(NUM) }])).run).toBe("the operation `P.get` does not return an `Effect` (a stub answers one)")
     expect(reasons(probe([{ name: "get", type: op(effectOf(NUM, NEVER, { k: "ref", decl: svc } as TsirType)) }])).run).toBe("the operation `P.get` has a requirement of its own")
-    expect(reasons(probe([{ name: "get", type: op(effectOf(NUM, NEVER, NEVER)), optional: true }])).run).toBe("the operation `P.get` is not a required function (EL-COMP-011 §5)")
-    expect(reasons(probe([{ name: "get", type: NUM }])).run).toBe("the operation `P.get` is not a required function (EL-COMP-011 §5)")
+    // T-P5-21 (EL-COMP-009 §7.6): an optional field of a port (an operation or data) is absent on both sides, and a
+    // required data field is a value of the services script: both are answered (effect-oracle-port-data.test.ts).
+    expect(reasons(probe([{ name: "get", type: op(effectOf(NUM, NEVER, NEVER)), optional: true }])).run).toBeNull()
+    expect(reasons(probe([{ name: "get", type: NUM }])).run).toBeNull()
     expect(reasons(probe([{ name: "get", type: op(effectOf(NUM, NEVER, NEVER)) }], [{ name: "P", type: { k: "ref", decl: port } as TsirType, optional: true }])).run).toBe("the port `P` is optional: the stubs bind every port of `R`")
     expect(reasons(probe([{ name: "get", type: op(effectOf(NUM, NEVER, NEVER)) }], [{ name: "P", type: NUM }])).run).toBe("the port `P` is not an operations record (EL-COMP-011 §5)")
     expect(reasons(probe([{ name: "get", type: { ...(op(effectOf(NUM, NEVER, NEVER)) as object), rest: true } as unknown as TsirType }])).run).toBe("the operation `P.get` has a rest parameter")

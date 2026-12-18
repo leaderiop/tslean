@@ -45,11 +45,25 @@ export interface DrtPortOp {
   readonly failure: TsirType
 }
 
-/** One port of the services record `R`: its key (the runtime identity of the `Context.Service`) and its operations. */
+/** A field of a port that is no required operation (T-P5-21, EL-COMP-009 §7.6): an optional field (absent on both
+ * sides) or a required data field (a value both sides take from the services script). */
+export interface DrtPortData {
+  readonly name: string
+  readonly type: TsirType
+  readonly optional: boolean
+}
+
+/** One port of the services record `R`: its key (the runtime identity of the `Context.Service`), its operations and its
+ * data fields (absent: none). */
 export interface DrtPort {
   readonly key: string
   readonly ops: readonly DrtPortOp[]
+  readonly data?: readonly DrtPortData[]
 }
+
+/** The required data fields of a port (T-P5-21): each takes a sampled value, scripted and bound on both sides. An
+ * optional field is absent on both sides and takes none. */
+export const requiredData = (port: DrtPort): readonly DrtPortData[] => (port.data ?? []).filter((d) => !d.optional)
 
 /** What the DRT needs of an Effect function (the oracle entry's `effect`, T-P5-14): its channels and the ports of `R`. */
 export interface DrtEffect {
@@ -76,18 +90,23 @@ export interface EncodedReply {
   readonly payload: TslValue
 }
 
-/** A sampled Effect case: the arguments (as `DrtCase`) and one reply per port operation, in port then operation order. */
+/** A sampled Effect case: the arguments (as `DrtCase`), one reply per port operation, in port then operation order, and
+ * one value per required data field of a port (T-P5-21). */
 export interface EffectCase extends DrtCase {
   /** `replies[p][o]`: the reply of operation `o` of port `p` of `fn.effect.ports`. */
   readonly replies: readonly (readonly EncodedReply[])[]
+  /** `data[p][d]`: the encoded value of the `d`-th required data field (`requiredData`) of port `p`. */
+  readonly data: readonly (readonly TslValue[])[]
 }
 
 export const isEffectCase = (c: DrtCase): c is EffectCase => "replies" in c
 
-/** The raw sample of an Effect case: the argument tuple and the raw reply of every operation. */
+/** The raw sample of an Effect case: the argument tuple, the raw reply of every operation and the raw value of every
+ * required data field (`data[p][d]`, T-P5-21; absent when no port has one). */
 export interface EffectSample {
   readonly args: unknown[]
   readonly replies: readonly (readonly { readonly k: StubReply["k"]; readonly value: unknown }[])[]
+  readonly data?: readonly (readonly unknown[])[]
 }
 
 /** The reply generator of one operation: `succeed` (weight 4) when its success channel has values, `fail` (weight 2)
@@ -105,7 +124,12 @@ function replyArbitrary(op: DrtPortOp, codec: ValueCodec, literals: LiteralPools
  * port operation. Throws, as `arbitraryFor` does, when a channel of an operation has no form. */
 export function effectCaseArbitrary(effect: DrtEffect, args: fc.Arbitrary<unknown[]>, codec: ValueCodec, literals: LiteralPools | undefined): fc.Arbitrary<EffectSample> {
   const replies = fc.tuple(...effect.ports.map((port) => fc.tuple(...port.ops.map((op) => replyArbitrary(op, codec, literals)))))
-  return fc.tuple(args, replies).map(([a, r]) => ({ args: a, replies: r }))
+  // T-P5-21: a required data field of a port is sampled at its type, as an argument is. With none, the generator is the
+  // one it was before data fields existed (the same seed samples the same cases).
+  if (!effect.ports.some((port) => requiredData(port).length > 0)) return fc.tuple(args, replies).map(([a, r]) => ({ args: a, replies: r }))
+  const options = literals === undefined ? {} : { literals }
+  const data = fc.tuple(...effect.ports.map((port) => fc.tuple(...requiredData(port).map((d) => arbitraryFor(d.type, codec, options)))))
+  return fc.tuple(args, replies, data).map(([a, r, d]) => ({ args: a, replies: r, data: d }))
 }
 
 /** The type a reply's payload is encoded at: the operation's success or failure channel, or the defect payload's. */
@@ -117,9 +141,12 @@ const wireReply = (r: EncodedReply): unknown => ({ rec: [["k", r.k], [r.k === "s
 /** The services script that scripts every operation by its sampled reply as its DEFAULT (no row): the input the case
  * was sampled as. It is what `DrtCase.request` and a reported input carry; the request the gate compares is built
  * from Node's port calls instead ({@link argumentCheckedScript}). */
-export function defaultScript(effect: DrtEffect, replies: readonly (readonly EncodedReply[])[]): unknown {
-  return { rec: effect.ports.map((port, p) => [port.key, { rec: port.ops.map((op, o) => [op.name, { rec: [["default", wireReply(replies[p]![o]!)]] }]) }]) }
+export function defaultScript(effect: DrtEffect, replies: readonly (readonly EncodedReply[])[], data: readonly (readonly TslValue[])[]): unknown {
+  return { rec: effect.ports.map((port, p) => [port.key, { rec: [...port.ops.map((op, o) => [op.name, { rec: [["default", wireReply(replies[p]![o]!)]] }]), ...dataFields(port, data[p])] }]) }
 }
+
+/** The required data fields of a port in the services script's wire form (T-P5-21): `[name, value]`, in field order. */
+const dataFields = (port: DrtPort, values: readonly TslValue[] | undefined): unknown[] => requiredData(port).map((d, i) => [d.name, toJson(values?.[i] ?? { k: "undef" })])
 
 /** An Effect case from a raw sample: the arguments encoded and checked as for any case (`makeCase`), and every reply
  * encoded at its operation's channel and checked against the oracle's decoders. A reply that does not encode or that
@@ -150,15 +177,42 @@ export function makeEffectCase(fn: DrtFunction & { readonly effect: DrtEffect },
     if (mismatch !== null) illTypedReason ??= `the ${r.k} reply of ${at} is not accepted by the oracle's decoders: ${mismatch}`
     return { k: r.k, payload: encoded.value }
   }))
+  // T-P5-21: each required data field's value, encoded at its type and checked against the oracle's decoders, as a reply.
+  // Unlike a reply it is always in the compared request (the port's record carries it), so it is judged `outside` here.
+  let dataOutside: string | null = null
+  const data = fn.effect.ports.map((port, p) => requiredData(port).map((d, i): TslValue => {
+    const at = `the data field ${port.key}.${d.name}`
+    const sampled = sampledData(raw, p, i)
+    if (sampled === undefined) {
+      illTypedReason ??= `no value was sampled for ${at}`
+      return { k: "undef" }
+    }
+    const encoded = codec.encodeAt(sampled.value, d.type)
+    if (!encoded.ok) {
+      illTypedReason ??= `${at} does not encode at its type: ${encoded.path}: ${encoded.reason}`
+      return { k: "undef" }
+    }
+    const mismatch = codec.inhabits(encoded.value, d.type)
+    if (mismatch !== null) illTypedReason ??= `${at} is not accepted by the oracle's decoders: ${mismatch}`
+    dataOutside ??= codec.outside(encoded.value, d.type)
+    return encoded.value
+  }))
   const illTyped = illTypedReason !== null
   return {
     ...base,
-    request: JSON.stringify({ fn: fn.key, args: [...base.args.map(toJson), defaultScript(fn.effect, replies)] }),
+    request: JSON.stringify({ fn: fn.key, args: [...base.args.map(toJson), defaultScript(fn.effect, replies, data)] }),
     illTyped,
     illTypedReason,
-    outside: illTyped ? null : base.outside,
+    outside: illTyped ? null : (base.outside ?? dataOutside),
     replies,
+    data,
   }
+}
+
+/** The raw value sampled for the `i`-th required data field of port `p`, or `undefined` when none was. */
+const sampledData = (raw: EffectSample, p: number, i: number): { readonly value: unknown } | undefined => {
+  const values = raw.data?.[p]
+  return values !== undefined && i < values.length ? { value: values[i] } : undefined
 }
 
 /** The Node run of an Effect case: the export with the decoded arguments, the replies as one-reply stubs, no layer. */
@@ -172,6 +226,8 @@ export function effectCall(fn: DrtFunction & { readonly effect: DrtEffect }, c: 
       const reply: StubReply = r.k === "succeed" ? { k: "succeed", value } : r.k === "fail" ? { k: "fail", error: value } : { k: "die", defect: value }
       return [op.name, [reply] as const]
     })) as PortStub["ops"],
+    // T-P5-21: the port's required data fields, each the value the services script carries (an optional one is unbound).
+    ...(requiredData(port).length === 0 ? {} : { data: Object.fromEntries(requiredData(port).map((d, i) => [d.name, c.illTyped ? undefined : codec.decode(c.data[p]![i]!, d.type)])) }),
   }))
   return {
     exportName: fn.exportName ?? fn.name,
@@ -301,14 +357,15 @@ export function captureEffect(fn: DrtFunction & { readonly effect: DrtEffect }, 
 
 /** The services script of the comparison (EL-COMP-009 §7.6 Decision 2): every operation ARGUMENT-CHECKED, its rows
  * exactly the calls Node made to it (each argument list once, with the operation's one reply), no default. An operation
- * Node never called has no row. `outside` is the codec's `outside` answer for what the rows carry (an argument list, or
- * the reply of an operation that has a row, that the model cannot tell apart), or `null`: an operation Node never called
+ * Node never called has no row. A port's required data fields carry the case's values (T-P5-21; they are judged
+ * `outside` with the case, `makeEffectCase`, since every request carries them). `outside` is the codec's `outside`
+ * answer for what the rows carry (an argument list, or the reply of an operation that has a row, that the model cannot tell apart), or `null`: an operation Node never called
  * puts no reply in the request, so its reply is never judged (the oracle never sees it). */
 export function argumentCheckedScript(effect: DrtEffect, c: EffectCase, calls: readonly EncodedCall[], codec: ValueCodec): { readonly script: unknown; readonly outside: string | null } {
   let outside: string | null = null
   const script = {
     rec: effect.ports.map((port, p) => [port.key, {
-      rec: port.ops.map((op, o) => {
+      rec: [...port.ops.map((op, o) => {
         const seen = new Set<string>()
         const rows: unknown[] = []
         for (const call of calls) {
@@ -324,7 +381,7 @@ export function argumentCheckedScript(effect: DrtEffect, c: EffectCase, calls: r
         const reply = c.replies[p]![o]!
         if (rows.length > 0) outside ??= codec.outside(reply.payload, replyType(op, reply.k))
         return [op.name, { rec: [["replies", { arr: rows }]] }]
-      }),
+      }), ...dataFields(port, c.data[p])],
     }]),
   }
   return { script, outside }
