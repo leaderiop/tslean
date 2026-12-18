@@ -3,7 +3,7 @@ id: T-P6-74
 title: "`unknown`-valued records through the T-P6-46 forms and array callbacks: `Object.entries`/`Object.fromEntries` of a `Record<string, unknown>`, `map`/`filter` over `[string, unknown]` pairs, a tuple literal storing an `unknown` value, and `Object.fromEntries([])` in an `unknown` slot (TSL-E101, TSL-E116)"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf114-impl-T-P6-74
 claimed_at: 2026-12-18T14:15:35Z
 size: M
@@ -136,11 +136,11 @@ design reason (unlike `===`, R-Identity, `TSL-E303`). The Lean side is generic: 
 
 ## Acceptance criteria
 
-- [ ] the Goal's rows extract and agree with Node — `npx vitest run packages/front/test/unknown-record-entries.test.ts packages/translate/test/unknown-record-entries.test.ts` → exit 0
-- [ ] T-P0-46's and T-P6-46's tests still pass — `npx vitest run packages/front/test/unknown-passthrough-params.test.ts packages/front/test/object-entries-records.test.ts packages/translate/test/unknown-passthrough-params.test.ts packages/translate/test/object-entries-records.test.ts` → exit 0
-- [ ] `fixtures/golden/tsir/manifest.json` no longer lists `v:apps/field-path-project.ts#projectRec` or `#project` under `refused`; generators re-run (TSIR goldens `gen-tsir-goldens.mjs`, check-step 72 → Lean corpus `gen-corpus-lean.mjs`, check-steps 74, 77 → digest `ts-lean verify --gate … --digest …`, `packages/cli/test/verify.test.ts`; qadi census check-step 71-census-freshness; generality census check-step 88), D-11 R3 claims diff listed
-- [ ] `lake build TsLeanCorpus` and `node scripts/check-lean-axioms.mjs TsLeanCorpus` exit 0
-- [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
+- [x] the Goal's rows extract and agree with Node — `npx vitest run packages/front/test/unknown-record-entries.test.ts packages/translate/test/unknown-record-entries.test.ts` → exit 0
+- [x] T-P0-46's and T-P6-46's tests still pass — `npx vitest run packages/front/test/unknown-passthrough-params.test.ts packages/front/test/object-entries-records.test.ts packages/translate/test/unknown-passthrough-params.test.ts packages/translate/test/object-entries-records.test.ts` → exit 0
+- [x] `fixtures/golden/tsir/manifest.json` no longer lists `v:apps/field-path-project.ts#projectRec` or `#project` under `refused`; generators re-run (TSIR goldens `gen-tsir-goldens.mjs`, check-step 72 → Lean corpus `gen-corpus-lean.mjs`, check-steps 74, 77 → digest `ts-lean verify --gate … --digest …`, `packages/cli/test/verify.test.ts`; qadi census check-step 71-census-freshness; generality census check-step 88), D-11 R3 claims diff listed
+- [x] `lake build TsLeanCorpus` and `node scripts/check-lean-axioms.mjs TsLeanCorpus` exit 0
+- [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -160,3 +160,67 @@ design reason (unlike `===`, R-Identity, `TSL-E303`). The Lean side is generic: 
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-18T17:10Z · wf114-impl-T-P6-74 · claimed → in-progress → review
+- Did:
+  - `packages/front/src/lower/unknown-uses.ts`: `PASSTHROUGH_FORMS` (`Object.entries:record`, `Object.fromEntries:record`,
+    `Array.map`, `Array.filter`) and `passthroughCall` (receiver, arguments and result passthrough shapes; the callback is
+    judged by the `lambda` case); `storesInLiteral` (a tuple literal of a passthrough tuple type, or a list literal of
+    passthrough tuples/records, stores its `unknown` values; a list literal of bare `unknown` stays refused; a spread item
+    stays refused). `INSPECTING_FORMS` unchanged (Instructions 1).
+  - `packages/front/src/lower/expr.ts` (hub, shared, local additions only): `emptyFromEntriesUnknownType` (the empty
+    `Object.fromEntries([])` whose context is `unknown` and which the checker cannot type: the plain map of the carrier;
+    used for the call and, through `fromEntriesLiteralType`, for its literal); `emptyFromEntriesTupleType` (a tuple literal
+    holding such a call, whose checker type holds `any` under a `Pair | undefined` context, is typed by its items);
+    `carrierSlots` (a tuple element the checker typed as the narrowed `object` record while the item is the carrier, in an
+    `unknown` slot, is the carrier) and `carrierLifted` (the conditional's checker type follows its branch); 
+    `plainObjectSlotRead` (an `unknown` local narrowed to `Record<string, unknown>` by a user predicate and read where a
+    `Record<string, unknown>` slot takes it is read at the plain map).
+  - `packages/translate/src/convert.ts`: `intoUnknown` `map` case (a `plain` string-keyed map widens to
+    `TsLean.Unknown.obj (TsLean.JsMap.ownEntries m)`, values converted in turn; an ES `Map` has no conversion); a tuple into
+    a tuple element by element, only where the differing elements land in the carrier (`widenTuple` of tuples.test stays
+    refused). `facade.ts` needed no row (dropped from touches): the `:record` forms already emit `JsMap.ownEntries` /
+    `fromEntries` at `V = Unknown`.
+  - `packages/translate/src/unknown-match.ts`: `unknownExtractor` maps a read at the plain map of the carrier to
+    `TsLean.Unknown.asObj`. `lean/TsLean/Value.lean`: `Unknown.asObj` and `asObj_obj_ownEntries` (the round trip with the
+    widening).
+  - Tests: `packages/front/test/unknown-record-entries.test.ts` (+ fixtures input.ts / refused.ts: 19 extracted rows,
+    9 refused rows with code, line and message), `packages/translate/test/unknown-record-entries.test.ts` (+ fixture:
+    Node-vs-Lean `#guard` rows over plain objects with array-index keys, `"01"`, `__proto__`, nested objects, `null`,
+    `undefined`, arrays and `{}`; `Object.fromEntries([])` at `unknown` is `TsLean.Unknown.obj []`; control rows rejected;
+    `projectRec`/`project` verbatim, elaborated (not evaluated: `project` reads `groupByHead`'s ES `Map` through the opaque
+    external `Map#get`); `sizeIfPlain`/`entriesIfPlain` evaluate the `asObj` read). `unknown-holder-records.test.ts`:
+    `holderMapped` re-pinned extracted (Array#map over a local holder list, nullness-testing callback). `sourcemap.test.ts`
+    corpus totals 191 functions / 10 front refusals. `vitest.config.ts`: `SPAWNING_TESTS` += the translate test.
+  - Spec: 008 revision 1.93 (`TSL-E101` row and Change History), 016 revision 1.20 (`UnknownKeyword` row), README 1.349,
+    CCR-EL-344.
+  - Regenerated: TSIR goldens, Lean corpus, digest, qadi census, DRT PR pin (generality census unchanged).
+- Acceptance:
+  - `npx vitest run packages/front/test/unknown-record-entries.test.ts packages/translate/test/unknown-record-entries.test.ts` exit 0 (2 files, 37 tests)
+  - `npx vitest run packages/front/test/unknown-passthrough-params.test.ts packages/front/test/object-entries-records.test.ts packages/translate/test/unknown-passthrough-params.test.ts packages/translate/test/object-entries-records.test.ts` exit 0 (4 files, 73 tests)
+  - manifest: `grep -c 'field-path-project.ts#project' fixtures/golden/tsir/manifest.json` → 0 (both left `refused`; they also
+    TRANSLATE: verify reports 399 translated, 0 refused by the translator); generators: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` → `gen-corpus-lean.mjs` → `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` (exit 0, verdict pass; report.json restored, not a touch) → `node --experimental-strip-types scripts/tsl-census.mjs` (qadi: `packages/core/src/Obligation.ts#bindingObligations` now extracts, 93 → 94) → `node --experimental-strip-types scripts/tsl-census.mjs --corpus generality` (no change); check-steps 71-census-freshness, 72-tsir-goldens, 74-corpus-lean, 77-regeneration, 88-census-generality-fresh exit 0; `packages/cli/test/verify.test.ts` in the cli suite (pass)
+  - `lake build TsLean TsLeanCorpus` exit 0; `node scripts/check-lean-axioms.mjs TsLeanCorpus` clean; `node scripts/check-lean-axioms.mjs TsLean` clean
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0 (339 registered, 339 cited)
+  - `pnpm check` exits 0: deferred to §9 step 5 (reviewer / merge train). §7 exceptions: the `vitest.config.ts` hunk is
+    `SPAWNING_TESTS` membership only (ran `npx vitest run tests/vitest-projects.test.ts packages/translate/test/unknown-record-entries.test.ts packages/front/test/unknown-record-entries.test.ts`, exit 0); no `scripts/**`, `package.json`, lockfile, lakefile, toolchain or schema change.
+  - Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` 759 tasks valid (20 warnings, none of this task); `node scripts/check-plan.mjs --touches-diff T-P6-74` 28 paths, all inside its touches on main.
+  - Pre-review gate: `npx vitest run packages/front` exit 0 (181 files, 8993 tests); `npx vitest run packages/translate` 204/205 files, the one failure the sourcemap totals pin, fixed and re-run alone (`npx vitest run packages/translate/test/sourcemap.test.ts` 24/24); `npx vitest run packages/cli` exit 0 (41 files, 927 tests); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` exit 0 for each of 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 77-regeneration, 80-lake-oracle, 80-drt-pr, 88-census-generality-fresh (one module per command).
+- Tree: 18612ff81ee988d014afc83f763fbfb201823c9e before this entry; base main 9d093508a.
+- Baseline-only: n/a (no full run by the implementer, §7).
+- Probes (implementer mutations, each applied alone, `.tmp/mut/run.py`; mutation → killing test):
+  - unknown-uses: `|| passthroughCall` removed → front `entriesOf is extracted`; `Array.filter` out of the set → `present is extracted`; `Array.map` out → `projectedPairs is extracted`; `fromEntries:record` out → `fromPairs is extracted`; `entries:record` out → `entriesOf is extracted`; `Array.find` added → `firstPair is refused`; `storesInLiteral` off → `pairOf is extracted`; bare-`unknown` list admitted → `listed is refused` (both suites); spread item admitted → `copied is refused`, `holderSpread is refused`.
+  - expr.ts: `emptyFromEntriesUnknownType` off → `emptyUnknown is extracted`; its `unknown`-context check dropped → `keysOfEmpty is refused TSL-E116`; its checker-typed check dropped → the `typedEmpty` keeps `map num` assertion; `emptyFromEntriesTupleType` off → `emptyInOptionalPair is extracted`; `carrierSlots` identity → `objectInPair is extracted`; its slot-is-carrier check dropped → `objectSlot is refused TSL-E305`; `carrierLifted` off → `objectInPair` + the conditional-type assertion; `plainObjectSlotRead` off → the `sizeIfPlain` read assertion; its slot equality dropped → `keysIfPlain is extracted` (and unknown-inspection `getByPathAt`); its map-type guard dropped → `objectSlot`, unknown-inspection `snBack` / `optStrBack`.
+  - convert.ts: `map` case removed → translate refused-list + Lean rows; `plain` check dropped → `esMapAsUnknown` refused row; inner value conversion skipped → `numbersAsUnknown` Lean rows; `ownEntries` reversed → Lean rows; tuple case removed → refused-list + Lean rows; tuple carrier-only condition dropped → tuples.test `widenTuple` refused row; tuple elements swapped → Lean rows.
+  - unknown-match.ts: `asObj` extractor removed → translate refused-list + Lean rows. Value.lean: `asObj` reversing the fields → `entriesIfPlain` Lean rows and the control row.
+  - Survivors, each equivalent on every reachable input: `passthroughCall`'s result-shape, receiver and argument checks, each dropped alone (the form's result shape is a function of its argument shapes, and a callback's parameter/result shapes are its receiver's element / the result's element, so each of the three implies the others; a value of a non-passthrough shape holding `unknown` is refused where it is bound or made: parameter, local, result, callback parameter, literal field); `storesInLiteral`'s tuple `admittedShape` (an item of a non-passthrough shape holding `unknown` is refused at its own binding); the empty-literal check of `emptyFromEntriesUnknownType` (a non-empty literal: the checker types `T`, or refuses an element `TSL-E100` first, probe `mixedEntries`); `carrierSlots`'s and `carrierLifted`'s `ref` restriction (a read narrowed to a kind is read at that kind, so the only carrier item under a non-carrier checker element is the narrowed `object`/`{}` record; probes `strInPair`, `nonNullInPair`, `fnInPair` unchanged under the mutation); `unknownExtractor`'s `plain` check (the front types an `unknown` read as a map only through `plainObjectSlotRead`, which requires `plain`); `intoUnknown`'s string-key check (a number-keyed `Record` is refused `TSL-E104` at the front).
+- Regenerated artifacts: changed. TSIR goldens (`apps__field-path-project.tsir.json`, `manifest.json`: two refusals and their error diagnostics removed), Lean corpus (`Apps/FieldPathProject.lean` + sourcemap + `Oracle.lean`: `project`/`projectRec` oracle entries `no oracle: unknown has no tsl-value/0 codec`; `External.lean` unchanged at the end), digest. D-11 R3 claims diff (main → branch, `jq '{verdict, steps, summary, register, theorems}'`): `summary.extracted` 397 → 399, `summary.extractionRefused` 12 → 10, `summary.translated` 397 → 399, `summary.built` 397 → 399; verdict, steps, register and theorems unchanged (937 PROVEN). Reason: `projectRec` and `project` extract, translate and build. qadi census: `bindingObligations` extracted (TSL-E101 count 45 → 44). DRT PR pin (`.reports/tsl/drt/pr.json`, D-14, touches amended): field-path-project tsirHash re-pinned; `project` not run (no codec for `unknown`), `projectRec` not exported; 0 divergences.
+- Flakes: none.
+- Evidence: branch `tsl/T-P6-74-unknown-record-entries`.
+- Deviations:
+  1. Instructions 4 ("file a further blocker rather than widening"): the further blocker (`child` narrowed to `Record<string, unknown>` by `isPlainObject` and passed to `projectRec`: translator `TSL-E512` opaque → Map) was filed as T-P6-76 (b286c994b), then folded in and T-P6-76 dropped (013d95e30): left alone it made `projectRec`/`project` the corpus's only translator refusals, which oracle.test, translation.test and sourcemap.test hold at none (five failures), and T-P2-28 needs them translated anyway. Touches amended accordingly (+convert.ts −facade.ts 4c7bb4872; +unknown-holder-records.test.ts fd978bb81; +drt/pr.json d433ef751; +unknown-match.ts +Value.lean d822130d2; +sourcemap.test.ts). Estimate miss: 3 src files and the Lean library beyond the filed list.
+  2. A Lean library file changed (`lean/TsLean/Value.lean`, additive: one def and one theorem): per §9 DRT mutation sampling exceptions, the reviewer re-runs the full DRT mutation command (subject to D-21 deferral of mutation runs).
+  3. `facade.ts` dropped from touches (no translator row needed); hub `packages/front/src/lower/expr.ts` held shared: `hub packages/front/src/lower/expr.ts: clean (no co-holder)`.
+- Open: none filed (T-P6-76 absorbed). T-P2-28 may now be unblocked: both `projectRec` and `project` extract and translate; T-P2-28's `depends_on` names T-P6-74 only.
+- Next: reviewer — the Lean `#guard` probe evaluates everything but `project`/`projectRec` (opaque `Map#get` external); `asObj` on an `other` object is a model failure by design.
+
