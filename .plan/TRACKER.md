@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 31 |
+| `todo` | 32 |
 | `claimed` | 7 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 432 |
 | `dropped` | 17 |
-| **total** | **496** |
+| **total** | **497** |
 
-Sizes: S = 181, M = 232, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 181, M = 233, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -207,7 +207,7 @@ Sizes: S = 181, M = 232, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-25](phases/P2-translator/tasks/T-P2-25-record-unknown-widening-model.md) | Open records over unknown (Readonly<Record<string, unknown>>): model them or record the permanent refusal, then port RecordUnknownWidening | translate | M |  | T-P2-11l |  | `done` | wf54-impl-T-P2-25 |
 | [T-P2-26](phases/P2-translator/tasks/T-P2-26-number-predicates-interpreted.md) | Interpret Number.isInteger/isFinite/isNaN through the library instead of opaque externals, and drop the NumberGuardErasure hypotheses | translate | S |  | T-P2-11l, T-P2-22 |  | `done` | wf19-impl-T-P2-26 |
 | [T-P2-27](phases/P2-translator/tasks/T-P2-27-proof-port-permission-provenance.md) | Proof port follow-up: PermissionProvenance (visit, permissionProvenance) once H-11 is resolved | translate | M |  | T-P2-11m, T-P0-32 |  | `done` | omp-front-32 |
-| [T-P2-28](phases/P2-translator/tasks/T-P2-28-proof-port-field-path-project.md) | Proof port follow-up: FieldPathProject project / projectRec once open records over unknown are extracted | translate | M |  | T-P2-11m, T-P2-25, T-P2-31, T-P0-46, T-P6-45, T-P6-46 |  | `blocked` | wf73-impl-T-P2-28 |
+| [T-P2-28](phases/P2-translator/tasks/T-P2-28-proof-port-field-path-project.md) | Proof port follow-up: FieldPathProject project / projectRec once open records over unknown are extracted | translate | M |  | T-P2-11m, T-P2-25, T-P2-31, T-P0-46, T-P6-45, T-P6-46, T-P6-74 |  | `blocked` | wf73-impl-T-P2-28 |
 | [T-P2-29](phases/P2-translator/tasks/T-P2-29-array-sort-registry.md) | `Array#sort` (comparator-less on `string[]`/`number[]`, and with a comparator) lowers to the facade instead of an opaque external | translate | M |  | — |  | `done` | claude-impl-p229 |
 | [T-P2-30](phases/P2-translator/tasks/T-P2-30-array-index-callbacks-slice-interpreted.md) | Interpret ReadonlyArray#every/some with an index callback and ReadonlyArray#slice through the facade, and drop the FieldPathShape hypotheses ExtEvery/ExtSlice | translate | M |  | T-P2-11i, T-P2-22 |  | `done` | claude-impl-p230 |
 | [T-P2-31](phases/P2-translator/tasks/T-P2-31-local-builder-rebinding.md) | Accept local builders: emit `push`/`unshift`/`pop`/`shift`/`splice`, `Map#set/delete/clear`, `Set#add/delete/clear` on an owned, non-escaping local as a rebinding, narrowing TSL-E313, and re-port the groupByHead theorems | translate | M |  | T-P0-47, T-P3-02, T-P2-11k, T-P2-11m |  | `done` | wf54-impl-T-P2-31 |
@@ -546,6 +546,7 @@ Sizes: S = 181, M = 232, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-71](phases/P6-generality/tasks/T-P6-71-branded-string-intersection.md) | Admit a nominal brand on a string (`string & Brand.Brand<T>`, `Schema.brand`) as its base string, and port the four blocked SchemaAliasWidening/SchemaStructWidening facts | front | M |  | T-P5-04d |  | `done` | wf104-impl-T-P6-71 |
 | [T-P6-72](phases/P6-generality/tasks/T-P6-72-port-operation-contract.md) | Judge a Context.Service port operation by a declared contract under R-External, and port the two blocked SignatureHistory theorems | front | M |  | T-P5-04a, T-P6-71, T-P2-158, T-P5-18 |  | `done` | wf108-impl-T-P6-72 |
 | [T-P6-73](phases/P6-generality/tasks/T-P6-73-regex-match-all-and-function-replacement.md) | Regular expressions: `String#matchAll` (an iterator of match arrays) and a function replacement of `replace`/`replaceAll` through the modelled engine | front | M |  | T-P6-44 |  | `done` | wf110-impl-T-P6-73 |
+| [T-P6-74](phases/P6-generality/tasks/T-P6-74-unknown-record-entries.md) | `unknown`-valued records through the T-P6-46 forms and array callbacks: `Object.entries`/`Object.fromEntries` of a `Record<string, unknown>`, `map`/`filter` over `[string, unknown]` pairs, a tuple literal storing an `unknown` value, and `Object.fromEntries([])` in an `unknown` slot (TSL-E101, TSL-E116) | front | M |  | T-P0-46, T-P6-45, T-P6-46 |  | `todo` | — |
 | [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33, T-P6-37, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-59, T-P6-60, T-P6-68 |  | `todo` | — |
 
 ## P7 — Cutover, legacy deletion, rename
