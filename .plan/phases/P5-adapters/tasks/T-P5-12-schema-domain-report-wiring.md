@@ -3,7 +3,7 @@ id: T-P5-12
 title: "Wire schema input domains into the DRT run and the verify report (ASSUMED → validated)"
 phase: P5
 lane: adapters
-status: in-progress
+status: review
 owner: wf109-impl-T-P5-12
 claimed_at: 2026-12-18T01:42:44Z
 size: M
@@ -77,7 +77,7 @@ T-P5-07 delivered the two halves inside its `touches`: `schemaInputDomains` (`pa
 - [x] `pnpm ts-lean verify --gate` on the corpus lists the fixture's schema-typed parameter with `ASSUMED → validated`; the digest's claims change is justified in the handoff (PROTOCOL §8 R3)
 - [x] a mutation that draws that parameter from its TSIR type instead of its schema leaves it ASSUMED
 - [ ] `pnpm check` exits 0 on the branch (deferred to §9 step 5), and PROTOCOL §7 Definition of Done is satisfied (implementer part: see handoff)
-- [x] `.reports/tsl/drt/pr.json` re-pinned in this change, after the other generators it runs (TSIR goldens → Lean corpus → digest) (EL-COMP-009 §8.6, T-P4-14): `pnpm ts-lean drt --profile pr --out .tmp/drt-repin`, copy only `pr.json`; check-step 80 (`node -e 'import("./scripts/check-steps/80-drt-pr.mjs").then(async m=>process.exit(await m.run()))'`) → exit 0 with `0 stale module(s)`, and `pnpm vitest run packages/cli/test/drt-gate.test.ts` ("the committed pin is fresh") → exit 0; every rise and every changed per-declaration count of the re-pin is justified in the handoff
+- [x] `.reports/tsl/drt/pr.json` re-pinned in this change, after the TSIR goldens and Lean corpus and before the digest, which reads the pin (TSIR goldens → Lean corpus → re-pin → digest) (EL-COMP-009 §8.6, T-P4-14): `pnpm ts-lean drt --profile pr --out .tmp/drt-repin`, copy only `pr.json`; check-step 80 (`node -e 'import("./scripts/check-steps/80-drt-pr.mjs").then(async m=>process.exit(await m.run()))'`) → exit 0 with `0 stale module(s)`, and `pnpm vitest run packages/cli/test/drt-gate.test.ts` ("the committed pin is fresh") → exit 0; every rise and every changed per-declaration count of the re-pin is justified in the handoff
 
 ## Pitfalls
 
@@ -191,3 +191,32 @@ T-P5-07 delivered the two halves inside its `touches`: `schemaInputDomains` (`pa
   - [ ] **N** `packages/tsir/src/goldens.ts` `decodeManifest`: delete the `schemaDomains` entry's `span(\`${p}.span\`, o.span)`. Nothing fails. Extend the strict-decode test with a malformed `schemaDomains[0].span` (e.g. `line: "x"`).
   - [ ] **Generator order** (process, no code): since verify now reads `.reports/tsl/drt/pr.json`, the digest depends on the pin. The order is now TSIR goldens → Lean corpus → **re-pin pr.json → digest**. The handoff's "Next" line (goldens → digest → re-pin) and acceptance 4's literal order would leave the digest stale whenever a TSIR change flips `fresh`: describeRole would be ASSUMED in the digest and validated after the re-pin, and `verify.test.ts` would fail. Correct the Next line in the handoff. Name the dependency in T-P5-22's scope or in a note for T-P6-52, which changes every module's TSIR hash (realm.7) and will need both the re-pin and the digest after it.
 - Baseline-only: n/a (no full gate run). Load during review: 10-24.
+
+### 2026-12-18T05:10Z · wf109-impl-T-P5-12 · in-progress → review
+- Did: one test per review finding, in `packages/cli/test/schema-domain-report.test.ts`; `textSummary` is exported from `verify.ts` so its printed lines can be pinned (no behaviour change). Code commit 61f732f2e.
+  - [x] **B**: "validateReport refuses a discharge with an undeclared key or a missing key" expects `report.assumptions[i].discharge.extra: undeclared key` and `….discharge.schema: missing`.
+  - [x] **C**: "verify prints each input domain's discharge …" pins `verify: input domain s:apps/schema-alias-widening.ts#describeRole.role: ASSUMED → validated (200 cases drawn from apps/schema-alias-widening.ts#RoleName in .reports/tsl/drt/pr.json (profile pr, seed <pin seed>), every one accepted by Schema.is)`, pins describeSignature's `ASSUMED → ASSUMED (the run drew it from its TSIR type: …)`, and expects one line per manifest domain.
+  - [x] **G, H**: the claimInvariants case adds `drawn: "bogus"` (expects `drawn is not schema, type or null`), `verdict: 1` (`verdict is not a string`), `cases: "200"` and `outside: NaN` (`… is not a number`).
+  - [x] **N**: the strict-decode test adds `schemaDomains[0].span.line = "x"` (`schemaDomains[0].span.line: not an integer`) and a span with no `file`.
+  - [x] **Generator order**: since `verify` reads `.reports/tsl/drt/pr.json`, the digest depends on the pin. The order is **TSIR goldens → Lean corpus → re-pin pr.json → digest**. Acceptance 4's parenthetical now states this order; it previously read "goldens → corpus → digest", which was the wrong order. Note for **T-P5-22** and **T-P6-52**: T-P6-52's realm.7 changes every module's TSIR hash. That makes every pin record stale, so describeRole reads ASSUMED until the re-pin. The holder must therefore re-pin pr.json on the final tree **before** regenerating the digest. Otherwise `verify.test.ts` fails on the digest, and the digest records describeRole as ASSUMED.
+- Mutation → killing test (each hand-applied, run against `npx vitest run packages/cli/test/schema-domain-report.test.ts`, then reverted):
+  - B: `validateReport` discharge keys line deleted → "validateReport refuses a discharge with an undeclared key or a missing key" (1 failed / 24)
+  - C: `textSummary` input-domain guard → `continue` → "verify prints each input domain's discharge …" (1 failed / 24)
+  - G: `inputDomainEvidenceOf` drawn check deleted → "claimInvariants re-judges every discharge …" (1 failed / 24)
+  - H: `"verdict"` dropped from the string keys → same test (1 failed / 24)
+  - H2: the `nums` loop emptied → same test (1 failed / 24)
+  - N: `decodeManifest` schemaDomains `span(…)` deleted → "is decoded strictly …" (1 failed / 24)
+  - Survivors: none.
+- Gates (load 8-14):
+  - `npx vitest run packages/cli/test/schema-domain-report.test.ts` → 24 passed
+  - `npx vitest run packages/cli` → 40 files, 923 passed, exit 0
+  - `pnpm -s typecheck:packages` → exit 0. The first run failed TS4104 on a test helper's return type, fixed before the commit.
+  - `node scripts/check-front-hygiene.mjs` → exit 0
+  - `node scripts/check-plan.mjs` → exit 0: 755 tasks valid, 26 pre-existing warnings, and the tracker is stale on the branch by design.
+  - `node scripts/check-plan.mjs --touches-diff T-P5-12` → exit 0, 16 paths, all inside.
+- Unchanged by this round, so not re-run:
+  - No generator input changed: the report, digest, goldens, Lean corpus and pin are byte-identical, and `verify.test.ts` passed within the cli suite.
+  - The other packages' suites and check-steps 71-74/80/90 stand from the previous entry, because only test code and one `export` keyword changed.
+- `pnpm check`: deferred to §9 step 5.
+- Baseline-only: n/a.
+- Next: the reviewer or train runs `pnpm check`. On a rebase onto a main that changed corpus TSIR or `pr.json`, regenerate in this order on the rebased tree: TSIR goldens → Lean corpus → re-pin `pr.json` (copy only `pr.json`) → digest. Never merge any of them by hand.
