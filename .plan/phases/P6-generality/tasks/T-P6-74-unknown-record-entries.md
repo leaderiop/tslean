@@ -19,6 +19,7 @@ touches:
   - "packages/translate/test/unknown-record-entries.test.ts"
   - "packages/translate/test/fixtures/unknown-record-entries/**"
   - "packages/front/test/unknown-passthrough-params.test.ts"
+  - "packages/front/test/unknown-holder-records.test.ts"
   - "packages/front/test/fixtures/unknown-passthrough-params/refused.ts"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
