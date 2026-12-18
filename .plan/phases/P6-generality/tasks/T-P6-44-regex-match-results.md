@@ -34,6 +34,7 @@ touches:
   - "packages/front/test/regex-literal.test.ts"
   - "packages/front/test/fixtures/regex-match/**"
   - "packages/translate/test/regex-match.test.ts"
+  - "packages/translate/test/tuples.test.ts"
   - "packages/translate/test/fixtures/regex-match/**"
   - "spec/components/012-jsstring-semantics.md"
   - "spec/components/008-tsl-diagnostics.md"
