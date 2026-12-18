@@ -21,6 +21,7 @@ touches:
   - "packages/drt/src/run.ts"
   - "packages/translate/test/effect-oracle.test.ts"
   - "packages/cli/test/fixtures/effect-oracle-port-data/**"
+  - "packages/cli/test/effect-gate-corpus.test.ts"
   - "packages/drt/test/effect-oracle-port-data*.test.ts"
   - "lean/TsLean/Lib/EffectOracle.lean"
   - "lean/TsLeanCorpus/**"
