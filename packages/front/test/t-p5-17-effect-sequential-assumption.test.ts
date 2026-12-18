@@ -132,7 +132,7 @@ describe("effectAssumptions: which declarations hold an Effect computation", () 
   const ids = (module: Record<string, unknown>): string[] =>
     effectAssumptions({ path: "m.ts", types: [], functions: [], constants: [], externals: [], assumptions: [], ...module } as unknown as TsirModule).map((a) => a.id)
 
-  it("an Effect in the result, a parameter, the body, a constant's type or its value; never another lib type or a string", () => {
+  it("an Effect in the result, a parameter, the body, a constant's type or its value; never another lib type, a string or a null field", () => {
     expect(ids({
       functions: [
         fn("result", { result: EFFECT }),
@@ -140,7 +140,7 @@ describe("effectAssumptions: which declarations hold an Effect computation", () 
         fn("body", { body: [{ k: "return", value: { k: "local", type: EFFECT } }] }),
         fn("option", { result: OPTION }),
         fn("text", { body: [{ k: "return", value: { k: "str", value: "pkg:effect/Effect#Effect", type: { k: "str" } } }] }),
-        fn("plain", {}),
+        fn("plain", { throws: null, body: [{ k: "if", cond: { k: "bool", value: true }, then: [], else: null }] }),
       ],
       constants: [constant("typed", { type: EFFECT }), constant("valued", { value: { k: "libCall", type: EFFECT } }), constant("number", {})],
     })).toEqual(["a:effect.sequential.result", "a:effect.sequential.param", "a:effect.sequential.body", "a:effect.sequential.typed", "a:effect.sequential.valued"])

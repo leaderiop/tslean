@@ -759,10 +759,10 @@ export const EFFECT_SEQUENTIAL_NOTE =
 /** Whether a TSIR value (a type, an expression, a body) holds the Effect carrier type anywhere: an Effect computation
  * is built, returned, taken or bound there. Spans and other strings never match: only a `lib` node of `EFFECT_TYPE`. */
 function holdsEffect(value: unknown): boolean {
-  if (Array.isArray(value)) return value.some(holdsEffect)
   if (value === null || typeof value !== "object") return false
   const node = value as { readonly k?: unknown; readonly model?: unknown }
   if (node.k === "lib" && node.model === EFFECT_TYPE) return true
+  // An array's values are its elements.
   return Object.values(value).some(holdsEffect)
 }
 
