@@ -93,6 +93,7 @@ function guards(): string[] {
     rows.push(is(`indexedPairs ${m}`, pairs(js.indexedPairs!(o) as [string, unknown][])))
     rows.push(isRecord(`roundTrip ${m}`, js.roundTrip!(o) as Record<string, unknown>))
     rows.push(is(`pairOfRecord ${s("k")} ${m}`, pair(js.pairOfRecord!("k", o) as [string, unknown])))
+    rows.push(is(`recordAsUnknown ${m}`, unknownTerm(js.recordAsUnknown!(o))))
     rows.push(is(`pairOf ${s("k")} ${unknownTerm(o)}`, pair(js.pairOf!("k", o) as [string, unknown])))
     rows.push(is(`objectInPair ${s("k")} ${unknownTerm(o)}`, optionalPair(js.objectInPair!("k", o) as [string, unknown] | undefined)))
   }
@@ -105,6 +106,10 @@ function guards(): string[] {
     rows.push(isRecord(`fromPairs ${pairs(xs)}`, js.fromPairs!(xs) as Record<string, unknown>))
     const holes = xs.flatMap((p) => [p, undefined])
     rows.push(is(`present ${optionalPairs(holes)}`, pairs(js.present!(holes) as [string, unknown][])))
+  }
+  for (const o of [{}, { b: 1, 2: -2, a: 0 }] as Record<string, number>[]) {
+    const m = `(⟨[${Object.keys(o).map((k) => `(TsLean.JsKey.str ${s(k)}, ${n(o[k]!)})`).join(", ")}]⟩ : TsLean.JsMap TsLean.JsNum)`
+    rows.push(is(`numbersAsUnknown ${m}`, unknownTerm(js.numbersAsUnknown!(o))))
   }
   rows.push(isRecord("emptyRecord", js.emptyRecord!() as Record<string, unknown>))
   rows.push(is("emptyUnknown", unknownTerm(js.emptyUnknown!())))
@@ -124,13 +129,15 @@ describe("`unknown`-valued records through `Object.entries` / `fromEntries`, `ma
     expect(mine.map(([name]) => name)).toEqual(expect.arrayContaining(["projectRec", "project", "entriesOf", "fromPairs", "present", "pairOf", "emptyUnknown", "emptyInOptionalPair", "objectInPair"]))
   })
 
-  it("the translator refuses `projectRec` only at the argument narrowed by `isPlainObject` (T-P6-76), and `project` through it", () => {
+  it("the translator refuses `projectRec` only at the argument narrowed by `isPlainObject` (T-P6-76), `project` through it, and an ES `Map` at `unknown`", () => {
     const declarations = translate([mod]).declarations
     expect(declarations.get(`v:${REL}#projectRec`)).toMatchObject({ status: "refused", code: "TSL-E512" })
     expect((declarations.get(`v:${REL}#projectRec`) as { readonly detail: string }).detail).toMatch(/^parameter at .*: an opaque type → Map<str, an opaque type> has no conversion$/)
     expect(declarations.get(`v:${REL}#project`)).toMatchObject({ status: "refused", code: "TSL-E507" })
     const refused = [...declarations.entries()].filter(([id, d]) => id.startsWith(`v:${REL}#`) && d.status !== "emitted").map(([id]) => id.slice(`v:${REL}#`.length))
-    expect(refused.sort()).toEqual(["project", "projectRec"])
+    expect(refused.sort()).toEqual(["esMapAsUnknown", "project", "projectRec"])
+    // An ES `Map` is no plain object: no conversion to the carrier (`convert.ts#intoUnknown` widens only a `plain` map).
+    expect(declarations.get(`v:${REL}#esMapAsUnknown`)).toMatchObject({ status: "refused", code: "TSL-E512" })
   })
 
   it("the forms translate to their `TsLean.JsMap` rows over the carrier, with no opaque external", () => {

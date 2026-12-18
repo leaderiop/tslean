@@ -30,6 +30,13 @@ export const objectInPair = (k: string, c: unknown): Pair | undefined => (typeof
 
 export const pairList = (k: string, c: unknown): readonly Pair[] => [[k, c]]
 
+export const numbersAsUnknown = (m: Record<string, number>): unknown => m
+
+export const recordAsUnknown = (m: Record<string, unknown>): unknown => m
+
+// An ES `Map` is no plain object: it has no conversion to the carrier (the translator refuses it).
+export const esMapAsUnknown = (m: ReadonlyMap<string, unknown>): unknown => m
+
 export const roundTrip = (v: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(v))
 
 /** Groups path tails by their first remaining segment, consuming it. */

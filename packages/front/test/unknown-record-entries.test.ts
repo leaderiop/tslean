@@ -10,7 +10,7 @@ import { extractProgram, type ExtractResult } from "../src/extract.ts"
  * (`expr.ts#emptyFromEntriesUnknownType`), also inside a tuple the checker types with `any`; and an `unknown` value narrowed
  * to `object` stored in an `unknown` slot of a tuple literal or a conditional (the carrier, never the narrowed record).
  * What stays refused: a list literal of bare `unknown` values, a library call that is no passthrough form, a callback
- * that inspects an `unknown` value by truthiness or identity, `Object.fromEntries([])` with no context, a narrowed
+ * that inspects an `unknown` value by truthiness or identity, `Object.fromEntries([])` with no `unknown` context, a spread in a list literal of pairs, a narrowed
  * `object` in a slot typed `object`, and a `map` result that is no passthrough shape. Tested at `extractProgram`. */
 
 function repositoryRoot(): string {
@@ -116,6 +116,8 @@ describe("every other use stays refused (T-P6-74)", () => {
     ["bare", "TSL-E116", 18, "`never` is unresolvable in v0"],
     ["objectSlot", "TSL-E305", 23, "structural flow of l:c into"],
     ["toSets", "TSL-E101", 26, "the result holds an `unknown` value inside a array type"],
+    ["copied", "TSL-E101", 29, "an element of an array literal (a stored `unknown` value)"],
+    ["keysOfEmpty", "TSL-E116", 32, "`never` is unresolvable in v0"],
   ] as const)("%s is refused %s at line %i", async (name, code, line, message) => {
     const result = await extracted()
     expect(outcomeOf(result, "refused.ts", name)).toEqual({ status: "refused", codes: [code] })

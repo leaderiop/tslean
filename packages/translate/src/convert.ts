@@ -275,7 +275,13 @@ function intoUnknown(src: TsirType, scope: DeclarationScope, depth: number, call
       if (inner === undefined) return undefined
       return inner === "identity"
         ? { apply: (term) => `(TsLean.Unknown.obj (TsLean.JsMap.ownEntries ${term}))`, absent: [] }
-        : { apply: (term) => `(TsLean.Unknown.obj (_root_.List.map (fun p => (p.1, ${inner.apply("p.2")})) (TsLean.JsMap.ownEntries ${term})))`, absent: inner.absent }
+        : {
+            apply: (term) => {
+              const p = scope.names.fresh("p")
+              return `(TsLean.Unknown.obj (_root_.List.map (fun ${p} => (${p}.1, ${inner.apply(`${p}.2`)})) (TsLean.JsMap.ownEntries ${term})))`
+            },
+            absent: inner.absent,
+          }
     }
     default:
       return undefined
@@ -369,14 +375,15 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
     return { apply: (term) => `(_root_.List.map (fun x => ${inner.apply("x")}) ${term})`, absent: inner.absent.map((p) => `[].${p}`) }
   }
 
-  // A tuple into a tuple of the same length (T-P6-74: `[key, record]` at a `readonly [string, unknown]` slot): element by
-  // element, under a `match` on the Lean product (`a × b × c` is `a × (b × c)`, which the anonymous constructor pattern
-  // spells flat). An element whose conversion leaves an optional field absent has no total rebuild here: no conversion.
+  // A tuple into a tuple of the same length whose differing elements land in the carrier of `unknown` (T-P6-74: `[key,
+  // record]` at a `readonly [string, unknown]` slot): element by element, under a `match` on the Lean product (`a × b × c`
+  // is `a × (b × c)`, which the anonymous constructor pattern spells flat). Any other tuple widening (`[number, string]`
+  // into `[number | undefined, string]`) keeps its refusal: only the carrier's widening is modelled here.
   if (dst.k === "tuple" && src.k === "tuple" && dst.elems.length === src.elems.length && src.elems.length >= 2) {
     const inner: ("identity" | Exclude<Planned, undefined | "identity">)[] = []
     for (const [i, elem] of src.elems.entries()) {
       const planned = plan(elem, dst.elems[i]!, scope, depth + 1, calling)
-      if (planned === undefined || (planned !== "identity" && planned.absent.length > 0)) return undefined
+      if (planned === undefined || (planned !== "identity" && (planned.absent.length > 0 || !isUnknownType(unaliased(dst.elems[i]!, decls))))) return undefined
       inner.push(planned)
     }
     if (inner.every((p) => p === "identity")) return "identity"

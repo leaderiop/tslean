@@ -24,3 +24,9 @@ export const objectSlot = (k: string, c: unknown): readonly [string, object] | u
 
 // A `map` whose result holds `unknown` in a shape that is no passthrough (a set).
 export const toSets = (v: Record<string, unknown>): readonly ReadonlySet<unknown>[] => Object.entries(v).map(([, c]) => new Set([c]))
+
+// A spread in a list literal of passthrough tuples copies a list (not admitted).
+export const copied = (xs: readonly Pair[]): readonly Pair[] => [...xs]
+
+// `Object.fromEntries([])` whose context takes no `unknown` value (the `{}` of `Object.keys`): no carrier typing.
+export const keysOfEmpty = (): number => Object.keys(Object.fromEntries([])).length
