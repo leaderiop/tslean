@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 38 |
-| `claimed` | 9 |
+| `claimed` | 6 |
 | `in-progress` | 1 |
 | `blocked` | 9 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 422 |
+| `done` | 425 |
 | `dropped` | 17 |
 | **total** | **496** |
 
@@ -342,7 +342,7 @@ Sizes: S = 181, M = 232, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-160](phases/P2-translator/tasks/T-P2-160-front-harness-per-test-cost.md) | Front per-test cost (D-20): filter default-library file names before getSourceFile in project.ts and reuse one tsgo API session per worker in tsapi.ts, admitted only on identical mutant statuses (D-15 decision 13) | front | M |  | — |  | `claimed` | wf90-impl-T-P2-160 |
 | [T-P2-161](phases/P2-translator/tasks/T-P2-161-mutation-killer-first-sequencer.md) | Killer-first vitest sequencer for mutation runs only (D-20, optional lever): cheapest and smallest test files first, admitted only on identical mutant statuses; dropped, not forced, if order dependence breaks identity | process | S |  | T-P2-159 |  | `blocked` | wf89-impl-T-P2-161 |
 | [T-P2-162](phases/P2-translator/tasks/T-P2-162-front-guard-census-record.md) | Front refusal-guard census record at a main commit (100 %) and the kills of its survivors (split from T-P2-155, reviewer F4) | front | M | ★ | T-P2-155 |  | `blocked` | wf94-impl-T-P2-162 |
-| [T-P2-163](phases/P2-translator/tasks/T-P2-163-drt-plain-object-record-parts.md) | DRT's record walk (`recordParts`, `packages/drt/src/compare.ts`) descends into the values of a string-keyed plain object (the `map` marked `plain`), as it does into an ES `Map` | drt | S |  | T-P2-158, T-P5-11 |  | `claimed` | wf109-impl-T-P2-163 |
+| [T-P2-163](phases/P2-translator/tasks/T-P2-163-drt-plain-object-record-parts.md) | DRT's record walk (`recordParts`, `packages/drt/src/compare.ts`) descends into the values of a string-keyed plain object (the `map` marked `plain`), as it does into an ES `Map` | drt | S |  | T-P2-158, T-P5-11 |  | `done` | wf109-impl-T-P2-163 |
 | [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32, T-P2-50, T-P2-56, T-BUG-04, T-P2-61, T-P2-63, T-P2-64, T-P2-65, T-P2-68, T-P2-69, T-P2-70, T-P2-71, T-P2-72, T-P2-73, T-P2-74, T-P2-75, T-P2-76, T-P2-83, T-P2-84, T-P2-85, T-P2-86, T-P2-87, T-P2-88, T-P2-89, T-P2-90, T-P2-91, T-P2-92, T-P2-100, T-P2-107, T-P2-108, T-P2-119, T-P2-154, T-P2-155, T-P2-162 |  | `todo` | — |
 
 ## P3 — Tier-1 ownership, identity and exactness
@@ -459,12 +459,12 @@ Sizes: S = 181, M = 232, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P5-12](phases/P5-adapters/tasks/T-P5-12-schema-domain-report-wiring.md) | Wire schema input domains into the DRT run and the verify report (ASSUMED → validated) | adapters | M |  | T-P5-07, T-P5-11 |  | `claimed` | wf109-impl-T-P5-12 |
 | [T-P5-13](phases/P5-adapters/tasks/T-P5-13-effect-row-handoff-contract.md) | R-External: an Effect row as a contracted callee (Effect.fail(e) of a record another name reaches) | adapters | M |  | T-P5-03b |  | `done` | wf102-impl-T-P5-13 |
 | [T-P5-14](phases/P5-adapters/tasks/T-P5-14-effect-oracle-answer.md) | The Lean oracle answers an Effect function: the services record as an oracle input, the Exit on its three channels, and the port calls | translate | L |  | T-P5-03b, T-P5-03c |  | `done` | wf105-impl-T-P5-14 |
-| [T-P5-15](phases/P5-adapters/tasks/T-P5-15-effect-version-policy.md) | Govern the Effect version in the new pipeline: an Effect outside the governed range is refused, never recognised | adapters | M |  | T-P5-08 |  | `claimed` | wf109-impl-T-P5-15 |
+| [T-P5-15](phases/P5-adapters/tasks/T-P5-15-effect-version-policy.md) | Govern the Effect version in the new pipeline: an Effect outside the governed range is refused, never recognised | adapters | M |  | T-P5-08 |  | `done` | wf109-impl-T-P5-15 |
 | [T-P5-16](phases/P5-adapters/tasks/T-P5-16-effect-oracle-spec-011.md) | EL-COMP-011 §10 states the Lean oracle's answer for an Effect function (T-P5-14's encoding) | adapters | S |  | T-P5-14, T-P6-72 |  | `todo` | — |
 | [T-P5-17](phases/P5-adapters/tasks/T-P5-17-effect-sequential-assumption.md) | Record the Effect adapter's sequential-only assumption (EL-COMP-011 §7) on every extracted Effect computation | adapters | S |  | T-P5-08, T-P6-72 |  | `todo` | — |
 | [T-P5-18](phases/P5-adapters/tasks/T-P5-18-effect-option-result-channel.md) | An Effect Option or Result value on an Effect channel: a faithful Node capture and an oracle wire form | drt | M |  | T-P5-14 |  | `done` | wf107-impl-T-P5-18 |
 | [T-P5-19](phases/P5-adapters/tasks/T-P5-19-effect-divergence-kinds-spec.md) | EL-COMP-009 §8 states the Effect divergence kinds and verdicts the DRT gate reports (T-P5-11) | drt | S |  | T-P5-11, T-P5-18, T-P4-28, T-P4-29 |  | `todo` | — |
-| [T-P5-20](phases/P5-adapters/tasks/T-P5-20-effect-test-scratch-tmpdir.md) | The T-P5-03c Effect runner test writes its scratch module under the OS temp dir, and the test-tree purity tripwire sees a repository root by its value, not its name | drt | S |  | — |  | `claimed` | wf109-impl-T-P5-20 |
+| [T-P5-20](phases/P5-adapters/tasks/T-P5-20-effect-test-scratch-tmpdir.md) | The T-P5-03c Effect runner test writes its scratch module under the OS temp dir, and the test-tree purity tripwire sees a repository root by its value, not its name | drt | S |  | — |  | `done` | wf109-impl-T-P5-20 |
 | [T-P5-21](phases/P5-adapters/tasks/T-P5-21-effect-oracle-port-data-field.md) | The Lean DRT oracle and the Node stubs run an Effect computation whose port record has a data (non-function) field | drt | M |  | T-P6-72 |  | `todo` | — |
 | [T-P5-22](phases/P5-adapters/tasks/T-P5-22-schema-domain-spec.md) | Specify the schema input-domain discharge (EL-COMP-005 manifest, EL-COMP-009 §8.6, EL-COMP-013 §4) | adapters | S |  | T-P5-12, T-P6-52 |  | `todo` | — |
 | [T-P5-EXIT](phases/P5-adapters/tasks/T-P5-EXIT-p5-exit.md) | P5 exit: adapters, Effect proof port, ADR-EL-016 Accepted | adapters | S |  | T-P5-04a, T-P5-04b, T-P5-04c, T-P5-04d, T-P5-04e, T-P5-03c, T-P5-05, T-P5-06, T-P5-07, T-P5-08, T-P5-09, T-P5-10, T-P5-11, T-P5-12, T-P5-14, T-P5-15, T-P5-16, T-P5-17, T-P5-18, T-P5-19, T-P5-20, T-P5-21, T-P5-22, T-P3-EXIT, T-P4-EXIT |  | `todo` | — |
