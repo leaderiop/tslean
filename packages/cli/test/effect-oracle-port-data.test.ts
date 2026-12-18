@@ -108,5 +108,11 @@ describe("T-P5-21: the DRT gate runs an Effect computation whose port record has
     const report = await run(["greet"], { command: ENV.execPath, args: [join(dir, "proxy.mjs"), oracle.command, target], cwd: oracle.cwd })
     expect(report.verdict).toBe("fail")
     expect(report.divergences.map((d) => [d.key, d.kind, d.status])).toEqual([[target, "success/success", "confirmed"]])
+    // The reported input is the case's: the argument, then the services script, whose port record carries the data
+    // values the case sampled (the optional `name` is not in it).
+    const script = report.divergences[0]!.input.at(-1) as { readonly rec: readonly (readonly [string, { readonly rec: readonly (readonly [string, unknown])[] }])[] }
+    expect(script.rec.map(([key, port]) => [key, port.rec.map(([name]) => name)])).toEqual([["Greeter", ["lookup", "prefix", "limit"]]])
+    const prefix = script.rec[0]![1].rec.find(([name]) => name === "prefix")![1]
+    expect(typeof prefix === "string" || (typeof prefix === "object" && prefix !== null && "utf16" in prefix), JSON.stringify(prefix)).toBe(true)
   })
 })

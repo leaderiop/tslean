@@ -64,6 +64,9 @@ describe("T-P5-21: a port's data fields in the DRT gate", () => {
     expect(makeEffectCase(fn, { args: ["u1"], replies: [[ok("w")]] }, 0, codec).illTypedReason).toBe("no value was sampled for the data field Greeter.prefix")
     expect(makeEffectCase(fn, { args: ["u1"], replies: [[ok("w")]], data: [["hi"]] }, 0, codec).illTypedReason).toBe("no value was sampled for the data field Greeter.limit")
     expect(makeEffectCase(fn, { args: ["u1"], replies: [[ok("w")]], data: [[7, 3]] }, 0, codec).illTypedReason).toMatch(/^the data field Greeter\.prefix does not encode at its type/)
+    // A value that encodes but that the oracle's decoders would reject (a codec/decoder disagreement) is ill-typed too.
+    expect(makeEffectCase(fn, { args: ["u1"], replies: [[ok("w")]], data: [["hi", 3]] }, 0, { ...codec, inhabits: (v, ty) => (ty === STR && v.k === "str" && v.value === "hi" ? "$: rejected by the decoders" : codec.inhabits(v, ty)) }).illTypedReason)
+      .toBe("the data field Greeter.prefix is not accepted by the oracle's decoders: $: rejected by the decoders")
     // An ill-typed case's Node run gets no decoded data value.
     const bad = makeEffectCase(fn, { args: ["u1"], replies: [[ok("w")]], data: [[7, 3]] }, 0, codec)
     expect(effectCall(fn, bad, codec).services.stubs[0]?.data).toEqual({ prefix: undefined, limit: undefined })
