@@ -3,20 +3,20 @@ id: T-P6-53
 title: "Date setters on a local receiver: a spec 007 §4a change (own CCR) admits a `Date` writer on a local exactly where §2-§4 admit a field write to a local record of the same provenance; `TSL-E313` elsewhere; alias grid"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf113-impl-T-P6-53
+claimed_at: 2026-12-18T12:37:57Z
 size: M
 priority: normal
 depends_on: [T-P6-52]
 human_gate: null
 touches:
   - "packages/front/src/lower/receiver-mutation.ts"
-  - "packages/front/src/ownership/**"
   - "packages/front/src/lower/expr.ts"
   - "packages/tsir/src/builtins/es/date-regexp.ts"
   - "packages/tsir/test/fixtures/mutation-catalogue/**"
-  - "packages/translate/src/**"
+  - "packages/translate/src/builders.ts"
+  - "packages/translate/test/local-builder-rebinding.test.ts"
   - "packages/front/test/date-setters-local.test.ts"
   - "packages/front/test/fixtures/date-setters-local/**"
   - "packages/translate/test/date-setters-local.test.ts"
