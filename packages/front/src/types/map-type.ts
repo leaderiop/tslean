@@ -304,8 +304,8 @@ export function mapUnion(
     // `some none`, and an argument `null` is passed as the outer `none`
     // (`idU<number | null>(null) === undefined` answered true; TSL-E123).
     const inside = absentKinds(some)
-    // Under `both` any nil beneath is refused too: the carrier has no third absent value to keep it apart.
-    if (inside.size > 0 && (none === "both" || [...inside].some((kind) => kind !== none))) {
+    // Under `both` any nil beneath is refused too (no kind equals `both`): the carrier has no third absent value.
+    if (inside.size > 0 && [...inside].some((kind) => kind !== none)) {
       return typeDiagnostic(
         ctx,
         "TSL-E123",

@@ -683,6 +683,9 @@ describe("counterexample inputs in the report (T-PS-20)", () => {
     expect(readBack(fromJson({ rec: [["tag", { utf16: [45, 73, 110, 102] }]] }))).toEqual({ tag: "-Inf" })
     expect(formatTsl({ k: "str", value: "NaN" })).toBe('"NaN"')
     expect(formatTsl({ k: "str", value: "\ud800" })).toBe('"\\ud800"')
+    // `T | null | undefined` (T-P6-56): the two nils print as themselves.
+    expect(formatTsl({ k: "null" })).toBe("null")
+    expect(formatTsl({ k: "undef" })).toBe("undefined")
   })
 
   it("names the bench scratch directory as <bench>, so a runner error does not change the report between runs", () => {
