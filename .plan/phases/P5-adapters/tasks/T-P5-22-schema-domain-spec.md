@@ -3,9 +3,9 @@ id: T-P5-22
 title: "Specify the schema input-domain discharge (EL-COMP-005 manifest, EL-COMP-009 §8.6, EL-COMP-013 §4)"
 phase: P5
 lane: adapters
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf113-impl-T-P5-22
+claimed_at: "2026-12-18T12:35:22Z"
 size: S
 priority: normal
 depends_on: [T-P5-12, T-P6-52]
@@ -19,11 +19,12 @@ touches:
 kpis: [TSL-S4]
 adrs: [ADR-EL-016, ADR-EL-014]
 evidence: []
+ccr: CCR-EL-343
 ---
 
 # T-P5-22 — Specify the schema input-domain discharge (EL-COMP-005 manifest, EL-COMP-009 §8.6, EL-COMP-013 §4)
 
-> **Status:** `todo` · **Size:** S · **Lane:** adapters · **Priority:** normal
+> **Status:** `claimed` · **Size:** S · **Lane:** adapters · **Priority:** normal
 > **Depends on:** [T-P5-12](T-P5-12-schema-domain-report-wiring.md), [T-P6-52](../../P6-generality/tasks/T-P6-52-date-objects-realm-7.md)
 > **Unblocks:** [T-P5-EXIT](T-P5-EXIT-p5-exit.md)
 
