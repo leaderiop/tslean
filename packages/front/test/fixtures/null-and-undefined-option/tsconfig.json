@@ -13,6 +13,6 @@
     "erasableSyntaxOnly": false
   },
   "files": [
-    "input.ts", "refused.ts"
+    "input.ts", "refused.ts", "still-refused.ts"
   ]
 }

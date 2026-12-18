@@ -2,7 +2,7 @@ import * as fc from "fast-check"
 import { describe, expect, it } from "vitest"
 import { typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
-import { arbitraryFor } from "../src/index.ts"
+import { arbitraryFor } from "../src/arbitrary.ts"
 import { compareValues } from "../src/compare.ts"
 
 /** T-P6-56: the DRT generator produces both nils of `T | null | undefined` (the option whose `none` is `both`) and
