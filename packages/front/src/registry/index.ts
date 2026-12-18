@@ -14,6 +14,10 @@ export interface LibraryModelEntry {
    * library adapter (`src/adapters/*`) into its own TSIR rows, never a facade `libCall` or an
    * opaque external. */
   readonly status: "modelled" | "opaque" | "block-owner" | "adapter"
+  /** The governed version range of the package a `pkg:` entry models (ADR-EL-016, EL-COMP-001 pin policy; T-P5-15): a
+   * major range `<N>.x`, which admits every version of major N, its prereleases included (`4.x` admits `4.0.0-rc.117` and
+   * `4.1.0`). A declaration of the package at a version outside it (or with no version) is never matched to the entry:
+   * {@link admitsPackageVersion} is the one comparison. Absent = no version is governed (the ES and `lib:` entries). */
   readonly packageRange?: string
   /** The built-in error a `pkg:` entry throws (T-P0-18). An ES built-in's thrown error is its
    * selected form's (the catalogue owns it, T-BLT-02), never recorded here. Absent = never throws. */
@@ -43,6 +47,19 @@ export function modelIdForOrigin(origin: Origin): LibModelId | undefined {
     case "package":
       return `pkg:${origin.pkg}/${origin.module}#${origin.export}`
   }
+}
+
+const MAJOR_RANGE = /^(0|[1-9][0-9]*)\.x$/
+/** A semantic version (semver.org §2, §9, §10): `MAJOR.MINOR.PATCH`, an optional prerelease and an optional build. */
+const SEMVER = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/
+
+/** Whether a package `version` (the `version` of its `package.json`; `undefined` when it records none) is inside a
+ * governed `packageRange` (T-P5-15). A missing or malformed version is outside every range: it is not governed. */
+export function admitsPackageVersion(range: string, version: string | undefined): boolean {
+  const major = MAJOR_RANGE.exec(range)
+  if (major === null) throw new Error(`malformed package range ${JSON.stringify(range)}: a governed range is <major>.x`)
+  const parsed = version === undefined ? null : SEMVER.exec(version)
+  return parsed !== null && parsed[1] === major[1]
 }
 
 const kindOfPlacement = (placement: BuiltinRef["placement"]): LibraryModelEntry["kind"] => (placement === "instance" ? "method" : "fn")
@@ -79,6 +96,7 @@ export class LibraryRegistry {
     for (const entry of adapterEntries) {
       if (indexed.has(entry.id)) throw new Error(`duplicate library model id: ${entry.id}`)
       if (entry.contract !== undefined) assertContractable(entry, entry.contract)
+      if (entry.packageRange !== undefined) assertGovernable(entry, entry.packageRange)
       indexed.set(entry.id, entry)
     }
     this.#entries = indexed
@@ -114,6 +132,12 @@ function assertContractable(entry: LibraryModelEntry, contract: ExternalContract
   if (builtinRef(entry.id) !== undefined) throw new Error(`library model ${entry.id}: an ES built-in carries no contract (its catalogue row's writes fact is exact, spec 007 §4a)`)
   const problem = externalContractProblem(contract)
   if (problem !== undefined) throw new Error(`library model ${entry.id}: ${problem}`)
+}
+
+/** A range belongs only on a `pkg:` entry (a package has a version; an ES or `lib:` model has none), in its one spelling. */
+function assertGovernable(entry: LibraryModelEntry, range: string): void {
+  if (!entry.id.startsWith("pkg:")) throw new Error(`library model ${entry.id}: a package range belongs only on a pkg: entry`)
+  if (!MAJOR_RANGE.test(range)) throw new Error(`library model ${entry.id}: malformed package range ${JSON.stringify(range)}: a governed range is <major>.x`)
 }
 
 const REGISTRY_DIR = fileURLToPath(new URL("./", import.meta.url))

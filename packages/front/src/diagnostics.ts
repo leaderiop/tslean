@@ -383,6 +383,12 @@ export const CODES = {
     title: "A scheduling operation the sequential model does not run",
     hint: "Await calls of async functions instead of `Promise.race`/`any`/`allSettled`/`resolve`, `then`/`catch`/`finally`, `new Promise`, timers or event listeners: only `await` and `Promise.all` are modelled.",
   },
+  // The Effect version policy (T-P5-15, CCR-EL-336; EL-COMP-001 pin policy, EL-COMP-011 §1).
+  "TSL-E408": {
+    block: "adapters",
+    title: "An Effect declaration comes from an `effect` version outside the governed range",
+    hint: "Install an `effect` version inside the governed range of EL-COMP-001 (major 4, `4.0.0-rc.*` included); a new major is a controlled change of the adapter matrix, never recognised by the major-4 rows.",
+  },
 } as const
 
 export type DiagnosticCode = keyof typeof CODES

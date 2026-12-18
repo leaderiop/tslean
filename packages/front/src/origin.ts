@@ -21,7 +21,7 @@ interface PackageMetadata {
   readonly version?: string
 }
 
-const packageDirectoriesByProgram = new WeakMap<Program, Map<string, PackageMetadata | null>>()
+const packageDirectoriesByProgram = new WeakMap<Program | CheckerAdapter, Map<string, PackageMetadata | null>>()
 const programPaths = new WeakMap<Program, ReadonlyMap<string, string>>()
 
 function slash(value: string): string {
@@ -204,11 +204,22 @@ export function resolveOrigin(adapter: CheckerAdapter, program: Program, node: N
  * extraction that resolved a library origin under a directory read its `package.json` (and a test run credited
  * `readPackage` to whichever test came first in file order, or kept a stale name after the file changed). Each
  * extraction now re-reads the package files it resolves through, once per directory. */
-function packageDirectoriesOf(program: Program): Map<string, PackageMetadata | null> {
-  let directories = packageDirectoriesByProgram.get(program)
+function packageDirectoriesOf(scope: Program | CheckerAdapter): Map<string, PackageMetadata | null> {
+  let directories = packageDirectoriesByProgram.get(scope)
   if (directories === undefined) {
     directories = new Map()
-    packageDirectoriesByProgram.set(program, directories)
+    packageDirectoriesByProgram.set(scope, directories)
   }
   return directories
+}
+
+/** The package whose root is `directory`: the `name` its own `package.json` records, with its `version` (absent when it
+ * records none), or `undefined` when the directory has no `package.json` that names a package. No parent directory is
+ * consulted: a package root is its own `package.json` (T-P5-15: the Effect adapter governs the version of the `effect`
+ * package directory a declaration lies in, EL-COMP-001; an enclosing project's `package.json` is not that package's).
+ * Read once per directory for one checker session (scoped to the adapter, never to the module, for the reason
+ * `packageDirectoriesOf` gives). */
+export function packageAt(adapter: CheckerAdapter, directory: string): { readonly name: string; readonly version?: string } | undefined {
+  const metadata = readPackage(packageDirectoriesOf(adapter), directory)
+  return metadata === null ? undefined : { name: metadata.name, ...(metadata.version === undefined ? {} : { version: metadata.version }) }
 }

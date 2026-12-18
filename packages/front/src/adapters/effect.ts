@@ -36,7 +36,9 @@ import type { LowerContext } from "../lower/context.ts"
 import { freshAssumption, localOf, refuseExpr, valueDeclId } from "../lower/context.ts"
 import { lowerExpr, qualifiedText, type Lowered } from "../lower/expr.ts"
 import { lowerOpaqueCall } from "../lower/call-flows.ts"
-import { EFFECT_ROWS, portContractNote } from "../registry/effect.ts"
+import { EFFECT_PACKAGE_RANGE, EFFECT_ROWS, portContractNote } from "../registry/effect.ts"
+import { admitsPackageVersion } from "../registry/index.ts"
+import { packageAt } from "../origin.ts"
 import { exactLiteralText, staticPropertyKey } from "../lower/literal-text.ts"
 
 // --- model ids (EL-COMP-011 §10) --------------------------------------------
@@ -68,15 +70,69 @@ interface EffectName {
   readonly name: string
 }
 
-const EFFECT_DIST = /\/node_modules\/effect\/dist\/([^/]+)\.d\.ts$/i
+const EFFECT_DIST = /(\/node_modules\/effect)\/dist\/([^/]+)\.d\.ts$/i
 
+/** A declaration of the `effect` package: the module file it is declared in, and the package's version verdict. */
+interface EffectDeclaration {
+  /** Lower-cased module file name (`effect`, `context`…). */
+  readonly module: string
+  /** `undefined` when the package's version is inside the governed range ({@link EFFECT_PACKAGE_RANGE}); otherwise the
+   * version found, spelled for the refusal (`effect@3.10.0`, or an `effect` package that records no version). */
+  readonly ungoverned: string | undefined
+}
+
+/** Whether a declaration file lies in an `effect` package's `dist/`, and if so whether that package is governed
+ * (ADR-EL-016, EL-COMP-001 pin policy 1, EL-COMP-011 §1; T-P5-15). The version is the one the package directory's own
+ * `package.json` records (`origin.ts#packageAt`), compared with the registry entries' range (`admitsPackageVersion`);
+ * a directory with no `package.json`, one that names another package, or one that records no version is not governed. */
+function effectDeclarationAt(adapter: CheckerAdapter, path: string): EffectDeclaration | undefined {
+  const file = path.replaceAll("\\", "/")
+  const m = EFFECT_DIST.exec(file)
+  if (m === null) return undefined
+  const pkg = packageAt(adapter, file.slice(0, m.index + m[1]!.length))
+  const version = pkg?.name === "effect" ? pkg.version : undefined
+  const ungoverned = admitsPackageVersion(EFFECT_PACKAGE_RANGE, version)
+    ? undefined
+    : pkg === undefined
+      ? "an `effect` package directory with no package.json"
+      : pkg.name !== "effect"
+        ? `a package named ${JSON.stringify(pkg.name)} in an \`effect\` directory`
+        : version === undefined
+          ? "an `effect` package that records no version"
+          : `effect@${version}`
+  return { module: m[2]!.toLowerCase(), ungoverned }
+}
+
+/** The Effect declaration of a symbol, recognised only inside the governed version range: a declaration of an
+ * un-governed `effect` package is never an Effect name (no row, type or port matches it; {@link ungovernedEffectAt}
+ * refuses it, TSL-E408). */
 function effectNameOfSymbol(adapter: CheckerAdapter, symbol: SymbolRef | undefined): EffectName | undefined {
   if (symbol === undefined) return undefined
   const path = adapter.declarationPaths(symbol)[0]
   if (typeof path !== "string") return undefined
-  const m = EFFECT_DIST.exec(path.replaceAll("\\", "/"))
-  return m === null ? undefined : { module: m[1]!.toLowerCase(), name: adapter.symbolName(symbol) }
+  const declared = effectDeclarationAt(adapter, path)
+  return declared === undefined || declared.ungoverned !== undefined ? undefined : { module: declared.module, name: adapter.symbolName(symbol) }
 }
+
+/** The found version of an un-governed `effect` package a symbol is declared in, `undefined` for every other symbol
+ * (a governed Effect declaration included). */
+function ungovernedEffectOfSymbol(adapter: CheckerAdapter, symbol: SymbolRef | undefined): string | undefined {
+  if (symbol === undefined) return undefined
+  const path = adapter.declarationPaths(symbol)[0]
+  return typeof path === "string" ? effectDeclarationAt(adapter, path)?.ungoverned : undefined
+}
+
+/** The refusal detail of a reference (a name node, or a property access by its name) to a declaration of an un-governed
+ * `effect` package (T-P5-15), resolved through import aliases like {@link effectNameAt}; `undefined` otherwise. */
+function ungovernedEffectAt(adapter: CheckerAdapter, node: Node): string | undefined {
+  const target = node.kind === SyntaxKind.PropertyAccessExpression ? (node as unknown as { name: Node }).name : node
+  const symbol = certain(() => adapter.symbolAt(target))
+  return symbol === undefined ? undefined : ungovernedEffectOfSymbol(adapter, certain(() => adapter.canonicalSymbol(symbol)))
+}
+
+/** The TSL-E408 detail: the declaration, the version found and the governed range. */
+const ungovernedDetail = (what: string, found: string): string =>
+  `${what} is declared in ${found}, outside the governed Effect range ${EFFECT_PACKAGE_RANGE} (EL-COMP-001): only that range is recognised`
 
 /** The Effect export a name node (an identifier, or the name of a property
  * access) refers to, through import aliases. The NAME is the export's (the
@@ -517,6 +573,8 @@ function mapRequirements(ctx: TypeMapContext, type: CheckerType, at: Node, depth
 interface TypeFacts {
   readonly name: (EffectName & { readonly alias: boolean }) | undefined
   readonly identity: string | undefined
+  /** The found version when the type names a declaration of an un-governed `effect` package (T-P5-15). */
+  readonly ungoverned: string | undefined
 }
 
 /** Per checker session, the adapter-relevant facts of a type handle by id: the
@@ -533,7 +591,9 @@ function factsOf(adapter: CheckerAdapter, type: CheckerType): TypeFacts {
   }
   const hit = cache.get(id)
   if (hit !== undefined) return hit
-  const facts: TypeFacts = { name: effectTypeName(adapter, type), identity: identityOfType(adapter, type) }
+  const name = effectTypeName(adapter, type)
+  const ungoverned = name === undefined ? (ungovernedEffectOfSymbol(adapter, certain(() => adapter.aliasSymbol(type))) ?? ungovernedEffectOfSymbol(adapter, certain(() => adapter.typeSymbol(type)))) : undefined
+  const facts: TypeFacts = { name, identity: identityOfType(adapter, type), ungoverned }
   cache.set(id, facts)
   return facts
 }
@@ -541,7 +601,8 @@ function factsOf(adapter: CheckerAdapter, type: CheckerType): TypeFacts {
 /** The adapter's type mapping, consulted first by `mapType`: undefined when
  * the type is not the adapter's (the ordinary mapping applies). */
 export function mapEffectType(ctx: TypeMapContext, type: CheckerType, at: Node, depth: number): TsirType | Diagnostic | undefined {
-  const { name, identity } = factsOf(ctx.adapter, type)
+  const { name, identity, ungoverned } = factsOf(ctx.adapter, type)
+  if (ungoverned !== undefined) return typeRefusal(ctx, "TSL-E408", at, ungovernedDetail(`the type ${certain(() => ctx.adapter.typeText(type))}`, ungoverned))
   if (name === undefined) {
     // A class-form service tag used as a value TYPE (its instance type).
     if (identity !== undefined) {
@@ -740,6 +801,10 @@ export function lowerEffectCall(ctx: LowerContext, node: Node): Lowered | undefi
   const call = n(node)
   const callee = call["expression"] as Node
   const args = (call["arguments"] as readonly Node[] | undefined) ?? []
+  // A call of an un-governed `effect` package's export (T-P5-15): refused before any row, the block owner `gen` included
+  // (`lowerCall` asks the adapter before the registry), never lowered by the major-4 rows nor an opaque external.
+  const ungoverned = ungovernedEffectAt(ctx.adapter, callee)
+  if (ungoverned !== undefined) return refuseExpr(ctx, "TSL-E408", callee, ungovernedDetail(adapterCalleeName(callee), ungoverned))
   const table = serviceTable(ctx.adapter, ctx.sourceFiles)
   if (callee.kind === SyntaxKind.PropertyAccessExpression && table.ports.length > 0) {
     const receiver = n(callee)["expression"] as Node
@@ -990,6 +1055,8 @@ export function refuseEffectMember(ctx: LowerContext, node: Node): Diagnostic | 
     if (portOfTagReference(ctx.adapter, table, receiver) !== undefined) {
       return refuseExpr(ctx, "TSL-E403", node, `the member ${member} of a service tag is read as a value`)
     }
+    const ungoverned = ungovernedEffectAt(ctx.adapter, node)
+    if (ungoverned !== undefined) return refuseExpr(ctx, "TSL-E408", node, ungovernedDetail(qualifiedText(node) ?? `the Effect value ${member}`, ungoverned))
     const name = effectNameAt(ctx.adapter, node)
     if (name !== undefined && name.module !== "schema") {
       return refuseExpr(ctx, "TSL-E401", node, `the Effect value ${effectLabel(name)} is not a row of EL-COMP-011 §4`)

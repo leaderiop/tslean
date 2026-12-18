@@ -97,20 +97,29 @@ export function effectModelLabel(model: string): string {
   return model.replace(/^pkg:effect\/(\w+)#/, "$1.")
 }
 
+/** The governed version range of the `effect` package (ADR-EL-016; EL-COMP-001's matrix row `4.x`, incl. `4.0.0-rc.*`,
+ * is its specification; EL-COMP-011 §1; T-P5-15): Effect major 4, its prereleases included (corpus pin `4.0.0-rc.117`).
+ * Every `pkg:effect/…` entry carries it, and the adapter (`adapters/effect.ts`) recognises a declaration of the `effect`
+ * package only when the package's version is inside it (`admitsPackageVersion`); a declaration of any other version, or
+ * of an `effect` package with no version, is refused `TSL-E408`, never lowered by these rows. A second governed major is
+ * the matrix's controlled change (EL-COMP-001 pin policy 3), not an edit of this string. */
+export const EFFECT_PACKAGE_RANGE = "4.x"
+
 const row = (name: string): LibraryModelEntry => ({
   id: `pkg:effect/Effect#${name}`,
   kind: "fn",
   status: "adapter",
+  packageRange: EFFECT_PACKAGE_RANGE,
 })
 
 export const areaEntries: ReadonlyArray<LibraryModelEntry> = [
-  { id: "pkg:effect/Effect#gen", kind: "fn", status: "block-owner" },
+  { id: "pkg:effect/Effect#gen", kind: "fn", status: "block-owner", packageRange: EFFECT_PACKAGE_RANGE },
   ...Object.keys(EFFECT_ROWS).map(row),
-  { id: "pkg:effect/Context#Service", kind: "fn", status: "adapter" },
-  { id: "pkg:effect/Context#Service.op", kind: "method", status: "adapter" },
-  { id: "pkg:effect/Effect#Effect", kind: "type", status: "adapter" },
-  { id: "pkg:effect/Result#Result", kind: "type", status: "adapter" },
-  { id: "pkg:effect/Option#Option", kind: "type", status: "adapter" },
-  { id: "pkg:effect/Layer#Layer", kind: "type", status: "adapter" },
+  { id: "pkg:effect/Context#Service", kind: "fn", status: "adapter", packageRange: EFFECT_PACKAGE_RANGE },
+  { id: "pkg:effect/Context#Service.op", kind: "method", status: "adapter", packageRange: EFFECT_PACKAGE_RANGE },
+  { id: "pkg:effect/Effect#Effect", kind: "type", status: "adapter", packageRange: EFFECT_PACKAGE_RANGE },
+  { id: "pkg:effect/Result#Result", kind: "type", status: "adapter", packageRange: EFFECT_PACKAGE_RANGE },
+  { id: "pkg:effect/Option#Option", kind: "type", status: "adapter", packageRange: EFFECT_PACKAGE_RANGE },
+  { id: "pkg:effect/Layer#Layer", kind: "type", status: "adapter", packageRange: EFFECT_PACKAGE_RANGE },
   { id: "lib:ts/never#type", kind: "type", status: "adapter" },
 ]
