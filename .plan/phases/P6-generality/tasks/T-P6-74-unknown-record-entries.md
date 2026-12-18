@@ -303,3 +303,22 @@ design reason (unlike `===`, R-Identity, `TSL-E303`). The Lean side is generic: 
 - Baseline-only: n/a (no full run by the implementer, §7). Flakes: none. Load 7-15 throughout.
 - Tree: 86fb94af1 (base main 9d093508a).
 - Open: none. Next: reviewer re-checks F3 (S1-S3), then §9 step 5.
+
+### 2026-12-18T16:46Z · wf114-rev-T-P6-74 · review (approved (train), third review)
+- Timestamps: this entry is in UTC (`date -u`); the implementer's reading of my two earlier stamps (local +01:00 written with `Z`) is correct, so the earlier entries are not rewritten and the nit is closed.
+- Reviewed tree 89f8a16d0 (F3 fix 86fb94af1, test-only; base main 9d093508a). §9 step 1: `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty; `node scripts/check-plan.mjs --touches-diff T-P6-74` → exit 0, 28 paths, all inside touches on main. F3 rows read against the three shapes of the second review: they are exactly those shapes, asserted with code, line and message.
+- Acceptance re-run (clean worktree): `npx vitest run packages/front/test/unknown-record-entries.test.ts packages/translate/test/unknown-record-entries.test.ts` → exit 0 (2 files, 48 tests); `npx vitest run packages/front/test/unknown-passthrough-params.test.ts packages/front/test/object-entries-records.test.ts packages/translate/test/unknown-passthrough-params.test.ts packages/translate/test/object-entries-records.test.ts` → exit 0 (4 files, 73 tests).
+- Finding-specific mutations (reviewer's own script, each alone on `unknown-uses.ts`, `npx vitest run packages/front/test/unknown-record-entries.test.ts`, restored, `git diff` empty after):
+  - S1 `keepsElement` option branch → `elem.k === "option"` (payload comparison dropped) → KILLED by `presentStringPairs` (l.56) and `optionalStringPairs` (l.64);
+  - S2 `sameType` map case value comparison dropped → KILLED by `stringRecords` (l.60);
+  - S3 `sameType` option case → `true` → KILLED by `optionalStringPairs` (l.64);
+  - S7 (new, independent) `sameType` tuple case element comparison dropped (length kept) → KILLED by `stringPairs` (l.41), `presentStringPairs`, `optionalStringPairs`.
+  - Survivors: none new (S4-S6 accepted as equivalent in the second review).
+  - [x] **F3 resolved.** [x] Nit resolved.
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0, 759 tasks valid (20 warnings; stale tracker on the branch by design).
+- §9 step 5 (train): rebase onto main 9d093508a is a no-op (merge-base = main HEAD). Reviewer duty R4, in order: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` exit 0 → `node --experimental-strip-types scripts/gen-corpus-lean.mjs` exit 0 → `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` exit 0 (verdict pass; TSL-C3 273/335, 81.49 %); goldens, Lean corpus and digest byte-identical to the branch (no regeneration commit; claims part unchanged from the first review's R3 diff); the untracked-by-touches `.reports/tsl/verify/report.json` rewrite restored.
+- Pre-merge gate (load 3-11 throughout): `npx vitest run packages/front` → exit 0 (181 files, 9004 tests); `npx vitest run packages/translate` → exit 0 (205 files, 3319 tests); `npx vitest run packages/cli` → exit 0 (41 files, 927 tests); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one command per module, each exit 0 "all steps passed": 50-lake-tslean, 51-lake-tslean-tests, 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 77-regeneration, 79-source-maps, 80-drt-pr, 88-census-generality-fresh, 89-generality-proofs, 90-report-claims.
+- hub packages/front/src/lower/expr.ts: clean (shared; no other claimed/in-progress/review task lists it on main, so no co-holder branch to merge-tree against).
+- Flakes: none. Full gate: not run (merge train §9.1; no solo exception: no §7 (a)/(b) path, not an exit task). `pnpm check` exits 0: left to the train.
+- Verdict: approved (train)
+train: ready
