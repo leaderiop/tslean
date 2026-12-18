@@ -342,6 +342,7 @@ function unknownReadType(ctx: LowerContext, node: Node, typed: TypeAt): TsirType
     const t = typed.type
     if (t.k === "str" || t.k === "num" || t.k === "bool" || t.k === "null" || t.k === "undef" || t.k === "lit" || isUnknownType(t)) return t
     if (t.k === "array") return isUnknownType(t.elem) ? t : inspectionOperand(ctx, node) ? UNKNOWN_TYPE : refuseTypedArrayNarrowing(ctx, node)
+    if (plainObjectSlotRead(ctx, node, t)) return t
   }
   const checker = certain(() => ctx.adapter.typeAt(node))
   // A union of kinds (`v is string | number`, `v is "a" | "b"`, `v is boolean | undefined`): no one constructor of the
@@ -358,6 +359,20 @@ function unknownReadType(ctx: LowerContext, node: Node, typed: TypeAt): TsirType
   const elementFacts = element === undefined ? undefined : certain(() => [...ctx.adapter.typeFacts(element)])
   const anyElements = elementFacts !== undefined && (elementFacts.includes("any") || elementFacts.includes("unknown")) && !elementFacts.includes("error")
   return anyElements ? { k: "array", elem: UNKNOWN_TYPE, readonly: false } : inspectionOperand(ctx, node) ? UNKNOWN_TYPE : refuseTypedArrayNarrowing(ctx, node)
+}
+
+/** Is the read `node`, narrowed by the checker to `Record<string, unknown>` (`t`: the plain `map` of the carrier, after a
+ * user predicate `isPlainObject(v)`), taken where the context demands that same plain object (an argument of a parameter,
+ * a binding, a return typed `Record<string, unknown>`), T-P6-74? Then it is read at the plain object, which the translator
+ * extracts from the carrier's `obj` constructor (`TsLean.Unknown.asObj`, a wrong narrowing a model failure). Every other
+ * read keeps the carrier: an inspection, an own-key read (`Object.keys(v)`, `v[k]`) and a pass at `unknown` read the
+ * value as it is. */
+function plainObjectSlotRead(ctx: LowerContext, node: Node, t: TsirType): boolean {
+  if (t.k !== "map" || t.plain !== true || t.key.k !== "str" || !isUnknownType(t.value)) return false
+  let site = node
+  while (site.parent !== undefined && site.parent.kind === SyntaxKind.ParenthesizedExpression) site = site.parent
+  const slot = contextualType(ctx, site)
+  return slot !== undefined && JSON.stringify(typeResolverOf(ctx).resolve(slot)) === JSON.stringify(t)
 }
 
 /** Is the read `node` the operand of an INSPECTION, a use that reads the value at the carrier whatever kind the checker

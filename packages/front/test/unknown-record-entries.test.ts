@@ -8,7 +8,9 @@ import { extractProgram, type ExtractResult } from "../src/extract.ts"
  * them (`unknown-uses.ts#PASSTHROUGH_FORMS`); a tuple literal (or a list of them) storing an `unknown` value or a record
  * widened to the carrier; `Object.fromEntries([])` in an `unknown` slot, typed as the empty plain object of the carrier
  * (`expr.ts#emptyFromEntriesUnknownType`), also inside a tuple the checker types with `any`; and an `unknown` value narrowed
- * to `object` stored in an `unknown` slot of a tuple literal or a conditional (the carrier, never the narrowed record).
+ * to `object` stored in an `unknown` slot of a tuple literal or a conditional (the carrier, never the narrowed record); and
+ * an `unknown` value narrowed to `Record<string, unknown>` by a user predicate read at a slot of that type (the plain
+ * object, which the translator extracts by `TsLean.Unknown.asObj`).
  * What stays refused: a list literal of bare `unknown` values, a library call that is no passthrough form, a callback
  * that inspects an `unknown` value by truthiness or identity, `Object.fromEntries([])` with no `unknown` context, a spread in a list literal of pairs, a narrowed
  * `object` in a slot typed `object`, and a `map` result that is no passthrough shape. Tested at `extractProgram`. */
@@ -70,7 +72,7 @@ function returned(f: TsirFunction): TsirExpr {
 const CARRIER_RECORD: TsirType = { k: "map", key: { k: "str" }, value: UNKNOWN_TYPE, plain: true }
 
 describe("`unknown`-valued records through the passthrough forms and tuple literals are extracted (T-P6-74)", () => {
-  it.each(["entriesOf", "projectedPairs", "indexedPairs", "present", "fromPairs", "emptyRecord", "pairOf", "pairOfRecord", "emptyUnknown", "emptyInPair", "emptyInOptionalPair", "objectInPair", "roundTrip", "pairList", "nonNullInPair", "strInPair", "typedEmpty"])("%s is extracted", async (name) => {
+  it.each(["entriesOf", "projectedPairs", "indexedPairs", "present", "fromPairs", "emptyRecord", "pairOf", "pairOfRecord", "emptyUnknown", "emptyInPair", "emptyInOptionalPair", "objectInPair", "roundTrip", "pairList", "nonNullInPair", "strInPair", "typedEmpty", "sizeIfPlain", "keysIfPlain"])("%s is extracted", async (name) => {
     expect(outcomeOf(await extracted(), "input.ts", name)).toEqual({ status: "extracted", codes: [] })
   })
 
@@ -106,6 +108,16 @@ describe("`unknown`-valued records through the passthrough forms and tuple liter
     expect(object.then).toMatchObject({ k: "array", type: { k: "tuple", elems: [{ k: "str" }, UNKNOWN_TYPE] } })
     // The conditional holds the carrier too, never the checker's narrowed `object` record.
     expect(object.type).toMatchObject({ k: "option", some: { k: "tuple", elems: [{ k: "str" }, UNKNOWN_TYPE] } })
+  })
+})
+
+describe("an `unknown` value narrowed to `Record<string, unknown>` by a user predicate (T-P6-74)", () => {
+  it("is read at the plain object where a `Record<string, unknown>` slot takes it, and as the carrier by an inspection", async () => {
+    const result = await extracted()
+    const size = returned(fn(result, "sizeIfPlain")) as Extract<TsirExpr, { k: "cond" }>
+    expect(size.then).toMatchObject({ k: "call", args: [{ k: "var", type: CARRIER_RECORD }] })
+    const keys = exprsOf(fn(result, "keysIfPlain").body as readonly TsirStmt[]).find((e) => e.k === "libCall" && e.form === "Object.keys:unknown")
+    expect(keys).toMatchObject({ args: [{ k: "var", type: UNKNOWN_TYPE }] })
   })
 })
 

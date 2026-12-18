@@ -28,6 +28,9 @@ export function unknownExtractor(useType: TsirType): string | undefined {
     case "num": return "TsLean.Unknown.asNum"
     case "bool": return "TsLean.Unknown.asBool"
     case "array": return isUnknownType(useType.elem) ? "TsLean.Unknown.asArr" : undefined
+    // A plain object of `unknown` values (`Record<string, unknown>`, the `map` marked `plain`) where a user predicate narrowed
+    // the value and the read lands at such a slot (T-P6-74): the `obj` constructor's fields as the string-keyed carrier.
+    case "map": return useType.plain === true && useType.key.k === "str" && isUnknownType(useType.value) ? "TsLean.Unknown.asObj" : undefined
     // `v === null` / `v === undefined` held: the unit of that kind, extracted only when the carrier is that constructor.
     case "null": return "TsLean.Unknown.asNull"
     case "undef": return "TsLean.Unknown.asUndef"

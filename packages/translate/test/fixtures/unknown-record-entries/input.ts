@@ -61,6 +61,11 @@ const grantsWhole = (tails: ReadonlyArray<ReadonlyArray<string>>): boolean =>
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+const sizeOf = (v: Record<string, unknown>): number => Object.entries(v).length
+
+// A value narrowed to a plain object by the user predicate, read at a `Record<string, unknown>` parameter.
+export const sizeIfPlain = (c: unknown): number => (isPlainObject(c) ? sizeOf(c) : -1)
+
 const projectRec = (
   value: Record<string, unknown>,
   tails: ReadonlyArray<ReadonlyArray<string>>,

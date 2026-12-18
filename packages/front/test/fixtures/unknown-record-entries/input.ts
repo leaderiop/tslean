@@ -37,3 +37,14 @@ export const strInPair = (k: string, c: unknown): Pair | undefined => (typeof c 
 
 // A call the checker types (`T` given) keeps its own type: the empty object of numbers, widened to the carrier at the return.
 export const typedEmpty = (): unknown => Object.fromEntries<number>([])
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+
+const sizeOf = (v: Record<string, unknown>): number => Object.entries(v).length
+
+// Narrowed by the user predicate and read at a `Record<string, unknown>` parameter: read at the plain object.
+export const sizeIfPlain = (c: unknown): number => (isPlainObject(c) ? sizeOf(c) : -1)
+
+// Narrowed alike, read by an own-key inspection: the carrier, as before.
+export const keysIfPlain = (c: unknown): number => (isPlainObject(c) ? Object.keys(c).length : -1)

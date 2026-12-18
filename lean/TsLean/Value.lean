@@ -466,6 +466,32 @@ def asArr : Unknown → Option (List Unknown)
   | .arr xs => some xs
   | _ => none
 
+/-- The own entries of a value narrowed to a plain object (T-P6-74: a user predicate `v is Record<string, unknown>`, such as
+`typeof v === "object" && v !== null && !Array.isArray(v)`, read where a `Record<string, unknown>` is taken), as the
+string-keyed carrier `JsMap Unknown`: the `obj` fields, in their own order ([[OwnPropertyKeys]], the order the codec
+keeps), each name a string key. `none` on any other constructor, an `other` object (a `Date`, a class instance) included:
+its own keys are not in the carrier, so its read is a model failure, never a wrong value. -/
+def asObj : Unknown → Option (JsMap Unknown)
+  | .obj fs => some ⟨fs.map (fun p => (JsKey.str p.1, p.2))⟩
+  | _ => none
+
+/-- A plain object read back: the carrier `TsLean.Unknown.obj (JsMap.ownEntries m)` of a string-keyed `m` (the widening
+of `Record<string, unknown>` to `unknown`, `convert.ts#intoUnknown`) narrows to `m` again. -/
+theorem asObj_obj_ownEntries (m : JsMap Unknown) (h : ∀ p ∈ m.entries, ∃ s, p.1 = JsKey.str s) :
+    asObj (.obj (JsMap.ownEntries m)) = some m := by
+  cases m with
+  | mk es =>
+    simp only [asObj, JsMap.ownEntries, Option.some.injEq, JsMap.mk.injEq]
+    induction es with
+    | nil => rfl
+    | cons e es ih =>
+      obtain ⟨s, hs⟩ := h e (by simp)
+      obtain ⟨k, v⟩ := e
+      simp only at hs
+      subst hs
+      simp only [List.filterMap_cons, List.map_cons, List.cons.injEq, true_and]
+      exact ih (fun p hp => h p (by simp [hp]))
+
 /-- The value a read narrowed by `v === null` holds (the unit of `null`): `none` on any other constructor. -/
 def asNull : Unknown → Option Unit
   | .null => some ()

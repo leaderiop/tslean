@@ -11,10 +11,11 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
  * T-P6-46's `Object.entries` / `Object.fromEntries` rows (`TsLean.JsMap.ownEntries` / `fromEntries`), `map` / `filter`
  * over `[string, unknown]` pairs, tuple literals storing an `unknown` value (a record widened to the carrier at the one
  * conversion point), and `Object.fromEntries([])` in an `unknown` slot (the empty plain object, `TsLean.Unknown.obj []`).
- * `projectRec` / `project` are `fixtures/apps/field-path-project.ts`'s, verbatim: they extract, and the translator refuses
- * `projectRec` at one narrowing this task does not model (T-P6-76: `child` narrowed to `Record<string, unknown>` by the
- * user predicate `isPlainObject` is read as the carrier, which has no conversion to the plain object). The emitted Lean is
- * elaborated by the real compiler and each call is `#guard`ed against the value Node computes by running the fixture, over plain objects
+ * `projectRec` / `project` are `fixtures/apps/field-path-project.ts`'s, verbatim: `child`, narrowed to
+ * `Record<string, unknown>` by the user predicate `isPlainObject`, is read at the `Record<string, unknown>` parameter
+ * through `TsLean.Unknown.asObj` (`sizeIfPlain` is the same read alone, `#guard`ed; `project` reads the ES `Map` of
+ * `groupByHead` through the opaque external `Map#get`, so it is elaborated, not evaluated). The emitted Lean is elaborated by
+ * the real compiler and each call is `#guard`ed against the value Node computes by running the fixture, over plain objects
  * with array-index keys, nested objects, `null`, `undefined`, arrays and the empty object. */
 
 const DIR = "packages/translate/test/fixtures/unknown-record-entries"
@@ -111,6 +112,7 @@ function guards(): string[] {
     const m = `(⟨[${Object.keys(o).map((k) => `(TsLean.JsKey.str ${s(k)}, ${n(o[k]!)})`).join(", ")}]⟩ : TsLean.JsMap TsLean.JsNum)`
     rows.push(is(`numbersAsUnknown ${m}`, unknownTerm(js.numbersAsUnknown!(o))))
   }
+  for (const v of [{}, { a: 1, b: { c: null } }, null, undefined, [1, 2], "s", 0]) rows.push(is(`sizeIfPlain ${unknownTerm(v)}`, n(js.sizeIfPlain!(v) as number)))
   rows.push(isRecord("emptyRecord", js.emptyRecord!() as Record<string, unknown>))
   rows.push(is("emptyUnknown", unknownTerm(js.emptyUnknown!())))
   rows.push(is(`emptyInPair ${s("k")}`, pair(js.emptyInPair!("k") as [string, unknown])))
@@ -126,18 +128,17 @@ describe("`unknown`-valued records through `Object.entries` / `fromEntries`, `ma
   it("every declaration of the fixture extracts, `projectRec` and `project` included", () => {
     const mine = outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`)).map((o) => [o.decl.slice(`v:${REL}#`.length), o.status])
     expect(mine.filter(([, status]) => status !== "extracted")).toEqual([])
-    expect(mine.map(([name]) => name)).toEqual(expect.arrayContaining(["projectRec", "project", "entriesOf", "fromPairs", "present", "pairOf", "emptyUnknown", "emptyInOptionalPair", "objectInPair"]))
+    expect(mine.map(([name]) => name)).toEqual(expect.arrayContaining(["projectRec", "project", "sizeIfPlain", "entriesOf", "fromPairs", "present", "pairOf", "emptyUnknown", "emptyInOptionalPair", "objectInPair"]))
   })
 
-  it("the translator refuses `projectRec` only at the argument narrowed by `isPlainObject` (T-P6-76), `project` through it, and an ES `Map` at `unknown`", () => {
+  it("only an ES `Map` at `unknown` is refused by the translator; `projectRec` and `project` are emitted", () => {
     const declarations = translate([mod]).declarations
-    expect(declarations.get(`v:${REL}#projectRec`)).toMatchObject({ status: "refused", code: "TSL-E512" })
-    expect((declarations.get(`v:${REL}#projectRec`) as { readonly detail: string }).detail).toMatch(/^parameter at .*: an opaque type → Map<str, an opaque type> has no conversion$/)
-    expect(declarations.get(`v:${REL}#project`)).toMatchObject({ status: "refused", code: "TSL-E507" })
     const refused = [...declarations.entries()].filter(([id, d]) => id.startsWith(`v:${REL}#`) && d.status !== "emitted").map(([id]) => id.slice(`v:${REL}#`.length))
-    expect(refused.sort()).toEqual(["esMapAsUnknown", "project", "projectRec"])
+    expect(refused).toEqual(["esMapAsUnknown"])
     // An ES `Map` is no plain object: no conversion to the carrier (`convert.ts#intoUnknown` widens only a `plain` map).
     expect(declarations.get(`v:${REL}#esMapAsUnknown`)).toMatchObject({ status: "refused", code: "TSL-E512" })
+    // `child`, narrowed by `isPlainObject`, is read at the `Record<string, unknown>` parameter through `TsLean.Unknown.asObj`.
+    expect(moduleText(mod).join("\n")).toMatch(/TsLean\.Unknown\.asObj child\)\.getDM/)
   })
 
   it("the forms translate to their `TsLean.JsMap` rows over the carrier, with no opaque external", () => {
@@ -163,6 +164,7 @@ describe("`unknown`-valued records through `Object.entries` / `fromEntries`, `ma
       is(`entriesOf ${record({ b: 1, 1: 2 })}`, pairs([["b", 1], ["1", 2]])),
       isRecord(`roundTrip ${record({ a: { b: 1, c: 2 } })}`, { a: { b: 1 } }),
       is("emptyUnknown", unknownTerm({ k: null })),
+      is(`sizeIfPlain ${unknownTerm([1])}`, n(0)),
       is(`emptyInOptionalPair ${s("k")} false`, optionalPair(["k", {}])),
     ]
     for (const row of wrong) {
