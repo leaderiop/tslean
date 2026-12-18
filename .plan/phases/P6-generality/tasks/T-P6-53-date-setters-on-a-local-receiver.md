@@ -61,7 +61,7 @@ D-17: ownership is enforced, not assumed. Today spec 007 §4a lists `Date` write
 
 ## Acceptance criteria
 
-- [ ] tempo's `addDay` and `monthEnd` pass the ownership stage (their remaining refusals, if any, are named in the handoff with their codes)
+- [ ] tempo's `addDay` and `monthEnd` shapes pass the ownership stage over an owned local `Date` (`const d = new Date(x)`), and the real functions' remaining refusals are named in the handoff with their codes; the provenance of tempo's `const d = date(x)` (a user call's result) is [T-P6-75](T-P6-75-call-result-provenance.md)'s (amended 2026-12-18 by the implementer when filing T-P6-75: spec 007 §1 reads a call result as unknown origin, so §2-§4 admit no write to it, record or `Date`)
 - [ ] the alias grid agrees with Node or refuses; no row is modelled as a copy — `pnpm vitest run packages/translate/test/date-setters-local.test.ts` → exit 0
 - [ ] a setter on a non-admitted operand stays `TSL-E313` with its `freshnessWitness` — `pnpm vitest run packages/front/test/date-setters-local.test.ts` → exit 0
 - [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0

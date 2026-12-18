@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: L
 priority: normal
-depends_on: [T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-04, T-P6-01b, T-P6-26, T-P6-27, T-P6-31, T-P6-32, T-P6-44, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-60, T-P6-68]
+depends_on: [T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-04, T-P6-01b, T-P6-26, T-P6-27, T-P6-31, T-P6-32, T-P6-44, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-60, T-P6-68, T-P6-75]
 human_gate: null
 touches:
   - "proof/TsLeanProofs/Generality/B/**"
@@ -85,3 +85,6 @@ The generality claim needs proofs, not only extraction rates (KPI-GATES P6 row 3
 
 ### 2026-12-16T19:00Z · wf97-impl-T-P6-58 (filing, PROTOCOL §6 step 5) · todo → todo
 - `depends_on` += T-P6-68: tempo's `diffRound` (on `diffDays`'s path, D-13 §6 property 4) ends in `r == 0 ? 0 : r`, refused `TSL-E200` (loose equality) once T-P6-58 admits its `Math[method](value)`.
+
+### 2026-12-18 · wf113-impl-T-P6-53 · todo → todo (plan note: `depends_on` += T-P6-75)
+- `depends_on` += T-P6-75 (the provenance of a user call's result: tempo's `addDay` / `monthEnd` start with `const d = date(inputDate)`, which spec 007 §1 reads as unknown origin, so their setters stay `TSL-E313` after T-P6-53 and T-P6-54; filed by T-P6-53).
