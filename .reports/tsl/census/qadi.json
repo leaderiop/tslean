@@ -1668,9 +1668,9 @@
     {
       "source": "Obligation.ts",
       "declared": 6,
-      "extracted": 0,
+      "extracted": 1,
       "typeOnly": 3,
-      "refused": 3,
+      "refused": 2,
       "advisory": 0,
       "loc": 89,
       "refusals": [
@@ -1684,12 +1684,6 @@
           "decl": "v:packages/core/src/Obligation.ts#unionObligations",
           "codes": [
             "TSL-E401"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Obligation.ts#bindingObligations",
-          "codes": [
-            "TSL-E101"
           ]
         }
       ]
@@ -4065,12 +4059,12 @@
   "summary": {
     "modules": 73,
     "declaredTotal": 986,
-    "extractedTotal": 93,
+    "extractedTotal": 94,
     "typeOnlyTotal": 350,
-    "refusedTotal": 543,
+    "refusedTotal": 542,
     "advisoryTotal": 0,
     "panicTotal": 0,
-    "extractionRate": 0.0943,
+    "extractionRate": 0.0953,
     "codeRanking": [
       {
         "code": "TSL-E401",
@@ -4090,7 +4084,7 @@
       },
       {
         "code": "TSL-E101",
-        "count": 45
+        "count": 44
       },
       {
         "code": "TSL-E402",
@@ -4527,9 +4521,8 @@
       {
         "source": "Obligation.ts",
         "legacyExtracted": 3,
-        "newExtracted": 0,
+        "newExtracted": 1,
         "newRefusedCodes": [
-          "TSL-E101",
           "TSL-E214",
           "TSL-E401"
         ]
