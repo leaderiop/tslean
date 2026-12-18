@@ -213,3 +213,18 @@ reads `RegExp#test` on a `const` literal without `g` as the non-writing call T-P
 - Baseline-only: n/a (no full run by the implementer, §7).
 - Flakes: none. Deviations: none new.
 - Next: reviewer — F3, F4.
+
+### 2026-12-18T02:40Z · wf108-rev-T-P6-44 · review → review (approved (train), third review)
+- Reviewed `54d0d6346` (base `main` `f5b04da5a`), test-only fixes F3/F4. §9 step 1: `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty; `node scripts/check-plan.mjs --touches-diff T-P6-44` → exit 0 (32 paths inside its touches on `main`). No new deviation; deviations 1–3 accepted in the earlier reviews.
+- Acceptance re-run: `npx vitest run packages/front/test/regex-match.test.ts packages/translate/test/regex-match.test.ts packages/front/test/regex-literal.test.ts packages/translate/test/tuples.test.ts` → exit 0, 4 files, 35 passed.
+- Reviewer mutations (front `regex-match.test.ts`): `lastIndexFreeCall` → `source === "stateless"` (F3) → killed (`the module-state scan …`); → `source === "fresh"` → killed (2 tests); `MATCH_ARRAY_PROPERTIES` without `"indices"` (F4) → killed (`a read of a match array's own property …`). 3/3 killed, no survivor. F3, F4 closed.
+- Rebased onto `main` `65a97f6b8` (T-P6-72, T-P5-11 merged). Conflict only in the append-only `spec/README.md` Change History cell (twice: the entry and its F1 extension): both entries kept, this task's CCR-EL-335 entry renumbered 1.336 → 1.338, Revision 1.338; `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (328 registered, 328 cited).
+- R4: `node scripts/tsl-census.mjs --corpus generality` on the rebased tree → exit 0, byte-identical (no change to commit). TSIR goldens, Lean corpus, digest not listed; steps 72, 74, 77 green (unchanged).
+- Pre-merge gate (rebased tree): `npx vitest run packages/tsir` → exit 0, 33 files, 2079 passed; `npx vitest run packages/front` → exit 0, 174 files, 8898 passed; `npx vitest run packages/translate` → exit 0, 199 files, 3295 passed. Check-steps, one per command (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <NN>`): 83-builtin-ids, 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 77-regeneration, 79-source-maps, 88-census-generality-fresh → each exit 0; tree clean afterwards.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0; `node scripts/check-lean-axioms.mjs TsLean` → 0; `npx vitest run tests/vitest-projects.test.ts` → exit 0, 7 passed (`SPAWNING_TESTS` membership hunk).
+- Hubs: `packages/front/src/lower/expr.ts`, `packages/tsir/src/builtins/forms.ts`, `packages/translate/src/facade.ts`: clean (no other active holder on `main`).
+- Not a solo exception (no §7 (a)/(b) diff, not an exit task, priority normal). Full gate: deferred to the merge train (§9.1); "`pnpm check` exits 0" stays unticked until the train's run.
+- Baseline-only: n/a (no full gate by the reviewer; train).
+- Flakes: none. Load 7–19.
+- Verdict: approved (train).
+train: ready
