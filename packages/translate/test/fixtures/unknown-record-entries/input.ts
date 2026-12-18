@@ -66,6 +66,9 @@ const sizeOf = (v: Record<string, unknown>): number => Object.entries(v).length
 // A value narrowed to a plain object by the user predicate, read at a `Record<string, unknown>` parameter.
 export const sizeIfPlain = (c: unknown): number => (isPlainObject(c) ? sizeOf(c) : -1)
 
+// Narrowed alike and read at a `Record<string, unknown>` parameter whose result shows the entries in their own order.
+export const entriesIfPlain = (c: unknown): ReadonlyArray<Pair> => (isPlainObject(c) ? entriesOf(c) : [])
+
 const projectRec = (
   value: Record<string, unknown>,
   tails: ReadonlyArray<ReadonlyArray<string>>,

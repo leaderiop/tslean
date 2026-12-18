@@ -112,7 +112,10 @@ function guards(): string[] {
     const m = `(⟨[${Object.keys(o).map((k) => `(TsLean.JsKey.str ${s(k)}, ${n(o[k]!)})`).join(", ")}]⟩ : TsLean.JsMap TsLean.JsNum)`
     rows.push(is(`numbersAsUnknown ${m}`, unknownTerm(js.numbersAsUnknown!(o))))
   }
-  for (const v of [{}, { a: 1, b: { c: null } }, null, undefined, [1, 2], "s", 0]) rows.push(is(`sizeIfPlain ${unknownTerm(v)}`, n(js.sizeIfPlain!(v) as number)))
+  for (const v of [{}, { a: 1, b: { c: null } }, null, undefined, [1, 2], "s", 0, ...OBJECTS]) {
+    rows.push(is(`sizeIfPlain ${unknownTerm(v)}`, n(js.sizeIfPlain!(v) as number)))
+    rows.push(is(`entriesIfPlain ${unknownTerm(v)}`, pairs(js.entriesIfPlain!(v) as [string, unknown][])))
+  }
   rows.push(isRecord("emptyRecord", js.emptyRecord!() as Record<string, unknown>))
   rows.push(is("emptyUnknown", unknownTerm(js.emptyUnknown!())))
   rows.push(is(`emptyInPair ${s("k")}`, pair(js.emptyInPair!("k") as [string, unknown])))
@@ -128,7 +131,7 @@ describe("`unknown`-valued records through `Object.entries` / `fromEntries`, `ma
   it("every declaration of the fixture extracts, `projectRec` and `project` included", () => {
     const mine = outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`)).map((o) => [o.decl.slice(`v:${REL}#`.length), o.status])
     expect(mine.filter(([, status]) => status !== "extracted")).toEqual([])
-    expect(mine.map(([name]) => name)).toEqual(expect.arrayContaining(["projectRec", "project", "sizeIfPlain", "entriesOf", "fromPairs", "present", "pairOf", "emptyUnknown", "emptyInOptionalPair", "objectInPair"]))
+    expect(mine.map(([name]) => name)).toEqual(expect.arrayContaining(["projectRec", "project", "sizeIfPlain", "entriesIfPlain", "entriesOf", "fromPairs", "present", "pairOf", "emptyUnknown", "emptyInOptionalPair", "objectInPair"]))
   })
 
   it("only an ES `Map` at `unknown` is refused by the translator; `projectRec` and `project` are emitted", () => {
