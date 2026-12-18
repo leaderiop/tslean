@@ -26,6 +26,7 @@ touches:
   - "lean/TsLeanCorpus.lean"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/census/qadi.json"
+  - ".reports/tsl/drt/pr.json"
   - ".reports/tsl/census/generality/**"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/016-construct-coverage.md"
