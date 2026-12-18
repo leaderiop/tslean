@@ -3,7 +3,7 @@ id: T-P6-72
 title: "Judge a Context.Service port operation by a declared contract under R-External, and port the two blocked SignatureHistory theorems"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf108-impl-T-P6-72
 claimed_at: "2026-12-17T13:36Z"
 size: M
@@ -73,7 +73,7 @@ T-P5-04a (`.plan/reports/P5-proof-port/T-P5-04a.md`) restated 15 of the 17 legac
 - [x] an uncontracted function value handed a writable record still refuses `TSL-E309` (test)
 - [x] `lake build TsLeanProofs` exits 0 and `node scripts/check-lean-axioms.mjs TsLeanProofs` is clean
 - [x] both theorems appear in the handoff with their new theorem or an obsolete reason
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -165,3 +165,11 @@ T-P5-04a (`.plan/reports/P5-proof-port/T-P5-04a.md`) restated 15 of the 17 legac
 - Not a solo exception: no §7 (a)/(b) path in the diff, not an exit task. Full gate: the merge train (§9.1). baseline-only: pending the train's full gate.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-18T02:52Z · wf108-train-1 · review → done
+- Merge train wf108-train-1 (PROTOCOL §9.1), carrying T-P5-11 then T-P6-72; boarded at main d054fa4d1. T-P6-72 stacked on T-P5-11 (position 2, last).
+- Append-only conflict resolved by the train in `spec/README.md` (the Document Control Change History cell, §8): both entries kept in stack order, T-P6-72's CCR-EL-331 entry renumbered **1.337** above T-P5-11's 1.336 (CCR-EL-334), Revision 1.337. Recorded in commit 0abd669a6 ("T-P6-72: train wf108-train-1 resolves append-only conflict (spec/README.md)" in its message). `node spec/scripts/check-registries.mjs` → 5 registries OK; `check-links.mjs` → 289 active links OK; `check-ccr.mjs` → 327 registered, 327 cited, coverage OK.
+- R4 on the stack top (TSIR goldens → Lean corpus → digest): `gen-tsir-goldens.mjs` → 53 goldens, no change; `gen-corpus-lean.mjs` → 158 files, no change; `pnpm ts-lean verify --gate --report … --digest …` → verdict pass (TSL-C3 271/335, 80.90 %), digest unchanged (claims part as in the reviewer's entry). No regeneration commit needed. `.reports/tsl/drt/pr.json` pin stays fresh with T-P5-11 below it (step 80-drt-pr ok in the gate).
+- full gate: train wf108-train-1, `pnpm check` on the stack top e2334cd2e → exit 0, `run-check: all steps passed` (36 steps ok); vitest 3 failed | 17261 passed (17264), the 3 failures being the KNOWN-FAILURE `evaluate-decision.differential` tests. baseline-only: yes.
+- main moved during the gate (d054fa4d1 → f5b04da5a): two `plan(amend)` commits on T-P6-44's task file only; the stack was rebased onto f5b04da5a with no conflict (§9 step 3 rule: nothing to re-run beyond `check-plan`).
+- Acceptance line "`pnpm check` exits 0" ticked from that run. Status: done.
