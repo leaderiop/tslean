@@ -1096,23 +1096,6 @@ function ownReturns(body: readonly TsirStmt[]): Extract<TsirStmt, { readonly k: 
   return out
 }
 
-/** Whether `fn` may have a fresh result at all (T-P6-75): a plain function whose result can hold a reference. An async
- * function returns a promise, and a body with a generator block (`Effect.gen`) or a `yield*` returns what that machinery
- * builds, not its `return` value: neither is judged here. */
-function freshResultCandidate(fn: TsirFunction): boolean {
-  if (PRIMITIVE_KINDS.has(fn.result.k) || fn.effects.async) return false
-  let generator = false
-  walkStmts(fn.body, {
-    stmt: (statement) => {
-      if (statement.k === "genBlock") generator = true
-    },
-    expr: (expr) => {
-      if (expr.k === "yieldStar") generator = true
-    },
-  })
-  return !generator
-}
-
 /** The user functions whose every call result is fresh storage the caller alone holds (T-P6-75, spec 007 §1 *Fresh
  * result*): every `return` of the function's own body hands back
  *
@@ -1130,12 +1113,15 @@ function freshResultCandidate(fn: TsirFunction): boolean {
  * module constant holding one are never in it: their bodies are not here to judge. `retains` is the program's
  * retention summary (`retentionFixpoint`). */
 export function freshResults(functions: readonly TsirFunction[], retains: RetentionOracle): ReadonlySet<string> {
-  const candidates = functions.filter(freshResultCandidate)
+  // An async function's result is a promise, not the value it returns. (A generator block, `Effect.gen`, is a lambda's
+  // body: `ownReturns` never reads its `return`, and the function's own `return` hands out the library call's result.)
+  const candidates = functions.filter((fn) => !fn.effects.async)
   let fresh = new Set<string>(candidates.map((fn) => String(fn.id)))
   for (;;) {
     const next = new Set<string>()
+    // Monotone in the set (a larger set only makes more values fresh, more locals allocated and fewer escapes), so from
+    // the full set every round keeps a subset of the last, and equal sizes mean the fixpoint.
     for (const fn of candidates) {
-      if (!fresh.has(String(fn.id))) continue
       const returns = ownReturns(fn.body)
       let facts: Facts | undefined
       const ownedOnlyReturned = (value: TsirExpr): boolean => {
@@ -1143,13 +1129,8 @@ export function freshResults(functions: readonly TsirFunction[], retains: Retent
         const local = String(value.ref) as LocalId
         facts ??= collect(fn, retains, undefined, fresh)
         const held = facts.contents.get(local)
-        return (
-          facts.allocated.has(local) &&
-          !facts.escaped.has(local) &&
-          !facts.params.includes(local) &&
-          !facts.selfStored.has(local) &&
-          (held === undefined || (held.locals.size === 0 && !held.unknown))
-        )
+        // A parameter is never locally allocated; a local holding one value twice holds a value of unknown origin.
+        return facts.allocated.has(local) && !facts.escaped.has(local) && (held === undefined || (held.locals.size === 0 && !held.unknown))
       }
       const ok = returns.every((r) => r.value === null || isUniquelyOwned(r.value, fresh) || ownedOnlyReturned(r.value))
       if (ok) next.add(String(fn.id))

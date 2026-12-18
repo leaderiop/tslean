@@ -40,15 +40,17 @@ export function onCaptured(t: number): number {
   return d.getUTCDate()
 }
 
-function make(t: number): Date {
-  return new Date(t)
+function pass(d: Date): Date {
+  return d
 }
 
-/** The result of a user call: its provenance is unknown to the caller (the callee may keep it). */
+/** The result of a user call that returns its argument: not a fresh result (T-P6-75, spec 007 §1), the caller's
+ * `shared` is the object the setter writes. */
 export function onCallResult(t: number): number {
-  const d = make(t)
+  const shared = new Date(t)
+  const d = pass(shared)
   d.setUTCDate(5)
-  return d.getUTCDate()
+  return shared.getUTCDate()
 }
 
 /** Stored in an array, then written through the local. */

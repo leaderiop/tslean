@@ -145,7 +145,8 @@ export async function extractProgram(
       // A user call's result is a local builder's fresh storage only when the callee returns fresh, unshared values
       // (T-P6-75, spec 007 §4a): the lowering admitted such builders provisionally, one declaration at a time; the
       // whole program's fact re-judges them here, before any pass reads the program as final.
-      refuseAfterLowering(program, outcomes, provisionalRefusals(program))
+      // (TEST ONLY `keepReceiverMutation` keeps every declaration `TSL-E313` would refuse, these included.)
+      if (options.keepReceiverMutation !== true) refuseAfterLowering(program, outcomes, provisionalRefusals(program))
       // The declared exact boundaries (`//@ exact <param>`, T-P3-11) feed
       // R-Exact, so they are scanned before the passes run.
       const boundaries = collectExactBoundaries(program, options.repoRoot)

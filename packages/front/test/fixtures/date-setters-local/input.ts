@@ -1,7 +1,8 @@
 // T-P6-53: which `Date` setter receivers spec 007 §4a admits (CCR-EL-313), judged by
 // `packages/front/test/date-setters-local.test.ts`. Admitted: an owned, non-escaping local `Date` (declared by fresh
 // storage in its own frame, never assigned, aliased, captured or handed out except by `return`), exactly where a local
-// builder's write is admitted. Everything else keeps `TSL-E313` with its freshness witness.
+// builder's write is admitted, the result of a user call with a fresh result included (T-P6-75). Everything else keeps
+// `TSL-E313` with its freshness witness.
 
 export function ownedCopy(input: Date, n: number): Date {
   const d = new Date(input)
@@ -62,6 +63,7 @@ export function outerBuilderInLambda(ts: number[]): number {
   return d.getTime()
 }
 
+// T-P6-75: `make` returns a fresh `Date` it keeps no reference to (spec 007 §1 *Fresh result*), so the caller owns it.
 function make(t: number): Date {
   return new Date(t)
 }

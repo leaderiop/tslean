@@ -1,5 +1,6 @@
 import { exprParts, isPrimitiveType, walkExpr, walkStmts, type DeclId, type LocalId, type Place, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirVisitor } from "@ts-lean/tsir"
-import { isFreshStorage, valueRoots, writeCallOf, type ValueRoots } from "./value-sources.ts"
+import { programFreshResults } from "./ownership/local.ts"
+import { isFreshStorage, NO_FRESH_RESULTS, valueRoots, writeCallOf, type FreshResults, type ValueRoots } from "./value-sources.ts"
 
 /** Refine every function's `EffectSummary.throws` to a fixpoint over the
  * module-local call graph (T-P0-10): a function throws if its body throws,
@@ -184,7 +185,7 @@ const project = (roots: ValueRoots): Reach => ({ same: roots.same, part: union(r
 /** The value flow of `expr` (see {@link Reach}): its {@link valueRoots}, class by class. A
  * built-in that returns one of its operands (`xs.sort()`, `o.valueOf()`) is `is` that operand, so
  * its result is the operand's `same` roots and only the OTHER operands (a comparator) are parts. */
-const flowOf = (expr: TsirExpr): Reach => project(valueRoots(expr))
+const flowOf = (expr: TsirExpr, fresh: FreshResults = NO_FRESH_RESULTS): Reach => project(valueRoots(expr, fresh))
 
 function placeRootAndDepth(place: Place): { readonly root: LocalId; readonly depth: number } {
   let depth = 0
@@ -233,8 +234,11 @@ export interface ParamMutationFacts {
  * mutating call (`[...b].sort()`) is not the parameter. Mutation by an
  * uncontracted external or a function value the IR does not see is R-External
  * (TSL-E309, T-P3-10), not this summary. */
-export function paramMutationFacts(statements: readonly TsirStmt[], paramIds: readonly LocalId[]): ParamMutationFacts {
+export function paramMutationFacts(statements: readonly TsirStmt[], paramIds: readonly LocalId[], fresh: FreshResults = NO_FRESH_RESULTS): ParamMutationFacts {
   const params = new Set(paramIds)
+  // T-P6-75: the result of a call of a function with a fresh result is no part of its arguments (`const d = copy(p);
+  // d.setUTCDate(1)` writes a new `Date`, not `p`). `NO_FRESH_RESULTS` (the lowering's reading) keeps it a part of them.
+  const flow = (expr: TsirExpr): Reach => flowOf(expr, fresh)
   const is = new Map<LocalId, Set<LocalId>>()
   const holds = new Map<LocalId, Set<LocalId>>()
   let changed = false
@@ -286,29 +290,29 @@ export function paramMutationFacts(statements: readonly TsirStmt[], paramIds: re
     changed = false
     walkStmts(statements, {
       stmt: (statement) => {
-        if (statement.k === "let" && statement.init !== null) bind(statement.id, flowOf(statement.init))
+        if (statement.k === "let" && statement.init !== null) bind(statement.id, flow(statement.init))
         if (statement.k === "assign") {
           const { root, depth } = placeRootAndDepth(statement.target)
-          const value = flowOf(statement.value)
+          const value = flow(statement.value)
           if (depth === 0) bind(root, value)
           else add(holds, root, reachOf(value))
         }
         // An element of the iterable is a part of it.
-        if (statement.k === "forOf") bind(statement.binding, { same: NONE, part: rootsOf(flowOf(statement.iterable)), holds: NONE })
+        if (statement.k === "forOf") bind(statement.binding, { same: NONE, part: rootsOf(flow(statement.iterable)), holds: NONE })
         if (statement.k === "try" && statement.catchBinding !== null) add(is, statement.catchBinding, params)
       },
       expr: (expr) => {
         const call = writeCallOf(expr)
         if (call !== undefined && call.operand !== null) {
           // The written operand may now hold every other operand of the call.
-          const operand = rootsOf(flowOf(call.operand))
+          const operand = rootsOf(flow(call.operand))
           const others = exprParts(expr).filter((part) => !Array.isArray(part) && part !== call.operand) as TsirExpr[]
-          const stored = unionAll(others.map((other) => reachOf(flowOf(other))))
+          const stored = unionAll(others.map((other) => reachOf(flow(other))))
           for (const root of operand) add(holds, root, stored)
         }
         if (expr.k === "lambda") {
           const host = directCallbacks.get(expr)
-          const received = host === undefined ? params : unionAll(exprParts(host).filter((part) => !Array.isArray(part)).map((part) => reachOf(flowOf(part as TsirExpr))))
+          const received = host === undefined ? params : unionAll(exprParts(host).filter((part) => !Array.isArray(part)).map((part) => reachOf(flow(part as TsirExpr))))
           for (const param of expr.params) add(is, param.id, received)
         }
       },
@@ -335,10 +339,10 @@ export function paramMutationFacts(statements: readonly TsirStmt[], paramIds: re
     expr: (expr) => {
       const call = writeCallOf(expr)
       if (call !== undefined && call.indirect !== true && call.operand !== null && !isFreshStorage(call.operand)) {
-        mark(expr, resolve(flowOf(call.operand)).is)
+        mark(expr, resolve(flow(call.operand)).is)
       }
       if (expr.k === "call" && String(expr.callee).startsWith("v:")) {
-        edges.push({ callee: expr.callee as DeclId, site: expr, argParams: expr.args.map((arg) => new Set([...reachOf(flowOf(arg))].filter((p) => params.has(p)))) })
+        edges.push({ callee: expr.callee as DeclId, site: expr, argParams: expr.args.map((arg) => new Set([...reachOf(flow(arg))].filter((p) => params.has(p)))) })
       }
     },
   })
@@ -358,9 +362,16 @@ export function refineMutationEffects(program: TsirProgram): TsirProgram {
   for (const fn of functions) byId.set(fn.id, fn)
   const mutated = new Map<DeclId, Set<LocalId>>()
   const edgesOf = new Map<DeclId, readonly MutationEdge[]>()
+  // The program's fresh results (T-P6-75): the lowering marked a parameter mutated when a write reached a call result
+  // built from it (`NO_FRESH_RESULTS`); a parameter only such a fresh result reached is not mutated, so it leaves the
+  // lowering's summary here. Every other reason the lowering had stays (the precise facts find it again).
+  const fresh = programFreshResults(program)
   for (const fn of functions) {
-    const facts = paramMutationFacts(fn.body, fn.params.map((p) => p.id))
-    mutated.set(fn.id, new Set([...fn.effects.mutatesParams, ...facts.direct]))
+    const ids = fn.params.map((p) => p.id)
+    const facts = paramMutationFacts(fn.body, ids, fresh)
+    const conservative = fresh.size === 0 ? facts : paramMutationFacts(fn.body, ids)
+    const spurious = new Set(conservative.direct.filter((id) => !facts.direct.includes(id)))
+    mutated.set(fn.id, new Set([...fn.effects.mutatesParams.filter((id) => !spurious.has(id)), ...facts.direct]))
     edgesOf.set(fn.id, facts.edges)
   }
   let changed = true

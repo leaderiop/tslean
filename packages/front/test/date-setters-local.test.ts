@@ -8,7 +8,7 @@ import { extractCached, type Extraction } from "./support/extract-cache.ts"
  * exactly where §2-§4 admit a write to a local builder of the same provenance (T-P2-31): the local is declared in its own
  * frame by fresh storage (`new Date(t)`, `new Date(d)`), never assigned, and every other occurrence only reads it (a
  * getter, `getTime`) or moves it out by `return`. Every other operand keeps `TSL-E313` with its freshness witness: a
- * parameter, a field, an alias, a capture, a module constant, the result of a user call, a stored or kept value, a write
+ * parameter, a field, an alias, a capture, a module constant, the result of a user call that is not fresh (T-P6-75), a stored or kept value, a write
  * in a `finally`. A setter whose result is used, and the local-time setters (`TSL-E214`, realm.8, T-P6-54), are no
  * rebinding. */
 const DIR = "packages/front/test/fixtures/date-setters-local"
@@ -44,7 +44,8 @@ describe("Date setters on a local receiver (T-P6-53)", () => {
   }
 
   it("a setter on an owned, non-escaping local `Date` extracts: the update is the local's own (a rebinding, never an external)", () => {
-    for (const name of ["ownedCopy", "ownedTime", "inLambda", "freshOperand"]) expect(outcome(FILE, name), name).toMatchObject({ status: "extracted" })
+    // `onCallResult`: the result of a user call whose every return is fresh (T-P6-75, spec 007 §1 *Fresh result*)
+    for (const name of ["ownedCopy", "ownedTime", "inLambda", "freshOperand", "onCallResult"]) expect(outcome(FILE, name), name).toMatchObject({ status: "extracted" })
     expect(setters(FILE, "ownedCopy")).toEqual(["setUTCDate"])
     expect(setters(FILE, "ownedTime")).toEqual(["setTime", "setUTCHours"])
     expect(setters(FILE, "inLambda")).toEqual(["setUTCMinutes"])
@@ -57,7 +58,6 @@ describe("Date setters on a local receiver (T-P6-53)", () => {
       aliasLocal: "`Date#setUTCDate` mutates its receiver, the local `a`",
       onCaptured: "`Date#setUTCDate` mutates its receiver, the local `d`",
       outerBuilderInLambda: "`Date#setTime` mutates its receiver, the local `d`",
-      onCallResult: "`Date#setUTCDate` mutates its receiver, the local `d`",
       onModuleConstant: "`Date#setUTCDate` mutates its receiver, the module constant `EPOCH`",
       stored: "`Date#setUTCDate` mutates its receiver, the local `d`",
       resultKept: "`Date#setUTCDate` mutates its receiver, the local `d`",
@@ -97,9 +97,10 @@ describe("Date setters on a local receiver (T-P6-53)", () => {
     // tempo's own local-time setters: realm.8 (T-P6-54)
     expect(outcome(TEMPO, "addDay")).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
     expect(outcome(TEMPO, "monthEnd")).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
-    // tempo's `const d = date(x)`: the result of a user call is no owned local (T-P6-75)
-    expect(outcome(TEMPO, "viaDateAddDay")).toMatchObject({ status: "refused", codes: ["TSL-E313"] })
-    expect(outcome(TEMPO, "viaDateMonthEnd")).toMatchObject({ status: "refused", codes: ["TSL-E313"] })
+    // tempo's `const d = date(x)`: `date()` returns a fresh `Date`, so the caller owns it (T-P6-75)
+    expect(outcome(TEMPO, "viaDateAddDay")).toMatchObject({ status: "extracted" })
+    expect(outcome(TEMPO, "viaDateMonthEnd")).toMatchObject({ status: "extracted" })
+    expect(setters(TEMPO, "viaDateMonthEnd")).toEqual(["setUTCDate", "setUTCMonth", "setUTCDate"])
   })
 
   it("the time-value getters READ their receiver (a value result), so a builder may be read between its updates", () => {

@@ -48,11 +48,11 @@ export interface ReceiverMutation {
 }
 
 /** The lowering's reading of a user call's result (T-P6-75): it judges one declaration before the program is whole, so
- * it reads every call of a module-level declaration (`v:` callee) as a fresh result, PROVISIONALLY. A builder admitted on
- * that reading only is re-judged once the program is whole, by {@link provisionalBuilderRefusals} under the program's
- * `freshResults` (`ownership/local.ts`), from `extract.ts`: a callee that is not in that set refuses the declaration
- * `TSL-E313` there. A function value (`l:` callee) is never read so. */
-export const PROVISIONAL_FRESH_RESULTS: FreshResults = { has: (callee) => callee.startsWith("v:") }
+ * it reads every user call as a fresh result, PROVISIONALLY. A builder admitted on that reading only is re-judged once
+ * the program is whole, by {@link provisionalBuilderRefusals} under the program's `freshResults` (`ownership/local.ts`),
+ * from `extract.ts`: a callee that is not in that set (a function value, a function the program does not hold, a
+ * function that may keep or share what it returns) refuses the declaration `TSL-E313` there. */
+export const PROVISIONAL_FRESH_RESULTS: FreshResults = { has: () => true }
 
 /** Every receiver-mutating call in `root` whose mutated operand is not fresh
  * storage (`isFreshStorage`, `value-sources.ts`), in walk order. `params` are the ids of the function's parameters
