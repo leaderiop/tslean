@@ -161,7 +161,7 @@ train: ready
 - Bisect (targeted `npx vitest run tests/vitest-projects.test.ts` on stack prefixes, load 19.7): main `b67586212` → 7 passed; prefix T-P2-163 (`d480f5380`) → 1 failed; stack top → 1 failed. Deterministic, not load-related. T-P2-163 is the first red prefix.
 - Changes requested:
   - [x] add `packages/drt/test/plain-object-record-parts.test.ts` to `SPAWNING_TESTS` in `vitest.config.ts` (membership-only change: no touches amendment, §8; run `npx vitest run tests/vitest-projects.test.ts packages/drt/test/plain-object-record-parts.test.ts`, §7 (b)), or make the test not import a module that reaches `packages/drt/src/run.ts`;
-  - [ ] re-review (§9), then `train: ready`.
+  - [x] re-review (§9), then `train: ready`.
 
 ### 2026-12-18T04:10Z · wf109-impl-T-P2-163 · in-progress → review
 - Fix for wf109-train-1's finding: `vitest.config.ts` `SPAWNING_TESTS` gains `packages/drt/test/plain-object-record-parts.test.ts`
@@ -173,3 +173,24 @@ train: ready
   exit 0 · `node scripts/check-plan.mjs --touches-diff T-P2-163` exit 0 (4 paths, all inside) · `npx vitest run packages/drt`
   exit 0, 23 files, 477 tests. Load 17.8-22.7.
 - `pnpm check` exits 0: deferred to §9 step 5 (merge train).
+
+### 2026-12-18T04:25Z · wf109-rev-T-P2-163 · review → review (approved (train))
+- Re-review after wf109-train-1's change request (§9 step 5 last sentence: steps 1-4 for the new diff, finding-specific
+  test and mutation, pre-merge gate).
+- Step 1 (new diff): commit `vitest.config.ts` adds one `SPAWNING_TESTS` entry, `packages/drt/test/plain-object-record-parts.test.ts`,
+  in sorted position; membership-only, so not §7 exception (b) and inside touches (§8). Tracker diff vs main: empty.
+  `node scripts/check-plan.mjs --touches-diff T-P2-163` exit 0 (4 paths, all inside). Implementation and test unchanged since
+  the previous review. Deviations: none claimed.
+- Rebased onto main `43de18d15` (7 plan-only commits moved; no conflict).
+- Step 2 (finding + acceptance, rebased tree): `npx vitest run tests/vitest-projects.test.ts packages/drt/test/plain-object-record-parts.test.ts`
+  exit 0, 2 files, 13 tests; `npx vitest run packages/drt` exit 0, 23 files, 477 tests.
+- Step 3 (probes): entry removed from `SPAWNING_TESTS` → `tests/vitest-projects.test.ts` rule (d) fails (1 failed / 7, names
+  the file via `packages/drt/src/run.ts`), restored → green; implementation re-probe: plain-object branch disabled
+  (`if (false && …)`) → 5/6 fail in `plain-object-record-parts.test.ts`. Survivors: none new.
+- Step 4/5 (cheap gates + pre-merge gate, rebased tree): `pnpm typecheck:packages` exit 0 · `node scripts/check-front-hygiene.mjs`
+  exit 0 · `node scripts/check-plan.mjs` exit 0 (756 valid, warnings only: stale trackers by design on a branch) ·
+  `npx vitest run packages/drt` exit 0 (477) · `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 80-drt-pr` exit 0. Load 15-20.
+- R4: no regenerated artifact listed or touched. Hubs: none held.
+- Baseline-only: n/a (no full check: merge train §9.1).
+- Verdict: approved (train)
+train: ready
