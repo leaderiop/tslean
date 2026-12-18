@@ -1,4 +1,5 @@
-import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { execFileSync } from "node:child_process"
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { beforeAll, describe, expect, it } from "vitest"
@@ -183,7 +184,7 @@ describe("verify registers each input-domain assumption with its DRT discharge",
     forged.assumptions[sig]!.discharge = { ...forged.assumptions[sig]!.discharge!, after: "validated", reason: null }
     expect(claimInvariants(forged)).toContainEqual(expect.stringMatching(new RegExp(`^assumptions\\[${sig}\\]\\.discharge: recorded "validated" \\(null\\), re-judged ASSUMED`)))
     const tampered = structuredClone(r)
-    tampered.assumptions[at(ROLE_ID)]!.discharge!.evidence!.outside = 1
+    ;(tampered.assumptions[at(ROLE_ID)]!.discharge!.evidence as unknown as Record<string, unknown>).outside = 1
     expect(claimInvariants(tampered)).toContainEqual(expect.stringMatching(/discharge: recorded "validated" \(null\), re-judged ASSUMED \("1 of 200 arguments are outside the schema's domain"\)/))
     const reasoned = structuredClone(r)
     reasoned.assumptions[sig]!.discharge!.reason = "another reason"
@@ -221,7 +222,7 @@ describe("ts-lean drt wires the manifest's domains into the run", () => {
         "process.stdin.on(\"data\", (c) => { buf += c; let nl; while ((nl = buf.indexOf(\"\\n\")) >= 0) { const req = JSON.parse(buf.slice(0, nl)); buf = buf.slice(nl + 1); process.stdout.write(JSON.stringify(answer(req)) + \"\\n\") } })",
         "",
       ].join("\n"))
-      chmodSync(oracle, 0o755)
+      execFileSync("chmod", ["755", oracle])
       const out = join(dir, "out")
       expect(await runDrtCommand(["--profile", "pr", "--only", DECL, "--cases", "12", "--oracle", oracle, "--root", REPO, "--out", out])).toBe(0)
       const written = JSON.parse(readFileSync(join(out, "pr.json"), "utf8")) as { inputDomains: unknown[] }
