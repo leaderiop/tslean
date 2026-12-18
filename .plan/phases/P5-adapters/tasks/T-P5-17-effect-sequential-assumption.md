@@ -3,7 +3,7 @@ id: T-P5-17
 title: "Record the Effect adapter's sequential-only assumption (EL-COMP-011 §7) on every extracted Effect computation"
 phase: P5
 lane: adapters
-status: review
+status: done
 owner: wf112-impl-T-P5-17
 claimed_at: 2026-12-18T10:45:13Z
 size: S
@@ -68,7 +68,7 @@ EL-COMP-011 §7: "Every report of a module using this adapter states, verbatim: 
 - [x] `npx vitest run packages/front/test/t-p5-17-effect-sequential-assumption.test.ts` → exit 0 (the test glob was narrowed at claim, cf9043401)
 - [x] regenerated artifacts: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` (step 72), `node --experimental-strip-types scripts/gen-corpus-lean.mjs` (steps 74, 77), the digest (`packages/cli/test/verify.test.ts`); claims-part changes listed in the handoff (R3)
 - [x] spec gates exit 0 (`node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs`)
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -142,3 +142,9 @@ EL-COMP-011 §7: "Every report of a module using this adapter states, verbatim: 
 - Load: 8.33 8.57 11.51 12/3444 1243864. Flakes: none.
 - baseline-only: n/a (no full run by the reviewer; train)
 - train: ready
+
+### 2026-12-18T13:35Z · wf112-train-1 · review → done
+- Merge train wf112-train-1 (§9.1), carrying T-P5-17 then T-P6-46; not the reviewer of either task. Boarded on main d2dd28a2b with head dbfd1232a (handoff ends `train: ready`). Stack position 1: the branch is already on main, so its head is unchanged by the stack.
+- R4 applied once on the stack top (T-P6-46's branch, see its handoff): TSIR goldens and Lean corpus unchanged; digest claims part identical to this branch's (`jq -S '{verdict, steps, summary, register, theorems}'`), report sha only.
+- full gate: train wf112-train-1, `pnpm check` exit 0 on the stack top af289bdce (run-check: all steps passed; vitest 17411 passed, 3 failed = the 3 known `evaluate-decision.differential` tests; baseline-only: yes). Load during the run: 1-min peak about 46, 9.2 at the end.
+- `pnpm check` exits 0 ticked from that run. Main did not move during the gate.
