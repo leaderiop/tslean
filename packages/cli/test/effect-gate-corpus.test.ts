@@ -143,18 +143,22 @@ describe("T-P5-11: the DRT gate runs the corpus Effect functions against the rea
     }
   })
 
-  it("every corpus Effect function runs (none listed as not run but the class member) and agrees: the report is green", async () => {
+  it("every corpus Effect function runs (none listed as not run but the class members) and agrees: the report is green", async () => {
     const report = await runDrt(options(effects, real()))
     expect(report.harness).toEqual([])
     expect(report.divergences).toEqual([])
     expect(report.verdict).toBe("pass")
-    expect(report.notRun.map((n) => n.key)).toEqual(["v:apps/class-service-port.ts#Directory.findUser"])
+    // The class members (a port's own static accessor) are not module exports; they run through the functions that use
+    // them. T-P5-21: `SignatureHistory.signaturesFor` is answered now (its port's optional `name` is absent on both sides).
+    expect(report.notRun.map((n) => n.key)).toEqual(["v:apps/class-service-port.ts#Directory.findUser", "v:apps/signature-history.ts#SignatureHistory.signaturesFor"])
     const run = new Map(report.functions.map((f) => [f.key, f]))
     for (const f of effects.filter((x) => !x.name.includes("."))) expect(run.get(f.key)?.cases, f.key).toBe(40)
     // The Option/Result rows (T-P5-18) agreed on their success, a `Result` failure holding the declared `LookupError`
     // variant on both sides.
     for (const key of ["v:apps/workflow-effect-rows.ts#optionRow", "v:apps/workflow-effect-rows.ts#resultRow"]) expect(run.get(key)!.ok, key).toBeGreaterThan(0)
     // The services ports ran on both channels: successes and failures or defects agreed.
+    // T-P5-21: a port with an optional data field runs: `signatureCount` agreed on its successes and its failures.
+    expect(run.get("v:apps/signature-history.ts#signatureCount")!.ok).toBeGreaterThan(0)
     for (const key of [ACTIVATE, CHECKOUT, LOOKUP_NAME]) {
       expect(run.get(key)!.ok, key).toBeGreaterThan(0)
       expect(run.get(key)!.throw, key).toBeGreaterThan(0)
