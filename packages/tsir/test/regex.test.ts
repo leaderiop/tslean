@@ -316,11 +316,13 @@ describe("the RegExp call forms (T-P6-07)", () => {
     expect(formById("String.split:regexp").accepts(call([str]), identity)).toMatch(/not a regular expression/)
   })
 
-  it("String.replace:regexp takes a regular expression and a string replacement, never a function or a string pattern", () => {
+  it("String.replace:regexp takes a regular expression and a string replacement, never a string pattern; a function replacement is the :fn form (T-P6-73)", () => {
     const call = (args: TsirType[]): FormCall => ({ receiver: lit("ab"), args, result: str })
     const literal = { callbacks: noCallbacks, regexArgument: "fresh" as const }
     expect(formOf("lib:es/String#prototype.replace", call([REGEXP_VALUE_TYPE, str]), literal)).toBe("String.replace:regexp")
-    expect(formOf("lib:es/String#prototype.replace", call([REGEXP_VALUE_TYPE, { k: "fn", params: [str], result: str, throws: null }]), literal)).toMatch(/function replacement/)
+    expect(formOf("lib:es/String#prototype.replace", call([REGEXP_VALUE_TYPE, { k: "fn", params: [str], result: str, throws: null }]), literal)).toBe("String.replace:regexp:fn")
+    // a replacer parameter no reader reads: neither form; the row's last reason is the :fn form's
+    expect(formOf("lib:es/String#prototype.replace", call([REGEXP_VALUE_TYPE, { k: "fn", params: [{ k: "bool" }], result: str, throws: null }]), literal)).toMatch(/parameter 1 is not a `string`/)
     expect(formOf("lib:es/String#prototype.replace", call([str, str]), literal)).toMatch(/not a regular expression/)
     expect(formOf("lib:es/String#prototype.replace", { ...call([REGEXP_VALUE_TYPE, str]), receiver: num }, literal)).toMatch(/receiver/)
   })
@@ -329,20 +331,24 @@ describe("the RegExp call forms (T-P6-07)", () => {
     const replace: FormCall = { receiver: str, args: [REGEXP_VALUE_TYPE, str], result: str }
     const split: FormCall = { receiver: str, args: [REGEXP_VALUE_TYPE], result: { k: "array", elem: str, readonly: false } }
     const from = (regexArgument?: "fresh" | "stateless" | "global") => (regexArgument === undefined ? { callbacks: noCallbacks } : { callbacks: noCallbacks, regexArgument })
-    // a parameter, a field, a call result: no source, so neither form (the opaque external)
-    expect(formOf("lib:es/String#prototype.replace", replace, from())).toMatch(/not a literal at the call/)
-    expect(formOf("lib:es/String#prototype.replace", replace)).toMatch(/not a literal at the call/)
+    // a parameter, a field, a call result: no source, so neither form (the opaque external); with a string replacement the
+    // row's last form (`String.replace:regexp:fn`, T-P6-73) gives the last reason, so the function-replacement call is the
+    // one that shows the source rule
+    const replaceFn: FormCall = { ...replace, args: [REGEXP_VALUE_TYPE, { k: "fn", params: [str], result: str, throws: null }] }
+    expect(formOf("lib:es/String#prototype.replace", replace, from())).toMatch(/not a function value/)
+    expect(formOf("lib:es/String#prototype.replace", replaceFn, from())).toMatch(/not a literal at the call/)
+    expect(formOf("lib:es/String#prototype.replace", replaceFn)).toMatch(/not a literal at the call/)
     expect(formOf("lib:es/String#prototype.split", split, from())).toMatch(/not a literal at the call/)
     expect(formOf("lib:es/String#prototype.split", split)).toMatch(/not a literal at the call/)
     // a const bound to a `g` literal: split never writes it, replace sets its lastIndex
     expect(formOf("lib:es/String#prototype.split", split, from("global"))).toBe("String.split:regexp")
-    expect(formOf("lib:es/String#prototype.replace", replace, from("global"))).toMatch(/lastIndex/)
+    expect(formOf("lib:es/String#prototype.replace", replaceFn, from("global"))).toMatch(/lastIndex/)
     for (const source of ["fresh", "stateless"] as const) {
       expect(formOf("lib:es/String#prototype.replace", replace, from(source))).toBe("String.replace:regexp")
       expect(formOf("lib:es/String#prototype.split", split, from(source))).toBe("String.split:regexp")
     }
     // the receiver rule of RegExp#test is not the argument rule
-    expect(formOf("lib:es/String#prototype.replace", replace, { callbacks: noCallbacks, regexReceiver: "fresh" })).toMatch(/not a literal at the call/)
+    expect(formOf("lib:es/String#prototype.replace", replaceFn, { callbacks: noCallbacks, regexReceiver: "fresh" })).toMatch(/not a literal at the call/)
     expect(formOf("lib:es/RegExp#prototype.test", { receiver: REGEXP_VALUE_TYPE, args: [str], result: { k: "bool" } }, from("fresh"))).toMatch(/lastIndex/)
   })
 
