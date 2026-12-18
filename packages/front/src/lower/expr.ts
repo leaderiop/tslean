@@ -1,6 +1,6 @@
 import { builtinConstants, builtinRef, builtinRefOfOrigin, builtinRow, canonicalModelId, constantBySpelling, constructorModelId, constructorRefusalReason, constructorOriginName, formById, globalOriginName, memberResultOf, selectForm, ERROR_VALUE_TYPE, GLOBAL_OWNER, NATIVE_ERROR_CONSTRUCTORS, isErrorValueType } from "@ts-lean/tsir/builtins"
 import type { BuiltinRef, BuiltinRow, CallShapeFacts, FormCall, FormId, TypeResolver } from "@ts-lean/tsir/builtins"
-import { compileRegex, isRegexRefusal, isRegExpValueType, REGEX_ARGUMENT_FORM_IDS, REGEX_RECEIVER_FORM_IDS, REGEXP_LITERAL_MODEL, REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
+import { compileRegex, isRegexRefusal, isRegExpValueType, REGEX_ARGUMENT_FORM_IDS, REGEX_RECEIVER_FORM_IDS, REGEXP_LITERAL_MODEL, REGEXP_MATCH_LIST_TYPE, REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
 import type {
   ArrayItem,
   DeclId,
@@ -1418,7 +1418,26 @@ function formCallOf(ctx: LowerContext, node: Node, ref: BuiltinRef, receiver: Ts
  * resolves their parameter to the lib's `{ [Symbol.replace](…) }` / `{ [Symbol.split](…) }` / `{ [Symbol.match](…) }` /
  * `{ [Symbol.search](…) }` protocol type, which the modelled value (opaque to TSIR) cannot be
  * related to; nothing else they take is a reference. */
-const REGEXP_ARGUMENT_FORMS: ReadonlySet<FormId> = new Set<FormId>(["String.replace:regexp", "String.split:regexp", "String.match:regexp", "String.search:regexp", "String.replaceAll:regexp"])
+const REGEXP_ARGUMENT_FORMS: ReadonlySet<FormId> = new Set<FormId>(["String.replace:regexp", "String.split:regexp", "String.match:regexp", "String.search:regexp", "String.replaceAll:regexp", "String.matchAll:regexp", "String.replace:regexp:fn", "String.replaceAll:regexp:fn"])
+
+/** `s.matchAll(re)` where its iterator is consumed at once (T-P6-73): the list of its match arrays
+ * (`REGEXP_MATCH_LIST_TYPE`), which `String.matchAll:regexp` accepts. TSIR has no iterator value, and an iterator is
+ * spent by its one pass (a second `for…of` over the same iterator sees nothing), so the list stands for it only where
+ * the call itself is that one pass: the iterable of a `for…of` (a `for await` is refused before its iterable is lowered,
+ * `forAwaitRefusal`) or the operand of a spread in an array literal, through parentheses. Any other use keeps the checker's iterator type, which no form accepts. `undefined` for
+ * every other call. */
+function matchAllCallType(node: Node, ref: BuiltinRef): TypeAt | undefined {
+  if (ref.owner !== "String" || ref.member !== "matchAll" || ref.placement !== "instance") return undefined
+  let at = node
+  while (at.parent !== undefined && at.parent.kind === SyntaxKind.ParenthesizedExpression) at = at.parent
+  const parent = at.parent
+  if (parent === undefined) return undefined
+  // A call whose parent is a `for…of` is its iterable: the head's other part is a declaration list or an assignment
+  // target, which a call is not (TS2364 refuses the file), and the body is a statement.
+  const consumed =
+    parent.kind === SyntaxKind.ForOfStatement || (parent.kind === SyntaxKind.SpreadElement && parent.parent !== undefined && parent.parent.kind === SyntaxKind.ArrayLiteralExpression)
+  return consumed ? { type: REGEXP_MATCH_LIST_TYPE } : undefined
+}
 
 /** The own-key reads of an `unknown` value narrowed to an object (T-P0-45). */
 const UNKNOWN_OBJECT_FORMS: ReadonlySet<FormId> = new Set<FormId>(["Object.hasOwn:unknown", "Object.keys:unknown", "Object.values:unknown"])
@@ -1659,7 +1678,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
           ? undefined
           : errorValue
           ? { type: ERROR_VALUE_TYPE }
-          : unknownValuesType(ref, args) ?? jsonParseCallType(ctx, node, ref) ?? typeAt(ctx, node)
+          : unknownValuesType(ref, args) ?? matchAllCallType(node, ref) ?? jsonParseCallType(ctx, node, ref) ?? typeAt(ctx, node)
       // `selectForm` never sees a refused result type (T-BLT-24, C03.22): it decides before any form is tried.
       // A Map or Set constructor with an argument is refused TSL-E205 naming the argument's kind (C03.26:
       // `new Map(null)`, `new Map(setValue)`, `new Map<string | number, number>(m)`); one with nothing to name
