@@ -553,8 +553,8 @@ interface RecordPart {
 }
 
 /** Every record-typed object part of a Node value, reached along its declared type `ty`, with the paths the runner's
- * erasure facts use (`$`, `.<field>`, `[i]`, `<key #i>`, `<value #i>`, `{#i}`, `tsrunner.ts`). A part the type does not
- * guide (a `lib`, opaque or function type, a union whose tag names no variant) is not entered. */
+ * erasure facts use (`$`, `.<field>`, `[i]`, `<key #i>`, `<value #i>`, `{#i}`, `.<key>` of a plain object, `tsrunner.ts`).
+ * A part the type does not guide (a `lib`, opaque or function type, a union whose tag names no variant) is not entered. */
 function recordParts(x: unknown, ty: TsirType | null, types: TypeTable, path: string): RecordPart[] {
   const out: RecordPart[] = []
   const walk = (v: unknown, t: TsirType | null, at: string, depth: number): void => {
@@ -576,6 +576,14 @@ function recordParts(x: unknown, ty: TsirType | null, types: TypeTable, path: st
       return
     }
     const o = v as Record<string, unknown>
+    // T-P2-163: a string-keyed plain object (`Record<string, V>`, the `map` marked `plain`, T-P2-158) holds its entries as
+    // own properties: each own enumerable string key's value at the map's value type, at the runner's path `<at>.<key>`
+    // (`tsrunner.ts` `visit`). `Object.keys` and a read of an own key only: a `__proto__` or `constructor` key is the own
+    // property, never the prototype's.
+    if (r.k === "map" && r.plain === true) {
+      for (const key of Object.keys(o)) walk(o[key], r.value, `${at}.${key}`, depth + 1)
+      return
+    }
     let part: RecordPart | undefined
     if (decl?.k === "record") part = { at, value: o, record: decl, allowed: new Set(decl.fields.map((f) => f.name)) }
     else if (decl?.k === "union") {
