@@ -3,8 +3,8 @@ id: T-P2-28
 title: "Proof port follow-up: FieldPathProject project / projectRec once open records over unknown are extracted"
 phase: P2
 lane: translate
-status: blocked
-owner: wf73-impl-T-P2-28
+status: in-progress
+owner: wf115-impl-T-P2-28
 claimed_at: 2026-12-13T17:27:36Z
 size: M
 priority: normal
@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "proof/TsLeanProofs/FieldPathProject.lean"
   - ".plan/reports/P2-proof-port/T-P2-28.md"
+  - "packages/cli/test/golden/corpus.report.digest.json"
 kpis: [TSL-E3, TSL-S2]
 adrs: [ADR-EL-011]
 evidence: [EV-04, EV-11]
