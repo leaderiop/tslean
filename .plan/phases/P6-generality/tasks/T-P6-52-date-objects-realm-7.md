@@ -53,6 +53,8 @@ touches:
   - "packages/front/test/ownership-integration.test.ts"
   - "spec/components/006-jsnum-semantics.md"
   - "packages/front/test/date-intl-model.test.ts"
+  - "packages/tsir/test/form-migration.test.ts"
+  - "packages/tsir/test/rest-migration.test.ts"
 hub_exclusive: []
 kpis: [TSL-C3, TSL-S3]
 adrs: [ADR-EL-001, ADR-EL-005, ADR-EL-008]
