@@ -22,6 +22,13 @@ touches:
   - "lean/TsLeanCorpus.lean"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/drt/pr.json"
+  - "packages/front/src/index.ts"
+  - "packages/cli/src/pipeline/extract.ts"
+  - "packages/cli/src/corpus.ts"
+  - "packages/tsir/src/goldens.ts"
+  - "packages/cli/src/pipeline/drt-corpus.ts"
+  - "packages/cli/src/commands/drt.ts"
+  - "packages/cli/test/schema-domain-report.test.ts"
 kpis: [TSL-S4]
 adrs: [ADR-EL-016, ADR-EL-014]
 evidence: []
