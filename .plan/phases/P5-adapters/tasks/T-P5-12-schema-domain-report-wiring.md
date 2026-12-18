@@ -3,9 +3,9 @@ id: T-P5-12
 title: "Wire schema input domains into the DRT run and the verify report (ASSUMED → validated)"
 phase: P5
 lane: adapters
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf109-impl-T-P5-12
+claimed_at: 2026-12-18T01:42:44Z
 size: M
 priority: normal
 depends_on: [T-P5-07, T-P5-11]
