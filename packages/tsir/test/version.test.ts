@@ -115,6 +115,18 @@ function sampleAs(version: AcceptedSchemaVersion): Record<string, unknown> {
 const GOLDEN_DIR = new URL("../../../fixtures/golden/tsir/", import.meta.url)
 const goldenModules = readdirSync(fileURLToPath(GOLDEN_DIR)).filter((f) => f.endsWith(".tsir.json")).sort()
 const allGoldenTypes = goldenModules.flatMap((name) => (JSON.parse(readFileSync(new URL(name, GOLDEN_DIR), "utf8")) as { readonly types: readonly never[] }).types)
+/** The call forms that read the plain-object marker of a `map` type (`tsir/0.14`, T-P2-158): T-P6-46's `:record` forms
+ * accept only a `map` marked `plain`. Every older spelling refuses the marker (`stripPlainMarkers`), and an unmarked `map`
+ * is an ES `Map`, over which no form accepts the call, so a golden holding one (since T-P6-74:
+ * `apps/field-path-project.ts`) has no `tsir/0.2`, `tsir/0.1` or `tsir/0` spelling: its stripped reading is refused,
+ * naming the call. `form-migration.test.ts` re-derives the golden's other forms and these ones over the marked types. */
+const PLAIN_MARKER_FORMS: ReadonlySet<unknown> = new Set(["Object.entries:record", "Object.fromEntries:record"])
+function holdsPlainMarkerForm(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(holdsPlainMarkerForm)
+  if (value === null || typeof value !== "object") return false
+  const object = value as Record<string, unknown>
+  return (object.k === "libCall" && PLAIN_MARKER_FORMS.has(object.form)) || Object.values(object).some(holdsPlainMarkerForm)
+}
 const goldenManifest = JSON.parse(readFileSync(new URL("manifest.json", GOLDEN_DIR), "utf8")) as { readonly schemaVersion: unknown }
 
 /** The first object (depth-first) whose `k` is `kind`. */
@@ -305,7 +317,10 @@ describe("tsir/0.2, tsir/0.1 and tsir/0 are read losslessly as tsir/0.8", () => 
     const legacy = stripPlainMarkers(stripHoisted(stripTypeSpans(stripInstanceOf(raw as Record<string, unknown>))))
     const legacyAsCurrent = decodeTsirModule(SCHEMA_VERSION, legacy)
     const stripped = stripForms(legacy)
-    for (const version of [TSIR_0_2, TSIR_0_1, TSIR_0]) expect(decodeTsirModule(version, stripped, { types: allGoldenTypes })).toEqual(legacyAsCurrent)
+    for (const version of [TSIR_0_2, TSIR_0_1, TSIR_0]) {
+      if (holdsPlainMarkerForm(raw)) expect(() => decodeTsirModule(version, stripped, { types: allGoldenTypes })).toThrow(/libCall lib:es\/ObjectConstructor#(?:entries|fromEntries) at [^:]+:\d+: no call form accepts this call \(an `Object\.(?:entries|fromEntries)` (?:operand|result) that is not a string-keyed plain object/)
+      else expect(decodeTsirModule(version, stripped, { types: allGoldenTypes })).toEqual(legacyAsCurrent)
+    }
     for (const version of [TSIR_0_10, TSIR_0_9, TSIR_0_8, TSIR_0_7, TSIR_0_6, TSIR_0_5, TSIR_0_4, TSIR_0_3]) expect(decodeTsirModule(version, legacy)).toEqual(legacyAsCurrent)
     // Every golden type declaration carries its span (the front end writes one on each, T-P0-27), and the spans and the
     // plain-object markers alone tell the two readings apart besides `hoisted`.

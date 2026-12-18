@@ -64,6 +64,16 @@ function withoutPlainMarkers(value: unknown): unknown {
 const withoutRealmSeven = (module: unknown): unknown => ({ ...(module as Json), assumptions: ((module as Json)["assumptions"] as Json[]).filter((a) => a["id"] !== "a:realm.7") })
 const goldens = new Map(goldenNames.map((name) => [name, withoutRealmSeven(withoutPlainMarkers(withoutInstanceLinks(withoutTypeSpans(readJson(new URL(name, GOLDEN_DIR))))))] as const))
 const allTypes = [...goldens.values()].flatMap((module) => (module as { readonly types: never[] }).types)
+/** The call forms that read the plain-object marker of a `map` type (`tsir/0.14`, T-P2-158): T-P6-46's `:record` forms
+ * accept only a `map` marked `plain`. A `tsir/0.2` document never carries the marker (`withoutPlainMarkers`), and an
+ * unmarked `map` is an ES `Map`, over which no form accepts the call, so a golden holding one (since T-P6-74:
+ * `apps/field-path-project.ts`, whose `projectRec` and `project` build records with `Object.entries` and
+ * `Object.fromEntries`) has no `tsir/0.2` spelling. (b) re-derives every other golden; (b') holds these to the refusal,
+ * their other forms to the checker-free derivation, and their `:record` forms to it over the marked types. */
+const PLAIN_MARKER_FORMS: ReadonlySet<unknown> = new Set(["Object.entries:record", "Object.fromEntries:record"])
+const holdsPlainMarkerForm = (module: unknown): boolean => libCalls(module).some((call) => PLAIN_MARKER_FORMS.has(call["form"]))
+const legacyNames = goldenNames.filter((name) => !holdsPlainMarkerForm(goldens.get(name)))
+const plainMarkerNames = goldenNames.filter((name) => holdsPlainMarkerForm(goldens.get(name)))
 
 /* T-BLT-18 proved the `form: null` rule over test-only adapter goldens; since T-P5-03b removed the TSL-E400 gate the
  * corpus carries every Effect row (`fixtures/apps/workflow-effect-rows.ts`, T-BLT-22), so the rule is proved over the
@@ -150,11 +160,11 @@ describe("a tsir/0.2 document reads losslessly: the derived form is the recorded
   })
 
   it("(b) stripping every form from every golden and decoding as tsir/0.2 re-derives exactly the recorded forms", () => {
-    const stripped = goldenNames.map((name) => stripForms(goldens.get(name)))
+    const stripped = legacyNames.map((name) => stripForms(goldens.get(name)))
     const migrated = decodeTsirProgram(program(TSIR_0_2, stripped))
-    const current = decodeTsirProgram(program(SCHEMA_VERSION, goldenNames.map((name) => goldens.get(name))))
+    const current = decodeTsirProgram(program(SCHEMA_VERSION, legacyNames.map((name) => goldens.get(name))))
     let calls = 0
-    for (const [index, name] of goldenNames.entries()) {
+    for (const [index, name] of legacyNames.entries()) {
       const derived = libCalls(migrated.modules[index])
       const recorded = libCalls(goldens.get(name))
       expect(derived.map((call) => [call["model"], call["form"]]), name).toEqual(recorded.map((call) => [call["model"], call["form"]]))
@@ -165,10 +175,10 @@ describe("a tsir/0.2 document reads losslessly: the derived form is the recorded
   })
 
   it("(b) the same over the pkg: calls: at least 30 corpus pkg: libCalls are re-derived as form null, never an ES form", () => {
-    const stripped = goldenNames.map((name) => stripForms(goldens.get(name)))
+    const stripped = legacyNames.map((name) => stripForms(goldens.get(name)))
     const migrated = decodeTsirProgram(program(TSIR_0_2, stripped))
     let pkg = 0
-    for (const [index, name] of goldenNames.entries()) {
+    for (const [index, name] of legacyNames.entries()) {
       const derived = libCalls(migrated.modules[index]).filter(isPkg)
       const recorded = libCalls(goldens.get(name)).filter(isPkg)
       expect(derived.map((call) => [call["model"], call["form"]]), name).toEqual(recorded.map((call) => [call["model"], call["form"]]))
@@ -176,6 +186,31 @@ describe("a tsir/0.2 document reads losslessly: the derived form is the recorded
       pkg += derived.length
     }
     expect(pkg).toBeGreaterThanOrEqual(30)
+  })
+
+  it("(b') a golden holding a `:record` form has no tsir/0.2 spelling: its stripped reading is refused at the call; its other forms re-derive over the unmarked types and its `:record` forms over the marked ones", () => {
+    expect(plainMarkerNames).toContain("apps__field-path-project.tsir.json")
+    const unmarked = declResolver(new Map(allTypes.map((decl: { readonly id: string }) => [decl.id, decl] as const)) as never)
+    const markedTypes = goldenNames.flatMap((name) => (readJson(new URL(name, GOLDEN_DIR)) as { readonly types: never[] }).types)
+    const marked = declResolver(new Map(markedTypes.map((decl: { readonly id: string }) => [decl.id, decl] as const)) as never)
+    let others = 0
+    let records = 0
+    for (const name of plainMarkerNames) {
+      expect(() => decodeTsirModule(TSIR_0_2, stripForms(goldens.get(name)), { types: allTypes }), name).toThrow(/libCall lib:es\/ObjectConstructor#(?:entries|fromEntries) at [^:]+:\d+: no call form accepts this call \(an `Object\.(?:entries|fromEntries)` (?:operand|result) that is not a string-keyed plain object/)
+      for (const call of libCalls(goldens.get(name))) {
+        if (isPkg(call) || PLAIN_MARKER_FORMS.has(call["form"])) continue
+        expect(derivedForm(call as never, unmarked), `${name}: ${String(call["model"])}`).toBe(call["form"])
+        others += 1
+      }
+      for (const call of libCalls(readJson(new URL(name, GOLDEN_DIR)))) {
+        if (!PLAIN_MARKER_FORMS.has(call["form"])) continue
+        expect(derivedForm(withoutPlainMarkers(call) as never, unmarked), `${name}: ${String(call["model"])} unmarked`).toBeNull()
+        expect(derivedForm(call as never, marked), `${name}: ${String(call["model"])}`).toBe(call["form"])
+        records += 1
+      }
+    }
+    expect(others).toBeGreaterThan(0)
+    expect(records).toBeGreaterThan(0)
   })
 })
 
