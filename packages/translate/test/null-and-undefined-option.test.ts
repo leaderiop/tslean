@@ -133,7 +133,7 @@ describe("a value of `T | null | undefined` keeps its two nils apart (T-P6-56)",
       const t = translation.declarations.get(f.id as string) as { status?: string; code?: string }
       return [f.name, t.status, t.code]
     })
-    expect(got.sort()).toEqual(["againstValue", "andIt", "chainNullField", "concat", "sameNilable", "typeOfIt"].map((name) => [name, "refused", "TSL-E500"]))
+    expect(got.sort()).toEqual(["againstValue", "andIt", "chainNullField", "concat", "elementAt", "sameNilable", "typeOfIt"].map((name) => [name, "refused", "TSL-E500"]))
   })
 
   it("the DRT wire: Lean decodes and re-encodes `{undef}`, `{null}` and a present value exactly as the Node codec writes them", { timeout: 900000 }, async () => {

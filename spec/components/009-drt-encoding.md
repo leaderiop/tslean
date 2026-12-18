@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.24 |
+> | Revision | 1.25 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.25 (2026-12-18): CCR-EL-346 — T-P6-56 (ADR-EL-001, ADR-EL-004; EL-COMP-005 revision 1.33 §3, §8.1) adds the value `{ "null": true }` (§1): `null`, encoded only as a nil of a value whose type is `T \| null \| undefined` (the TSIR option whose `none` is `both`, the value form `nilable`: `{undef}`, `{null}` or the payload's own encoding). Both decoders accept it (the payload is exactly `true`), the Lean side as `TslValue.null` (`TsLean.Oracle.encNilable` / `decNilable` over the carrier `TsLean.Nilable`), and `inhabits` admits it at that option only. `null` stays refused at every other type (an option whose `none` is `null`, the `null` type, an untyped capture): the DRT generator draws `undefined` and `null` for the option of both nils, and the comparator keeps the two nils apart (`null` against `undefined` is a mismatch). |
 > | Change History | 1.24 (2026-12-18): CCR-EL-343 — T-P5-22 (ADR-EL-014, ADR-EL-016; EL-COMP-005 revision 1.33, EL-COMP-011 revision 1.14, EL-COMP-013 revision 1.17) states what T-P5-12 shipped without a spec change: §8.6 *The input domains*, the report's `inputDomains` (one raw record `{decl, param, schemaId, drawn, cases, outside}` per schema input domain of a declaration the run read, sorted by declaration then parameter, no claim level; a declaration not run records 0 cases), and §8.7 *Schema-drawn parameters*: a parameter whose schema the harness loads is drawn from the schema (`schemaArgumentsArbitrary`), every other parameter of that declaration from its TSIR type with the module's literal pools, with no directed pool and no tie. |
 > | Change History | 1.23 (2026-12-18): CCR-EL-339 — T-P5-21 (ADR-EL-014, ADR-EL-016; EL-COMP-011 §5): §7.6 admits a port whose operations record has a field that is no required operation. A required data field is a value of the services script (the port's record carries it, the oracle decodes it into `R`, the Node stub binds the same value; sampled per case, judged `outside` like an argument); an optional field, data or operation, is absent on both sides (`none` in the oracle's `R`, unbound on Node, not in the script); a data field with no value form refuses the entry, naming the field. `SignatureHistory.signaturesFor` and `signatureCount` of the corpus, refused before ("not a required function"), are answered, and `signatureCount` runs under the PR profile. |
 > | Change History | 1.22 (2026-12-17): CCR-EL-333 — T-P5-18 (ADR-EL-014, ADR-EL-016; EL-COMP-011 §4, §6): §7.6 states the wire form of an Effect `Option`/`Result` value on an Effect run's channel, which 1.21 refused (`EFFECT_DATA_NO_CODEC`): the **tagged record** `{rec: [["_tag", "None"]]}`, `{rec: [["_tag", "Some"], ["value", v]]}`, `{rec: [["_tag", "Success"], ["success", v]]}`, `{rec: [["_tag", "Failure"], ["failure", e]]}`, the tag first and the payload encoded at its own type (an `Option`/`Result` nested directly in one is encoded the same way). The Lean oracle encodes `Option A` / `TsLean.Lib.Effect.Either E A` so (`TsLean.Lib.EffectOracle.encOption` / `encResult`); the Node runner reads the runtime value inside an Effect outcome as that record (its `_tag` is on the prototype in effect 4.0.0-rc.117, so a structured clone kept only `value` / `success` / `failure`, and `Option.some(undefined)` and `Option.none()` captured almost alike), and `encodeEffectChannel` (`packages/drt/src/effect.ts`) encodes the capture at the channel's declared type. `optionRow` and `resultRow` of the corpus are answered. Still refused: an Effect `Option`/`Result` inside another value on a channel (an array, a tuple, a record field) and on a port operation's channel (a scripted reply would reach the Node program as a plain record, not an instance). |
@@ -45,6 +46,7 @@ A canonical encoding is exactly one of:
 | `"NaN"`, `"+Inf"`, `"-Inf"` | the IEEE sentinels |
 | `true`, `false` | booleans |
 | `{ "undef": true }` | `undefined` (the payload is exactly `true`) |
+| `{ "null": true }` | `null` (the payload is exactly `true`), a value only as a nil of a `T \| null \| undefined` value (the TSIR option whose `none` is `both`, rev 1.25, T-P6-56) |
 | a JSON string | a string with no lone surrogate, not spelled `"NaN"`, `"+Inf"` or `"-Inf"` |
 | `{ "utf16": [units…] }` | a string containing a lone surrogate, or spelled exactly `"NaN"`, `"+Inf"` or `"-Inf"` (§3 rev 1.3), as UTF-16 code units — a wire form of a string, not a separate value (§3) |
 | `{ "arr": [v…] }` | an array / list |
@@ -55,8 +57,10 @@ A canonical encoding is exactly one of:
 | `{ "ref": n }` | a shared reference to slot `n` of the nearest enclosing `{ "shared": … }` envelope |
 | `{ "shared": { "slots": [v…], "root": v } }` | a captured root with shared identity slots |
 
-`null`, bare JSON numbers, and bare JSON arrays are not modeled values and
-MUST be rejected by both decoders. JSON numbers occur only for UTF-16 code
+JSON `null`, bare JSON numbers, and bare JSON arrays are not modeled values and
+MUST be rejected by both decoders. The value `null` travels as `{ "null": true }`
+and inhabits only an option whose `none` is `both` (a `T | null | undefined`);
+at any other type it has no encoding. JSON numbers occur only for UTF-16 code
 units and slot indices — never for modeled values — so no encoding depends on
 float precision. A tagged object MUST hold exactly one key; an unknown tag is
 rejected.
@@ -291,7 +295,7 @@ side encodes `argsAfter[i]` (the structured clone of the argument after the
 call, on the return and on the throw path alike) at the same type.
 
 A declaration whose type has no `tsl-value/0` form (`null`, `bigint`, a union of primitive members with a `bigint` member,
-function values, an option whose `none` is `null`, an alias-only cycle, a
+function values, an option whose `none` is `null` (an option whose `none` is `both` has the form `nilable`), an alias-only cycle, a
 refused declaration) has no oracle: its entry answers `{"error": "no oracle
 for <id>: <reason>"}`, and the generated dispatch table reports the reason.
 

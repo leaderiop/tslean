@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-016 |
-> | Revision | 1.20 |
+> | Revision | 1.21 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.21 (2026-12-18): CCR-EL-346 — T-P6-56 (ADR-EL-001; EL-COMP-005 revision 1.34, EL-COMP-008 revision 1.95) updates the `UnionType` row: a union holding both `null` and `undefined` with a non-nullish member (`x?: T \| null`, `T \| null \| undefined`) is modelled, the option whose `none` is `both` (Lean `TsLean.Nilable`); `TSL-E123` stays for an optional field that also admits `null` and for a nil beneath the option's nils. |
 > | Change History | 1.20 (2026-12-18): CCR-EL-344 — T-P6-74 (H-14; ADR-EL-001; EL-COMP-008 revision 1.93) updates the `UnknownKeyword` row: `Object.entries` / `Object.fromEntries` of a `Record<string, unknown>` and `Array#map` / `Array#filter` over passthrough shapes move `unknown` values without inspecting them; a tuple literal of a passthrough tuple type (or a list literal of them) stores an `unknown` value or a `Record<string, unknown>` widened to the carrier (`TsLean.Unknown.obj`); `Object.fromEntries([])` in an `unknown` slot is the empty plain object; a value narrowed to `Record<string, unknown>` by a user predicate is read at the plain object where such a slot takes it (`TsLean.Unknown.asObj`). A list literal of bare `unknown` values and every other library call over an `unknown` value stay `TSL-E101`. |
 > | Change History | 1.19 (2026-12-18): CCR-EL-342 — T-P6-46 (ADR-EL-001, ADR-EL-009; EL-COMP-015 revision 1.7 §5) updates the `CallExpression` row: `Object.entries(o)` of a string-keyed plain object is the `libCall` form `Object.entries:record` (it was refused `TSL-E305`), `Object.fromEntries(xs)` of an array of `[string, V]` pairs into one is `Object.fromEntries:record` (it was an opaque external), and the empty literal of `Object.fromEntries([])` is typed from the call's result (it was refused `TSL-E116`). |
 > | Change History | 1.18 (2026-12-18): CCR-EL-312 — T-P6-52 (realm.7, EL-COMP-007 §10; EL-COMP-006 revision 1.6 §4, EL-COMP-008 revision 1.90) models `Date` objects: `new Date(t)` of a number and `new Date(d)` of a `Date` (`NewExpression`), `getTime`/`valueOf`, the UTC getters, `setTime` and the `setUTC*` setters on a fresh receiver (`CallExpression`), and the number-hint coercion of a `Date` (`+d`, `-d`, `<`/`<=`/`>`/`>=`, arithmetic other than binary `+`: `PrefixUnaryExpression`, `BinaryExpression`) as the `Date.timeValue` form; any other `Date` call is TSL-E214. |
@@ -150,7 +151,7 @@ per type).
 | `TupleType` | modelled | `tuple`; rest/optional members refuse TSL-E115. **Deliberate limits** (EL-COMP-008 revision 1.34, `TSL-E500` and `TSL-E512`): a tuple is a product, not a list, so an array method or external called on a tuple receiver (`t.map(f)`, `t.filter(p)`, `t.flatMap(f)`) is refused `TSL-E500`, and a mutating one (`t.reverse()`, `t.sort()`) is refused `TSL-E313` by the front; there is no tuple-to-tuple conversion, so a tuple flowing into a tuple type of other member types (widened member by member: `[number, Circle]` into `[number, Shape]`, `[number, string]` into `[number, string \| undefined]`) is refused `TSL-E512`, as is a tuple flowing into an array type |
 | `OptionalType` | modelled | option wrapping |
 | `RestType` | refused (TSL-E115) | TSL-E115 — rest members in tuples |
-| `UnionType` | modelled | string-literal unions → enum; one-sided undefined/null → option; both null and undefined with another member → TSL-E123; discriminated unions; otherwise TSL-E103 |
+| `UnionType` | modelled | string-literal unions → enum; one-sided undefined/null → option; both null and undefined with another member → the option whose `none` is `both` (T-P6-56; an optional field that also admits null, or a nil beneath the option's nils → TSL-E123); discriminated unions; otherwise TSL-E103 |
 | `IntersectionType` | modelled or refused | object merges → record; non-object members refuse TSL-E108 |
 | `ConditionalType` | refused (TSL-E105) | TSL-E105 — unresolved conditional types |
 | `InferType` | refused (TSL-E105) | TSL-E105 — infer types |

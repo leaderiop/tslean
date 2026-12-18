@@ -19,3 +19,8 @@ export function andIt(a?: number | null): number | null | undefined {
 export function chainNullField(b?: { readonly v: number | null } | null): number | null | undefined {
   return b?.v
 }
+// An element read of an array of `T | null` (`T | null | undefined` with `noUncheckedIndexedAccess`): `null` is an
+// element and `undefined` the missing index; the read has no emission that keeps them apart (T-BLT-15).
+export function elementAt(xs: readonly (number | null)[], i: number): number | null | undefined {
+  return xs[i]
+}
