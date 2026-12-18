@@ -14,6 +14,8 @@ touches:
   - "packages/front/src/lower/unknown-uses.ts"
   - "packages/front/src/lower/expr.ts"
   - "packages/translate/src/convert.ts"
+  - "packages/translate/src/unknown-match.ts"
+  - "lean/TsLean/Value.lean"
   - "packages/front/test/unknown-record-entries.test.ts"
   - "packages/front/test/fixtures/unknown-record-entries/**"
   - "packages/translate/test/unknown-record-entries.test.ts"
