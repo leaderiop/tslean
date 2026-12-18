@@ -3,7 +3,7 @@ id: T-P5-21
 title: "The Lean DRT oracle and the Node stubs run an Effect computation whose port record has a data (non-function) field"
 phase: P5
 lane: drt
-status: review
+status: done
 owner: wf110-impl-T-P5-21
 claimed_at: 2026-12-18T05:49Z
 size: M
@@ -63,7 +63,7 @@ After T-P6-72 both declarations extract and translate, but `portsOf` (`packages/
 - [x] `signatureCount` runs in `pnpm ts-lean drt --profile pr` with 0 divergences, and `.reports/tsl/drt/pr.json` no longer lists it not run
 - [x] a port whose data field the computation reads still refuses, or gets a test showing both sides answer it alike
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0 (check-step 74)
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 - `.reports/tsl/drt/pr.json` is exclusive (D-14): wait for any active task that lists it.
@@ -136,3 +136,10 @@ After T-P6-72 both declarations extract and translate, but `portsOf` (`packages/
 - Note for the train: when T-P5-16 lands first, `spec/README.md` Change History meets the append-only conflict wf110-train-1 recorded (CCR-EL-339's entry after CCR-EL-338's); §9.1 step 2 resolves it.
 - Baseline-only: n/a (no full run; the train runs it).
 - train: ready
+
+### 2026-12-18T08:55Z · wf110-train-2 · review → done
+- Merge train wf110-train-2 (§9.1), carrying T-P6-73, T-P5-16, T-P5-21 in that order onto `main` 58b3e4776; this agent reviewed none of them.
+- Stack position 3: on T-P5-16. Append-only conflict in `spec/README.md` in the rebased form of aa7f4a211, resolved by the train per §9.1 step 2: T-P5-21's CCR-EL-339 entry renumbered 1.341 → 1.343 above CCR-EL-338 (1.342) and CCR-EL-340 (1.341), Revision 1.343; the rebased commit's message names the resolution; `check-registries`, `check-links`, `check-ccr` exit 0 (333 registered, 333 cited). This is the last carried task: R4 ran here (below) and produced no regeneration commit.
+- R4 on the stack top (0be818523): `gen-tsir-goldens.mjs`, `gen-corpus-lean.mjs`, `tsl-census.mjs --corpus generality` → no diff (no regeneration commit; digest inputs unchanged, `verify.test.ts` green in the gate).
+- full gate: train wf110-train-2, `pnpm check` on the stack top 0be818523 (detached worktree ../tsl-train-wf110-2): exit 0, run-check: all steps passed; vitest 3 failed | 17368 passed (17371), the 3 failures are the known baseline KNOWN-FAILURE evaluate-decision.differential tests only (baseline-only); no flake re-runs needed. Load during the run: 1-min 14.5-21.0 (loadavg samples 18.57 at start, 20.93, 19.43, 16.01, 15.84, 17.59, 15.20 at end). `main` did not move during the gate.
+- Ticks the "`pnpm check` exits 0" acceptance line. Status: done; merged with `git merge --ff-only` in stack order.
