@@ -61,6 +61,13 @@ describe("Date objects under realm.7 (T-P6-52)", () => {
     expect(shadowed.assumptions.filter((a) => a.id.startsWith("a:realm.7."))).toEqual([])
   })
 
+  it("a program that augments the global `Date` interface has no `Date` cell: the type is not the ES-lib one alone", async () => {
+    const augmented = await extractCached("packages/front/test/fixtures/date-objects/augmented/tsconfig.json", repositoryRoot())
+    const timeOf = augmented.outcomes.find((o) => o.decl === "v:packages/front/test/fixtures/date-objects/augmented/input.ts#timeOf")
+    expect(timeOf?.status).toBe("refused")
+    expect(JSON.stringify(augmented.program)).not.toContain('"es/Date"')
+  })
+
   it("the admitted members and coercions are call forms, never externals", () => {
     const ctor = "lib:es/Date#constructor"
     const member = (m: string) => `lib:es/Date#prototype.${m}`
