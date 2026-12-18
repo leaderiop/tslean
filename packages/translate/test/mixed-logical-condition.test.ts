@@ -182,9 +182,9 @@ describe("only `&&` / `||` take the condition form (T-P6-50)", () => {
   })
 
   it("a condition that is not a logical expression keeps its refusal (`if (o)` over a value whose truthiness is not decided)", () => {
-    // Hand-built TSIR: the read is recorded at `unknown`, whose truthiness the model does not decide (the option of both
-    // absent values was this probe until T-P6-56).
-    const { outcome } = translateOne({ stmts: ifReturn(v("o", { k: "unknown" })) }, { params: { o: NUM }, result: NUM })
-    expect(outcome).toMatchObject({ status: "refused", code: "TSL-E500", detail: "the truthiness of a `unknown` value is not decided by its static type" })
+    // Hand-built TSIR: the read is recorded at a reference to a type the program does not declare, whose truthiness the
+    // model does not decide (the option of both absent values was this probe until T-P6-56).
+    const { outcome } = translateOne({ stmts: ifReturn(v("o", { k: "ref", decl: "t:input.ts#Missing" } as TsirType)) }, { params: { o: NUM }, result: NUM })
+    expect(outcome).toMatchObject({ status: "refused", code: "TSL-E500", detail: "the truthiness of a `ref` value is not decided by its static type" })
   })
 })
