@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 33 |
-| `claimed` | 7 |
+| `claimed` | 5 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 430 |
+| `done` | 432 |
 | `dropped` | 17 |
 | **total** | **496** |
 
@@ -461,7 +461,7 @@ Sizes: S = 181, M = 232, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P5-14](phases/P5-adapters/tasks/T-P5-14-effect-oracle-answer.md) | The Lean oracle answers an Effect function: the services record as an oracle input, the Exit on its three channels, and the port calls | translate | L |  | T-P5-03b, T-P5-03c |  | `done` | wf105-impl-T-P5-14 |
 | [T-P5-15](phases/P5-adapters/tasks/T-P5-15-effect-version-policy.md) | Govern the Effect version in the new pipeline: an Effect outside the governed range is refused, never recognised | adapters | M |  | T-P5-08 |  | `done` | wf109-impl-T-P5-15 |
 | [T-P5-16](phases/P5-adapters/tasks/T-P5-16-effect-oracle-spec-011.md) | EL-COMP-011 §10 states the Lean oracle's answer for an Effect function (T-P5-14's encoding) | adapters | S |  | T-P5-14, T-P6-72 |  | `done` | wf110-impl-T-P5-16 |
-| [T-P5-17](phases/P5-adapters/tasks/T-P5-17-effect-sequential-assumption.md) | Record the Effect adapter's sequential-only assumption (EL-COMP-011 §7) on every extracted Effect computation | adapters | S |  | T-P5-08, T-P6-72 |  | `claimed` | wf112-impl-T-P5-17 |
+| [T-P5-17](phases/P5-adapters/tasks/T-P5-17-effect-sequential-assumption.md) | Record the Effect adapter's sequential-only assumption (EL-COMP-011 §7) on every extracted Effect computation | adapters | S |  | T-P5-08, T-P6-72 |  | `done` | wf112-impl-T-P5-17 |
 | [T-P5-18](phases/P5-adapters/tasks/T-P5-18-effect-option-result-channel.md) | An Effect Option or Result value on an Effect channel: a faithful Node capture and an oracle wire form | drt | M |  | T-P5-14 |  | `done` | wf107-impl-T-P5-18 |
 | [T-P5-19](phases/P5-adapters/tasks/T-P5-19-effect-divergence-kinds-spec.md) | EL-COMP-009 §8 states the Effect divergence kinds and verdicts the DRT gate reports (T-P5-11) | drt | S |  | T-P5-11, T-P5-18, T-P4-28, T-P4-29 |  | `todo` | — |
 | [T-P5-20](phases/P5-adapters/tasks/T-P5-20-effect-test-scratch-tmpdir.md) | The T-P5-03c Effect runner test writes its scratch module under the OS temp dir, and the test-tree purity tripwire sees a repository root by its value, not its name | drt | S |  | — |  | `done` | wf109-impl-T-P5-20 |
@@ -518,7 +518,7 @@ Sizes: S = 181, M = 232, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-43](phases/P6-generality/tasks/T-P6-43-drt-error-throws.md) | The DRT compares a Node-thrown `Error` (its constructor name and message) with the Lean error record `{ name, message }` that `new Error(m)` builds, instead of calling every such case a divergence | drt | S |  | T-P6-17 |  | `done` | wf73-impl-T-P6-43 |
 | [T-P6-44](phases/P6-generality/tasks/T-P6-44-regex-match-results.md) | Regular-expression match results: `RegExp#exec`, `String#match`/`matchAll`/`search`, `replaceAll` and a function replacement through the modelled engine, and the `lastIndex`-free module-state scan | front | L |  | T-P6-07 |  | `done` | wf108-impl-T-P6-44 |
 | [T-P6-45](phases/P6-generality/tasks/T-P6-45-destructuring-parameters.md) | Destructuring parameters (`([key, child]) => …`, `({ a, b }) => …`, and a declaration's `function f([a, b]: T)`) lower through T-P6-19's pattern binding at the body head instead of TSL-E230 | front | M |  | T-P6-19, T-P6-31 |  | `done` | wf91-impl-T-P6-45 |
-| [T-P6-46](phases/P6-generality/tasks/T-P6-46-object-entries-fromentries-records.md) | `Object.entries(m)` and `Object.fromEntries(xs)` over a string-keyed plain object (`Record<string, V>`, a TSIR `map`) run with the ECMA-262 own-key order, and the empty literal of `Object.fromEntries([])` (checker type `never[]`, TSL-E116) is typed from the call | front | L |  | T-P2-143, T-P2-158 |  | `claimed` | wf112-impl-T-P6-46 |
+| [T-P6-46](phases/P6-generality/tasks/T-P6-46-object-entries-fromentries-records.md) | `Object.entries(m)` and `Object.fromEntries(xs)` over a string-keyed plain object (`Record<string, V>`, a TSIR `map`) run with the ECMA-262 own-key order, and the empty literal of `Object.fromEntries([])` (checker type `never[]`, TSL-E116) is typed from the call | front | L |  | T-P2-143, T-P2-158 |  | `done` | wf112-impl-T-P6-46 |
 | [T-P6-47](phases/P6-generality/tasks/T-P6-47-imported-class-types.md) | A class type used from another module maps to the class lowering's verdict (its record, or TSL-E107 naming the lowering's code), never to its instance type's structure | front | M |  | T-P6-05 |  | `done` | wf88-impl-T-P6-47 |
 | [T-P6-48](phases/P6-generality/tasks/T-P6-48-refused-class-type-across-modules.md) | A class the lowering refuses is refused where another module names its type, not mapped structurally | front | S |  | T-P6-05, T-P6-06, T-P6-47 |  | `done` | wf93-impl-T-P6-48 |
 | [T-P6-49](phases/P6-generality/tasks/T-P6-49-drt-record-class-members.md) | The DRT runs programs with admitted record classes: an instance compared by its record, class members not run as Node exports | drt | M | ★ | T-P6-09 |  | `done` | wf88-impl-T-P6-49 |
