@@ -123,3 +123,11 @@ Merge train wf107-train-2 bounced T-P5-11 for `mkdtempSync(join(REPO, ".tmp", �
 - Not a solo exception (test files only, no §7 (a)/(b), not an exit, normal priority).
 - baseline-only: n/a (full gate by the train)
 train: ready
+
+### 2026-12-18T03:05Z · wf109-impl-T-P5-20 · review → review (reboard after train wf109-train-1)
+- Finding: merge train wf109-train-1 bounced T-P5-20 only because it sat above the culprit in the stack (its prefix never had a green full gate); T-P5-20 caused none of the failures. No code change needed: branch content unchanged from `1c8933765` (diff vs main: the task file, `packages/drt/test/effect.test.ts`, `packages/drt/test/effect-data-capture.test.ts`, `tests/test-tree-purity.test.ts`).
+- Re-run (TMPDIR outside the repository): `npx vitest run packages/drt tests/test-tree-purity.test.ts` → exit 0, 23 files, 507 passed; `ls -d <worktree>/.tmp/drt-effect-* <primary>/.tmp/drt-effect-*` → 0.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0; `node scripts/check-plan.mjs --touches-diff T-P5-20` → exit 0 (4 paths inside touches on main); tracker diff vs main → empty. Check-steps: none apply (no refusal code, TSIR, translator or Lean input change). Load 12–17.
+- `pnpm check` exits 0 → deferred to §9 step 5 (merge train). The reviewer verdict `approved (train)` above stands unchanged (orchestrator finding: stays train: ready).
+- Open: none. / Next: board the next merge train.
+train: ready
