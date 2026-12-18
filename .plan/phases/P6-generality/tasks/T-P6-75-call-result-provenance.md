@@ -3,9 +3,9 @@ id: T-P6-75
 title: "The result of a user call as an owned local: a callee whose every return is a fresh, unshared value hands the caller an owned `Date` (tempo's `const d = date(x); d.setDate(…)`)"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf114-impl-T-P6-75
+claimed_at: 2026-12-18T19:20:24Z
 size: M
 priority: normal
 depends_on: [T-P6-53]
@@ -26,7 +26,7 @@ touches:
 kpis: [TSL-C3, TSL-S3]
 adrs: [ADR-EL-012]
 evidence: []
-ccr: null
+ccr: CCR-EL-345
 ---
 
 # T-P6-75 — The result of a user call as an owned local
