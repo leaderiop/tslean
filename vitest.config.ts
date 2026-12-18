@@ -65,6 +65,7 @@ export const SPAWNING_TESTS = [
   "packages/drt/test/arbitrary.test.ts",
   "packages/drt/test/compare.test.ts",
   "packages/drt/test/effect-gate.test.ts",
+  "packages/drt/test/effect-oracle-port-data.test.ts",
   "packages/drt/test/error-throws.test.ts",
   "packages/drt/test/instance-walk.test.ts",
   "packages/drt/test/mutation.test.ts",
