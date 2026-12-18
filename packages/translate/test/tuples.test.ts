@@ -348,7 +348,9 @@ const REFUSALS: Readonly<Record<string, Refusal & { readonly row: string }>> = {
   tupleIncludes: { row: "7 array method (external) on a tuple receiver", where: "translator", code: "TSL-E500", message: "on a tuple receiver" },
   tupleIsArrayIndexed: { row: "7 .at() on a tuple receiver", where: "translator", code: "TSL-E500", message: "on a tuple receiver" },
   tupleJoin: { row: "7 .join() on a tuple receiver", where: "translator", code: "TSL-E500", message: "on a tuple receiver" },
-  mapEntriesCall: { row: "9 m.entries()", where: "front", code: "TSL-E118" },
+  // T-P6-44 review F1: the MapIterator's `[Symbol.iterator]` member is no record field (`symbolKeyOf`); it refuses before the
+  // recursion of the iterator through that member (TSL-E118) is reached
+  mapEntriesCall: { row: "9 m.entries()", where: "front", code: "TSL-E102", message: "the member keyed by the symbol `iterator`" },
   mapSpread: { row: "9 [...m]", where: "translator", code: "TSL-E512", message: "[str, num][] has no conversion" },
   interiorWrite: { row: "10 t[0] = v", where: "front", code: "TSL-E314" },
   tupleEq: { row: "12 t === u", where: "front", code: "TSL-E303" },
