@@ -105,3 +105,40 @@ EL-COMP-011 §7: "Every report of a module using this adapter states, verbatim: 
 - Open: none.
 - Next: the reviewer runs the pre-merge gate (front, cli suites; tests/t-p5-08; steps 71-74, 77, 80, 88) and R4 (goldens → Lean corpus → digest; and re-pin `pr.json` if the rebase moves any corpus TSIR).
 
+
+### 2026-12-18T12:50Z · wf112-rev-T-P5-17 · review (approved (train))
+- Verdict: approved (train). Reviewer wf112-rev-T-P5-17, a different agent from the implementer; nothing taken from the implementer's log. Merge train (§9.1) named by this wave: no full gate and no merge by the reviewer; status stays review.
+- §9 step 1: diff read against Deliverables, Out of scope, Pitfalls and ADR-EL-016. `effectAssumptions` (one located realm assumption `a:effect.sequential.<name>` per surviving function/constant whose result, params, body, or constant type/value holds a `lib` node of `pkg:effect/Effect#Effect`; note = EL-COMP-011 §7 verbatim) is collected in extract.ts beside `asyncAssumptions`. No TSIR kind added (no §7 exception). Pitfall: T-P6-72's `external` port-contract assumption is not duplicated (different id, kind and statement). Out of scope respected. Tracker diff `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. `node scripts/check-plan.mjs --touches-diff T-P5-17` → exit 0 (22 paths, all inside touches on main). Coverage check: in the 9 changed goldens every declaration with an Effect in its signature or body carries the assumption, and every declaration without one carries none (I checked against the fixtures/apps sources: evaluate, resolverNever, resolverAnonymous, lookupBalance, applyCredit, findReceipt x2, makeReceipt and withStoredReceipt are Effect-free).
+- Deviations judged: (1) the four touches amendments on main (cf9043401, 99fd4c4ad, c947260ab, e0d4e8984) are plan commits and each is needed: the seam gate failed without extract.ts in EFFECT_SEAMS; the pr pin's tsirHash and the verify report's sha256 in the digest are derived from the changed goldens. Accepted. (2) The id `a:effect.sequential.<name>` with kind realm and no module-wide entry is accepted: §7 is not a numbered EL-COMP-007 §10 realm assumption, and an existing kind fits per Instructions 1. (3) Same-name collision in the register across modules: this follows the async adapter's existing `a:realm.4.<name>` convention, and no Effect declaration in today's corpus collides (`findReceipt` occurs in 2 modules but both are Effect-free). Nit, accepted, not a bounce. (4) Commit 2ea17823c dropped the explicit array branch: `Object.values` of an array is its elements, so the change is equivalent. Accepted.
+- §9 step 2, acceptance re-run from the branch:
+  - `npx vitest run packages/front/test/t-p5-17-effect-sequential-assumption.test.ts tests/t-p5-08-adapter-boundary.test.ts` → exit 0, 13 passed (8 + 5)
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` → 53 written, no diff; `gen-corpus-lean.mjs` → 158 files, no diff; `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, verdict pass, TSL-C3 271/335 (80.90 %), no diff
+  - R3 claims part (`jq '{verdict, steps, summary, register, theorems}'`, main vs branch): verdict, steps, summary and theorems identical. register: 97 → 119 entries, +22, all `a:effect.sequential.*` → realm. 0 removed, 0 other changes. Matches the implementer's list.
+  - `.reports/tsl/drt/pr.json`: the diff vs main changes only `tsirHash` lines; step 80-drt-pr exit 0
+  - spec gates: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (335 registered, 335 cited)
+  - `pnpm check` exits 0 → left to the merge train (§9.1)
+- §9 step 3, reviewer mutations (independent; run with the scratch script, each restored; killing test from the two targeted files):
+  - R1 functions scanned on `fn.result` only → killed (unit: an Effect in the result, a parameter, the body…)
+  - R2 `node.k === "lib"` guard dropped (model-id match alone) → SURVIVED. Equivalent on reachable inputs: only a `lib` type, a `libConst` or a `libCall` carries `model`. No value export of `effect` has the model id `pkg:effect/Effect#Effect` (that is the type), and any such expression's `type` would hold the lib type anyway. Nit, no bounce.
+  - R3 constants scanned on `c.type` only → killed (unit)
+  - R4 extract.ts collects only the first → killed (3 integration tests)
+  - R5 constants before functions → killed (exact-three order + unit)
+  - R6 recursion restricted to arrays → killed (unit)
+  - R7 note altered (trailing space) → killed (3 tests)
+  - R8 id built from the decl id instead of the name → killed (5 tests)
+  - R9 each assumption emitted twice → killed (5 tests)
+  - R10 kind `external` → killed (3 tests)
+  - Gate probe: extract.ts stops collecting → `gen-tsir-goldens.mjs --check` reports the 9 Effect goldens stale (step 72 live)
+  - 9/10 killed, 1 equivalent survivor (R2)
+- §9 step 4, cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` exit 0; generators' outputs byte-identical (above).
+- §9 step 5 pre-merge gate:
+  - Rebase: `git rebase main` onto d2dd28a2b. The only new main commit is plan-only (T-P6-46 touches amend), so the rebased tree differs from the tested tree only in that .plan file; no conflicts. Merge commits linearized.
+  - R4 on the rebased tree: TSIR goldens → Lean corpus → digest regenerated, no change, claims part as above.
+  - `npx vitest run packages/front` → exit 0, 178 files / 8946 tests
+  - `npx vitest run packages/cli` → exit 0, 41 files / 927 tests
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one per command, each exit 0: 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 77-regeneration, 80-drt-pr, 88-census-generality-fresh
+  - Cheap gates re-run after the rebase: exit 0
+  - No §8.1 hub is held.
+- Load: 8.33 8.57 11.51 12/3444 1243864. Flakes: none.
+- baseline-only: n/a (no full run by the reviewer; train)
+- train: ready
