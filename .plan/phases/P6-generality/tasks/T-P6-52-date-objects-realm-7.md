@@ -3,7 +3,7 @@ id: T-P6-52
 title: "Date objects under realm.7: `new Date(t)`, `new Date(d)`, the UTC members, `setTime`, number-hint coercion and NaN time values over a modelled time-value cell, with located `a:realm.7` reliances"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf111-impl-T-P6-52
 claimed_at: 2026-12-18T01:45Z
 size: L
@@ -121,7 +121,7 @@ Update `spec/README.md` (Change History), and run check-registries, check-links 
 - [x] the catalogue golden is regenerated and byte-stable
 - [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
 - [x] the generality census is regenerated: `node scripts/tsl-census.mjs --corpus generality --check` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -171,3 +171,53 @@ Update `spec/README.md` (Change History), and run check-registries, check-links 
 - Baseline-only: n/a (no full check run by the implementer, §7).
 - Flakes: none.
 - Open: none. Next: T-P5-17, T-P6-46, T-P6-56 wait on these files.
+
+### 2026-12-18T12:05Z · wf111-rev-T-P6-52 (reviewer) · review → done
+- Verdict: **approved**, merged **solo** (`train: solo`): the diff adds `scripts/grids/date-objects.mjs`, so §7 exception (a) applies and §9 step 5 runs the full gate once here.
+- Step 1 (diff): checked against Deliverables, Out of scope, Pitfalls, D-17 and §7. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. `node scripts/check-plan.mjs --touches-diff T-P6-52` → 102 paths, all inside touches on main. Deviations were judged against reproduced evidence:
+  - The two plan amendments (12da52cf6, 61b5cc6ac) are on main and justified.
+  - The renumbered append-only entries pass the spec checks.
+  - The pin diff is tsirHash only: `jq -S 'del(.. | .tsirHash?)'` of main and branch are identical.
+  - Digest claims vs main differ only in `register` +`"a:realm.7": "realm"`. This is justified (the acceptance criterion requires the realm.7 register entry).
+  - Leaving `divergences.json` unpinned is consistent with T-P5-21.
+  - The `typeof d` TSL-E500 refusal and the module-constant TSL-E502 refusal are both refusals, so neither is unsound.
+- Step 2 (acceptance, re-run from the branch head e2ecf562c):
+  - `npx vitest run packages/translate/test/date-objects.test.ts packages/front/test/date-objects.test.ts packages/cli/test/verify.test.ts` → exit 0, 56/56.
+  - `lake build TsLean TsLean.Tests` → exit 0.
+  - `node scripts/check-lean-axioms.mjs TsLean` → clean.
+  - `TSL_UPDATE_CATALOGUE_GOLDEN=1 npx vitest run packages/tsir/test/mutation-catalogue.test.ts`, then the plain run → 13/13, tree unchanged (byte-stable).
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (334/334).
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0.
+- Step 3 (independent probes):
+  - **Throwaway extract+translate probes** (removed):
+    - Every setter on a local or aliased fresh Date is TSL-E313: `const d = new Date(t); d.setTime(5); d.getTime()`, the `const a = d` alias, `let`, a set after `new Date(x)` copy into a local, and a returned set Date. So the value-cell model never observes a write.
+    - Identity is refused: `Set`/`includes`/`indexOf`/`lastIndexOf` E304, `!==` E303, `==` E200, `Object.is` E207, `switch` E235, `Map` key E205.
+    - Casts into `Date` are refused: `o as Date`, `<Date>o` and `o as Date | undefined` / `| null` are all E305. `T extends Date` is E122. `Date & {…}` and `Readonly<Date>` are E230. `unknown`/`any` casts are E101/E100.
+    - Reliances are exact: `new Date(new Date(t)).getUTCDay()` carries none. A conditional of two fresh Dates gets one (conservative).
+  - **Mutants:**
+    - R2 (`Date.new:copy` accepts any argument) → killed by the front date-objects tests.
+    - R6 (realm.7 counter never advances) → killed by front date-objects ("located a:realm.7").
+    - R10 (unary `-` without the number hint) → killed by front date-objects.
+    - R5 (codec field refusal off) → killed by translate date-objects ("a record holding one is a codec comment").
+    - R3 (cast guard judges the source without `optionPayload`) → **SURVIVED**.
+    - R3b (cast guard judges the target without `optionPayload`) → **SURVIVED**.
+  - **Survivor justification:**
+    - Not soundness-bearing. R3 only refuses more programs: `(x as Date)` with `x: Date | undefined`.
+    - Under R3b, `o as Date | undefined` from `object` still fails end to end. The translator refuses it with TSL-E512 (`Record → an opaque type | undefined has no conversion`; reproduced with the mutant applied).
+    - Nested casts (`o as Date[]`, `a as { at: Date }`, `f as () => Date`) are also extracted by the front end and refused by the translator with TSL-E512, consistent with spec 007 §10, which names the cast `o as Date`.
+    - Recorded as a follow-up test gap, not a bounce: the option arms of the TSL-E305 guard have no fixture row.
+- Step 4 (cheap gates):
+  - `pnpm typecheck:packages` exit 0.
+  - `node scripts/check-front-hygiene.mjs` ok.
+  - `node scripts/check-plan.mjs` exit 0 (24 warnings, the stale tracker by design on a branch).
+  - `gen-tsir-goldens.mjs --check` → 53 byte-identical.
+  - `gen-corpus-lean.mjs --check` → 158 byte-identical.
+- Step 5:
+  - The branch is already on main 61b5cc6ac, so there was no rebase.
+  - R4: TSIR goldens and Lean corpus `--check` are byte-identical (above).
+  - The digest generator `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → verdict pass, tree unchanged. Its claims part vs main is register +`a:realm.7` only.
+  - The census `--check` exit 0.
+  - Full gate: `pnpm check` (started at load 22.89) → exit 0, `run-check: all steps passed`, 97 step lines ok, no failing test.
+- Hubs: `packages/front/src/lower/expr.ts`, `packages/translate/src/expr.ts`, `packages/tsir/src/builtins/forms.ts` and `packages/translate/src/facade.ts` are each shared 1/2. No co-holder, so they are clean. Local additions only: new functions, map rows and branches, with no renamed or re-signatured symbol.
+- baseline-only: yes (no failures at all).
+- Flakes: none.
