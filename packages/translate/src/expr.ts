@@ -733,6 +733,12 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       return { bindings: inner.bindings, doc: raw(`(!${arg(inner.doc)})`) }
     }
     case "logic": {
+      // A `T | null | undefined` left operand (`TsLean.Nilable`, T-P6-56): `a ?? b` and `a || b` yield `a` only when it
+      // is present (`??`) or truthy (`||`), and `b` for either nil, so the left operand is read through `val?` (both nils
+      // `none`) and the expression is the one over `T | undefined`. `a && b` yields a falsy `a` itself, which may be
+      // either nil: refused.
+      const lBoth = bothOption(expr.l.type, ctx)
+      if (lBoth !== undefined) return nilableLogic(expr, lBoth, ctx)
       // T-OUT-23: a long chain of one operator is emitted flat (`flatChain`), not one nesting level per operand.
       const chain = flatChain(expr, ctx)
       if (chain !== undefined) return chain
@@ -1572,6 +1578,46 @@ function optionNullish(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: De
   return nullishOf(emitExpr(expr.l, ctx), emitExpr(expr.r, ctx), ctx)
 }
 
+/** The resolved type when `type` is `T | null | undefined` (the option whose `none` is `both`, T-P6-56). */
+function bothOption(type: TsirType, ctx: DeclarationScope): Extract<TsirType, { readonly k: "option" }> | undefined {
+  const resolved = declResolver(declsOf(ctx)).resolve(type)
+  return resolved.k === "option" && resolved.none === "both" ? resolved : undefined
+}
+
+/** `a ?? b` / `a || b` with a `T | null | undefined` left operand (T-P6-56): both nils select `b` (ECMA-262 §13.13.2,
+ * §7.1.2), so `a` is read through `TsLean.Nilable.val?` and the expression is emitted as the one over `T | undefined`
+ * (`a`'s payload, its absent value `undefined`). `a && b` yields a falsy `a` itself, whichever nil it is: refused. */
+function nilableLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, lBoth: Extract<TsirType, { readonly k: "option" }>, ctx: DeclarationScope): Emission {
+  if (expr.op === "and") return refuse("TSL-E500", "`&&` whose left operand is `T | null | undefined` has no emission: its value is the falsy operand itself, `null` or `undefined`")
+  // The present payload converted to the result's (`a || b` / `a ?? b` with a non-option result) or kept (an option
+  // result: `a ?? b` with an option `b`).
+  const resultBoth = bothOption(expr.type, ctx)
+  if (resultBoth !== undefined) return refuse("TSL-E500", `\`${expr.op === "or" ? "||" : "??"}\` whose value is \`T | null | undefined\` has no emission`)
+  const payload: TsirType = expr.type.k === "option" ? lBoth.some : expr.type
+  const l = emitExpr(expr.l, ctx, { to: { k: "option", some: payload, none: "both" } })
+  const lOption: Emission = { bindings: l.bindings, doc: raw(`(TsLean.Nilable.val? ${arg(l.doc)})`) }
+  const asUndef: TsirType = { k: "option", some: payload, none: "undef" }
+  if (expr.op === "nullish") {
+    if (expr.type.k === "option") return nullishOf(lOption, emitExpr(expr.r, ctx), ctx)
+    const r = emitExpr(expr.r, ctx)
+    const bound = bindMonadic("nullish", "", ctx)
+    const present = ctx.names.fresh("present")
+    return {
+      bindings: [
+        ...lOption.bindings,
+        `${bound.binding}match ${render(lOption.doc)} with`,
+        `  | some ${present} => pure ${present}`,
+        "  | none => do",
+        ...indentBlock([...r.bindings, `pure ${arg(r.doc)}`], 4),
+      ],
+      doc: ident(bound.name),
+    }
+  }
+  // `a || b`: tested as the option of the result it now is (`valueLogic`'s optional left operand).
+  const view = { ...expr, l: { ...expr.l, type: asUndef } } as Extract<TsirExpr, { readonly k: "logic" }>
+  return valueLogic(view, lOption, emitExpr(expr.r, ctx), view.l.type, ctx)
+}
+
 /** `a ?? b` over option operands at an option result, from the operands' emissions. */
 function nullishOf(l: Emission, r: Emission, ctx: DeclarationScope): Emission {
   const v = ctx.names.fresh("present")
@@ -2106,10 +2152,14 @@ function optionNone(expr: TsirExpr, ctx: DeclarationScope): "undef" | "null" | "
 /** Is the Lean value of `expr` a `TsLean.Nilable` (T-P6-56): of a `T | null | undefined` type, or a local declared at one and
  * read where the checker narrowed it (the local still holds the three-case carrier)? */
 function nilableCarrier(expr: TsirExpr, ctx: DeclarationScope): boolean {
-  if (expr.type.k === "option" && expr.type.none === "both") return true
+  const both = (t: TsirType): boolean => {
+    const resolved = declResolver(declsOf(ctx)).resolve(t)
+    return resolved.k === "option" && resolved.none === "both"
+  }
+  if (both(expr.type)) return true
   if (expr.k !== "var") return false
   const declared = localType(String(expr.ref), ctx)
-  return declared !== undefined && declared.k === "option" && declared.none === "both"
+  return declared !== undefined && both(declared)
 }
 
 /** The `typeof` tag a value of `type` always has, when the type fixes it. */
@@ -2187,7 +2237,7 @@ function typeTestDecision(op: "isUndef" | "isNull" | "isArray", type: TsirType, 
     return typeofTag(t, ctx) === undefined ? undefined : false
   }
   if (type.k !== "option") return hit(type)
-  // `null | undefined` has no Lean carrier (the front-end refuses it, `TSL-E123`): never reached, left undecided.
+  // `T | null | undefined` (`TsLean.Nilable`, T-P6-56): left undecided, so the runtime test is refused (`TSL-E500`).
   if (type.none === "both") return undefined
   const noneHit = op === "isUndef" ? type.none === "undef" : op === "isNull" ? type.none === "null" : false
   const someHit = hit(type.some)
@@ -2220,7 +2270,8 @@ function typeofUnionEquality(expr: Extract<TsirExpr, { readonly k: "eq" }>, l: E
     if (at.k === "option" && bt.k === "option") {
       // Both optional: two present values compare as below; two absent values are equal only when they are the same
       // nil (`undefined === undefined`, never `null === undefined`); one absent and one present are unequal.
-      if (at.none === "both" || bt.none === "both") throw new Error("ts-lean internal error: an option whose none is both null and undefined has no Lean carrier (the front-end refuses it, TSL-E123)")
+      // A `T | null | undefined` operand (`TsLean.Nilable`, T-P6-56) is refused before (`case "eq"`): no `Option` here.
+      if (at.none === "both" || bt.none === "both") throw new Error("ts-lean internal error: a `T | null | undefined` operand reached the comparison of two options (the `eq` emission refuses it first)")
       const x = ctx.names.fresh("eqx")
       const y = ctx.names.fresh("eqy")
       const inner = compare(x, at.some, y, bt.some)

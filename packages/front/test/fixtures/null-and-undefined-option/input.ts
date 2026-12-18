@@ -117,3 +117,15 @@ export function boxOrOf(k: number): number {
 export function withDefaultGiven(n: number): string {
   return withDefault(n)
 }
+
+// `??` with a right operand that may fail (a call), and `||` over the both-option.
+export function fallback(n: number): number {
+  if (n < 0) throw new Error("negative")
+  return n * 2
+}
+export function orCall(x?: number | null): number {
+  return x ?? fallback(3)
+}
+export function orFive(x?: number | null): number {
+  return x || 5
+}

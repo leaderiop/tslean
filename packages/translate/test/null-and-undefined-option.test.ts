@@ -57,6 +57,8 @@ const ROWS: readonly Row[] = [
   ...over("branch", NILS_AND([0, -2]), "plain"),
   ...over("orZero", NILS_AND([0, 7]), "plain"),
   ...over("orName", NILS_AND(["", "ada"]), "plain"),
+  ...over("orCall", NILS_AND([0, 7]), "plain"),
+  ...over("orFive", NILS_AND([0, 7, Number.NaN]), "plain"),
   ...over("which", NILS_AND([0, 4]), "plain"),
   ...over("plusOne", NILS_AND([0, 4]), "plain"),
   ...over("nullOr", NILS_AND([0, 4]), "null"),
@@ -118,6 +120,17 @@ describe("a value of `T | null | undefined` keeps its two nils apart (T-P6-56)",
     if (result.output.includes("error")) console.log(result.output.slice(0, 3000))
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
+  })
+
+  it("the forms with no emission over the two nils are refused at translation (TSL-E500), never emitted", async () => {
+    const { program } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const mod = program.modules.find((m) => m.path === `${DIR}/refused.ts`) as TsirModule
+    const translation = translate([mod])
+    const got = mod.functions.map((f) => {
+      const t = translation.declarations.get(f.id as string) as { status?: string; code?: string }
+      return [f.name, t.status, t.code]
+    })
+    expect(got.sort()).toEqual(["againstValue", "andIt", "chainNullField", "concat", "sameNilable", "typeOfIt"].map((name) => [name, "refused", "TSL-E500"]))
   })
 
   it("control: a guard that reads `null` as `undefined` is rejected by the same probe", { timeout: 900000 }, async () => {
