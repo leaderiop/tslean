@@ -31,7 +31,7 @@
     },
     {
       "path": "apps/field-path-project.ts",
-      "tsirHash": "b3fa77e5c21595c0ac354e917f93bb184e1c3d18d225b18d0490e2e4f259543a"
+      "tsirHash": "32333a5aaadf26c6f34598fb31827ffea158bddbf7011da733ce6f237b5a6bf9"
     },
     {
       "path": "apps/field-path-shape.ts",
@@ -2258,6 +2258,14 @@
     },
     {
       "key": "v:apps/field-path-project.ts#isPlainObject",
+      "reason": "not exported: Node cannot call it (reached through the exported functions)"
+    },
+    {
+      "key": "v:apps/field-path-project.ts#project",
+      "reason": "no oracle: the translator refused it (TSL-E507: uses projectRec, which the translator refused (TSL-E512))"
+    },
+    {
+      "key": "v:apps/field-path-project.ts#projectRec",
       "reason": "not exported: Node cannot call it (reached through the exported functions)"
     },
     {
