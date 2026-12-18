@@ -107,6 +107,16 @@ describe("a holder record passed through a boundary is admitted since T-P0-46 (i
   )
 })
 
+describe("a holder record moved by `Array#map` is admitted since T-P6-74 (it was TSL-E101 under T-P0-79 and T-P0-46)", () => {
+  // T-P6-74: `Array#map` is a passthrough form (`unknown-uses.ts#PASSTHROUGH_FORMS`): its receiver (a local list of holder
+  // records), its callback and its result are passthrough shapes, and the callback's body is judged at its own uses
+  // (`f.value === null` is a nullness test, an inspection); a callback that tests truthiness stays refused
+  // (`unknown-record-entries.test.ts`, `truthyKeys`).
+  it("holderMapped is extracted", async () => {
+    expect(outcomeOf(await extracted(), "refused.ts", "holderMapped")).toEqual({ status: "extracted", codes: [] })
+  })
+})
+
 describe("a holder record stored or used otherwise, or another stored `unknown`, stays refused (T-P0-79, T-P0-46)", () => {
   it.each([
     ["holderConst", "TSL-E101", 9, "the module constant `holderConst` holds an `unknown` value"],
@@ -114,7 +124,6 @@ describe("a holder record stored or used otherwise, or another stored `unknown`,
     ["holderCompared", "TSL-E303", 25, "identity comparison on non-primitive operand(s)"],
     ["holderOptional", "TSL-E101", 35, "a read of the optional `unknown` field `.value`"],
     ["holderAssigned", "TSL-E101", 47, "the value of an assignment (a stored `unknown` value)"],
-    ["holderMapped", "TSL-E101", 53, "an argument of the library call `lib:es/Array#prototype.map`"],
     ["holderSpread", "TSL-E101", 58, "an element of an array literal (a stored `unknown` value)"],
     ["holderTruthy", "TSL-E101", 69, "a condition (truthiness)"],
     ["stackFromParameter", "TSL-E313", 73, "`Array#pop` mutates its receiver, the parameter `frames`"],
