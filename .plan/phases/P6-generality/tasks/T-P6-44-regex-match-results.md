@@ -3,7 +3,7 @@ id: T-P6-44
 title: "Regular-expression match results: `RegExp#exec`, `String#match`/`matchAll`/`search`, `replaceAll` and a function replacement through the modelled engine, and the `lastIndex`-free module-state scan"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf108-impl-T-P6-44
 claimed_at: 2026-12-17T22:43:21Z
 size: L
@@ -90,7 +90,7 @@ reads `RegExp#test` on a `const` literal without `g` as the non-writing call T-P
 - [x] `npx vitest run packages/front/test/regex-match.test.ts packages/translate/test/regex-match.test.ts` → exit 0
 - [x] zod's `const` format regexes no longer carry `TSL-E244` from a `RegExp#test` call (listed in the handoff)
 - [x] `node scripts/tsl-census.mjs --corpus generality` then `--check` → exit 0; the handoff lists the groups that moved
-- [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
 
 ## Out of scope
 
@@ -228,3 +228,8 @@ reads `RegExp#test` on a `const` literal without `g` as the non-writing call T-P
 - Flakes: none. Load 7–19.
 - Verdict: approved (train).
 train: ready
+
+### 2026-12-18T01:41Z · wf108-train-2 · review → done
+- Train wf108-train-2 (§9.1): carried T-P6-44 alone; stack = branch head `a265beb39` on `main` `65a97f6b8` (no rebase needed, no conflict). R4: no TSIR golden, Lean corpus or digest listed; the generality census is checked by step 88 in the full gate.
+- full gate: train wf108-train-2, `pnpm check` exit 0 ("run-check: all steps passed"; vitest 3 failed | 17271 passed, the 3 failures are the known baseline KNOWN-FAILURE `evaluate-decision.differential` tests: baseline-only). Load 8–19.
+- "`pnpm check` exits 0" ticked from that run; status done.
