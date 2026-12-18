@@ -16,6 +16,7 @@ touches:
   - "packages/tsir/src/builtins/es/date-regexp.ts"
   - "packages/tsir/test/fixtures/mutation-catalogue/**"
   - "packages/translate/src/builders.ts"
+  - "packages/translate/src/expr.ts"
   - "packages/translate/test/local-builder-rebinding.test.ts"
   - "packages/front/test/date-setters-local.test.ts"
   - "packages/front/test/fixtures/date-setters-local/**"
