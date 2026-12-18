@@ -419,7 +419,8 @@ describe("matchAll and the function replacements (T-P6-73)", () => {
     expect(formOf("lib:es/String#prototype.matchAll", call({ args: [str] }), fresh)).toMatch(/not a regular expression/)
     expect(formOf("lib:es/String#prototype.matchAll", call({ argExprs: [literal("u")] }), fresh)).toMatch(/not a literal with the `g` flag/)
     expect(formOf("lib:es/String#prototype.matchAll", call({ argExprs: [reference] }), fresh)).toMatch(/not a literal with the `g` flag/)
-    expect(formOf("lib:es/String#prototype.matchAll", call({ argExprs: undefined }), fresh)).toMatch(/not a literal with the `g` flag/)
+    const { argExprs: _absent, ...withoutExprs } = call()
+    expect(formOf("lib:es/String#prototype.matchAll", withoutExprs, fresh)).toMatch(/not a literal with the `g` flag/)
     // the iterator's own type (any type but the list) is no form's
     expect(formOf("lib:es/String#prototype.matchAll", call({ result: { k: "array", elem: str, readonly: false } }), fresh)).toMatch(/not consumed at once/)
     expect(formOf("lib:es/String#prototype.matchAll", call({ result: REGEXP_MATCH_ARRAY_TYPE }), fresh)).toMatch(/not consumed at once/)
