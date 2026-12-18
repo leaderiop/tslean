@@ -27,6 +27,7 @@ touches:
   - "lean/TsLeanCorpus/**"
   - "lean/TsLeanCorpus.lean"
   - ".reports/tsl/drt/pr.json"
+  - "packages/tsir/test/spread-calls.test.ts"
   - "spec/components/009-drt-encoding.md"
   - "spec/README.md"
 kpis: [TSL-E3]
