@@ -290,18 +290,10 @@ export function mapUnion(
         ? { k: "null" }
         : typeDiagnostic(ctx, "TSL-E103", at, "union of only null and undefined")
   }
-  if (none === "both") {
-    // The option carries ONE absent value (spec 009: `T | undefined` and
-    // `T | null` map to `option`; `none` says which). A type holding both
-    // would identify them, and `null === undefined` is false (ECMA-262
-    // §7.2.14), so `a === undefined` / `a === b` would answer wrongly: refuse.
-    return typeDiagnostic(
-      ctx,
-      "TSL-E123",
-      at,
-      `${parts.map((p) => ctx.adapter.typeText(p)).join(" | ")}`,
-    )
-  }
+  // `T | null | undefined` (T-P6-56): an option whose `none` is `both`, one Lean carrier with two absent values
+  // (`TsLean.Nullish`: `undef`, `null`, `val`), so `null === undefined` stays false (ECMA-262 §7.2.15) and `x === null`,
+  // `x === undefined`, truthiness and `??` are exact. Before T-P6-56 it was refused (TSL-E123): the option had ONE absent
+  // value, which would have identified the two nils.
   if (none !== undefined && rest.length === 1) {
     const some = mapType(ctx, rest[0]!, at, depth + 1)
     if (isDiagnostic(some)) return some
@@ -312,12 +304,13 @@ export function mapUnion(
     // `some none`, and an argument `null` is passed as the outer `none`
     // (`idU<number | null>(null) === undefined` answered true; TSL-E123).
     const inside = absentKinds(some)
-    if (inside.size > 0 && [...inside].some((kind) => kind !== none)) {
+    // Under `both` any nil beneath is refused too: the carrier has no third absent value to keep it apart.
+    if (inside.size > 0 && (none === "both" || [...inside].some((kind) => kind !== none))) {
       return typeDiagnostic(
         ctx,
         "TSL-E123",
         at,
-        `${parts.map((p) => ctx.adapter.typeText(p)).join(" | ")}: \`${ctx.adapter.typeText(rest[0]!)}\` itself admits ${[...inside].map((k) => (k === "undef" ? "undefined" : "null")).join(" and ")} beneath the \`${none === "undef" ? "undefined" : "null"}\` absent value (an instantiated type parameter or \`void\`)`,
+        `${parts.map((p) => ctx.adapter.typeText(p)).join(" | ")}: \`${ctx.adapter.typeText(rest[0]!)}\` itself admits ${[...inside].map((k) => (k === "undef" ? "undefined" : "null")).join(" and ")} beneath the \`${none === "undef" ? "undefined" : none === "null" ? "null" : "null | undefined"}\` absent value (an instantiated type parameter or \`void\`)`,
       )
     }
     return { k: "option", some, none }

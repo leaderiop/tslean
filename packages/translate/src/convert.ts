@@ -258,9 +258,13 @@ function intoUnknown(src: TsirType, scope: DeclarationScope, depth: number, call
         : { apply: (term) => `(TsLean.Unknown.arr (_root_.List.map (fun x => ${inner.apply("x")}) ${term}))`, absent: inner.absent }
     }
     case "option": {
-      if (src.none === "both") return undefined
       const inner = plan(src.some, UNKNOWN_TYPE, scope, depth + 1, calling)
       if (inner === undefined) return undefined
+      // `T | null | undefined` (T-P6-56): each nil is the carrier's own, the payload converted.
+      if (src.none === "both") {
+        const some = inner === "identity" ? "_root_.id" : `(fun x => ${inner.apply("x")})`
+        return { apply: (term) => `(TsLean.Nilable.elim ${term} TsLean.Unknown.undef TsLean.Unknown.null ${some})`, absent: inner === "identity" ? [] : inner.absent }
+      }
       const none = src.none === "null" ? "TsLean.Unknown.null" : "TsLean.Unknown.undef"
       const some = inner === "identity" ? "_root_.id" : `(fun x => ${inner.apply("x")})`
       return { apply: (term) => `(_root_.Option.elim ${term} ${none} ${some})`, absent: inner === "identity" ? [] : inner.absent }
@@ -321,6 +325,27 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
   // Into an `unknown` (T-P0-45): a value of a kind the carrier `TsLean.Unknown` holds is that kind's constructor (an
   // array element by element, an option its payload or its own absent value); anything else has no conversion.
   if (isUnknownType(dst)) return intoUnknown(src, scope, depth, calling)
+
+  // Into `T | null | undefined` (T-P6-56, the carrier `TsLean.Nilable`): each nil is its own constructor, an option
+  // keeps its one nil (`undefined` or `null`), a present value is `val`. Out of it there is no conversion: a read of it at
+  // a narrower type is a narrowing (`expr.ts#narrow`), which may fail as a model failure, never a converted value.
+  if (dst.k === "option" && dst.none === "both") {
+    if (isNilType(src)) return { apply: () => (src.k === "null" ? "TsLean.Nilable.null" : "TsLean.Nilable.undef"), absent: [] }
+    if (src.k === "option") {
+      const inner = plan(src.some, dst.some, scope, depth + 1, calling)
+      if (inner === undefined) return undefined
+      if (src.none === "both") return inner === "identity" ? "identity" : { apply: (term) => `(TsLean.Nilable.map (fun x => ${inner.apply("x")}) ${term})`, absent: inner.absent }
+      const lift = src.none === "null" ? "TsLean.Nilable.ofNullOption" : "TsLean.Nilable.ofUndefOption"
+      return inner === "identity"
+        ? { apply: (term) => `(${lift} ${term})`, absent: [] }
+        : { apply: (term) => `(${lift} (_root_.Option.map (fun x => ${inner.apply("x")}) ${term}))`, absent: inner.absent }
+    }
+    const inner = plan(src, dst.some, scope, depth + 1, calling)
+    if (inner === undefined) return undefined
+    return inner === "identity" ? { apply: (term) => `(TsLean.Nilable.val ${term})`, absent: [] } : { apply: (term) => `(TsLean.Nilable.val ${inner.apply(term)})`, absent: inner.absent }
+  }
+  // Out of `T | null | undefined` into any other type: no conversion (see above).
+  if (src.k === "option" && src.none === "both") return undefined
 
   if (dst.k === "option") {
     if (isNilType(src)) return { apply: () => "none", absent: [] }
@@ -639,7 +664,7 @@ function describe(type: TsirType, scope: DeclarationScope): string {
     case "tuple":
       return `[${type.elems.map((e) => describe(e, scope)).join(", ")}]`
     case "option":
-      return `${describe(type.some, scope)} | ${type.none === "null" ? "null" : "undefined"}`
+      return `${describe(type.some, scope)} | ${type.none === "null" ? "null" : type.none === "undef" ? "undefined" : "null | undefined"}`
     case "fn":
       return `(${type.params.map((p) => describe(p, scope)).join(", ")}) => ${describe(type.result, scope)}`
     case "lit":

@@ -1,5 +1,6 @@
 import type { Diagnostic, LocalId, Place, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { walkStmts } from "@ts-lean/tsir"
+import { constantBySpelling } from "@ts-lean/tsir/builtins"
 import { certain } from "../tsapi.ts"
 import type { Node } from "../tsapi.ts"
 import { mapType } from "../types.ts"
@@ -29,8 +30,10 @@ const PATTERN_PARAMETER_BASE = "pat"
  *
  * Refused, `TSL-E230` at the parameter: a parameter type that does not admit `undefined` as its only absent value at
  * the call boundary (`unknown`, `any`, a type checked without `strictNullChecks`). A type that admits `null` as well
- * (`x: T | null = d`) is `T | null | undefined` at the boundary, `TSL-E123` from the type mapper (the option has one
- * absent value). A refused initializer refuses the declaration with its own code and span. */
+ * (`x: T | null = d`) is `T | null | undefined` at the boundary, the option whose `none` is `both` (T-P6-56): the body
+ * binding is then `x' === undefined ? e : x'`, typed `T | null` (`??` would select `e` for `null` too, and only
+ * `undefined` selects a default, ECMA-262 §10.2.11). A refused initializer refuses the declaration with its own code and
+ * span. */
 export interface LoweredDefaultParameter {
   /** The parameter at the call boundary: synthesized id, the source name, `T | undefined`. */
   readonly param: { readonly id: LocalId; readonly name: string; readonly type: TsirType }
@@ -54,7 +57,7 @@ export function lowerDefaultParameter(
   if (declared === undefined) return refuseExpr(ctx, "TSL-E230", parameter.name, `parameter \`${name}\` has a default value, but its function has no single signature to read its type from`)
   const boundary = mapType(ctx.types, declared, parameter.name, 0)
   if ("code" in boundary) return boundary
-  if (boundary.k !== "option" || boundary.none !== "undef") {
+  if (boundary.k !== "option" || boundary.none === "null") {
     return refuseExpr(ctx, "TSL-E230", parameter.name, `parameter \`${name}\` has a default value, but its type does not map to \`T | undefined\` (an \`option\` whose absent value is \`undefined\`): the model cannot test the argument for \`undefined\``)
   }
   // A destructuring parameter with a default (T-P6-45) has no source name: its ids are synthesized from one base, and
@@ -68,10 +71,24 @@ export function lowerDefaultParameter(
   // The body reads the parameter without `undefined` (the checker removes it), unless the initializer itself may be
   // `undefined` (`x: T | undefined = g()`): then `x' ?? e` is still `T | undefined`.
   const initAdmitsUndefined = init.type.k === "option" || init.type.k === "undef"
-  const bodyType: TsirType = initAdmitsUndefined ? boundary : boundary.some
+  const both = boundary.none === "both"
+  const present: TsirType = both ? { k: "option", some: boundary.some, none: "null" } : boundary.some
+  const bodyType: TsirType = initAdmitsUndefined ? boundary : present
   const at = spanOf(parameter.name, ctx.sf, ctx.repoRoot)
   const arg: TsirExpr = { k: "var", ref: argId, type: boundary, span: at }
-  const value: TsirExpr = { k: "logic", op: "nullish", l: arg, r: init, type: bodyType, span: spanOf(parameter.initializer, ctx.sf, ctx.repoRoot) }
+  const initSpan = spanOf(parameter.initializer, ctx.sf, ctx.repoRoot)
+  // `T | null | undefined` (T-P6-56): only `undefined` selects the default, so the binding tests it alone; the argument
+  // read in the other arm is narrowed to `T | null` (the checker's type of `x` in the body).
+  const value: TsirExpr = both
+    ? {
+        k: "cond",
+        test: { k: "eq", strict: true, negate: false, l: arg, r: { k: "libConst", model: constantBySpelling("undefined")!.id as never, type: { k: "undef" }, span: at }, type: { k: "bool" }, span: at },
+        then: init,
+        else: { ...arg, type: initAdmitsUndefined ? boundary : present },
+        type: bodyType,
+        span: initSpan,
+      }
+    : { k: "logic", op: "nullish", l: arg, r: init, type: bodyType, span: initSpan }
   if (pattern) {
     // `([a, b] = d) => …`: `let pat'#2 := pat' ?? d`, which the pattern's names then read (`lowerPatternParameter`).
     const id = freshSynthesizedLocal(ctx, PATTERN_PARAMETER_BASE)

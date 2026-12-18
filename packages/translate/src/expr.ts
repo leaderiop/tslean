@@ -303,11 +303,22 @@ function narrow(id: string, useType: TsirType, ctx: DeclarationScope): Emission 
     return { bindings: [bound.binding], doc: ident(bound.name) }
   }
   if (declared === undefined || !isOptionType(declared)) return null
+  // A `T | null | undefined` local (the carrier `TsLean.Nilable`, T-P6-56) read where the checker narrowed away one nil
+  // (`x !== undefined`: `T | null`; `x !== null`: `T | undefined`): the option of the other nil, a narrowing failure (a
+  // model failure, never a value) if the checker were wrong. Narrowed away both, the payload (`val?`) below.
+  const both = declared.k === "option" && declared.none === "both"
+  if (both && useType.k === "option" && useType.none !== "both") {
+    const narrowing = useType.none === "null" ? "notUndef?" : "notNull?"
+    const bound = bindMonadic(`${name}_some`, `(TsLean.Nilable.${narrowing} ${optionRef(id, ctx)}).getDM (${NARROW_FAIL})`, ctx)
+    return { bindings: [bound.binding], doc: ident(bound.name) }
+  }
   if (isOptionType(useType) || isNilType(useType)) return null
+  // The payload of the local's option: `Option U` itself, a `TsLean.Nilable U` through `val?` (either nil is none).
+  const someOf = both ? `(TsLean.Nilable.val? ${optionRef(id, ctx)})` : optionRef(id, ctx)
   // `Option U` read at a kind of the union of primitive members `U`: unwrapped, then narrowed to the member.
   const optionMember = declared.k === "option" ? typeofNarrowing(declared.some, useType, declsOf(ctx), ctx.lean) : undefined
   if (optionMember !== undefined) {
-    const unwrapped = bindMonadic(`${name}_some`, `${optionRef(id, ctx)}.getDM (${NARROW_FAIL})`, ctx)
+    const unwrapped = bindMonadic(`${name}_some`, `${someOf}.getDM (${NARROW_FAIL})`, ctx)
     const bound = bindMonadic(`${name}_kind`, `(${optionMember} ${unwrapped.name}).getDM (${NARROW_FAIL})`, ctx)
     return { bindings: [unwrapped.binding, bound.binding], doc: ident(bound.name) }
   }
@@ -317,13 +328,13 @@ function narrow(id: string, useType: TsirType, ctx: DeclarationScope): Emission 
   const optionUnion = declared.k === "option" ? unionOf(declared.some, declsOf(ctx)) : undefined
   const optionVariant = optionUnion === undefined ? undefined : variantNarrowing(optionUnion, useType, ctx)
   if (optionVariant !== undefined) {
-    const unwrapped = bindMonadic(`${name}_some`, `${optionRef(id, ctx)}.getDM (${NARROW_FAIL})`, ctx)
+    const unwrapped = bindMonadic(`${name}_some`, `${someOf}.getDM (${NARROW_FAIL})`, ctx)
     return narrowedVariant(name, unwrapped.name, optionVariant, [unwrapped.binding], ctx)
   }
   // `Option U` narrowed by a type predicate to an intersection with a record `U` does not hold (T-P6-42): refused.
   const optionIntersection = optionUnion === undefined ? undefined : memberNarrowing(optionUnion, useType, ctx)
   if (optionIntersection !== undefined) refuseMemberWhole(optionIntersection)
-  const bound = bindMonadic(`${name}_some`, `${optionRef(id, ctx)}.getDM (${NARROW_FAIL})`, ctx)
+  const bound = bindMonadic(`${name}_some`, `${someOf}.getDM (${NARROW_FAIL})`, ctx)
   return { bindings: [bound.binding], doc: ident(bound.name) }
 }
 
@@ -627,8 +638,13 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         const nil = (rNil ?? lNil) as NilKind
         const other = rNil !== undefined ? l : r
         const otherExpr = rNil !== undefined ? expr.l : expr.r
+        // `T | null | undefined` (T-P6-56): the carrier `TsLean.Nilable` has a constructor per nil, tested on the value
+        // the local holds (its declared carrier, whatever type the checker narrowed this read to).
+        if (nilableCarrier(otherExpr, ctx)) {
+          const test = `(TsLean.Nilable.${nil === "null" ? "isNull" : "isUndef"} ${arg(other.doc)})`
+          return { bindings, doc: raw(expr.negate ? `(!${test})` : test) }
+        }
         const none = optionNone(otherExpr, ctx)
-        if (none === "both") throw new Error("ts-lean internal error: an option whose none is both null and undefined has no Lean carrier (the front-end refuses it, TSL-E123)")
         if (none !== undefined) {
           if (none !== nil) return truth(false)
           const test = `(${arg(other.doc)}).isNone`
@@ -646,6 +662,10 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
           return { bindings, doc: raw(expr.negate ? `(!${test})` : test) }
         }
       }
+      // Any other comparison of a `T | null | undefined` value (with a present value, with another option): no emission.
+      if (nilableCarrier(expr.l, ctx) || nilableCarrier(expr.r, ctx)) {
+        return refuse("TSL-E500", "`===` / `!==` of a `T | null | undefined` value with anything but `null` or `undefined` has no emission (test the nils first)")
+      }
       // A union of primitive members on either side (T-P6-08): IsStrictlyEqual (ECMA-262 §7.2.15) compares the kinds
       // first, then the values of one kind, so the comparison is a match on the constructors.
       const kinded = typeofUnionEquality(expr, l, r, ctx)
@@ -654,7 +674,6 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // `number | undefined`): absent is never equal to absent, so only two
       // present payloads can compare equal.
       if (expr.l.type.k === "option" && expr.r.type.k === "option" && expr.l.type.none !== expr.r.type.none) {
-        if (expr.l.type.none === "both" || expr.r.type.none === "both") throw new Error("ts-lean internal error: an option whose none is both null and undefined has no Lean carrier (the front-end refuses it, TSL-E123)")
         const x = ctx.names.fresh("eqx")
         const y = ctx.names.fresh("eqy")
         if (optionalNumberComparison(expr.l.type, expr.r.type)) {
@@ -850,11 +869,18 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // value it reads from is still the Lean `Option` (T-BLT-10).
       if (expr.optionalChain || expr.obj.type.k === "option") {
         const inner = expr.obj.type.k === "option" ? expr.obj.type.some : expr.obj.type
+        // `o?.f` over a `T | null | undefined` (`TsLean.Nilable`, T-P6-56): either nil short-circuits to `undefined`, so
+        // the walk is over its payload as an `Option` (`val?`). A read whose own value would keep the two nils apart
+        // (a field of `T | null` read through the chain: `T | null | undefined`) has no such walk: refused.
+        if (expr.type.k === "option" && expr.type.none === "both") {
+          return refuse("TSL-E500", `\`?.${expr.name}\` whose value is \`T | null | undefined\` (a \`null\` field read through an optional chain) has no emission`)
+        }
+        const objDoc = expr.obj.type.k === "option" && expr.obj.type.none === "both" ? raw(`(TsLean.Nilable.val? ${arg(obj.doc)})`) : obj.doc
         // `length` is a built-in member row (D-03), not a record projection:
         // `List.length` is a `Nat`, the row is the `JsNum` (`Array.length`).
         const lengthRow = expr.name === "length" ? lengthRowOf(inner) : undefined
         if (lengthRow !== undefined) {
-          return { bindings: obj.bindings, doc: raw(`(_root_.Option.map ${lengthRow} ${arg(obj.doc)})`) }
+          return { bindings: obj.bindings, doc: raw(`(_root_.Option.map ${lengthRow} ${arg(objDoc)})`) }
         }
         // bind when `f` is itself optional.
         const combinator = isOptionFieldOf(inner, expr.name, ctx) ? "bind" : "map"
@@ -865,7 +891,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         // so a module `option.ts` (`<Parent>.Option`) declaring `map` would
         // capture it in every sibling module that imports it (T-P2-55 review).
         const projection = `(fun o => o.${projName(expr.name)})`
-        const call = combinator === "bind" ? `${arg(obj.doc)} ${projection}` : `${projection} ${arg(obj.doc)}`
+        const call = combinator === "bind" ? `${arg(objDoc)} ${projection}` : `${projection} ${arg(objDoc)}`
         return { bindings: obj.bindings, doc: raw(`(_root_.Option.${combinator} ${call})`) }
       }
       const plainLength = expr.name === "length" ? lengthRowOf(expr.obj.type) : undefined
@@ -1426,11 +1452,13 @@ export function truthiness(term: string, type: TsirType, ctx: DeclarationScope, 
     case "fn":
       return "true"
     case "option": {
-      if (type.none === "both") return undefined
       // A fresh binder (T-P2-116): a fixed `v` would capture a source `v` the arm's body mentions.
       const payload = ctx.names.fresh("present")
       const some = truthiness(payload, type.some, ctx, aliases)
-      return some === undefined ? undefined : optionTest(term, payload, some)
+      if (some === undefined) return undefined
+      // `T | null | undefined` (`TsLean.Nilable`, T-P6-56): both nils are falsy, a present value as itself.
+      if (type.none === "both") return `(match ${term} with | TsLean.Nilable.val ${payload} => ${some} | _ => false)`
+      return optionTest(term, payload, some)
     }
     case "ref": {
       const decl = declsOf(ctx).get(type.decl)
@@ -2075,6 +2103,15 @@ function optionNone(expr: TsirExpr, ctx: DeclarationScope): "undef" | "null" | "
   return declared !== undefined && declared.k === "option" ? declared.none : undefined
 }
 
+/** Is the Lean value of `expr` a `TsLean.Nilable` (T-P6-56): of a `T | null | undefined` type, or a local declared at one and
+ * read where the checker narrowed it (the local still holds the three-case carrier)? */
+function nilableCarrier(expr: TsirExpr, ctx: DeclarationScope): boolean {
+  if (expr.type.k === "option" && expr.type.none === "both") return true
+  if (expr.k !== "var") return false
+  const declared = localType(String(expr.ref), ctx)
+  return declared !== undefined && declared.k === "option" && declared.none === "both"
+}
+
 /** The `typeof` tag a value of `type` always has, when the type fixes it. */
 function typeofTag(type: TsirType, ctx: DeclarationScope): string | undefined {
   switch (type.k) {
@@ -2435,10 +2472,12 @@ function omittedArguments(callee: string, given: number, ctx: DeclarationScope):
   if (params === undefined || given >= params.length) return []
   const types = declResolver(declsOf(ctx))
   return params.slice(given).map((type, k) => {
-    if (types.resolve(type).k !== "option") {
+    const resolved = types.resolve(type)
+    if (resolved.k !== "option") {
       return refuse("TSL-E500", `the call of \`${ctx.lean.local(callee)}\` omits its parameter ${given + k + 1} of ${params.length}, which is not optional (a non-optional parameter has no absent value to pass)`)
     }
-    return "none"
+    // `x?: T | null` (T-P6-56): the omitted argument is the carrier's own `undefined`.
+    return resolved.none === "both" ? "TsLean.Nilable.undef" : "none"
   })
 }
 
