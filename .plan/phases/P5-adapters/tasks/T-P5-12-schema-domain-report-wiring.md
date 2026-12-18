@@ -3,7 +3,7 @@ id: T-P5-12
 title: "Wire schema input domains into the DRT run and the verify report (ASSUMED → validated)"
 phase: P5
 lane: adapters
-status: in-progress
+status: review
 owner: wf109-impl-T-P5-12
 claimed_at: 2026-12-18T01:42:44Z
 size: M
@@ -247,3 +247,19 @@ train: ready
   - [ ] `tests/test-tree-purity.test.ts` › "no test-side file writes a repository-relative path (static tripwire)" › "holds for every test-side .ts file": the offender is `packages/cli/test/schema-domain-report.test.ts:252  writeFileSync(oracle`. The static tripwire does not accept the `join(dir, …)` temp path. Write through an absolute temp path in a form the tripwire accepts, as other spawning tests do.
 - Bisect with targeted reruns (`npx vitest run tests/t-p5-08-adapter-boundary.test.ts tests/test-tree-purity.test.ts`): on main 4272e189c alone, 41 passed. On the stack top, 2 failed. On this unrebased branch 84ff14c05, the same 2 failed (35 tests, the older tripwire). So both failures belong to this branch and are not caused by the rebase. The §9 review ran no root `tests/` file, which is why it missed them. Load: 2.74 5.08 6.84 2/2930 317517.
 - Next: fix both, run root `tests/t-p5-08-adapter-boundary.test.ts` and `tests/test-tree-purity.test.ts` as well as the package suites, then return to review. A re-review should run the root `tests/*.test.ts` files that scan `packages/**`.
+
+### 2026-12-18T05:55Z · wf109-impl-T-P5-12 · in-progress → review (train wf109-train-3 findings fixed)
+- Plan commit on `main` (under the §5 lock, primary checkout): `1dcac918d` `plan(amend): T-P5-12 touches +tests/t-p5-08-adapter-boundary.test.ts +spec/behaviors/007-p5-library-adapters.md +spec/invariants.md +spec/traceability.md +spec/README.md, ccr CCR-EL-337`; no active task held any of them (checked against every claimed/in-progress/review task on `main`); `--check-trackers` exit 0. CCR-EL-337 = max(register 336, reserved 336) + 1. Estimate miss: no (no `src` file added). Branch rebased onto `main` 1dcac918d, no conflict.
+- Finding 1 (adapter boundary): `packages/front/src/index.ts` re-exports the adapter's `schemaInputDomains` for the CLI (`packages/cli/src/pipeline/extract.ts`), so it reaches Effect by the BEH-EL-025 criterion (i). BEH-EL-025 says "Adding a seam SHALL be a change of this behavior", so the barrel joins the closed list as a reviewed change (as T-P5-11 did for `drt/src/run.ts`, CCR-EL-334), not by routing the import through a package subpath the scan cannot see: `EFFECT_SEAMS` in `tests/t-p5-08-adapter-boundary.test.ts` gains it with its reason; BEH-EL-025 (EL-BEH-007 rev 1.3), INV-EL-021 (`spec/invariants.md` rev 1.18), the BEH-EL-025 traceability row (rev 1.12) and the `spec/README.md` Change History (rev 1.340, CCR-EL-337) name it (twenty seams).
+- Finding 2 (test-tree tripwire): the earlier test in `packages/cli/test/schema-domain-report.test.ts` bound `dir = join(REPO, "fixtures/golden/tsir")`, so the scope-unaware tripwire tracked `dir` and every `join(dir, …)`, including the temp `oracle` path. Renamed it `goldenDir`; the temp `dir` and `oracle` are no longer repository-relative.
+- Mutations: seam entry for `packages/front/src/index.ts` deleted → `tests/t-p5-08-adapter-boundary.test.ts` "only the closed list of core seams reaches Effect" fails; `goldenDir` reverted to `dir` → `tests/test-tree-purity.test.ts` "holds for every test-side .ts file" fails (`schema-domain-report.test.ts:252 writeFileSync(oracle`). Both reverted.
+- `npx vitest run tests/t-p5-08-adapter-boundary.test.ts tests/test-tree-purity.test.ts` → 41 passed.
+- Spec: `node spec/scripts/check-registries.mjs` 0 (5 registries OK); `check-links.mjs` 0 (288 links OK); `check-ccr.mjs` 0 (330 registered, 330 cited; 329 before the edit).
+- Cheap gates: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0; `node scripts/check-plan.mjs` 0 (756 tasks valid, 24 warnings); `node scripts/check-plan.mjs --touches-diff T-P5-12` 0 (21 paths, all inside its touches on main).
+- Generators on the rebased tree: `scripts/gen-tsir-goldens.mjs` (53) and `scripts/gen-corpus-lean.mjs` (158) → no diff.
+- Pre-review gate (whole suites): `npx vitest run packages/cli` 923 passed; `packages/drt` 489 passed; `packages/front` 8922 passed; `packages/tsir` 2079 passed; root `tests` 1321 passed, 3 failed = the 3 known KNOWN-FAILURE `evaluate-decision.differential` tests (baseline).
+- Check-steps (`TSL_PARTIAL_OK=1`, one module at a time): 71-tsir-determinism 0, 71-census-freshness 0, 72-tsir-goldens 0, 73-assumptions 0, 74-corpus-lean 0, 80-drt-pr 0, 90-report-claims 0 (`ok (409 declarations, 52 module hashes …)`).
+- Flakes: none (load 4-8).
+- `pnpm check`: deferred to §9 step 5 (the train's full gate).
+- Baseline-only: n/a (no full gate here).
+- Next: re-review; run the root `tests/*.test.ts` files that scan `packages/**` (as the train asked), then the train.
