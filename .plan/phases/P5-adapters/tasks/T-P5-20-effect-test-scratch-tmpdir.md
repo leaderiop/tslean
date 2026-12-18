@@ -3,7 +3,7 @@ id: T-P5-20
 title: "The T-P5-03c Effect runner test writes its scratch module under the OS temp dir, and the test-tree purity tripwire sees a repository root by its value, not its name"
 phase: P5
 lane: drt
-status: review
+status: done
 owner: wf109-impl-T-P5-20
 claimed_at: 2026-12-18T01:42Z
 size: S
@@ -42,7 +42,7 @@ Merge train wf107-train-2 bounced T-P5-11 for `mkdtempSync(join(REPO, ".tmp", �
 ## Acceptance criteria
 - [x] `TMPDIR=<a dir outside the repository> npx vitest run packages/drt/test/effect.test.ts tests/test-tree-purity.test.ts` → green, and no `drt-effect-*` directory appears under `<repository>/.tmp`
 - [x] mutation: restore the pre-fix `mkdtempSync(path.join(root, ".tmp", …))` → `tests/test-tree-purity.test.ts` fails
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 - With `TMPDIR` inside the worktree, Node finds `effect` by walking up, so a missing `node_modules/effect` link survives there: test with `TMPDIR` outside the repository.
@@ -148,3 +148,8 @@ train: ready
 - Not a solo exception (test files only, no §7 (a)/(b), not an exit, normal priority).
 - baseline-only: n/a (full gate by the train)
 train: ready
+
+### 2026-12-18T03:48Z · wf109-train-2 · review → done
+- full gate: train wf109-train-2, pnpm check exit 0 on the stack top 7a6d1ff23 (detached, run-check: all steps passed); vitest 3 failed | 17305 passed, the 3 failures are the known-baseline KNOWN-FAILURE evaluate-decision.differential tests (baseline-only); no R4 (no carried task lists a regenerated artifact); main did not move during the gate (3de431481)
+- Stack position 3 of 3 (T-P2-163 → T-P5-15 → T-P5-20), cherry-picked onto main 3de431481 without conflicts.
+- Ticked "`pnpm check` exits 0" from this run. Merged by the train (--ff-only, PROTOCOL §9.1 step 4).
