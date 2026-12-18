@@ -3,7 +3,7 @@ id: T-P5-12
 title: "Wire schema input domains into the DRT run and the verify report (ASSUMED → validated)"
 phase: P5
 lane: adapters
-status: review
+status: done
 owner: wf109-impl-T-P5-12
 claimed_at: 2026-12-18T01:42:44Z
 size: M
@@ -76,7 +76,7 @@ T-P5-07 delivered the two halves inside its `touches`: `schemaInputDomains` (`pa
 
 - [x] `pnpm ts-lean verify --gate` on the corpus lists the fixture's schema-typed parameter with `ASSUMED → validated`; the digest's claims change is justified in the handoff (PROTOCOL §8 R3)
 - [x] a mutation that draws that parameter from its TSIR type instead of its schema leaves it ASSUMED
-- [ ] `pnpm check` exits 0 on the branch (deferred to §9 step 5), and PROTOCOL §7 Definition of Done is satisfied (implementer part: see handoff)
+- [x] `pnpm check` exits 0 on the branch (full gate: train wf109-train-4, exit 0), and PROTOCOL §7 Definition of Done is satisfied (implementer part: see handoff)
 - [x] `.reports/tsl/drt/pr.json` re-pinned in this change, after the TSIR goldens and Lean corpus and before the digest, which reads the pin (TSIR goldens → Lean corpus → re-pin → digest) (EL-COMP-009 §8.6, T-P4-14): `pnpm ts-lean drt --profile pr --out .tmp/drt-repin`, copy only `pr.json`; check-step 80 (`node -e 'import("./scripts/check-steps/80-drt-pr.mjs").then(async m=>process.exit(await m.run()))'`) → exit 0 with `0 stale module(s)`, and `pnpm vitest run packages/cli/test/drt-gate.test.ts` ("the committed pin is fresh") → exit 0; every rise and every changed per-declaration count of the re-pin is justified in the handoff
 
 ## Pitfalls
@@ -290,3 +290,10 @@ train: ready
 - Baseline-only: n/a (no full gate here). The root suite's only failures are the baseline.
 - Verdict: approved (train).
 train: ready
+
+### 2026-12-18T07:00Z · wf109-train-4 · review → done
+- Merge train wf109-train-4 (§9.1), carrying T-P5-12 alone. Board: `.git/tsl-train` with head 51aaf0415 on main 1dcac918d. Stack: the branch already sits on main (merge-base = main), so the stack top is 51aaf0415, with no rebase and no conflict.
+- R4 on the top: `scripts/gen-tsir-goldens.mjs` (53) and `scripts/gen-corpus-lean.mjs` (158) gave no diff. `verify --gate --digest .tmp/r4/digest.json` gave verdict pass and a digest byte-identical to `packages/cli/test/golden/corpus.report.digest.json`. No generator input changed, so the pin was not re-run; check-step 80 inside the full gate confirms it is fresh. No regeneration commit.
+- full gate: train wf109-train-4, `pnpm check` on 51aaf0415 → exit 0, `run-check: all steps passed`. Vitest reported 1 failed file out of 578 and 3 failed tests out of 17344. All 3 are the known baseline KNOWN-FAILURE `evaluate-decision.differential` tests (baseline-only). Load 9-22 during the run.
+- main did not move during the gate.
+- Status: done. The train merges it with `--ff-only` from the primary checkout.
