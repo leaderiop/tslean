@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 38 |
-| `claimed` | 6 |
+| `claimed` | 5 |
 | `in-progress` | 1 |
 | `blocked` | 9 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 425 |
+| `done` | 426 |
 | `dropped` | 17 |
 | **total** | **496** |
 
@@ -456,7 +456,7 @@ Sizes: S = 181, M = 232, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P5-09](phases/P5-adapters/tasks/T-P5-09-json-parse-boundary.md) | JSON.parse boundary: a guarded unknown result and the ASSUMED cast | adapters | L |  | T-P5-06, T-P0-45 |  | `done` | wf48-impl-T-P5-09 |
 | [T-P5-10](phases/P5-adapters/tasks/T-P5-10-json-stringify-records.md) | JSON.stringify of exact records: the runtime key order | adapters | M |  | T-P5-06 |  | `done` | wf12-impl-T-P5-10 |
 | [T-P5-11](phases/P5-adapters/tasks/T-P5-11-effect-drt-gate-wiring.md) | Wire Effect functions into the DRT gate | drt | M |  | T-P5-03c, T-P5-03b, T-P5-14, T-P5-18 |  | `done` | wf107-impl-T-P5-11 |
-| [T-P5-12](phases/P5-adapters/tasks/T-P5-12-schema-domain-report-wiring.md) | Wire schema input domains into the DRT run and the verify report (ASSUMED → validated) | adapters | M |  | T-P5-07, T-P5-11 |  | `claimed` | wf109-impl-T-P5-12 |
+| [T-P5-12](phases/P5-adapters/tasks/T-P5-12-schema-domain-report-wiring.md) | Wire schema input domains into the DRT run and the verify report (ASSUMED → validated) | adapters | M |  | T-P5-07, T-P5-11 |  | `done` | wf109-impl-T-P5-12 |
 | [T-P5-13](phases/P5-adapters/tasks/T-P5-13-effect-row-handoff-contract.md) | R-External: an Effect row as a contracted callee (Effect.fail(e) of a record another name reaches) | adapters | M |  | T-P5-03b |  | `done` | wf102-impl-T-P5-13 |
 | [T-P5-14](phases/P5-adapters/tasks/T-P5-14-effect-oracle-answer.md) | The Lean oracle answers an Effect function: the services record as an oracle input, the Exit on its three channels, and the port calls | translate | L |  | T-P5-03b, T-P5-03c |  | `done` | wf105-impl-T-P5-14 |
 | [T-P5-15](phases/P5-adapters/tasks/T-P5-15-effect-version-policy.md) | Govern the Effect version in the new pipeline: an Effect outside the governed range is refused, never recognised | adapters | M |  | T-P5-08 |  | `done` | wf109-impl-T-P5-15 |
