@@ -134,9 +134,9 @@ function resolveTraced(decls: ReadonlyMap<string, TsirTypeDecl>, id: string): { 
 }
 
 /** The Lean type a TSIR type is, up to everything Lean treats as one type: an enum is `JsString`, an alias is its
- * target, a record is its canonical shape, a literal type is its carrier. `undefined` when it has none (an option
- * that holds both `null` and `undefined`, which the front-end refuses). An alias is read through the declaration lens
- * (T-VAL-08); `stack` holds every alias being expanded (each alias of each chain on the way), and the first alias of a
+ * target, a record is its canonical shape, a literal type is its carrier. `undefined` when the type mapper throws
+ * (since T-P6-56 gave the option that holds both `null` and `undefined` its carrier `TsLean.Nilable`, only an internal
+ * error of the record shapes does). An alias is read through the declaration lens (T-VAL-08); `stack` holds every alias being expanded (each alias of each chain on the way), and the first alias of a
  * chain that is already on it stays its name: a type recursive through an alias and a container. */
 export function leanKey(type: TsirType, scope: DeclarationScope, stack: readonly string[] = []): string | undefined {
   const decls = scope.program.facts.types
@@ -158,7 +158,8 @@ export function leanKey(type: TsirType, scope: DeclarationScope, stack: readonly
         const decl = resolved.decl
         if (decl.k === "enum") return "TsLean.JsString"
         if (decl.k === "record") {
-          // A record with no Lean carrier (`shapeOfRecord` throws, e.g. a field option of null and undefined): reached
+          // A record with no Lean carrier (`shapeOfRecord` throws: an internal error since T-P6-56, which gave the field
+          // option of null and undefined its carrier): reached
           // through an alias, the type is the chain's last alias (`chain` ends with the record), as each alias of the old
           // walk caught the throw in its own `leanKey`; a direct reference keeps the throw (the whole key is `undefined`).
           try {

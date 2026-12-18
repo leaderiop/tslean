@@ -202,18 +202,22 @@ function invalid(kind: Kind, type: CalleeType, form: Form): string | undefined {
 function formOutcome(kind: Kind, type: CalleeType, form: Form, arg: ArgKind): string {
   // A module constant takes the type of its initializer (the checker narrows the annotation): always a plain `fn`.
   if (narrowed(kind)) return form.refusal === undefined ? "extracted" : `refused:${form.refusal}`
-  // The constant itself is refused for its type (the cell is not): a use of a refused declaration is TSL-E217.
-  if (kind.optionalInit === true && type.undef && type.nul && form.readsValue === true) return "refused:TSL-E123" // the read of the two-armed option
+  // The constant itself is refused (the cell is not): a use of a refused declaration is TSL-E217. Its initializer's
+  // `FLAG ? undefined : null` holds only the two nils, which no type maps; an optional call of the declared
+  // `fn | undefined | null` is refused first at the call (TSL-E214, T-P6-56).
+  if (kind.optionalInit === true && type.undef && type.nul && form.name === "optional call ?.()") return "refused:TSL-E214"
   if (kind.optionalInit === true && (type.name.startsWith("union of fns") || (type.undef && type.nul))) return form.refusal === undefined ? "refused:TSL-E217" : `refused:${form.refusal}`
   if (type.name.startsWith("union of fns")) return "refused:TSL-E103" // the callee type is a union of callables
   if (type.name === "generic T extends fn") return "refused:TSL-E122" // a generic declaration
-  // `fn | undefined | null` is no option TSIR has (one `none` arm): refused where the type is declared.
-  if ((type.undef || kind.declaresUndef === true) && type.nul) return "refused:TSL-E123"
+  // An optional property that also admits `null` (`g?: fn | null`) is refused where the type is declared (TSL-E123: the
+  // key's absence and the two nils). Any other `fn | undefined | null` is the option whose `none` is `both` (T-P6-56).
+  if (kind.declaresUndef === true && type.nul) return "refused:TSL-E123"
+  const bothNils = (type.undef || effectiveUndef(kind, type)) && effectiveNull(kind, type)
   if (kind.declarationRefusal !== undefined) return `refused:${kind.declarationRefusal}`
   if (form.refusal !== undefined) return `refused:${form.refusal}`
   if (kind.refusal !== undefined) return `refused:${kind.refusal}`
-  // A local that gets `undefined` from an index read and `null` from its declared type is the same two-armed option.
-  if (effectiveUndef(kind, type) && effectiveNull(kind, type)) return "refused:TSL-E123"
+  // An optional call of a callee that may be either nil has no call emission (TSL-E214, T-P6-56).
+  if (bothNils && form.name === "optional call ?.()") return "refused:TSL-E214"
   // R-External (T-P3-10, spec 007 §9): every callee left here is a function value whose body is not in the program (a
   // parameter, a local of a read, a call result or a conditional, a mutable local, a for-of or lambda binding), so handing
   // it the parameter `r` or `xs` (a value it could write, held by the caller) is refused; a number or a lambda is not.

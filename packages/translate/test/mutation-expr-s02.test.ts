@@ -51,7 +51,8 @@ const refusal = (expr: TsirExpr, options: OneOptions = {}): string => {
   const { outcome } = run(expr, options)
   return outcome.status === "refused" ? `${outcome.code}: ${outcome.detail}` : `emitted`
 }
-const BOTH_NONE = /internal error: an option whose none is both null and undefined has no Lean carrier/
+/** A `T | null | undefined` value (`TsLean.Nilable`, T-P6-56) compared with anything but a nil constant. */
+const BOTH_OTHER = "TSL-E500: `===` / `!==` of a `T | null | undefined` value with anything but `null` or `undefined` has no emission (test the nils first)"
 
 describe("a variable read as a function value", () => {
   const FN0 = fnType([])
@@ -176,10 +177,11 @@ describe("strict equality with a nil constant", () => {
 
   // The option is the read's own type (a local declared at its payload), so the declaration's signature, which would
   // refuse it first, does not stand between the comparison and the guard.
-  it("is an internal error for an option whose none is both nils", () => {
+  it("tests the one nil it names on an option whose none is both nils (T-P6-56), on either side", () => {
     const BOTH = opt(NUM, "both")
-    expect(() => run(eq(v("x", BOTH), nul), { params: { x: NUM } })).toThrow(BOTH_NONE)
-    expect(() => run(eq(und, v("x", BOTH)), { params: { x: NUM } })).toThrow(BOTH_NONE)
+    expect(value(eq(v("x", BOTH), nul), { params: { x: BOTH } })).toBe("(TsLean.Nilable.isNull x)")
+    expect(value(eq(und, v("x", BOTH)), { params: { x: BOTH } })).toBe("(TsLean.Nilable.isUndef x)")
+    expect(value(eq(v("x", BOTH), nul, true), { params: { x: BOTH } })).toBe("(!(TsLean.Nilable.isNull x))")
   })
 })
 
@@ -214,10 +216,10 @@ describe("strict equality of two options whose absent values differ", () => {
     expect(value(eq(v("a", opt(STR, "null")), v("b", opt(STR, "null"))), { params: p })).toBe("(a == b)")
   })
 
-  it("is an internal error when either option's none is both nils", () => {
+  it("is refused (TSL-E500) when either option's none is both nils (T-P6-56)", () => {
     const BOTH = opt(STR, "both")
-    expect(() => run(eq(v("a", BOTH), b(STR)), { params: { a: STR, b: opt(STR, "undef") } })).toThrow(BOTH_NONE)
-    expect(() => run(eq(a(STR), v("b", BOTH)), { params: { a: opt(STR, "null"), b: STR } })).toThrow(BOTH_NONE)
+    expect(refusal(eq(v("a", BOTH), b(STR)), { params: { a: BOTH, b: opt(STR, "undef") } })).toBe(BOTH_OTHER)
+    expect(refusal(eq(a(STR), v("b", BOTH)), { params: { a: opt(STR, "null"), b: BOTH } })).toBe(BOTH_OTHER)
   })
 })
 

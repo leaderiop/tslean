@@ -130,8 +130,9 @@ describe("no program the repository holds applies an Option-typed head (T-FLOW-1
     const translation = translate(modules)
     expect(translation.projectRefusals).toEqual([])
     const text = modules.map((m) => translation.files[translation.modules.get(m.path)!.file]).join("\n")
-    // Exactly the call sites whose callee is declared optional (the plain calls of `apply`, `dbl`, `recN` … are not counted).
-    expect(unwrappedCallees(text)).toBe(42)
+    // Exactly the call sites whose callee is declared optional (the plain calls of `apply`, `dbl`, `recN` … are not counted);
+    // 43 since T-P6-56 extracts `viaBoth` (a callee declared `Fn | null | undefined`, unwrapped through `val?`).
+    expect(unwrappedCallees(text)).toBe(43)
   })
 })
 

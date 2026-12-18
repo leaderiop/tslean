@@ -224,14 +224,9 @@ describe("truthiness: ECMA-262 ToBoolean per type", () => {
     expect(negation({ k: "option", some: { k: "lit", value }, none: "undef" } as TsirType)).toBe("(!(_root_.Option.any (fun present_1 => present_1) x))")
   })
 
-  it("an option whose absent value is both `null` and `undefined` has no ToBoolean: refused TSL-E500", () => {
-    // The front end refuses that type (TSL-E123), so the tested value is read at an option the probe can declare.
+  it("an option whose absent value is both `null` and `undefined` is falsy at either nil, else its payload's test (T-P6-56)", () => {
     const both = { k: "option", some: NUM, none: "both" } as TsirType
-    expect(translated(not(both), { x: OPT_NUM }).outcome).toMatchObject({
-      status: "refused",
-      code: "TSL-E500",
-      detail: "the truthiness of a `option` value is not decided by its static type",
-    })
+    expect(negation(both)).toBe(`(!(_root_.Option.any (fun present_1 => ${NUM_TRUTH("present_1")}) (TsLean.Nilable.val? x)))`)
   })
 
   it("a reference to a type the program does not declare has no ToBoolean: refused TSL-E500, never a guessed answer", () => {

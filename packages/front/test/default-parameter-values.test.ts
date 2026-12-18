@@ -177,8 +177,10 @@ describe("a parameter with a default value lowers to `T | undefined` and a head 
 
   it("what stays refused is refused by its own kind", async () => {
     const { program } = await load()
-    // `T | null` with a default is `T | null | undefined` at the call: one absent value cannot carry both.
-    expect((await outcome(REFUSED, "nullable"))?.codes).toEqual(["TSL-E123"])
+    // `T | null` with a default is `T | null | undefined` at the call: the option of both nils since T-P6-56 (TSL-E123
+    // before), lowered as `x' === undefined ? d : x'` (`null` passes through); its Lean rows are
+    // `null-and-undefined-option.test.ts`'s.
+    expect((await outcome(REFUSED, "nullable"))?.status).toBe("extracted")
     // A refused default expression keeps its own code, located at the expression.
     expect((await outcome(REFUSED, "badDefault"))?.codes).toEqual(["TSL-E214"])
     const bad = program.diagnostics.find((d) => d.code === "TSL-E214" && d.span.file === REFUSED)

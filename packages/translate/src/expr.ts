@@ -1467,7 +1467,8 @@ export function truthiness(term: string, type: TsirType, ctx: DeclarationScope, 
       const some = truthiness(payload, type.some, ctx, aliases)
       if (some === undefined) return undefined
       // `T | null | undefined` (`TsLean.Nilable`, T-P6-56): both nils are falsy, a present value as itself.
-      if (type.none === "both") return `(match ${term} with | TsLean.Nilable.val ${payload} => ${some} | _ => false)`
+      // Either nil is falsy (ECMA-262 §7.1.2): the payload test of `val?`, an `Option.any` like the one-nil option's (T-P2-117).
+      if (type.none === "both") return optionTest(`(TsLean.Nilable.val? ${term})`, payload, some)
       return optionTest(term, payload, some)
     }
     case "ref": {
@@ -2275,8 +2276,8 @@ function typeofUnionEquality(expr: Extract<TsirExpr, { readonly k: "eq" }>, l: E
     if (at.k === "option" && bt.k === "option") {
       // Both optional: two present values compare as below; two absent values are equal only when they are the same
       // nil (`undefined === undefined`, never `null === undefined`); one absent and one present are unequal.
-      // A `T | null | undefined` operand (`TsLean.Nilable`, T-P6-56) is refused before (`case "eq"`): no `Option` here.
-      if (at.none === "both" || bt.none === "both") throw new Error("ts-lean internal error: a `T | null | undefined` operand reached the comparison of two options (the `eq` emission refuses it first)")
+      // A `T | null | undefined` operand (`TsLean.Nilable`, T-P6-56) is refused before (`case "eq"`); were one to reach
+      // here, its `some` pattern would not elaborate against the `Nilable` carrier (a Lean error, never a wrong answer).
       const x = ctx.names.fresh("eqx")
       const y = ctx.names.fresh("eqy")
       const inner = compare(x, at.some, y, bt.some)

@@ -84,7 +84,8 @@ const TYPES: readonly TsirTypeDecl[] = [
   alias("Rec", array(R("Rec"))),
   alias("NumA", NUM),
   alias("NumAA", R("NumA")),
-  // a record with no Lean carrier (a field option of both null and undefined), and aliases of it
+  // a record with a field option of both null and undefined (no Lean carrier until T-P6-56, `TsLean.Nilable` since), and
+  // aliases of it
   rec("Both", [["x", { k: "option", some: NUM, none: "both" } as TsirType]]),
   rec("BothTwin", [["x", { k: "option", some: NUM, none: "both" } as TsirType]]),
   alias("BothA", R("Both")),
@@ -332,9 +333,10 @@ describe("the identity up to the Lean type (leanKey)", () => {
     expect(leanKey(R("A1"), s)).toBe(`${NS}.Alias_A1`)
     expect(leanKey(R("ToCycle"), s)).toBe(`${NS}.Alias_A1`)
     expect(leanKey(R("Rec"), s)).toBe(`(List ${NS}.Alias_Rec)`)
-    expect(leanKey(R("BothA"), s)).toBe(`${NS}.Alias_BothA`)
-    expect(leanKey(R("BothAA"), s)).toBe(`${NS}.Alias_BothA`)
-    expect(leanKey(R("Both"), s)).toBeUndefined()
+    // A record whose field is `T | null | undefined` has its canonical shape (T-P6-56), through its aliases too.
+    expect(leanKey(R("Both"), s)).toMatch(/^TsLeanCorpus\.Shapes\.Shape_x_/)
+    expect(leanKey(R("BothA"), s)).toBe(leanKey(R("Both"), s))
+    expect(leanKey(R("BothAA"), s)).toBe(leanKey(R("Both"), s))
     expect(leanKey(R("SN"), s)).toBe(`${NS}.Sum_SN`)
     expect(leanKey(R("Tag"), s)).toBe(`${NS}.Union_Tag`)
   })
@@ -432,9 +434,9 @@ describe("the unwrap and the projection under an assumeCast (conversion)", () =>
     )
   })
 
-  it("two records of no Lean carrier are not one Lean type: rebuilt field by field", () => {
-    expect(leanKey(R("BothTwin"), scope())).toBeUndefined()
-    expect(show(R("Both"), R("BothTwin"))).toBe(`(let x := v; ({ x := x.x } : ${NS}.Record_BothTwin))`)
+  it("two records whose field is `T | null | undefined` are one Lean type: their canonical shape (T-P6-56)", () => {
+    expect(leanKey(R("BothTwin"), scope())).toBe(leanKey(R("Both"), scope()))
+    expect(conversion(R("Both"), R("BothTwin"), SITE, scope())).toEqual({ k: "identity" })
   })
 
   it("an option cast to an option, or to undefined, is not unwrapped", () => {
@@ -547,11 +549,12 @@ describe("a function value inside a rest conversion lands at the Lean type of it
   })
 })
 
-describe("an inner identity is the identity, where the outer Lean type is unknown (a record with no Lean carrier)", () => {
+describe("an inner identity is the identity, over a record whose field is `T | null | undefined`", () => {
   const BOTH_NULL = option(R("Both"), "null")
   it("option → option, array → array, and a rest function over them", () => {
     const s = scope()
-    expect(leanKey(BOTH_NULL, s)).toBeUndefined()
+    // Its Lean type was unknown until T-P6-56 (no carrier for the field); it is the option of the canonical shape since.
+    expect(leanKey(BOTH_NULL, s)).toBe(`(Option ${leanKey(R("Both"), s)})`)
     expect(conversion(BOTH_NULL, option(R("Both")), SITE, s)).toEqual({ k: "identity" })
     expect(conversion(array(BOTH_NULL), array(option(R("Both"))), SITE, s)).toEqual({ k: "identity" })
     expect(conversion(fn([NUM, array(BOTH_NULL)], NUM, true), fn([NUM, array(option(R("Both")))], NUM, true), SITE, s)).toEqual({ k: "identity" })
@@ -568,7 +571,7 @@ describe("an inner identity is the identity, where the outer Lean type is unknow
     )
   })
 
-  it("`readonly` is no part of a type's identity, even where the Lean type is unknown", () => {
+  it("`readonly` is no part of a type's identity, over an option of both nils too", () => {
     const BOTH = { k: "option", some: NUM, none: "both" } as TsirType
     expect(conversion({ k: "tuple", elems: [BOTH], readonly: true } as TsirType, tuple(BOTH), SITE, scope())).toEqual({ k: "identity" })
   })

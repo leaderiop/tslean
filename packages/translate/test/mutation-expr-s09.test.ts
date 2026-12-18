@@ -198,13 +198,12 @@ describe("`===` with a union of primitive members: a match on the constructors (
     )
   })
 
-  it("an optional operand absent as both `null` and `undefined` has no Lean carrier: an internal error, on either side", () => {
-    // Read at that type from an option the probe can declare (the front end refuses the type itself, TSL-E123).
+  it("an optional operand absent as both `null` and `undefined` (`TsLean.Nilable`, T-P6-56) is refused TSL-E500, on either side", () => {
     const OP = opt(P)
     const both = opt(P, "both")
-    const message = "ts-lean internal error: an option whose none is both null and undefined has no Lean carrier (the front-end refuses it, TSL-E123)"
-    expect(() => translated(eq(v("x", both), v("y", OP)), { x: OP, y: OP })).toThrow(message)
-    expect(() => translated(eq(v("y", OP), v("x", both)), { x: OP, y: OP })).toThrow(message)
+    const refused = { status: "refused", code: "TSL-E500", detail: "`===` / `!==` of a `T | null | undefined` value with anything but `null` or `undefined` has no emission (test the nils first)" }
+    expect(translated(eq(v("x", both), v("y", OP)), { x: both, y: OP }).outcome).toMatchObject(refused)
+    expect(translated(eq(v("y", OP), v("x", both)), { x: both, y: OP }).outcome).toMatchObject(refused)
   })
 
   it("a value of no primitive kind against the union is refused TSL-E500", () => {

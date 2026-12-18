@@ -35,10 +35,11 @@ describe("every remaining emission invariant of the translator is real (T-OUT-08
     expect(() => translateOne({ expr: e({ k: "num", op: "bogus", args: [num(1)] }) })).toThrow("ts-lean internal error: NumOp bogus has no TsLean.JsNum mapping")
   })
 
-  it("expr.ts / types.ts option: an option whose none is both null and undefined has no carrier (the front refuses it first)", () => {
+  it("expr.ts / types.ts option: the option whose none is both null and undefined is no invariant since T-P6-56 (`TsLean.Nilable`)", () => {
+    // The invariant this row pinned (no Lean carrier, the front refuses it first) is retired: the type is emitted.
     const both: TsirType = { k: "option", some: NUM, none: "both" }
-    expect(() => translateOne({ stmts: [] }, { params: { x: both } })).toThrow("ts-lean internal error: an option whose none is both null and undefined has no Lean carrier")
-    expect(() => translateOne({ expr: e({ k: "var", id: "l:x", name: "x" }, both) }, { params: { x: both }, result: both })).toThrow("ts-lean internal error: an option whose none is both")
+    expect(translateOne({ stmts: [] }, { params: { x: both } }).outcome.status).toBe("emitted")
+    expect(translateOne({ expr: e({ k: "var", ref: "l:x" }, both) }, { params: { x: both }, result: both }).text).toContain("(x : (TsLean.Nilable TsLean.JsNum))")
   })
 
   it("expr.ts spreadMerge: a non-record literal type, a spread of a non-record, a required slot without a source or with only optional sources", () => {

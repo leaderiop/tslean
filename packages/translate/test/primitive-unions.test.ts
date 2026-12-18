@@ -65,8 +65,11 @@ const REFUSED: Readonly<Record<string, string>> = {
   prefixed: "TSL-E219",
   templated: "TSL-E219",
   negated: "TSL-E212",
-  nullable: "TSL-E123",
 }
+
+/** Extracted at the option of both nils since T-P6-56 (`TsLean.Nilable` of the union; it was TSL-E123); its Node-vs-Lean
+ * rows over the two nils are `null-and-undefined-option.test.ts`'s. */
+const BOTH_NILS: readonly string[] = ["nullable"]
 
 const SN_VALUES: readonly (string | number)[] = ["a", "", "1", 0, 1, -7, Number.NaN, Number.POSITIVE_INFINITY]
 /** An optional `string | number`: absent, and a value of each kind that `=== 1` can and cannot match. */
@@ -196,6 +199,7 @@ describe("unions of primitive members agree with Node in the real Lean compiler 
     const { codes } = await extracted()
     for (const fn of Object.keys(SIGNATURES)) expect(codes.get(fn), fn).toEqual([])
     for (const [fn, code] of Object.entries(REFUSED)) expect(codes.get(fn), fn).toEqual([code])
+    for (const fn of BOTH_NILS) expect(codes.get(fn), fn).toEqual([])
   })
 
   it("every row agrees with Node", { timeout: 600000 }, async () => {

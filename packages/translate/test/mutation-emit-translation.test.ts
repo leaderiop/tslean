@@ -214,9 +214,11 @@ describe("more outcomes", () => {
     expect(forward).not.toHaveProperty("backward")
   })
   it("an internal error of the emitter is not a refusal: translate throws", () => {
-    const both = { k: "option", some: NUM, none: "both" } as TsirType
-    const m = moduleOf("p.ts", { functions: [functionOf("p.ts", "f", { params: { x: both }, result: NUM, body: ret(lit(1)) })] })
-    expect(() => translate([m])).toThrow(/internal error/)
+    // A NumOp outside the schema (hand-built): the emitter's table has no row. (The option of both nils was this probe
+    // until T-P6-56 gave it a Lean carrier.)
+    const bogus = { k: "num", op: "bogus", args: [lit(1), lit(2)], type: NUM, span: SPAN }
+    const m = moduleOf("p.ts", { functions: [functionOf("p.ts", "f", { result: NUM, body: ret(bogus) })] })
+    expect(() => translate([m])).toThrow(/internal error: NumOp bogus/)
   })
   it("a call of a function the program does not contain is the caller's TSL-E507", () => {
     const m = moduleOf("p.ts", { functions: [functionOf("p.ts", "f", { result: NUM, body: ret(callv("gone", [lit(1)])) })] })

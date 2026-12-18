@@ -195,7 +195,9 @@ describe("a call whose callee has an Option type unwraps it with the narrowing u
   it("every entry point of the fixture is extracted and emitted, and the shapes that are not callees by name stay refused", async () => {
     const { outcomes, mod } = await extracted()
     const translation = translate([mod])
-    const refusedByExtraction = new Map([["viaBoth", "TSL-E123"], ["optBoth", "TSL-E123"]])
+    // `Fn | null | undefined` is the option of both nils (T-P6-56): `viaBoth` tests both nils and calls; `g?.(n)` of it has no
+    // call emission (TSL-E214).
+    const refusedByExtraction = new Map([["optBoth", "TSL-E214"]])
     for (const o of outcomes.filter((x) => x.decl.startsWith(`v:${REL}#`))) {
       const name = o.decl.split("#")[1]!
       if (o.status === "typeOnly") continue

@@ -85,9 +85,11 @@ const TYPES: readonly TsirTypeDecl[] = [
   alias("Ar", tuple([fn([array(STR)], NUM, true), ref("Rr")])),
   record("Rr", [["f", ref("Br")]]),
   alias("Br", tuple([fn([array(STR)], NUM, true), ref("Rr")])),
-  // A chain to a type with no Lean carrier (an option of null and undefined): `leanKey` names the last alias of the chain.
+  // A chain to an option of null and undefined: no Lean carrier until T-P6-56 (`leanKey` named the chain's last alias),
+  // `TsLean.Nilable` since.
   ...chain("Nb", { k: "option", some: STR, none: "both" } as TsirType),
-  // A chain to a RECORD with no Lean carrier (a field option of null and undefined: `shapeOfRecord` throws) (review G1):
+  // A chain to a RECORD with no Lean carrier until T-P6-56 (a field option of null and undefined: `shapeOfRecord` threw;
+  // the field is `TsLean.Nilable` since, and the record has its canonical shape) (review G1):
   // `Nc1 → Nc2 → NcBad`, `NcOk = Nc1[]`. `leanKey` names the chain's last alias, as each alias of the old walk caught the
   // throw in its own `leanKey`; the record itself has no key.
   record("NcBad", [["a", { k: "option", some: STR, none: "both" } as TsirType]]),
@@ -302,13 +304,15 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     "(List TsLeanCorpus.Input.Alias_L)", // chains that merge
     "(List TsLeanCorpus.Input.Alias_Ym)", // chains that merge (other entry)
     "(((List TsLean.JsString) → TsLean.JsResult ε TsLean.JsNum) × TsLeanCorpus.Input.Record_Rr)", // alias of a tuple of a rest function and a record back to a twin alias
-    "TsLeanCorpus.Input.Alias_Nb3", // chain of 3 to an option of null and undefined
+    "(TsLean.Nilable TsLean.JsString)", // chain of 3 to an option of null and undefined (its carrier since T-P6-56; was the chain's last alias)
     "(((List TsLean.JsString) → TsLean.JsResult ε TsLean.JsNum) × TsLeanCorpus.Input.Alias_L2)", // chains that merge, with a rest function
     "(List TsLeanCorpus.Input.Alias_Hd1)", // recursive back to the head of a chain
-    "TsLeanCorpus.Input.Alias_Nc2", // chain to a record with no Lean carrier
-    "TsLeanCorpus.Input.Alias_Nc2", // chain to a record with no Lean carrier: the inner alias
-    null, // record with no Lean carrier
-    "(List TsLeanCorpus.Input.Alias_Nc2)", // array of a chain to a record with no Lean carrier
+    // T-P6-56: a field of both nils is `TsLean.Nilable`, so the record has its canonical shape (it was the chain's last
+    // alias, and `null` for the record itself, while the field had no Lean carrier).
+    "TsLeanCorpus.Shapes.Shape_a_7263a36b", // chain to a record with no Lean carrier
+    "TsLeanCorpus.Shapes.Shape_a_7263a36b", // chain to a record with no Lean carrier: the inner alias
+    "TsLeanCorpus.Shapes.Shape_a_7263a36b", // record with no Lean carrier
+    "(List TsLeanCorpus.Shapes.Shape_a_7263a36b)", // array of a chain to a record with no Lean carrier
   ],
   restMarks: [
     "", // chain of 3 to str

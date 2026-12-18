@@ -172,15 +172,19 @@ describe("only `&&` / `||` take the condition form (T-P6-50)", () => {
     [{ k: "if", cond, then: [{ k: "return", value: lit(1), span: SPAN }], else: [], span: SPAN }, { k: "return", value: lit(0), span: SPAN }] as unknown as TsirStmt[]
 
   it("`o ?? n` in an `if` whose value has no truthiness stays TSL-E500: ToBoolean(o ?? n) is not ToBoolean(o) || ToBoolean(n) (`0 ?? 5` is falsy)", () => {
-    // Hand-built TSIR: a result type whose truthiness the model does not decide (an option of both absent values).
-    const cond = { k: "logic", op: "nullish", l: v("o", OPT_NUM), r: v("n", NUM), type: { k: "option", some: NUM, none: "both" }, span: SPAN } as unknown as TsirExpr
-    const { outcome } = translateOne({ stmts: ifReturn(cond) }, { params: { o: OPT_NUM, n: NUM }, result: NUM })
-    expect(outcome).toMatchObject({ status: "refused", code: "TSL-E500", detail: "the truthiness of a `option` value is not decided by its static type" })
+    // Hand-built TSIR: a result type whose truthiness the model does not decide (a reference to a type the program does
+    // not declare; the option of both absent values was this probe until T-P6-56 gave it a carrier and a ToBoolean).
+    const MISSING: TsirType = { k: "ref", decl: "t:input.ts#Missing" } as TsirType
+    const OPT_MISSING: TsirType = { k: "option", some: MISSING, none: "undef" }
+    const cond = { k: "logic", op: "nullish", l: v("o", OPT_MISSING), r: v("n", MISSING), type: MISSING, span: SPAN } as unknown as TsirExpr
+    const { outcome } = translateOne({ stmts: ifReturn(cond) }, { params: { o: OPT_MISSING, n: MISSING }, result: NUM })
+    expect(outcome).toMatchObject({ status: "refused", code: "TSL-E500", detail: "the truthiness of a `ref` value is not decided by its static type" })
   })
 
   it("a condition that is not a logical expression keeps its refusal (`if (o)` over a value whose truthiness is not decided)", () => {
-    // Hand-built TSIR: the read is recorded at an option of both absent values (no Lean carrier, so not the parameter's type).
-    const { outcome } = translateOne({ stmts: ifReturn(v("o", { k: "option", some: NUM, none: "both" })) }, { params: { o: NUM }, result: NUM })
-    expect(outcome).toMatchObject({ status: "refused", code: "TSL-E500", detail: "the truthiness of a `option` value is not decided by its static type" })
+    // Hand-built TSIR: the read is recorded at `unknown`, whose truthiness the model does not decide (the option of both
+    // absent values was this probe until T-P6-56).
+    const { outcome } = translateOne({ stmts: ifReturn(v("o", { k: "unknown" })) }, { params: { o: NUM }, result: NUM })
+    expect(outcome).toMatchObject({ status: "refused", code: "TSL-E500", detail: "the truthiness of a `unknown` value is not decided by its static type" })
   })
 })

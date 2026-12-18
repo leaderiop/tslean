@@ -133,9 +133,9 @@ describe("a record's canonical shape", () => {
     const same = new Map([[shape.name, shape]])
     expect(shapeOfRecord(r, declsOf([r]), names, [r.id], same)).toBe(shape)
   })
-  it("an internal error of the type mapper is not swallowed", () => {
+  it("a field of both nils is `TsLean.Nilable` in the shape (T-P6-56; the type mapper threw on it before)", () => {
     const r = record("R", [["o", { k: "option", some: NUM, none: "both" } as TsirType]])
-    expect(() => shapeOfRecord(r, declsOf([r]), namesOf([r]))).toThrow(/internal error/)
+    expect(shapeOfRecord(r, declsOf([r]), namesOf([r]))?.lines.join("\n")).toContain("o : (TsLean.Nilable TsLean.JsNum)")
   })
 })
 

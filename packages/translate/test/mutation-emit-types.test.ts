@@ -75,8 +75,9 @@ describe("leanType: one Lean text per TSIR type", () => {
     expect(lt(fn([NUM], NUM), { err: "ε" })).toBe("(TsLean.JsNum → TsLean.JsResult ε TsLean.JsNum)")
     expect(lt(fn([fn([], NUM)], NUM), { err: "ε" })).toBe("((Unit → TsLean.JsResult ε TsLean.JsNum) → TsLean.JsResult ε TsLean.JsNum)")
   })
-  it("an option of null and undefined both has no carrier: an internal error", () => {
-    expect(() => lt(option(NUM, "both"))).toThrow("ts-lean internal error: an option whose none is both null and undefined has no Lean carrier (the front-end refuses it, TSL-E123)")
+  it("an option of null and undefined both is `TsLean.Nilable` (T-P6-56), never an `Option`", () => {
+    expect(lt(option(NUM, "both"))).toBe("(TsLean.Nilable TsLean.JsNum)")
+    expect(lt(option(option(NUM, "undef"), "both"))).toBe("(TsLean.Nilable (Option TsLean.JsNum))")
   })
   it("a reference is named by its declaration's kind: the module's declarations first, then the program's", () => {
     expect(lt(ref("R"))).toBe("TsLeanCorpus.P.Record_R")
