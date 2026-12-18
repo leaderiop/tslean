@@ -150,6 +150,9 @@ private def showCall (c : JsString.ReplacerCall) : JsResult Empty JsString := do
 #guard (match ((s "xb").replaceRegExpFn (ε := Empty) aOrB (fun c => do let _ ← c.num 1; return s "")).run with | some (.error (.model .unsupported)) => true | _ => false)
 -- a missing argument (beyond the string) is undefined at a `string | undefined` parameter
 #guard ok? ((s "xb").replaceRegExpFn aOrB (fun c => do return (if (← c.opt 5).isNone then s "N" else s "S"))) == some (s "xN")
+-- at a `string | undefined` parameter the position (a number) fails the model; the string is read as itself
+#guard (match ((s "xb").replaceRegExpFn (ε := Empty) aOrB (fun c => do let _ ← c.opt 3; return s "")).run with | some (.error (.model .unsupported)) => true | _ => false)
+#guard ok? ((s "xb").replaceRegExpFn aOrB (fun c => do return ((← c.opt 4).getD (s "N")))) == some (s "xxb")
 -- replaceAll without g fails the model
 #guard (match ((s "xb").replaceAllRegExpFn (ε := Empty) aOrB (fun c => c.str 0)).run with | some (.error (.model .unsupported)) => true | _ => false)
 #guard ok? ((s "xbab").replaceAllRegExpFn { aOrB with global := true } (fun c => c.str 0)) == some (s "xbab")

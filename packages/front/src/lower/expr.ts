@@ -1418,7 +1418,7 @@ function formCallOf(ctx: LowerContext, node: Node, ref: BuiltinRef, receiver: Ts
  * resolves their parameter to the lib's `{ [Symbol.replace](…) }` / `{ [Symbol.split](…) }` / `{ [Symbol.match](…) }` /
  * `{ [Symbol.search](…) }` protocol type, which the modelled value (opaque to TSIR) cannot be
  * related to; nothing else they take is a reference. */
-const REGEXP_ARGUMENT_FORMS: ReadonlySet<FormId> = new Set<FormId>(["String.replace:regexp", "String.split:regexp", "String.match:regexp", "String.search:regexp", "String.replaceAll:regexp", "String.matchAll:regexp", "String.replace:regexp:fn", "String.replaceAll:regexp:fn"])
+const REGEXP_ARGUMENT_FORMS: ReadonlySet<FormId> = new Set<FormId>(["String.replace:regexp", "String.split:regexp", "String.match:regexp", "String.search:regexp", "String.replaceAll:regexp"])
 
 /** `s.matchAll(re)` where its iterator is consumed at once (T-P6-73): the list of its match arrays
  * (`REGEXP_MATCH_LIST_TYPE`), which `String.matchAll:regexp` accepts. TSIR has no iterator value, and an iterator is

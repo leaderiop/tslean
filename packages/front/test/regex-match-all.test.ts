@@ -66,6 +66,7 @@ describe("String#matchAll consumed at once and a function replacement (T-P6-73)"
     // a for…of over another String member keeps its own type and form
     expect(codes.get("splitLoop")).toEqual([])
     expect(await formsOf("splitLoop")).toEqual(["String.split"])
+    expect(((await callsOf("splitLoop"))[0] as { type: TsirType }).type).toEqual({ k: "array", elem: { k: "str" }, readonly: false })
   })
 
   it("every other use of matchAll keeps the iterator, which no form accepts", async () => {
