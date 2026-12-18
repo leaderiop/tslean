@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-INV |
-> | Revision       | 1.17 |
+> | Revision       | 1.18 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Functional Specification |
+> | Change History | 1.18 (2026-12-18): CCR-EL-337 — T-P5-12 (ADR-EL-016, ADR-EL-014): INV-EL-021's closed list of core seams gains `packages/front/src/index.ts` (the front end's package barrel re-exports the adapter's `schemaInputDomains`, so the CLI records each schema input domain). |
 > | Change History | 1.17 (2026-12-18): CCR-EL-336 — T-P5-15: INV-EL-022 holds the governed version range of EL-COMP-001: a declaration of an `effect` package outside the registry entries' `packageRange` (`4.x`) is never matched to a row and is refused `TSL-E408`, located; its **Source** names `packages/front/src/registry/index.ts` (`admitsPackageVersion`) and `origin.ts#declarationPackage`, and its **Enforcement** gains `packages/front/test/t-p5-15-effect-version-policy.test.ts`. |
 > | Change History | 1.16 (2026-12-17): CCR-EL-334 — T-P5-11 (ADR-EL-014, ADR-EL-016): INV-EL-021's adapter gains `packages/drt/src/effect-gate.ts` (the DRT gate of an Effect run: port-reply sampling, channel capture, classification) and its closed list of core seams gains `packages/drt/src/run.ts` (an Effect function's cases are run through that gate), nineteen seams in all; `tests/t-p5-08-adapter-boundary.test.ts` holds both lists. |
 > | Change History | 1.15 (2026-12-17): CCR-EL-330 — T-P5-08: INV-EL-021, INV-EL-022 and INV-EL-023 give ADR-EL-016 its enforced invariants (the core models no library and reaches the Effect adapter only at a closed list of eighteen core seams, each calling the adapter or reading an Effect model id, none recognising a source name; an Effect construct is lowered by an adapter row matched by origin, or refused, located, never an opaque external; an exception raised while an Effect runs is a defect, never a typed failure), each naming its source and its enforcing gate: the new boundary test `tests/t-p5-08-adapter-boundary.test.ts`, the adapter's vitest suites, check-steps 50, 51 and 72, and REQ-EL-011 BDD-S40, BDD-S66, BDD-S67. INV-EL-022 states the version-range check it does not yet hold (T-P5-15). |
@@ -552,6 +553,7 @@ of each): `packages/front/src/lower/expr.ts`, `packages/front/src/lower/gen.ts`,
 `packages/front/src/types/classes.ts`, `packages/front/src/types/collect.ts`,
 `packages/front/src/types/structural.ts`, `packages/front/src/types/map-type.ts`,
 `packages/front/src/ownership/external.ts`, `packages/front/src/diagnostics.ts`,
+`packages/front/src/index.ts`,
 `packages/translate/src/expr.ts`, `packages/translate/src/stmt.ts`,
 `packages/translate/src/convert.ts`, `packages/translate/src/types.ts`,
 `packages/translate/src/codec.ts`, `packages/translate/src/oracle.ts`,

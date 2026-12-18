@@ -89,11 +89,11 @@ describe("the golden manifest records the extracted functions' schema domains", 
   })
 
   it("is decoded strictly: an undeclared key or a non-index parameter is refused; a manifest without it decodes", () => {
-    const dir = join(REPO, "fixtures/golden/tsir")
+    const goldenDir = join(REPO, "fixtures/golden/tsir")
     const read = (edit: (m: Record<string, unknown>) => void) => {
-      const m = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")) as Record<string, unknown>
+      const m = JSON.parse(readFileSync(join(goldenDir, "manifest.json"), "utf8")) as Record<string, unknown>
       edit(m)
-      return () => decodeGoldens({ list: () => readdirSync(dir), read: (n) => (n === "manifest.json" ? JSON.stringify(m) : readFileSync(join(dir, n), "utf8")) })
+      return () => decodeGoldens({ list: () => readdirSync(goldenDir), read: (n) => (n === "manifest.json" ? JSON.stringify(m) : readFileSync(join(goldenDir, n), "utf8")) })
     }
     expect(read(() => {})().manifest.schemaDomains).toEqual(manifest.schemaDomains)
     expect(read((m) => delete m.schemaDomains)().manifest.schemaDomains).toBeUndefined()
