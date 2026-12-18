@@ -3,7 +3,7 @@ id: T-P2-163
 title: "DRT's record walk (`recordParts`, `packages/drt/src/compare.ts`) descends into the values of a string-keyed plain object (the `map` marked `plain`), as it does into an ES `Map`"
 phase: P2
 lane: drt
-status: review
+status: done
 owner: wf109-impl-T-P2-163
 claimed_at: 2026-12-18T01:42:38Z
 size: S
@@ -69,7 +69,7 @@ values (`<key #i>`, `<value #i>`).
 
 - [x] both rows above pass, and fail with the new branch removed — `npx vitest run packages/drt/test/plain-object-record-parts.test.ts` → exit 0
 - [x] `npx vitest run packages/drt` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -194,3 +194,8 @@ train: ready
 - Baseline-only: n/a (no full check: merge train §9.1).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-18T03:48Z · wf109-train-2 · review → done
+- full gate: train wf109-train-2, pnpm check exit 0 on the stack top 7a6d1ff23 (detached, run-check: all steps passed); vitest 3 failed | 17305 passed, the 3 failures are the known-baseline KNOWN-FAILURE evaluate-decision.differential tests (baseline-only); no R4 (no carried task lists a regenerated artifact); main did not move during the gate (3de431481)
+- Stack position 1 of 3 (T-P2-163 → T-P5-15 → T-P5-20), cherry-picked onto main 3de431481 without conflicts.
+- Ticked "`pnpm check` exits 0" from this run. Merged by the train (--ff-only, PROTOCOL §9.1 step 4).
