@@ -3,7 +3,7 @@ id: T-P6-74
 title: "`unknown`-valued records through the T-P6-46 forms and array callbacks: `Object.entries`/`Object.fromEntries` of a `Record<string, unknown>`, `map`/`filter` over `[string, unknown]` pairs, a tuple literal storing an `unknown` value, and `Object.fromEntries([])` in an `unknown` slot (TSL-E101, TSL-E116)"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf114-impl-T-P6-74
 claimed_at: 2026-12-18T14:15:35Z
 size: M
@@ -224,3 +224,24 @@ design reason (unlike `===`, R-Identity, `TSL-E303`). The Lean side is generic: 
 - Open: none filed (T-P6-76 absorbed). T-P2-28 may now be unblocked: both `projectRec` and `project` extract and translate; T-P2-28's `depends_on` names T-P6-74 only.
 - Next: reviewer — the Lean `#guard` probe evaluates everything but `project`/`projectRec` (opaque `Map#get` external); `asObj` on an `other` object is a model failure by design.
 
+
+### 2026-12-18T16:55Z · wf114-rev-T-P6-74 · review → in-progress (changes requested)
+- Reviewed tree 1960c2935 (base main 9d093508a, no rebase needed). §9 step 1: tracker diff empty; `node scripts/check-plan.mjs --touches-diff T-P6-74` → 28 paths, all inside touches on main; hub `packages/front/src/lower/expr.ts` edits are local additions (new functions, one new call in `lowerCall`'s `??` chain, `lowerConditional`/`lowerArrayLiteral` extended), no structural edit. Deviations 1 (T-P6-76 absorbed), 3 (facade.ts dropped) and 4 accepted. Deviation 2: no acceptance command is `drt-mutation.mjs`, so the §9 DRT sampling rule (and its lean/TsLean exception) does not apply to this review.
+- Acceptance re-run (§9 step 2), all as claimed:
+  - `npx vitest run packages/front/test/unknown-record-entries.test.ts packages/translate/test/unknown-record-entries.test.ts` → exit 0 (2 files, 37 tests)
+  - `npx vitest run packages/front/test/unknown-passthrough-params.test.ts packages/front/test/object-entries-records.test.ts packages/translate/test/unknown-passthrough-params.test.ts packages/translate/test/object-entries-records.test.ts` → exit 0 (4 files, 73 tests)
+  - `grep -c 'field-path-project.ts#project' fixtures/golden/tsir/manifest.json` → 0; `gen-tsir-goldens.mjs` → `gen-corpus-lean.mjs` → `pnpm ts-lean verify --gate … --digest …` (verdict pass, 399/399/399, 937 PROVEN) → `git diff` empty (report.json restored); R3 claims diff vs main reproduced exactly (extracted 397→399, extractionRefused 12→10, translated 397→399, built 397→399)
+  - `lake build TsLean TsLeanCorpus` exit 0; `check-lean-axioms.mjs TsLeanCorpus` / `TsLean` clean
+  - `check-registries && check-links && check-ccr` exit 0 (339 registered, 339 cited)
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` 759 valid (20 warnings).
+- Probes (§9 step 3, throwaway fixture at the public interface, extractTypeValid → translate → real Lean, removed afterwards): record widenings agree with Node (`Object.fromEntries` record with an index key at `unknown`, `Record<string, Record<string, number>>`, `Record<string, number | undefined>`, a 3-tuple `[string, Record, unknown]`; a deliberately wrong row rejected). `xs.filter(Boolean)` / `xs.map(String)` refused TSL-E213, truthiness/identity callbacks refused TSL-E101, a record built by index writes refused TSL-E214: fine.
+- Reviewer mutations (independent, each alone, `vitest` over the two task suites + tuples.test + T-P0-46's two suites): convert tuple `length >= 2` → `>= 3` KILLED; `carrierSlots` slot-is-carrier check dropped KILLED (`objectSlot`); `emptyFromEntriesUnknownType` checker-typed guard dropped KILLED; map widening `ownEntries` reversed KILLED (Lean rows). Survivors: convert tuple `absent` check dropped (equivalent: an into-`unknown` plan has no absent path); `carrierLifted` `ref` restriction dropped (implementer's equivalence argument accepted); `unknownExtractor` map `isUnknownType(value)` dropped (equivalent: only `plainObjectSlotRead` types such a read); `storesInLiteral` tuple `admittedShape` → `true` and `passthroughCall` receiver/argument checks dropped (implementer's equivalence accepted); **`plainObjectSlotRead`'s parenthesis walk removed: SURVIVED** (finding 2).
+- Findings (changes requested):
+  - [ ] **F1 (blocking, correctness): `Array.filter` with a type-predicate callback that narrows an `unknown` position is admitted and emits ill-typed Lean.** The front extracts it, the translator reports it `emitted`, and Lean rejects it (type mismatch): the front types the call's result at the narrowed element, `TsLean.Array.filterM` returns the receiver's un-narrowed list. Reproduced (fixture `.tsconfig` as the task's):
+    `(xs: unknown[]): string[] => xs.filter((x): x is string => typeof x === "string")` → `filterM_5 : List Unknown` expected `List JsString`;
+    `(xs: unknown[]): object[] => xs.filter((x): x is object => typeof x === "object" && x !== null)` → expected `List Record_…`;
+    `(xs: Pair[]) => xs.filter((p): p is readonly [string, string] => typeof p[1] === "string")` → `List (JsString × Unknown)` vs `List (JsString × JsString)`;
+    and TS's inferred predicate with no annotation, `(v: Record<string, unknown>) => Object.entries(v).map(([, c]) => c).filter((c) => typeof c === "number")` → `List Unknown` vs `List JsNum`.
+    On main each was TSL-E101 (filter was no admitted form). `PASSTHROUGH_FORMS`'s doc ("a filter callback returns a boolean … no `unknown` value is tested") and the survivor argument "the form's result shape is a function of its argument shapes" both miss that a predicate changes the element type. Fix: in `passthroughCall`, admit `Array.filter` only when its result element equals the receiver element at every carrier position (the option-stripping predicate of `present`, `Pair | undefined` → `Pair`, stays admitted), else keep TSL-E101 at the call; or model the narrowing in the translator by extraction (`asStr`/… per element, a wrong narrowing a model failure) with Node-vs-Lean rows. Either way add the four shapes as rows (refused with code/line, or `#guard`ed against Node), and a mutation showing the new guard is killed.
+  - [ ] **F2 (test gap): `plainObjectSlotRead`'s `ParenthesizedExpression` walk survives its removal.** Add a row that reads the narrowed value parenthesised at the slot (e.g. `isPlainObject(c) ? sizeOf((c)) : -1`, `#guard`ed) or drop the walk.
+- Not run (bounce before §9 step 5): rebase, R4, pre-merge gate. Probe sources kept outside the repo.
