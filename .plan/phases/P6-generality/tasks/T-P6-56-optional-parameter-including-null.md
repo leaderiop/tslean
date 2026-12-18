@@ -36,6 +36,7 @@ touches:
   - "packages/translate/test/null-and-undefined-option.test.ts"
   - "packages/translate/test/fixtures/null-and-undefined-option/**"
   - "packages/tsir/test/null-and-undefined-option.test.ts"
+  - "packages/tsir/test/version.test.ts"
   - "packages/drt/test/null-and-undefined-option.test.ts"
   - "fixtures/golden/tsir/**"
   - "spec/components/005-tsir-v0.md"
