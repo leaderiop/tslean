@@ -241,6 +241,11 @@ const BOUNDED: ReadonlyArray<{ readonly file: string; readonly call: string; rea
     call,
     why: "the arity is the port count of ONE Effect function's requirements `R`, or the operation count of ONE declared service interface, never a count of declarations",
   })),
+  {
+    file: "packages/drt/src/effect-gate.ts",
+    call: "fc.tuple(...requiredData(port).map(",
+    why: "the arity is the required data-field count of ONE declared service interface (T-P5-21), never a count of declarations",
+  },
 ]
 
 describe("the bounded-stack helpers (T-CHK-16)", () => {
