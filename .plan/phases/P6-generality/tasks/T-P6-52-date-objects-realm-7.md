@@ -3,8 +3,8 @@ id: T-P6-52
 title: "Date objects under realm.7: `new Date(t)`, `new Date(d)`, the UTC members, `setTime`, number-hint coercion and NaN time values over a modelled time-value cell, with located `a:realm.7` reliances"
 phase: P6
 lane: translate
-status: blocked
-owner: wf109-impl-T-P6-52
+status: in-progress
+owner: wf111-impl-T-P6-52
 claimed_at: 2026-12-18T01:45Z
 size: L
 priority: normal
@@ -57,6 +57,7 @@ touches:
   - "packages/tsir/test/rest-migration.test.ts"
   - "packages/front/test/lower-expr.test.ts"
   - "packages/front/test/fixtures/unknown-inspection/refused.ts"
+  - ".reports/tsl/drt/pr.json"
 hub_exclusive: []
 kpis: [TSL-C3, TSL-S3]
 adrs: [ADR-EL-001, ADR-EL-005, ADR-EL-008]
