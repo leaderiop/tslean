@@ -24,6 +24,7 @@ touches:
   - "packages/front/test/fixtures/object-entries-records/**"
   - "packages/translate/test/object-entries-records.test.ts"
   - "packages/translate/test/fixtures/object-entries-records/**"
+  - "packages/translate/test/opaque-entries.test.ts"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
   - "lean/TsLeanCorpus.lean"
