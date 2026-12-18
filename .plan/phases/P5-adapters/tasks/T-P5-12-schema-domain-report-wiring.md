@@ -3,7 +3,7 @@ id: T-P5-12
 title: "Wire schema input domains into the DRT run and the verify report (ASSUMED → validated)"
 phase: P5
 lane: adapters
-status: review
+status: in-progress
 owner: wf109-impl-T-P5-12
 claimed_at: 2026-12-18T01:42:44Z
 size: M
@@ -239,3 +239,11 @@ T-P5-07 delivered the two halves inside its `touches`: `schemaInputDomains` (`pa
 - Baseline-only: n/a (no full gate here).
 - Verdict: approved (train).
 train: ready
+
+### 2026-12-18T04:26Z · wf109-train-3 · review → in-progress (changes requested)
+- Merge train wf109-train-3 (§9.1), carrying T-P5-12 alone. Board: `.git/tsl-train` with head 84ff14c05. Stack: cherry-picked onto main 4272e189c with no conflicts, top 191d07a04. R4 on the top: TSIR goldens (53) no diff, Lean corpus (158) no diff, re-pin `pr.json` byte-identical, digest byte-identical.
+- Full gate: `pnpm check` on 191d07a04 → exit 1. Vitest totals: 3 files failed out of 578, 5 tests failed out of 17344. Three of the failures are the known baseline (KNOWN-FAILURE evaluate-decision.differential). The other two are not baseline:
+  - [ ] `tests/t-p5-08-adapter-boundary.test.ts` › "only the closed list of core seams reaches Effect (imports the adapter, spells its ids, codes or name)": `packages/front/src/index.ts` now reaches Effect. Its new re-export `export { schemaInputDomains, type SchemaInputDomain, type SchemaRef } from "./adapters/effect.ts"` imports the adapter, and that file is not in the test's closed list `EFFECT_SEAMS` (received 20 entries, expected 19). Two fixes are possible. One is to keep the core free of the adapter import, for example by importing `schemaInputDomains` from the adapter where it is used. The other is to add the seam to the closed list with its reason. That second option is an INV-EL-021 decision, and the test file is outside this task's touches (§6.3).
+  - [ ] `tests/test-tree-purity.test.ts` › "no test-side file writes a repository-relative path (static tripwire)" › "holds for every test-side .ts file": the offender is `packages/cli/test/schema-domain-report.test.ts:252  writeFileSync(oracle`. The static tripwire does not accept the `join(dir, …)` temp path. Write through an absolute temp path in a form the tripwire accepts, as other spawning tests do.
+- Bisect with targeted reruns (`npx vitest run tests/t-p5-08-adapter-boundary.test.ts tests/test-tree-purity.test.ts`): on main 4272e189c alone, 41 passed. On the stack top, 2 failed. On this unrebased branch 84ff14c05, the same 2 failed (35 tests, the older tripwire). So both failures belong to this branch and are not caused by the rebase. The §9 review ran no root `tests/` file, which is why it missed them. Load: 2.74 5.08 6.84 2/2930 317517.
+- Next: fix both, run root `tests/t-p5-08-adapter-boundary.test.ts` and `tests/test-tree-purity.test.ts` as well as the package suites, then return to review. A re-review should run the root `tests/*.test.ts` files that scan `packages/**`.
