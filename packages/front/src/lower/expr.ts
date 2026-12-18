@@ -362,8 +362,8 @@ function unknownReadType(ctx: LowerContext, node: Node, typed: TypeAt): TsirType
 }
 
 /** Is the read `node`, narrowed by the checker to `Record<string, unknown>` (`t`: the plain `map` of the carrier, after a
- * user predicate `isPlainObject(v)`), taken where the context demands that same plain object (an argument of a parameter,
- * a binding, a return typed `Record<string, unknown>`), T-P6-74? Then it is read at the plain object, which the translator
+ * user predicate `(v: unknown): v is Record<string, unknown>`), taken where the context demands that same plain object
+ * (an argument of a parameter, a binding, a return typed `Record<string, unknown>`), T-P6-74? Then it is read at the plain object, which the translator
  * extracts from the carrier's `obj` constructor (`TsLean.Unknown.asObj`, a wrong narrowing a model failure). Every other
  * read keeps the carrier: an inspection, an own-key read (`Object.keys(v)`, `v[k]`) and a pass at `unknown` read the
  * value as it is. */
