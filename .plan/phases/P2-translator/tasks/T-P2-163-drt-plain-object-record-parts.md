@@ -3,7 +3,7 @@ id: T-P2-163
 title: "DRT's record walk (`recordParts`, `packages/drt/src/compare.ts`) descends into the values of a string-keyed plain object (the `map` marked `plain`), as it does into an ES `Map`"
 phase: P2
 lane: drt
-status: in-progress
+status: review
 owner: wf109-impl-T-P2-163
 claimed_at: 2026-12-18T01:42:38Z
 size: S
@@ -67,8 +67,8 @@ values (`<key #i>`, `<value #i>`).
 
 ## Acceptance criteria
 
-- [ ] both rows above pass, and fail with the new branch removed — `npx vitest run packages/drt/test/plain-object-record-parts.test.ts` → exit 0
-- [ ] `npx vitest run packages/drt` → exit 0
+- [x] both rows above pass, and fail with the new branch removed — `npx vitest run packages/drt/test/plain-object-record-parts.test.ts` → exit 0
+- [x] `npx vitest run packages/drt` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -82,3 +82,44 @@ values (`<key #i>`, `<value #i>`).
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-18T02:55Z · wf109-impl-T-P2-163 · in-progress → review
+- Did: `packages/drt/src/compare.ts` `recordParts`: a new branch, after the `Map`/`Set` branches and before the record/union
+  part logic, for a plain object (not an array, `Map` or `Set`) at a resolved `map` type with `plain: true`: each own
+  enumerable string key (`Object.keys`, read `o[key]` on that own key) is walked at the map's value type, path
+  `<at>.<key>` (the spelling of `tsrunner.ts` `visit` for a plain object's property: `path + "." + key`, unquoted). The
+  `Map` branch is unchanged (a JS `Map` at a `plain`-marked type is still walked by `<key #i>`/`<value #i>`); a plain object
+  at an unmarked `map` type is still not entered. Doc comment lists the new path form. New
+  `packages/drt/test/plain-object-record-parts.test.ts` (6 tests): the `recordClassPaths` row (`$.x`, `$.y` of a
+  `Record<string, R>` result; `$arg1.k`), the pitfall row (own keys `__proto__`, `constructor`, `0` listed; an inherited
+  key never visited), the ES-`Map`/unmarked-map row, `captureNode` (an admitted instance fact at `$.x` of a `Record`
+  result is no violation; at `$.x.a` it still diverges), the `undeclaredFields` row (`$arg0.y.extra` reported) and
+  `captureNode` on an undeclared-mutation argument (`$arg0.x.extra` is a violation; unchanged arg is none).
+- Acceptance:
+  - `npx vitest run packages/drt/test/plain-object-record-parts.test.ts` exit 0, 6/6 passed; with the branch removed 5/6 fail (M1 below)
+  - `npx vitest run packages/drt` exit 0, 23 files, 477 tests passed
+  - `pnpm check` exits 0: deferred to §9 step 5 (reviewer / merge train §9.1); no §7 exception (a)/(b) applies (diff: one `src` file + one new test)
+- Cheap gates: `pnpm typecheck:packages` exit 0 · `node scripts/check-front-hygiene.mjs` exit 0 · `node scripts/check-plan.mjs`
+  exit 0 (755 tasks valid, 23 pre-existing warnings) · `node scripts/check-plan.mjs --touches-diff T-P2-163` exit 0 (all inside
+  touches on main). No generator's output can change (DRT harness only: no TSIR, translator, Lean or census input).
+- Pre-review gate: `npx vitest run packages/drt` (above); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 80-drt-pr` exit 0
+  (141 functions, 27404 cases, agree 24377, outside 3027, divergences 0, flaky 0, harness 0; the pin holds). Load 15-18.
+- Tree: d33c18844895d980423d7b064d984595ef29fb64 (impl commit; this handoff commit follows); base 2fe838ad1 (claim on main).
+- Baseline-only: n/a (implementer runs no full check, §7).
+- Probes (implementer mutations, §7), each against `plain-object-record-parts.test.ts`:
+  - M1 new branch removed (`if (false)`) → 5/6 fail (killed: recordClassPaths `$.x` row, pitfall row, captureNode row, both undeclaredFields rows)
+  - M2 path spelled `<value #i>` instead of `.<key>` → 5/6 fail (killed, same rows)
+  - M3 `plain === true` guard dropped (any `map` type enters a plain object) → 1 fails (killed: "plain object at an unmarked map type is not entered")
+  - M4 `Object.keys` replaced by `for…in` (prototype chain) → 1 fails (killed: the inherited-key assertion)
+  - M5 values walked at the map's key type → 5/6 fail (killed)
+  - survivors: none
+- Regenerated artifacts: unchanged (none listed; none touched).
+- Flakes: none.
+- Evidence: this entry; branch `tsl/T-P2-163-drt-plain-object-record-parts`.
+- Deviations: 1. The task's Findings prompt said a reviewer requested changes and the worktree existed; on main the task
+  was `status: todo` with no branch or worktree and no review entry, so this is a fresh claim (plan commit 2fe838ad1)
+  and a first implementation. Accepted.
+- Open: none.
+- Next: reviewer per §9; §9.1 train (one `src` file in `packages/drt`, no hub). DRT-harness diff: §9 DRT mutation
+  sampling exception applies only if an acceptance command runs `scripts/drt-mutation.mjs`, which this task's does not.
+
