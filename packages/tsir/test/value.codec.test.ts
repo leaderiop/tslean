@@ -106,7 +106,8 @@ const FORM_TABLE = {
   option: [
     ["option", opt(num), { form: { k: "option", some: { k: "num" } } }],
     ["option whose none is null", { k: "option", some: num, none: "null" }, { refused: "an option whose none is null has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)" }],
-    ["option whose none is both", { k: "option", some: num, none: "both" }, { refused: "an option whose none is both has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)" }],
+    // `T | null | undefined` (T-P6-56): the form `nilable`, `{undef}`, `{null}` or the payload.
+    ["option whose none is both", { k: "option", some: num, none: "both" }, { form: { k: "nilable", some: { k: "num" } } }],
   ],
   map: [
     ["num key", mapOf(num, str), { form: { k: "map", key: { k: "num" }, value: { k: "str" } } }],

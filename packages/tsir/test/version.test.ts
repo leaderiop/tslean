@@ -190,9 +190,9 @@ describe("TSIR version spelling", () => {
     expect(versionAtLeast(TSIR_0_14, TSIR_0_15)).toBe(false)
   })
 
-  it("the committed sample is a tsir/0.14 document with a numbered local id", () => {
-    expect(sample().schemaVersion).toBe("tsir/0.14")
-    expect(decodeTsirProgram(sample()).schemaVersion).toBe("tsir/0.14")
+  it("the committed sample is a tsir/0.15 document with a numbered local id", () => {
+    expect(sample().schemaVersion).toBe("tsir/0.15")
+    expect(decodeTsirProgram(sample()).schemaVersion).toBe("tsir/0.15")
     expect(JSON.stringify(sample())).toContain('"l:x#2"')
   })
 
