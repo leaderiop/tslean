@@ -3,9 +3,9 @@ id: T-P6-73
 title: "Regular expressions: `String#matchAll` (an iterator of match arrays) and a function replacement of `replace`/`replaceAll` through the modelled engine"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf110-impl-T-P6-73
+claimed_at: 2026-12-18T05:52:53Z
 size: M
 priority: normal
 depends_on: [T-P6-44]
@@ -29,6 +29,7 @@ touches:
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-009, ADR-EL-015]
 evidence: []
+ccr: CCR-EL-340
 ---
 
 # T-P6-73 — `String#matchAll` and a function replacement through the modelled engine
