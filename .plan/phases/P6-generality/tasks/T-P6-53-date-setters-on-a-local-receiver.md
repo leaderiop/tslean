@@ -3,7 +3,7 @@ id: T-P6-53
 title: "Date setters on a local receiver: a spec 007 §4a change (own CCR) admits a `Date` writer on a local exactly where §2-§4 admit a field write to a local record of the same provenance; `TSL-E313` elsewhere; alias grid"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf113-impl-T-P6-53
 claimed_at: 2026-12-18T12:37:57Z
 size: M
@@ -35,7 +35,7 @@ ccr: CCR-EL-313
 
 # T-P6-53 — Date setters on a local receiver
 
-> **Status:** `todo` · **Size:** M · **Lane:** front (ownership) · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** front (ownership) · **Priority:** normal
 > **Depends on:** [T-P6-52](T-P6-52-date-objects-realm-7.md) (the `Date` cell and its setters on fresh receivers)
 > **Filed by:** D-17 (H-17 resolved, option (a) amended, owner-delegated agent panel wf_33cfb128-c40, 2026-12-15).
 > **Unblocks:** [T-P6-54](T-P6-54-local-time-parametric-zone-realm-8.md), [T-P6-03b](T-P6-03b-generality-proofs-b.md), [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
@@ -66,7 +66,7 @@ D-17: ownership is enforced, not assumed. Today spec 007 §4a lists `Date` write
 - [x] a setter on a non-admitted operand stays `TSL-E313` with its `freshnessWitness` — `pnpm vitest run packages/front/test/date-setters-local.test.ts` → exit 0
 - [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 after regeneration
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -111,3 +111,10 @@ D-17: ownership is enforced, not assumed. Today spec 007 §4a lists `Date` write
 - Baseline-only: n/a (no full check run here). Flakes: none.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-18T14:13Z · wf113-train-1 · review → done
+- Merge train wf113-train-1 (§9.1), carrying T-P5-22 then T-P6-53; not the reviewer of either task. Boarded on main 0a20ec5d1 with head bf8b00bd4 (handoff ends `train: ready`). Stack position 2, on T-P5-22.
+- Append-only conflict resolved by the train (§9.1 step 2): `spec/README.md` Change History cell, T-P5-22's CCR-EL-343 entry (1.347) and this task's CCR-EL-313 entry; both kept in stack order, this task's entry renumbered 1.348 and the Revision bumped to 1.348; `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (5 registries OK; 288 links OK; 338 registered, 338 cited). The resolution is carried in the rebased commit 613586e5f (`T-P6-53: spec 007 §4a ...`, its message names the resolution as `T-P6-53: train wf113-train-1 resolves append-only conflict (spec/README.md)`), not as a separate commit: the conflict arose while replaying that commit.
+- R4 applied once on the stack top (this branch): `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` exit 0, `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exit 0, `node scripts/tsl-census.mjs --corpus generality --check` exit 0 (the listed `.reports/tsl/census/generality/**`); nothing regenerated, no regeneration commit; the digest is checked by the full gate (`packages/cli/test/verify.test.ts` passed).
+- full gate: train wf113-train-1, `pnpm check` exit 0 on the stack top 47adf6d75 (run-check: all steps passed; vitest 17421 passed, 3 failed = the 3 known `evaluate-decision.differential` KNOWN-FAILURE tests; baseline-only: yes). Load during the run: 1-min peak about 29, 8.2 at the end.
+- `pnpm check` exits 0 ticked from that run. Main did not move during the gate. Branch head rebased onto T-P5-22's done commit 0ea9a8a68 (a task-file-only commit of T-P5-22; the tree is otherwise the gated stack top).
