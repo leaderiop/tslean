@@ -176,6 +176,11 @@ describe("the result of a user call as an owned local (T-P6-75)", () => {
     const refusal = provisionalBuilderRefusals(body, new Set(), NO_FRESH_RESULTS)
     expect(refusal?.message).toContain("`Date#setUTCDate` mutates its receiver, the local `d`")
     expect(refusal?.message).not.toContain("more in this declaration")
+    // only the calls the provisional reading admitted count: a write the lowering refuses anyway (a parameter's) is its
+    const onParam = [
+      { k: "expr", expr: { k: "extCall", ext: "x:es/Array#prototype.push", receiver: { k: "var", ref: "l:p", type: { k: "array", elem: { k: "num" } }, span: SPAN }, args: [{ k: "num", value: 1, type: { k: "num" }, span: SPAN }], type: { k: "num" }, span: SPAN } },
+    ] as unknown as Parameters<typeof admittedLocalBuilders>[0]
+    expect(provisionalBuilderRefusals(onParam, new Set(["l:p"]), NO_FRESH_RESULTS)).toBeUndefined()
   })
 })
 
