@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.30 |
+> | Revision | 1.31 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.31 (2026-12-18): CCR-EL-345 — T-P6-75 states when the result of a user call is fresh storage (§1 *Fresh result*): a call of a function of the program whose every own `return` hands back a uniquely owned value (or `undefined`), or a bare local it owns and only returns (locally allocated, no escape anywhere in its body, holding nothing another name reaches), a call of such a function counting as uniquely owned: the greatest fixpoint over the program, sound by induction on the depth of the calls that return; never an async function, a function value or a function the program does not hold. Such a call allocates and holds nothing, so a local it initialises is locally allocated (§1, §3) and its arguments are no part of its result (the parameter-mutation summary). `new Date(x)` holds no reference to its operand (ECMA-262 §21.4.2.1 reads a `Date` argument's slot): uniquely owned. §4a *A user call's fresh result*: such a local is an owned local builder (tempo's `const d = date(x); d.setUTCDate(n); return d`, `const xs = range(n); xs.push(m)`); the lowering reads every user call's result as fresh provisionally and the extraction re-judges every body on the whole program's fact (`TSL-E313` when the callee is not fresh). Refused rows: a callee returning a parameter (on any path, nested blocks included), a module constant, a captured, aliased, thrown or stored value, fresh storage holding an argument, an async callee, a function value; a record field write on a call result stays `TSL-E314`. Tests: `packages/front/test/call-result-provenance.test.ts`; Node-vs-Lean and the alias grid: `packages/translate/test/call-result-provenance.test.ts`. |
 > | Change History | 1.30 (2026-12-18): CCR-EL-313 — T-P6-53 carries out D-17 decision 4 (H-17, owner-delegated panel): "ownership is enforced, not assumed". §4a moves the `Date` writers the value model has (`setTime`, `setUTC*`) out of R-ReceiverMutation's fresh-only list: such a setter statement on a LOCAL `Date` is admitted exactly where §4a admits the write of an owned local builder of the same provenance (*The `Date` setter*: declared in its frame by fresh storage, never assigned, every other occurrence a read or `return d`), and emitted as the rebinding of the local to the cell of the new time value, `d ← TsLean.JsDate.ofTime =<< TsLean.JsDate.setUTCDate d n`, never a value copy. The time-value getters (`getTime`, `getUTC*`) are reads of the receiver (their catalogue result is a value), so `d.setUTCDate(d.getUTCDate() + n)` keeps `d` owned. Every other operand keeps `TSL-E313` with its freshness witness: a parameter, a field, an alias (`const a = d; a.setUTCDate(5); d.getUTCDate()`), a capture, a module constant, the result of a user call (tempo's `const d = date(x)`: T-P6-75), a stored, kept or `finally`-written `Date`; the number-hint coercion and `new Date(d)` of the local are conservative refusals (both take `d` as a bare operand). §10's *Writes* bullet follows. Local-time setters stay `TSL-E214` (realm.8, T-P6-54); typed arrays, `DataView`, `ArrayBuffer`, `Map`/`Set` writers are unchanged. Tests: `packages/front/test/date-setters-local.test.ts`; Node-vs-Lean and the alias grid: `packages/translate/test/date-setters-local.test.ts`. |
 > | Change History | 1.29 (2026-12-18): CCR-EL-342 — T-P6-46 (EL-COMP-015 revision 1.7 §5) states in §6 that `Object.entries(o)` of a string-keyed plain object, the call form `Object.entries:record`, is no R-Exact finding: a `Record<string, V>` declares every string key, its carrier holds every own enumerable key of the object, never a declared subset, and no record value flows into one (the translation has no conversion, `TSL-E512`). `Object.keys`/`values` of such an object and every other reflective read keep the rule. |
 > | Change History | 1.28 (2026-12-18): CCR-EL-312 — T-P6-52 carries out human gate H-17 for its first half (D-17 decision 3, owner-delegated panel). §10 states a SEVENTH realm assumption verbatim, "a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)", and the realm.7 paragraph: coverage by origin only (ADR-EL-005), a flow into `Date` from a value that is not one refused (a cast `TSL-E305`, as T-P3-15 refuses a non-record flow), a located `a:realm.7.<name>.<n>` on every member call (the number-hint coercion's `valueOf` included) on a `Date` that is not a fresh `new Date(…)` of verified code, only number-hint coercion modelled (default and string hints stay refused), and the Node inputs the assumption excludes. Every module now carries `a:realm.1`…`a:realm.7`. A `Date` setter stays under R-ReceiverMutation (§4a): admitted on a fresh `new Date(…)` only. |
@@ -78,7 +79,29 @@ JavaScript counterexample showing what the functional model would get wrong with
 - **Uniquely owned** — fresh storage that holds no value another name, or the outside,
   reaches: no local, parameter or capture it holds, no value of unknown origin (a call
   result, a module constant, what a callback returns), and none stored into it by a mutator
-  that returns it (`new Map().set(k, a)`, `[].fill(a)`). `isUniquelyOwned`, same module.
+  that returns it (`new Map().set(k, a)`, `[].fill(a)`). `isUniquelyOwned`, same module. A `Date`
+  constructed from any operand (`new Date(t)`, `new Date(d)`) holds nothing: its one slot is a time
+  value, and ECMA-262 §21.4.2.1 step 4.a only READS a `Date` argument's [[DateValue]] (T-P6-75).
+- **Fresh result** (T-P6-75, CCR-EL-345) — the result of a call of a user function of the program
+  whose every `return` of its own body (a lambda's `return` is the lambda's) hands back
+  (a) a uniquely owned value, or `undefined` (`return;`), or
+  (b) a bare local the function owns and only returns: locally allocated, with no escape anywhere
+  in the body (§3: no store into another value, a parameter or module state, no capture, no binding
+  to another name, no `throw`, no hand-off to a retaining call) and holding no value another name or
+  the outside reaches (no local, parameter or value of unknown origin stored into it),
+  where a call of such a function counts as uniquely owned in (a) and as fresh storage in (b). The
+  callee keeps no reference to what it returns, on any path, so the caller alone holds it. The fact
+  is program-wide, `freshResults` of `packages/front/src/ownership/local.ts`: the GREATEST fixpoint
+  over the program's functions (start from all, drop a function while one of its returns fails under
+  the current set). It is sound by induction on the depth of the calls that RETURN: a recursive or
+  mutually recursive function (`range(n)` returning `range(n - 1)` with one more element) is fresh
+  when every return is fresh assuming its recursive calls are, and a function that never returns is
+  vacuously fresh. Never fresh: an async function (its result is a promise), a function value (a
+  local callee), a function the program does not hold (an external, a function refused at extraction,
+  whose body is not verified). A call with a fresh result is fresh storage holding nothing
+  (`valueShape` reads the fact), so a local it initialises is locally allocated, and its arguments are
+  no part of its result for the escape analysis (§3) and for the parameter-mutation summary
+  (`mutatesParams`: `const d = copy(p); d.setUTCDate(1)` writes a new `Date`, not `p`).
 - **Locally allocated** — a local whose every reaching definition is fresh storage with slots
   a write can reach (a function value is fresh storage, a closure holding its captures, but has
   no slots and never makes its local allocated) in the analyzed function. A parameter is
@@ -304,12 +327,34 @@ return d`). The value is never copied: every shape in which a second name could 
 first among them (Node answers 5 through `d`; a copy would not), then a parameter (§4 has no
 write-back for it), a field, a capture or a lambda's update of an enclosing `Date`, a module
 constant, a `Date` stored into another value, a write in a `finally` after `return d`, a setter whose
-result is kept (`const r = d.setUTCDate(5)`), and the result of a user call (`const d = date(x)`:
-its provenance is the callee's, which the caller does not see; T-P6-75). Two shapes are refused
+result is kept (`const r = d.setUTCDate(5)`), and the result of a user call whose callee may keep or
+share it (*A user call's fresh result* below; tempo's `const d = date(x)` is admitted there, `date()`
+returning `new Date(x)` or a local it builds and returns). Two shapes are refused
 conservatively, not for unsoundness: the number-hint coercion `+d` / `d - e` (a call of `valueOf`,
 whose catalogue result is its receiver) and `new Date(d)` of the local (a bare operand). The
 local-time setters (`setDate`, `setMonth`, `setHours`, …) read the host time zone and are refused
 before this rule (`TSL-E214`, realm.8, T-P6-54).
+
+*A user call's fresh result (T-P6-75, CCR-EL-345).* The owned local builder's initialiser may be a
+call with a fresh result (§1 *Fresh result*): `const d = date(x); d.setUTCDate(d.getUTCDate() + n);
+return d` (tempo's `addDay` over the UTC setter, with tempo's `date()`), `const xs = range(n);
+xs.push(m)` and `const m = emptyIndex(); m.set(k, v)` are admitted under exactly the conditions
+above and emitted the same way (`let mut d := date_1`, then the rebindings). The local is fresh
+storage of its frame because the callee allocated it and kept nothing of it. The lowering judges one
+declaration before the program is whole, so it reads every user call's result as fresh
+PROVISIONALLY; once every declaration is lowered, the extraction re-judges each function body under
+the whole program's fact, before any other post-lowering pass reads the program, and a builder that
+only the provisional reading admitted refuses its declaration `TSL-E313` (witness: the local). Its
+callers follow (`TSL-E217`). Refused rows, never modelled as a copy: a callee that returns a
+parameter (always, on one path, in a nested block), a module constant, or a local it captured,
+aliased, threw or stored (a store into module state or a parameter's field refuses the callee
+itself, `TSL-E313` / `TSL-E314`, and its caller `TSL-E217`); fresh storage holding an argument
+(`return [d]`, a local array it pushed `d` into); an async callee; a function value
+(`const mk = (t) => new Date(t)` inside the caller). A module-level arrow is a function of the
+program and is judged like one. Every caller shape the builder rule refuses stays refused whatever
+the callee (`const a = d`, `[d]`, `make(t).setUTCDate(5)`). A record field write on a call result
+(`const o = mk(); o.n = 1`) stays `TSL-E314`: R-InteriorAssignment admits only a plain record
+allocation that passes through no call.
 
 **R-InteriorAssignment.** An assignment whose target is not a whole local (`o.f = v`,
 `xs[i] = v`, `xs.length = n`, `o.f += v`, nested places included) is refused: `TSL-E314`.
