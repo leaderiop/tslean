@@ -98,3 +98,13 @@ T-P5-14 had to record its two semantic decisions (stub reply sequences vs a pure
 - Load: 17.39 21.72 18.42 at the gates.
 - Open: none.
 - Next: reviewer (§9 re-review of the finding); train candidate.
+
+### 2026-12-18T15:30Z · wf110-rev-T-P5-16 · review → review (approved (train))
+- Re-review of the finding (diff `main...49e5f4d39`): [x] fixed. §10 no longer says "only" and no longer enumerates the admitted port shape; "a requirement `R` or port shape EL-COMP-009 §7.6 does not admit" covers the four `oracle.ts#portsOf` refusals (R not a services record, optional port, port not an operations record, rest parameter) and stays true if T-P5-21 widens §7.6. The remaining list matches §7.6 *Still refused* (`EFFECT_NO_CODEC`, `EFFECT_DATA_NO_CODEC` on a channel and a port operation's channel, backward mode); the encoding is pointed to, not restated (Pitfall). Deviation ("a requirement `R`" over the suggested wording; README revision kept 1.341 for the same unmerged CCR) accepted. Tracker diff empty; 3 paths, all inside touches on main.
+- Acceptance (re-run on the branch and again on the rebased tree): `check-registries` → exit 0; `check-links` → exit 0 (288 links); `check-ccr` → exit 0 (331 registered, 331 cited).
+- Mutations (reviewer, independent): CCR-EL-338 row removed from `spec/README.md` → `check-ccr` exit 1 ("cited but not in the Document History register"), killed; CCR-EL-338 citations removed from EL-COMP-011 → `check-ccr` exit 1 ("registered but never cited"), killed. 2/2 killed, restored.
+- Pre-merge gate (rebased onto main c8a235c33): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0; `node scripts/check-plan.mjs --touches-diff T-P5-16` → exit 0; no `packages/*` file changed (no package suite), no check-step input changed. R4: no regenerated artifact listed (n/a). No §8.1 hub held. Not a solo exception (spec text only, not an exit task).
+- Load: 14.72 20.35 18.26.
+- baseline-only: n/a (full gate is the train's, §9.1).
+- Verdict: approved (train)
+train: ready
