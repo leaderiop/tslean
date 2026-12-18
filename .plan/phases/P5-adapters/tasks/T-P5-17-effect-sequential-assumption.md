@@ -22,6 +22,9 @@ touches:
   - "spec/components/011-effect-adapter.md"
   - "spec/behaviors/007-p5-library-adapters.md"
   - "spec/README.md"
+  - "spec/invariants.md"
+  - "spec/traceability.md"
+  - "tests/t-p5-08-adapter-boundary.test.ts"
 kpis: []
 adrs: [ADR-EL-016]
 evidence: []
