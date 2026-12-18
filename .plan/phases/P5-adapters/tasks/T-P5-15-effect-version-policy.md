@@ -3,9 +3,9 @@ id: T-P5-15
 title: "Govern the Effect version in the new pipeline: an Effect outside the governed range is refused, never recognised"
 phase: P5
 lane: adapters
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf109-impl-T-P5-15
+claimed_at: 2026-12-18T01:42:51Z
 size: M
 priority: normal
 depends_on: [T-P5-08]
@@ -25,6 +25,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-016]
 evidence: []
+ccr: CCR-EL-336
 ---
 
 # T-P5-15 — Govern the Effect version in the new pipeline: an Effect outside the governed range is refused, never recognised
