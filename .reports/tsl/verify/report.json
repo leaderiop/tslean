@@ -1917,7 +1917,7 @@
           "cases": 0,
           "divergences": 0,
           "drawn": "type",
-          "fresh": false,
+          "fresh": true,
           "harness": 0,
           "outside": 0,
           "profile": "pr",
@@ -1925,7 +1925,7 @@
           "seed": 1592606800,
           "verdict": "pass"
         },
-        "reason": "stale: .reports/tsl/drt/pr.json tested another TSIR of the declaration's module",
+        "reason": "the run drew it from its TSIR type: the schema is not exported or not an Effect schema",
         "schema": "apps/matcher-union.ts#ValueRef"
       },
       "id": "s:apps/matcher-union.ts#eq.ref",
@@ -1953,7 +1953,7 @@
           "cases": 0,
           "divergences": 0,
           "drawn": "type",
-          "fresh": false,
+          "fresh": true,
           "harness": 0,
           "outside": 0,
           "profile": "pr",
@@ -1961,7 +1961,7 @@
           "seed": 1592606800,
           "verdict": "pass"
         },
-        "reason": "stale: .reports/tsl/drt/pr.json tested another TSIR of the declaration's module",
+        "reason": "the run drew it from its TSIR type: the schema is not exported or not an Effect schema",
         "schema": "apps/matcher-union.ts#ValueRef"
       },
       "id": "s:apps/matcher-union.ts#neq.ref",
@@ -1983,13 +1983,13 @@
         "v:apps/schema-alias-widening.ts#describeRole"
       ],
       "discharge": {
-        "after": "ASSUMED",
+        "after": "validated",
         "before": "ASSUMED",
         "evidence": {
           "cases": 200,
           "divergences": 0,
           "drawn": "schema",
-          "fresh": false,
+          "fresh": true,
           "harness": 0,
           "outside": 0,
           "profile": "pr",
@@ -1997,7 +1997,7 @@
           "seed": 1592606800,
           "verdict": "pass"
         },
-        "reason": "stale: .reports/tsl/drt/pr.json tested another TSIR of the declaration's module",
+        "reason": null,
         "schema": "apps/schema-alias-widening.ts#RoleName"
       },
       "id": "s:apps/schema-alias-widening.ts#describeRole.role",
@@ -2025,7 +2025,7 @@
           "cases": 0,
           "divergences": 0,
           "drawn": "type",
-          "fresh": false,
+          "fresh": true,
           "harness": 0,
           "outside": 0,
           "profile": "pr",
@@ -2033,7 +2033,7 @@
           "seed": 1592606800,
           "verdict": "pass"
         },
-        "reason": "stale: .reports/tsl/drt/pr.json tested another TSIR of the declaration's module",
+        "reason": "the run drew it from its TSIR type: the schema is not exported or not an Effect schema",
         "schema": "apps/schema-struct-widening.ts#Obligation"
       },
       "id": "s:apps/schema-struct-widening.ts#describeObligation.o",
@@ -2061,7 +2061,7 @@
           "cases": 0,
           "divergences": 0,
           "drawn": "type",
-          "fresh": false,
+          "fresh": true,
           "harness": 0,
           "outside": 0,
           "profile": "pr",
@@ -2069,7 +2069,7 @@
           "seed": 1592606800,
           "verdict": "pass"
         },
-        "reason": "stale: .reports/tsl/drt/pr.json tested another TSIR of the declaration's module",
+        "reason": "the run drew it from its TSIR type: the schema is not exported or not an Effect schema",
         "schema": "apps/schema-struct-widening.ts#Signature"
       },
       "id": "s:apps/schema-struct-widening.ts#describeSignature.s",
@@ -2097,7 +2097,7 @@
           "cases": 0,
           "divergences": 0,
           "drawn": "type",
-          "fresh": false,
+          "fresh": true,
           "harness": 0,
           "outside": 0,
           "profile": "pr",
@@ -2105,7 +2105,7 @@
           "seed": 1592606800,
           "verdict": "pass"
         },
-        "reason": "stale: .reports/tsl/drt/pr.json tested another TSIR of the declaration's module",
+        "reason": "the run drew it from its TSIR type: the schema is not exported or not an Effect schema",
         "schema": "apps/schema-union-widening.ts#ValueRef"
       },
       "id": "s:apps/schema-union-widening.ts#isPathRef.ref",
@@ -2133,7 +2133,7 @@
           "cases": 0,
           "divergences": 0,
           "drawn": "type",
-          "fresh": false,
+          "fresh": true,
           "harness": 0,
           "outside": 0,
           "profile": "pr",
@@ -2141,7 +2141,7 @@
           "seed": 1592606800,
           "verdict": "pass"
         },
-        "reason": "stale: .reports/tsl/drt/pr.json tested another TSIR of the declaration's module",
+        "reason": "the run drew it from its TSIR type: the schema is not exported or not an Effect schema",
         "schema": "apps/schema-union-widening.ts#ValueRef"
       },
       "id": "s:apps/schema-union-widening.ts#refText.ref",
