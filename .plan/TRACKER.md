@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 37 |
-| `claimed` | 6 |
+| `todo` | 36 |
+| `claimed` | 7 |
 | `in-progress` | 1 |
 | `blocked` | 9 |
 | `needs-human` | 0 |
@@ -465,7 +465,7 @@ Sizes: S = 181, M = 232, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P5-18](phases/P5-adapters/tasks/T-P5-18-effect-option-result-channel.md) | An Effect Option or Result value on an Effect channel: a faithful Node capture and an oracle wire form | drt | M |  | T-P5-14 |  | `done` | wf107-impl-T-P5-18 |
 | [T-P5-19](phases/P5-adapters/tasks/T-P5-19-effect-divergence-kinds-spec.md) | EL-COMP-009 §8 states the Effect divergence kinds and verdicts the DRT gate reports (T-P5-11) | drt | S |  | T-P5-11, T-P5-18, T-P4-28, T-P4-29 |  | `todo` | — |
 | [T-P5-20](phases/P5-adapters/tasks/T-P5-20-effect-test-scratch-tmpdir.md) | The T-P5-03c Effect runner test writes its scratch module under the OS temp dir, and the test-tree purity tripwire sees a repository root by its value, not its name | drt | S |  | — |  | `done` | wf109-impl-T-P5-20 |
-| [T-P5-21](phases/P5-adapters/tasks/T-P5-21-effect-oracle-port-data-field.md) | The Lean DRT oracle and the Node stubs run an Effect computation whose port record has a data (non-function) field | drt | M |  | T-P6-72 |  | `todo` | — |
+| [T-P5-21](phases/P5-adapters/tasks/T-P5-21-effect-oracle-port-data-field.md) | The Lean DRT oracle and the Node stubs run an Effect computation whose port record has a data (non-function) field | drt | M |  | T-P6-72 |  | `claimed` | wf110-impl-T-P5-21 |
 | [T-P5-22](phases/P5-adapters/tasks/T-P5-22-schema-domain-spec.md) | Specify the schema input-domain discharge (EL-COMP-005 manifest, EL-COMP-009 §8.6, EL-COMP-013 §4) | adapters | S |  | T-P5-12, T-P6-52 |  | `todo` | — |
 | [T-P5-EXIT](phases/P5-adapters/tasks/T-P5-EXIT-p5-exit.md) | P5 exit: adapters, Effect proof port, ADR-EL-016 Accepted | adapters | S |  | T-P5-04a, T-P5-04b, T-P5-04c, T-P5-04d, T-P5-04e, T-P5-03c, T-P5-05, T-P5-06, T-P5-07, T-P5-08, T-P5-09, T-P5-10, T-P5-11, T-P5-12, T-P5-14, T-P5-15, T-P5-16, T-P5-17, T-P5-18, T-P5-19, T-P5-20, T-P5-21, T-P5-22, T-P3-EXIT, T-P4-EXIT |  | `todo` | — |
 

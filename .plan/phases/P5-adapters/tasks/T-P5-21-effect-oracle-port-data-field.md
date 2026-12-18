@@ -3,9 +3,9 @@ id: T-P5-21
 title: "The Lean DRT oracle and the Node stubs run an Effect computation whose port record has a data (non-function) field"
 phase: P5
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf110-impl-T-P5-21
+claimed_at: 2026-12-18T05:49Z
 size: M
 priority: normal
 depends_on: [T-P6-72]
@@ -27,6 +27,7 @@ touches:
 kpis: [TSL-E3]
 adrs: [ADR-EL-014, ADR-EL-016]
 evidence: []
+ccr: CCR-EL-339
 ---
 
 # T-P5-21 — The DRT oracle runs an Effect computation whose port record has a data field
