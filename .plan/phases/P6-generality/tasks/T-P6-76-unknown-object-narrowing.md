@@ -3,7 +3,7 @@ id: T-P6-76
 title: "An `unknown` value narrowed to `Record<string, unknown>` (a user type predicate `isPlainObject(v)`, or `typeof v === \"object\" && v !== null && !Array.isArray(v)`) read as the plain object: the carrier's `obj` extracted to `TsLean.JsMap TsLean.Unknown` (TSL-E512)"
 phase: P6
 lane: translate
-status: todo
+status: dropped
 owner: null
 claimed_at: null
 size: M
@@ -103,3 +103,14 @@ at the argument narrowed by `isPlainObject` (T-P6-76)").
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-18T16:40Z · wf114-impl-T-P6-74 · todo → dropped
+- Did: nothing on this task. Its whole Deliverables (`TsLean.Unknown.asObj` in `lean/TsLean/Value.lean` with the round-trip
+  lemma `asObj_obj_ownEntries`; the front reads an `unknown` local narrowed to `Record<string, unknown>` by a user predicate
+  at the plain object where a `Record<string, unknown>` slot takes it, `expr.ts#plainObjectSlotRead`; the translator's
+  `unknownExtractor` maps that read to `TsLean.Unknown.asObj`) are folded into T-P6-74 (plan(amend) commit on main adding
+  `packages/translate/src/unknown-match.ts` and `lean/TsLean/Value.lean` to its touches).
+- Why dropped: without it, `apps/field-path-project.ts#projectRec` and `#project` would have been the corpus's only
+  translator refusals, which `packages/translate/test/oracle.test.ts`, `translation.test.ts` and `sourcemap.test.ts` hold
+  at none; folding it in keeps that invariant and unblocks T-P2-28 in one merge.
+- Next: nothing; T-P6-74's handoff records the tests and mutations.
