@@ -97,3 +97,29 @@ Merge train wf107-train-2 bounced T-P5-11 for `mkdtempSync(join(REPO, ".tmp", �
   - survivors: none
 - Deviations: touches +`packages/drt/test/effect-data-capture.test.ts` (§6.3, `7ecd6e56e`); the scripts walk also judges value-based roots (no new offender there).
 - Open: none. / Next: T-TRK-15 (rebases onto this).
+
+### 2026-12-18T02:05Z · wf109-rev-T-P5-20 · review → review (approved (train))
+- Verdict: approved (train). Reviewed on the branch rebased onto main `092552519` (plan-only commits since the implementer's base; no conflict).
+- Step 1 (diff): Deliverables met (effect.test.ts scratch under `os.tmpdir()` with `effect` linked as `node_modules/effect`; the tripwire knows a root by its value; V1 self-test is the pre-fix effect.test.ts shape). Out of scope respected (no spec-bench scratch dirs). `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. `node scripts/check-plan.mjs --touches-diff T-P5-20` → exit 0 (4 paths inside touches on main). Deviations checked: +`effect-data-capture.test.ts` is on main by §6.3 amendment `7ecd6e56e`, and no active task holds it (the same pre-fix shape, reproduced as R4 below); claim `0cceaeb76` adding T-P5-20 to T-TRK-15's `depends_on` is the V10 edge (T-TRK-15 todo, touches `tests/test-tree-purity.test.ts`); the scripts walk judging value roots adds no offender (walk green). No hub, no regenerated artifact, no spec change.
+- Step 2 (acceptance, TMPDIR=<scratchpad>/outside-tmp, outside the repository):
+  - `npx vitest run packages/drt/test/effect.test.ts packages/drt/test/effect-data-capture.test.ts tests/test-tree-purity.test.ts` → exit 0, 3 files, 84 passed; `ls -d <worktree>/.tmp/drt-effect-* <primary>/.tmp/drt-effect-*` → 0 before and after; the outside TMPDIR holds no leftover `drt-effect-*`.
+  - mutation: pre-fix `mkdirSync(path.join(root, ".tmp"))` + `mkdtempSync(path.join(root, ".tmp", "drt-effect-"))` restored → "holds for every test-side .ts file" fails (R1).
+  - `pnpm check` exits 0 → left to the merge train (§9.1).
+- Step 3 (independent reviewer probes, each restored; tests run with TMPDIR outside the repository):
+  - R1 pre-fix effect.test.ts → killed ("holds for every test-side .ts file")
+  - R2 pre-fix shape with the root renamed `topDir` → killed (same)
+  - R3 root spelled `fileURLToPath(new URL("../../..", import.meta.url))` + `.tmp` scratch → killed (same)
+  - R4 data-capture scratch under `join(root, "fixtures", …)` → killed (same)
+  - R5 data-capture drops the `node_modules/effect` link → killed (5 data-capture tests)
+  - R6 effect.test.ts links the wrong directory → killed (31 effect tests)
+  - R7 `atRoot` any depth → killed (V2, V3, V4, scripts walk)
+  - R8 literal segments read from the 3rd argument on → killed (V1–V4)
+  - R10 temp-rebinding deletion removed → killed (V3)
+  - R11 value roots never added → killed (V1–V4)
+  - public-interface probe: throwaway `packages/drt/test/zz-rev-probe.test.ts` with `const top = join(import.meta.dirname, "..", "..", ".."); const alias = top; writeFileSync(join(alias, ".tmp", "x"))` → flagged at line 5; the same with two `..` (below root, the documented gap) → quiet. Deleted.
+  - survivors (5), none blocking: R9 `!text.endsWith(")")` removed (equivalent: the whole-span argument check rejects the same inputs); R16 ALLOWED filter forced true (equivalent: ALLOWED is empty); R12 featuresConstants without the file path and R13 scripts walk without each file's path (equivalent on today's tree: no features/script binding differs between the all-`..` rule and the depth rule; V4 pins the path passing in `fileOffenders`); R14 `OWN_URL` accepting any base, not only `import.meta.url`, and R15 `OWN_DIRECTORY` also accepting `process.cwd()` (both widen detection toward false positives only; no file on today's tree changes verdict, and a false positive would turn the whole-tree walk red, not hide a write). Nit for a future touch of the file: a `new URL("..", otherBase)` control in V3, as for `resolve(other, …)`.
+- Step 4 (cheap gates): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 (`front hygiene: ok`); `node scripts/check-plan.mjs` → exit 0 (755 tasks valid, 28 warnings, stale trackers by design on a branch); touches-diff → exit 0. No generator output can change (no `--check` to run).
+- Step 5 (pre-merge gate, rebased tree): `npx vitest run packages/drt` → exit 0, 22 files, 471 passed (TMPDIR in the worktree, and again with TMPDIR outside the repository: 471 passed); `npx vitest run tests/test-tree-purity.test.ts` → exit 0, 36 passed. Check-steps: none (no refusal code, TSIR, translator or Lean input changes). R4: no regenerated artifact listed. Load 15–17 throughout.
+- Not a solo exception (test files only, no §7 (a)/(b), not an exit, normal priority).
+- baseline-only: n/a (full gate by the train)
+train: ready
