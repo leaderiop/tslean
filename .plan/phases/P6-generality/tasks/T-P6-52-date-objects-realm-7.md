@@ -58,6 +58,7 @@ touches:
   - "packages/front/test/lower-expr.test.ts"
   - "packages/front/test/fixtures/unknown-inspection/refused.ts"
   - ".reports/tsl/drt/pr.json"
+  - "spec/invariants.md"
 hub_exclusive: []
 kpis: [TSL-C3, TSL-S3]
 adrs: [ADR-EL-001, ADR-EL-005, ADR-EL-008]
