@@ -15,6 +15,7 @@ touches:
   - ".plan/reports/P2-proof-port/T-P2-28.md"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/verify/report.json"
+  - "packages/cli/test/verify.test.ts"
 kpis: [TSL-E3, TSL-S2]
 adrs: [ADR-EL-011]
 evidence: [EV-04, EV-11]
