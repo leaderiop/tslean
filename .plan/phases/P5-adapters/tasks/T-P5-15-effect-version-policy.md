@@ -3,7 +3,7 @@ id: T-P5-15
 title: "Govern the Effect version in the new pipeline: an Effect outside the governed range is refused, never recognised"
 phase: P5
 lane: adapters
-status: review
+status: done
 owner: wf109-impl-T-P5-15
 claimed_at: 2026-12-18T01:42:51Z
 size: M
@@ -72,7 +72,7 @@ ADR-EL-016: "Adapter matching uses declaration origin and a governed package-ver
 - [x] an `effect` declaration outside the governed range is refused with the new located code, and nothing of it lowers as an adapter row — `npx vitest run packages/front/test/t-p5-15*.test.ts` → exit 0
 - [x] the corpus is unchanged — `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0
 - [x] spec gates exit 0 (`node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs`)
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -167,3 +167,8 @@ ADR-EL-016: "Adapter matching uses declaration origin and a governed package-ver
 - Full gate: not run (merge train §9.1); "`pnpm check` exits 0" stays for the train. baseline-only: n/a (train).
 - Verdict: approved (train).
 - train: ready
+
+### 2026-12-18T03:48Z · wf109-train-2 · review → done
+- full gate: train wf109-train-2, pnpm check exit 0 on the stack top 7a6d1ff23 (detached, run-check: all steps passed); vitest 3 failed | 17305 passed, the 3 failures are the known-baseline KNOWN-FAILURE evaluate-decision.differential tests (baseline-only); no R4 (no carried task lists a regenerated artifact); main did not move during the gate (3de431481)
+- Stack position 2 of 3 (T-P2-163 → T-P5-15 → T-P5-20), cherry-picked onto main 3de431481 without conflicts.
+- Ticked "`pnpm check` exits 0" from this run. Merged by the train (--ff-only, PROTOCOL §9.1 step 4).
