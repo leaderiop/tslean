@@ -18,6 +18,7 @@ touches:
   - "lean/TsLeanCorpus/**"
   - "lean/TsLeanCorpus.lean"
   - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/drt/pr.json"
   - "spec/components/011-effect-adapter.md"
   - "spec/behaviors/007-p5-library-adapters.md"
   - "spec/README.md"
