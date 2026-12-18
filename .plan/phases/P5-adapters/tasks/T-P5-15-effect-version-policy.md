@@ -3,7 +3,7 @@ id: T-P5-15
 title: "Govern the Effect version in the new pipeline: an Effect outside the governed range is refused, never recognised"
 phase: P5
 lane: adapters
-status: review
+status: in-progress
 owner: wf109-impl-T-P5-15
 claimed_at: 2026-12-18T01:42:51Z
 size: M
@@ -35,7 +35,7 @@ ccr: CCR-EL-336
 
 # T-P5-15 — Govern the Effect version in the new pipeline: an Effect outside the governed range is refused, never recognised
 
-> **Status:** `review` · **Size:** M · **Lane:** adapters · **Priority:** normal
+> **Status:** `in-progress` · **Size:** M · **Lane:** adapters · **Priority:** normal
 > **Depends on:** [T-P5-08](T-P5-08-p508-normative.md)
 > **Unblocks:** [T-P5-EXIT](T-P5-EXIT-p5-exit.md)
 
@@ -116,3 +116,18 @@ ADR-EL-016: "Adapter matching uses declaration origin and a governed package-ver
 - Hubs: none held (no §8.1 hub in the diff).
 - Open: none. / Next: reviewer (§9); `pnpm check` from §9 step 5 or the train.
 
+
+### 2026-12-18T03:30Z · wf109-rev-T-P5-15 · review → in-progress (changes requested)
+- Reviewed d8947c708 (merge-base b67586212; main 6f951c62b). Step 1: tracker diff empty; `node scripts/check-plan.mjs --touches-diff T-P5-15` → exit 0 (21 paths inside touches on main); no hub held.
+- Step 2 (re-run, clean branch): `npx vitest run packages/front/test/t-p5-15*.test.ts` → exit 0, 14 passed; `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 53 byte-identical; `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0.
+- Step 3 mutations (independent, each killed by `t-p5-15-effect-version-policy.test.ts`): R8 `ungovernedEffectAt` without `canonicalSymbol` → killed; R9 `effectDeclarationAt` ignores the package name → killed; R10 type refusal only at depth > 0 → killed. Throwaway probe at the public interface (`extractProgram` over a scratch project, kept outside the repo) found F1 below.
+- Step 4/5 not run (bounce).
+- Findings:
+  - [ ] **F1 (blocking): the range is not checked where an origin is matched to a registry entry (Instruction 1, Deliverable 1), and the new spec statements are false for real layouts.** "Is this the `effect` package" is still decided by the major-4 path regex `/node_modules/effect/dist/<Module>.d.ts` (`EFFECT_DIST`), and `LibraryRegistry.lookup(origin)` never reads `packageRange`. Reproduced with the fixture's `src/index.ts`-style calls (`Effect.gen(function* () { return 3 })`, `Effect.succeed(1)` as statements in functions returning `number`):
+    - (a) `effect@3.10.0` with the layout effect 3.x ships (`node_modules/effect/dist/dts/Effect.d.ts`, `package.json` `types`/`exports` → `./dist/dts/…`): **no `TSL-E408` at all**; `Effect.succeed(1)` lowers to the opaque external `x:effect/dts/Effect#succeed` and its function extracts; `Effect.gen` is refused `TSL-E251`.
+    - (b) `effect@5.0.0` with declarations outside `dist/` (`node_modules/effect/Effect.d.ts`): `Effect.gen` resolves to origin `pkg:effect/Effect#gen`, `registry.lookup` matches the block-owner entry (range `4.x` unchecked) and `lowerGeneratorFunction` runs the major-4 block path (refused `TSL-E401` "the block owner's result is not an Effect", not `TSL-E408`); `Effect.succeed(1)` → opaque external `x:effect/Effect#succeed`.
+    - This contradicts BEH-EL-026's replacement paragraph, EL-COMP-011 §1 ("each reference … is refused `TSL-E408`"), EL-COMP-001's row "`5.x`, and every other version → `TSL-E408`", and INV-EL-022 ("matched to no row … nothing Effect-originated becomes an opaque external").
+    - Fix: decide membership of the `effect` package from the declaration's package root (the `package.json` that names `effect`, as `resolveOrigin` finds it), for every file under it, not from the `dist/<Module>.d.ts` shape; and compare the entry's `packageRange` with that version at the registry match (e.g. `lookup` takes the origin's package version, or `lowerCall` refuses before the block-owner branch), so no un-governed version reaches a `pkg:effect/…` entry or an `x:effect…` external. Add tests for (a) and (b) in `t-p5-15*.test.ts` (a `dist/dts/` 3.x layout and a non-`dist` 5.x layout). If the case of a GOVERNED package with a non-`dist` layout (it too becomes `x:effect/Effect#succeed` today, pre-existing) is left out, state it in the spec rather than claiming "every reference".
+  - [ ] **F2 (follows F1): the entries' `packageRange` is read by no matching code** (only `assertGovernable` validates it); the adapter imports the `EFFECT_PACKAGE_RANGE` constant. Instruction 2 keeps the range "in one place (the registry entries)": the comparison should read the matched entry's `packageRange`, so the spec's "the range is enforced where a declaration is matched to the adapter" is literally true.
+- Deviations judged: 1 (fresh claim) accepted, reproduced (no prior branch/review entry). 2 (amendments 113aa2c22, 092552519, b67586212) accepted, all on main before the edits. 3 (no committed tsconfig/node_modules in the fixture) accepted. 4 (renamed named import of the governed package refused `TSL-E401`) accepted as pre-existing; recommend filing it.
+- baseline-only: n/a (no full gate; bounce).
