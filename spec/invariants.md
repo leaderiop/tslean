@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-INV |
-> | Revision       | 1.18 |
+> | Revision       | 1.19 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Functional Specification |
+> | Change History | 1.19 (2026-12-18): CCR-EL-312 — T-P6-52 (H-17 / D-17, realm.7; EL-COMP-007 revision 1.28 §10): INV-EL-015's count becomes seven, `a:realm.1` … `a:realm.7`; the seventh assumption is a value typed `Date` (by origin, the ES-lib `Date`) has a [[DateValue]] slot and this realm's %Date.prototype% on its chain, and a member call on a `Date` that is not a fresh `new Date(…)` records a located `a:realm.7.<name>.<n>`. |
 > | Change History | 1.18 (2026-12-18): CCR-EL-337 — T-P5-12 (ADR-EL-016, ADR-EL-014): INV-EL-021's closed list of core seams gains `packages/front/src/index.ts` (the front end's package barrel re-exports the adapter's `schemaInputDomains`, so the CLI records each schema input domain). |
 > | Change History | 1.17 (2026-12-18): CCR-EL-336 — T-P5-15: INV-EL-022 holds the governed version range of EL-COMP-001: a declaration of an `effect` package outside the registry entries' `packageRange` (`4.x`) is never matched to a row and is refused `TSL-E408`, located; its **Source** names `packages/front/src/registry/index.ts` (`admitsPackageVersion`) and `origin.ts#declarationPackage`, and its **Enforcement** gains `packages/front/test/t-p5-15-effect-version-policy.test.ts`. |
 > | Change History | 1.16 (2026-12-17): CCR-EL-334 — T-P5-11 (ADR-EL-014, ADR-EL-016): INV-EL-021's adapter gains `packages/drt/src/effect-gate.ts` (the DRT gate of an Effect run: port-reply sampling, channel capture, classification) and its closed list of core seams gains `packages/drt/src/run.ts` (an Effect function's cases are run through that gate), nineteen seams in all; `tests/t-p5-08-adapter-boundary.test.ts` holds both lists. |
@@ -325,7 +326,7 @@ parameter is `TSL-E305`, a field read extracts).
 
 ## INV-EL-015: Every extracted module states the realm it assumes
 
-Every TSIR module carries the six realm assumptions `a:realm.1` … `a:realm.6`
+Every TSIR module carries the seven realm assumptions `a:realm.1` … `a:realm.7`
 (kind `realm`) with the verbatim notes of EL-COMP-007 §10, the verification
 report's assumption register lists them, and every structurally enforceable
 realm violation (a reflected realm operation, an accessor, `valueOf`,
@@ -343,15 +344,15 @@ refuses its declaration instead of being modelled.
 **Implication**: forecloses a verdict that silently depends on the realm: a
 proof about a model that a patched built-in, a Proxy, a getter or an
 interleaved `await` would contradict, with nothing in the report saying so.
-**Enforcement**: `pnpm check` step 72 (the TSIR goldens carry the six
+**Enforcement**: `pnpm check` step 72 (the TSIR goldens carry the seven
 assumptions of every module) and the vitest phase:
-`packages/front/test/ownership-realm.test.ts` (the six notes equal the
+`packages/front/test/ownership-realm.test.ts` (the seven notes equal the
 verbatim list of spec 007 §10, stable ids, the reflected operations and
 accessor members refused), `ownership-corpus.test.ts` (the E308 and E310
 fixtures), `adapter-async.test.ts`, `lower-expr.test.ts` (`TSL-E219`),
-`packages/cli/test/verify.test.ts` (realm and realm-6 reliance rows of the
+`packages/cli/test/verify.test.ts` (realm, realm-6 and realm-7 reliance rows of the
 register); REQ-EL-011 scenario BDD-S56 (`Reflect.get` is `TSL-E310`, and the
-written `program.tsir.json` states the six assumptions verbatim, in order).
+written `program.tsir.json` states the seven assumptions verbatim, in order).
 **Related**: [BEH-EL-016](./behaviors/004-tier1-ownership.md), [ADR-EL-012](./decisions/012-tier1-ownership.md)
 
 ## INV-EL-016: A translated loop keeps its JavaScript control flow, or is refused
