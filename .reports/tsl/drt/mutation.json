@@ -3,7 +3,7 @@
   "profile": "pr",
   "seed": 1592606800,
   "casesPerFunction": 200,
-  "corpus": "93f218405b05aa45",
+  "corpus": "09260e4eb1c41d03",
   "postState": {
     "program": "synthetic",
     "targets": {
@@ -17,11 +17,11 @@
   "selection": [],
   "totals": {
     "mutants": 551,
-    "killed": 361,
+    "killed": 413,
     "killedNightly": 4,
     "survived": 0,
     "equivalent": 9,
-    "uncompared": 174,
+    "uncompared": 122,
     "outsideOnly": 5,
     "unreachable": 2,
     "stillborn": 0,
@@ -29,7 +29,7 @@
     "wrongEquivalenceClaims": 0,
     "staleEquivalenceClaims": 0,
     "score": 100,
-    "killRate": 66.85
+    "killRate": 76.48
   },
   "byOperator": {
     "code-point-sort": {
@@ -39,17 +39,17 @@
     },
     "const+1": {
       "mutants": 75,
-      "killed": 42,
-      "survived": 1
+      "killed": 55,
+      "survived": 2
     },
     "const-1": {
       "mutants": 75,
-      "killed": 38,
+      "killed": 52,
       "survived": 2
     },
     "drop-left-and": {
       "mutants": 23,
-      "killed": 8,
+      "killed": 9,
       "survived": 0
     },
     "drop-left-or": {
@@ -59,7 +59,7 @@
     },
     "drop-right-and": {
       "mutants": 23,
-      "killed": 8,
+      "killed": 9,
       "survived": 0
     },
     "drop-right-or": {
@@ -84,7 +84,7 @@
     },
     "if-negate": {
       "mutants": 196,
-      "killed": 145,
+      "killed": 157,
       "survived": 1
     },
     "includes-strict-nan": {
@@ -104,8 +104,8 @@
     },
     "nat-sub": {
       "mutants": 1,
-      "killed": 0,
-      "survived": 1
+      "killed": 1,
+      "survived": 0
     },
     "nullish-as-or": {
       "mutants": 1,
@@ -139,12 +139,12 @@
     },
     "rel-flip": {
       "mutants": 37,
-      "killed": 23,
+      "killed": 27,
       "survived": 4
     },
     "rel-swap": {
       "mutants": 37,
-      "killed": 29,
+      "killed": 33,
       "survived": 0
     },
     "slice-off-by-one": {
@@ -154,7 +154,7 @@
     },
     "str-eq-negate": {
       "mutants": 36,
-      "killed": 26,
+      "killed": 28,
       "survived": 0
     }
   },
@@ -192,35 +192,11 @@
       "equivalence": "`narrower.length === 0` becomes `narrower.length === -1`, which never holds (a length is >= 0); the guarded branch returns true, which is also what the `every` below returns for the empty `narrower` (vacuous), and a non-empty `narrower` never took the branch."
     },
     {
-      "id": "model:nat-sub",
-      "equivalence": "The corpus has two `JsNum.sub` sites. (1) `shapeOf`'s `segments.length - 1` with `segments = spec.split(\".\")`: `JsString.split` with a non-empty separator and no limit returns at least one piece (both `splitGo` branches yield a list with the current piece; ECMA-262 §22.1.3.22 likewise), so the difference is an integer >= 0 and saturating it at 0 changes nothing. (2) `transfer`'s `a.balance - amount` (apps/ledger-service.ts, T-P5-03b): NOT equivalent in general (with two accounts of the same name, the guard reads the first one's balance and the debit can make a later one negative), but `transfer` is an Effect function, which the DRT gate does not run yet (it is listed under `notRun`; T-P5-11 wires the run of Effect functions), and no compared declaration reaches it, so no gate input can see the site today. Once the gate compares `transfer`, a kill there makes this claim a WRONG EQUIVALENCE CLAIM and fails the run: the claim is then removed (the mutant counted as killed) or narrowed to (1)."
+      "id": "apps/workflow-effect-rows.ts#genRow:const+1:0",
+      "equivalence": "`n > 100` becomes `n > 101`; they differ only for `n` in (100, 101]. `n` is `lookup(key)`'s success, `JsNum.mul key (int 10)` after `key <= 0` failed: an `int` key gives a multiple of 10 (never 101, and no `int` lies strictly between 100 and 101), NaN gives NaN (both false), an infinity gives the same infinity (both true or both false), a `frac` key fails `nonIntegral` at `key <= 0` (outside, before the guard), and an unsafe product fails `unsafeNumber` in both. JavaScript's `10.1 * 10 === 101` is such a key, but the model has no fraction that becomes an integer, so no compared input reaches the difference."
     }
   ],
   "uncompared": [
-    {
-      "id": "apps/authorization-service.ts#authorize:str-eq-negate:0",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/authorization-service.ts#authorizationDenied: not exported; v:apps/authorization-service.ts#authorize: no oracle)"
-    },
-    {
-      "id": "apps/authorization-service.ts#authorize:str-eq-negate:1",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/authorization-service.ts#authorizationDenied: not exported; v:apps/authorization-service.ts#authorize: no oracle)"
-    },
-    {
-      "id": "apps/authorization-service.ts#authorize:drop-left-and:0",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/authorization-service.ts#authorizationDenied: not exported; v:apps/authorization-service.ts#authorize: no oracle)"
-    },
-    {
-      "id": "apps/authorization-service.ts#authorize:drop-right-and:0",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/authorization-service.ts#authorizationDenied: not exported; v:apps/authorization-service.ts#authorize: no oracle)"
-    },
-    {
-      "id": "apps/authorization-service.ts#authorize:if-negate:0",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/authorization-service.ts#authorizationDenied: not exported; v:apps/authorization-service.ts#authorize: no oracle)"
-    },
-    {
-      "id": "apps/decisions-fail-closed.ts#resolveAttribute:if-negate:0",
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/decisions-fail-closed.ts#resolveAttribute: no oracle)"
-    },
     {
       "id": "apps/field-path-project.ts#grantsWhole:eq-negate:0",
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported)"
@@ -578,46 +554,6 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/json-predicates.ts#containsValue: no oracle; v:apps/json-predicates.ts#isObject: no oracle; v:apps/json-predicates.ts#isPlainObject: no oracle; v:apps/json-predicates.ts#lengthOf: no oracle)"
     },
     {
-      "id": "apps/ledger-service.ts#transfer:rel-flip:le->lt:0",
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/ledger-service.ts#transfer: no oracle)"
-    },
-    {
-      "id": "apps/ledger-service.ts#transfer:rel-swap:le->ge:0",
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/ledger-service.ts#transfer: no oracle)"
-    },
-    {
-      "id": "apps/ledger-service.ts#transfer:const+1:0",
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/ledger-service.ts#transfer: no oracle)"
-    },
-    {
-      "id": "apps/ledger-service.ts#transfer:const-1:0",
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/ledger-service.ts#transfer: no oracle)"
-    },
-    {
-      "id": "apps/ledger-service.ts#transfer:if-negate:0",
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/ledger-service.ts#transfer: no oracle)"
-    },
-    {
-      "id": "apps/ledger-service.ts#transfer:if-negate:1",
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/ledger-service.ts#transfer: no oracle)"
-    },
-    {
-      "id": "apps/ledger-service.ts#transfer:rel-flip:lt->le:0",
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/ledger-service.ts#transfer: no oracle)"
-    },
-    {
-      "id": "apps/ledger-service.ts#transfer:rel-swap:lt->gt:0",
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/ledger-service.ts#transfer: no oracle)"
-    },
-    {
-      "id": "apps/ledger-service.ts#transfer:if-negate:2",
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/ledger-service.ts#transfer: no oracle)"
-    },
-    {
-      "id": "apps/ledger-service.ts#transfer:if-negate:3",
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/ledger-service.ts#transfer: no oracle)"
-    },
-    {
       "id": "apps/matcher-union.ts#fieldMatchField:if-negate:0",
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/matcher-union.ts#eq: no oracle; v:apps/matcher-union.ts#everyMatch: no oracle; v:apps/matcher-union.ts#exists: no oracle; v:apps/matcher-union.ts#fieldMatch: no oracle; v:apps/matcher-union.ts#fieldMatchField: no oracle; v:apps/matcher-union.ts#gte: no oracle; v:apps/matcher-union.ts#isLeafMatcher: no oracle; v:apps/matcher-union.ts#lt: no oracle; v:apps/matcher-union.ts#matcherDepth: no oracle; v:apps/matcher-union.ts#matcherKind: no oracle; v:apps/matcher-union.ts#neq: no oracle; v:apps/matcher-union.ts#someMatch: no oracle)"
     },
@@ -710,54 +646,6 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/matcher-union.ts#eq: no oracle; v:apps/matcher-union.ts#everyMatch: no oracle; v:apps/matcher-union.ts#exists: no oracle; v:apps/matcher-union.ts#fieldMatch: no oracle; v:apps/matcher-union.ts#fieldMatchField: no oracle; v:apps/matcher-union.ts#gte: no oracle; v:apps/matcher-union.ts#isLeafMatcher: no oracle; v:apps/matcher-union.ts#lt: no oracle; v:apps/matcher-union.ts#matcherDepth: no oracle; v:apps/matcher-union.ts#matcherKind: no oracle; v:apps/matcher-union.ts#neq: no oracle; v:apps/matcher-union.ts#someMatch: no oracle)"
     },
     {
-      "id": "apps/payment-port.ts#checkout:if-negate:0",
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/payment-port.ts#checkout: no oracle)"
-    },
-    {
-      "id": "apps/payment-port.ts#checkout:const+1:0",
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/payment-port.ts#checkout: no oracle)"
-    },
-    {
-      "id": "apps/payment-port.ts#checkout:const-1:0",
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/payment-port.ts#checkout: no oracle)"
-    },
-    {
-      "id": "apps/payment-port.ts#checkout:const+1:1",
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/payment-port.ts#checkout: no oracle)"
-    },
-    {
-      "id": "apps/payment-port.ts#checkout:const-1:1",
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/payment-port.ts#checkout: no oracle)"
-    },
-    {
-      "id": "apps/payment-service.ts#processPayment:if-negate:0",
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/payment-service.ts#processPayment: no oracle)"
-    },
-    {
-      "id": "apps/payment-service.ts#processPayment:const+1:0",
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/payment-service.ts#processPayment: no oracle)"
-    },
-    {
-      "id": "apps/payment-service.ts#processPayment:const-1:0",
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/payment-service.ts#processPayment: no oracle)"
-    },
-    {
-      "id": "apps/payment-service.ts#processPayment:const+1:1",
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/payment-service.ts#processPayment: no oracle)"
-    },
-    {
-      "id": "apps/payment-service.ts#processPayment:const-1:1",
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/payment-service.ts#processPayment: no oracle)"
-    },
-    {
-      "id": "apps/payment-service.ts#processPayment:const+1:2",
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/payment-service.ts#processPayment: no oracle)"
-    },
-    {
-      "id": "apps/payment-service.ts#processPayment:const-1:2",
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/payment-service.ts#processPayment: no oracle)"
-    },
-    {
       "id": "apps/policy-relationship-signature.ts#hasCustom:if-negate:0",
       "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/policy-relationship-signature.ts#hasCustom: no oracle)"
     },
@@ -796,102 +684,6 @@
     {
       "id": "apps/schema-union-widening.ts#refText:if-negate:3",
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/schema-union-widening.ts#action: no oracle; v:apps/schema-union-widening.ts#isPathRef: no oracle; v:apps/schema-union-widening.ts#literal: no oracle; v:apps/schema-union-widening.ts#refText: no oracle; v:apps/schema-union-widening.ts#resource: no oracle; v:apps/schema-union-widening.ts#subject: no oracle; v:apps/schema-union-widening.ts#subjectId: no oracle)"
-    },
-    {
-      "id": "apps/service-port.ts#activate:if-negate:0",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/service-port.ts#activate: no oracle; v:apps/service-port.ts#inactiveUser: not exported)"
-    },
-    {
-      "id": "apps/service-port.ts#activate:if-negate:1",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/service-port.ts#activate: no oracle; v:apps/service-port.ts#inactiveUser: not exported)"
-    },
-    {
-      "id": "apps/workflow-effect-rows.ts#lookup:rel-flip:le->lt:0",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
-    },
-    {
-      "id": "apps/workflow-effect-rows.ts#lookup:rel-swap:le->ge:0",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
-    },
-    {
-      "id": "apps/workflow-effect-rows.ts#lookup:const+1:0",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
-    },
-    {
-      "id": "apps/workflow-effect-rows.ts#lookup:const-1:0",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
-    },
-    {
-      "id": "apps/workflow-effect-rows.ts#lookup:if-negate:0",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
-    },
-    {
-      "id": "apps/workflow-effect-rows.ts#lookup:const+1:1",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
-    },
-    {
-      "id": "apps/workflow-effect-rows.ts#lookup:const-1:1",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
-    },
-    {
-      "id": "apps/workflow-effect-rows.ts#catchTagRow:const+1:0",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
-    },
-    {
-      "id": "apps/workflow-effect-rows.ts#catchTagRow:const-1:0",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
-    },
-    {
-      "id": "apps/workflow-effect-rows.ts#flatMapRow:const+1:0",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
-    },
-    {
-      "id": "apps/workflow-effect-rows.ts#flatMapRow:const-1:0",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
-    },
-    {
-      "id": "apps/workflow-effect-rows.ts#genRow:rel-flip:gt->ge:0",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
-    },
-    {
-      "id": "apps/workflow-effect-rows.ts#genRow:rel-swap:gt->lt:0",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
-    },
-    {
-      "id": "apps/workflow-effect-rows.ts#genRow:const+1:0",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
-    },
-    {
-      "id": "apps/workflow-effect-rows.ts#genRow:const-1:0",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
-    },
-    {
-      "id": "apps/workflow-effect-rows.ts#genRow:if-negate:0",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
-    },
-    {
-      "id": "apps/workflow-effect-rows.ts#genRow:const+1:1",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
-    },
-    {
-      "id": "apps/workflow-effect-rows.ts#genRow:const-1:1",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
-    },
-    {
-      "id": "apps/workflow-effect-rows.ts#mapRow:const+1:0",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
-    },
-    {
-      "id": "apps/workflow-effect-rows.ts#mapRow:const-1:0",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
-    },
-    {
-      "id": "apps/workflow-effect-rows.ts#syncRow:const+1:0",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
-    },
-    {
-      "id": "apps/workflow-effect-rows.ts#syncRow:const-1:0",
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
     }
   ],
   "outsideOnly": [
@@ -925,19 +717,50 @@
       "line": 56,
       "original": "pure ((g.user == user) && (g.permission == permission))) grants",
       "mutated": "pure ((g.user != user) && (g.permission == permission))) grants",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/authorization-service.ts"
       ],
       "run": {
-        "cases": 0,
-        "agree": 0,
+        "cases": 200,
+        "agree": 111,
         "outside": 0,
-        "divergences": 0,
+        "divergences": 89,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/authorization-service.ts#authorizationDenied: not exported; v:apps/authorization-service.ts#authorize: no oracle)"
+      "killedBy": {
+        "key": "v:apps/authorization-service.ts#authorize",
+        "kind": "success/failure",
+        "casesToDetect": 2,
+        "occurrences": 87,
+        "minimalInput": [
+          {
+            "arr": [
+              {
+                "rec": [
+                  [
+                    "user",
+                    ""
+                  ],
+                  [
+                    "permission",
+                    ""
+                  ]
+                ]
+              }
+            ]
+          },
+          "",
+          "",
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"rec\":[[\"user\",\"\"],[\"permission\",\"\"]]}",
+        "lean": "{\"failure\":\"AuthorizationDenied\"}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/authorization-service.ts#authorize:str-eq-negate:1",
@@ -947,19 +770,50 @@
       "line": 56,
       "original": "pure ((g.user == user) && (g.permission == permission))) grants",
       "mutated": "pure ((g.user == user) && (g.permission != permission))) grants",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/authorization-service.ts"
       ],
       "run": {
-        "cases": 0,
-        "agree": 0,
+        "cases": 200,
+        "agree": 106,
         "outside": 0,
-        "divergences": 0,
+        "divergences": 94,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/authorization-service.ts#authorizationDenied: not exported; v:apps/authorization-service.ts#authorize: no oracle)"
+      "killedBy": {
+        "key": "v:apps/authorization-service.ts#authorize",
+        "kind": "success/failure",
+        "casesToDetect": 2,
+        "occurrences": 87,
+        "minimalInput": [
+          {
+            "arr": [
+              {
+                "rec": [
+                  [
+                    "user",
+                    ""
+                  ],
+                  [
+                    "permission",
+                    ""
+                  ]
+                ]
+              }
+            ]
+          },
+          "",
+          "",
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"rec\":[[\"user\",\"\"],[\"permission\",\"\"]]}",
+        "lean": "{\"failure\":\"AuthorizationDenied\"}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/authorization-service.ts#authorize:drop-left-and:0",
@@ -969,19 +823,50 @@
       "line": 56,
       "original": "pure ((g.user == user) && (g.permission == permission))) grants",
       "mutated": "pure ((g.permission == permission))) grants",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/authorization-service.ts"
       ],
       "run": {
-        "cases": 0,
-        "agree": 0,
+        "cases": 200,
+        "agree": 198,
         "outside": 0,
-        "divergences": 0,
+        "divergences": 2,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/authorization-service.ts#authorizationDenied: not exported; v:apps/authorization-service.ts#authorize: no oracle)"
+      "killedBy": {
+        "key": "v:apps/authorization-service.ts#authorize",
+        "kind": "failure/success",
+        "casesToDetect": 15,
+        "occurrences": 2,
+        "minimalInput": [
+          {
+            "arr": [
+              {
+                "rec": [
+                  [
+                    "user",
+                    ""
+                  ],
+                  [
+                    "permission",
+                    ""
+                  ]
+                ]
+              }
+            ]
+          },
+          "😀",
+          "",
+          {
+            "rec": []
+          }
+        ],
+        "node": "failure \"AuthorizationDenied\"",
+        "lean": "{\"success\":{\"rec\":[[\"user\",\"😀\"],[\"permission\",\"\"]]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/authorization-service.ts#authorize:drop-right-and:0",
@@ -991,19 +876,50 @@
       "line": 56,
       "original": "pure ((g.user == user) && (g.permission == permission))) grants",
       "mutated": "pure ((g.user == user))) grants",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/authorization-service.ts"
       ],
       "run": {
-        "cases": 0,
-        "agree": 0,
+        "cases": 200,
+        "agree": 193,
         "outside": 0,
-        "divergences": 0,
+        "divergences": 7,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/authorization-service.ts#authorizationDenied: not exported; v:apps/authorization-service.ts#authorize: no oracle)"
+      "killedBy": {
+        "key": "v:apps/authorization-service.ts#authorize",
+        "kind": "failure/success",
+        "casesToDetect": 20,
+        "occurrences": 7,
+        "minimalInput": [
+          {
+            "arr": [
+              {
+                "rec": [
+                  [
+                    "user",
+                    ""
+                  ],
+                  [
+                    "permission",
+                    ""
+                  ]
+                ]
+              }
+            ]
+          },
+          "",
+          " ",
+          {
+            "rec": []
+          }
+        ],
+        "node": "failure \"AuthorizationDenied\"",
+        "lean": "{\"success\":{\"rec\":[[\"user\",\"\"],[\"permission\",\" \"]]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/authorization-service.ts#authorize:if-negate:0",
@@ -1013,19 +929,37 @@
       "line": 58,
       "original": "if (hit).isNone then",
       "mutated": "if ¬((hit).isNone) then",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/authorization-service.ts"
       ],
       "run": {
-        "cases": 0,
+        "cases": 200,
         "agree": 0,
         "outside": 0,
-        "divergences": 0,
+        "divergences": 200,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/authorization-service.ts#authorizationDenied: not exported; v:apps/authorization-service.ts#authorize: no oracle)"
+      "killedBy": {
+        "key": "v:apps/authorization-service.ts#authorize",
+        "kind": "failure/success",
+        "casesToDetect": 1,
+        "occurrences": 113,
+        "minimalInput": [
+          {
+            "arr": []
+          },
+          "",
+          "",
+          {
+            "rec": []
+          }
+        ],
+        "node": "failure \"AuthorizationDenied\"",
+        "lean": "{\"success\":{\"rec\":[[\"user\",\"\"],[\"permission\",\"\"]]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/combining-algorithms.ts#soloDecision:if-negate:0",
@@ -4983,8 +4917,8 @@
         "apps/decisions-fail-closed.ts"
       ],
       "run": {
-        "cases": 600,
-        "agree": 400,
+        "cases": 800,
+        "agree": 600,
         "outside": 0,
         "divergences": 200,
         "flaky": 0,
@@ -5011,19 +4945,34 @@
       "line": 25,
       "original": "if outage then",
       "mutated": "if ¬(outage) then",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/decisions-fail-closed.ts"
       ],
       "run": {
-        "cases": 600,
+        "cases": 800,
         "agree": 600,
         "outside": 0,
-        "divergences": 0,
+        "divergences": 200,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/decisions-fail-closed.ts#resolveAttribute: no oracle)"
+      "killedBy": {
+        "key": "v:apps/decisions-fail-closed.ts#resolveAttribute",
+        "kind": "success/failure",
+        "casesToDetect": 1,
+        "occurrences": 99,
+        "minimalInput": [
+          "",
+          false,
+          {
+            "rec": []
+          }
+        ],
+        "node": "success \"Unknown\"",
+        "lean": "{\"failure\":\"AttributeStoreOutage\"}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/evaluator-kernels.ts#ERROR_CODES:const+1:0",
@@ -6125,9 +6074,9 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 33900,
-          "agree": 33113,
-          "outside": 787,
+          "cases": 28988,
+          "agree": 28317,
+          "outside": 671,
           "divergences": 0,
           "flaky": 0,
           "harness": 0
@@ -6418,9 +6367,9 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 33900,
-          "agree": 33113,
-          "outside": 787,
+          "cases": 28988,
+          "agree": 28317,
+          "outside": 671,
           "divergences": 0,
           "flaky": 0,
           "harness": 0
@@ -7496,9 +7445,9 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 8475,
-          "agree": 2345,
-          "outside": 6130,
+          "cases": 7247,
+          "agree": 2022,
+          "outside": 5225,
           "divergences": 0,
           "flaky": 0,
           "harness": 0
@@ -7529,9 +7478,9 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 8475,
-          "agree": 2345,
-          "outside": 6130,
+          "cases": 7247,
+          "agree": 2022,
+          "outside": 5225,
           "divergences": 0,
           "flaky": 0,
           "harness": 0
@@ -7562,9 +7511,9 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 8475,
-          "agree": 2345,
-          "outside": 6130,
+          "cases": 7247,
+          "agree": 2022,
+          "outside": 5225,
           "divergences": 0,
           "flaky": 0,
           "harness": 0
@@ -9782,9 +9731,9 @@
         "apps/json-parse.ts"
       ],
       "run": {
-        "cases": 59326,
-        "agree": 57299,
-        "outside": 2027,
+        "cases": 50730,
+        "agree": 48982,
+        "outside": 1748,
         "divergences": 0,
         "flaky": 0,
         "harness": 0
@@ -9793,12 +9742,12 @@
         "key": "v:apps/json-parse.ts#entryCount",
         "kind": "outside-drift",
         "casesToDetect": null,
-        "occurrences": 19,
+        "occurrences": 16,
         "minimalInput": null,
         "node": null,
         "lean": null
       },
-      "detail": "v:apps/json-parse.ts#entryCount: fail:unsupported 0 -> 19",
+      "detail": "v:apps/json-parse.ts#entryCount: fail:unsupported 0 -> 16",
       "profile": "nightly",
       "pr": {
         "cases": 1401,
@@ -10252,10 +10201,10 @@
         "apps/json-parse.ts"
       ],
       "run": {
-        "cases": 59326,
-        "agree": 57283,
-        "outside": 2008,
-        "divergences": 35,
+        "cases": 50730,
+        "agree": 48967,
+        "outside": 1732,
+        "divergences": 31,
         "flaky": 0,
         "harness": 0
       },
@@ -10263,7 +10212,7 @@
         "key": "v:apps/json-parse.ts#scoreOf",
         "kind": "ok/ok",
         "casesToDetect": 334,
-        "occurrences": 35,
+        "occurrences": 31,
         "minimalInput": [
           "{\"score\":null}"
         ],
@@ -10294,10 +10243,10 @@
         "apps/json-parse.ts"
       ],
       "run": {
-        "cases": 59326,
-        "agree": 57283,
-        "outside": 2008,
-        "divergences": 35,
+        "cases": 50730,
+        "agree": 48967,
+        "outside": 1732,
+        "divergences": 31,
         "flaky": 0,
         "harness": 0
       },
@@ -10305,7 +10254,7 @@
         "key": "v:apps/json-parse.ts#scoreOf",
         "kind": "ok/ok",
         "casesToDetect": 334,
-        "occurrences": 35,
+        "occurrences": 31,
         "minimalInput": [
           "{\"score\":null}"
         ],
@@ -11571,9 +11520,9 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 42375,
-          "agree": 34081,
-          "outside": 8294,
+          "cases": 36235,
+          "agree": 29123,
+          "outside": 7112,
           "divergences": 0,
           "flaky": 0,
           "harness": 0
@@ -11928,9 +11877,9 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 42375,
-          "agree": 34081,
-          "outside": 8294,
+          "cases": 36235,
+          "agree": 29123,
+          "outside": 7112,
           "divergences": 0,
           "flaky": 0,
           "harness": 0
@@ -12151,10 +12100,10 @@
         "apps/ledger-service.ts"
       ],
       "run": {
-        "cases": 400,
-        "agree": 241,
-        "outside": 1,
-        "divergences": 158,
+        "cases": 600,
+        "agree": 399,
+        "outside": 29,
+        "divergences": 172,
         "flaky": 0,
         "harness": 0
       },
@@ -12205,10 +12154,10 @@
         "apps/ledger-service.ts"
       ],
       "run": {
-        "cases": 400,
-        "agree": 200,
-        "outside": 0,
-        "divergences": 200,
+        "cases": 600,
+        "agree": 358,
+        "outside": 28,
+        "divergences": 214,
         "flaky": 0,
         "harness": 0
       },
@@ -12244,10 +12193,10 @@
         "apps/ledger-service.ts"
       ],
       "run": {
-        "cases": 400,
-        "agree": 363,
-        "outside": 1,
-        "divergences": 36,
+        "cases": 600,
+        "agree": 523,
+        "outside": 29,
+        "divergences": 48,
         "flaky": 0,
         "harness": 0
       },
@@ -12298,10 +12247,10 @@
         "apps/ledger-service.ts"
       ],
       "run": {
-        "cases": 400,
-        "agree": 220,
-        "outside": 26,
-        "divergences": 154,
+        "cases": 600,
+        "agree": 339,
+        "outside": 54,
+        "divergences": 207,
         "flaky": 0,
         "harness": 0
       },
@@ -12349,10 +12298,10 @@
         "apps/ledger-service.ts"
       ],
       "run": {
-        "cases": 400,
-        "agree": 174,
-        "outside": 162,
-        "divergences": 64,
+        "cases": 600,
+        "agree": 273,
+        "outside": 243,
+        "divergences": 84,
         "flaky": 0,
         "harness": 0
       },
@@ -12395,19 +12344,40 @@
       "line": 121,
       "original": "let le_8 ← TsLean.JsNum.le amount (TsLean.JsNum.int 0)",
       "mutated": "let le_8 ← TsLean.JsNum.lt amount (TsLean.JsNum.int 0)",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/ledger-service.ts"
       ],
       "run": {
-        "cases": 400,
-        "agree": 374,
-        "outside": 26,
-        "divergences": 0,
+        "cases": 600,
+        "agree": 503,
+        "outside": 56,
+        "divergences": 41,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/ledger-service.ts#transfer: no oracle)"
+      "killedBy": {
+        "key": "v:apps/ledger-service.ts#transfer",
+        "kind": "success/success",
+        "casesToDetect": 2,
+        "occurrences": 41,
+        "minimalInput": [
+          {
+            "arr": []
+          },
+          "",
+          "",
+          {
+            "int": "0"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"rec\":[[\"_tag\",\"Failed\"],[\"accounts\",{\"arr\":[]}],[\"error\",\"InvalidAmount\"]]}",
+        "lean": "{\"success\":{\"rec\":[[\"_tag\",\"Failed\"],[\"accounts\",{\"arr\":[]}],[\"error\",\"InsufficientFunds\"]]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/ledger-service.ts#transfer:rel-swap:le->ge:0",
@@ -12417,19 +12387,40 @@
       "line": 121,
       "original": "let le_8 ← TsLean.JsNum.le amount (TsLean.JsNum.int 0)",
       "mutated": "let le_8 ← TsLean.JsNum.ge amount (TsLean.JsNum.int 0)",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/ledger-service.ts"
       ],
       "run": {
-        "cases": 400,
-        "agree": 374,
-        "outside": 26,
-        "divergences": 0,
+        "cases": 600,
+        "agree": 418,
+        "outside": 51,
+        "divergences": 131,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/ledger-service.ts#transfer: no oracle)"
+      "killedBy": {
+        "key": "v:apps/ledger-service.ts#transfer",
+        "kind": "success/success",
+        "casesToDetect": 1,
+        "occurrences": 131,
+        "minimalInput": [
+          {
+            "arr": []
+          },
+          "",
+          "",
+          {
+            "int": "-1"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"rec\":[[\"_tag\",\"Failed\"],[\"accounts\",{\"arr\":[]}],[\"error\",\"InvalidAmount\"]]}",
+        "lean": "{\"success\":{\"rec\":[[\"_tag\",\"Failed\"],[\"accounts\",{\"arr\":[]}],[\"error\",\"InsufficientFunds\"]]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/ledger-service.ts#transfer:const+1:0",
@@ -12439,19 +12430,40 @@
       "line": 121,
       "original": "let le_8 ← TsLean.JsNum.le amount (TsLean.JsNum.int 0)",
       "mutated": "let le_8 ← TsLean.JsNum.le amount (TsLean.JsNum.int 1)",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/ledger-service.ts"
       ],
       "run": {
-        "cases": 400,
-        "agree": 374,
-        "outside": 26,
-        "divergences": 0,
+        "cases": 600,
+        "agree": 508,
+        "outside": 52,
+        "divergences": 40,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/ledger-service.ts#transfer: no oracle)"
+      "killedBy": {
+        "key": "v:apps/ledger-service.ts#transfer",
+        "kind": "success/success",
+        "casesToDetect": 8,
+        "occurrences": 40,
+        "minimalInput": [
+          {
+            "arr": []
+          },
+          "",
+          "",
+          {
+            "int": "1"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"rec\":[[\"_tag\",\"Failed\"],[\"accounts\",{\"arr\":[]}],[\"error\",\"InsufficientFunds\"]]}",
+        "lean": "{\"success\":{\"rec\":[[\"_tag\",\"Failed\"],[\"accounts\",{\"arr\":[]}],[\"error\",\"InvalidAmount\"]]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/ledger-service.ts#transfer:const-1:0",
@@ -12461,19 +12473,40 @@
       "line": 121,
       "original": "let le_8 ← TsLean.JsNum.le amount (TsLean.JsNum.int 0)",
       "mutated": "let le_8 ← TsLean.JsNum.le amount (TsLean.JsNum.int (-1))",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/ledger-service.ts"
       ],
       "run": {
-        "cases": 400,
-        "agree": 374,
-        "outside": 26,
-        "divergences": 0,
+        "cases": 600,
+        "agree": 503,
+        "outside": 56,
+        "divergences": 41,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/ledger-service.ts#transfer: no oracle)"
+      "killedBy": {
+        "key": "v:apps/ledger-service.ts#transfer",
+        "kind": "success/success",
+        "casesToDetect": 2,
+        "occurrences": 41,
+        "minimalInput": [
+          {
+            "arr": []
+          },
+          "",
+          "",
+          {
+            "int": "0"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"rec\":[[\"_tag\",\"Failed\"],[\"accounts\",{\"arr\":[]}],[\"error\",\"InvalidAmount\"]]}",
+        "lean": "{\"success\":{\"rec\":[[\"_tag\",\"Failed\"],[\"accounts\",{\"arr\":[]}],[\"error\",\"InsufficientFunds\"]]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/ledger-service.ts#transfer:if-negate:0",
@@ -12483,19 +12516,40 @@
       "line": 122,
       "original": "if le_8 then",
       "mutated": "if ¬(le_8) then",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/ledger-service.ts"
       ],
       "run": {
-        "cases": 400,
+        "cases": 600,
         "agree": 374,
-        "outside": 26,
-        "divergences": 0,
+        "outside": 53,
+        "divergences": 173,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/ledger-service.ts#transfer: no oracle)"
+      "killedBy": {
+        "key": "v:apps/ledger-service.ts#transfer",
+        "kind": "success/success",
+        "casesToDetect": 1,
+        "occurrences": 173,
+        "minimalInput": [
+          {
+            "arr": []
+          },
+          "",
+          "",
+          {
+            "int": "-1"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"rec\":[[\"_tag\",\"Failed\"],[\"accounts\",{\"arr\":[]}],[\"error\",\"InvalidAmount\"]]}",
+        "lean": "{\"success\":{\"rec\":[[\"_tag\",\"Failed\"],[\"accounts\",{\"arr\":[]}],[\"error\",\"InsufficientFunds\"]]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/ledger-service.ts#transfer:if-negate:1",
@@ -12505,19 +12559,55 @@
       "line": 126,
       "original": "if (source).isNone then",
       "mutated": "if ¬((source).isNone) then",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/ledger-service.ts"
       ],
       "run": {
-        "cases": 400,
-        "agree": 374,
-        "outside": 26,
-        "divergences": 0,
+        "cases": 600,
+        "agree": 473,
+        "outside": 107,
+        "divergences": 20,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/ledger-service.ts#transfer: no oracle)"
+      "killedBy": {
+        "key": "v:apps/ledger-service.ts#transfer",
+        "kind": "success/success",
+        "casesToDetect": 13,
+        "occurrences": 20,
+        "minimalInput": [
+          {
+            "arr": [
+              {
+                "rec": [
+                  [
+                    "account",
+                    ""
+                  ],
+                  [
+                    "balance",
+                    {
+                      "int": "9007199254740992"
+                    }
+                  ]
+                ]
+              }
+            ]
+          },
+          "",
+          "",
+          {
+            "int": "9007199254740991"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"rec\":[[\"_tag\",\"Transferred\"],[\"accounts\",{\"arr\":[{\"rec\":[[\"account\",\"\"],[\"balance\",{\"int\":\"9007199254740992\"}]]}]}]...",
+        "lean": "{\"success\":{\"rec\":[[\"_tag\",\"Failed\"],[\"accounts\",{\"arr\":[{\"rec\":[[\"account\",\"\"],[\"balance\",{\"int\":\"9007199254740992\"}]]}]}],[\"error\",\"InsufficientFunds\"]]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/ledger-service.ts#transfer:rel-flip:lt->le:0",
@@ -12527,19 +12617,69 @@
       "line": 129,
       "original": "let lt_11 ← TsLean.JsNum.lt source_some_10 amount",
       "mutated": "let lt_11 ← TsLean.JsNum.le source_some_10 amount",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/ledger-service.ts"
       ],
       "run": {
-        "cases": 400,
-        "agree": 374,
-        "outside": 26,
-        "divergences": 0,
+        "cases": 600,
+        "agree": 535,
+        "outside": 50,
+        "divergences": 15,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/ledger-service.ts#transfer: no oracle)"
+      "killedBy": {
+        "key": "v:apps/ledger-service.ts#transfer",
+        "kind": "success/success",
+        "casesToDetect": 13,
+        "occurrences": 15,
+        "minimalInput": [
+          {
+            "arr": [
+              {
+                "rec": [
+                  [
+                    "account",
+                    ""
+                  ],
+                  [
+                    "balance",
+                    {
+                      "int": "1"
+                    }
+                  ]
+                ]
+              },
+              {
+                "rec": [
+                  [
+                    "account",
+                    ""
+                  ],
+                  [
+                    "balance",
+                    {
+                      "int": "1"
+                    }
+                  ]
+                ]
+              }
+            ]
+          },
+          "",
+          "a",
+          {
+            "int": "1"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"rec\":[[\"_tag\",\"Transferred\"],[\"accounts\",{\"arr\":[{\"rec\":[[\"account\",\"\"],[\"balance\",{\"int\":\"0\"}]]},{\"rec\":[[\"account...",
+        "lean": "{\"success\":{\"rec\":[[\"_tag\",\"Failed\"],[\"accounts\",{\"arr\":[{\"rec\":[[\"account\",\"\"],[\"balance\",{\"int\":\"1\"}]]},{\"rec\":[[\"account\",\"\"],[\"balance\",{\"int\":\"1\"}]]}]}],[\"error\",\"InsufficientFunds\"]]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/ledger-service.ts#transfer:rel-swap:lt->gt:0",
@@ -12549,19 +12689,69 @@
       "line": 129,
       "original": "let lt_11 ← TsLean.JsNum.lt source_some_10 amount",
       "mutated": "let lt_11 ← TsLean.JsNum.gt source_some_10 amount",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/ledger-service.ts"
       ],
       "run": {
-        "cases": 400,
-        "agree": 374,
-        "outside": 26,
-        "divergences": 0,
+        "cases": 600,
+        "agree": 541,
+        "outside": 53,
+        "divergences": 6,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/ledger-service.ts#transfer: no oracle)"
+      "killedBy": {
+        "key": "v:apps/ledger-service.ts#transfer",
+        "kind": "success/success",
+        "casesToDetect": 17,
+        "occurrences": 6,
+        "minimalInput": [
+          {
+            "arr": [
+              {
+                "rec": [
+                  [
+                    "account",
+                    ""
+                  ],
+                  [
+                    "balance",
+                    {
+                      "int": "9007199254740992"
+                    }
+                  ]
+                ]
+              },
+              {
+                "rec": [
+                  [
+                    "account",
+                    ""
+                  ],
+                  [
+                    "balance",
+                    {
+                      "int": "9007199254740991"
+                    }
+                  ]
+                ]
+              }
+            ]
+          },
+          "",
+          "",
+          {
+            "int": "9007199254740991"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"rec\":[[\"_tag\",\"Transferred\"],[\"accounts\",{\"arr\":[{\"rec\":[[\"account\",\"\"],[\"balance\",{\"int\":\"9007199254740992\"}]]},{\"...",
+        "lean": "{\"success\":{\"rec\":[[\"_tag\",\"Failed\"],[\"accounts\",{\"arr\":[{\"rec\":[[\"account\",\"\"],[\"balance\",{\"int\":\"9007199254740992\"}]]},{\"rec\":[[\"account\",\"\"],[\"balance\",{\"int\":\"9007199254740991\"}]]}]}],[\"error\",\"InsufficientFunds\"]]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/ledger-service.ts#transfer:if-negate:2",
@@ -12571,19 +12761,55 @@
       "line": 130,
       "original": "if lt_11 then",
       "mutated": "if ¬(lt_11) then",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/ledger-service.ts"
       ],
       "run": {
-        "cases": 400,
-        "agree": 374,
-        "outside": 26,
-        "divergences": 0,
+        "cases": 600,
+        "agree": 530,
+        "outside": 49,
+        "divergences": 21,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/ledger-service.ts#transfer: no oracle)"
+      "killedBy": {
+        "key": "v:apps/ledger-service.ts#transfer",
+        "kind": "success/success",
+        "casesToDetect": 13,
+        "occurrences": 21,
+        "minimalInput": [
+          {
+            "arr": [
+              {
+                "rec": [
+                  [
+                    "account",
+                    ""
+                  ],
+                  [
+                    "balance",
+                    {
+                      "int": "0"
+                    }
+                  ]
+                ]
+              }
+            ]
+          },
+          "",
+          "",
+          {
+            "int": "9007199254740991"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"rec\":[[\"_tag\",\"Failed\"],[\"accounts\",{\"arr\":[{\"rec\":[[\"account\",\"\"],[\"balance\",{\"int\":\"0\"}]]}]}],[\"error\",\"Insuffici...",
+        "lean": "{\"success\":{\"rec\":[[\"_tag\",\"Transferred\"],[\"accounts\",{\"arr\":[{\"rec\":[[\"account\",\"\"],[\"balance\",{\"int\":\"0\"}]]}]}],[\"error\",\"\"]]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/ledger-service.ts#transfer:if-negate:3",
@@ -12593,19 +12819,55 @@
       "line": 133,
       "original": "let cond_13 ← if (a.account == «from») then do",
       "mutated": "let cond_13 ← if ¬((a.account == «from»)) then do",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/ledger-service.ts"
       ],
       "run": {
-        "cases": 400,
-        "agree": 374,
-        "outside": 26,
-        "divergences": 0,
+        "cases": 600,
+        "agree": 532,
+        "outside": 56,
+        "divergences": 12,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/ledger-service.ts#transfer: no oracle)"
+      "killedBy": {
+        "key": "v:apps/ledger-service.ts#transfer",
+        "kind": "success/success",
+        "casesToDetect": 21,
+        "occurrences": 12,
+        "minimalInput": [
+          {
+            "arr": [
+              {
+                "rec": [
+                  [
+                    "account",
+                    "😀"
+                  ],
+                  [
+                    "balance",
+                    {
+                      "int": "1"
+                    }
+                  ]
+                ]
+              }
+            ]
+          },
+          "😀",
+          "😀",
+          {
+            "int": "1"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"rec\":[[\"_tag\",\"Transferred\"],[\"accounts\",{\"arr\":[{\"rec\":[[\"account\",\"😀\"],[\"balance\",{\"int\":\"1\"}]]}]}],[\"error\",\"\"]]}",
+        "lean": "{\"success\":{\"rec\":[[\"_tag\",\"Transferred\"],[\"accounts\",{\"arr\":[{\"rec\":[[\"account\",\"😀\"],[\"balance\",{\"int\":\"2\"}]]}]}],[\"error\",\"\"]]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/matcher-eval.ts#evaluateMExpr:if-negate:0",
@@ -14323,10 +14585,10 @@
         "apps/number-guard-erasure.ts"
       ],
       "run": {
-        "cases": 33900,
-        "agree": 32030,
-        "outside": 1813,
-        "divergences": 57,
+        "cases": 28988,
+        "agree": 27396,
+        "outside": 1541,
+        "divergences": 51,
         "flaky": 0,
         "harness": 0
       },
@@ -14334,7 +14596,7 @@
         "key": "v:apps/number-guard-erasure.ts#isBoundedValue",
         "kind": "ok/ok",
         "casesToDetect": 315,
-        "occurrences": 57,
+        "occurrences": 51,
         "minimalInput": [
           "+Inf",
           {
@@ -14830,38 +15092,30 @@
         "apps/payment-port.ts"
       ],
       "run": {
-        "cases": 200,
-        "agree": 29,
+        "cases": 400,
+        "agree": 86,
         "outside": 0,
-        "divergences": 171,
+        "divergences": 314,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
-        "key": "v:apps/payment-port.ts#findReceipt",
-        "kind": "ok/ok",
+        "key": "v:apps/payment-port.ts#checkout",
+        "kind": "unscripted",
         "casesToDetect": 1,
-        "occurrences": 171,
+        "occurrences": 65,
         "minimalInput": [
+          {
+            "utf16": [
+              55296
+            ]
+          },
           {
             "rec": [
               [
                 "charges",
                 {
-                  "arr": [
-                    {
-                      "rec": [
-                        [
-                          "paymentId",
-                          ""
-                        ],
-                        [
-                          "receipt",
-                          ""
-                        ]
-                      ]
-                    }
-                  ]
+                  "arr": []
                 }
               ],
               [
@@ -14872,11 +15126,19 @@
                       "rec": [
                         [
                           "paymentId",
-                          ""
+                          {
+                            "utf16": [
+                              55296
+                            ]
+                          }
                         ],
                         [
                           "receipt",
-                          ""
+                          {
+                            "utf16": [
+                              55296
+                            ]
+                          }
                         ]
                       ]
                     }
@@ -14886,13 +15148,44 @@
             ]
           },
           {
-            "utf16": [
-              55296
+            "int": "-1"
+          },
+          {
+            "rec": [
+              [
+                "Gateway",
+                {
+                  "rec": [
+                    [
+                      "charge",
+                      {
+                        "rec": [
+                          [
+                            "default",
+                            {
+                              "rec": [
+                                [
+                                  "k",
+                                  "fail"
+                                ],
+                                [
+                                  "error",
+                                  ""
+                                ]
+                              ]
+                            }
+                          ]
+                        ]
+                      }
+                    ]
+                  ]
+                }
+              ]
             ]
           }
         ],
-        "node": "ok {\"undef\":true}",
-        "lean": "{\"ok\":\"\"}"
+        "node": "success {\"rec\":[[\"_tag\",\"Stored\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[]}],[\"payments\",{\"arr\":[{\"rec\":[[\"paymentId\",{\"utf16\":[...",
+        "lean": "{\"unscripted\":{\"rec\":[[\"key\",\"Gateway\"],[\"op\",\"charge\"],[\"args\",{\"arr\":[{\"utf16\":[55296]},{\"int\":\"-1\"}]}]]}}"
       },
       "equivalence": null
     },
@@ -14909,19 +15202,24 @@
         "apps/payment-port.ts"
       ],
       "run": {
-        "cases": 200,
+        "cases": 400,
         "agree": 0,
-        "outside": 123,
-        "divergences": 77,
+        "outside": 257,
+        "divergences": 143,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
-        "key": "v:apps/payment-port.ts#findReceipt",
-        "kind": "ok/ok",
-        "casesToDetect": 4,
-        "occurrences": 77,
+        "key": "v:apps/payment-port.ts#checkout",
+        "kind": "unscripted",
+        "casesToDetect": 1,
+        "occurrences": 66,
         "minimalInput": [
+          {
+            "utf16": [
+              55296
+            ]
+          },
           {
             "rec": [
               [
@@ -14938,11 +15236,19 @@
                       "rec": [
                         [
                           "paymentId",
-                          ""
+                          {
+                            "utf16": [
+                              55296
+                            ]
+                          }
                         ],
                         [
                           "receipt",
-                          ""
+                          {
+                            "utf16": [
+                              55296
+                            ]
+                          }
                         ]
                       ]
                     }
@@ -14951,10 +15257,45 @@
               ]
             ]
           },
-          ""
+          {
+            "int": "-1"
+          },
+          {
+            "rec": [
+              [
+                "Gateway",
+                {
+                  "rec": [
+                    [
+                      "charge",
+                      {
+                        "rec": [
+                          [
+                            "default",
+                            {
+                              "rec": [
+                                [
+                                  "k",
+                                  "fail"
+                                ],
+                                [
+                                  "error",
+                                  ""
+                                ]
+                              ]
+                            }
+                          ]
+                        ]
+                      }
+                    ]
+                  ]
+                }
+              ]
+            ]
+          }
         ],
-        "node": "ok \"\"",
-        "lean": "{\"ok\":{\"undef\":true}}"
+        "node": "success {\"rec\":[[\"_tag\",\"Stored\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[]}],[\"payments\",{\"arr\":[{\"rec\":[[\"paymentId\",{\"utf16\":[...",
+        "lean": "{\"unscripted\":{\"rec\":[[\"key\",\"Gateway\"],[\"op\",\"charge\"],[\"args\",{\"arr\":[{\"utf16\":[55296]},{\"int\":\"-1\"}]}]]}}"
       },
       "equivalence": null
     },
@@ -14966,19 +15307,107 @@
       "line": 83,
       "original": "if (!(existing).isNone) then",
       "mutated": "if ¬((!(existing).isNone)) then",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/payment-port.ts"
       ],
       "run": {
-        "cases": 200,
+        "cases": 400,
         "agree": 200,
-        "outside": 0,
-        "divergences": 0,
+        "outside": 134,
+        "divergences": 66,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/payment-port.ts#checkout: no oracle)"
+      "killedBy": {
+        "key": "v:apps/payment-port.ts#checkout",
+        "kind": "unscripted",
+        "casesToDetect": 1,
+        "occurrences": 66,
+        "minimalInput": [
+          {
+            "utf16": [
+              55296
+            ]
+          },
+          {
+            "rec": [
+              [
+                "charges",
+                {
+                  "arr": []
+                }
+              ],
+              [
+                "payments",
+                {
+                  "arr": [
+                    {
+                      "rec": [
+                        [
+                          "paymentId",
+                          {
+                            "utf16": [
+                              55296
+                            ]
+                          }
+                        ],
+                        [
+                          "receipt",
+                          {
+                            "utf16": [
+                              55296
+                            ]
+                          }
+                        ]
+                      ]
+                    }
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "int": "-1"
+          },
+          {
+            "rec": [
+              [
+                "Gateway",
+                {
+                  "rec": [
+                    [
+                      "charge",
+                      {
+                        "rec": [
+                          [
+                            "default",
+                            {
+                              "rec": [
+                                [
+                                  "k",
+                                  "fail"
+                                ],
+                                [
+                                  "error",
+                                  ""
+                                ]
+                              ]
+                            }
+                          ]
+                        ]
+                      }
+                    ]
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "node": "success {\"rec\":[[\"_tag\",\"Stored\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[]}],[\"payments\",{\"arr\":[{\"rec\":[[\"paymentId\",{\"utf16\":[...",
+        "lean": "{\"unscripted\":{\"rec\":[[\"key\",\"Gateway\"],[\"op\",\"charge\"],[\"args\",{\"arr\":[{\"utf16\":[55296]},{\"int\":\"-1\"}]}]]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/payment-port.ts#checkout:const+1:0",
@@ -14988,19 +15417,107 @@
       "line": 85,
       "original": "return ({ _tag := (TsLean.JsString.ofUtf16 \"Stored\"), state := state, receipt := existing_some_5, chargesIssued := (TsLean.JsNum.int 0) } : TsLeanCorpus.Apps.PaymentPort.Record_PaymentOutcome)",
       "mutated": "return ({ _tag := (TsLean.JsString.ofUtf16 \"Stored\"), state := state, receipt := existing_some_5, chargesIssued := (TsLean.JsNum.int 1) } : TsLeanCorpus.Apps.PaymentPort.Record_PaymentOutcome)",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/payment-port.ts"
       ],
       "run": {
-        "cases": 200,
-        "agree": 200,
+        "cases": 400,
+        "agree": 334,
         "outside": 0,
-        "divergences": 0,
+        "divergences": 66,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/payment-port.ts#checkout: no oracle)"
+      "killedBy": {
+        "key": "v:apps/payment-port.ts#checkout",
+        "kind": "success/success",
+        "casesToDetect": 1,
+        "occurrences": 66,
+        "minimalInput": [
+          {
+            "utf16": [
+              55296
+            ]
+          },
+          {
+            "rec": [
+              [
+                "charges",
+                {
+                  "arr": []
+                }
+              ],
+              [
+                "payments",
+                {
+                  "arr": [
+                    {
+                      "rec": [
+                        [
+                          "paymentId",
+                          {
+                            "utf16": [
+                              55296
+                            ]
+                          }
+                        ],
+                        [
+                          "receipt",
+                          {
+                            "utf16": [
+                              55296
+                            ]
+                          }
+                        ]
+                      ]
+                    }
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "int": "-1"
+          },
+          {
+            "rec": [
+              [
+                "Gateway",
+                {
+                  "rec": [
+                    [
+                      "charge",
+                      {
+                        "rec": [
+                          [
+                            "default",
+                            {
+                              "rec": [
+                                [
+                                  "k",
+                                  "fail"
+                                ],
+                                [
+                                  "error",
+                                  ""
+                                ]
+                              ]
+                            }
+                          ]
+                        ]
+                      }
+                    ]
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "node": "success {\"rec\":[[\"_tag\",\"Stored\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[]}],[\"payments\",{\"arr\":[{\"rec\":[[\"paymentId\",{\"utf16\":[...",
+        "lean": "{\"success\":{\"rec\":[[\"_tag\",\"Stored\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[]}],[\"payments\",{\"arr\":[{\"rec\":[[\"paymentId\",{\"utf16\":[55296]}],[\"receipt\",{\"utf16\":[55296]}]]}]}]]}],[\"receipt\",{\"utf16\":[55296]}],[\"chargesIssued\",{\"int\":\"1\"}]]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/payment-port.ts#checkout:const-1:0",
@@ -15010,19 +15527,107 @@
       "line": 85,
       "original": "return ({ _tag := (TsLean.JsString.ofUtf16 \"Stored\"), state := state, receipt := existing_some_5, chargesIssued := (TsLean.JsNum.int 0) } : TsLeanCorpus.Apps.PaymentPort.Record_PaymentOutcome)",
       "mutated": "return ({ _tag := (TsLean.JsString.ofUtf16 \"Stored\"), state := state, receipt := existing_some_5, chargesIssued := (TsLean.JsNum.int (-1)) } : TsLeanCorpus.Apps.PaymentPort.Record_PaymentOutcome)",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/payment-port.ts"
       ],
       "run": {
-        "cases": 200,
-        "agree": 200,
+        "cases": 400,
+        "agree": 334,
         "outside": 0,
-        "divergences": 0,
+        "divergences": 66,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/payment-port.ts#checkout: no oracle)"
+      "killedBy": {
+        "key": "v:apps/payment-port.ts#checkout",
+        "kind": "success/success",
+        "casesToDetect": 1,
+        "occurrences": 66,
+        "minimalInput": [
+          {
+            "utf16": [
+              55296
+            ]
+          },
+          {
+            "rec": [
+              [
+                "charges",
+                {
+                  "arr": []
+                }
+              ],
+              [
+                "payments",
+                {
+                  "arr": [
+                    {
+                      "rec": [
+                        [
+                          "paymentId",
+                          {
+                            "utf16": [
+                              55296
+                            ]
+                          }
+                        ],
+                        [
+                          "receipt",
+                          {
+                            "utf16": [
+                              55296
+                            ]
+                          }
+                        ]
+                      ]
+                    }
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "int": "-1"
+          },
+          {
+            "rec": [
+              [
+                "Gateway",
+                {
+                  "rec": [
+                    [
+                      "charge",
+                      {
+                        "rec": [
+                          [
+                            "default",
+                            {
+                              "rec": [
+                                [
+                                  "k",
+                                  "fail"
+                                ],
+                                [
+                                  "error",
+                                  ""
+                                ]
+                              ]
+                            }
+                          ]
+                        ]
+                      }
+                    ]
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "node": "success {\"rec\":[[\"_tag\",\"Stored\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[]}],[\"payments\",{\"arr\":[{\"rec\":[[\"paymentId\",{\"utf16\":[...",
+        "lean": "{\"success\":{\"rec\":[[\"_tag\",\"Stored\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[]}],[\"payments\",{\"arr\":[{\"rec\":[[\"paymentId\",{\"utf16\":[55296]}],[\"receipt\",{\"utf16\":[55296]}]]}]}]]}],[\"receipt\",{\"utf16\":[55296]}],[\"chargesIssued\",{\"int\":\"-1\"}]]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/payment-port.ts#checkout:const+1:1",
@@ -15032,19 +15637,89 @@
       "line": 92,
       "original": "return ({ _tag := (TsLean.JsString.ofUtf16 \"Charged\"), state := nextState, receipt := receipt, chargesIssued := (TsLean.JsNum.int 1) } : TsLeanCorpus.Apps.PaymentPort.Record_PaymentOutcome)) : TsLean.Lib.Effect.EffM TsLeanCorpus.Apps.PaymentPort.Record_ServicesGatewayᵤ002D2f4efb4dc8c1 TsLean.JsString TsLeanCorpus.Apps.PaymentPort.Record_PaymentOutcome)",
       "mutated": "return ({ _tag := (TsLean.JsString.ofUtf16 \"Charged\"), state := nextState, receipt := receipt, chargesIssued := (TsLean.JsNum.int 2) } : TsLeanCorpus.Apps.PaymentPort.Record_PaymentOutcome)) : TsLean.Lib.Effect.EffM TsLeanCorpus.Apps.PaymentPort.Record_ServicesGatewayᵤ002D2f4efb4dc8c1 TsLean.JsString TsLeanCorpus.Apps.PaymentPort.Record_PaymentOutcome)",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/payment-port.ts"
       ],
       "run": {
-        "cases": 200,
-        "agree": 200,
+        "cases": 400,
+        "agree": 304,
         "outside": 0,
-        "divergences": 0,
+        "divergences": 96,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/payment-port.ts#checkout: no oracle)"
+      "killedBy": {
+        "key": "v:apps/payment-port.ts#checkout",
+        "kind": "success/success",
+        "casesToDetect": 2,
+        "occurrences": 96,
+        "minimalInput": [
+          "",
+          {
+            "rec": [
+              [
+                "charges",
+                {
+                  "arr": []
+                }
+              ],
+              [
+                "payments",
+                {
+                  "arr": []
+                }
+              ]
+            ]
+          },
+          {
+            "int": "0"
+          },
+          {
+            "rec": [
+              [
+                "Gateway",
+                {
+                  "rec": [
+                    [
+                      "charge",
+                      {
+                        "rec": [
+                          [
+                            "default",
+                            {
+                              "rec": [
+                                [
+                                  "k",
+                                  "succeed"
+                                ],
+                                [
+                                  "value",
+                                  {
+                                    "rec": [
+                                      [
+                                        "authCode",
+                                        ""
+                                      ]
+                                    ]
+                                  }
+                                ]
+                              ]
+                            }
+                          ]
+                        ]
+                      }
+                    ]
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "node": "success {\"rec\":[[\"_tag\",\"Charged\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"R-\"]]}]}],[\"payme... (1 port call(s))",
+        "lean": "{\"success\":{\"rec\":[[\"_tag\",\"Charged\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"R-\"]]}]}],[\"payments\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"R-\"]]}]}]]}],[\"receipt\",\"R-\"],[\"chargesIssued\",{\"int\":\"2\"}]]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/payment-port.ts#checkout:const-1:1",
@@ -15054,19 +15729,89 @@
       "line": 92,
       "original": "return ({ _tag := (TsLean.JsString.ofUtf16 \"Charged\"), state := nextState, receipt := receipt, chargesIssued := (TsLean.JsNum.int 1) } : TsLeanCorpus.Apps.PaymentPort.Record_PaymentOutcome)) : TsLean.Lib.Effect.EffM TsLeanCorpus.Apps.PaymentPort.Record_ServicesGatewayᵤ002D2f4efb4dc8c1 TsLean.JsString TsLeanCorpus.Apps.PaymentPort.Record_PaymentOutcome)",
       "mutated": "return ({ _tag := (TsLean.JsString.ofUtf16 \"Charged\"), state := nextState, receipt := receipt, chargesIssued := (TsLean.JsNum.int 0) } : TsLeanCorpus.Apps.PaymentPort.Record_PaymentOutcome)) : TsLean.Lib.Effect.EffM TsLeanCorpus.Apps.PaymentPort.Record_ServicesGatewayᵤ002D2f4efb4dc8c1 TsLean.JsString TsLeanCorpus.Apps.PaymentPort.Record_PaymentOutcome)",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/payment-port.ts"
       ],
       "run": {
-        "cases": 200,
-        "agree": 200,
+        "cases": 400,
+        "agree": 304,
         "outside": 0,
-        "divergences": 0,
+        "divergences": 96,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/payment-port.ts#checkout: no oracle)"
+      "killedBy": {
+        "key": "v:apps/payment-port.ts#checkout",
+        "kind": "success/success",
+        "casesToDetect": 2,
+        "occurrences": 96,
+        "minimalInput": [
+          "",
+          {
+            "rec": [
+              [
+                "charges",
+                {
+                  "arr": []
+                }
+              ],
+              [
+                "payments",
+                {
+                  "arr": []
+                }
+              ]
+            ]
+          },
+          {
+            "int": "0"
+          },
+          {
+            "rec": [
+              [
+                "Gateway",
+                {
+                  "rec": [
+                    [
+                      "charge",
+                      {
+                        "rec": [
+                          [
+                            "default",
+                            {
+                              "rec": [
+                                [
+                                  "k",
+                                  "succeed"
+                                ],
+                                [
+                                  "value",
+                                  {
+                                    "rec": [
+                                      [
+                                        "authCode",
+                                        ""
+                                      ]
+                                    ]
+                                  }
+                                ]
+                              ]
+                            }
+                          ]
+                        ]
+                      }
+                    ]
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "node": "success {\"rec\":[[\"_tag\",\"Charged\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"R-\"]]}]}],[\"payme... (1 port call(s))",
+        "lean": "{\"success\":{\"rec\":[[\"_tag\",\"Charged\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"R-\"]]}]}],[\"payments\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"R-\"]]}]}]]}],[\"receipt\",\"R-\"],[\"chargesIssued\",{\"int\":\"0\"}]]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/payment-service.ts#findReceipt:str-eq-negate:0",
@@ -15081,18 +15826,18 @@
         "apps/payment-service.ts"
       ],
       "run": {
-        "cases": 601,
-        "agree": 362,
+        "cases": 801,
+        "agree": 411,
         "outside": 83,
-        "divergences": 156,
+        "divergences": 307,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
-        "key": "v:apps/payment-service.ts#findReceipt",
-        "kind": "ok/ok",
-        "casesToDetect": 2,
-        "occurrences": 156,
+        "key": "v:apps/payment-service.ts#processPayment",
+        "kind": "success/success",
+        "casesToDetect": 1,
+        "occurrences": 151,
         "minimalInput": [
           {
             "rec": [
@@ -15123,10 +15868,13 @@
               ]
             ]
           },
-          ""
+          "",
+          {
+            "rec": []
+          }
         ],
-        "node": "ok \"\"",
-        "lean": "{\"ok\":{\"undef\":true}}"
+        "node": "success {\"rec\":[[\"_tag\",\"Stored\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[]}],[\"payments\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"rece...",
+        "lean": "{\"success\":{\"rec\":[[\"_tag\",\"Charged\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"R-1\"]]}]}],[\"payments\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"\"]]},{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"R-1\"]]}]}]]}],[\"receipt\",\"R-1\"],[\"chargesIssued\",{\"int\":\"1\"}]]}}"
       },
       "equivalence": null
     },
@@ -15143,18 +15891,18 @@
         "apps/payment-service.ts"
       ],
       "run": {
-        "cases": 601,
+        "cases": 801,
         "agree": 318,
-        "outside": 198,
-        "divergences": 85,
+        "outside": 319,
+        "divergences": 164,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
-        "key": "v:apps/payment-service.ts#findReceipt",
-        "kind": "ok/ok",
-        "casesToDetect": 2,
-        "occurrences": 85,
+        "key": "v:apps/payment-service.ts#processPayment",
+        "kind": "success/success",
+        "casesToDetect": 1,
+        "occurrences": 79,
         "minimalInput": [
           {
             "rec": [
@@ -15185,10 +15933,13 @@
               ]
             ]
           },
-          ""
+          "",
+          {
+            "rec": []
+          }
         ],
-        "node": "ok \"\"",
-        "lean": "{\"ok\":{\"undef\":true}}"
+        "node": "success {\"rec\":[[\"_tag\",\"Stored\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[]}],[\"payments\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"rece...",
+        "lean": "{\"success\":{\"rec\":[[\"_tag\",\"Charged\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"R-1\"]]}]}],[\"payments\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"\"]]},{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"R-1\"]]}]}]]}],[\"receipt\",\"R-1\"],[\"chargesIssued\",{\"int\":\"1\"}]]}}"
       },
       "equivalence": null
     },
@@ -15200,19 +15951,62 @@
       "line": 147,
       "original": "if (!(existing).isNone) then",
       "mutated": "if ¬((!(existing).isNone)) then",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/payment-service.ts"
       ],
       "run": {
-        "cases": 601,
+        "cases": 801,
         "agree": 518,
-        "outside": 83,
-        "divergences": 0,
+        "outside": 204,
+        "divergences": 79,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/payment-service.ts#processPayment: no oracle)"
+      "killedBy": {
+        "key": "v:apps/payment-service.ts#processPayment",
+        "kind": "success/success",
+        "casesToDetect": 1,
+        "occurrences": 79,
+        "minimalInput": [
+          {
+            "rec": [
+              [
+                "charges",
+                {
+                  "arr": []
+                }
+              ],
+              [
+                "payments",
+                {
+                  "arr": [
+                    {
+                      "rec": [
+                        [
+                          "paymentId",
+                          ""
+                        ],
+                        [
+                          "receipt",
+                          ""
+                        ]
+                      ]
+                    }
+                  ]
+                }
+              ]
+            ]
+          },
+          "",
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"rec\":[[\"_tag\",\"Stored\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[]}],[\"payments\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"rece...",
+        "lean": "{\"success\":{\"rec\":[[\"_tag\",\"Charged\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"R-1\"]]}]}],[\"payments\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"\"]]},{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"R-1\"]]}]}]]}],[\"receipt\",\"R-1\"],[\"chargesIssued\",{\"int\":\"1\"}]]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/payment-service.ts#processPayment:const+1:0",
@@ -15222,19 +16016,62 @@
       "line": 149,
       "original": "return (TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f.Stored ({ state := state, receipt := existing_some_6, chargesIssued := (TsLean.JsNum.int 0) } : TsLeanCorpus.Apps.PaymentService.Record_RecordStoredᵤ002D9d33eab881fa))",
       "mutated": "return (TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f.Stored ({ state := state, receipt := existing_some_6, chargesIssued := (TsLean.JsNum.int 1) } : TsLeanCorpus.Apps.PaymentService.Record_RecordStoredᵤ002D9d33eab881fa))",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/payment-service.ts"
       ],
       "run": {
-        "cases": 601,
-        "agree": 518,
+        "cases": 801,
+        "agree": 639,
         "outside": 83,
-        "divergences": 0,
+        "divergences": 79,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/payment-service.ts#processPayment: no oracle)"
+      "killedBy": {
+        "key": "v:apps/payment-service.ts#processPayment",
+        "kind": "success/success",
+        "casesToDetect": 1,
+        "occurrences": 79,
+        "minimalInput": [
+          {
+            "rec": [
+              [
+                "charges",
+                {
+                  "arr": []
+                }
+              ],
+              [
+                "payments",
+                {
+                  "arr": [
+                    {
+                      "rec": [
+                        [
+                          "paymentId",
+                          ""
+                        ],
+                        [
+                          "receipt",
+                          ""
+                        ]
+                      ]
+                    }
+                  ]
+                }
+              ]
+            ]
+          },
+          "",
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"rec\":[[\"_tag\",\"Stored\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[]}],[\"payments\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"rece...",
+        "lean": "{\"success\":{\"rec\":[[\"_tag\",\"Stored\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[]}],[\"payments\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"\"]]}]}]]}],[\"receipt\",\"\"],[\"chargesIssued\",{\"int\":\"1\"}]]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/payment-service.ts#processPayment:const-1:0",
@@ -15244,19 +16081,62 @@
       "line": 149,
       "original": "return (TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f.Stored ({ state := state, receipt := existing_some_6, chargesIssued := (TsLean.JsNum.int 0) } : TsLeanCorpus.Apps.PaymentService.Record_RecordStoredᵤ002D9d33eab881fa))",
       "mutated": "return (TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f.Stored ({ state := state, receipt := existing_some_6, chargesIssued := (TsLean.JsNum.int (-1)) } : TsLeanCorpus.Apps.PaymentService.Record_RecordStoredᵤ002D9d33eab881fa))",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/payment-service.ts"
       ],
       "run": {
-        "cases": 601,
-        "agree": 518,
+        "cases": 801,
+        "agree": 639,
         "outside": 83,
-        "divergences": 0,
+        "divergences": 79,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/payment-service.ts#processPayment: no oracle)"
+      "killedBy": {
+        "key": "v:apps/payment-service.ts#processPayment",
+        "kind": "success/success",
+        "casesToDetect": 1,
+        "occurrences": 79,
+        "minimalInput": [
+          {
+            "rec": [
+              [
+                "charges",
+                {
+                  "arr": []
+                }
+              ],
+              [
+                "payments",
+                {
+                  "arr": [
+                    {
+                      "rec": [
+                        [
+                          "paymentId",
+                          ""
+                        ],
+                        [
+                          "receipt",
+                          ""
+                        ]
+                      ]
+                    }
+                  ]
+                }
+              ]
+            ]
+          },
+          "",
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"rec\":[[\"_tag\",\"Stored\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[]}],[\"payments\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"rece...",
+        "lean": "{\"success\":{\"rec\":[[\"_tag\",\"Stored\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[]}],[\"payments\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"\"]]}]}]]}],[\"receipt\",\"\"],[\"chargesIssued\",{\"int\":\"-1\"}]]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/payment-service.ts#processPayment:const+1:1",
@@ -15266,19 +16146,49 @@
       "line": 150,
       "original": "let add_7 ← TsLean.JsNum.add (TsLean.Array.length state.charges) (TsLean.JsNum.int 1)",
       "mutated": "let add_7 ← TsLean.JsNum.add (TsLean.Array.length state.charges) (TsLean.JsNum.int 2)",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/payment-service.ts"
       ],
       "run": {
-        "cases": 601,
-        "agree": 518,
+        "cases": 801,
+        "agree": 597,
         "outside": 83,
-        "divergences": 0,
+        "divergences": 121,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/payment-service.ts#processPayment: no oracle)"
+      "killedBy": {
+        "key": "v:apps/payment-service.ts#processPayment",
+        "kind": "success/success",
+        "casesToDetect": 2,
+        "occurrences": 121,
+        "minimalInput": [
+          {
+            "rec": [
+              [
+                "charges",
+                {
+                  "arr": []
+                }
+              ],
+              [
+                "payments",
+                {
+                  "arr": []
+                }
+              ]
+            ]
+          },
+          "",
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"rec\":[[\"_tag\",\"Charged\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"R-1\"]]}]}],[\"paym...",
+        "lean": "{\"success\":{\"rec\":[[\"_tag\",\"Charged\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"R-2\"]]}]}],[\"payments\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"R-2\"]]}]}]]}],[\"receipt\",\"R-2\"],[\"chargesIssued\",{\"int\":\"1\"}]]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/payment-service.ts#processPayment:const-1:1",
@@ -15288,19 +16198,49 @@
       "line": 150,
       "original": "let add_7 ← TsLean.JsNum.add (TsLean.Array.length state.charges) (TsLean.JsNum.int 1)",
       "mutated": "let add_7 ← TsLean.JsNum.add (TsLean.Array.length state.charges) (TsLean.JsNum.int 0)",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/payment-service.ts"
       ],
       "run": {
-        "cases": 601,
-        "agree": 518,
+        "cases": 801,
+        "agree": 597,
         "outside": 83,
-        "divergences": 0,
+        "divergences": 121,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/payment-service.ts#processPayment: no oracle)"
+      "killedBy": {
+        "key": "v:apps/payment-service.ts#processPayment",
+        "kind": "success/success",
+        "casesToDetect": 2,
+        "occurrences": 121,
+        "minimalInput": [
+          {
+            "rec": [
+              [
+                "charges",
+                {
+                  "arr": []
+                }
+              ],
+              [
+                "payments",
+                {
+                  "arr": []
+                }
+              ]
+            ]
+          },
+          "",
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"rec\":[[\"_tag\",\"Charged\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"R-1\"]]}]}],[\"paym...",
+        "lean": "{\"success\":{\"rec\":[[\"_tag\",\"Charged\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"R-0\"]]}]}],[\"payments\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"R-0\"]]}]}]]}],[\"receipt\",\"R-0\"],[\"chargesIssued\",{\"int\":\"1\"}]]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/payment-service.ts#processPayment:const+1:2",
@@ -15310,19 +16250,49 @@
       "line": 154,
       "original": "return (TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f.Charged ({ state := nextState, receipt := receipt, chargesIssued := (TsLean.JsNum.int 1) } : TsLeanCorpus.Apps.PaymentService.Record_RecordChargedᵤ002D9d33eab881fa))) : TsLean.Lib.Effect.EffM Unit _root_.Empty TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f))",
       "mutated": "return (TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f.Charged ({ state := nextState, receipt := receipt, chargesIssued := (TsLean.JsNum.int 2) } : TsLeanCorpus.Apps.PaymentService.Record_RecordChargedᵤ002D9d33eab881fa))) : TsLean.Lib.Effect.EffM Unit _root_.Empty TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f))",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/payment-service.ts"
       ],
       "run": {
-        "cases": 601,
-        "agree": 518,
+        "cases": 801,
+        "agree": 597,
         "outside": 83,
-        "divergences": 0,
+        "divergences": 121,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/payment-service.ts#processPayment: no oracle)"
+      "killedBy": {
+        "key": "v:apps/payment-service.ts#processPayment",
+        "kind": "success/success",
+        "casesToDetect": 2,
+        "occurrences": 121,
+        "minimalInput": [
+          {
+            "rec": [
+              [
+                "charges",
+                {
+                  "arr": []
+                }
+              ],
+              [
+                "payments",
+                {
+                  "arr": []
+                }
+              ]
+            ]
+          },
+          "",
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"rec\":[[\"_tag\",\"Charged\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"R-1\"]]}]}],[\"paym...",
+        "lean": "{\"success\":{\"rec\":[[\"_tag\",\"Charged\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"R-1\"]]}]}],[\"payments\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"R-1\"]]}]}]]}],[\"receipt\",\"R-1\"],[\"chargesIssued\",{\"int\":\"2\"}]]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/payment-service.ts#processPayment:const-1:2",
@@ -15332,19 +16302,49 @@
       "line": 154,
       "original": "return (TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f.Charged ({ state := nextState, receipt := receipt, chargesIssued := (TsLean.JsNum.int 1) } : TsLeanCorpus.Apps.PaymentService.Record_RecordChargedᵤ002D9d33eab881fa))) : TsLean.Lib.Effect.EffM Unit _root_.Empty TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f))",
       "mutated": "return (TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f.Charged ({ state := nextState, receipt := receipt, chargesIssued := (TsLean.JsNum.int 0) } : TsLeanCorpus.Apps.PaymentService.Record_RecordChargedᵤ002D9d33eab881fa))) : TsLean.Lib.Effect.EffM Unit _root_.Empty TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f))",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/payment-service.ts"
       ],
       "run": {
-        "cases": 601,
-        "agree": 518,
+        "cases": 801,
+        "agree": 597,
         "outside": 83,
-        "divergences": 0,
+        "divergences": 121,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the declarations that can reach it is compared in the unmutated run (v:apps/payment-service.ts#processPayment: no oracle)"
+      "killedBy": {
+        "key": "v:apps/payment-service.ts#processPayment",
+        "kind": "success/success",
+        "casesToDetect": 2,
+        "occurrences": 121,
+        "minimalInput": [
+          {
+            "rec": [
+              [
+                "charges",
+                {
+                  "arr": []
+                }
+              ],
+              [
+                "payments",
+                {
+                  "arr": []
+                }
+              ]
+            ]
+          },
+          "",
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"rec\":[[\"_tag\",\"Charged\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"R-1\"]]}]}],[\"paym...",
+        "lean": "{\"success\":{\"rec\":[[\"_tag\",\"Charged\"],[\"state\",{\"rec\":[[\"charges\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"R-1\"]]}]}],[\"payments\",{\"arr\":[{\"rec\":[[\"paymentId\",\"\"],[\"receipt\",\"R-1\"]]}]}]]}],[\"receipt\",\"R-1\"],[\"chargesIssued\",{\"int\":\"0\"}]]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/permission-provenance.ts#visit:str-eq-negate:0",
@@ -21283,9 +22283,9 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 33900,
-          "agree": 25458,
-          "outside": 8442,
+          "cases": 28988,
+          "agree": 21778,
+          "outside": 7210,
           "divergences": 0,
           "flaky": 0,
           "harness": 0
@@ -22333,19 +23333,111 @@
       "line": 53,
       "original": "if (user.active == false) then",
       "mutated": "if ¬((user.active == false)) then",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/service-port.ts"
       ],
       "run": {
-        "cases": 0,
-        "agree": 0,
+        "cases": 200,
+        "agree": 84,
         "outside": 0,
-        "divergences": 0,
+        "divergences": 116,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/service-port.ts#activate: no oracle; v:apps/service-port.ts#inactiveUser: not exported)"
+      "killedBy": {
+        "key": "v:apps/service-port.ts#activate",
+        "kind": "unscripted",
+        "casesToDetect": 1,
+        "occurrences": 68,
+        "minimalInput": [
+          "😀",
+          {
+            "rec": [
+              [
+                "Audit",
+                {
+                  "rec": [
+                    [
+                      "record",
+                      {
+                        "rec": [
+                          [
+                            "default",
+                            {
+                              "rec": [
+                                [
+                                  "k",
+                                  "succeed"
+                                ],
+                                [
+                                  "value",
+                                  false
+                                ]
+                              ]
+                            }
+                          ]
+                        ]
+                      }
+                    ]
+                  ]
+                }
+              ],
+              [
+                "Database",
+                {
+                  "rec": [
+                    [
+                      "findUser",
+                      {
+                        "rec": [
+                          [
+                            "default",
+                            {
+                              "rec": [
+                                [
+                                  "k",
+                                  "succeed"
+                                ],
+                                [
+                                  "value",
+                                  {
+                                    "rec": [
+                                      [
+                                        "id",
+                                        {
+                                          "utf16": [
+                                            55296
+                                          ]
+                                        }
+                                      ],
+                                      [
+                                        "name",
+                                        ""
+                                      ],
+                                      [
+                                        "active",
+                                        false
+                                      ]
+                                    ]
+                                  }
+                                ]
+                              ]
+                            }
+                          ]
+                        ]
+                      }
+                    ]
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "node": "failure \"InactiveUser\" (1 port call(s))",
+        "lean": "{\"unscripted\":{\"rec\":[[\"key\",\"Audit\"],[\"op\",\"record\"],[\"args\",{\"arr\":[\"activated:\"]}]]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/service-port.ts#activate:if-negate:1",
@@ -22355,19 +23447,119 @@
       "line": 60,
       "original": "if (stamped == false) then",
       "mutated": "if ¬((stamped == false)) then",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/service-port.ts"
       ],
       "run": {
-        "cases": 0,
-        "agree": 0,
+        "cases": 200,
+        "agree": 136,
         "outside": 0,
-        "divergences": 0,
+        "divergences": 64,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/service-port.ts#activate: no oracle; v:apps/service-port.ts#inactiveUser: not exported)"
+      "killedBy": {
+        "key": "v:apps/service-port.ts#activate",
+        "kind": "failure/success",
+        "casesToDetect": 3,
+        "occurrences": 34,
+        "minimalInput": [
+          "😀",
+          {
+            "rec": [
+              [
+                "Audit",
+                {
+                  "rec": [
+                    [
+                      "record",
+                      {
+                        "rec": [
+                          [
+                            "default",
+                            {
+                              "rec": [
+                                [
+                                  "k",
+                                  "succeed"
+                                ],
+                                [
+                                  "value",
+                                  false
+                                ]
+                              ]
+                            }
+                          ]
+                        ]
+                      }
+                    ]
+                  ]
+                }
+              ],
+              [
+                "Database",
+                {
+                  "rec": [
+                    [
+                      "findUser",
+                      {
+                        "rec": [
+                          [
+                            "default",
+                            {
+                              "rec": [
+                                [
+                                  "k",
+                                  "succeed"
+                                ],
+                                [
+                                  "value",
+                                  {
+                                    "rec": [
+                                      [
+                                        "id",
+                                        {
+                                          "utf16": [
+                                            43,
+                                            73,
+                                            110,
+                                            102,
+                                            55296,
+                                            43,
+                                            73,
+                                            110,
+                                            102
+                                          ]
+                                        }
+                                      ],
+                                      [
+                                        "name",
+                                        ""
+                                      ],
+                                      [
+                                        "active",
+                                        true
+                                      ]
+                                    ]
+                                  }
+                                ]
+                              ]
+                            }
+                          ]
+                        ]
+                      }
+                    ]
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "node": "failure \"InactiveUser\" (2 port call(s))",
+        "lean": "{\"success\":{\"rec\":[[\"id\",{\"utf16\":[43,73,110,102,55296,43,73,110,102]}],[\"name\",\"\"],[\"active\",true]]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/simplify-policy.ts#flattenOneAllOf:if-negate:0",
@@ -25340,19 +26532,35 @@
       "line": 97,
       "original": "let le_4 ← TsLean.JsNum.le key (TsLean.JsNum.int 0)",
       "mutated": "let le_4 ← TsLean.JsNum.lt key (TsLean.JsNum.int 0)",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/workflow-effect-rows.ts"
       ],
       "run": {
-        "cases": 0,
-        "agree": 0,
-        "outside": 0,
-        "divergences": 0,
+        "cases": 2400,
+        "agree": 1720,
+        "outside": 542,
+        "divergences": 138,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+      "killedBy": {
+        "key": "v:apps/workflow-effect-rows.ts#lookup",
+        "kind": "failure/success",
+        "casesToDetect": 3,
+        "occurrences": 71,
+        "minimalInput": [
+          {
+            "int": "0"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "failure {\"variant\":[\"NotFound\",{\"rec\":[[\"key\",{\"int\":\"0\"}]]}]}",
+        "lean": "{\"success\":{\"int\":\"0\"}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/workflow-effect-rows.ts#lookup:rel-swap:le->ge:0",
@@ -25362,19 +26570,35 @@
       "line": 97,
       "original": "let le_4 ← TsLean.JsNum.le key (TsLean.JsNum.int 0)",
       "mutated": "let le_4 ← TsLean.JsNum.ge key (TsLean.JsNum.int 0)",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/workflow-effect-rows.ts"
       ],
       "run": {
-        "cases": 0,
-        "agree": 0,
-        "outside": 0,
-        "divergences": 0,
+        "cases": 2400,
+        "agree": 916,
+        "outside": 518,
+        "divergences": 966,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+      "killedBy": {
+        "key": "v:apps/workflow-effect-rows.ts#catchRow",
+        "kind": "success/failure",
+        "casesToDetect": 1,
+        "occurrences": 95,
+        "minimalInput": [
+          {
+            "int": "9007199254740991"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"int\":\"90071992547409904\"}",
+        "lean": "{\"failure\":\"NotFound\"}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/workflow-effect-rows.ts#lookup:const+1:0",
@@ -25384,19 +26608,35 @@
       "line": 97,
       "original": "let le_4 ← TsLean.JsNum.le key (TsLean.JsNum.int 0)",
       "mutated": "let le_4 ← TsLean.JsNum.le key (TsLean.JsNum.int 1)",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/workflow-effect-rows.ts"
       ],
       "run": {
-        "cases": 0,
-        "agree": 0,
-        "outside": 0,
-        "divergences": 0,
+        "cases": 2400,
+        "agree": 1756,
+        "outside": 542,
+        "divergences": 102,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+      "killedBy": {
+        "key": "v:apps/workflow-effect-rows.ts#lookup",
+        "kind": "success/failure",
+        "casesToDetect": 1,
+        "occurrences": 49,
+        "minimalInput": [
+          {
+            "int": "1"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"int\":\"10\"}",
+        "lean": "{\"failure\":{\"variant\":[\"NotFound\",{\"rec\":[[\"key\",{\"int\":\"1\"}]]}]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/workflow-effect-rows.ts#lookup:const-1:0",
@@ -25406,19 +26646,35 @@
       "line": 97,
       "original": "let le_4 ← TsLean.JsNum.le key (TsLean.JsNum.int 0)",
       "mutated": "let le_4 ← TsLean.JsNum.le key (TsLean.JsNum.int (-1))",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/workflow-effect-rows.ts"
       ],
       "run": {
-        "cases": 0,
-        "agree": 0,
-        "outside": 0,
-        "divergences": 0,
+        "cases": 2400,
+        "agree": 1720,
+        "outside": 542,
+        "divergences": 138,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+      "killedBy": {
+        "key": "v:apps/workflow-effect-rows.ts#lookup",
+        "kind": "failure/success",
+        "casesToDetect": 3,
+        "occurrences": 71,
+        "minimalInput": [
+          {
+            "int": "0"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "failure {\"variant\":[\"NotFound\",{\"rec\":[[\"key\",{\"int\":\"0\"}]]}]}",
+        "lean": "{\"success\":{\"int\":\"0\"}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/workflow-effect-rows.ts#lookup:if-negate:0",
@@ -25428,19 +26684,35 @@
       "line": 98,
       "original": "if le_4 then",
       "mutated": "if ¬(le_4) then",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/workflow-effect-rows.ts"
       ],
       "run": {
-        "cases": 0,
-        "agree": 0,
-        "outside": 0,
-        "divergences": 0,
+        "cases": 2400,
+        "agree": 731,
+        "outside": 518,
+        "divergences": 1151,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+      "killedBy": {
+        "key": "v:apps/workflow-effect-rows.ts#catchRow",
+        "kind": "success/failure",
+        "casesToDetect": 1,
+        "occurrences": 103,
+        "minimalInput": [
+          {
+            "int": "9007199254740991"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"int\":\"90071992547409904\"}",
+        "lean": "{\"failure\":\"NotFound\"}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/workflow-effect-rows.ts#lookup:const+1:1",
@@ -25450,19 +26722,35 @@
       "line": 101,
       "original": "let mul_5 ← TsLean.JsNum.mul key (TsLean.JsNum.int 10)",
       "mutated": "let mul_5 ← TsLean.JsNum.mul key (TsLean.JsNum.int 11)",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/workflow-effect-rows.ts"
       ],
       "run": {
-        "cases": 0,
-        "agree": 0,
-        "outside": 0,
-        "divergences": 0,
+        "cases": 2400,
+        "agree": 1438,
+        "outside": 542,
+        "divergences": 420,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+      "killedBy": {
+        "key": "v:apps/workflow-effect-rows.ts#catchTagRow",
+        "kind": "success/success",
+        "casesToDetect": 1,
+        "occurrences": 55,
+        "minimalInput": [
+          {
+            "int": "1"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"int\":\"10\"}",
+        "lean": "{\"success\":{\"int\":\"11\"}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/workflow-effect-rows.ts#lookup:const-1:1",
@@ -25472,19 +26760,35 @@
       "line": 101,
       "original": "let mul_5 ← TsLean.JsNum.mul key (TsLean.JsNum.int 10)",
       "mutated": "let mul_5 ← TsLean.JsNum.mul key (TsLean.JsNum.int 9)",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/workflow-effect-rows.ts"
       ],
       "run": {
-        "cases": 0,
-        "agree": 0,
-        "outside": 0,
-        "divergences": 0,
+        "cases": 2400,
+        "agree": 1433,
+        "outside": 542,
+        "divergences": 425,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+      "killedBy": {
+        "key": "v:apps/workflow-effect-rows.ts#catchTagRow",
+        "kind": "success/success",
+        "casesToDetect": 1,
+        "occurrences": 55,
+        "minimalInput": [
+          {
+            "int": "1"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"int\":\"10\"}",
+        "lean": "{\"success\":{\"int\":\"9\"}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/workflow-effect-rows.ts#catchTagRow:const+1:0",
@@ -25494,19 +26798,35 @@
       "line": 110,
       "original": "return (TsLean.Lib.Effect.catchTag TsLeanCorpus.Apps.WorkflowEffectRows.Union_LookupError.tsAs_NotFound (fun (_ : TsLeanCorpus.Apps.WorkflowEffectRows.Record_LookupErrorNotFound) => (TsLean.Lib.Effect.embed (fun x => x) (fun x => _root_.Empty.elim x) (TsLean.Lib.Effect.succeed (TsLean.JsNum.int 0) : (TsLean.Lib.Effect.EffM Unit _root_.Empty TsLean.JsNum)))) lookup_8 : (TsLean.Lib.Effect.EffM Unit TsLeanCorpus.Apps.WorkflowEffectRows.Union_LookupError TsLean.JsNum))",
       "mutated": "return (TsLean.Lib.Effect.catchTag TsLeanCorpus.Apps.WorkflowEffectRows.Union_LookupError.tsAs_NotFound (fun (_ : TsLeanCorpus.Apps.WorkflowEffectRows.Record_LookupErrorNotFound) => (TsLean.Lib.Effect.embed (fun x => x) (fun x => _root_.Empty.elim x) (TsLean.Lib.Effect.succeed (TsLean.JsNum.int 1) : (TsLean.Lib.Effect.EffM Unit _root_.Empty TsLean.JsNum)))) lookup_8 : (TsLean.Lib.Effect.EffM Unit TsLeanCorpus.Apps.WorkflowEffectRows.Union_LookupError TsLean.JsNum))",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/workflow-effect-rows.ts"
       ],
       "run": {
-        "cases": 0,
-        "agree": 0,
-        "outside": 0,
-        "divergences": 0,
+        "cases": 2400,
+        "agree": 1790,
+        "outside": 542,
+        "divergences": 68,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+      "killedBy": {
+        "key": "v:apps/workflow-effect-rows.ts#catchTagRow",
+        "kind": "success/success",
+        "casesToDetect": 2,
+        "occurrences": 68,
+        "minimalInput": [
+          {
+            "int": "0"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"int\":\"0\"}",
+        "lean": "{\"success\":{\"int\":\"1\"}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/workflow-effect-rows.ts#catchTagRow:const-1:0",
@@ -25516,19 +26836,35 @@
       "line": 110,
       "original": "return (TsLean.Lib.Effect.catchTag TsLeanCorpus.Apps.WorkflowEffectRows.Union_LookupError.tsAs_NotFound (fun (_ : TsLeanCorpus.Apps.WorkflowEffectRows.Record_LookupErrorNotFound) => (TsLean.Lib.Effect.embed (fun x => x) (fun x => _root_.Empty.elim x) (TsLean.Lib.Effect.succeed (TsLean.JsNum.int 0) : (TsLean.Lib.Effect.EffM Unit _root_.Empty TsLean.JsNum)))) lookup_8 : (TsLean.Lib.Effect.EffM Unit TsLeanCorpus.Apps.WorkflowEffectRows.Union_LookupError TsLean.JsNum))",
       "mutated": "return (TsLean.Lib.Effect.catchTag TsLeanCorpus.Apps.WorkflowEffectRows.Union_LookupError.tsAs_NotFound (fun (_ : TsLeanCorpus.Apps.WorkflowEffectRows.Record_LookupErrorNotFound) => (TsLean.Lib.Effect.embed (fun x => x) (fun x => _root_.Empty.elim x) (TsLean.Lib.Effect.succeed (TsLean.JsNum.int (-1)) : (TsLean.Lib.Effect.EffM Unit _root_.Empty TsLean.JsNum)))) lookup_8 : (TsLean.Lib.Effect.EffM Unit TsLeanCorpus.Apps.WorkflowEffectRows.Union_LookupError TsLean.JsNum))",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/workflow-effect-rows.ts"
       ],
       "run": {
-        "cases": 0,
-        "agree": 0,
-        "outside": 0,
-        "divergences": 0,
+        "cases": 2400,
+        "agree": 1790,
+        "outside": 542,
+        "divergences": 68,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+      "killedBy": {
+        "key": "v:apps/workflow-effect-rows.ts#catchTagRow",
+        "kind": "success/success",
+        "casesToDetect": 2,
+        "occurrences": 68,
+        "minimalInput": [
+          {
+            "int": "0"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"int\":\"0\"}",
+        "lean": "{\"success\":{\"int\":\"-1\"}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/workflow-effect-rows.ts#flatMapRow:const+1:0",
@@ -25538,19 +26874,35 @@
       "line": 119,
       "original": "let add_12 ← TsLean.JsNum.add n (TsLean.JsNum.int 1)",
       "mutated": "let add_12 ← TsLean.JsNum.add n (TsLean.JsNum.int 2)",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/workflow-effect-rows.ts"
       ],
       "run": {
-        "cases": 0,
-        "agree": 0,
-        "outside": 0,
-        "divergences": 0,
+        "cases": 2400,
+        "agree": 1796,
+        "outside": 542,
+        "divergences": 62,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+      "killedBy": {
+        "key": "v:apps/workflow-effect-rows.ts#flatMapRow",
+        "kind": "success/success",
+        "casesToDetect": 1,
+        "occurrences": 62,
+        "minimalInput": [
+          {
+            "int": "1"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"int\":\"11\"}",
+        "lean": "{\"success\":{\"int\":\"12\"}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/workflow-effect-rows.ts#flatMapRow:const-1:0",
@@ -25560,19 +26912,35 @@
       "line": 119,
       "original": "let add_12 ← TsLean.JsNum.add n (TsLean.JsNum.int 1)",
       "mutated": "let add_12 ← TsLean.JsNum.add n (TsLean.JsNum.int 0)",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/workflow-effect-rows.ts"
       ],
       "run": {
-        "cases": 0,
-        "agree": 0,
-        "outside": 0,
-        "divergences": 0,
+        "cases": 2400,
+        "agree": 1796,
+        "outside": 542,
+        "divergences": 62,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+      "killedBy": {
+        "key": "v:apps/workflow-effect-rows.ts#flatMapRow",
+        "kind": "success/success",
+        "casesToDetect": 1,
+        "occurrences": 62,
+        "minimalInput": [
+          {
+            "int": "1"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"int\":\"11\"}",
+        "lean": "{\"success\":{\"int\":\"10\"}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/workflow-effect-rows.ts#genRow:rel-flip:gt->ge:0",
@@ -25582,19 +26950,35 @@
       "line": 127,
       "original": "let gt_16 ← TsLean.JsNum.gt n (TsLean.JsNum.int 100)",
       "mutated": "let gt_16 ← TsLean.JsNum.ge n (TsLean.JsNum.int 100)",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/workflow-effect-rows.ts"
       ],
       "run": {
-        "cases": 0,
-        "agree": 0,
-        "outside": 0,
-        "divergences": 0,
+        "cases": 2400,
+        "agree": 1855,
+        "outside": 542,
+        "divergences": 3,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+      "killedBy": {
+        "key": "v:apps/workflow-effect-rows.ts#genRow",
+        "kind": "success/failure",
+        "casesToDetect": 61,
+        "occurrences": 3,
+        "minimalInput": [
+          {
+            "int": "10"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"int\":\"101\"}",
+        "lean": "{\"failure\":{\"variant\":[\"TooLarge\",{\"rec\":[[\"key\",{\"int\":\"10\"}]]}]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/workflow-effect-rows.ts#genRow:rel-swap:gt->lt:0",
@@ -25604,19 +26988,35 @@
       "line": 127,
       "original": "let gt_16 ← TsLean.JsNum.gt n (TsLean.JsNum.int 100)",
       "mutated": "let gt_16 ← TsLean.JsNum.lt n (TsLean.JsNum.int 100)",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/workflow-effect-rows.ts"
       ],
       "run": {
-        "cases": 0,
-        "agree": 0,
-        "outside": 0,
-        "divergences": 0,
+        "cases": 2400,
+        "agree": 1802,
+        "outside": 542,
+        "divergences": 56,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+      "killedBy": {
+        "key": "v:apps/workflow-effect-rows.ts#genRow",
+        "kind": "success/failure",
+        "casesToDetect": 2,
+        "occurrences": 35,
+        "minimalInput": [
+          {
+            "int": "9"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"int\":\"91\"}",
+        "lean": "{\"failure\":{\"variant\":[\"TooLarge\",{\"rec\":[[\"key\",{\"int\":\"9\"}]]}]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/workflow-effect-rows.ts#genRow:const+1:0",
@@ -25626,19 +27026,30 @@
       "line": 127,
       "original": "let gt_16 ← TsLean.JsNum.gt n (TsLean.JsNum.int 100)",
       "mutated": "let gt_16 ← TsLean.JsNum.gt n (TsLean.JsNum.int 101)",
-      "status": "uncompared",
+      "status": "survived",
       "modules": [
         "apps/workflow-effect-rows.ts"
       ],
       "run": {
-        "cases": 0,
-        "agree": 0,
-        "outside": 0,
+        "cases": 2400,
+        "agree": 1858,
+        "outside": 542,
         "divergences": 0,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+      "nightly": {
+        "status": "survived",
+        "run": {
+          "cases": 86964,
+          "agree": 66729,
+          "outside": 20235,
+          "divergences": 0,
+          "flaky": 0,
+          "harness": 0
+        }
+      },
+      "equivalence": "`n > 100` becomes `n > 101`; they differ only for `n` in (100, 101]. `n` is `lookup(key)`'s success, `JsNum.mul key (int 10)` after `key <= 0` failed: an `int` key gives a multiple of 10 (never 101, and no `int` lies strictly between 100 and 101), NaN gives NaN (both false), an infinity gives the same infinity (both true or both false), a `frac` key fails `nonIntegral` at `key <= 0` (outside, before the guard), and an unsafe product fails `unsafeNumber` in both. JavaScript's `10.1 * 10 === 101` is such a key, but the model has no fraction that becomes an integer, so no compared input reaches the difference."
     },
     {
       "id": "apps/workflow-effect-rows.ts#genRow:const-1:0",
@@ -25648,19 +27059,35 @@
       "line": 127,
       "original": "let gt_16 ← TsLean.JsNum.gt n (TsLean.JsNum.int 100)",
       "mutated": "let gt_16 ← TsLean.JsNum.gt n (TsLean.JsNum.int 99)",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/workflow-effect-rows.ts"
       ],
       "run": {
-        "cases": 0,
-        "agree": 0,
-        "outside": 0,
-        "divergences": 0,
+        "cases": 2400,
+        "agree": 1855,
+        "outside": 542,
+        "divergences": 3,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+      "killedBy": {
+        "key": "v:apps/workflow-effect-rows.ts#genRow",
+        "kind": "success/failure",
+        "casesToDetect": 61,
+        "occurrences": 3,
+        "minimalInput": [
+          {
+            "int": "10"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"int\":\"101\"}",
+        "lean": "{\"failure\":{\"variant\":[\"TooLarge\",{\"rec\":[[\"key\",{\"int\":\"10\"}]]}]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/workflow-effect-rows.ts#genRow:if-negate:0",
@@ -25670,19 +27097,35 @@
       "line": 128,
       "original": "if gt_16 then",
       "mutated": "if ¬(gt_16) then",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/workflow-effect-rows.ts"
       ],
       "run": {
-        "cases": 0,
-        "agree": 0,
-        "outside": 0,
-        "divergences": 0,
+        "cases": 2400,
+        "agree": 1793,
+        "outside": 542,
+        "divergences": 65,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+      "killedBy": {
+        "key": "v:apps/workflow-effect-rows.ts#genRow",
+        "kind": "success/failure",
+        "casesToDetect": 2,
+        "occurrences": 44,
+        "minimalInput": [
+          {
+            "int": "9"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"int\":\"91\"}",
+        "lean": "{\"failure\":{\"variant\":[\"TooLarge\",{\"rec\":[[\"key\",{\"int\":\"9\"}]]}]}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/workflow-effect-rows.ts#genRow:const+1:1",
@@ -25692,19 +27135,35 @@
       "line": 132,
       "original": "let add_18 ← TsLean.JsNum.add n (TsLean.JsNum.int 1)",
       "mutated": "let add_18 ← TsLean.JsNum.add n (TsLean.JsNum.int 2)",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/workflow-effect-rows.ts"
       ],
       "run": {
-        "cases": 0,
-        "agree": 0,
-        "outside": 0,
-        "divergences": 0,
+        "cases": 2400,
+        "agree": 1820,
+        "outside": 542,
+        "divergences": 38,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+      "killedBy": {
+        "key": "v:apps/workflow-effect-rows.ts#genRow",
+        "kind": "success/success",
+        "casesToDetect": 2,
+        "occurrences": 38,
+        "minimalInput": [
+          {
+            "int": "9"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"int\":\"91\"}",
+        "lean": "{\"success\":{\"int\":\"92\"}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/workflow-effect-rows.ts#genRow:const-1:1",
@@ -25714,19 +27173,35 @@
       "line": 132,
       "original": "let add_18 ← TsLean.JsNum.add n (TsLean.JsNum.int 1)",
       "mutated": "let add_18 ← TsLean.JsNum.add n (TsLean.JsNum.int 0)",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/workflow-effect-rows.ts"
       ],
       "run": {
-        "cases": 0,
-        "agree": 0,
-        "outside": 0,
-        "divergences": 0,
+        "cases": 2400,
+        "agree": 1820,
+        "outside": 542,
+        "divergences": 38,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+      "killedBy": {
+        "key": "v:apps/workflow-effect-rows.ts#genRow",
+        "kind": "success/success",
+        "casesToDetect": 2,
+        "occurrences": 38,
+        "minimalInput": [
+          {
+            "int": "9"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"int\":\"91\"}",
+        "lean": "{\"success\":{\"int\":\"90\"}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/workflow-effect-rows.ts#mapRow:const+1:0",
@@ -25736,19 +27211,35 @@
       "line": 138,
       "original": "let mul_21 ← TsLean.JsNum.mul n (TsLean.JsNum.int 2)",
       "mutated": "let mul_21 ← TsLean.JsNum.mul n (TsLean.JsNum.int 3)",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/workflow-effect-rows.ts"
       ],
       "run": {
-        "cases": 0,
-        "agree": 0,
-        "outside": 0,
-        "divergences": 0,
+        "cases": 2400,
+        "agree": 1807,
+        "outside": 542,
+        "divergences": 51,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+      "killedBy": {
+        "key": "v:apps/workflow-effect-rows.ts#mapRow",
+        "kind": "success/success",
+        "casesToDetect": 1,
+        "occurrences": 51,
+        "minimalInput": [
+          {
+            "int": "1"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"int\":\"20\"}",
+        "lean": "{\"success\":{\"int\":\"30\"}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/workflow-effect-rows.ts#mapRow:const-1:0",
@@ -25758,19 +27249,35 @@
       "line": 138,
       "original": "let mul_21 ← TsLean.JsNum.mul n (TsLean.JsNum.int 2)",
       "mutated": "let mul_21 ← TsLean.JsNum.mul n (TsLean.JsNum.int 1)",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/workflow-effect-rows.ts"
       ],
       "run": {
-        "cases": 0,
-        "agree": 0,
-        "outside": 0,
-        "divergences": 0,
+        "cases": 2400,
+        "agree": 1807,
+        "outside": 542,
+        "divergences": 51,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+      "killedBy": {
+        "key": "v:apps/workflow-effect-rows.ts#mapRow",
+        "kind": "success/success",
+        "casesToDetect": 1,
+        "occurrences": 51,
+        "minimalInput": [
+          {
+            "int": "1"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"int\":\"20\"}",
+        "lean": "{\"success\":{\"int\":\"10\"}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/workflow-effect-rows.ts#syncRow:const+1:0",
@@ -25780,19 +27287,35 @@
       "line": 154,
       "original": "let add_25 ← TsLean.JsNum.add n (TsLean.JsNum.int 1)",
       "mutated": "let add_25 ← TsLean.JsNum.add n (TsLean.JsNum.int 2)",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/workflow-effect-rows.ts"
       ],
       "run": {
-        "cases": 0,
-        "agree": 0,
-        "outside": 0,
-        "divergences": 0,
+        "cases": 2400,
+        "agree": 1759,
+        "outside": 542,
+        "divergences": 99,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+      "killedBy": {
+        "key": "v:apps/workflow-effect-rows.ts#syncRow",
+        "kind": "success/success",
+        "casesToDetect": 2,
+        "occurrences": 99,
+        "minimalInput": [
+          {
+            "int": "0"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"int\":\"1\"}",
+        "lean": "{\"success\":{\"int\":\"2\"}}"
+      },
+      "equivalence": null
     },
     {
       "id": "apps/workflow-effect-rows.ts#syncRow:const-1:0",
@@ -25802,19 +27325,35 @@
       "line": 154,
       "original": "let add_25 ← TsLean.JsNum.add n (TsLean.JsNum.int 1)",
       "mutated": "let add_25 ← TsLean.JsNum.add n (TsLean.JsNum.int 0)",
-      "status": "uncompared",
+      "status": "killed",
       "modules": [
         "apps/workflow-effect-rows.ts"
       ],
       "run": {
-        "cases": 0,
-        "agree": 0,
-        "outside": 0,
-        "divergences": 0,
+        "cases": 2400,
+        "agree": 1759,
+        "outside": 538,
+        "divergences": 103,
         "flaky": 0,
         "harness": 0
       },
-      "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/workflow-effect-rows.ts#allRow: no oracle; v:apps/workflow-effect-rows.ts#catchRow: no oracle; v:apps/workflow-effect-rows.ts#catchTagRow: no oracle; v:apps/workflow-effect-rows.ts#failRow: no oracle; v:apps/workflow-effect-rows.ts#flatMapRow: no oracle; v:apps/workflow-effect-rows.ts#genRow: no oracle; v:apps/workflow-effect-rows.ts#lookup: no oracle; v:apps/workflow-effect-rows.ts#mapRow: no oracle; v:apps/workflow-effect-rows.ts#optionRow: no oracle; v:apps/workflow-effect-rows.ts#resultRow: no oracle; v:apps/workflow-effect-rows.ts#succeedRow: no oracle; v:apps/workflow-effect-rows.ts#syncRow: no oracle)"
+      "killedBy": {
+        "key": "v:apps/workflow-effect-rows.ts#syncRow",
+        "kind": "success/success",
+        "casesToDetect": 2,
+        "occurrences": 103,
+        "minimalInput": [
+          {
+            "int": "0"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"int\":\"1\"}",
+        "lean": "{\"success\":{\"int\":\"0\"}}"
+      },
+      "equivalence": null
     },
     {
       "id": "model:nat-sub",
@@ -25832,31 +27371,84 @@
           "hits": 1
         }
       ],
-      "status": "survived",
+      "status": "killed",
       "modules": [
         "apps/field-path-shape.ts",
         "apps/ledger-service.ts"
       ],
       "run": {
-        "cases": 1200,
-        "agree": 1159,
-        "outside": 41,
-        "divergences": 0,
+        "cases": 1400,
+        "agree": 1330,
+        "outside": 69,
+        "divergences": 1,
         "flaky": 0,
         "harness": 0
       },
-      "nightly": {
-        "status": "survived",
-        "run": {
-          "cases": 50850,
-          "agree": 48711,
-          "outside": 2139,
-          "divergences": 0,
-          "flaky": 0,
-          "harness": 0
-        }
+      "killedBy": {
+        "key": "v:apps/ledger-service.ts#transfer",
+        "kind": "success/success",
+        "casesToDetect": 73,
+        "occurrences": 1,
+        "minimalInput": [
+          {
+            "arr": [
+              {
+                "rec": [
+                  [
+                    "account",
+                    "a"
+                  ],
+                  [
+                    "balance",
+                    {
+                      "int": "6"
+                    }
+                  ]
+                ]
+              },
+              {
+                "rec": [
+                  [
+                    "account",
+                    "a"
+                  ],
+                  [
+                    "balance",
+                    {
+                      "int": "5"
+                    }
+                  ]
+                ]
+              },
+              {
+                "rec": [
+                  [
+                    "account",
+                    "a"
+                  ],
+                  [
+                    "balance",
+                    {
+                      "int": "6"
+                    }
+                  ]
+                ]
+              }
+            ]
+          },
+          "a",
+          "a",
+          {
+            "int": "6"
+          },
+          {
+            "rec": []
+          }
+        ],
+        "node": "success {\"rec\":[[\"_tag\",\"Transferred\"],[\"accounts\",{\"arr\":[{\"rec\":[[\"account\",\"a\"],[\"balance\",{\"int\":\"6\"}]]},{\"rec\":[[\"accoun...",
+        "lean": "{\"success\":{\"rec\":[[\"_tag\",\"Transferred\"],[\"accounts\",{\"arr\":[{\"rec\":[[\"account\",\"a\"],[\"balance\",{\"int\":\"6\"}]]},{\"rec\":[[\"account\",\"a\"],[\"balance\",{\"int\":\"6\"}]]},{\"rec\":[[\"account\",\"a\"],[\"balance\",{\"int\":\"6\"}]]}]}],[\"error\",\"\"]]}}"
       },
-      "equivalence": "The corpus has two `JsNum.sub` sites. (1) `shapeOf`'s `segments.length - 1` with `segments = spec.split(\".\")`: `JsString.split` with a non-empty separator and no limit returns at least one piece (both `splitGo` branches yield a list with the current piece; ECMA-262 §22.1.3.22 likewise), so the difference is an integer >= 0 and saturating it at 0 changes nothing. (2) `transfer`'s `a.balance - amount` (apps/ledger-service.ts, T-P5-03b): NOT equivalent in general (with two accounts of the same name, the guard reads the first one's balance and the debit can make a later one negative), but `transfer` is an Effect function, which the DRT gate does not run yet (it is listed under `notRun`; T-P5-11 wires the run of Effect functions), and no compared declaration reaches it, so no gate input can see the site today. Once the gate compares `transfer`, a kill there makes this claim a WRONG EQUIVALENCE CLAIM and fails the run: the claim is then removed (the mutant counted as killed) or narrowed to (1)."
+      "equivalence": null
     },
     {
       "id": "model:nat-add",
@@ -25915,10 +27507,10 @@
         "apps/workflow-effect-rows.ts"
       ],
       "run": {
-        "cases": 4801,
-        "agree": 3688,
-        "outside": 1046,
-        "divergences": 67,
+        "cases": 7601,
+        "agree": 5889,
+        "outside": 1616,
+        "divergences": 96,
         "flaky": 0,
         "harness": 0
       },
@@ -26215,10 +27807,10 @@
         "apps/payment-service.ts"
       ],
       "run": {
-        "cases": 4203,
-        "agree": 3827,
-        "outside": 342,
-        "divergences": 34,
+        "cases": 5003,
+        "agree": 4598,
+        "outside": 370,
+        "divergences": 35,
         "flaky": 0,
         "harness": 0
       },
