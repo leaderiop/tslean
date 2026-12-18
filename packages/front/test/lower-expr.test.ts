@@ -528,11 +528,9 @@ describe("lowerExpr refusals", () => {
       })
     })
 
-    it("a catalogued constructor no form models refuses with the row's reason (`new Date`)", async () => {
+    it("`new Date(0)` is the `Date.new:time` form of the catalogued constructor (T-P6-52, realm.7), no longer TSL-E205", async () => {
       await exprFixture(({ lowerByName }) => {
-        const found = refusal(lowerByName("newDate"))
-        expect(found.code).toBe("TSL-E205")
-        expect(found.message).toContain("new Date: no facade row models this call")
+        expect(asExpr(lowerByName("newDate"))).toMatchObject({ k: "libCall", model: "lib:es/Date#constructor", form: "Date.new:time", receiver: null, type: { k: "opaque", origin: { k: "lib", name: "es/Date" } } })
       })
     })
 
@@ -579,7 +577,7 @@ describe("lowerExpr refusals", () => {
     await exprFixture(({ lowerByName, findNode, lowerNode }) => {
       expect(lowerByName("voidOp")).toHaveProperty("code", "TSL-E203")
       expect(lowerByName("commaOp")).toHaveProperty("code", "TSL-E204")
-      expect(lowerNode(findNode("new Date(0)", SyntaxKind.NewExpression))).toHaveProperty("code", "TSL-E205")
+      expect(lowerNode(findNode('new Set<string>("ab")', SyntaxKind.NewExpression))).toHaveProperty("code", "TSL-E205")
       // `new Error("boom")` is registered since T-P6-17: the `Error.new` form builds the modelled error value.
       expect(lowerByName("newError")).toMatchObject({ k: "libCall", model: "lib:es/Error#constructor", form: "Error.new", type: { k: "opaque", origin: { k: "lib", name: "es/Error" } } })
       expect(lowerNode(findNode("new Map<string, number>()", SyntaxKind.NewExpression))).toMatchObject({

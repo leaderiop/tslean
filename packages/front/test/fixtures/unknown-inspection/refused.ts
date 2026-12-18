@@ -65,8 +65,8 @@ const isMixed = (v: unknown): v is (string | null | undefined)[] => Array.isArra
 
 export const mixedLength = (v: unknown): number => (isMixed(v) ? v.length : 0)
 
-// A typed array of objects the type mapper does not shape (`Date`): the checker's element type is an object, not `any`.
-const isDates = (v: unknown): v is Date[] => Array.isArray(v)
+// A typed array of objects the type mapper does not shape (`WeakSet`, T-P6-52): the element type is an object, not `any`.
+const isDates = (v: unknown): v is WeakSet<object>[] => Array.isArray(v)
 
 export const datesLength = (v: unknown): number => (isDates(v) ? v.length : 0)
 

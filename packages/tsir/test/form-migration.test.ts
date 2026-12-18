@@ -59,7 +59,10 @@ function withoutPlainMarkers(value: unknown): unknown {
   }
   return value
 }
-const goldens = new Map(goldenNames.map((name) => [name, withoutPlainMarkers(withoutInstanceLinks(withoutTypeSpans(readJson(new URL(name, GOLDEN_DIR)))))] as const))
+/** A golden module without the seventh realm assumption (T-P6-52, spec 007 §10): the pre-bump fixtures were written
+ * before it existed; it is a module-wide statement, not a node a migration derives (`ownership-realm.test.ts` pins it). */
+const withoutRealmSeven = (module: unknown): unknown => ({ ...(module as Json), assumptions: ((module as Json)["assumptions"] as Json[]).filter((a) => a["id"] !== "a:realm.7") })
+const goldens = new Map(goldenNames.map((name) => [name, withoutRealmSeven(withoutPlainMarkers(withoutInstanceLinks(withoutTypeSpans(readJson(new URL(name, GOLDEN_DIR))))))] as const))
 const allTypes = [...goldens.values()].flatMap((module) => (module as { readonly types: never[] }).types)
 
 /* T-BLT-18 proved the `form: null` rule over test-only adapter goldens; since T-P5-03b removed the TSL-E400 gate the
