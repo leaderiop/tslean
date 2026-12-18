@@ -236,8 +236,6 @@ export const MODEL_MUTANTS = [
  * survivor counts against the score. Ids are stable across regenerations
  * that keep the declaration (module#declaration:operator:occurrence). */
 export const EQUIVALENT = {
-  "model:nat-sub":
-    "The corpus has two `JsNum.sub` sites. (1) `shapeOf`'s `segments.length - 1` with `segments = spec.split(\".\")`: `JsString.split` with a non-empty separator and no limit returns at least one piece (both `splitGo` branches yield a list with the current piece; ECMA-262 §22.1.3.22 likewise), so the difference is an integer >= 0 and saturating it at 0 changes nothing. (2) `transfer`'s `a.balance - amount` (apps/ledger-service.ts, T-P5-03b): NOT equivalent in general (with two accounts of the same name, the guard reads the first one's balance and the debit can make a later one negative), but `transfer` is an Effect function, which the DRT gate does not run yet (it is listed under `notRun`; T-P5-11 wires the run of Effect functions), and no compared declaration reaches it, so no gate input can see the site today. Once the gate compares `transfer`, a kill there makes this claim a WRONG EQUIVALENCE CLAIM and fails the run: the claim is then removed (the mutant counted as killed) or narrowed to (1).",
   "apps/field-path-shape.ts#compareShapes:rel-flip:lt->le:0":
     "`a.reach < b.reach` is evaluated only after `a.reach === b.reach` answered false. `JsNum.lt` and `JsNum.le` differ only on operands the model orders as equal (the same `int`, or the same infinity), and on exactly those `strictEq` answered true and the function returned \"Equal\"; NaN makes both false; a `frac` pair fails `nonIntegral` at `strictEq` first.",
   "apps/field-path-shape.ts#isStrictPrefix:rel-flip:lt->le:0":
@@ -259,6 +257,11 @@ export const EQUIVALENT = {
     "`tail.slice(1)` becomes `tail.slice(0)`: as `groupByHead:const+1:1`. The slice is total, and every path through it reaches the opaque `groups.get(head)` external, whose oracle answer is `none` for the original and the mutant alike.",
   "apps/group-by-head.ts#groupByHead:if-negate:1":
     "The `existing === undefined` branches swapped. The condition reads `existing`, the result of the opaque `groups.get(head)` external, which answers `none` in the oracle, so the declaration is outside (`none:external`) before either branch runs, for the original and the mutant alike; an input with no non-empty tail never reaches it.",
+  // T-P4-28 (after T-P5-11 made the gate run Effect functions): `genRow`'s guard reads `n = lookup(key)`, and `lookup`
+  // answers `key * 10` for a key above 0. `model:nat-sub` was registered here while `transfer` was not run; T-P5-11's
+  // run of `transfer` kills it (a debit that makes a later account of the same name negative), so it is a kill, not a claim.
+  "apps/workflow-effect-rows.ts#genRow:const+1:0":
+    "`n > 100` becomes `n > 101`; they differ only for `n` in (100, 101]. `n` is `lookup(key)`'s success, `JsNum.mul key (int 10)` after `key <= 0` failed: an `int` key gives a multiple of 10 (never 101, and no `int` lies strictly between 100 and 101), NaN gives NaN (both false), an infinity gives the same infinity (both true or both false), a `frac` key fails `nonIntegral` at `key <= 0` (outside, before the guard), and an unsafe product fails `unsafeNumber` in both. JavaScript's `10.1 * 10 === 101` is such a key, but the model has no fraction that becomes an integer, so no compared input reaches the difference.",
 }
 
 /* ------------------------------------------------------------------------ */

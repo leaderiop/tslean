@@ -19,6 +19,10 @@ import { EQUIVALENT, corpusFiles, declarationReachers, enumerateFile, escalated,
  *   declaration the gate does not run (its `unknown` parameter has no codec) and nothing calls. A translator mutant is now
  *   `uncompared` when no compared case can reach its declaration (`declarationReachers`), as one whose modules have none.
  *
+ * - After T-P5-11 the gate runs Effect functions. `model:nat-sub`, registered while `transfer` was not run, is killed at
+ *   `transfer` (its claim is removed), and `workflow-effect-rows.ts#genRow:const+1:0` survives: registered, since
+ *   `lookup` answers a multiple of 10 on every key the model compares, so `n > 100` and `n > 101` always agree.
+ *
  * Pure: nothing is built or spawned (the script is imported for its exports only). */
 
 const UNCOMPARED = ["apps/policy-relationship-signature.ts#hasCustom:if-negate:0"] as const
@@ -33,6 +37,7 @@ const REGISTERED = [
   "apps/group-by-head.ts#groupByHead:const-1:1",
   "apps/group-by-head.ts#groupByHead:if-negate:1",
 ] as const
+const GEN_ROW = "apps/workflow-effect-rows.ts#genRow:const+1:0"
 
 const run = { cases: 200, agree: 200, outside: 0, divergences: 0, flaky: 0, harness: 0 }
 const prSurvivor = { status: "survived", modules: ["apps/s.ts"], run }
@@ -144,6 +149,39 @@ describe("the seven survivors in the register and the committed report (T-P4-28)
       expect(EQUIVALENT[id as keyof typeof EQUIVALENT], id).toEqual(expect.stringContaining("groups.get(head)"))
       expect(ids.has(id), id).toBe(true)
     }
+  })
+
+  it("the genRow claim names a current mutant, and the generated Lean it argues from still has that shape", () => {
+    const files = leanCorpus(corpusFiles(".")) as { text: string; file: string }[]
+    const ids = new Set(files.flatMap((f) => enumerateFile(f.text, f.file).map((m: { id: string }) => m.id)))
+    expect(ids.has(GEN_ROW)).toBe(true)
+    expect(EQUIVALENT[GEN_ROW as keyof typeof EQUIVALENT]).toEqual(expect.stringContaining("multiple of 10"))
+    const lean = files.find((f) => f.file.endsWith("/WorkflowEffectRows.lean"))!.text
+    const body = (name: string): string => {
+      const at = lean.indexOf(`def ${name} `)
+      expect(at, name).toBeGreaterThanOrEqual(0)
+      const next = lean.indexOf("\ndef ", at + 1)
+      return lean.slice(at, next < 0 ? undefined : next)
+    }
+    // lookup: `key <= 0` fails first, then the success is `key * 10`.
+    const lookup = body("lookup")
+    expect(lookup).toContain("TsLean.JsNum.le key (TsLean.JsNum.int 0)")
+    expect(lookup).toContain("TsLean.JsNum.mul key (TsLean.JsNum.int 10)")
+    expect(lookup.indexOf("JsNum.le key")).toBeLessThan(lookup.indexOf("JsNum.mul key"))
+    // genRow: the guard compares lookup's success with 100, and nothing else feeds `n`.
+    const genRow = body("genRow")
+    expect(genRow).toContain("TsLeanCorpus.Apps.WorkflowEffectRows.lookup key")
+    expect(genRow).toContain("let n := yielded_15")
+    expect(genRow).toContain("TsLean.JsNum.gt n (TsLean.JsNum.int 100)")
+  })
+
+  it("`model:nat-sub` has no claim once `transfer` is compared (T-P5-11): the committed report records it killed at transfer", () => {
+    expect(Object.keys(EQUIVALENT)).not.toContain("model:nat-sub")
+    const report = JSON.parse(readFileSync(".reports/tsl/drt/mutation.json", "utf8")) as { mutants: { id: string; status: string; equivalence?: string | null; killedBy?: { key: string } }[] }
+    const sub = report.mutants.find((m) => m.id === "model:nat-sub")
+    expect(sub).toMatchObject({ status: "killed", equivalence: null, killedBy: { key: "v:apps/ledger-service.ts#transfer" } })
+    const gen = report.mutants.find((m) => m.id === GEN_ROW)
+    expect(gen).toMatchObject({ status: "survived", equivalence: EQUIVALENT[GEN_ROW as keyof typeof EQUIVALENT] })
   })
 
   it("`.reports/tsl/drt/mutation.json`: each of the four is killed, each of the three survives with its registered argument, and nothing survives unregistered", () => {
