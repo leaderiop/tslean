@@ -216,11 +216,11 @@
   "timeoutMs": 5000,
   "verdict": "pass",
   "totals": {
-    "functions": 141,
-    "cases": 27404,
-    "agree": 24377,
-    "ok": 23062,
-    "throw": 1315,
+    "functions": 142,
+    "cases": 27604,
+    "agree": 24577,
+    "ok": 23183,
+    "throw": 1394,
     "outOfModel": 3027,
     "outside": {
       "fail:nonIntegral": 1978,
@@ -1801,6 +1801,19 @@
       "harness": 0
     },
     {
+      "key": "v:apps/signature-history.ts#signatureCount",
+      "seed": 1447934944,
+      "cases": 200,
+      "distinctInputs": 199,
+      "ok": 121,
+      "throw": 79,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
       "key": "v:apps/simplify-policy.ts#simplify",
       "seed": 2142755289,
       "cases": 200,
@@ -2422,10 +2435,6 @@
     {
       "key": "v:apps/signature-history.ts#SignatureHistory.signaturesFor",
       "reason": "a class member (SignatureHistory.signaturesFor): Node cannot call it as a module export; it runs through the exported functions that use the class"
-    },
-    {
-      "key": "v:apps/signature-history.ts#signatureCount",
-      "reason": "no oracle: the operation `qadi/SignatureHistory.name` is not a required function (EL-COMP-011 §5)"
     },
     {
       "key": "v:apps/simplify-policy.ts#flattenAllOf",
