@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/drt/test/effect.test.ts"
   - "tests/test-tree-purity.test.ts"
+  - "packages/drt/test/effect-data-capture.test.ts"
 kpis: []
 adrs: [ADR-EL-014]
 evidence: []
