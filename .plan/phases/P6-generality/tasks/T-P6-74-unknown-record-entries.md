@@ -3,7 +3,7 @@ id: T-P6-74
 title: "`unknown`-valued records through the T-P6-46 forms and array callbacks: `Object.entries`/`Object.fromEntries` of a `Record<string, unknown>`, `map`/`filter` over `[string, unknown]` pairs, a tuple literal storing an `unknown` value, and `Object.fromEntries([])` in an `unknown` slot (TSL-E101, TSL-E116)"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf114-impl-T-P6-74
 claimed_at: 2026-12-18T14:15:35Z
 size: M
@@ -322,3 +322,13 @@ design reason (unlike `===`, R-Identity, `TSL-E303`). The Lean side is generic: 
 - Flakes: none. Full gate: not run (merge train §9.1; no solo exception: no §7 (a)/(b) path, not an exit task). `pnpm check` exits 0: left to the train.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-18T17:35Z · wf114-train-1 · review → in-progress (changes requested: merge train wf114-train-1 full gate red)
+- Train wf114-train-1 (§9.1) carried T-P6-74 alone at a524b48e0 (stack = fast-forward of main 9d093508a; R4 re-run on the stack top: TSIR goldens, Lean corpus and digest byte-identical, no regeneration commit). Full gate `pnpm check` on the stack top: **exit 1**, Test Files 4 failed | 589 passed, Tests 7 failed | 17465 passed (load 9-56 during the run).
+  - Baseline (not this task): 3 KNOWN-FAILURE `tests/differential/evaluate-decision.differential.test.ts`.
+  - **This task (deterministic):** `packages/tsir/test/version.test.ts` › "golden apps__field-path-project.tsir.json, stripped of its forms and of `hoisted`, decodes to the same value under tsir/0.2, tsir/0.1 and tsir/0 …" and `packages/tsir/test/form-migration.test.ts` › "(b) stripping every form from every golden and decoding as tsir/0.2 re-derives exactly the recorded forms" and "(b) the same over the pkg: calls …": `Error: ts-lean/tsir: libCall lib:es/ObjectConstructor#fromEntries at apps/field-path-project.ts:132: no call form accepts this call (an 'Object.fromEntries' result that is not a string-keyed plain object ('Record<string, V>')); a tsir/0.2 document read under tsir/0.3 derives each ES form with selectForm` (`validateLibCall`, packages/tsir/src/schema.ts:363). The regenerated golden's new `Object.fromEntries` call (projectRec/project) is not re-derivable by `selectForm` when its forms are stripped and read as tsir/0.2.
+  - Consequent: `tests/mutation-enumerate.test.ts` › "enumerates packages/tsir/src/ids.ts with the real run's options and runs no mutant" fails because its Stryker dry run runs the tsir suite and hits the same version.test.ts case ("There were failed tests in the initial test run").
+- Bisect (targeted, §9.1 step 5): `npx vitest run packages/tsir/test/version.test.ts packages/tsir/test/form-migration.test.ts` on main 9d093508a → 2 passed (200 tests); on a524b48e0 → 2 failed (3 failed | 197 passed). Reproduced; not a load flake.
+- Changes requested:
+  - [ ] Make the field-path-project golden pass the tsir form-migration/version re-derivation (the `Object.fromEntries` at apps/field-path-project.ts:132: either `selectForm` derives its form from the stripped document, or the tests' expectation changes with a reason). `packages/tsir/**` is outside this task's touches on main: amend touches per §6.3 first. Re-run the whole `packages/tsir` vitest suite and `tests/mutation-enumerate.test.ts` in the pre-review/pre-merge gate (the earlier pre-merge gate ran front, translate and cli only).
+- Branch left at its head; not merged. Next: implementer.
