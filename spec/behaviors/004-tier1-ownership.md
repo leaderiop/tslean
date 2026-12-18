@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-BEH-004 |
-> | Revision | 1.0 |
+> | Revision | 1.1 |
 > | Effective Date | 2026-12-01 |
 > | Status | Effective — normative behavior specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.1 (2026-12-18): CCR-EL-312 — T-P6-52: BEH-EL-016 states the seventh realm assumption (realm.7, `Date` objects; H-17, EL-COMP-007 §10) among the verbatim notes, `a:realm.1` … `a:realm.7`; BEH-EL-015 records a member call on a `Date` that is not a fresh `new Date(…)` as the located reliance `a:realm.7.<name>.<n>`, and refuses a cast into `Date` of a value that is not one (TSL-E305). |
 > | Change History | 1.0 (2026-12-01): CCR-EL-263 — T-P3-09: BEH-EL-013..016 give ADR-EL-012 its normative statements (mutation translated only under proven unique ownership, identity only on primitive operands, reflection only over exact values or a declared exact boundary, the realm assumed out loud and its reflected operations refused), with INV-EL-013..015 and their enforcing gates, and their acceptance scenarios REQ-EL-011 BDD-S52..S56 (`features/ts_lean_extract.feature`, the real `ts-lean extract`). |
 
 _Previous: [003 — claim levels](./003-claim-levels.md)_
@@ -126,6 +127,11 @@ REQUIREMENT: A first-position spread over a non-exact record, admitted only
 REQUIREMENT: A value whose runtime kind is not an object record (an array, a
   string, a `Map`, a `Set`, a function, a number) SHALL NOT flow into a
   declared record type (TSL-E305).
+REQUIREMENT: A member call on a `Date`-typed receiver that is not a fresh
+  `new Date(…)` of verified code, admitted only under realm assumption 7, SHALL
+  be recorded as the located reliance `a:realm.7.<name>.<n>` of its
+  declaration; a cast into `Date` of a value that is not a `Date` SHALL be
+  refused (TSL-E305).
 ```
 
 A record passed structurally may carry an excess own key, so `Object.keys`
@@ -145,11 +151,13 @@ names enforce it.
 
 ```text
 REQUIREMENT: Every extracted TSIR module SHALL carry the realm assumptions
-  `a:realm.1` … `a:realm.6`, kind `realm`, whose notes are verbatim:
+  `a:realm.1` … `a:realm.7`, kind `realm`, whose notes are verbatim:
   "builtins unmodified"; "no Proxies"; "no accessors/`valueOf` on data
   types"; "no cross-`await` shared mutable state"; "bounded recursion depth
   (no `RangeError` stack overflow)"; "declared properties are own,
-  enumerable data properties". The verification report SHALL list them in
+  enumerable data properties"; "a value typed `Date` is an object with a
+  [[DateValue]] internal slot whose prototype chain includes this realm's
+  %Date.prototype% (`instanceof Date` holds)". The verification report SHALL list them in
   its assumption register (kind `realm`).
 REQUIREMENT: Where an assumption can be enforced structurally it SHALL be: a
   call of a reflected realm operation (`Reflect.get`/`set`/`has`/`ownKeys`/
@@ -168,7 +176,8 @@ REQUIREMENT: Anything outside the Tier-1 rules SHALL be refused with a located
 
 ADR-EL-012 lists five realm assumptions; the sixth ("declared properties are
 own, enumerable data properties") was added by human gate H-12 (option b,
-EL-COMP-007 §10). The user-visible contract is REQ-EL-011 BDD-S56:
+EL-COMP-007 §10), and the seventh (`Date` objects) by human gate H-17 (D-17,
+T-P6-52). The user-visible contract is REQ-EL-011 BDD-S56:
 `Reflect.get(b, "v")` is refused at the call with `TSL-E310`, the plain read
-`b.v` extracts, and the written `program.tsir.json` states the six realm
+`b.v` extracts, and the written `program.tsir.json` states the seven realm
 assumptions of the module verbatim, in order.

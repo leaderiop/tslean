@@ -1,5 +1,5 @@
 // T-P2-133: the realm assumptions (spec 007 §10, ADR-EL-012) at their own interface, in process. Every module of a program
-// states the six realm assumptions once, in catalogue order, beside the assumptions it already has; attaching again adds
+// states the seven realm assumptions once, in catalogue order, beside the assumptions it already has; attaching again adds
 // nothing. The TSL-E310 refusals name the record and the member of an accessor or `valueOf` member, and spell a refused
 // realm operation from its catalogue ref.
 import { describe, expect, it } from "vitest"
@@ -26,7 +26,7 @@ const ids = (program: TsirProgram, index: number) => program.modules[index]!.ass
 const REALM_IDS = REALM_ASSUMPTIONS.map((_, i) => `a:realm.${i + 1}`)
 
 describe("attachRealmAssumptions", () => {
-  it("appends the six realm assumptions to every module, in order, after the module's own", () => {
+  it("appends the seven realm assumptions to every module, in order, after the module's own", () => {
     const own = { id: "a:exact.1", k: "exact", span: SPAN, note: "own" } as unknown as Assumption
     const program = programOf(moduleWith("a.ts", [own]), moduleWith("b.ts", []))
     attachRealmAssumptions(program, SPAN)
@@ -40,10 +40,10 @@ describe("attachRealmAssumptions", () => {
     const stated = { id: "a:realm.3", k: "realm", span: SPAN, note: "stated earlier" } as unknown as Assumption
     const program = programOf(moduleWith("a.ts", [stated]))
     attachRealmAssumptions(program, SPAN)
-    expect(ids(program, 0)).toEqual(["a:realm.3", "a:realm.1", "a:realm.2", "a:realm.4", "a:realm.5", "a:realm.6"])
+    expect(ids(program, 0)).toEqual(["a:realm.3", "a:realm.1", "a:realm.2", "a:realm.4", "a:realm.5", "a:realm.6", "a:realm.7"])
     expect(program.modules[0]!.assumptions[0]!.note).toBe("stated earlier")
     attachRealmAssumptions(program, SPAN)
-    expect(ids(program, 0)).toHaveLength(6)
+    expect(ids(program, 0)).toHaveLength(7)
   })
 
   it("leaves a program without modules unchanged", () => {

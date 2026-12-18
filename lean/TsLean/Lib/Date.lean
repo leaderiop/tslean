@@ -13,16 +13,19 @@ year/month/date decomposition, `WeekDay`, the hour/minute/second/millisecond
 fields, `MakeTime`, `MakeDay`, `MakeDate`, `MakeFullYear` and `TimeClip`.
 None of it reads the host: no clock, no time zone, no locale data.
 
-The one member the translator emits today is the static `Date.UTC`
-(§21.4.3.4, the call form `Date.UTC`, `utc` below): tempo's core
-(`yearDays`, `dayOfYear`; D-13 §6) reaches it and nothing host-dependent in
-it. Every `Date` object operation stays refused: `new Date()` and `Date.now()`
-read the clock, `Date.parse` of a non-ISO string is implementation-defined,
-the local-time getters and setters read the host time zone (`LocalTime`,
-§21.4.1.25), and a `Date`-typed value at a function boundary may be any object
-of that structural type; modelling those is the owner gate H-17. The
-decomposition functions are the model those members will read, validated
-now against Node by `lean/TsLean/Tests/GridDate.lean`
+The static `Date.UTC` (§21.4.3.4, the call form `Date.UTC`, `utc` below;
+T-P6-32) is the first member the translator emits: tempo's core (`yearDays`,
+`dayOfYear`; D-13 §6) reaches it. A `Date` object (T-P6-52, realm assumption 7,
+EL-COMP-007 §10) is the cell `Cell` below: one time value with the proof that
+it is one (NaN or an integer within `8.64e15`). `new Date(t)` (`ofTime`),
+`new Date(d)` (`copy`), `getTime`/`valueOf` (`timeValue`), the UTC getters
+and `setTime` / the `setUTC*` setters are modelled, validated against Node by
+`lean/TsLean/Tests/GridDateObjects.lean` (`scripts/grids/date-objects.mjs`).
+What stays refused reads the host: `new Date()` and `Date.now()` read the
+clock, `Date.parse` and `new Date(s)` of a non-ISO string are
+implementation-defined, and the local-time getters and setters read the host
+time zone (`LocalTime`, §21.4.1.25; realm.8). The decomposition functions are
+validated against Node by `lean/TsLean/Tests/GridDate.lean`
 (`scripts/grids/date.mjs`).
 
 **Arithmetic.** The specification computes `MakeTime`, `MakeDay` and

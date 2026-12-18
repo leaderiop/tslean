@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.27 |
+> | Revision | 1.28 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.28 (2026-12-18): CCR-EL-312 — T-P6-52 carries out human gate H-17 for its first half (D-17 decision 3, owner-delegated panel). §10 states a SEVENTH realm assumption verbatim, "a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)", and the realm.7 paragraph: coverage by origin only (ADR-EL-005), a flow into `Date` from a value that is not one refused (a cast `TSL-E305`, as T-P3-15 refuses a non-record flow), a located `a:realm.7.<name>.<n>` on every member call (the number-hint coercion's `valueOf` included) on a `Date` that is not a fresh `new Date(…)` of verified code, only number-hint coercion modelled (default and string hints stay refused), and the Node inputs the assumption excludes. Every module now carries `a:realm.1`…`a:realm.7`. A `Date` setter stays under R-ReceiverMutation (§4a): admitted on a fresh `new Date(…)` only. |
 > | Change History | 1.27 (2026-12-17): CCR-EL-331 — T-P6-72 gives a port operation call an R-External contract (§9, *A port operation*; EL-COMP-011 revision 1.10 §5): it neither modifies nor captures a place. A port operation is the implementation a Layer binds to the port, code whose body is not in the program, so nothing holds the handler to the contract: it is the Layer binding's ASSUMED contract (EL-COMP-011 §5), and it applies only to a call at whose own span the TSIR records it as an `external` assumption, which the Effect adapter writes at every port operation call that hands an operand a writable slot could be in (`packages/front/src/adapters/effect.ts`), so the assumption is in the register of every claim that rests on it. A port operation read out of the port as a value, a parameter, a local and every other function value of unknown body stay uncontracted (`TSL-E309`). `readonly` is still no contract. Status changes: `SignatureHistory.signaturesFor` (was `TSL-E309`) and `signatureCount` (was `TSL-E217`) are extracted. |
 > | Change History | 1.26 (2026-12-17): CCR-EL-327 — T-P5-13 gives the Effect rows an R-External contract (§9, *The Effect rows*): every `pkg:effect/Effect#…` row the adapter lowers to a `libCall` (and `Effect.gen`) captures every argument place and modifies none, and the capture is modelled (the row's result holds the operand, in JavaScript and in the Lean encoding of EL-COMP-011 §10), so a record handed to `Effect.fail`/`Effect.succeed` that another name reaches is accepted (T-P5-03b finding F6: `Effect.fail(e)` of a parameter was `TSL-E309`). A later write stays refused by the write rules (`TSL-E314`, `TSL-E313`, `TSL-E300`); and an Effect value is now a writable operand of an uncontracted call when its success or error channel can hold a writable slot (it was never one, T-P5-03b): code whose body is not in the program could run it and write what it fails or succeeds with (`TSL-E309`). The port forms stay uncontracted. No new diagnostic code. |
 > | Change History | 1.25 (2026-12-16): CCR-EL-321 — T-P2-140 narrows `TSL-E313` (§4a, *The owned local builder*, *A lambda's own builder*): a builder declared, updated and returned inside one lambda block body is judged in the lambda's own frame, with the same conditions as a function body's, and emitted as a `let mut` rebinding inside the lambda's `do` block (`xs.map((x) => { const out = []; out.push(x); return out })` extracts, `#guard`ed against Node). A builder of an enclosing frame that a lambda updates, reads or captures stays `TSL-E313` (the lambda may run any number of times, or never), as do a lambda's own builder read by a nested closure or stored, the map write-back inside a lambda, and a generator block's locals. No new diagnostic code. |
@@ -829,9 +830,11 @@ Every verification report states the following realm assumptions verbatim:
 
 > builtins unmodified; no Proxies; no accessors/`valueOf` on data types; no cross-`await`
 > shared mutable state; bounded recursion depth (no `RangeError` stack overflow); declared
-> properties are own, enumerable data properties.
+> properties are own, enumerable data properties; a value typed `Date` is an object with a
+> [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype%
+> (`instanceof Date` holds).
 
-Two of the six are additionally enforced structurally where possible: a data type whose
+Two of the seven are additionally enforced structurally where possible: a data type whose
 declared member requires an accessor or exposes a `valueOf`/`toString`/`[Symbol.toPrimitive]`
 coercion path is refused with `TSL-E310` (the model cannot observe the indirection), and so
 is a call to a reflected realm operation (a catalogue row whose `facts.realm` is `refused`, T-BLT-05) — `Reflect.get`/`set`/`has`/`ownKeys`/
@@ -842,8 +845,8 @@ test). Both are recognised by resolved origin only (ADR-EL-005), never callee te
 value shadowing a realm name (a local object called `Reflect`) is unaffected. A shared mutable
 value live across an `await` boundary in an async function is refused with `TSL-E308` (the
 resumption order is not modeled in v0). The remaining assumptions are reported, not enforced.
-Every TSIR module carries the six as `realm` assumptions `a:realm.1`…`a:realm.6` (T-P3-08,
-T-P3-11); the structural refusals are T-P3-12/T-BUG-05 (`TSL-E310`) and P5-05 (`TSL-E308`).
+Every TSIR module carries the seven as `realm` assumptions `a:realm.1`…`a:realm.7` (T-P3-08,
+T-P3-11, T-P6-52); the structural refusals are T-P3-12/T-BUG-05 (`TSL-E310`) and P5-05 (`TSL-E308`).
 
 The sixth (human gate H-12, option b) is about how a DECLARED property is stored, not about which
 keys exist: a value may still carry excess own keys (§6). It also excludes, at the program's
@@ -871,6 +874,49 @@ flows structurally into any record declaring those names (Node: with
 `const v: { _tag: string; message: string } = new F({ message: "m" })`, `v.message` is `"m"` but
 `{ ...v }.message` is `undefined`). Assumption 6 is therefore never credited for those three names:
 §6 condition 3 refuses a spread that would copy one (review of T-P3-11).
+
+The seventh (human gate H-17, D-17 decision 3; T-P6-52) is what admits a `Date` object. Method
+identity comes from the first ("builtins unmodified") and is not repeated; the seventh says that a
+value typed `Date` HAS the slot and the intrinsic prototype chain those members read.
+
+- *Coverage by origin only.* It covers the types that resolve, by origin, to the ES-lib `Date`
+  interface (ADR-EL-005): every declaration of the type's symbol is in a lib file. A user type
+  named `Date`, a program's augmentation of the global `Date`, an interface extending it and a
+  class extending it are no `Date` (`TSL-E230`, `TSL-E121`). The model of such a value is the
+  time-value cell `TsLean.JsDate.Cell` of `lean/TsLean/Lib/Date.lean` (EL-COMP-006 §4).
+- *No other value becomes one.* Inside verified code a flow into `Date` from a value that is not
+  one is refused: a cast `o as Date` of another type (`TSL-E305`, as §6 refuses a non-record value
+  flowing into a declared record, T-P3-15), an object literal (no record type maps to `Date`,
+  `TSL-E214`), a subclass instance (`TSL-E121`).
+- *Located reliances.* A member call on a `Date`-typed receiver that is not a fresh intrinsic
+  `Date` of verified code (`new Date(…)`, which builds its slot directly, §21.4.2.1, and never
+  calls an overridable member) relies on the seventh: the declaration carries a located
+  `a:realm.7.<name>.<n>` at the call (n from 1 in source order), in the module's assumptions next
+  to the module-wide `a:realm.7`, and in `ExtractResult.realmReliances`, the same way the sixth's
+  spreads do. The number-hint coercion of a `Date` (below) is a call of its `valueOf` and relies on
+  it likewise. `new Date(d)` reads `d`'s slot directly and relies on nothing. The reliances are the
+  assumption's whole trusted surface: realm.7 is not falsifiable by the DRT (a generator only
+  produces real Dates, and a `Date` has no tsl-value/0 codec), so they are kept exact.
+- *Coercion.* Date's `valueOf` and `[Symbol.toPrimitive]` are ES-lib declarations, so `TSL-E310`'s
+  user-type rule already skips them (1.8). Only number-hint coercion is modelled: unary `+` and
+  `-`, the relational operators and every arithmetic operator but binary `+` read the time value
+  (ToPrimitive with hint number calls `Date.prototype[@@toPrimitive]("number")`, §21.4.4.45, which
+  calls `valueOf` first). The default and string hints stay refused: binary `+` and a template
+  literal (`TSL-E219`), `==` (`TSL-E200`), `String(d)` (`TSL-E219`), `toString`, `toISOString`,
+  `toJSON` and `toLocale*` (`TSL-E214`: their output carries an implementation-defined format and,
+  for the local forms, zone name). Identity (`===`, a `Map` key, a `Set` element, `includes`) is
+  §5's and stays refused (`TSL-E303`, `TSL-E304`).
+- *Writes.* A `Date` setter writes its receiver: it stays under R-ReceiverMutation (§4a) and is
+  admitted on a fresh `new Date(…)` only, where its result is the only thing anyone sees (`const
+  a = d; a.setTime(5); d.getTime()` is `TSL-E313`, never modelled as a copy). The local-time members
+  (`getDate`, `getHours`, `setDate`, `getTimezoneOffset`, …), `new Date()` and `new Date(s)` read the
+  host time zone, the clock or a string and stay refused (`TSL-E214`).
+- *Excluded inputs.* At the program's boundary the assumption excludes, in Node: a subclass
+  instance whose override is reached without a copy (`class S extends Date { getTime() { return 7 } }`);
+  `Object.create(Date.prototype)`, whose `getTime()` throws a `TypeError` (no slot); a cross-realm
+  Date, `vm.runInNewContext("new Date(0)") instanceof Date === false`; a Date whose prototype was
+  changed by `Object.setPrototypeOf`. On each, Node throws or calls user code and the model returns
+  a value.
 
 `this`-mutation of a shared receiver is the §4 rule read with `this` as the parameter: a
 method body that mutates through `this` is translated only when every call site presents a
@@ -929,8 +975,9 @@ externals only it used), its outcome becomes `refused` with every code found for
 `error` diagnostic is added at its span, and every user of it is refused with `TSL-E217`,
 transitively. Refusing can change another declaration's verdict (a call site disappears), so the
 passes run to a fixpoint; the set of declarations only shrinks. The facts of §2 are then written
-into every surviving function's `ownership` field, and every module receives the six realm
-assumptions of §10, then the per-declaration reliances on the sixth and the declared exact
+into every surviving function's `ownership` field, and every module receives the seven realm
+assumptions of §10, then the per-declaration reliances on the sixth, those on the seventh (one per
+`Date` member call on a receiver that is not a fresh `new Date(…)`, T-P6-52) and the declared exact
 boundaries of its surviving functions (§6).
 
 The translator consumes the effect summary and these facts (CCR-EL-216, T-OUT-03; EL-COMP-008

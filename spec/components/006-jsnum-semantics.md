@@ -4,10 +4,11 @@
 >
 > | Property | Value |
 > | --- | --- |
-> | Revision | 1.5 |
+> | Revision | 1.6 |
 > | Effective Date | 2026-12-02 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.6 (2026-12-18): CCR-EL-312 — T-P6-52 (realm.7): §4 names the `Date` object call forms `Date.new:time`, `Date.new:copy`, `Date.timeValue`, `Date.getUTC` and `Date.setUTC` as `FormId`s of the built-in catalogue, over the time-value cell `TsLean.JsDate.Cell` (`lean/TsLean/Lib/Date.lean`): TimeClip after every constructor and setter, `nan` kept by the getters and setters, the failures of `Date.UTC`. |
 > | Change History | 1.5 (2026-12-15): CCR-EL-311 — T-P6-32 (ADR-EL-008): §4 names the call form `Date.UTC` as a `FormId` of the built-in catalogue: `Date.UTC(…)` over one to seven plain numbers is the UTC time value of the time-value model `lean/TsLean/Lib/Date.lean` (an `int` or `nan`), with the model failures `nonIntegral` (a `frac` argument), `unsafeNumber` (a result of a `MakeTime`/`MakeDay`/`MakeDate` double operation outside the safe range) and `unsupported` (a year or month outside the engine's `MakeDay` range). |
 > | Change History | 1.4 (2026-12-11): CCR-EL-288 — T-P0-62 (TSL-C1): §3 states the `a ** b` / `Math.pow(a, b)` row per step of ECMA-262 Number::exponentiate (§6.1.6.1.3). The special-value steps are exact in ECMAScript and now exact in the model: a `nan` exponent gives `nan`, a zero exponent `int 1` (`NaN ** 0 = 1`), a `nan` base `nan`, an infinite base or exponent the infinity or zero the steps name (`1 ** ±Infinity = NaN`, `2 ** -Infinity = 0`, `(-Infinity) ** 3 = -Infinity`), a negative finite base under a non-integral exponent `nan`, `1 ** x = 1`, `(-1) ** j` by parity (any int `j`, safe or not). A fraction or an erased `frac` value that decides the result fails `nonIntegral` (`2 ** -1`, `4 ** 0.5`), a folded zero under a negative odd exponent fails `signOfZero` (`0 ** -1` is `Infinity`, `-0 ** -1` `-Infinity`), and only the implementation-approximated last step keeps the exact-safe-power engine assumption (`unsupported` otherwise). Before, every shape outside safe non-negative int powers failed `unsupported`. The front end lowers `a ** b` to the `Math.pow` libCall (EL-COMP-005 §6), so both forms share this row. Node-derived grid: `lean/TsLean/Tests/GridNum.lean` (`scripts/grids/num.mjs`, the value cross plus a 14 × 16 cross of small integers and special values); Node-vs-Lean rows: `packages/translate/test/exponentiation.test.ts`. |
 > | Change History | 1.3 (2026-12-02): CCR-EL-280 — T-P6-18: §5 adds the rows of the ES global functions `parseInt` and `parseFloat` (ECMA-262 §19.2.5, §19.2.4) and of `Number(s)`, `Boolean(a)`, `String(b)`, `Number(b)` called without `new` (§21.1.1.1, §20.3.1.1, §22.1.1.1), over the exact parsed value: a safe integer is `int`, a value of at least `2^1024` an infinity, a decimal far from every integer `frac`, one of at most `2^-1076` `int 0`, and the model fails `unsafeNumber` beyond the safe range and `unsupported` where the rounding may land on an integer or on zero. §4 names their call forms `globalThis.parseInt`, `globalThis.parseFloat`, `globalThis.isNaN`, `globalThis.isFinite`, `globalThis.String`, `globalThis.Number`, `globalThis.Boolean` as `FormId`s (the global `isNaN`/`isFinite` over a number are the `Number` predicates of §4). §7 no longer refuses `Number(string)`, `parseInt`, `parseFloat`; unary `+` on strings and implicit coercion stay refused. The grid `lean/TsLean/Tests/GridGlobals.lean` (`scripts/grids/globals.mjs`) checks the rows against Node. |
@@ -218,6 +219,29 @@ a year or month outside the engine's `MakeDay` range (V8: a year within
 `undefined` is not a plain number (`Date.UTC(2024, undefined)` is NaN, not
 January) and the call stays an opaque external. The call reads no host state;
 `Date.now()` and `Date.parse(s)` do, and are refused `TSL-E214`.
+
+The `Date` object forms (CCR-EL-312, T-P6-52; realm assumption 7, EL-COMP-007
+§10) are `FormId`s of the same catalogue area. A value typed `Date` (by origin,
+the ES-lib `Date`) is the time-value cell `TsLean.JsDate.Cell` of
+`lean/TsLean/Lib/Date.lean`: one time value, `nan` or an `int` at most 8.64e15
+in magnitude. `Date.new:time` is `new Date(t)` of a plain number,
+`TimeClip(ToNumber(t))` (ECMA-262 §21.4.2.1 step 4.b-c; a `nan` or infinite
+`t`, or one beyond 8.64e15 in magnitude, gives `nan`; a `frac` `t` fails
+`nonIntegral`). `Date.new:copy` is `new Date(d)` of a `Date`, a new cell with
+`d`'s time value (step 4.a reads the slot, no member is called).
+`Date.timeValue` is `d.getTime()`, `d.valueOf()` and the number-hint coercion
+of `d` (unary `+` and `-`, the relational operators and every arithmetic
+operator but binary `+`): the time value. `Date.getUTC` is the UTC getters
+`getUTCFullYear`, `getUTCMonth`, `getUTCDate`, `getUTCDay`, `getUTCHours`,
+`getUTCMinutes`, `getUTCSeconds`, `getUTCMilliseconds` (§21.4.4.12-19): an
+`int` field of the time value, `nan` for an invalid date. `Date.setUTC` is
+`setTime` and the `setUTC*` setters (§21.4.4.27-36) over plain numbers: the new
+time value, TimeClip-ped, `nan` kept on an invalid date (except
+`setUTCFullYear`, which starts from +0), an absent optional argument the date's
+own field, with the failures of `Date.UTC` above; it is selected on a fresh
+`new Date(…)` receiver only (EL-COMP-007 §4a, `TSL-E313`). The local-time
+members, the string conversions, `new Date()` and `new Date(s)` select no form
+and are refused `TSL-E214`.
 
 ## 5. Conversion and display
 
