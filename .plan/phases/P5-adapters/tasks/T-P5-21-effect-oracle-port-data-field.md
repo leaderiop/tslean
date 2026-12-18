@@ -3,7 +3,7 @@ id: T-P5-21
 title: "The Lean DRT oracle and the Node stubs run an Effect computation whose port record has a data (non-function) field"
 phase: P5
 lane: drt
-status: claimed
+status: in-progress
 owner: wf110-impl-T-P5-21
 claimed_at: 2026-12-18T05:49Z
 size: M
