@@ -83,6 +83,18 @@
         "line": 1,
         "start": 0
       }
+    },
+    {
+      "id": "a:effect.sequential.authorize",
+      "k": "realm",
+      "note": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread.",
+      "span": {
+        "column": 26,
+        "end": 1319,
+        "file": "apps/authorization-service.ts",
+        "line": 31,
+        "start": 975
+      }
     }
   ],
   "constants": [

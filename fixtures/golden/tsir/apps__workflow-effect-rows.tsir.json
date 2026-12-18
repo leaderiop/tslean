@@ -263,6 +263,150 @@
         "line": 1,
         "start": 0
       }
+    },
+    {
+      "id": "a:effect.sequential.allRow",
+      "k": "realm",
+      "note": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread.",
+      "span": {
+        "column": 23,
+        "end": 2596,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 54,
+        "start": 2477
+      }
+    },
+    {
+      "id": "a:effect.sequential.catchRow",
+      "k": "realm",
+      "note": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread.",
+      "span": {
+        "column": 25,
+        "end": 2224,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 48,
+        "start": 2123
+      }
+    },
+    {
+      "id": "a:effect.sequential.catchTagRow",
+      "k": "realm",
+      "note": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread.",
+      "span": {
+        "column": 28,
+        "end": 2097,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 45,
+        "start": 1977
+      }
+    },
+    {
+      "id": "a:effect.sequential.failRow",
+      "k": "realm",
+      "note": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread.",
+      "span": {
+        "column": 24,
+        "end": 1607,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 36,
+        "start": 1501
+      }
+    },
+    {
+      "id": "a:effect.sequential.flatMapRow",
+      "k": "realm",
+      "note": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread.",
+      "span": {
+        "column": 27,
+        "end": 1948,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 42,
+        "start": 1836
+      }
+    },
+    {
+      "id": "a:effect.sequential.genRow",
+      "k": "realm",
+      "note": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread.",
+      "span": {
+        "column": 23,
+        "end": 2854,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 57,
+        "start": 2620
+      }
+    },
+    {
+      "id": "a:effect.sequential.lookup",
+      "k": "realm",
+      "note": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread.",
+      "span": {
+        "column": 23,
+        "end": 1393,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 27,
+        "start": 1216
+      }
+    },
+    {
+      "id": "a:effect.sequential.mapRow",
+      "k": "realm",
+      "note": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread.",
+      "span": {
+        "column": 23,
+        "end": 1808,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 40,
+        "start": 1718
+      }
+    },
+    {
+      "id": "a:effect.sequential.optionRow",
+      "k": "realm",
+      "note": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread.",
+      "span": {
+        "column": 26,
+        "end": 2453,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 52,
+        "start": 2372
+      }
+    },
+    {
+      "id": "a:effect.sequential.resultRow",
+      "k": "realm",
+      "note": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread.",
+      "span": {
+        "column": 26,
+        "end": 2345,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 50,
+        "start": 2251
+      }
+    },
+    {
+      "id": "a:effect.sequential.succeedRow",
+      "k": "realm",
+      "note": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread.",
+      "span": {
+        "column": 27,
+        "end": 1476,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 34,
+        "start": 1421
+      }
+    },
+    {
+      "id": "a:effect.sequential.syncRow",
+      "k": "realm",
+      "note": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread.",
+      "span": {
+        "column": 24,
+        "end": 1694,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 38,
+        "start": 1632
+      }
     }
   ],
   "constants": [],

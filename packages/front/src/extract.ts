@@ -15,6 +15,7 @@ import { listExactConstantReflection, REALM_SIX, type ExactnessViolation, type R
 import { attachOwnershipFacts, ownershipFindings } from "./ownership/integrate.ts"
 import { dateReliances, realmAssumptions, REALM_SEVEN } from "./ownership/realm.ts"
 import { asyncAssumptions } from "./adapters/async.ts"
+import { effectAssumptions } from "./adapters/effect.ts"
 import { libraryRegistry, type LibraryRegistry } from "./registry/index.ts"
 import { refineMutationEffects, refineThrowEffects } from "./effects.ts"
 import { analyzeThrownTypes, applyThrownTypes } from "./throws.ts"
@@ -208,6 +209,9 @@ export async function extractProgram(
         pushAll(assumptions, records.filter((r) => own(r.decl)).map((r): Assumption => ({ id: r.id, k: "realm", span: r.span, note: r.note })))
         // Every surviving async function: no concurrent interleaving is modelled (T-P5-05, realm assumption 4, located).
         pushAll(assumptions, asyncAssumptions(module))
+        // Every surviving declaration that builds or returns an Effect computation: sequential semantics only
+        // (T-P5-17, EL-COMP-011 §7, located).
+        pushAll(assumptions, effectAssumptions(module))
         pushAll(assumptions, module.functions.flatMap((fn) => boundaries.assumptions.get(fn.id) ?? []))
       }
       pushAll(program.diagnostics as unknown as Diagnostic[], boundaries.diagnostics)

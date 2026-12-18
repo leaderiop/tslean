@@ -107,6 +107,18 @@
         "line": 1,
         "start": 0
       }
+    },
+    {
+      "id": "a:effect.sequential.transfer",
+      "k": "realm",
+      "note": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread.",
+      "span": {
+        "column": 25,
+        "end": 2411,
+        "file": "apps/ledger-service.ts",
+        "line": 48,
+        "start": 1665
+      }
     }
   ],
   "constants": [],

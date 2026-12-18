@@ -3,7 +3,7 @@ id: T-P5-17
 title: "Record the Effect adapter's sequential-only assumption (EL-COMP-011 §7) on every extracted Effect computation"
 phase: P5
 lane: adapters
-status: claimed
+status: in-progress
 owner: wf112-impl-T-P5-17
 claimed_at: 2026-12-18T10:45:13Z
 size: S

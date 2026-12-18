@@ -107,6 +107,18 @@
         "line": 77,
         "start": 2679
       }
+    },
+    {
+      "id": "a:effect.sequential.processPayment",
+      "k": "realm",
+      "note": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread.",
+      "span": {
+        "column": 31,
+        "end": 2483,
+        "file": "apps/payment-service.ts",
+        "line": 61,
+        "start": 1911
+      }
     }
   ],
   "constants": [

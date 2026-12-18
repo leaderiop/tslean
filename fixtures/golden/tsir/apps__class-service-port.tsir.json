@@ -83,6 +83,30 @@
         "line": 1,
         "start": 0
       }
+    },
+    {
+      "id": "a:effect.sequential.Directory.findUser",
+      "k": "realm",
+      "note": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread.",
+      "span": {
+        "column": 30,
+        "end": 1077,
+        "file": "apps/class-service-port.ts",
+        "line": 26,
+        "start": 1025
+      }
+    },
+    {
+      "id": "a:effect.sequential.lookupName",
+      "k": "realm",
+      "note": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread.",
+      "span": {
+        "column": 27,
+        "end": 1265,
+        "file": "apps/class-service-port.ts",
+        "line": 29,
+        "start": 1107
+      }
     }
   ],
   "constants": [],

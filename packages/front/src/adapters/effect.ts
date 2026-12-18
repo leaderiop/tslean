@@ -25,7 +25,7 @@
  * declaration is withheld for using the adapter's runtime surface: the TSL-E400
  * gate is gone, and the translator emits each lowered computation or refuses
  * it, located (TSL-E500), never as something else. */
-import type { Diagnostic, LibModelId, SourceSpan, TsirExpr, TsirField, TsirType, TypeId } from "@ts-lean/tsir"
+import type { Assumption, Diagnostic, LibModelId, SourceSpan, TsirConst, TsirExpr, TsirField, TsirFunction, TsirModule, TsirType, TypeId } from "@ts-lean/tsir"
 import { isPrimitiveType } from "@ts-lean/tsir"
 import { CheckerPanicError, certain, SyntaxKind } from "../tsapi.ts"
 import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "../tsapi.ts"
@@ -743,6 +743,44 @@ export function effectChannels(type: TsirType): readonly [TsirType, TsirType, Ts
 
 export function spanIn(node: Node, sf: SourceFile, repoRoot: string): SourceSpan {
   return spanOf(node, sf, repoRoot)
+}
+
+// --- the sequential-only assumption (EL-COMP-011 §7) ------------------------
+
+/** The id prefix of the per-declaration sequential-only assumption (EL-COMP-011 §7), located at the declaration:
+ * `a:effect.sequential.<name>`, kind `realm` (a fact of the execution the model assumes, like the async adapter's
+ * `a:realm.4.<name>`, EL-COMP-011 §11). */
+export const EFFECT_SEQUENTIAL_PREFIX = "a:effect.sequential."
+
+/** The note of {@link effectAssumptions}: EL-COMP-011 §7's statement, verbatim. */
+export const EFFECT_SEQUENTIAL_NOTE =
+  "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
+
+/** Whether a TSIR value (a type, an expression, a body) holds the Effect carrier type anywhere: an Effect computation
+ * is built, returned, taken or bound there. Spans and other strings never match: only a `lib` node of `EFFECT_TYPE`. */
+function holdsEffect(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(holdsEffect)
+  if (value === null || typeof value !== "object") return false
+  const node = value as { readonly k?: unknown; readonly model?: unknown }
+  if (node.k === "lib" && node.model === EFFECT_TYPE) return true
+  return Object.values(value).some(holdsEffect)
+}
+
+/** The located sequential-only assumption of every declaration of a module that survived extraction and builds or
+ * returns an Effect computation (its type, a parameter or a node of its body holds the carrier type): one per
+ * declaration, at its span, whose note is EL-COMP-011 §7's statement verbatim, so every report of a module using the
+ * adapter states it through the assumption register (T-P5-17). Functions first, then constants, each in module order. */
+export function effectAssumptions(module: TsirModule): Assumption[] {
+  const decls = [
+    ...module.functions.filter((fn: TsirFunction) => holdsEffect([fn.result, fn.params, fn.body])),
+    ...module.constants.filter((c: TsirConst) => holdsEffect([c.type, c.value])),
+  ]
+  return decls.map((d) => ({
+    id: `${EFFECT_SEQUENTIAL_PREFIX}${d.name}` as Assumption["id"],
+    k: "realm" as const,
+    span: d.span,
+    note: EFFECT_SEQUENTIAL_NOTE,
+  }))
 }
 
 // --- expressions (EL-COMP-011 §3, §4, §5, §7, §10) --------------------------

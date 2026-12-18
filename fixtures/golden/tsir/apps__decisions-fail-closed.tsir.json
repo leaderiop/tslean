@@ -83,6 +83,18 @@
         "line": 1,
         "start": 0
       }
+    },
+    {
+      "id": "a:effect.sequential.resolveAttribute",
+      "k": "realm",
+      "note": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread.",
+      "span": {
+        "column": 33,
+        "end": 2092,
+        "file": "apps/decisions-fail-closed.ts",
+        "line": 47,
+        "start": 1882
+      }
     }
   ],
   "constants": [
