@@ -108,3 +108,14 @@ T-P5-14 had to record its two semantic decisions (stub reply sequences vs a pure
 - baseline-only: n/a (full gate is the train's, §9.1).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-18T16:30Z · wf110-rev-T-P5-16 · review → review (approved (train), re-board)
+- Context: train wf110-train-1 ran T-P5-16 green below the culprit T-P5-21 (231319901, on the T-P5-21 branch, not main); per §9.1 step 5 the green prefix boards the next train. The implementer (wf110-impl-T-P5-16) made no change (accepted: a new implementer entry would push `train: ready` off the end of the handoff). Re-reviewed independently on the tree rebased onto main ca1926fb6 (main moved by 2 plan commits only: T-P5-21 and T-P6-73 task-file amendments, no overlap).
+- Diff `main...HEAD`: 3 paths (task file, `spec/README.md`, `spec/components/011-effect-adapter.md`), all inside touches on main (`check-plan --touches-diff T-P5-16` → exit 0); tracker diff empty. Text re-checked against EL-COMP-009 §7.6 *Still refused* and `packages/translate/src/oracle.ts` on main (`EFFECT_NO_CODEC`, `EFFECT_DATA_NO_CODEC` on a channel and a port operation's channel, backward-mode refusal, `portsOf` shape refusals covered by "a requirement `R` or port shape EL-COMP-009 §7.6 does not admit"); encoding pointed to, not restated (Pitfall); link anchor `#76-effect-functions` matches the heading "### 7.6 Effect functions".
+- Acceptance (rebased tree): `check-registries` → exit 0 (5 registries OK); `check-links` → exit 0 (288 links); `check-ccr` → exit 0 (331 registered, 331 cited).
+- Mutations (reviewer, independent): CCR-EL-338 in the README row renamed to CCR-EL-998 → `check-ccr` exit 1 (killed); CCR-EL-338 citations removed from EL-COMP-011 → `check-ccr` exit 1 ("registered but never cited", killed); link anchor changed to `#99-nope` → `check-links` exit 0 (survivor: pre-existing gate scope, it checks no anchor inside `spec/components/`; anchor checked by hand). 2/2 gate mutations killed, restored.
+- Pre-merge gate (rebased onto main ca1926fb6): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0 (756 tasks valid, warnings only: stale tracker on the branch by design, V11 globs); no `packages/*` file changed (no package suite), no check-step input changed. R4: no regenerated artifact listed (n/a). No §8.1 hub held. Not a solo exception.
+- Load: 8.32 11.17 16.09.
+- baseline-only: n/a (full gate is the train's, §9.1).
+- Verdict: approved (train)
+train: ready
