@@ -310,6 +310,11 @@ function repositoryRelativeWrites(source: string, importedConstants: readonly st
   return hits
 }
 
+/** The walks' verdict on one file: `<file>:<line>  <call>` per flagged write, judged at its repository-relative path `rel` (which fixes where a root value leads, T-P5-20). */
+function fileOffenders(rel: string, source: string, importedConstants: readonly string[]): readonly string[] {
+  return repositoryRelativeWrites(source, importedConstants, rel).map((hit) => `${rel}:${hit.line}  ${hit.text.trim()}`)
+}
+
 /** Top-level arguments of the call whose `(` ends just before `from` (balanced over (), [], {} and quotes; enough for the shapes scanned). */
 function callArguments(source: string, from: number): readonly string[] {
   const args: string[] = []
@@ -434,6 +439,8 @@ describe("no test-side file writes a repository-relative path (static tripwire)"
     expect(repositoryRelativeWrites(`const here = fileURLToPath(new URL("${up(1)}", import.meta.url))\n${write}`, [], "tests/a.test.ts")).toHaveLength(1)
     expect(repositoryRelativeWrites(`const here = decodeURIComponent(new URL("${up(1)}/", import.meta.url).pathname.replace(/\\/$/, ""))\n${write}`, [], "tests/a.test.ts")).toHaveLength(1)
     expect(repositoryRelativeWrites(`const dirOf = ${OWN_DIR}\nconst top = path.resolve(dirOf, "${up(3)}")\nconst here = top\n${write}`, [], EFFECT_TEST)).toHaveLength(1)
+    // a URL joined onward is not the directory itself
+    expect(repositoryRelativeWrites(`const here = join(fileURLToPath(new URL("${up(1)}", import.meta.url)), "fixtures")\n${write}`, [], "tests/a.test.ts")).toHaveLength(0)
     // a root-based const keeps the root's rule: only a tracked tree as its next segment makes it a repository path
     expect(repositoryRelativeWrites(`const top = resolve(import.meta.dirname, "${up(1)}")\nconst D = path.join(top, ".reports", "x")\nmkdirSync(D)`, [], "tests/a.test.ts")).toHaveLength(0)
     expect(repositoryRelativeWrites(`const top = resolve(import.meta.dirname, "${up(1)}")\nconst D = path.join(top, "${FX}")\nmkdirSync(path.join(D, "x"))`, [], "tests/a.test.ts")).toHaveLength(1)
@@ -459,6 +466,12 @@ describe("no test-side file writes a repository-relative path (static tripwire)"
     expect(repositoryRelativeWrites(`const top = resolve(import.meta.dirname, "${up(3)}")\nfunction f() { const top = mkdtempSync(join(tmpdir(), "x-"))\n${write} }`, [], EFFECT_TEST)).toHaveLength(0)
   })
 
+  it("V4: the walks judge each file at its own path (fileOffenders passes it on)", () => {
+    const three = `const top = resolve(import.meta.dirname, "${up(3)}")\nmkdtempSync(path.join(top, ".tmp", "x-"))`
+    expect(fileOffenders(EFFECT_TEST, three, [])).toEqual([`${EFFECT_TEST}:2  mkdtempSync(path.join(top, ".tmp", "x-")`])
+    expect(fileOffenders("tests/a.test.ts", three, [])).toEqual([])
+  })
+
   it("the destination of symlink/copy/rename is judged, not the source", () => {
     expect(repositoryRelativeWrites(`symlinkSync(${ROOT}_NODE_MODULES, path.join(tmp, "node_modules"), "dir")`)).toHaveLength(0)
     expect(repositoryRelativeWrites(`copyFileSync(path.join(${ROOT}, "a.ts"), path.join(tmp, "a.ts"))`)).toHaveLength(0)
@@ -478,10 +491,7 @@ describe("no test-side file writes a repository-relative path (static tripwire)"
     const offenders: string[] = []
     const shared = featuresConstants()
     for (const file of testSideFiles()) {
-      for (const hit of repositoryRelativeWrites(readFileSync(file, "utf8"), shared, path.relative(REPO, file))) {
-        const key = `${path.relative(REPO, file)}:${hit.line}`
-        if (!ALLOWED.includes(key)) offenders.push(`${key}  ${hit.text.trim()}`)
-      }
+      for (const offender of fileOffenders(path.relative(REPO, file), readFileSync(file, "utf8"), shared)) if (!ALLOWED.includes(offender.split("  ")[0]!)) offenders.push(offender)
     }
     expect(offenders).toEqual([])
   })
@@ -565,7 +575,7 @@ describe("no script writes a repository-relative path (static tripwire over scri
       const rel = path.relative(REPO, file)
       if (allowedFiles.includes(rel)) continue
       const source = readFileSync(file, "utf8")
-      for (const hit of repositoryRelativeWrites(source, shared.filter((name) => importedNames(source).includes(name)), rel)) offenders.push(`${rel}:${hit.line}  ${hit.text.trim()}`)
+      offenders.push(...fileOffenders(rel, source, shared.filter((name) => importedNames(source).includes(name))))
     }
     expect(offenders).toEqual([])
   })
