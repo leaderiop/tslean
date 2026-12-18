@@ -30,3 +30,23 @@ export const copied = (xs: readonly Pair[]): readonly Pair[] => [...xs]
 
 // `Object.fromEntries([])` whose context takes no `unknown` value (the `{}` of `Object.keys`): no carrier typing.
 export const keysOfEmpty = (): number => Object.keys(Object.fromEntries([])).length
+
+// A `filter` whose type predicate narrows an `unknown` element (`filterM` keeps the receiver's elements): refused at the call.
+export const onlyStrings = (xs: unknown[]): string[] => xs.filter((x): x is string => typeof x === "string")
+
+// The same with `x is object`.
+export const onlyObjects = (xs: unknown[]): object[] => xs.filter((x): x is object => typeof x === "object" && x !== null)
+
+// A predicate narrowing the `unknown` element of a pair.
+export const stringPairs = (xs: readonly Pair[]): readonly (readonly [string, string])[] => xs.filter((p): p is readonly [string, string] => typeof p[1] === "string")
+
+// The checker's inferred predicate (no annotation) narrowing `unknown` to `number`.
+export const numbersOf = (v: Record<string, unknown>): number[] => Object.entries(v).map(([, c]) => c).filter((c) => typeof c === "number")
+
+// A predicate narrowing a union of records holding `unknown` to one of them.
+type Tagged = { readonly tag: "a"; readonly v: unknown }
+type Other = { readonly tag: "b"; readonly v: unknown }
+export const taggedOnly = (xs: readonly (Tagged | Other)[]): readonly Tagged[] => xs.filter((x): x is Tagged => x.tag === "a")
+
+// A predicate narrowing a list of `unknown` values to a list of strings.
+export const emptyLists = (xs: readonly (readonly unknown[])[]): readonly (readonly string[])[] => xs.filter((x): x is readonly string[] => x.length === 0)

@@ -65,7 +65,8 @@ const INSPECTING_FORMS: ReadonlySet<FormId> = new Set<FormId>([
  * string-keyed plain object and `Object.fromEntries` into one (T-P6-46's `:record` forms, the carrier's own `obj` order kept
  * by `TsLean.JsMap.ownEntries` / `fromEntries`), `Array#map` and `Array#filter` (a callback judged by this same pass: its
  * parameters must be passthrough shapes, its body's uses are judged at their own positions, and a `filter` callback
- * returns a boolean, `elementCallbackForm`'s predicate rule, so no `unknown` value is tested for truthiness by the call).
+ * returns a boolean, `elementCallbackForm`'s predicate rule, so no `unknown` value is tested for truthiness by the call; a `filter` whose type predicate narrows the element is
+ * refused, {@link keepsElement}).
  * Their receiver, arguments and result must be passthrough shapes ({@link admittedShape}); every other library call over
  * an `unknown` value stays refused. */
 const PASSTHROUGH_FORMS: ReadonlySet<FormId> = new Set<FormId>(["Object.entries:record", "Object.fromEntries:record", "Array.map", "Array.filter"])
@@ -452,7 +453,45 @@ function objectSource(source: ObjectSourceOf, stored: boolean, sub: (child: Tsir
 function passthroughCall(e: Extract<TsirExpr, { readonly k: "libCall" }>, w: Walk): boolean {
   if (e.form === null || !PASSTHROUGH_FORMS.has(e.form) || !admittedShape(e.type, w)) return false
   if (e.receiver !== null && !admittedShape(e.receiver.type, w)) return false
+  if (e.form === "Array.filter" && (e.receiver === null || !keepsElement(e.receiver.type, e.type, w))) return false
   return e.args.every((a) => admittedShape(a.type, w))
+}
+
+/** Does a `filter` over a list of `receiver` keep its elements as they are, at the result `result` (T-P6-74)? The
+ * result's element is the receiver's, or the payload of an optional receiver element (`(W | undefined)[]` kept as `W[]`
+ * by a presence predicate, which the translator unwraps). A type predicate that narrows anything else (`x is string`
+ * over `unknown[]`, `p is [string, string]` over pairs, an inferred `typeof c === "number"`) would type the result at the
+ * narrowed element while `filterM` keeps the receiver's: refused (TSL-E101 at the call). */
+function keepsElement(receiver: TsirType, result: TsirType, w: Walk): boolean {
+  const r = unaliased(receiver, w.decls)
+  const t = unaliased(result, w.decls)
+  if (r.k !== "array" || t.k !== "array") return false
+  if (sameType(r.elem, t.elem, w)) return true
+  const elem = unaliased(r.elem, w.decls)
+  return elem.k === "option" && sameType(elem.some, t.elem, w)
+}
+
+/** Structural equality of two types, aliases resolved at every level (nominal declarations compared by name). */
+function sameType(a: TsirType, b: TsirType, w: Walk): boolean {
+  const x = unaliased(a, w.decls)
+  const y = unaliased(b, w.decls)
+  if (x.k !== y.k) return false
+  switch (x.k) {
+    case "array":
+      return sameType(x.elem, (y as typeof x).elem, w)
+    case "option":
+      return sameType(x.some, (y as typeof x).some, w)
+    case "tuple": {
+      const ys = (y as typeof x).elems
+      return x.elems.length === ys.length && x.elems.every((t, i) => sameType(t, ys[i]!, w))
+    }
+    case "map": {
+      const m = y as typeof x
+      return x.plain === m.plain && sameType(x.key, m.key, w) && sameType(x.value, m.value, w)
+    }
+    default:
+      return JSON.stringify(x) === JSON.stringify(y)
+  }
 }
 
 /** Does an array literal of type `type` store its `unknown` values in a passthrough shape (T-P6-74)? A tuple of

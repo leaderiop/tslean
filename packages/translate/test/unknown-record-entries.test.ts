@@ -107,6 +107,10 @@ function guards(): string[] {
     rows.push(isRecord(`fromPairs ${pairs(xs)}`, js.fromPairs!(xs) as Record<string, unknown>))
     const holes = xs.flatMap((p) => [p, undefined])
     rows.push(is(`present ${optionalPairs(holes)}`, pairs(js.present!(holes) as [string, unknown][])))
+    rows.push(is(`withoutA ${pairs(xs)}`, pairs(js.withoutA!(xs) as [string, unknown][])))
+  }
+  for (const xs of [[["a", 1], ["b", null], ["a", { a: 1 }], ["c", "a"]]] as [string, unknown][][]) {
+    rows.push(is(`withoutA ${pairs(xs)}`, pairs(js.withoutA!(xs) as [string, unknown][])))
   }
   for (const o of [{}, { b: 1, 2: -2, a: 0 }] as Record<string, number>[]) {
     const m = `(⟨[${Object.keys(o).map((k) => `(TsLean.JsKey.str ${s(k)}, ${n(o[k]!)})`).join(", ")}]⟩ : TsLean.JsMap TsLean.JsNum)`
@@ -114,6 +118,7 @@ function guards(): string[] {
   }
   for (const v of [{}, { a: 1, b: { c: null } }, null, undefined, [1, 2], "s", 0, ...OBJECTS]) {
     rows.push(is(`sizeIfPlain ${unknownTerm(v)}`, n(js.sizeIfPlain!(v) as number)))
+    rows.push(is(`sizeIfPlainParen ${unknownTerm(v)}`, n(js.sizeIfPlainParen!(v) as number)))
     rows.push(is(`entriesIfPlain ${unknownTerm(v)}`, pairs(js.entriesIfPlain!(v) as [string, unknown][])))
   }
   rows.push(isRecord("emptyRecord", js.emptyRecord!() as Record<string, unknown>))
@@ -169,6 +174,8 @@ describe("`unknown`-valued records through `Object.entries` / `fromEntries`, `ma
       is("emptyUnknown", unknownTerm({ k: null })),
       is(`sizeIfPlain ${unknownTerm([1])}`, n(0)),
       is(`emptyInOptionalPair ${s("k")} false`, optionalPair(["k", {}])),
+      is(`withoutA ${pairs([["a", 1], ["b", 2]])}`, pairs([["a", 1], ["b", 2]])),
+      is(`sizeIfPlainParen ${unknownTerm([1])}`, n(0)),
     ]
     for (const row of wrong) {
       const result = await lean(program([row]))

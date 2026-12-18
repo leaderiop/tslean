@@ -369,9 +369,8 @@ function unknownReadType(ctx: LowerContext, node: Node, typed: TypeAt): TsirType
  * value as it is. */
 function plainObjectSlotRead(ctx: LowerContext, node: Node, t: TsirType): boolean {
   if (t.k !== "map" || t.plain !== true || t.key.k !== "str" || !isUnknownType(t.value)) return false
-  let site = node
-  while (site.parent !== undefined && site.parent.kind === SyntaxKind.ParenthesizedExpression) site = site.parent
-  const slot = contextualType(ctx, site)
+  // The checker's contextual type of a parenthesised read is its parentheses' own (`sizeOf((c))`, row `sizeIfPlainParen`).
+  const slot = contextualType(ctx, node)
   return slot !== undefined && JSON.stringify(typeResolverOf(ctx).resolve(slot)) === JSON.stringify(t)
 }
 

@@ -11,6 +11,9 @@ export const indexedPairs = (v: Record<string, unknown>): ReadonlyArray<Pair> =>
 
 export const present = (xs: ReadonlyArray<Pair | undefined>): ReadonlyArray<Pair> => xs.filter((e): e is Pair => e !== undefined)
 
+// A `filter` that keeps the pairs as they are (no narrowing): the receiver's element is the result's.
+export const withoutA = (xs: ReadonlyArray<Pair>): ReadonlyArray<Pair> => xs.filter((p) => p[0] !== "a")
+
 export const fromPairs = (xs: ReadonlyArray<Pair>): Record<string, unknown> => Object.fromEntries(xs)
 
 export const emptyRecord = (): Record<string, unknown> => Object.fromEntries([])
@@ -45,6 +48,9 @@ const sizeOf = (v: Record<string, unknown>): number => Object.entries(v).length
 
 // Narrowed by the user predicate and read at a `Record<string, unknown>` parameter: read at the plain object.
 export const sizeIfPlain = (c: unknown): number => (isPlainObject(c) ? sizeOf(c) : -1)
+
+// Narrowed alike and read in parentheses at the `Record<string, unknown>` parameter: read at the plain object too.
+export const sizeIfPlainParen = (c: unknown): number => (isPlainObject(c) ? sizeOf((c)) : -1)
 
 // Narrowed alike, read by an own-key inspection: the carrier, as before.
 export const keysIfPlain = (c: unknown): number => (isPlainObject(c) ? Object.keys(c).length : -1)

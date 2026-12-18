@@ -12,7 +12,8 @@ import { extractProgram, type ExtractResult } from "../src/extract.ts"
  * an `unknown` value narrowed to `Record<string, unknown>` by a user predicate read at a slot of that type (the plain
  * object, which the translator extracts by `TsLean.Unknown.asObj`).
  * What stays refused: a list literal of bare `unknown` values, a library call that is no passthrough form, a callback
- * that inspects an `unknown` value by truthiness or identity, `Object.fromEntries([])` with no `unknown` context, a spread in a list literal of pairs, a narrowed
+ * that inspects an `unknown` value by truthiness or identity, a `filter` whose type predicate narrows the element (the
+ * result's element must be the receiver's, or its present payload: `unknown-uses.ts#keepsElement`), `Object.fromEntries([])` with no `unknown` context, a spread in a list literal of pairs, a narrowed
  * `object` in a slot typed `object`, and a `map` result that is no passthrough shape. Tested at `extractProgram`. */
 
 function repositoryRoot(): string {
@@ -72,7 +73,7 @@ function returned(f: TsirFunction): TsirExpr {
 const CARRIER_RECORD: TsirType = { k: "map", key: { k: "str" }, value: UNKNOWN_TYPE, plain: true }
 
 describe("`unknown`-valued records through the passthrough forms and tuple literals are extracted (T-P6-74)", () => {
-  it.each(["entriesOf", "projectedPairs", "indexedPairs", "present", "fromPairs", "emptyRecord", "pairOf", "pairOfRecord", "emptyUnknown", "emptyInPair", "emptyInOptionalPair", "objectInPair", "roundTrip", "pairList", "nonNullInPair", "strInPair", "typedEmpty", "sizeIfPlain", "keysIfPlain"])("%s is extracted", async (name) => {
+  it.each(["entriesOf", "projectedPairs", "indexedPairs", "present", "withoutA", "fromPairs", "emptyRecord", "pairOf", "pairOfRecord", "emptyUnknown", "emptyInPair", "emptyInOptionalPair", "objectInPair", "roundTrip", "pairList", "nonNullInPair", "strInPair", "typedEmpty", "sizeIfPlain", "sizeIfPlainParen", "keysIfPlain"])("%s is extracted", async (name) => {
     expect(outcomeOf(await extracted(), "input.ts", name)).toEqual({ status: "extracted", codes: [] })
   })
 
@@ -82,6 +83,7 @@ describe("`unknown`-valued records through the passthrough forms and tuple liter
     expect(forms("entriesOf")).toEqual(["Object.entries:record"])
     expect(forms("projectedPairs")).toEqual(["Array.map", "Object.entries:record"])
     expect(forms("present")).toEqual(["Array.filter"])
+    expect(forms("withoutA")).toEqual(["Array.filter"])
     expect(forms("fromPairs")).toEqual(["Object.fromEntries:record"])
     expect(forms("roundTrip")).toEqual(["Object.fromEntries:record", "Object.entries:record"])
   })
@@ -114,8 +116,10 @@ describe("`unknown`-valued records through the passthrough forms and tuple liter
 describe("an `unknown` value narrowed to `Record<string, unknown>` by a user predicate (T-P6-74)", () => {
   it("is read at the plain object where a `Record<string, unknown>` slot takes it, and as the carrier by an inspection", async () => {
     const result = await extracted()
-    const size = returned(fn(result, "sizeIfPlain")) as Extract<TsirExpr, { k: "cond" }>
-    expect(size.then).toMatchObject({ k: "call", args: [{ k: "var", type: CARRIER_RECORD }] })
+    for (const name of ["sizeIfPlain", "sizeIfPlainParen"]) {
+      const size = returned(fn(result, name)) as Extract<TsirExpr, { k: "cond" }>
+      expect(size.then, name).toMatchObject({ k: "call", args: [{ k: "var", type: CARRIER_RECORD }] })
+    }
     const keys = exprsOf(fn(result, "keysIfPlain").body as readonly TsirStmt[]).find((e) => e.k === "libCall" && e.form === "Object.keys:unknown")
     expect(keys).toMatchObject({ args: [{ k: "var", type: UNKNOWN_TYPE }] })
   })
@@ -132,6 +136,13 @@ describe("every other use stays refused (T-P6-74)", () => {
     ["toSets", "TSL-E101", 26, "the result holds an `unknown` value inside a array type"],
     ["copied", "TSL-E101", 29, "an element of an array literal (a stored `unknown` value)"],
     ["keysOfEmpty", "TSL-E116", 32, "`never` is unresolvable in v0"],
+    // A type predicate that narrows the element (`filterM` keeps the receiver's elements): TSL-E101 at the call.
+    ["onlyStrings", "TSL-E101", 35, "an argument of the library call `lib:es/Array#prototype.filter`"],
+    ["onlyObjects", "TSL-E101", 38, "an argument of the library call `lib:es/Array#prototype.filter`"],
+    ["stringPairs", "TSL-E101", 41, "an argument of the library call `lib:es/ReadonlyArray#prototype.filter`"],
+    ["numbersOf", "TSL-E101", 44, "an argument of the library call `lib:es/Array#prototype.filter`"],
+    ["taggedOnly", "TSL-E101", 49, "an argument of the library call `lib:es/ReadonlyArray#prototype.filter`"],
+    ["emptyLists", "TSL-E101", 52, "an argument of the library call `lib:es/ReadonlyArray#prototype.filter`"],
   ] as const)("%s is refused %s at line %i", async (name, code, line, message) => {
     const result = await extracted()
     expect(outcomeOf(result, "refused.ts", name)).toEqual({ status: "refused", codes: [code] })
