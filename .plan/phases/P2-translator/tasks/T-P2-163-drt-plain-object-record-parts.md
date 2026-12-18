@@ -3,9 +3,9 @@ id: T-P2-163
 title: "DRT's record walk (`recordParts`, `packages/drt/src/compare.ts`) descends into the values of a string-keyed plain object (the `map` marked `plain`), as it does into an ES `Map`"
 phase: P2
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf109-impl-T-P2-163
+claimed_at: 2026-12-18T01:42:38Z
 size: S
 priority: normal
 depends_on: [T-P2-158, T-P5-11]
