@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.29 |
+> | Revision | 1.30 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.30 (2026-12-18): CCR-EL-313 — T-P6-53 carries out D-17 decision 4 (H-17, owner-delegated panel): "ownership is enforced, not assumed". §4a moves the `Date` writers the value model has (`setTime`, `setUTC*`) out of R-ReceiverMutation's fresh-only list: such a setter statement on a LOCAL `Date` is admitted exactly where §4a admits the write of an owned local builder of the same provenance (*The `Date` setter*: declared in its frame by fresh storage, never assigned, every other occurrence a read or `return d`), and emitted as the rebinding of the local to the cell of the new time value, `d ← TsLean.JsDate.ofTime =<< TsLean.JsDate.setUTCDate d n`, never a value copy. The time-value getters (`getTime`, `getUTC*`) are reads of the receiver (their catalogue result is a value), so `d.setUTCDate(d.getUTCDate() + n)` keeps `d` owned. Every other operand keeps `TSL-E313` with its freshness witness: a parameter, a field, an alias (`const a = d; a.setUTCDate(5); d.getUTCDate()`), a capture, a module constant, the result of a user call (tempo's `const d = date(x)`: T-P6-75), a stored, kept or `finally`-written `Date`; the number-hint coercion and `new Date(d)` of the local are conservative refusals (both take `d` as a bare operand). §10's *Writes* bullet follows. Local-time setters stay `TSL-E214` (realm.8, T-P6-54); typed arrays, `DataView`, `ArrayBuffer`, `Map`/`Set` writers are unchanged. Tests: `packages/front/test/date-setters-local.test.ts`; Node-vs-Lean and the alias grid: `packages/translate/test/date-setters-local.test.ts`. |
 > | Change History | 1.29 (2026-12-18): CCR-EL-342 — T-P6-46 (EL-COMP-015 revision 1.7 §5) states in §6 that `Object.entries(o)` of a string-keyed plain object, the call form `Object.entries:record`, is no R-Exact finding: a `Record<string, V>` declares every string key, its carrier holds every own enumerable key of the object, never a declared subset, and no record value flows into one (the translation has no conversion, `TSL-E512`). `Object.keys`/`values` of such an object and every other reflective read keep the rule. |
 > | Change History | 1.28 (2026-12-18): CCR-EL-312 — T-P6-52 carries out human gate H-17 for its first half (D-17 decision 3, owner-delegated panel). §10 states a SEVENTH realm assumption verbatim, "a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)", and the realm.7 paragraph: coverage by origin only (ADR-EL-005), a flow into `Date` from a value that is not one refused (a cast `TSL-E305`, as T-P3-15 refuses a non-record flow), a located `a:realm.7.<name>.<n>` on every member call (the number-hint coercion's `valueOf` included) on a `Date` that is not a fresh `new Date(…)` of verified code, only number-hint coercion modelled (default and string hints stay refused), and the Node inputs the assumption excludes. Every module now carries `a:realm.1`…`a:realm.7`. A `Date` setter stays under R-ReceiverMutation (§4a): admitted on a fresh `new Date(…)` only. |
 > | Change History | 1.27 (2026-12-17): CCR-EL-331 — T-P6-72 gives a port operation call an R-External contract (§9, *A port operation*; EL-COMP-011 revision 1.10 §5): it neither modifies nor captures a place. A port operation is the implementation a Layer binds to the port, code whose body is not in the program, so nothing holds the handler to the contract: it is the Layer binding's ASSUMED contract (EL-COMP-011 §5), and it applies only to a call at whose own span the TSIR records it as an `external` assumption, which the Effect adapter writes at every port operation call that hands an operand a writable slot could be in (`packages/front/src/adapters/effect.ts`), so the assumption is in the register of every claim that rests on it. A port operation read out of the port as a value, a parameter, a local and every other function value of unknown body stay uncontracted (`TSL-E309`). `readonly` is still no contract. Status changes: `SignatureHistory.signaturesFor` (was `TSL-E309`) and `signatureCount` (was `TSL-E217`) are extracted. |
@@ -286,6 +287,29 @@ the element, then removes it. The explicit stack of an iterative walk is this sh
 (stack.length > 0) { const frame = stack.pop(); … stack.push(next) }`). The result of a writer used
 in any other way (`return b.pop()`, `1 + (b.pop() ?? 0)`, `const n = b.push(x)`), and a taking call
 in a `finally` block, keep `TSL-E313`.
+
+*The `Date` setter (T-P6-53, CCR-EL-313).* A `Date` is a record of one slot, its [[DateValue]]
+(§21.4.4): a setter writes that slot and returns the value it stored. `d.setTime(t)` and
+`d.setUTC<Field>(…)` (the setters the value model has, T-P6-52's `Date.setUTC` form) are therefore
+members of the owned local builder above, and a setter STATEMENT on a local `Date` is admitted
+exactly where a builder's update is: `d` is declared in its frame by fresh storage (`new Date(t)`,
+`new Date(x)` of a `Date`), never assigned, and every other occurrence of it is a read in that frame
+(a time-value getter `d.getTime()` / `d.getUTC<Field>()`, whose result is a Number and shares nothing
+with `d`) or `return d`. It is emitted as the rebinding of the local to the cell of the new time
+value, `d ← TsLean.JsDate.ofTime =<< TsLean.JsDate.setUTCDate d n` (`new Date(r)` of the returned
+`r`, which TimeClip already holds), carried by a loop's or a `try`'s state like any rebound local.
+This is tempo's `addDay` / `monthEnd` shape (`const d = new Date(x); d.setUTCDate(d.getUTCDate() + n);
+return d`). The value is never copied: every shape in which a second name could see the write keeps
+`TSL-E313` with its witness, the D-17 alias row `const a = d; a.setUTCDate(5); d.getUTCDate()`
+first among them (Node answers 5 through `d`; a copy would not), then a parameter (§4 has no
+write-back for it), a field, a capture or a lambda's update of an enclosing `Date`, a module
+constant, a `Date` stored into another value, a write in a `finally` after `return d`, a setter whose
+result is kept (`const r = d.setUTCDate(5)`), and the result of a user call (`const d = date(x)`:
+its provenance is the callee's, which the caller does not see; T-P6-75). Two shapes are refused
+conservatively, not for unsoundness: the number-hint coercion `+d` / `d - e` (a call of `valueOf`,
+whose catalogue result is its receiver) and `new Date(d)` of the local (a bare operand). The
+local-time setters (`setDate`, `setMonth`, `setHours`, …) read the host time zone and are refused
+before this rule (`TSL-E214`, realm.8, T-P6-54).
 
 **R-InteriorAssignment.** An assignment whose target is not a whole local (`o.f = v`,
 `xs[i] = v`, `xs.length = n`, `o.f += v`, nested places included) is refused: `TSL-E314`.
@@ -916,9 +940,11 @@ value typed `Date` HAS the slot and the intrinsic prototype chain those members 
   `toJSON` and `toLocale*` (`TSL-E214`: their output carries an implementation-defined format and,
   for the local forms, zone name). Identity (`===`, a `Map` key, a `Set` element, `includes`) is
   §5's and stays refused (`TSL-E303`, `TSL-E304`).
-- *Writes.* A `Date` setter writes its receiver: it stays under R-ReceiverMutation (§4a) and is
-  admitted on a fresh `new Date(…)` only, where its result is the only thing anyone sees (`const
-  a = d; a.setTime(5); d.getTime()` is `TSL-E313`, never modelled as a copy). The local-time members
+- *Writes.* A `Date` setter writes its receiver, under R-ReceiverMutation (§4a): admitted on a
+  fresh `new Date(…)`, where its result is the only thing anyone sees, and, since T-P6-53
+  (CCR-EL-313), as a statement on an owned local `Date` (§4a, *The `Date` setter*), emitted as the
+  local's rebinding; everywhere else `TSL-E313` (`const a = d; a.setTime(5); d.getTime()` is refused,
+  never modelled as a copy). The local-time members
   (`getDate`, `getHours`, `setDate`, `getTimezoneOffset`, …), `new Date()` and `new Date(s)` read the
   host time zone, the clock or a string and stay refused (`TSL-E214`).
 - *Excluded inputs.* At the program's boundary the assumption excludes, in Node: a subclass
