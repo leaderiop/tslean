@@ -3,7 +3,7 @@ id: T-P6-74
 title: "`unknown`-valued records through the T-P6-46 forms and array callbacks: `Object.entries`/`Object.fromEntries` of a `Record<string, unknown>`, `map`/`filter` over `[string, unknown]` pairs, a tuple literal storing an `unknown` value, and `Object.fromEntries([])` in an `unknown` slot (TSL-E101, TSL-E116)"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf114-impl-T-P6-74
 claimed_at: 2026-12-18T14:15:35Z
 size: M
@@ -332,3 +332,27 @@ train: ready
 - Changes requested:
   - [ ] Make the field-path-project golden pass the tsir form-migration/version re-derivation (the `Object.fromEntries` at apps/field-path-project.ts:132: either `selectForm` derives its form from the stripped document, or the tests' expectation changes with a reason). `packages/tsir/**` is outside this task's touches on main: amend touches per §6.3 first. Re-run the whole `packages/tsir` vitest suite and `tests/mutation-enumerate.test.ts` in the pre-review/pre-merge gate (the earlier pre-merge gate ran front, translate and cli only).
 - Branch left at its head; not merged. Next: implementer.
+
+### 2026-12-18T17:44Z · wf114-impl-T-P6-74 · in-progress → review
+- Did (train wf114-train-1 finding): cause: the legacy legs of `packages/tsir/test/version.test.ts` and `form-migration.test.ts` (b) strip the tsir/0.14 plain marker of every `map` and decode the form-stripped golden as tsir/0.2, so `selectForm` re-derives each form over unmarked types. T-P6-46's `Object.entries:record` / `Object.fromEntries:record` accept only a `map` marked `plain`; an unmarked `map` is an ES `Map`, so no form accepts them. This task's `apps__field-path-project` golden is the first corpus golden that holds them (1 entries:record, 4 fromEntries:record). No pre-0.14 producer could write such a document, so the decoder's refusal is correct. I changed the tests' expectation and left the decoder and `selectForm` alone (`packages/tsir/src/**` untouched, so §7 (a) does not apply):
+  - plan commit f0789cf93 on main: `plan(amend): T-P6-74 touches +packages/tsir/test/version.test.ts +packages/tsir/test/form-migration.test.ts` (no active task held them; check-trackers exit 0; lock released by the script's trap). Branch rebased onto f0789cf93.
+  - `version.test.ts`: `PLAIN_MARKER_FORMS` plus `holdsPlainMarkerForm`. For a golden that holds one, the tsir/0.2, tsir/0.1 and tsir/0 legs now expect the refusal naming the `ObjectConstructor#entries|fromEntries` call. Every other golden still decodes to the same value. The 0.3 to 0.10 legs are unchanged and pass.
+  - `form-migration.test.ts`: (b) and (b, pkg) run over `legacyNames`, the goldens without a `:record` form. The new test (b') takes each such golden (it pins field-path-project) and checks three things: its stripped tsir/0.2 reading is refused at the call; every other ES form re-derives checker-free over the unmarked types; and each `:record` call derives null over the unmarked types and derives its recorded form over the marked golden types.
+  - commit 2e69c12aa.
+- Mutations (backup copies restored with cp, `git status` clean after; `npx vitest run packages/tsir/test/version.test.ts packages/tsir/test/form-migration.test.ts`):
+  - version.test branch → `if (false)` → KILLED by `golden apps__field-path-project.tsir.json, stripped of its forms …`;
+  - form-migration `legacyNames = goldenNames` → KILLED by both (b) tests;
+  - form-migration `plainMarkerNames = []` → KILLED by (b');
+  - form-migration `PLAIN_MARKER_FORMS` without `Object.fromEntries:record` → KILLED by (b');
+  - src probe `plainObjectOf` ignores `plain` (forms.ts, restored) → KILLED by (b') and by the field-path-project version test;
+  - SURVIVOR (equivalent): version.test `PLAIN_MARKER_FORMS` without `Object.fromEntries:record`. The set only classifies whole goldens, and the one golden that holds a fromEntries:record also holds an entries:record. The per-call set is covered by (b'), which kills the same mutation.
+- Gates (load 22-48; tree e33ac86d9 at 2e69c12aa, base main f0789cf93):
+  - `npx vitest run packages/tsir/test/version.test.ts packages/tsir/test/form-migration.test.ts` → exit 0 (2 files, 201 tests); on the pre-fix tree it gave 3 failed | 197 passed, which reproduces the train finding.
+  - pre-review gate: `npx vitest run packages/tsir` → exit 0 (34 files, 2091 tests); `npx vitest run tests/mutation-enumerate.test.ts` → exit 0 (36 tests; its Stryker dry run runs the tsir suite; load 22.28 at start, no other Stryker run on the machine).
+  - packages front, translate and cli: no source change since the third review's runs of 89f8a16d0 (front 9004, translate 3319, cli 927 tests, all exit 0). The only diff since then is the two tsir test files and this task file, so I did not re-run them.
+  - No check-step input changed: tests only, no regenerated artifact moved.
+  - cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` exit 0 (759 tasks valid, 20 warnings, stale tracker on the branch by design); `node scripts/check-plan.mjs --touches-diff T-P6-74` exit 0 (30 paths, all inside touches on main).
+  - `pnpm check` exits 0: deferred to §9 step 5 / the merge train.
+- Baseline-only: n/a (no full run by the implementer, §7). Flakes: none.
+- Deviations: 1. Scope widened by a §6.3 amendment into packages/tsir tests (second package beyond front/translate: logged as estimate miss). Accepted: the train finding required it.
+- Open: none. Next: the reviewer or train re-runs the whole `packages/tsir` suite and `tests/mutation-enumerate.test.ts` in the pre-merge gate, then the full gate.
