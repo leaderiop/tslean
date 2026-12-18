@@ -3,7 +3,7 @@ id: T-P6-56
 title: "Optional parameter whose type includes null (`x?: T | null`): lower the null-and-undefined option that `TSL-E123` refuses today (29 tempo declarations, including every core `inputDate`)"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf115-impl-T-P6-56
 claimed_at: 2026-12-18T21:17Z
 size: M
