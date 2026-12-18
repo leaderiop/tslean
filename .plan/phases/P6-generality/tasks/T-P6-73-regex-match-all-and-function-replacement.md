@@ -3,7 +3,7 @@ id: T-P6-73
 title: "Regular expressions: `String#matchAll` (an iterator of match arrays) and a function replacement of `replace`/`replaceAll` through the modelled engine"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf110-impl-T-P6-73
 claimed_at: 2026-12-18T05:52:53Z
 size: M
