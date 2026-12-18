@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 32 |
+| `todo` | 33 |
 | `claimed` | 6 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 434 |
 | `dropped` | 17 |
-| **total** | **498** |
+| **total** | **499** |
 
-Sizes: S = 181, M = 234, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 181, M = 235, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -548,6 +548,7 @@ Sizes: S = 181, M = 234, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-73](phases/P6-generality/tasks/T-P6-73-regex-match-all-and-function-replacement.md) | Regular expressions: `String#matchAll` (an iterator of match arrays) and a function replacement of `replace`/`replaceAll` through the modelled engine | front | M |  | T-P6-44 |  | `done` | wf110-impl-T-P6-73 |
 | [T-P6-74](phases/P6-generality/tasks/T-P6-74-unknown-record-entries.md) | `unknown`-valued records through the T-P6-46 forms and array callbacks: `Object.entries`/`Object.fromEntries` of a `Record<string, unknown>`, `map`/`filter` over `[string, unknown]` pairs, a tuple literal storing an `unknown` value, and `Object.fromEntries([])` in an `unknown` slot (TSL-E101, TSL-E116) | front | M |  | T-P0-46, T-P6-45, T-P6-46 |  | `claimed` | wf114-impl-T-P6-74 |
 | [T-P6-75](phases/P6-generality/tasks/T-P6-75-call-result-provenance.md) | The result of a user call as an owned local: a callee whose every return is a fresh, unshared value hands the caller an owned `Date` (tempo's `const d = date(x); d.setDate(…)`) | front | M |  | T-P6-53 |  | `todo` | — |
+| [T-P6-76](phases/P6-generality/tasks/T-P6-76-unknown-object-narrowing.md) | An `unknown` value narrowed to `Record<string, unknown>` (a user type predicate `isPlainObject(v)`, or `typeof v === "object" && v !== null && !Array.isArray(v)`) read as the plain object: the carrier's `obj` extracted to `TsLean.JsMap TsLean.Unknown` (TSL-E512) | translate | M |  | T-P6-74 |  | `todo` | — |
 | [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33, T-P6-37, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-59, T-P6-60, T-P6-68, T-P6-75 |  | `todo` | — |
 
 ## P7 — Cutover, legacy deletion, rename
