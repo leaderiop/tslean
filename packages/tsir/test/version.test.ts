@@ -21,6 +21,7 @@ import {
   TSIR_0_13,
   TSIR_0_14,
   TSIR_0_15,
+  TSIR_0_16,
   decodeTsirModule,
   decodeTsirProgram,
   encodeTsirProgram,
@@ -32,10 +33,10 @@ import type { AcceptedSchemaVersion } from "../src/index.ts"
 import type { TsirProgram } from "../src/index.ts"
 
 /* EL-COMP-005 §8 (CCR-EL-161, T-P0-59; CCR-EL-163, T-P0-58; CCR-EL-203, T-BLT-06): producers
- * write `tsir/0.15` (CCR-EL-346, T-P6-56: the option whose `none` is `both`; before it `tsir/0.14`, CCR-EL-328, T-P2-158: the plain-object marker `plain` of a `map` type; `tsir/0.13`, CCR-EL-306, T-P6-20: the relational comparison node `rel`; `tsir/0.12`, CCR-EL-300, T-P4-18: the default-export mark `defaultExport`; `tsir/0.11`, CCR-EL-297, T-P4-17: the instance link `instanceOf`; `tsir/0.10`, CCR-EL-293, T-P0-27: the type declaration span; `tsir/0.9`, CCR-EL-285, T-P3-17: the external contract; `tsir/0.8`, CCR-EL-277, T-P6-14: boolean variant tags; `tsir/0.7`, CCR-EL-276, T-P6-08: the declaration
+ * write `tsir/0.16` (CCR-EL-347, T-P6-22: the array member of a `typeofUnion`; before it `tsir/0.15`, CCR-EL-346, T-P6-56: the option whose `none` is `both`; `tsir/0.14`, CCR-EL-328, T-P2-158: the plain-object marker `plain` of a `map` type; `tsir/0.13`, CCR-EL-306, T-P6-20: the relational comparison node `rel`; `tsir/0.12`, CCR-EL-300, T-P4-18: the default-export mark `defaultExport`; `tsir/0.11`, CCR-EL-297, T-P4-17: the instance link `instanceOf`; `tsir/0.10`, CCR-EL-293, T-P0-27: the type declaration span; `tsir/0.9`, CCR-EL-285, T-P3-17: the external contract; `tsir/0.8`, CCR-EL-277, T-P6-14: boolean variant tags; `tsir/0.7`, CCR-EL-276, T-P6-08: the declaration
  * kind `typeofUnion`; `tsir/0.6`, CCR-EL-239, T-CHK-25: the rest flag; `tsir/0.5`, CCR-EL-230, T-OUT-16:
  * `TsirFunction.hoisted`; and `tsir/0.4`, CCR-EL-235, T-P3-13: the assumption kind `exact`); decoders accept exactly
- * `tsir/0.15`, `tsir/0.14`, `tsir/0.13`, `tsir/0.12`, `tsir/0.11`, `tsir/0.10`, `tsir/0.9`, `tsir/0.8`, `tsir/0.7`, `tsir/0.6`, `tsir/0.5`, `tsir/0.4`, `tsir/0.3`, `tsir/0.2`, `tsir/0.1` and `tsir/0`, and refuse
+ * `tsir/0.16`, `tsir/0.15`, `tsir/0.14`, `tsir/0.13`, `tsir/0.12`, `tsir/0.11`, `tsir/0.10`, `tsir/0.9`, `tsir/0.8`, `tsir/0.7`, `tsir/0.6`, `tsir/0.5`, `tsir/0.4`, `tsir/0.3`, `tsir/0.2`, `tsir/0.1` and `tsir/0`, and refuse
  * unknown versions and unknown keys at any depth. */
 
 /** `value` without every `form` key (what a document of version <= 0.2 looks like). */
@@ -149,8 +150,9 @@ function findNode(value: unknown, kind: string): Record<string, unknown> | undef
 }
 
 describe("TSIR version spelling", () => {
-  it("producers write tsir/0.15; the accepted range is exactly tsir/0.15, tsir/0.14, tsir/0.13, tsir/0.12, tsir/0.11, tsir/0.10, tsir/0.9, tsir/0.8, tsir/0.7, tsir/0.6, tsir/0.5, tsir/0.4, tsir/0.3, tsir/0.2, tsir/0.1 and tsir/0", () => {
-    expect(SCHEMA_VERSION).toBe("tsir/0.15")
+  it("producers write tsir/0.16; the accepted range is exactly tsir/0.16, tsir/0.15, tsir/0.14, tsir/0.13, tsir/0.12, tsir/0.11, tsir/0.10, tsir/0.9, tsir/0.8, tsir/0.7, tsir/0.6, tsir/0.5, tsir/0.4, tsir/0.3, tsir/0.2, tsir/0.1 and tsir/0", () => {
+    expect(SCHEMA_VERSION).toBe("tsir/0.16")
+    expect(TSIR_0_16).toBe("tsir/0.16")
     expect(TSIR_0_15).toBe("tsir/0.15")
     expect(TSIR_0_14).toBe("tsir/0.14")
     expect(TSIR_0_13).toBe("tsir/0.13")
@@ -167,7 +169,7 @@ describe("TSIR version spelling", () => {
     expect(TSIR_0_2).toBe("tsir/0.2")
     expect(TSIR_0_1).toBe("tsir/0.1")
     expect(TSIR_0).toBe("tsir/0")
-    expect([...ACCEPTED_SCHEMA_VERSIONS]).toEqual(["tsir/0.15", "tsir/0.14", "tsir/0.13", "tsir/0.12", "tsir/0.11", "tsir/0.10", "tsir/0.9", "tsir/0.8", "tsir/0.7", "tsir/0.6", "tsir/0.5", "tsir/0.4", "tsir/0.3", "tsir/0.2", "tsir/0.1", "tsir/0"])
+    expect([...ACCEPTED_SCHEMA_VERSIONS]).toEqual(["tsir/0.16", "tsir/0.15", "tsir/0.14", "tsir/0.13", "tsir/0.12", "tsir/0.11", "tsir/0.10", "tsir/0.9", "tsir/0.8", "tsir/0.7", "tsir/0.6", "tsir/0.5", "tsir/0.4", "tsir/0.3", "tsir/0.2", "tsir/0.1", "tsir/0"])
   })
 
   it("versionAtLeast orders the spellings newest first", () => {
@@ -186,13 +188,15 @@ describe("TSIR version spelling", () => {
     expect(versionAtLeast(TSIR_0_12, TSIR_0_13)).toBe(false)
     expect(versionAtLeast(TSIR_0_14, TSIR_0_13)).toBe(true)
     expect(versionAtLeast(TSIR_0_13, TSIR_0_14)).toBe(false)
+    expect(versionAtLeast(TSIR_0_16, TSIR_0_15)).toBe(true)
+    expect(versionAtLeast(TSIR_0_15, TSIR_0_16)).toBe(false)
     expect(versionAtLeast(TSIR_0_15, TSIR_0_14)).toBe(true)
     expect(versionAtLeast(TSIR_0_14, TSIR_0_15)).toBe(false)
   })
 
-  it("the committed sample is a tsir/0.15 document with a numbered local id", () => {
-    expect(sample().schemaVersion).toBe("tsir/0.15")
-    expect(decodeTsirProgram(sample()).schemaVersion).toBe("tsir/0.15")
+  it("the committed sample is a tsir/0.16 document with a numbered local id", () => {
+    expect(sample().schemaVersion).toBe("tsir/0.16")
+    expect(decodeTsirProgram(sample()).schemaVersion).toBe("tsir/0.16")
     expect(JSON.stringify(sample())).toContain('"l:x#2"')
   })
 
@@ -202,7 +206,7 @@ describe("TSIR version spelling", () => {
 })
 
 describe("unknown versions are refused", () => {
-  it.each(["tsir/0.16", "tsir/1.0", "tsir/1", "tsir/0.1.0", "tsir/00", "TSIR/0.1", "", 0, null])("refuses schemaVersion %j", (version) => {
+  it.each(["tsir/0.17", "tsir/1.0", "tsir/1", "tsir/0.1.0", "tsir/00", "TSIR/0.1", "", 0, null])("refuses schemaVersion %j", (version) => {
     expect(() => decodeTsirProgram({ ...sample(), schemaVersion: version })).toThrow(/unsupported TSIR schema version/)
   })
 
@@ -213,7 +217,7 @@ describe("unknown versions are refused", () => {
 
   it("refuses a module decoded under an unknown version", () => {
     const module = (sample().modules as unknown[])[0]
-    expect(() => decodeTsirModule("tsir/0.16", module)).toThrow(/unsupported TSIR schema version "tsir\/0\.16"/)
+    expect(() => decodeTsirModule("tsir/0.17", module)).toThrow(/unsupported TSIR schema version "tsir\/0\.17"/)
     expect(() => decodeTsirModule(undefined, module)).toThrow(/unsupported TSIR schema version/)
   })
 })

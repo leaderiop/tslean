@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { typeTable } from "../src/decls.ts"
 import { decodeTsirProgram } from "../src/schema.ts"
-import { SCHEMA_VERSION, TSIR_0_14, TSIR_0_15 } from "../src/version.ts"
+import { SCHEMA_VERSION, TSIR_0_14, TSIR_0_15, versionAtLeast } from "../src/version.ts"
 import type { TsirType } from "../src/schema.ts"
 import { FORM_REFUSALS, fromJson, toJson, TslValueError, valueCodec } from "../src/value.ts"
 
@@ -59,7 +59,8 @@ describe("producers of the option of both nils write tsir/0.15 (T-P6-56, CCR-EL-
 
   it("a tsir/0.15 document carries it, and it survives the decode", () => {
     const decoded = decodeTsirProgram(withBoth(SCHEMA_VERSION))
-    expect(SCHEMA_VERSION).toBe(TSIR_0_15)
+    // Producers write tsir/0.15 or later (tsir/0.16, T-P6-22, still carries it).
+    expect(versionAtLeast(SCHEMA_VERSION, TSIR_0_15)).toBe(true)
     expect(decoded.modules[0]!.functions[0]!.params[0]!.type).toEqual(both)
   })
 

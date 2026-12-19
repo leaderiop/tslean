@@ -2104,7 +2104,7 @@
       "anyByOrigin": {},
       "clauseE": {
         "exactOptionalPropertyTypes": 0,
-        "noUncheckedIndexedAccess": 2
+        "noUncheckedIndexedAccess": 3
       },
       "uncheckedExtracted": 0
     },

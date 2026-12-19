@@ -537,6 +537,14 @@ function lowerPropertyAccess(ctx: LowerContext, node: Node): Lowered {
   if (functionProperty !== undefined) return functionProperty
   const plainRead = refusePlainObjectRead(ctx, node, obj, name, optionalChain)
   if (plainRead !== undefined) return plainRead
+  // A read of a union of primitive members (T-P6-22): only `length`, shared by a string and an array, lowers.
+  if (optionalTypeofUnion(ctx, obj.type)) return refuseExpr(ctx, "TSL-E214", node, `\`?.${name}\` read on an optional union of primitive members: test it against \`undefined\` first, then read the member`)
+  const union = typeofUnionDeclOf(ctx, obj.type)
+  if (union !== undefined) {
+    if (name !== "length") return refuseExpr(ctx, "TSL-E214", node, `\`.${name}\` read on a union of primitive members: only \`length\` of a union of a string and an array of strings is read without narrowing; narrow it with \`typeof\` or \`Array.isArray\` first`)
+    // `x?.length` on the union itself (never absent) reads as `x.length`.
+    return lowerSharedMemberRead(ctx, node, obj, union, deferredType(typeAt(ctx, node)), (receiver, type) => ({ k: "field", obj: receiver, name, optionalChain: false, type, span: ctxSpan(ctx, node) }))
+  }
   const accessor = lowerAccessorRead(ctx, node, view.expression, obj, name, optionalChain)
   if (accessor !== undefined) return accessor
   const dataMember = refuseDataClassMember(ctx, node, obj, name)
@@ -698,6 +706,10 @@ function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
   if (functionProperty !== undefined) return functionProperty
   const plainRead = refusePlainObjectRead(ctx, node, arr, undefined, view.questionDotToken !== undefined)
   if (plainRead !== undefined) return plainRead
+  // An element read of a union of a string and an array of strings (T-P6-22): a code unit or an element, per member.
+  if (optionalTypeofUnion(ctx, arr.type)) return refuseExpr(ctx, "TSL-E214", node, "`?.[…]` read on an optional union of primitive members: test it against `undefined` first, then read the element")
+  const union = typeofUnionDeclOf(ctx, arr.type)
+  if (union !== undefined) return lowerSharedElementRead(ctx, node, arr, union, view.argumentExpression)
   const keyed = literalUnionKeyedRead(ctx, node, arr, view.expression, view.argumentExpression, view.questionDotToken !== undefined)
   if (keyed !== undefined) return keyed
   const name = recordElementKey(ctx, node, arr, view.argumentExpression, READ_KEY_ALSO)
@@ -714,6 +726,44 @@ function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
   const type = flagEvidence(ctx).indexReads ? checked : uncheckedIndexReadType(ctx, node, arr, checked, () => useTakesAbsent(ctx, node))
   if (type !== checked && "code" in type) return type
   return { k: "index", arr, index, type, span: ctxSpan(ctx, node) }
+}
+
+// --- reads shared by the members of a union of a string and an array (T-P6-22) --------------------------
+
+/** `x[i]` on a union of a string and an array of strings (T-P6-22): the key is lowered once, then the read is the
+ * member's own read ({@link lowerSharedMemberRead}): a string's UTF-16 code unit (ADR-EL-009), an array's element. The
+ * read's type is decided as for any index read (with `noUncheckedIndexedAccess` off, the option where the use takes
+ * `undefined`, refused `TSL-E246` where it needs the element: an out-of-range read is `undefined` for both members, so
+ * each member's existing rule is the union's, and no third is made). `x?.[i]` on the union itself (never absent) is
+ * `x[i]`. */
+function lowerSharedElementRead(ctx: LowerContext, node: Node, arr: TsirExpr, union: TypeofUnionDecl, keyNode: Node): Lowered {
+  const index = lowerExpr(ctx, keyNode)
+  if (isDiagnostic(index)) return index
+  const checked = deferredType(typeAt(ctx, node))
+  const type = flagEvidence(ctx).indexReads ? checked : uncheckedIndexReadType(ctx, node, arr, checked, () => useTakesAbsent(ctx, node))
+  if (type !== checked && "code" in type) return type
+  return lowerSharedMemberRead(ctx, node, arr, union, type, (receiver, t) => ({ k: "index", arr: receiver, index, type: t, span: ctxSpan(ctx, node) }))
+}
+
+/** A read every member of a union of a string and an array of strings has (`x.length`, `x[i]`; T-P6-22, `tsir/0.16`),
+ * lowered to the match over the union the checker's types imply: `typeof x === "string" ? read(x as string) : read(x as
+ * the array member)`, each arm reading its member as that member's own read does (`read` builds it at the narrowed
+ * receiver). The receiver is a variable, read once per arm with no evaluation in between, so the test and the arm read
+ * the same value. Refused `TSL-E214` when the union has a member that is neither a string nor the array (`string |
+ * number`: no read is shared), or when the receiver is not a variable (bind it to a local first). */
+function lowerSharedMemberRead(ctx: LowerContext, node: Node, obj: TsirExpr, union: TypeofUnionDecl, type: TsirType, read: (receiver: TsirExpr, type: TsirType) => TsirExpr): Lowered {
+  const isEnum = (id: string): boolean => declarations(ctx.types).get(id)?.k === "enum"
+  const stringMember = union.members.find((m) => typeofTagOfMember(m, isEnum) === "string")
+  const arrayMember = union.members.find((m) => typeofTagOfMember(m, isEnum) === "object")
+  // Unreachable on a checked program (the checker types `.length` and `[i]` of a union only when every member has
+  // them), kept so a TSIR read is never built over a member without it.
+  if (stringMember === undefined || arrayMember === undefined || union.members.length !== 2) {
+    return refuseExpr(ctx, "TSL-E214", node, `a member read on the union \`${union.name}\`: only a union of a string and an array of strings has members its kinds share; narrow it with \`typeof\` first`)
+  }
+  if (obj.k !== "var") return refuseExpr(ctx, "TSL-E214", node, "a member read on a union of a string and an array whose receiver is not a variable: bind it to a local, whose kind is then tested once per read")
+  const span = ctxSpan(ctx, node)
+  const test: TsirExpr = { k: "typeTest", op: "typeof", arg: obj, value: "string", type: { k: "bool" }, span: obj.span }
+  return { k: "cond", test, then: read({ ...obj, type: stringMember }, type), else: read({ ...obj, type: arrayMember }, type), type, span }
 }
 
 // --- reads of a destructuring declaration (T-P6-19) --------------------------
@@ -1986,7 +2036,8 @@ export function primitiveDeclaration(ctx: LowerContext, id: string): boolean {
     if (decided.has(next)) return false
     decided.add(next)
     const resolved = types.resolve({ k: "ref", decl: next as TypeId })
-    if (resolved.k === "decl") return resolved.decl.k === "enum" || resolved.decl.k === "typeofUnion"
+    // A union with an array member (`string | string[]`, T-P6-22) holds an object, compared by reference: not primitive.
+    if (resolved.k === "decl") return resolved.decl.k === "enum" || (resolved.decl.k === "typeofUnion" && !resolved.decl.members.some((m) => m.k === "array"))
     if (resolved.k === "unresolved") return false
     let held: TsirType = resolved.ty
     while (held.k === "option") held = held.some
@@ -2374,6 +2425,23 @@ function relOperandRefusal(ctx: LowerContext, type: TsirType): string | undefine
   if (tag === "string" || tag === "number") return undefined
   if (tag !== undefined) return `a \`${tag}\` operand`
   return resolved.ty.k === "option" ? "an optional operand (`undefined` or `null` is not compared)" : `a \`${resolved.ty.k}\` operand`
+}
+
+/** The type is an option whose payload names a union of primitive members (`(string | string[]) | undefined`, through
+ * aliases): an optional-chain read of it has no member read to apply (T-P6-22). */
+function optionalTypeofUnion(ctx: LowerContext, type: TsirType): boolean {
+  if ("code" in type) return false
+  const resolved = typeTable(declarations(ctx.types)).resolve(type)
+  return resolved.k === "type" && resolved.ty.k === "option" && holdsTypeofUnion(ctx, resolved.ty.some)
+}
+
+type TypeofUnionDecl = Extract<TsirTypeDecl, { readonly k: "typeofUnion" }>
+
+/** The union of primitive members a type names (a `typeofUnion` declaration, through aliases; T-P6-22), or `undefined`. */
+function typeofUnionDeclOf(ctx: LowerContext, type: TsirType): TypeofUnionDecl | undefined {
+  if ("code" in type || type.k !== "ref") return undefined
+  const resolved = typeTable(declarations(ctx.types)).resolve(type)
+  return resolved.k === "decl" && resolved.decl.k === "typeofUnion" ? resolved.decl : undefined
 }
 
 /** The type names a union of primitive members (a `typeofUnion` declaration, through aliases; T-P6-08). */

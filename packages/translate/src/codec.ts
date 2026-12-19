@@ -1,7 +1,7 @@
 import { mentionsUnknown, pushAll } from "@ts-lean/tsir"
 import { EFFECT_NO_CODEC, mentionsEffect } from "./types.ts"
 import { declEdges, declarationGroups } from "@ts-lean/tsir"
-import type { KeyForm, TsirModule, TsirType, TsirTypeDecl, ValueCodec, ValueForm } from "@ts-lean/tsir"
+import type { KeyForm, TsirModule, TsirType, TsirTypeDecl, TypeofTag, ValueCodec, ValueForm } from "@ts-lean/tsir"
 import { FORM_REFUSALS, variantName } from "@ts-lean/tsir"
 import type { LayoutProblem, LeanNames } from "./lean-names.ts"
 import { moduleNamespace } from "./lean-names.ts"
@@ -184,12 +184,14 @@ function typeofUnionDecl(id: string, view: CodecView): Extract<TsirTypeDecl, { k
 }
 
 /** The `TslValue` constructor patterns of the values a member of `tag` decodes from (one alternative group). */
-const VALUE_PATTERNS: Readonly<Record<"string" | "number" | "bigint" | "boolean", string>> = {
+const VALUE_PATTERNS: Readonly<Record<TypeofTag, string>> = {
   string: "TsLean.TslValue.str _",
   number: "TsLean.TslValue.int _ | TsLean.TslValue.negZero | TsLean.TslValue.frac | TsLean.TslValue.nan | TsLean.TslValue.posInf | TsLean.TslValue.negInf",
   // `bigint` has no tsl-value/0 encoding: the form refuses a union with a bigint member before a decoder is rendered.
   bigint: "",
   boolean: "TsLean.TslValue.bool _",
+  // The array member (`tsir/0.16`, T-P6-22): a list `{arr}`, the member's own `decList` reading the items.
+  object: "TsLean.TslValue.arr _",
 }
 
 /** The decoder term of a form. */
@@ -213,7 +215,7 @@ export function leanDecoder(form: ValueForm, view: CodecView): string {
       refuseIfNoCodec(form.decl, view)
       return codecName(form.decl, form.k, "dec", view.names)
     case "typeofUnion": {
-      // Dispatch on the value's kind (a string, a number, a boolean), then the member's own decoder: exactly
+      // Dispatch on the value's kind (a string, a number, a boolean, a list), then the member's own decoder: exactly
       // `ValueCodec.inhabits`, which checks the value at the member its kind names.
       const union = typeofUnionDecl(form.decl, view)
       const arms = form.members.map((m) => `| ${VALUE_PATTERNS[m.tag]} => ${typeofCtorName(view.names, union, m.tag)} <$> ${leanDecoder(m.form, view)} v`)

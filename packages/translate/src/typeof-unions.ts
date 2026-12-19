@@ -16,7 +16,11 @@ import type { TypeDecls } from "./types.ts"
  *   `Sum_X.tsTypeof : Sum_X → JsString`              `typeof x` (one of the member tags)
  *   `Sum_X.tsAs_<tag> : Sum_X → Option <carrier>`    the narrowing to the member of `<tag>`
  *
- * and the constructor `Sum_X.<tag> (v : <carrier>)` builds a value. */
+ * and the constructor `Sum_X.<tag> (v : <carrier>)` builds a value.
+ *
+ * `tsir/0.16` (T-P6-22): a member may be an array of strings (`string | string[]`), of tag `object` (its `typeof`):
+ * the constructor `.object` carries the array's Lean list, `tsTypeof` answers `"object"` for it, and `Array.isArray` of
+ * the union is the test of that constructor (`expr.ts`). */
 
 export type TypeofUnionDecl = Extract<TsirTypeDecl, { readonly k: "typeofUnion" }>
 
@@ -29,7 +33,8 @@ export function typeofUnionOf(type: TsirType, decls: TypeDecls | undefined): Typ
   return decl?.k === "typeofUnion" ? decl : undefined
 }
 
-/** The `typeof` tag of a member type (through aliases): `str`, `num`, `bigint`, `bool`, a literal, a string enum. */
+/** The `typeof` tag of a member type (through aliases): `str`, `num`, `bigint`, `bool`, a literal, a string enum, or an
+ * array of strings (`object`, T-P6-22). */
 export function memberTagOf(type: TsirType, decls: TypeDecls): TypeofTag | undefined {
   return typeofTagOfMember(unaliased(type, decls), (id) => decls.get(id)?.k === "enum")
 }
@@ -61,16 +66,16 @@ export const typeofAsFnName = (names: LeanNames, union: TypeofUnionDecl, tag: Ty
 /** The line of {@link typeofUnionLines} that declares the inductive (after its doc comment). */
 export const TYPEOF_UNION_SITE_LINE = 1
 
-/** The `inductive` declaration and its helpers. The members are primitives and string enums, so the inductive is never
- * part of a recursive group, and every member carrier derives `Repr` and `BEq` (a record holding the union derives them
- * too, `shapes.ts` `derivable`). */
+/** The `inductive` declaration and its helpers. The members are primitives, string enums and an array of strings
+ * (T-P6-22), so the inductive is never part of a recursive group, and every member carrier derives `Repr` and `BEq` (a
+ * record holding the union derives them too, `shapes.ts` `derivable`). */
 export function typeofUnionLines(names: LeanNames, union: TypeofUnionDecl, decls: TypeDecls): readonly string[] {
   const tags = memberTags(union, decls)
   const carrier = (member: TsirType): string => leanType(member, { decls, names })
   const name = unionName(names, union)
   const ref = unionRef(names, union)
   const lines: string[] = [
-    `/-- \`${docCommentText(union.name)}\`: a union of primitive members (${tags.join(" | ")}), discriminated by \`typeof\`; one constructor per member, named by its tag (T-P6-08). -/`,
+    `/-- \`${docCommentText(union.name)}\`: a union of ${tags.includes("object") ? "primitive members and an array of strings" : "primitive members"} (${tags.join(" | ")}), discriminated by \`typeof\`${tags.includes("object") ? " and \`Array.isArray\`" : ""}; one constructor per member, named by its tag (T-P6-08${tags.includes("object") ? ", T-P6-22" : ""}). -/`,
     `inductive ${name} where`,
     ...union.members.map((m, i) => `  | ${tags[i]} (v : ${carrier(m)})`),
     "  deriving Repr, BEq",

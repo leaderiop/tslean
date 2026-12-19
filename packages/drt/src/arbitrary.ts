@@ -205,8 +205,8 @@ function declGraph(
         visit(decl.target)
         return
       case "typeofUnion": {
-        // The members are primitives and enums: the form refuses the union when one has no encoding (`bigint`). An enum
-        // member is a declaration the member's generator ranks and builds.
+        // The members are primitives, enums and an array of strings (`tsir/0.16`, T-P6-22): the form refuses the union
+        // when one has no encoding (`bigint`). An enum member (or element) is a declaration its generator ranks and builds.
         const form = codec.form({ k: "ref", decl: decl.id })
         if ("refused" in form) throw new TslValueError(form.refused, "$")
         decl.members.forEach(visit)
@@ -247,7 +247,7 @@ function finiteRanks(decls: ReadonlyMap<TypeId, TsirTypeDecl>): ReadonlyMap<Type
       case "enum":
         return decl.members.length > 0 ? 1 : undefined
       case "typeofUnion":
-        // At least two members, each a primitive or an enum with a member.
+        // At least two members, each a primitive, an enum with a member, or an array of strings (the empty one is a value).
         return 1
       case "alias": {
         const target = typeRank(decl.target, at)
@@ -535,7 +535,7 @@ function buildDeclAt(decl: TsirTypeDecl, level: number, b: Builder): fc.Arbitrar
     case "enum":
       return fc.constantFrom(...decl.members)
     case "typeofUnion":
-      // One member drawn per sample, each a leaf (a primitive, a literal, an enum).
+      // One member drawn per sample, each a leaf (a primitive, a literal, an enum) or an array of strings (T-P6-22).
       return fc.oneof(...decl.members.map((member) => buildTypeAt(member, level, b)))
     case "union":
       return buildUnionAt(decl, level, b)
@@ -742,7 +742,8 @@ function slotsOf(args: unknown[], params: readonly TsirType[], codec: ValueCodec
           return
         }
         if (decl.k === "typeofUnion") {
-          // The position holds the member its value's `typeof` names: it is a position of that member's type.
+          // The position holds the member its value's `typeof` names: it is a position of that member's type (an array is
+          // the `object` member, `tsir/0.16`; no member value is `null`, the other `object`).
           const member = decl.members.find((m) => typeofTagOfMember(m, (id) => types.decl(id)?.k === "enum") === typeof x)
           if (member !== undefined) visit(x, member, get, set, depth + 1, field)
           return

@@ -1,5 +1,5 @@
 import type { Diagnostic } from "@ts-lean/tsir"
-import { TYPEOF_TAGS, UNKNOWN_TYPE, typeofTagOfMember, variantName } from "@ts-lean/tsir"
+import { TYPEOF_TAGS, UNKNOWN_TYPE, isArrayMember, typeofTagOfMember, variantName } from "@ts-lean/tsir"
 import type { TypeofTag } from "@ts-lean/tsir"
 import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
 import type { Node, SymbolRef } from "../tsapi.ts"
@@ -424,7 +424,7 @@ function primitiveKind(ctx: TypeMapContext, part: CheckerType): TypeofTag | unde
 function mapTypeofUnion(ctx: TypeMapContext, parts: readonly CheckerType[], at: Node, depth: number): TsirType | Diagnostic | undefined {
   const groups = new Map<TypeofTag, CheckerType[]>()
   for (const part of parts) {
-    const kind = primitiveKind(ctx, part)
+    const kind = primitiveKind(ctx, part) ?? (stringArrayCandidate(ctx, part) ? "object" : undefined)
     if (kind === undefined) return undefined
     const group = groups.get(kind)
     if (group === undefined) groups.set(kind, [part])
@@ -435,6 +435,13 @@ function mapTypeofUnion(ctx: TypeMapContext, parts: readonly CheckerType[], at: 
   for (const tag of TYPEOF_TAGS) {
     const group = groups.get(tag)
     if (group === undefined) continue
+    if (tag === "object") {
+      const member = mapArrayMember(ctx, group, at, depth)
+      if (member === undefined) return undefined
+      if (isDiagnostic(member)) return member
+      members.push(member)
+      continue
+    }
     // T-P6-21 maps a union of number literals alone to `number`; as the number member of a union of primitive kinds
     // (`"a" | 1 | 2`, `true | 1 | 2`) it keeps its refusal: that union's number member is `number` or one literal.
     if (tag === "number" && group.length > 1) return typeDiagnostic(ctx, "TSL-E103", at, "non-string literal union has no enum form in v0")
@@ -450,7 +457,7 @@ function mapTypeofUnion(ctx: TypeMapContext, parts: readonly CheckerType[], at: 
   const key = canonicalJson(members)
   const identity = synthesizedIdentity(
     ctx,
-    [...groups.keys()].sort((a, b) => TYPEOF_TAGS.indexOf(a) - TYPEOF_TAGS.indexOf(b)).map(capitalize).join("Or"),
+    [...groups.keys()].sort((a, b) => TYPEOF_TAGS.indexOf(a) - TYPEOF_TAGS.indexOf(b)).map((tag) => (tag === "object" ? "Array" : capitalize(tag))).join("Or"),
     key,
     (existing) => existing.k === "typeofUnion" && canonicalJson(existing.members) === key,
     caches(ctx).reservedNames,
@@ -462,6 +469,47 @@ function mapTypeofUnion(ctx: TypeMapContext, parts: readonly CheckerType[], at: 
   }
   noteDeclSite(ctx, identity.id, at)
   return { k: "ref", decl: identity.id }
+}
+
+/** The ES match arrays, which the mapper maps to the array they are (`REGEXP_MATCH_ARRAY_TYPE`, T-P6-44). */
+const MATCH_ARRAY_NAMES: ReadonlySet<string> = new Set(["RegExpMatchArray", "RegExpExecArray"])
+
+/** Whether a union member that is no primitive may be the array member of a union of primitive members (T-P6-22,
+ * `tsir/0.16`): an array (`T[]`, `readonly T[]`) or a type named like an ES match array. Its mapping decides
+ * ({@link mapArrayMember}); no other object member (a record, a map) is mapped here. */
+function stringArrayCandidate(ctx: TypeMapContext, part: CheckerType): boolean {
+  if (certain(() => ctx.adapter.typeFacts(part).has("array"))) return true
+  const name = certain(() => ctx.adapter.referenceName(part))
+  return name !== undefined && MATCH_ARRAY_NAMES.has(name)
+}
+
+/** The array member of a union of primitive members (T-P6-22, `tsir/0.16`): the parts the checker keeps apart
+ * (`string[] | RegExpMatchArray`) are ONE member, since `Array.isArray` cannot tell them apart at run time. Each part
+ * maps by the existing rules (`string[]` is an array of `str`, the match array is `(string | undefined)[]`); the member
+ * is the array of their common element, the `undefined` option of it when one part's element is optional (an array of
+ * strings is a match array whose captures all participated; the conversion catalogue rebuilds it). `undefined`, with
+ * the mapping rolled back, when a part maps to no array of strings, or is refused (a user type named like a match
+ * array): the caller's rules apply. Parts whose elements or `readonly` differ otherwise are refused `TSL-E103`. */
+function mapArrayMember(ctx: TypeMapContext, parts: readonly CheckerType[], at: Node, depth: number): TsirType | Diagnostic | undefined {
+  const checkpoint = checkpointTypeMap(ctx)
+  const isEnum = (id: TypeId): boolean => caches(ctx).decls.get(id)?.k === "enum"
+  const arrays: Extract<TsirType, { readonly k: "array" }>[] = []
+  for (const part of parts) {
+    const mapped = mapType(ctx, part, at, depth + 1)
+    if (isDiagnostic(mapped) || mapped.k !== "array" || !isArrayMember(mapped, isEnum)) {
+      rollbackTypeMap(ctx, checkpoint)
+      return undefined
+    }
+    arrays.push(mapped)
+  }
+  const base = (a: Extract<TsirType, { readonly k: "array" }>): TsirType => (a.elem.k === "option" ? a.elem.some : a.elem)
+  const first = arrays[0]!
+  if (arrays.some((a) => canonicalJson(base(a)) !== canonicalJson(base(first)) || a.readonly !== first.readonly)) {
+    const shown = (a: Extract<TsirType, { readonly k: "array" }>): string => `${a.readonly ? "readonly " : ""}${a.elem.k === "option" ? "(string | undefined)" : "string"}[]`
+    return typeDiagnostic(ctx, "TSL-E103", at, `the array members of a union of a string and arrays differ (${arrays.map(shown).join(", ")}): \`Array.isArray\` cannot tell them apart`)
+  }
+  const optional = arrays.find((a) => a.elem.k === "option")
+  return optional ?? first
 }
 
 /** The id and name of one variant's record. A union with a declared name (an

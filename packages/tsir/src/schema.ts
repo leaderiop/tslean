@@ -2,7 +2,7 @@ import { Schema } from "effect"
 
 import { ACCEPTED_SCHEMA_VERSIONS, STRICT_PARSE_OPTIONS, assertAcceptedSchemaVersion, isAcceptedSchemaVersion, unsupportedVersionMessage } from "./version.ts"
 import type { AcceptedSchemaVersion } from "./version.ts"
-import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5, TSIR_0_6, TSIR_0_7, TSIR_0_8, TSIR_0_9, TSIR_0_10, TSIR_0_11, TSIR_0_12, TSIR_0_13, TSIR_0_14, versionAtLeast } from "./version.ts"
+import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5, TSIR_0_6, TSIR_0_7, TSIR_0_8, TSIR_0_9, TSIR_0_10, TSIR_0_11, TSIR_0_12, TSIR_0_13, TSIR_0_14, TSIR_0_16, versionAtLeast } from "./version.ts"
 import { builtinRef, builtinRow } from "./builtins/index.ts"
 import { FORM_IDS, declResolver, deriveLibCallForm, formById } from "./builtins/forms.ts"
 import type { FormId } from "./builtins/forms.ts"
@@ -260,7 +260,9 @@ export type TsirTypeDecl = TypeDeclSpan & (
   /** `tsir/0.7` (T-P6-08): a union of primitive members discriminated by `typeof` (`string | number`). Each member is a
    * type with one fixed `typeof` tag among `string`, `number`, `bigint`, `boolean` (`str`, `num`, `bigint`, `bool`, a
    * literal of one of them, or a `ref` to a string `enum`); the tags are pairwise distinct, there are at least two, and
-   * the members are in tag order (`string`, `number`, `bigint`, `boolean`): see {@link typeofTagOfMember}. */
+   * the members are in tag order (`string`, `number`, `bigint`, `boolean`): see {@link typeofTagOfMember}.
+   * `tsir/0.16` (T-P6-22): a member may also be an array of strings, of tag `object` (`string | string[]`), last in
+   * tag order; at most one, since the tags are distinct. */
   | { readonly k: "typeofUnion"; readonly id: TypeId; readonly name: string; readonly members: ReadonlyArray<TsirType> }
   | { readonly k: "alias"; readonly id: TypeId; readonly name: string; readonly target: TsirType }
 )
@@ -573,7 +575,12 @@ function validateTypeDeclSpans(modules: ReadonlyArray<TsirModule>, version: Acce
 /** The `typeof` tag of a member of a `typeofUnion` declaration (`tsir/0.7`), or `undefined` when the type cannot be one: a
  * member is `str`, `num`, `bigint`, `bool`, a literal of one of them, or a `ref` to a string `enum` (a literal subtype of
  * `string`; `enumIds` answers which ids are). The one reading of the member rule, shared by the decoder, the front end
- * and the translator. */
+ * and the translator.
+ *
+ * `tsir/0.16` (T-P6-22): an array whose element is a `string` member type, or the `undefined` option of one (the match
+ * array `RegExpMatchArray`, `(string | undefined)[]`), is a member of tag `object`: `typeof` of an array is `"object"`,
+ * and `Array.isArray` tells it from the primitive members. A tuple, an array of another element and any other object
+ * type are not members ({@link isArrayMember}). */
 export function typeofTagOfMember(member: TsirType, isEnum: (id: TypeId) => boolean): TypeofTag | undefined {
   switch (member.k) {
     case "str": return "string"
@@ -582,19 +589,29 @@ export function typeofTagOfMember(member: TsirType, isEnum: (id: TypeId) => bool
     case "bool": return "boolean"
     case "lit": return typeof member.value === "string" ? "string" : typeof member.value === "number" ? "number" : "boolean"
     case "ref": return isEnum(member.decl) ? "string" : undefined
+    case "array": return isArrayMember(member, isEnum) ? "object" : undefined
     default: return undefined
   }
 }
 
-/** The `typeof` tags a `typeofUnion` member can have, in member order. */
-export const TYPEOF_TAGS = ["string", "number", "bigint", "boolean"] as const
+/** Whether `member` is the array member of a `typeofUnion` (`tsir/0.16`, T-P6-22): an array whose element is of tag
+ * `string`, or the option of one whose absent value is `undefined` (an element of the match array). */
+export function isArrayMember(member: TsirType, isEnum: (id: TypeId) => boolean): boolean {
+  if (member.k !== "array") return false
+  const elem = member.elem.k === "option" && member.elem.none === "undef" ? member.elem.some : member.elem
+  return typeofTagOfMember(elem, isEnum) === "string"
+}
+
+/** The `typeof` tags a `typeofUnion` member can have, in member order (`object`: the array member, `tsir/0.16`). */
+export const TYPEOF_TAGS = ["string", "number", "bigint", "boolean", "object"] as const
 export type TypeofTag = (typeof TYPEOF_TAGS)[number]
 
 /** `tsir/0.7` adds the declaration kind `typeofUnion` (T-P6-08, CCR-EL-276). A document declaring `tsir/0.6` or older
  * that has one is refused, and in every version a `typeofUnion` must be well formed: at least two members, each with a
  * `typeof` tag ({@link typeofTagOfMember}; an enum member names a declared `enum`, or, in a module decoded without the
  * rest of its program, an id it does not declare), the tags pairwise distinct and in
- * {@link TYPEOF_TAGS} order. */
+ * {@link TYPEOF_TAGS} order. `tsir/0.16` adds the array member (tag `object`, T-P6-22, CCR-EL-347): an older document
+ * that has one is refused. */
 function validateTypeofUnions(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion, context: { readonly types: Iterable<TsirTypeDecl>; readonly complete: boolean }): void {
   const known = new Map<string, TsirTypeDecl["k"]>([...modules.flatMap((m) => m.types), ...context.types].map((d) => [d.id, d.k] as const))
   // A module decoded alone may name an enum of another module it was not given: only a KNOWN non-enum is refused there.
@@ -609,6 +626,7 @@ function validateTypeofUnions(modules: ReadonlyArray<TsirModule>, version: Accep
       for (const member of decl.members) {
         const tag = typeofTagOfMember(member, (id) => enums.has(id))
         if (tag === undefined) fail(`member ${JSON.stringify(member)} has no fixed typeof tag among ${TYPEOF_TAGS.join(", ")}`)
+        if (tag === "object" && !versionAtLeast(version, TSIR_0_16)) fail(`a ${version} document does not carry an array member of a typeofUnion (tsir/0.16)`)
         const at = TYPEOF_TAGS.indexOf(tag!)
         if (at <= last) fail(`the members' typeof tags must be distinct and in the order ${TYPEOF_TAGS.join(", ")}`)
         last = at

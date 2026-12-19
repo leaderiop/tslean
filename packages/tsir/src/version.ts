@@ -7,17 +7,27 @@
  * producer fails loudly in an older consumer instead of being read with the
  * new parts dropped. */
 
+/** `tsir/0.16` = `tsir/0.15` whose `typeofUnion` may hold an array member: a member of `typeof` tag `object` that is an
+ * array of strings (`string | string[]`, `string | string[] | RegExpMatchArray`), discriminated at run time by
+ * `typeof x === "string"` / `Array.isArray(x)` (EL-COMP-005 §3, §8.1; T-P6-22, CCR-EL-347). No key, node or kind is added:
+ * a member `{ k: "array", … }` was schema-valid, and the member rule refused it. A `tsir/0.15` consumer refuses a document
+ * that may carry it by its version; the decoder refuses an array member in a document declaring `tsir/0.15` or older. A
+ * feature gate names this fixed spelling, never `SCHEMA_VERSION`. */
+export const TSIR_0_16 = "tsir/0.16" as const
+
+/** The spelling every producer writes. */
+export const SCHEMA_VERSION = TSIR_0_16
+
 /** `tsir/0.15` = `tsir/0.14` whose producers write the option of both nils: an `option` type whose `none` is `both`
  * (`T | null | undefined`, an optional parameter `x?: T | null`), which the front end refused before (`TSL-E123`) and
  * every consumer now reads with both nils kept apart (the translator's `TsLean.Nilable`, the value codec's `nilable` form)
  * (EL-COMP-005 §3, §8.1; T-P6-56, CCR-EL-346). No key, node or kind is added: the spelling `both` was schema-valid in
  * every version, so the decoder accepts it in every version. The bump makes a `tsir/0.14` consumer, which refused to emit
  * it (an internal error in its translator), refuse a document that may carry it by its version instead. A feature gate
- * names this fixed spelling, never `SCHEMA_VERSION`. */
+ * names this fixed spelling, never `SCHEMA_VERSION`.
+ * Still accepted: a 0.15 document reads losslessly under `tsir/0.16` (it carries no array member of a `typeofUnion`). No
+ * producer writes it any more. */
 export const TSIR_0_15 = "tsir/0.15" as const
-
-/** The spelling every producer writes. */
-export const SCHEMA_VERSION = TSIR_0_15
 
 /** `tsir/0.14` = `tsir/0.13` with the plain-object marker of a `map` type: an optional `plain: true` on a `map` whose value
  * is a string-keyed plain object (`Record<string, V>`, an index signature `{ [k: string]: V }`), absent on an ES `Map`
@@ -146,7 +156,7 @@ export const TSIR_0_1 = "tsir/0.1" as const
 export const TSIR_0 = "tsir/0" as const
 
 /** Every version the decoders of this package understand, newest first. */
-export const ACCEPTED_SCHEMA_VERSIONS = [SCHEMA_VERSION, TSIR_0_14, TSIR_0_13, TSIR_0_12, TSIR_0_11, TSIR_0_10, TSIR_0_9, TSIR_0_8, TSIR_0_7, TSIR_0_6, TSIR_0_5, TSIR_0_4, TSIR_0_3, TSIR_0_2, TSIR_0_1, TSIR_0] as const
+export const ACCEPTED_SCHEMA_VERSIONS = [SCHEMA_VERSION, TSIR_0_15, TSIR_0_14, TSIR_0_13, TSIR_0_12, TSIR_0_11, TSIR_0_10, TSIR_0_9, TSIR_0_8, TSIR_0_7, TSIR_0_6, TSIR_0_5, TSIR_0_4, TSIR_0_3, TSIR_0_2, TSIR_0_1, TSIR_0] as const
 export type AcceptedSchemaVersion = (typeof ACCEPTED_SCHEMA_VERSIONS)[number]
 
 /** Whether `version` is `floor` or a later spelling (the accepted list is newest first): the one reading of "this document's

@@ -1278,6 +1278,11 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
           return { bindings: a.bindings, doc: paren(binop("==", raw(tag), raw(jsStringTerm(String(expr.value))))) }
         }
       }
+      // `Array.isArray(x)` of a union with an array member (`string | string[]`, T-P6-22): the member of tag `object`.
+      if (expr.op === "isArray") {
+        const test = unionIsArrayTerm(expr.arg.type, arg(a.doc), ctx)
+        if (test !== undefined) return { bindings: a.bindings, doc: raw(test) }
+      }
       // `typeof x === "…"` on a statically-typed operand is decided by the type
       // (ECMA-262 §13.5.3): an option is its absent value's tag (`undefined`
       // for `undef`, `object` for `null`) when `none`, its payload's tag when
@@ -2235,6 +2240,20 @@ function typeofTerm(type: TsirType, term: string, ctx: DeclarationScope): string
   return `(match ${term} with | some u => ${some} | none => ${jsStringTerm(resolved.none === "undef" ? "undefined" : "object")})`
 }
 
+/** The Lean `Bool` term of `Array.isArray(term)` (ECMA-262 §23.1.2.2) for a value of a union of primitive members, or
+ * of an option of one (T-P6-22): the value is an array exactly when it holds the union's array member, the only member
+ * of tag `object` (`tsir/0.16`); an absent value (`undefined` or `null`) is none. A union without an array member
+ * answers `false` from its constructor alone. `undefined` when the type holds no such union, or is the option of both
+ * nils (refused by the caller, as for any type). */
+function unionIsArrayTerm(type: TsirType, term: string, ctx: DeclarationScope): string | undefined {
+  const resolved = declResolver(declsOf(ctx)).resolve(type)
+  if (resolved.k === "option" && resolved.none === "both") return undefined
+  const union = typeofUnionOf(resolved.k === "option" ? resolved.some : resolved, declsOf(ctx))
+  if (union === undefined) return undefined
+  const test = (x: string): string => `(${typeofFnName(ctx.lean, union)} ${x} == ${jsStringTerm("object")})`
+  return resolved.k === "option" ? `(match ${term} with | some u => ${test("u")} | none => false)` : test(term)
+}
+
 /** `typeof x === wanted` decided by the static type of `x`: a boolean when the
  * answer is constant, `"none"`/`"some"` when it is exactly "x is absent"/"x is
  * present", `undefined` when the type does not fix the tags. */
@@ -2327,6 +2346,9 @@ function typeofUnionEquality(expr: Extract<TsirExpr, { readonly k: "eq" }>, l: E
     const bTag = memberTagOf(bt, decls)
     if (aTag === undefined || bTag === undefined) throw new TranslatorRefusal("TSL-E500", "`===` of a union of primitive members with a value of no primitive kind has no emission")
     if (aTag !== bTag) return "pure false"
+    // Two arrays (the array member of a union, T-P6-22) are strictly equal when they are the same object (ECMA-262
+    // §7.2.15 step 6, SameValue): an identity the model's values do not carry, so it is not compared by value.
+    if (aTag === "object") throw new TranslatorRefusal("TSL-E500", "`===` of two arrays (the array member of a union) compares object identity, which the model does not carry")
     return aTag === "number" ? `(TsLean.JsNum.strictEq ${a} ${b})` : `pure (${a} == ${b})`
   }
   const bound = bindMonadic("eq", compare(arg(l.doc), lt, arg(r.doc), rt), ctx)

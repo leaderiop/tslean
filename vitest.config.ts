@@ -196,6 +196,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/spread-merge-optional.test.ts",
   "packages/translate/test/spread-merge.test.ts",
   "packages/translate/test/string-includes.test.ts",
+  "packages/translate/test/string-or-array-unions.test.ts",
   "packages/translate/test/string-relational-comparison.test.ts",
   "packages/translate/test/switch-default-only.test.ts",
   "packages/translate/test/throw-values.test.ts",

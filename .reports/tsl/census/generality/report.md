@@ -22,7 +22,7 @@ The gate config of each library (`tsconfig.ts-lean.json`: the strict family, the
 
 | Library | Group | Strict family | noUncheckedIndexedAccess | exactOptionalPropertyTypes | allowJs / checkJs | tsc errors | Project refusals | TSL-E100 by origin | TSL-E246 by flag | Extracted from unchecked input |
 |---|---|---|---|---|---|---:|---|---|---|---:|
-| compare-versions@497a7e0 | controls | on | off | off | off / off | 0 | 0 | 0 | noUncheckedIndexedAccess: 2 | 0 |
+| compare-versions@497a7e0 | controls | on | off | off | off / off | 0 | 0 | 0 | noUncheckedIndexedAccess: 3 | 0 |
 | luxon@4262a38 | controls | on | off | off | on / off | 0 | TSL-E007: 1 | 0 | 0 | 0 |
 | std-semver@f834d02 | scored | on | on | on | off / off | 0 | 0 | `any` reached through another declaration: 1; implicit `any` of a variable declared without a type <name> an initializer: 2 | 0 | 0 |
 | tempo@e80e7f2 | scored | on | off | off | off / off | 0 | 0 | `any` from a declaration file: 2 | exactOptionalPropertyTypes: 1; noUncheckedIndexedAccess: 4 | 0 |

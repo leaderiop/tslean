@@ -361,7 +361,8 @@ export type ValueForm =
   | { readonly k: "map"; readonly key: KeyForm; readonly value: ValueForm } | { readonly k: "set"; readonly key: KeyForm }
   | { readonly k: "record"; readonly decl: TypeId } | { readonly k: "union"; readonly decl: TypeId } // by id: recursion stays finite
   /** A `typeofUnion` declaration (`tsir/0.7`): the value is its member's own encoding, the member chosen by the value's
-   * kind (a string, a number, a boolean); `members` are the member forms in declaration order, with their tags. */
+   * kind (a string, a number, a boolean, an array: `tsir/0.16`); `members` are the member forms in declaration order,
+   * with their tags. */
   | { readonly k: "typeofUnion"; readonly decl: TypeId; readonly members: readonly { readonly tag: TypeofTag; readonly form: ValueForm }[] }
   | { readonly k: "raw" } // lib / opaque
 
@@ -505,11 +506,12 @@ export function valueCodec(types: TypeTable): ValueCodec {
     if (tag === undefined) throw new Error(`ts-lean/tsir: a typeofUnion member without a typeof tag: ${JSON.stringify(member)}`)
     return tag
   }
-  /** The tag a JS value's `typeof` gives, among the ones a member can have. */
+  /** The tag a JS value's `typeof` gives, among the ones a member can have: an array is the array member's `object`
+   * (`tsir/0.16`, T-P6-22; the only object a member can be, so another object, and `null`, is none). */
   const jsTag = (x: unknown): TypeofTag | undefined =>
-    typeof x === "string" ? "string" : typeof x === "number" ? "number" : typeof x === "boolean" ? "boolean" : typeof x === "bigint" ? "bigint" : undefined
-  /** The tag a tsl-value's kind gives (`bigint` has no encoding). */
-  const valueTag = (v: TslValue): TypeofTag | undefined => (v.k === "str" ? "string" : v.k === "bool" ? "boolean" : isNumberValue(v) ? "number" : undefined)
+    typeof x === "string" ? "string" : typeof x === "number" ? "number" : typeof x === "boolean" ? "boolean" : typeof x === "bigint" ? "bigint" : Array.isArray(x) ? "object" : undefined
+  /** The tag a tsl-value's kind gives (`bigint` has no encoding; a list `{arr}` is the array member's `object`). */
+  const valueTag = (v: TslValue): TypeofTag | undefined => (v.k === "str" ? "string" : v.k === "bool" ? "boolean" : isNumberValue(v) ? "number" : v.k === "arr" ? "object" : undefined)
   /** The member of `decl` whose tag is `tag`. */
   const memberOf = (decl: Extract<TsirTypeDecl, { k: "typeofUnion" }>, tag: TypeofTag | undefined): TsirType | undefined =>
     tag === undefined ? undefined : decl.members.find((m) => memberTag(m) === tag)
@@ -573,7 +575,8 @@ export function valueCodec(types: TypeTable): ValueCodec {
       const decl = r.decl
       if (decl.k === "enum") return { form: { k: "strIn", members: decl.members } }
       if (decl.k === "typeofUnion") {
-        // The members are primitives and enums (no reference to a record or union), so no declaration group is entered.
+        // The members are primitives, enums and an array of strings (no reference to a record or union), so no declaration
+        // group is entered.
         const members: { tag: TypeofTag; form: ValueForm }[] = []
         for (const member of decl.members) {
           const tag = memberTag(member)
