@@ -3,7 +3,7 @@ id: T-P6-56
 title: "Optional parameter whose type includes null (`x?: T | null`): lower the null-and-undefined option that `TSL-E123` refuses today (29 tempo declarations, including every core `inputDate`)"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf115-impl-T-P6-56
 claimed_at: 2026-12-18T21:17Z
 size: M
@@ -103,7 +103,7 @@ D-17 (panel measurement, confirmed by grepping the plan): `TSL-E123` (null with 
 - [x] the DRT generator produces both nils for such a type
 - [x] the handoff lists tempo's 29 declarations and the code each is refused with after the change
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 after regeneration
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -348,3 +348,9 @@ D-17 (panel measurement, confirmed by grepping the plan): `TSL-E123` (null with 
 - Findings: none open (F1, F2 and F3 are fixed and verified).
 - Verdict: approved (train).
 train: ready
+
+### 2026-12-19T02:40Z · wf115-train-1 · review → done
+- Merge train wf115-train-1 (§9.1), carrying T-P2-28 then T-P6-56 on `main` `096f10f97`. This branch is rebased on T-P2-28's.
+- Rebase stop at `7efebb2d9` ("regenerate the corpus report digest"): the only conflicted path was `packages/cli/test/golden/corpus.report.digest.json`, a §8 regenerated artifact. The train took this task's side and re-ran the generators on the stack top (R4/R5): TSIR goldens → no change, Lean corpus → no change, `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, verdict pass. Committed as `T-P6-56: train wf115-train-1 regenerates packages/cli/test/golden/corpus.report.digest.json after rebase`. Claims part (`jq -S '{verdict,steps,summary,register,theorems}'`) equals T-P2-28's (its 21 `FieldPathProject.*` theorems added, all PROVEN; summary 958 theorems/proven); this task's claims change is still none; `report.sha256` moves with tsir/0.15.
+- full gate: train wf115-train-1, `pnpm check` exit 0 on the stack top ("run-check: all steps passed"; Test Files 1 failed | 598 passed, Tests 3 failed | 17501 passed: the 3 failures are the KNOWN-FAILURE baseline `tests/differential/evaluate-decision.differential.test.ts`, baseline-only). Load at start 12.21. The gated tree differs from this branch's head only by T-P2-28's task-file done entry.
+- DRT harness mutation (`scripts/drt-mutation.mjs`) was not run by the train (the reviewer left it to the train or the owner; D-21 defers mutation runs).
