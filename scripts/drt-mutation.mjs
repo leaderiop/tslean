@@ -98,6 +98,7 @@
  * Usage: node scripts/drt-mutation.mjs [--root dir] [--profile pr|nightly] [--seed n]
  *          [--cases n] [--only <substring of a mutant id>]... [--jobs n]
  *          [--out file] [--list] [--keep]
+ *        node scripts/drt-mutation.mjs --check-fresh [--root dir] [--out file]
  *   --root dir: the repository root to read the corpus (and the synthetic
  *   program's sources) from; default: this repository. The code that runs the
  *   gate (`packages/cli`) is always this repository's; `--root` only chooses the
@@ -107,6 +108,14 @@
  * Exit: 0 score 100 % (every applicable non-equivalent mutant killed, no
  * wrong equivalence claim, every post class has a target); 1 otherwise; 2 usage /
  * build / baseline error.
+ *
+ *   --check-fresh (T-RUN-07, check-step 86): the staleness gate of the committed
+ *   report. Computes the `corpus` digest exactly as a run does
+ *   (`digest(corpusFiles(root))`), reads the report (`--out`, default
+ *   `.reports/tsl/drt/mutation.json`, under the root) and compares its `corpus`
+ *   field. It enumerates no mutant, builds nothing and runs no DRT, so it takes
+ *   well under a second. Exit 0 equal; 1 different (both hashes and the
+ *   regeneration command printed); 2 a missing or malformed report.
  */
 import { spawn, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
@@ -823,8 +832,14 @@ export function declarationReachers(files) {
 /* Running.                                                                   */
 /* ------------------------------------------------------------------------ */
 
+/** The committed report, relative to the root (the default `--out`). */
+export const DEFAULT_OUT = ".reports/tsl/drt/mutation.json"
+
+/** The command that regenerates the committed report (about 4 to 6 hours at `--jobs 3` under load). */
+export const REGENERATE = "node scripts/drt-mutation.mjs --jobs 3"
+
 export function parseArgs(argv) {
-  const a = { root: null, profile: "pr", seed: null, cases: null, only: [], jobs: 1, out: ".reports/tsl/drt/mutation.json", list: false, keep: false }
+  const a = { root: null, profile: "pr", seed: null, cases: null, only: [], jobs: 1, out: DEFAULT_OUT, list: false, keep: false, checkFresh: false }
   for (let i = 0; i < argv.length; i += 1) {
     const x = argv[i]
     const v = () => argv[++i]
@@ -837,6 +852,7 @@ export function parseArgs(argv) {
     else if (x === "--out") a.out = v()
     else if (x === "--list") a.list = true
     else if (x === "--keep") a.keep = true
+    else if (x === "--check-fresh") a.checkFresh = true
     else throw new Error(`unknown option ${x}`)
   }
   if (a.root === undefined || a.root === "") throw new Error("--root needs a directory")
@@ -1097,6 +1113,33 @@ async function runMutant(tools, repo, root, dir, mutant, byFile, reach, args, ba
 
 export const digest = (files) => createHash("sha256").update(files.map((f) => `${f.file}\n${f.text}`).join("\0")).digest("hex").slice(0, 16)
 
+/** T-RUN-07: is the committed report (`out`, relative to `root`) the report of the current corpus? Its `corpus` field is
+ * compared with `digest(corpusFiles(root, prog))`, the value a run of this script writes; nothing else is read (no Lean,
+ * no mutant). Resolves to `{ code, message }`: 0 equal, 1 stale (both hashes and {@link REGENERATE} in the message), 2
+ * a missing or malformed report (not JSON, or no 16-hex-digit `corpus`), which is never taken as fresh. */
+export function checkFresh(root, out = DEFAULT_OUT, prog = program) {
+  const file = resolve(root, out)
+  const name = relative(root, file)
+  if (!existsSync(file)) return { code: 2, message: `drt-mutation: --check-fresh: ${name} is missing; generate it with \`${REGENERATE}\`` }
+  let committed
+  try {
+    committed = JSON.parse(readFileSync(file, "utf8"))?.corpus
+  } catch (e) {
+    return { code: 2, message: `drt-mutation: --check-fresh: ${name} is not JSON (${e instanceof Error ? e.message : String(e)})` }
+  }
+  if (typeof committed !== "string" || !/^[0-9a-f]{16}$/.test(committed)) {
+    return { code: 2, message: `drt-mutation: --check-fresh: ${name} has no 16-hex-digit "corpus" field` }
+  }
+  const current = digest(corpusFiles(root, prog))
+  if (committed === current) return { code: 0, message: `drt-mutation: --check-fresh: ${name} is fresh (corpus ${current})` }
+  return {
+    code: 1,
+    message:
+      `drt-mutation: --check-fresh: ${name} is STALE: its corpus is ${committed}, the current corpus is ${current}. ` +
+      `Regenerate it with \`${REGENERATE}\` and commit the result (never a hand edit, D-11).`,
+  }
+}
+
 /** This repository: the code that runs the gate. */
 const REPOSITORY = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -1122,6 +1165,12 @@ export async function main(argv, deps = {}) {
   if (!existsSync(join(root, APPS))) {
     console.error(`drt-mutation: --root ${root}: not a repository-shaped tree (no ${APPS})`)
     return 2
+  }
+  if (args.checkFresh) {
+    const r = checkFresh(root, args.out, prog)
+    if (r.code === 0) console.log(r.message)
+    else console.error(r.message)
+    return r.code
   }
   // The equivalence claims are arguments about THIS repository's corpus: another `--root` has none (and none can be stale).
   const claims = root === repo ? (deps.equivalent ?? EQUIVALENT) : {}

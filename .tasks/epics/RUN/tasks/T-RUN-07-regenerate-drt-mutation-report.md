@@ -3,7 +3,7 @@ id: T-RUN-07
 title: "Regenerate the committed DRT mutation report once the corpus text is final (stale since T-OUT-01), and gate its staleness"
 phase: RUN
 lane: drt
-status: claimed
+status: in-progress
 owner: wf117-impl-T-RUN-07
 claimed_at: 2026-12-19T02:21:10Z
 size: S
