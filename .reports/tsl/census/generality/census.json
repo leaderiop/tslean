@@ -73,22 +73,22 @@
       "project": "fixtures/generality/tempo@e80e7f2/tsconfig.ts-lean.json",
       "problem": null,
       "declarations": 220,
-      "extracted": 14,
+      "extracted": 15,
       "typeOnly": 17,
       "reexport": 72,
-      "refused": 117,
+      "refused": 116,
       "tslC3": {
         "definition": "H-15",
         "declarations": 148,
-        "endToEnd": 19,
-        "rate": 0.1284,
+        "endToEnd": 20,
+        "rate": 0.1351,
         "reexports": 72,
         "values": {
           "declarations": 123,
-          "extracted": 14,
-          "translated": 14,
-          "endToEnd": 14,
-          "frontRefused": 109,
+          "extracted": 15,
+          "translated": 15,
+          "endToEnd": 15,
+          "frontRefused": 108,
           "translatorRefused": 0
         },
         "types": {
@@ -100,12 +100,12 @@
         }
       },
       "verifyAgrees": true,
-      "errorDiagnostics": 123,
+      "errorDiagnostics": 122,
       "unattributedDiagnostics": 6,
       "translation": {
         "values": {
-          "extracted": 14,
-          "emitted": 14,
+          "extracted": 15,
+          "emitted": 15,
           "refused": 0
         },
         "types": {
@@ -169,13 +169,13 @@
     "libraries": 3,
     "measured": 3,
     "declarations": 637,
-    "extracted": 47,
+    "extracted": 48,
     "typeOnly": 133,
     "reexport": 112,
-    "refused": 345,
+    "refused": 344,
     "values": {
-      "extracted": 47,
-      "emitted": 47,
+      "extracted": 48,
+      "emitted": 48,
       "refused": 0
     },
     "types": {
@@ -186,15 +186,15 @@
     "tslC3": {
       "definition": "H-15",
       "declarations": 525,
-      "endToEnd": 70,
-      "rate": 0.1333,
+      "endToEnd": 71,
+      "rate": 0.1352,
       "reexports": 112,
       "values": {
         "declarations": 296,
-        "extracted": 46,
-        "translated": 46,
-        "endToEnd": 46,
-        "frontRefused": 250,
+        "extracted": 47,
+        "translated": 47,
+        "endToEnd": 47,
+        "frontRefused": 249,
         "translatorRefused": 0
       },
       "types": {
@@ -270,10 +270,10 @@
       },
       {
         "code": "TSL-E214",
-        "declarations": 15,
+        "declarations": 12,
         "libraries": {
           "std-semver@f834d02": 5,
-          "tempo@e80e7f2": 9,
+          "tempo@e80e7f2": 6,
           "zod@ca42965": 1
         }
       },
@@ -354,6 +354,14 @@
         }
       },
       {
+        "code": "TSL-E313",
+        "declarations": 3,
+        "libraries": {
+          "std-semver@f834d02": 1,
+          "tempo@e80e7f2": 2
+        }
+      },
+      {
         "code": "TSL-E108",
         "declarations": 2,
         "libraries": {
@@ -407,13 +415,6 @@
         "declarations": 1,
         "libraries": {
           "tempo@e80e7f2": 1
-        }
-      },
-      {
-        "code": "TSL-E313",
-        "declarations": 1,
-        "libraries": {
-          "std-semver@f834d02": 1
         }
       },
       {
@@ -1079,24 +1080,6 @@
     {
       "stage": "extract",
       "code": "TSL-E214",
-      "construct": "`Date#getFullYear` reads the host time zone",
-      "class": "construct",
-      "declarations": 2,
-      "diagnostics": 2,
-      "libraries": {
-        "tempo@e80e7f2": 2
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/format.ts#deviceOffset",
-          "message": "This expression form is outside the verified subset: `Date#getFullYear` reads the host time zone (LocalTime, ECMA-262 §21.4.1.25; realm.8, T-P6-54)"
-        }
-      },
-      "rank": 30
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E214",
       "construct": "element access key on a record whose value is not fixed by the program's constants",
       "class": "construct",
       "declarations": 2,
@@ -1110,7 +1093,7 @@
           "message": "This expression form is outside the verified subset: element access key on a record whose value is not fixed by the program's constants: a name that is not a `const` or an enum member (a parameter, a function, a class…) — a key must be a literal, a `const` with such an initializer, an enum member, a member of a `const` object literal, or a template of these; a read of a `const` binding whose initializer is an object literal also admits a key whose type is a union of the literal's own keys"
         }
       },
-      "rank": 31
+      "rank": 30
     },
     {
       "stage": "extract",
@@ -1128,7 +1111,7 @@
           "message": "This statement form is outside the verified subset: a default value in a destructuring declaration applies only when the read is `undefined` — read the element, then apply the default with `??`"
         }
       },
-      "rank": 32
+      "rank": 31
     },
     {
       "stage": "extract",
@@ -1146,7 +1129,7 @@
           "message": "This statement form is outside the verified subset: an object type with 2 call signatures: an overload set is outside v0 (one signature per function type)"
         }
       },
-      "rank": 33
+      "rank": 32
     },
     {
       "stage": "extract",
@@ -1162,6 +1145,24 @@
         "zod@ca42965": {
           "decl": "v:src/errors.ts#overrideErrorMap",
           "message": "`var` hoists across blocks: module-level `let overrideErrorMap` is mutable state — use a const, or wrap the state in a function"
+        }
+      },
+      "rank": 33
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E313",
+      "construct": "`Date#setUTCFullYear` mutates its receiver, the local `<name>`",
+      "class": "construct",
+      "declarations": 2,
+      "diagnostics": 2,
+      "libraries": {
+        "tempo@e80e7f2": 2
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/format.ts#deviceOffset",
+          "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `Date#setUTCFullYear` mutates its receiver, the local `wall`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call (and 1 more in this declaration)"
         }
       },
       "rank": 34
@@ -1367,24 +1368,6 @@
     {
       "stage": "extract",
       "code": "TSL-E214",
-      "construct": "`Date#getHours` reads the host time zone",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/diffMonths.ts#timeOfDay",
-          "message": "This expression form is outside the verified subset: `Date#getHours` reads the host time zone (LocalTime, ECMA-262 §21.4.1.25; realm.8, T-P6-54)"
-        }
-      },
-      "rank": 46
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E214",
       "construct": "callee <name> reads a function-typed record field, and a call names a declaration or a local only",
       "class": "construct",
       "declarations": 1,
@@ -1398,7 +1381,7 @@
           "message": "This expression form is outside the verified subset: callee ZodString.create reads a function-typed record field, and a call names a declaration or a local only: read the field into a local first (`const f = ZodString.create; f(…)`)"
         }
       },
-      "rank": 47
+      "rank": 46
     },
     {
       "stage": "extract",
@@ -1416,7 +1399,7 @@
           "message": "Assignment or update whose value is used, or on a non-number place: `++`/`--` whose value is used here: only the whole initializer of a declaration, the whole returned value or the whole right-hand side of an assignment statement is hoisted before its statement (T-P0-61); write the update as its own statement"
         }
       },
-      "rank": 48
+      "rank": 47
     },
     {
       "stage": "extract",
@@ -1431,7 +1414,7 @@
       "examples": {
         "tempo@e80e7f2": {
           "decl": "v:src/relative.ts#amount",
-          "message": "This declaration depends on a declaration that is not extracted: amount uses v:src/relative.ts#wall, and it is refused (TSL-E214)"
+          "message": "This declaration depends on a declaration that is not extracted: amount uses v:src/relative.ts#wall, and it is refused (TSL-E313)"
         }
       }
     },
@@ -1978,7 +1961,7 @@
           "message": "Implicit ToString of a non-primitive operand: the implicit ToString of a union of primitive members depends on the kind of value it holds: narrow it to one kind with `typeof` first"
         }
       },
-      "rank": 49
+      "rank": 48
     },
     {
       "stage": "extract",
@@ -1996,7 +1979,7 @@
           "message": "This statement form is outside the verified subset: destructuring for…of bindings are outside the verified subset — bind the element, then pick fields"
         }
       },
-      "rank": 50
+      "rank": 49
     },
     {
       "stage": "extract",
@@ -2031,7 +2014,7 @@
           "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: `Object.keys` observes key presence on a value whose optional property `years` may hold an explicit undefined, with `exactOptionalPropertyTypes` off (indistinguishable from an absent key in the model)"
         }
       },
-      "rank": 51
+      "rank": 50
     },
     {
       "stage": "extract",
@@ -2049,7 +2032,7 @@
           "message": "A regular expression uses a construct the modelled engine does not carry: a lookbehind assertion, at offset 1 of `/(?<=[<>=~^])(\\s+)/g`"
         }
       },
-      "rank": 52
+      "rank": 51
     },
     {
       "stage": "extract",
@@ -2067,7 +2050,7 @@
           "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `Array#push` mutates its receiver, the local `values`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call"
         }
       },
-      "rank": 53
+      "rank": 52
     },
     {
       "stage": "extract",
@@ -2085,7 +2068,7 @@
           "message": "An interior assignment (`o.f = v`, `xs[i] = v`, `xs.length = n`) updates a value other names may hold: `part.value` is assigned in place; the emitted Lean rebinds only the root name, so another name, an element or a closure holding the same value would keep the value from before the assignment"
         }
       },
-      "rank": 54
+      "rank": 53
     }
   ],
   "typeInput": [
