@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 29 |
-| `claimed` | 5 |
+| `todo` | 28 |
+| `claimed` | 6 |
 | `in-progress` | 0 |
 | `blocked` | 7 |
 | `needs-human` | 0 |
@@ -400,7 +400,7 @@ Sizes: S = 181, M = 235, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P4-26](phases/P4-drt/tasks/T-P4-26-runner-stryker-cap-2.md) | The mutation runner's own Stryker cap follows §14: 3 -> 2 | drt | S | ★ | T-P4-25 |  | `done` | wf76-impl-T-P4-26 |
 | [T-P4-27](phases/P4-drt/tasks/T-P4-27-runner-jobs-reread-spool.md) | The runner's jobs pass re-reads the spool at refs/heads/main before each job, so a withdrawn or retargeted job never runs | drt | S | ★ | T-P2-156 |  | `done` | wf83-impl-T-P4-27 |
 | [T-P4-28](phases/P4-drt/tasks/T-P4-28-drt-mutation-unregistered-survivors.md) | The full DRT mutation run exits 0 on main again: kill or register the 7 unregistered survivors | drt | S | ★ | T-P6-49 |  | `done` | wf90-impl-T-P4-28 |
-| [T-P4-29](phases/P4-drt/tasks/T-P4-29-drt-mutation-spec-text.md) | EL-COMP-009 §8.7 and EL-BEH-006 state the DRT mutation run's nightly escalation and the declaration-level `uncompared` | drt | S |  | T-P4-28, T-P6-63 |  | `todo` | — |
+| [T-P4-29](phases/P4-drt/tasks/T-P4-29-drt-mutation-spec-text.md) | EL-COMP-009 §8.7 and EL-BEH-006 state the DRT mutation run's nightly escalation and the declaration-level `uncompared` | drt | S |  | T-P4-28, T-P6-63 |  | `claimed` | wf118-impl-T-P4-29 |
 | [T-P4-EXIT](phases/P4-drt/tasks/T-P4-EXIT-p4-exit.md) | P4 exit: DRT gates, ADR-EL-014 Accepted | drt | S |  | T-P4-06, T-P4-07, T-P4-09, T-P4-15, T-P2-EXIT, T-VAL-EXIT, T-P4-29 |  | `todo` | — |
 
 ## PS — SMT Analyzer (Z3): counterexamples and bounded checks

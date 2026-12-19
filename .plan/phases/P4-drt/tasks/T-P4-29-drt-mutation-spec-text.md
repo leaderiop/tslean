@@ -3,9 +3,9 @@ id: T-P4-29
 title: "EL-COMP-009 §8.7 and EL-BEH-006 state the DRT mutation run's nightly escalation and the declaration-level `uncompared`"
 phase: P4
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf118-impl-T-P4-29
+claimed_at: 2026-12-19T04:01:02Z
 size: S
 priority: normal
 depends_on: [T-P4-28, T-P6-63]
@@ -17,6 +17,7 @@ touches:
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
 evidence: []
+ccr: CCR-EL-349
 ---
 
 # T-P4-29 — The spec states the DRT mutation run's nightly escalation and the declaration-level `uncompared`
