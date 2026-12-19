@@ -578,4 +578,4 @@ Sizes: S = 181, M = 235, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 
 | ID | Task | Status | Owner | Touches |
 |---|---|---|---|---|
-| [T-RUN-07](../.tasks/epics/RUN/tasks/T-RUN-07-regenerate-drt-mutation-report.md) | Regenerate the committed DRT mutation report once the corpus text is final (stale since T-OUT-01), and gate its staleness | `claimed` | wf117-impl-T-RUN-07 | `.reports/tsl/drt/mutation.json`, `scripts/drt-mutation.mjs`, `scripts/check-steps/86-drt-mutation-fresh.mjs`, `tests/drt-mutation-fresh.test.ts` |
+| [T-RUN-07](../.tasks/epics/RUN/tasks/T-RUN-07-regenerate-drt-mutation-report.md) | Regenerate the committed DRT mutation report once the corpus text is final (stale since T-OUT-01), and gate its staleness | `claimed` | wf117-impl-T-RUN-07 | `.reports/tsl/drt/mutation.json`, `scripts/drt-mutation.mjs`, `scripts/check-steps/86-drt-mutation-fresh.mjs`, `tests/drt-mutation-fresh.test.ts`, `spec/process/definitions-of-done.md`, `spec/README.md` |

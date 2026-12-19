@@ -15,6 +15,8 @@ touches:
   - "scripts/drt-mutation.mjs"
   - "scripts/check-steps/86-drt-mutation-fresh.mjs"
   - "tests/drt-mutation-fresh.test.ts"
+  - "spec/process/definitions-of-done.md"
+  - "spec/README.md"
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
 evidence: []
