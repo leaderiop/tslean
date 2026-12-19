@@ -3,7 +3,7 @@ id: T-P4-28
 title: "The full DRT mutation run exits 0 on main again: kill or register the 7 unregistered survivors"
 phase: P4
 lane: drt
-status: review
+status: done
 owner: wf90-impl-T-P4-28
 claimed_at: "2026-12-16T05:24:22Z"
 size: S
@@ -49,7 +49,7 @@ PROTOCOL §9 has reviewers sample the DRT mutation run. A red full run hides new
 
 ## Acceptance criteria
 - [x] `node scripts/drt-mutation.mjs` exits 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5; solo merge, `scripts/**`)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5; solo merge, `scripts/**`)
 
 ## Pitfalls
 - An `EQUIVALENT` entry is an argument about the code. If a short counter-input exists, the mutant is not equivalent.
@@ -222,3 +222,30 @@ PROTOCOL §9 has reviewers sample the DRT mutation run. A red full run hides new
 - Evidence (worktree `.tmp/`, not committed): `full-run8.log`/`.mutation.json` (the committed report), `full-run4.log` (exit 1 before Deviation 1), `full-run5.*` (exit 0 on `4272e189c`), `sub6.*`, `full-check2.log`/`.exit`.
 - Open: none.
 - Next: the reviewer's §9 step 2 re-runs the full command (the script changed). If main's corpus moves again before the merge, re-check that the digest is `09260e4eb1c41d03`. Solo merge stays (§7 exception (a)).
+
+### 2026-12-19T03:40Z · wf96-rev-T-P4-28 · review → done
+- Verdict: **approved, solo** (§7 exception (a): the diff touches `scripts/drt-mutation.mjs`; `train: solo`). F4, F5 and F6 of the 04:25Z review are fixed.
+- Step 1 (diff vs Deliverables / §7): the diff is `scripts/drt-mutation.mjs`, `tests/drt-mutation-survivors.test.ts`, `tests/drt-mutation-survivors-nightly-baseline.test.ts`, `.reports/tsl/drt/mutation.json`, the task file and a `SPAWNING_TESTS`-only `vitest.config.ts` hunk. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty; `node scripts/check-plan.mjs --touches-diff T-P4-28` → exit 0 (6 paths, all inside the touches on main).
+  - **Deviation 1 accepted.** `model:nat-sub`: its claim had already declared the `transfer` site not equivalent and prescribed removal on a kill; the reviewer's runs record it killed at `v:apps/ledger-service.ts#transfer`. `genRow:const+1:0`: checked against `lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean` (`lookup`: `JsNum.le key (int 0)` before `JsNum.mul key (int 10)`; `genRow`: `n := yielded_15`, `JsNum.gt n (int 100)`) and `lean/TsLean/Num.lean` (`le` fails `nonIntegral` on `frac`/`int`; `mul` on `frac` fails `nonIntegral` except against `int 0`, which `key <= 0` already sent to `NotFound`). An `int` key gives a multiple of 10, so `n > 100` and `n > 101` agree on every compared input. The argument holds, and a test pins the generated-Lean shape it rests on.
+  - Deviations 2 and 3: superseded by the reviewer's own runs below.
+- Step 2 (acceptance; the reviewer re-runs the full command because the diff changes `scripts/drt-mutation.mjs`, including the equivalence register):
+  - `node scripts/drt-mutation.mjs --jobs 3` on main `9d093508a` + branch (2026-12-18 18:28 → 22:27 CET, load 9–34) → **exit 0**: `551 mutants: killed 413 (4 by the nightly profile), survived 0, equivalent 9, uncompared 122, outside-only 5, unreachable 2, stillborn 0, errors 0; score 100 %`. Its report was **byte-identical** to the committed one (`cmp`).
+  - Main then moved to `4dbb3f306`: T-P6-74 extracts `projectRec`/`project` in `apps/field-path-project.ts`, and T-P6-75 changes `lean/TsLean/Value.lean` and `TsLeanCorpus/External.lean`. `--list` now enumerates **600** mutants (49 new, all in field-path-project; none removed), and the corpus digest changed. A targeted run, `--only apps/field-path-project.ts` (71 mutants), → exit 0: all 71 are `uncompared` (no exported declaration of that module is compared).
+  - **Reviewer full run on the rebased tree (F6 rule: the report comes from the final tree):** `node scripts/drt-mutation.mjs --jobs 3 --out .tmp/rev4-full.mutation.json` on `4dbb3f306` + branch (22:30 → 02:31 CET, load 7–30) → **exit 0**: `600 mutants: killed 413 (4 by the nightly profile), survived 0, equivalent 9, uncompared 171, outside-only 5, unreachable 2, stillborn 0, errors 0; score 100 %, kill rate 70.12 %`; `wrongEquivalenceClaims` 0, `staleEquivalenceClaims` 0; corpus `27d3bc9b48cbc03a`. Against the implementer's report: the 49 new ids are `uncompared`; the 22 old field-path-project records differ only in the `detail` text (the module's new declarations in the reach list); every other record is byte-identical. Committed as `446ed6ef9` ("regenerate .reports/tsl/drt/mutation.json after rebase").
+  - `pnpm check` (solo, §9 step 5) on `096f10f97` + branch, which has the same non-plan tree as `4dbb3f306` (started 02:33 CET at load 6.8) → **exit 0**, `run-check: all steps passed`. Vitest: `3 failed | 17502 passed (17505)`. The 3 failures are the known `evaluate-decision.differential` baseline. **baseline-only: yes.**
+  - **Main moved during the check** to `9b05831f4`/`2397e991b`: T-P6-56 and T-P2-28 change `packages/drt/src/{arbitrary,compare}.ts`, `lean/TsLean/{Value,Oracle,Nullish}.lean`, the translator, front and tsir, but not `lean/TsLeanCorpus/**`. Rebased with no conflict. Under §9 step 3 ("re-run what the new commits can affect"; the task touches no package):
+    - the corpus digest on the final tree is still `27d3bc9b48cbc03a`;
+    - a fresh `ts-lean drt --profile pr` → PASS, 27604 cases. Its 142 per-function records (cases, distinctInputs, ok, throw, outside), `notRun` and `inputDomains` are identical to the committed `.reports/tsl/drt/pr.json`, so the PR case streams over the corpus did not change;
+    - `--only` for the 9 registered claims, the 4 nightly kills and the 9 model mutants (22 ids, both PR and nightly profiles) → exit 0. All 22 records are **byte-identical** to the committed report;
+    - `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (759 valid); `npx vitest run packages/drt tests/drt-mutation-survivors.test.ts tests/drt-mutation-survivors-nightly-baseline.test.ts tests/drt-mutation-post-state.test.ts tests/vitest-projects.test.ts` → 573/573.
+- Step 3 probes (reviewer, independent, hand-applied to `scripts/drt-mutation.mjs` and restored; `tests/drt-mutation-survivors-nightly-baseline.test.ts` + `tests/drt-mutation-survivors.test.ts`, 22 tests):
+  - Killed:
+    - `return 2` → `return 1` after the failing nightly baseline → both `it.each` cases fail;
+    - nightly baseline run in `trees[trees.length - 1]` instead of `base` → the `--jobs 2` test fails;
+    - nightly baseline run with the PR `args` instead of `nightly` → 4 tests fail.
+  - Survived (1, not blocking):
+    - passing `null` instead of `nightlyBaseline.report` to the nightly `runMutant` survives the unit tests, because the stubs do not check escalated statuses. With `null`, `judgeCorpusRun` returns `error` ("no unmutated run…") for every escalated mutant, so the full run (the acceptance command) would report 13 errors and exit non-zero. This wiring dates from the first round, and the first review already judged it covered by the full run.
+- Step 4 cheap gates: as listed under the final rebase above; all green.
+- Flakes: none.
+- Note for T-P4-29 / T-P4-EXIT: the committed report records a moving target. Any merge that changes `lean/TsLeanCorpus/**`, `packages/drt` case generation or the gate makes it stale, and no check-step reads it. This review re-ran the full command twice because main moved under it.
+- Merged solo (`train: solo`).
