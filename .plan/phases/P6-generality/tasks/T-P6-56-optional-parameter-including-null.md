@@ -3,7 +3,7 @@ id: T-P6-56
 title: "Optional parameter whose type includes null (`x?: T | null`): lower the null-and-undefined option that `TSL-E123` refuses today (29 tempo declarations, including every core `inputDate`)"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf115-impl-T-P6-56
 claimed_at: 2026-12-18T21:17Z
 size: M
@@ -252,3 +252,22 @@ D-17 (panel measurement, confirmed by grepping the plan): `TSL-E123` (null with 
 - Findings:
   - [x] F1
   - [x] F2
+
+### 2026-12-19T01:20Z · wf115-rev-T-P6-56 · review → in-progress (changes requested)
+- Re-review of 970b4a40e (fix 9468f2b4b; base 096f10f97 = main, no rebase needed). Steps 1 to 4 for the new diff, plus the finding-specific tests and mutations.
+- Step 1: tracker diff vs main is empty. `node scripts/check-plan.mjs --touches-diff T-P6-56` → exit 0 (59 paths). The vitest.config.ts hunk is a SPAWNING_TESTS membership only, and `schema.ts` has no net diff, so §7 exceptions (a)/(b) do not apply (train review).
+- Step 2, acceptance re-run: `npx vitest run tests/vitest-projects.test.ts packages/{translate,front,drt,tsir}/test/null-and-undefined-option.test.ts packages/translate/test/mutation-convert.test.ts` → exit 0, 6 files, 119 tests.
+- F1 confirmed fixed. A throwaway probe (not committed) was extracted, translated and `#guard`-evaluated against Node in real Lean: 13 emitted functions over {undefined, null, 0, 3} or {0..3}, 58 guards, all agree. It covered `r.f ?? 5`, destructuring `const { f } = r`, `r.f === null || r.f === undefined ? 0 : r.f`, a field typed through an alias `M = number | null | undefined`, a generic `Box<number>.v`, a narrowed field passed to a `number | null` parameter, `r.f !== undefined && r.f ? …`, `rs.map(r => r.f ?? 0)`, `r.f !== undefined ? r.f === null : false`, a direct `r.f === undefined` and `r.f !== null`, an element-then-field read, a union-of-records field narrowed to a variant (`tagField`), and a primitive-union field read at a typeof member (`typeofAfterNils`). Three forms are refused cleanly and never emitted: typeof directly on the both field or member (TSL-E500), `!= null`, and `switch (r.f)` (front refusal).
+- F2 confirmed: the new `mutation-convert` test pins TSL-E512.
+- Step 3, reviewer mutations (each hand-applied and restored):
+  - m1: drop `storedBoth &&` in the field one-nil branch (expr.ts:911). KILLED by the whole `packages/translate` suite (24 failing tests, e.g. callee-option-unwrap, flow-conversions). It survives the targeted null-and-undefined-option test alone.
+  - m3: drop `&& read.none !== "both"` in `tupleReadNarrows` (types.ts:190). KILLED by translate `null-and-undefined-option` "every row agrees with Node".
+  - m2: union-variant path (expr.ts:928) `${fieldSome}.getDM` → the raw `r.f.getDM`. SURVIVED the whole `npx vitest run packages/translate` (3329 passed). Only the reviewer probe `tagField` killed it, where the Lean does not elaborate.
+  - m4: typeof-member path (expr.ts:951), the same mutation. SURVIVED the whole translate suite (3329 passed). Only the reviewer probe `typeofAfterNils` killed it, where the Lean does not elaborate.
+- Step 4, cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0 (759 valid, warnings only).
+- Not run, because of the bounce: the pre-merge gate (whole suites, check-steps) and the full gate. Baseline-only: n/a.
+- Findings (changes requested):
+  - [ ] F3: the `val?` reads that the F1 fix added to two of the three unwrap paths have no killing test. These are the union-variant path (expr.ts ~928) and the typeof-member path (expr.ts ~951). Both paths are reachable and load-bearing. Without `val?` the emitted Lean does not elaborate. The handoff's "field `val?` dropped → killed" covers only the plain optional-field path (expr.ts ~962). Add Node-vs-Lean rows to `packages/translate/test/null-and-undefined-option.test.ts`, with the functions in the fixture `input.ts`, for at least these two forms (the reviewer's probe, all rows agree with Node on the current code):
+    - `interface A { readonly _tag: "A"; readonly a: number }`, `interface B { readonly _tag: "B"; readonly b: number }`, `interface V { readonly f: A | B | null | undefined }`; `tagField(k)` builds `{ f: k === 0 ? undefined : k === 1 ? null : k === 2 ? { _tag: "A", a: 5 } : { _tag: "B", b: 6 } }`, then `if (r.f === undefined) return -2; if (r.f === null) return -1; return r.f._tag === "A" ? r.f.a : r.f.b`, over k ∈ {0,1,2,3}.
+    - `interface U { readonly f: string | number | null | undefined }`; `typeofAfterNils(x?: string | number | null)`: `const r: U = { f: x }; if (r.f === undefined || r.f === null) return -1; return typeof r.f === "number" ? r.f + 1 : r.f.length`, over {undefined, null, "", "ab", 0, 3}.
+    - Then show that the mutants m2 and m4 above are killed, recorded as `mutation → killing test`.
