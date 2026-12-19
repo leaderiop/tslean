@@ -3,15 +3,15 @@ id: T-P6-22
 title: "A union of `string` and string arrays (`string | string[] | RegExpMatchArray`) maps to a sum, and the members its kinds share (`length`, `[i]`) lower to a match over it"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf116-impl-T-P6-22
+claimed_at: 2026-12-19T01:37Z
 size: M
 priority: normal
 depends_on: [T-P6-02, T-P6-07, T-P6-08, T-P6-56]
 human_gate: null
 touches:
-  - "packages/front/src/types.ts"
+  - "packages/front/src/types/map-type.ts"
   - "packages/front/src/lower/expr.ts"
   - "packages/tsir/src/schema.ts"
   - "packages/tsir/src/version.ts"
@@ -27,15 +27,22 @@ touches:
   - "packages/front/test/fixtures/string-or-array-unions/**"
   - "packages/translate/test/string-or-array-unions.test.ts"
   - "packages/translate/test/fixtures/string-or-array-unions/**"
+  - "packages/tsir/test/string-or-array-unions.test.ts"
+  - "packages/tsir/test/version.test.ts"
+  - "packages/tsir/test/sample.tsir.json"
+  - "packages/drt/test/string-or-array-unions.test.ts"
+  - "packages/cli/test/golden/corpus.report.digest.json"
   - "fixtures/golden/tsir/**"
   - "spec/components/005-tsir-v0.md"
   - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/009-drt-encoding.md"
   - "spec/README.md"
   - ".reports/tsl/census/generality/**"
+hub_exclusive: []
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-009]
 evidence: []
-ccr: null
+ccr: CCR-EL-347
 ---
 
 # T-P6-22 — A union of `string` and string arrays maps to a sum, and the members its kinds share lower to a match over it
@@ -105,3 +112,6 @@ Evidence (`ts-lean extract --project … --json`; probes in a scratch copy under
 
 ### 2026-12-15T21:48Z · orchestrator (plan editor, D-19) · todo → todo (re-filed, D-19)
 - Re-filed by [D-19](../../../../.tasks/decisions/D-19-touch-granularity-and-hubs.md) (owner-delegated panel, 2026-12-15: file-granular touches and shared hubs): `touches` set to the file-granular list of PROTOCOL §5.1; `depends_on` += T-P6-56 (§8.1 rule 3: same-function overlap, ordered, not shared); now touches `packages/tsir/src/schema.ts`: a TSIR form change, §7 exception (a), solo review. Reason (judge): The current list is incomplete. `typeofTagOfMember` is in tsir `schema.ts` and is consumed by `typeof-unions.ts`, `drt/arbitrary.ts` and `tsir/value.ts`. An array member is therefore a TSIR form change, which brings in `schema.ts` and `version.ts`, a spec 005 bump, and §7 exception (a) solo review. T-P6-08's precedent also changed `codec.ts`, `oracle.ts` and `type-decls.ts`. The globs `translate/src/**` and `lean/TsLean/**` are dropped, and so are the shared `types.test.ts`, `lower-expr.test.ts` and `union-capability.test.ts`. Add `depends_on` T-P6-56: both change the typeof and option sum and bump the TSIR minor, and D-17's tempo path goes first.
+
+### 2026-12-19T01:37Z · wf116-impl-T-P6-22 · todo → claimed
+- Claimed (PROTOCOL §5); touches narrowed (§5.1, D-19): `packages/front/src/types.ts` (a 13-line re-export entry since T-TRK-43) → `packages/front/src/types/map-type.ts` (`mapTypeofUnion`); added the TSIR-version fan-out of the T-P6-56 precedent (`packages/tsir/test/version.test.ts`, `packages/tsir/test/sample.tsir.json`, `packages/cli/test/golden/corpus.report.digest.json`), `spec/components/009-drt-encoding.md` (the value encoding of the array member), and task-prefixed tsir/drt tests. hub packages/front/src/lower/expr.ts shared 1/2; hub packages/translate/src/expr.ts shared 1/2. CCR-EL-347 reserved.
