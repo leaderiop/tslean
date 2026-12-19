@@ -3,7 +3,7 @@ id: T-P6-22
 title: "A union of `string` and string arrays (`string | string[] | RegExpMatchArray`) maps to a sum, and the members its kinds share (`length`, `[i]`) lower to a match over it"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf116-impl-T-P6-22
 claimed_at: 2026-12-19T01:37Z
 size: M
@@ -87,12 +87,12 @@ Evidence (`ts-lean extract --project … --json`; probes in a scratch copy under
 
 ## Acceptance criteria
 
-- [ ] `compareSegments`-shaped fixtures (written in the test) extract and agree with Node for string, array and mixed arguments — `pnpm vitest run packages/front/test/<the new test>` → exit 0
-- [ ] `v:src/utils.ts#compareSegments` (compare-versions) no longer carries `TSL-E103` — `node --experimental-strip-types packages/cli/src/main.ts extract --project fixtures/generality/compare-versions@497a7e0/tsconfig.ts-lean.json --json --out .tmp/t22` (codes listed in the handoff)
-- [ ] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the declarations that moved per library
-- [ ] if spec 008 changes: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with a CCR reserved at claim
+- [x] `compareSegments`-shaped fixtures (written in the test) extract and agree with Node for string, array and mixed arguments — `pnpm vitest run packages/front/test/<the new test>` → exit 0
+- [x] `v:src/utils.ts#compareSegments` (compare-versions) no longer carries `TSL-E103` — `node --experimental-strip-types packages/cli/src/main.ts extract --project fixtures/generality/compare-versions@497a7e0/tsconfig.ts-lean.json --json --out .tmp/t22` (codes listed in the handoff)
+- [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the declarations that moved per library
+- [x] if spec 008 changes: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with a CCR reserved at claim
 - [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
 
@@ -119,3 +119,81 @@ Evidence (`ts-lean extract --project … --json`; probes in a scratch copy under
 
 ### 2026-12-19T02:15Z · wf116-impl-T-P6-22 · in-progress (plan amendment, PROTOCOL §6.3)
 - touches += `packages/tsir/test/null-and-undefined-option.test.ts`: its test "a tsir/0.15 document carries it" asserts `SCHEMA_VERSION` is `tsir/0.15`, which the `tsir/0.16` bump of this task falsifies; the assertion becomes `versionAtLeast(SCHEMA_VERSION, TSIR_0_15)` (the option of both nils is still carried). Free: no active task lists it.
+
+### 2026-12-19T02:56Z · wf116-impl-T-P6-22 · in-progress → review
+- Did:
+  - TSIR `tsir/0.16` (CCR-EL-347), in `packages/tsir/src/{schema,version,value}.ts`. A `typeofUnion` may hold one array member, of typeof tag `object` (`TYPEOF_TAGS` += `object`, last). The member is an array whose element is of tag `string` (`str`, a string literal, a string enum) or the `undefined` option of one: `isArrayMember`, the one reading of the rule. The decoder refuses such a member under `tsir/0.15` or older. The value codec picks the member by kind: an array (JS) / `{arr}` (tsl-value) is the `object` member.
+  - Front, `types/map-type.ts` `mapTypeofUnion`: an array part, or a part named `RegExpMatchArray`/`RegExpExecArray`, is mapped. The mapping is kept only if it is an array member; otherwise it is rolled back (`checkpointTypeMap`) and the union keeps its existing rule (TSL-E103). The parts the checker keeps apart (`string[] | RegExpMatchArray`) join into ONE member (Instruction 1 decision, below). Arrays that differ otherwise are refused TSL-E103, by name. The synthesized name is `StringOrArray`.
+  - Front, `lower/expr.ts` (hub, local edits only): `x.length` and `x[i]` on such a union lower to `cond(typeTest typeof x "string", read(x@string member), read(x@array member))`. The key is lowered once, and the read's type follows T-P6-27's rule for each member (no third rule). Refused TSL-E214: a receiver that is not a variable; any other property (`.constructor`); `?.` on an OPTIONAL union. `?.` on the union itself is the plain read. `primitiveDeclaration` no longer counts a union with an array member as primitive, so `===` is TSL-E303.
+  - Translate: `typeof-unions.ts` (the `.object` constructor carries the Lean list; docs). `expr.ts` (hub, local edits only): `Array.isArray` of the union, or of its option, is the test of `.object` (`unionIsArrayTerm`); for the option of both nils it is not emitted (TSL-E500); `===` of two array members is refused TSL-E500 (object identity). `codec.ts`: the decoder dispatches `{arr}` to `.object`. No change was needed in `convert.ts`, `oracle.ts` or `type-decls.ts`: the conversions `string[]` → union and `string[]` → match-array member go through the existing catalogue, exercised by `splitAgainst` / `splitIntoMatched` / `matchAgainst`.
+  - `drt/src/arbitrary.ts`: comments only (`typeof [] === "object"` already selects the member).
+  - Tests: `packages/{front,translate,tsir,drt}/test/string-or-array-unions.test.ts`, fixtures `packages/front/test/fixtures/string-or-array-unions/{input.ts,edge.ts,tsconfig.json,flag-off/}`. The translate test is added to `SPAWNING_TESTS` (membership only, §8).
+  - `tsir/test/{version.test.ts,sample.tsir.json}`: the version bump and the sample `contentHash`. `tsir/test/null-and-undefined-option.test.ts`: its `SCHEMA_VERSION === tsir/0.15` assertion becomes `versionAtLeast(…, TSIR_0_15)` (§6.3 amendment on main, 2397e991b).
+  - Spec: 005 rev 1.35 (§3 row, §8.1 table, §8.2 range and a lossless bullet), 009 rev 1.26 (§3 decoder), README rev 1.352 (CCR-EL-347). Spec 008 is unchanged: no new code.
+- Acceptance:
+  - `npx vitest run packages/front/test/string-or-array-unions.test.ts packages/translate/test/string-or-array-unions.test.ts packages/tsir/test/string-or-array-unions.test.ts` → exit 0, 10 + 6 + 12 tests (re-run on the final tree). The translate test has three Lean-backed checks: Node agreement for the `compareSegments`/`compareMatched` grids over string, array and mixed arguments (7×7 and 9×9 pairs), plus `segAt`/`matchedAt` out of range, `isList`/`optionalIsList`, `kindOf`, the call-site conversions and `numberOrList`; the Lean codec round trip; and a control guard that is rejected.
+  - `npx vitest run packages/drt/test/string-or-array-unions.test.ts` → exit 0 (4 tests).
+  - `node --experimental-strip-types packages/cli/src/main.ts extract --project fixtures/generality/compare-versions@497a7e0/tsconfig.ts-lean.json --json --out .tmp/t22` → `v:src/utils.ts#compareSegments` refused `TSL-E246` only (no TSL-E103). With `noUncheckedIndexedAccess` off, `a[i] || '0'` needs the element (T-P6-27 clause (e)); the fixture `flag-off/` pins this: `??` extracts, `||` is TSL-E246. The other refusals in the library are unchanged: compare E217, operatorResMap/allowedOperators/semver E244, assertValidOperator E240, compareVersions/validateAndParse E313, satisfies/compareStrings E246, forceType E219, validate E217.
+  - `node scripts/tsl-census.mjs --corpus generality` → exit 0, then `--check` → exit 0. Declarations that moved per library: none changed status. compare-versions@497a7e0 `compareSegments` changed code, TSL-E103 → TSL-E246: `clauseE.noUncheckedIndexedAccess` goes 2 → 3 (census.json, report.md). Other libraries: unchanged.
+  - Spec 008 is unchanged. Spec 005/009/README changed: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (5 registries, 288 links, 342 registered = 342 cited).
+  - `pnpm check` exits 0: deferred to §9 step 5 (reviewer). The implementer's §7 exception (a) run (`schema.ts`) is below.
+- Cheap gates and pre-review gate:
+  - `pnpm typecheck:packages` → exit 0.
+  - `node scripts/check-front-hygiene.mjs` → exit 0.
+  - `node scripts/check-plan.mjs` → exit 0 (759 valid; warnings only, including the stale tracker expected on a branch).
+  - `node scripts/check-plan.mjs --touches-diff T-P6-22` → exit 0 (30 paths, all inside touches on main).
+  - Whole suites, `npx vitest run packages/<pkg>`: tsir exit 0 (36 files, 2109 tests, after the final edits); drt exit 0 (27, 503); cli exit 0 (41, 927); front (183 files) and translate (208 files): only the task's own test failed, mid-edit, and these suites ran again whole inside the full check below.
+  - Generators: `gen-tsir-goldens.mjs` changes only `fixtures/golden/tsir/manifest.json` (`schemaVersion`); `gen-corpus-lean.mjs --check` → exit 0 (158 files identical).
+- Full check (§7 exception (a), once): `pnpm check` on tree bb90b9ffdd26618e3eecc87dbad5b392fa95ccc0 (branch base 2397e991b) → exit 0, "run-check: all steps passed". Test Files 1 failed | 602 passed; Tests 3 failed | 17533 passed. The 3 failures are the KNOWN-FAILURE `tests/differential/evaluate-decision.differential.test.ts` baseline. Steps 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs and 88-census-generality-fresh are all ok. Load 7.7 to 11.6.
+- Tree: bb90b9ffdd26618e3eecc87dbad5b392fa95ccc0; base 2397e991b. Since then `main` gained T-P4-28 and T-RUN-07's claim; `git merge-tree --write-tree main HEAD` → clean.
+- Baseline-only: yes.
+- Probes (implementer mutations, each `mutation → killing test`; 0 survivors after the fixes):
+  - tsir:
+    - array member → no tag → tsir test "an array of `str`…"
+    - option unwrap dropped → same test plus "the match array's member keeps an absent capture"
+    - option `undef` widened to any non-null → "no other array…"
+    - tsir/0.16 version gate removed → "a tsir/0.15 module … refused"
+    - `jsTag` array → none → "encodes a string and an array…"
+    - `valueTag` `{arr}` → none → same test plus "a list inhabits only through the array member"
+  - front:
+    - no array candidate (F1) → mapping tests
+    - arrays not candidates (F2) → mapping tests
+    - match-array names not candidates (F3) → "ONE array member"
+    - no rollback on a non-member (F4) → "what is no array of strings keeps TSL-E103". It survived first, then was killed by the new `records`/`symbols` edges, which leave no record and no element refusal behind.
+    - differing arrays admitted (F5) and readonly difference admitted (F5b) → same test
+    - join keeps first (F6) → "ONE array member"
+    - name `Object` (F7) → mapping test
+    - identity admits array unions (F8) → refused-codes test
+    - optional-chain refusals removed (F9, F10) → refused-codes test
+    - shared property read off (F11) → cond-shape test
+    - non-`length` refusal off (F12) → `constructorOf` code
+    - shared element read off (F13) → `x[i]` test
+    - non-variable receiver admitted (F14) → `picked` code
+    - arms swapped (F15) → cond-shape tests
+    - element read-type rule bypassed (F16) → flag-off test
+    - test value `object` (F17) → cond-shape test
+    - `optionalTypeofUnion` true for any option (F18) → `optionalStringLength` extracted. It survived first, then the fixture was added.
+  - translate:
+    - `Array.isArray` on the union not emitted (R1) → Node agreement
+    - option branch dropped (R2), absent read as an array (R3), testing the string member (R4) → Node agreement
+    - both-nils guard removed (R5) → `nilIsList` refused TSL-E500
+    - array identity refusal removed (R6) → the direct translator test (the front refuses it first, TSL-E303)
+    - codec `{arr}` pattern → `str` (R7) → codec test
+  - One guard is kept without a killing test: `lowerSharedMemberRead`'s check for a string member and an array member, and exactly 2 members. It is equivalent on every reachable input, because the checker types `.length`/`[i]` of a union only when every member has them (`string | number` has no `.length`; `number | string[]` has no `[i]` under strict).
+- Regenerated artifacts:
+  - `fixtures/golden/tsir/manifest.json`: `schemaVersion` only.
+  - Lean corpus: unchanged.
+  - `packages/cli/test/golden/corpus.report.digest.json`: only `report.sha256` changes. The claims part (`jq -S '{verdict, steps, summary, register, theorems}'`) is identical to main's (sha256 c4a1e473…); the report's `tsir/0.16` version explains the change.
+  - `.reports/tsl/verify/report.json`, which the generator rewrites, is not in touches and is already stale on main (`tsir/0.14`), so it was restored, not committed.
+  - Census: as above.
+- Hubs: `hub packages/front/src/lower/expr.ts: clean`; `hub packages/translate/src/expr.ts: clean`. No other claimed, in-progress or review task lists either hub, so there is no co-holder branch to merge-tree against.
+- Flakes: none.
+- Evidence: `.reports/tsl/census/generality/{census.json,report.md}`; this branch.
+- Deviations:
+  1. Instruction 1 decision: `RegExpMatchArray` is the SAME constructor as `string[]` (`.object`). `Array.isArray` cannot tell them apart, so the union has one array member. When a match array is among the parts, it is the match array's `(string | undefined)[]` (T-P6-44's carrier keeps absent captures), and a `string[]` converts into it through the existing catalogue. Its own fields (`index`/`input`/`groups`) stay refused as before (TSL-E214). Accepted.
+  2. Instruction 2: "any other read keeps TSL-E103/its existing code". The lowering cannot emit the type-mapper code TSL-E103 (E1xx is the mapper's lane), so an unshared read on an admitted union is TSL-E214. A union with no array-of-strings member keeps TSL-E103. Accepted.
+  3. `compareSegments` still does not extract. Its remaining code is TSL-E246 (compare-versions has `noUncheckedIndexedAccess` off; `a[i] || '0'` needs the element). The acceptance asks only for no TSL-E103. The fixture's `compareSegments` shape uses `noUncheckedIndexedAccess` on, and `flag-off/` pins the flag-off rule. Accepted.
+  4. Free generality: `number | string[]`, `readonly string[]` and arrays of a string enum are admitted as the array member (the schema rule is "array of a string-kind element"). Accepted.
+  5. `packages/drt/src/arbitrary.ts` changed comments only. `convert.ts`, `oracle.ts` and `type-decls.ts` are listed in touches but unchanged.
+- Open: none. DRT harness mutation (`scripts/drt-mutation.mjs`) was not run. `packages/drt/src` changed comments only, and D-21 defers mutation runs.
+- Next: §7 exception (a) (`schema.ts`): solo review, with the full gate run once by the reviewer.
