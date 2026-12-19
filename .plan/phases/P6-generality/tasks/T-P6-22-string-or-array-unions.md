@@ -3,7 +3,7 @@ id: T-P6-22
 title: "A union of `string` and string arrays (`string | string[] | RegExpMatchArray`) maps to a sum, and the members its kinds share (`length`, `[i]`) lower to a match over it"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf116-impl-T-P6-22
 claimed_at: 2026-12-19T01:37Z
 size: M
@@ -197,3 +197,22 @@ Evidence (`ts-lean extract --project … --json`; probes in a scratch copy under
   5. `packages/drt/src/arbitrary.ts` changed comments only. `convert.ts`, `oracle.ts` and `type-decls.ts` are listed in touches but unchanged.
 - Open: none. DRT harness mutation (`scripts/drt-mutation.mjs`) was not run. `packages/drt/src` changed comments only, and D-21 defers mutation runs.
 - Next: §7 exception (a) (`schema.ts`): solo review, with the full gate run once by the reviewer.
+
+### 2026-12-19T03:05Z · wf116-rev-T-P6-22 · review → in-progress (changes requested)
+- Reviewed branch head a79a93bd1 (base 2397e991b) per §9 steps 1–4; step 5 (rebase, R4, full gate) not run because the outcome is a change request.
+- Step 1: diff matches Deliverables / Out of scope / Pitfalls; Instruction 1 decision (one `.object` member, the match array's `(string | undefined)[]`) and deviations 2–4 accepted on reproduced evidence. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. `node scripts/check-plan.mjs --touches-diff T-P6-22` → exit 0 (30 paths). No hub co-holder.
+- Step 2 (re-run, reviewer's own runs):
+  - `npx vitest run packages/{front,translate,tsir,drt}/test/string-or-array-unions.test.ts` → exit 0, 32 tests.
+  - `extract --project fixtures/generality/compare-versions@497a7e0/tsconfig.ts-lean.json --json --out .tmp/t22` → `compareSegments` refused `TSL-E246` only (no TSL-E103); other declarations as the implementer listed.
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; census diff vs main is compare-versions `noUncheckedIndexedAccess` 2 → 3 only.
+  - `check-registries && check-links && check-ccr` → exit 0 (5 registries, 288 links, 342/342).
+- Step 3 (independent probes):
+  - Public-interface probes (scratch fixture, Lean `#eval`): `typeof x === "object"` and `Array.isArray(x)` on `string | number` → false (correct); `(string | string[])[]` summed through the shared `.length` → 3 (Node 3); mutation of a narrowed array member (`push`, `sort`, `a[0] =`, `a.length =`) and aliasing through a union local or an identity call → refused `TSL-E313`/`TSL-E314` (sound); `.index` after narrowing `string | RegExpMatchArray` → `TSL-E214`; `r.v.length` on a record field → `TSL-E214`; `for…of` over the union → front admits, translator refuses `TSL-E500` (sound).
+  - Mutations (reviewer's own, not the implementer's list): M1 `unionIsArrayTerm` absent → `true`: killed (translate "every row agrees with Node"). M2 `mapArrayMember` returns `first` instead of the optional array: killed (5 tests). M24b match-array name clause → `false`: killed (8 tests). M26 non-variable receiver admitted: killed (9 tests). M20 drop `if (type !== checked && "code" in type) return type` in `lowerSharedElementRead`: survived, equivalent (the `TSL-E246` diagnostic is already recorded by `refuseExpr`, the declaration is refused either way; same pattern as `lowerElementAccess`). M25 `jsTag` `Array.isArray(x)` → `typeof x === "object"`: survived, equivalent (null and non-array objects still fail at the array form, tsir test L108). **M24 `MATCH_ARRAY_NAMES` drops `RegExpExecArray`: SURVIVED.** **M23 `if (isDiagnostic(member)) return member` → `return undefined` in `mapTypeofUnion`: SURVIVED.**
+- Step 4 cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (759 valid, warnings only).
+- Findings (to fix; then re-request review):
+  - [ ] F-1 (DoD "new user-visible behaviour has a test"): `string | RegExpExecArray` is newly admitted (`execLen(a: string | RegExpExecArray) { return a.length }` extracts on this branch) but no test pins it: removing `"RegExpExecArray"` from `MATCH_ARRAY_NAMES` (`packages/front/src/types/map-type.ts`) turns it back into `TSL-E103` with every test green. Add a fixture function with a `RegExpExecArray` member (e.g. in `edge.ts` or `input.ts`, ideally with a `re.exec(s)` call site) and assert it extracts with the match-array member.
+  - [ ] F-2 (test does not check what its title claims): the front test "… two arrays that differ are refused by name" asserts only the code `TSL-E103`; replacing `return member` by `return undefined` for the `mapArrayMember` diagnostic falls back to the generic "The union is not discriminated" refusal and stays green. Assert the detail of `twoArrays` (it contains "the array members of a union of a string and arrays differ (string[], readonly string[])").
+  - [ ] nit (optional): `packages/translate/test/string-or-array-unions.test.ts` says the SA grid has "a lone surrogate half", but `"😀"` is a full surrogate pair; either add a lone half (e.g. `"\uD83D"`) or fix the comment.
+- After the fix: re-run the four task tests, `--touches-diff`, the cheap gates, and record M24/M23 as killed. The reviewer then runs §9 step 5 solo (§7 exception (a), `schema.ts`).
+- Baseline-only: n/a (no full run in this review).
