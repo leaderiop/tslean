@@ -47,8 +47,9 @@ const keyed = (pure: string, fallible: string, valueArgs: number): RebindingRow 
   return { fn: numeric ? fallible : pure, monadic: numeric, args: [call.receiver, `(${key} ${call.args[0]})`, ...call.args.slice(1, 1 + valueArgs)] }
 }
 
-/** The `Date` setters a local builder may be updated by (T-P6-53): the members of T-P6-52's `Date.setUTC` form. */
-const DATE_SETTERS: readonly string[] = [...DATE_FORM_MEMBERS].filter(([, row]) => row.form === "Date.setUTC").map(([member]) => member)
+/** The `Date` setters a local builder may be updated by (T-P6-53): the members of T-P6-52's `Date.setUTC` form, and of
+ * T-P6-54's `Date.setLocal` (the local-time setters over the parametric zone, realm.8). */
+const DATE_SETTERS: readonly string[] = [...DATE_FORM_MEMBERS].filter(([, row]) => row.form === "Date.setUTC" || row.form === "Date.setLocal").map(([member]) => member)
 
 /** A `Date` setter's update (T-P6-53, spec 007 §4a): the cell of the new time value the setter returns,
  * `TsLean.JsDate.ofTime =<< TsLean.JsDate.<member> d a (some b | none) …`. ECMA-262 §21.4.4.27-36: each setter stores
@@ -76,8 +77,8 @@ const dateSetter = (member: string): RebindingRow => (call) => {
  * - `Map#set(k, v)` / `delete(k)` / `clear()` (§24.1.3) and `Set#add(v)` / `delete(v)` / `clear()` (§24.2.4) are the
  *   `JsMap` / `JsSet` functional updates (`lean/TsLean/Map.lean`, `Set.lean`): an existing key keeps its position, a new
  *   one is appended, so insertion order is JavaScript's;
- * - `Date#setTime(t)` and `setUTC<Field>(…)` (§21.4.4.27-36, T-P6-53) store the new time value in the cell
- *   ({@link dateSetter}). */
+ * - `Date#setTime(t)` and `setUTC<Field>(…)` (§21.4.4.27-36, T-P6-53), and the local `set<Field>(…)` (§21.4.4.20-26,
+ *   T-P6-54) store the new time value in the cell ({@link dateSetter}). */
 export const REBINDINGS: { readonly [owner: string]: { readonly [member: string]: RebindingRow } } = {
   Array: {
     push: (call) => ({ fn: "TsLean.Array.concat", monadic: false, args: [call.receiver, listOf(call.bareArgs)] }),

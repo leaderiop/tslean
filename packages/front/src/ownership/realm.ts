@@ -3,7 +3,8 @@
 // accessors/valueOf on data types, no cross-await shared mutable state,
 // bounded recursion, and (T-P3-11, H-12 option b) declared properties are
 // own, enumerable data properties, and (T-P6-52, H-17 / D-17) a value typed `Date`
-// is a Date object of this realm. Two of the seven are enforced structurally
+// is a Date object of this realm, and (T-P6-54, D-17) local time reads one host
+// offset function per run. Two of the eight are enforced structurally
 // where possible (accessor/valueOf on user data types → TSL-E310; shared
 // mutable state across await → TSL-E308, P5-05's lane); the rest are
 // reported — every verification report states them verbatim. The sixth is
@@ -11,7 +12,10 @@
 // §6): each declaration that does carries its own located `a:realm.6.…`
 // reliance besides the module-wide `a:realm.6`. The seventh is what a member call
 // on a `Date` that is not a fresh `new Date(…)` relies on: each such call carries
-// a located `a:realm.7.…` reliance besides the module-wide `a:realm.7`.
+// a located `a:realm.7.…` reliance besides the module-wide `a:realm.7`. The eighth
+// is what every local-time read relies on (a local getter, `getTimezoneOffset`, a
+// local setter): each carries a located `a:realm.8.…` besides the module-wide
+// `a:realm.8`.
 //
 // `class` getters in library `.d.ts` files (e.g. `Map.prototype.size`) are
 // fine: modelled built-ins. Only user data types matter (the pitfall).
@@ -20,7 +24,7 @@ import type { Assumption, DeclId, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 import { builtinRef } from "@ts-lean/tsir/builtins"
 import type { BuiltinRef } from "@ts-lean/tsir/builtins"
 
-/** The seven realm assumptions, verbatim from spec 007 §10. */
+/** The eight realm assumptions, verbatim from spec 007 §10. */
 export const REALM_ASSUMPTIONS: readonly string[] = [
   "builtins unmodified",
   "no Proxies",
@@ -29,10 +33,14 @@ export const REALM_ASSUMPTIONS: readonly string[] = [
   "bounded recursion depth (no `RangeError` stack overflow)",
   "declared properties are own, enumerable data properties",
   "a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)",
+  "every local-time operation of a run reads one host time-zone offset function, which does not change during the run (e.g. `process.env.TZ` is not reassigned), and LocalTime and UTC are computed from it as ECMA-262 §21.4.1.25-26 specify",
 ]
 
 /** The module-wide id of realm assumption 7 (T-P6-52); a located reliance is `a:realm.7.<name>.<n>`. */
 export const REALM_SEVEN = "a:realm.7"
+
+/** The module-wide id of realm assumption 8 (T-P6-54); a located reliance is `a:realm.8.<name>.<n>`. */
+export const REALM_EIGHT = "a:realm.8"
 
 /** One member call that relies on realm assumption 7 (spec 007 §10): a `Date` instance member (the number-hint
  * coercion's `valueOf` included) called on a receiver that is not a fresh intrinsic `Date` of verified code. */
@@ -91,7 +99,47 @@ export function dateReliances(program: TsirProgram): DateReliance[] {
   return out
 }
 
-/** Build the seven `realm` assumptions for one module span. Ids are stable
+/** The forms that read local time (T-P6-54): the local getters and `getTimezoneOffset`, and the local setters. */
+const LOCAL_TIME_FORMS: ReadonlySet<string> = new Set(["Date.getLocal", "Date.setLocal"])
+
+/** The realm.8 reliances of a program (T-P6-54, spec 007 §10): every `libCall` whose form reads local time
+ * (`Date.getLocal`, `Date.setLocal`), on any receiver, per declaration (function or constant) in source order. Each reads
+ * the host offset function through `LocalTime` / `UTC` (ECMA-262 §21.4.1.25-26), which realm.8 assumes is one function
+ * for the whole run; the model takes it as a parameter (`TsLean.JsDate.Zone`), so no theorem fixes a zone. */
+export function localTimeReliances(program: TsirProgram): DateReliance[] {
+  const out: DateReliance[] = []
+  for (const module of program.modules) {
+    const decls: { readonly id: DeclId; readonly body: unknown }[] = [
+      ...module.functions.map((fn) => ({ id: fn.id as DeclId, body: fn })),
+      ...module.constants.map((c) => ({ id: c.id as DeclId, body: c })),
+    ]
+    for (const decl of decls) {
+      const found: { readonly span: SourceSpan; readonly member: string }[] = []
+      const walk = (value: unknown): void => {
+        if (value === null || typeof value !== "object") return
+        if (Array.isArray(value)) return value.forEach(walk)
+        const node = value as Record<string, unknown>
+        if (node["k"] === "libCall" && typeof node["form"] === "string" && LOCAL_TIME_FORMS.has(node["form"]) && typeof node["model"] === "string") {
+          const ref = builtinRef(node["model"] as never)
+          found.push({ span: node["span"] as SourceSpan, member: ref?.member ?? String(node["model"]) })
+        }
+        for (const key of Object.keys(node)) walk(node[key])
+      }
+      walk(decl.body)
+      found.sort((a, b) => a.span.start - b.span.start)
+      for (const f of found) {
+        out.push({
+          decl: decl.id,
+          span: f.span,
+          note: `${decl.id} relies on realm assumption 8 (${REALM_ASSUMPTIONS[7]}): \`Date#${f.member}\` reads local time, so its value is the one the run's host offset function gives (spec 007 §10)`,
+        })
+      }
+    }
+  }
+  return out
+}
+
+/** Build the eight `realm` assumptions for one module span. Ids are stable
  * (`realm.<n>`) and deterministic — no timestamps. */
 export function realmAssumptions(span: SourceSpan): readonly Assumption[] {
   return REALM_ASSUMPTIONS.map((note, i) => ({

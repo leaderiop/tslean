@@ -1594,8 +1594,10 @@ const DATE_HOST_STATICS: ReadonlyMap<string, string> = new Map([
   ["parse", "`Date.parse(s)` reads the host time zone (a date-time string without an offset is local time) and is implementation-defined off the ISO format, so no model value stands for it (T-P6-32)"],
 ])
 
-/** The `Date` instance members that read the host time zone (LocalTime, ECMA-262 §21.4.1.25): realm.8 (T-P6-54). */
-const DATE_LOCAL_TIME_MEMBERS: ReadonlySet<string> = new Set(["getDate", "getDay", "getFullYear", "getHours", "getMilliseconds", "getMinutes", "getMonth", "getSeconds", "getTimezoneOffset", "getYear", "setDate", "setFullYear", "setHours", "setMilliseconds", "setMinutes", "setMonth", "setSeconds", "setYear"])
+/** The `Date` instance members that read the host time zone (LocalTime, ECMA-262 §21.4.1.25) and have no form: Annex B's
+ * two-digit-year pair (§B.2.3.1-2). The other local-time members are the forms `Date.getLocal` / `Date.setLocal` over the
+ * parametric zone (realm.8, T-P6-54); a call of one that its form does not accept is refused with the form's reason. */
+const DATE_LOCAL_TIME_MEMBERS: ReadonlySet<string> = new Set(["getYear", "setYear"])
 
 /** Why a `Date` call that selects no form is refused (T-P6-52), by what the call would read: the host time zone, the
  * clock, a string parse, an implementation-defined string, or an operand the form does not take. */
@@ -1609,7 +1611,7 @@ function dateRefusal(ref: BuiltinRef, arity: number, args: readonly TsirExpr[], 
     }
     return `\`new Date(v)\`: ${reason}`
   }
-  if (DATE_LOCAL_TIME_MEMBERS.has(ref.member)) return `\`Date#${ref.member}\` reads the host time zone (LocalTime, ECMA-262 §21.4.1.25; realm.8, T-P6-54)`
+  if (DATE_LOCAL_TIME_MEMBERS.has(ref.member)) return `\`Date#${ref.member}\` reads the host time zone and has no model (Annex B §B.2.3; realm.8, T-P6-54)`
   if (ref.member.startsWith("to")) return `\`Date#${ref.member}\` builds a string whose format (and, for the local forms, time-zone name) the model does not have`
   return `\`Date#${ref.member}\`: ${reason}`
 }

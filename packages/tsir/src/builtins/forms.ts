@@ -90,6 +90,8 @@ export const FORM_IDS = [
   "Date.timeValue",
   "Date.getUTC",
   "Date.setUTC",
+  "Date.getLocal",
+  "Date.setLocal",
 ] as const
 
 export type FormId = (typeof FORM_IDS)[number]
@@ -126,7 +128,8 @@ export function isDateValueType(type: TsirType): boolean {
 
 /** The `Date` instance members a form models (T-P6-52), by form: the time value (`getTime`, `valueOf`), the UTC fields
  * (`getUTC*`, §21.4.4) and the setters that read no host time zone (`setTime`, `setUTC*`), each with the most arguments
- * its lib signature takes. The local-time members stay unmodelled (realm.8, T-P6-54). */
+ * its lib signature takes; and (T-P6-54, realm.8) the local-time fields (`getFullYear` … `getMilliseconds`, `getDay`,
+ * `getTimezoneOffset`) and setters (`setFullYear` … `setMilliseconds`), over the parametric zone `TsLean.JsDate.Zone`. */
 export const DATE_FORM_MEMBERS: ReadonlyMap<string, { readonly form: FormId; readonly maxArgs: number }> = new Map<string, { readonly form: FormId; readonly maxArgs: number }>([
   ["getTime", { form: "Date.timeValue" as const, maxArgs: 0 }],
   ["valueOf", { form: "Date.timeValue" as const, maxArgs: 0 }],
@@ -139,6 +142,14 @@ export const DATE_FORM_MEMBERS: ReadonlyMap<string, { readonly form: FormId; rea
   ["setUTCMinutes", { form: "Date.setUTC" as const, maxArgs: 3 }],
   ["setUTCSeconds", { form: "Date.setUTC" as const, maxArgs: 2 }],
   ["setUTCMilliseconds", { form: "Date.setUTC" as const, maxArgs: 1 }],
+  ...["getFullYear", "getMonth", "getDate", "getDay", "getHours", "getMinutes", "getSeconds", "getMilliseconds", "getTimezoneOffset"].map((m) => [m, { form: "Date.getLocal" as const, maxArgs: 0 }] as [string, { readonly form: FormId; readonly maxArgs: number }]),
+  ["setFullYear", { form: "Date.setLocal" as const, maxArgs: 3 }],
+  ["setMonth", { form: "Date.setLocal" as const, maxArgs: 2 }],
+  ["setDate", { form: "Date.setLocal" as const, maxArgs: 1 }],
+  ["setHours", { form: "Date.setLocal" as const, maxArgs: 4 }],
+  ["setMinutes", { form: "Date.setLocal" as const, maxArgs: 3 }],
+  ["setSeconds", { form: "Date.setLocal" as const, maxArgs: 2 }],
+  ["setMilliseconds", { form: "Date.setLocal" as const, maxArgs: 1 }],
 ])
 
 export interface CallForm {
@@ -1241,6 +1252,28 @@ const FORMS: Record<FormId, CallForm> = {
   // only on fresh storage, where the result is the only thing anyone sees. The member is the call's model.
   "Date.setUTC": {
     id: "Date.setUTC",
+    args: { min: 1, max: 4 },
+    accepts: (call, types) => {
+      if (call.receiver === null || !isDateValueType(call.receiver)) return "the receiver is not a `Date`"
+      return call.args.every((a) => isNumType(types.resolve(a))) ? undefined : "a `Date` setter argument that is not a plain number (`ToNumber` of an object runs its own `valueOf`)"
+    },
+  },
+  // `d.getFullYear()` … `d.getMilliseconds()`, `d.getDay()`, `d.getTimezoneOffset()` (§21.4.4.2-11; T-P6-54, realm.8): a
+  // field of `LocalTime(t)` (§21.4.1.25), or `(t - LocalTime(t)) / msPerMinute`, NaN for an invalid date, over the
+  // parametric zone `TsLean.JsDate.Zone` (`lean/TsLean/Lib/DateZone.lean`). The member is the call's model; the call
+  // carries a located `a:realm.8.<name>.<n>` (spec 007 §10).
+  "Date.getLocal": {
+    id: "Date.getLocal",
+    args: { min: 0, max: 0 },
+    accepts: (call) => (call.receiver !== null && isDateValueType(call.receiver) ? undefined : "the receiver is not a `Date`"),
+  },
+  // `d.setFullYear(…)` … `d.setMilliseconds(ms)` (§21.4.4.20-26; T-P6-54, realm.8): `TimeClip(UTC(MakeDate(…)))` of the
+  // date's local time with the given fields, `UTC` derived from the zone's offset function per §21.4.1.26 (an overlap
+  // takes the earliest instant, a gap the offset before the transition); NaN kept on an invalid date except by
+  // `setFullYear` (from +0). Every argument is a plain number. Like `Date.setUTC` the call WRITES its receiver
+  // (R-ReceiverMutation, `TSL-E313`, spec 007 §4a): admitted on fresh storage and, as a rebinding, on an owned local.
+  "Date.setLocal": {
+    id: "Date.setLocal",
     args: { min: 1, max: 4 },
     accepts: (call, types) => {
       if (call.receiver === null || !isDateValueType(call.receiver)) return "the receiver is not a `Date`"

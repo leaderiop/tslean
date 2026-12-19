@@ -3,8 +3,9 @@ import { classified, VALUE_OF_OPERAND } from "./members.ts"
 
 // `Date` (T-P6-32): the static `Date.UTC` (`Date.UTC`) runs the time-value model of `lean/TsLean/Lib/Date.lean`, reading no
 // host state. `Date` objects (T-P6-52, realm.7): `new Date(t)`, `new Date(d)`, the time value, the UTC getters, `setTime`
-// and the `setUTC*` setters run the time-value cell of the same module. The rest stays refused: the local-time getters
-// and setters read the host time zone (realm.8, T-P6-54), `new Date()` / `Date.now()` the clock (T-P6-60), `Date.parse`
+// and the `setUTC*` setters run the time-value cell of the same module. The local-time getters, `getTimezoneOffset` and
+// the local setters (T-P6-54, realm.8) run over the parametric zone of `lean/TsLean/Lib/DateZone.lean`. The rest stays
+// refused: `new Date(y, m, …)` reads its fields in the host zone, `new Date()` / `Date.now()` the clock (T-P6-60), `Date.parse`
 // and `new Date(s)` parse strings (T-P6-55), and the string conversions carry an implementation-defined format. `RegExp` (T-P6-07): the literal (the constructor row's
 // `RegExp.literal` form, built only by the front end's literal lowering; `new RegExp(…)` itself stays refused) and
 // `RegExp#test` (`RegExp.test`, selected only where `lastIndex` is unobservable, `LASTINDEX_FREE_FORMS`) run the
@@ -35,6 +36,12 @@ registerArea(
       ...["FullYear", "Month", "Date", "Day", "Hours", "Minutes", "Seconds", "Milliseconds"].map((field) => ({ owner: "Date", member: `getUTC${field}`, placement: "instance" as const, facts: TIME_VALUE_RESULT, forms: ["Date.getUTC" as const], spec: `ECMA-262 §21.4.4 Date.prototype.getUTC${field}` })),
       { owner: "Date", member: "setTime", placement: "instance", facts: {}, forms: ["Date.setUTC"], spec: "ECMA-262 §21.4.4.27 Date.prototype.setTime" },
       ...["FullYear", "Month", "Date", "Hours", "Minutes", "Seconds", "Milliseconds"].map((field) => ({ owner: "Date", member: `setUTC${field}`, placement: "instance" as const, facts: {}, forms: ["Date.setUTC" as const], spec: `ECMA-262 §21.4.4 Date.prototype.setUTC${field}` })),
+      // T-P6-54 (realm.8, spec 007 §10): the local-time fields, `getTimezoneOffset` and the local setters, over the
+      // parametric zone (`LocalTime` / `UTC`, §21.4.1.25-26). A getter's result is a Number computed from the slot (a READ
+      // of the receiver, like the UTC getters); a setter writes its receiver like the UTC ones.
+      ...["FullYear", "Month", "Date", "Day", "Hours", "Minutes", "Seconds", "Milliseconds"].map((field) => ({ owner: "Date", member: `get${field}`, placement: "instance" as const, facts: TIME_VALUE_RESULT, forms: ["Date.getLocal" as const], spec: `ECMA-262 §21.4.4 Date.prototype.get${field}` })),
+      { owner: "Date", member: "getTimezoneOffset", placement: "instance", facts: TIME_VALUE_RESULT, forms: ["Date.getLocal"], spec: "ECMA-262 §21.4.4.11 Date.prototype.getTimezoneOffset" },
+      ...["FullYear", "Month", "Date", "Hours", "Minutes", "Seconds", "Milliseconds"].map((field) => ({ owner: "Date", member: `set${field}`, placement: "instance" as const, facts: {}, forms: ["Date.setLocal" as const], spec: `ECMA-262 §21.4.4 Date.prototype.set${field}` })),
     ],
     [
       {

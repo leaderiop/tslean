@@ -10,7 +10,7 @@ import type { LeanNames } from "./lean-names.ts"
 import { renderProgramOracle } from "./oracle.ts"
 import type { OracleEntry, OracleView } from "./oracle.ts"
 import { lineCommentText } from "./print.ts"
-import { indexProgram } from "./program.ts"
+import { indexProgram, programReadsLocalTime, ZONE_VARIABLE } from "./program.ts"
 import type { DeclRefusal, EmitGroup, Linked, ProgramIndex } from "./program.ts"
 import { refusalLine, TranslatorRefusal } from "./refusal.ts"
 import type { TranslatorCode } from "./refusal.ts"
@@ -249,6 +249,8 @@ export function translate(modules: readonly TsirModule[], options: TranslateOpti
   const outcomes = new Map<string, ModuleOutcome>()
   const declarations = new Map<string, DeclarationOutcome>()
   const codecs = codecView(program, lean)
+  // A program that reads local time binds the zone in every function block (realm.8, T-P6-54; `programReadsLocalTime`).
+  const zone = programReadsLocalTime(program.modules) ? [ZONE_VARIABLE] : []
   for (const module of program.modules) {
     const emission = emissions.get(module.path)!
     const identity = lean.module(module.path)
@@ -260,7 +262,7 @@ export function translate(modules: readonly TsirModule[], options: TranslateOpti
     const functions = assembleFunctions(emission, linked)
     const typeBlock = namespaceBlock(prefix, [headerLine(`generated from ${module.path} — do not edit`), ...types.lines])
     const codecLines = codecBlock(module, codecs)
-    const funBlock = namespaceBlock(prefix, [headerLine(`generated from ${module.path} — do not edit`), ...functions.lines])
+    const funBlock = namespaceBlock(prefix, [headerLine(`generated from ${module.path} — do not edit`), ...zone, ...functions.lines])
     const externalBlock = namespaceBlock(prefix, [headerLine(`extern signatures for ${module.path} (T-P2-07 regeneration)`), ...module.externals.map((e) => `-- extern ${lineCommentText(e.id)}`)])
     const head = [...imports.map((m) => `import ${m}`), "", "open TsLean", ""]
     // Lines are 0-based here, `leanLine` is 1-based.
@@ -273,7 +275,7 @@ export function translate(modules: readonly TsirModule[], options: TranslateOpti
 
     // Inside a namespace block: `namespace` and the header comment come first.
     const typeBase = typesAt + 2
-    const funBase = funsAt + 2
+    const funBase = funsAt + 2 + zone.length
     for (const decl of module.types) {
       const id = decl.id as string
       const base: OutcomeBase = { id, module: module.path, kind: "type", leanLine: typeBase + types.sites.get(id)! + 1, ...(decl.span === undefined ? {} : { span: decl.span }) }

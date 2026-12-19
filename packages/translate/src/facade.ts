@@ -73,6 +73,10 @@ const DATE_GETTERS: readonly string[] = ["getUTCFullYear", "getUTCMonth", "getUT
 /** The UTC setters of a `Date` (T-P6-52) besides `setTime`, and how many OPTIONAL arguments each takes after its first. */
 const DATE_SETTER_OPTIONALS: ReadonlyMap<string, number> = new Map([["setTime", 0], ["setUTCMilliseconds", 0], ["setUTCSeconds", 1], ["setUTCMinutes", 2], ["setUTCHours", 3], ["setUTCDate", 0], ["setUTCMonth", 1], ["setUTCFullYear", 2]])
 const DATE_SETTERS: readonly string[] = [...DATE_SETTER_OPTIONALS.keys()].filter((m) => m !== "setTime")
+/** The local-time getters of a `Date` (T-P6-54, realm.8), each `TsLean.JsDate.<member> [Zone] : Cell → JsNum`. */
+const DATE_LOCAL_GETTERS: readonly string[] = ["getFullYear", "getMonth", "getDate", "getDay", "getHours", "getMinutes", "getSeconds", "getMilliseconds", "getTimezoneOffset"]
+/** The local-time setters of a `Date` (T-P6-54, realm.8), and how many OPTIONAL arguments each takes after its first. */
+const DATE_LOCAL_SETTER_OPTIONALS: ReadonlyMap<string, number> = new Map([["setMilliseconds", 0], ["setSeconds", 1], ["setMinutes", 2], ["setHours", 3], ["setDate", 0], ["setMonth", 1], ["setFullYear", 2]])
 
 /** The `Date` instance member a call's model names, when it is one of `members`. */
 function dateMember(call: FacadeCall, members: readonly string[]): string | undefined {
@@ -361,6 +365,27 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
       const member = dateMember(call, ["setTime", ...DATE_SETTERS])
       const optional = member === undefined ? undefined : DATE_SETTER_OPTIONALS.get(member)
       if (member === undefined || optional === undefined || call.args.length < 1 || call.args.length > 1 + optional) return dateNoEmission(call, "Date.setUTC")
+      const rest = Array.from({ length: optional }, (_, i) => (call.args[i + 1] === undefined ? "none" : `(some ${call.args[i + 1]})`))
+      return { fn: `TsLean.JsDate.${member}`, monadic: true, args: [...recv(call), call.args[0]!, ...rest] }
+    },
+  },
+  // `d.get<Field>()` / `d.getTimezoneOffset()` (T-P6-54, realm.8): `TsLean.JsDate.<member> d`, over the zone instance
+  // the emitted module's `variable [TsLean.JsDate.Zone]` binds (every theorem quantifies over it). Pure.
+  "Date.getLocal": {
+    names: DATE_LOCAL_GETTERS.map((m) => `TsLean.JsDate.${m}`),
+    emit: (call) => {
+      const member = dateMember(call, DATE_LOCAL_GETTERS)
+      return member === undefined ? dateNoEmission(call, "Date.getLocal") : { fn: `TsLean.JsDate.${member}`, monadic: false, args: [...recv(call)] }
+    },
+  },
+  // `d.set<Field>(…)` (T-P6-54, realm.8): the new time value, `TsLean.JsDate.<member> d a (some b | none) …` over the zone
+  // instance, like `Date.setUTC`. Fallible (a non-integral argument fails `nonIntegral`).
+  "Date.setLocal": {
+    names: [...DATE_LOCAL_SETTER_OPTIONALS.keys()].map((m) => `TsLean.JsDate.${m}`),
+    emit: (call) => {
+      const member = dateMember(call, [...DATE_LOCAL_SETTER_OPTIONALS.keys()])
+      const optional = member === undefined ? undefined : DATE_LOCAL_SETTER_OPTIONALS.get(member)
+      if (member === undefined || optional === undefined || call.args.length < 1 || call.args.length > 1 + optional) return dateNoEmission(call, "Date.setLocal")
       const rest = Array.from({ length: optional }, (_, i) => (call.args[i + 1] === undefined ? "none" : `(some ${call.args[i + 1]})`))
       return { fn: `TsLean.JsDate.${member}`, monadic: true, args: [...recv(call), call.args[0]!, ...rest] }
     },

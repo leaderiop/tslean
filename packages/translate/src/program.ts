@@ -622,3 +622,25 @@ function linkProgram(
     typeOnlyCycles,
   }
 }
+
+/** The forms that read the host time zone (T-P6-54, realm.8): their Lean terms take the zone instance `TsLean.JsDate.Zone`. */
+const LOCAL_TIME_FORMS: ReadonlySet<string> = new Set(["Date.getLocal", "Date.setLocal"])
+
+/** Whether any declaration of the program reads local time (a `Date.getLocal` / `Date.setLocal` call, T-P6-54). Such a
+ * program's function blocks and oracles bind the zone with `variable [TsLean.JsDate.Zone]`: Lean adds the instance
+ * argument to exactly the definitions that use it (directly or through a callee), so every theorem about them
+ * quantifies over all zones (realm.8, spec 007 §10), and only the DRT oracle supplies one. A program that reads no local
+ * time is emitted byte for byte as before. */
+export function programReadsLocalTime(modules: readonly TsirModule[]): boolean {
+  const walk = (value: unknown): boolean => {
+    if (value === null || typeof value !== "object") return false
+    if (Array.isArray(value)) return value.some(walk)
+    const node = value as Record<string, unknown>
+    if (node["k"] === "libCall" && typeof node["form"] === "string" && LOCAL_TIME_FORMS.has(node["form"])) return true
+    return Object.keys(node).some((key) => walk(node[key]))
+  }
+  return modules.some((m) => m.functions.some(walk) || m.constants.some(walk))
+}
+
+/** The line that binds the zone in a function block or an oracle of a program that reads local time (T-P6-54). */
+export const ZONE_VARIABLE = "variable [TsLean.JsDate.Zone]"

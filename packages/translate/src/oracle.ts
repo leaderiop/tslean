@@ -5,7 +5,7 @@ import { REGEXP_NO_CODEC, mentionsRegExp } from "./regex-term.ts"
 import type { CodecView } from "./codec.ts"
 import { errorTypeOf } from "./funs.ts"
 import { backwardModeOf } from "./backward-mode.ts"
-import { indexProgram, referencedTypes } from "./program.ts"
+import { indexProgram, programReadsLocalTime, referencedTypes, ZONE_VARIABLE } from "./program.ts"
 import type { Linked, ProgramIndex } from "./program.ts"
 import { exportNameOf, idModule, mentionsUnknown, recordOf, typeTable, unaliased } from "@ts-lean/tsir"
 import { leanNames } from "./lean-names.ts"
@@ -468,7 +468,7 @@ export function argumentDecoder(type: TsirType, mod: TsirModule, modules: readon
 }
 
 /** The oracle of one module: its dispatch entries (the codecs are in the module files, `codec.ts`). */
-function renderModule(mod: TsirModule, view: OracleView): ModuleOracle {
+function renderModule(mod: TsirModule, view: OracleView, zone: readonly string[] = []): ModuleOracle {
   const ctx: OracleCtx = { module: mod, view: codecView(view.index, view.lean) }
   const ns = view.lean.oracleNamespace(mod.path)
   const entries = renderEntries(mod, ctx, view)
@@ -492,6 +492,7 @@ function renderModule(mod: TsirModule, view: OracleView): ModuleOracle {
     "",
     `namespace ${ns}`,
     "",
+    ...zone,
     ...entries.flatMap((e) => e.lines),
     "",
     "/-- The module's dispatch table, keyed by TSIR declaration id. -/",
@@ -505,7 +506,7 @@ function renderModule(mod: TsirModule, view: OracleView): ModuleOracle {
 }
 
 /** The `tsl-oracle` root: every module table, the lookup and `main`. */
-export function renderOracleRoot(oracles: readonly ModuleOracle[], modulePaths: readonly string[], names: LeanNames): { readonly imports: readonly string[]; readonly body: string } {
+export function renderOracleRoot(oracles: readonly ModuleOracle[], modulePaths: readonly string[], names: LeanNames, zone: readonly string[] = []): { readonly imports: readonly string[]; readonly body: string } {
   const tables = modulePaths.map((p) => `${names.oracleNamespace(p)}.table`)
   return {
     imports: ["import TsLean.Oracle", ...oracles.map((o) => `import ${o.module}`)],
@@ -516,6 +517,7 @@ export function renderOracleRoot(oracles: readonly ModuleOracle[], modulePaths: 
       "",
       `namespace ${names.oracleRoot}`,
       "",
+      ...zone,
       "/-- Every module's dispatch table. -/",
       `def table : List (String × TsLean.Oracle.Entry) :=${tables.length === 0 ? " []" : ""}`,
       ...tables.map((t, i) => `  ${i === 0 ? "" : "++ "}${t}`),
@@ -525,8 +527,16 @@ export function renderOracleRoot(oracles: readonly ModuleOracle[], modulePaths: 
       "",
       `end ${names.oracleRoot}`,
       "",
-      "/-- Serve oracle requests until end of input. -/",
-      `def main : IO Unit := TsLean.Oracle.serve ${names.oracleRoot}.lookup`,
+      ...(zone.length === 0
+        ? ["/-- Serve oracle requests until end of input. -/", `def main : IO Unit := TsLean.Oracle.serve ${names.oracleRoot}.lookup`]
+        : [
+            "/-- Serve oracle requests until end of input, in the zone of the offset table `TSL_ZONE` names (realm.8, T-P6-54:",
+            "the DRT instantiates the parametric zone; UTC when unset). -/",
+            "def main : IO Unit := do",
+            "  let zone ← TsLean.JsDate.Zone.ofEnv",
+            "  letI : TsLean.JsDate.Zone := zone",
+            `  TsLean.Oracle.serve ${names.oracleRoot}.lookup`,
+          ]),
     ].join("\n"),
   }
 }
@@ -548,15 +558,17 @@ export function renderProgramOracle(view: OracleView): ProgramOracle {
   const files: Record<string, string> = {}
   const oracles: ModuleOracle[] = []
   const paths: string[] = []
+  // A program that reads local time binds the zone in every oracle; `main` supplies it (realm.8, T-P6-54).
+  const zone = programReadsLocalTime(ordered) ? [ZONE_VARIABLE, ""] : []
   // A module gets an oracle when it has something to dispatch.
   for (const mod of ordered) {
     if (mod.functions.length === 0 && mod.constants.length === 0) continue
-    const oracle = renderModule(mod, view)
+    const oracle = renderModule(mod, view, zone)
     oracles.push(oracle)
     paths.push(mod.path)
     files[view.lean.oracleFile(mod.path)] = `${oracle.imports.join("\n")}\n\n${oracle.body}\n`
   }
-  const root = renderOracleRoot(oracles, paths, view.lean)
+  const root = renderOracleRoot(oracles, paths, view.lean, zone)
   files["Oracle.lean"] = `${root.imports.join("\n")}\n\n${root.body}\n`
   return { files, table: oracles.flatMap((o) => o.entries) }
 }

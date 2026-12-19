@@ -501,6 +501,29 @@ theorem clampOff_bound (o : Int) : -msPerDay < clampOff o ∧ clampOff o < msPer
   next_gt := tableNext_gt ts
   next_const := fun t v h1 h2 => tableOff_const o0 ts t v h1 h2
 
+/-- The zone of an offset table written `o0;t1:o1;t2:o2;…` (integral ms: the initial offset, then each transition's
+instant and new offset). -/
+def Zone.parse (s : String) : Option Zone :=
+  match s.splitOn ";" with
+  | [] => none
+  | first :: rest => do
+    let o0 ← first.toInt?
+    let ts ← rest.mapM fun p =>
+      match p.splitOn ":" with
+      | [a, b] => do pure ((← a.toInt?), (← b.toInt?))
+      | _ => none
+    pure (Zone.ofTable o0 ts)
+
+/-- The zone a DRT oracle runs in (realm.8, T-P6-54): the offset table in the environment variable `TSL_ZONE`, or UTC
+when it is unset. Only the DRT instantiates a zone; every theorem quantifies over all of them. -/
+def Zone.ofEnv : IO Zone := do
+  match (← IO.getEnv "TSL_ZONE") with
+  | none => pure (Zone.ofTable 0 [])
+  | some s =>
+    match Zone.parse s with
+    | some z => pure z
+    | none => throw (IO.userError "TSL_ZONE is not an offset table `o0;t1:o1;…`")
+
 end JsDate
 
 end TsLean
