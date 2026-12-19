@@ -60,6 +60,7 @@ touches:
   - "features/ts_lean_extract.feature"
   - "scripts/grids/date.mjs"
   - "scripts/grids/date-zones.mjs"
+  - "spec/components/006-jsnum-semantics.md"
   - "spec/components/007-ownership-tier1.md"
   - "spec/components/013-tsl-report.md"
   - "spec/components/016-construct-coverage.md"
