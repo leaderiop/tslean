@@ -3,38 +3,74 @@ id: T-P6-54
 title: "Local time behind a parametric `Zone` (realm.8): `TsLean.JsDate.Zone` with law fields, LocalTime and UTC per ECMA-262 §21.4.1.25-26, local get*/set*, `getTimezoneOffset` as an exact JsNum; multi-zone Node grids and a per-zone DRT"
 phase: P6
 lane: lean
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf118-impl-T-P6-54
+claimed_at: 2026-12-19T04:06:51Z
 size: L
 priority: normal
 depends_on: [T-P6-52, T-P6-53]
 human_gate: null
 touches:
-  - "lean/TsLean/Lib/**"
-  - "lean/TsLean/Tests/**"
+  - "lean/TsLean/Lib/Date.lean"
+  - "lean/TsLean/Lib/DateZone.lean"
+  - "lean/TsLean.lean"
+  - "lean/TsLean/Tests/DateZone.lean"
+  - "lean/TsLean/Tests/GridDateZones.lean"
+  - "lean/TsLean/Tests/GridDate.lean"
+  - "lean/TsLean/Tests.lean"
   - "packages/tsir/src/builtins/es/date-regexp.ts"
+  - "packages/tsir/src/builtins/forms.ts"
   - "packages/tsir/test/fixtures/mutation-catalogue/**"
+  - "packages/tsir/test/form-migration.test.ts"
   - "packages/front/src/lower/expr.ts"
   - "packages/front/src/ownership/realm.ts"
   - "packages/front/src/extract.ts"
-  - "packages/translate/src/**"
-  - "packages/drt/src/**"
+  - "packages/translate/src/facade.ts"
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/src/builders.ts"
+  - "packages/translate/src/program.ts"
+  - "packages/translate/src/funs.ts"
+  - "packages/translate/src/oracle.ts"
+  - "packages/drt/src/run.ts"
+  - "packages/drt/src/tsrunner.ts"
   - "packages/drt/test/date-zones.test.ts"
+  - "packages/drt/test/fixtures/date-zones/**"
   - "packages/front/test/date-local-time.test.ts"
   - "packages/front/test/fixtures/date-local-time/**"
+  - "packages/front/test/date-objects.test.ts"
+  - "packages/front/test/fixtures/date-objects/**"
+  - "packages/front/test/date-intl-model.test.ts"
+  - "packages/front/test/fixtures/date-intl-model/**"
+  - "packages/front/test/date-setters-local.test.ts"
+  - "packages/front/test/call-result-provenance.test.ts"
+  - "packages/front/test/ownership-realm.test.ts"
+  - "packages/front/test/ownership-integration.test.ts"
+  - "packages/front/test/mutation-ownership-params-realm.test.ts"
   - "packages/translate/test/date-local-time.test.ts"
   - "packages/translate/test/fixtures/date-local-time/**"
+  - "packages/translate/test/date-setters-local.test.ts"
+  - "packages/translate/test/date-objects.test.ts"
+  - "features/step-definitions/ExtractSteps.ts"
+  - "features/ts_lean_extract.feature"
   - "scripts/grids/date.mjs"
   - "scripts/grids/date-zones.mjs"
   - "spec/components/007-ownership-tier1.md"
+  - "spec/components/009-drt-encoding.md"
   - "spec/components/013-tsl-report.md"
   - "spec/components/016-construct-coverage.md"
   - "spec/behaviors/004-tier1-ownership.md"
   - "spec/invariants.md"
   - "spec/README.md"
+  - "fixtures/README.md"
   - "packages/cli/test/verify.test.ts"
+  - "fixtures/golden/tsir/**"
+  - "lean/TsLeanCorpus/**"
+  - "lean/TsLeanCorpus.lean"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/verify/report.json"
+  - ".reports/tsl/drt/pr.json"
   - ".reports/tsl/census/generality/**"
+hub_exclusive: []
 kpis: [TSL-C3, TSL-S3]
 adrs: [ADR-EL-008, ADR-EL-014]
 evidence: []
