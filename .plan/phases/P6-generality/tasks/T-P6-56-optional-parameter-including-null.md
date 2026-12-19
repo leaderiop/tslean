@@ -3,7 +3,7 @@ id: T-P6-56
 title: "Optional parameter whose type includes null (`x?: T | null`): lower the null-and-undefined option that `TSL-E123` refuses today (29 tempo declarations, including every core `inputDate`)"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf115-impl-T-P6-56
 claimed_at: 2026-12-18T21:17Z
 size: M
@@ -271,3 +271,36 @@ D-17 (panel measurement, confirmed by grepping the plan): `TSL-E123` (null with 
     - `interface A { readonly _tag: "A"; readonly a: number }`, `interface B { readonly _tag: "B"; readonly b: number }`, `interface V { readonly f: A | B | null | undefined }`; `tagField(k)` builds `{ f: k === 0 ? undefined : k === 1 ? null : k === 2 ? { _tag: "A", a: 5 } : { _tag: "B", b: 6 } }`, then `if (r.f === undefined) return -2; if (r.f === null) return -1; return r.f._tag === "A" ? r.f.a : r.f.b`, over k ∈ {0,1,2,3}.
     - `interface U { readonly f: string | number | null | undefined }`; `typeofAfterNils(x?: string | number | null)`: `const r: U = { f: x }; if (r.f === undefined || r.f === null) return -1; return typeof r.f === "number" ? r.f + 1 : r.f.length`, over {undefined, null, "", "ab", 0, 3}.
     - Then show that the mutants m2 and m4 above are killed, recorded as `mutation → killing test`.
+
+### 2026-12-19T01:45Z · wf115-impl-T-P6-56 · in-progress → review
+- Fixed review finding F3 on ff375a5d8 (base still 096f10f97 = main). No touches amendment: both changed paths were already in touches.
+- F3: added Node-vs-Lean rows for the two `val?` reads that had no killing test.
+  - The functions are in the fixture `packages/front/test/fixtures/null-and-undefined-option/input.ts`. They follow the reviewer's probe:
+    - `tagField(k)` over k ∈ {0,1,2,3}: a field `VariantA | VariantB | null | undefined`, read at a variant after both nils are narrowed away.
+    - `typeofAfterNils(x)` over {undefined, null, "", "ab", 0, 3}: a field `string | number | null | undefined`, read at a `typeof` member after both nils are narrowed away.
+  - The rows are in `packages/translate/test/null-and-undefined-option.test.ts`. The test gains the argument kind `bothSum`, which builds a `Nilable` of the primitive union `Sum_StringOrNumber` (`.string` / `.number`).
+  - Both functions agree with Node on the current code.
+- Implementer mutations, hand-applied and then restored (`git diff` on expr.ts is empty afterwards), as `mutation → killing test`:
+  - m2: in the union-variant path (`packages/translate/src/expr.ts:928`), `${fieldSome}.getDM` replaced by the raw `${arg(proj(obj.doc, expr.name))}.getDM`. Killed by translate `null-and-undefined-option`, "every row agrees with Node in the real Lean compiler". The Lean reports that `tagField` contains errors.
+  - m4: the same replacement in the typeof-member path (`expr.ts:951`). Killed by the same test. The Lean reports that `typeofAfterNils` contains errors.
+  - The 10 mutations of the previous entry still stand. Total: 12/12 killed.
+- Acceptance:
+  - `npx vitest run packages/translate/test/null-and-undefined-option.test.ts packages/front/test/null-and-undefined-option.test.ts`: exit 0, 11 tests.
+  - `pnpm check` exits 0: deferred to §9 step 5.
+- Pre-review gate, whole suites (`npx vitest run packages/<pkg>`, one at a time):
+  - translate exit 0 (207 files, 3329 tests)
+  - front exit 0 (183 files, 9016 tests)
+  - cli exit 0 (41 files, 927 tests)
+  - drt exit 0 (26 files, 499 tests)
+  - tsir exit 0 (35 files, 2097 tests)
+- Check-steps: none re-run. This fix changes only a test fixture under `packages/front/test/fixtures/null-and-undefined-option/` and a translate test. No check-step reads that fixture: the fixture-reading gates are `check-determinism` and `check-extract-callers`, which read the `types` fixture only. The census, goldens, Lean corpus and proofs are unchanged. The previous entry's step runs (71 to 76, all exit 0) cover the unchanged source.
+- Cheap gates:
+  - `pnpm typecheck:packages`: exit 0
+  - `node scripts/check-front-hygiene.mjs`: exit 0
+  - `node scripts/check-plan.mjs`: exit 0 (759 tasks valid; warnings only, including the stale tracker expected on a branch)
+  - `node scripts/check-plan.mjs --touches-diff T-P6-56`: exit 0 (59 paths inside touches)
+- Hubs: `hub packages/translate/src/expr.ts shared 1/2`. This fix does not change it.
+- Tree: `236e7aa228d0cedfd3d6de1cf8e675c938d1625d` (at ff375a5d8, before this entry).
+- Baseline-only: n/a (no full check run, §7). Flakes: none. Load during the gates was 7.5 to 16.5.
+- Findings:
+  - [x] F3
