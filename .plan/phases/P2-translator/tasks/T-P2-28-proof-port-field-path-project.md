@@ -3,7 +3,7 @@ id: T-P2-28
 title: "Proof port follow-up: FieldPathProject project / projectRec once open records over unknown are extracted"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf115-impl-T-P2-28
 claimed_at: 2026-12-13T17:27:36Z
 size: M
@@ -34,7 +34,7 @@ In `apps/field-path-project.ts`, `isPlainObject` (type predicate to `Record<stri
 ## Acceptance criteria
 
 - [x] `~/.elan/bin/lake build TsLeanProofs`, `node scripts/check-lean-axioms.mjs TsLeanProofs` exit 0
-- [ ] `pnpm check` exits 0
+- [x] `pnpm check` exits 0
 - [x] `project_empty_specs` (and each further legacy/new theorem) listed in `.plan/reports/P2-proof-port/T-P2-28.md`; or the task closed `dropped` if the module stays refused by design
 - [x] (R2, regenerated artifact) `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` regenerates the digest; its gate `packages/cli/test/verify.test.ts` passes; the claims-part diff against `main` is listed in the handoff
 
@@ -102,3 +102,9 @@ In `apps/field-path-project.ts`, `isPlainObject` (type predicate to `Record<stri
 - Baseline-only: n/a (no full run; the train runs it).
 - Flakes: none.
 train: ready
+
+### 2026-12-19T02:40Z · wf115-train-1 · review → done
+- Merge train wf115-train-1 (§9.1), carrying T-P2-28 then T-P6-56 on `main` `096f10f97`. T-P2-28 cherry-picked cleanly (stack head `8cd822538`; this branch moved to it).
+- R4 on the stack top: TSIR goldens and Lean corpus generators → no change; digest regenerated on T-P6-56's branch (`56de34362`); its claims part equals this branch's (additions only vs `main`, as justified above).
+- full gate: train wf115-train-1, `pnpm check` exit 0 on the stack top `56de34362` ("run-check: all steps passed"; Test Files 1 failed | 598 passed, Tests 3 failed | 17501 passed: the 3 failures are the KNOWN-FAILURE baseline `tests/differential/evaluate-decision.differential.test.ts`, baseline-only). Load at start 12.21.
+- Note: `.reports/tsl/verify/report.json` (this task's path) still shows `tsir/0.14` after T-P6-56 moves TSIR to `tsir/0.15`; it is not a §8 regenerated artifact and no gate reads it, so the train did not commit it on T-P6-56's branch (outside its touches). A later task listing it can regenerate it.
