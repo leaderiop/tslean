@@ -188,8 +188,8 @@ REQUIREMENT: Anything outside the Tier-1 rules SHALL be refused with a located
 
 ADR-EL-012 lists five realm assumptions; the sixth ("declared properties are
 own, enumerable data properties") was added by human gate H-12 (option b,
-EL-COMP-007 §10), and the seventh (`Date` objects) by human gate H-17 (D-17,
-T-P6-52). The user-visible contract is REQ-EL-011 BDD-S56:
+EL-COMP-007 §10), the seventh (`Date` objects) and the eighth (local time) by human gate H-17 (D-17,
+T-P6-52, T-P6-54). The user-visible contract is REQ-EL-011 BDD-S56:
 `Reflect.get(b, "v")` is refused at the call with `TSL-E310`, the plain read
-`b.v` extracts, and the written `program.tsir.json` states the seven realm
+`b.v` extracts, and the written `program.tsir.json` states the eight realm
 assumptions of the module verbatim, in order.

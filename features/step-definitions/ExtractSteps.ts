@@ -103,8 +103,8 @@ const TSCONFIG_NO_STRICT = JSON.stringify({
   include: ["./**/*.ts"],
 })
 
-/** The seven realm assumptions, verbatim from spec 007 §10 (ADR-EL-012 names the
- * first five; H-12 added the sixth, H-17 the seventh, T-P6-52). Written out here, not imported from
+/** The eight realm assumptions, verbatim from spec 007 §10 (ADR-EL-012 names the
+ * first five; H-12 added the sixth, H-17 the seventh, T-P6-52, and the eighth, T-P6-54). Written out here, not imported from
  * `ownership/realm.ts`, so the scenario fails if the producer's text drifts. */
 const REALM_ASSUMPTIONS_VERBATIM: readonly string[] = [
   "builtins unmodified",
@@ -114,6 +114,7 @@ const REALM_ASSUMPTIONS_VERBATIM: readonly string[] = [
   "bounded recursion depth (no `RangeError` stack overflow)",
   "declared properties are own, enumerable data properties",
   "a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)",
+  "every local-time operation of a run reads one host time-zone offset function, which does not change during the run (e.g. `process.env.TZ` is not reassigned), and LocalTime and UTC are computed from it as ECMA-262 §21.4.1.25-26 specify",
 ]
 
 function project(lines: readonly string[], extra: Readonly<Record<string, readonly string[]>> = {}): void {
@@ -390,7 +391,7 @@ export const extractSteps = defineSteps<World>(({ Given, When, Then }) => {
     assert.equal(located.split(":")[1], line, `expected line ${line}, got: ${located}`)
   })
 
-  Then("the TSIR module {string} states the seven realm assumptions verbatim", function* (modulePath: string) {
+  Then("the TSIR module {string} states the eight realm assumptions verbatim", function* (modulePath: string) {
     assert.ok(lastRun !== undefined, "no extraction ran")
     assert.ok(lastRun.programJson !== undefined, "program.tsir.json was not written")
     const program = JSON.parse(lastRun.programJson) as {

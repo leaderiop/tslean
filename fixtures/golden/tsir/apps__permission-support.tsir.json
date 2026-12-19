@@ -83,6 +83,18 @@
         "line": 1,
         "start": 0
       }
+    },
+    {
+      "id": "a:realm.8",
+      "k": "realm",
+      "note": "every local-time operation of a run reads one host time-zone offset function, which does not change during the run (e.g. `process.env.TZ` is not reassigned), and LocalTime and UTC are computed from it as ECMA-262 §21.4.1.25-26 specify",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/permission-support.ts",
+        "line": 1,
+        "start": 0
+      }
     }
   ],
   "constants": [],

@@ -107,8 +107,9 @@ describe("local builders are rebindings (T-P2-31)", () => {
     const members = (table: { readonly [owner: string]: Iterable<string> | object }): string[] =>
       Object.entries(table).flatMap(([owner, ms]) => (Array.isArray(ms) ? ms : Object.keys(ms)).map((m) => `${owner}.${m}`)).sort()
     expect(members(REBINDABLE_MEMBERS)).toEqual(members(REBINDINGS))
-    // 11 container updates (T-P2-31, T-P2-139) and the 8 `Date` setters (`setTime`, `setUTC*`, T-P6-53)
-    expect(members(REBINDINGS)).toHaveLength(19)
+    // 11 container updates (T-P2-31, T-P2-139), the 8 `Date` setters `setTime`, `setUTC*` (T-P6-53) and the 7 local-time
+    // setters `setFullYear` … `setMilliseconds` (realm.8, T-P6-54)
+    expect(members(REBINDINGS)).toHaveLength(26)
   })
 
   it("type-checks with the real compiler and evaluates to the Node results", { timeout: 600000 }, async () => {

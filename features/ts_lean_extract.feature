@@ -104,13 +104,13 @@ Feature: Extract contract of the `ts-lean extract` CLI
 
   Rule: the realm is assumed out loud, and a reflected realm operation is refused
     @BDD-S56 @UC-TOOL @cmd:extract @verdict:VERIFIED @EV:cli-extract @criticality:high @oracle:cli
-    Scenario: Reflect.get is refused with a located TSL-E310 and the extracted module states the seven realm assumptions
+    Scenario: Reflect.get is refused with a located TSL-E310 and the extracted module states the eight realm assumptions
       Given a temp project reading a record field through Reflect.get and directly
       When extraction runs with "--project <tsconfig> --out <dir>"
       Then the exit status is 1
       And the diagnostics list contains "TSL-E310" at file "index.ts" line "3"
       And the summary line reads "extract: 3 declarations, 1 extracted, 1 refused, 1 error diagnostics"
-      And the TSIR module "index.ts" states the seven realm assumptions verbatim
+      And the TSIR module "index.ts" states the eight realm assumptions verbatim
 
   Rule: an Effect operation is recognised by its declaration origin, never by its name
     @BDD-S66 @UC-TOOL @cmd:extract @verdict:VERIFIED @EV:cli-extract @criticality:high @oracle:cli

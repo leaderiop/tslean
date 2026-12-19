@@ -1,6 +1,6 @@
 // T-P6-53: tempo's `addDay` and `monthEnd` (fixtures/generality/tempo@e80e7f2/src/addDay.ts, monthEnd.ts) with
 // tempo's own `date()` copy made explicit. `ownedAddDay` / `ownedMonthEnd` are the UTC twins over an owned copy (admitted);
-// `addDay` / `monthEnd` keep tempo's local-time setters (`TSL-E214`, realm.8, T-P6-54); `viaDate*` keep tempo's call
+// `addDay` / `monthEnd` keep tempo's local-time setters (admitted under realm.8, T-P6-54); `viaDate*` keep tempo's call
 // `date(x)`, whose every return is a fresh `Date` (`new Date(input)`): the caller owns it (T-P6-75, spec 007 §1).
 
 function date(input: Date): Date {

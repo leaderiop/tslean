@@ -4,7 +4,7 @@
 // is T-P6-55, the clock T-P6-60, `string | Date` T-P6-57). Every return of `date()` is a fresh `Date` it keeps no
 // reference to, so `const d = date(x)` is an owned local of the caller (spec 007 §1 *Fresh result*). `addDayUtc` /
 // `monthEndUtc` are tempo's bodies over the UTC setters; `addDay` / `monthEnd` keep tempo's local-time setters, which
-// stay `TSL-E214` (realm.8, T-P6-54).
+// realm.8 admits (T-P6-54).
 
 function fromTime(time: number, offsetSeconds: number): Date {
   const d = new Date(time)

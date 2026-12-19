@@ -97,6 +97,18 @@
       }
     },
     {
+      "id": "a:realm.8",
+      "k": "realm",
+      "note": "every local-time operation of a run reads one host time-zone offset function, which does not change during the run (e.g. `process.env.TZ` is not reassigned), and LocalTime and UTC are computed from it as ECMA-262 §21.4.1.25-26 specify",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/payment-port.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
       "id": "a:effect.sequential.checkout",
       "k": "realm",
       "note": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread.",

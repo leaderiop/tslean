@@ -717,6 +717,23 @@ describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
     expect(report.assumptions.find((a) => a.id === "a:realm.7")).toMatchObject({ kind: "realm" })
   })
 
+  it("a located reliance on realm assumption 8 (a local-time member call, T-P6-54) is a realm-reliance row of its declaration, next to the module-wide a:realm.8", () => {
+    const local = {
+      ...mod,
+      assumptions: [
+        ...mod.assumptions,
+        { id: "a:realm.8", k: "realm", span: span(path, 0, 0), note: "every local-time operation of a run reads one host time-zone offset function, which does not change during the run (e.g. `process.env.TZ` is not reassigned), and LocalTime and UTC are computed from it as ECMA-262 §21.4.1.25-26 specify" },
+        { id: "a:realm.8.f.1", k: "realm", span: span(path, 10, 20), note: "`Date#getHours` reads local time" },
+      ],
+    } as unknown as TsirModule
+    const report = assembleReport({ ...ctx, modules: [local], manifest: { ...ctx.manifest, realmReliances: [...ctx.manifest.realmReliances, { decl: `v:${path}#f`, assumption: "a:realm.8", id: "a:realm.8.f.1", span: span(path, 10, 20) }] } }, steps) as Report
+    expect(validateReport(report)).toEqual([])
+    const f = report.declarations.find((x) => x.id === `v:${path}#f`)!
+    expect(f.assumptions).toEqual(["a:exact.f.x", "a:realm.1", "a:realm.8", "a:realm.8.f.1"])
+    expect(report.assumptions.find((a) => a.id === "a:realm.8.f.1")).toMatchObject({ kind: "realm-reliance", decls: [`v:${path}#f`] })
+    expect(report.assumptions.find((a) => a.id === "a:realm.8")).toMatchObject({ kind: "realm" })
+  })
+
   /** T-TRK-19: the report cites a fixture-deviation row by its module id; a README edit above the row must not move it. */
   const provenanceReport = (readme: string): { text: string; entry: Record<string, unknown> | undefined } => {
     const root = tempDir("tsl-verify-provenance-")

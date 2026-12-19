@@ -346,15 +346,15 @@ refuses its declaration instead of being modelled.
 **Implication**: forecloses a verdict that silently depends on the realm: a
 proof about a model that a patched built-in, a Proxy, a getter or an
 interleaved `await` would contradict, with nothing in the report saying so.
-**Enforcement**: `pnpm check` step 72 (the TSIR goldens carry the seven
+**Enforcement**: `pnpm check` step 72 (the TSIR goldens carry the eight
 assumptions of every module) and the vitest phase:
-`packages/front/test/ownership-realm.test.ts` (the seven notes equal the
+`packages/front/test/ownership-realm.test.ts` (the eight notes equal the
 verbatim list of spec 007 §10, stable ids, the reflected operations and
 accessor members refused), `ownership-corpus.test.ts` (the E308 and E310
 fixtures), `adapter-async.test.ts`, `lower-expr.test.ts` (`TSL-E219`),
-`packages/cli/test/verify.test.ts` (realm, realm-6 and realm-7 reliance rows of the
+`packages/cli/test/verify.test.ts` (realm, realm-6, realm-7 and realm-8 reliance rows of the
 register); REQ-EL-011 scenario BDD-S56 (`Reflect.get` is `TSL-E310`, and the
-written `program.tsir.json` states the seven assumptions verbatim, in order).
+written `program.tsir.json` states the eight assumptions verbatim, in order).
 **Related**: [BEH-EL-016](./behaviors/004-tier1-ownership.md), [ADR-EL-012](./decisions/012-tier1-ownership.md)
 
 ## INV-EL-016: A translated loop keeps its JavaScript control flow, or is refused
