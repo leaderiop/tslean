@@ -3,9 +3,9 @@ id: T-RUN-07
 title: "Regenerate the committed DRT mutation report once the corpus text is final (stale since T-OUT-01), and gate its staleness"
 phase: RUN
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf117-impl-T-RUN-07
+claimed_at: 2026-12-19T02:21:10Z
 size: S
 priority: normal
 depends_on: [T-P4-13, T-RUN-01, T-RUN-11, T-RUN-12, T-BLT-EXIT, T-FLOW-EXIT, T-OUT-EXIT, T-CHK-EXIT, T-VAL-EXIT, T-CLAIM-EXIT, T-NAME-EXIT, T-SRC-EXIT, T-REF-EXIT, T-BUG-EXIT, T-P4-28]
@@ -18,7 +18,7 @@ touches:
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
 evidence: []
-ccr: null
+ccr: CCR-EL-348
 decision: [D-06]
 findings: [C06.1]
 fulfils: []
