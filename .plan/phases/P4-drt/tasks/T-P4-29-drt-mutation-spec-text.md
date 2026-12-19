@@ -3,7 +3,7 @@ id: T-P4-29
 title: "EL-COMP-009 §8.7 and EL-BEH-006 state the DRT mutation run's nightly escalation and the declaration-level `uncompared`"
 phase: P4
 lane: drt
-status: claimed
+status: review
 owner: wf118-impl-T-P4-29
 claimed_at: 2026-12-19T04:01:02Z
 size: S
@@ -22,7 +22,7 @@ ccr: CCR-EL-349
 
 # T-P4-29 — The spec states the DRT mutation run's nightly escalation and the declaration-level `uncompared`
 
-> **Status:** `todo` · **Size:** S · **Lane:** drt · **Priority:** normal
+> **Status:** `review` · **Size:** S · **Lane:** drt · **Priority:** normal
 > **Depends on:** T-P4-28 (the code), T-P6-63 (holds both spec files)
 > **Filed by:** T-P4-28 (wf96-impl-T-P4-28). T-P4-28 changes `scripts/drt-mutation.mjs`; the two spec files that describe it were held by T-P6-63 (claimed) when T-P4-28 resumed, so T-P4-28 could not edit them (PROTOCOL §6.3(c)).
 
@@ -51,8 +51,8 @@ T-P4-28 changed two rules of the mutation run that EL-COMP-009 §8.7 and EL-BEH-
 3. Run the spec gates.
 
 ## Acceptance criteria
-- [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
-- [ ] The text matches `scripts/drt-mutation.mjs` (reviewer reads both)
+- [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
+- [x] The text matches `scripts/drt-mutation.mjs` (reviewer reads both)
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -66,3 +66,21 @@ T-P4-28 changed two rules of the mutation run that EL-COMP-009 §8.7 and EL-BEH-
 
 ### 2026-12-16 wf96-impl-T-P4-28: filed
 - Filed from T-P4-28: the spec files are held by T-P6-63 (PROTOCOL §6.3(c), option "file a follow-up task that depends on both").
+
+### 2026-12-19T04:30Z · wf118-impl-T-P4-29 · claimed → in-progress → review
+- Claimed in plan commit `3b7ecb146` (CCR-EL-349 reserved; T-P4-28 and T-P6-63 `done`; the only active co-holder of a touched path is T-RUN-07 on `spec/README.md`, whose Change History cell is §8 append-only, and this task edits only that cell). Note: the orchestrator prompt framed this as a change-request fix, but the task was `todo` with no branch or review; it was handled as a new claim, as the prompt's NEW CLAIM line says.
+- Did (commit `85fb741ed`, branch `tsl/T-P4-29-drt-mutation-spec-text`):
+  - EL-COMP-009 §8.7 (revision 1.27): the run uses the chosen profile (default PR); **nightly escalation** of PR survivors (same seed, case stream extended to the nightly count; judged against an unmutated nightly run of the escalated mutants' modules, built from the unmutated sources; rebuild failure or an unmutated nightly gate failure is exit 2); a nightly kill or error takes the nightly record with `profile: "nightly"` and the PR run as `pr`; `killedNightly` (part of `killed`); a mutant the nightly run does not kill stays `survived` with `nightly`; registered equivalences are escalated too, so a refuted claim fails the run. `uncompared` for a translator mutant is also judged at the declaration level (`declarationReachers`: the declaration and every corpus declaration whose body names a reaching one, transitively, whole-word match, an over-approximation); every other corpus mutant stays at the module level. Read against `scripts/drt-mutation.mjs` `main()` (lines ~1190-1220), `escalated`, `judgeCorpusRun`, `declarationReachers`, `runMutant` (declaration list only for `kind === "translator"`) and the totals.
+  - EL-BEH-006 (revision 1.5), the BEH-EL-021 paragraph: the gate (PR, then the nightly escalation) catches the defects; equivalences escalated; declaration-level `uncompared`.
+  - `spec/README.md` revision 1.353: CCR-EL-349 row, cited in the Change History of both docs.
+  - Score formula, statuses and `tsl-drt-mutation/0` unchanged (Pitfall); `scripts/drt-mutation.mjs` not touched (Out of scope).
+- Acceptance:
+  - [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (`5 registries OK`, `288 active links OK`, `343 registered, 343 cited, coverage OK`).
+  - [x] text matches the script: implementer read both (above); the reviewer re-reads.
+  - [ ] `pnpm check` exits 0: deferred to §9 step 5 (no §7 exception: the diff is `spec/**` only).
+- Cheap gates (branch): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0 (759 tasks valid, 19 warnings, none for T-P4-29); `node scripts/check-plan.mjs --touches-diff T-P4-29` → exit 0 (3 changed paths, all inside touches on main). No generator output can change (spec text only).
+- Pre-review gate: the diff touches no `packages/*` and no check-step input (refusal codes, TSIR, translator output, Lean); the spec gates above are the check-steps it affects.
+- Implementer mutations (no code; hand-applied to the CCR wiring): README row CCR-EL-349 deleted → `check-ccr` exit 1 (`CCR-EL-349 cited but not in the Document History register`); both doc citations renamed → `check-ccr` exit 1 (`CCR-EL-349 registered but never cited`).
+- baseline-only: n/a (no full run by the implementer, §7). Load at handoff: 19.35.
+- Reviewer notes: merge train eligible (no §7 exception; not an exit task). Spec-only: no DRT-mutation sampling applies (the diff changes no mutant, harness or Lean file).
+
