@@ -4,10 +4,11 @@
 >
 > | Property | Value |
 > | --- | --- |
-> | Revision | 1.6 |
+> | Revision | 1.7 |
 > | Effective Date | 2026-12-02 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.7 (2026-12-19): CCR-EL-314 — T-P6-54 (realm.8, EL-COMP-007 §10): §4 names the local-time call forms `Date.getLocal` (the local getters and `getTimezoneOffset`) and `Date.setLocal` (the local setters) as `FormId`s of the built-in catalogue, over the parametric zone `TsLean.JsDate.Zone` (`lean/TsLean/Lib/DateZone.lean`). |
 > | Change History | 1.6 (2026-12-18): CCR-EL-312 — T-P6-52 (realm.7): §4 names the `Date` object call forms `Date.new:time`, `Date.new:copy`, `Date.timeValue`, `Date.getUTC` and `Date.setUTC` as `FormId`s of the built-in catalogue, over the time-value cell `TsLean.JsDate.Cell` (`lean/TsLean/Lib/Date.lean`): TimeClip after every constructor and setter, `nan` kept by the getters and setters, the failures of `Date.UTC`. |
 > | Change History | 1.5 (2026-12-15): CCR-EL-311 — T-P6-32 (ADR-EL-008): §4 names the call form `Date.UTC` as a `FormId` of the built-in catalogue: `Date.UTC(…)` over one to seven plain numbers is the UTC time value of the time-value model `lean/TsLean/Lib/Date.lean` (an `int` or `nan`), with the model failures `nonIntegral` (a `frac` argument), `unsafeNumber` (a result of a `MakeTime`/`MakeDay`/`MakeDate` double operation outside the safe range) and `unsupported` (a year or month outside the engine's `MakeDay` range). |
 > | Change History | 1.4 (2026-12-11): CCR-EL-288 — T-P0-62 (TSL-C1): §3 states the `a ** b` / `Math.pow(a, b)` row per step of ECMA-262 Number::exponentiate (§6.1.6.1.3). The special-value steps are exact in ECMAScript and now exact in the model: a `nan` exponent gives `nan`, a zero exponent `int 1` (`NaN ** 0 = 1`), a `nan` base `nan`, an infinite base or exponent the infinity or zero the steps name (`1 ** ±Infinity = NaN`, `2 ** -Infinity = 0`, `(-Infinity) ** 3 = -Infinity`), a negative finite base under a non-integral exponent `nan`, `1 ** x = 1`, `(-1) ** j` by parity (any int `j`, safe or not). A fraction or an erased `frac` value that decides the result fails `nonIntegral` (`2 ** -1`, `4 ** 0.5`), a folded zero under a negative odd exponent fails `signOfZero` (`0 ** -1` is `Infinity`, `-0 ** -1` `-Infinity`), and only the implementation-approximated last step keeps the exact-safe-power engine assumption (`unsupported` otherwise). Before, every shape outside safe non-negative int powers failed `unsupported`. The front end lowers `a ** b` to the `Math.pow` libCall (EL-COMP-005 §6), so both forms share this row. Node-derived grid: `lean/TsLean/Tests/GridNum.lean` (`scripts/grids/num.mjs`, the value cross plus a 14 × 16 cross of small integers and special values); Node-vs-Lean rows: `packages/translate/test/exponentiation.test.ts`. |
@@ -239,9 +240,23 @@ operator but binary `+`): the time value. `Date.getUTC` is the UTC getters
 time value, TimeClip-ped, `nan` kept on an invalid date (except
 `setUTCFullYear`, which starts from +0), an absent optional argument the date's
 own field, with the failures of `Date.UTC` above; it is selected on a fresh
-`new Date(…)` receiver only (EL-COMP-007 §4a, `TSL-E313`). The local-time
-members, the string conversions, `new Date()` and `new Date(s)` select no form
-and are refused `TSL-E214`.
+`new Date(…)` receiver only (EL-COMP-007 §4a, `TSL-E313`). `Date.getLocal` is
+the local getters `getFullYear`, `getMonth`, `getDate`, `getDay`, `getHours`,
+`getMinutes`, `getSeconds`, `getMilliseconds` and `getTimezoneOffset`
+(§21.4.4.2-11): a field of LocalTime(t) (§21.4.1.25) over the zone the emitted
+definition takes as an instance argument (`TsLean.JsDate.Zone`,
+`lean/TsLean/Lib/DateZone.lean`; realm.8, EL-COMP-007 §10), `nan` for an
+invalid date; `getTimezoneOffset` is the exact
+`(t - LocalTime(t)) / msPerMinute`, a `frac` when the offset has seconds. `Date.setLocal` is the local
+setters `setFullYear`, `setMonth`, `setDate`, `setHours`, `setMinutes`,
+`setSeconds`, `setMilliseconds` (§21.4.4.20-26) over plain numbers:
+`TimeClip(UTC(MakeDate(…)))` of the local fields, UTC(x) by §21.4.1.26 (the
+earliest instant in an overlap, the offset before the transition in a gap),
+`nan` kept on an invalid date (except `setFullYear`, which starts from +0), with
+the failures of `Date.UTC` above, selected on the same receivers as
+`Date.setUTC`. `getYear`/`setYear` (Annex B), the string conversions,
+`new Date()`, `new Date(s)` and `new Date(y, m, …)` select no form and are
+refused `TSL-E214`.
 
 ## 5. Conversion and display
 
