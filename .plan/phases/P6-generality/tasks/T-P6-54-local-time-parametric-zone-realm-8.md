@@ -55,7 +55,6 @@ touches:
   - "scripts/grids/date.mjs"
   - "scripts/grids/date-zones.mjs"
   - "spec/components/007-ownership-tier1.md"
-  - "spec/components/009-drt-encoding.md"
   - "spec/components/013-tsl-report.md"
   - "spec/components/016-construct-coverage.md"
   - "spec/behaviors/004-tier1-ownership.md"
