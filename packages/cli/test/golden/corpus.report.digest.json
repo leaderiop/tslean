@@ -45,6 +45,7 @@
     "a:realm.6.simplify.1": "realm-reliance",
     "a:realm.6.withStoredReceipt.1": "realm-reliance",
     "a:realm.7": "realm",
+    "a:realm.8": "realm",
     "a:trust-1": "any",
     "a:trust-10": "numberInput",
     "a:trust-11": "numberInput",
@@ -123,9 +124,9 @@
     "s:apps/schema-union-widening.ts#refText.ref": "input-domain"
   },
   "report": {
-    "bytes": 1725972,
+    "bytes": 1753175,
     "format": "tsl-report/1",
-    "sha256": "b0c6a73368d5b7f159bf099fbf6361a7415416bf9811427c2b14c5f22c3fb3ad"
+    "sha256": "e844733b965e48b579c5f1407d4c11f9ae73833129abf00676783f56da635783"
   },
   "steps": {
     "audit": "pass",
