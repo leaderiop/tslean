@@ -304,3 +304,47 @@ D-17 (panel measurement, confirmed by grepping the plan): `TSL-E123` (null with 
 - Baseline-only: n/a (no full check run, §7). Flakes: none. Load during the gates was 7.5 to 16.5.
 - Findings:
   - [x] F3
+
+### 2026-12-19T00:46Z (system clock) · wf115-rev-T-P6-56 · review → review (approved (train))
+- Re-review of c15506a34 (fix ff375a5d8; base 096f10f97 = main, which has not moved, so the rebase is a no-op). §9 steps 1 to 4 for the new diff, the F3-specific mutations, then the pre-merge gate (§9 step 5, train).
+- Step 1:
+  - The new diff is the fixture `input.ts` (`VariantA`/`VariantB`/`VariantSlot`/`tagField`, `PrimSlot`/`typeofAfterNils`), the translate test (the `bothSum` kind and the rows) and this task file. It matches F3.
+  - Tracker diff vs main: empty. `node scripts/check-plan.mjs --touches-diff T-P6-56` → exit 0 (59 paths inside touches).
+  - Not a solo exception: `schema.ts` has no net diff, the `vitest.config.ts` hunk is `SPAWNING_TESTS` membership only, the task is not an exit, and its priority is normal.
+  - Deviations judged:
+    - The `bothSum` kind is needed: the payload of `string | number | null | undefined` is `Sum_StringOrNumber`, which `both` cannot build. Accepted.
+    - No check-step re-run by the implementer: accepted. The reviewer re-ran them all below.
+- Step 2, acceptance: `npx vitest run tests/vitest-projects.test.ts packages/{translate,front,drt,tsir}/test/null-and-undefined-option.test.ts packages/translate/test/mutation-convert.test.ts` → exit 0 (6 files, 119 tests). The translate rows ran in the real Lean compiler (the verbose run shows "every row agrees with Node" at 1983 ms).
+- Step 3, reviewer mutations, each hand-applied and restored (`git diff` on the file is empty afterwards):
+  - m2: union-variant path (`expr.ts:928`), `${fieldSome}` replaced by the raw field → KILLED by translate `null-and-undefined-option` "every row agrees with Node" (`tagField` contains errors).
+  - m2b: the same site, `val?` replaced by `notNull?` → KILLED by the same test (`tagField`).
+  - m4: typeof-member path (`expr.ts:951`), the raw field → KILLED by the same test (`typeofAfterNils`).
+  - m4b: the same site, `val?` replaced by `notNull?` → KILLED by the same test (`typeofAfterNils`).
+  - Test mutant: the `bothSum` present value built as `Nilable.undef` → KILLED, the rows of `typeofAfterNils` disagree with Node.
+  - Total 5/5 killed. With the earlier reviews: F1 mutants m1/m3 killed, F2 pinned.
+- Step 4, cheap gates:
+  - `pnpm typecheck:packages` → exit 0.
+  - `node scripts/check-front-hygiene.mjs` → exit 0.
+  - `node scripts/check-plan.mjs` → exit 0 (759 valid; warnings only, including the stale tracker expected on a branch).
+  - `node spec/scripts/check-registries.mjs && check-links.mjs && check-ccr.mjs` → exit 0 (341 registered, 341 cited).
+  - `node scripts/check-lean-axioms.mjs TsLean` → exit 0 (clean).
+- Step 5, R4 (main = base, no rebase commit). The generators were re-run in order, and the working tree is clean after each, so the artifacts are byte-identical to the branch:
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` → exit 0.
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs` → exit 0.
+  - `pnpm ts-lean verify --gate --report .tmp/rev-verify-report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, verdict pass. The report itself went to a scratch path, because `.reports/tsl/verify/report.json` is held by T-P2-28.
+  - Digest claims part (`jq -S '{verdict, steps, summary, register, theorems}'`) vs main: identical. Only `report.sha256` moves, which the tsir/0.15 report version explains (justified in the first handoff).
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0.
+- Pre-merge gate, whole suites one at a time (`npx vitest run packages/<pkg>`):
+  - translate exit 0 (207 files, 3329 tests)
+  - front exit 0 (183 files, 9016)
+  - cli exit 0 (41 files, 927)
+  - drt exit 0 (26 files, 499)
+  - tsir exit 0 (35 files, 2097)
+  - Load 9.9 to 16.
+- Check-steps, each `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` alone, all exit 0: 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs.
+- Hubs: `hub packages/front/src/lower/expr.ts: clean`, `hub packages/translate/src/expr.ts: clean`. No other claimed, in-progress or review task lists either hub, so there is no co-holder branch for `git merge-tree`.
+- The full gate is not run here: the merge train (§9.1) runs it and ticks "`pnpm check` exits 0". Baseline-only: n/a until the train's run. Flakes: none.
+- DRT: `packages/drt/**` and `lean/TsLean/**` changed, so the §9 DRT exception applies, but mutation runs are deferred (D-21). The DRT harness mutation (`scripts/drt-mutation.mjs`) is not a Stryker run. It was not run in this review, and the train or the owner may require it.
+- Findings: none open (F1, F2 and F3 are fixed and verified).
+- Verdict: approved (train).
+train: ready
