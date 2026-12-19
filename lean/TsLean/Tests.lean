@@ -20,6 +20,7 @@ import TsLean.Tests.Regex
 import TsLean.Tests.GridDate
 import TsLean.Tests.GridDateObjects
 import TsLean.Tests.GridDateZones
+import TsLean.Tests.DateZone
 
 /-!
 Import-only aggregator for TsLean test modules.
