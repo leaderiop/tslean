@@ -3,7 +3,7 @@ id: T-P6-54
 title: "Local time behind a parametric `Zone` (realm.8): `TsLean.JsDate.Zone` with law fields, LocalTime and UTC per ECMA-262 §21.4.1.25-26, local get*/set*, `getTimezoneOffset` as an exact JsNum; multi-zone Node grids and a per-zone DRT"
 phase: P6
 lane: lean
-status: claimed
+status: in-progress
 owner: wf118-impl-T-P6-54
 claimed_at: 2026-12-19T04:06:51Z
 size: L
