@@ -3,7 +3,7 @@ id: T-P6-22
 title: "A union of `string` and string arrays (`string | string[] | RegExpMatchArray`) maps to a sum, and the members its kinds share (`length`, `[i]`) lower to a match over it"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf116-impl-T-P6-22
 claimed_at: 2026-12-19T01:37Z
 size: M
@@ -216,3 +216,19 @@ Evidence (`ts-lean extract --project … --json`; probes in a scratch copy under
   - [ ] nit (optional): `packages/translate/test/string-or-array-unions.test.ts` says the SA grid has "a lone surrogate half", but `"😀"` is a full surrogate pair; either add a lone half (e.g. `"\uD83D"`) or fix the comment.
 - After the fix: re-run the four task tests, `--touches-diff`, the cheap gates, and record M24/M23 as killed. The reviewer then runs §9 step 5 solo (§7 exception (a), `schema.ts`).
 - Baseline-only: n/a (no full run in this review).
+
+### 2026-12-19T04:20Z · wf116-impl-T-P6-22 · in-progress → review (review findings fixed)
+- F-1 fixed: `packages/front/test/fixtures/string-or-array-unions/edge.ts` gains `execLen(a: string | RegExpExecArray)` (`a.length`) and `execAgainst(v)` (`/(\d+)\.(\d+)/.exec(v)`, `null` ruled out, passed to `execLen`). New front test "`string | RegExpExecArray` is the match-array member too, and `re.exec(s)` crosses into it" asserts the member list `[str, (string | undefined)[]]` and that both extract. The edge's `typeofUnion` list assertion now has the third (match-array) union.
+- F-2 fixed: the front test helper also returns each declaration's refusal details (`program.diagnostics` inside the declaration's span); the "… two arrays that differ are refused by name" test asserts a `TSL-E103` detail of `twoArrays` containing "the array members of a union of a string and arrays differ (string[], readonly string[])".
+- Nit fixed: the translate SA grid adds a lone surrogate half (`"\uD83D"`) next to the surrogate pair `"😀"`, and the comment names both. Node agreement holds on the larger grid.
+- Mutations (re-run of the reviewer's survivors):
+  - M24 (`MATCH_ARRAY_NAMES` drops `"RegExpExecArray"`) → killed by 2 front tests (the new `RegExpExecArray` test and the edge `typeofUnion` list).
+  - M23 (`if (isDiagnostic(member)) return member` → `return undefined` in `mapTypeofUnion`, map-type.ts:441) → killed by "… two arrays that differ are refused by name".
+- Commands and results:
+  - `npx vitest run packages/{front,translate,tsir,drt}/test/string-or-array-unions.test.ts` → exit 0, 4 files, 33 tests.
+  - `npx vitest run packages/front packages/translate` (whole suites of the touched packages) → exit 0, 392 files, 12362 tests.
+  - `pnpm typecheck:packages` → exit 0. `node scripts/check-front-hygiene.mjs` → ok.
+  - `node scripts/check-plan.mjs --touches-diff T-P6-22` → exit 0 (30 paths). `node scripts/check-plan.mjs` → exit 0 (759 valid, warnings only).
+- Full `pnpm check`: deferred to §9 step 5 (§7 exception (a), `schema.ts`: the reviewer runs it).
+- Flakes: none. Load at the suite run: 11.80 12.12 11.90.
+- Deviations: none beyond those recorded above.

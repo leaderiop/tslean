@@ -43,3 +43,15 @@ export function records(a: string | { x: number }[]): number {
 export function symbols(a: string | symbol[]): number {
   return typeof a === "string" ? 0 : a.length
 }
+
+/** The `exec` match array is a match array too: the array member is its `(string | undefined)[]`. */
+export function execLen(a: string | RegExpExecArray): number {
+  return a.length
+}
+
+/** `re.exec(s)` crosses into the union at the call site, once its `null` is ruled out. */
+export function execAgainst(v: string): number {
+  const m = /(\d+)\.(\d+)/.exec(v)
+  if (m === null) return -1
+  return execLen(m)
+}

@@ -60,8 +60,9 @@ const REFUSED: Readonly<Record<string, string>> = {
   constructorOf: "TSL-E214",
 }
 
-/** String, array and mixed arguments; a lone surrogate half, so a string's read is a UTF-16 code unit (ADR-EL-009). */
-const SA: readonly (string | string[])[] = ["", "1.2", "😀", [], ["1"], ["1", "2", "3"], ["", "b"]]
+/** String, array and mixed arguments; a surrogate pair and a lone surrogate half, so a string's read is a UTF-16 code
+ * unit (ADR-EL-009). */
+const SA: readonly (string | string[])[] = ["", "1.2", "😀", "\uD83D", [], ["1"], ["1", "2", "3"], ["", "b"]]
 /** The match-array member also holds an absent capture (`undefined`), which only a match array has. */
 const SM: readonly (string | (string | undefined)[])[] = [...SA, ["1.2", "1", undefined], [undefined]]
 

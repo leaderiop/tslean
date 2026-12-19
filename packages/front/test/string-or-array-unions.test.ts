@@ -21,15 +21,32 @@ function repositoryRoot(): string {
 
 type Codes = ReadonlyMap<string, readonly string[]>
 
-async function extract(tsconfig: string, files: readonly string[]): Promise<{ readonly codes: Codes; readonly modules: ReadonlyMap<string, TsirModule> }> {
+interface Located {
+  readonly code: string
+  readonly message: string
+  readonly span?: { readonly file: string; readonly start: number; readonly end: number } | null
+}
+
+async function extract(tsconfig: string, files: readonly string[]): Promise<{ readonly codes: Codes; readonly details: (key: string) => readonly string[]; readonly modules: ReadonlyMap<string, TsirModule> }> {
   const { program, outcomes } = await extractTypeValid(tsconfig, { repoRoot: repositoryRoot() })
   const codes = new Map<string, readonly string[]>()
+  /** Each declaration's span, so a test can read the details of the refusals inside it. */
+  const spans = new Map<string, { readonly file: string; readonly start: number; readonly end: number }>()
   for (const o of outcomes) {
     for (const file of files) {
-      if (o.decl.startsWith(`v:${file}#`)) codes.set(`${file}#${o.decl.slice(`v:${file}#`.length)}`, o.status === "extracted" ? [] : (JSON.stringify(o).match(/TSL-E\d{3}/g) ?? ["?"]))
+      if (!o.decl.startsWith(`v:${file}#`)) continue
+      const key = `${file}#${o.decl.slice(`v:${file}#`.length)}`
+      codes.set(key, o.status === "extracted" ? [] : (JSON.stringify(o).match(/TSL-E\d{3}/g) ?? ["?"]))
+      if (o.span) spans.set(key, o.span)
     }
   }
-  return { codes, modules: new Map(program.modules.map((m) => [m.path, m])) }
+  const diagnostics: readonly Located[] = program.diagnostics
+  const details = (key: string): readonly string[] => {
+    const at = spans.get(key)
+    if (at === undefined) throw new Error(`no span for ${key}`)
+    return diagnostics.filter((d) => d.span?.file === at.file && d.span.start >= at.start && d.span.end <= at.end).map((d) => `${d.code} ${d.message}`)
+  }
+  return { codes, details, modules: new Map(program.modules.map((m) => [m.path, m])) }
 }
 
 /** T-P2-121: extracted in the first test that reads it, not while the file is collected (`memoInTests`). */
@@ -98,12 +115,27 @@ describe("a union of a string and arrays of strings maps to a typeofUnion with a
   })
 
   it("what is no array of strings keeps TSL-E103: another element, a nested array, a local type named like the match array; two arrays that differ are refused by name", async () => {
-    const { codes, modules } = await flagOn()
+    const { codes, details, modules } = await flagOn()
     for (const fn of ["shadowed", "numbers", "nested", "twoArrays", "records", "symbols"]) expect(codes.get(`${EDGE}#${fn}`), fn).toEqual(["TSL-E103"])
+    // Two differing arrays are refused by their own detail, not the generic "union is not discriminated".
+    const twoArrays = details(`${EDGE}#twoArrays`)
+    expect(twoArrays.some((d) => d.startsWith("TSL-E103 ") && d.includes("the array members of a union of a string and arrays differ (string[], readonly string[])")), twoArrays.join("\n")).toBe(true)
     // The mappings tried for the shadowing record and the other arrays are rolled back: only the admitted unions remain.
     const edge = modules.get(EDGE)!
     expect(edge.types.filter((t) => t.k === "record").map((t) => t.name)).toEqual(["RegExpMatchArray"])
-    expect(edge.types.filter((t) => t.k === "typeofUnion").map((t) => t.members)).toEqual([[STR, { ...STRINGS, readonly: true }], [STR, { k: "array", elem: expect.objectContaining({ k: "ref" }), readonly: false }]])
+    expect(edge.types.filter((t) => t.k === "typeofUnion").map((t) => t.members)).toEqual([
+      [STR, { ...STRINGS, readonly: true }],
+      [STR, { k: "array", elem: expect.objectContaining({ k: "ref" }), readonly: false }],
+      [STR, MATCHED],
+    ])
+  })
+
+  it("`string | RegExpExecArray` is the match-array member too, and `re.exec(s)` crosses into it", async () => {
+    const { codes, modules } = await flagOn()
+    const edge = modules.get(EDGE)!
+    expect(declOf(edge, fnOf(edge, "execLen").params[0]?.type)).toMatchObject({ k: "typeofUnion", members: [STR, MATCHED] })
+    expect(codes.get(`${EDGE}#execLen`)).toEqual([])
+    expect(codes.get(`${EDGE}#execAgainst`)).toEqual([])
   })
 
   it("`x.length` is a match over the union: `typeof x === \"string\"`, then each member's own read at the narrowed variable", async () => {
