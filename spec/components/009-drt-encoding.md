@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.26 |
+> | Revision | 1.27 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.27 (2026-12-19): CCR-EL-349 — T-P4-29 (ADR-EL-014, TSL-S3; follows T-P4-28, which changed `scripts/drt-mutation.mjs` without a spec change because T-P6-63 held this file): §8.7 states the harness mutation check as the script runs it. Under the PR profile a corpus mutant that survives the PR run is escalated to the nightly profile (the same seed, the case stream extended to the nightly count), judged against an unmutated nightly run of the same modules built from the unmutated sources (a failed rebuild, or an unmutated oracle that fails the nightly gate, is exit 2); a nightly kill or error takes the nightly record with `profile: "nightly"` and the PR run as `pr`, the totals count `killedNightly`, and a mutant the nightly run does not kill stays `survived` with the nightly status as `nightly`; registered equivalences are escalated too, so a claim the nightly run refutes fails the run. `uncompared` for a translator mutant is also judged per declaration: no compared case among its declaration and every corpus declaration whose body names a reaching one (transitively, whole-word match); every other corpus mutant stays at the module level. The score formula, the statuses and `tsl-drt-mutation/0` are unchanged. |
 > | Change History | 1.26 (2026-12-19): CCR-EL-347 — T-P6-22 (EL-COMP-005 revision 1.35, `tsir/0.16`): a union of primitive members may hold an array of strings (`string \| string[]`, of tag `object`); its value has no wire form of its own (§1 is unchanged): a string is `{str}`, an array is the array's own `{arr}` at the member's element (the match array's member keeps an absent capture as `{undef}`). §3: the Lean decoder takes `{arr}` to the `.object` constructor at the member's list codec, and the Node side reads an array (`Array.isArray`) as that member. |
 > | Change History | 1.25 (2026-12-18): CCR-EL-346 — T-P6-56 (ADR-EL-001, ADR-EL-004; EL-COMP-005 revision 1.33 §3, §8.1) adds the value `{ "null": true }` (§1): `null`, encoded only as a nil of a value whose type is `T \| null \| undefined` (the TSIR option whose `none` is `both`, the value form `nilable`: `{undef}`, `{null}` or the payload's own encoding). Both decoders accept it (the payload is exactly `true`), the Lean side as `TslValue.null` (`TsLean.Oracle.encNilable` / `decNilable` over the carrier `TsLean.Nilable`), and `inhabits` admits it at that option only. `null` stays refused at every other type (an option whose `none` is `null`, the `null` type, an untyped capture): the DRT generator draws `undefined` and `null` for the option of both nils, and the comparator keeps the two nils apart (`null` against `undefined` is a mismatch). |
 > | Change History | 1.24 (2026-12-18): CCR-EL-343 — T-P5-22 (ADR-EL-014, ADR-EL-016; EL-COMP-005 revision 1.33, EL-COMP-011 revision 1.14, EL-COMP-013 revision 1.17) states what T-P5-12 shipped without a spec change: §8.6 *The input domains*, the report's `inputDomains` (one raw record `{decl, param, schemaId, drawn, cases, outside}` per schema input domain of a declaration the run read, sorted by declaration then parameter, no claim level; a declaration not run records 0 cases), and §8.7 *Schema-drawn parameters*: a parameter whose schema the harness loads is drawn from the schema (`schemaArgumentsArbitrary`), every other parameter of that declaration from its TSIR type with the module's literal pools, with no directed pool and no tie. |
@@ -892,10 +893,26 @@ failure, §8.1):
 `node scripts/drt-mutation.mjs` measures whether the gate catches the
 defects it exists to catch (TSL-S3, the P4 harness mutation score). It
 seeds one defect at a time into a scratch copy of the Lean tree — never the
-repository —, rebuilds `tsl-oracle` there and runs the PR profile (§8.6) on
-every declaration of the modules that can reach the defect; a confirmed
-divergence kills the mutant, and so does outside drift against the
-unmutated run (§8.6, kind `outside-drift`). Translator mutants rewrite one site of the
+repository —, rebuilds `tsl-oracle` there and runs the chosen profile
+(§8.6; by default the PR profile) on every declaration of the modules that
+can reach the defect; a confirmed divergence kills the mutant, and so does
+outside drift against the unmutated run of the same profile (§8.6, kind
+`outside-drift`). **Nightly escalation.** TSL-S3 is the nightly
+configuration (KPI-GATES P4 row 1), so under the PR profile a corpus mutant
+that survives the PR run is run again under the nightly profile: the same
+seed, each declaration's case stream extended to the nightly case count,
+judged by the same rules against an unmutated nightly run of the modules of
+the escalated mutants (the scratch oracle is rebuilt from the unmutated
+sources first; if that rebuild fails, or the unmutated oracle fails the
+nightly gate, the run is a baseline error, exit 2). A mutant killed there,
+or whose nightly run is an error, takes its nightly record, marked
+`profile: "nightly"`, with the PR run kept as `pr`; the totals count the
+nightly kills apart (`killedNightly`, included in `killed`). A mutant that
+the nightly run does not kill keeps its PR status, `survived`, with the
+nightly status and run recorded as `nightly`. Registered equivalent mutants
+(below) survive the PR run and are escalated like any survivor, so a claim
+the nightly run refutes is a killed registered mutant and fails the run.
+Translator mutants rewrite one site of the
 generated corpus: a relational operator flipped to its strict/non-strict
 sibling and reversed, an integer literal ±1, one `if` negated, a number
 `===` emitted as `!==`, a string `==` outside an `if` condition as `!=`, one
@@ -909,7 +926,13 @@ each mutant's status: `killed` (with the first divergence and the case
 index that found it), `survived`, `uncompared` (in the unmutated run no
 case of the modules that can reach it is compared: every case is outside
 the model, e.g. `none:external`, or the module has no runnable
-declaration), `outside-only` (it changed only which cases fall outside the
+declaration; and, for a translator mutant, also when no case of the
+declarations that can reach its declaration is compared: the declaration
+itself and every corpus declaration whose generated body names a reaching
+one, transitively, by whole-word match, which over-approximates the calls,
+so a declaration the gate does not run and that no compared declaration
+calls leaves its mutants `uncompared`; every other corpus mutant is judged at the
+module level only), `outside-only` (it changed only which cases fall outside the
 model and no held outside count rose: a count fell, or a `div?`/`crash`
 count rose; a model failure where the original answered is outside drift and
 kills), `unreachable` (its target does not occur in the
