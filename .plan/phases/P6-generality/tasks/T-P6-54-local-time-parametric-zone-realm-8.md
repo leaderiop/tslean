@@ -22,6 +22,7 @@ touches:
   - "packages/tsir/src/builtins/forms.ts"
   - "packages/tsir/test/fixtures/mutation-catalogue/**"
   - "packages/tsir/test/form-migration.test.ts"
+  - "packages/tsir/test/rest-migration.test.ts"
   - "packages/front/src/lower/expr.ts"
   - "packages/front/src/ownership/realm.ts"
   - "packages/front/src/extract.ts"
