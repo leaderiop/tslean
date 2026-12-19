@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 30 |
-| `claimed` | 6 |
-| `in-progress` | 2 |
+| `claimed` | 5 |
+| `in-progress` | 1 |
 | `blocked` | 7 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 436 |
+| `done` | 438 |
 | `dropped` | 18 |
 | **total** | **499** |
 
@@ -207,7 +207,7 @@ Sizes: S = 181, M = 235, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-25](phases/P2-translator/tasks/T-P2-25-record-unknown-widening-model.md) | Open records over unknown (Readonly<Record<string, unknown>>): model them or record the permanent refusal, then port RecordUnknownWidening | translate | M |  | T-P2-11l |  | `done` | wf54-impl-T-P2-25 |
 | [T-P2-26](phases/P2-translator/tasks/T-P2-26-number-predicates-interpreted.md) | Interpret Number.isInteger/isFinite/isNaN through the library instead of opaque externals, and drop the NumberGuardErasure hypotheses | translate | S |  | T-P2-11l, T-P2-22 |  | `done` | wf19-impl-T-P2-26 |
 | [T-P2-27](phases/P2-translator/tasks/T-P2-27-proof-port-permission-provenance.md) | Proof port follow-up: PermissionProvenance (visit, permissionProvenance) once H-11 is resolved | translate | M |  | T-P2-11m, T-P0-32 |  | `done` | omp-front-32 |
-| [T-P2-28](phases/P2-translator/tasks/T-P2-28-proof-port-field-path-project.md) | Proof port follow-up: FieldPathProject project / projectRec once open records over unknown are extracted | translate | M |  | T-P2-11m, T-P2-25, T-P2-31, T-P0-46, T-P6-45, T-P6-46, T-P6-74 |  | `in-progress` | wf115-impl-T-P2-28 |
+| [T-P2-28](phases/P2-translator/tasks/T-P2-28-proof-port-field-path-project.md) | Proof port follow-up: FieldPathProject project / projectRec once open records over unknown are extracted | translate | M |  | T-P2-11m, T-P2-25, T-P2-31, T-P0-46, T-P6-45, T-P6-46, T-P6-74 |  | `done` | wf115-impl-T-P2-28 |
 | [T-P2-29](phases/P2-translator/tasks/T-P2-29-array-sort-registry.md) | `Array#sort` (comparator-less on `string[]`/`number[]`, and with a comparator) lowers to the facade instead of an opaque external | translate | M |  | — |  | `done` | claude-impl-p229 |
 | [T-P2-30](phases/P2-translator/tasks/T-P2-30-array-index-callbacks-slice-interpreted.md) | Interpret ReadonlyArray#every/some with an index callback and ReadonlyArray#slice through the facade, and drop the FieldPathShape hypotheses ExtEvery/ExtSlice | translate | M |  | T-P2-11i, T-P2-22 |  | `done` | claude-impl-p230 |
 | [T-P2-31](phases/P2-translator/tasks/T-P2-31-local-builder-rebinding.md) | Accept local builders: emit `push`/`unshift`/`pop`/`shift`/`splice`, `Map#set/delete/clear`, `Set#add/delete/clear` on an owned, non-escaping local as a rebinding, narrowing TSL-E313, and re-port the groupByHead theorems | translate | M |  | T-P0-47, T-P3-02, T-P2-11k, T-P2-11m |  | `done` | wf54-impl-T-P2-31 |
@@ -528,7 +528,7 @@ Sizes: S = 181, M = 235, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-53](phases/P6-generality/tasks/T-P6-53-date-setters-on-a-local-receiver.md) | Date setters on a local receiver: a spec 007 §4a change (own CCR) admits a `Date` writer on a local exactly where §2-§4 admit a field write to a local record of the same provenance; `TSL-E313` elsewhere; alias grid | front | M |  | T-P6-52 |  | `done` | wf113-impl-T-P6-53 |
 | [T-P6-54](phases/P6-generality/tasks/T-P6-54-local-time-parametric-zone-realm-8.md) | Local time behind a parametric `Zone` (realm.8): `TsLean.JsDate.Zone` with law fields, LocalTime and UTC per ECMA-262 §21.4.1.25-26, local get*/set*, `getTimezoneOffset` as an exact JsNum; multi-zone Node grids and a per-zone DRT | lean | L |  | T-P6-52, T-P6-53 |  | `todo` | — |
 | [T-P6-55](phases/P6-generality/tasks/T-P6-55-date-time-string-format-parse.md) | Date Time String Format parse (ECMA-262 §21.4.1.32) for `new Date(str)`: a date-only string is UTC, a date-time without offset is local (realm.8), a string outside the format fails `unsupported` | front | M |  | T-P6-54, T-P6-44 |  | `todo` | — |
-| [T-P6-56](phases/P6-generality/tasks/T-P6-56-optional-parameter-including-null.md) | Optional parameter whose type includes null (`x?: T \| null`): lower the null-and-undefined option that `TSL-E123` refuses today (29 tempo declarations, including every core `inputDate`) | front | M |  | T-P6-01b |  | `claimed` | wf115-impl-T-P6-56 |
+| [T-P6-56](phases/P6-generality/tasks/T-P6-56-optional-parameter-including-null.md) | Optional parameter whose type includes null (`x?: T \| null`): lower the null-and-undefined option that `TSL-E123` refuses today (29 tempo declarations, including every core `inputDate`) | front | M |  | T-P6-01b |  | `done` | wf115-impl-T-P6-56 |
 | [T-P6-57](phases/P6-generality/tasks/T-P6-57-string-or-date-instanceof-union.md) | `string \| Date` union discriminated by `instanceof Date` / `typeof`, relying on realm.7 (`TSL-E103`, about 24 tempo declarations) | front | M |  | T-P6-52 |  | `todo` | — |
 | [T-P6-58](phases/P6-generality/tasks/T-P6-58-math-member-over-literal-union-key.md) | Computed `Math` member call over a literal-union key (`Math[method](value)` in tempo's `diffRound`) | front | M |  | T-P6-23 |  | `done` | wf97-impl-T-P6-58 |
 | [T-P6-59](phases/P6-generality/tasks/T-P6-59-realm-reliance-census-column.md) | Per-library realm-reliance column (follow-up to T-P6-33): the census and the `ts-lean verify` summary count extracted declarations with located realm.6/7/8 reliances, next to the score; the TSL-C3 definition and threshold are unchanged | evidence | S |  | T-P6-33, T-P6-52, T-P6-54 |  | `todo` | — |
