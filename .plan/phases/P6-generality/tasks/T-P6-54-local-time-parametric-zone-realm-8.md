@@ -36,6 +36,7 @@ touches:
   - "packages/translate/src/oracle.ts"
   - "packages/drt/src/run.ts"
   - "packages/drt/src/tsrunner.ts"
+  - "packages/cli/src/pipeline/drt-corpus.ts"
   - "packages/drt/test/date-zones.test.ts"
   - "packages/drt/test/fixtures/date-zones/**"
   - "packages/front/test/date-local-time.test.ts"
