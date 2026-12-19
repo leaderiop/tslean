@@ -3,7 +3,7 @@ id: T-P6-22
 title: "A union of `string` and string arrays (`string | string[] | RegExpMatchArray`) maps to a sum, and the members its kinds share (`length`, `[i]`) lower to a match over it"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf116-impl-T-P6-22
 claimed_at: 2026-12-19T01:37Z
 size: M
