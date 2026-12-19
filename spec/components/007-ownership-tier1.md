@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.31 |
+> | Revision | 1.32 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.32 (2026-12-19): CCR-EL-314 — T-P6-54 carries out human gate H-17 for its second half (D-17, owner-delegated panel). §10 states an EIGHTH realm assumption verbatim, "every local-time operation of a run reads one host time-zone offset function, which does not change during the run (e.g. `process.env.TZ` is not reassigned), and LocalTime and UTC are computed from it as ECMA-262 §21.4.1.25-26 specify", and the realm.8 paragraph: the local-time members of `Date` (`getFullYear` … `getMilliseconds`, `getDay`, `getTimezoneOffset`, `setFullYear` … `setMilliseconds`) are the call forms `Date.getLocal` / `Date.setLocal` over the lawful zone `TsLean.JsDate.Zone` of `lean/TsLean/Lib/DateZone.lean`, which every emitted definition that reads local time takes as an instance argument (`variable [TsLean.JsDate.Zone]`), so every theorem quantifies over all zones and only the DRT instantiates one; each such call carries a located `a:realm.8.<name>.<n>`; `process.env.TZ` reassigned mid-run joins the excluded inputs (reported, not enforced); "its offset function is the one the oracle reports" is a DRT rule, never a premise; V8's whole-minute (truncated) `getTimezoneOffset` for an offset with seconds is a finding against the assumption's engine half (the model keeps §21.4.4.11's exact value). Every module now carries `a:realm.1`…`a:realm.8`. §4a: a local-time setter on an owned local `Date` is a rebinding like a UTC one (tempo's `addDay` and `monthEnd` are admitted). `getYear`/`setYear` (Annex B) and `new Date(y, m, …)` stay refused. |
 > | Change History | 1.31 (2026-12-18): CCR-EL-345 — T-P6-75 states when the result of a user call is fresh storage (§1 *Fresh result*): a call of a function of the program whose every own `return` hands back a uniquely owned value (or `undefined`), or a bare local it owns and only returns (locally allocated, no escape anywhere in its body, holding nothing another name reaches), a call of such a function counting as uniquely owned: the greatest fixpoint over the program, sound by induction on the depth of the calls that return; never an async function, a function value or a function the program does not hold. Such a call allocates and holds nothing, so a local it initialises is locally allocated (§1, §3) and its arguments are no part of its result (the parameter-mutation summary). `new Date(x)` holds no reference to its operand (ECMA-262 §21.4.2.1 reads a `Date` argument's slot): uniquely owned. §4a *A user call's fresh result*: such a local is an owned local builder (tempo's `const d = date(x); d.setUTCDate(n); return d`, `const xs = range(n); xs.push(m)`); the lowering reads every user call's result as fresh provisionally and the extraction re-judges every body on the whole program's fact (`TSL-E313` when the callee is not fresh). Refused rows: a callee returning a parameter (on any path, nested blocks included), a module constant, a captured, aliased, thrown or stored value, fresh storage holding an argument, an async callee, a function value; a record field write on a call result stays `TSL-E314`. Tests: `packages/front/test/call-result-provenance.test.ts`; Node-vs-Lean and the alias grid: `packages/translate/test/call-result-provenance.test.ts`. |
 > | Change History | 1.30 (2026-12-18): CCR-EL-313 — T-P6-53 carries out D-17 decision 4 (H-17, owner-delegated panel): "ownership is enforced, not assumed". §4a moves the `Date` writers the value model has (`setTime`, `setUTC*`) out of R-ReceiverMutation's fresh-only list: such a setter statement on a LOCAL `Date` is admitted exactly where §4a admits the write of an owned local builder of the same provenance (*The `Date` setter*: declared in its frame by fresh storage, never assigned, every other occurrence a read or `return d`), and emitted as the rebinding of the local to the cell of the new time value, `d ← TsLean.JsDate.ofTime =<< TsLean.JsDate.setUTCDate d n`, never a value copy. The time-value getters (`getTime`, `getUTC*`) are reads of the receiver (their catalogue result is a value), so `d.setUTCDate(d.getUTCDate() + n)` keeps `d` owned. Every other operand keeps `TSL-E313` with its freshness witness: a parameter, a field, an alias (`const a = d; a.setUTCDate(5); d.getUTCDate()`), a capture, a module constant, the result of a user call (tempo's `const d = date(x)`: T-P6-75), a stored, kept or `finally`-written `Date`; the number-hint coercion and `new Date(d)` of the local are conservative refusals (both take `d` as a bare operand). §10's *Writes* bullet follows. Local-time setters stay `TSL-E214` (realm.8, T-P6-54); typed arrays, `DataView`, `ArrayBuffer`, `Map`/`Set` writers are unchanged. Tests: `packages/front/test/date-setters-local.test.ts`; Node-vs-Lean and the alias grid: `packages/translate/test/date-setters-local.test.ts`. |
 > | Change History | 1.29 (2026-12-18): CCR-EL-342 — T-P6-46 (EL-COMP-015 revision 1.7 §5) states in §6 that `Object.entries(o)` of a string-keyed plain object, the call form `Object.entries:record`, is no R-Exact finding: a `Record<string, V>` declares every string key, its carrier holds every own enumerable key of the object, never a declared subset, and no record value flows into one (the translation has no conversion, `TSL-E512`). `Object.keys`/`values` of such an object and every other reflective read keep the rule. |
@@ -332,8 +333,10 @@ share it (*A user call's fresh result* below; tempo's `const d = date(x)` is adm
 returning `new Date(x)` or a local it builds and returns). Two shapes are refused
 conservatively, not for unsoundness: the number-hint coercion `+d` / `d - e` (a call of `valueOf`,
 whose catalogue result is its receiver) and `new Date(d)` of the local (a bare operand). The
-local-time setters (`setDate`, `setMonth`, `setHours`, …) read the host time zone and are refused
-before this rule (`TSL-E214`, realm.8, T-P6-54).
+local-time setters (`setFullYear`, `setMonth`, `setDate`, `setHours`, `setMinutes`, `setSeconds`,
+`setMilliseconds`) are admitted and emitted by the same rule (realm.8, §10, T-P6-54): tempo's own
+`addDay` and `monthEnd` are rebindings of a local over `setDate` / `setMonth`. The Annex B `setYear`
+stays refused (`TSL-E214`).
 
 *A user call's fresh result (T-P6-75, CCR-EL-345).* The owned local builder's initialiser may be a
 call with a fresh result (§1 *Fresh result*): `const d = date(x); d.setUTCDate(d.getUTCDate() + n);
@@ -911,9 +914,11 @@ Every verification report states the following realm assumptions verbatim:
 > shared mutable state; bounded recursion depth (no `RangeError` stack overflow); declared
 > properties are own, enumerable data properties; a value typed `Date` is an object with a
 > [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype%
-> (`instanceof Date` holds).
+> (`instanceof Date` holds); every local-time operation of a run reads one host time-zone offset
+> function, which does not change during the run (e.g. `process.env.TZ` is not reassigned), and
+> LocalTime and UTC are computed from it as ECMA-262 §21.4.1.25-26 specify.
 
-Two of the seven are additionally enforced structurally where possible: a data type whose
+Two of the eight are additionally enforced structurally where possible: a data type whose
 declared member requires an accessor or exposes a `valueOf`/`toString`/`[Symbol.toPrimitive]`
 coercion path is refused with `TSL-E310` (the model cannot observe the indirection), and so
 is a call to a reflected realm operation (a catalogue row whose `facts.realm` is `refused`, T-BLT-05) — `Reflect.get`/`set`/`has`/`ownKeys`/
@@ -924,8 +929,8 @@ test). Both are recognised by resolved origin only (ADR-EL-005), never callee te
 value shadowing a realm name (a local object called `Reflect`) is unaffected. A shared mutable
 value live across an `await` boundary in an async function is refused with `TSL-E308` (the
 resumption order is not modeled in v0). The remaining assumptions are reported, not enforced.
-Every TSIR module carries the seven as `realm` assumptions `a:realm.1`…`a:realm.7` (T-P3-08,
-T-P3-11, T-P6-52); the structural refusals are T-P3-12/T-BUG-05 (`TSL-E310`) and P5-05 (`TSL-E308`).
+Every TSIR module carries the eight as `realm` assumptions `a:realm.1`…`a:realm.8` (T-P3-08,
+T-P3-11, T-P6-52, T-P6-54); the structural refusals are T-P3-12/T-BUG-05 (`TSL-E310`) and P5-05 (`TSL-E308`).
 
 The sixth (human gate H-12, option b) is about how a DECLARED property is stored, not about which
 keys exist: a value may still carry excess own keys (§6). It also excludes, at the program's
@@ -989,15 +994,53 @@ value typed `Date` HAS the slot and the intrinsic prototype chain those members 
   fresh `new Date(…)`, where its result is the only thing anyone sees, and, since T-P6-53
   (CCR-EL-313), as a statement on an owned local `Date` (§4a, *The `Date` setter*), emitted as the
   local's rebinding; everywhere else `TSL-E313` (`const a = d; a.setTime(5); d.getTime()` is refused,
-  never modelled as a copy). The local-time members
-  (`getDate`, `getHours`, `setDate`, `getTimezoneOffset`, …), `new Date()` and `new Date(s)` read the
-  host time zone, the clock or a string and stay refused (`TSL-E214`).
+  never modelled as a copy). The local-time members are the eighth's (below); `new Date()`,
+  `new Date(s)` and `new Date(y, m, …)` read the clock, a string or local fields and stay refused
+  (`TSL-E214`).
 - *Excluded inputs.* At the program's boundary the assumption excludes, in Node: a subclass
   instance whose override is reached without a copy (`class S extends Date { getTime() { return 7 } }`);
   `Object.create(Date.prototype)`, whose `getTime()` throws a `TypeError` (no slot); a cross-realm
   Date, `vm.runInNewContext("new Date(0)") instanceof Date === false`; a Date whose prototype was
   changed by `Object.setPrototypeOf`. On each, Node throws or calls user code and the model returns
   a value.
+
+The eighth (human gate H-17, D-17; T-P6-54) is what admits LOCAL time. ECMA-262 leaves the host's
+offset function implementation-defined (§21.4.1.25 LocalTime(t) = t + offset(t), §21.4.1.26 UTC(x)
+picks the earliest instant in an overlap and reads a local time in a gap with the offset before the
+transition); the eighth says only that a run reads ONE such function, and that LocalTime and UTC are
+the specification's over it.
+
+- *A parametric zone.* The model is `TsLean.JsDate.Zone` (`lean/TsLean/Lib/DateZone.lean`), a class
+  whose instance is an offset `off` with law fields (integral milliseconds, |off t| < msPerDay), and
+  nothing more: whole minutes, a ±14 h range and one transition per day are not assumed. UTC is
+  derived from `off` by an exact search of a bounded window, never an independent inverse;
+  `LocalTime (UTC x) = x` is proved only for an `x` that is some instant's local time (it fails in a
+  gap). The local-time members, `getFullYear` … `getMilliseconds`, `getDay`, `getTimezoneOffset`
+  and `setFullYear` … `setMilliseconds`, are the call forms `Date.getLocal` / `Date.setLocal`;
+  `getTimezoneOffset` is §21.4.4.11's exact `(t - LocalTime(t)) / msPerMinute`, non-integral for an
+  offset with seconds. Every emitted definition of a program that reads local time takes the zone as
+  an instance argument (`variable [TsLean.JsDate.Zone]`), so every theorem about it holds for every
+  zone; only a test or the DRT instantiates one. `getYear`/`setYear` (Annex B) and
+  `new Date(y, m, …)` stay refused (`TSL-E214`).
+- *Located reliances.* Every local-time member call relies on the eighth whatever its receiver (a
+  fresh `new Date(…)` included): the declaration carries a located `a:realm.8.<name>.<n>` at the call
+  (n from 1 in source order), next to the module-wide `a:realm.8` and in
+  `ExtractResult.realmReliances`, the way realm.6 and realm.7 name theirs.
+- *The DRT rule.* The DRT runs a program once per zone of a pinned matrix (UTC, America/New_York,
+  Europe/London, Australia/Lord_Howe, Asia/Kathmandu, Pacific/Apia, America/Sao_Paulo,
+  Europe/Amsterdam, Antarctica/Troll), each run in a process of its own whose `TZ` is the zone, and
+  builds the oracle's zone from that zone's offset table, exported at millisecond precision as
+  `Date.UTC(local fields of t) - t` (never from `getTimezoneOffset`'s minutes), with the Node, ICU and
+  tzdata versions recorded. "Its offset function is the one the oracle reports" is this rule for
+  building the test model, never a proof premise: no theorem depends on a zone.
+- *Excluded inputs and a finding.* The eighth excludes `process.env.TZ` reassigned during a run
+  (unverified code in the same process can do it; reported, not enforced): Node then answers two
+  offset functions in one run (`new Date(0).getHours()` is 0, then 19 after
+  `process.env.TZ = "America/New_York"` in a process started in UTC). V8 truncates `getTimezoneOffset`
+  toward zero to whole minutes where the offset has seconds (the local mean time offsets of New York,
+  London, Amsterdam and others before their first standard time): §21.4.4.11's value is not an integer there, so the engine departs from the
+  assumption's second half; the model keeps the exact value and the grid rows record the difference
+  as a finding.
 
 `this`-mutation of a shared receiver is the §4 rule read with `this` as the parameter: a
 method body that mutates through `this` is translated only when every call site presents a
@@ -1056,9 +1099,10 @@ externals only it used), its outcome becomes `refused` with every code found for
 `error` diagnostic is added at its span, and every user of it is refused with `TSL-E217`,
 transitively. Refusing can change another declaration's verdict (a call site disappears), so the
 passes run to a fixpoint; the set of declarations only shrinks. The facts of §2 are then written
-into every surviving function's `ownership` field, and every module receives the seven realm
+into every surviving function's `ownership` field, and every module receives the eight realm
 assumptions of §10, then the per-declaration reliances on the sixth, those on the seventh (one per
-`Date` member call on a receiver that is not a fresh `new Date(…)`, T-P6-52) and the declared exact
+`Date` member call on a receiver that is not a fresh `new Date(…)`, T-P6-52), those on the eighth
+(one per local-time member call, T-P6-54) and the declared exact
 boundaries of its surviving functions (§6).
 
 The translator consumes the effect summary and these facts (CCR-EL-216, T-OUT-03; EL-COMP-008

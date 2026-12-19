@@ -9,8 +9,8 @@ import { extractCached, type Extraction } from "./support/extract-cache.ts"
  * frame by fresh storage (`new Date(t)`, `new Date(d)`), never assigned, and every other occurrence only reads it (a
  * getter, `getTime`) or moves it out by `return`. Every other operand keeps `TSL-E313` with its freshness witness: a
  * parameter, a field, an alias, a capture, a module constant, the result of a user call that is not fresh (T-P6-75), a stored or kept value, a write
- * in a `finally`. A setter whose result is used, and the local-time setters (`TSL-E214`, realm.8, T-P6-54), are no
- * rebinding. */
+ * in a `finally`. A setter whose result is used is no rebinding; the local-time setters (realm.8, T-P6-54) rebind like
+ * the UTC ones. */
 const DIR = "packages/front/test/fixtures/date-setters-local"
 const FILE = `${DIR}/input.ts`
 const TEMPO = `${DIR}/tempo-shape.ts`
@@ -36,7 +36,7 @@ describe("Date setters on a local receiver (T-P6-53)", () => {
       if (value === null || typeof value !== "object") return
       if (Array.isArray(value)) return value.forEach(walk)
       const node = value as Record<string, unknown>
-      if (node["k"] === "libCall" && node["form"] === "Date.setUTC") found.push(String(node["model"]).replace("lib:es/Date#prototype.", ""))
+      if (node["k"] === "libCall" && (node["form"] === "Date.setUTC" || node["form"] === "Date.setLocal")) found.push(String(node["model"]).replace("lib:es/Date#prototype.", ""))
       for (const key of Object.keys(node)) walk(node[key])
     }
     walk(fn.body)
@@ -83,10 +83,12 @@ describe("Date setters on a local receiver (T-P6-53)", () => {
     expect(d.getUTCDate()).toBe(5)
   })
 
-  it("a local-time setter is no rebinding: it stays TSL-E214 (realm.8, T-P6-54)", () => {
-    expect(outcome(FILE, "localTimeSetter")).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
-    expect(diagnostic(FILE, "localTimeSetter")?.message).toContain("`Date#setDate` reads the host time zone")
-    expect(REBINDABLE_MEMBERS["Date"]).not.toContain("setDate")
+  it("a local-time setter on an owned local is a rebinding too (realm.8, T-P6-54)", () => {
+    expect(outcome(FILE, "localTimeSetter")).toMatchObject({ status: "extracted" })
+    expect(setters(FILE, "localTimeSetter")).toEqual(["setDate"])
+    for (const member of ["setFullYear", "setMonth", "setDate", "setHours", "setMinutes", "setSeconds", "setMilliseconds"]) expect(REBINDABLE_MEMBERS["Date"], member).toContain(member)
+    // the Annex B `setYear` stays refused (TSL-E214) and is no rebinding
+    expect(REBINDABLE_MEMBERS["Date"]).not.toContain("setYear")
   })
 
   it("tempo's addDay and monthEnd: the ownership stage admits them over an owned copy; their remaining refusals are named", () => {
@@ -95,8 +97,9 @@ describe("Date setters on a local receiver (T-P6-53)", () => {
     expect(outcome(TEMPO, "ownedMonthEnd")).toMatchObject({ status: "extracted" })
     expect(setters(TEMPO, "ownedMonthEnd")).toEqual(["setUTCDate", "setUTCMonth", "setUTCDate"])
     // tempo's own local-time setters: realm.8 (T-P6-54)
-    expect(outcome(TEMPO, "addDay")).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
-    expect(outcome(TEMPO, "monthEnd")).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
+    expect(outcome(TEMPO, "addDay")).toMatchObject({ status: "extracted" })
+    expect(outcome(TEMPO, "monthEnd")).toMatchObject({ status: "extracted" })
+    expect(setters(TEMPO, "monthEnd")).toEqual(["setDate", "setMonth", "setDate"])
     // tempo's `const d = date(x)`: `date()` returns a fresh `Date`, so the caller owns it (T-P6-75)
     expect(outcome(TEMPO, "viaDateAddDay")).toMatchObject({ status: "extracted" })
     expect(outcome(TEMPO, "viaDateMonthEnd")).toMatchObject({ status: "extracted" })

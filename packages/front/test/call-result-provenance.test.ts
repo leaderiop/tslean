@@ -52,7 +52,9 @@ describe("the result of a user call as an owned local (T-P6-75)", () => {
   it("the fresh-result fact: exactly the functions whose every return is uniquely owned or an owned local only returned", () => {
     const fresh = [...programFreshResults(extraction.program)].map((id) => id.replace(/^.*#/, "")).sort()
     expect(fresh).toEqual([
-      // tempo: `date()` returns `new Date(input)` or `fromTime(…)`, whose local `d` is built, set and returned
+      // tempo: `date()` returns `new Date(input)` or `fromTime(…)`, whose local `d` is built, set and returned; `addDay` and
+      // `monthEnd` set it in local time (realm.8, T-P6-54) and return it
+      "addDay",
       "addDayUtc",
       "built",
       "copyOf",
@@ -68,6 +70,7 @@ describe("the result of a user call as an owned local (T-P6-75)", () => {
       // `return;` hands back `undefined`, which holds nothing
       "maybe",
       "mkRecord",
+      "monthEnd",
       "monthEndUtc",
       "oddEven",
       "onRecursive",
@@ -100,13 +103,13 @@ describe("the result of a user call as an owned local (T-P6-75)", () => {
     expect(fn(TEMPO, "addDayUtc")!.effects.mutatesParams).toEqual([])
   })
 
-  it("tempo's addDay and monthEnd over a fresh-returning date(): the ownership stage admits them; the local-time setters stay TSL-E214", () => {
-    for (const name of ["date", "fromTime", "addDayUtc", "monthEndUtc"]) expect(outcome(TEMPO, name), name).toMatchObject({ status: "extracted" })
+  it("tempo's addDay and monthEnd over a fresh-returning date(): extracted, the UTC twins and (realm.8, T-P6-54) tempo's own local-time setters", () => {
+    for (const name of ["date", "fromTime", "addDayUtc", "monthEndUtc", "addDay", "monthEnd"]) expect(outcome(TEMPO, name), name).toMatchObject({ status: "extracted" })
     expect(writers(TEMPO, "monthEndUtc")).toEqual(["setUTCDate", "setUTCMonth", "setUTCDate"])
     expect(writers(TEMPO, "addDayUtc")).toEqual(["setUTCDate"])
-    expect(outcome(TEMPO, "addDay")).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
-    expect(outcome(TEMPO, "monthEnd")).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
-    expect(diagnostic(TEMPO, "monthEnd")?.message).toContain("reads the host time zone")
+    expect(writers(TEMPO, "monthEnd")).toEqual(["setDate", "setMonth", "setDate"])
+    expect(writers(TEMPO, "addDay")).toEqual(["setDate"])
+    expect(diagnostic(TEMPO, "monthEnd")).toBeUndefined()
   })
 
   it("every other call result keeps its refusal, with its code and freshness witness; no row is modelled as a copy", () => {

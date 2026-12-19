@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-INV |
-> | Revision       | 1.20 |
+> | Revision       | 1.21 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Functional Specification |
+> | Change History | 1.21 (2026-12-19): CCR-EL-314 — T-P6-54 (H-17 / D-17, realm.8; EL-COMP-007 revision 1.32 §10): INV-EL-015's count becomes eight, `a:realm.1` … `a:realm.8`; the eighth assumption is that a run's local-time operations read one host time-zone offset function, unchanged during the run, with LocalTime and UTC as ECMA-262 §21.4.1.25-26 specify, and a local-time member call of `Date` records a located `a:realm.8.<name>.<n>`. |
 > | Change History | 1.20 (2026-12-18): CCR-EL-341 — T-P5-17 (ADR-EL-016; EL-BEH-007 revision 1.4): INV-EL-021's closed list of core seams gains `packages/front/src/extract.ts` (it collects the Effect adapter's located sequential-only assumption `a:effect.sequential.<name>`, `effectAssumptions`, EL-COMP-011 §7). |
 > | Change History | 1.19 (2026-12-18): CCR-EL-312 — T-P6-52 (H-17 / D-17, realm.7; EL-COMP-007 revision 1.28 §10): INV-EL-015's count becomes seven, `a:realm.1` … `a:realm.7`; the seventh assumption is a value typed `Date` (by origin, the ES-lib `Date`) has a [[DateValue]] slot and this realm's %Date.prototype% on its chain, and a member call on a `Date` that is not a fresh `new Date(…)` records a located `a:realm.7.<name>.<n>`. |
 > | Change History | 1.18 (2026-12-18): CCR-EL-337 — T-P5-12 (ADR-EL-016, ADR-EL-014): INV-EL-021's closed list of core seams gains `packages/front/src/index.ts` (the front end's package barrel re-exports the adapter's `schemaInputDomains`, so the CLI records each schema input domain). |
@@ -327,7 +328,7 @@ parameter is `TSL-E305`, a field read extracts).
 
 ## INV-EL-015: Every extracted module states the realm it assumes
 
-Every TSIR module carries the seven realm assumptions `a:realm.1` … `a:realm.7`
+Every TSIR module carries the eight realm assumptions `a:realm.1` … `a:realm.8`
 (kind `realm`) with the verbatim notes of EL-COMP-007 §10, the verification
 report's assumption register lists them, and every structurally enforceable
 realm violation (a reflected realm operation, an accessor, `valueOf`,

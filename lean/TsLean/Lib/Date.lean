@@ -23,8 +23,9 @@ and `setTime` / the `setUTC*` setters are modelled, validated against Node by
 `lean/TsLean/Tests/GridDateObjects.lean` (`scripts/grids/date-objects.mjs`).
 What stays refused reads the host: `new Date()` and `Date.now()` read the
 clock, `Date.parse` and `new Date(s)` of a non-ISO string are
-implementation-defined, and the local-time getters and setters read the host
-time zone (`LocalTime`, §21.4.1.25; realm.8). The decomposition functions are
+implementation-defined. The local-time getters and setters read the host
+time zone (`LocalTime`, §21.4.1.25; realm.8): they are modelled over a
+parametric zone in `lean/TsLean/Lib/DateZone.lean`, never here. The decomposition functions are
 validated against Node by `lean/TsLean/Tests/GridDate.lean`
 (`scripts/grids/date.mjs`).
 

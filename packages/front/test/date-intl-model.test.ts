@@ -7,8 +7,8 @@ import { extractCached, type Extraction } from "./support/extract-cache.ts"
  * catalogue form `Date.UTC` (ECMA-262 §21.4.3.4; the time-value model of `lean/TsLean/Lib/Date.lean`), the one member of
  * tempo's core that reads no host state. `Date.now()` (the clock) and `Date.parse(s)` (the host time zone) are refused,
  * located, where they used to be opaque externals: an external is one fixed function of its arguments, which the clock
- * is not. `Date` objects are T-P6-52's (realm.7): `new Date(t)`, the UTC and time-value reads are forms there, while
- * the clock and local time stay refused; the `Intl` locale data stays refused. */
+ * is not. `Date` objects are T-P6-52's (realm.7): `new Date(t)`, the UTC and time-value reads are forms there, local
+ * time is a form under realm.8 (T-P6-54), the clock stays refused; the `Intl` locale data stays refused. */
 const TSCONFIG = "packages/front/test/fixtures/date-intl-model/tsconfig.json"
 const FILE = "packages/front/test/fixtures/date-intl-model/input.ts"
 
@@ -81,12 +81,10 @@ describe("the Date and Intl members tempo reaches (T-P6-32)", () => {
     expect(diagnostic("parse")?.message).toContain("`Date.parse(s)` reads the host time zone")
   })
 
-  it("a `Date` object (T-P6-52, realm.7): `new Date(t)` and the UTC and time-value reads are forms; the clock and local time stay refused TSL-E214", () => {
-    for (const name of ["fromTime", "utcDate", "timeOf"]) expect(outcome(name), name).toMatchObject({ status: "extracted" })
+  it("a `Date` object (T-P6-52, realm.7): `new Date(t)`, the UTC and time-value reads and (realm.8, T-P6-54) local time are forms; the clock stays refused TSL-E214", () => {
+    for (const name of ["fromTime", "utcDate", "timeOf", "localDate"]) expect(outcome(name), name).toMatchObject({ status: "extracted" })
     expect(outcome("today")).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
     expect(diagnostic("today")?.message).toContain("`new Date()` reads the host clock")
-    expect(outcome("localDate")).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
-    expect(diagnostic("localDate")?.message).toContain("`Date#getDate` reads the host time zone")
   })
 
   it("`Intl` locale data stays refused", () => {

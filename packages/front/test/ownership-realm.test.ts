@@ -103,7 +103,7 @@ describe("scanCaptureMutations", () => {
 describe("realm assumptions", () => {
   const SPAN = { file: "index.ts", start: 0, end: 0, line: 1, column: 1 }
 
-  it("states the seven assumptions verbatim (spec 007 §10; the sixth is H-12 option b, T-P3-11; the seventh H-17, T-P6-52)", () => {
+  it("states the eight assumptions verbatim (spec 007 §10; the sixth is H-12 option b, T-P3-11; the seventh H-17, T-P6-52; the eighth H-17, T-P6-54)", () => {
     expect(REALM_ASSUMPTIONS).toEqual([
       "builtins unmodified",
       "no Proxies",
@@ -112,10 +112,11 @@ describe("realm assumptions", () => {
       "bounded recursion depth (no `RangeError` stack overflow)",
       "declared properties are own, enumerable data properties",
       "a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)",
+      "every local-time operation of a run reads one host time-zone offset function, which does not change during the run (e.g. `process.env.TZ` is not reassigned), and LocalTime and UTC are computed from it as ECMA-262 §21.4.1.25-26 specify",
     ])
   })
 
-  it("the spec states the same seven, byte for byte", () => {
+  it("the spec states the same eight, byte for byte", () => {
     const spec = readFileSync(new URL("../../../spec/components/007-ownership-tier1.md", import.meta.url), "utf8")
     const quoted = /Every verification report states the following realm assumptions verbatim:\n\n((?:> .*\n)+)/.exec(spec)?.[1]
     expect(quoted).toBeDefined()
@@ -133,6 +134,7 @@ describe("realm assumptions", () => {
       "a:realm.5",
       "a:realm.6",
       "a:realm.7",
+      "a:realm.8",
     ])
     for (const a of assumptions) {
       expect(a.k).toBe("realm")
@@ -154,12 +156,12 @@ describe("realm assumptions", () => {
     } as unknown as TsirProgram
     attachRealmAssumptions(program, SPAN)
     for (const mod of program.modules) {
-      expect(mod.assumptions).toHaveLength(7)
+      expect(mod.assumptions).toHaveLength(8)
       for (const a of mod.assumptions) expect(a.k).toBe("realm")
     }
     // Idempotent: attaching twice does not duplicate.
     attachRealmAssumptions(program, SPAN)
-    expect(program.modules[0]?.assumptions).toHaveLength(7)
+    expect(program.modules[0]?.assumptions).toHaveLength(8)
   })
 
   // One case per `realm: "refused"` catalogue row (T-BLT-05); `builtins-lib.test.ts` pins that these twelve are exactly the rows.

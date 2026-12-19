@@ -7,9 +7,9 @@ import { extractCached, type Extraction } from "./support/extract-cache.ts"
 /** T-P6-52 (H-17 / D-17, spec 007 §10 realm.7): a value typed `Date` (by origin, the ES-lib `Date`) is the modelled
  * time-value cell. `new Date(t)` of a number, `new Date(d)` of a `Date`, `getTime` / `valueOf`, the number-hint
  * coercions (`+d`, `-d`, `<`), the UTC getters and the `setTime` / `setUTC*` setters on a fresh receiver are call forms;
- * the default- and string-hint coercions, identity, the string conversions, local time, the clock and string parsing
+ * the default- and string-hint coercions, identity, the string conversions, the clock and string parsing
  * stay refused, and so does a setter on any receiver that is not a fresh `new Date(…)` (`TSL-E313`, spec 007 §4a) and a
- * flow into `Date` from a value that is not one. Every module states realm.1 to realm.7, and every member call on a
+ * flow into `Date` from a value that is not one. Every module states realm.1 to realm.8, and every member call on a
  * `Date` that is not a fresh `new Date(…)` carries a located `a:realm.7.<name>.<n>`. */
 const TSCONFIG = "packages/front/test/fixtures/date-objects/tsconfig.json"
 const FILE = "packages/front/test/fixtures/date-objects/input.ts"
@@ -107,10 +107,11 @@ describe("Date objects under realm.7 (T-P6-52)", () => {
     }
   })
 
-  it("local time, the clock and string parsing stay refused TSL-E214, located, never an external", () => {
+  it("the clock and string parsing stay refused TSL-E214, located, never an external; local time is a form under realm.8 (T-P6-54)", () => {
+    // local time reads the run's one host offset function (realm.8): the members are forms over the parametric zone
+    expect(outcome("localGet")).toMatchObject({ status: "extracted" })
+    expect(outcome("localSetFresh")).toMatchObject({ status: "extracted" })
     const refused: Record<string, string> = {
-      localGet: "`Date#getHours` reads the host time zone",
-      localSetFresh: "`Date#setDate` reads the host time zone",
       clock: "`new Date()` reads the host clock",
       parsed: "`new Date(s)` parses a string",
       fields: "`new Date(year, month, …)` reads its fields in the host time zone",
@@ -203,8 +204,9 @@ describe("Date objects under realm.7 (T-P6-52)", () => {
     expect(member("setUTCHours", [num, { k: "option", some: num, none: "undef" }]).k).not.toBe("form")
     expect(member("setUTCHours", [num], num).k).not.toBe("form")
     expect(formById("Date.setUTC").args).toEqual({ min: 1, max: 4 })
-    // the local-time members have no form
-    expect(builtinRow(builtinRef("lib:es/Date#prototype.getHours")!).forms).toEqual([])
+    // the local-time members are forms over the parametric zone (T-P6-54); the string conversions have none
+    expect(builtinRow(builtinRef("lib:es/Date#prototype.getHours")!).forms).toEqual([{ id: "Date.getLocal" }])
+    expect(builtinRow(builtinRef("lib:es/Date#prototype.setDate")!).forms).toEqual([{ id: "Date.setLocal" }])
     expect(builtinRow(builtinRef("lib:es/Date#prototype.toISOString")!).forms).toEqual([])
   })
 })

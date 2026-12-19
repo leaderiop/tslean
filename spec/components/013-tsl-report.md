@@ -5,11 +5,12 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.17 |
+> | Revision | 1.18 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
 > | Change History | 1.17 (2026-12-18): CCR-EL-343 — T-P5-22 (ADR-EL-016, ADR-EL-014; EL-COMP-005 revision 1.33, EL-COMP-009 revision 1.24, EL-COMP-011 revision 1.14) states the register kind `input-domain` that T-P5-12 added without a spec change (§4): id `s:<module>#<fn>.<param name>`, scope the declaration, one entry per manifest `schemaDomains` row of an extracted declaration, with an optional `discharge` `{before, after, reason, schema, evidence}` that only `input-domain` entries carry; `after` and `reason` are `claims.judgeInputDomain` of the recorded `evidence` (for the corpus, `.reports/tsl/drt/pr.json`), the level stays ASSUMED; §6: `validateReport` admits the key and `claimInvariants` re-judges every discharge. |
+> | Change History | 1.18 (2026-12-19): CCR-EL-314 — T-P6-54 (realm.8, EL-COMP-007 §10): the `realm` register rows run `a:realm.1` … `a:realm.8`, and a `realm-reliance` row is also a located `a:realm.8.<name>.<n>` (a local-time member call of `Date`), from the manifest's `realmReliances` like the sixth's and the seventh's. |
 > | Change History | 1.16 (2026-12-18): CCR-EL-312 — T-P6-52 (realm.7, EL-COMP-007 §10): the `realm` register rows run `a:realm.1` … `a:realm.7`, and a `realm-reliance` row is also a located `a:realm.7.<name>.<n>` (a member call on a `Date` that is not a fresh `new Date(…)`), from the manifest's `realmReliances` like the sixth's. |
 > | Change History | 1.15 (2026-12-10): CCR-EL-286 — T-PS-25 (INV-EL-011): §7's "What a document alone CANNOT bind" gains (3), the confirmation of an smt row's replay for a `spec` query whose replay returned. An `smt-analyze/4` row records it only as its verdict word (`recordedConfirmation`, `packages/cli/src/claims.ts`), since it is confirmed against ensures clauses no input document carries; such a row relabelled `unconfirmed` → `REFUTED` with its smt summary re-summed passes `claimInvariants` and is headlined REFUTED (the verdict fails), and only the gate's no-argument mode, which re-runs `analyze`, rules it out. Every other replayed row's confirmation is re-derived from its facts (a replay that threw confirms; a returned `no-fail` replay confirms iff its result is not a safe integer), and a disagreeing verdict word fails `claimInvariants`, naming the row. No format change. |
 > | Change History | 1.14 (2026-12-01): CCR-EL-266 — T-P6-27 (ADR-EL-006 clause (e)) retires the `compilerOption` assumption: the front-end no longer produces it, so no report, register or digest carries an `a:compilerOption:<flag>` id. The kind stays in the assumption-kind table only for a `tsir/0.x` document that carries it (removing the literal is a `tsir/1` change, EL-COMP-005 §8). |
@@ -354,8 +355,8 @@ such inputs only as far as its statement says.
 
 | Kind | Id | Scope | Source |
 | --- | --- | --- | --- |
-| `realm` | `a:realm.1` … `a:realm.7` | every module | TSIR module `assumptions` (EL-COMP-007 §10) |
-| `realm-reliance` | `a:realm.6.<name>.<n>`, `a:realm.7.<name>.<n>` | the relying declaration | manifest `realmReliances` (T-P3-11, T-P6-52) |
+| `realm` | `a:realm.1` … `a:realm.8` | every module | TSIR module `assumptions` (EL-COMP-007 §10) |
+| `realm-reliance` | `a:realm.6.<name>.<n>`, `a:realm.7.<name>.<n>`, `a:realm.8.<name>.<n>` | the relying declaration | manifest `realmReliances` (T-P3-11, T-P6-52, T-P6-54) |
 | `input-domain` | `s:<module>#<fn>.<param name>` | `<fn>` (scope `declaration`) | manifest `schemaDomains` (EL-COMP-005 §8.2, T-P5-12): a parameter declared with an Effect schema's decoded type, of an extracted declaration; carries a `discharge` (below) |
 | `exact-boundary` | `a:exact.<fn>.<param>` | `<fn>` | a `//@ exact` boundary, an assumption of kind `exact` (a `cast` in a `tsir/0.3` document) |
 | `cast`, `nonNull`, `any`, `tsIgnore`, `external`, `numberInput`, `compilerOption` | `a:…` | the declaration whose span contains the assumption or whose TSIR names it; the module otherwise | TSIR module `assumptions` (`compilerOption` is retired, CCR-EL-266: no producer emits it since ADR-EL-006 clause (e); it is read only from a `tsir/0.x` document that carries it) |
