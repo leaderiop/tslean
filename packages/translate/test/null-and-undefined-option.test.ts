@@ -19,8 +19,9 @@ const REL = `${DIR}/input.ts`
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
 type Fn = (...args: unknown[]) => unknown
-/** How a value crosses into Lean: a plain value, a `T | null | undefined` (`Nilable`), `T | undefined` or `T | null`. */
-type Kind = "plain" | "both" | "undef" | "null"
+/** How a value crosses into Lean: a plain value, a `T | null | undefined` (`Nilable`), `T | undefined` or `T | null`;
+ * `bothSum` is a `string | number | null | undefined`, whose payload is the union of primitives `Sum_StringOrNumber`. */
+type Kind = "plain" | "both" | "bothSum" | "undef" | "null"
 
 const num = (v: number): string => (Number.isNaN(v) ? "TsLean.JsNum.nan" : Number.isInteger(v) ? `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})` : "TsLean.JsNum.frac")
 function plainTerm(v: unknown): string {
@@ -32,6 +33,7 @@ function plainTerm(v: unknown): string {
 function term(v: unknown, kind: Kind): string {
   if (kind === "plain") return plainTerm(v)
   if (kind === "both") return v === undefined ? "TsLean.Nilable.undef" : v === null ? "TsLean.Nilable.null" : `(TsLean.Nilable.val ${plainTerm(v)})`
+  if (kind === "bothSum") return v === undefined || v === null ? term(v, "both") : `(TsLean.Nilable.val (Sum_StringOrNumber.${typeof v} ${plainTerm(v)}))`
   if (v === undefined || v === null) {
     if ((v === undefined) !== (kind === "undef")) throw new Error(`${String(v)} is not the nil of a ${kind} option`)
     return "none"
@@ -96,6 +98,10 @@ const ROWS: readonly Row[] = [
   ...over("memberPlusOne", NILS_AND([0, 3]), "plain"),
   ...over("memberNotUndef", NILS_AND([0, 3]), "null"),
   ...over("memberIsNull", NILS_AND([0, 3]), "plain"),
+  // A field of a union of records, and one of a union of primitives, each with both nils, read at a variant or a
+  // `typeof` member once both nils are narrowed away (review F3): the read goes through the carrier's payload (`val?`).
+  ...[0, 1, 2, 3].map((k): Row => ({ fn: "tagField", args: [[k, "plain"]], result: "plain" })),
+  ...NILS_AND(["", "ab", 0, 3]).map((v): Row => ({ fn: "typeofAfterNils", args: [[v, "bothSum"]], result: "plain" })),
 ]
 
 function guardFor(row: Row, f: Fn, generic: ReadonlySet<string>): string {

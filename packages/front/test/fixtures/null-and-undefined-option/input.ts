@@ -211,3 +211,32 @@ export function memberIsNull(x?: number | null): boolean {
   const t: [string, number | null | undefined] = ["a", x]
   return t[1] !== undefined && t[1] === null
 }
+// A field declared as a union of records or nils, read at one of its variants once both nils are narrowed away
+// (review F3): the variant is extracted from the carrier's payload (`val?`), never from the carrier itself.
+export interface VariantA {
+  readonly _tag: "A"
+  readonly a: number
+}
+export interface VariantB {
+  readonly _tag: "B"
+  readonly b: number
+}
+export interface VariantSlot {
+  readonly f: VariantA | VariantB | null | undefined
+}
+export function tagField(k: number): number {
+  const r: VariantSlot = { f: k === 0 ? undefined : k === 1 ? null : k === 2 ? { _tag: "A", a: 5 } : { _tag: "B", b: 6 } }
+  if (r.f === undefined) return -2
+  if (r.f === null) return -1
+  return r.f._tag === "A" ? r.f.a : r.f.b
+}
+// A field declared as a union of primitives or nils, read at one of its `typeof` members once both nils are narrowed
+// away (review F3): the member is extracted from the carrier's payload (`val?`).
+export interface PrimSlot {
+  readonly f: string | number | null | undefined
+}
+export function typeofAfterNils(x?: string | number | null): number {
+  const r: PrimSlot = { f: x }
+  if (r.f === undefined || r.f === null) return -1
+  return typeof r.f === "number" ? r.f + 1 : r.f.length
+}
