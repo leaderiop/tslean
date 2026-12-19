@@ -30,6 +30,7 @@ touches:
   - "packages/tsir/test/string-or-array-unions.test.ts"
   - "packages/tsir/test/version.test.ts"
   - "packages/tsir/test/sample.tsir.json"
+  - "packages/tsir/test/null-and-undefined-option.test.ts"
   - "packages/drt/test/string-or-array-unions.test.ts"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - "fixtures/golden/tsir/**"
@@ -115,3 +116,6 @@ Evidence (`ts-lean extract --project … --json`; probes in a scratch copy under
 
 ### 2026-12-19T01:37Z · wf116-impl-T-P6-22 · todo → claimed
 - Claimed (PROTOCOL §5); touches narrowed (§5.1, D-19): `packages/front/src/types.ts` (a 13-line re-export entry since T-TRK-43) → `packages/front/src/types/map-type.ts` (`mapTypeofUnion`); added the TSIR-version fan-out of the T-P6-56 precedent (`packages/tsir/test/version.test.ts`, `packages/tsir/test/sample.tsir.json`, `packages/cli/test/golden/corpus.report.digest.json`), `spec/components/009-drt-encoding.md` (the value encoding of the array member), and task-prefixed tsir/drt tests. hub packages/front/src/lower/expr.ts shared 1/2; hub packages/translate/src/expr.ts shared 1/2. CCR-EL-347 reserved.
+
+### 2026-12-19T02:15Z · wf116-impl-T-P6-22 · in-progress (plan amendment, PROTOCOL §6.3)
+- touches += `packages/tsir/test/null-and-undefined-option.test.ts`: its test "a tsir/0.15 document carries it" asserts `SCHEMA_VERSION` is `tsir/0.15`, which the `tsir/0.16` bump of this task falsifies; the assertion becomes `versionAtLeast(SCHEMA_VERSION, TSIR_0_15)` (the option of both nils is still carried). Free: no active task lists it.
