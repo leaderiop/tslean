@@ -115,6 +115,29 @@ export interface DrtModuleHash {
   readonly tsirHash: string
 }
 
+/** The variable the translated oracle's `main` reads its zone from (`TsLean.JsDate.Zone.ofEnv`,
+ * `lean/TsLean/Lib/DateZone.lean`): an offset table `o0;t1:o1;…` (ms), UTC when unset. */
+export const ZONE_ENV = "TSL_ZONE"
+
+/** The zone of a run (realm.8, spec 007 §10, T-P6-54): its IANA name, which is the Node side's (`TZ`), and its offset
+ * table at ms precision in the {@link ZONE_ENV} form, which the oracle instantiates `TsLean.JsDate.Zone` from (a DRT
+ * rule for building the test model, never a proof premise). Both are the PROCESS's: the Node workers and the oracle
+ * read them from the environment the run started in, which realm.8 says does not change during the run, so a run of
+ * another zone is another process. */
+export interface DrtZone {
+  readonly name: string
+  readonly table: string
+}
+
+/** Why `env` is not the environment of a run in `zone` (`TZ` must be its name, {@link ZONE_ENV} its table), or `null`. */
+export function zoneProblem(zone: DrtZone, env: Readonly<Record<string, string | undefined>>): string | null {
+  if (env.TZ !== zone.name) return `a run in zone ${zone.name} must run in a process whose TZ is ${zone.name} (TZ is ${env.TZ === undefined ? "unset" : env.TZ}): the Node side reads its zone from the process, which realm.8 does not let change during the run`
+  if (env[ZONE_ENV] !== zone.table) return `a run in zone ${zone.name} must run in a process whose ${ZONE_ENV} is its offset table (the oracle reads it from the environment it inherits)`
+  return null
+}
+
+const hostEnv = (): Readonly<Record<string, string | undefined>> => (globalThis as unknown as { readonly process: { readonly env: Readonly<Record<string, string | undefined>> } }).process.env
+
 export interface DrtOptions {
   readonly functions: readonly DrtFunction[]
   /** The TSIR modules the run read (the corpus scope the caller filtered to), with their `moduleHash`; recorded in
@@ -139,6 +162,9 @@ export interface DrtOptions {
   /** Upper bound on fast-check shrink steps per divergence. */
   readonly maxShrinks?: number
   readonly profile: string
+  /** The zone the run is in (realm.8): checked against the process's environment ({@link zoneProblem}; a mismatch
+   * throws before anything runs) and recorded in the report. Absent: the run states no zone. */
+  readonly zone?: DrtZone
   /** Progress lines (stderr in the CLI); never part of the report. */
   readonly log?: (line: string) => void
 }
@@ -778,6 +804,9 @@ export interface DrtReport {
    * discharges the input-domain assumption. Every report this module writes has it; absent (a report from before
    * T-P5-12): no domain was recorded. */
   readonly inputDomains?: readonly DrtInputDomain[]
+  /** The zone the run was in (`DrtOptions.zone`'s name, T-P6-54): a Date program's local-time answers are this zone's.
+   * Absent: the run stated none. */
+  readonly zone?: string
   readonly warnings: readonly string[]
   readonly blindSpots: readonly string[]
   readonly divergences: readonly DivergenceRecord[]
@@ -1268,6 +1297,10 @@ function classMember(fn: DrtFunction): string | null {
  * given seed, corpus and oracle: it holds no timings. */
 export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
   const log = opts.log ?? (() => {})
+  if (opts.zone !== undefined) {
+    const problem = zoneProblem(opts.zone, hostEnv())
+    if (problem !== null) throw new Error(`drt: ${problem}`)
+  }
   const sorted = [...opts.functions].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
   const notRun: { key: string; reason: string }[] = []
   const runnable: DrtFunction[] = []
@@ -1375,7 +1408,14 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
   // lists the not-run ones of the whole selection, as it lists `notRun`; a runnable one of another shard is that shard's.
   const notRunKeys = new Set(notRun.map((n) => n.key))
   const inputDomains = [...runnable.flatMap((f) => runs.get(f.key)!.inputDomains), ...sorted.filter((f) => notRunKeys.has(f.key)).flatMap((f) => inputDomainsOf(f, [], opts.codec))]
-  return finalizeReport(opts, functions, notRun, divergenceRecords, harness, faultWarnings, inputDomains)
+  return withZone(finalizeReport(opts, functions, notRun, divergenceRecords, harness, faultWarnings, inputDomains), opts.zone?.name)
+}
+
+/** The report with its zone recorded after `inputDomains` (none when the run stated none). */
+function withZone(report: DrtReport, zone: string | undefined): DrtReport {
+  if (zone === undefined) return report
+  const { warnings, blindSpots, divergences, harness, ...head } = report
+  return { ...head, zone, warnings, blindSpots, divergences, harness }
 }
 
 /** The modules as the report records them: sorted by path, each a fresh `{path, tsirHash}` record. */
@@ -1444,7 +1484,7 @@ export function mergeReports(parts: readonly DrtReport[]): DrtReport {
   const first = parts[0]
   if (first === undefined) throw new Error("drt: no shard reports to merge")
   for (const p of parts) {
-    if (p.profile !== first.profile || p.seed !== first.seed || p.casesPerFunction !== first.casesPerFunction || p.timeoutMs !== first.timeoutMs || JSON.stringify(p.modules) !== JSON.stringify(first.modules)) throw new Error("drt: shard reports of different runs")
+    if (p.profile !== first.profile || p.seed !== first.seed || p.casesPerFunction !== first.casesPerFunction || p.timeoutMs !== first.timeoutMs || p.zone !== first.zone || JSON.stringify(p.modules) !== JSON.stringify(first.modules)) throw new Error("drt: shard reports of different runs")
   }
   const functions = parts.flatMap((p) => p.functions).sort(byKey)
   if (new Set(functions.map((f) => f.key)).size !== functions.length) throw new Error("drt: shards overlap")
@@ -1455,7 +1495,7 @@ export function mergeReports(parts: readonly DrtReport[]): DrtReport {
     .sort(([a, i], [b, j]) => (order.get(a.key) ?? Infinity) - (order.get(b.key) ?? Infinity) || i - j).map(([h]) => h)
   // A not-run declaration's discharge is in every shard's report (each lists the whole notRun): one per domain.
   const inputDomains = [...new Map(parts.flatMap((p) => p.inputDomains ?? []).map((d) => [`${d.decl}\u0000${d.param}`, d] as const)).values()]
-  return finalizeReport(first, functions, notRun, divergences, harness, parts.flatMap((p) => p.warnings.filter(isObservabilityWarning)), inputDomains)
+  return withZone(finalizeReport(first, functions, notRun, divergences, harness, parts.flatMap((p) => p.warnings.filter(isObservabilityWarning)), inputDomains), first.zone)
 }
 
 /* ---------------- the outside pin (T-P4-13) ---------------- */
