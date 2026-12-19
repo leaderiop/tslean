@@ -59,9 +59,10 @@ function withoutPlainMarkers(value: unknown): unknown {
   }
   return value
 }
-/** A golden module without the seventh realm assumption (T-P6-52, spec 007 §10): the pre-bump fixtures were written
- * before it existed; it is a module-wide statement, not a node a migration derives (`ownership-realm.test.ts` pins it). */
-const withoutRealmSeven = (module: unknown): unknown => ({ ...(module as Json), assumptions: ((module as Json)["assumptions"] as Json[]).filter((a) => a["id"] !== "a:realm.7") })
+/** A golden module without the seventh and eighth realm assumptions (T-P6-52, T-P6-54, spec 007 §10): the pre-bump
+ * fixtures were written before they existed; they are module-wide statements, not nodes a migration derives
+ * (`ownership-realm.test.ts` pins them). */
+const withoutRealmSeven = (module: unknown): unknown => ({ ...(module as Json), assumptions: ((module as Json)["assumptions"] as Json[]).filter((a) => a["id"] !== "a:realm.7" && a["id"] !== "a:realm.8") })
 const goldens = new Map(goldenNames.map((name) => [name, withoutRealmSeven(withoutPlainMarkers(withoutInstanceLinks(withoutTypeSpans(readJson(new URL(name, GOLDEN_DIR))))))] as const))
 const allTypes = [...goldens.values()].flatMap((module) => (module as { readonly types: never[] }).types)
 /** The call forms that read the plain-object marker of a `map` type (`tsir/0.14`, T-P2-158): T-P6-46's `:record` forms

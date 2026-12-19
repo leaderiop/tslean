@@ -11,7 +11,7 @@
 //    at local times before, inside and after gaps and overlaps, and every local setter, on receivers around
 //    transitions, on ordinary instants and on NaN.
 // The table and the rows are a SNAPSHOT (`packages/translate/test/fixtures/date-local-time/zones.json`, written by
-// `node scripts/grids/date-zones.mjs --write-snapshot`) that records the Node, ICU and tzdata versions it came from,
+// `node scripts/grids/date-zones.mjs --snapshot > packages/translate/test/fixtures/date-local-time/zones.json`) that records the Node, ICU and tzdata versions it came from,
 // because they differ between machines (`.node-version` pins Node 22 for CI; tzdata moves). The Lean grid is rendered
 // from the snapshot, so it is byte-identical everywhere; `packages/translate/test/date-local-time.test.ts` re-derives the
 // snapshot from the live Node and fails on any difference, naming both version sets. The Lean side instantiates
@@ -19,7 +19,7 @@
 // row where V8 disagreed with §21.4.1.26 would be a finding against realm.8's engine half; the model does not adapt.
 
 import { execFileSync } from "node:child_process"
-import { readFileSync, writeFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -287,12 +287,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.argv.includes("--zone")) {
     const table = offsetTable()
     process.stdout.write(JSON.stringify({ zone: process.env.TZ, table, rows: zoneRows(table).map(encRow) }))
-  } else if (process.argv.includes("--write-snapshot")) {
+  } else if (process.argv.includes("--snapshot")) {
+    // The snapshot on stdout (no script writes a repository path, T-TRK-08): redirect it to the fixture.
     const live = liveSnapshot()
-    writeFileSync(SNAPSHOT, encodeSnapshot({ ...live, zones: live.zones.map((z) => ({ ...z, rows: z.rows.map(decRow) })) }))
-    console.log(`date-zones: wrote ${path.relative(ROOT, SNAPSHOT)} (Node ${live.versions.node}, ICU ${live.versions.icu}, tzdata ${live.versions.tz})`)
+    process.stdout.write(encodeSnapshot({ ...live, zones: live.zones.map((z) => ({ ...z, rows: z.rows.map(decRow) })) }))
+    console.error(`date-zones: snapshot from Node ${live.versions.node}, ICU ${live.versions.icu}, tzdata ${live.versions.tz}`)
   } else {
-    console.error("usage: node scripts/grids/date-zones.mjs --write-snapshot")
+    console.error(`usage: node scripts/grids/date-zones.mjs --snapshot > ${path.relative(ROOT, SNAPSHOT)}`)
     process.exitCode = 2
   }
 }
