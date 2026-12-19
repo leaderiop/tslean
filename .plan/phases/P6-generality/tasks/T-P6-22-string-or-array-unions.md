@@ -3,7 +3,7 @@ id: T-P6-22
 title: "A union of `string` and string arrays (`string | string[] | RegExpMatchArray`) maps to a sum, and the members its kinds share (`length`, `[i]`) lower to a match over it"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf116-impl-T-P6-22
 claimed_at: 2026-12-19T01:37Z
 size: M
@@ -91,7 +91,7 @@ Evidence (`ts-lean extract --project … --json`; probes in a scratch copy under
 - [x] `v:src/utils.ts#compareSegments` (compare-versions) no longer carries `TSL-E103` — `node --experimental-strip-types packages/cli/src/main.ts extract --project fixtures/generality/compare-versions@497a7e0/tsconfig.ts-lean.json --json --out .tmp/t22` (codes listed in the handoff)
 - [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the declarations that moved per library
 - [x] if spec 008 changes: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with a CCR reserved at claim
-- [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
@@ -232,3 +232,20 @@ Evidence (`ts-lean extract --project … --json`; probes in a scratch copy under
 - Full `pnpm check`: deferred to §9 step 5 (§7 exception (a), `schema.ts`: the reviewer runs it).
 - Flakes: none. Load at the suite run: 11.80 12.12 11.90.
 - Deviations: none beyond those recorded above.
+
+### 2026-12-19T05:40Z · wf116-rev-T-P6-22 · review → done (approved, solo)
+- Re-review of the fix commit 4f1feaca9 (rebased: 7aa9af2c2). Solo: §7 exception (a) (`packages/tsir/src/schema.ts`), `train: solo`; full gate run once by the reviewer.
+- Step 1: F-1, F-2 and the nit are fixed as listed; the fix commit touches only the front fixture `edge.ts`, the front test, the translate test and the task file. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. `node scripts/check-plan.mjs --touches-diff T-P6-22` → exit 0 (30 paths, all inside touches on main). Hubs: no co-holder of `packages/front/src/lower/expr.ts` or `packages/translate/src/expr.ts` → `hub packages/front/src/lower/expr.ts: clean`, `hub packages/translate/src/expr.ts: clean`.
+- Rebased onto main adcb393be (T-P4-28, T-RUN-07 claim/amend): no conflict.
+- R4 (after rebase): `gen-tsir-goldens.mjs` → 53 goldens, no change; `gen-corpus-lean.mjs` → 158 files, no change; `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → verdict pass, digest byte-identical to the branch; claims part (`jq -S '{verdict, steps, summary, register, theorems}'`) identical on main and branch (sha256 c4a1e473…). `.reports/tsl/verify/report.json` (not in touches, stale on main) restored, not committed.
+- Step 2 (reviewer's own runs, rebased tree):
+  - `npx vitest run packages/{front,translate,tsir,drt}/test/string-or-array-unions.test.ts` → exit 0, 4 files, 33 tests.
+  - `extract --project fixtures/generality/compare-versions@497a7e0/tsconfig.ts-lean.json --json --out .tmp/t22` → `v:src/utils.ts#compareSegments` refused `TSL-E246` only (no TSL-E103).
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0.
+  - `check-registries && check-links && check-ccr` → exit 0 (5 registries, 288 links, 342/342).
+- Step 3 (mutations, reviewer-applied): M24 (`MATCH_ARRAY_NAMES` drops `"RegExpExecArray"`) → killed (2 front tests: the edge list test and "`string | RegExpExecArray` is the match-array member too…"). M23 (map-type.ts:441 `return member` → `return undefined`) → killed ("… two arrays that differ are refused by name"). The same mutation at map-type.ts:449 survives, but that line predates this task (c9c45b6ae, T-P6-08 path) and is out of its scope. Earlier-review mutations M1, M2, M24b, M26 killed; M20, M25 equivalent (recorded above).
+- Step 4 cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (759 valid, warnings only); `gen-corpus-lean.mjs --check` → 158 byte-identical.
+- Step 5 full gate: `pnpm check` on 7aa9af2c2 (main adcb393be + branch) → exit 0, "run-check: all steps passed". Test Files 1 failed | 604 passed; Tests 3 failed | 17556 passed; the 3 failures are the KNOWN-FAILURE `tests/differential/evaluate-decision.differential.test.ts` baseline. Steps 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 88-census-generality-fresh → ok. Load 9 to 14.
+- drt-mutation: not an acceptance command of this task; `packages/drt/src` changed comments only.
+- Baseline-only: yes.
+- Verdict: approved (solo); status done; merged by the §9 snippet.
