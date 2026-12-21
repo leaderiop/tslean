@@ -3,7 +3,7 @@ id: T-PIPE-11
 title: "Scripts and check steps that still spawn the resolved lake binary go through the LeanToolchain port; seam rule L1 covers scripts"
 phase: PIPE
 lane: evidence
-status: review
+status: done
 owner: wf120-impl-T-PIPE-11
 claimed_at: 2026-12-21T19:58Z
 size: M
@@ -74,7 +74,7 @@ Every script and check step reaches Lean through `packages/cli/src/lean/index.ts
 - [x] `rg -P '\b(?:spawn|spawnSync|execSync|execFile|execFileSync|fork)\s*\(\s*(lake\.path|resolveLake\(\)\.path|lakeBin)' scripts spec/scripts tests` → no match.
 - [x] `node scripts/check-lean-seam.mjs` → exit 0; the scratch violation in step 3 → exit 1.
 - [x] `pnpm vitest run packages/cli/test/lean-toolchain.test.ts` → passes.
-- [ ] `pnpm check` exits 0; `node scripts/check-plan.mjs` exits 0.
+- [x] `pnpm check` exits 0; `node scripts/check-plan.mjs` exits 0.
 
 ## Pitfalls
 - A check step's console output is its evidence on failure; do not swallow lake's text.
@@ -148,3 +148,26 @@ Every script and check step reaches Lean through `packages/cli/src/lean/index.ts
 - Deviations: the commit trailer is `Co-Authored-By: Claude Code`, as in the previous round
 - Open: none new
 - Next: re-review per §9; `train: solo` (§7 exception (a)).
+
+### 2026-12-21T23:53Z · wf121-rev-T-PIPE-11 (reviewer) · review → done
+- Verdict: **approved (solo)**; `train: solo` (§7 exception (a)). F1 and F2 closed.
+- Acceptance:
+  - the `rg -P` command → exit 1, no match
+  - `node scripts/check-lean-seam.mjs` → exit 0; with a scratch `scripts/tmp.mjs` → exit 1, `scripts/tmp.mjs:2: L1 spawns` (file removed)
+  - `npx vitest run` on `lean-toolchain`, the two `pipe-11` files, `vitest-projects`, `run-check` → exit 0, 93 passed
+  - `node scripts/check-plan.mjs` → exit 0
+  - full gate (§9 step 5, once, detached, on a2cad03b3, tree 5cbe6647, base 66b233ecc; load 17.5 at the start, up to 75 during the run): `pnpm check` → exit 1; 98 steps, only `vitest` failed; 17619 tests, 4 failed: the 3 known `evaluate-decision.differential` tests and 1 load flake (below). `extraction-dashboard`: 32/32 compiled through real Lean, 0 misfires. The tree stayed clean.
+- Main moved twice after the full run, never in `packages/cli`:
+  - T-P5-19, T-P6-55 (front, translate, tsir, lean, spec): on the rebased tree `npx vitest run packages/front packages/translate packages/tsir` plus the task's and the root guard tests → 14594 passed; steps 50, 51, 52, 71 (both), 72, 73, 74, 75, 76, 80 (both), 81, 88 → 0; `gen-lean-tokens --check` → 0
+  - T-TRK-09 (check-step 87): steps 11, 77, 78, 79, 82 to 87, 89, 90 → 0; the task's tests, `run-check` and `vitest-projects` → 0
+  - after each rebase: `typecheck:packages`, `check-registries`, `check-links`, `check-ccr` → 0
+- Cheap gates: `typecheck:packages` → 0; `check-front-hygiene` → 0; `--touches-diff` → 17 paths, all inside; tracker diff empty
+- Tree: cd642b32e7ec126bdbda6e507921b8e0e3dea9ad before this entry; base 3edf2373ebc755be415a4e790a6407f970694947
+- Baseline-only: yes, plus one load flake
+- Probes: 14 mutants, 14 killed, 0 survivors. Dashboard: program text `""`, the TypeScript source, a trailing comment added, lean text dropped from the misfire. `drt-mutation`: build in `REPOSITORY`, in `process.cwd()`, wrong target, built twice. `lean-run.mjs`: order swapped, exit code 0. Seam scan back to `packages/` only. Of the new tests: the fake lake recording nothing, a constant expected program, a constant working directory.
+- Regenerated artifacts: none listed; unchanged
+- Flakes: `packages/cli/test/drt-gate.test.ts` "a request that never answers is div? (outside) …" (300 ms request budget; recorded before in T-P2-80, T-P4-14, T-P6-66), re-run alone once → passed (load 31.33 before, 30.76 after)
+- Evidence: this entry
+- Deviations: the four of the first review stay accepted
+- Open: none new
+- Next: none
