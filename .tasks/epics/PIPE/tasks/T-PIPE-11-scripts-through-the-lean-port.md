@@ -3,7 +3,7 @@ id: T-PIPE-11
 title: "Scripts and check steps that still spawn the resolved lake binary go through the LeanToolchain port; seam rule L1 covers scripts"
 phase: PIPE
 lane: evidence
-status: review
+status: in-progress
 owner: wf120-impl-T-PIPE-11
 claimed_at: 2026-12-21T19:58Z
 size: M
@@ -112,3 +112,16 @@ Every script and check step reaches Lean through `packages/cli/src/lean/index.ts
 - Deviations: (1) `scripts/test262-subset.mjs` is a tenth call site the task's `rg` missed (amend dbb5c2158); it now finds lake with `resolveLake()` (`TSL_LAKE`, not the old `LAKE` variable, which nothing in the repository sets). (2) touches +`tests/pipe-11-drt-build.test.ts` (amend 069b017de). (3) Commits made in this session carry the trailer `Co-Authored-By: Claude Code`, as the session's attribution setting requires, not the model name the wave prompt gave.
 - Open: `buildAsync` starts lake in its own process group, so Ctrl-C on `drt-mutation` no longer reaches a running `lake build`; that build finishes by itself. Passing an abort signal would fix it; not filed.
 - Next: `scripts/drt-mutation.mjs` changed, so the §9 DRT sampling exception applies to the reviewer if the full command is an acceptance command (here it is not). The diff matches §7 exception (a): `train: solo`.
+
+### 2026-12-21T22:00Z · wf121-rev-T-PIPE-11 (reviewer) · review → in-progress
+- Verdict: **changes requested** (one missing test; no defect found in the converted code). Not rebased, no full check run.
+- Findings:
+  - [ ] **F1 (required).** No test sees which program `spec/scripts/extraction-dashboard.ts` hands to Lean. The mutant `lean.elaborate(…, { …, text: "" })` survives `tests/pipe-11-lean-run.test.ts`, and it is silent in the gate: with real Lean and a type error appended to every generated module, the script exits 2; with the mutant added it exits 0 and writes a byte-identical `.reports/data/extraction-dashboard.json`. The positive-corpus compile check would then prove nothing. Fix: make the fake lake pass `env lean <file>` only when the file holds the generated module (or have it echo the file, and assert its text), then re-run the mutant → killed.
+  - [ ] **F2 (same round, cheap).** No test in `tests/pipe-11-drt-build.test.ts` sees the workspace of the oracle build: `buildAsync(REPOSITORY, …)` for `buildAsync(dir, …)` survives. A real run does expose it (the known-killed mutant `authorize:if-negate:0` is reported survived, exit 1), so it is not silent. Fix: have the fake lake report `$PWD` and assert it is the scratch tree, not the repository.
+- Acceptance: the `rg -P` command → 1, no match; `check-lean-seam` → 0, scratch `scripts/tmp.mjs` → 1 with `L1`; `lean-toolchain`, the two `pipe-11` files, `vitest-projects` and `run-check` tests → 91 passed; `check-plan` → 0; `pnpm check`: not run (§9 step 5 runs only when approving)
+- Cheap gates: `typecheck:packages` → 0; `check-front-hygiene` → 0; `--touches-diff` → 17 paths, all inside; tracker diff empty; steps 50, 51, 52, 75, 76, 80, 82 → 0
+- Compared with `main`: `test262-subset` stdout and stderr byte-identical; `gen-lean-tokens --check` → 0 in both. Step 51 on a really broken `TsLean/Tests/Array.lean` prints every line of the raw `lake build` output, reordered (diagnostics first), and the heading. `drt-mutation --only apps/authorization-service.ts#authorize:if-negate:0` → killed.
+- Probes: 19 distinct mutants, 14 killed, 5 survivors: F1; F2; and three that a real run of the script fails on or that change nothing today, no action needed: `test262-subset` without its `#eval` (no results), `test262-subset` reading `run.lines` only (equivalent while the driver emits no diagnostic), `gen-lean-tokens` with a shorter build target list (visible only when the libraries are not built).
+- Deviations: (1) `test262-subset.mjs` as a tenth call site: accepted. (2) touches amend 069b017de: accepted. (3) commit trailer: accepted. (4) Ctrl-C no longer reaches a running `lake build` under `drt-mutation`: accepted as a recorded risk (developer script, the build ends by itself).
+- Flakes: none
+- Next: fix F1 and F2 in the two test files (inside touches), then back to review. The next review repeats §9 steps 1-4 on the new diff, then rebases and runs the solo full gate (§7 exception (a)).
