@@ -3,7 +3,7 @@ id: T-P5-19
 title: "EL-COMP-009 §8 states the Effect divergence kinds and verdicts the DRT gate reports (T-P5-11)"
 phase: P5
 lane: drt
-status: claimed
+status: review
 owner: wf119-impl-T-P5-19
 claimed_at: 2026-12-21T19:53Z
 size: S
@@ -50,8 +50,8 @@ EL-COMP-009 §8 (the comparator and the DRT gate) states how an Effect function'
 3. Run the spec gates.
 
 ## Acceptance criteria
-- [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
-- [ ] The text matches `packages/drt/src/effect-gate.ts` and `compare.ts` (reviewer reads both)
+- [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
+- [x] The text matches `packages/drt/src/effect-gate.ts` and `compare.ts` (reviewer reads both)
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -65,3 +65,23 @@ EL-COMP-009 §8 (the comparator and the DRT gate) states how an Effect function'
 
 ### 2026-12-17 wf107-impl-T-P5-11: filed
 - Filed from T-P5-11 (reviewer finding F4, PROTOCOL §6 step 5): the spec section is held by T-P5-18 (claimed) and the subject of T-P4-29 (after T-P4-28). Added to T-P5-EXIT `depends_on`.
+
+### 2026-12-21T19:56Z · wf119-impl-T-P5-19 · claimed → in-progress → review
+- Claim: plan commit `fd9001e7a` on `main` (status todo, deps T-P5-11, T-P5-18, T-P4-28, T-P4-29 all `done`; reserves CCR-EL-350). The only active overlap on `main` was `spec/README.md` with T-RUN-07 (claimed): the §8 append-only Change History cell, exempt (§3 rule 4 (a)). No §5.1 glob to narrow (spec files only). The orchestrator prompt called this a change-request round, but no branch or review existed and the task was `todo`; it was worked as a fresh claim, as the prompt's NEW CLAIM line says.
+- Did (`487f0c4f0`): `spec/components/009-drt-encoding.md` revision 1.28: §8.1 bucket table rows name the Effect cases; new §8.1 block *Effect functions* (the case: arguments, one reply per port operation sampled from its channels at weights 4/2/1, required data fields; Node first under one-reply stubs and no Layer, recording port calls; oracle under the argument-checked script; channel-by-channel comparison in `classifyEffect`'s order; divergence kinds `unscripted`, `timeout/<lean>`, `unencodable/<lean>`, `<node>/<lean>` over Node `throw`/`error`/`success`/`failure`/`defect` and Lean `throw`/`success`/`failure`/`defect`, a Node `throw`/`error` against a Lean `throw` compared as a plain thrown value, same-channel `success/success`, `failure/failure`, `defect/defect`, `shape` kept; agreements counted `success` with `ok`, `failure`/`defect` with `throw`, `run.ts` line ~1061), *Harness rows of an Effect function* (ill-typed reply or data field, interruption, empty cause, runner causes `load`/`load-timeout`/`not-callable`/`not-effect`/`async-effect`/`effect-runtime`/`died`, `uncloneable` → `unencodable`, a call no stub binds, `ok`/`okPost`/`throwPost` to an Effect request, an `unscripted` naming no declared operation; the plain classifier's Effect-answer-to-plain-request row is in the harness table row), *What is judged outside* (arguments, data fields, scripted rows' argument lists and replies; an uncalled operation's reply is never judged). §8.3 *An Effect run*: port-call arity / encoding / `inhabits` failure is `unencodable` at `$port<i>.arg<j>`; erased fact under a port-call argument is `shape` (admitted-record instance excepted, T-P6-49 walk); `outcome.others > 0` further cause reasons is `shape`; an Effect Option/Result read as its tagged record is no erased fact. §8.6: the blind spot of `run.ts` BLIND_SPOTS (\"Effect functions run under sampled port stubs, never the module's own Layers; …\") quoted. `spec/README.md` revision 1.355: CCR-EL-350 row; cited in EL-COMP-009's Change History. `tsl-drt-report/1` unchanged (Pitfall). No code change (Out of scope).
+- Acceptance:
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (5 registries OK; 288 active links OK; 345 registered, 345 cited)
+  - text vs `packages/drt/src/effect-gate.ts` (`makeEffectCase`, `captureEffect`, `argumentCheckedScript`, `classifyEffect`, `onChannel`), `compare.ts` (`DivergenceKind`, `Verdict`, `classify`, `classifyError`), `effect.ts` (`EffectRunnerCause`), `run.ts` (agreement counting, BLIND_SPOTS) → matched by reading, each clause traced to the line it describes (reviewer re-reads)
+  - `pnpm check` exits 0 → deferred to §9 step 5 (reviewer or merge train §9.1)
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 (front hygiene: ok); `node scripts/check-plan.mjs` → exit 0 (760 tasks valid, 15 warnings, none on T-P5-19); `node scripts/check-plan.mjs --touches-diff T-P5-19` → exit 0 (2 changed paths, all inside touches on main); `node spec/scripts/check-dod-table.mjs` (check-step 11's input family, not changed) → exit 0. No generator's output can change (spec prose only).
+- Pre-review gate: no `packages/<pkg>/` in the diff, so no package vitest suite; no check-step reads `spec/components/009-drt-encoding.md` (the spec gates are run by `scripts/run-check.mjs` itself and are green above).
+- Tree: a54eec3dc7d4e24e8d2a2da25a9921c8f6bc6e81; base `fd9001e7a` (main at claim).
+- Baseline-only: n/a (implementer runs no full check, §7)
+- Probes / implementer mutations: none applicable: the diff adds no guard, branch, refusal or fallback (spec prose only, §7 mutation item has nothing to mutate).
+- Regenerated artifacts: unchanged (none listed, none touched).
+- Flakes: none.
+- Evidence: commit `487f0c4f0`.
+- Deviations: (1) the prompt framed this as a change-request round with findings, but the findings were only scope/claim/D-19 instructions and the task was `todo` with no branch: worked as a fresh claim (accepted by the prompt's own NEW CLAIM line). (2) Deliverable \"§8.4/§8.1 outside\" is written in §8.1 (*What is judged outside*): §8.4 is the sentinel-spellings section and has no outside rule to extend.
+- Open: none. The existing §8.1 `divergence` row still says a thrown JavaScript `Error` \"equals no Lean value\", which T-P6-43's error rule (an `Error` agrees with the model's error record) has since narrowed; pre-existing, out of this task's scope; noted for the next EL-COMP-009 §8 editor.
+- Next: reviewer reads the §8.1 *Effect functions* block against `classifyEffect` line by line; §9.1 train.
+
