@@ -3,7 +3,7 @@ id: T-P5-19
 title: "EL-COMP-009 §8 states the Effect divergence kinds and verdicts the DRT gate reports (T-P5-11)"
 phase: P5
 lane: drt
-status: review
+status: in-progress
 owner: wf119-impl-T-P5-19
 claimed_at: 2026-12-21T19:53Z
 size: S
@@ -51,7 +51,7 @@ EL-COMP-009 §8 (the comparator and the DRT gate) states how an Effect function'
 
 ## Acceptance criteria
 - [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
-- [x] The text matches `packages/drt/src/effect-gate.ts` and `compare.ts` (reviewer reads both)
+- [ ] The text matches `packages/drt/src/effect-gate.ts` and `compare.ts` (reviewer reads both)
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -98,3 +98,19 @@ EL-COMP-009 §8 (the comparator and the DRT gate) states how an Effect function'
 - Hubs: none held. Mutations: P1, P2 killed (2/2). Flakes: none. baseline-only: n/a (no full gate run by the reviewer; the train's).
 - Verdict: approved (train).
 train: ready
+
+
+### 2026-12-21T20:20Z · wf121-rev-T-P5-19 · review → in-progress (changes requested)
+- Reviewer: wf121-rev-T-P5-19 (neither the implementer nor wf119-rev-T-P5-19). This entry supersedes the `approved (train)` entry above: the branch is **not** ready for the train.
+- Rebased onto `main` 2f82b02a8 without conflict. Diff: 3 paths, all in `touches`; tracker diff empty; no code change; `tsl-drt-report/1` not bumped.
+- Findings:
+  - [ ] **F1 (blocking, wrong divergence kind).** §8.3 *An Effect run* lists "a function" among the erased facts under a port-call argument that are a `shape` divergence. The code never does that: `erasedIn` (`tsrunner.ts`) returns early for a non-object and `Erased.what` is only `instance | accessor | symbol-keys | hole`; the structured clone then refuses the function, the runner answers `uncloneable`, and the verdict is `unencodable/<lean>`. Reproduced with the real runner for `p.o(() => 1)`, `p.o({ g: () => 1 })` and `p.o([() => 1])`: `unencodable/success` each time. It also contradicts the new §8.1 text (`uncloneable` is `unencodable/<lean>`). Fix: remove "a function" from that list and say that a function anywhere under a port-call argument cannot be copied out of the worker, so it is `unencodable/<lean>` (§8.1); such a run leaves no record of its port calls, so a model that calls a port answers `unscripted`, which comes first.
+  - [ ] **F2 (N1 above, fix in the same round).** §8.3 names every port-call `unencodable` `$port<i>.arg<j>`; a wrong arity is named `$port<i>` (`captureEffect`; reproduced: "$port0: P.o was called with 2 argument(s); it declares 1").
+  - [ ] **F3 (N2 above, fix in the same round).** §8.1 *What is judged outside*: "a disagreement either way is a `harness` failure" is false when the oracle timed out or crashed under an input the codec calls outside: `classifyEffect` gives `outside` (`div?`, `crash`; reproduced). State the exception.
+  - [ ] **F4 (minor, same round).** §8.1 says the comparison order applies "after the harness rows below and the `outside` row above", and the harness rows include an `unscripted` that names no declared operation. That row is judged after `outside`: with a Node call-stack `RangeError` the verdict is `outside` (`node-stack`; reproduced), not `harness`. Say so for that row.
+- Confirmed against the code by a throwaway probe of `captureEffect`/`classifyEffect`/`argumentCheckedScript` (removed): every Node outcome (`throw`, `error`, `success`, `failure`, `defect`, `timeout`, `unencodable`, `uncloneable`) against every Lean channel gives the kind §8.1 states; same-channel kinds; `unscripted` before timeout and unencodable; interruption, empty cause, all 7 other runner causes, unbound call, `ok`/`okPost`/`throwPost`, and an Effect answer to a plain request are `harness`; further reasons, instance, accessor, symbol keys and hole under a port-call argument are `shape`; rows are the distinct argument lists; `DrtCase.request` carries the default script. §8.6 quote matches `BLIND_SPOTS`.
+- Acceptance re-run on the rebased tree: the three spec gates → exit 0 (5 registries; 288 links; 346/346 CCR). "The text matches `effect-gate.ts` and `compare.ts`" → **fails** (F1 to F4), unticked. `pnpm check` → not run (§9.1).
+- Mutations: M1 CCR renamed in EL-COMP-009 → `check-ccr` exit 1 (killed); M2 dead link inserted in the new block → written `./nope-missing.md` → `check-links` exit 1 (killed); written `nope-missing.md` it survives, because the gate reads only `./` and `../` targets (pre-existing gate scope; this diff adds no link).
+- Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P5-19` → all exit 0. `npx vitest run packages/drt/test/effect-gate.test.ts packages/cli/test/report.test.ts` → 90 passed. Train-bounce guards not run (the outcome is not approve, §9 step 5).
+- Note: T-P6-55 and T-TRK-09 also use `spec/README.md` revision 1.356 on their branches; whichever lands second renumbers (§8).
+- Verdict: changes requested.
