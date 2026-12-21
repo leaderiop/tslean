@@ -1,5 +1,8 @@
 # Supported Effect API (effect-4 adapter, version-gated)
 
+> [!NOTE]
+> This guide covers the legacy effect-lean adapter (`src/effect-adapter.ts`). The ts-lean Effect adapter is specified in [spec/components/011-effect-adapter.md](../spec/components/011-effect-adapter.md) and [001-effect-adapter-matrix.md](../spec/components/001-effect-adapter-matrix.md).
+
 Recognition is by qualified name through `src/effect-adapter.ts` (DP-M02) —
 nothing else in the toolchain may hardcode an Effect name. Current adapter:
 `effect-4` (Effect `4.x`).

@@ -1,5 +1,8 @@
 # Unsupported Features
 
+> [!NOTE]
+> This guide covers the legacy effect-lean dialect (`E0xx` codes). For ts-lean, the status of every TypeScript construct is in [spec/components/016-construct-coverage.md](../spec/components/016-construct-coverage.md), and every `TSL-E` code in [008-tsl-diagnostics.md](../spec/components/008-tsl-diagnostics.md).
+
 Fail-closed posture: anything the dialect cannot represent is a located
 diagnostic (`E0xx line:col`) — the extraction refuses, the module is not
 mis-compiled. The normative rule table is

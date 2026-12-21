@@ -1,0 +1,23 @@
+name: Proposal
+description: Support a new construct or library, or improve a workflow
+labels: ["proposal"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you want to verify or do
+      description: Describe the code you want ts-lean to handle, or the workflow you want to improve. Real examples help most.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example
+      description: The TypeScript, and the property you would like to prove about it.
+      render: ts
+  - type: textarea
+    id: today
+    attributes:
+      label: What happens today
+      description: For example, the `TSL-E` diagnostic it is refused with.
+      render: text

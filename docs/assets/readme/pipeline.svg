@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 530" width="1040" height="530" role="img" aria-labelledby="t d">
+  <title id="t">How ts-lean works</title>
+  <desc id="d">A TypeScript project goes through the front end (the TypeScript 7 checker) into TSIR, a versioned IR. The translator turns TSIR into Lean 4 code that uses the TsLean library of JavaScript semantics. The Lean kernel checks your proofs against that code. Two untrusted bug finders sit beside the path: smt searches for counterexamples with Z3, and drt runs random inputs in Node and in the Lean oracle and reports any divergence as a translator bug.</desc>
+  <style>
+    .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+    .h { font-size: 15px; font-weight: 600; fill: #E6EAF4; }
+    .s { font-size: 12px; fill: #8E99B8; }
+    .b { font-size: 12.5px; fill: #C3CADC; }
+    .bh { font-size: 14px; fill: #8E99B8; }
+    .bh tspan.k { font-weight: 700; fill: #F0C47F; }
+    .lg { font-size: 12px; fill: #8E99B8; }
+
+    .token { animation: travel 6s ease-in-out infinite both; }
+    @keyframes travel {
+      0% { transform: translateX(102px); opacity: 0; }
+      3%, 12% { transform: translateX(102px); opacity: 1; }
+      20%, 30% { transform: translateX(306px); }
+      38%, 48% { transform: translateX(510px); }
+      56%, 62% { transform: translateX(714px); opacity: 1; }
+      66%, 100% { transform: translateX(752px); opacity: 0; }
+    }
+    .pulse { opacity: 0; animation: pulse 6s ease-out infinite both; transform-box: fill-box; transform-origin: center; }
+    @keyframes pulse {
+      0%, 63% { opacity: 0; transform: scale(1); }
+      66% { opacity: .95; transform: scale(1); }
+      86%, 100% { opacity: 0; transform: scale(1.25, 1.9); }
+    }
+    .dash { stroke-dasharray: 4 6; animation: flow 1.4s linear infinite; }
+    @keyframes flow { to { stroke-dashoffset: -20; } }
+
+    @media (prefers-reduced-motion: reduce) {
+      .token, .pulse { animation: none; opacity: 0; }
+      .dash { animation: none; }
+    }
+  </style>
+  <defs>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#5B9BE6"/></marker>
+    <marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8E99B8"/></marker>
+    <marker id="at" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#4CC9A6"/></marker>
+    <marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#E4A94F"/></marker>
+    <radialGradient id="glow"><stop offset="0" stop-color="#E6EAF4"/><stop offset=".45" stop-color="#8FD9C4"/><stop offset="1" stop-color="#4CC9A6" stop-opacity="0"/></radialGradient>
+  </defs>
+
+  <rect width="1040" height="530" rx="16" fill="#1A2140"/>
+
+
+  <!-- main path edges -->
+  <g stroke-width="1.6" fill="none">
+    <line x1="200" y1="182" x2="234" y2="182" stroke="#5B9BE6" marker-end="url(#ab)"/>
+    <line x1="404" y1="182" x2="438" y2="182" stroke="#8E99B8" marker-end="url(#an)"/>
+    <line x1="608" y1="182" x2="642" y2="182" stroke="#8E99B8" marker-end="url(#an)"/>
+    <line x1="812" y1="182" x2="846" y2="182" stroke="#4CC9A6" marker-end="url(#at)"/>
+    <!-- library and proofs into the kernel -->
+    <path d="M760 92 C760 118 872 112 872 138" stroke="#4CC9A6" marker-end="url(#at)"/>
+    <line x1="960" y1="92" x2="960" y2="138" stroke="#4CC9A6" marker-end="url(#at)"/>
+  </g>
+
+  <!-- one unit of work hops stage to stage, pausing at each hand-off -->
+  <circle cx="116" cy="182" r="10" fill="url(#glow)" class="token"/>
+
+  <!-- inputs above the kernel -->
+  <g class="sans">
+    <rect x="676" y="36" width="168" height="56" rx="8" fill="#1A2140" stroke="#4CC9A6" stroke-opacity=".55" stroke-dasharray="3 3"/>
+    <text x="760" y="60" text-anchor="middle" class="h" font-size="14">TsLean</text>
+    <text x="760" y="78" text-anchor="middle" class="s">JavaScript semantics in Lean</text>
+    <rect x="876" y="36" width="140" height="56" rx="8" fill="#1A2140" stroke="#4CC9A6" stroke-opacity=".55" stroke-dasharray="3 3"/>
+    <text x="946" y="60" text-anchor="middle" class="h" font-size="14">Your proofs</text>
+    <text x="946" y="78" text-anchor="middle" class="s">theorems in .lean files</text>
+  </g>
+
+  <!-- stages -->
+  <g class="sans" text-anchor="middle">
+    <rect x="32" y="140" width="168" height="84" rx="10" fill="#1F2A50" stroke="#5B9BE6" stroke-opacity=".8"/>
+    <text x="116" y="176" class="h">Your TypeScript</text>
+    <text x="116" y="196" class="s">a tsconfig project</text>
+
+    <rect x="236" y="140" width="168" height="84" rx="10" fill="#1F2A50" stroke="#5B9BE6" stroke-opacity=".8"/>
+    <text x="320" y="176" class="h">front</text>
+    <text x="320" y="196" class="s">the TypeScript 7 checker</text>
+
+    <rect x="440" y="140" width="168" height="84" rx="10" fill="#222846" stroke="#4A567D"/>
+    <text x="524" y="176" class="h">TSIR</text>
+    <text x="524" y="196" class="s">a versioned, typed IR</text>
+
+    <rect x="644" y="140" width="168" height="84" rx="10" fill="#222846" stroke="#4A567D"/>
+    <text x="728" y="176" class="h">translate</text>
+    <text x="728" y="196" class="s">TSIR to Lean 4 code</text>
+
+    <rect x="848" y="140" width="168" height="84" rx="10" fill="#183B48" stroke="#4CC9A6"/>
+    <text x="932" y="168" class="h">Lean kernel</text>
+    <text x="932" y="186" class="s" fill="#9FC9BD">lake build, axiom audit</text>
+    <rect x="896" y="198" width="72" height="18" rx="9" fill="none" stroke="#4CC9A6" stroke-width="1.4" class="pulse"/>
+    <rect x="896" y="198" width="72" height="18" rx="9" fill="#1E5A57"/>
+    <text x="932" y="211" font-size="10.5" font-weight="700" fill="#BFF0E1" letter-spacing=".6">PROVEN</text>
+  </g>
+
+  <!-- untrusted bug finders -->
+  <g fill="none" stroke="#E4A94F" stroke-width="1.5">
+    <line x1="524" y1="226" x2="524" y2="298" class="dash" marker-end="url(#aa)"/>
+    <line x1="932" y1="226" x2="932" y2="298" class="dash" marker-end="url(#aa)"/>
+    <path d="M116 226 V444 H760 V400" class="dash" marker-end="url(#aa)"/>
+  </g>
+  <g class="sans">
+    <text x="532" y="266" class="s">queries for each function</text>
+    <text x="940" y="266" class="s">the Lean oracle</text>
+    <text x="436" y="436" class="s" text-anchor="middle">the original TypeScript, run in Node</text>
+  </g>
+
+  <g class="sans">
+    <rect x="236" y="300" width="372" height="100" rx="10" fill="#26294A" stroke="#E4A94F" stroke-opacity=".6"/>
+    <text x="256" y="326" class="bh"><tspan class="k">smt</tspan>  counterexample search with Z3</text>
+    <text x="256" y="350" class="b">Z3 looks for inputs that break a property.</text>
+    <text x="256" y="368" class="b">Untrusted: each counterexample is replayed in Node</text>
+    <text x="256" y="386" class="b">and in the Lean oracle before it is reported.</text>
+
+    <rect x="644" y="300" width="372" height="100" rx="10" fill="#26294A" stroke="#E4A94F" stroke-opacity=".6"/>
+    <text x="664" y="326" class="bh"><tspan class="k">drt</tspan>  differential random testing</text>
+    <text x="664" y="350" class="b">The same random inputs run in Node and in Lean.</text>
+    <text x="664" y="368" class="b">Any divergence is a translator bug.</text>
+    <text x="664" y="386" class="b">Nightly CI runs at least 10⁶ cases.</text>
+  </g>
+
+  <!-- legend: colour is trust -->
+  <g class="sans">
+    <rect x="32" y="488" width="12" height="12" rx="3" fill="#5B9BE6"/>
+    <text x="52" y="498.5" class="lg">your code and the TypeScript compiler</text>
+    <rect x="292" y="488" width="12" height="12" rx="3" fill="#8E99B8"/>
+    <text x="312" y="498.5" class="lg">the translation, checked by drt</text>
+    <rect x="512" y="488" width="12" height="12" rx="3" fill="#4CC9A6"/>
+    <text x="532" y="498.5" class="lg">checked by the Lean kernel</text>
+    <rect x="714" y="488" width="12" height="12" rx="3" fill="#E4A94F"/>
+    <text x="734" y="498.5" class="lg">untrusted: finds bugs, proves nothing</text>
+  </g>
+</svg>

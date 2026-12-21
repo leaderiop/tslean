@@ -1,0 +1,15 @@
+# Version updates for the GitHub Actions used in .github/workflows.
+# npm dependencies are pinned on purpose (TypeScript 7, Effect release
+# candidates, patched Stryker packages): they receive security updates only,
+# which are enabled in the repository settings.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci

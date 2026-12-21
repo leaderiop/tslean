@@ -1,0 +1,50 @@
+name: Bug report
+description: A wrong translation, a wrong refusal, a crash or a wrong result
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What went wrong?
+      options:
+        - Node and the translated Lean disagree (translation divergence)
+        - A supported construct is refused, or refused for the wrong reason
+        - A theorem's status is wrong (PROVEN or UNPROVEN)
+        - A command crashed or exited with the wrong code
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: The TypeScript
+      description: The smallest code that shows the problem. Add the theorem too, if one is involved.
+      render: ts
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: The command and its output
+      description: The exact `ts-lean` command you ran and what it printed. For a divergence, include the input and both results, or the replay command `ts-lean drt` printed.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Commit
+      description: The output of `git rev-parse --short HEAD`.
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: Operating system and Node version (`node --version`).

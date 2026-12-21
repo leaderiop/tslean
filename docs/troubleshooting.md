@@ -1,5 +1,8 @@
 # Troubleshooting
 
+> [!NOTE]
+> This guide covers the legacy effect-lean pipeline (`src/cli.ts check`). For ts-lean, `verify` names the failing step, file and TypeScript declaration (see [Getting started](./getting-started.md#4-when-a-proof-does-not-check)), and every `TSL-E` code is explained in [spec/components/008-tsl-diagnostics.md](../spec/components/008-tsl-diagnostics.md).
+
 Diagnostics are remapped to their source: a failing `check` prints the Lean
 error with the offending file (generated model / prelude / your proof), the
 line, and a hint. Read the `[bracketed]` tail of each line first.

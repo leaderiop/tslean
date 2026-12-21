@@ -1,52 +1,156 @@
-# Getting Started
+# Getting started
 
-Prerequisites (CI runs exactly these — see `.github/workflows/check.yml`):
+This guide goes from an empty folder to a theorem about a TypeScript
+function, checked by the Lean kernel. It takes a few minutes, most of them
+spent on the first Lean build.
 
-- Node 24 + pnpm
-- Go ≥ 1.27 and a microsoft/TypeScript checkout (the TS 7 Go parser bridge):
-  `TSC_CHECKOUT="$HOME/TypeScript" sh scripts/build-tsgoparse.sh`
-- elan (Lean) — the toolchain is pinned in `lean-toolchain`
+## Install
 
-Install: `pnpm install --frozen-lockfile`.
+You need:
 
-## The loop in one minute
+- [Node](https://nodejs.org) 22.12 or later. CI uses the version in
+  [`.node-version`](../.node-version).
+- [pnpm](https://pnpm.io) 10.
+- [elan](https://github.com/leanprover/elan), the Lean version manager. You
+  don't install Lean yourself: elan reads [`lean-toolchain`](../lean-toolchain)
+  and fetches that version on first use. ts-lean refuses a `lean` of any other
+  version, because the kernel audit is only meaningful against the pinned one.
 
 ```sh
-node --experimental-strip-types src/cli.ts extract fixtures/apps/payment-service.ts
-node --experimental-strip-types src/cli.ts emit fixtures/golden/payment-service.elir.json
-node --experimental-strip-types src/cli.ts check fixtures/apps/payment-service.ts --proof proof/Proof/PaymentIdempotency.lean
+git clone https://github.com/leaderiop/tslean.git
+cd tslean
+pnpm install --frozen-lockfile
+pnpm ts-lean --help
 ```
 
-`check` = extract → lower → concatenate (generated Lean + optional prelude +
-your proof file) → one `lean` invocation → verdict report on stdout:
+Run every command below from the repository root. `--root`, the repository
+that provides the TsLean library, defaults to the current folder.
 
-- `status: "PROVEN"`, `gate: "pass"` — every theorem holds, axioms audited,
-  exit 0
-- anything else — exit 2 with diagnostics remapped to the offending file and
-  line (generated model / prelude / your proof)
+## 1. Write a TypeScript project
 
-## Author a proof
+Make a folder anywhere, for example `~/demo`, with a `tsconfig.json`:
 
-Proof files are hand-authored, top-level Lean, opened over the generated
-namespace:
+```json
+{
+  "compilerOptions": { "target": "esnext", "strict": true, "module": "esnext", "moduleResolution": "bundler", "noEmit": true },
+  "include": ["./**/*.ts"]
+}
+```
+
+and an `index.ts`:
+
+```ts
+export function double(n: number): number {
+  return n * 2
+}
+```
+
+The project must type-check. An ill-typed project is refused before anything
+is translated, with the TypeScript error (`TSL-E001`) at its location.
+
+## 2. State a theorem
+
+ts-lean translates `index.ts` to a Lean module, `TsLeanProject.Index`. In it,
+`double` takes a `TsLean.JsNum` and returns one inside `JsResult`, because a
+JavaScript call can throw. Write the theorem in a proof library,
+`~/demo/proofs/MyProofs.lean`:
 
 ```lean
-open EL.PaymentService
+import TsLeanProject.Index
 
-theorem receipt_is_deterministic
-    (state : PaymentState) (pid : String) (r1 r2 : PaymentOutcome)
-    (h1 : processPayment state pid = r1) (h2 : processPayment state pid = r2) :
-    r1.receipt = r2.receipt := by
-  rw [h1, h2]
+namespace MyProofs
+open TsLean TsLeanProject.Index
+
+theorem double_two : double (ε := Empty) (JsNum.int 2) = pure (JsNum.int 4) := by rfl
+
+end MyProofs
 ```
 
-Conventions: `sorry` is a CI error (`sorryAx` fails the axiom audit); shared
-lemmas go in `lean/EffectLean/Core.lean` and ride via `--prelude`; contracts
-and witnesses follow [EL-PROC-03](../spec/process/003-contract-guide.md).
+`--proofs` names the library and `--proof-dir` the folder that holds
+`MyProofs.lean`. A larger library can add files under `MyProofs/`.
 
-## The gate
+## 3. Verify
 
-`pnpm check` is the whole definition of done — registries, subset rules,
-CCR chain, the contract gate, 13 Lean proof legs, determinism, and the test
-suite. CI runs this command and nothing else. If your change touches the
-extractor, the emitter, a fixture, or a proof, the chain decides.
+```sh
+pnpm ts-lean verify --project ~/demo/tsconfig.json \
+  --proofs MyProofs --proof-dir ~/demo/proofs
+```
+
+`verify` runs five steps and reports each one:
+
+```text
+verify: extract: pass — tsconfig.json: 1 modules, 1 declaration outcomes (0 refused); …
+verify: translate: pass — 1 modules (TSIR tsir/0.16, strict decoder), 1 declarations translated, …
+verify: build: pass — lake build TsLeanProject MyProofs: ok
+verify: audit: pass — check-lean-axioms TsLeanProject MyProofs: clean
+verify: theorems: pass — 1 theorems in MyProofs, 1 PROVEN, 0 UNPROVEN; kernel replay of 28 declarations ok
+  v:index.ts#double: extracted · translated · built · 1 PROVEN / 1 theorems · assumptions a:realm.1 … a:trust-1
+verify: verdict pass
+```
+
+| Step | What it does |
+|---|---|
+| extract | Reads the project with the TypeScript 7 checker and writes TSIR |
+| translate | Turns the TSIR into Lean, one outcome per declaration |
+| build | Runs `lake build` on the generated code and your proof library |
+| audit | Replays every declaration through the kernel and refuses `sorry`, extra axioms and code the kernel never checked |
+| theorems | Lists every theorem, the TypeScript declaration it is about, and its status |
+
+The `assumptions` are what a theorem rests on beyond its proof. For example,
+`a:realm.1` to `a:realm.7` say that the code runs in an ordinary JavaScript
+realm: built-ins are unmodified, there are no Proxies, recursion depth is
+bounded. The report lists them, so that a claim never hides what it depends
+on.
+
+The report is written to `.reports/tsl/verify/report.json` (`tsl-report/1`),
+or to the file named by `--report`. The generated Lake workspace goes to
+`workspace/` beside the report, or to `--workspace`. The first run builds
+TsLean, which takes a minute or two; later runs reuse the build.
+
+## 4. When a proof does not check
+
+Change the theorem to claim that `double 2` is `5`, and run `verify` again:
+
+```text
+verify: build: fail — lake build TsLeanProject MyProofs: 1 error(s)
+  ../../proofs/MyProofs.lean:6:82: Tactic `rfl` failed: The left-hand side [in double_two] — at index.ts:1:1 (v:index.ts#double)
+verify: audit: skipped — skipped: the build did not pass
+verify: theorems: skipped — skipped: the build did not pass, so no theorem can be read from the environment
+verify: verdict fail
+```
+
+The error names the proof file and line, the theorem, and the TypeScript
+declaration the theorem is about. `verify` exits with 1.
+
+## 5. When code is outside the subset
+
+A declaration that ts-lean does not support is refused with a `TSL-E` code
+at its TypeScript location, and the other declarations are still
+translated. For example, a class with a mutable field:
+
+```text
+index.ts:5:1: TSL-E107 Class types are outside the verified subset: class Counter: TSL-E121 member is a mutable field (count): …
+extract: 2 declarations, 1 extracted, 1 refused, 2 error diagnostics
+```
+
+Every code is explained, with a suggested rewrite, in
+[spec/components/008-tsl-diagnostics.md](../spec/components/008-tsl-diagnostics.md).
+
+## Next steps
+
+- Prove something about a loop.
+  [`EmittedLoopProofs.lean`](../lean/TsLean/Examples/EmittedLoopProofs.lean)
+  proves `sumBelow` correct for every input, with a loop invariant and a
+  measure.
+- Test the translation itself with `pnpm ts-lean drt`, which runs the same
+  random inputs in Node and in the Lean oracle.
+- Look for counterexamples with `pnpm ts-lean analyze`.
+- Look up any flag or exit code in the [CLI reference](./cli.md).
+
+## Legacy pipeline
+
+Before ts-lean, this repository held *effect-lean*, a translator for a
+curated dialect of Effect code (`src/cli.ts`, `lean/EffectLean`, ELIR). It is
+still built and checked by `pnpm check` until the cut-over phase removes it.
+Its commands are listed at the end of the
+[CLI reference](./cli.md#legacy-effect-lean-commands).
