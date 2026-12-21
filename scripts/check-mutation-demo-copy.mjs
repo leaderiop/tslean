@@ -8,9 +8,9 @@ import { fileURLToPath } from "node:url"
 
 export const title = "scripts/mutation-demo.mjs mutates a copy: fixtures/apps/permission-key.ts is byte-identical before, DURING and after a full run"
 
-/** Run by hand: `node scripts/check-mutation-demo-copy.mjs` (exit 0 = clean). Deliberately NOT a `pnpm check` step: a new
- * step needs a DoD merge-gate row, which is a spec/ change and so a CCR reserved in a claim commit (PROTOCOL 7, 8);
- * T-TRK-08 reports wiring it as a follow-up. The in-gate half of the pin is tests/test-tree-purity.test.ts.
+/** `pnpm check` runs it as check-step 87-mutation-demo-copy (merge-gate 55, T-TRK-09, CCR-EL-352), which re-exports
+ * `title` and `run`; by hand: `node scripts/check-mutation-demo-copy.mjs` (exit 0 = clean). The static half of the pin
+ * is tests/test-tree-purity.test.ts.
  *
  * T-TRK-08 (D-01). The demo used to rewrite the repository fixture in place (restored in `finally`), which any
  * concurrent reader (the differential test, check-source-maps, run-check) could see mutated, and a crash would
