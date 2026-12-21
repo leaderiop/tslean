@@ -3,7 +3,7 @@ id: T-RUN-07
 title: "Regenerate the committed DRT mutation report once the corpus text is final (stale since T-OUT-01), and gate its staleness"
 phase: RUN
 lane: drt
-status: in-progress
+status: review
 owner: wf117-impl-T-RUN-07
 claimed_at: 2026-12-19T02:21:10Z
 size: S
@@ -133,3 +133,21 @@ A full regeneration is 290 mutants and took about 6 hours at `--jobs 3` under lo
   - [ ] F2 (survivor, the exit-2 contract): the "16-hex-digit `corpus`" guard's length is untested; relaxing it to any hex makes a short or long hex `corpus` exit 1 (stale) instead of 2 (malformed). Add malformed rows with a 15-hex and a 17-hex (or `"abc123"`) `corpus` expecting exit 2.
   - [ ] F3 (survivor, minor): `checkFresh`'s `prog` parameter is never exercised with a non-default program (`main(..., { program })` or `checkFresh(root, out, prog)`); either add a row where a custom program's digest differs from the default's, or record in the handoff why it is equivalent on every reachable input (the CLI always passes the default `program`).
 - Re-review: steps 1 to 4 for the new diff, the finding-specific mutations above (F1 to F3 must be killed or justified), the §9 DRT-mutation sample (50 ids by `sha256("T-RUN-07" + id)`; no corpus file is in the diff), then solo §9 step 5 (§7 exception (a): `scripts/**`). Reminder: if T-P6-54 merges first and changes the corpus text, this branch must carry a regenerated report (R4/R5) before its full gate.
+
+### 2026-12-21T19:40Z · wf117-impl-T-RUN-07 · in-progress → review (review findings F1 to F3 fixed)
+- Did: three rows added to `tests/drt-mutation-fresh.test.ts` (10 → 13 tests); no change to `scripts/drt-mutation.mjs` or any other file. Branch base unchanged (11a273ac4); `main` has since moved by plan/docs/CI commits only (d17f023e4, 936e01033, ed00f322a, d9f7b89cc), so the reviewer's rebase is needed.
+  - [x] F1: "main --check-fresh --out <file> checks that file, not the default report (review F1)": with the default report missing, `main(["--check-fresh","--root",root,"--out","other/m.json"], deps)` → 0 (the log names `other/m.json`); with the default report fresh and `other/m.json` stale, `main([... "--root", root])` → 0 and `main([... "--out","other/m.json"])` → 1, the error naming `other/m.json`, its hash and the current hash.
+  - [x] F2: "a hex corpus of the wrong length (15, 17 or 6 digits) is malformed, exit 2, not stale (review F2)": `corpus` `0123456789abcde`, `0123456789abcdef0` and `abc123` → exit 2 each, message `16-hex-digit`.
+  - [x] F3: "the digest is the one of the program passed in, not of the default program (review F3)": a stub program (`PROGRAM_SOURCES` = the first real source, `programLean` = one custom file) has a digest different from the default's; `checkFresh(root, DEFAULT_OUT, custom)` → 1 on the default-fresh report (naming the custom digest); after the report holds the custom digest, the custom program → 0 and the default → 1; `main(["--check-fresh","--root",root], { program: custom, … })` → 0 and without `program` → 1, so `main` passes `deps.program` through to the gate.
+- Mutations (hand-applied with `sed` to `scripts/drt-mutation.mjs`, one at a time, run against `tests/drt-mutation*.test.ts` (4 files, 80 tests), file restored and `cmp`-checked after each; all KILLED, each by exactly 1 test):
+  - F1 `main` calls `checkFresh(root, DEFAULT_OUT, prog)` → killed by the F1 row
+  - F2 guard `/^[0-9a-f]{16}$/` → `/^[0-9a-f]+$/` → killed by the F2 row
+  - F3 `checkFresh` computes `digest(corpusFiles(root))` (ignores `prog`) → killed by the F3 row
+  - F3b `main` calls `checkFresh(root, args.out)` (drops `prog`) → killed by the F3 row
+- Re-run (load 14.2 / 13.3 / 15.3):
+  - `pnpm exec vitest run tests/drt-mutation*.test.ts tests/vitest-projects.test.ts` → exit 0, 5 files, 87 tests passed
+  - `node --input-type=module -e '…run()…' ./scripts/check-steps/86-drt-mutation-fresh.mjs` → exit 0; `node scripts/drt-mutation.mjs --check-fresh` → exit 0 (`fresh (corpus 27d3bc9b48cbc03a)`)
+  - cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0; `node scripts/check-plan.mjs --touches-diff T-RUN-07` → `7 changed path(s), all inside its touches on main`
+  - `pnpm check`: not re-run. §7 exception (a) allows a second implementer run only to confirm the fix of a failure the first run found; the first run (previous entry) was baseline-only, and this round changes one test file. The acceptance line stays the reviewer's (solo §9 step 5).
+- Open: unchanged from the first entry (T-P6-54 and the report; the planner record for D-11 / §8).
+- Next: reviewer re-review per the change request (steps 1 to 4, the F1 to F3 mutations, the DRT-mutation sample, then solo §9 step 5).

@@ -104,6 +104,37 @@ describe("drt-mutation --check-fresh (T-RUN-07)", () => {
     expect(checkFresh(makeRoot("[]\n")).code).toBe(2)
   })
 
+  it("a hex corpus of the wrong length (15, 17 or 6 digits) is malformed, exit 2, not stale (review F2)", () => {
+    for (const corpus of ["0123456789abcde", "0123456789abcdef0", "abc123"]) {
+      const r = checkFresh(makeRoot(`${JSON.stringify({ corpus })}\n`))
+      expect(r.code, corpus).toBe(2)
+      expect(r.message, corpus).toMatch(/16-hex-digit/)
+    }
+  })
+
+  it("the digest is the one of the program passed in, not of the default program (review F3)", async () => {
+    const custom = { PROGRAM_SOURCES: [PROGRAM_SOURCES[0]!], programLean: () => [{ file: "Custom/Program.lean", text: "def custom : Nat := 7\n" }] }
+    const root = makeRoot()
+    const defaultDigest = committedCorpus(root)
+    const customDigest = digest(corpusFiles(root, custom))
+    expect(customDigest).not.toBe(defaultDigest)
+    expect(checkFresh(root).code).toBe(0)
+    const r = checkFresh(root, DEFAULT_OUT, custom)
+    expect(r.code).toBe(1)
+    expect(r.message).toContain(customDigest)
+    writeFileSync(join(root, DEFAULT_OUT), `${JSON.stringify({ corpus: customDigest })}\n`)
+    expect(checkFresh(root, DEFAULT_OUT, custom).code).toBe(0)
+    expect(checkFresh(root).code).toBe(1)
+    // main threads `deps.program` through to the gate.
+    vi.spyOn(console, "log").mockImplementation(() => {})
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    const forbidden = (): never => {
+      throw new Error("--check-fresh must not build or run a mutant")
+    }
+    expect(await main(["--check-fresh", "--root", root], { build: forbidden, drt: forbidden, program: custom })).toBe(0)
+    expect(await main(["--check-fresh", "--root", root], { build: forbidden, drt: forbidden })).toBe(1)
+  })
+
   it("--out names the report, relative to the root", () => {
     const root = makeRoot(null)
     mkdirSync(join(root, "other"), { recursive: true })
@@ -129,6 +160,34 @@ describe("drt-mutation --check-fresh (T-RUN-07)", () => {
     expect(error.mock.calls.flat().join("\n")).toContain(digest(corpusFiles(stale)))
     expect(await main(["--check-fresh", "--root", makeRoot(null)], deps)).toBe(2)
     expect(log.mock.calls.flat().join("\n")).toMatch(/fresh/)
+  })
+
+  it("main --check-fresh --out <file> checks that file, not the default report (review F1)", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {})
+    const error = vi.spyOn(console, "error").mockImplementation(() => {})
+    const forbidden = (): never => {
+      throw new Error("--check-fresh must not build or run a mutant")
+    }
+    const deps = { build: forbidden, drt: forbidden }
+    // The default report is missing: only `other/m.json` can make the run fresh.
+    const root = makeRoot(null)
+    mkdirSync(join(root, "other"), { recursive: true })
+    const current = digest(corpusFiles(root))
+    writeFileSync(join(root, "other/m.json"), `${JSON.stringify({ corpus: current })}\n`)
+    expect(await main(["--check-fresh", "--root", root, "--out", "other/m.json"], deps)).toBe(0)
+    expect(log.mock.calls.flat().join("\n")).toContain("other/m.json")
+    // A stale `other/m.json` while the default report is fresh: still exit 1, naming other/m.json.
+    const fresh = `${JSON.stringify({ corpus: current })}\n`
+    mkdirSync(dirname(join(root, DEFAULT_OUT)), { recursive: true })
+    writeFileSync(join(root, DEFAULT_OUT), fresh)
+    writeFileSync(join(root, "other/m.json"), `${JSON.stringify({ corpus: "0123456789abcdef" })}\n`)
+    expect(await main(["--check-fresh", "--root", root], deps)).toBe(0)
+    error.mockClear()
+    expect(await main(["--check-fresh", "--root", root, "--out", "other/m.json"], deps)).toBe(1)
+    const text = error.mock.calls.flat().join("\n")
+    expect(text).toContain("other/m.json")
+    expect(text).toContain("0123456789abcdef")
+    expect(text).toContain(current)
   })
 
   it("check-step 86 runs --check-fresh on this repository and passes on the committed report", async () => {
