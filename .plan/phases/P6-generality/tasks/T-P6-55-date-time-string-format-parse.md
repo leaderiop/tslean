@@ -3,7 +3,7 @@ id: T-P6-55
 title: "Date Time String Format parse (ECMA-262 §21.4.1.32) for `new Date(str)`: a date-only string is UTC, a date-time without offset is local (realm.8), a string outside the format fails `unsupported`"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf119-impl-T-P6-55
 claimed_at: 2026-12-21T19:56:42Z
 size: M
@@ -71,7 +71,7 @@ D-17: `new Date(str)` / `Date.parse` stay `TSL-E214` until this task lands. temp
 - [x] a string outside the format fails `unsupported` (never a value from V8's lenient parse) — same test
 - [x] `~/.elan/bin/lake build TsLean` and `node scripts/check-lean-axioms.mjs TsLean` → exit 0
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 after regeneration
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -136,3 +136,10 @@ D-17: `new Date(str)` / `Date.parse` stay `TSL-E214` until this task lands. temp
 - Next: the merge train.
 
 train: ready
+
+### 2026-12-21T22:50Z · wf121-train-1 · review → done
+- full gate: train wf121-train-1, `pnpm check` exit 1, baseline-only plus one load flake: vitest 17600 passed, 4 failed of 17604; every other step ok. Run once on the stack top `b3aba01b2` (T-P5-19, T-P6-55; tree 0c00bddbe) over main 66b233ecc, which did not move during the gate.
+- Baseline: the 3 KNOWN-FAILURE `evaluate-decision.differential` tests.
+- Flake (§11 rule 10): `packages/cli/test/drt-primitive-unions.test.ts` "every function runs, with 0 divergences and 0 harness failures": one runner fault of status `flaky` on `optionalIsNotOne` (the worker blocked for more than 1100 ms), 1-minute load 44 to 59 in the readings around it. Re-run alone once: 2 passed, load 42.06 at the start, 35.70 at the end.
+- Stack position 2. Append-only conflict in `spec/README.md` (Change History cell) resolved by the train: both entries kept, CCR-EL-351 renumbered to revision 1.357 (commit "train wf121-train-1 resolves append-only conflict"); `check-registries`, `check-links`, `check-ccr` → exit 0.
+- R4 on the stack top: TSIR goldens, Lean corpus and generality census regenerated, no diff; the digest is not listed and `packages/cli/test/verify.test.ts` passed in the gate.
