@@ -17,6 +17,7 @@ touches:
   - "packages/cli/src/tsl-c3.ts"
   - "packages/cli/src/commands/verify.ts"
   - "packages/cli/test/verify.test.ts"
+  - "packages/cli/test/schema-domain-report.test.ts"
   - ".reports/tsl/census/generality/**"
   - "spec/components/013-tsl-report.md"
   - "spec/README.md"
