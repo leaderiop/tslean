@@ -3,7 +3,7 @@ id: T-P6-55
 title: "Date Time String Format parse (ECMA-262 §21.4.1.32) for `new Date(str)`: a date-only string is UTC, a date-time without offset is local (realm.8), a string outside the format fails `unsupported`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf119-impl-T-P6-55
 claimed_at: 2026-12-21T19:56:42Z
 size: M
@@ -67,10 +67,10 @@ D-17: `new Date(str)` / `Date.parse` stay `TSL-E214` until this task lands. temp
 
 ## Acceptance criteria
 
-- [ ] the parse agrees with Node across the T-P6-54 TZ matrix on in-format strings (date-only, date-time local, `Z`, `±HH:mm`, expanded years, out-of-range fields → NaN), with gap and overlap instants for local date-times — `pnpm vitest run packages/translate/test/date-string-parse.test.ts` → exit 0
-- [ ] a string outside the format fails `unsupported` (never a value from V8's lenient parse) — same test
-- [ ] `~/.elan/bin/lake build TsLean` and `node scripts/check-lean-axioms.mjs TsLean` → exit 0
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 after regeneration
+- [x] the parse agrees with Node across the T-P6-54 TZ matrix on in-format strings (date-only, date-time local, `Z`, `±HH:mm`, expanded years, out-of-range fields → NaN), with gap and overlap instants for local date-times — `pnpm vitest run packages/translate/test/date-string-parse.test.ts` → exit 0
+- [x] a string outside the format fails `unsupported` (never a value from V8's lenient parse) — same test
+- [x] `~/.elan/bin/lake build TsLean` and `node scripts/check-lean-axioms.mjs TsLean` → exit 0
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 after regeneration
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -84,3 +84,31 @@ D-17: `new Date(str)` / `Date.parse` stay `TSL-E214` until this task lands. temp
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-21T20:54Z · wf121-impl-T-P6-55 · in-progress → review
+- Did: continued the uncommitted work of the stopped implementer (wf119-impl-T-P6-55, still the `owner` on `main`): read it whole, discarded its census output and regenerated it, re-ran every check below.
+  - Lean `lean/TsLean/Lib/DateParse.lean` (new, no axioms): `scanIso` (syntax), `legalFields`, `fieldsInstant`, `ofString` / `parse`; `ofString_zone_free` (a date-only form or a form with an offset reads no zone). `lean/TsLean/Tests/DateParse.lean` (UTC, gap and overlap zones).
+  - tsir: forms `Date.new:parse`, `Date.parse` and the two ES rows. front: `lower/expr.ts` (only a non-string argument stays `TSL-E214`), `ownership/realm.ts` (each parse carries a located `a:realm.8.<name>.<n>`). translate: two facade rows; `program.ts` binds the zone for the parse forms. Spec 006/007/008/016 and README (CCR-EL-351).
+  - `Date.parse(s)` of a string follows the same model as `new Date(s)` (the Goal's choice).
+  - Added in this session: guards for `24:00:01`, the code units next to the digits, text after a complete offset; a program whose only parse is `new Date(s)` must bind the zone.
+- Acceptance:
+  - `npx vitest run packages/translate/test/date-string-parse.test.ts packages/front/test/date-string-parse.test.ts tests/vitest-projects.test.ts` → exit 0, 16 passed (Node against Lean in the 9 zones, gap and overlap local date-times, outside strings `unsupported`, wrong-zone control rejected)
+  - `~/.elan/bin/lake build TsLean` (and `TsLean.Tests`) → exit 0; `node scripts/check-lean-axioms.mjs TsLean` → exit 0, clean
+  - `node scripts/tsl-census.mjs --corpus generality`, then `--check` → exit 0
+  - `pnpm check` exits 0: deferred to §9 step 5
+- Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene`, `check-lean-seam`, `check-plan`, `check-plan --touches-diff T-P6-55` (31 paths, all inside), `gen-lean-grids --check`, `gen-tsir-goldens --check` (53), `gen-corpus-lean --check` (158), spec `check-registries` / `check-links` / `check-ccr` → each exit 0.
+- Pre-review gate: `npx vitest run packages/tsir` → Test Files 36 passed (36), Tests 2109 passed (2109); `packages/front` → Test Files 186 passed (186), Tests 9040 passed (9040); `packages/translate` → Test Files 210 passed (210), Tests 3343 passed (3343); `tests/vitest-projects.test.ts tests/check-plan.test.ts` → Test Files 2 passed (2), Tests 226 passed (226); `packages/cli/test/verify.test.ts` → 41 passed (digest unchanged). These whole suites ran before the last test-only commit; its two test files were re-run after it (first acceptance line). `run-check --step`, one per command, each exit 0: 50, 51, 71-census-freshness, 71-tsir-determinism, 72, 73, 74, 75, 76, 80-lake-oracle, 83, 84, 88, 89, 90.
+- Tree: 8a130f28cab0d274a87c8b5458fbe859dc11b2fe before this entry; base main 2f82b02a8.
+- Baseline-only: n/a (no full check by the implementer; no §7 exception applies: `vitest.config.ts` is `SPAWNING_TESTS` membership only).
+- Probes: 38 hand-applied mutations; the first pass left 2 survivors (`24:00:ss` allowed; `Date.new:parse` dropped from `program.ts` `LOCAL_TIME_FORMS`), each now killed by an added test. Final: 38 killed, 0 survivors. No Stryker (D-21).
+  - `DateParse.lean` → `Tests/DateParse.lean` guards (lake build): digit upper / lower bound; `-000000` accepted; `T` check dropped; text after an offset accepted; a non-offset tail accepted; month, day lower / upper bound; hour, minute, second upper bound; `24:mm`, `24:00:ss`, `24:00:00.ms` allowed; offset minute 60 allowed; offset sign inverted; illegal fields `unsupported` instead of NaN; offset hour 24 allowed; impossible day rolls over; out of format gives NaN.
+  - `DateParse.lean` → proof of `ofFields_zone_free` stops compiling, before any guard runs: a local date-time read as UTC; a date-only form read as local.
+  - `forms.ts` (receiver, result and argument guards of both forms), `expr.ts` (static `Date.parse` refusal, its reason), `realm.ts` (each form out of `LOCAL_TIME_FORMS`, each note branch) → front `date-string-parse.test.ts`.
+  - `program.ts` (each form out of `LOCAL_TIME_FORMS`) → translate `date-string-parse.test.ts` "binds the zone"; `facade.ts` `Date.parse` non-monadic → the same file.
+- Regenerated artifacts: census generality changed. TSL-C3 stays 13.52 % (71/525), tempo stays 20/148: one tempo declaration moves from `TSL-E214` (string parse) to its next refusal, `TSL-E201` (`in`). TSIR goldens, Lean corpus and digest unchanged.
+- Hubs: hub `packages/front/src/lower/expr.ts`: clean; hub `packages/tsir/src/builtins/forms.ts`: clean; hub `packages/translate/src/facade.ts`: clean (no other active task on `main` lists them).
+- Flakes: none.
+- Evidence: `.reports/tsl/census/generality/`; branch `tsl/T-P6-55-date-string-parse`.
+- Deviations: 1. A day the month does not have (`2019-02-29`) and an offset hour of 24 or more fail `unsupported`, not NaN: V8 rolls the first over and answers NaN to the second, so no value is claimed (spec 006 §4). 2. The host comparison has no local date-time near `+275760`: after 2040 the pinned zone tables keep their last offset, V8 applies DST by an equivalent year. 3. A string literal union argument stays `TSL-E214`.
+- Open: none filed. This task does not raise TSL-C3.
+- Next: reviewer per §9; the diff qualifies for the train (§9.1).
