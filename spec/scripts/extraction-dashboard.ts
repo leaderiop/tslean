@@ -19,16 +19,17 @@
  * Exit 0 = corpus clean (rates recorded); exit 2 = any misfire (gate).
  * Not authorable via valid TS (defensive paths): E019, E021, E041.
  */
-import { spawnSync } from "node:child_process"
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
-import { resolveLake } from "../../packages/cli/src/lean/index.ts"
+import { processToolchain, resolveLake } from "../../packages/cli/src/lean/index.ts"
+import { leanRunText } from "../../scripts/lib/lean-run.mjs"
 import { extractModule } from "../../src/extract.ts"
 import { emitModule } from "../../src/emitLean.ts"
 import { ExtractError } from "../../src/elir.ts"
 
 const OUT = ".reports/data/extraction-dashboard.json"
-const lakeBin = resolveLake().path
+/** Lean through the `LeanToolchain` port (D-12 L1, T-PIPE-11). */
+const lean = processToolchain(resolveLake())
 const LEAN_TMP = ".reports/tmp/corpus-lean"
 const misfires: string[] = []
 let posOk = 0
@@ -56,11 +57,11 @@ for (const file of walk("fixtures/corpus/positive")) {
   const leanSrc = emitModule(mod)
   const leanFile = path.join(LEAN_TMP, path.basename(file).replace(/\.ts$/, ".lean"))
   writeFileSync(leanFile, leanSrc)
-  const run = spawnSync(lakeBin, ["env", "lean", leanFile], { encoding: "utf8" })
-  if (run.status === 0) {
+  const run = lean.elaborate(process.cwd(), { name: "corpus-lean", file: path.basename(leanFile), text: leanSrc })
+  if (run.exit === 0) {
     posCompiled++
   } else {
-    misfires.push(`${file}: extracted but the generated Lean FAILED TO COMPILE — ${(run.stderr || run.stdout || "").slice(0, 300)}`)
+    misfires.push(`${file}: extracted but the generated Lean FAILED TO COMPILE — ${leanRunText(run).slice(0, 300)}`)
   }
 }
 

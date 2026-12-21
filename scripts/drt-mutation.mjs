@@ -123,11 +123,14 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from "node:os"
 import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import { resolveLake } from "../packages/cli/src/lean/index.ts"
+import { LeanToolchainError, processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
 import * as program from "../packages/cli/test/support/drt-post-state-program.ts"
 import { outsideDrift } from "../packages/drt/src/run.ts"
+import { leanRunText } from "./lib/lean-run.mjs"
 
-const lakeBin = resolveLake().path
+/** The Lean toolchain (D-12 L1: through the port), resolved on first use. */
+let toolchain = null
+const lean = () => (toolchain ??= processToolchain(resolveLake()))
 const APPS = "lean/TsLeanCorpus/Apps"
 const MUTANT_MODULE = "TsLeanCorpus.Mutant"
 
@@ -905,14 +908,19 @@ function makeScratch(root, from) {
   return dir
 }
 
-const buildTree = (dir) => new Promise((done) => {
-  const child = spawn(lakeBin, ["build", "tsl-oracle"], { cwd: dir, stdio: ["ignore", "pipe", "pipe"] })
-  let log = ""
-  child.stdout.on("data", (c) => { log += c })
-  child.stderr.on("data", (c) => { log += c })
-  child.on("error", (e) => done({ ok: false, log: String(e) }))
-  child.on("exit", (code) => done({ ok: code === 0, log }))
-})
+/** `lake build tsl-oracle` in the scratch tree `dir`, without blocking (the jobs build in parallel): `ok` and the
+ * build's text (diagnostics, then lake's other lines). A lake that could not run (a spawn error, a signal) is a failed
+ * build whose log is the error; a missing toolchain is not a build result and throws. */
+const buildTree = async (dir) => {
+  const tools = lean()
+  try {
+    const run = await tools.buildAsync(dir, ["tsl-oracle"])
+    return { ok: run.exit === 0, log: leanRunText(run) }
+  } catch (e) {
+    if (!(e instanceof LeanToolchainError)) throw e
+    return { ok: false, log: String(e) }
+  }
+}
 
 /** Run the real gate (this repository's `packages/cli`) on `modules` of the corpus under `root` against the oracle of `dir`. */
 function drtRun(repo, root, dir, modules, args) {

@@ -56,9 +56,9 @@ const CLI_SOURCE = /packages\/cli\/src|cli\/src\//
 const ELAN_PATH = /\.elan["'`,\s/\\]{1,8}bin/
 const SPAWN_LAKE = /\b(?:spawn|spawnSync|exec|execSync|execFile|execFileSync|fork)\s*\(\s*["'`](?:lake|lean)(?=[\s"'`])/g
 
-/** A spawn whose command is a variable or call named for lake/lean (`spawnSync(LAKE, …)`, `spawn(lake.path, …)`,
- * `spawnSync(resolveLake().path, …)`): the same private adapter spelled without the literal name. Scanned under
- * `packages/` only; the scripts that still spawn the resolved path are filed as T-PIPE-11. */
+/** A spawn whose command is a variable or call named for lake/lean (`spawnSync(LAKE, …)`, a spawn of `lake.path`, of
+ * `lakeBin` or of the `.path` of `resolveLake()`): the same private adapter spelled without the literal name. Scanned
+ * in every file outside the module, `packages/`, `scripts/`, `spec/scripts/` and `tests/` alike (T-PIPE-11). */
 const SPAWN_LAKE_VAR = /\b(?:spawn|spawnSync|execSync|execFile|execFileSync|fork)\s*\(\s*([A-Za-z_$][\w$.]*(?:\(\s*\))?[\w$.]*)\s*[,)]/g
 const LAKE_NAME = /\blake|lake\b|\blean\b/i
 
@@ -104,10 +104,12 @@ export function findViolations(root, files) {
         violations.push(`${file}:${lineOf(text, m.index)}: L1 spawns \`${m[0].split("(")[1].trim().slice(1)}\` by name; go through the LeanToolchain port in ${MODULE_DOOR}`)
       }
     }
-    if (!inside && !isExempt(file) && file.startsWith("packages/")) {
+    if (!inside && !isExempt(file)) {
       for (const m of text.matchAll(SPAWN_LAKE_VAR)) {
         if (LAKE_NAME.test(m[1])) violations.push(`${file}:${lineOf(text, m.index)}: L1 spawns \`${m[1]}\` (the lake/lean binary); go through the LeanToolchain port in ${MODULE_DOOR}`)
       }
+    }
+    if (!inside && !isExempt(file) && file.startsWith("packages/")) {
       const L1 = (index, what) => violations.push(`${file}:${lineOf(text, index)}: L1 ${what}; go through the LeanToolchain port in ${MODULE_DOOR}`)
       for (const alias of text.matchAll(SPAWN_IMPORT_ALIAS)) {
         const re = new RegExp(`\\b${alias[1].replace(/\$/g, "\\$")}\\s*\\(\\s*\\[?\\s*([^,)\\]]*)`, "g")

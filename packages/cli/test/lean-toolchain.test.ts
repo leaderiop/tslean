@@ -363,6 +363,25 @@ describe("the seam gate (scripts/check-lean-seam.mjs)", () => {
     // spawning node, or a built oracle binary, is not a Lean spawn; neither is a regex `.exec`
     expect(gate(tree({ "packages/translate/test/ok.test.ts": `spawnSync(process.execPath, ["x"])\nspawn(oraclePath, [])\nclean.exec(x)\n` })).code).toBe(0)
   })
+  it("L1: a script, check step, spec script or root test spawning the resolved lake binary by variable fails (T-PIPE-11)", () => {
+    const spawns = [
+      `import { spawnSync } from "node:child_process"\nconst lakeBin = "x"\nspawnSync(lakeBin, ["build"])\n`,
+      `import { spawn } from "node:child_process"\nspawn(lake.path, ["build", "tsl-oracle"])\n`,
+      `import { spawnSync } from "node:child_process"\nspawnSync(resolveLake().path, ["build", "TsLean"], { stdio: "inherit" })\n`,
+    ]
+    for (const file of ["scripts/tmp.mjs", "scripts/check-steps/99-tmp.mjs", "spec/scripts/tmp.ts", "tests/tmp.test.ts"]) {
+      for (const text of spawns) {
+        const r = gate(tree({ [file]: text }))
+        expect(r.code, `${file}: ${text}`).toBe(1)
+        expect(r.stderr, `${file}: ${text}`).toMatch(new RegExp(`${file.replace(/[./]/g, "\\$&")}:[23]: L1 spawns \`[^\`]+\` \\(the lake/lean binary\\)`))
+      }
+    }
+    // the module itself spawns the resolved binary (the one spawner), and the frozen legacy src/ is still exempt
+    expect(gate(tree({ [`${MOD}/b.ts`]: `import { spawnSync } from "node:child_process"\nexport const b = (lake: { path: string }) => spawnSync(lake.path, [])\n` })).code).toBe(0)
+    expect(gate(tree({ "src/legacy.ts": `import { spawnSync } from "node:child_process"\nspawnSync(lakeBin, ["build"])\n` })).code).toBe(0)
+    // a script spawning node, or a built oracle binary, is not a Lean spawn
+    expect(gate(tree({ "scripts/ok.mjs": `import { spawnSync } from "node:child_process"\nspawnSync(process.execPath, ["scripts/check-lean-axioms.mjs", "TsLean"])\nspawnSync(oracleBin, [])\n` })).code).toBe(0)
+  })
   it("L1: aliased, execa, Bun and resolved-path spellings fail in packages (T-PIPE-06 review)", () => {
     const cp = `import { spawnSync as run } from "node:child_process"\n`
     for (const text of [

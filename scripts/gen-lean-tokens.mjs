@@ -6,15 +6,14 @@
 // `packages/translate/src/lean-tokens.ts`. `--check` fails when the committed
 // table differs from the toolchain's. Deterministic: the tokens are sorted by
 // UTF-16 code units and the file carries no timestamp.
-import { spawnSync } from "node:child_process"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { resolveLake } from "../packages/cli/src/lean/index.ts"
+import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
+import { leanRunText } from "./lib/lean-run.mjs"
 
 const REPO = resolve(import.meta.dirname, "..")
 const OUT = join(REPO, "packages/translate/src/lean-tokens.ts")
-const lakeBin = resolveLake().path
 const check = process.argv.includes("--check")
 
 /** Lean's identifier alphabet (Lean `isIdFirst`/`isIdRest`, `isLetterLike`,
@@ -30,11 +29,13 @@ function isSubScriptAlnum(u) {
   return (0x2080 <= u && u <= 0x2089) || (0x2090 <= u && u <= 0x209c) || (0x1d62 <= u && u <= 0x1d6a)
 }
 
+/** The token table of the corpus environment: the libraries built, then a program elaborated through the
+ * `LeanToolchain` port that writes the table to a file of a private temp directory (D-12 L1). */
 function dump() {
+  const lean = processToolchain(resolveLake())
   const dir = mkdtempSync(join(tmpdir(), "lean-tokens-"))
   const out = join(dir, "tokens.txt")
-  const file = join(dir, "Tokens.lean")
-  writeFileSync(file, [
+  const text = [
     "import TsLean",
     "import TsLean.Value",
     "import TsLeanCorpus.External",
@@ -45,12 +46,12 @@ function dump() {
     "  let toks := (Lean.Parser.getTokenTable (← getEnv)).findPrefix \"\"",
     `  IO.FS.writeFile ${JSON.stringify(out)} (String.intercalate "\\n" toks.toList)`,
     "",
-  ].join("\n"))
+  ].join("\n")
   try {
-    const build = spawnSync(lakeBin, ["build", "TsLean", "TsLean.Value", "TsLeanCorpus.External", "TsLeanCorpus.Shapes"], { cwd: REPO, encoding: "utf8" })
-    if (build.status !== 0) throw new Error(`lake build failed:\n${build.stdout}${build.stderr}`)
-    const run = spawnSync(lakeBin, ["env", "lean", file], { cwd: REPO, encoding: "utf8" })
-    if (run.status !== 0) throw new Error(`the token dump failed:\n${run.stdout}${run.stderr}`)
+    const build = lean.build(REPO, ["TsLean", "TsLean.Value", "TsLeanCorpus.External", "TsLeanCorpus.Shapes"])
+    if (build.exit !== 0) throw new Error(`lake build failed:\n${leanRunText(build)}`)
+    const run = lean.elaborate(REPO, { name: "tokens", file: "Tokens.lean", text })
+    if (run.exit !== 0) throw new Error(`the token dump failed:\n${leanRunText(run)}`)
     return readFileSync(out, "utf8").split("\n").filter((t) => t !== "")
   } finally {
     rmSync(dir, { recursive: true, force: true })

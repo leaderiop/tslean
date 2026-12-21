@@ -3,7 +3,7 @@ id: T-PIPE-11
 title: "Scripts and check steps that still spawn the resolved lake binary go through the LeanToolchain port; seam rule L1 covers scripts"
 phase: PIPE
 lane: evidence
-status: claimed
+status: in-progress
 owner: wf120-impl-T-PIPE-11
 claimed_at: 2026-12-21T19:58Z
 size: M

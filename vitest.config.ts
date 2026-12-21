@@ -249,6 +249,7 @@ export const SPAWNING_TESTS = [
   "tests/mutation-scope.test.ts",
   "tests/mutation-timeouts.test.ts",
   "tests/nightly-workflow.test.ts",
+  "tests/pipe-11-lean-run.test.ts",
   "tests/qadi-snapshot.test.ts",
   "tests/run-check-known-failures.test.ts",
   "tests/run-check.test.ts",

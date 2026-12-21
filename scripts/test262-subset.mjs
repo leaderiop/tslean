@@ -29,7 +29,7 @@
 // Exit codes: 0 pass; 1 below the TSL-S7 target, stale pairs, a failed self-test or a bad invocation; 2 a Lean
 // evaluation error. Output is deterministic (sorted files, execution order within a file, no clock or randomness).
 
-import { execFileSync, spawnSync } from "node:child_process"
+import { execFileSync } from "node:child_process"
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -37,6 +37,8 @@ import { fileURLToPath } from "node:url"
 import { types } from "node:util"
 import vm from "node:vm"
 import yaml from "js-yaml"
+import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
+import { leanRunText } from "./lib/lean-run.mjs"
 
 /** The pinned test262 commit (tc39/test262 main, 2026-11-30). Also recorded in THIRD_PARTY_NOTICES.md. */
 export const TEST262_SHA = "380d42b73e4b386bdd4364655ca130b03c3ba735"
@@ -706,17 +708,19 @@ export function caseLine(id, p) {
 function evaluateLean(cases) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "test262-subset-"))
   try {
-    const driver = path.join(dir, "T262Driver.lean")
     const data = path.join(dir, "cases.txt")
-    writeFileSync(driver, LEAN_DRIVER)
     writeFileSync(data, `${cases.map((c, i) => caseLine(i, c.pair)).join("\n")}\n`)
-    const lake = process.env.LAKE ?? "lake"
-    const build = spawnSync(lake, ["build", "TsLean"], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 })
-    if (build.status !== 0) return { error: `lake build TsLean failed:\n${build.stdout}\n${build.stderr}` }
-    const run = spawnSync(lake, ["env", "lean", "--run", driver, data], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 })
-    if (run.status !== 0) return { error: `the Lean driver failed:\n${(run.stdout + run.stderr).slice(0, 4000)}` }
+    // Lean through the LeanToolchain port (D-12 L1, T-PIPE-11): the driver is elaborated with an `#eval` of its `main`
+    // on the cases file, which prints the same `<id>\t<result>` lines `lean --run` printed.
+    const lean = processToolchain(resolveLake(), { maxBuffer: 1 << 28 })
+    const build = lean.build(ROOT, ["TsLean"])
+    if (build.exit !== 0) return { error: `lake build TsLean failed:\n${leanRunText(build)}` }
+    const run = lean.elaborate(ROOT, { name: "test262-driver", file: "T262Driver.lean", text: `${LEAN_DRIVER}\n#eval main [${JSON.stringify(data)}]\n` })
+    const text = leanRunText(run)
+    if (run.exit !== 0) return { error: `the Lean driver failed:\n${text.slice(0, 4000)}` }
     const out = new Map()
-    for (const line of run.stdout.split("\n")) {
+    // A result line printed right after a diagnostic is kept in its message (parseLeanDiagnostics), so the whole text is read.
+    for (const line of text.split("\n")) {
       const m = /^(\d+)\t(.*)$/.exec(line)
       if (m) out.set(Number(m[1]), m[2])
     }
