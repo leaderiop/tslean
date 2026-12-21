@@ -3,8 +3,8 @@ id: T-P5-19
 title: "EL-COMP-009 §8 states the Effect divergence kinds and verdicts the DRT gate reports (T-P5-11)"
 phase: P5
 lane: drt
-status: in-progress
-owner: wf119-impl-T-P5-19
+status: review
+owner: wf121-impl-T-P5-19
 claimed_at: 2026-12-21T19:53Z
 size: S
 priority: normal
@@ -114,3 +114,31 @@ train: ready
 - Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P5-19` → all exit 0. `npx vitest run packages/drt/test/effect-gate.test.ts packages/cli/test/report.test.ts` → 90 passed. Train-bounce guards not run (the outcome is not approve, §9 step 5).
 - Note: T-P6-55 and T-TRK-09 also use `spec/README.md` revision 1.356 on their branches; whichever lands second renumbers (§8).
 - Verdict: changes requested.
+
+
+### 2026-12-21T20:23Z · wf121-impl-T-P5-19 · in-progress → review
+- Did (`669db65be`, `spec/components/009-drt-encoding.md` only), the four findings of wf121-rev-T-P5-19:
+  - [x] **F1**: §8.3 *An Effect run*: "a function" removed from the erased facts. New text: a function under a port-call argument (the argument itself, a field, an element) is refused by the structured clone, so it is `unencodable/<lean>` (the runner's `uncloneable` cause) with no `$port` name; the run leaves no record of its port calls, so a model that calls a port answers `unscripted`, judged first.
+  - [x] **F2**: §8.3: a wrong arity is named `$port<i>` (no argument index), an argument `$port<i>.arg<j>`; both indices count from 0.
+  - [x] **F3**: §8.1 *What is judged outside*: a disagreement is `harness` except when the oracle timed out or crashed on an input the codec calls outside: `outside` (`div?` or `crash`).
+  - [x] **F4**: §8.1: the `unscripted` that names no declared operation is excepted from "after the harness rows" and its row says it is judged after `outside` (Node call-stack exhaustion → `outside`, `node-stack`).
+- Reproduced before editing, with a throwaway script (removed) over `openTsRunner` / `captureEffect` / `classifyEffect`:
+  - `p.o(() => 1)`, `p.o({ g: () => 1 })`, `p.o([() => 1])` → runner `uncloneable`, no `calls`, `unencodable/success`; against an `unscripted` answer → `unscripted`. A function the clone does not copy (a prototype method, a symbol-keyed value, an own property of an `Error`) is not refused, hence "the argument itself, a field, an element".
+  - `p.o("a", "b")` → `unencodable/success`, "$port0: P.o was called with 2 argument(s); it declares 1".
+  - codec outside with a Lean timeout / crash → `outside` `div?` / `crash`; with `success` → `harness`; codec inside with `input:nonIntegral` → `harness`.
+  - undeclared `unscripted` with Node `stack` → `outside` `node-stack`; with a completed run or a Node timeout → `harness`.
+- Acceptance:
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (5 registries; 288 links; 346 registered, 346 cited)
+  - text matches `effect-gate.ts` and `compare.ts` → the corrected clauses match the results above; left unticked for the reviewer, who reads both
+  - `pnpm check` exits 0 → deferred to §9 step 5
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0; `node scripts/check-plan.mjs --touches-diff T-P5-19` → exit 0; the other spec scripts (`check-subset-rules`, `check-doc-examples`, `check-source-maps`, `check-ir-doc`, `check-contracts`) → exit 0.
+- Pre-review gate: no `packages/<pkg>/` in the diff. Affected tests: `npx vitest run packages/drt/test/effect-gate.test.ts packages/cli/test/report.test.ts` → exit 0, 90 passed.
+- Tree: 9d21448a86c8e0237b8dd45186c46669bfc0ae5c (of `669db65be`); base 2f82b02a8.
+- Baseline-only: n/a (no full check by the implementer, §7)
+- Probes / implementer mutations: none applicable (spec prose only, no guard, branch, refusal or fallback).
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Evidence: commit `669db65be`.
+- Deviations: none. `touches` unchanged; no revision bump (1.28 is this task's own unmerged revision, and its Change History text and the `spec/README.md` row do not carry the corrected claims).
+- Open: none.
+- Next: re-read §8.1 (comparison order, last harness row, *What is judged outside*) and §8.3 *An Effect run*; `spec/README.md` revision 1.356 may need renumbering at the rebase (T-P6-55, T-TRK-09).
