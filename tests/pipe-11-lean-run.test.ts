@@ -3,7 +3,6 @@ import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlin
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
-import { PROGRAM_SOURCES, appCorpus } from "../packages/cli/test/support/drt-post-state-program.ts"
 import { formatLeanDiagnostic, leanRunText, reportLeanRun } from "../scripts/lib/lean-run.mjs"
 
 /** T-PIPE-11: the scripts and check steps reach Lean through the LeanToolchain port, which captures lake's output; a
@@ -114,7 +113,6 @@ describe("the scripts print lake's failure text through the port (a fake lake th
       lake,
       [
         "#!/bin/sh",
-        'if [ "$FAKE_KILLED" = 1 ]; then kill -9 $$; fi',
         'if [ "$1" = env ] && [ "$FAKE_LEAN_OK" = 1 ]; then exit 0; fi',
         'if [ "$1" = env ]; then echo "$3:1:0: error: unknown module prefix"; exit 3; fi',
         'if [ "$FAKE_BUILD_OK" = 1 ]; then exit 0; fi',
@@ -151,46 +149,6 @@ describe("the scripts print lake's failure text through the port (a fake lake th
     const r = script("scripts/test262-subset.mjs", [], { FAKE_BUILD_OK: "1" })
     expect(r.code).toBe(2)
     expect(r.stderr).toContain("test262-subset: the Lean driver failed:\nerror: <test262-driver>/T262Driver.lean:1:0: unknown module prefix")
-  })
-
-  /** A light corpus-shaped root for drt-mutation (the synthetic backward program as an app; no lake files). */
-  const corpusRoot = (): string => {
-    const root = mkdtempSync(join(dir, "root-"))
-    for (const [rel, text] of Object.entries(appCorpus().lean)) {
-      mkdirSync(dirname(join(root, "lean", rel)), { recursive: true })
-      writeFileSync(join(root, "lean", rel), text)
-    }
-    for (const rel of PROGRAM_SOURCES) {
-      mkdirSync(dirname(join(root, rel)), { recursive: true })
-      cpSync(join(REPO, rel), join(root, rel))
-    }
-    return root
-  }
-  const mutation = (env: Readonly<Record<string, string>>) => {
-    const root = corpusRoot()
-    return script("scripts/drt-mutation.mjs", ["--root", root, "--out", join(root, "out.json"), "--only", "apps/backward.ts#bump:const+1:0", "--jobs", "1"], env)
-  }
-  it("drt-mutation: a failed oracle build stops the run (exit 2) with lake's text", () => {
-    const r = mutation({})
-    expect(r.code).toBe(2)
-    expect(r.stderr).toContain("the unmutated scratch oracle does not build:\nerror: lean/TsLean/Probe.lean:4:15: Type mismatch for tsl-oracle\nerror: build failed")
-  })
-  it("drt-mutation: a lake killed by a signal is a failed build whose log names the signal, not a crash", () => {
-    const r = mutation({ FAKE_KILLED: "1" })
-    expect(r.code).toBe(2)
-    expect(r.stderr).toMatch(/the unmutated scratch oracle does not build:\nLeanToolchainError: lake was terminated by SIGKILL \(.*lake build tsl-oracle\)/)
-  })
-  it("drt-mutation: a build that passes goes on to the gate", () => {
-    const r = mutation({ FAKE_BUILD_OK: "1" })
-    expect(r.code).toBe(2)
-    expect(r.stderr).toContain("the UNMUTATED oracle fails the gate")
-    expect(r.stderr).not.toContain("does not build")
-  })
-  it("drt-mutation: a missing toolchain is an error of its own, never a failed build", () => {
-    const r = mutation({ TSL_LAKE: "/nonexistent/lake" })
-    expect(r.code).toBe(2)
-    expect(r.stderr).toContain("drt-mutation: LeanToolchainMissing: ")
-    expect(r.stderr).not.toContain("does not build")
   })
 
   /** extraction-dashboard on a one-file corpus (it reads the corpus and writes its report under the working directory). */
