@@ -3,7 +3,7 @@ id: T-P5-19
 title: "EL-COMP-009 §8 states the Effect divergence kinds and verdicts the DRT gate reports (T-P5-11)"
 phase: P5
 lane: drt
-status: review
+status: done
 owner: wf121-impl-T-P5-19
 claimed_at: 2026-12-21T19:53Z
 size: S
@@ -52,7 +52,7 @@ EL-COMP-009 §8 (the comparator and the DRT gate) states how an Effect function'
 ## Acceptance criteria
 - [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
 - [x] The text matches `packages/drt/src/effect-gate.ts` and `compare.ts` (reviewer reads both)
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 - `tsl-drt-report/1` keeps its shape (new divergence kinds and a blind spot only); do not bump it.
@@ -160,3 +160,9 @@ train: ready
 - Hubs: none. Flakes: none. baseline-only: n/a (no full gate run by the reviewer).
 - Verdict: approved (train).
 train: ready
+
+### 2026-12-21T22:50Z · wf121-train-1 · review → done
+- full gate: train wf121-train-1, `pnpm check` exit 1, baseline-only plus one load flake: vitest 17600 passed, 4 failed of 17604; every other step ok. Run once on the stack top `b3aba01b2` (T-P5-19, T-P6-55; tree 0c00bddbe) over main 66b233ecc, which did not move during the gate.
+- Baseline: the 3 KNOWN-FAILURE `evaluate-decision.differential` tests.
+- Flake (§11 rule 10): `packages/cli/test/drt-primitive-unions.test.ts` "every function runs, with 0 divergences and 0 harness failures": one runner fault of status `flaky` on `optionalIsNotOne` (the worker blocked for more than 1100 ms), 1-minute load 44 to 59 in the readings around it. Re-run alone once: 2 passed, load 42.06 at the start, 35.70 at the end.
+- Stack position 1, no rebase conflict. R4: no regenerated artifact listed.
