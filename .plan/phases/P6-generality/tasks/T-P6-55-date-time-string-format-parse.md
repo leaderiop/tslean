@@ -3,32 +3,45 @@ id: T-P6-55
 title: "Date Time String Format parse (ECMA-262 §21.4.1.32) for `new Date(str)`: a date-only string is UTC, a date-time without offset is local (realm.8), a string outside the format fails `unsupported`"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf119-impl-T-P6-55
+claimed_at: 2026-12-21T19:56:42Z
 size: M
 priority: normal
 depends_on: [T-P6-54, T-P6-44]
 human_gate: null
 touches:
   - "packages/tsir/src/builtins/es/date-regexp.ts"
-  - "packages/tsir/test/fixtures/mutation-catalogue/**"
+  - "packages/tsir/src/builtins/forms.ts"
+  - "packages/tsir/test/fixtures/mutation-catalogue/catalogue.golden.json"
   - "packages/front/src/lower/expr.ts"
-  - "packages/translate/src/**"
-  - "lean/TsLean/Lib/**"
-  - "lean/TsLean/Tests/**"
-  - "scripts/grids/date-zones.mjs"
+  - "packages/front/src/ownership/realm.ts"
+  - "packages/translate/src/facade.ts"
+  - "packages/translate/src/program.ts"
+  - "lean/TsLean/Lib/DateParse.lean"
+  - "lean/TsLean.lean"
+  - "lean/TsLean/Tests/DateParse.lean"
+  - "lean/TsLean/Tests.lean"
   - "packages/front/test/date-string-parse.test.ts"
+  - "packages/front/test/fixtures/date-string-parse/**"
+  - "packages/front/test/date-objects.test.ts"
+  - "packages/front/test/fixtures/date-objects/input.ts"
+  - "packages/front/test/date-intl-model.test.ts"
+  - "packages/front/test/fixtures/date-intl-model/input.ts"
   - "packages/translate/test/date-string-parse.test.ts"
   - "packages/translate/test/fixtures/date-string-parse/**"
+  - "fixtures/README.md"
+  - "spec/components/006-jsnum-semantics.md"
+  - "spec/components/007-ownership-tier1.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/016-construct-coverage.md"
   - "spec/README.md"
   - ".reports/tsl/census/generality/**"
+hub_exclusive: []
 kpis: [TSL-C3, TSL-S3]
 adrs: [ADR-EL-008, ADR-EL-009]
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-351
 ---
 
 # T-P6-55 — Date Time String Format parse for `new Date(str)`

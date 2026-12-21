@@ -35,10 +35,10 @@ Sizes: S = 156, M = 81, L = 23 · remaining effort ≈ 7.5 agent-days (S = ½, M
 
 Shared hubs (PROTOCOL §8.1), active holders in either root:
 
-- `packages/front/src/lower/expr.ts`: 0/2
+- `packages/front/src/lower/expr.ts`: 1/2 (T-P6-55)
 - `packages/translate/src/expr.ts`: 0/2
-- `packages/tsir/src/builtins/forms.ts`: 0/2
-- `packages/translate/src/facade.ts`: 0/2
+- `packages/tsir/src/builtins/forms.ts`: 1/2 (T-P6-55)
+- `packages/translate/src/facade.ts`: 1/2 (T-P6-55)
 
 ## 3. External waits
 
