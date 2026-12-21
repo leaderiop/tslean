@@ -24,6 +24,7 @@ touches:
   - "packages/cli/test/lean-toolchain.test.ts"
   - "scripts/lib/lean-run.mjs"
   - "tests/pipe-11-lean-run.test.ts"
+  - "tests/pipe-11-drt-build.test.ts"
   - "scripts/test262-subset.mjs"
 kpis: []
 adrs: [ADR-EL-002, ADR-EL-003]
