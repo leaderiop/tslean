@@ -3,7 +3,7 @@ id: T-P4-29
 title: "EL-COMP-009 §8.7 and EL-BEH-006 state the DRT mutation run's nightly escalation and the declaration-level `uncompared`"
 phase: P4
 lane: drt
-status: review
+status: done
 owner: wf118-impl-T-P4-29
 claimed_at: 2026-12-19T04:01:02Z
 size: S
@@ -22,7 +22,7 @@ ccr: CCR-EL-349
 
 # T-P4-29 — The spec states the DRT mutation run's nightly escalation and the declaration-level `uncompared`
 
-> **Status:** `review` · **Size:** S · **Lane:** drt · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** drt · **Priority:** normal
 > **Depends on:** T-P4-28 (the code), T-P6-63 (holds both spec files)
 > **Filed by:** T-P4-28 (wf96-impl-T-P4-28). T-P4-28 changes `scripts/drt-mutation.mjs`; the two spec files that describe it were held by T-P6-63 (claimed) when T-P4-28 resumed, so T-P4-28 could not edit them (PROTOCOL §6.3(c)).
 
@@ -53,7 +53,7 @@ T-P4-28 changed two rules of the mutation run that EL-COMP-009 §8.7 and EL-BEH-
 ## Acceptance criteria
 - [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
 - [x] The text matches `scripts/drt-mutation.mjs` (reviewer reads both)
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (merge train wf118-train-1, §9.1: exit 0, baseline-only)
 
 ## Pitfalls
 - Don't change the score formula or the statuses; T-P4-28 did not.
@@ -102,3 +102,9 @@ T-P4-28 changed two rules of the mutation run that EL-COMP-009 §8.7 and EL-BEH-
 - drt-mutation sampling: n/a (no acceptance command runs `scripts/drt-mutation.mjs`; diff changes no mutant, harness or Lean file).
 - baseline-only: n/a (no full run by the reviewer; train). Load: 29.34 18.38 14.82.
 - train: ready
+
+### 2026-12-21 · wf118-train-1 · review → done
+- Train wf118-train-1 (§9.1), carrying T-P4-29 alone. Boarded at main `60480e26b`, branch head `d98cadb2e` (handoff ended `train: ready`).
+- Stack: replayed onto main `60480e26b`. The rebase stopped on `spec/README.md` only (Change History cell, §8 append-only; T-P6-54's CCR-EL-314 entry took 1.353): train wf118-train-1 resolves append-only conflict (spec/README.md): the CCR-EL-349 entry is renumbered **1.354** above T-P6-54's 1.353, README Revision 1.354; folded into the replayed commit `cc4b13eaf` (message names it). `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (`5 registries OK`, `288 active links OK`, `344 registered, 344 cited`). EL-COMP-009 1.27 and EL-BEH-006 1.5 merged cleanly. R4: n/a (no regenerated artifact listed).
+- full gate: train wf118-train-1, `pnpm check` exit 0 on the stack top `7d4da7258` (`run-check: all steps passed`; vitest 3 failed | 17579 passed, the 3 failures being the known baseline KNOWN-FAILURE `evaluate-decision.differential` tests): baseline-only. Main did not move during the gate. Load after: 5.07 7.39 9.00.
+- [x] `pnpm check` exits 0 ticked from this run. Status → done.
