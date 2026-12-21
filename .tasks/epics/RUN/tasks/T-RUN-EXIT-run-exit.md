@@ -3,7 +3,7 @@ id: T-RUN-EXIT
 title: "Close RUN: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: RUN
 lane: process
-status: claimed
+status: in-progress
 owner: wf120-impl-T-RUN-EXIT
 claimed_at: 2026-12-21T19:57:30Z
 size: S
