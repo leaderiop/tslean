@@ -3,7 +3,7 @@ id: T-PIPE-11
 title: "Scripts and check steps that still spawn the resolved lake binary go through the LeanToolchain port; seam rule L1 covers scripts"
 phase: PIPE
 lane: evidence
-status: in-progress
+status: review
 owner: wf120-impl-T-PIPE-11
 claimed_at: 2026-12-21T19:58Z
 size: M
@@ -71,9 +71,9 @@ Every script and check step reaches Lean through `packages/cli/src/lean/index.ts
 - **New:** the `scripts/` case in the L1 variable-spawn test. **Deleted:** nothing. **Kept:** check steps 50 to 82 run green.
 
 ## Acceptance criteria
-- [ ] `rg -P '\b(?:spawn|spawnSync|execSync|execFile|execFileSync|fork)\s*\(\s*(lake\.path|resolveLake\(\)\.path|lakeBin)' scripts spec/scripts tests` → no match.
-- [ ] `node scripts/check-lean-seam.mjs` → exit 0; the scratch violation in step 3 → exit 1.
-- [ ] `pnpm vitest run packages/cli/test/lean-toolchain.test.ts` → passes.
+- [x] `rg -P '\b(?:spawn|spawnSync|execSync|execFile|execFileSync|fork)\s*\(\s*(lake\.path|resolveLake\(\)\.path|lakeBin)' scripts spec/scripts tests` → no match.
+- [x] `node scripts/check-lean-seam.mjs` → exit 0; the scratch violation in step 3 → exit 1.
+- [x] `pnpm vitest run packages/cli/test/lean-toolchain.test.ts` → passes.
 - [ ] `pnpm check` exits 0; `node scripts/check-plan.mjs` exits 0.
 
 ## Pitfalls
@@ -85,3 +85,30 @@ Every script and check step reaches Lean through `packages/cli/src/lean/index.ts
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-21T21:56Z · wf121-impl-T-PIPE-11 (continues wf120-impl-T-PIPE-11) · in-progress → review
+- Did: check steps 50/51/52/75/76/80, `gen-lean-tokens`, `drt-mutation`, `extraction-dashboard` and `test262-subset` reach lake through `processToolchain(resolveLake())`; on failure they print `run.diagnostics` and `run.lines` (`scripts/lib/lean-run.mjs`). `check-lean-seam` applies the L1 variable-spawn scan to every file outside the module; `EXEMPT_UNTIL` is unchanged. New: the `scripts/` case in `lean-toolchain.test.ts`, `tests/pipe-11-lean-run.test.ts`, `tests/pipe-11-drt-build.test.ts` (both in `SPAWNING_TESTS`).
+- Acceptance:
+  - the `rg -P` command → exit 1, no match
+  - `node scripts/check-lean-seam.mjs` → exit 0 (2131 files, 1 frozen exemption); with a scratch `scripts/tmp.mjs` holding `spawnSync(lakeBin, ["build"])` → exit 1, `scripts/tmp.mjs:2: L1 spawns` (file removed)
+  - `npx vitest run packages/cli/test/lean-toolchain.test.ts tests/pipe-11-lean-run.test.ts` → exit 0
+  - `node scripts/check-plan.mjs` → exit 0; `pnpm check` exits 0: deferred to §9 step 5
+- Full check (§7 exception (a), the diff touches `scripts/**`): run 1 → exit 1, one unexpected failure caused by this branch: `tests/run-check.test.ts` "the listed set", because `pipe-11-lean-run.test.ts` spawned `scripts/drt-mutation.mjs` and a file that does so must be excluded on CI. Fixed by testing the oracle build in process with the DRT run stubbed (no mutant runs), in `pipe-11-drt-build.test.ts`. Run 2, on the tree below → exit 0; 17614 passed, 3 known failures, ratchet OK, all check steps ok. It includes the whole `packages/cli` suite.
+- Cheap gates: `pnpm typecheck:packages` → 0; `check-front-hygiene` → 0; `check-plan --touches-diff T-PIPE-11` → 17 paths, all inside; `gen-lean-tokens --check` → 0 (223 tokens, table unchanged)
+- Real-Lean runs: `test262-subset` output byte-identical to `main`'s version of the script (99.61 %); `drt-mutation --only apps/authorization-service.ts#authorize:if-negate:0` → killed, 0 errors (before the last commit, which changes tests only)
+- Tree: 321ab81c9027859d5837ee140188a5e0356210d5; commit 061081f03, base 069b017de
+- Baseline-only: yes (the 3 `evaluate-decision.differential` tests)
+- Probes: 30 hand-applied mutants, 30 killed, 0 survivors (the 8 on `drt-mutation` and the dashboard repeated after the test move). Mutation → killing test:
+  - `lean-run.mjs`: exit guard inverted or removed; empty-text guard removed, text not printed; heading guard removed, heading not printed; exit code replaced by 1; `lines` or `diagnostics` dropped → `pipe-11-lean-run` "scripts/lib/lean-run.mjs"
+  - `check-lean-seam.mjs`: scan back to `packages/` only; module not excluded; `src/` exemption dropped → `lean-toolchain` "L1: a script, check step, spec script or root test …"
+  - `drt-mutation.mjs` `buildTree`: `ok` inverted, `ok` always true, log emptied, error rethrown, toolchain resolved inside the `try` → `pipe-11-drt-build`
+  - `gen-lean-tokens`, `test262-subset`: each of the two exit guards removed → its own case in `pipe-11-lean-run`
+  - `extraction-dashboard`: exit test inverted or always true, lean text dropped → its two cases in `pipe-11-lean-run`
+  - steps 50/51/52/75/76/80: the build's exit code ignored → `pipe-11-lean-run` "<step>: exits with lake's code …"
+- Regenerated artifacts: unchanged (none listed; the full check left the tree clean)
+- Hubs: none held
+- Flakes: none
+- Evidence: this entry
+- Deviations: (1) `scripts/test262-subset.mjs` is a tenth call site the task's `rg` missed (amend dbb5c2158); it now finds lake with `resolveLake()` (`TSL_LAKE`, not the old `LAKE` variable, which nothing in the repository sets). (2) touches +`tests/pipe-11-drt-build.test.ts` (amend 069b017de). (3) Commits made in this session carry the trailer `Co-Authored-By: Claude Code`, as the session's attribution setting requires, not the model name the wave prompt gave.
+- Open: `buildAsync` starts lake in its own process group, so Ctrl-C on `drt-mutation` no longer reaches a running `lake build`; that build finishes by itself. Passing an abort signal would fix it; not filed.
+- Next: `scripts/drt-mutation.mjs` changed, so the §9 DRT sampling exception applies to the reviewer if the full command is an acceptance command (here it is not). The diff matches §7 exception (a): `train: solo`.
