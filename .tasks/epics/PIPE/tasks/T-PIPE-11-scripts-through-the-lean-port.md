@@ -3,7 +3,7 @@ id: T-PIPE-11
 title: "Scripts and check steps that still spawn the resolved lake binary go through the LeanToolchain port; seam rule L1 covers scripts"
 phase: PIPE
 lane: evidence
-status: in-progress
+status: review
 owner: wf120-impl-T-PIPE-11
 claimed_at: 2026-12-21T19:58Z
 size: M
@@ -125,3 +125,26 @@ Every script and check step reaches Lean through `packages/cli/src/lean/index.ts
 - Deviations: (1) `test262-subset.mjs` as a tenth call site: accepted. (2) touches amend 069b017de: accepted. (3) commit trailer: accepted. (4) Ctrl-C no longer reaches a running `lake build` under `drt-mutation`: accepted as a recorded risk (developer script, the build ends by itself).
 - Flakes: none
 - Next: fix F1 and F2 in the two test files (inside touches), then back to review. The next review repeats §9 steps 1-4 on the new diff, then rebases and runs the solo full gate (§7 exception (a)).
+
+### 2026-12-21T22:02Z · wf121-impl-T-PIPE-11 (implementer) · in-progress → review
+- Did: both review findings, in the two test files only; no script changed.
+  - **F1 fixed** (`tests/pipe-11-lean-run.test.ts`): the fake lake keeps a copy of the program that `lake env lean <program>` was given, and the new test "the program Lean elaborates is the module generated from the corpus file" compares it, whole text, with `emitModule(extractModule(<corpus file>))` computed in the test.
+  - **F2 fixed** (`tests/pipe-11-drt-build.test.ts`): the fake lake reports its working directory, and the new test "the oracle is built once, in the scratch tree, never in the repository or the corpus root" asserts one build, in a `tsl-drt-mutation-XXXXXX` directory directly under the temporary directory. The "failed oracle build" case now uses `toMatchObject` on the same three fields, because `baseline` also returns the report's path.
+- Acceptance:
+  - `npx vitest run tests/pipe-11-lean-run.test.ts tests/pipe-11-drt-build.test.ts packages/cli/test/lean-toolchain.test.ts tests/vitest-projects.test.ts tests/run-check.test.ts` → exit 0, 93 passed
+  - `node scripts/check-lean-seam.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0 (trackers stale on the branch, by design)
+  - `pnpm check`: deferred to §9 step 5 (not re-run this round: the diff since the last review is two test files)
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs --touches-diff T-PIPE-11` → 0, 17 paths, all inside. The whole `packages/cli` suite and the lake check steps were not re-run: no file they read changed this round.
+- Tree: base 069b017de, not rebased
+- Baseline-only: not applicable (no full check this round)
+- Probes: 4 mutants, 4 killed, each by its one new test, each reverted:
+  - F1 `text: leanSrc` → `text: ""` in the dashboard's `lean.elaborate` → "the program Lean elaborates …"
+  - `text: leanSrc.slice(0, 200)` → same test
+  - F2 `buildAsync(dir, …)` → `buildAsync(REPOSITORY, …)` → "the oracle is built once …"
+  - `build(base)` → `build(root)` (the `--root` corpus instead of the scratch tree) → same test
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: this entry
+- Deviations: the commit trailer is `Co-Authored-By: Claude Code`, as in the previous round
+- Open: none new
+- Next: re-review per §9; `train: solo` (§7 exception (a)).

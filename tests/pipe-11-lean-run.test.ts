@@ -3,6 +3,8 @@ import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlin
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
+import { emitModule } from "../src/emitLean.ts"
+import { extractModule } from "../src/extract.ts"
 import { formatLeanDiagnostic, leanRunText, reportLeanRun } from "../scripts/lib/lean-run.mjs"
 
 /** T-PIPE-11: the scripts and check steps reach Lean through the LeanToolchain port, which captures lake's output; a
@@ -109,10 +111,12 @@ describe("the scripts print lake's failure text through the port (a fake lake th
   beforeAll(() => {
     dir = mkdtempSync(join(tmpdir(), "tsl-pipe-11-scripts-"))
     lake = join(dir, "lake")
+    // `FAKE_LEAN_SEEN=<file>`: keep a copy of the program `lake env lean <program>` was given.
     writeFileSync(
       lake,
       [
         "#!/bin/sh",
+        'if [ "$1" = env ] && [ -n "$FAKE_LEAN_SEEN" ]; then cat "$3" >> "$FAKE_LEAN_SEEN"; fi',
         'if [ "$1" = env ] && [ "$FAKE_LEAN_OK" = 1 ]; then exit 0; fi',
         'if [ "$1" = env ]; then echo "$3:1:0: error: unknown module prefix"; exit 3; fi',
         'if [ "$FAKE_BUILD_OK" = 1 ]; then exit 0; fi',
@@ -159,8 +163,9 @@ describe("the scripts print lake's failure text through the port (a fake lake th
     mkdirSync(join(root, "fixtures/corpus/negative"), { recursive: true })
     cpSync(join(REPO, file), join(root, file))
     symlinkSync(join(REPO, "node_modules"), join(root, "node_modules")) // the extractor reads the effect version there
-    const r = script("spec/scripts/extraction-dashboard.ts", [], env, root)
-    return { ...r, report: JSON.parse(readFileSync(join(root, ".reports/data/extraction-dashboard.json"), "utf8")) as { positive: { extracted: number; compiled: number }; misfires: string[] } }
+    const seen = join(root, "seen.lean")
+    const r = script("spec/scripts/extraction-dashboard.ts", [], { ...env, FAKE_LEAN_SEEN: seen }, root)
+    return { ...r, elaborated: readFileSync(seen, "utf8"), generated: emitModule(extractModule(join(root, file))), report: JSON.parse(readFileSync(join(root, ".reports/data/extraction-dashboard.json"), "utf8")) as { positive: { extracted: number; compiled: number }; misfires: string[] } }
   }
   it("extraction-dashboard: generated Lean that does not compile is a misfire (exit 2) with lean's text", () => {
     const r = dashboard({})
@@ -168,6 +173,11 @@ describe("the scripts print lake's failure text through the port (a fake lake th
     expect(r.code).toBe(2)
     expect(r.stderr).toContain(`MISFIRE ${misfire}`)
     expect(r.report).toMatchObject({ positive: { extracted: 1, compiled: 0 }, misfires: [misfire] })
+  })
+  it("extraction-dashboard: the program Lean elaborates is the module generated from the corpus file", () => {
+    const r = dashboard({ FAKE_LEAN_OK: "1" })
+    expect(r.generated).toContain("def ")
+    expect(r.elaborated).toBe(r.generated)
   })
   it("extraction-dashboard: generated Lean that compiles is counted (exit 0)", () => {
     const r = dashboard({ FAKE_LEAN_OK: "1" })
