@@ -518,6 +518,7 @@ describe("the realm-reliance column (T-P6-59)", () => {
     extracted("v:r.ts#six", "r.ts", 0),
     extracted("v:r.ts#many", "r.ts", 20),
     extracted("v:r.ts#none", "r.ts", 40),
+    extracted("v:r.ts#eight", "r.ts", 100),
     { decl: "t:r.ts#Klass", status: "extracted", codes: [], span: span("r.ts", 60, 70) },
     refused("v:r.ts#x", "r.ts", 80, 90, ["TSL-E208"]),
   ]
@@ -528,20 +529,21 @@ describe("the realm-reliance column (T-P6-59)", () => {
     { decl: "v:r.ts#many", assumption: "a:realm.7" },
     { decl: "v:r.ts#many", assumption: "a:realm.7" },
     { decl: "v:r.ts#many", assumption: "a:realm.8" },
+    { decl: "v:r.ts#eight", assumption: "a:realm.8" },
   ]
-  const translation = ["six", "many", "none"].map((n) => ({ id: `v:r.ts#${n}`, kind: "function", status: "emitted" }))
+  const translation = ["six", "many", "none", "eight"].map((n) => ({ id: `v:r.ts#${n}`, kind: "function", status: "emitted" }))
   const measured = (realmReliances: Reliance[]) => lib("r@1", { outcomes, diagnostics: [], translation, realmReliances })
   const doc = (l: object) => generalityCensus({ libraries: [l as { name: string }], groups: { scored: ["r@1"], controls: [] }, header: {} })
-  const figure = "2/3 (realm.6: 1, realm.7: 1, realm.8: 1)"
+  const figure = "3/4 (realm.6: 1, realm.7: 1, realm.8: 2)"
 
   it("counts declarations, not reliances: once per realm and once in the total, over the extracted values", () => {
     const census = doc(measured(reliances))
-    expect(census.libraries[0].realmReliance).toEqual({ extracted: 3, reliant: 2, realms: { "realm.6": 1, "realm.7": 1, "realm.8": 1 } })
+    expect(census.libraries[0].realmReliance).toEqual({ extracted: 4, reliant: 3, realms: { "realm.6": 1, "realm.7": 1, "realm.8": 2 } })
     expect(census.libraries[0]).not.toHaveProperty("verifyPrintedRealm")
     expect(censusViolations(census)).toEqual([])
     const report = renderGeneralityReport(census).split("\n")
     const header = report.find((l) => l.startsWith("| Library | Declarations"))!.split(" | ")
-    const row = report.find((l) => l.startsWith("| r@1 | 5"))!.split(" | ")
+    const row = report.find((l) => l.startsWith("| r@1 | 6"))!.split(" | ")
     // Next to the score, in the column of its own header.
     expect(header.indexOf("Realm-reliant")).toBe(header.indexOf("TSL-C3 (H-15)") + 1)
     expect(row[header.indexOf("Realm-reliant")]).toBe(figure)
@@ -550,7 +552,7 @@ describe("the realm-reliance column (T-P6-59)", () => {
 
   it("adds the column and never moves the score: the TSL-C3 count is the same with and without reliances", () => {
     const [withThem, without] = [doc(measured(reliances)), doc(measured([]))]
-    expect(without.libraries[0].realmReliance).toMatchObject({ extracted: 3, reliant: 0 })
+    expect(without.libraries[0].realmReliance).toMatchObject({ extracted: 4, reliant: 0 })
     expect(withThem.libraries[0].tslC3).toEqual(without.libraries[0].tslC3)
     expect(withThem.summary).toEqual(without.summary)
   })
@@ -571,7 +573,7 @@ describe("the realm-reliance column (T-P6-59)", () => {
 
   it("counts a control too, with no verify line to compare", () => {
     const census = generalityCensus({ libraries: [{ ...measured(reliances), verify: null }], groups: { scored: [], controls: ["r@1"] }, header: {} })
-    expect(census.controls.libraries[0]).toMatchObject({ tslC3: null, realmReliance: { reliant: 2 } })
+    expect(census.controls.libraries[0]).toMatchObject({ tslC3: null, realmReliance: { reliant: 3 } })
     expect(census.controls.libraries[0]).not.toHaveProperty("verifyPrintedRealm")
     expect(renderGeneralityReport(census)).toContain(`| not measured end to end | ${figure} |`)
   })
