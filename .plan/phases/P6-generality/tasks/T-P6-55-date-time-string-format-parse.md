@@ -3,7 +3,7 @@ id: T-P6-55
 title: "Date Time String Format parse (ECMA-262 §21.4.1.32) for `new Date(str)`: a date-only string is UTC, a date-time without offset is local (realm.8), a string outside the format fails `unsupported`"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf119-impl-T-P6-55
 claimed_at: 2026-12-21T19:56:42Z
 size: M
