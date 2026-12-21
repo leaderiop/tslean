@@ -3,7 +3,7 @@ id: T-TRK-09
 title: "Wire the whole-demo poller (scripts/check-mutation-demo-copy.mjs) into pnpm check as check-step 87 with a DoD row, and refresh the stale .reports/pilot/mutation-demo.json"
 phase: TRK
 lane: process
-status: review
+status: done
 owner: wf120-impl-T-TRK-09
 claimed_at: 2026-12-21T19:57:15Z
 size: S
@@ -78,7 +78,7 @@ Reasoned from the conventions, to be confirmed in the handoff:
 - [x] `node spec/scripts/check-dod-table.mjs` and `node scripts/check-steps/11-dod-table.mjs` exit 0; the DoD row, revision entry and CCR are in the claim/implementation commits.
 - [x] Added gate seconds measured and recorded (Deliverable 4).
 - [x] `.reports/pilot/mutation-demo.json` contains `fixtureSha256`, produced by the generator; `git diff` of it shows only that field and run-time fields.
-- [ ] `pnpm check` exits 0 in the worktree (never in the primary checkout).
+- [x] `pnpm check` exits 0 in the worktree (never in the primary checkout).
 - [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
@@ -123,3 +123,33 @@ Reasoned from the conventions, to be confirmed in the handoff:
   4. The pack runs `pnpm check` itself, so two full checks ran in this worktree in this session (both exit 0).
 - Open: M4's survival, for the reviewer to accept or file; the comment in `tests/test-tree-purity.test.ts:27` still calls the poller "run by hand" (outside `touches`).
 - Next: solo review (§7 exception (a)).
+
+### 2026-12-21T23:38Z · wf121-rev-T-TRK-09 (reviewer) · review → done
+- Did: reviewed against Deliverables, Pitfalls and D-01; verdict **approved**, merged solo (`train: solo`, §7 exception (a): the diff touches `scripts/**`). No tracker edit on the branch; no path outside `touches`.
+- Acceptance (re-run by the reviewer):
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 87-mutation-demo-copy` → exit 0, 1240 reads, 0 mutated, `STEP` 2552 ms; exit 1 on the old demo (M1 below)
+  - `node scripts/check-mutation-demo-copy.mjs` ×3 → exit 0, 2.55 / 2.64 / 2.58 s wall (1-minute load 8 to 9); 2813 ms in the full check; under the 60 s bound
+  - `node spec/scripts/check-dod-table.mjs`, step `11-dod-table` → exit 0 (50 rows, 38 modules)
+  - `rg -c fixtureSha256 .reports/pilot/mutation-demo.json` → 1; before = after = `sha256sum fixtures/apps/permission-key.ts` = 12a06215…ad72a. Against main's file with `jq`, after removing `generatedAt`, the vitest tails, the new field and the random `el-check-XXXX/` prefix: identical
+  - `check-registries`, `check-links`, `check-ccr`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-TRK-09`, `pnpm typecheck:packages` → exit 0
+  - full gate, once: `pnpm check` → exit 1, baseline-only plus one load flake: vitest 17591 passed, 4 failed of 17595 (the 3 known failures and the flake below); every other step ok. Run on 51b2ede08 (tree d485ab094) over main 66b233ecc. The "exits 0" box is ticked on this reading (§7 "green", §11 rule 10), not on a literal exit 0
+  - `main` moved during the run (train wf121-train-1: T-P5-19, T-P6-55). Rebased; the append-only conflict in `spec/README.md` was resolved by keeping all rows and renumbering this task's revision 1.356 → 1.358. Re-run on the rebased tree (§9 step 3): the cheap gates above, steps 50, 71 (both), 72, 73, 74, 75, 87, 88 → ok; `npx vitest run packages/front packages/translate packages/tsir` plus `tests/{test-tree-purity,check-plan,vitest-projects,run-check}.test.ts` → exit 0, 14774 passed in 436 files. Later main commits up to the merge base are plan-only
+- Tree: 9ab9207bb30ac3fa75d5673d4d749b3510a5db5d before this entry; base f915dada2
+- Baseline-only: yes, apart from the flake below
+- Probes (reviewer's own script; all restored, `git status --short` empty):
+  - M1 pre-T-TRK-08 demo (`471c911c7^`) → exit 1, 787 of 1355 reads mutated: KILLED
+  - R1 in-place edit, restored, valid report → exit 1, 724 of 1317 reads, the read comparison alone fires: KILLED
+  - R3 report without the sha256; R4 seam leaves its scratch directory; R5 demo exits 3; R6 step module without `run` → exit 1 each: KILLED
+  - M2 step file dropped; M3 row 55 dropped; R7 row 55 names another module → step 11 exits 1: KILLED
+  - M4 blinded comparison: with M1 exit 1, only through the missing report; with R1 exit 0; alone exit 0: SURVIVES `pnpm check`
+- Regenerated artifacts: none of the D-11 class (R4 not applicable)
+- Flakes: `packages/cli/test/drt-gate.test.ts` "a request that never answers is div? (outside); …": the verdict was `fail`. The case gives every oracle request a 300 ms budget, and the 1-minute load was 27 to 73 in the readings around the vitest phase. Re-run alone once: passed, load 27.16 at the start, 26.01 at the end. The diff touches nothing it reads
+- Evidence: `.reports/pilot/mutation-demo.json`
+- Deviations:
+  1. M1 source `471c911c7^`: accepted (`git log -- scripts/mutation-demo.mjs` confirms 471c911c7 is the fix).
+  2. `MUTATION-DEMO.md` not regenerated: accepted; `pilot-evidence-pack.mjs` only names its path and no script writes it.
+  3. Other pack outputs discarded: accepted, as Deliverable 5 says.
+  4. Two implementer full checks: accepted; the pack runs one itself.
+  5. M4 survives the gate: accepted. The comparison is T-TRK-08's and this diff does not change it; a miss needs two regressions at once (poller blinded and demo back in place). It is a test gap, not an equivalent mutant.
+- Open (not filed): no committed test covers the poller's own comparison (M4); `tests/test-tree-purity.test.ts:27` still says the poller is "run by hand"; the `MUTATION-DEMO.md` header says a script generates it.
+- Next: T10 is closed by this merge.
