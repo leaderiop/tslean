@@ -6,7 +6,7 @@
 
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 38 | 0 | 44 | 84 % |
+| [TRK](epics/TRK/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 38 | 0 | 44 | 84 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 38 | 0 | 38 | 100 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 48 | 0 | 48 | 100 % |
 | [OUT](epics/OUT/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 27 | 0 | 27 | 100 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 9 | 0 | 0 | 0 | 0 | 0 | 251 | 0 | 260 | 97 % |
+| **all** | 8 | 1 | 0 | 0 | 0 | 0 | 251 | 0 | 260 | 97 % |
 
 Sizes: S = 156, M = 81, L = 23 · remaining effort ≈ 7.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -29,7 +29,6 @@ Sizes: S = 156, M = 81, L = 23 · remaining effort ≈ 7.5 agent-days (S = ½, M
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
-| [T-TRK-09](epics/TRK/tasks/T-TRK-09-wire-mutation-demo-poller.md) | Wire the whole-demo poller (scripts/check-mutation-demo-copy.mjs) into pnpm check as check-step 87 with a DoD row, and refresh the stale .reports/pilot/mutation-demo.json |  | S | process | — |
 | [T-RUN-EXIT](epics/RUN/tasks/T-RUN-EXIT-run-exit.md) | Close RUN: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms |  | S | process | — |
 | [T-PIPE-11](epics/PIPE/tasks/T-PIPE-11-scripts-through-the-lean-port.md) | Scripts and check steps that still spawn the resolved lake binary go through the LeanToolchain port; seam rule L1 covers scripts |  | M | evidence | — |
 
@@ -76,7 +75,7 @@ _None._
 | T7 | The `gherkin` vitest project was left at the 5000 ms default `testTimeout` when T-TRK-02 … | T-TRK-06 (`done`) | closed |
 | T8 | A BDD step rewrites a repository fixture in place: `features/step-definitions/PaymentStep… | T-TRK-07 (`done`) | closed |
 | T9 | A script rewrites a repository fixture in place: `scripts/mutation-demo.mjs` overwrites `… | T-TRK-08 (`done`) | closed |
-| T10 | The whole-demo poller `scripts/check-mutation-demo-copy.mjs` (T-TRK-08) is hand-run only:… | T-TRK-09 (`todo`) | open |
+| T10 | The whole-demo poller `scripts/check-mutation-demo-copy.mjs` (T-TRK-08) is hand-run only:… | T-TRK-09 (`claimed`) | open |
 | T11 | `.tasks/tracker.mjs` survives as a compatibility shim after T-TRK-01 (accepted amendment)… | T-TRK-10 (`todo`) | open |
 | T12 | Check-step 10 (`scripts/check-steps/10-plan-lint.mjs`) runs `check-plan.mjs` without `--c… | T-TRK-11 (`done`) | closed |
 | T13 | The PROTOCOL §9 merge step ("regenerate TRACKER"), the §6.5 filing step ("add it to TRACK… | T-TRK-12 (`done`) | closed |
@@ -416,7 +415,7 @@ T-PIPE-11 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
 | [T-TRK-06](epics/TRK/tasks/T-TRK-06-gherkin-project-timeouts.md) | The gherkin vitest project times out at its 5 s default under load: characterize the slow steps, then bound or remove the slowness, and pin the project timeouts | `done` | impl-T-TRK-06 | S |  | W1 | T-TRK-05 | D-01 | T7 | — |
 | [T-TRK-07](epics/TRK/tasks/T-TRK-07-steps-mutate-copies.md) | BDD steps mutate a COPY of a repo fixture under a temp dir, never the fixture in place; extend the test-tree purity pin to features/** and fixtures/ | `done` | claude-impl7 | S |  | W0 | — | D-01 | T8 | — |
 | [T-TRK-08](epics/TRK/tasks/T-TRK-08-scripts-mutate-copies.md) | scripts/mutation-demo.mjs mutates a temp copy, not fixtures/apps/permission-key.ts; the purity pin covers scripts/** mutation demos; el-check scratch dir investigated; static-tripwire survivors hardened | `done` | impl-T-TRK-08 | S |  | W1 | T-TRK-07 | D-01 | T9 | — |
-| [T-TRK-09](epics/TRK/tasks/T-TRK-09-wire-mutation-demo-poller.md) | Wire the whole-demo poller (scripts/check-mutation-demo-copy.mjs) into pnpm check as check-step 87 with a DoD row, and refresh the stale .reports/pilot/mutation-demo.json | `todo` | — | S |  | W49 | T-TRK-08, T-PIPE-07, T-RUN-07 | D-01 | T10 | — |
+| [T-TRK-09](epics/TRK/tasks/T-TRK-09-wire-mutation-demo-poller.md) | Wire the whole-demo poller (scripts/check-mutation-demo-copy.mjs) into pnpm check as check-step 87 with a DoD row, and refresh the stale .reports/pilot/mutation-demo.json | `claimed` | wf120-impl-T-TRK-09 | S |  | W49 | T-TRK-08, T-PIPE-07, T-RUN-07 | D-01 | T10 | — |
 | [T-TRK-10](epics/TRK/tasks/T-TRK-10-delete-tracker-shim.md) ★ | Delete the .tasks/tracker.mjs shim and its tests, rewrite live citations, and make 'no live citation of tracker.mjs' a gate | `todo` | — | M |  | W51 | T-TRK-17, T-TRK-11, T-TRK-12, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-27, T-TRK-28, T-TRK-30, T-TRK-32, T-TRK-39, T-TRK-40, T-P2-96, T-P2-101, T-TRK-42, T-TRK-43 | D-01 | T11 | — |
 | [T-TRK-11](epics/TRK/tasks/T-TRK-11-step10-checks-trackers-on-main.md) | Check-step 10 passes --check-trackers on main, so PROTOCOL's 'gate: check-step 10' for stale trackers is true | `done` | claude-impl-TRK11 | S |  | W0 | — | D-01 | T12 | — |
 | [T-TRK-12](epics/TRK/tasks/T-TRK-12-federated-tracker-snippets.md) | Update claim/merge snippets for federated trackers (PROTOCOL §5/§9 and .tasks/README.md) | `done` | claude-impl-TRK12 | S |  | W19 | T-TRK-17, T-BLT-09, T-TRK-11 | D-01 | T13 | — |

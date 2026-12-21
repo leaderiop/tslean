@@ -3,9 +3,9 @@ id: T-TRK-09
 title: "Wire the whole-demo poller (scripts/check-mutation-demo-copy.mjs) into pnpm check as check-step 87 with a DoD row, and refresh the stale .reports/pilot/mutation-demo.json"
 phase: TRK
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf120-impl-T-TRK-09
+claimed_at: 2026-12-21T19:57:15Z
 size: S
 priority: normal
 depends_on: [T-TRK-08, T-PIPE-07, T-RUN-07]
@@ -20,7 +20,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-352
 decision: [D-01]
 findings: [T10]
 fulfils: []
