@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 27 |
-| `claimed` | 7 |
+| `claimed` | 5 |
 | `in-progress` | 0 |
 | `blocked` | 7 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 442 |
+| `done` | 444 |
 | `dropped` | 18 |
 | **total** | **501** |
 
@@ -464,7 +464,7 @@ Sizes: S = 182, M = 236, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P5-16](phases/P5-adapters/tasks/T-P5-16-effect-oracle-spec-011.md) | EL-COMP-011 §10 states the Lean oracle's answer for an Effect function (T-P5-14's encoding) | adapters | S |  | T-P5-14, T-P6-72 |  | `done` | wf110-impl-T-P5-16 |
 | [T-P5-17](phases/P5-adapters/tasks/T-P5-17-effect-sequential-assumption.md) | Record the Effect adapter's sequential-only assumption (EL-COMP-011 §7) on every extracted Effect computation | adapters | S |  | T-P5-08, T-P6-72 |  | `done` | wf112-impl-T-P5-17 |
 | [T-P5-18](phases/P5-adapters/tasks/T-P5-18-effect-option-result-channel.md) | An Effect Option or Result value on an Effect channel: a faithful Node capture and an oracle wire form | drt | M |  | T-P5-14 |  | `done` | wf107-impl-T-P5-18 |
-| [T-P5-19](phases/P5-adapters/tasks/T-P5-19-effect-divergence-kinds-spec.md) | EL-COMP-009 §8 states the Effect divergence kinds and verdicts the DRT gate reports (T-P5-11) | drt | S |  | T-P5-11, T-P5-18, T-P4-28, T-P4-29 |  | `claimed` | wf119-impl-T-P5-19 |
+| [T-P5-19](phases/P5-adapters/tasks/T-P5-19-effect-divergence-kinds-spec.md) | EL-COMP-009 §8 states the Effect divergence kinds and verdicts the DRT gate reports (T-P5-11) | drt | S |  | T-P5-11, T-P5-18, T-P4-28, T-P4-29 |  | `done` | wf121-impl-T-P5-19 |
 | [T-P5-20](phases/P5-adapters/tasks/T-P5-20-effect-test-scratch-tmpdir.md) | The T-P5-03c Effect runner test writes its scratch module under the OS temp dir, and the test-tree purity tripwire sees a repository root by its value, not its name | drt | S |  | — |  | `done` | wf109-impl-T-P5-20 |
 | [T-P5-21](phases/P5-adapters/tasks/T-P5-21-effect-oracle-port-data-field.md) | The Lean DRT oracle and the Node stubs run an Effect computation whose port record has a data (non-function) field | drt | M |  | T-P6-72 |  | `done` | wf110-impl-T-P5-21 |
 | [T-P5-22](phases/P5-adapters/tasks/T-P5-22-schema-domain-spec.md) | Specify the schema input-domain discharge (EL-COMP-005 manifest, EL-COMP-009 §8.6, EL-COMP-013 §4) | adapters | S |  | T-P5-12, T-P6-52 |  | `done` | wf113-impl-T-P5-22 |
@@ -528,7 +528,7 @@ Sizes: S = 182, M = 236, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-52](phases/P6-generality/tasks/T-P6-52-date-objects-realm-7.md) | Date objects under realm.7: `new Date(t)`, `new Date(d)`, the UTC members, `setTime`, number-hint coercion and NaN time values over a modelled time-value cell, with located `a:realm.7` reliances | translate | L |  | T-P6-32, T-P5-12 |  | `done` | wf111-impl-T-P6-52 |
 | [T-P6-53](phases/P6-generality/tasks/T-P6-53-date-setters-on-a-local-receiver.md) | Date setters on a local receiver: a spec 007 §4a change (own CCR) admits a `Date` writer on a local exactly where §2-§4 admit a field write to a local record of the same provenance; `TSL-E313` elsewhere; alias grid | front | M |  | T-P6-52 |  | `done` | wf113-impl-T-P6-53 |
 | [T-P6-54](phases/P6-generality/tasks/T-P6-54-local-time-parametric-zone-realm-8.md) | Local time behind a parametric `Zone` (realm.8): `TsLean.JsDate.Zone` with law fields, LocalTime and UTC per ECMA-262 §21.4.1.25-26, local get*/set*, `getTimezoneOffset` as an exact JsNum; multi-zone Node grids and a per-zone DRT | lean | L |  | T-P6-52, T-P6-53 |  | `done` | wf118-impl-T-P6-54 |
-| [T-P6-55](phases/P6-generality/tasks/T-P6-55-date-time-string-format-parse.md) | Date Time String Format parse (ECMA-262 §21.4.1.32) for `new Date(str)`: a date-only string is UTC, a date-time without offset is local (realm.8), a string outside the format fails `unsupported` | front | M |  | T-P6-54, T-P6-44 |  | `claimed` | wf119-impl-T-P6-55 |
+| [T-P6-55](phases/P6-generality/tasks/T-P6-55-date-time-string-format-parse.md) | Date Time String Format parse (ECMA-262 §21.4.1.32) for `new Date(str)`: a date-only string is UTC, a date-time without offset is local (realm.8), a string outside the format fails `unsupported` | front | M |  | T-P6-54, T-P6-44 |  | `done` | wf119-impl-T-P6-55 |
 | [T-P6-56](phases/P6-generality/tasks/T-P6-56-optional-parameter-including-null.md) | Optional parameter whose type includes null (`x?: T \| null`): lower the null-and-undefined option that `TSL-E123` refuses today (29 tempo declarations, including every core `inputDate`) | front | M |  | T-P6-01b |  | `done` | wf115-impl-T-P6-56 |
 | [T-P6-57](phases/P6-generality/tasks/T-P6-57-string-or-date-instanceof-union.md) | `string \| Date` union discriminated by `instanceof Date` / `typeof`, relying on realm.7 (`TSL-E103`, about 24 tempo declarations) | front | M |  | T-P6-52 |  | `todo` | — |
 | [T-P6-58](phases/P6-generality/tasks/T-P6-58-math-member-over-literal-union-key.md) | Computed `Math` member call over a literal-union key (`Math[method](value)` in tempo's `diffRound`) | front | M |  | T-P6-23 |  | `done` | wf97-impl-T-P6-58 |
