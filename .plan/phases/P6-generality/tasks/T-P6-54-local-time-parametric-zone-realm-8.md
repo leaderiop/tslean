@@ -3,7 +3,7 @@ id: T-P6-54
 title: "Local time behind a parametric `Zone` (realm.8): `TsLean.JsDate.Zone` with law fields, LocalTime and UTC per ECMA-262 §21.4.1.25-26, local get*/set*, `getTimezoneOffset` as an exact JsNum; multi-zone Node grids and a per-zone DRT"
 phase: P6
 lane: lean
-status: review
+status: done
 owner: wf118-impl-T-P6-54
 claimed_at: 2026-12-19T04:06:51Z
 size: L
@@ -126,13 +126,13 @@ In the same CCR: "seven" becomes "eight" and `a:realm.1`…`a:realm.7` becomes `
 
 ## Acceptance criteria
 
-- [ ] `~/.elan/bin/lake build TsLean` and `node scripts/check-lean-axioms.mjs TsLean` → exit 0; `Zone` has the law fields above and no lemma states `LocalTime (UTC x) = x` without hypotheses
-- [ ] the multi-zone grid agrees with Node in every zone of the matrix, gap and overlap rows included, with versions recorded — `pnpm vitest run packages/translate/test/date-local-time.test.ts` → exit 0
-- [ ] the per-zone DRT passes and lists the zones covered — `pnpm vitest run packages/drt/test/date-zones.test.ts` → exit 0
-- [ ] every module carries `a:realm.1`…`a:realm.8`; a local-time read names a located `a:realm.8.<name>.<n>`
-- [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 after regeneration
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `~/.elan/bin/lake build TsLean` and `node scripts/check-lean-axioms.mjs TsLean` → exit 0; `Zone` has the law fields above and no lemma states `LocalTime (UTC x) = x` without hypotheses
+- [x] the multi-zone grid agrees with Node in every zone of the matrix, gap and overlap rows included, with versions recorded — `pnpm vitest run packages/translate/test/date-local-time.test.ts` → exit 0
+- [x] the per-zone DRT passes and lists the zones covered — `pnpm vitest run packages/drt/test/date-zones.test.ts` → exit 0
+- [x] every module carries `a:realm.1`…`a:realm.8`; a local-time read names a located `a:realm.8.<name>.<n>`
+- [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 after regeneration
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -189,3 +189,13 @@ In the same CCR: "seven" becomes "eight" and `a:realm.1`…`a:realm.7` becomes `
 - Deviations: 1. Touches amended on main twice this round: +`packages/cli/src/pipeline/drt-corpus.ts` (11a273ac4, earlier in this round) and +`packages/cli/test/drt-local-time.test.ts` (936e01033); `vitest.config.ts` changed only in `SPAWNING_TESTS` (§8, inside). 2. `ts-lean drt` on a non-UTC host with a local-time program now ends with the thrown `drt: … reads local time (realm.8) …` error (uncaught in `commands/drt.ts`, which is outside touches; exit 1 with the reason), instead of a spurious `fail`; a clean exit-2 message belongs with T-P6-77's CLI work.
 - Open: T-P6-77. Load during the suites 8-23 (under the 24 guard); no flakes seen.
 - Next: reviewer re-applies mutations (2)-(4), runs the solo full gate (§7 (a)), merges; T-P4-29 spec/README.md overlap (append-only) still applies.
+
+### 2026-12-21T21:40Z · wf118-rev-T-P6-54 · review → done (approved, solo)
+- Reviewed: round 2, diff d11e92906..d8cbc033e (F1-F4 fixes) plus the whole branch against main 936e01033 (§9 steps 1-4), then rebased onto main 936e01033 (only plan commits d17f023e4, 936e01033 since the base; clean rebase, head 93f88e6c1). Tracker diff vs main empty; `check-plan --touches-diff T-P6-54`: 116 paths, all inside touches on main; `vitest.config.ts` hunk is `SPAWNING_TESTS` membership only (+`packages/cli/test/drt-local-time.test.ts`, which reaches `lean/toolchain.ts`: rule (d)). F1-F4 each addressed as asked; F4 chose the refusal, and spec 007 §10 *The DRT rule* now states the product run (UTC only, else refused) and names T-P6-77 (filed on main, d17f023e4). Deviations judged: (1) the two touches amendments are §6.3 plan commits on main, accepted; (2) the uncaught `drt: … reads local time (realm.8) …` error in `ts-lean drt` (exit 1 with the reason) is acceptable as a refusal before anything runs, the clean exit-2 path belongs with T-P6-77 (commands/drt.ts outside touches); (3) T-P6-77 not in T-P6-EXIT's depends_on: accepted (a product extension, not an exit gate of D-17's evidence, which the harness matrix delivers).
+- Acceptance re-run (reviewer, worktree): `lake build TsLean` exit 0; `node scripts/check-lean-axioms.mjs TsLean` clean; `npx vitest run packages/translate/test/date-local-time.test.ts packages/front/test/date-local-time.test.ts packages/cli/test/drt-local-time.test.ts` 13/13; `npx vitest run packages/drt/test/date-zones.test.ts` 9/9 (the matrix test asserts the zones covered); every TSIR golden carries `a:realm.8` (only `manifest.json` lacks it); check-registries && check-links && check-ccr exit 0 (343 cited); `tsl-census --corpus generality --check` exit 0; `pnpm check` exit 0 (below).
+- Cheap gates: `pnpm typecheck:packages` 0; front-hygiene ok; check-lean-seam ok; `check-plan` 0; `gen-lean-grids --check` 0; after rebase `gen-tsir-goldens --check` (53 byte-identical), `gen-corpus-lean --check` (158 byte-identical), census `--check` 0.
+- Reviewer mutations (independent; round-1 survivors re-applied + new F4 code): (2) `Date.setLocal.accepts` argument check → always accept → killed by front `date-local-time.test.ts` "a local setter argument that is not a plain number stays TSL-E214"; (3) `funBase = funsAt + 2` → killed by translate "each declaration's leanLine is its `def` line"; (4) `mergeReports` drops `p.zone !== first.zone` → killed by date-zones "mergeReports keeps the shards' zone …"; (5) `hostZoneName` → constant "UTC" → killed by "is refused in a process that is not in UTC …"; (6) `zonelessProblem`'s TSL_ZONE guard → `if (false)` → killed (refusal test + unit rows); (7) zone-less local-time report zone default "UTC" → undefined → killed (UTC run test + mergeReports test); (8) `renderProgramOracle` never flags `readsLocalTime` → killed by cli `drt-local-time.test.ts`; (9) `drt-corpus.ts` drops `readsLocalTime` → killed by cli `drt-local-time.test.ts`. 8/8 killed, 0 survivors. No Stryker (D-21). Note (nit, not a bounce): the mergeReports test reads `utcRun` from the preceding test, so it must be run together with it (`-t "states no zone"`).
+- Hubs (§8.1): `packages/front/src/lower/expr.ts`, `packages/translate/src/expr.ts`, `packages/tsir/src/builtins/forms.ts`, `packages/translate/src/facade.ts`: no other active task holds them; clean.
+- R4: main moved by plan commits only; TSIR goldens and Lean corpus `--check` byte-identical on the rebased tree; the digest is checked by `packages/cli/test/verify.test.ts` in the full run (pass); claims part change stays the one added register entry `"a:realm.8": "realm"` reviewed in round 1.
+- Full gate (solo, §7 exception (a): `scripts/grids/**`): `pnpm check` on 93f88e6c1, started at load1 17.1, exit 0, "run-check: all steps passed"; vitest 608/609 files, 17579/17582 tests, the 3 failures are the KNOWN-FAILURE `evaluate-decision.differential` rows. baseline-only: yes. train: solo.
+- Verdict: approved; merged by the reviewer (status done).
