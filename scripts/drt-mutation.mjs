@@ -123,7 +123,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from "node:os"
 import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import { LeanToolchainError, processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
+import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
 import * as program from "../packages/cli/test/support/drt-post-state-program.ts"
 import { outsideDrift } from "../packages/drt/src/run.ts"
 import { leanRunText } from "./lib/lean-run.mjs"
@@ -909,15 +909,15 @@ function makeScratch(root, from) {
 }
 
 /** `lake build tsl-oracle` in the scratch tree `dir`, without blocking (the jobs build in parallel): `ok` and the
- * build's text (diagnostics, then lake's other lines). A lake that could not run (a spawn error, a signal) is a failed
- * build whose log is the error; a missing toolchain is not a build result and throws. */
+ * build's text (diagnostics, then lake's other lines). A lake that could not run (a spawn error, a signal: the port's
+ * `LeanToolchainError`) is a failed build whose log is the error; a missing toolchain is not a build result and throws
+ * (it is resolved outside the `try`). */
 const buildTree = async (dir) => {
   const tools = lean()
   try {
     const run = await tools.buildAsync(dir, ["tsl-oracle"])
     return { ok: run.exit === 0, log: leanRunText(run) }
   } catch (e) {
-    if (!(e instanceof LeanToolchainError)) throw e
     return { ok: false, log: String(e) }
   }
 }

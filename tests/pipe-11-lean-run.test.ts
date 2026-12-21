@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process"
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -56,13 +57,16 @@ describe("the lake check steps print lake's failure text (a fake lake through TS
   beforeAll(() => {
     dir = mkdtempSync(join(tmpdir(), "tsl-pipe-11-"))
     const lake = join(dir, "lake")
-    // `lake env lean --version` answers the pinned version (step 50 checks it first); every build fails with one
-    // located error, one unlocated lake line, and the target it was asked for.
+    // `lake env lean --version` answers the pinned version (step 50 checks it first); `lake env lean <file>` fails with
+    // an error located in the file it was given; a build fails with one located error, one unlocated lake line, and the
+    // target it was asked for, unless FAKE_BUILD_OK=1.
     writeFileSync(
       lake,
       [
         "#!/bin/sh",
-        'if [ "$1" = env ]; then echo "Lean (version 4.34.0, x86_64-unknown-linux-gnu, commit 0, Release)"; exit 0; fi',
+        'if [ "$1" = env ] && [ "$3" = --version ]; then echo "Lean (version 4.34.0, x86_64-unknown-linux-gnu, commit 0, Release)"; exit 0; fi',
+        'if [ "$1" = env ]; then echo "$3:1:0: error: unknown module prefix"; exit 3; fi',
+        'if [ "$FAKE_BUILD_OK" = 1 ]; then exit 0; fi',
         'echo "error: lean/TsLean/Probe.lean:4:15: Type mismatch for $2"',
         'echo "error: build failed" >&2',
         "exit 7",
@@ -95,4 +99,52 @@ describe("the lake check steps print lake's failure text (a fake lake through TS
       expect(printed).toBe(`error: lean/TsLean/Probe.lean:4:15: Type mismatch for ${target}\nerror: build failed\n${heading}`)
     })
   }
+})
+
+describe("the scripts print lake's failure text through the port (a fake lake through TSL_LAKE)", () => {
+  let dir = ""
+  let lake = ""
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), "tsl-pipe-11-scripts-"))
+    lake = join(dir, "lake")
+    writeFileSync(
+      lake,
+      [
+        "#!/bin/sh",
+        'if [ "$1" = env ]; then echo "$3:1:0: error: unknown module prefix"; exit 3; fi',
+        'if [ "$FAKE_BUILD_OK" = 1 ]; then exit 0; fi',
+        'echo "error: lean/TsLean/Probe.lean:4:15: Type mismatch for $2"',
+        'echo "error: build failed" >&2',
+        "exit 7",
+        "",
+      ].join("\n"),
+    )
+    chmodSync(lake, 0o755)
+  })
+  afterAll(() => rmSync(dir, { recursive: true, force: true }))
+  const script = (file: string, args: readonly string[], env: Readonly<Record<string, string>> = {}) => {
+    const r = spawnSync(process.execPath, [file, ...args], { cwd: join(import.meta.dirname, ".."), encoding: "utf8", env: { ...process.env, TSL_LAKE: lake, ...env } })
+    return { code: r.status, stderr: r.stderr }
+  }
+
+  it("gen-lean-tokens: a failed build stops the run with lake's text", () => {
+    const r = script("scripts/gen-lean-tokens.mjs", ["--check"])
+    expect(r.code).toBe(1)
+    expect(r.stderr).toContain("lake build failed:\nerror: lean/TsLean/Probe.lean:4:15: Type mismatch for TsLean\nerror: build failed")
+  })
+  it("gen-lean-tokens: a failed token dump stops the run with lean's text, the private directory named", () => {
+    const r = script("scripts/gen-lean-tokens.mjs", ["--check"], { FAKE_BUILD_OK: "1" })
+    expect(r.code).toBe(1)
+    expect(r.stderr).toContain("the token dump failed:\nerror: <tokens>/Tokens.lean:1:0: unknown module prefix")
+  })
+  it("test262-subset: a failed build is a Lean evaluation error (exit 2) with lake's text", () => {
+    const r = script("scripts/test262-subset.mjs", [])
+    expect(r.code).toBe(2)
+    expect(r.stderr).toContain("test262-subset: lake build TsLean failed:\nerror: lean/TsLean/Probe.lean:4:15: Type mismatch for TsLean\nerror: build failed")
+  })
+  it("test262-subset: a failed driver is a Lean evaluation error (exit 2) with lean's text", () => {
+    const r = script("scripts/test262-subset.mjs", [], { FAKE_BUILD_OK: "1" })
+    expect(r.code).toBe(2)
+    expect(r.stderr).toContain("test262-subset: the Lean driver failed:\nerror: <test262-driver>/T262Driver.lean:1:0: unknown module prefix")
+  })
 })
