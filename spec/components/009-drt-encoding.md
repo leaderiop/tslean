@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.27 |
+> | Revision | 1.28 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.28 (2026-12-21): CCR-EL-350 — T-P5-19 (ADR-EL-014, ADR-EL-016; EL-COMP-011 §2; follows T-P5-11, which wired Effect functions into the DRT gate without a spec change because T-P5-18 and T-P4-28/T-P4-29 held this file): §8 states how the gate compares an Effect function's run, as `packages/drt/src/effect-gate.ts` and `compare.ts` do; nothing new is specified. §8.1 *Effect functions*: a case is the arguments, one sampled reply per port operation and one value per required data field; Node runs first under one-reply stubs and no Layer and records its port calls; the oracle is asked with the argument-checked script built from them; the runs are compared channel by channel. New divergence kinds: `<node>/<lean>` over the channels (Node `throw`, `error`, `success`, `failure`, `defect`; Lean `throw`, `success`, `failure`, `defect`), `timeout/<lean>` and `unencodable/<lean>` for an Effect channel, the same-channel kinds `success/success`, `failure/failure`, `defect/defect`, and `unscripted` (the model called a declared operation with an argument list Node did not use). An agreement counts `success` with `ok` and `failure`/`defect` with `throw`. Harness rows: an ill-typed reply or data field, an interruption, an empty cause, a runner cause (`uncloneable` is `unencodable`), a call of an operation no stub binds, an `ok`/`okPost`/`throwPost` answer to an Effect request, an Effect answer to a plain request, an `unscripted` call naming no declared operation. *What is judged outside*: the arguments, the data fields and the scripted rows only; a reply of an operation Node did not call is not in the request. §8.3: a port call's arity or argument leaving its declared parameters is `unencodable`, an erased fact under a port-call argument and a cause with further reasons after the first are `shape`. §8.6: the blind spot "Effect functions run under sampled port stubs, never the module's own Layers; …" that every report states. `tsl-drt-report/1` keeps its shape (new divergence kinds and a blind spot only). |
 > | Change History | 1.27 (2026-12-19): CCR-EL-349 — T-P4-29 (ADR-EL-014, TSL-S3; follows T-P4-28, which changed `scripts/drt-mutation.mjs` without a spec change because T-P6-63 held this file): §8.7 states the harness mutation check as the script runs it. Under the PR profile a corpus mutant that survives the PR run is escalated to the nightly profile (the same seed, the case stream extended to the nightly count), judged against an unmutated nightly run of the same modules built from the unmutated sources (a failed rebuild, or an unmutated oracle that fails the nightly gate, is exit 2); a nightly kill or error takes the nightly record with `profile: "nightly"` and the PR run as `pr`, the totals count `killedNightly`, and a mutant the nightly run does not kill stays `survived` with the nightly status as `nightly`; registered equivalences are escalated too, so a claim the nightly run refutes fails the run. `uncompared` for a translator mutant is also judged per declaration: no compared case among its declaration and every corpus declaration whose body names a reaching one (transitively, whole-word match); every other corpus mutant stays at the module level. The score formula, the statuses and `tsl-drt-mutation/0` are unchanged. |
 > | Change History | 1.26 (2026-12-19): CCR-EL-347 — T-P6-22 (EL-COMP-005 revision 1.35, `tsir/0.16`): a union of primitive members may hold an array of strings (`string \| string[]`, of tag `object`); its value has no wire form of its own (§1 is unchanged): a string is `{str}`, an array is the array's own `{arr}` at the member's element (the match array's member keeps an absent capture as `{undef}`). §3: the Lean decoder takes `{arr}` to the `.object` constructor at the member's list codec, and the Node side reads an array (`Array.isArray`) as that member. |
 > | Change History | 1.25 (2026-12-18): CCR-EL-346 — T-P6-56 (ADR-EL-001, ADR-EL-004; EL-COMP-005 revision 1.33 §3, §8.1) adds the value `{ "null": true }` (§1): `null`, encoded only as a nil of a value whose type is `T \| null \| undefined` (the TSIR option whose `none` is `both`, the value form `nilable`: `{undef}`, `{null}` or the payload's own encoding). Both decoders accept it (the payload is exactly `true`), the Lean side as `TslValue.null` (`TsLean.Oracle.encNilable` / `decNilable` over the carrier `TsLean.Nilable`), and `inhabits` admits it at that option only. `null` stays refused at every other type (an option whose `none` is `null`, the `null` type, an untyped capture): the DRT generator draws `undefined` and `null` for the option of both nils, and the comparator keeps the two nils apart (`null` against `undefined` is a mismatch). |
@@ -532,10 +533,90 @@ its instances not exported, listed as not run like any such declaration.
 
 | Bucket | When | Gate |
 | --- | --- | --- |
-| `agree` | both sides completed the same way (`ok`/`ok`, `throw`/`throw`) with values equal under §8.2 and, for a backward-mode declaration, the post-state of every declared-mutated parameter equal under §8.2, and Node showed nothing §8.3 lists | counted |
+| `agree` | both sides completed the same way (`ok`/`ok`, `throw`/`throw`) with values equal under §8.2 and, for a backward-mode declaration, the post-state of every declared-mutated parameter equal under §8.2, and Node showed nothing §8.3 lists; for an Effect function, both runs on the same channel (`success`/`success`, `failure`/`failure`, `defect`/`defect`, or `throw`/`throw` before an Effect exists) with values equal under §8.2 (*Effect functions*, below) | counted |
 | `outside` | the Lean answer is `fail`, `none`, no answer within the timeout (`div?`) or a dead process (`crash`), whatever Node did; or Lean answered and Node exhausted its call stack (`RangeError: Maximum call stack size exceeded`, §7.4) | counted, never a pass; a count above the outside pin fails (§8.6) |
-| `divergence` | any other outcome pair: `ok`/`throw` either way; unequal values; a JavaScript `Error` object thrown by Node (the model has no Error value, so it equals no Lean value); a Node call that does not finish while Lean answers; a Node result, thrown value or post-state with no `tsl-value/0` form at its declared type; equal values whose post-state of a declared-mutated parameter differs (`post/ok`, `post/throw`, §8.2); equal values with a §8.3 observation | fails |
-| `harness` | the oracle answered `error`, or a line that is not one of the §7.2 shapes; the Node runner could not run the call (module load, missing export); the sample does not inhabit its declared types; an oracle answer whose post-state does not match what the declaration declares (below) | fails |
+| `divergence` | any other outcome pair: `ok`/`throw` either way; unequal values; a JavaScript `Error` object thrown by Node (the model has no Error value, so it equals no Lean value); a Node call that does not finish while Lean answers; a Node result, thrown value or post-state with no `tsl-value/0` form at its declared type; equal values whose post-state of a declared-mutated parameter differs (`post/ok`, `post/throw`, §8.2); equal values with a §8.3 observation; for an Effect function, the two runs on different channels, unequal values on one channel, or an `unscripted` answer naming a declared operation (below) | fails |
+| `harness` | the oracle answered `error`, or a line that is not one of the §7.2 shapes; the Node runner could not run the call (module load, missing export); the sample does not inhabit its declared types; an oracle answer whose post-state does not match what the declaration declares (below); an Effect run answer (`success`, `failure`, `defect`, `unscripted`) to a plain request; for an Effect function, the harness rows below | fails |
+
+**Effect functions (T-P5-11).** A function or constant whose oracle entry
+carries `effect` (§7.6) is compared by what **running** its Effect produces,
+never by the call's result (a lazy Effect has no `tsl-value/0` form); the
+engine is `packages/drt/src/effect-gate.ts`. One case is the arguments,
+sampled as for any declaration, one **reply** per port operation of `R`,
+sampled from the operation's declared channels (`succeed` at its success type
+and `fail` at its failure type, each only when that type is not `never`, and
+`die` with a string defect; weighted 4, 2 and 1), and one value per required
+data field of a port (§7.6). Node runs first, under `TsRunner.runEffect`, with
+each reply as a one-reply stub and **no** Layer of the module (a Layer would
+bind a port to code the oracle's `R` does not run), and records its port
+calls. The oracle is then asked with the **argument-checked** script built
+from those calls (§7.6 Decision 2): no operation has a default, an operation's
+rows are the distinct argument lists Node called it with, each with the
+operation's sampled reply, and an operation Node never called has no row. (The
+request a case records, `DrtCase.request`, carries the script the case was
+sampled as: every operation scripted by its reply as its default.)
+
+The two runs are compared **channel by channel** (EL-COMP-011 §2: a failure is
+never a defect, and neither is ever a success). Node's outcome is `throw` (the
+call threw a value before an Effect existed), `error` (it threw a JavaScript
+`Error` so), or the run's channel, `success`, `failure` or `defect`; Lean's is
+`throw`, `success`, `failure` or `defect` (§7.2). After the harness rows below
+and the `outside` row above (a Lean `fail`, `none`, timeout or crash; a Node
+call-stack `RangeError`), in this order:
+
+- `{"unscripted"}` naming an operation the services record declares is a
+  `divergence` of kind **`unscripted`** (the model called that operation with
+  an argument list Node did not use), whatever Node did, a Node timeout or an
+  `unencodable` outcome included; never an agreement, never a skip.
+- Node did not finish while Lean answered: **`timeout/<lean>`**. Node's channel
+  value or one of its port-call arguments leaves its declared type, or a value
+  cannot be copied between the runner and its worker (the runner's
+  `uncloneable` cause): **`unencodable/<lean>`** (§8.3). `<lean>` is `throw`,
+  `success`, `failure` or `defect`.
+- The two outcomes on different channels: **`<node>/<lean>`**, `<node>` one of
+  `throw`, `error`, `success`, `failure`, `defect` and `<lean>` one of `throw`,
+  `success`, `failure`, `defect`, the two different (`throw/success`,
+  `error/failure`, `success/throw`, `success/failure`, `failure/defect`,
+  `defect/success`, …). A Node `throw` or `error` against a Lean `throw` is the
+  same outcome (both threw before an Effect existed) and is compared as a plain
+  thrown value (§8.2; `throw/throw`, `error/throw`, `shape`).
+- Both on one channel: the value is compared under §8.2 at the channel's
+  declared type, by the plain comparator, so every equivalence, the error rule
+  and the §8.3 observations are those of a returned or thrown value: a
+  `success` at `A` as a result, a `failure` at `E` as a thrown value at a
+  declared thrown type, a `defect` untyped as an opaque thrown value (a
+  JavaScript `Error` defect compared with the model's error record
+  `{name, message}` exactly as a thrown one is, T-P6-43). An unequal value is
+  the same-channel kind **`success/success`**, **`failure/failure`** or
+  **`defect/defect`**; a §8.3 observation stays `shape`.
+
+An agreement records its channel; the report counts a `success` agreement with
+the agreeing `ok` cases and a `failure` or `defect` agreement with the agreeing
+`throw` cases (§8.6), so TESTED(K, seed) counts them alike. The `…/ok` kinds
+stay the plain call's.
+
+*Harness rows of an Effect function* (each a `harness` failure, never a pass):
+a sampled reply or data field that does not encode at its type, or that the
+oracle's decoders reject (the case is ill-typed, a generator defect, as for an
+argument); the run was **interrupted** (interruption is not modelled, EL-COMP-011 §2) or
+failed with an **empty cause** (no reason): neither is one of the three
+channels; a **runner cause**: the export is not callable or did not produce an
+Effect, the run needs an asynchronous boundary (the admitted surface is
+synchronous, EL-COMP-011 §7), the module or its `effect` runtime does not load,
+the worker died (an `uncloneable` cause is `unencodable`, above); the runner
+recorded a call of an operation no stub binds; the oracle answered `ok`,
+`okPost` or `throwPost` to an Effect request (an Effect entry answers its run,
+§7.6); and an `{"unscripted"}` answer that names no operation of the services
+record (a gap in the script the harness built, §7.2).
+
+*What is judged outside.* Whether the input is outside the model, which the
+oracle must answer alike (`{"fail": "input:nonIntegral"}`, §7.4; a
+disagreement either way is a `harness` failure), is judged over what the
+compared request carries: the arguments, the required data fields (in every
+request), and the rows of the argument-checked script, their argument lists
+and the reply of each operation that has a row. The reply of an operation
+Node did not call is not in the request: the oracle never reads it, and it is
+never judged.
 
 ### 8.2 Value comparison
 
@@ -675,6 +756,24 @@ timer is not held by the event loop and is not counted. The same limits apply to
 gate fails on a runner fault" therefore means a runner fault the runner
 observes.
 
+*An Effect run (T-P5-11).* The channel value of an Effect run is captured
+where a result (`success`) or a thrown value (`failure`, `defect`) is, so the
+observations above apply to it unchanged, and every argument is still held to
+being unchanged by the call. Three more are the run's own. A **port call**
+whose arity is not the operation's declared parameter count, or one of whose
+arguments does not encode at, or does not inhabit, the parameter's declared
+type, is the program leaving its declared types: an `unencodable` divergence
+(§8.1, `unencodable/<lean>`), named `$port<i>.arg<j>` (the `i`-th call of the
+run, its `j`-th argument). An **erased fact** under a port-call argument (an
+instance of a class, an accessor, a function, symbol keys, a hole, at
+`$port<i>.arg<j>…`) is a `shape` divergence, except an instance of a class
+admitted as a record where the parameter's type reads that record (the same
+walk as for an argument, above). A **cause that holds more reasons** than the
+first (a cause that combines several failures or defects) is a `shape`
+divergence naming the count: the model's run ends at its first fault, so the
+further reasons have no counterpart. An Effect `Option`/`Result` inside the
+outcome is read as its tagged record (§7.6) and is no erased fact.
+
 ### 8.4 The sentinel spellings
 
 The canonical encoding (§3) spells a string whose units are `NaN`, `+Inf`
@@ -717,7 +816,10 @@ inputs are trees; "function-typed parameters", since such a declaration is
 not run, §8.7; "class members are not run on their own", §8; and "an instance
 of a class admitted as a record is compared by its own enumerable data
 properties … the prototype is checked by the class name, not by identity", §8.3; and "an extra own property of a plain
-object at a declared plain record type … in the result or the thrown value is not compared", §8.3); `divergences.json` lists each
+object at a declared plain record type … in the result or the thrown value is not compared", §8.3; and "Effect functions run under sampled port
+stubs, never the module's own Layers; each port operation answers one reply per case, whatever its arguments; the
+arguments of the model's port calls are checked against Node's, but their order and multiplicity, and a call Node
+made that the model does not make, are not compared", §8.1 and §7.6 Decisions 1 and 2, T-P5-11); `divergences.json` lists each
 divergence with its kind, status, occurrences, first input, minimal input,
 both sides' outcomes and a replay command (the run seed, the cases per
 declaration and the declaration: a declaration's cases per profile are
