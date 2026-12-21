@@ -65,6 +65,14 @@ describe("local time under realm.8 (T-P6-54)", () => {
     expect(diagnostic("fieldsCtor")?.message).toContain("`new Date(year, month, …)` reads its fields in the host time zone")
   })
 
+  it("a local setter argument that is not a plain number stays TSL-E214 (Date.setLocal's argument check)", () => {
+    // `new Date(t).setHours(1, m)` with `m: number | undefined`: JS gives NaN for `m === undefined`; without the check the
+    // form would pass an `Option JsNum` where the model takes a `JsNum` (ill-typed Lean).
+    expect(outcome("optMin")).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
+    expect(forms("optMin")).toEqual([])
+    expect(diagnostic("optMin")?.message).toContain("a `Date` setter argument that is not a plain number")
+  })
+
   it("every module states the eight realm assumptions; the eighth verbatim from D-17", () => {
     const realm = module.assumptions.filter((a) => /^a:realm\.[1-8]$/.test(a.id))
     expect(realm.map((a) => a.id)).toEqual(["a:realm.1", "a:realm.2", "a:realm.3", "a:realm.4", "a:realm.5", "a:realm.6", "a:realm.7", "a:realm.8"])

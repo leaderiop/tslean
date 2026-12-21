@@ -79,6 +79,10 @@ export interface OracleEntry {
    * answer is `{"success"}` / `{"failure"}` / `{"defect"}` / `{"unscripted"}` (or `{"throw"}` when the call throws
    * before an Effect exists). Absent for every other entry. */
   readonly effect?: OracleEffect
+  /** Present when the program reads local time (realm.8, T-P6-54; `programReadsLocalTime`): the oracle is parametric in
+   * the zone and its `main` instantiates it from `TSL_ZONE` (UTC when unset), while Node answers in the process's zone,
+   * so a DRT run must state its zone or run in UTC (`zonelessProblem` in `@ts-lean/drt`). Absent: no zone is read. */
+  readonly readsLocalTime?: true
 }
 
 /** The Effect channels and the services record of an answered Effect entry (T-P5-14): what the DRT samples stub replies
@@ -570,5 +574,6 @@ export function renderProgramOracle(view: OracleView): ProgramOracle {
   }
   const root = renderOracleRoot(oracles, paths, view.lean, zone)
   files["Oracle.lean"] = `${root.imports.join("\n")}\n\n${root.body}\n`
-  return { files, table: oracles.flatMap((o) => o.entries) }
+  const table = oracles.flatMap((o) => o.entries)
+  return { files, table: zone.length === 0 ? table : table.map((e) => ({ ...e, readsLocalTime: true as const })) }
 }

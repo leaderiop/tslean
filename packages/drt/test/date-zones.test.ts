@@ -7,7 +7,7 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../../translate/src/index.ts"
 import { prepareWorkspace, processToolchain, readLakefile, resolveLake } from "../../cli/src/lean/index.ts"
-import { ZONE_ENV, runDrt, zoneProblem } from "../src/run.ts"
+import { ZONE_ENV, mergeReports, runDrt, zonelessProblem, zoneProblem } from "../src/run.ts"
 import type { DrtFunction, DrtReport, OracleCommand } from "../src/run.ts"
 // @ts-expect-error -- a plain ES module of the grid generators, with no declaration file
 import { readSnapshot, ZONES } from "../../../scripts/grids/date-zones.mjs"
@@ -52,7 +52,10 @@ beforeAll(async () => {
   functions = translation.oracle.map((e) => ({
     key: e.key, module: e.module, name: e.name, exportName: e.exportName, kind: e.kind, exported: e.exported, params: e.params,
     result: e.result, throws: e.throws, refused: e.refused, modulePath: join(REPO, e.module), mutatesParams: [], mutatesCaptures: false, async: false,
+    // as `corpusFunctions` (packages/cli/src/pipeline/drt-corpus.ts) maps it
+    ...(e.readsLocalTime === true ? { readsLocalTime: true } : {}),
   }))
+  expect(functions.every((f) => f.readsLocalTime === true)).toBe(true)
   const dir = mkdtempSync(join(tmpdir(), "tsl-date-zones-"))
   dirs.push(dir)
   const problem = prepareWorkspace(dir, { repository: REPO, packageName: readLakefile(REPO).name!, root: ROOT, proofs: null, oracle: { exe: "tsl-oracle", root: `${ROOT}.Oracle` } })
@@ -66,18 +69,43 @@ beforeAll(async () => {
   oracle = { command: join(dir, ".lake/build/bin/tsl-oracle"), args: [], cwd: dir }
 }, 1800000)
 
-/** One DRT run in `zone`, in a child Node whose `TZ` and {@link ZONE_ENV} are the zone's. */
-function runInZone(zone: SnapshotZone, env: Readonly<Record<string, string>> = {}, stated = true): DrtReport {
+interface RunOptions {
+  /** Overrides of the child's environment; `null` removes the variable. */
+  readonly env?: Readonly<Record<string, string | null>>
+  /** The run states its zone (`DrtOptions.zone`). */
+  readonly stated?: boolean
+  readonly functions?: readonly DrtFunction[]
+}
+
+/** One DRT run in `zone`, in a child Node whose `TZ` and {@link ZONE_ENV} are the zone's (unless `env` overrides them). */
+function runInZone(zone: SnapshotZone, options: RunOptions = {}): DrtReport {
   const dir = mkdtempSync(join(tmpdir(), "tsl-date-zone-run-"))
   dirs.push(dir)
   const input = join(dir, "run.json")
-  writeFileSync(input, JSON.stringify({ functions, tsir: modules, modules: [{ path: REL, tsirHash: "0".repeat(64) }], oracle, seed: SEED, cases: CASES, timeoutMs: 8000, zone: stated ? { name: zone.zone, table: tableText(zone) } : null }))
+  const stated = options.stated ?? true
+  writeFileSync(input, JSON.stringify({ functions: options.functions ?? functions, tsir: modules, modules: [{ path: REL, tsirHash: "0".repeat(64) }], oracle, seed: SEED, cases: CASES, timeoutMs: 8000, zone: stated ? { name: zone.zone, table: tableText(zone) } : null }))
+  const env: Record<string, string | undefined> = { ...process.env, TZ: zone.zone, [ZONE_ENV]: tableText(zone) }
+  for (const [key, value] of Object.entries(options.env ?? {})) {
+    if (value === null) delete env[key]
+    else env[key] = value
+  }
   const out = execFileSync(process.execPath, ["--no-warnings", join(REPO, FIXTURE, "run-zone.ts"), input], {
     cwd: join(REPO, FIXTURE),
-    env: { ...process.env, TZ: zone.zone, [ZONE_ENV]: tableText(zone), ...env },
+    env,
     encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
   })
   return JSON.parse(out) as DrtReport
+}
+
+/** The stderr of a child run that fails (its `runDrt` throws). */
+function refusalOf(run: () => unknown): string {
+  try {
+    run()
+  } catch (failure) {
+    return String((failure as { stderr?: unknown }).stderr ?? failure)
+  }
+  throw new Error("the run was not refused")
 }
 
 describe("the DRT runs a local-time Date program once per zone of the matrix (T-P6-54)", () => {
@@ -107,12 +135,66 @@ describe("the DRT runs a local-time Date program once per zone of the matrix (T-
     const ny = zones.find((z) => z.zone === "America/New_York")!
     const utc = zones.find((z) => z.zone === "UTC")!
     // Node is in UTC but the oracle inherits New York's table, so the run cannot state a zone (zoneProblem refuses
-    // it): a model whose offset function is not Node's must show divergences. This is the DRT rule of spec 007 §10:
-    // the oracle's zone is the run's.
-    const report = runInZone(utc, { [ZONE_ENV]: tableText(ny) }, false)
+    // it), and a zone-less run of a program that reads local time with TSL_ZONE set is refused too (zonelessProblem).
+    // With the functions' readsLocalTime dropped, which bypasses both guards, a model whose offset function is not
+    // Node's must show divergences. This is the DRT rule of spec 007 §10: the oracle's zone is the run's.
+    const unflagged = functions.map(({ readsLocalTime: _, ...f }) => f)
+    const report = runInZone(utc, { env: { [ZONE_ENV]: tableText(ny) }, stated: false, functions: unflagged })
     expect(report.zone).toBeUndefined()
     expect(report.verdict).toBe("fail")
     expect(report.divergences.map((d) => d.key)).toContain(`v:${REL}#hourOf`)
+  })
+})
+
+describe("a run that states no zone (the CLI's `ts-lean drt`) of a program that reads local time (T-P6-54, review F4)", () => {
+  let utcRun: DrtReport | undefined
+  it("is refused in a process that is not in UTC, or whose TSL_ZONE is set, before anything runs", { timeout: 600000 }, () => {
+    const zones = readSnapshot().zones as SnapshotZone[]
+    const ny = zones.find((z) => z.zone === "America/New_York")!
+    // the host in Berlin, TSL_ZONE unset: the oracle would answer in UTC and Node in Berlin (one spurious divergence
+    // per local-time function before the guard)
+    expect(refusalOf(() => runInZone(ny, { env: { TZ: "Europe/Berlin", [ZONE_ENV]: null }, stated: false }))).toMatch(/drt: v:\S+ reads local time \(realm\.8\) and the run states no zone: the oracle answers in UTC \(TSL_ZONE unset\) while Node answers in the process's zone Europe\/Berlin/)
+    // TZ unset: the host's zone (whatever it is) is resolved, never assumed UTC
+    expect(refusalOf(() => runInZone(ny, { env: { TZ: "America/New_York", [ZONE_ENV]: null }, stated: false }))).toMatch(/process's zone America\/New_York/)
+    // in UTC but with a table nothing checks
+    expect(refusalOf(() => runInZone(ny, { env: { TZ: "UTC" }, stated: false }))).toMatch(/reads local time \(realm\.8\) and the run states no zone, but TSL_ZONE is set/)
+  })
+
+  it("runs in UTC with TSL_ZONE unset, agrees with the oracle and reports the zone as UTC", { timeout: 1800000 }, () => {
+    const utc = (readSnapshot().zones as SnapshotZone[]).find((z) => z.zone === "UTC")!
+    for (const tz of ["UTC", "Etc/UTC"]) {
+      const report = runInZone(utc, { env: { TZ: tz, [ZONE_ENV]: null }, stated: false })
+      expect(report.zone, tz).toBe("UTC")
+      expect(report.divergences, tz).toEqual([])
+      expect(report.harness, tz).toEqual([])
+      expect(report.verdict, tz).toBe("pass")
+      utcRun = report
+    }
+  })
+
+  it("zonelessProblem: only a program that reads local time needs UTC; GMT's +00:00 counts as UTC", () => {
+    const plain = functions.map(({ readsLocalTime: _, ...f }) => f)
+    expect(zonelessProblem(plain, { [ZONE_ENV]: "0" }, "Europe/Berlin")).toBeNull()
+    expect(zonelessProblem(functions, {}, "Europe/Berlin")).toMatch(/process's zone Europe\/Berlin/)
+    expect(zonelessProblem(functions, {}, "Etc/Unknown")).toMatch(/process's zone Etc\/Unknown/)
+    for (const z of ["UTC", "Etc/UTC", "Etc/GMT", "GMT", "+00:00"]) expect(zonelessProblem(functions, {}, z), z).toBeNull()
+    expect(zonelessProblem(functions, { [ZONE_ENV]: "0" }, "UTC")).toMatch(/TSL_ZONE is set/)
+  })
+
+  it("mergeReports keeps the shards' zone and rejects shards of different zones (review F3)", () => {
+    const report = utcRun!
+    expect(report.functions.length).toBeGreaterThan(1)
+    const half = Math.floor(report.functions.length / 2)
+    const a: DrtReport = { ...report, functions: report.functions.slice(0, half) }
+    const b: DrtReport = { ...report, functions: report.functions.slice(half) }
+    const merged = mergeReports([a, b])
+    expect(merged.zone).toBe("UTC")
+    expect(merged.functions.map((f) => f.key)).toEqual(report.functions.map((f) => f.key))
+    expect(() => mergeReports([a, { ...b, zone: "America/New_York" }])).toThrow("drt: shard reports of different runs")
+    const { zone: _a, ...zonelessA } = a
+    const { zone: _b, ...zonelessB } = b
+    expect(() => mergeReports([a, zonelessB])).toThrow("drt: shard reports of different runs")
+    expect(mergeReports([zonelessA, zonelessB]).zone).toBeUndefined()
   })
 })
 

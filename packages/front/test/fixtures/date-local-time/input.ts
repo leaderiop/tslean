@@ -39,3 +39,8 @@ export function setOnParam(d: Date): number {
 export function fieldsCtor(): Date {
   return new Date(2020, 1, 1)
 }
+// Refused: a local setter argument that is not a plain number (`setHours(1, undefined)` gives NaN in JS; the model
+// takes a JsNum per field), TSL-E214 by `Date.setLocal`'s argument check.
+export function optMin(t: number, m: number | undefined): number {
+  return new Date(t).setHours(1, m)
+}

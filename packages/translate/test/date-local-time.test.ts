@@ -152,6 +152,20 @@ describe("local time (realm.8) in the real Lean compiler against Node in every z
     expect(translation.files[`${translation.root}/Oracle.lean`]).toContain("let zone ← TsLean.JsDate.Zone.ofEnv")
   })
 
+  it("each declaration's leanLine is its `def` line in a module that binds the zone (the zone line shifts the block)", async () => {
+    const mod = await fixture()
+    const translation = translate([mod])
+    const file = translation.modules.get(REL)!.file
+    const lines = translation.files[file]!.split("\n")
+    expect(lines).toContain(ZONE_VARIABLE)
+    const decls = [...translation.declarations.values()].filter((d) => d.module === REL && d.kind === "function")
+    expect(decls.length).toBe(mod.functions.length)
+    for (const d of decls) {
+      const name = d.id.slice(d.id.indexOf("#") + 1)
+      expect(lines[d.leanLine - 1], `${name} at line ${d.leanLine}`).toMatch(new RegExp(`^\\s*def ${name}(?![\\w'])`))
+    }
+  })
+
   it("every row agrees with Node in every zone of the matrix (gap and overlap rows included)", { timeout: 1800000 }, async () => {
     const mod = await fixture()
     const snapshot = readSnapshot()

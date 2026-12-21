@@ -94,6 +94,10 @@ export interface DrtFunction {
    * {@link DrtInputDomain} per domain (`DrtReport.inputDomains`). Absent or empty: every parameter is drawn from its
    * TSIR type. */
   readonly schemaDomains?: readonly SchemaParam[]
+  /** The program reads local time (the oracle entry's `readsLocalTime`, realm.8, T-P6-54): its oracle instantiates the
+   * zone from `TSL_ZONE` (UTC when unset) and Node reads the process's, so a run without a stated zone is admitted only
+   * in UTC ({@link zonelessProblem}). Absent: the program reads no zone. */
+  readonly readsLocalTime?: boolean
 }
 
 /** A {@link DrtFunction} the gate runs as an Effect. */
@@ -135,6 +139,27 @@ export function zoneProblem(zone: DrtZone, env: Readonly<Record<string, string |
   if (env[ZONE_ENV] !== zone.table) return `a run in zone ${zone.name} must run in a process whose ${ZONE_ENV} is its offset table (the oracle reads it from the environment it inherits)`
   return null
 }
+
+/** The IANA names Node resolves a zone of offset 0 at every instant to (`Intl.DateTimeFormat().resolvedOptions()`:
+ * `TZ=UTC`, `Etc/UTC`, `Etc/GMT`, `Universal`, … give `UTC`; `TZ=GMT` gives `+00:00`). */
+const UTC_ZONES: ReadonlySet<string> = new Set(["UTC", "Etc/UTC", "Etc/GMT", "GMT", "+00:00"])
+
+/** Why a run that states no zone cannot run `functions` in a process whose environment is `env` and whose resolved zone
+ * is `hostZone`, or `null` (realm.8, spec 007 §10 *The DRT rule*). A program that reads local time has an oracle whose
+ * `main` instantiates the zone from {@link ZONE_ENV} and falls back to UTC when it is unset, while the Node side answers
+ * in the process's zone: without a stated zone ({@link DrtOptions.zone}, checked by {@link zoneProblem}) the two agree
+ * only when the process is in UTC and {@link ZONE_ENV} is unset; any other host would report one spurious divergence
+ * per local-time function. A program that reads no local time runs in any zone. */
+export function zonelessProblem(functions: readonly DrtFunction[], env: Readonly<Record<string, string | undefined>>, hostZone: string): string | null {
+  const local = functions.find((f) => f.readsLocalTime === true)
+  if (local === undefined) return null
+  if (env[ZONE_ENV] !== undefined) return `${local.key} reads local time (realm.8) and the run states no zone, but ${ZONE_ENV} is set: the oracle would read that table while nothing checks that Node's zone is its; state the run's zone (DrtOptions.zone) or unset ${ZONE_ENV} and run in UTC`
+  if (!UTC_ZONES.has(hostZone)) return `${local.key} reads local time (realm.8) and the run states no zone: the oracle answers in UTC (${ZONE_ENV} unset) while Node answers in the process's zone ${hostZone}; run it in a process with TZ=UTC, or state the zone (DrtOptions.zone with TZ and ${ZONE_ENV} set)`
+  return null
+}
+
+/** The zone Node resolves for this process (`TZ`, or the host's). */
+const hostZoneName = (): string => new Intl.DateTimeFormat().resolvedOptions().timeZone
 
 const hostEnv = (): Readonly<Record<string, string | undefined>> => (globalThis as unknown as { readonly process: { readonly env: Readonly<Record<string, string | undefined>> } }).process.env
 
@@ -805,7 +830,8 @@ export interface DrtReport {
    * T-P5-12): no domain was recorded. */
   readonly inputDomains?: readonly DrtInputDomain[]
   /** The zone the run was in (`DrtOptions.zone`'s name, T-P6-54): a Date program's local-time answers are this zone's.
-   * Absent: the run stated none. */
+   * `UTC` for a run that states no zone of a program that reads local time (admitted only in UTC, `zonelessProblem`).
+   * Absent: the run stated none and the program reads no local time. */
   readonly zone?: string
   readonly warnings: readonly string[]
   readonly blindSpots: readonly string[]
@@ -1300,7 +1326,12 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
   if (opts.zone !== undefined) {
     const problem = zoneProblem(opts.zone, hostEnv())
     if (problem !== null) throw new Error(`drt: ${problem}`)
+  } else {
+    const problem = zonelessProblem(opts.functions, hostEnv(), hostZoneName())
+    if (problem !== null) throw new Error(`drt: ${problem}`)
   }
+  // A zone-less run of a program that reads local time is a UTC run (`zonelessProblem` admitted it): the report says so.
+  const zone = opts.zone?.name ?? (opts.functions.some((f) => f.readsLocalTime === true) ? "UTC" : undefined)
   const sorted = [...opts.functions].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
   const notRun: { key: string; reason: string }[] = []
   const runnable: DrtFunction[] = []
@@ -1408,7 +1439,7 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
   // lists the not-run ones of the whole selection, as it lists `notRun`; a runnable one of another shard is that shard's.
   const notRunKeys = new Set(notRun.map((n) => n.key))
   const inputDomains = [...runnable.flatMap((f) => runs.get(f.key)!.inputDomains), ...sorted.filter((f) => notRunKeys.has(f.key)).flatMap((f) => inputDomainsOf(f, [], opts.codec))]
-  return withZone(finalizeReport(opts, functions, notRun, divergenceRecords, harness, faultWarnings, inputDomains), opts.zone?.name)
+  return withZone(finalizeReport(opts, functions, notRun, divergenceRecords, harness, faultWarnings, inputDomains), zone)
 }
 
 /** The report with its zone recorded after `inputDomains` (none when the run stated none). */
