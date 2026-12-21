@@ -112,3 +112,27 @@ D-17: `new Date(str)` / `Date.parse` stay `TSL-E214` until this task lands. temp
 - Deviations: 1. A day the month does not have (`2019-02-29`) and an offset hour of 24 or more fail `unsupported`, not NaN: V8 rolls the first over and answers NaN to the second, so no value is claimed (spec 006 §4). 2. The host comparison has no local date-time near `+275760`: after 2040 the pinned zone tables keep their last offset, V8 applies DST by an equivalent year. 3. A string literal union argument stays `TSL-E214`.
 - Open: none filed. This task does not raise TSL-C3.
 - Next: reviewer per §9; the diff qualifies for the train (§9.1).
+
+### 2026-12-21T21:37Z · wf121-rev-T-P6-55 · review → review (approved (train))
+- Verdict: approved (train).
+- Did: PROTOCOL §9 steps 1 to 5 (pre-merge gate). Tracker diff empty; 31 changed paths, all inside `touches` on `main`; no solo exception applies (`vitest.config.ts` is `SPAWNING_TESTS` membership only).
+- Acceptance (re-run by the reviewer):
+  - `npx vitest run packages/translate/test/date-string-parse.test.ts packages/front/test/date-string-parse.test.ts` → exit 0, 9 passed
+  - `lake build TsLean TsLean.Tests` → exit 0; `node scripts/check-lean-axioms.mjs TsLean` → exit 0, clean
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; regenerated after the rebase: no diff
+  - `pnpm check` exits 0: left to the merge train (§9.1)
+- Pre-merge gate, on the branch rebased onto 069b017de, each exit 0: `pnpm typecheck:packages`, `check-front-hygiene`, `check-lean-seam`, `check-plan`, `--touches-diff T-P6-55`, `check-registries`, `check-links`, `check-ccr`, `gen-lean-grids --check`, `gen-tsir-goldens --check`, `gen-corpus-lean --check`; check-steps 50, 51, 71-census-freshness, 71-tsir-determinism, 72, 73, 74, 75, 76, 80-lake-oracle, 83, 84, 88, 89, 90; `npx vitest run packages/tsir` → 2109 passed, `packages/front` → 9040 passed, `packages/translate` → 3343 passed; `packages/cli/test/verify.test.ts tests/check-plan.test.ts` → 260 passed; the 8 train-bounce guard files → 312 passed. Then rebased onto 66b233ecc (one plan-only commit, no input of these checks except `check-plan`, re-run: exit 0).
+- Tree: f9bc5d1812e711b8e4c89abe07d3a0a33f3b5920 before this entry; base main 66b233ecc.
+- Baseline-only: n/a (no full check: the train runs it). No failure in any run above.
+- Probes:
+  - Fuzz (throwaway, seeded): 4500 strings (2500 from a format generator with boundary fields, 2000 with one-character edits) in each of the 9 matrix zones, the Lean `parse` against Node's `Date.parse` and an independent regular expression for the format: 39573 cases (14418 values, 9090 NaN, 16065 `unsupported`), 0 disagreements. Left out: 927 local date-times after 2039 (deviation 2).
+  - Front end: `xs.map(Date.parse)`, `const p = Date.parse`, `Date["parse"]` and `Date(s)` without `new` are refused; an alias, a template literal type, a narrowed optional and a callback body extract with `a:realm.8`; a shadowed `Date` never selects the form.
+  - 17 hand-applied mutations, 17 killed, 0 survivors. `DateParse.lean` (11: year width, `+` year width, milliseconds width, absent day, offset minutes dropped, leap year in `daysInMonth` and in `fieldsMs`, `Z` as local, impossible day before NaN, sign of a negative year, optional offset colon) → `Tests/DateParse.lean`; `expr.ts` `Date.parse` refusal dropped, `forms.ts` any argument accepted, `realm.ts` without `Date.parse` → front `date-string-parse.test.ts`; `facade.ts` `ofString` → `parse` → translate `date-string-parse.test.ts`; the new test itself: an in-format string listed as outside, and a lenient string listed as in-format, both rejected.
+- Regenerated artifacts: census unchanged by the regeneration; TSIR goldens, Lean corpus and digest unchanged.
+- Hubs: hub `packages/front/src/lower/expr.ts`: clean; hub `packages/tsir/src/builtins/forms.ts`: clean; hub `packages/translate/src/facade.ts`: clean (no co-holder on `main`).
+- Flakes: none.
+- Deviations: 1. accepted: `2019-02-29` and an offset hour of 24 are `unsupported`, so no value is claimed where V8's answer is its own; the criterion's NaN fields are the ones outside the format's table, and those agree with Node. 2. accepted: a limit of T-P6-54's pinned zone tables (1800-2040), not of the parse. 3. accepted: a refusal, never an external. 4. accepted: `owner` is as on `main`.
+- Open: `git merge-tree` with `tsl/T-P5-19-effect-divergence-kinds-spec` conflicts in `spec/README.md` only (append-only Change History and revision: the second to land keeps both entries, §9.1 step 2).
+- Next: the merge train.
+
+train: ready
