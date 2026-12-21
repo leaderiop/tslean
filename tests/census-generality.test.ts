@@ -20,7 +20,7 @@ import {
   tscErrorCount,
   typeInputOf,
 } from "../scripts/lib/census-generality.mjs"
-import { reportDeclarations, tslC3, tslC3Line } from "../packages/cli/src/tsl-c3.ts"
+import { realmReliance, realmRelianceLine, reportDeclarations, tslC3, tslC3Line } from "../packages/cli/src/tsl-c3.ts"
 
 /** T-P6-02: the pure half of `tsl-census.mjs --corpus generality` (grouping by
  * code then construct, the idiom/consequence classes, the ranking, determinism). */
@@ -35,6 +35,7 @@ const gc = ({ libraries, header }: { libraries: { name: string }[]; header: obje
 
 type Outcome = { decl: string; status: string }
 type Translated = { id: string; status: string }
+type Reliance = { decl: string; assumption: string }
 
 /**
  * What `ts-lean verify --project` reports for a library whose build passes
@@ -42,9 +43,10 @@ type Translated = { id: string; status: string }
  * type-only declaration the translator saw, each translated declaration built.
  * `extraRows` adds rows of verify's own (a synthesized type). `printed` is the
  * `verify: TSL-C3` line a correct `ts-lean verify` prints for that manifest and
- * those rows (a getter, so a test that edits them keeps it in step).
+ * those rows (a getter, so a test that edits them keeps it in step), and
+ * `printedRealm` its `verify: realm reliances` line for `reliances` (T-P6-59).
  */
-function verifyOf(outcomes: readonly Outcome[], translation: readonly Translated[], extraRows: object[] = []) {
+function verifyOf(outcomes: readonly Outcome[], translation: readonly Translated[], extraRows: object[] = [], reliances: readonly Reliance[] = []) {
   const tr = new Map(translation.map((t) => [t.id, t.status]))
   const row = (id: string, extraction: string, status: string | undefined) => ({
     id,
@@ -53,7 +55,7 @@ function verifyOf(outcomes: readonly Outcome[], translation: readonly Translated
     build: status === "emitted" ? "built" : "not-reached",
   })
   return {
-    manifest: { refused: outcomes.filter((o) => o.status === "refused").map((o) => ({ decl: o.decl })), typeSpans: outcomes.filter((o) => o.status === "typeOnly").map((o) => ({ decl: o.decl })) },
+    manifest: { refused: outcomes.filter((o) => o.status === "refused").map((o) => ({ decl: o.decl })), typeSpans: outcomes.filter((o) => o.status === "typeOnly" || (o.status === "extracted" && o.decl.startsWith("t:"))).map((o) => ({ decl: o.decl })) },
     declarations: [
       ...outcomes.filter((o) => o.status === "refused").map((o) => row(o.decl, "refused", undefined)),
       ...outcomes.filter((o) => o.status === "extracted").map((o) => row(o.decl, "extracted", tr.get(o.decl))),
@@ -63,12 +65,14 @@ function verifyOf(outcomes: readonly Outcome[], translation: readonly Translated
     get printed(): string | null {
       return `verify: ${tslC3Line(tslC3(reportDeclarations(this.manifest, this.declarations)))}`
     },
+    printedRealm: `verify: ${realmRelianceLine(realmReliance(outcomes.map((o) => ({ id: o.decl, extraction: o.status as "extracted", translation: "", build: "" })), reliances))}` as string | null,
   }
 }
 
-function lib(name: string, rows: { outcomes: object[]; diagnostics: object[]; translation?: object[] | null }) {
+function lib(name: string, rows: { outcomes: object[]; diagnostics: object[]; translation?: object[] | null; realmReliances?: Reliance[] }) {
   const translation = rows.translation ?? []
-  return { name, project: `fixtures/generality/${name}/tsconfig.ts-lean.json`, problem: null, outcomes: rows.outcomes, diagnostics: rows.diagnostics, translation, verify: verifyOf(rows.outcomes as Outcome[], (translation ?? []) as Translated[]) }
+  const realmReliances = rows.realmReliances ?? []
+  return { name, project: `fixtures/generality/${name}/tsconfig.ts-lean.json`, problem: null, outcomes: rows.outcomes, diagnostics: rows.diagnostics, translation, realmReliances, verify: verifyOf(rows.outcomes as Outcome[], (translation ?? []) as Translated[], [], realmReliances) }
 }
 
 const REGEX = "Regular expressions are outside the verified subset: regular expression literal"
@@ -406,7 +410,7 @@ describe("TSL-C3 counting definition (H-15)", () => {
     const report = renderGeneralityReport(doc)
     expect(report).toContain("**TSL-C3 (H-15): 50.00 %** across 1 of 1 scored libraries (2 re-exports left out): 3/6 declarations end to end (50.00 %)")
     expect(report).toContain("; type-only 1/2 end to end (1 translated), 1 type declarations refused")
-    expect(report).toContain("| h@1 | 8 | 2 | 2 | 2 | 2 | 2/3 | 1/2 | 3/6 = 50.00 % | 2/2 (0 refused) | 1/2 |")
+    expect(report).toContain("| h@1 | 8 | 2 | 2 | 2 | 2 | 2/3 | 1/2 | 3/6 = 50.00 % | 0/2 (realm.6: 0, realm.7: 0, realm.8: 0) | 2/2 (0 refused) | 1/2 |")
   })
 
   it("counts a declaration only end to end: extracted, translated and in the Lean build", () => {
@@ -505,6 +509,89 @@ describe("TSL-C3 counting definition (H-15)", () => {
     expect(committed.summary.tslC3.declarations).toBe(committed.libraries.reduce((n: number, l: { tslC3: { declarations: number } }) => n + l.tslC3.declarations, 0))
     expect(committed.summary.tslC3.endToEnd).toBe(committed.libraries.reduce((n: number, l: { tslC3: { endToEnd: number } }) => n + l.tslC3.endToEnd, 0))
     expect(censusViolations(committed)).toEqual([])
+  })
+})
+
+/** T-P6-59 (D-17): the per-library count of extracted declarations resting on a located realm.6/7/8 reliance. */
+describe("the realm-reliance column (T-P6-59)", () => {
+  const outcomes = [
+    extracted("v:r.ts#six", "r.ts", 0),
+    extracted("v:r.ts#many", "r.ts", 20),
+    extracted("v:r.ts#none", "r.ts", 40),
+    { decl: "t:r.ts#Klass", status: "extracted", codes: [], span: span("r.ts", 60, 70) },
+    refused("v:r.ts#x", "r.ts", 80, 90, ["TSL-E208"]),
+  ]
+  const reliances = [
+    { decl: "v:r.ts#six", assumption: "a:realm.6" },
+    // Three reliances on realm.7 and one on realm.8: once per realm, once in the total.
+    { decl: "v:r.ts#many", assumption: "a:realm.7" },
+    { decl: "v:r.ts#many", assumption: "a:realm.7" },
+    { decl: "v:r.ts#many", assumption: "a:realm.7" },
+    { decl: "v:r.ts#many", assumption: "a:realm.8" },
+  ]
+  const translation = ["six", "many", "none"].map((n) => ({ id: `v:r.ts#${n}`, kind: "function", status: "emitted" }))
+  const measured = (realmReliances: Reliance[]) => lib("r@1", { outcomes, diagnostics: [], translation, realmReliances })
+  const doc = (l: object) => generalityCensus({ libraries: [l as { name: string }], groups: { scored: ["r@1"], controls: [] }, header: {} })
+  const figure = "2/3 (realm.6: 1, realm.7: 1, realm.8: 1)"
+
+  it("counts declarations, not reliances: once per realm and once in the total, over the extracted values", () => {
+    const census = doc(measured(reliances))
+    expect(census.libraries[0].realmReliance).toEqual({ extracted: 3, reliant: 2, realms: { "realm.6": 1, "realm.7": 1, "realm.8": 1 } })
+    expect(census.libraries[0]).not.toHaveProperty("verifyPrintedRealm")
+    expect(censusViolations(census)).toEqual([])
+    const report = renderGeneralityReport(census).split("\n")
+    const header = report.find((l) => l.startsWith("| Library | Declarations"))!.split(" | ")
+    const row = report.find((l) => l.startsWith("| r@1 | 5"))!.split(" | ")
+    // Next to the score, in the column of its own header.
+    expect(header.indexOf("Realm-reliant")).toBe(header.indexOf("TSL-C3 (H-15)") + 1)
+    expect(row[header.indexOf("Realm-reliant")]).toBe(figure)
+    expect(row).toHaveLength(header.length)
+  })
+
+  it("adds the column and never moves the score: the TSL-C3 count is the same with and without reliances", () => {
+    const [withThem, without] = [doc(measured(reliances)), doc(measured([]))]
+    expect(without.libraries[0].realmReliance).toMatchObject({ extracted: 3, reliant: 0 })
+    expect(withThem.libraries[0].tslC3).toEqual(without.libraries[0].tslC3)
+    expect(withThem.summary).toEqual(without.summary)
+  })
+
+  it("fails the census when ts-lean verify prints another figure, or none", () => {
+    const l = measured(reliances)
+    const expected = `verify: realm reliances: ${figure} extracted declarations rest on a located realm.6, realm.7 or realm.8 reliance, each counted once per realm and once in the total`
+    expect(l.verify.printedRealm).toBe(expected)
+    // A verify that counts reliances instead of declarations.
+    const other = expected.replace("realm.7: 1", "realm.7: 3")
+    const lying = doc({ ...l, verify: { ...l.verify, printedRealm: other } })
+    expect(lying.libraries[0]).toMatchObject({ verifyPrintedRealm: other, verifyAgrees: true })
+    expect(censusViolations(lying)).toEqual([`r@1: ts-lean verify prints ${JSON.stringify(other)}, but the census counts ${JSON.stringify(expected)}: the census and verify must report one figure (T-P6-59)`])
+    for (const printedRealm of [null, undefined]) {
+      expect(censusViolations(doc({ ...l, verify: { ...l.verify, printedRealm } }))).toEqual([`r@1: ts-lean verify prints no realm-reliance line, but the census counts ${JSON.stringify(expected)}: the census and verify must report one figure (T-P6-59)`])
+    }
+  })
+
+  it("counts a control too, with no verify line to compare", () => {
+    const census = generalityCensus({ libraries: [{ ...measured(reliances), verify: null }], groups: { scored: [], controls: ["r@1"] }, header: {} })
+    expect(census.controls.libraries[0]).toMatchObject({ tslC3: null, realmReliance: { reliant: 2 } })
+    expect(census.controls.libraries[0]).not.toHaveProperty("verifyPrintedRealm")
+    expect(renderGeneralityReport(census)).toContain(`| not measured end to end | ${figure} |`)
+  })
+
+  it("refuses a reliance it cannot count: an unknown realm, or a declaration that is not an extracted value", () => {
+    expect(() => doc(measured([{ decl: "v:r.ts#six", assumption: "a:realm.9" }]))).toThrow("v:r.ts#six relies on a:realm.9, which the count does not know")
+    for (const decl of ["v:r.ts#x", "t:r.ts#Klass", "v:r.ts#ghost"]) expect(() => doc(measured([{ decl, assumption: "a:realm.7" }])), decl).toThrow(`${decl} relies on a:realm.7 but is not an extracted declaration`)
+  })
+
+  it("the committed census has the column for every measured library, scored and control", () => {
+    const committed = JSON.parse(readFileSync(".reports/tsl/census/generality/census.json", "utf8"))
+    const rows = [...committed.libraries, ...committed.controls.libraries].filter((l: { problem: string | null }) => l.problem === null)
+    expect(rows.length).toBeGreaterThanOrEqual(GENERALITY_GROUPS.scored.length)
+    for (const l of rows) {
+      const { extracted: of, reliant, realms } = l.realmReliance
+      if (l.tslC3 !== null) expect(of, l.name).toBe(l.tslC3.values.extracted)
+      expect(reliant, l.name).toBeLessThanOrEqual(of)
+      expect(reliant, l.name).toBeGreaterThanOrEqual(Math.max(...(Object.values(realms) as number[])))
+      expect(l, l.name).not.toHaveProperty("verifyPrintedRealm")
+    }
   })
 })
 

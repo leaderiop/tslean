@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.18 |
+> | Revision | 1.19 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.19 (2026-12-21): CCR-EL-353 — T-P6-59 (D-17, H-15): §4 states the realm-reliance count the text summary prints after its TSL-C3 line: the extracted declarations with a located `a:realm.6`, `a:realm.7` or `a:realm.8` reliance, once per realm and once in the total, the figure the generality census shows per library. No field of `tsl-report/1` changes and TSL-C3 does not move. |
 > | Change History | 1.17 (2026-12-18): CCR-EL-343 — T-P5-22 (ADR-EL-016, ADR-EL-014; EL-COMP-005 revision 1.33, EL-COMP-009 revision 1.24, EL-COMP-011 revision 1.14) states the register kind `input-domain` that T-P5-12 added without a spec change (§4): id `s:<module>#<fn>.<param name>`, scope the declaration, one entry per manifest `schemaDomains` row of an extracted declaration, with an optional `discharge` `{before, after, reason, schema, evidence}` that only `input-domain` entries carry; `after` and `reason` are `claims.judgeInputDomain` of the recorded `evidence` (for the corpus, `.reports/tsl/drt/pr.json`), the level stays ASSUMED; §6: `validateReport` admits the key and `claimInvariants` re-judges every discharge. |
 > | Change History | 1.18 (2026-12-19): CCR-EL-314 — T-P6-54 (realm.8, EL-COMP-007 §10): the `realm` register rows run `a:realm.1` … `a:realm.8`, and a `realm-reliance` row is also a located `a:realm.8.<name>.<n>` (a local-time member call of `Date`), from the manifest's `realmReliances` like the sixth's and the seventh's. |
 > | Change History | 1.16 (2026-12-18): CCR-EL-312 — T-P6-52 (realm.7, EL-COMP-007 §10): the `realm` register rows run `a:realm.1` … `a:realm.7`, and a `realm-reliance` row is also a located `a:realm.7.<name>.<n>` (a member call on a `Date` that is not a fresh `new Date(…)`), from the manifest's `realmReliances` like the sixth's. |
@@ -394,6 +395,18 @@ and the declaration had no divergence and no harness failure. `validated` is
 not a claim level: the entry's `level` stays `ASSUMED` (D-08), and the text
 summary prints `verify: input domain <id>: ASSUMED → <after> (<detail>)` for
 each entry, in gate mode too.
+
+**Realm-reliance count (T-P6-59, D-17).** After its TSL-C3 line the text
+summary prints, in gate mode too, `verify: realm reliances: <r>/<e> (realm.6:
+<a>, realm.7: <b>, realm.8: <c>) extracted declarations rest on a located
+realm.6, realm.7 or realm.8 reliance, …`: `<e>` is the extracted values, `<r>`
+those with at least one record in the manifest's `realmReliances`, and `<a>`,
+`<b>`, `<c>` those with at least one on that realm. It counts declarations,
+never reliances (each once per realm and once in `<r>`), and never the
+module-wide `realm` entries. The count is `realmReliance`
+(`packages/cli/src/tsl-c3.ts`); the generality census counts its own extraction
+with it, prints it per library next to TSL-C3, and fails when `verify` prints
+another figure. It is no part of TSL-C3 and no field of the report.
 
 ## 5. Locating failures
 

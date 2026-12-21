@@ -22,6 +22,9 @@
  *     `ts-lean verify --project` on the library (its `tsl-report/1` rows and
  *     TSIR manifest); the census also counts verify's own way from them and
  *     fails when the two differ ({@link censusViolations});
+ *   - the extracted declarations that rest on a located realm.6, realm.7 or
+ *     realm.8 reliance (T-P6-59, D-17; {@link realmRelianceOf}), next to the
+ *     score and never part of it;
  *   - the translation of what was extracted: emitted / refused by the
  *     translator, for values (functions and constants) and types;
  *   - the refusal-code ranking (declarations refused per code);
@@ -49,9 +52,9 @@
  * Determinism: no clock, no absolute path, every list sorted by a total order.
  */
 
-import { combineTslC3, outcomeDeclarations, reportDeclarations, tslC3, tslC3Line } from "../../packages/cli/src/tsl-c3.ts"
+import { combineTslC3, outcomeDeclarations, realmReliance, realmRelianceFigure, realmRelianceLine, reportDeclarations, tslC3, tslC3Line } from "../../packages/cli/src/tsl-c3.ts"
 
-export const GENERALITY_CENSUS_VERSION = "tsl-census-generality/2"
+export const GENERALITY_CENSUS_VERSION = "tsl-census-generality/3"
 
 /**
  * The census groups, as DATA (T-P6-29, D-13 §7): never inferred from a
@@ -305,6 +308,19 @@ export function endToEndOf(lib) {
 }
 
 /**
+ * The located realm reliances of one measured library (pure; T-P6-59, D-17): how many extracted declarations rest on
+ * one, counted from the census's own extraction through the one `realmReliance` that `ts-lean verify` counts with. The
+ * `verify: realm reliances` line the tool printed must be this count, word for word; `verifyPrintedRealm` holds it when
+ * it is not (`null`: no such line), and the census then fails. A library verify was not run on has no line to compare.
+ */
+export function realmRelianceOf(lib) {
+  const count = realmReliance(outcomeDeclarations(lib.outcomes, []), lib.realmReliances)
+  if (lib.verify === undefined || lib.verify === null) return { realmReliance: count }
+  const printed = lib.verify.printedRealm ?? null
+  return { realmReliance: count, ...(printed === `verify: ${realmRelianceLine(count)}` ? {} : { verifyPrintedRealm: printed }) }
+}
+
+/**
  * The rows, totals and gap ranking of one group of measured libraries (pure).
  *
  * @param {readonly {
@@ -314,9 +330,10 @@ export function endToEndOf(lib) {
  *   outcomes: readonly {decl: string, status: string, codes: readonly string[], span: {file: string, start: number, end: number}}[],
  *   diagnostics: readonly {code: string, category: string, message: string, span: {file: string, start: number}}[],
  *   translation: readonly {id: string, kind: string, status: "emitted" | "refused", code?: string, detail?: string}[] | null,
- *   verify?: {manifest: {refused: {decl: string}[], typeSpans: {decl: string}[]}, declarations: {id: string, extraction: {status: string}, translation: {status: string}, build: string}[], printed: string | null} | null,
+ *   realmReliances: readonly {decl: string, assumption: string}[],  // the located realm reliances of the TSIR manifest extract wrote
+ *   verify?: {manifest: {refused: {decl: string}[], typeSpans: {decl: string}[]}, declarations: {id: string, extraction: {status: string}, translation: {status: string}, build: string}[], printed: string | null, printedRealm: string | null} | null,
  *                                       // `ts-lean verify --project` on the library: its TSIR manifest, report rows and the
- *                                       // `verify: TSL-C3` line it printed (null: none) (verify null: not run)
+ *                                       // `verify: TSL-C3` and `verify: realm reliances` lines it printed (null: none) (verify null: not run)
  * }[]} libraries
  */
 function measureLibraries(libraries) {
@@ -398,6 +415,7 @@ function measureLibraries(libraries) {
       reexport: count("reexport"),
       refused: refusedRows.length,
       ...endToEndOf(lib),
+      ...realmRelianceOf(lib),
       errorDiagnostics: lib.diagnostics.filter((d) => d.category === "error").length,
       unattributedDiagnostics: unattributed,
       translation: lib.translation === null ? null : { values, types, valueRate: rate(values.emitted, values.extracted) },
@@ -604,6 +622,8 @@ export function censusViolations(census) {
       if (l.verifyTslC3 !== undefined) out.push(`${l.name}: the census counts TSL-C3 ${l.tslC3.endToEnd}/${l.tslC3.declarations} and ts-lean verify ${l.verifyTslC3.endToEnd}/${l.verifyTslC3.declarations}: the one definition must give one number (H-15)`)
       if (l.verifyPrinted !== undefined) out.push(`${l.name}: ts-lean verify prints ${l.verifyPrinted === null ? "no TSL-C3 line" : JSON.stringify(l.verifyPrinted)}, but the census counts ${JSON.stringify(`verify: ${tslC3Line(l.tslC3)}`)}: the one definition must give one number (H-15)`)
     }
+    // T-P6-59: the realm-reliance column is the figure ts-lean verify prints.
+    if (l.verifyPrintedRealm !== undefined) out.push(`${l.name}: ts-lean verify prints ${l.verifyPrintedRealm === null ? "no realm-reliance line" : JSON.stringify(l.verifyPrintedRealm)}, but the census counts ${JSON.stringify(`verify: ${realmRelianceLine(l.realmReliance)}`)}: the census and verify must report one figure (T-P6-59)`)
   }
   return out
 }
@@ -642,15 +662,15 @@ function libraryLine(l) {
   return `| ${cell(l.name)} | ${l.declarations} | ${l.extracted} | ${l.typeOnly} | ${l.reexport} | ${l.refused} | ${pct(l.extractionRate)} | ${t === null ? "—" : `${t.values.emitted}/${t.values.extracted} (${t.values.refused} refused)`} | ${t === null ? "—" : `${t.types.emitted}/${t.types.typeOnly}`} |`
 }
 
-const C3_HEADER = ["| Library | Declarations | Re-export | Extracted | Type-only | Refused | Values end to end | Type-only end to end | TSL-C3 (H-15) | Values translated | Types translated |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+const C3_HEADER = ["| Library | Declarations | Re-export | Extracted | Type-only | Refused | Values end to end | Type-only end to end | TSL-C3 (H-15) | Realm-reliant | Values translated | Types translated |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
 
 /** One per-library row of report.md (T-P6-33): the outcomes, the H-15 end-to-end counts and the translation of what was extracted. */
 function c3LibraryLine(l) {
-  if (l.problem !== null) return `| ${cell(l.name)} | project refused: ${cell(l.problem)} | | | | | | | | | |`
+  if (l.problem !== null) return `| ${cell(l.name)} | project refused: ${cell(l.problem)} | | | | | | | | | | |`
   const t = l.translation
   const c = l.tslC3
   const e2e = c === null ? ["—", "—", "not measured end to end"] : [`${c.values.endToEnd}/${c.values.declarations}`, `${c.types.endToEnd}/${c.types.typeOnly}`, `${c.endToEnd}/${c.declarations} = ${pct(c.rate)}`]
-  return `| ${cell(l.name)} | ${l.declarations} | ${l.reexport} | ${l.extracted} | ${l.typeOnly} | ${l.refused} | ${e2e.join(" | ")} | ${t === null ? "—" : `${t.values.emitted}/${t.values.extracted} (${t.values.refused} refused)`} | ${t === null ? "—" : `${t.types.emitted}/${t.types.typeOnly}`} |`
+  return `| ${cell(l.name)} | ${l.declarations} | ${l.reexport} | ${l.extracted} | ${l.typeOnly} | ${l.refused} | ${e2e.join(" | ")} | ${realmRelianceFigure(l.realmReliance)} | ${t === null ? "—" : `${t.values.emitted}/${t.values.extracted} (${t.values.refused} refused)`} | ${t === null ? "—" : `${t.types.emitted}/${t.types.typeOnly}`} |`
 }
 
 /** The TSL-C3 sentence of report.md (T-P6-33): the corpus count under the H-15 definition, and how it was measured. */
@@ -697,6 +717,8 @@ export function renderGeneralityReport(census) {
   out.push("")
   out.push(...C3_HEADER)
   for (const l of census.libraries) out.push(c3LibraryLine(l))
+  out.push("")
+  out.push("Realm-reliant (T-P6-59, D-17): the extracted declarations that rest on a located reliance `a:realm.6.<name>.<n>`, `a:realm.7.<name>.<n>` or `a:realm.8.<name>.<n>` (EL-COMP-007 §10), over the extracted declarations. A declaration counts once per realm and once in the total, however many reliances it has; the module-wide `a:realm.<n>` entries every module carries are not counted. It is counted by the `realmReliance` of `packages/cli/src/tsl-c3.ts`, which `ts-lean verify` prints, and changes no TSL-C3 figure.")
   out.push("")
   out.push("## Type input (per library)")
   out.push("")

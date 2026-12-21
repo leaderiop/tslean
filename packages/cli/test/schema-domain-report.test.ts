@@ -13,7 +13,7 @@ import type { ReportStep } from "../src/commands/verify.ts"
 import { runDrtCommand } from "../src/commands/drt.ts"
 import { readTsirGoldens, tsirGoldenFiles } from "../src/corpus.ts"
 import { withSchemaDomains } from "../src/pipeline/drt-corpus.ts"
-import { reportDeclarations, tslC3 } from "../src/tsl-c3.ts"
+import { realmReliance, reportDeclarations, tslC3 } from "../src/tsl-c3.ts"
 
 /** T-P5-12 — a schema input domain from extraction to the verify report: the golden manifest records the extracted
  * functions' domains, DRT draws a loaded one from its schema, and `verify` registers each input-domain assumption
@@ -235,7 +235,8 @@ describe("validateReport and the printed summary carry the discharge", () => {
   it("verify prints each input domain's discharge: describeRole validated with its evidence, an unexported schema ASSUMED with its reason", () => {
     const r = report({ report: DRT_EVIDENCE, doc: pin })
     const rows = r.declarations as unknown as Parameters<typeof reportDeclarations>[1]
-    const text = textSummary(r as unknown as Record<string, unknown>, true, tslC3(reportDeclarations(manifest, rows))).split("\n")
+    const counted = reportDeclarations(manifest, rows)
+    const text = textSummary(r as unknown as Record<string, unknown>, true, tslC3(counted), realmReliance(counted, manifest.realmReliances)).split("\n")
     expect(text).toContain(`verify: input domain ${ROLE_ID}: ASSUMED → validated (200 cases drawn from apps/schema-alias-widening.ts#RoleName in ${DRT_EVIDENCE} (profile pr, seed ${String(pin.seed)}), every one accepted by Schema.is)`)
     expect(text).toContain("verify: input domain s:apps/schema-struct-widening.ts#describeSignature.s: ASSUMED → ASSUMED (the run drew it from its TSIR type: the schema is not exported or not an Effect schema)")
     expect(text.filter((l) => l.startsWith("verify: input domain "))).toHaveLength(manifest.schemaDomains!.length)

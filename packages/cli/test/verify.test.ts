@@ -360,6 +360,34 @@ describe("ts-lean verify --project: any project, in a generated Lake workspace (
     expect(manifest.typeSpans.map((d) => d.decl)).toEqual(["t:index.ts#Pair"])
   }, 900000)
 
+  it("prints the located realm reliances next to TSL-C3: declarations once per realm and once in the total, same-named declarations of two modules apart (T-P6-59)", async () => {
+    // `twice` has two realm.7 reliances; `mixed` one realm.7 and one realm.8; `a.ts` and `b.ts` both declare `at`, so both
+    // locate the id `a:realm.7.at.1`: the count reads the manifest's records by declaration, never by id.
+    const at = "export function at(d: Date): number {\n  return d.getTime()\n}\n"
+    const project = tsProject({
+      "a.ts": at,
+      "b.ts": at,
+      "index.ts": `${DOUBLE}export function twice(d: Date, e: Date): number {\n  return d.getTime() - e.getTime()\n}\nexport function mixed(d: Date): number {\n  return d.getHours()\n}\n`,
+    })
+    const out = tempDir("tsl-verify-out-")
+    const real = processToolchain(resolveLake())
+    checkToolchainVersion(real, REPO)
+    const r = await verifyInProcess(["--gate", "--root", REPO, "--project", join(project, "tsconfig.json"), "--workspace", join(out, "ws"), "--report", join(out, "a.json")], real)
+    const lines = r.stdout.split("\n")
+    const c3 = lines.findIndex((l) => l.startsWith("verify: TSL-C3 (H-15): 5/5 declarations"))
+    expect(c3, r.stdout).toBeGreaterThan(-1)
+    expect(lines[c3 + 1]).toBe("verify: realm reliances: 4/5 (realm.6: 0, realm.7: 4, realm.8: 1) extracted declarations rest on a located realm.6, realm.7 or realm.8 reliance, each counted once per realm and once in the total")
+    const { realmReliances } = JSON.parse(readFileSync(join(out, "ws/tsir/manifest.json"), "utf8")) as { realmReliances: { decl: string; assumption: string; id: string }[] }
+    expect(realmReliances.map((x) => [x.decl, x.id])).toEqual([
+      ["v:a.ts#at", "a:realm.7.at.1"],
+      ["v:b.ts#at", "a:realm.7.at.1"],
+      ["v:index.ts#mixed", "a:realm.7.mixed.1"],
+      ["v:index.ts#twice", "a:realm.7.twice.1"],
+      ["v:index.ts#twice", "a:realm.7.twice.2"],
+      ["v:index.ts#mixed", "a:realm.8.mixed.1"],
+    ])
+  }, 900000)
+
   it("counts an admitted record class's type as the census does: its `t:` outcome (extracted) has a type span (T-P6-09)", async () => {
     // A class the record+methods shape admits has the outcome `t:<file>#<Class>` with status `extracted` (T-P6-05), not
     // `typeOnly`. The census counts every `t:` outcome (`outcomeDeclarations`); before T-P6-09 `verify` read only the

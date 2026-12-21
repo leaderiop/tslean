@@ -22,7 +22,9 @@
  *      counts (extract → translate → `lake build` of a generated workspace).
  *      Its `tsl-report/1` rows and TSIR manifest go to the pure half, which
  *      counts TSL-C3 through the one `tslC3` both ways (the census's outcomes,
- *      verify's manifest) and fails when they differ. About 10-20 s per
+ *      verify's manifest) and fails when they differ. The realm-reliance
+ *      column (T-P6-59) is counted from step 1's TSIR manifest and held to the
+ *      `verify: realm reliances` line in the same way. About 10-20 s per
  *      library on an idle machine (the Lean build of its generated workspace).
  * The measurements go to the pure `scripts/lib/census-generality.mjs`, which
  * splits them by `GENERALITY_GROUPS` (scored vs controls, D-13 §7) and
@@ -38,6 +40,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
+import { realmRelianceFigure } from "../packages/cli/src/tsl-c3.ts"
 import { GENERALITY_GROUPS, censusCheck, tscErrorCount, censusViolations, generalityCensus, renderGeneralityReport, renderRetiredReport, topConstructGaps } from "./lib/census-generality.mjs"
 
 const CORPUS_DIR = "fixtures/generality"
@@ -49,7 +52,7 @@ const VERIFY_TIMEOUT_MS = 1_200_000
 
 /**
  * `ts-lean verify --project` on one library (I/O; T-P6-33): its report rows,
- * TSIR manifest and printed `verify: TSL-C3` line, or `null` when it wrote no report (exit 2: the project is
+ * TSIR manifest and printed `verify: TSL-C3` and `verify: realm reliances` lines, or `null` when it wrote no report (exit 2: the project is
  * refused, or no Lean toolchain). Exit 1 (a step failed) still has a report:
  * its rows say how far each declaration went.
  */
@@ -63,7 +66,8 @@ function verifyLibrary(repoRoot, name, project, scratch) {
     maxBuffer: 256 * 1024 * 1024,
     timeout: VERIFY_TIMEOUT_MS,
   })
-  const line = (run.stdout ?? "").split("\n").find((l) => l.startsWith("verify: TSL-C3"))
+  const printed = (start) => (run.stdout ?? "").split("\n").find((l) => l.startsWith(start))
+  const line = printed("verify: TSL-C3")
   if ((run.status !== 0 && run.status !== 1) || !fs.existsSync(report)) {
     const detail = `${run.error ?? ""}${run.stderr ?? ""}`.split("\n").find((l) => l.trim() !== "") ?? ""
     console.log(`  ${name}: verify exited ${run.status ?? run.signal}, no report${detail === "" ? "" : `: ${detail.slice(0, 200)}`}`)
@@ -77,6 +81,8 @@ function verifyLibrary(repoRoot, name, project, scratch) {
     declarations: declarations.map((d) => ({ id: d.id, extraction: { status: d.extraction.status }, translation: { status: d.translation.status }, build: d.build })),
     // The TSL-C3 line the tool printed: the pure half holds it to the census's own count (H-15).
     printed: line ?? null,
+    // Its realm-reliance line, held to the census's own count likewise (T-P6-59).
+    printedRealm: printed("verify: realm reliances") ?? null,
   }
 }
 
@@ -124,6 +130,8 @@ async function measureLibrary(repoRoot, name, scratch) {
   const verify = GENERALITY_GROUPS.scored.includes(name) ? verifyLibrary(repoRoot, name, project, scratch) : null
   console.log(`  ${name}: ${stdout.slice(jsonEnd + 1).trim()}`)
   const { readTsirGoldens, leanCorpusTranslation } = await import(`file://${path.join(repoRoot, "packages/cli/src/corpus.ts")}`)
+  // T-P6-59: the located realm reliances of this extraction (its own manifest, not verify's).
+  const { realmReliances } = JSON.parse(fs.readFileSync(path.join(outDir, "manifest.json"), "utf8"))
   let translation = null
   try {
     const golden = readTsirGoldens(outDir)
@@ -146,6 +154,7 @@ async function measureLibrary(repoRoot, name, scratch) {
     outcomes: outcomes.map((o) => ({ decl: o.decl, status: o.status, codes: o.codes, span: o.span })),
     diagnostics: diagnostics.map((d) => ({ code: d.code, category: d.category, message: d.message, span: d.span })),
     translation,
+    realmReliances: realmReliances.map((r) => ({ decl: r.decl, assumption: r.assumption })),
     verify,
     typeInput,
     projectErrors: [],
@@ -197,7 +206,7 @@ export async function runGeneralityCensus({ repoRoot, check }) {
   const s = census.summary
   const c3 = s.tslC3
   console.log(`tsl-census --corpus generality: ${c3 === null ? "TSL-C3 (H-15) not measured end to end" : `TSL-C3 (H-15) ${c3.endToEnd}/${c3.declarations} declarations end to end (${(c3.rate * 100).toFixed(2)} %)`} across ${s.endToEndLibraries}/${s.libraries} scored libraries (pre-H-15 definition: ${(census.retired.extractionRate * 100).toFixed(2)} % at ${census.retired.commit}, retired.md)`)
-  const line = (l) => (l.problem !== null ? `  ${l.name}: ${l.problem}` : `  ${l.name}: ${l.tslC3 === null ? "not measured end to end" : `${l.tslC3.endToEnd}/${l.tslC3.declarations} end to end (${(l.tslC3.rate * 100).toFixed(2)} %)${l.verifyAgrees ? ", verify agrees" : ", VERIFY DISAGREES"}`}; ${l.extracted} extracted, ${l.typeOnly} type-only, ${l.reexport} re-exports, ${l.refused} refused; values translated ${l.translation?.values.emitted ?? 0}/${l.translation?.values.extracted ?? 0}`)
+  const line = (l) => (l.problem !== null ? `  ${l.name}: ${l.problem}` : `  ${l.name}: ${l.tslC3 === null ? "not measured end to end" : `${l.tslC3.endToEnd}/${l.tslC3.declarations} end to end (${(l.tslC3.rate * 100).toFixed(2)} %)${l.verifyAgrees ? ", verify agrees" : ", VERIFY DISAGREES"}`}; realm-reliant ${realmRelianceFigure(l.realmReliance)}; ${l.extracted} extracted, ${l.typeOnly} type-only, ${l.reexport} re-exports, ${l.refused} refused; values translated ${l.translation?.values.emitted ?? 0}/${l.translation?.values.extracted ?? 0}`)
   for (const l of census.libraries) console.log(line(l))
   console.log(`controls (not scored): ${census.controls.uncheckedExtracted} declarations extracted from unchecked input (expected 0)`)
   for (const l of census.controls.libraries) console.log(line(l))

@@ -1,5 +1,5 @@
 {
-  "censusVersion": "tsl-census-generality/2",
+  "censusVersion": "tsl-census-generality/3",
   "corpus": "generality",
   "corpusDir": "fixtures/generality",
   "tsconfig": "tsconfig.ts-lean.json",
@@ -52,6 +52,15 @@
         }
       },
       "verifyAgrees": true,
+      "realmReliance": {
+        "extracted": 27,
+        "reliant": 0,
+        "realms": {
+          "realm.6": 0,
+          "realm.7": 0,
+          "realm.8": 0
+        }
+      },
       "errorDiagnostics": 54,
       "unattributedDiagnostics": 0,
       "translation": {
@@ -100,6 +109,15 @@
         }
       },
       "verifyAgrees": true,
+      "realmReliance": {
+        "extracted": 15,
+        "reliant": 1,
+        "realms": {
+          "realm.6": 0,
+          "realm.7": 1,
+          "realm.8": 1
+        }
+      },
       "errorDiagnostics": 122,
       "unattributedDiagnostics": 6,
       "translation": {
@@ -148,6 +166,15 @@
         }
       },
       "verifyAgrees": true,
+      "realmReliance": {
+        "extracted": 5,
+        "reliant": 0,
+        "realms": {
+          "realm.6": 0,
+          "realm.7": 0,
+          "realm.8": 0
+        }
+      },
       "errorDiagnostics": 213,
       "unattributedDiagnostics": 0,
       "translation": {
@@ -2174,6 +2201,15 @@
         "refused": 12,
         "tslC3": null,
         "verifyAgrees": null,
+        "realmReliance": {
+          "extracted": 3,
+          "reliant": 0,
+          "realms": {
+            "realm.6": 0,
+            "realm.7": 0,
+            "realm.8": 0
+          }
+        },
         "errorDiagnostics": 12,
         "unattributedDiagnostics": 0,
         "translation": {

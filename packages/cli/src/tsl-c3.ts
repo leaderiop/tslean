@@ -138,3 +138,52 @@ export function tslC3Line(c: TslC3): string {
   const t = c.types
   return `TSL-C3 (${c.definition}): ${c.endToEnd}/${c.declarations} declarations end to end (${pct(c.rate)}): extracted, translated and Lean-typechecked, re-exports out of the denominator; values ${v.endToEnd}/${v.declarations} (${v.extracted} extracted, ${v.translated} translated; ${v.frontRefused} refused by the front end, ${v.translatorRefused} by the translator); type-only ${t.endToEnd}/${t.typeOnly} end to end (${t.translated} translated), ${t.refused} type declarations refused`
 }
+
+/** The realm assumptions the front end locates per declaration (EL-COMP-007 §10; the `assumption` of a manifest
+ * `realmReliances` record is `a:<realm>`, its id `a:<realm>.<name>.<n>`). */
+const LOCATED_REALMS = ["realm.6", "realm.7", "realm.8"] as const
+
+type LocatedRealm = (typeof LOCATED_REALMS)[number]
+
+/** How many extracted declarations of a library rest on a located realm reliance (T-P6-59, D-17), printed next to TSL-C3. */
+export interface RealmReliance {
+  /** The extracted values (`v:`): a type relies on no realm assumption. */
+  readonly extracted: number
+  /** Those with at least one located reliance, whatever the realm: each declaration once. */
+  readonly reliant: number
+  /** Those with at least one located reliance on that realm: each declaration once per realm, so the realms may sum to more than `reliant`. */
+  readonly realms: Readonly<Record<LocatedRealm, number>>
+}
+
+/**
+ * The realm-reliance count of one library (pure): declarations, never reliances, over the declarations TSL-C3 counts.
+ * `reliances` is the manifest's `realmReliances`; the module-wide `a:realm.<n>` entries every module carries are not in
+ * it. It reads and changes no TSL-C3 figure. A reliance on another realm assumption, or of a declaration that is not an
+ * extracted value, is an error, never a silent undercount.
+ */
+export function realmReliance(rows: readonly C3Declaration[], reliances: readonly { readonly decl: string; readonly assumption: string }[]): RealmReliance {
+  const extracted = new Set(rows.filter((r) => r.extraction === "extracted" && r.id.startsWith("v:")).map((r) => r.id))
+  const byRealm: Record<LocatedRealm, Set<string>> = { "realm.6": new Set(), "realm.7": new Set(), "realm.8": new Set() }
+  for (const { decl, assumption } of reliances) {
+    const realm = LOCATED_REALMS.find((r) => assumption === `a:${r}`)
+    if (realm === undefined) throw new Error(`realmReliance: ${decl} relies on ${assumption}, which the count does not know`)
+    if (!extracted.has(decl)) throw new Error(`realmReliance: ${decl} relies on ${assumption} but is not an extracted declaration`)
+    byRealm[realm].add(decl)
+  }
+  const { "realm.6": six, "realm.7": seven, "realm.8": eight } = byRealm
+  return {
+    extracted: extracted.size,
+    reliant: new Set([...six, ...seven, ...eight]).size,
+    realms: { "realm.6": six.size, "realm.7": seven.size, "realm.8": eight.size },
+  }
+}
+
+/** The figure of a realm-reliance count (the census's column and `verify`'s summary print it). */
+export function realmRelianceFigure(r: RealmReliance): string {
+  return `${r.reliant}/${r.extracted} (${Object.entries(r.realms).map(([realm, n]) => `${realm}: ${n}`).join(", ")})`
+}
+
+/** The one text line of a realm-reliance count (`verify`'s summary prints it after the TSL-C3 line). */
+export function realmRelianceLine(r: RealmReliance): string {
+  return `realm reliances: ${realmRelianceFigure(r)} extracted declarations rest on a located realm.6, realm.7 or realm.8 reliance, each counted once per realm and once in the total`
+}
