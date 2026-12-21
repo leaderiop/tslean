@@ -51,7 +51,7 @@ EL-COMP-009 §8 (the comparator and the DRT gate) states how an Effect function'
 
 ## Acceptance criteria
 - [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
-- [ ] The text matches `packages/drt/src/effect-gate.ts` and `compare.ts` (reviewer reads both)
+- [x] The text matches `packages/drt/src/effect-gate.ts` and `compare.ts` (reviewer reads both)
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -142,3 +142,21 @@ train: ready
 - Deviations: none. `touches` unchanged; no revision bump (1.28 is this task's own unmerged revision, and its Change History text and the `spec/README.md` row do not carry the corrected claims).
 - Open: none.
 - Next: re-read §8.1 (comparison order, last harness row, *What is judged outside*) and §8.3 *An Effect run*; `spec/README.md` revision 1.356 may need renumbering at the rebase (T-P6-55, T-TRK-09).
+
+
+### 2026-12-21T20:25Z · wf121-rev-T-P5-19 · review (approved (train))
+- Reviewer: wf121-rev-T-P5-19 (not the implementer; re-review of the fixes in `669db65be`). Merge train named by the wave prompt (§9.1): no full gate and no merge here. Not a solo exception (spec prose only, normal priority, no exit task).
+- Diff: 3 paths, all in `touches` on `main`; tracker diff empty; no code change; `tsl-drt-report/1` not bumped. Deviations claimed (the owner field; EL-COMP-009 stays at its own unmerged revision 1.28): accepted.
+- F1 to F4 all closed. The changed clauses were read against `effect-gate.ts`, `compare.ts`, `tsrunner.ts` (`erasedIn`, the clone fallback) and `run.ts` (`calls ?? []`), and checked with a throwaway probe (12 exports through the real `openTsRunner`, then `captureEffect` / `argumentCheckedScript` / `classifyEffect` with constructed oracle answers; removed):
+  - F1: a function as the argument, a field or an element → `uncloneable`, no calls, a script with no row, `unencodable/success`, no `$port` name; against `unscripted` → `unscripted`. An instance, an accessor and symbol keys → `shape`.
+  - F2: arity 2 and arity 0 → `$port0`; a wrong arity on the second call → `$port1`; a number at a string parameter → `$port0.arg0`.
+  - F3: codec outside with a Lean timeout → `outside` `div?`, crash → `outside` `crash`, `success` or `unscripted` → `harness`; codec inside with `input:nonIntegral` → `harness`.
+  - F4: an `unscripted` naming no declared operation → `harness`, but `outside` `node-stack` when Node exhausted its call stack.
+- Acceptance: the three spec gates → exit 0 (5 registries; 288 links; 346 registered, 346 cited). "The text matches `effect-gate.ts` and `compare.ts`" → matches, ticked. "`pnpm check` exits 0" → left to the merge train (§9.1 step 4).
+- Mutations: 2/2 killed: the CCR renamed in EL-COMP-009 → `check-ccr` exit 1; the `spec/README.md` CCR-EL-350 row deleted → `check-ccr` exit 1. No code guard in the diff to mutate.
+- Pre-merge gate on `main` 2f82b02a8 (the branch was already based on it, no conflict): `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P5-19` → exit 0; `check-subset-rules`, `check-doc-examples`, `check-source-maps`, `check-ir-doc`, `check-contracts` → exit 0; check-step `11-dod-table` → exit 0. No `packages/<pkg>/` in the diff, so no package suite. R4: no regenerated artifact.
+- Train-bounce guards (the 8 files of the wave prompt) plus `packages/drt/test/effect-gate.test.ts` and `packages/cli/test/report.test.ts` → 10 files, 402 passed (1-minute load 27.6 at the start, 24.2 at the end).
+- For the train: T-P6-55 and T-TRK-09 also use `spec/README.md` revision 1.356 on their branches; whichever lands second renumbers (§8, append-only).
+- Hubs: none. Flakes: none. baseline-only: n/a (no full gate run by the reviewer).
+- Verdict: approved (train).
+train: ready
