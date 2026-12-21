@@ -13,13 +13,13 @@
 | [BLT](epics/BLT/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 38 | 0 | 38 | 100 % |
 | [VAL](epics/VAL/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 10 | 100 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [RUN](epics/RUN/README.md) | 1 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 15 | 98 % |
+| [RUN](epics/RUN/README.md) | 0 | 1 | 0 | 0 | 0 | 0 | 14 | 0 | 15 | 98 % |
 | [PIPE](epics/PIPE/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 12 | 90 % |
 | [CLAIM](epics/CLAIM/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 11 | 0 | 11 | 100 % |
 | [CHK](epics/CHK/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 48 | 0 | 48 | 100 % |
 | [OUT](epics/OUT/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 27 | 0 | 27 | 100 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 8 | 1 | 0 | 0 | 0 | 0 | 251 | 0 | 260 | 97 % |
+| **all** | 7 | 2 | 0 | 0 | 0 | 0 | 251 | 0 | 260 | 97 % |
 
 Sizes: S = 156, M = 81, L = 23 · remaining effort ≈ 7.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -29,7 +29,6 @@ Sizes: S = 156, M = 81, L = 23 · remaining effort ≈ 7.5 agent-days (S = ½, M
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
-| [T-RUN-EXIT](epics/RUN/tasks/T-RUN-EXIT-run-exit.md) | Close RUN: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms |  | S | process | — |
 | [T-PIPE-11](epics/PIPE/tasks/T-PIPE-11-scripts-through-the-lean-port.md) | Scripts and check steps that still spawn the resolved lake binary go through the LeanToolchain port; seam rule L1 covers scripts |  | M | evidence | — |
 
 Shared hubs (PROTOCOL §8.1), active holders in either root:
@@ -597,7 +596,7 @@ T-PIPE-11 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
 | [T-RUN-12](epics/RUN/tasks/T-RUN-12-post-state-mutant-class-gaps.md) | Close the T-RUN-11 gaps in the post-state mutant class: a `post-long` mutant, a spawn test for `main()`'s `0 targets` exit (also under `--list`) and the `error` status of a non-compiling post mutant, the corpus path run for real, and the per-class synthetic fallback decided | `done` | claude-run12-implementer | M |  | W23 | T-RUN-11 | D-06 | C06.12 | — |
 | [T-RUN-13](epics/RUN/tasks/T-RUN-13-drt-verify-bounded-builds.md) | The drt and verify commands bound their lake builds and clean up on SIGINT/SIGTERM like analyze does | `done` | wf2-impl-T-RUN-13 | S |  | W30 | T-RUN-09, T-CLAIM-09 | D-07 | C06.13 | — |
 | [T-RUN-14](epics/RUN/tasks/T-RUN-14-lake-bound-over-settimeout-max.md) | A lake bound above setTimeout's maximum is refused or clamped, not turned into a 1 ms kill | `done` | wf3-impl-T-RUN-14 | S |  | W31 | T-RUN-13 | D-07 | C06.14 | — |
-| [T-RUN-EXIT](epics/RUN/tasks/T-RUN-EXIT-run-exit.md) | Close RUN: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W49 | T-RUN-01, T-RUN-02, T-RUN-03, T-RUN-04, T-RUN-05, T-RUN-06, T-RUN-07, T-RUN-08, T-RUN-09, T-RUN-10, T-RUN-11, T-RUN-12, T-RUN-13, T-RUN-14, T-P4-07 | D-06, D-07, D-08, D-10 | — | — |
+| [T-RUN-EXIT](epics/RUN/tasks/T-RUN-EXIT-run-exit.md) | Close RUN: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | wf120-impl-T-RUN-EXIT | S |  | W49 | T-RUN-01, T-RUN-02, T-RUN-03, T-RUN-04, T-RUN-05, T-RUN-06, T-RUN-07, T-RUN-08, T-RUN-09, T-RUN-10, T-RUN-11, T-RUN-12, T-RUN-13, T-RUN-14, T-P4-07 | D-06, D-07, D-08, D-10 | — | — |
 
 ### [PIPE — CLI pipeline and Lean toolchain seam](epics/PIPE/README.md)
 

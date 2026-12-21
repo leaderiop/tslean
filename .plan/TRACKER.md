@@ -580,3 +580,4 @@ Sizes: S = 181, M = 236, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | ID | Task | Status | Owner | Touches |
 |---|---|---|---|---|
 | [T-TRK-09](../.tasks/epics/TRK/tasks/T-TRK-09-wire-mutation-demo-poller.md) | Wire the whole-demo poller (scripts/check-mutation-demo-copy.mjs) into pnpm check as check-step 87 with a DoD row, and refresh the stale .reports/pilot/mutation-demo.json | `claimed` | wf120-impl-T-TRK-09 | `scripts/check-steps/87-mutation-demo-copy.mjs`, `scripts/check-mutation-demo-copy.mjs`, `spec/process/definitions-of-done.md`, `spec/README.md`, `.reports/pilot/mutation-demo.json`, `.reports/pilot/MUTATION-DEMO.md` |
+| [T-RUN-EXIT](../.tasks/epics/RUN/tasks/T-RUN-EXIT-run-exit.md) | Close RUN: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | wf120-impl-T-RUN-EXIT | `.tasks/reports/RUN-exit.md`, `.plan/GLOSSARY.md` |

@@ -3,9 +3,9 @@ id: T-RUN-EXIT
 title: "Close RUN: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: RUN
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf120-impl-T-RUN-EXIT
+claimed_at: 2026-12-21T19:57:30Z
 size: S
 priority: normal
 depends_on: [T-RUN-01, T-RUN-02, T-RUN-03, T-RUN-04, T-RUN-05, T-RUN-06, T-RUN-07, T-RUN-08, T-RUN-09, T-RUN-10, T-RUN-11, T-RUN-12, T-RUN-13, T-RUN-14, T-P4-07]
