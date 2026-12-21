@@ -3,7 +3,7 @@ id: T-RUN-07
 title: "Regenerate the committed DRT mutation report once the corpus text is final (stale since T-OUT-01), and gate its staleness"
 phase: RUN
 lane: drt
-status: review
+status: done
 owner: wf117-impl-T-RUN-07
 claimed_at: 2026-12-19T02:21:10Z
 size: S
@@ -80,7 +80,7 @@ A full regeneration is 290 mutants and took about 6 hours at `--jobs 3` under lo
 - [x] `node scripts/check-steps/86-drt-mutation-fresh.mjs` passes; `pnpm exec vitest run tests/drt-mutation-fresh.test.ts tests/vitest-projects.test.ts` exits 0
 - [x] Mutation proof for the gate: (M1) compare against a hard-coded constant -> KILLED by the one-byte-change row; (M2) hash a subset of the corpus files -> KILLED; (M3) treat a missing report as fresh -> KILLED by the exit-2 row
 - [x] The handoff states the before/after totals and explains every status change (expected: `simplify:const-1:1` and `:3` from `survived (equivalent)` to `outside-only`)
-- [ ] `pnpm check` exits 0
+- [x] `pnpm check` exits 0
 - [x] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`)
 
 ## Pitfalls
@@ -151,3 +151,16 @@ A full regeneration is 290 mutants and took about 6 hours at `--jobs 3` under lo
   - `pnpm check`: not re-run. §7 exception (a) allows a second implementer run only to confirm the fix of a failure the first run found; the first run (previous entry) was baseline-only, and this round changes one test file. The acceptance line stays the reviewer's (solo §9 step 5).
 - Open: unchanged from the first entry (T-P6-54 and the report; the planner record for D-11 / §8).
 - Next: reviewer re-review per the change request (steps 1 to 4, the F1 to F3 mutations, the DRT-mutation sample, then solo §9 step 5).
+
+### 2026-12-21T22:30Z · wf117-rev-T-RUN-07 · review → done (approved, solo)
+- Re-review of the F1 to F3 round (§9 steps 1 to 5), from the task worktree. Step 1: the round's diff is one test file (3 rows) and the task file; whole diff 7 paths, `check-plan --touches-diff T-RUN-07` → all inside touches on main (the `SPAWNING_TESTS` hunk is membership-only); tracker diff empty; nothing in Out of scope touched (no mutant operator, no `EQUIVALENT` entry, report bytes unchanged vs main). Deviation "implementer full check not re-run" accepted: §7 exception (a) allows a second run only to confirm a failure fix, the round changed one test file, and this reviewer's solo full gate covers it.
+- Step 2 (re-run, not trusting the log): `node scripts/drt-mutation.mjs --check-fresh` → exit 0 (`fresh (corpus 27d3bc9b48cbc03a)`); controls: `--out` = main 6a0ddbfe6's report → exit 1 (`7c12d5afec6e30dd` vs `27d3bc9b48cbc03a`, regeneration command printed), missing `--out` → exit 2, `{"corpus":"abc"}` → exit 2 (`16-hex-digit`); step 86 in process → 0; `git diff --exit-code main -- .reports/tsl/drt/mutation.json` → 0; `pnpm exec vitest run tests/drt-mutation-fresh.test.ts tests/vitest-projects.test.ts` → 2 files, 20 tests passed. drt-mutation: reviewer sampled 57 (policy 2026-12-01): (a) none (the diff changes no corpus file or mutant source), (b) 50 ids by `sha256("T-RUN-07" + id)` over the 600 `--list` ids, passed as `--only` (`apps/field-path-project.ts#projectRec:if-negate:1` also matches `:10`..`:16`, so 57 ran), `node scripts/drt-mutation.mjs --jobs 3 --out .tmp/rv2-sample.json --only …` → exit 0, `57 mutants: killed 36 (1 by the nightly profile), survived 0, equivalent 0, uncompared 21, …, errors 0; score 100 %`; every id's status equals the committed report's (57 compared, 0 disagree).
+- Step 3 (reviewer mutations, hand-applied to `scripts/drt-mutation.mjs` one at a time, `pnpm exec vitest run tests/drt-mutation*.test.ts` (80 tests), restored and `cmp`/`git diff --quiet`-checked after each): F1 `main` → `checkFresh(root, DEFAULT_OUT, prog)` → KILLED (the F1 row); F2 `/^[0-9a-f]{16}$/` → `/^[0-9a-f]+$/` → KILLED (the F2 row); F3 `checkFresh` hashes `corpusFiles(root)` (ignores `prog`) → KILLED (the F3 row); F3b `main` → `checkFresh(root, args.out)` → KILLED (the F3 row); R5 stale message drops the report path → KILLED (one-byte row, F1 row). Survivors: 0. The first review's F1 to F3 findings are closed.
+- Step 4 (cheap gates, on the rebased tree): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 158 byte-identical; `gen-tsir-goldens.mjs --check` → 53 byte-identical; spec `check-registries && check-links && check-ccr` → 0 (345 registered, 345 cited).
+- Step 5 (solo: §7 exception (a), the diff touches `scripts/**`; `train: solo`). Rebased onto main d9f7b89cc (clean); R4: the task lists no D-11 regenerated artifact (`mutation.json` is outside the class; `--check-fresh` → fresh after every rebase). Full gate: `pnpm check` on e46dd5a31 (load 16.6 at start, 4–9 during) → exit 0, `run-check: all steps passed`; vitest 606 files, 3 failed | 17569 passed: only the 3 KNOWN-FAILURE `evaluate-decision.differential` tests; `86-drt-mutation-fresh` ok (181 ms). baseline-only: yes.
+- Main moved twice after the full run; per §9 step 3 "if main moved", targeted re-runs, no second full gate (the new commits touch no file of this diff except the append-only `spec/README.md` Change History cell):
+  - T-P6-54 (60480e26b; packages cli/drt/front/translate/tsir, lean/TsLean, goldens, `vitest.config.ts` SPAWNING_TESTS, spec): rebase conflict in the append-only `spec/README.md` cell only; both entries kept, this task's renumbered 1.353 → 1.354. `--check-fresh` → still fresh (T-P6-54 leaves `lean/TsLeanCorpus/**` and the synthetic program's Lean unchanged, corpus 27d3bc9b48cbc03a). Re-ran: typecheck → 0, gen-corpus-lean/gen-tsir-goldens `--check` → byte-identical, cheap gates → 0, and `npx vitest run packages/cli packages/drt packages/front packages/translate packages/tsir tests/drt-mutation-fresh.test.ts tests/drt-mutation-post-state.test.ts tests/drt-mutation-survivors.test.ts tests/vitest-projects.test.ts` → exit 0, 504 files, 16006 tests passed.
+  - T-P4-29 / T-P5-19 claim (fd9001e7a; spec and plan files only): conflict again in the `spec/README.md` cell only; both kept, this task's entry renumbered to 1.355 (Revision 1.355). Re-ran spec gates → 0 (345/345), `check-plan` → 0, `--touches-diff` → all inside, `--check-fresh` → fresh.
+- hubs: none held. CCR-EL-348 unchanged (number reserved at claim; register entry now at revision 1.355).
+- Open (for a planner, carried from the implementer): record `.reports/tsl/drt/mutation.json` (generator `node scripts/drt-mutation.mjs --jobs 3`, gate check-step 86) in D-11 / PROTOCOL §8 via a superseding decision; any later corpus-text change must carry a regenerated report.
+- Verdict: approved (solo). Status done; merged by the §9 merge snippet.
