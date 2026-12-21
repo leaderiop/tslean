@@ -14,12 +14,12 @@
 | [VAL](epics/VAL/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 10 | 100 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 0 | 1 | 0 | 0 | 0 | 0 | 14 | 0 | 15 | 98 % |
-| [PIPE](epics/PIPE/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 12 | 90 % |
+| [PIPE](epics/PIPE/README.md) | 1 | 1 | 0 | 0 | 0 | 0 | 10 | 0 | 12 | 90 % |
 | [CLAIM](epics/CLAIM/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 11 | 0 | 11 | 100 % |
 | [CHK](epics/CHK/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 48 | 0 | 48 | 100 % |
 | [OUT](epics/OUT/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 27 | 0 | 27 | 100 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 7 | 2 | 0 | 0 | 0 | 0 | 251 | 0 | 260 | 97 % |
+| **all** | 6 | 3 | 0 | 0 | 0 | 0 | 251 | 0 | 260 | 97 % |
 
 Sizes: S = 156, M = 81, L = 23 · remaining effort ≈ 7.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -27,9 +27,7 @@ Sizes: S = 156, M = 81, L = 23 · remaining effort ≈ 7.5 agent-days (S = ½, M
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root) outside the append-only and regenerated files (PROTOCOL §8) and the shared hubs within their cap (§8.1: fewer than 2 active holders, none of them and not the candidate listing it in `hub_exclusive`), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-| ID | Task | Pri | Size | Lane | Fulfils |
-|---|---|---|---|---|---|
-| [T-PIPE-11](epics/PIPE/tasks/T-PIPE-11-scripts-through-the-lean-port.md) | Scripts and check steps that still spawn the resolved lake binary go through the LeanToolchain port; seam rule L1 covers scripts |  | M | evidence | — |
+_None._
 
 Shared hubs (PROTOCOL §8.1), active holders in either root:
 
@@ -237,7 +235,7 @@ _None._
 | C07.12 | Two behaviours of `runVerifyPipeline` have no test: `relativeTo` (dropping it leaves abso… | T-PIPE-08 (`done`) | closed |
 | C07.13 | Mutations of T-PIPE-05's code survive every test: `runDrtCommand` returns 0 instead of 2 … | T-PIPE-09 (`done`) | closed |
 | C07.14 | The TSIR golden layout has two owners: `goldenFileName` is defined in `cli/src/corpus.ts`… | T-PIPE-10 (`done`) | closed |
-| C07.15 | Nine scripts and check steps (`gen-lean-tokens`, `drt-mutation`, `extraction-dashboard`, … | T-PIPE-11 (`todo`) | open |
+| C07.15 | Nine scripts and check steps (`gen-lean-tokens`, `drt-mutation`, `extraction-dashboard`, … | T-PIPE-11 (`claimed`) | open |
 | C08.1 | The PROVEN rule (kernel replay passes and every axiom is allowed) is written four times. | T-CLAIM-01 (`done`), T-CLAIM-02 (`done`), T-CLAIM-06 (`done`) | closed |
 | C08.2 | `ALLOWED_AXIOMS` is re-declared in `verify.ts` instead of imported from `kernel-audit.ts`… | T-PIPE-02 (`done`), T-CLAIM-02 (`done`) | closed |
 | C08.3 | The SMT verdict ladder is split over three modules: `solveOne` (query tiers), `replayOnce… | T-CLAIM-03 (`done`) | closed |
@@ -612,7 +610,7 @@ T-PIPE-11 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
 | [T-PIPE-08](epics/PIPE/tasks/T-PIPE-08-pin-verify-pipeline-mutation-survivors.md) | Pin the two verify-pipeline mutation survivors: absolute paths are made relative, and a failing second corpus build fails the step | `done` | impl-T-PIPE-08 | S |  | W10 | T-PIPE-04 | D-07 | C07.12 | — |
 | [T-PIPE-09](epics/PIPE/tasks/T-PIPE-09-harden-drt-command-and-seam-tests.md) | Harden the tests T-PIPE-05 left with surviving mutations: the drt command's oracle-build exit code, the profile arithmetic, and seam rule (c); refresh two stale comments | `done` | impl-T-PIPE-09 | S |  | W11 | T-PIPE-05 | D-07, D-12 | C07.13 | — |
 | [T-PIPE-10](epics/PIPE/tasks/T-PIPE-10-fs-free-golden-reader-in-tsir.md) | One golden reader: an fs-free TSIR golden decoder in @ts-lean/tsir replaces the translate tests' private copy and the duplicated goldenFileName | `done` | impl-T-PIPE-10 | S |  | W11 | T-PIPE-05 | D-07, D-12 | C07.14 | — |
-| [T-PIPE-11](epics/PIPE/tasks/T-PIPE-11-scripts-through-the-lean-port.md) ★ | Scripts and check steps that still spawn the resolved lake binary go through the LeanToolchain port; seam rule L1 covers scripts | `todo` | — | M |  | W49 | T-PIPE-06, T-RUN-07, T-P4-13, T-P4-28 | D-07, D-12 | C07.15 | — |
+| [T-PIPE-11](epics/PIPE/tasks/T-PIPE-11-scripts-through-the-lean-port.md) ★ | Scripts and check steps that still spawn the resolved lake binary go through the LeanToolchain port; seam rule L1 covers scripts | `claimed` | wf120-impl-T-PIPE-11 | M |  | W49 | T-PIPE-06, T-RUN-07, T-P4-13, T-P4-28 | D-07, D-12 | C07.15 | — |
 | [T-PIPE-EXIT](epics/PIPE/tasks/T-PIPE-EXIT-pipe-exit.md) ★ | Close PIPE: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W50 | T-PIPE-01, T-PIPE-02, T-PIPE-03, T-PIPE-04, T-PIPE-05, T-PIPE-06, T-PIPE-07, T-PIPE-08, T-PIPE-09, T-PIPE-10, T-PIPE-11 | D-07, D-10, D-12 | — | — |
 
 ### [CLAIM — One claim-level judgement](epics/CLAIM/README.md)

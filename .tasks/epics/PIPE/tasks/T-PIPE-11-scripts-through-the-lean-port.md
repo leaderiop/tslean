@@ -3,9 +3,9 @@ id: T-PIPE-11
 title: "Scripts and check steps that still spawn the resolved lake binary go through the LeanToolchain port; seam rule L1 covers scripts"
 phase: PIPE
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf120-impl-T-PIPE-11
+claimed_at: 2026-12-21T19:58Z
 size: M
 priority: normal
 depends_on: [T-PIPE-06, T-RUN-07, T-P4-13, T-P4-28]
@@ -22,6 +22,8 @@ touches:
   - "scripts/check-steps/76-lake-proofs.mjs"
   - "scripts/check-steps/80-lake-oracle.mjs"
   - "packages/cli/test/lean-toolchain.test.ts"
+  - "scripts/lib/lean-run.mjs"
+  - "tests/pipe-11-lean-run.test.ts"
 kpis: []
 adrs: [ADR-EL-002, ADR-EL-003]
 evidence: []
