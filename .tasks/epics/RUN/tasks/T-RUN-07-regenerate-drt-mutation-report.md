@@ -3,7 +3,7 @@ id: T-RUN-07
 title: "Regenerate the committed DRT mutation report once the corpus text is final (stale since T-OUT-01), and gate its staleness"
 phase: RUN
 lane: drt
-status: in-progress
+status: review
 owner: wf117-impl-T-RUN-07
 claimed_at: 2026-12-19T02:21:10Z
 size: S
@@ -74,14 +74,14 @@ A full regeneration is 290 mutants and took about 6 hours at `--jobs 3` under lo
 - None. Kept unchanged: every test.
 
 ## Acceptance criteria
-- [ ] `node scripts/drt-mutation.mjs` exits 0 and `git diff --exit-code .reports/tsl/drt/mutation.json` is clean after the commit
-- [ ] two consecutive runs are byte-identical (`cmp`)
-- [ ] `node scripts/drt-mutation.mjs --check-fresh` exits 0 on the final tree and exits 1 on the pre-regeneration committed report (control recorded: both hashes printed)
-- [ ] `node scripts/check-steps/86-drt-mutation-fresh.mjs` passes; `pnpm exec vitest run tests/drt-mutation-fresh.test.ts tests/vitest-projects.test.ts` exits 0
-- [ ] Mutation proof for the gate: (M1) compare against a hard-coded constant -> KILLED by the one-byte-change row; (M2) hash a subset of the corpus files -> KILLED; (M3) treat a missing report as fresh -> KILLED by the exit-2 row
-- [ ] The handoff states the before/after totals and explains every status change (expected: `simplify:const-1:1` and `:3` from `survived (equivalent)` to `outside-only`)
+- [x] `node scripts/drt-mutation.mjs` exits 0 and `git diff --exit-code .reports/tsl/drt/mutation.json` is clean after the commit
+- [x] two consecutive runs are byte-identical (`cmp`)
+- [x] `node scripts/drt-mutation.mjs --check-fresh` exits 0 on the final tree and exits 1 on the pre-regeneration committed report (control recorded: both hashes printed)
+- [x] `node scripts/check-steps/86-drt-mutation-fresh.mjs` passes; `pnpm exec vitest run tests/drt-mutation-fresh.test.ts tests/vitest-projects.test.ts` exits 0
+- [x] Mutation proof for the gate: (M1) compare against a hard-coded constant -> KILLED by the one-byte-change row; (M2) hash a subset of the corpus files -> KILLED; (M3) treat a missing report as fresh -> KILLED by the exit-2 row
+- [x] The handoff states the before/after totals and explains every status change (expected: `simplify:const-1:1` and `:3` from `survived (equivalent)` to `outside-only`)
 - [ ] `pnpm check` exits 0
-- [ ] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`)
+- [x] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`)
 
 ## Pitfalls
 - Do not edit the report by hand. Run one heavy command at a time (PROTOCOL 14). Do not kill other agents' processes to free the machine; wait or lower `--jobs`.
@@ -94,3 +94,31 @@ A full regeneration is 290 mutants and took about 6 hours at `--jobs 3` under lo
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-21T18:20Z · wf117-impl-T-RUN-07 · in-progress → review
+- Did: `scripts/drt-mutation.mjs --check-fresh` (exported `checkFresh(root, out, prog)`, `DEFAULT_OUT`, `REGENERATE`): computes `digest(corpusFiles(root, prog))` exactly as a run writes the `corpus` field, reads only the corpus files and the report; exit 0 equal, 1 stale (both hashes and `node scripts/drt-mutation.mjs --jobs 3` in the message), 2 missing / not JSON / no 16-hex `corpus`. `scripts/check-steps/86-drt-mutation-fresh.mjs` runs it in process (`run({ root })`). Merge-gate row 54 in `spec/process/definitions-of-done.md` (EL-PROC-02 1.120), CCR-EL-348 in `spec/README.md` (1.353). `tests/drt-mutation-fresh.test.ts` (10 tests) added to `SPAWNING_TESTS` (membership-only hunk, §8: counts as inside touches). Branch rebased onto main 11a273ac4 (two plan-only commits; no conflict).
+- Regeneration (Instructions 2, 3, 5): two full runs on this branch, one after the other: `node scripts/drt-mutation.mjs --jobs 3 --out .tmp/mut-a.json` → exit 0 (2026-12-19, ~4 h) and `--out .tmp/mut-b.json` → exit 0 (~4 h); summary line of each: `drt-mutation: 600 mutants: killed 413 (4 by the nightly profile), survived 0, equivalent 9, uncompared 171, outside-only 5, unreachable 2, stillborn 0, errors 0; score 100 %, kill rate 70.12 %`. `cmp .tmp/mut-a.json .tmp/mut-b.json` → identical. `cmp` against `main:.reports/tsl/drt/mutation.json` → identical: T-P4-28's reviewer had already committed the report of this corpus (446ed6ef9, corpus `27d3bc9b48cbc03a`), so the copy of `mut-a.json` changes no byte and the report is not in this branch's diff; `git diff --exit-code .reports/tsl/drt/mutation.json` → exit 0.
+- Before / after (corpus `7c12d5afec6e30dd` at filing, 6a0ddbfe6 → `27d3bc9b48cbc03a` now). Totals before: 290 mutants, killed 234, survived 0, equivalent 8, uncompared 28, outside-only 18, unreachable 2, score 100 %. After: 600 mutants, killed 413 (4 nightly), survived 0, equivalent 9, uncompared 171, outside-only 5, unreachable 2, stillborn 0, errors 0, wrong/stale equivalence claims 0, score 100 %. Ids: 311 new (corpus modules and the 15 `post-*` mutants added since, by T-P4-*, T-RUN-11/12 and the epics), 1 gone (`apps/number-guard-erasure.ts#isBoundedValue:if-negate:1`, uncompared: the site no longer exists in the regenerated corpus). Status changes among the 289 shared ids: outside-only → killed 18 (T-P4-13's outside-only defect fixes, e.g. `field-path-shape.ts#isStrictPrefix:*`, `simplify-policy.ts#flattenOneAllOf:if-negate:0`); uncompared → killed 16 (`number-guard-erasure.ts#clampDepth:*`, `#isBoundedValue:*`, now comparable); survived (equivalent) → killed 3: `simplify-policy.ts#simplify:const-1:1` and `:3` (the task expected outside-only after T-BLT-13; the later outside-only fixes made the mutated `flattened[-1]` fail inside the model the same way Node does, so they are killed, not outside-only) and `model:nat-sub`. Equivalent set now: the 5 surviving old entries plus `group-by-head.ts#groupByHead:const+1:1`, `:const-1:1`, `:if-negate:1` and `workflow-effect-rows.ts#genRow:const+1:0` (new corpus modules, each argued in the `EQUIVALENT` register; `staleEquivalenceClaims` 0). Every `post-*` mutant (15) is killed.
+- Acceptance:
+  - `node scripts/drt-mutation.mjs` (two full runs above) → exit 0 both; `git diff --exit-code .reports/tsl/drt/mutation.json` → exit 0
+  - `cmp .tmp/mut-a.json .tmp/mut-b.json` → identical
+  - `node scripts/drt-mutation.mjs --check-fresh` → exit 0 (`.reports/tsl/drt/mutation.json is fresh (corpus 27d3bc9b48cbc03a)`). Control on pre-regeneration committed reports: `--check-fresh --out .tmp/pre-p428.json` (main da40bf234's report) → exit 1, `its corpus is 80a16bb81f6b1344, the current corpus is 27d3bc9b48cbc03a`; `--out .tmp/old-5d75a1c04.json` → exit 1, `09260e4eb1c41d03` vs `27d3bc9b48cbc03a`; `--out .tmp/nonexist.json` → exit 2
+  - `node --input-type=module -e '…run()…' ./scripts/check-steps/86-drt-mutation-fresh.mjs` → exit 0; `pnpm exec vitest run tests/drt-mutation-fresh.test.ts tests/vitest-projects.test.ts` → exit 0, 2 files, 17 tests
+  - Mutation proof (hand-applied, one at a time, `pnpm exec vitest run tests/drt-mutation-fresh.test.ts`, tree restored after each; all KILLED):
+    - M1 `current` = hard-coded `"27d3bc9b48cbc03a"` → killed by "a one-byte change to a generated corpus file fails…" (+ equal-hash, program-source, `--out`, `main` rows)
+    - M2 hash a subset (generated Lean only, program entries dropped) → killed by "a one-byte change to a source file of the synthetic backward program fails" and "the committed report of this repository is fresh" (+5)
+    - M2b hash a subset (drop `B.lean`) → killed by "a one-byte change to a generated corpus file fails…" (+4)
+    - M3 missing report → code 0 → killed by "a missing report is exit 2, never fresh" (+ step-86 stale/missing row, `--out`, `main`)
+    - M4 not-JSON report → code 0 → killed by "a malformed report … is exit 2"
+    - M5 16-hex `corpus` guard removed → killed by "a malformed report … is exit 2"
+    - M6 stale → code 0 → killed by both one-byte rows, `main`, step-86 stale row
+    - M7 stale message omits the committed hash → killed by both one-byte rows and `main`
+    - M8 `main` ignores `--check-fresh` → killed by "main --check-fresh returns the exit code… builds and runs nothing"
+    - M9 step 86 always returns 0 → killed by "check-step 86 fails on a stale report and on a missing one"
+    - M10 step 86 ignores its `root` → killed by the same row
+  - `node scripts/check-plan.mjs` → exit 0 (759 tasks valid, 18 warnings, trackers stale on the branch by design); `node .tasks/tracker.mjs` → exit 1 only for `.tasks/TRACKER.md is stale` (the shim treats a stale tracker as an error; stale on a branch by design, §2/§5; regenerated by the merge snippet)
+  - `pnpm check` → implementer run under §7 exception (a) (diff touches `scripts/**`), on the rebased branch (7ce231185 + this commit's task-file change only), load 9.7–47.9 during the run: exit 0, `run-check: all steps passed`; vitest 606 files, 3 failed | 17566 passed: only the 3 KNOWN-FAILURE `evaluate-decision.differential` tests; `86-drt-mutation-fresh` ok (210 ms). baseline-only: yes. Line left unticked for the reviewer's §9 step 5 (solo, §7 exception (a)).
+- Cheap gates / pre-review gate: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → `158 corpus files byte-identical`; `node scripts/check-plan.mjs --touches-diff T-RUN-07` → `7 changed path(s), all inside its touches on main`; `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0; no `packages/*` in the diff; every test of the changed script: `pnpm exec vitest run tests/drt-mutation*.test.ts tests/vitest-projects.test.ts` → 5 files, 84 tests passed.
+- Policy for the human / a planner (Deliverables): from this merge a change to the corpus text (`lean/TsLeanCorpus/Apps/**`, or the synthetic backward program `packages/cli/test/support/drt-post-state-program.ts` sources) fails check-step 86 until `.reports/tsl/drt/mutation.json` is regenerated (`node scripts/drt-mutation.mjs --jobs 3`, about 4 h per run on this machine). Planner record requested: add `.reports/tsl/drt/mutation.json` (generator `node scripts/drt-mutation.mjs --jobs 3`, gate check-step 86) to D-11's regenerated-artifact list and to PROTOCOL §8's table / `.tasks/TRACKER.md` §10 (this task cannot: D-11's class is closed and needs a superseding decision; PROTOCOL is not in touches). Fallback, if the cost is judged too high: make step 86 a warning outside a CI/nightly profile; not dropped silently.
+- Open: T-P6-54 (claimed; realm.8 local-time zone, touches `packages/translate/src/translation.ts`) will very likely change the generated corpus text; whichever of it and this task lands second must carry the regenerated report (if T-P6-54 merges first, this branch's step 86 fails on rebase and the reviewer regenerates per R4/R5). No other active task lists the report.
+- Next: reviewer, solo (§7 exception (a), §9 step 5); the DRT-mutation sampling exception applies (the diff changes `scripts/drt-mutation.mjs`), but the change adds only the `--check-fresh` path, which enumerates no mutant.
