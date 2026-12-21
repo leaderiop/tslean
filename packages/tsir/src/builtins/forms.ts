@@ -92,6 +92,8 @@ export const FORM_IDS = [
   "Date.setUTC",
   "Date.getLocal",
   "Date.setLocal",
+  "Date.new:parse",
+  "Date.parse",
 ] as const
 
 export type FormId = (typeof FORM_IDS)[number]
@@ -1208,8 +1210,8 @@ const FORMS: Record<FormId, CallForm> = {
   // state (no clock, no time zone). Every argument is a plain number: `ToNumber` of an object would run its `valueOf`.
   "Date.UTC": { id: "Date.UTC", args: { min: 1, max: 7 }, accepts: (call) => (call.args.every(isNumType) ? undefined : "a `Date.UTC` argument that is not a plain number") },
   // `new Date(t)` with a plain number `t` (ECMA-262 §21.4.2.1 step 4.b-c: `ToPrimitive` of a number is itself, then
-  // `TimeClip(ToNumber(t))`; T-P6-52): the cell `TsLean.JsDate.ofTime t`. A string `t` is parsed (`Date.parse`, T-P6-55)
-  // and an object runs its own `valueOf`: neither selects the form.
+  // `TimeClip(ToNumber(t))`; T-P6-52): the cell `TsLean.JsDate.ofTime t`. A string `t` is parsed (`Date.new:parse`,
+  // T-P6-55) and an object runs its own `valueOf`: neither selects the form.
   "Date.new:time": {
     id: "Date.new:time",
     args: { min: 1, max: 1 },
@@ -1217,6 +1219,31 @@ const FORMS: Record<FormId, CallForm> = {
       if (call.receiver !== null) return "a `Date` is constructed with `new`, not on a receiver"
       if (!isDateValueType(call.result)) return "the constructed value is not the modelled `Date`"
       return call.args[0] !== undefined && isNumType(types.resolve(call.args[0])) ? undefined : "a `new Date` argument that is not a plain number (a string is parsed in the host time zone, an object runs its own `valueOf`)"
+    },
+  },
+  // `new Date(s)` of a string (§21.4.2.1 step 4.b.ii: `parse(v)` as if by `Date.parse`; T-P6-55): the date the Date Time
+  // String Format (§21.4.1.32) names, `TsLean.JsDate.ofString s` (`lean/TsLean/Lib/DateParse.lean`). A date-only form is
+  // UTC, a date-time form with an offset applies it, one without is local time over the parametric zone (realm.8: the
+  // call carries a located `a:realm.8.<name>.<n>`, spec 007 §10). A string outside the format fails `unsupported` at run
+  // time: §21.4.3.2's implementation-specific fallback is never modelled. ToPrimitive of a string is the string itself.
+  "Date.new:parse": {
+    id: "Date.new:parse",
+    args: { min: 1, max: 1 },
+    accepts: (call, types) => {
+      if (call.receiver !== null) return "a `Date` is constructed with `new`, not on a receiver"
+      if (!isDateValueType(call.result)) return "the constructed value is not the modelled `Date`"
+      return call.args[0] !== undefined && isStrType(types.resolve(call.args[0])) ? undefined : "a `new Date` argument that is not a string"
+    },
+  },
+  // `Date.parse(s)` of a string (§21.4.3.2; T-P6-55): the time value of `new Date(s)`, `TsLean.JsDate.parse s`, under the
+  // same model (realm.8 for a local date-time; `unsupported` outside the format). `ToString` of anything but a string
+  // runs a conversion, so only a string argument selects the form.
+  "Date.parse": {
+    id: "Date.parse",
+    args: { min: 1, max: 1 },
+    accepts: (call, types) => {
+      if (call.receiver !== null) return "`Date.parse` is a static of `Date`, not called on a receiver"
+      return call.args[0] !== undefined && isStrType(types.resolve(call.args[0])) ? undefined : "a `Date.parse` argument that is not a string (`ToString` of another value runs its own conversion)"
     },
   },
   // `new Date(d)` of a `Date` (§21.4.2.1 step 4.a: a value with a [[DateValue]] slot is read directly, `thisTimeValue`,

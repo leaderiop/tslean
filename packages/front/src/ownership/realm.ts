@@ -99,11 +99,20 @@ export function dateReliances(program: TsirProgram): DateReliance[] {
   return out
 }
 
-/** The forms that read local time (T-P6-54): the local getters and `getTimezoneOffset`, and the local setters. */
-const LOCAL_TIME_FORMS: ReadonlySet<string> = new Set(["Date.getLocal", "Date.setLocal"])
+/** The forms that read local time (T-P6-54): the local getters and `getTimezoneOffset`, and the local setters; and
+ * (T-P6-55) the string parse, `new Date(s)` and `Date.parse(s)`, which reads it for a date-time string without an offset
+ * (ECMA-262 §21.4.3.2, §21.4.1.32). */
+const LOCAL_TIME_FORMS: ReadonlySet<string> = new Set(["Date.getLocal", "Date.setLocal", "Date.new:parse", "Date.parse"])
+
+/** How a reliance note names a local-time call: the member, or for the string parse the call itself (T-P6-55). */
+function localTimeCall(form: string, member: string): string {
+  if (form === "Date.new:parse") return "`new Date(s)` reads local time for a date-time string without an offset"
+  if (form === "Date.parse") return "`Date.parse(s)` reads local time for a date-time string without an offset"
+  return `\`Date#${member}\` reads local time`
+}
 
 /** The realm.8 reliances of a program (T-P6-54, spec 007 §10): every `libCall` whose form reads local time
- * (`Date.getLocal`, `Date.setLocal`), on any receiver, per declaration (function or constant) in source order. Each reads
+ * (`Date.getLocal`, `Date.setLocal`; T-P6-55: `Date.new:parse`, `Date.parse`), on any receiver, per declaration (function or constant) in source order. Each reads
  * the host offset function through `LocalTime` / `UTC` (ECMA-262 §21.4.1.25-26), which realm.8 assumes is one function
  * for the whole run; the model takes it as a parameter (`TsLean.JsDate.Zone`), so no theorem fixes a zone. */
 export function localTimeReliances(program: TsirProgram): DateReliance[] {
@@ -114,14 +123,14 @@ export function localTimeReliances(program: TsirProgram): DateReliance[] {
       ...module.constants.map((c) => ({ id: c.id as DeclId, body: c })),
     ]
     for (const decl of decls) {
-      const found: { readonly span: SourceSpan; readonly member: string }[] = []
+      const found: { readonly span: SourceSpan; readonly call: string }[] = []
       const walk = (value: unknown): void => {
         if (value === null || typeof value !== "object") return
         if (Array.isArray(value)) return value.forEach(walk)
         const node = value as Record<string, unknown>
         if (node["k"] === "libCall" && typeof node["form"] === "string" && LOCAL_TIME_FORMS.has(node["form"]) && typeof node["model"] === "string") {
           const ref = builtinRef(node["model"] as never)
-          found.push({ span: node["span"] as SourceSpan, member: ref?.member ?? String(node["model"]) })
+          found.push({ span: node["span"] as SourceSpan, call: localTimeCall(node["form"], ref?.member ?? String(node["model"])) })
         }
         for (const key of Object.keys(node)) walk(node[key])
       }
@@ -131,7 +140,7 @@ export function localTimeReliances(program: TsirProgram): DateReliance[] {
         out.push({
           decl: decl.id,
           span: f.span,
-          note: `${decl.id} relies on realm assumption 8 (${REALM_ASSUMPTIONS[7]}): \`Date#${f.member}\` reads local time, so its value is the one the run's host offset function gives (spec 007 §10)`,
+          note: `${decl.id} relies on realm assumption 8 (${REALM_ASSUMPTIONS[7]}): ${f.call}, so its value is the one the run's host offset function gives (spec 007 §10)`,
         })
       }
     }

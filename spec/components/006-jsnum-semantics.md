@@ -4,10 +4,11 @@
 >
 > | Property | Value |
 > | --- | --- |
-> | Revision | 1.7 |
+> | Revision | 1.8 |
 > | Effective Date | 2026-12-02 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.8 (2026-12-21): CCR-EL-351 — T-P6-55 (D-17; realm.8, EL-COMP-007 §10): §4 names the string-parse call forms `Date.new:parse` (`new Date(s)` of a string) and `Date.parse` (`Date.parse(s)` of a string) as `FormId`s of the built-in catalogue, over the Date Time String Format of ECMA-262 §21.4.1.32 (`lean/TsLean/Lib/DateParse.lean`): a date-only form is UTC, a date-time form with an offset applies it, one without is local time over the parametric zone; an illegal element value is `nan`; a string outside the format, a day the month does not have and an offset hour of 24 fail `unsupported`. |
 > | Change History | 1.7 (2026-12-19): CCR-EL-314 — T-P6-54 (realm.8, EL-COMP-007 §10): §4 names the local-time call forms `Date.getLocal` (the local getters and `getTimezoneOffset`) and `Date.setLocal` (the local setters) as `FormId`s of the built-in catalogue, over the parametric zone `TsLean.JsDate.Zone` (`lean/TsLean/Lib/DateZone.lean`). |
 > | Change History | 1.6 (2026-12-18): CCR-EL-312 — T-P6-52 (realm.7): §4 names the `Date` object call forms `Date.new:time`, `Date.new:copy`, `Date.timeValue`, `Date.getUTC` and `Date.setUTC` as `FormId`s of the built-in catalogue, over the time-value cell `TsLean.JsDate.Cell` (`lean/TsLean/Lib/Date.lean`): TimeClip after every constructor and setter, `nan` kept by the getters and setters, the failures of `Date.UTC`. |
 > | Change History | 1.5 (2026-12-15): CCR-EL-311 — T-P6-32 (ADR-EL-008): §4 names the call form `Date.UTC` as a `FormId` of the built-in catalogue: `Date.UTC(…)` over one to seven plain numbers is the UTC time value of the time-value model `lean/TsLean/Lib/Date.lean` (an `int` or `nan`), with the model failures `nonIntegral` (a `frac` argument), `unsafeNumber` (a result of a `MakeTime`/`MakeDay`/`MakeDate` double operation outside the safe range) and `unsupported` (a year or month outside the engine's `MakeDay` range). |
@@ -219,7 +220,8 @@ a year or month outside the engine's `MakeDay` range (V8: a year within
 `10^6`, a month within `10^7`) fails `unsupported`. An argument that may be
 `undefined` is not a plain number (`Date.UTC(2024, undefined)` is NaN, not
 January) and the call stays an opaque external. The call reads no host state;
-`Date.now()` and `Date.parse(s)` do, and are refused `TSL-E214`.
+`Date.now()` does, and is refused `TSL-E214` (`Date.parse(s)` of a string is
+the form `Date.parse` below).
 
 The `Date` object forms (CCR-EL-312, T-P6-52; realm assumption 7, EL-COMP-007
 §10) are `FormId`s of the same catalogue area. A value typed `Date` (by origin,
@@ -254,8 +256,21 @@ setters `setFullYear`, `setMonth`, `setDate`, `setHours`, `setMinutes`,
 earliest instant in an overlap, the offset before the transition in a gap),
 `nan` kept on an invalid date (except `setFullYear`, which starts from +0), with
 the failures of `Date.UTC` above, selected on the same receivers as
-`Date.setUTC`. `getYear`/`setYear` (Annex B), the string conversions,
-`new Date()`, `new Date(s)` and `new Date(y, m, …)` select no form and are
+`Date.setUTC`. `Date.new:parse` is `new Date(s)` and `Date.parse` is
+`Date.parse(s)` of a string (CCR-EL-351, T-P6-55; ECMA-262 §21.4.2.1 step
+4.b.ii, §21.4.3.2): the Date Time String Format of §21.4.1.32
+(`lean/TsLean/Lib/DateParse.lean`, `TsLean.JsDate.ofString` / `parse`). A
+date-only form (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`) is UTC; a date-time form with
+`Z` or `±HH:mm` applies that offset exactly; one without an offset is local
+time, UTC(x) by §21.4.1.26 over the zone instance (realm.8). The time value is
+computed exactly and TimeClip-ped; an illegal element value (a month, day,
+hour, minute or second outside the format's table, `24:00` with a non-zero
+field, an offset minute of 60 or more) gives `nan`. The parse fails
+`unsupported` on a string outside the format (no implementation-specific
+fallback, §21.4.3.2), on a day the month does not have (`2019-02-29`: engines
+differ) and on an offset hour of 24 or more. `getYear`/`setYear` (Annex B),
+the string conversions, `new Date()`, `new Date(y, m, …)`, and `new Date(v)` /
+`Date.parse(v)` of an argument that is not a string select no form and are
 refused `TSL-E214`.
 
 ## 5. Conversion and display

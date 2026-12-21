@@ -24,7 +24,7 @@ export function utcMaybe(y: number, m: number | undefined): number {
   return Date.UTC(y, m)
 }
 
-// The clock and the host time zone: refused, never an external.
+// The clock: refused, never an external. `Date.parse(s)` of a string: the form `Date.parse` (T-P6-55).
 export function now(): number {
   return Date.now()
 }

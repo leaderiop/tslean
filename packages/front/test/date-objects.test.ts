@@ -82,6 +82,8 @@ describe("Date objects under realm.7 (T-P6-52)", () => {
       freshSet: [["libCall", member("setUTCHours"), "Date.setUTC"], ["libCall", ctor, "Date.new:time"]],
       copySet: [["libCall", member("setUTCDate"), "Date.setUTC"], ["libCall", ctor, "Date.new:copy"]],
       maybeTime: [["libCall", member("valueOf"), "Date.timeValue"]],
+      // T-P6-55: a string is the Date Time String Format parse (`packages/front/test/date-string-parse.test.ts`)
+      parsed: [["libCall", ctor, "Date.new:parse"]],
     }
     for (const [name, list] of Object.entries(expected)) {
       expect(outcome(name), name).toMatchObject({ status: "extracted" })
@@ -107,13 +109,12 @@ describe("Date objects under realm.7 (T-P6-52)", () => {
     }
   })
 
-  it("the clock and string parsing stay refused TSL-E214, located, never an external; local time is a form under realm.8 (T-P6-54)", () => {
+  it("the clock and the field constructor stay refused TSL-E214, located, never an external; local time is a form under realm.8 (T-P6-54), a string the parse form (T-P6-55)", () => {
     // local time reads the run's one host offset function (realm.8): the members are forms over the parametric zone
     expect(outcome("localGet")).toMatchObject({ status: "extracted" })
     expect(outcome("localSetFresh")).toMatchObject({ status: "extracted" })
     const refused: Record<string, string> = {
       clock: "`new Date()` reads the host clock",
-      parsed: "`new Date(s)` parses a string",
       fields: "`new Date(year, month, …)` reads its fields in the host time zone",
     }
     for (const [name, text] of Object.entries(refused)) {
@@ -181,14 +182,14 @@ describe("Date objects under realm.7 (T-P6-52)", () => {
     const str: TsirType = { k: "str" }
     const identity = { resolve: (t: TsirType) => t }
     const ctor = builtinRow(builtinRef("lib:es/Date#constructor")!)
-    expect(ctor.forms.map((f) => f.id)).toEqual(["Date.new:time", "Date.new:copy"])
+    expect(ctor.forms.map((f) => f.id)).toEqual(["Date.new:time", "Date.new:copy", "Date.new:parse"])
     const construct = (args: readonly TsirType[], result: TsirType = DATE_VALUE_TYPE) => selectForm(ctor, { receiver: null, args, result }, identity)
     expect(construct([num])).toMatchObject({ k: "form", form: { id: "Date.new:time" } })
     expect(construct([{ k: "lit", value: 0 }])).toMatchObject({ k: "form", form: { id: "Date.new:time" } })
     expect(construct([DATE_VALUE_TYPE])).toMatchObject({ k: "form", form: { id: "Date.new:copy" } })
     expect(construct([ERROR_VALUE_TYPE]).k).not.toBe("form")
     expect(construct([]).k).not.toBe("form")
-    expect(construct([str]).k).not.toBe("form")
+    expect(construct([str])).toMatchObject({ k: "form", form: { id: "Date.new:parse" } })
     expect(construct([num, num]).k).not.toBe("form")
     expect(construct([num], str).k).not.toBe("form")
     expect(construct([{ k: "option", some: num, none: "undef" }]).k).not.toBe("form")

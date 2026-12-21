@@ -5,8 +5,9 @@ import { classified, VALUE_OF_OPERAND } from "./members.ts"
 // host state. `Date` objects (T-P6-52, realm.7): `new Date(t)`, `new Date(d)`, the time value, the UTC getters, `setTime`
 // and the `setUTC*` setters run the time-value cell of the same module. The local-time getters, `getTimezoneOffset` and
 // the local setters (T-P6-54, realm.8) run over the parametric zone of `lean/TsLean/Lib/DateZone.lean`. The rest stays
-// refused: `new Date(y, m, …)` reads its fields in the host zone, `new Date()` / `Date.now()` the clock (T-P6-60), `Date.parse`
-// and `new Date(s)` parse strings (T-P6-55), and the string conversions carry an implementation-defined format. `RegExp` (T-P6-07): the literal (the constructor row's
+// refused: `new Date(y, m, …)` reads its fields in the host zone, `new Date()` / `Date.now()` the clock (T-P6-60), and the
+// string conversions carry an implementation-defined format. `new Date(s)` and `Date.parse(s)` of a string (T-P6-55) read
+// the Date Time String Format (§21.4.1.32) of `lean/TsLean/Lib/DateParse.lean`, local time over the same zone. `RegExp` (T-P6-07): the literal (the constructor row's
 // `RegExp.literal` form, built only by the front end's literal lowering; `new RegExp(…)` itself stays refused) and
 // `RegExp#test` (`RegExp.test`, selected only where `lastIndex` is unobservable, `LASTINDEX_FREE_FORMS`) run the
 // modelled engine of `lean/TsLean/Regex.lean` (EL-COMP-012 §6.1). The mutating members (the `Date#set*` table,
@@ -30,7 +31,10 @@ registerArea(
       // §21.4.2.1 step 4.a), the time value, the UTC fields and the setters that read no host time zone, over the
       // time-value cell of `lean/TsLean/Lib/Date.lean`. A setter writes its receiver (the `Date#set*` row of `catalogue.ts`'s
       // writers): R-ReceiverMutation admits it on fresh storage only (`TSL-E313`).
-      { owner: "Date", member: "constructor", placement: "constructor", facts: {}, forms: ["Date.new:time", "Date.new:copy"], spec: "ECMA-262 §21.4.2.1 Date ( ...values ) (step 4.a reads a Date argument's [[DateValue]] slot; step 4.b-c TimeClip(ToNumber(v)))" },
+      { owner: "Date", member: "constructor", placement: "constructor", facts: {}, forms: ["Date.new:time", "Date.new:copy", "Date.new:parse"], spec: "ECMA-262 §21.4.2.1 Date ( ...values ) (step 4.a reads a Date argument's [[DateValue]] slot; step 4.b.ii parses a string as Date.parse does, §21.4.1.32; step 4.b-c TimeClip(ToNumber(v)))" },
+      // T-P6-55 (realm.8 for a local date-time, spec 007 §10): `Date.parse(s)` of a string, the Date Time String Format
+      // (§21.4.1.32) of `lean/TsLean/Lib/DateParse.lean`; a string outside the format fails `unsupported` at run time.
+      { owner: "Date", member: "parse", placement: "static", facts: {}, forms: ["Date.parse"], spec: "ECMA-262 §21.4.3.2 Date.parse ( string ) (the Date Time String Format, §21.4.1.32; no implementation-specific fallback)" },
       { owner: "Date", member: "getTime", placement: "instance", facts: TIME_VALUE_RESULT, forms: ["Date.timeValue"], spec: "ECMA-262 §21.4.4.10 Date.prototype.getTime" },
       { owner: "Date", member: "valueOf", placement: "instance", facts: VALUE_OF_OPERAND, forms: ["Date.timeValue"], spec: "ECMA-262 §21.4.4.44 Date.prototype.valueOf" },
       ...["FullYear", "Month", "Date", "Day", "Hours", "Minutes", "Seconds", "Milliseconds"].map((field) => ({ owner: "Date", member: `getUTC${field}`, placement: "instance" as const, facts: TIME_VALUE_RESULT, forms: ["Date.getUTC" as const], spec: `ECMA-262 §21.4.4 Date.prototype.getUTC${field}` })),
@@ -54,7 +58,7 @@ registerArea(
       { owner: "Date", placement: "instance", spec: "ECMA-262 §B.2.3.2 Date.prototype.setYear (Annex B; the TypeScript lib does not declare it, the module-state scan matches it by name)", names: "setYear" },
       { owner: "Date", placement: "instance", spec: "ECMA-262 §21.4.4 Date.prototype.valueOf", names: "valueOf", facts: VALUE_OF_OPERAND },
       { owner: "Date", placement: "instance", spec: "TC39 Temporal proposal (Date.prototype.toTemporalInstant); getVarDate is a JScript-only lib declaration with no ECMA-262 clause", names: "toTemporalInstant getVarDate" },
-      { owner: "Date", placement: "static", spec: "ECMA-262 §21.4.3 Properties of the Date Constructor", names: "now parse" },
+      { owner: "Date", placement: "static", spec: "ECMA-262 §21.4.3 Properties of the Date Constructor", names: "now" },
       { owner: "Date", placement: "constructor", spec: "ECMA-262 §21.4.2 The Date Constructor", names: "constructor" },
       { owner: "RegExp", placement: "instance", spec: "ECMA-262 §22.2.6 Properties of the RegExp Prototype Object", names: "dotAll exec flags global hasIndices ignoreCase multiline source sticky test unicode unicodeSets" },
       { owner: "RegExp", placement: "instance", spec: "ECMA-262 §22.2.7 Properties of RegExp Instances (lastIndex); §B.2.4.1 RegExp.prototype.compile", names: "lastIndex compile" },

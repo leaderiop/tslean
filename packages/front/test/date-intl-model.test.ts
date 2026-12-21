@@ -5,9 +5,10 @@ import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
 /** T-P6-32: the `Date` and `Intl` members @formkit/tempo reaches (D-13 §6). `Date.UTC(…)` over plain numbers is the
  * catalogue form `Date.UTC` (ECMA-262 §21.4.3.4; the time-value model of `lean/TsLean/Lib/Date.lean`), the one member of
- * tempo's core that reads no host state. `Date.now()` (the clock) and `Date.parse(s)` (the host time zone) are refused,
- * located, where they used to be opaque externals: an external is one fixed function of its arguments, which the clock
- * is not. `Date` objects are T-P6-52's (realm.7): `new Date(t)`, the UTC and time-value reads are forms there, local
+ * tempo's core that reads no host state. `Date.now()` (the clock) is refused, located, where it used to be an opaque
+ * external: an external is one fixed function of its arguments, which the clock is not. `Date.parse(s)` was refused
+ * likewise (it reads the host time zone) until T-P6-55 made it the form `Date.parse` over the Date Time String Format
+ * and the parametric zone (realm.8). `Date` objects are T-P6-52's (realm.7): `new Date(t)`, the UTC and time-value reads are forms there, local
  * time is a form under realm.8 (T-P6-54), the clock stays refused; the `Intl` locale data stays refused. */
 const TSCONFIG = "packages/front/test/fixtures/date-intl-model/tsconfig.json"
 const FILE = "packages/front/test/fixtures/date-intl-model/input.ts"
@@ -74,11 +75,10 @@ describe("the Date and Intl members tempo reaches (T-P6-32)", () => {
     expect(select([num, { k: "str" }])).not.toBe("form")
   })
 
-  it("`Date.now()` and `Date.parse(s)` read host state: refused TSL-E214, located, never an external", () => {
+  it("`Date.now()` reads the host clock: refused TSL-E214, located, never an external; `Date.parse(s)` of a string is the form Date.parse (T-P6-55)", () => {
     expect(outcome("now")).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
     expect(diagnostic("now")?.message).toContain("`Date.now()` reads the host clock")
-    expect(outcome("parse")).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
-    expect(diagnostic("parse")?.message).toContain("`Date.parse(s)` reads the host time zone")
+    expect(outcome("parse")).toMatchObject({ status: "extracted" })
   })
 
   it("a `Date` object (T-P6-52, realm.7): `new Date(t)`, the UTC and time-value reads and (realm.8, T-P6-54) local time are forms; the clock stays refused TSL-E214", () => {

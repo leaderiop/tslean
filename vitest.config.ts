@@ -138,6 +138,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/error-constructors.test.ts",
   "packages/translate/test/date-intl-model.test.ts",
   "packages/translate/test/date-local-time.test.ts",
+  "packages/translate/test/date-string-parse.test.ts",
   "packages/translate/test/date-objects.test.ts",
   "packages/translate/test/date-setters-local.test.ts",
   "packages/translate/test/call-result-provenance.test.ts",

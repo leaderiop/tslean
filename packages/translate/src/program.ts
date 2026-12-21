@@ -623,10 +623,12 @@ function linkProgram(
   }
 }
 
-/** The forms that read the host time zone (T-P6-54, realm.8): their Lean terms take the zone instance `TsLean.JsDate.Zone`. */
-const LOCAL_TIME_FORMS: ReadonlySet<string> = new Set(["Date.getLocal", "Date.setLocal"])
+/** The forms that read the host time zone (T-P6-54, realm.8): their Lean terms take the zone instance `TsLean.JsDate.Zone`.
+ * The string parse (T-P6-55, `Date.new:parse` / `Date.parse`) reads it for a date-time string without an offset. */
+const LOCAL_TIME_FORMS: ReadonlySet<string> = new Set(["Date.getLocal", "Date.setLocal", "Date.new:parse", "Date.parse"])
 
-/** Whether any declaration of the program reads local time (a `Date.getLocal` / `Date.setLocal` call, T-P6-54). Such a
+/** Whether any declaration of the program reads local time (a `Date.getLocal` / `Date.setLocal` call, T-P6-54; a
+ * `Date.new:parse` / `Date.parse` call, T-P6-55). Such a
  * program's function blocks and oracles bind the zone with `variable [TsLean.JsDate.Zone]`: Lean adds the instance
  * argument to exactly the definitions that use it (directly or through a callee), so every theorem about them
  * quantifies over all zones (realm.8, spec 007 §10), and only the DRT oracle supplies one. A program that reads no local
