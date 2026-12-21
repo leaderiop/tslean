@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 27 |
-| `claimed` | 5 |
+| `todo` | 26 |
+| `claimed` | 6 |
 | `in-progress` | 0 |
 | `blocked` | 7 |
 | `needs-human` | 0 |
@@ -532,7 +532,7 @@ Sizes: S = 182, M = 236, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-56](phases/P6-generality/tasks/T-P6-56-optional-parameter-including-null.md) | Optional parameter whose type includes null (`x?: T \| null`): lower the null-and-undefined option that `TSL-E123` refuses today (29 tempo declarations, including every core `inputDate`) | front | M |  | T-P6-01b |  | `done` | wf115-impl-T-P6-56 |
 | [T-P6-57](phases/P6-generality/tasks/T-P6-57-string-or-date-instanceof-union.md) | `string \| Date` union discriminated by `instanceof Date` / `typeof`, relying on realm.7 (`TSL-E103`, about 24 tempo declarations) | front | M |  | T-P6-52 |  | `todo` | — |
 | [T-P6-58](phases/P6-generality/tasks/T-P6-58-math-member-over-literal-union-key.md) | Computed `Math` member call over a literal-union key (`Math[method](value)` in tempo's `diffRound`) | front | M |  | T-P6-23 |  | `done` | wf97-impl-T-P6-58 |
-| [T-P6-59](phases/P6-generality/tasks/T-P6-59-realm-reliance-census-column.md) | Per-library realm-reliance column (follow-up to T-P6-33): the census and the `ts-lean verify` summary count extracted declarations with located realm.6/7/8 reliances, next to the score; the TSL-C3 definition and threshold are unchanged | evidence | S |  | T-P6-33, T-P6-52, T-P6-54 |  | `todo` | — |
+| [T-P6-59](phases/P6-generality/tasks/T-P6-59-realm-reliance-census-column.md) | Per-library realm-reliance column (follow-up to T-P6-33): the census and the `ts-lean verify` summary count extracted declarations with located realm.6/7/8 reliances, next to the score; the TSL-C3 definition and threshold are unchanged | evidence | S |  | T-P6-33, T-P6-52, T-P6-54 |  | `claimed` | wf121-impl-T-P6-59 |
 | [T-P6-60](phases/P6-generality/tasks/T-P6-60-clock-reads-per-h18.md) | Clock reads per H-18 (a): each `new Date()` / `Date.now()` is a fresh, unconstrained, TimeClip-valid host read threaded in evaluation order; no shared `now`, no monotonicity; the DRT excludes clock-path inputs (PROVEN-only) | translate | M |  | T-P6-52 |  | `todo` | — |
 | [T-P6-61](phases/P6-generality/tasks/T-P6-61-union-logical-value-if-decidable.md) | A statement or term `if` whose test is a fallible `&&`/`\|\|` value over a union or number builds in Lean (`Decidable (match and_N ...)` failure) | translate | S |  | T-P6-50 |  | `done` | wf89-impl-T-P6-61 |
 | [T-P6-62](phases/P6-generality/tasks/T-P6-62-record-class-literal-extra-members.md) | An object literal of a record class type that carries members beyond the record's fields is refused, not silently narrowed to the record | front | M | ★ | T-P6-49 |  | `done` | wf95-impl-T-P6-62 |
