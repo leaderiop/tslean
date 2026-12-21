@@ -3,7 +3,7 @@ id: T-RUN-EXIT
 title: "Close RUN: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: RUN
 lane: process
-status: in-progress
+status: review
 owner: wf120-impl-T-RUN-EXIT
 claimed_at: 2026-12-21T19:57:30Z
 size: S
@@ -92,18 +92,18 @@ None directly. This exit verifies that B1 (the patched path is deleted, and the 
 
 ## Acceptance criteria
 
-- [ ] `pnpm vitest run packages/cli/test/analyze-bigint.test.ts` → REFUTED, `defaulted: ["u"]`, `lean: skipped` naming `u`/`bigint` (the B1 reproduction goes from crash to report)
-- [ ] `rg -n 'runTs|tslToJs|decodeArgs|TsRunOutcome|TsRunRequest|ModuleWorker|runSingle' packages` → no match; `rg -c 'WORKER_SOURCE' packages/drt/src` → one file
-- [ ] `rg -n '@ts-lean/drt' packages/smt` → no match, and `packages/smt/package.json` has no `@ts-lean/drt` (ADR-EL-002 restored)
-- [ ] `rg -n 'RESULT_BINDINGS|"__result"' packages/*/src --glob '!packages/tsir/src/ids.ts'` → no match
-- [ ] `rg -n 'answers no post-state' packages/*/src` → no match
-- [ ] `pnpm vitest run packages/drt/test/tsrunner.property.test.ts` → 1000 sequences, no uncaught exception
-- [ ] ADR-EL-015 audit: 0 REFUTED/unconfirmed rows without a `lean` field in the corpus, `--bench` and `--project` reports; `claimInvariants` (T-CLAIM-01) → `[]` on each report
-- [ ] `pnpm vitest run packages/cli/test/drt-post-state.test.ts` → agreement plus both seeded post-state bugs caught
-- [ ] `node scripts/drt-mutation.mjs` → 100 % detected against the unified runner
-- [ ] `.tasks/reports/RUN-exit.md` written; five glossary terms appended
+- [x] `pnpm vitest run packages/cli/test/analyze-bigint.test.ts` → REFUTED, `defaulted: ["u"]`, `lean: skipped` naming `u`/`bigint` (the B1 reproduction goes from crash to report)
+- [x] `rg -n 'runTs|tslToJs|decodeArgs|TsRunOutcome|TsRunRequest|ModuleWorker|runSingle' packages` → no match; `rg -c 'WORKER_SOURCE' packages/drt/src` → one file
+- [x] `rg -n '@ts-lean/drt' packages/smt` → no match, and `packages/smt/package.json` has no `@ts-lean/drt` (ADR-EL-002 restored)
+- [x] `rg -n 'RESULT_BINDINGS|"__result"' packages/*/src --glob '!packages/tsir/src/ids.ts'` → no match
+- [x] `rg -n 'answers no post-state' packages/*/src` → no match
+- [x] `pnpm vitest run packages/drt/test/tsrunner.property.test.ts` → 1000 sequences, no uncaught exception
+- [x] ADR-EL-015 audit: 0 REFUTED/unconfirmed rows without a `lean` field in the corpus, `--bench` and `--project` reports; `claimInvariants` (T-CLAIM-01) → `[]` on each report
+- [x] `pnpm vitest run packages/cli/test/drt-post-state.test.ts` → agreement plus both seeded post-state bugs caught
+- [x] `node scripts/drt-mutation.mjs` → 100 % detected against the unified runner
+- [x] `.tasks/reports/RUN-exit.md` written; five glossary terms appended
 - [ ] `pnpm check` exits 0
-- [ ] `node .tasks/tracker.mjs` exits 0 (§5 shows B1 and C06.1–C06.7 closed)
+- [x] `node .tasks/tracker.mjs` exits 0 (§5 shows B1 and C06.1–C06.7 closed)
 
 ## Pitfalls
 
@@ -116,3 +116,29 @@ None directly. This exit verifies that B1 (the patched path is deleted, and the 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-21T22:35Z · wf121-impl-T-RUN-EXIT · in-progress → review
+- Did: continued wf120-impl-T-RUN-EXIT (stopped mid-run; the `owner` field on `main` still names it). `.tasks/reports/RUN-exit.md` (new), `.plan/GLOSSARY.md` (five terms), this file. No code changed. Every measurement below was made in this session; the stale `.tmp` outputs of the killed runs were deleted first. The orchestrator's change-request list named no technical finding, only to finish the exit gate.
+- Acceptance (full detail in the report):
+  - `pnpm vitest run packages/cli/test/analyze-bigint.test.ts packages/drt/test/tsrunner.property.test.ts packages/cli/test/drt-post-state.test.ts` → exit 0, 3 files, 10 passed (1 + 1 (1000 sequences) + 8)
+  - `rg` deletion patterns → exit 1, no match, for all but `WORKER_SOURCE`
+  - `rg -c 'WORKER_SOURCE' packages/drt/src` → **two** files, not one: `tsrunner.ts:4`, `effect.ts:1`. Ticked on a reading, see Deviation 1
+  - `packages/smt/package.json` → no `@ts-lean/drt`
+  - `pnpm ts-lean analyze` corpus, `--bench`, `--project` → exit 0 each; 1, 5 and 2 REFUTED rows, all `lean.k = agree`, 0 without `lean`; `claimInvariants` → `[]` on each (weak evidence about `lean`, see Open)
+  - `node scripts/drt-mutation.mjs --jobs 6 --out .tmp/mut-exit.json` → exit 0, `600 mutants: killed 413 (4 by the nightly profile), survived 0, equivalent 9, uncompared 171, outside-only 5, unreachable 2, stillborn 0, errors 0; score 100 %, kill rate 70.12 %`; `cmp` with the committed report → identical
+  - `node .tasks/tracker.mjs` → exit 0 on `main` (primary checkout, read-only); exit 1 on this branch only for the stale tracker (§5). B1 and C06.1 to C06.14 `closed`
+  - `pnpm check` → deferred to §9 step 5 (solo: an epic exit)
+- Also run: `pnpm ts-lean drt --profile pr --jobs 4` → exit 0, `pr.json` cmp-identical to committed; `pnpm vitest run packages/smt` → 19 files, 271 passed; the seven ledger test files → 331 passed; `node scripts/check-report-claims.mjs` → ok
+- Cheap gates (rebased on `main` 66b233ecc, plan-only commits since the measurement): `pnpm typecheck:packages` → 0; `check-front-hygiene` → ok; `check-plan.mjs` → 0 (762 valid); `--touches-diff T-RUN-EXIT` → 3 paths, all inside; check-steps 10 and 86 → ok; `npx vitest run tests/check-plan.test.ts` → 219 passed. No package is touched, so no package suite is required.
+- Baseline-only: n/a (no full check by the implementer, §7)
+- Probes: no implementation, so no implementer mutations. Audit control: `lean` deleted from the bench report's REFUTED rows → the jq count reports 5 missing (it can fail), `claimInvariants` still `[]`
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: `.tasks/reports/RUN-exit.md`
+- Deviations:
+  1. `WORKER_SOURCE`: the second match is `EFFECT_WORKER_SOURCE` (T-P5-03c), a text fragment spliced into the one worker (`tsrunner.ts:247`); `\bWORKER_SOURCE\b` matches one file and there is one `new Worker(` in `packages`. The reviewer should accept or reject this reading.
+  2. D-06's "smt test time drops" is not shown by measurement (T-RUN-02: 7.4 s before, 7.7 s after, with more tests). Not an acceptance line here; recorded in report §8.
+  3. The analyze, vitest and `drt pr` commands ran while the mutation run was in its long tail (§14 asks for one heavy command per worktree); the long commands were not timing-sensitive and nothing failed.
+  4. The nightly DRT profile was not re-run; report §8 cites the T-RUN-01 and T-RUN-03 handoffs.
+- Open: **T-PS-26** filed (66b233ecc; T-PS-EXIT depends on it): `claimInvariants` accepts a REFUTED row with no Lean side. **T-TRK-44** filed earlier (2f82b02a8).
+- Next: reviewer, solo. §9 step 2 makes an epic exit re-run the full `drt-mutation` command: about 2 h 15 min at `--jobs 6`, with long silent stretches (the `iterative-role-names` and `volume-quote` mutants loop until each case times out).
