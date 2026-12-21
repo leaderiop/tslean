@@ -3,7 +3,7 @@ id: T-P6-59
 title: "Per-library realm-reliance column (follow-up to T-P6-33): the census and the `ts-lean verify` summary count extracted declarations with located realm.6/7/8 reliances, next to the score; the TSL-C3 definition and threshold are unchanged"
 phase: P6
 lane: evidence
-status: claimed
+status: in-progress
 owner: wf121-impl-T-P6-59
 claimed_at: 2026-12-21T22:56Z
 size: S
@@ -29,7 +29,7 @@ ccr: CCR-EL-353
 
 # T-P6-59 — Per-library realm-reliance column
 
-> **Status:** `claimed` · **Size:** S · **Lane:** evidence · **Priority:** normal
+> **Status:** `in-progress` · **Size:** S · **Lane:** evidence · **Priority:** normal
 > **Depends on:** [T-P6-33](T-P6-33-tsl-c3-counting-definition.md) (the one counting definition), [T-P6-52](T-P6-52-date-objects-realm-7.md) and [T-P6-54](T-P6-54-local-time-parametric-zone-realm-8.md) (the realm.7/8 reliances exist)
 > **Filed by:** D-17 (H-17 resolved, option (a) amended, owner-delegated agent panel wf_33cfb128-c40, 2026-12-15).
 > **Unblocks:** [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
