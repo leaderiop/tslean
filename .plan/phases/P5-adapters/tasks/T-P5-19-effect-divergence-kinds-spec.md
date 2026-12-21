@@ -3,9 +3,9 @@ id: T-P5-19
 title: "EL-COMP-009 §8 states the Effect divergence kinds and verdicts the DRT gate reports (T-P5-11)"
 phase: P5
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf119-impl-T-P5-19
+claimed_at: 2026-12-21T19:53Z
 size: S
 priority: normal
 depends_on: [T-P5-11, T-P5-18, T-P4-28, T-P4-29]
@@ -16,6 +16,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-014, ADR-EL-016]
 evidence: []
+ccr: CCR-EL-350
 ---
 
 # T-P5-19 — EL-COMP-009 §8 states the Effect divergence kinds and verdicts the DRT gate reports
