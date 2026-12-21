@@ -561,7 +561,8 @@ never a defect, and neither is ever a success). Node's outcome is `throw` (the
 call threw a value before an Effect existed), `error` (it threw a JavaScript
 `Error` so), or the run's channel, `success`, `failure` or `defect`; Lean's is
 `throw`, `success`, `failure` or `defect` (§7.2). After the harness rows below
-and the `outside` row above (a Lean `fail`, `none`, timeout or crash; a Node
+(all but the last, an `unscripted` that names no declared operation) and the
+`outside` row above (a Lean `fail`, `none`, timeout or crash; a Node
 call-stack `RangeError`), in this order:
 
 - `{"unscripted"}` naming an operation the services record declares is a
@@ -607,16 +608,20 @@ the worker died (an `uncloneable` cause is `unencodable`, above); the runner
 recorded a call of an operation no stub binds; the oracle answered `ok`,
 `okPost` or `throwPost` to an Effect request (an Effect entry answers its run,
 §7.6); and an `{"unscripted"}` answer that names no operation of the services
-record (a gap in the script the harness built, §7.2).
+record (a gap in the script the harness built, §7.2). This last row alone is
+judged after the `outside` row, with the `unscripted` kind above: when Node
+exhausted its call stack, the case is `outside` (`node-stack`), not `harness`.
 
 *What is judged outside.* Whether the input is outside the model, which the
-oracle must answer alike (`{"fail": "input:nonIntegral"}`, §7.4; a
-disagreement either way is a `harness` failure), is judged over what the
-compared request carries: the arguments, the required data fields (in every
-request), and the rows of the argument-checked script, their argument lists
-and the reply of each operation that has a row. The reply of an operation
-Node did not call is not in the request: the oracle never reads it, and it is
-never judged.
+oracle must answer alike (`{"fail": "input:nonIntegral"}`, §7.4), is judged
+over what the compared request carries: the arguments, the required data
+fields (in every request), and the rows of the argument-checked script, their
+argument lists and the reply of each operation that has a row. The reply of an
+operation Node did not call is not in the request: the oracle never reads it,
+and it is never judged. A disagreement either way is a `harness` failure, with
+one exception: an oracle that timed out or crashed on an input the codec calls
+outside gave no answer to disagree with, and the case is `outside` (`div?` or
+`crash`).
 
 ### 8.2 Value comparison
 
@@ -763,12 +768,19 @@ being unchanged by the call. Three more are the run's own. A **port call**
 whose arity is not the operation's declared parameter count, or one of whose
 arguments does not encode at, or does not inhabit, the parameter's declared
 type, is the program leaving its declared types: an `unencodable` divergence
-(§8.1, `unencodable/<lean>`), named `$port<i>.arg<j>` (the `i`-th call of the
-run, its `j`-th argument). An **erased fact** under a port-call argument (an
-instance of a class, an accessor, a function, symbol keys, a hole, at
+(§8.1, `unencodable/<lean>`). A wrong arity is named `$port<i>` (the `i`-th
+call of the run, from 0; no argument index), an argument `$port<i>.arg<j>`
+(its `j`-th argument, from 0). An **erased fact** under a port-call argument
+(an instance of a class, an accessor, symbol keys, a hole, at
 `$port<i>.arg<j>…`) is a `shape` divergence, except an instance of a class
 admitted as a record where the parameter's type reads that record (the same
-walk as for an argument, above). A **cause that holds more reasons** than the
+walk as for an argument, above). A **function** under a port-call argument (the
+argument itself, a field, an element) is no erased fact: the structured clone
+refuses it, so the outcome cannot be copied out of the worker (the runner's
+`uncloneable` cause) and the divergence is `unencodable/<lean>`, with no
+`$port` name. Such a run leaves no record of its port calls, so the
+argument-checked script has no row, and a model that calls a port answers
+`unscripted`, which is judged first (§8.1). A **cause that holds more reasons** than the
 first (a cause that combines several failures or defects) is a `shape`
 divergence naming the count: the model's run ends at its first fault, so the
 further reasons have no counterpart. An Effect `Option`/`Result` inside the
