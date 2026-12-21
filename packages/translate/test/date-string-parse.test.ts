@@ -37,7 +37,7 @@ const IN_FORMAT: readonly string[] = [
   // (no local `+275760-09-13T00:00`: after 2040 V8 applies DST by an equivalent year, the table its last offset, so the
   // pinned zone is not the host's there; realm.8 states one offset function, the snapshot covers 1800-2040)
   "-271821-04-20T00:00", "-271821-04-19T23:59:59.999",
-  "2020-13-01", "2020-00-01", "2020-01-00", "2020-01-32", "2020-01-01T25:00", "2020-01-01T24:01", "2020-01-01T24:00:00.001",
+  "2020-13-01", "2020-00-01", "2020-01-00", "2020-01-32", "2020-01-01T25:00", "2020-01-01T24:01", "2020-01-01T24:00:01", "2020-01-01T24:00:00.001",
   "2020-01-01T23:60", "2020-01-01T23:59:60", "2020-01-01T10:00+05:60",
 ]
 const OUTSIDE: readonly string[] = [
@@ -129,8 +129,11 @@ describe("the Date Time String Format parse in the real Lean compiler against No
     const oracle = Object.entries(translate([mod]).files).filter(([path]) => path.endsWith("Oracle.lean"))
     for (const [, text] of oracle) expect(text).toContain(ZONE_VARIABLE)
     // a program whose only Date call is the parse still binds the zone; one without it does not
-    const parseOnly = { ...mod, functions: mod.functions.filter((f) => f.name === "staticParse") }
-    expect(programReadsLocalTime([parseOnly])).toBe(true)
+    for (const name of ["parseTime", "staticParse"]) {
+      const parseOnly = { ...mod, functions: mod.functions.filter((f) => f.name === name) }
+      expect(parseOnly.functions.length, name).toBe(1)
+      expect(programReadsLocalTime([parseOnly]), name).toBe(true)
+    }
     expect(programReadsLocalTime([{ ...mod, functions: [] }])).toBe(false)
   })
 

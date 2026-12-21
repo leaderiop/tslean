@@ -66,6 +66,7 @@ attribute [local instance] utcZone
 #guard p "2020-01-32" == some .nan
 #guard p "2020-01-01T25:00" == some .nan
 #guard p "2020-01-01T24:01" == some .nan
+#guard p "2020-01-01T24:00:01" == some .nan
 #guard p "2020-01-01T24:00:00.001" == some .nan
 #guard p "2020-01-01T23:60" == some .nan
 #guard p "2020-01-01T23:59:60" == some .nan
@@ -89,6 +90,11 @@ attribute [local instance] utcZone
 #guard unsupported "2020-"
 #guard unsupported "20200101"
 #guard unsupported ""
+-- the code units next to the digits (`/` 0x2F, `:` 0x3A), and anything after a complete offset
+#guard unsupported "2020-01-0/"
+#guard unsupported "2020-01-0:"
+#guard unsupported "2020-01-01T10:00+05:300"
+#guard unsupported "2020-01-01T10:00ZZ"
 -- engine-defined: a day the month does not have, an offset hour of 24
 #guard unsupported "2019-02-29"
 #guard unsupported "2020-04-31"
