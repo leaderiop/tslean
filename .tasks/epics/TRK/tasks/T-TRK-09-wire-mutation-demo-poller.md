@@ -3,7 +3,7 @@ id: T-TRK-09
 title: "Wire the whole-demo poller (scripts/check-mutation-demo-copy.mjs) into pnpm check as check-step 87 with a DoD row, and refresh the stale .reports/pilot/mutation-demo.json"
 phase: TRK
 lane: process
-status: in-progress
+status: review
 owner: wf120-impl-T-TRK-09
 claimed_at: 2026-12-21T19:57:15Z
 size: S
@@ -74,12 +74,12 @@ Reasoned from the conventions, to be confirmed in the handoff:
 - Restore every mutation before commit; `git status --short scripts spec fixtures` empty after.
 
 ## Acceptance criteria
-- [ ] Step 87 (or the next free number) passes on the fixed demo and exits 1 on the unfixed one (M1), recorded.
-- [ ] `node spec/scripts/check-dod-table.mjs` and `node scripts/check-steps/11-dod-table.mjs` exit 0; the DoD row, revision entry and CCR are in the claim/implementation commits.
-- [ ] Added gate seconds measured and recorded (Deliverable 4).
-- [ ] `.reports/pilot/mutation-demo.json` contains `fixtureSha256`, produced by the generator; `git diff` of it shows only that field and run-time fields.
+- [x] Step 87 (or the next free number) passes on the fixed demo and exits 1 on the unfixed one (M1), recorded.
+- [x] `node spec/scripts/check-dod-table.mjs` and `node scripts/check-steps/11-dod-table.mjs` exit 0; the DoD row, revision entry and CCR are in the claim/implementation commits.
+- [x] Added gate seconds measured and recorded (Deliverable 4).
+- [x] `.reports/pilot/mutation-demo.json` contains `fixtureSha256`, produced by the generator; `git diff` of it shows only that field and run-time fields.
 - [ ] `pnpm check` exits 0 in the worktree (never in the primary checkout).
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
 - **One heavy process at a time** (PROTOCOL 14): the step starts the demo, which runs the Lean gate; never run it beside another agent's `pnpm check` in the same worktree.
@@ -93,3 +93,33 @@ Reasoned from the conventions, to be confirmed in the handoff:
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-21T21:53Z · wf121-impl-T-TRK-09 (continues wf120-impl-T-TRK-09) · in-progress → review
+- Did: check-step `87-mutation-demo-copy.mjs` (re-exports `title`/`run` of the poller), DoD merge-gate 55 with EL-PROC-02 revision 1.121, `spec/README.md` revision 1.356 (CCR-EL-352), the poller's "not a `pnpm check` step" comment replaced, `.reports/pilot/mutation-demo.json` regenerated. The choice (step, not a spawning vitest test) and the number 87 are confirmed as filed.
+- Acceptance:
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 87-mutation-demo-copy` → exit 0, 1165 reads, 0 mutated; exit 1 on the old demo (M1)
+  - `node spec/scripts/check-dod-table.mjs` → exit 0 (50 rows, 38 modules); `11-dod-table` → ok in the full check
+  - Cost: `node scripts/check-mutation-demo-copy.mjs` alone 2.41 / 2.40 / 2.42 s wall (1-minute load 4.03); `STEP 87-mutation-demo-copy 2507` in the full `pnpm check`. About 2.5 s added, under the 60 s bound
+  - `node scripts/pilot-evidence-pack.mjs` → exit 0, 256/256 theorems, 6/6 criteria; `rg -c fixtureSha256` → 1; before = after = `sha256sum fixtures/apps/permission-key.ts` = 12a06215…ad72a. The diff is that field plus run-time fields: `generatedAt`, vitest tails (paths, times), and the random `el-check-XXXX/` prefix that is gone from the diagnostics. Compared with `jq` after removing those: identical
+  - `pnpm check` (§7 exception (a), `scripts/**`) → exit 0, 17592 passed, 3 known failures, ratchet OK. Box left unticked: deferred to §9 step 5
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-registries`, `check-links`, `check-ccr`, `check-plan`, `check-plan --touches-diff T-TRK-09` → exit 0
+  - `npx vitest run tests/test-tree-purity.test.ts tests/check-plan.test.ts` → 255 passed. No package is touched, so there is no package suite
+- Tree: full check ran on ff851e6e2 (tree 60b86e39330f5b707ff5c7218ff882df44fa8be5), then rebased onto 66b233ecc (plan-only commits)
+- Baseline-only: yes (the 3 `evaluate-decision.differential` tests)
+- Probes:
+  - M1 (pre-T-TRK-08 `scripts/mutation-demo.mjs`) → step exits 1 directly (721 of 1203 reads mutated) and through `run-check --step` (713 of 1226): KILLED
+  - M1b (extra: in-place edit that is restored and still writes a valid report) → exit 1, 815 of 1470 reads; the read comparison is the only check that fires: KILLED
+  - M2 (step file dropped) → `check-dod-table` exit 1, "names step module … which does not exist": KILLED
+  - M3 (row 55 deleted) → `check-dod-table` exit 1, "has no DoD merge-gate row": KILLED
+  - M4 (comparison blinded) → against M1 the step still exits 1, but ONLY because the old demo ignores `MUTATION_DEMO_OUT` (missing report); the mutated-read message is gone. Against M1b it exits 0. So M4 is detected by the hand run on M1b, and SURVIVES `pnpm check`: no committed test covers the poller's own comparison
+  - Every mutation restored; `git status --short` empty
+- Regenerated artifacts: none of the D-11 class
+- Flakes: none
+- Evidence: `.reports/pilot/mutation-demo.json`
+- Deviations:
+  1. The task's M1 source `b64c951c^` already holds the fix (b64c951c is the tracker commit); used `471c911c7^`, the parent of the T-TRK-08 implementation.
+  2. `MUTATION-DEMO.md` is unchanged: no script writes it (`pilot-evidence-pack.mjs` only links to it), so it cannot be regenerated, and its "Generated by" header is inaccurate. Not hand-edited.
+  3. The other `.reports/pilot` outputs of the pack run were discarded, as Deliverable 5 says. They are stale against the current generator (`pack-summary.json`, `EVIDENCE.md`, the E043 sub-census, INV-PILOT-010 onward).
+  4. The pack runs `pnpm check` itself, so two full checks ran in this worktree in this session (both exit 0).
+- Open: M4's survival, for the reviewer to accept or file; the comment in `tests/test-tree-purity.test.ts:27` still calls the poller "run by hand" (outside `touches`).
+- Next: solo review (§7 exception (a)).
