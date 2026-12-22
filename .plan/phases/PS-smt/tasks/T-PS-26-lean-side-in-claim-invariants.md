@@ -85,3 +85,24 @@ Observed: `[]`, for the bench, corpus and `--project` reports; also `[]` with `l
 - Deviations: 1. The `oracle[i].lean` check of `tsl-claims/0` was left as it is, not moved onto the shared function: that document is `ts-lean report`'s own output, so refusing an unknown `k` there would turn a malformed smt input into "internal error … nothing written" instead of a written report whose verdict fails with `smt input: functions[i]: …` (tested). It therefore still accepts an unknown `k`, and `outside`/`skipped` without a reason; the report's verdict is already `fail` in those cases.
 - Open: as before this task, a `diverge` or `harness` smt row missing its fields makes `ts-lean report` stop with that internal error; not changed and not filed.
 - Next: a function row's violation locates it by index (`functions[i]`), like every other function-row message.
+
+### 2026-12-22T03:46Z · wf122-rev-T-PS-26 · review → review (approved (train))
+- Did (§9 steps 1-5): diff read against Deliverables / Out of scope / Pitfalls: one shape check, called for function rows and bench entries; no format, level or spec change; every producer path in `analyze.ts` writes `lean` with a replayed row. Tracker diff vs `main` empty; `--touches-diff T-PS-26` → 4 paths, all inside. Rebased onto `main` 506196ac3 (plan commits only, clean) before the runs below.
+- Acceptance (rebased tree):
+  - probe, on fresh reports with the real oracle: untampered bench / `--project` / corpus → `[]` each; `lean` deleted, `{"k":"nonsense"}`, `skipped` with an empty reason, and an array, on every REFUTED or unconfirmed row → 5 / 2 / 1 violations each (one per tampered row, naming it)
+  - `npx vitest run packages/cli` → exit 0, 42 files, 941 passed
+  - `node scripts/check-report-claims.mjs` → exit 0 (409 declarations, 1 intended refutation)
+  - `pnpm check` exits 0 → left to the merge train (§9.1)
+- Tree: 477ef8db77474d6c9fd748eda0866b17fd283035; base 506196ac3f21cb3a5202f93a5507bf137cdb21ad
+- Baseline-only: not measured (no full run by the reviewer; no failure in the pre-merge gate)
+- Probes: 19 hand-applied mutants of `claims.ts` against `claims.test.ts`: 17 killed, 2 survivors, both accepted. (a) "a function row is asked for `lean` only when it has a `replayStatus`": no test has a counterexample row with neither field; the code does refuse it, and the CLI always writes both. (b) "`outside` with an empty reason refused": the task asks for a non-empty reason only of `skipped`, so neither behaviour is specified.
+- Pre-merge gate (rebased tree): `pnpm typecheck:packages` → 0; `check-front-hygiene` → 0; `check-plan` → 0; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 90-report-claims` → 0; `features/ts_lean_analyze.steps.test.ts` → 6 passed; whole `packages/tsir` plus the train-bounce guards (vitest-projects, mutation-scope, t-p5-08-adapter-boundary, translate sourcemap, front adapter-effect) → exit 0, 41 files, 2211 passed
+- Regenerated artifacts: none listed; R4 has nothing to regenerate
+- Flakes: none
+- Evidence: none committed (scratch reports)
+- Deviations: 1 (the `oracle[i].lean` check of `tsl-claims/0` left as it is) accepted, reproduced with `combineClaims`: an unknown `k`, or `outside`/`skipped` without a reason, gives a report whose verdict is `fail` with the `smt input` violation and which passes its own self-check; refusing it there would stop the write. 2 (a `diverge` or `harness` row missing its fields fails that self-check, so `ts-lean report` writes nothing) confirmed, and the same with `main`'s `claims.ts`: pre-existing, exit 1 either way, not a bounce.
+- Open: deviation 2 is not filed as a task.
+- Verdict: approved (train)
+- Next: the train runs the full gate.
+
+train: ready
