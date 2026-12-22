@@ -82,6 +82,7 @@ export const SPAWNING_TESTS = [
   "packages/drt/test/schema-gate.test.ts",
   "packages/drt/test/smoke.test.ts",
   "packages/drt/test/unknown-carrier.test.ts",
+  "packages/drt/test/zone-window.test.ts",
   "packages/front/test/adapter-effect.test.ts",
   "packages/front/test/ownership-realm.test.ts",
   "packages/front/test/overloaded-declaration.test.ts",
