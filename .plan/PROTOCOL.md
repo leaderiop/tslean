@@ -216,6 +216,11 @@ Both TRACKER files are regenerated artifacts of every plan commit on `main`: a c
 - **R4.** The reviewer duty is in §9.
 - **R5.** Never hand-edit a regenerated artifact: a diff its generator does not reproduce fails its gate.
 
+**Not in the class: the DRT mutation report** ([D-22](../.tasks/decisions/D-22-drt-mutation-report-class.md)). `.reports/tsl/drt/mutation.json` (generator `node scripts/drt-mutation.mjs --jobs 3`, hours per run; freshness gate check-step 86, which compares only its corpus digest) is an ordinary **exclusive** file under §3 rule 4. A task that changes the corpus text, i.e. for which `node scripts/drt-mutation.mjs --check-fresh` exits 1:
+- lists the report in its `touches` on `main` (at filing, or by a §6 step 3 amendment), and is ordered by `depends_on` against any other open task known to need it;
+- has its implementer run the full generator once, on the final branch rebased onto `main`, under the §14 load guard, commit the output and cite the summary line in the handoff; the report is never hand-edited;
+- is reviewed with the §9 DRT mutation sampling. After a rebase the run stands while `--check-fresh` exits 0; otherwise the task goes back as *changes requested* for a new run. A merge train never regenerates the report: a conflict on it, or a red step 86, takes the branch off the train.
+
 ### 8.1 Shared hubs (owner-delegated panel decision, 2026-12-15, [D-19](../.tasks/decisions/D-19-touch-granularity-and-hubs.md))
 
 A **shared hub** is a source file that many independent features extend. The list is **closed** and is changed only by a plan commit. A file joins only if it appears in the `touches` of 3 or more open tasks and has 10 or more commits in the last 30 days (`git log --since=30.days --oneline -- <file> | wc -l`):

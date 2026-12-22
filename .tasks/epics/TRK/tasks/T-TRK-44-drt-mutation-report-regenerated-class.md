@@ -3,7 +3,7 @@ id: T-TRK-44
 title: "Record the DRT mutation report (`.reports/tsl/drt/mutation.json`, generator `scripts/drt-mutation.mjs`, gate check-step 86) in the D-11 regenerated class, or rule it out, by a superseding decision"
 phase: TRK
 lane: process
-status: claimed
+status: in-progress
 owner: wf122-impl-T-TRK-44
 claimed_at: 2026-12-22T03:10Z
 size: S

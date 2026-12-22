@@ -512,6 +512,11 @@ describe("check-plan federation: V8 static serialisation of shared files", () =>
     )
   })
 
+  it("does not exempt the DRT mutation report, which stays exclusive (D-22)", () => {
+    const report = ".reports/tsl/drt/mutation.json"
+    expect(errorsOf(shared(report, report))).toContainEqual(expect.stringContaining(`unordered overlap: T-TRK-01 and T-TRK-02 both touch ${report}`))
+  })
+
   it("ignores done and dropped tasks", () => {
     const root = makePlan([], own({ id: "T-TRK-01", touches: ["a"] }, { id: "T-TRK-02", touches: ["a"], status: "done" }, { id: "T-TRK-03", touches: ["a"], status: "dropped" }))
     expect(errorsOf(root).filter((error) => error.includes("unordered overlap"))).toEqual([])
@@ -789,6 +794,15 @@ describe("PROTOCOL §8 and the exported lists", () => {
     for (const entry of REGENERATED) {
       expect(section8, entry.glob).toContain(entry.glob)
       expect(section8, entry.generator).toContain(entry.generator)
+    }
+  })
+
+  it("names the DRT mutation report in §8 as outside the regenerated class, with its generator and gate (D-22)", () => {
+    const start = section8.indexOf("**Not in the class: the DRT mutation report**")
+    expect(start).toBeGreaterThan(section8.indexOf("**Regenerated artifacts**"))
+    const note = section8.slice(start, section8.indexOf("### 8.1 "))
+    for (const token of ["D-22", ".reports/tsl/drt/mutation.json", "node scripts/drt-mutation.mjs --jobs 3", "check-step 86", "--check-fresh", "**exclusive**"]) {
+      expect(note, token).toContain(token)
     }
   })
 

@@ -27,7 +27,8 @@ export const APPEND_ONLY = [
 /** D-11: deterministic outputs of in-repo generators whose staleness a `pnpm check` gate catches. Listed in
  * `touches` for visibility, exempt from V8/V9/V10 and the eligibility overlap test like APPEND_ONLY, in both
  * roots; the reviewer regenerates them after rebasing (PROTOCOL §9 R4), in this order. The class is closed:
- * adding a glob needs a superseding decision (D-14 admitted the generality census, gated by check-step 88).
+ * adding a glob needs a superseding decision (D-14 admitted the generality census, gated by check-step 88; D-22 kept
+ * the DRT mutation report `.reports/tsl/drt/mutation.json` out, although check-step 86 gates it: it stays exclusive).
  * PROTOCOL §8 "Regenerated artifacts" names every glob and generator. */
 export const REGENERATED = [
   { glob: "fixtures/golden/tsir/**", generator: "node --experimental-strip-types scripts/gen-tsir-goldens.mjs", gate: "check-step 72" },
