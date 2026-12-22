@@ -3,7 +3,7 @@ id: T-TRK-45
 title: "Make `drt-mutation.mjs --check-fresh` (check-step 86) refuse a partial, non-default or failed DRT mutation report, and make `--only` refuse the default `--out`"
 phase: TRK
 lane: process
-status: review
+status: done
 owner: wf128-impl-T-TRK-45
 claimed_at: 2026-12-22T16:51Z
 size: M
@@ -86,7 +86,7 @@ checkFresh(root: string, out?: string, prog?: Program): { code: 0 | 1 | 2; messa
 - [x] `npx vitest run tests/drt-mutation-fresh.test.ts tests/drt-mutation-post-state.test.ts tests/drt-mutation-survivors.test.ts tests/check-plan.test.ts` → exit 0
 - [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
 - [x] `node scripts/check-plan.mjs` exits 0
-- [ ] `pnpm check` exits 0 (§7 exception (a): the diff touches `scripts/**`)
+- [x] `pnpm check` exits 0 (§7 exception (a): the diff touches `scripts/**`)
 
 ## Pitfalls
 - The diff changes `scripts/drt-mutation.mjs`. The mutant list, the `EQUIVALENT` register and the report bytes must not change; show that `--list` is byte-identical before and after.
@@ -130,3 +130,17 @@ checkFresh(root: string, out?: string, prog?: Program): { code: 0 | 1 | 2; messa
   - Not sound: stopping after K timeouts, or skipping the retry. A later case can still kill the mutant, and the retry is what separates load from non-termination.
 - For the reviewer: neither the mutants nor the register changed, so the §9 sample applies, not its full-run exception. Merge solo (§7 exception (a)). `main` moved during the full run (T-TRK-15 merged by train wf122-train-2, plus plan commits of T-P6-57 and T-P6-79); the branch is not rebased onto it.
 - Open: none. / Next: T-TRK-10 once this merges.
+
+### 2026-12-22T18:55Z · wf128-rev-T-TRK-45 · review → done
+- Verdict: **approved**, `train: solo` (§7 exception (a): the diff touches `scripts/**`). Rebased onto `main` 6e79c8634 without conflict; the full gate ran on a39d27352.
+- Scope: `--touches-diff T-TRK-45` → 10 paths, all inside; tracker diff empty; `.reports` diff empty. No regenerated artifact listed (R4: nothing to run).
+- Acceptance, re-run: `--check-fresh` → exit 0 in 0.27 s (600 mutants). The partial report → exit 1 (600 missing ids, selection, seed, casesPerFunction). `--only no-such-id` → exit 2, tree clean. fresh + survivors + nightly-baseline + check-plan → 279 passed; with vitest-projects after the rebase, 286 passed. `TSL_CHECK_PROFILE=local` post-state → 45 passed. Registries, links, ccr, check-plan → exit 0. `--list` is byte-identical to that of `main` (`cmp`).
+- Full gate (once): `TSL_CHECK_PROFILE=ci pnpm check` → exit 0, "all steps passed"; 17483 passed, 3 failed, all three the KNOWN-FAILURE `evaluate-decision.differential` tests. `baseline-only: yes`. `pnpm typecheck:packages` and `check-front-hygiene` → exit 0.
+- Mutations: 17 hand-applied; 14 killed (one of them, the enumeration without the `Oracle.lean` files, only by the post-state file). 3 survivors, not blocking, the code is right in each case:
+  - `malformed`: accepting any defined `equivalence` instead of null or a string. A probe shows the code refuses `false` and `0` (exit 2), but no test has such an entry.
+  - The run's exit code ignoring `wrongEquivalenceClaims`. No test covered that before this task either; `--check-fresh` refuses such a report, and that is tested.
+  - PROTOCOL §8 M1: "or the mutant list (the message says which)" is not pinned in `tests/check-plan.test.ts`.
+- Probes on edited copies of the committed report: still accepted are a survivor with an invented claim (the empty string too), a killed mutant relabelled `unreachable` with matching totals, another `format`, an extra total and another order of the entries. All are consistent hand edits, the residual that D-22 and PROTOCOL M5 now state.
+- DRT mutation: no acceptance command here is the full run, so §9 sampling is not strictly due. Taken anyway on the rebased tree, `--jobs 4`, scratch `--out`: 50 selected by the §9 hash order, 49 finished (37 killed, 12 uncompared), all 49 with the committed status. The last, `apps/volume-quote.ts#bulkTotal:const-1:3` (committed `outside-only`), had not finished about 15 minutes after the others' start; I stopped the run, so it has no reviewer verdict.
+- Deviations accepted: M1 edited (the old text would be false now); an explicit `--seed` always refused (it replaces the synthetic program's seed, read in the code).
+- Open: none blocking. / Next: T-TRK-10.
