@@ -311,8 +311,8 @@ export function fixtureDeviations(root: string, file: string): { module: string;
   return out
 }
 
-/** An assumption id that carries a number and no name: `a:realm.7` (module-wide), `a:cast.1`, `a:trust-3`. */
-const COUNTED_ID = /^a:[A-Za-z]+[.-]\d+$/
+/** An assumption id that carries a number and no name: `a:realm.7` (module-wide), `a:cast.1`. */
+const COUNTED_ID = /^a:[A-Za-z]+\.\d+$/
 
 /** The register id of a module's TSIR assumption (EL-COMP-013 §4, T-P6-78). An id that names a declaration
  * (`a:realm.7.<name>.<n>`, `a:exact.<fn>.<param>`, …) does not name its module: when several modules carry the same
@@ -324,7 +324,7 @@ function registerIds(modules: readonly TsirModule[]): (module: string, id: strin
     const paths = carriers.get(a.id) ?? new Set<string>()
     carriers.set(a.id, paths.add(mod.path))
   }
-  return (module, id) => (!COUNTED_ID.test(id) && (carriers.get(id)?.size ?? 0) > 1 ? `${id}@${module}` : id)
+  return (module, id) => (!COUNTED_ID.test(id) && carriers.get(id)!.size > 1 ? `${id}@${module}` : id)
 }
 
 export interface BuildContext {
