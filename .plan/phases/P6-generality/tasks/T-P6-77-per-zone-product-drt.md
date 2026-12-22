@@ -3,9 +3,9 @@ id: T-P6-77
 title: "The per-zone product DRT: `ts-lean drt --zone <name>` (and a `--zones matrix` mode) runs a program that reads local time in each zone of the pinned matrix, the offset table derived in `@ts-lean/drt`, one child process per zone with `TZ` and `TSL_ZONE` set, one report per zone"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf123-impl-T-P6-77
+claimed_at: 2026-12-22T08:06Z
 size: M
 priority: normal
 depends_on: [T-P6-54]
@@ -25,6 +25,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
+ccr: CCR-EL-356
 ---
 
 # T-P6-77 — the per-zone product DRT for programs that read local time (realm.8)
