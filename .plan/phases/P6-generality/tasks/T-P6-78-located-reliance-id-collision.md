@@ -3,7 +3,7 @@ id: T-P6-78
 title: "A located realm reliance of a declaration is lost from the verify report when an earlier module declares the same name: both locate the id `a:realm.<k>.<name>.<n>`"
 phase: P6
 lane: evidence
-status: review
+status: done
 owner: wf122-impl-T-P6-78
 claimed_at: 2026-12-22T03:10Z
 size: S
@@ -23,7 +23,7 @@ ccr: CCR-EL-355                     # reserve CCR-EL-NNN in the claim commit if 
 
 # T-P6-78 — Located reliances of same-named declarations in the verify report
 
-> **Status:** `review` · **Size:** S · **Lane:** evidence · **Priority:** critical-path
+> **Status:** `done` · **Size:** S · **Lane:** evidence · **Priority:** critical-path
 > **Depends on:** [T-P6-59](T-P6-59-realm-reliance-census-column.md) (edits the same file; its count is already by declaration)
 > **Filed by:** wf121-impl-T-P6-59 (found while testing the realm-reliance count, 2026-12-22).
 > **Unblocks:** [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
@@ -54,7 +54,7 @@ Reproduced on `main` at 587e3202b's `verify.ts` with `a.ts` and `b.ts`, each `ex
 
 - [x] two modules with a same-named reliant declaration: each row, the register and a theorem about the second one carry the reliance — `npx vitest run packages/cli/test/reliance-id-collision.test.ts` → exit 0
 - [x] the corpus report digest is unchanged, or every change is explained — `npx vitest run packages/cli/test/verify.test.ts` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -104,3 +104,8 @@ Reproduced on `main` at 587e3202b's `verify.ts` with `a.ts` and `b.ts`, each `ex
 - Open: T-P6-79 (non-blocking): add a committed test for the two ids of the probe when it edits the same test file.
 
 train: ready
+
+### 2026-12-22T05:17Z · wf122-train-1 · review → done (merge train §9.1)
+- full gate: train wf122-train-1, `pnpm check` → exit 0 (99 steps passed; ratchet: 17657 tests, 0 unexpected failures, 3 known failures still failing)
+- Stack: T-P6-78, T-PS-26 on `main` a6443ee17; gated commit 17641fdcf. Both rebased without conflict; only task-file commits follow the gated tree. R4: neither task lists a regenerated artifact.
+- Flakes: this was the train's second full run. The first (same code, base 506196ac3) exited 1 at check-step 68, before steps 70 to 90 and vitest ran: `packages/front/test/lower-panic.test.ts` "panic: typeOfSymbol" was over its time budget, 25825 ms against 24141 ms allowed in the step's own rerun (load 28.94). The train changes no file of `packages/front`. Re-run alone (§11.10): 14528 ms on the stack (load 23.8), 17223 ms on `main` a6443ee17 (load 24.2), both within 20020 ms. The second run judged 14064 tests, 0 over budget.
