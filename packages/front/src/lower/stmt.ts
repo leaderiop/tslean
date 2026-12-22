@@ -1,4 +1,4 @@
-import { fieldValueType, isUnknownType, pushAll, recordsOf, unaliased } from "@ts-lean/tsir"
+import { fieldValueType, isUnknownType, pushAll, recordsOf } from "@ts-lean/tsir"
 import type { Diagnostic, LocalId, Place, SourceSpan, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { constantBySpelling } from "@ts-lean/tsir/builtins"
 import { certain, SyntaxKind, bindingKind } from "../tsapi.ts"
@@ -472,29 +472,23 @@ function defaultedRead(ctx: LowerContext, at: { readonly element: Node; readonly
 /** The model's type of the read of `key` (a position of an array or a tuple, a property of a record or a union) of a
  * value of type `receiver`, every `undefined` JavaScript may read included: an array element past the end, an optional
  * field, a member absent from a tuple. A type that admits no `undefined` is returned as it is; `undefined` when the
- * model cannot tell: a value typed `unknown` or `void`, an element that is only `null` (no option carries `null | undefined`), a
- * property the record does not declare or whose type differs between the members of a union. */
+ * model cannot tell: a value typed `unknown` or `void`, an element that is only `null` (no option carries
+ * `null | undefined`), a property the record does not declare or whose type differs between the members of a union. The
+ * mapper emits no alias declaration, so an array, a tuple and an option are spelled as such. */
 function patternReadType(ctx: LowerContext, receiver: TsirType, key: number | string): TsirType | undefined {
-  const decls = declarations(ctx.types)
-  const holder = unaliased(receiver, decls)
-  const resolved = (type: TsirType): TsirType => {
-    const target = unaliased(type, decls)
-    // The spelling of a type with no `undefined` in it is kept: a declaration's own name, not its expansion.
-    return target.k === "option" || target.k === "undef" ? target : type
-  }
-  if (typeof key === "number" && holder.k === "tuple") {
-    const member = resolved(holder.elems[key] ?? { k: "undef" })
+  if (typeof key === "number" && receiver.k === "tuple") {
+    const member: TsirType = receiver.elems[key] ?? { k: "undef" }
     return holdsUnknownValue(member) ? undefined : member
   }
-  if (typeof key === "number" && holder.k === "array") {
-    const element = resolved(holder.elem)
+  if (typeof key === "number" && receiver.k === "array") {
+    const element = receiver.elem
     if (element.k === "null" || holdsUnknownValue(element)) return undefined
     if (element.k === "undef") return element
     if (element.k === "option") return element.none === "null" ? { ...element, none: "both" } : element
     return { k: "option", some: element, none: "undef" }
   }
-  const fields = recordsOf(holder, decls).map((record) => record.fields.find((field) => field.name === key))
-  const types = fields.map((field) => (field === undefined ? undefined : resolved(fieldValueType(field))))
+  const fields = recordsOf(receiver, declarations(ctx.types)).map((record) => record.fields.find((field) => field.name === key))
+  const types = fields.map((field) => (field === undefined ? undefined : fieldValueType(field)))
   const [first] = types
   if (first === undefined || holdsUnknownValue(first) || types.some((type) => JSON.stringify(type) !== JSON.stringify(first))) return undefined
   return first
@@ -508,8 +502,8 @@ function holdsUnknownValue(type: TsirType): boolean {
 }
 
 /** `value === undefined ? init : value`, of type `type`, the selection of a default (ECMA-262 §10.2.11, §14.3.3.3): a
- * parameter's (T-P6-31) and a pattern element's (T-P6-86). `where` is the span of `init` as written. `option` is the type of `value`. When its only absent value
- * is `undefined`, `value ?? init` tests exactly that. When it admits `null` too (`none: "both"`, T-P6-56), `??` would
+ * parameter's (T-P6-31) and a pattern element's (T-P6-86). `where` is the span of `init` as written, `option` the type
+ * of `value`. When its only absent value is `undefined`, `value ?? init` tests exactly that. When it admits `null` too (`none: "both"`, T-P6-56), `??` would
  * select `init` for `null` as well, so `undefined` alone is tested; `value` is then read twice (a local), the second time
  * narrowed to `T | null`, unless `type` itself keeps both nils (an `init` that may be `undefined`). */
 export function selectDefault(value: TsirExpr, option: Extract<TsirType, { readonly k: "option" }>, init: TsirExpr, type: TsirType, where: SourceSpan): TsirExpr {
