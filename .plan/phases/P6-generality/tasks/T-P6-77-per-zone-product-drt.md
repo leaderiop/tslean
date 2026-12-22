@@ -3,7 +3,7 @@ id: T-P6-77
 title: "The per-zone product DRT: `ts-lean drt --zone <name>` (and a `--zones matrix` mode) runs a program that reads local time in each zone of the pinned matrix, the offset table derived in `@ts-lean/drt`, one child process per zone with `TZ` and `TSL_ZONE` set, one report per zone"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: wf123-impl-T-P6-77
 claimed_at: 2026-12-22T08:06Z
 size: M
@@ -70,7 +70,7 @@ where a local-time model is most likely wrong.
 - [x] a model whose offset is not Node's (a table of another zone) diverges under `--zone` — same file → pass
 - [x] `--zones matrix` covers exactly the zones of spec 007 §10 — same file → pass
 - [x] `npx vitest run packages/drt packages/cli` → pass
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (baseline-only; reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 - `TZ` must be set before the child's first `Date` use; never reassign `process.env.TZ` in a running process (realm.8
@@ -130,3 +130,36 @@ where a local-time model is most likely wrong.
   finding spec 007 §10 records. Also seen: with an oracle that answers in UTC, Troll passes at 40 cases of `hourOf`, since
   its offset is 0 until 2005, so a small run says little about that zone.
 - Next: review solo (§9: the diff matches §7 exception (a)). `--zone` on the corpus exits 2: no corpus program reads local time.
+
+### 2026-12-22T13:06Z · wf123-rev-T-P6-77 · review → done (approved, solo)
+- Verdict: approved. Solo review (§9 step 5): the diff matches §7 exception (a) (`scripts/**`).
+- Diff against the task: every instruction delivered, nothing out of scope, no tracker edit, 12 paths inside `touches` on `main`.
+  Deviation 1 (one `SPAWNING_TESTS` entry) is allowed by §8. `readsLocalTime` is set for a whole program, so the replay
+  command with `--zone` is always admitted.
+- Acceptance, on the branch as handed over (ac345d9e3):
+  - `npx vitest run packages/cli/test/drt-zones.test.ts` → exit 0, 11 passed (criteria 1 to 3)
+  - `npx vitest run packages/drt packages/cli` → exit 1, 1475 passed, 1 failed: `drt-gate.test.ts` "leakyExit (shared worker, 3 cases)"
+    (load 34 to 36), a load flake earlier handoffs record (T-P0-77, T-P6-06, T-CHK-15). Alone at load 33: exit 0. Both packages
+    also ran in the two full gates below.
+- Mutations: 15 run, 15 killed. 13 by `drt-zones.test.ts` and `date-zones.test.ts` (a shard that trusts the `TSL_ZONE` it was given;
+  the refusal after the build, or with exit 1; the host zone taken as UTC; the matrix cut to one zone, or its exit the last
+  zone's; no transitions; milliseconds lost; a zone dropped from `ZONES`, or from the spec; the pin's zone compared only when both
+  have one; `--only` not forwarded; one shard for `--jobs 2`). 2 survive those two files (bisection to 1 s; a scan step of a
+  year) and are killed by `packages/translate/test/date-local-time.test.ts` "the pinned snapshot is what the live Node gives…".
+- Probe (throwaway, removed): `--zones matrix --jobs 2` from a process with `TZ=Asia/Tokyo TSL_ZONE=junk` and `--zones matrix` from UTC
+  both exit 0, with byte-identical reports in the nine zones. At 5000 cases, default seed: UTC and Kathmandu 0, New York 1,
+  London 1, both `offsetOf(536928381224152)` (year 18984): the limit filed as T-P6-80, whose counts are for other seeds.
+- Full gate, twice, since `main` gained T-PIPE-12 (`packages/cli`) after the first run (§9 step 3). Both exit 1, 98 of 99 steps ok,
+  the vitest step red on the 3 known `evaluate-decision.differential` tests and two others, different in each run:
+  - run 1, f98644b88 on ed0e9be12, 17671 tests: `tests/contract-command.test.ts` (2), `ENOSPC` on `mkdir /tmp/tsl-fake-home-…` (after the
+    run /tmp had 22 GB free and 84 % of its inodes used, mostly another user's files). Alone: exit 0, 6 passed.
+  - run 2, 6d50da7e2 on 57186b069, 17682 tests: `drt-gate.test.ts` "a request that never answers is div?…" (recorded as a load flake in
+    T-P6-07) and `packages/front/test/record-field-accounting.test.ts` "resolves every type reference…" (30 s timeout). Alone at load
+    25 to 27: exit 0, 44 passed; exit 0, 7 passed. All four tests passed in the other run.
+- After run 2 `main` gained T-P6-65 (`packages/front`) and plan commits. Rebased onto a3f36ebc2 and re-ran what they can affect:
+  - typecheck, front hygiene, check-plan, touches-diff, registries, links, ccr, lean seam → exit 0 each
+  - `--check` of the Lean grids, the TSIR goldens and the Lean corpus, `drt-mutation --check-fresh` → exit 0 each
+  - vitest-projects, mutation-scope, check-plan, drt-zones, date-zones tests → exit 0, 253 passed
+  - `npx vitest run packages/front` → exit 0, 9066 passed
+- Regenerated artifacts (R4): none listed, none changed.
+- Baseline-only: yes, with the four re-run failures above (§11.10).
