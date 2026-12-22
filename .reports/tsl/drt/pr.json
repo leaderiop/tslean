@@ -31,7 +31,7 @@
     },
     {
       "path": "apps/field-path-project.ts",
-      "tsirHash": "b8a3f5563f4f444dbb940f04bf8d2d3b343d718ca0dcd7dce282a68ffb865a03"
+      "tsirHash": "0b17328b992dddf4ae3fa7123a18fa9438fea247368682c567f91e36fda0ce44"
     },
     {
       "path": "apps/field-path-shape.ts",
@@ -39,7 +39,7 @@
     },
     {
       "path": "apps/group-by-head.ts",
-      "tsirHash": "7d43cdc75af6ccce2f854ab260abb3af8f669e0e2c3fb9b6ed38f55e1ed5b493"
+      "tsirHash": "04381d3d168536a9f2ad8f3fcd0f6c01ec70e8e3cd2a5bfa4b8a528f7c9aa58a"
     },
     {
       "path": "apps/identity-schema.ts",
@@ -218,15 +218,14 @@
   "totals": {
     "functions": 142,
     "cases": 27604,
-    "agree": 24577,
-    "ok": 23183,
+    "agree": 24719,
+    "ok": 23325,
     "throw": 1394,
-    "outOfModel": 3027,
+    "outOfModel": 2885,
     "outside": {
       "fail:nonIntegral": 1978,
       "fail:unsafeNumber": 873,
-      "fail:unsupported": 34,
-      "none:external": 142
+      "fail:unsupported": 34
     },
     "divergences": 0,
     "flaky": 0,
@@ -528,13 +527,11 @@
       "seed": 1185968817,
       "cases": 200,
       "distinctInputs": 145,
-      "ok": 58,
+      "ok": 200,
       "throw": 0,
-      "outOfModel": 142,
-      "outside": {
-        "none:external": 142
-      },
-      "outOfModelRatio": 0.71,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
       "divergences": 0,
       "harness": 0
     },
@@ -2519,9 +2516,7 @@
       "outside": 0
     }
   ],
-  "warnings": [
-    "v:apps/group-by-head.ts#groupByHead: 71 % of the cases are outside the model (none:external 142): add preconditions or SMT inputs (T-PS-05)"
-  ],
+  "warnings": [],
   "blindSpots": [
     "record field order: both encoders emit declaration order (EL-COMP-009 §4), so a JavaScript object whose own-key order differs from the declaration is not detected",
     "post-state is compared only for the parameters the effect summary declares mutated (the oracle answers okPost / throwPost for a backward-mode declaration, EL-COMP-009 §7.2, ADR-EL-012); any other argument mutation is a shape divergence",

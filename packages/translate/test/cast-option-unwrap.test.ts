@@ -53,8 +53,6 @@ const OPTIONAL_PARAMS: Readonly<Record<string, readonly number[]>> = {
   chain: [0],
   nullCast: [0],
 }
-/** A function that reads through an external has the fixed error type `TslValue`: no `ε` parameter. */
-const NO_ERROR_PARAM = new Set(["getOr", "lam", "retCast"])
 const OPTIONAL_RESULT = new Set(["idx", "widen", "keep"])
 
 interface Row {
@@ -162,7 +160,7 @@ function guardFor(row: Row, f: Fn): string {
     if (optionalElements && Array.isArray(a)) return `[${a.map((x) => (x === undefined ? "none" : `(some ${term(x)})`)).join(", ")}]`
     return optionals.includes(i) ? (a === undefined || a === null ? "none" : `(some ${term(a)})`) : `(${term(a)})`
   }).join(" ")
-  const call = `(${row.fn}${NO_ERROR_PARAM.has(row.fn) ? "" : " (ε := Empty)"} ${args})`
+  const call = `(${row.fn} (ε := Empty) ${args})`
   const outcome = run(f, row.args)
   const shown = JSON.stringify(row.args, (_k, v) => (v === undefined ? "undefined" : v instanceof Map ? { map: [...v] } : v))
   if (row.lean === "error") {
@@ -188,15 +186,11 @@ async function extracted(): Promise<{ readonly mod: TsirModule; readonly outcome
   return { mod: program.modules.find((m) => m.path === REL) as TsirModule, outcomes: outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`)) }
 }
 
-/** The Lean text of the module: the header without the corpus externals, the one external the fixture reads through
- * (`Map#get`, implemented on the `JsMap` model: its real behaviour is `JsMap.get`), the emitted module, and the guards. */
+/** The Lean text of the module: the header, the emitted module (it calls no external: `Map#get` is a library row since
+ * T-P2-138), and the guards. */
 function program(mod: TsirModule, guards: readonly string[]): string {
-  const externals = collectExternalSignatures([mod]).map((sig) => {
-    if (!sig.name.startsWith("ext_es_Map_prototype_get_")) throw new Error(`unexpected external ${sig.name}`)
-    return `${sig.decl.replace(/^opaque /, "def ")} := pure (p0.get (.str p1))`
-  })
-  const header = HEADER([mod]).split("\n").filter((l) => !l.startsWith("opaque ") && !l.startsWith("/-- `x:")).join("\n")
-  return [header, "namespace TsLeanCorpus.External", ...externals, "end TsLeanCorpus.External", moduleText(mod).join("\n"), `open ${namespacePrefix(REL)}`, ...guards].join("\n")
+  expect(collectExternalSignatures([mod])).toEqual([])
+  return [HEADER([mod]), moduleText(mod).join("\n"), `open ${namespacePrefix(REL)}`, ...guards].join("\n")
 }
 
 const id = (name: string): string => `v:${REL}#${name}`
@@ -264,8 +258,8 @@ describe("`x as T` from an option to its payload is the total unwrap of `x!` (T-
     expect(emitted).toMatch(new RegExp(String.raw`def okAt [^\n]*\n\s+do\n\s+${unwrap}\(TsLean\.Array\.getIndex xs i\)${getDM}\n\s+-- assumeCast a:cast\.\d+\n\s+return nonNull_\d+\n`))
     // The cast is the index of another read: `getIndex a` takes the unwrapped `JsNum` (the Option never reaches it).
     expect(emitted).toMatch(new RegExp(String.raw`${unwrap}\(TsLean\.Array\.getIndex xs \(TsLean\.JsNum\.int 0\)\)${getDM}\n\s+-- assumeCast a:cast\.\d+\n\s+return TsLean\.Array\.getIndex a nonNull_\d+`))
-    // `Map#get` (an external returning the `Option`) is unwrapped before the arithmetic.
-    expect(emitted).toMatch(/let (es_Map_prototype_get_\d+) ← TsLeanCorpus\.External\.ext_es_Map_prototype_get_\w+ m k\n\s+let nonNull_\d+ ← \1\.getDM \(TsLean\.failModel TsLean\.ModelError\.unsupported\)\n\s+-- assumeCast a:cast\.\d+\n\s+let add_\d+ ← TsLean\.JsNum\.add nonNull_\d+ /)
+    // `Map#get` (the library's `JsMap.get`, an `Option`) is unwrapped before the arithmetic.
+    expect(emitted).toMatch(/let nonNull_\d+ ← \(TsLean\.JsMap\.get m \(TsLean\.JsKey\.str k\)\)\.getDM \(TsLean\.failModel TsLean\.ModelError\.unsupported\)\n\s+-- assumeCast a:cast\.\d+\n\s+let add_\d+ ← TsLean\.JsNum\.add nonNull_\d+ /)
     // A cast that is not an unwrap emits no `getDM`.
     for (const name of ["same", "keep", "arrSame"]) {
       const start = emitted.indexOf(`def ${name} `)

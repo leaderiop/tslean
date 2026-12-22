@@ -61,11 +61,12 @@ describe("the constructor forms are translated (T-BLT-08, T-P2-59)", () => {
     expect(body).toMatch(/← TsLean\.JsMap\.ofEntriesM \(_root_\.List\.map \(_root_\.Prod\.map TsLean\.JsKey\.num _root_\.id\) xs\)/)
   })
 
-  it("the externals that read a constructed map receive the copy: their recorded receiver is the map type (post-conversion)", async () => {
+  it("the calls that read a constructed map receive the copy: `Map#get` as a library row (T-P2-138), `Map#set` as an external whose recorded receiver is the map type (post-conversion)", async () => {
     const { mod } = await fixture()
+    expect(moduleText(mod).join("\n")).toContain("TsLean.JsMap.get (TsLean.JsMap.copy m) (TsLean.JsKey.str k)")
     const signatures = collectExternalSignatures([mod]).map((s) => s.decl.replace(/_[0-9a-f]{8}/, ""))
-    // `Map#get` and `Map#set` over a number-valued and a record-valued map: the receiver (p0) is `JsMap V`, never the argument's type.
-    expect(signatures.some((d) => d.startsWith("opaque ext_es_Map_prototype_get {ε : Type} (p0 : (TsLean.JsMap TsLean.JsNum))"))).toBe(true)
+    // `Map#set` over a record-valued map: the receiver (p0) is `JsMap V`, never the argument's type.
+    expect(signatures.some((d) => d.includes("ext_es_Map_prototype_get"))).toBe(false)
     expect(signatures.some((d) => d.includes("ext_es_Map_prototype_set") && d.includes("(p0 : (TsLean.JsMap α0))"))).toBe(true)
     // No `ext_es_*` exists for a constructor: `Map`/`Set` constructors lower to the catalogue forms or refuse (TSL-E205).
     expect(signatures.filter((d) => /ext_es_(Map|Set)(Constructor)?_(constructor|new)/.test(d))).toEqual([])
@@ -98,12 +99,12 @@ describe("the constructor forms are translated (T-BLT-08, T-P2-59)", () => {
     // new Map(m) over a number map.
     for (const ps of [[], [["a", 1]], [["a", 1], ["b", 2]]] as [string, number][][]) {
       expectOk(`copyNumbers (ε := Empty) ${numMap(ps)}`, `(n ${js.copyNumbers!(new Map(ps))})`)
-      for (const k of ["a", "b", "zz"]) expectOk(`copyGet ${numMap(ps)} (s "${k}")`, num(js.copyGet!(new Map(ps), k) as number | undefined))
+      for (const k of ["a", "b", "zz"]) expectOk(`copyGet (ε := Empty) ${numMap(ps)} (s "${k}")`, num(js.copyGet!(new Map(ps), k) as number | undefined))
     }
     // new Map(entries): duplicate keys overwrite and keep their first position.
     for (const ps of [[], [["a", 1], ["b", 2], ["a", 3]], [["k", 1], ["k", 2], ["k", 3]]] as [string, number][][]) {
       expectOk(`entriesSize (ε := Empty) ${pairsS(ps)}`, `(n ${js.entriesSize!(ps)})`)
-      for (const k of ["a", "k", "b", "zz"]) expectOk(`entriesGet ${pairsS(ps)} (s "${k}")`, num(js.entriesGet!(ps, k) as number | undefined))
+      for (const k of ["a", "k", "b", "zz"]) expectOk(`entriesGet (ε := Empty) ${pairsS(ps)} (s "${k}")`, num(js.entriesGet!(ps, k) as number | undefined))
     }
     expectOk(`entriesLiteral (ε := Empty)`, `(n ${js.entriesLiteral!()})`)
     // Number keys: NaN is found (SameValueZero), -0 folds into 0 (ADR-EL-008).
@@ -125,10 +126,10 @@ describe("the constructor forms are translated (T-BLT-08, T-P2-59)", () => {
       for (const k of ["a", "c"]) expectOk(`setCopyHas (ε := Empty) ${setStrs(xs)} (s "${k}")`, `${js.setCopyHas!(new Set(xs), k)}`)
     }
 
-    // The two externals the fixture reads through, implemented by the probe on the `JsMap` model (their real
-    // behaviour: `get` is `JsMap.get`, `set` is `JsMap.set`).
+    // The external the fixture reads through, implemented by the probe on the `JsMap` model (its real behaviour:
+    // `set` is `JsMap.set`).
     const externals = collectExternalSignatures([mod]).map((sig) => {
-      const body = sig.name.startsWith("ext_es_Map_prototype_get_") ? "pure (p0.get (.str p1))" : sig.name.startsWith("ext_es_Map_prototype_set_") ? "pure (p0.set (.str p1) p2)" : undefined
+      const body = sig.name.startsWith("ext_es_Map_prototype_set_") ? "pure (p0.set (.str p1) p2)" : undefined
       if (body === undefined) throw new Error(`unexpected external ${sig.name}`)
       return `${sig.decl.replace(/^opaque /, "def ")} := ${body}`
     })

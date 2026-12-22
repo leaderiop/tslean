@@ -168,15 +168,11 @@ async function extracted(): Promise<{ readonly mod: TsirModule; readonly refused
   return { mod: program.modules.find((m) => m.path === REL) as TsirModule, refused: program.modules.find((m) => m.path === REFUSED) as TsirModule, outcomes }
 }
 
-/** The Lean text of the module: the header without the corpus externals, the one external the fixture reads through
- * (`Map#get`, implemented on the `JsMap` model: its real behaviour is `JsMap.get`), the emitted module, and the guards. */
+/** The Lean text of the module: the header, the emitted module (it calls no external: `Map#get` is a library row since
+ * T-P2-138), and the guards. */
 function program(mod: TsirModule, guards: readonly string[]): string {
-  const externals = collectExternalSignatures([mod]).map((sig) => {
-    if (!sig.name.startsWith("ext_es_ReadonlyMap_prototype_get_")) throw new Error(`unexpected external ${sig.name}`)
-    return `${sig.decl.replace(/^opaque /, "def ")} := pure (p0.get (.str p1))`
-  })
-  const header = HEADER([mod]).split("\n").filter((l) => !l.startsWith("opaque ") && !l.startsWith("/-- `x:")).join("\n")
-  return [header, "namespace TsLeanCorpus.External", ...externals, "end TsLeanCorpus.External", moduleText(mod).join("\n"), `open ${namespacePrefix(REL)}`, ...guards].join("\n")
+  expect(collectExternalSignatures([mod])).toEqual([])
+  return [HEADER([mod]), moduleText(mod).join("\n"), `open ${namespacePrefix(REL)}`, ...guards].join("\n")
 }
 
 const id = (path: string, name: string): string => `v:${path}#${name}`

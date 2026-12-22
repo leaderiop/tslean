@@ -84,14 +84,14 @@ describe("rows that return an option (T-BLT-12: the optional-chain call flattens
     const [owner, member] = form.split(":")[0]!.split(".") as [string, string]
     return ownResultOf({ owner, member, placement: "instance" })
   }
-  it("exactly the find and at forms are option-always rows; reduce reads its accumulator; every other row's application is wrapped in `some` under a chain", () => {
-    expect(FORM_IDS.filter((form) => ownResult(form) === "option")).toEqual(["Array.find", "Array.find:idx", "Array.at", "String.at"])
+  it("exactly the find, at and Map.get forms are option-always rows; reduce reads its accumulator; every other row's application is wrapped in `some` under a chain", () => {
+    expect(FORM_IDS.filter((form) => ownResult(form) === "option")).toEqual(["Array.find", "Array.find:idx", "Array.at", "String.at", "Map.get"])
     expect(FORM_IDS.filter((form) => ownResult(form) === "seed")).toEqual(["Array.reduce", "Array.reduce:idx"])
   })
 
-  it("exactly the rows that read an ELEMENT of the receiver declare elementResult (T-BLT-15: joined over `(W | undefined)[]`); String.at does not", () => {
+  it("exactly the rows that read an ELEMENT of the receiver (a map's value included, T-P2-138) declare elementResult (T-BLT-15: joined over `(W | undefined)[]`); String.at does not", () => {
     const elementReaders = FORM_IDS.filter((form) => FACADE[form].elementResult === true)
-    expect(elementReaders).toEqual(["Array.find", "Array.find:idx", "Array.at"])
+    expect(elementReaders).toEqual(["Array.find", "Array.find:idx", "Array.at", "Map.get"])
     // an element row returns an option, so it is an option-always row too
     for (const form of elementReaders) expect(ownResult(form), form).toBe("option")
   })
@@ -217,6 +217,14 @@ describe("per-form emission (no Lean)", () => {
       expect(emit(call(`Math.${member}`, { args: ["(x)"] })), member).toEqual({ fn: `TsLean.Math.${member}`, monadic: true, args: ["(x)"] })
     }
     expect(emit(call("Math.pow", { args: ["(x)", "(y)"] }))).toEqual({ fn: "TsLean.Math.pow", monadic: true, args: ["(x)", "(y)"] })
+  })
+
+  it("Map.get wraps the argument in the map's key; a number-keyed map uses the fallible getM (T-P2-138)", () => {
+    const mapOf = (key: TsirType): TsirType => ({ k: "map", key, value: NUM }) as TsirType
+    expect(emit(call("Map.get", { receiver: R, args: ["(x)"], receiverType: mapOf(STR) }))).toEqual({ fn: "TsLean.JsMap.get", monadic: false, args: [R, "(TsLean.JsKey.str (x))"] })
+    expect(emit(call("Map.get", { receiver: R, args: ["(x)"], receiverType: mapOf(BOOL) }))).toEqual({ fn: "TsLean.JsMap.get", monadic: false, args: [R, "(TsLean.JsKey.bool (x))"] })
+    expect(emit(call("Map.get", { receiver: R, args: ["(x)"], receiverType: mapOf(NUM) }))).toEqual({ fn: "TsLean.JsMap.getM", monadic: true, args: [R, "(TsLean.JsKey.num (x))"] })
+    expect(emit(call("Map.get", { receiver: R, args: ["(x)"], receiverType: null })).fn).toBe("TsLean.JsMap.get")
   })
 
   it("Set.has wraps the argument in the element's key; a number set uses the fallible hasM", () => {

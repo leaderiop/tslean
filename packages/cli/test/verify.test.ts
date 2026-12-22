@@ -162,47 +162,14 @@ describe("ts-lean verify on the corpus (T-P2-10)", () => {
     expect(provenance.length).toBeGreaterThan(0)
     for (const t of provenance) expect(t.assumptions).toContain("d:fixture.apps/permission-provenance.ts")
     // T-P2-26: `Number.isInteger/isFinite/isNaN` are interpreted, so no corpus theorem carries their external hypothesis
-    // any more (NumberGuardErasure's `Specs` is deleted). T-P2-31: `Map.prototype.get` is still an opaque external, and
-    // the groupByHead theorems that run a `get` take `MapGetSpec` (it is the model's `JsMap.get`); exactly those carry an
-    // external hypothesis, registered as `h:TsLeanProofs.GroupByHead.MapGetSpec`. T-P2-28: `ReadonlyMap.prototype.get`
-    // (`deeper.get(key)` in field-path-project's `projectRec`) is opaque too; the `projectRec`/`project` theorems that
-    // read an entry take `ReadonlyMapGetSpec`, and those that also group the tails take `MapGetSpec`.
-    const mapGet = "h:TsLeanProofs.GroupByHead.MapGetSpec"
-    const readonlyMapGet = "h:TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec"
-    const external = report.theorems.filter((t) => t.hypotheses.some((h) => h.kind === "external"))
-    expect(external.map((t) => t.name).sort()).toEqual([
-      "TsLeanProofs.FieldPathProject.groupByHead_mem",
-      "TsLeanProofs.FieldPathProject.groupByHead_witness",
-      "TsLeanProofs.FieldPathProject.projectRec_nil",
-      "TsLeanProofs.FieldPathProject.projectRec_one_segment",
-      "TsLeanProofs.FieldPathProject.project_drops_unrequested",
-      "TsLeanProofs.FieldPathProject.project_empty_specs",
-      "TsLeanProofs.FieldPathProject.project_grant_before_object",
-      "TsLeanProofs.FieldPathProject.project_nil",
-      "TsLeanProofs.FieldPathProject.project_non_object_dropped",
-      "TsLeanProofs.FieldPathProject.project_recurse",
-      "TsLeanProofs.FieldPathProject.project_star",
-      "TsLeanProofs.GroupByHead.groupByHead_eq",
-      "TsLeanProofs.GroupByHead.groupByHead_mem",
-      "TsLeanProofs.GroupByHead.groupByHead_witness",
-      "TsLeanProofs.GroupByHead.groupByHead_witness_empty_rest",
-    ])
-    const readonlyOnly = new Set([
-      "TsLeanProofs.FieldPathProject.projectRec_nil",
-      "TsLeanProofs.FieldPathProject.project_nil",
-      "TsLeanProofs.FieldPathProject.project_empty_specs",
-    ])
-    for (const t of external) {
-      const ids = t.assumptions.filter((a) => a.startsWith("h:")).sort()
-      const expected = readonlyOnly.has(t.name)
-        ? [readonlyMapGet]
-        : t.name.startsWith("TsLeanProofs.FieldPathProject.project")
-          ? [readonlyMapGet, mapGet]
-          : [mapGet]
-      expect(ids, t.name).toEqual(expected)
+    // any more (NumberGuardErasure's `Specs` is deleted). T-P2-138: `Map#get` and `ReadonlyMap#get` are interpreted too, so
+    // the groupByHead, projectRec and project theorems hold without `MapGetSpec` / `ReadonlyMapGetSpec`: the corpus has no
+    // theorem under an external hypothesis, and the register holds none.
+    expect(report.theorems.filter((t) => t.hypotheses.some((h) => h.kind === "external")).map((t) => t.name)).toEqual([])
+    for (const name of ["TsLeanProofs.GroupByHead.groupByHead_eq", "TsLeanProofs.GroupByHead.groupByHead_mem", "TsLeanProofs.FieldPathProject.projectRec_one_segment", "TsLeanProofs.FieldPathProject.project_recurse"]) {
+      expect(report.theorems.find((t) => t.name === name), name).toMatchObject({ status: "PROVEN", hypotheses: [] })
     }
-    expect(report.assumptions.map((a) => a.id)).toContain(mapGet)
-    expect(report.assumptions.map((a) => a.id)).toContain(readonlyMapGet)
+    expect(report.assumptions.filter((a) => a.kind === "external-hypothesis")).toEqual([])
     expect(report.assumptions.map((a) => a.id)).not.toContain("h:TsLeanProofs.NumberGuardErasure.Specs")
     // An input precondition is a premise of the statement, not an assumption.
     expect(report.assumptions.map((a) => a.id)).not.toContain("h:TsLeanProofs.PermissionKey.colonFree")

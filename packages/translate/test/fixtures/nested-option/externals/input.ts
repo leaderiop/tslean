@@ -1,5 +1,6 @@
-// T-BLT-15: the element readers that stay OPAQUE externals (no form: `findLast`, `Map#get`). The external is typed by the
-// TSIR result (`W | undefined`, one level), so no nested option reaches Lean; the probe implements them on the library models.
+// T-BLT-15: the element reader that stays an OPAQUE external (no form: `findLast`). The external is typed by the TSIR
+// result (`W | undefined`, one level), so no nested option reaches Lean; the probe implements it on the library models.
+// `Map#get` is the library row `Map.get` (T-P2-138), whose option is joined with the stored one.
 
 export interface Rec {
   readonly a: number

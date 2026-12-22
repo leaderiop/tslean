@@ -42,23 +42,9 @@ const strMap = <V>(m: ReadonlyMap<string, V>, value: (v: V) => string): string =
 const numMap = <V>(m: ReadonlyMap<number, V>, value: (v: V) => string): string => `(⟨[${[...m].map(([k, v]) => `(JsKey.num ${n(k)}, ${value(v)})`).join(", ")}]⟩ : JsMap _)`
 const ok = (call: string, expected: string): string => `#guard (match (${call}).run with | some (.ok v) => v == ${expected} | _ => false)`
 
-/** The fixture's `Map#get` externals implemented on the `JsMap` model, the library's own behaviour (`get` is `JsMap.get`,
- * `getM` over number keys): the get the get-then-push idiom reads stays an external of the corpus. */
-function externalModels(mod: TsirModule): readonly string[] {
-  return collectExternalSignatures([mod]).map((sig) => {
-    if (!sig.name.startsWith("ext_es_Map_prototype_get_")) throw new Error(`unexpected external ${sig.name}`)
-    const body = sig.decl.includes("(p1 : TsLean.JsNum)") ? "p0.getM (.num p1)" : "pure (p0.get (.str p1))"
-    return `${sig.decl.replace(/^opaque /, "def ")} := ${body}`
-  })
-}
-
 function program(mod: TsirModule, guards: readonly string[]): string {
-  const header = HEADER([mod]).split("\n").filter((l) => !l.startsWith("opaque ") && !l.startsWith("/-- `x:")).join("\n")
   return [
-    header,
-    "namespace TsLeanCorpus.External",
-    ...externalModels(mod),
-    "end TsLeanCorpus.External",
+    HEADER([mod]),
     moduleText(mod).join("\n"),
     `open ${namespacePrefix(REL)}`,
     "def s (x : String) : JsString := JsString.ofUtf16 x",
@@ -100,7 +86,10 @@ describe("local builders are rebindings (T-P2-31)", () => {
     expect(body).toContain("let mut out := loop_")
     // No update is emitted as the external it names, and none is declared for it.
     expect(body).not.toMatch(/ext_es_(Array|Map|Set)_prototype_(push|unshift|pop|shift|set|delete|clear|add)_/)
-    expect(collectExternalSignatures([mod]).map((sig) => sig.id)).toEqual(["x:es/Map#prototype.get", "x:es/Map#prototype.get", "x:es/Map#prototype.get"])
+    // The `get` the idiom reads is a library row too (T-P2-138): the module calls no external.
+    expect(collectExternalSignatures([mod])).toEqual([])
+    expect(body).toMatch(/let existing := \(TsLean\.JsMap\.get groups \(TsLean\.JsKey\.str head_some_\d+\)\)/)
+    expect(body).toMatch(/let getM_\d+ ← TsLean\.JsMap\.getM groups \(TsLean\.JsKey\.num key\)/)
   })
 
   it("the front end's rebindable members are exactly the translator's rebinding rows", () => {

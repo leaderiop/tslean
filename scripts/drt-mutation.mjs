@@ -258,17 +258,6 @@ export const EQUIVALENT = {
     "`a.level >= b.level ? b.level : a.level`: as `joinLabel` — the operators differ only on model-equal operands, where both branches yield the same number.",
   "apps/security-label.ts#covers:const-1:0":
     "`narrower.length === 0` becomes `narrower.length === -1`, which never holds (a length is >= 0); the guarded branch returns true, which is also what the `every` below returns for the empty `narrower` (vacuous), and a non-empty `narrower` never took the branch.",
-  // T-P4-28: the three sites of `groupByHead` after its `head === undefined` guard. Every path through them calls the
-  // opaque corpus external `ext_es_Map_prototype_get_*` (`groups.get(head)`), whose compiled default is
-  // `ExceptT.mk none` (`TsLean/Result.lean`), so the oracle answers `none` (outside, `none:external`) there for the
-  // original and the mutant alike, and every other input never reaches the site. T-P2-138 interprets `Map#get`; these
-  // mutants then become killable, the run reports each as a WRONG EQUIVALENCE CLAIM, and the entries are removed there.
-  "apps/group-by-head.ts#groupByHead:const+1:1":
-    "`tail.slice(1)` becomes `tail.slice(2)`. The site runs only for a tail with a head (`if head === undefined continue` before it). `TsLean.Array.slice` is total on integer bounds (`clampedBound`), and on that path the next effectful step is always the opaque `groups.get(head)` external, which answers `none` in the oracle: the declaration answers `none:external` with or without the mutation, and an input with no non-empty tail never reaches the site.",
-  "apps/group-by-head.ts#groupByHead:const-1:1":
-    "`tail.slice(1)` becomes `tail.slice(0)`: as `groupByHead:const+1:1`. The slice is total, and every path through it reaches the opaque `groups.get(head)` external, whose oracle answer is `none` for the original and the mutant alike.",
-  "apps/group-by-head.ts#groupByHead:if-negate:1":
-    "The `existing === undefined` branches swapped. The condition reads `existing`, the result of the opaque `groups.get(head)` external, which answers `none` in the oracle, so the declaration is outside (`none:external`) before either branch runs, for the original and the mutant alike; an input with no non-empty tail never reaches it.",
   // T-P4-28 (after T-P5-11 made the gate run Effect functions): `genRow`'s guard reads `n = lookup(key)`, and `lookup`
   // answers `key * 10` for a key above 0. `model:nat-sub` was registered here while `transfer` was not run; T-P5-11's
   // run of `transfer` kills it (a debit that makes a later account of the same name negative), so it is a kill, not a claim.

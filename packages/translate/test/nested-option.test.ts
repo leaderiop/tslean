@@ -280,12 +280,11 @@ describe("an array of optionals never reaches Lean as a nested option (T-BLT-15)
 })
 
 /** The library models the externals the fixtures call, implemented on the members' models, flat at the TSIR result type:
- * a `Map#get` / `findLast` over optional values returns the ONE-level option (`Option.join`). */
+ * a `findLast` over optional values returns the ONE-level option (`Option.join`). */
 function standIn(sig: { readonly name: string; readonly decl: string }): string {
   // `xs.findLast(x => x === undefined)`: TypeScript infers the predicate `x is undefined`, so the call's type is `undefined`
   const unit = / : TsLean\.JsResult ε Unit$/.test(sig.decl)
   const body = (() => {
-    if (sig.name.startsWith("ext_es_Map_prototype_get_")) return "pure (Option.join (p0.get (.str p1)))"
     if (sig.name.startsWith("ext_es_Array_prototype_findLast_")) return unit ? "do let _ ← TsLean.Array.findM p1 p0.reverse; pure ()" : "do let r ← TsLean.Array.findM p1 p0.reverse; pure r.join"
     if (sig.name.startsWith("ext_es_Array_prototype_includes_")) return "TsLean.Array.includesM TsLean.Array.sameValueZeroNumM p0 p1"
     if (sig.name.startsWith("ext_es_Array_prototype_map_")) return "TsLean.Array.mapM p1 p0"
@@ -312,18 +311,18 @@ const EXT_ROWS: Row[] = [
 ]
 
 describe("the element readers that stay opaque externals are typed by the TSIR result, one option level (T-BLT-15 audit)", () => {
-  it("`findLast` and `Map#get` over optional values: the external is declared at `Option W`, never `Option (Option W)`, and agrees with Node", { timeout: 900000 }, async () => {
+  it("`findLast` over optional values: the external is declared at `Option W`, never `Option (Option W)`; `Map#get` is the joined library row (T-P2-138); both agree with Node", { timeout: 900000 }, async () => {
     const dir = `${DIR}/externals`
     const rel = `${dir}/input.ts`
     const mod = await fixture(dir)
-    for (const fn of ["lastUndef", "lastIsUndef", "lastDefined", "lookupOr", "lookupIsUndef", "lookupRecord"]) {
-      expect(callsOf(mod, fn).map((c) => c.k), fn).toEqual(["extCall"])
-    }
+    for (const fn of ["lastUndef", "lastIsUndef", "lastDefined"]) expect(callsOf(mod, fn).map((c) => c.k), fn).toEqual(["extCall"])
+    for (const fn of ["lookupOr", "lookupIsUndef", "lookupRecord"]) expect(callsOf(mod, fn).map((c) => c.k), fn).toEqual(["libCall"])
     const guards = await guardsOf(dir, mod, EXT_ROWS)
     const signatures = collectExternalSignatures([mod])
     expect(signatures.map((s) => s.decl).join("\n")).not.toMatch(/Option \(Option/)
     const emitted = emittedOf(mod)
     expect(emitted).not.toMatch(/Option \(Option/)
+    expect(emitted.match(/_root_\.Option\.join \(TsLean\.JsMap\.get m \(TsLean\.JsKey\.str k\)\)/g)).toHaveLength(3)
     const externals = signatures.map(standIn)
     const text = [withoutOpaques(mod), `namespace TsLeanCorpus.External`, ...externals, `end TsLeanCorpus.External`, emitted, `open ${namespacePrefix(rel)}`, ...guards].join("\n")
     const result = await lean(text)

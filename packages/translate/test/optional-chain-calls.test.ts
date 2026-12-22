@@ -204,8 +204,6 @@ function standIn(sig: { readonly name: string; readonly decl: string }): string 
     if (sig.name.startsWith("ext_es_Array_prototype_indexOf_")) return some("TsLean.Array.indexOfM TsLean.Array.strictNumM p0 p1")
     if (sig.name.startsWith("ext_es_Array_prototype_find_")) return "TsLean.Array.findM p1 p0"
     if (sig.name.startsWith("ext_es_Array_prototype_at_")) return "TsLean.Array.atIndex p0 p1"
-    // A map whose values are options (`Map<K, V | undefined>`): a missing key and an `undefined` value are one `none`.
-    if (sig.name.startsWith("ext_es_Map_prototype_get_")) return sig.decl.includes("(TsLean.JsMap (Option ") ? "pure (_root_.Option.join (p0.get (.str p1)))" : "pure (p0.get (.str p1))"
     // `s.repeat(n)`: a negative count is a RangeError (the model's external fails; `repeatStr` needs the error value).
     if (sig.name.startsWith("ext_es_String_prototype_repeat_")) return `match p1 with | .int n => if n < 0 then TsLean.failModel .unsupported else pure ${chain ? "(some " : "("}(⟨(List.replicate n.toNat p0.units.toList).flatten.toArray⟩ : TsLean.JsString)) | _ => TsLean.failModel .unsupported`
     throw new Error(`no stand-in for the external ${sig.name}`)
@@ -236,7 +234,9 @@ describe("method calls on an optional chain, in the real Lean compiler against f
     expect(result.status).toBe(0)
     expect(guards.length).toBe(ROWS.length)
     // The call is inside the `some` branch, with the receiver unwrapped; nothing applies an external to the `Option`.
-    expect(emitted).toMatch(/\| some v_\d+ => do\n\s+let res_\d+ ← TsLeanCorpus\.External\.ext_es_Map_prototype_get_[0-9a-f]{8} v_\d+/)
+    expect(emitted).toMatch(/\| some v_\d+ => do\n\s+let res_\d+ ← TsLeanCorpus\.External\.ext_es_\w+_[0-9a-f]{8} v_\d+/)
+    // `Map#get` is a library row whose own option is the chain's (T-P2-138): flattened, never wrapped.
+    expect(emitted).toMatch(/\| some v_\d+ => do\n\s+pure \(TsLean\.JsMap\.get v_\d+ \(TsLean\.JsKey\.str k\)\)/)
     // The argument's own binding (`repeat`) is inside the `some` branch too, after the unwrapping.
     expect(emitted).toMatch(/\| some v_\d+ => do\n\s+let es_String_prototype_repeat_\d+ ← TsLeanCorpus\.External\.ext_es_String_prototype_repeat_[0-9a-f]{8} /)
     expect(emitted).not.toMatch(/External\.ext_\w+ \(_root_\.Option/)
@@ -529,8 +529,8 @@ describe("calls on an optional chain's payload are libCalls with rows, in the re
     expect(calls.get("reduceOpt")).toEqual(["lib Array.reduce"])
     expect(calls.get("three")).toEqual(["lib Array.includes:num"])
     expect(calls.get("nullRecv")).toEqual(["lib Array.includes:num"])
-    // no form for these members on any receiver: the opaque external stays
-    expect(calls.get("lookupOpt")).toEqual(["ext x:es/Map#prototype.get"])
+    expect(calls.get("lookupOpt")).toEqual(["lib Map.get"])
+    // no form for this member on any receiver: the opaque external stays
     expect(calls.get("eachUnit")).toEqual(["ext x:es/Array#prototype.forEach"])
   })
 

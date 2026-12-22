@@ -12,9 +12,8 @@ import { EQUIVALENT, corpusFiles, declarationReachers, enumerateFile, escalated,
  * - Four are generator-power gaps of the PR profile: the distinguishing input exists in the declaration's input stream
  *   but not within its first 200 cases. `scripts/drt-mutation.mjs` judges a PR survivor again under the nightly profile
  *   (`escalated`), where the stream reaches it; the committed report records each as killed there.
- * - Three are the `groupByHead` sites behind the opaque `Map#get` external: registered in `EQUIVALENT` (the oracle answers
- *   `none` on every input that reaches them); the generic stale-claim test (tests/drt-mutation-post-state.test.ts) and the
- *   wrong-claim rule of the script keep the entries honest when T-P2-138 interprets `Map#get`.
+ * - Three are the `groupByHead` sites that stood behind the opaque `Map#get` external. T-P2-138 interprets `Map#get`, so the
+ *   gate compares every case that reaches them: they are killed, and `EQUIVALENT` holds no claim for them any more.
  * - An eighth appeared on main after the finding: `policy-relationship-signature.ts#hasCustom:if-negate:0`, in a
  *   declaration the gate does not run (its `unknown` parameter has no codec) and nothing calls. A translator mutant is now
  *   `uncompared` when no compared case can reach its declaration (`declarationReachers`), as one whose modules have none.
@@ -32,7 +31,7 @@ const KILLED = [
   "apps/json-parse.ts#scoreOf:const-1:0",
   "apps/number-guard-erasure.ts#isBoundedValue:drop-left-and:0",
 ] as const
-const REGISTERED = [
+const GROUP_BY_HEAD = [
   "apps/group-by-head.ts#groupByHead:const+1:1",
   "apps/group-by-head.ts#groupByHead:const-1:1",
   "apps/group-by-head.ts#groupByHead:if-negate:1",
@@ -143,10 +142,10 @@ describe("the nightly case stream reaches each distinguishing input (T-P4-28)", 
 })
 
 describe("the seven survivors in the register and the committed report (T-P4-28)", () => {
-  it("the three groupByHead claims name current mutants of the corpus", () => {
+  it("the three groupByHead mutants are current mutants of the corpus, with no equivalence claim (T-P2-138)", () => {
     const ids = new Set(leanCorpus(corpusFiles(".")).flatMap((f: { text: string; file: string }) => enumerateFile(f.text, f.file).map((m: { id: string }) => m.id)))
-    for (const id of REGISTERED) {
-      expect(EQUIVALENT[id as keyof typeof EQUIVALENT], id).toEqual(expect.stringContaining("groups.get(head)"))
+    for (const id of GROUP_BY_HEAD) {
+      expect(Object.keys(EQUIVALENT)).not.toContain(id)
       expect(ids.has(id), id).toBe(true)
     }
   })
@@ -184,14 +183,13 @@ describe("the seven survivors in the register and the committed report (T-P4-28)
     expect(gen).toMatchObject({ status: "survived", equivalence: EQUIVALENT[GEN_ROW as keyof typeof EQUIVALENT] })
   })
 
-  it("`.reports/tsl/drt/mutation.json`: each of the four is killed, each of the three survives with its registered argument, and nothing survives unregistered", () => {
+  it("`.reports/tsl/drt/mutation.json`: each of the four and of the three groupByHead mutants is killed, and nothing survives unregistered", () => {
     const report = JSON.parse(readFileSync(".reports/tsl/drt/mutation.json", "utf8")) as {
       totals: { survived: number; wrongEquivalenceClaims: number; staleEquivalenceClaims: number; errors: number }
       mutants: { id: string; status: string; equivalence?: string | null }[]
     }
     const byId = new Map(report.mutants.map((m) => [m.id, m]))
-    for (const id of KILLED) expect(byId.get(id)?.status, id).toBe("killed")
-    for (const id of REGISTERED) expect(byId.get(id), id).toMatchObject({ status: "survived", equivalence: EQUIVALENT[id as keyof typeof EQUIVALENT] })
+    for (const id of [...KILLED, ...GROUP_BY_HEAD]) expect(byId.get(id)?.status, id).toBe("killed")
     for (const id of UNCOMPARED) expect(byId.get(id)?.status, id).toBe("uncompared")
     expect(report.totals).toMatchObject({ survived: 0, wrongEquivalenceClaims: 0, staleEquivalenceClaims: 0, errors: 0 })
   })

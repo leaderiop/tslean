@@ -113,8 +113,6 @@
     "a:trust-9": "any",
     "b:model-fault": "model-boundary",
     "d:fixture.apps/permission-provenance.ts": "fixture-deviation",
-    "h:TsLeanProofs.FieldPathProject.ReadonlyMapGetSpec": "external-hypothesis",
-    "h:TsLeanProofs.GroupByHead.MapGetSpec": "external-hypothesis",
     "s:apps/matcher-union.ts#eq.ref": "input-domain",
     "s:apps/matcher-union.ts#neq.ref": "input-domain",
     "s:apps/schema-alias-widening.ts#describeRole.role": "input-domain",
@@ -124,9 +122,9 @@
     "s:apps/schema-union-widening.ts#refText.ref": "input-domain"
   },
   "report": {
-    "bytes": 1753175,
+    "bytes": 1738495,
     "format": "tsl-report/1",
-    "sha256": "e844733b965e48b579c5f1407d4c11f9ae73833129abf00676783f56da635783"
+    "sha256": "ae5efd76288cbf8b1f943fde3bf633d02c5e73a2e7345e63bc7048b55099434e"
   },
   "steps": {
     "audit": "pass",
@@ -141,10 +139,10 @@
     "declarationsWithProvenTheorems": 255,
     "extracted": 399,
     "extractionRefused": 10,
-    "proven": 958,
-    "theorems": 958,
-    "theoremsAboutNoDeclaration": 184,
-    "theoremsWithExternalHypotheses": 15,
+    "proven": 956,
+    "theorems": 956,
+    "theoremsAboutNoDeclaration": 182,
+    "theoremsWithExternalHypotheses": 0,
     "translated": 399,
     "translationRefused": 0,
     "unproven": 0
@@ -293,7 +291,6 @@
     "TsLeanProofs.FieldPathProject.project_recurse": "PROVEN",
     "TsLeanProofs.FieldPathProject.project_star": "PROVEN",
     "TsLeanProofs.FieldPathProject.project_starstar": "PROVEN",
-    "TsLeanProofs.FieldPathProject.readonlyMapGetSpec_satisfiable": "PROVEN",
     "TsLeanProofs.FieldPathProject.someM_pure": "PROVEN",
     "TsLeanProofs.FieldPathProject.split_a": "PROVEN",
     "TsLeanProofs.FieldPathProject.split_ab": "PROVEN",
@@ -346,7 +343,6 @@
     "TsLeanProofs.GroupByHead.groupByHead_nil": "PROVEN",
     "TsLeanProofs.GroupByHead.groupByHead_witness": "PROVEN",
     "TsLeanProofs.GroupByHead.groupByHead_witness_empty_rest": "PROVEN",
-    "TsLeanProofs.GroupByHead.mapGetSpec_satisfiable": "PROVEN",
     "TsLeanProofs.GroupByHead.mem_step_mono": "PROVEN",
     "TsLeanProofs.GroupByHead.mem_step_self": "PROVEN",
     "TsLeanProofs.GroupByHead.model_mem": "PROVEN",

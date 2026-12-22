@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-015 |
-> | Revision | 1.7 |
+> | Revision | 1.8 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.8 (2026-12-22): CCR-EL-354 — T-P2-138 (ADR-EL-012) names the call form of `m.get(k)` on a `Map` or `ReadonlyMap` (§2): `Map.get`, emitted as `TsLean.JsMap.get` over string and boolean keys and the fallible `TsLean.JsMap.getM` over number keys (§1), a stored `undefined` and an absent key joined into one option. Until now the call was an opaque external. A map whose values may be `null` keeps the opaque external, and so does a map keyed by a literal type. No modelled operation changes. |
 > | Change History | 1.7 (2026-12-18): CCR-EL-342 — T-P6-46 (ADR-EL-001, ADR-EL-009) adds the call forms of a string-keyed plain object (§5; a `Record<string, V>` or a string index signature, the TSIR `map` marked `plain`, T-P2-158): `Object.entries(o)` is `Object.entries:record` (`TsLean.JsMap.ownEntries`, the own `[key, value]` pairs, ECMA-262 §20.1.2.5) and `Object.fromEntries(xs)` over an array of `[string, V]` pairs is `Object.fromEntries:record` (`TsLean.JsMap.fromEntries`, §20.1.2.7: a later duplicate key overwrites the value at the first key's position). The carrier keeps its own keys in [[OwnPropertyKeys]] order (§10.1.11.1: array-index names first, ascending, then creation order), which `fromEntries` establishes and `ownEntries` reads (`ownKeyOrder_idem`, `fromEntries_ordered`). A key that is not a string, an iterable that is not an array and a value of another type keep the opaque external; an ES `Map` is never routed through these forms. |
 > | Change History | 1.6 (2026-12-16): CCR-EL-319 — T-P0-77 names the call form of the `in` operator over the carrier `TsLean.Unknown` (§5; EL-COMP-008 `TSL-E201`): `k in v`, where `v` is a local read typed `unknown` that the checker narrowed to an object and `k` is a string, is `Reflect.has:unknown` (`TsLean.Unknown.hasProperty`, ECMA-262 §13.10.1 and §28.1.9), a model failure where the carrier erased the answer; a source `Reflect.has(v, k)` call stays realm-refused `TSL-E310`; the other rows are unchanged. |
 > | Change History | 1.5 (2026-12-12): CCR-EL-294 — T-P0-45 names the call forms of §5 over the carrier `TsLean.Unknown` (EL-COMP-008 `TSL-E101`): `Object.hasOwn(v, k)`, `Object.keys(v)` and `Object.values(v)` of a value typed `unknown` that the checker narrowed to an object are `Object.hasOwn:unknown`, `Object.keys:unknown` and `Object.values:unknown` (`TsLean.Unknown.hasOwn` / `keys` / `values`); the exact-record rows are unchanged. |
@@ -71,9 +72,17 @@ the `Map` rows:
 
 | Form | Source | Emission |
 | --- | --- | --- |
+| `Map.get` | `m.get(k)`, `m` a `Map`/`ReadonlyMap` keyed by strings, numbers or booleans whose values are never `null`, `k` of the key's kind | `JsMap.get m (JsKey.<kind> k)`; `JsMap.getM` when the key is a number (§1); joined (`Option.join`) when the value type is `V \| undefined` |
 | `Map.new` | `new Map()` | `JsMap.empty` |
 | `Map.new:copy` | `new Map(m)`, `m` a `Map`/`ReadonlyMap` of the constructed map's key and value types | `JsMap.copy m` |
 | `Map.new:entries` | `new Map(entries)`, `entries` an array (or read-only array) of `[K, V]` tuples of the constructed map's key and value types, `K` a string, number or boolean | `JsMap.ofEntries (List.map (Prod.map key id) xs)`; `JsMap.ofEntriesM` when `K` is number (two erased `frac` keys cannot be told apart, §1) |
+
+`m.get(k)` (ECMA-262 §24.1.3.6) answers the value stored at the key, or `undefined`. JavaScript
+has one `undefined`, so a stored `undefined` and an absent key are the same result. A value
+that may be `null` would make `null` and the absent `undefined` one Lean value: that call, and
+one on a map keyed by a literal type, stays an opaque external (T-P2-138). The array or record
+returned is the stored one: writing it in place is governed by EL-COMP-007 §4a (*The write-back
+of a map entry*), which the form does not change.
 
 ECMA-262 §24.1.1.1 iterates the argument in order and `set`s each entry, so a copy
 holds the source's entries in the source's order, and an entries array with a
