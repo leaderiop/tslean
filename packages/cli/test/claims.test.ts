@@ -437,6 +437,8 @@ describe("claimInvariants: tsl-report/1 per-declaration statuses and summary (T-
   })
 })
 
+/** A well-formed Lean side (`--lean-replay off`), which every REFUTED and unconfirmed row carries (spec 010 section 7). */
+const LEAN = { k: "skipped", reason: "disabled" }
 const row = (over: Record<string, unknown>) => ({ module: "a.ts", fn: "f", verdict: "BOUNDED", query: "spec", depth: 3, ...over })
 const analyzeDoc = (functions: unknown[], summary: Record<string, number>, modules: unknown = [{ path: "a.ts", tsirHash: H("a") }]) => ({
   reportVersion: "smt-analyze/4",
@@ -446,9 +448,9 @@ const analyzeDoc = (functions: unknown[], summary: Record<string, number>, modul
 })
 
 describe("claimInvariants: smt-analyze/4", () => {
-  const refutedRow = row({ verdict: "REFUTED", depth: undefined, input: { x: { int: "1" } }, result: { actual: 0 } })
+  const refutedRow = row({ verdict: "REFUTED", depth: undefined, input: { x: { int: "1" } }, result: { actual: 0 }, lean: LEAN })
   it("accepts a consistent document", () => {
-    const rows = [row({}), row({ query: "no-fail", depth: 2 }), { ...refutedRow, fn: "g" }, row({ fn: "h", verdict: "unconfirmed", reason: "havoc" }), row({ fn: "k", verdict: "unknown", query: undefined, reason: "timeout" })]
+    const rows = [row({}), row({ query: "no-fail", depth: 2 }), { ...refutedRow, fn: "g" }, row({ fn: "h", verdict: "unconfirmed", reason: "havoc", lean: LEAN }), row({ fn: "k", verdict: "unknown", query: undefined, reason: "timeout" })]
     expect(claimInvariants(analyzeDoc(rows, { functions: 4, bounded: 1, refuted: 1, unconfirmed: 1, unknown: 1 }))).toEqual([])
   })
   it("judges a function by all its rows: a BOUNDED row beside an unknown one is unknown", () => {
@@ -461,7 +463,7 @@ describe("claimInvariants: smt-analyze/4", () => {
     expect(claimInvariants(analyzeDoc([{ ...refutedRow, input: undefined }], { functions: 1, refuted: 1 }))).toHaveLength(1)
   })
   it("rejects an unconfirmed row without a reason", () => {
-    expect(claimInvariants(analyzeDoc([row({ verdict: "unconfirmed" })], { functions: 1, unconfirmed: 1 }))).toEqual(["functions[0]: unconfirmed without a reason"])
+    expect(claimInvariants(analyzeDoc([row({ verdict: "unconfirmed", lean: LEAN })], { functions: 1, unconfirmed: 1 }))).toEqual(["functions[0]: unconfirmed without a reason"])
   })
   it("rejects a BOUNDED row without a depth or with a replay record", () => {
     expect(claimInvariants(analyzeDoc([row({ depth: undefined })], { functions: 1, bounded: 1 }))).toEqual(["functions[0]: BOUNDED without a depth"])
@@ -478,8 +480,8 @@ describe("claimInvariants: smt-analyze/4", () => {
 
   // T-CLAIM-03: the TS side of the replay (T-RUN-03's `replayStatus`) is validated against the level of its row.
   describe("replayStatus", () => {
-    const refuted = (status: unknown) => ({ module: "a.ts", fn: "f", verdict: "REFUTED", query: "spec", input: { x: 1 }, result: { actual: 0 }, replayStatus: status })
-    const unconfirmed = (status: unknown) => ({ module: "a.ts", fn: "f", verdict: "unconfirmed", query: "spec", reason: "r", replayStatus: status })
+    const refuted = (status: unknown) => ({ module: "a.ts", fn: "f", verdict: "REFUTED", query: "spec", input: { x: 1 }, result: { actual: 0 }, lean: LEAN, replayStatus: status })
+    const unconfirmed = (status: unknown) => ({ module: "a.ts", fn: "f", verdict: "unconfirmed", query: "spec", reason: "r", lean: LEAN, replayStatus: status })
     it("accepts a REFUTED row whose replay ran (ok or thrown) and an unconfirmed row of any status but thrown", () => {
       for (const status of ["ok", "thrown"]) expect(claimInvariants(analyzeDoc([refuted(status)], { functions: 1, refuted: 1 })), status).toEqual([])
       for (const status of ["ok", "outside", "failed", "timeout"]) expect(claimInvariants(analyzeDoc([unconfirmed(status)], { functions: 1, unconfirmed: 1 })), status).toEqual([])
@@ -510,6 +512,76 @@ describe("claimInvariants: smt-analyze/4", () => {
           const problems = claimInvariants(analyzeDoc([r], { functions: 1, [verdict === "BOUNDED" ? "bounded" : "unknown"]: 1 }))
           expect(problems, `${verdict} ${status}`).toContain(`functions[0]: replayStatus ${status} but the level is "${verdict}", not unconfirmed`)
         }
+      }
+    })
+  })
+
+  // T-PS-26: spec 010 section 7 puts the Lean side (`lean`, the LeanReplay of the reported attempt) on every REFUTED
+  // and unconfirmed row and bench entry. A replay that silently stopped asking the oracle is a violation, not a pass.
+  describe("the Lean side of a counterexample row (T-PS-26)", () => {
+    const WELL_FORMED = [
+      { k: "agree" },
+      { k: "diverge", kind: "ok/ok", ts: "ok 1", lean: "ok 2" },
+      { k: "outside", reason: "crash" },
+      { k: "harness", detail: "an answer line with no request pending" },
+      { k: "skipped", reason: "disabled" },
+    ]
+    const MALFORMED: readonly (readonly [unknown, string])[] = [
+      [undefined, "without its Lean side (lean)"],
+      [null, "lean is not a {k} record"],
+      ["agree", "lean is not a {k} record"],
+      [[], "lean is not a {k} record"],
+      [{}, "lean is not a {k} record"],
+      [{ k: 1 }, "lean is not a {k} record"],
+      [{ k: "nonsense" }, 'lean.k "nonsense" is not agree, diverge, outside, harness or skipped'],
+      [{ k: "diverge", ts: "1", lean: "2" }, "lean is diverge without kind, ts and lean"],
+      [{ k: "diverge", kind: "ok/ok", lean: "2" }, "lean is diverge without kind, ts and lean"],
+      [{ k: "diverge", kind: "ok/ok", ts: "1" }, "lean is diverge without kind, ts and lean"],
+      [{ k: "outside" }, "lean is outside without a reason"],
+      [{ k: "harness" }, "lean is harness without a detail"],
+      [{ k: "skipped" }, "lean is skipped without a reason"],
+      [{ k: "skipped", reason: "" }, "lean is skipped without a reason"],
+    ]
+    const functionRow = (verdict: string, lean: unknown) =>
+      analyzeDoc([row({ verdict, depth: 1, reason: "r", input: { x: { int: "1" } }, result: { actual: true }, replayStatus: "ok", lean })], { functions: 1, [verdict === "REFUTED" ? "refuted" : "unconfirmed"]: 1 })
+    const benchEntry = (verdict: string, lean: unknown) => ({
+      ...analyzeDoc([], {}),
+      bench: {
+        entries: BENCH_CATALOGUE.map((c, i) => ({ bug: c.bug, module: BENCH_MODULE, fn: c.fn, verdict: i === 0 ? verdict : "REFUTED", query: "spec", reason: "r", input: { x: 1 }, result: { actual: 0 }, replayStatus: "ok", lean: i === 0 ? lean : LEAN })),
+        confirmedCount: verdict === "REFUTED" ? 4 : 3,
+      },
+    })
+    const PLACES = [
+      ["functions[0]", functionRow],
+      [`bench.entries[0] ("v:${BENCH_MODULE}#${BENCH_CATALOGUE[0]!.fn}")`, benchEntry],
+    ] as const
+    for (const [where, doc] of PLACES) {
+      for (const verdict of ["REFUTED", "unconfirmed"]) {
+        it(`${where}, ${verdict}: every well-formed LeanReplay passes`, () => {
+          for (const lean of WELL_FORMED) expect(claimInvariants(doc(verdict, lean)), lean.k).toEqual([])
+        })
+        it(`${where}, ${verdict}: a missing or malformed one is exactly one violation, located at the row`, () => {
+          for (const [lean, problem] of MALFORMED) {
+            expect(claimInvariants(doc(verdict, lean)), JSON.stringify(lean)).toEqual([`${where}: ${lean === undefined ? `${verdict} ` : ""}${problem}`])
+          }
+        })
+      }
+    }
+    it("asks nothing of a row that replayed nothing (BOUNDED, unknown)", () => {
+      expect(claimInvariants(analyzeDoc([row({}), row({ fn: "g", verdict: "unknown", reason: "t" })], { functions: 2, bounded: 1, unknown: 1 }))).toEqual([])
+    })
+    it("fails the combined report as an smt input violation, and changes no level", () => {
+      const withLean = (lean: unknown) =>
+        build((w) => {
+          w.smt.functions = [{ module: "a.ts", fn: "f", verdict: "unconfirmed", query: "spec", reason: "r", input: { x: { int: "1" } }, result: { actual: true }, lean, replayStatus: "ok" }, w.smt.functions[1]]
+          resum(w)
+        })
+      expect(withLean(LEAN).verdict).toBe("pass")
+      for (const [lean, problem] of [[undefined, "unconfirmed without its Lean side (lean)"], [{ k: "nonsense" }, 'lean.k "nonsense" is not agree, diverge, outside, harness or skipped']] as const) {
+        const d = withLean(lean)
+        expect(d.verdictReasons).toEqual([`smt input: functions[0]: ${problem}`])
+        expect(d.summary).toEqual(withLean(LEAN).summary)
+        expect(claimInvariants(plain(d))).toEqual([])
       }
     })
   })
@@ -589,7 +661,7 @@ describe("claimInvariants: smt-analyze/4", () => {
       expect(claimInvariants(fixtureDoc(fixtureRows, fixtureSummary))).toEqual([])
     })
     it("probe A: a no-fail row relabelled REFUTED whose recorded result is a safe integer is named, summary re-summed", () => {
-      const rows = withRow(3, { verdict: "REFUTED", depth: 1, input: { b: true }, result: { actual: { int: "1" } }, reason: "forged", replayStatus: "ok" })
+      const rows = withRow(3, { verdict: "REFUTED", depth: 1, input: { b: true }, result: { actual: { int: "1" } }, reason: "forged", lean: LEAN, replayStatus: "ok" })
       expect(claimInvariants(fixtureDoc(rows, { ...fixtureSummary, refuted: 2, bounded: 1 }))).toContain(
         'functions[3]: REFUTED but its replay facts re-derive no confirmation (a no-fail replay returned {"int":"1"}, a safe integer)',
       )
@@ -599,7 +671,7 @@ describe("claimInvariants: smt-analyze/4", () => {
       expect(claimInvariants(fixtureDoc(rows, fixtureSummary))).toContain("functions[5]: unconfirmed but its replay facts re-derive a confirmation (the replay threw, replayStatus thrown)")
     })
     describe("a returned no-fail replay confirms iff its result is not a safe integer (the int bound is ±(2^53 − 1))", () => {
-      const noFail = (verdict: string, actual: unknown) => ({ module: "a.ts", fn: "f", verdict, depth: 1, query: "no-fail", reason: "r", input: { x: { int: "1" } }, result: { actual }, replayStatus: "ok" })
+      const noFail = (verdict: string, actual: unknown) => ({ module: "a.ts", fn: "f", verdict, depth: 1, query: "no-fail", reason: "r", input: { x: { int: "1" } }, result: { actual }, lean: LEAN, replayStatus: "ok" })
       const problems = (verdict: string, actual: unknown) => claimInvariants(analyzeDoc([noFail(verdict, actual)], { functions: 1, [verdict === "REFUTED" ? "refuted" : "unconfirmed"]: 1 }))
       // -0 is a safe integer (`Number.isSafeInteger(-0)`, the replay's own test, packages/smt/src/reify.ts): `{negZero: true}` is SAFE
       const SAFE = [{ int: "0" }, { int: "1" }, { int: "9007199254740991" }, { int: "-9007199254740991" }, { negZero: true }]
@@ -644,7 +716,7 @@ describe("claimInvariants: smt-analyze/4", () => {
     })
     it("the combined report headlines the re-derived level, not the word", () => {
       const d = build((w) => {
-        w.smt.functions = [{ module: "a.ts", fn: "f", verdict: "unconfirmed", depth: 1, query: "spec", reason: "r", input: { x: { int: "1" } }, result: { threw: "boom" }, replayStatus: "thrown" }, w.smt.functions[1]]
+        w.smt.functions = [{ module: "a.ts", fn: "f", verdict: "unconfirmed", depth: 1, query: "spec", reason: "r", input: { x: { int: "1" } }, result: { threw: "boom" }, lean: LEAN, replayStatus: "thrown" }, w.smt.functions[1]]
         resum(w)
       })
       expect(decl(d, "v:a.ts#f").spec.headline.level).toBe("REFUTED")
@@ -657,7 +729,7 @@ describe("claimInvariants: smt-analyze/4", () => {
   // bench catalogue's functions, each once: a violation is located by index and by the declaration id the entry names.
   describe("bench", () => {
     const BUG = BENCH_CATALOGUE[0]!
-    const entry = (over: Record<string, unknown>) => ({ bug: BUG.bug, module: BENCH_MODULE, fn: BUG.fn, verdict: "REFUTED", query: "spec", input: { x: 1 }, result: { actual: 0 }, replayStatus: "ok", ...over })
+    const entry = (over: Record<string, unknown>) => ({ bug: BUG.bug, module: BENCH_MODULE, fn: BUG.fn, verdict: "REFUTED", query: "spec", input: { x: 1 }, result: { actual: 0 }, lean: LEAN, replayStatus: "ok", ...over })
     /** The other three catalogue functions, REFUTED by spec, so a document under test has a complete bench. */
     const rest = BENCH_CATALOGUE.slice(1).map((c) => entry({ bug: c.bug, fn: c.fn }))
     const withBench = (entries: unknown[], confirmedCount: number) => ({ ...analyzeDoc([], {}), bench: { entries, confirmedCount } })
@@ -774,7 +846,7 @@ describe("claimInvariants: unsupported documents", () => {
 /* ---------------- tsl-claims/0 (T-CLAIM-05) ---------------- */
 
 const has = (violations: readonly string[], text: string): boolean => violations.some((v) => v.includes(text))
-const refutedRow = (over: Record<string, unknown> = {}) => ({ module: "a.ts", fn: "f", verdict: "REFUTED", query: "spec", input: { x: { int: "1" } }, result: { k: "ok" }, replayStatus: "ok", ...over })
+const refutedRow = (over: Record<string, unknown> = {}) => ({ module: "a.ts", fn: "f", verdict: "REFUTED", query: "spec", input: { x: { int: "1" } }, result: { k: "ok" }, lean: LEAN, replayStatus: "ok", ...over })
 const decl = (doc: any, id: string): any => doc.declarations.find((d: any) => d.id === id)
 const withRows = (rows: any[], more?: (w: World) => void) => (w: World): void => {
   w.smt.functions = rows

@@ -746,6 +746,35 @@ function replayStatusViolations(at: string, row: Readonly<Record<string, unknown
   return []
 }
 
+/** What is wrong with a recorded Lean side, or `undefined` for a well-formed `LeanReplay` (`packages/smt/src/replay-target.ts`). */
+function leanReplayProblem(lean: unknown): string | undefined {
+  if (!obj(lean) || typeof lean.k !== "string") return "lean is not a {k} record"
+  switch (lean.k) {
+    case "agree":
+      return undefined
+    case "diverge":
+      return typeof lean.kind === "string" && typeof lean.ts === "string" && typeof lean.lean === "string" ? undefined : "lean is diverge without kind, ts and lean"
+    case "outside":
+      return typeof lean.reason === "string" ? undefined : "lean is outside without a reason"
+    case "harness":
+      return typeof lean.detail === "string" ? undefined : "lean is harness without a detail"
+    case "skipped":
+      return typeof lean.reason === "string" && lean.reason !== "" ? undefined : "lean is skipped without a reason"
+    default:
+      return `lean.k ${recorded(lean.k)} is not agree, diverge, outside, harness or skipped`
+  }
+}
+
+/** The Lean side of a counterexample row or bench entry (T-PS-26; spec 010 §7): every REFUTED and unconfirmed one
+ * carries `lean`, the `LeanReplay` of the reported attempt (`--lean-replay off` records `skipped`), so a replay that
+ * silently stopped asking the oracle is a violation. A shape check only: the Lean side never changes a level. */
+function leanSideViolations(at: string, row: { readonly verdict?: unknown; readonly lean?: unknown }): string[] {
+  if (row.verdict !== "REFUTED" && row.verdict !== "unconfirmed") return []
+  if (row.lean === undefined) return [`${at}: ${row.verdict} without its Lean side (lean)`]
+  const problem = leanReplayProblem(row.lean)
+  return problem === undefined ? [] : [`${at}: ${problem}`]
+}
+
 /** The seeded-bug bench of an `--bench` report (T-CLAIM-09): each entry names its seeded `bug`, its `module` and its
  * `fn`, and is one function's judgement (a REFUTED one carries its replay record like a function row). The entries
  * are exactly the functions of BENCH_CATALOGUE, each once, in its module: a violation is located by index and by
@@ -784,6 +813,7 @@ function benchViolations(bench: unknown): string[] {
     if (verdict === "unconfirmed" && typeof reason !== "string") out.push(`${where}: unconfirmed without a reason`)
     if (verdict === "BOUNDED" && (input !== undefined || result !== undefined)) out.push(`${where}: BOUNDED carries a replay record`)
     pushAll(out, replayStatusViolations(where, e))
+    pushAll(out, leanSideViolations(where, e))
   })
   for (const c of BENCH_CATALOGUE) if (!firstAt.has(`${BENCH_MODULE}\u0000${c.fn}`)) out.push(`bench.entries: no entry for ${BENCH_MODULE}#${c.fn} (the bench runs every seeded function)`)
   if (bench.confirmedCount !== confirmed) out.push(`bench.confirmedCount: recorded ${recorded(bench.confirmedCount)}, re-judged ${confirmed}`)
@@ -861,6 +891,7 @@ function analyzeViolations(doc: Readonly<Record<string, unknown>>): string[] {
     const query = row.query === "no-fail" ? "no-fail" : "spec"
     const hasReplay = row.input !== undefined && row.result !== undefined
     pushAll(out, replayStatusViolations(at, row))
+    pushAll(out, leanSideViolations(at, row))
     switch (row.verdict) {
       case "REFUTED":
       case "unconfirmed": {

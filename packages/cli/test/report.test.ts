@@ -50,7 +50,9 @@ const checkFile = (doc: unknown): number => {
   out.length = 0
   return gate.main([put(`doc-${Math.random().toString(36).slice(2)}.json`, doc)])
 }
-const refuted = (over: Record<string, unknown> = {}) => ({ module: "a.ts", fn: "f", verdict: "REFUTED", query: "spec", input: { x: { int: "1" } }, result: { k: "ok" }, replayStatus: "ok", ...over })
+/** A well-formed Lean side: every REFUTED and unconfirmed smt-analyze/4 row carries one (T-PS-26). */
+const LEAN = { k: "skipped", reason: "disabled" }
+const refuted = (over: Record<string, unknown> = {}) => ({ module: "a.ts", fn: "f", verdict: "REFUTED", query: "spec", input: { x: { int: "1" } }, result: { k: "ok" }, lean: LEAN, replayStatus: "ok", ...over })
 const decl = (doc: any, id: string): any => doc.declarations.find((d: any) => d.id === id)
 
 describe("ts-lean report", () => {
@@ -71,8 +73,8 @@ describe("ts-lean report", () => {
     const w = world()
     w.smt.functions = [
       { module: "a.ts", fn: "f", verdict: "BOUNDED", query: "spec", depth: 3 },
-      { module: "a.ts", fn: "g", verdict: "unconfirmed", query: "spec", reason: "did not reproduce", input: { x: { int: "2" } }, result: { k: "ok" }, replayStatus: "ok" },
-      { module: "b.ts", fn: "h", verdict: "REFUTED", query: "spec", input: { x: { int: "3" } }, result: { k: "thrown" }, replayStatus: "thrown" },
+      { module: "a.ts", fn: "g", verdict: "unconfirmed", query: "spec", reason: "did not reproduce", input: { x: { int: "2" } }, result: { k: "ok" }, lean: LEAN, replayStatus: "ok" },
+      { module: "b.ts", fn: "h", verdict: "REFUTED", query: "spec", input: { x: { int: "3" } }, result: { k: "thrown" }, lean: LEAN, replayStatus: "thrown" },
     ]
     w.verify.declarations.find((d: any) => d.id === "v:b.ts#h").deps = []
     w.drt.divergences = [{ key: "v:a.ts#g", kind: "value", status: "confirmed", input: [], replay: "r" }]
@@ -480,7 +482,7 @@ describe("EL-COMP-013 section 7", () => {
  * `ts-lean report` therefore headlines such a row relabelled unconfirmed -> REFUTED (summary re-summed) REFUTED and
  * fails; the spec says so, in EL-COMP-013 section 7 (3) and in INV-EL-011, naming the one helper. */
 describe("T-PS-25: a relabelled smt row in ts-lean report", () => {
-  const unconfirmedRow = { module: "a.ts", fn: "f", verdict: "unconfirmed", depth: 1, query: "spec", reason: "not confirmed (havoc over-approximation): the real result satisfies every ensures", input: { x: { frac: "-0.5" } }, result: { actual: true }, replayStatus: "ok" }
+  const unconfirmedRow = { module: "a.ts", fn: "f", verdict: "unconfirmed", depth: 1, query: "spec", reason: "not confirmed (havoc over-approximation): the real result satisfies every ensures", input: { x: { frac: "-0.5" } }, result: { actual: true }, lean: LEAN, replayStatus: "ok" }
   const withRow = (verdict: string): World => {
     const w = world()
     w.smt.functions = [{ ...unconfirmedRow, verdict }, w.smt.functions[1]]
@@ -533,6 +535,7 @@ describe("T-CLAIM-09: the analyze bench in the combined report", () => {
     query: "spec",
     input: { x: { int: "2" } },
     result: { actual: { int: "4" } },
+    lean: LEAN,
     replayStatus: "ok",
     ...over,
   })
