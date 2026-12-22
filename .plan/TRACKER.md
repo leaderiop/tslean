@@ -584,4 +584,5 @@ Sizes: S = 185, M = 237, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 
 | ID | Task | Status | Owner | Touches |
 |---|---|---|---|---|
+| [T-TRK-20](../.tasks/epics/TRK/tasks/T-TRK-20-protocol-cheap-gate-lists-all-generators.md) | PROTOCOL §7 cheap gate names every generator --check a translator or tsir change can move | `claimed` | wf129-impl-T-TRK-20 | `.plan/PROTOCOL.md` |
 | [T-TRK-21](../.tasks/epics/TRK/tasks/T-TRK-21-ccr-shape-boundary-rows.md) | Pin the checkCcr shape boundaries: a two-digit and a five-digit CCR are rejected as malformed | `claimed` | wf129-impl-T-TRK-21 | `tests/check-plan.test.ts` |
