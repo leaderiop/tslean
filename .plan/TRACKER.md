@@ -581,4 +581,5 @@ Sizes: S = 183, M = 236, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 
 | ID | Task | Status | Owner | Touches |
 |---|---|---|---|---|
+| [T-TRK-44](../.tasks/epics/TRK/tasks/T-TRK-44-drt-mutation-report-regenerated-class.md) | Record the DRT mutation report (`.reports/tsl/drt/mutation.json`, generator `scripts/drt-mutation.mjs`, gate check-step 86) in the D-11 regenerated class, or rule it out, by a superseding decision | `claimed` | wf122-impl-T-TRK-44 | `.tasks/decisions/D-22-drt-mutation-report-class.md`, `scripts/check-plan.mjs`, `tests/check-plan.test.ts`, `.plan/PROTOCOL.md`, `.tasks/README.md` |
 | [T-PIPE-EXIT](../.tasks/epics/PIPE/tasks/T-PIPE-EXIT-pipe-exit.md) | Close PIPE: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | wf122-impl-T-PIPE-EXIT | `.tasks/reports/PIPE-exit.md`, `.plan/GLOSSARY.md` |
