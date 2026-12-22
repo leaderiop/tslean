@@ -98,6 +98,10 @@
  * Usage: node scripts/drt-mutation.mjs [--root dir] [--profile pr|nightly] [--seed n]
  *          [--cases n] [--only <substring of a mutant id>]... [--jobs n]
  *          [--out file] [--list] [--keep]
+ *   A run that is not the default one (`--only`, `--profile nightly`, `--seed`, or
+ *   `--cases` other than the PR count) is refused (exit 2, before any build) while
+ *   `--out` is the root's committed report, the default: it needs `--out` with a
+ *   scratch path. `--list` writes no report and is exempt (T-TRK-45, D-22 M5).
  *        node scripts/drt-mutation.mjs --check-fresh [--root dir] [--out file]
  *   --root dir: the repository root to read the corpus (and the synthetic
  *   program's sources) from; default: this repository. The code that runs the
@@ -109,21 +113,26 @@
  * wrong equivalence claim, every post class has a target); 1 otherwise; 2 usage /
  * build / baseline error.
  *
- *   --check-fresh (T-RUN-07, check-step 86): the staleness gate of the committed
- *   report. Computes the `corpus` digest exactly as a run does
- *   (`digest(corpusFiles(root))`), reads the report (`--out`, default
- *   `.reports/tsl/drt/mutation.json`, under the root) and compares its `corpus`
- *   field. It enumerates no mutant, builds nothing and runs no DRT, so it takes
- *   well under a second. Exit 0 equal; 1 different (both hashes and the
- *   regeneration command printed); 2 a missing or malformed report.
+ *   --check-fresh (T-RUN-07, T-TRK-45, check-step 86): the gate of the committed
+ *   report (`--out`, default `.reports/tsl/drt/mutation.json`, under the root). It
+ *   must be the report of one complete, passing run with the default profile, seed
+ *   and case count over the current corpus and mutant list: its `corpus` digest is
+ *   the one a run computes, `selection` is `[]`, the `mutants` ids are the current
+ *   enumeration, once each, the `totals` are those of its `mutants`, and there is
+ *   no survivor, error, or wrong or stale equivalence claim. It enumerates the
+ *   mutants but builds nothing and runs no DRT, so it takes well under a second.
+ *   Exit 0 all of it holds; 1 a well-formed report that fails (each failing field and
+ *   the regeneration command printed); 2 a missing or malformed report.
  */
 import { spawn, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
+import { DEFAULT_SEED } from "../packages/cli/src/commands/drt.ts"
 import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
+import { PR_CASES } from "../packages/cli/src/pipeline/drt-corpus.ts"
 import * as program from "../packages/cli/test/support/drt-post-state-program.ts"
 import { outsideDrift } from "../packages/drt/src/run.ts"
 import { leanRunText } from "./lib/lean-run.mjs"
@@ -830,8 +839,11 @@ export const DEFAULT_OUT = ".reports/tsl/drt/mutation.json"
 /** The command that regenerates the committed report (about 4 to 6 hours at `--jobs 3` under load). */
 export const REGENERATE = "node scripts/drt-mutation.mjs --jobs 3"
 
+/** The profile of a default run. */
+const DEFAULT_PROFILE = "pr"
+
 export function parseArgs(argv) {
-  const a = { root: null, profile: "pr", seed: null, cases: null, only: [], jobs: 1, out: DEFAULT_OUT, list: false, keep: false, checkFresh: false }
+  const a = { root: null, profile: DEFAULT_PROFILE, seed: null, cases: null, only: [], jobs: 1, out: DEFAULT_OUT, list: false, keep: false, checkFresh: false }
   for (let i = 0; i < argv.length; i += 1) {
     const x = argv[i]
     const v = () => argv[++i]
@@ -1110,32 +1122,132 @@ async function runMutant(tools, repo, root, dir, mutant, byFile, reach, args, ba
 
 export const digest = (files) => createHash("sha256").update(files.map((f) => `${f.file}\n${f.text}`).join("\0")).digest("hex").slice(0, 16)
 
-/** T-RUN-07: is the committed report (`out`, relative to `root`) the report of the current corpus? Its `corpus` field is
- * compared with `digest(corpusFiles(root, prog))`, the value a run of this script writes; nothing else is read (no Lean,
- * no mutant). Resolves to `{ code, message }`: 0 equal, 1 stale (both hashes and {@link REGENERATE} in the message), 2
- * a missing or malformed report (not JSON, or no 16-hex-digit `corpus`), which is never taken as fresh. */
+/** Every mutant of the corpus under `root`, in report order: the one enumeration, which a run executes, `--list` prints
+ * and {@link checkFresh} compares a report's ids with. `files` is `corpusFiles(root, prog)`. */
+export function enumerateMutants(root, files, prog = program) {
+  const lean = leanCorpus(files)
+  const oracleFiles = corpusOracleFiles(root)
+  const post = postTargets({ corpus: [...lean, ...oracleFiles], synthetic: prog.programLean() })
+  return { lean, oracleFiles, post, all: [...lean.flatMap((f) => enumerateFile(f.text, f.file)), ...enumerateModel(lean), ...post.mutants] }
+}
+
+/** Every status a mutant of a report can have. */
+const STATUSES = ["killed", "survived", "uncompared", "outside-only", "unreachable", "stillborn", "error"]
+
+/** The `totals` of a report, from its `mutants` and the number of stale equivalence claims (a stale claim names no
+ * mutant, so it is the one total the entries do not determine). */
+export function totalsOf(mutants, staleEquivalenceClaims) {
+  const count = (p) => mutants.filter(p).length
+  const status = (s) => count((m) => m.status === s)
+  const killed = status("killed")
+  const equivalent = count((m) => m.status === "survived" && m.equivalence !== null)
+  const survived = count((m) => m.status === "survived" && m.equivalence === null)
+  return {
+    mutants: mutants.length,
+    killed,
+    killedNightly: count((m) => m.status === "killed" && m.profile === "nightly"),
+    survived,
+    equivalent,
+    uncompared: status("uncompared"),
+    outsideOnly: status("outside-only"),
+    unreachable: status("unreachable"),
+    stillborn: status("stillborn"),
+    errors: status("error"),
+    wrongEquivalenceClaims: count((m) => m.status === "killed" && m.equivalence !== null),
+    staleEquivalenceClaims,
+    score: killed + survived === 0 ? null : Math.round((killed / (killed + survived)) * 10000) / 100,
+    // Every applicable mutant (not unreachable or stillborn), the
+    // uncompared and outside-only ones counted as missed.
+    killRate: Math.round((killed / Math.max(1, mutants.length - status("unreachable") - status("stillborn") - equivalent)) * 10000) / 100,
+  }
+}
+
+/** The totals that must be 0 for a run to pass (and for {@link checkFresh} to accept its report). */
+const FAILURE_TOTALS = ["survived", "errors", "wrongEquivalenceClaims", "staleEquivalenceClaims"]
+
+/** Why `report` is not the shape a run writes, or null. A mutant that was killed or survived must state its
+ * `equivalence` (null or the claim), or a survivor could be counted as neither. */
+function malformed(report) {
+  const object = (x) => typeof x === "object" && x !== null && !Array.isArray(x)
+  if (!object(report)) return "is not a JSON object"
+  if (typeof report.corpus !== "string" || !/^[0-9a-f]{16}$/.test(report.corpus)) return 'has no 16-hex-digit "corpus" field'
+  if (!Array.isArray(report.selection)) return 'has no "selection" array'
+  if (!object(report.totals)) return 'has no "totals" object'
+  if (!Array.isArray(report.mutants)) return 'has no "mutants" array'
+  const claim = (m) => m.equivalence === null || typeof m.equivalence === "string"
+  const bad = report.mutants.findIndex((m) => !object(m) || typeof m.id !== "string" || !STATUSES.includes(m.status) || (["killed", "survived"].includes(m.status) && !claim(m)))
+  return bad === -1 ? null : `has a malformed entry mutants[${bad}] (an id, a known status, and an equivalence when killed or survived)`
+}
+
+/** At most three of `ids`, for a message. */
+const some = (ids) => `${ids.slice(0, 3).join(", ")}${ids.length > 3 ? `, ... (${ids.length})` : ""}`
+
+/** T-RUN-07, T-TRK-45 (D-22 M5): is the committed report (`out`, relative to `root`) the report of one complete, passing,
+ * default run of the current corpus and mutant list? Nothing is built and no mutant is run. Returns `{ code, message }`:
+ * 0 yes; 1 a well-formed report that is stale, partial, non-default or failed (every failing field and
+ * {@link REGENERATE} in the message); 2 a missing or malformed report, which is never taken as fresh. */
 export function checkFresh(root, out = DEFAULT_OUT, prog = program) {
   const file = resolve(root, out)
   const name = relative(root, file)
   if (!existsSync(file)) return { code: 2, message: `drt-mutation: --check-fresh: ${name} is missing; generate it with \`${REGENERATE}\`` }
-  let committed
+  let report
   try {
-    committed = JSON.parse(readFileSync(file, "utf8"))?.corpus
+    report = JSON.parse(readFileSync(file, "utf8"))
   } catch (e) {
-    return { code: 2, message: `drt-mutation: --check-fresh: ${name} is not JSON (${e instanceof Error ? e.message : String(e)})` }
+    return { code: 2, message: `drt-mutation: --check-fresh: ${name} is not JSON (${e instanceof Error ? e.message : String(e)}); regenerate it with \`${REGENERATE}\`` }
   }
-  if (typeof committed !== "string" || !/^[0-9a-f]{16}$/.test(committed)) {
-    return { code: 2, message: `drt-mutation: --check-fresh: ${name} has no 16-hex-digit "corpus" field` }
+  const shape = malformed(report)
+  if (shape !== null) return { code: 2, message: `drt-mutation: --check-fresh: ${name} ${shape}; regenerate it with \`${REGENERATE}\`` }
+
+  const problems = []
+  const files = corpusFiles(root, prog)
+  const current = digest(files)
+  if (report.corpus !== current) {
+    problems.push(`it is STALE: its corpus is ${report.corpus}, the current corpus is ${current}`)
+  } else {
+    // Only for the same corpus: the mutant ids of another corpus text say nothing more than the digest does.
+    const enumerated = new Set(enumerateMutants(root, files, prog).all.map((m) => m.id))
+    const ids = report.mutants.map((m) => m.id)
+    const reported = new Set(ids)
+    const missing = [...enumerated].filter((id) => !reported.has(id))
+    const extra = [...reported].filter((id) => !enumerated.has(id))
+    const duplicate = [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))]
+    if (missing.length > 0) problems.push(`mutants lacks ${missing.length} current mutant(s): ${some(missing)}`)
+    if (extra.length > 0) problems.push(`mutants has ${extra.length} id(s) that --list does not print: ${some(extra)}`)
+    if (duplicate.length > 0) problems.push(`mutants repeats ${duplicate.length} id(s): ${some(duplicate)}`)
   }
-  const current = digest(corpusFiles(root, prog))
-  if (committed === current) return { code: 0, message: `drt-mutation: --check-fresh: ${name} is fresh (corpus ${current})` }
+  if (report.selection.length > 0) problems.push(`selection is ${JSON.stringify(report.selection)}, not [] (a partial --only run)`)
+  for (const [field, expected] of [["profile", DEFAULT_PROFILE], ["seed", DEFAULT_SEED], ["casesPerFunction", PR_CASES]]) {
+    if (report[field] !== expected) problems.push(`${field} is ${JSON.stringify(report[field])}, not the default ${JSON.stringify(expected)}`)
+  }
+  for (const [field, expected] of Object.entries(totalsOf(report.mutants, report.totals.staleEquivalenceClaims))) {
+    if (report.totals[field] !== expected) problems.push(`totals.${field} is ${JSON.stringify(report.totals[field])}, but its mutants give ${JSON.stringify(expected)}`)
+    // The recomputed value: a total that hides a failure is reported as both.
+    if (FAILURE_TOTALS.includes(field) && expected !== 0) problems.push(`totals.${field} must be 0, not ${JSON.stringify(expected)}`)
+  }
+  if (problems.length === 0) return { code: 0, message: `drt-mutation: --check-fresh: ${name} is fresh (corpus ${current}, ${report.mutants.length} mutants)` }
   return {
     code: 1,
     message:
-      `drt-mutation: --check-fresh: ${name} is STALE: its corpus is ${committed}, the current corpus is ${current}. ` +
-      `Regenerate it with \`${REGENERATE}\` and commit the result (never a hand edit, D-11).`,
+      `drt-mutation: --check-fresh: ${name} is not the report of one complete, passing, default run of the current corpus:\n` +
+      `${problems.map((p) => `  - ${p}\n`).join("")}` +
+      `Regenerate it with \`${REGENERATE}\` and commit the result (never a hand edit, D-22 M5).`,
   }
 }
+
+/** The options of `args` that make its run another one than the default run whose report is committed. An explicit
+ * `--seed` always does, even with the gate's default value: it also replaces the synthetic program's own seed. */
+function nonDefaultOptions(args) {
+  const options = []
+  if (args.only.length > 0) options.push("--only")
+  if (args.profile !== DEFAULT_PROFILE) options.push(`--profile ${args.profile}`)
+  if (args.seed !== null) options.push("--seed")
+  if (args.cases !== null && Number(args.cases) !== PR_CASES) options.push(`--cases ${args.cases}`)
+  return options
+}
+
+/** Do two paths name one file (through a symbolic link too)? */
+const sameFile = (a, b) => a === b || (existsSync(a) && existsSync(b) && realpathSync(a) === realpathSync(b))
 
 /** This repository: the code that runs the gate. */
 const REPOSITORY = resolve(dirname(fileURLToPath(import.meta.url)), "..")
@@ -1169,16 +1281,18 @@ export async function main(argv, deps = {}) {
     else console.error(r.message)
     return r.code
   }
+  const nonDefault = nonDefaultOptions(args)
+  if (!args.list && nonDefault.length > 0 && sameFile(resolve(root, args.out), resolve(root, DEFAULT_OUT))) {
+    console.error(`drt-mutation: ${nonDefault.join(", ")}: not the default run, so it may not write the committed report ${DEFAULT_OUT}; pass --out with a scratch path (D-22 M5)`)
+    return 2
+  }
   // The equivalence claims are arguments about THIS repository's corpus: another `--root` has none (and none can be stale).
   const claims = root === repo ? (deps.equivalent ?? EQUIVALENT) : {}
   const files = corpusFiles(root, prog)
-  const lean = leanCorpus(files)
-  const oracleFiles = corpusOracleFiles(root)
+  const { lean, oracleFiles, post, all } = enumerateMutants(root, files, prog)
   const byFile = new Map([...lean, ...oracleFiles].map((f) => [f.file, f.text]))
   const reach = reachers(lean)
   const declReach = declarationReachers(lean)
-  const post = postTargets({ corpus: [...lean, ...oracleFiles], synthetic: prog.programLean() })
-  const all = [...lean.flatMap((f) => enumerateFile(f.text, f.file)), ...enumerateModel(lean), ...post.mutants]
   const selected = args.only.length === 0 ? all : all.filter((m) => args.only.some((o) => m.id.includes(o)))
   // A post class with no target is a failure, never a silent pass (the synthetic program is the fallback while the
   // corpus has no backward function; if that is empty too, the class measures nothing).
@@ -1283,12 +1397,7 @@ export async function main(argv, deps = {}) {
           : { file: m.file, line: m.line, original: m.original.trim(), mutated: m.mutated.trim() }
       return { id: m.id, kind: m.kind, op: m.op, ...site, ...r, ...(r.status === "survived" || r.status === "killed" ? { equivalence } : {}) }
     })
-    const count = (p) => mutants.filter(p).length
-    const killed = count((m) => m.status === "killed")
-    const equivalent = count((m) => m.status === "survived" && m.equivalence !== null)
-    const survived = count((m) => m.status === "survived" && m.equivalence === null)
     const wrongClaims = mutants.filter((m) => m.status === "killed" && m.equivalence !== null).map((m) => m.id)
-    const errors = count((m) => m.status === "error")
     const enumerated = new Set(all.map((m) => m.id))
     const staleClaims = Object.keys(claims).filter((id) => !enumerated.has(id))
     const report = {
@@ -1299,24 +1408,7 @@ export async function main(argv, deps = {}) {
       corpus: digest(files),
       postState: { program: post.program, targets: Object.fromEntries(POST_OPS.map((op) => [op, post.mutants.filter((m) => m.op === op).length])) },
       selection: args.only,
-      totals: {
-        mutants: mutants.length,
-        killed,
-        killedNightly: count((m) => m.status === "killed" && m.profile === "nightly"),
-        survived,
-        equivalent,
-        uncompared: count((m) => m.status === "uncompared"),
-        outsideOnly: count((m) => m.status === "outside-only"),
-        unreachable: count((m) => m.status === "unreachable"),
-        stillborn: count((m) => m.status === "stillborn"),
-        errors,
-        wrongEquivalenceClaims: wrongClaims.length,
-        staleEquivalenceClaims: staleClaims.length,
-        score: killed + survived === 0 ? null : Math.round((killed / (killed + survived)) * 10000) / 100,
-        // Every applicable mutant (not unreachable or stillborn), the
-        // uncompared and outside-only ones counted as missed.
-        killRate: Math.round((killed / Math.max(1, mutants.length - count((m) => ["unreachable", "stillborn"].includes(m.status)) - equivalent)) * 10000) / 100,
-      },
+      totals: totalsOf(mutants, staleClaims.length),
       byOperator: Object.fromEntries([...new Set(mutants.map((m) => m.op.replace(/:.*/, "")))].sort().map((op) => {
         const of = mutants.filter((m) => m.op.replace(/:.*/, "") === op)
         return [op, { mutants: of.length, killed: of.filter((m) => m.status === "killed").length, survived: of.filter((m) => m.status === "survived").length }]
@@ -1334,7 +1426,7 @@ export async function main(argv, deps = {}) {
     for (const s of report.survivors) console.log(`drt-mutation: SURVIVED ${s.id}${s.equivalence === null ? "" : " (equivalent)"}`)
     for (const id of wrongClaims) console.log(`drt-mutation: WRONG EQUIVALENCE CLAIM: ${id} was killed`)
     for (const id of staleClaims) console.log(`drt-mutation: STALE EQUIVALENCE CLAIM: ${id} is not a mutant of the current corpus`)
-    return survived === 0 && wrongClaims.length === 0 && staleClaims.length === 0 && errors === 0 ? 0 : 1
+    return FAILURE_TOTALS.every((field) => t[field] === 0) ? 0 : 1
   } finally {
     if (!args.keep) for (const dir of trees) rmSync(dir, { recursive: true, force: true })
     else console.log(`drt-mutation: kept ${trees.join(", ")}`)

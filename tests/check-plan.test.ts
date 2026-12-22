@@ -806,10 +806,15 @@ describe("PROTOCOL §8 and the exported lists", () => {
     }
     const rules: Record<string, readonly string[]> = {
       M1: ["exit 1, read before the report is regenerated and on a branch whose base exits 0", "exit 2 (missing or malformed) is never fresh", "does not cover the corpus `Oracle.lean` files"],
-      M2: ["before the generator is started", "§6 step 3(c) applies"],
-      M3: ["The implementer commits one complete run per final corpus text", "generator exit 0", "`--jobs 3` by default, up to `--jobs 6`"],
-      M4: ["on the rebased tree", "the run stands while `--check-fresh` exits 0", "never a hand merge", "A merge train never runs the generator"],
-      M5: ["no `--only`; it is never hand-edited", "passes `--out` with a scratch path", "`selection` `[]`, `profile` `pr`, `casesPerFunction` 200, `errors` 0, `survived` 0, and the mutant ids equal to `--list`"],
+      M2: ["before the generator is started", "§6 step 3(c) applies: `depends_on` that task and block"],
+      M3: ["The implementer commits one complete run per final corpus text", "generator exit 0", "The run is repeated if a later edit changes the corpus text, the mutant list or the `EQUIVALENT` register", "`--jobs 3` by default, up to `--jobs 6`"],
+      M4: ["on the rebased tree", "the run stands while `--check-fresh` exits 0", "never a hand merge", "A merge train never runs the generator: a conflict on the report, or a red step 86, takes the branch off the train"],
+      M5: [
+        "Only the generator writes the report, with the default profile, seed and cases and no `--only`; it is never hand-edited",
+        "passes `--out` with a scratch path",
+        "the script refuses it (exit 2) for `--only`, `--seed` and a non-default `--profile` or `--cases`",
+        "Check-step 86 checks on the committed file (T-TRK-45): `selection` `[]`, `profile` `pr`, the default `seed`, `casesPerFunction` 200, `errors` 0, `survived` 0, no wrong or stale equivalence claim, `totals` equal to those of its `mutants`, and the mutant ids equal to `--list`",
+      ],
     }
     for (const [rule, clauses] of Object.entries(rules)) {
       const line = note.split("\n").find((l) => l.startsWith(`- **${rule}.** `))

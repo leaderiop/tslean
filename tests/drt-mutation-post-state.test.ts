@@ -607,7 +607,7 @@ describe("main(): a post class with 0 targets fails before any build, also under
   it("a run exits 1 with the same messages and starts NOTHING: no banner, no scratch tree, no build", async () => {
     const tmp = privateTmp()
     // `--keep` leaves every scratch tree in place, so a tree made before the check would still be there.
-    const ran = await runScript(["--root", root, "--only", "post-", "--jobs", "2", "--keep"], { program: "empty", tmp })
+    const ran = await runScript(["--root", root, "--only", "post-", "--jobs", "2", "--out", ".reports/partial.json", "--keep"], { program: "empty", tmp })
     expect(ran.code).toBe(1)
     const messages = lines(ran.stderr, /drt-mutation: post-/)
     expect(messages.map((m) => /^drt-mutation: (post-[a-z-]+): 0 targets/.exec(m)?.[1])).toEqual([...POST_OPS])
@@ -716,7 +716,7 @@ describe("the fallback rule: the corpus is authoritative, an empty class of a no
 
   it("a run of that corpus exits 1 before any build, with the same message", async () => {
     const tmp = privateTmp()
-    const ran = await runScript(["--root", lightRoot((name) => name !== "bumpGuarded"), "--only", "post-", "--jobs", "2", "--keep"], { tmp })
+    const ran = await runScript(["--root", lightRoot((name) => name !== "bumpGuarded"), "--only", "post-", "--jobs", "2", "--out", ".reports/partial.json", "--keep"], { tmp })
     expect(ran.code).toBe(1)
     expect(lines(ran.stderr, /drt-mutation: post-/)).toEqual([expect.stringContaining("post-throw-stale: 0 targets in the corpus")])
     expect(ran.stdout).toBe("")

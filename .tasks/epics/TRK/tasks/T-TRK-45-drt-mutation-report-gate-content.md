@@ -3,7 +3,7 @@ id: T-TRK-45
 title: "Make `drt-mutation.mjs --check-fresh` (check-step 86) refuse a partial, non-default or failed DRT mutation report, and make `--only` refuse the default `--out`"
 phase: TRK
 lane: process
-status: claimed
+status: in-progress
 owner: wf128-impl-T-TRK-45
 claimed_at: 2026-12-22T16:51Z
 size: M
