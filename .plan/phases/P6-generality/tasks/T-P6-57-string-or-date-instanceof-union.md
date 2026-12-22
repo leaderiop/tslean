@@ -36,6 +36,7 @@ touches:
   - "spec/components/009-drt-encoding.md"
   - "spec/README.md"
   - ".reports/tsl/census/generality/**"
+  - "packages/cli/test/string-or-date-union.test.ts"
 hub_exclusive: []
 kpis: [TSL-C3, TSL-S3]
 adrs: [ADR-EL-005]
