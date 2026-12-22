@@ -3,9 +3,9 @@ id: T-P6-82
 title: "The three flow relations decide every nesting depth: no widened record or non-record value is extracted past a walk limit"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf131-impl-T-P6-82
+claimed_at: 2026-12-22T22:40Z
 size: M
 priority: critical-path
 depends_on: []
