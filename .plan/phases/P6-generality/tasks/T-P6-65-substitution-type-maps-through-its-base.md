@@ -3,7 +3,7 @@ id: T-P6-65
 title: "A substitution type (`NoInfer<T>`, a conditional's true-branch `T`) maps through its base type parameter's binding; the monomorphizer infers through it"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf125-impl-T-P6-65
 claimed_at: 2026-12-22T08:09:05Z
 size: S
@@ -33,7 +33,7 @@ evidence: []
 
 # T-P6-65 — A substitution type maps through its base type parameter's binding
 
-> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-16](T-P6-16-type-parameters-in-bodies.md)
 > **Filed by:** T-P6-16 (wf90-impl-T-P6-16, 2026-12-16), its Instruction 2, which needs an adapter read that file could not take.
 
@@ -186,3 +186,20 @@ T-P6-16 measured it on its fixture (`packages/front/test/fixtures/type-parameter
 - Deviations: `mapUnion` goes beyond the finding (the nested option it removes was introduced by this task).
 - Open: `NoInfer<A> & B`, `NoInfer<A> | A` and an optional field whose `NoInfer` type admits `undefined` or `null` stay refused where the erased source may extract. They only refuse more; nothing is filed.
 - Next: reviewer, PROTOCOL §9 (full checks run as `TSL_CHECK_PROFILE=ci pnpm check`, §14).
+
+### 2026-12-22T11:04Z · wf125-rev-T-P6-65 · review → in-progress (changes requested)
+- Reviewed: branch head 3e876861e on main ed0e9be12. The verdict is **changes requested**, for one classification error (finding 4). Findings 1 to 3 are closed; no further soundness or test finding. Step 5 (rebase, whole front suite, check-steps, train-bounce guards) was not run, because the outcome is a bounce.
+- Findings:
+  - [x] 1, 2, 3: verified below.
+  - [ ] **4. `packages/front/src/types/substitution.ts` is listed in `front-rest`, not `front-core`.** Commit ca94c2d10, its message, the comment in `tests/mutation-scope.test.ts`, the `plan(amend)` ed0e9be12 and the handoff ("front-core by default") all say front-core; `.plan/mutation-scope.json` and the test's pin (`FRONT_REST`) both hold it in `front-rest`. D-16 2(a): a new front source file is front-core, and moving one out needs a panel decision. As committed, the file that the TSL-E214, TSL-E246 and TSL-E305 guards depend on is outside the attested scope. Check-step 67 and the test pass either way, since they only check that each file is in one list and that the two pins agree.
+    Fix: move the entry to directly after `types/brand.ts` in `front-core` and in `FRONT_CORE`, and remove it from `front-rest` and `FRONT_REST`. Tried and reverted: `npx vitest run tests/mutation-scope.test.ts` 4 passed, step 67 exit 0. No other change is needed.
+- Checked:
+  - `pnpm vitest run packages/front/test/substitution-base.test.ts` → exit 0, 25 passed
+  - `node scripts/tsl-census.mjs --corpus generality` → exit 0, no file changed; `--check` → exit 0
+  - `npx vitest run packages/front/test/lower-panic.test.ts` → exit 0, 351 passed (a first run was cut by my own 560 s limit)
+  - `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-65` → exit 0; tracker diff empty
+- Mutations: 15 run, 0 survivors (both unwrappings of the literal guard, wider targets, wider value, `optionalPropertyName`, an unread base answering the type, `flatMembers` not recursing, `unionMembers` not flattening, `mapUnion` not flattening, the `mapType` branch, `relate`, `relateUnmapped`, the formal, the actual, the constraint read for the base).
+- Probe (throwaway): about 130 functions with `NoInfer` beside the same source with it erased: literals and wider values at a record class below arrays, tuples, fields, maps, function results, rest and async positions; explicit instantiations of generics; identity, coercion, key presence, module state. Outcomes were equal, except `k?: NoInfer<X | undefined>`, refused TSL-E108 where the erased source is refused by another code. The function TSIR I compared differs only in the names of generated records.
+- Deviations: `mapUnion` accepted (it removes the nested option this task introduced). The five added touches are on `main`. `callable` in `lower/module-init.ts` unpinned: accepted; the tables I probed with a function member of a `NoInfer` union are refused (TSL-E103), as erased.
+- Baseline-only: n/a (no full run).
+- Next: implementer, finding 4 only. The next review checks that diff, rebases (main has moved to 57186b069) and runs the pre-merge gate.
