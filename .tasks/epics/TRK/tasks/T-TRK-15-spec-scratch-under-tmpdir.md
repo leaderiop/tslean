@@ -104,3 +104,26 @@ relates: [T-TRK-04, T-TRK-08, T-PS-13, T-PS-22]
   3. Symlinked `node_modules` instead of the task's `typeRoots`: `typeRoots` would replace the user's own and cannot reach a package outside `@types`.
 - Open: a spec project on a Windows drive other than the temp directory's is refused with a located TSL-E262 (no common root); not tested, no Windows lane exists.
 - Next: review; the diff matches neither §7 exception, so it can take the train.
+
+### 2026-12-22T04:42Z · wf122-rev-T-TRK-15 · review → review (approved, waits for the train)
+- Verdict: approved (train)
+- Tree: rebased onto main a6443ee17; code at 64dd651d5. Main brought only one plan commit since the implementer's base. Tracker diff empty; `--touches-diff T-TRK-15` → 0, 6 paths inside.
+- Acceptance:
+  - `pnpm vitest run packages/front/test/specs.test.ts packages/front/test/specs-scratch.test.ts tests/test-tree-purity.test.ts` → 47 passed; root-parent mutant → `specs-scratch` and the purity tripwire fail
+  - `rg -n "ts-lean-specs" tests/test-tree-purity.test.ts` → exit 1, no match
+  - purity test with `analyze-bigint` in one run, 10 times → 10 × 37 passed
+  - T16 reproduced on main's `specs.ts` (three extraction loops on the analyze-bigint fixture, purity test 5 times beside them): 2 to 4 dynamic purity tests fail in each of the 5; same loops on this branch: 5 × 36 passed
+  - `pnpm check` exits 0 → the train's full gate; `--check-trackers` on main → after the merge
+- Pre-merge gate on the rebased tree, each exit 0: `typecheck:packages`; `check-front-hygiene`; `check-plan`; `vitest run packages/front` + purity + analyze-bigint (9084 passed); the train-bounce guards (312 passed); `packages/tsir` (2109 passed); check-steps 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions.
+- Probes:
+  - before/after comparison (main's `specs.ts` against this one): 60 spec expressions, each at two repository roots (lib types, ambient types from `typeRoots`, casts, refusals) → identical specs, diagnostics and assumptions; no absolute path in any output, although the spec project's root is now the filesystem root
+  - `TMPDIR` with a space, through a symlink, equal to the project root; project reached through a symlink → specs attached, nothing left behind
+- Mutations: 11 effective, 10 killed: root parent; tsconfig resolved from the cwd; sweep dropped; removal dropped; CommonJS scratch package; relative link target; foreign file accepted when nested; real `node_modules` accepted; `extends` dropped; synthetic path off by one. Survivor: re-adding the `specs.ts` row to `CWD_SCRATCH_ACCEPTED` (test data; the table never had a stale-row check, not a regression). A twelfth mutant was a no-op of mine and does not count.
+- Deviations judged: 1 (claim above the load guard) is a process breach, with no effect on the result. 2 (touches amended on main first) is correct per §6.3. 3 (symlinked `node_modules`, not `typeRoots`) is justified: the exports-only package test cannot pass with `typeRoots`.
+- Not blocking:
+  - a relative `TMPDIR` now gives a located TSL-E262 (TSL-E003, project not opened) instead of attached specs; it fails closed. `resolve(tmpdir())` would fix it.
+  - `specs-wiring.test.ts`: `expect(specDirs()).toEqual([])` is written twice in a row in the SIGKILL test.
+- Load: the package gate waited for load ≤ 24; my mutation loop, the before/after probes and the beside-loops did not all check it.
+- Regenerated artifacts: none listed, none changed
+- Baseline-only: not established (no full check run here)
+- train: ready
