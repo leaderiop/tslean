@@ -806,8 +806,8 @@ export async function attachSpecAnnotations(
 // and that directory's ancestors, so from a bare temp directory a user
 // tsconfig with `"types": ["node"]` fails with TS2688 and every spec is
 // refused. `linkNodeModules` therefore gives the spec project the user's
-// lookup chain as symlinks: one nested directory per `node_modules` found
-// from the user's tsconfig upwards, the nearest innermost, beside specs.ts.
+// lookup chain as symlinks to `node_modules`: one nested directory per
+// ancestor of the user's tsconfig, the nearest innermost, beside specs.ts.
 // (Not `typeRoots`: it would replace the user's own, and it does not reach a
 // package outside `@types`, such as `vitest/globals`.)
 //
@@ -900,7 +900,6 @@ interface NodeStat {
 }
 const nodeFs = fs as unknown as {
   lstatSync(path: string): NodeStat
-  existsSync(path: string): boolean
   readlinkSync(path: string): string
   symlinkSync(target: string, path: string, type: "junction"): void
 }
@@ -989,23 +988,20 @@ function createSpecDir(): string {
   return dir
 }
 
-/** Link the `node_modules` directories TypeScript would look into from `from`
- * (it and its ancestors) into `dir`, nearest innermost, and return the
- * innermost directory: a project there resolves packages as one in `from`. */
+/** Link the `node_modules` directory of `from` and of each of its ancestors
+ * into `dir`, one per nesting level, nearest innermost, and return the
+ * innermost directory: a project there resolves packages as one in `from`.
+ * A link whose target does not exist resolves to nothing, like the target. */
 function linkNodeModules(dir: string, from: string): string {
-  const chain: string[] = []
-  for (let at = from; ; at = dirname(at)) {
-    const candidate = join(at, "node_modules")
-    if (nodeFs.existsSync(candidate)) chain.unshift(candidate)
-    if (dirname(at) === at) break
-  }
+  const chain = [from]
+  while (dirname(chain[0]!) !== chain[0]) chain.unshift(dirname(chain[0]!))
   let inner = dir
-  chain.forEach((target, i) => {
+  chain.forEach((ancestor, i) => {
     if (i > 0) {
       inner = join(inner, SPEC_NESTED_DIR)
       mkdirSync(inner)
     }
-    nodeFs.symlinkSync(target, join(inner, "node_modules"), "junction")
+    nodeFs.symlinkSync(join(ancestor, "node_modules"), join(inner, "node_modules"), "junction")
   })
   return inner
 }
