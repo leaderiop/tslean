@@ -3,19 +3,22 @@ id: T-P6-65
 title: "A substitution type (`NoInfer<T>`, a conditional's true-branch `T`) maps through its base type parameter's binding; the monomorphizer infers through it"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf125-impl-T-P6-65
+claimed_at: 2026-12-22T08:09:05Z
 size: S
 priority: normal
 depends_on: [T-P6-16]
 human_gate: null
 touches:
   - "packages/front/src/tsapi.ts"
-  - "packages/front/src/types.ts"
+  - "packages/front/src/types/map-type.ts"
   - "packages/front/src/mono.ts"
   - "packages/front/test/substitution-base.test.ts"
   - "packages/front/test/fixtures/substitution-base/**"
+  - "packages/front/test/type-parameters-in-bodies.test.ts"
+  - "packages/front/test/fixtures/type-parameters-in-bodies/input.ts"
+  - "packages/front/test/lower-panic.test.ts"
   - "fixtures/README.md"
   - ".reports/tsl/census/generality/**"
 kpis: [TSL-C3]
@@ -25,7 +28,7 @@ evidence: []
 
 # T-P6-65 — A substitution type maps through its base type parameter's binding
 
-> **Status:** `todo` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `claimed` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-16](T-P6-16-type-parameters-in-bodies.md)
 > **Filed by:** T-P6-16 (wf90-impl-T-P6-16, 2026-12-16), its Instruction 2, which needs an adapter read that file could not take.
 
