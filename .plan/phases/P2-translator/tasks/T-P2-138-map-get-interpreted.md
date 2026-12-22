@@ -45,6 +45,8 @@ touches:
   - "packages/translate/test/callee-option-unwrap.test.ts"
   - "packages/translate/test/collection-constructors.test.ts"
   - ".reports/tsl/drt/divergences.json"
+  - "packages/translate/test/tuples.test.ts"
+  - "packages/translate/test/unknown-record-entries.test.ts"
 kpis: [TSL-C3]
 adrs: [ADR-EL-012]
 evidence: []
