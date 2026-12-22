@@ -111,13 +111,14 @@ describe("the DRT excludes the cases that read the clock (T-P6-60)", () => {
   it("the differential probe excludes the same case", { timeout: 600000 }, async () => {
     const probe = openDifferentialProbe({ codec, timeoutMs: 8000, oracle }, "per-module")
     try {
+      // an unmarked function of the module first: its runner observes nothing, and the marked one still does
+      expect((await probe.run(named("double"), [4])).verdict).toEqual({ bucket: "agree", outcome: "ok" })
       const read = await probe.run(named("orNow"), [undefined])
       expect(read.verdict).toEqual({ bucket: "outside", reason: "clock-read" })
       expect(read.node).toEqual({ k: "clock" })
       expect(describeNode(read.node)).toBe("(the run read the host clock: not compared)")
       expect(describeEffectNode({ k: "other", node: { k: "clock" } })).toBe("the run read the host clock")
       expect((await probe.run(named("orNow"), [4])).verdict).toEqual({ bucket: "agree", outcome: "ok" })
-      expect((await probe.run(named("double"), [4])).verdict).toEqual({ bucket: "agree", outcome: "ok" })
     } finally {
       probe.close()
     }
