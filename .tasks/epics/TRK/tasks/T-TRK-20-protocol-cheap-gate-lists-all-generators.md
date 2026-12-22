@@ -109,3 +109,25 @@ Documentation only.
 - Deviations: (1) the task's example "Lean-library changes: grids and tokens" is not what the inputs say: `gen-lean-grids` reads no Lean library file (only its own `Grid*.lean` outputs), so the map sends library changes to tokens only, and front, tsir and translate changes to goldens/corpus/loops rather than "all of them"; it closes with "in doubt, run all five". (2) §11 rule 10 got a cross-reference that the Deliverables do not name, so it cannot contradict §7. (3) Exception (c) reinstates an implementer full run for deleting or rewiring tasks, as this task orders, on top of the 2026-12-01 amendment; the §9 solo exceptions still name (a) and (b) only, so such a task may ride a train.
 - Open: `gen-lean-tokens --check` has no check-step; its gate is the vitest file `packages/translate/test/lean-reserved-names.test.ts` (the map says so). None filed.
 - Next: review; the diff is process text only.
+
+### 2026-12-22T21:24Z · wf129-rev-T-TRK-20 · review (approved, stays in review for the train)
+- Verdict: approved (train).
+- Did: reviewed the diff against Deliverables, Out of scope and Pitfalls: two files, both inside `touches`; both TRACKER files untouched; §8 rows untouched. Rebase onto `main` (c9639a925): already up to date, so every result below is on the final tree 877a20b3cb6ee0d515c08e57945782aa32718939 (commit bd9a8434a, before this entry).
+- Acceptance, all re-run:
+  - the `gen-*.mjs` loop → exit 0, prints nothing
+  - `node --experimental-strip-types scripts/gen-{tsir-goldens,corpus-lean,loop-examples,lean-grids,lean-tokens}.mjs --check`, one command each → exit 0, five times
+  - `grep -n 'TSL_MIN_FREE_GB\|stale'` → exit 0, §14 lines 353 and 354; `grep -n 'exit code\|DELETES or REWIRES\|load average'` → exit 0, §7 lines 171, 172, 197 and §9 lines 260, 268; `grep -n 'post-rebase failure stops the merge'` → exit 0, §9 line 268
+  - `pnpm vitest run tests/check-plan.test.ts` → exit 0, 233 passed; `node scripts/check-plan.mjs` → exit 0, 769 tasks valid
+- Pre-merge gate: `check-plan.mjs --touches-diff T-TRK-20`, `check-front-hygiene.mjs`, check-step `10-plan-lint`, `pnpm typecheck:packages` → each exit 0. Train-bounce guards (8 files) plus `check-plan.test.ts`, one vitest run → exit 0, 9 files, 545 passed. No package touched, so no package suite.
+- Baseline-only: not measured (the full gate is the train's).
+- Probes:
+  - Reads recorded again with an independent preload (fs and module loads). Three reads are not in the table, none a missing trigger: the goldens load `packages/translate/src` through `corpus.ts` but do not depend on it (probe below); the grids read `.reports/tsl/jsnum/boundary-grid.json`, which is one of their own outputs; the goldens and loop examples read the TypeScript and `effect` packages, whose change goes through `pnpm-lock.yaml`, §7 exception (a).
+  - Map rows probed by edit, each reverted (generators that exit 1): translate header text → corpus, loops; the `tsir/0.17` spelling → goldens, corpus; a function added to a corpus source → goldens; one added to the loop fixture → loops; a golden edited → goldens, corpus; a `notation` in `External.lean` → corpus, tokens. Every one is in the map's set. A renamed zone in `zones.ts` moved nothing: that row is wider than needed, which is safe. The `packages/front/src` and `packages/cli/src` rows rest on the recorded reads.
+  - 3 text mutants (a generator dropped from §7, the post-rebase sentence removed, both §14 notes removed): each caught by its acceptance grep.
+- Regenerated artifacts: R4: nothing to regenerate; all five `--check` exit 0.
+- Flakes: none.
+- Deviations: (1) accepted, reproduced: translate, tsir and `External.lean` edits leave the grids at exit 0, and the grids read no library file except their own outputs, and the task asks for a map derived from the inputs. (2) accepted: §11 rule 10 would otherwise ask for less than §7. (3) accepted: the task orders exception (c), and does not ask for a new solo exception in §9.
+- Open: `gen-lean-tokens --check` has no check-step; the vitest file named in the map gates it, so no gap in `pnpm check`. Nothing filed.
+- Next: the merge train (§9.1).
+
+train: ready
