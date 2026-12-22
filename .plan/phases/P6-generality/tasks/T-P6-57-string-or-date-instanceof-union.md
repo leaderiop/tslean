@@ -3,7 +3,7 @@ id: T-P6-57
 title: "`string | Date` union discriminated by `instanceof Date` / `typeof`, relying on realm.7 (`TSL-E103`, about 24 tempo declarations)"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf128-impl-T-P6-57
 claimed_at: 2026-12-22T16:52Z
 size: M
@@ -69,10 +69,10 @@ D-17: `TSL-E103` refuses about 24 tempo declarations over `string | Date`, inclu
 
 ## Acceptance criteria
 
-- [ ] Node-vs-Lean rows over a string, a valid Date and an invalid Date for `instanceof Date`, `typeof`, and narrowing in both branches — `pnpm vitest run packages/translate/test/string-or-date-union.test.ts` → exit 0
-- [ ] `instanceof` on a type that is not `Date` by origin, or on a union holding a record, stays refused with its code
-- [ ] the located `a:realm.7.<name>.<n>` appears for each `instanceof Date` test in `report.json`
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 after regeneration
+- [x] Node-vs-Lean rows over a string, a valid Date and an invalid Date for `instanceof Date`, `typeof`, and narrowing in both branches — `pnpm vitest run packages/translate/test/string-or-date-union.test.ts` → exit 0
+- [x] `instanceof` on a type that is not `Date` by origin, or on a union holding a record, stays refused with its code
+- [x] the located `a:realm.7.<name>.<n>` appears for each `instanceof Date` test in `report.json`
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 after regeneration
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -85,3 +85,41 @@ D-17: `TSL-E103` refuses about 24 tempo declarations over `string | Date`, inclu
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-22T18:16Z · wf128-impl-T-P6-57 · in-progress → review
+- Did:
+  - TSIR `tsir/0.17` (CCR-EL-360), `packages/tsir/src/{schema,version,value}.ts`: the member of tag `object` of a `typeofUnion` may be the ES-lib `Date` (`isDateMember`, by origin); `typeTest` has the operation `instanceof`, `value` `"Date"`. The decoder refuses both under `tsir/0.16` or older, and another constructor in every version. A union with a `Date` member has no tsl-value/0 form.
+  - Front: `types/map-type.ts` maps `string | Date` (also `number | Date`, `string | number | Date`) to `StringOrDate`; the mapping of the candidate is rolled back when it is no ES-lib `Date`. `lower/expr.ts` (hub, local edits only): `lowerInstanceofDate` (constructor by origin, operand typed `Date` or such a union, absent or not), identity of such a union refused, and the `TSL-E305` cast guard extended to a cast into such a union. `ownership/realm.ts`: a located `a:realm.7.<name>.<n>` per test, numbered with the member calls; `extract.ts`: comments only.
+  - Translate: `typeof-unions.ts` (`.object` carries `TsLean.JsDate.Cell`; a narrowing never takes an array for a `Date`: one tag, two carriers), `expr.ts` (hub, local edits only: `instanceofDateTerm`, `Array.isArray` of such a union is `false`, a `Date` is truthy, `===` of two such members refused), `model-run.ts` (no value of a load-time run is a `Date`). The binder of the sub-union narrowing is `o` instead of `u`, a closed binder of `name-capture.test.ts`.
+  - Spec: 005 rev 1.36, 008 rev 1.97, 009 rev 1.29, README rev 1.364.
+- Acceptance:
+  - `npx vitest run string-or-date-union` → exit 0 (front, translate, tsir and cli files, 22 tests). The translate file runs every function of its fixture in Node and in Lean, over strings, valid dates and the invalid date, and `undefined`/`null`; a control guard is rejected.
+  - Refusals: `packages/front/test/string-or-date-union.test.ts` (another constructor, a shadowed or imported `Date`, a record beside the `Date`, an array beside it, a module's own or an augmented `Date`).
+  - Report: `packages/cli/test/string-or-date-union.test.ts` (each test is a `realm-reliance` entry at its line; the extraction and translation are real, the Lean introspection a stand-in).
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 after regeneration.
+  - `pnpm check` exits 0: deferred to §9 step 5.
+- Full check (§7 exception (a), `schema.ts`; `TSL_CHECK_PROFILE=ci pnpm check`, once, started at load 16): exit 0, `run-check: all steps passed`; Test Files 1 failed | 620 passed, Tests 3 failed | 17483 passed. The 3 are the KNOWN-FAILURE `evaluate-decision.differential` tests.
+- Pre-review gate: `npx vitest run packages/tsir packages/front packages/translate packages/cli` → 15529 passed, 3 failed: `alias-chains` (its oracle called every `typeofUnion` primitive; corrected, touch amended), `lower-panic` (a new adapter query; the lowering now uses `esGlobalName`) and `name-capture` (the binder `u`). Fixed, re-run green, then green again in the full check. The check-steps ran inside the full check.
+- Cheap gates on the rebased tree: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-57` (39 paths), `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, `node scripts/drt-mutation.mjs --check-fresh`, `check-registries`, `check-links`, `check-ccr`: each exit 0.
+- Tree: full check on 9b657b5bac37fd73665f307ecaa0f24836bc432d (base 60cc8350c). Since then only a rebase onto 6e79c8634 (a plan commit) and this entry.
+- Baseline-only: yes.
+- Probes: 42 hand-applied mutants, 41 killed, 1 equivalent. No Stryker (D-21).
+  - tsir (T1 to T8, killed by `packages/tsir/test/string-or-date-union.test.ts`): origin name dropped, no tag, member version gate, test version gate, constructor check, program validator, module validator, union form.
+  - front (F1 to F20, killed by `packages/front/test/string-or-date-union.test.ts`): no candidate, a second object part, mapping unchecked, no rollback, name, identity, origin check, name check, operand check, plain `Date` operand, union operand, any union taken for a `Date` one, option kept, the three arms of the cast guard, the enum/union reference of a primitive source, the cast into `Date`, no reliance, a reliance on every type test.
+  - translate (R1 to R13, killed by `packages/translate/test/string-or-date-union.test.ts`): both narrowing guards, `isArray`, test not emitted, wrong member tested, both no-`Date` guards, both nils, `Date` falsy, any opaque truthy, identity by value, load-time answer `true`, plain `Date` answers `false`.
+  - F4, R10 and R12 survived first; `own-generic.ts`, the truthiness test and `LOADED_LENGTH` kill them.
+  - F21 (the array arm of a shared `x.length` / `x[i]` read found by tag instead of by kind) is equivalent: the checker types neither read on a union with a `Date`. Kept so no such read is ever built over a `Date`.
+- Regenerated artifacts: `fixtures/golden/tsir/manifest.json` (`schemaVersion` only); Lean corpus unchanged; digest: `report.sha256` only, claims part identical to main's; `.reports/tsl/verify/report.json` is T-P6-79's, so restored and not committed; census below.
+- Census: tempo's `TSL-E103` goes 52 → 5 and 2 type declarations are no longer refused. No value declaration becomes extracted, and TSL-C3 stays 13.52 %: the declarations now stop at their next refusal, mostly `TSL-E217` (they use `date()`, whose `new Date()` is T-P6-60's).
+- Hubs: hub `packages/front/src/lower/expr.ts`: clean; hub `packages/translate/src/expr.ts`: clean (no co-holder: T-P6-60 is still `todo`).
+- Flakes: none.
+- Evidence: `.reports/tsl/census/generality/`; this branch.
+- Deviations:
+  1. Claimed fresh (5419fc8a8): the task was `todo`, no worktree existed, and there were no reviewer findings.
+  2. Spec 007 and 016 are not edited: T-P6-60 lists both, so they were left out of the claim. EL-COMP-005 §6 states the located reliance; spec 007 §10 still names member calls only. Follow-up T-P6-81.
+  3. `x instanceof Date` is also admitted over a plain `Date` (absent or not): realm.7 decides it the same way.
+  4. `packages/drt/src/arbitrary.ts` was dropped from the touches: a union with a `Date` has no value form, so the DRT draws none.
+  5. Three amendments: the cli test, `alias-chains.test.ts`, `mutation-convert.test.ts`.
+  6. The cross-realm `Date` is already a canary of T-P6-54 (`packages/drt/test/date-zones.test.ts`).
+- Open: T-P6-81 (filed, 6e79c8634).
+- Next: §7 exception (a) (`schema.ts`), so the review is solo with the full gate. T-P6-79 and T-TRK-45 also list `spec/README.md`: its revision may need a new number on rebase.
