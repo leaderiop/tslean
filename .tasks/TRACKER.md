@@ -6,7 +6,7 @@
 
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 5 | 2 | 0 | 0 | 0 | 0 | 39 | 0 | 46 | 81 % |
+| [TRK](epics/TRK/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 40 | 0 | 46 | 82 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 38 | 0 | 38 | 100 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 48 | 0 | 48 | 100 % |
 | [OUT](epics/OUT/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 27 | 0 | 27 | 100 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 5 | 3 | 0 | 1 | 0 | 0 | 254 | 0 | 263 | 97 % |
+| **all** | 5 | 2 | 0 | 1 | 0 | 0 | 255 | 0 | 263 | 98 % |
 
-Sizes: S = 158, M = 82, L = 23 · remaining effort ≈ 7.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 158, M = 82, L = 23 · remaining effort ≈ 7 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -108,7 +108,7 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 | T41 | Stale evidence: the committed end-to-end qadi census `.reports/tsl/census/qadi-e2e.json` … | T-TRK-41 (`done`) | closed |
 | T42 | Needless serialisation and unsound eligibility: PROTOCOL §3 rule 4 compared whole paths a… | T-TRK-42 (`done`) | closed |
 | T43 | Stale hub: `packages/front/src/types.ts` stays in the closed D-19 `HUBS` list (`scripts/c… | T-TRK-43 (`done`) | closed |
-| T44 | Unrecorded regenerated artifact: since T-RUN-07 (82708ab17) check-step 86 (`node scripts/… | T-TRK-44 (`claimed`) | open |
+| T44 | Unrecorded regenerated artifact: since T-RUN-07 (82708ab17) check-step 86 (`node scripts/… | T-TRK-44 (`done`) | closed |
 | T45 | The DRT mutation report gate accepts a report that is not a complete run: `checkFresh` (c… | T-TRK-45 (`todo`) | open |
 | B1 | `ts-lean analyze` crashes (exit 1, no report) on `f(x: number, u: bigint)` with an `ensur… | T-BUG-01 (`done`) | closed |
 | B2 | `ts-lean analyze` extracts with `extractProgram` and skips `extractTypeValid`, so an ill-… | T-BUG-02 (`done`) | closed |
@@ -342,7 +342,7 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 
 > wave(t) = 0 without `.tasks` dependencies, else 1 + the highest wave among them. `.plan` dependencies appear under External waits.
 
-- **W0** — T-TRK-01 ✓, T-TRK-02 ✓, T-TRK-04 ✓, T-TRK-05 ✓, T-TRK-07 ✓, T-TRK-11 ✓, T-TRK-17 ✓, T-TRK-36 ✓, T-TRK-37 ✓, T-TRK-38 ✓, T-TRK-39 ✓, T-TRK-42 ✓, T-TRK-43 ✓, T-TRK-44, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04 ✓, T-BUG-05 ✓, T-FLOW-15 ✓, T-FLOW-37 ✓, T-PIPE-01 ✓, T-CHK-35 ✓, T-SRC-01 ✓
+- **W0** — T-TRK-01 ✓, T-TRK-02 ✓, T-TRK-04 ✓, T-TRK-05 ✓, T-TRK-07 ✓, T-TRK-11 ✓, T-TRK-17 ✓, T-TRK-36 ✓, T-TRK-37 ✓, T-TRK-38 ✓, T-TRK-39 ✓, T-TRK-42 ✓, T-TRK-43 ✓, T-TRK-44 ✓, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04 ✓, T-BUG-05 ✓, T-FLOW-15 ✓, T-FLOW-37 ✓, T-PIPE-01 ✓, T-CHK-35 ✓, T-SRC-01 ✓
 - **W1** — T-TRK-06 ✓, T-TRK-08 ✓, T-TRK-13 ✓, T-TRK-18 ✓, T-TRK-40 ✓, T-TRK-45, T-BUG-03 ✓, T-BUG-06 ✓, T-REF-01 ✓, T-BLT-01 ✓, T-PIPE-02 ✓
 - **W2** — T-TRK-24 ✓, T-BUG-EXIT ✓, T-FLOW-01 ✓, T-REF-EXIT ✓, T-VAL-01 ✓, T-PIPE-03 ✓, T-CLAIM-01 ✓
 - **W3** — T-TRK-33 ✓, T-FLOW-02 ✓, T-BLT-04 ✓, T-VAL-02 ✓, T-CHK-01 ✓, T-SRC-02 ✓
@@ -400,9 +400,9 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 
 ## 7. Critical path
 
-> Longest open chain by size weight: **5.5 agent-days** (★ in the tables).
+> Longest open chain by size weight: **5 agent-days** (★ in the tables).
 
-T-TRK-44 → T-TRK-45 → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
+T-TRK-45 → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
 
 ## 8. Epics
 
@@ -453,7 +453,7 @@ T-TRK-44 → T-TRK-45 → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
 | [T-TRK-41](epics/TRK/tasks/T-TRK-41-qadi-e2e-census-at-pin.md) | Regenerate the end-to-end qadi census qadi-e2e.json at the qadi pin (it records qadi dd4d2479; the pin is a3ac039a) | `done` | wf33-impl-T-TRK-41 | S |  | W45 | T-TRK-29 | D-01 | T41 | — |
 | [T-TRK-42](epics/TRK/tasks/T-TRK-42-touches-granularity-and-hub-tooling.md) | check-plan enforces D-19: V11 (file-granular touches, PROTOCOL §5.1), `--touches-diff <id>` against the task file on `main`, the closed HUBS list with the cap of 2 and `hub_exclusive` in "Eligible now", and the V8/V10 hub exemption within the cap | `done` | wf85-impl-T-TRK-42 | M | soundness | W0 | — | D-19 | T42 | — |
 | [T-TRK-43](epics/TRK/tasks/T-TRK-43-drop-split-front-types-from-hub-list.md) | Drop `packages/front/src/types.ts` from the §8.1 shared-hub list: after the T-P0-80 split it is a 13-line re-export entry, not a hub | `done` | wf106-impl-T-TRK-43 | S |  | W0 | — | D-19 | T43 | — |
-| [T-TRK-44](epics/TRK/tasks/T-TRK-44-drt-mutation-report-regenerated-class.md) ★ | Record the DRT mutation report (`.reports/tsl/drt/mutation.json`, generator `scripts/drt-mutation.mjs`, gate check-step 86) in the D-11 regenerated class, or rule it out, by a superseding decision | `claimed` | wf122-impl-T-TRK-44 | S |  | W0 | — | D-11, D-14 | T44 | — |
+| [T-TRK-44](epics/TRK/tasks/T-TRK-44-drt-mutation-report-regenerated-class.md) | Record the DRT mutation report (`.reports/tsl/drt/mutation.json`, generator `scripts/drt-mutation.mjs`, gate check-step 86) in the D-11 regenerated class, or rule it out, by a superseding decision | `done` | wf124-impl-T-TRK-44 | S |  | W0 | — | D-11, D-14 | T44 | — |
 | [T-TRK-45](epics/TRK/tasks/T-TRK-45-drt-mutation-report-gate-content.md) ★ | Make `drt-mutation.mjs --check-fresh` (check-step 86) refuse a partial, non-default or failed DRT mutation report, and make `--only` refuse the default `--out` | `todo` | — | M |  | W1 | T-TRK-44, T-P2-138 | D-11, D-14 | T45 | — |
 | [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W54 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24, T-TRK-25, T-TRK-26, T-TRK-27, T-TRK-28, T-TRK-29, T-TRK-30, T-TRK-31, T-TRK-32, T-TRK-33, T-TRK-34, T-TRK-35, T-TRK-36, T-TRK-37, T-TRK-38, T-TRK-39, T-TRK-40, T-TRK-41, T-TRK-42, T-TRK-43, T-TRK-44, T-TRK-45 | D-01, D-10, D-11, D-12 | — | — |
 
