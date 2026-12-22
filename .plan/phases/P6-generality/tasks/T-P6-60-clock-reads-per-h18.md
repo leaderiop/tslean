@@ -3,7 +3,7 @@ id: T-P6-60
 title: "Clock reads per H-18 (a): each `new Date()` / `Date.now()` is a fresh, unconstrained, TimeClip-valid host read threaded in evaluation order; no shared `now`, no monotonicity; the DRT excludes clock-path inputs (PROVEN-only)"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf128-impl-T-P6-60
 claimed_at: 2026-12-22T19:38Z
 size: M
@@ -101,7 +101,7 @@ D-17 / H-18: every tempo core function goes through `date(inputDate)`, which cal
 - [x] every read is TimeClip-valid and no monotonicity lemma exists — `~/.elan/bin/lake build TsLean`, `node scripts/check-lean-axioms.mjs TsLean` → exit 0
 - [x] the DRT excludes clock-path inputs and reports them PROVEN-only — `pnpm vitest run packages/drt/test/clock-reads.test.ts` → exit 0
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 after regeneration
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -217,3 +217,10 @@ D-17 / H-18: every tempo core function goes through `date(inputDate)`, which cal
 - Deviations: the two of the last handoff are closed by the runs above; the seven earlier ones stand as accepted.
 - Open: the refusals left behind tempo's `date()` (`TSL-E230`, `TSL-E246`, `TSL-E244`) still have no task; the orchestrator should file one before T-P6-03b is claimed. `performance.now()` as an opaque external also needs one.
 - train: ready
+
+### 2026-12-22T23:21Z · wf128-train-2 · review → done (merge train §9.1)
+- full gate: train wf128-train-2, `TSL_CHECK_PROFILE=ci pnpm check` → exit 0, "run-check: all steps passed", 98 steps; vitest 17543 passed, 3 failed, all three the KNOWN-FAILURE baseline of `evaluate-decision.differential`. The `ci` profile skips step 68 and six Stryker-starting test files (§14, D-21). This ticks "`pnpm check` exits 0".
+- Tree of the gate: 5c62365eb on `main` 3d0b68988. T-P6-60 was the only task of the train.
+- R4 on the stack top: TSIR goldens, Lean corpus and generality census regenerated, no change; no regeneration commit.
+- Main moved during the gate to 8d4b7588a (plan files and trackers only). The branch was rebased without a conflict, and on that tree `pnpm typecheck:packages`, `check-plan`, `check-plan --touches-diff T-P6-60`, `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `tsl-census --corpus generality --check`, `drt-mutation --check-fresh`, `check-links`, `check-ccr` and `npx vitest run tests/check-plan.test.ts` → all exit 0.
+- Flakes: none.
