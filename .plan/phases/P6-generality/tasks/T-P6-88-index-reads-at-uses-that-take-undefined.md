@@ -3,9 +3,9 @@ id: T-P6-88
 title: "With `noUncheckedIndexedAccess` off, an index read is lowered where its use takes `undefined`: `Number(matches[2])`"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf132-impl-T-P6-88
+claimed_at: 2026-12-22T23:24:45Z
 size: S
 priority: critical-path
 depends_on: [T-P6-60]
@@ -15,10 +15,13 @@ touches:
   - "packages/front/test/unchecked-index-uses.test.ts"
   - "packages/front/test/fixtures/unchecked-index-uses/**"
   - "packages/translate/test/unchecked-index-uses.test.ts"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
+  - ".reports/tsl/census/generality/**"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-364
 ---
 
 # T-P6-88 — index reads at uses that take undefined
