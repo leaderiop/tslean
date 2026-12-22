@@ -103,7 +103,7 @@ describe(`a chain of ${LENGTH} functions, callers first (T-P6-84)`, () => {
 })
 
 describe("the fixpoint has no length bound (T-P6-84, synthetic programs)", () => {
-  const call = (name: string): TsirExpr => ({ k: "call", callee: `v:input.ts#${name}` as never, typeArgs: [], args: [], type: NUM, span })
+  const call = (name: string): TsirExpr => ({ k: "call", callee: `v:input.ts#${name}` as never, args: [], type: NUM, span })
   const calling = (name: string, ...callees: readonly string[]): SyntheticFn => ({ name, body: callees.map((callee) => ({ k: "expr", expr: call(callee) })) })
   const thrower: SyntheticFn = { name: "end", body: [{ k: "throw", value: { k: "var", ref: "l:end_e" as never, type: BOOM, span } }] }
   const thrownOf = (fns: readonly SyntheticFn[]) => [...analyzeThrownTypes(syntheticProgram(fns), new LibraryRegistry([])).thrownByFn.values()]
