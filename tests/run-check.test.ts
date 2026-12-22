@@ -173,6 +173,20 @@ describe("run-check.mjs skips the listed steps on CI and while mutation is defer
     expect(result.out).not.toContain("on CI")
   }, 90_000)
 
+  it("the vitest phase names each excluded file, there and in the summary, with the reason of its profile", () => {
+    // The filter matches no file: run-check names the exclusions, and vitest finds nothing to run.
+    for (const [profile, reason] of [["", "skipped while mutation testing is deferred (D-21; TSL_CHECK_PROFILE=local runs it)"], ["ci", CI_SKIP_REASON]]) {
+      const result = spawnSync(process.execPath, ["scripts/run-check.mjs", "--vitest-only", "tests/no-such-file.test.ts"], {
+        cwd: ROOT,
+        encoding: "utf8",
+        timeout: 60_000,
+        env: { ...process.env, TSL_SLOT_DIR: slotDir, TSL_CHECK_SLOT_HELD: "", TSL_PARTIAL_OK: "1", GITHUB_ACTIONS: "", TSL_CHECK_PROFILE: profile },
+      })
+      const lines = result.stdout.split("\n")
+      for (const file of CI_EXCLUDED_TESTS) expect(lines.filter((line) => line.trim().startsWith(`${file}: `)), file).toEqual([`${file}: ${reason}`, `  ${file}: ${reason}`])
+    }
+  }, 130_000)
+
   it("local (TSL_CHECK_PROFILE=local, also over GITHUB_ACTIONS=true), with mutation deferred: every step runs, nothing is skipped", () => {
     for (const env of [{ TSL_CHECK_PROFILE: "local" }, { TSL_CHECK_PROFILE: "local", GITHUB_ACTIONS: "true" }]) {
       const result = step(all, env)
