@@ -99,7 +99,7 @@ checkFresh(root: string, out?: string, prog?: Program): { code: 0 | 1 | 2; messa
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
 
-### 2026-12-22T18:55Z · wf128-impl-T-TRK-45 · claimed → in-progress → review
+### 2026-12-22T17:46Z · wf128-impl-T-TRK-45 · claimed → in-progress → review
 - Did: `checkFresh` accepts only the report of one complete, passing, default run over the current corpus and mutant list. `main` and `checkFresh` share one enumeration (`enumerateMutants`) and one totals function (`totalsOf`). A run with `--only`, `--profile nightly`, any `--seed`, or `--cases` other than 200 is refused (exit 2, before any build) while `--out` is the root's committed report, however the path is spelled; `--list` is exempt. Step 86 header and title, merge-gate 54 (CCR-EL-358), PROTOCOL §8 M1 and M5, and D-22 M1, M5 and Open risks say what the gate now checks. Commits f564aeb89, e707ea07f.
 - Choices to review:
   - Any explicit `--seed` is refused, also with the default value: it replaces the synthetic program's own seed (`0x5eed4061`), so the run differs from the default one although its `seed` field is the same.
@@ -128,6 +128,5 @@ checkFresh(root: string, out?: string, prog?: Program): { code: 0 | 1 | 2; messa
 - Mutants that never terminate (`apps/iterative-role-names.ts#roleNames:rel-flip:gt->ge:0`, `#roleNames:const-1:0`): the cost is in `runFunction` (`packages/drt/src/run.ts`), which retries each timed-out case one after another with 6 × 5 s, so 200 cases take about 100 minutes. Read from the code, not tried:
   - Sound: run those retries in parallel (each already has its own fresh processes), and reuse the verdict of an identical request within one plain function. Each case keeps the same budget and rule; at 8 in parallel the bound falls to about 13 minutes.
   - Not sound: stopping after K timeouts, or skipping the retry. A later case can still kill the mutant, and the retry is what separates load from non-termination.
-- For the reviewer: neither the mutants nor the register changed, so the §9 sample applies, not its full-run exception. Merge solo (§7 exception (a)). `main` moved after the claim by plan commits only (T-P6-79, T-P6-57).
-- Seen, not touched: `.git/tsl-train` still names `wf122-train-2` with T-TRK-15 at c73e7eab1.
+- For the reviewer: neither the mutants nor the register changed, so the §9 sample applies, not its full-run exception. Merge solo (§7 exception (a)). `main` moved during the full run (T-TRK-15 merged by train wf122-train-2, plus plan commits of T-P6-57 and T-P6-79); the branch is not rebased onto it.
 - Open: none. / Next: T-TRK-10 once this merges.
