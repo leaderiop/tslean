@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 24 |
+| `todo` | 25 |
 | `claimed` | 8 |
 | `in-progress` | 0 |
 | `blocked` | 7 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 445 |
 | `dropped` | 18 |
-| **total** | **502** |
+| **total** | **503** |
 
-Sizes: S = 183, M = 236, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 184, M = 236, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -552,7 +552,8 @@ Sizes: S = 183, M = 236, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-76](phases/P6-generality/tasks/T-P6-76-unknown-object-narrowing.md) | An `unknown` value narrowed to `Record<string, unknown>` (a user type predicate `isPlainObject(v)`, or `typeof v === "object" && v !== null && !Array.isArray(v)`) read as the plain object: the carrier's `obj` extracted to `TsLean.JsMap TsLean.Unknown` (TSL-E512) | translate | M |  | T-P6-74 |  | `dropped` | — |
 | [T-P6-77](phases/P6-generality/tasks/T-P6-77-per-zone-product-drt.md) | The per-zone product DRT: `ts-lean drt --zone <name>` (and a `--zones matrix` mode) runs a program that reads local time in each zone of the pinned matrix, the offset table derived in `@ts-lean/drt`, one child process per zone with `TZ` and `TSL_ZONE` set, one report per zone | drt | M |  | T-P6-54 |  | `todo` | — |
 | [T-P6-78](phases/P6-generality/tasks/T-P6-78-located-reliance-id-collision.md) | A located realm reliance of a declaration is lost from the verify report when an earlier module declares the same name: both locate the id `a:realm.<k>.<name>.<n>` | evidence | S | ★ | T-P6-59 |  | `claimed` | wf122-impl-T-P6-78 |
-| [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33, T-P6-37, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-59, T-P6-60, T-P6-68, T-P6-75, T-P6-78 |  | `todo` | — |
+| [T-P6-79](phases/P6-generality/tasks/T-P6-79-counted-assumption-register-entry.md) | The register entry of a counted assumption id (`a:cast.1`) states only the first module's trust point, and a located realm.4 or Effect entry has no source | evidence | S |  | T-P6-78 |  | `todo` | — |
+| [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33, T-P6-37, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-59, T-P6-60, T-P6-68, T-P6-75, T-P6-78, T-P6-79 |  | `todo` | — |
 
 ## P7 — Cutover, legacy deletion, rename
 
