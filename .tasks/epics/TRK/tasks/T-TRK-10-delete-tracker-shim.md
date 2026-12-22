@@ -3,7 +3,7 @@ id: T-TRK-10
 title: "Delete the .tasks/tracker.mjs shim and its tests, rewrite live citations, and make 'no live citation of tracker.mjs' a gate"
 phase: TRK
 lane: process
-status: review
+status: done
 owner: wf129-impl-T-TRK-10
 claimed_at: 2026-12-22T19:05:54Z
 size: M
@@ -84,7 +84,7 @@ In `scripts/check-plan.mjs`, a rule **V11 "stale shim citation"** (error, active
 - [x] `node scripts/check-plan.mjs --check-trackers` exits 0 and V11 is active (shim absent); `node .tasks/tracker.mjs` now fails with "Cannot find module" (exit nonzero; record it, the shim's exit 0 is the pre-task state).
 - [x] M1 to M6 recorded KILLED; the deleted shim tests are accounted for.
 - [x] `rg -n "node \.tasks/tracker" .plan/PROTOCOL.md .tasks/README.md .tasks/templates scripts` -> none.
-- [ ] `pnpm check` exits 0 in the worktree.
+- [x] `pnpm check` exits 0 in the worktree.
 - [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
@@ -145,3 +145,18 @@ In `scripts/check-plan.mjs`, a rule **V11 "stale shim citation"** (error, active
   5. `tests/mutation-ledger.test.ts` was **not run**: it starts Stryker (D-21 item 6). Its edit swaps one sample path under `.tasks/` for another; `isInputPath(".tasks/x.mjs")` was called directly → `true`.
 - Open: none.
 - Next: T-TRK-20 and T-TRK-21 unblock on merge. A new citation of the shim in live text now fails check-step 10.
+
+### 2026-12-22T21:15Z · wf129-rev-T-TRK-10 · review → done
+- Verdict: **approved**, train: solo (§7 exception (a), `scripts/**`).
+- Diff: inside Deliverables and touches (`--touches-diff T-TRK-10` → exit 0, 10 paths); no tracker edit on the branch; no decision, report, done task or handoff log edited.
+- Acceptance, re-run:
+  - `test ! -e .tasks/tracker.mjs` → exit 0; `node .tasks/tracker.mjs` → exit 1, `MODULE_NOT_FOUND`
+  - `rg -n "node \.tasks/tracker" .plan/PROTOCOL.md .tasks/README.md .tasks/templates scripts` → no match
+  - partition re-derived with a separate script: 132 files, 410 lines (the implementer's 408 plus 2 in its own handoff entry), per class equal, 0 live
+  - `node scripts/check-plan.mjs` → exit 0; `--check-trackers` after a trial `--write` (restored) → exit 0; run again on the merge result
+  - `npx vitest run tests/check-plan.test.ts` → 233 passed; step 10 → ok; `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0
+- Full check, once: `TSL_CHECK_PROFILE=ci pnpm check` on c618a58d9 (base 1b577b7b5) → exit 0, `3 failed | 17519 passed (17522)`, "run-check: all steps passed". The 3 failures are the known `evaluate-decision.differential` tests. Baseline-only: yes.
+- `main` moved during the run by 0d2a11119 (T-P6-60 task file and trackers only). Rebased without conflict; re-run: `check-plan.mjs` → exit 0, `check-plan` and both `check-step-10` test files → 282 passed, typecheck → exit 0.
+- Mutations: 25 run on V12 (M1 to M6 variants, each exempt entry widened or dropped, wiring, line number, git listing), 25 killed, 0 survivors. Live probes through step 10: a citation appended to `.plan/PROTOCOL.md`, to D-13, to a `##` section after T-TRK-20's log and to `scripts/mutation-ledger.mjs` each fails; one in D-10 and one inside T-TRK-20's log pass.
+- Deviations 1 to 5: accepted. For 5, `tests/mutation-ledger.test.ts` stays unrun (D-21 item 6); `isInputPath` returns `true` for both the old and the new sample path.
+- Regenerated artifacts (R4): none listed. Flakes: none.
