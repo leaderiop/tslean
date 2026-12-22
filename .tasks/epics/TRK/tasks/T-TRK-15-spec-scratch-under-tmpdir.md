@@ -3,9 +3,9 @@ id: T-TRK-15
 title: "The spec-bench scratch directories live under os.tmpdir(), not the project root; the purity guard stays strict"
 phase: TRK
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf122-impl-T-TRK-15
+claimed_at: 2026-12-22T03:11Z
 size: S
 priority: normal
 depends_on: [T-TRK-08, T-TRK-09, T-RUN-05, T-P3-13, T-BLT-23, T-P0-27, T-P0-45, T-P0-79, T-P6-20, T-P5-20]
