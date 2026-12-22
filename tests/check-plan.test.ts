@@ -260,7 +260,9 @@ describe("check-plan federation: V1 schema", () => {
     ["claimed_at of a claimed task", { status: "claimed", owner: "a", claimed_at: null }, "claimed tasks must have claimed_at"],
     ["gate of a needs-human task", { status: "needs-human", human_gate: null }, "needs-human tasks must have a human_gate"],
     ["ccr shape", { ccr: "CCR-7" }, 'invalid ccr "CCR-7"'],
+    ["ccr with two digits", { ccr: "CCR-EL-99" }, 'invalid ccr "CCR-EL-99"'],
     ["ccr with four digits", { ccr: "CCR-EL-1234" }, 'invalid ccr "CCR-EL-1234"'],
+    ["ccr with five digits", { ccr: "CCR-EL-12345" }, 'invalid ccr "CCR-EL-12345"'],
   ])("rejects a .tasks task with a bad %s", (_label, fields, message) => {
     expect(errorsOf(makePlan([], own({ id: "T-TRK-01", ...fields })))).toContainEqual(expect.stringContaining(message))
   })

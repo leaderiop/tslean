@@ -3,7 +3,7 @@ id: T-TRK-21
 title: "Pin the checkCcr shape boundaries: a two-digit and a five-digit CCR are rejected as malformed"
 phase: TRK
 lane: process
-status: claimed
+status: in-progress
 owner: wf129-impl-T-TRK-21
 claimed_at: 2026-12-22T21:15:52Z
 size: S
