@@ -15,6 +15,14 @@ touches:
   - "packages/front/test/overloaded-functions.test.ts"
   - "packages/front/test/fixtures/overloaded-functions/**"
   - "packages/translate/test/overloaded-functions.test.ts"
+  - "packages/front/src/adapters/effect.ts"
+  - "packages/front/test/overloaded-declaration.test.ts"
+  - "packages/front/test/overloaded-function-types.test.ts"
+  - "packages/front/test/lower-panic.test.ts"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
+  - "fixtures/README.md"
+  - ".reports/tsl/census/generality/**"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
