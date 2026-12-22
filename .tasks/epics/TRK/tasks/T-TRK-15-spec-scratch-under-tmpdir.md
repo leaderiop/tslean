@@ -14,6 +14,8 @@ touches:
   - "packages/front/src/specs.ts"
   - "packages/front/test/specs.test.ts"
   - "packages/front/test/specs-scratch.test.ts"
+  - "packages/front/test/specs-wiring.test.ts"
+  - "packages/front/test/mutation-specs-effects-specs.test.ts"
   - "tests/test-tree-purity.test.ts"
 kpis: []
 adrs: []
