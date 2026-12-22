@@ -3,7 +3,7 @@ id: T-TRK-21
 title: "Pin the checkCcr shape boundaries: a two-digit and a five-digit CCR are rejected as malformed"
 phase: TRK
 lane: process
-status: review
+status: done
 owner: wf129-impl-T-TRK-21
 claimed_at: 2026-12-22T21:15:52Z
 size: S
@@ -48,7 +48,7 @@ The T-TRK-18 test covers `CCR-EL-1234` and the boundary `CCR-EL-999`, and the re
 ## Acceptance criteria
 - [x] `pnpm vitest run tests/check-plan.test.ts` passes; the mutations `\d{3}` -> `\d{2,3}` and `\d{3}` -> `\d{3,5}` each fail it (recorded in the handoff)
 - [ ] `node scripts/check-plan.mjs --check-trackers` exits 0 on `main` after the merge
-- [ ] `pnpm check` exits 0 (three known failures only)
+- [x] `pnpm check` exits 0 (three known failures only)
 
 ## Out of scope
 - Any change to the CCR rule, the register format or `spec/scripts/check-ccr.mjs`.
@@ -98,3 +98,9 @@ The T-TRK-18 test covers `CCR-EL-1234` and the boundary `CCR-EL-999`, and the re
 - Next: the train ticks the last two acceptance lines.
 
 train: ready
+
+### 2026-12-22T22:13Z · wf129-train-1 · review → done (merge train, PROTOCOL §9.1)
+- full gate: train wf129-train-1, `TSL_CHECK_PROFILE=ci pnpm check` → exit 0, "run-check: all steps passed"; 17521 tests passed, 3 failed (the 3 known `evaluate-decision.differential` tests). Baseline-only: yes. The profile is the one PROTOCOL §14 requires: check-step 68 and the Stryker-starting test files did not run.
+- Tree of the gate: ec1a6fa87 (T-TRK-21, T-TRK-20, in that order) on `main` c9639a925, applied without conflict; run once, 1-minute load 12.63 at the start. `main` did not move during the gate. After it, only the two task files changed (these entries). R4: no regenerated artifact listed.
+- Flakes: none.
+- Open: the `--check-trackers` acceptance line is left unticked because it can only be checked on `main` after the merge; the train runs it there under the lock.
