@@ -6,7 +6,7 @@
 
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 1 | 2 | 0 | 0 | 0 | 0 | 44 | 0 | 47 | 93 % |
+| [TRK](epics/TRK/README.md) | 1 | 0 | 0 | 0 | 0 | 0 | 46 | 0 | 47 | 96 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 38 | 0 | 38 | 100 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
@@ -19,15 +19,17 @@
 | [CHK](epics/CHK/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 48 | 0 | 48 | 100 % |
 | [OUT](epics/OUT/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 27 | 0 | 27 | 100 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 1 | 2 | 0 | 0 | 0 | 0 | 261 | 0 | 264 | 99 % |
+| **all** | 1 | 0 | 0 | 0 | 0 | 0 | 263 | 0 | 264 | 99 % |
 
-Sizes: S = 159, M = 82, L = 23 · remaining effort ≈ 2.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 159, M = 82, L = 23 · remaining effort ≈ 1.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root) outside the append-only and regenerated files (PROTOCOL §8) and the shared hubs within their cap (§8.1: fewer than 2 active holders, none of them and not the candidate listing it in `hub_exclusive`), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-_None._
+| ID | Task | Pri | Size | Lane | Fulfils |
+|---|---|---|---|---|---|
+| [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) | Close the programme: re-run the architecture review over the touched areas and prove every finding closed |  | M | process | — |
 
 Shared hubs (PROTOCOL §8.1), active holders in either root:
 
@@ -80,11 +82,11 @@ _None._
 | T15 | The real spawn adapter (`scripts/lib/plan-lint-spawn.mjs`) and step wrapper (`scripts/che… | T-TRK-14 (`done`) | closed |
 | T16 | The accepted exception of T-TRK-08 (`.ts-lean-specs-*` created in the project ROOT by `pa… | T-TRK-15 (`done`) | closed |
 | T17 | `scripts/tsl-census.mjs` writes `../qadi/node_modules/.cache/tsl-census` (the per-file ts… | T-TRK-16 (`done`) | closed |
-| T18 | check-plan rejects a CCR reservation at or below the register high-water mark (`CCR-EL-19… | T-TRK-17 (`done`), T-TRK-18 (`done`), T-TRK-21 (`claimed`) | open |
+| T18 | check-plan rejects a CCR reservation at or below the register high-water mark (`CCR-EL-19… | T-TRK-17 (`done`), T-TRK-18 (`done`), T-TRK-21 (`done`) | closed |
 | T19 | The corpus report cites the `fixtures/README.md` fixture-deviation row by line number (`s… | T-TRK-19 (`done`) | closed |
-| T20 | PROTOCOL §7 says the cheap gate runs "the `--check` form of every generator whose output … | T-TRK-20 (`claimed`) | open |
+| T20 | PROTOCOL §7 says the cheap gate runs "the `--check` form of every generator whose output … | T-TRK-20 (`done`) | closed |
 | T21 | `packages/smt/test/replay-inputs.test.ts` ("a * a + b * b + 1 ... the NaN counterexample … | T-TRK-22 (`done`) | closed |
-| T22 | PROTOCOL §7/§9 leave three process gaps: (a) nothing says an acceptance box may be ticked… | T-TRK-20 (`claimed`) | open |
+| T22 | PROTOCOL §7/§9 leave three process gaps: (a) nothing says an acceptance box may be ticked… | T-TRK-20 (`done`) | closed |
 | T23 | Test stability. `packages/drt/test/probe.test.ts` "an oracle line with no request pending… | T-TRK-23 (`done`) | closed |
 | T24 | Test stability. `packages/drt/test/tsrunner.test.ts` settle and timer-chain tests (the "a… | T-TRK-24 (`done`) | closed |
 | T25 | Test stability. `packages/cli/test/report.test.ts` F6 asserts absolute wall-clock bounds:… | T-TRK-25 (`done`) | closed |
@@ -394,14 +396,14 @@ _None._
 - **W50** — T-TRK-15 ✓, T-PIPE-12 ✓
 - **W51** — T-TRK-46 ✓, T-PIPE-EXIT ✓
 - **W52** — T-TRK-10 ✓
-- **W53** — T-TRK-20, T-TRK-21
+- **W53** — T-TRK-20 ✓, T-TRK-21 ✓
 - **W54** — T-TRK-EXIT
 
 ## 7. Critical path
 
-> Longest open chain by size weight: **2 agent-days** (★ in the tables).
+> Longest open chain by size weight: **1.5 agent-days** (★ in the tables).
 
-T-TRK-20 → T-TRK-EXIT
+T-TRK-EXIT
 
 ## 8. Epics
 
@@ -428,8 +430,8 @@ T-TRK-20 → T-TRK-EXIT
 | [T-TRK-17](epics/TRK/tasks/T-TRK-17-ccr-reservation-order-free.md) | CCR reservations are unique but order-free: check-plan no longer forces independent tasks to merge in CCR order | `done` | impl-T-TRK-17 | S | soundness | W0 | — | D-01 | T18 | — |
 | [T-TRK-18](epics/TRK/tasks/T-TRK-18-ccr-check-survivor-tests.md) | Pin checkCcr: a 4-digit CCR is rejected and a duplicate register row is rejected | `done` | impl-T-TRK-18 | S |  | W1 | T-TRK-17 | D-01 | T18 | — |
 | [T-TRK-19](epics/TRK/tasks/T-TRK-19-report-cites-deviation-row-by-id.md) | The corpus report cites a fixture-deviation row by its module id, not by its line in fixtures/README.md | `done` | impl-T-TRK-19 | S |  | W28 | T-BLT-19, T-TRK-03, T-CLAIM-02, T-CLAIM-05, T-CLAIM-07, T-CHK-16 | D-01, D-11 | T19 | — |
-| [T-TRK-20](epics/TRK/tasks/T-TRK-20-protocol-cheap-gate-lists-all-generators.md) ★ | PROTOCOL §7 cheap gate names every generator --check a translator or tsir change can move | `claimed` | wf129-impl-T-TRK-20 | S |  | W53 | T-TRK-10, T-TRK-12, T-BLT-09, T-P2-96, T-P2-101 | D-01 | T20, T22 | — |
-| [T-TRK-21](epics/TRK/tasks/T-TRK-21-ccr-shape-boundary-rows.md) | Pin the checkCcr shape boundaries: a two-digit and a five-digit CCR are rejected as malformed | `claimed` | wf129-impl-T-TRK-21 | S |  | W53 | T-TRK-18, T-TRK-10 | D-01 | T18 | — |
+| [T-TRK-20](epics/TRK/tasks/T-TRK-20-protocol-cheap-gate-lists-all-generators.md) | PROTOCOL §7 cheap gate names every generator --check a translator or tsir change can move | `done` | wf129-impl-T-TRK-20 | S |  | W53 | T-TRK-10, T-TRK-12, T-BLT-09, T-P2-96, T-P2-101 | D-01 | T20, T22 | — |
+| [T-TRK-21](epics/TRK/tasks/T-TRK-21-ccr-shape-boundary-rows.md) | Pin the checkCcr shape boundaries: a two-digit and a five-digit CCR are rejected as malformed | `done` | wf129-impl-T-TRK-21 | S |  | W53 | T-TRK-18, T-TRK-10 | D-01 | T18 | — |
 | [T-TRK-22](epics/TRK/tasks/T-TRK-22-smt-replay-solver-timeout-under-load.md) | The smt replay-inputs NaN-counterexample test bounds its solver per test, so Z3 `unknown` at high load cannot flake it and a real `unknown` is still a failure | `done` | T-TRK-22-impl | S |  | W19 | T-TRK-06, T-RUN-05 | D-01 | T21 | — |
 | [T-TRK-23](epics/TRK/tasks/T-TRK-23-probe-unsolicited-line-assertion-deterministic.md) | The probe test for an unsolicited oracle line awaits an explicit event instead of a time window, and a real regression still fails it | `done` | impl-T-TRK-23 | S |  | W13 | T-RUN-03 | D-01 | T23 | — |
 | [T-TRK-24](epics/TRK/tasks/T-TRK-24-tsrunner-settle-tests-load-tolerant.md) | The drt tsrunner settle and timer-chain tests have load-tolerant bounds that still fail on a real regression | `done` | impl-T-TRK-24 | S |  | W2 | T-TRK-06 | D-01 | T24 | — |
