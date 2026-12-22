@@ -118,6 +118,8 @@ describe("the offset table of a zone (packages/drt/src/zones.ts)", () => {
     expect((await zoneOf("UTC")).table).toBe("0")
     expect((await zoneOf("America/New_York")).table).not.toBe(tableText(offsetTable()))
     await expect(zoneOf("Mars/Olympus")).rejects.toThrow(/no offset table for zone Mars\/Olympus: RangeError/)
+    // `Intl` knows this spelling, but as a `TZ` Node ignores it and runs in UTC.
+    await expect(zoneOf("america/new_york")).rejects.toThrow(/no offset table for zone america\/new_york: RangeError: TZ is not in force/)
   })
 })
 
@@ -144,6 +146,20 @@ describe("ts-lean drt --zone (T-P6-77)", { timeout: 1800000 }, () => {
     expect(report).toMatchObject({ zone: "America/New_York", verdict: "fail" })
     expect(report.divergences.map((d) => d.key)).toEqual([HOUR])
     expect(report.divergences[0]!.replay).toBe(`pnpm ts-lean drt --profile pr --seed ${report.seed} --cases 40 --only ${HOUR} --zone America/New_York`)
+  })
+
+  it("a zone whose table cannot be derived is exit 2 with its reason, not an uncaught error", async () => {
+    const host = process as unknown as { execPath: string }
+    const node = host.execPath
+    host.execPath = "/nonexistent/node"
+    try {
+      const r = await drt("--zone", "UTC", "--only", HOUR)
+      expect(r.code).toBe(2)
+      expect(r.stderr).toMatch(/^drt: .*ENOENT/)
+      expect(existsSync(r.out)).toBe(false)
+    } finally {
+      host.execPath = node
+    }
   })
 
   it("--pin holds a zone's run to a report of that zone only", async () => {
