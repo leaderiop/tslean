@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/tsir/src/builtins/forms.ts"
   - "packages/translate/src/effect.ts"
+  - "packages/front/src/lower/expr.ts"
   - "packages/front/src/unknown-holders.ts"
   - "packages/front/src/lower/unknown-uses.ts"
   - "packages/front/src/ownership/exact.ts"
@@ -44,6 +45,7 @@ D-09 Verification: `grep -rnE 'function (unaliased|recordOf|recordsOf|resolveDec
 | `packages/front/src/lower/unknown-uses.ts:122` | the same `"resolve" in decls` lookup, inline | T-P0-46 |
 | `packages/front/src/ownership/exact.ts:1248` | `holdsRecord` follows an alias with `depth + 1` and stops at `depth > 16`: an alias walk with a depth cut-off | T-P6-70 |
 | `packages/tsir/src/builtins/forms.ts:1488` | `declOf`, the same `"resolve" in decls` lookup inside `declResolver` | T-BLT-06 |
+| `packages/front/src/lower/expr.ts:1388` | `typeResolverOf`: the four members of `declResolver` (`builtins/forms.ts`) written a second time | T-BLT-03, T-BLT-36 |
 
 No wrong output is known: `holdsRecord` answers `true` past the bound (it refuses), and the front produces no TSIR alias today (SRC-exit R1).
 
@@ -57,7 +59,7 @@ No wrong output is known: `holdsRecord` answers `true` past the bound (it refuse
 - `packages/tsir/src/decls.ts` (`typeTable(decls).decl(id)` is the raw lookup the copies need; `recordOf`; `unaliased`); `.tasks/reports/SRC-exit.md` §1.2 and §6 R1 to R3.
 
 ## Deliverables
-- `effect.ts` calls the lens's `recordOf`. `unknown-holders.ts`, `unknown-uses.ts` and `declResolver` read `typeTable(decls).decl(id)`. `holdsRecord` resolves aliases through `unaliased` before its `switch`, so an alias costs no depth and an alias cycle still answers `true`.
+- `effect.ts` calls the lens's `recordOf`. `unknown-holders.ts`, `unknown-uses.ts` and `declResolver` read `typeTable(decls).decl(id)`. `typeResolverOf` returns `declResolver(declarations(ctx.types))`. `holdsRecord` resolves aliases through `unaliased` before its `switch`, so an alias costs no depth and an alias cycle still answers `true`.
 - `tests/declaration-lens-guard.test.ts`: the definitions `(function|const) (unaliased|recordOf|recordsOf|resolveDecl|resolveAlias|resolveType|fieldValueType)` exist only in `decls.ts`, and `"resolve" in` appears only there; each pattern is shown red on a planted line.
 
 ## Instructions
