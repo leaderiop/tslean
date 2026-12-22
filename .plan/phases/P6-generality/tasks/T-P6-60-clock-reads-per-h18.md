@@ -192,3 +192,28 @@ D-17 / H-18: every tempo core function goes through `date(inputDate)`, which cal
 - `pnpm check` exits 0: deferred to §9 step 5. Baseline-only: no full check was run.
 - Not rebased onto `main` (§9 step 5).
 - Next: review of this diff. The open points of the first handoff (tempo's `date()` chain, no task yet) stand.
+
+### 2026-12-22T22:37Z · wf128-rev-T-P6-60 · review (approved, train)
+- Verdict: approved (train). F1 and F2 of the previous review are fixed; the only `src` change since is the position of one comment in `facade.ts`.
+  - [x] **F1**: both mutants, each applied alone, are killed by the `clock-reads` test of their own layer.
+  - [x] **F2**: each comment of `facade.ts` heads its own row.
+- Tree: 2d807cb92aacd432f263fdd2fc2c35f4ff9d97fb on `main` 3d0b68988, then this entry. The branch was rebased twice, without a conflict: onto c9639a925 (the whole gate below ran there), then onto 3d0b68988 when `main` moved. The new commits touch the plan, PROTOCOL.md and `tests/check-plan.test.ts` only, so on the final tree the cheap gates and the tests listed for it were re-run.
+- Acceptance:
+  - `npx vitest run packages/{tsir,front,translate,drt,cli}/test/clock-reads.test.ts` (with `tests/check-plan.test.ts` and `tests/vitest-projects.test.ts`) → exit 0, 264 passed, on the final tree.
+  - `lake build TsLean TsLean.Tests` → exit 0; `node scripts/check-lean-axioms.mjs TsLean` → exit 0.
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0.
+  - `pnpm check` exits 0: the merge train's (§9.1), left unticked.
+- Pre-merge gate (on c9639a925):
+  - `npx vitest run packages/tsir packages/front packages/translate packages/drt packages/cli tests/vitest-projects.test.ts tests/mutation-scope.test.ts tests/t-p5-08-adapter-boundary.test.ts` → exit 0, 522 files, 16095 passed. It holds every train-bounce guard of the wave.
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>`, one module each, all exit 0: 49, 51, 52, 70, 71-census-freshness, 71-tsir-determinism, 72, 73, 74, 75, 76, 79, 80-lake-oracle, 80-drt-pr, 81, 82, 83, 84, 85, 86, 88, 89, 90. This covers the steps the implementer had not re-run (75, 76, 80 to 89).
+- Cheap gates (final tree), all exit 0: `typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-60`, the five `--check` commands of the §7 generator map, `drt-mutation --check-fresh`, `check-registries`, `check-links`, `check-ccr`. Tracker diff empty.
+- R4: the TSIR goldens, the Lean corpus and the generality census were regenerated after the first rebase: no change. The corpus digest is unchanged (`packages/cli` green).
+- Baseline-only: no full check was run (train); the package run above has no failure at all.
+- Probes: 8 hand-applied mutants, 7 killed, 1 survivor.
+  - Killed: the two of F1; the translator judging only the last use; the front refusal located at the first use; a lambda, and a `for-of` body, admitted once a read precedes it; the clock passed after the arguments.
+  - Survivor, not blocking: `clockRefusals` judging only the LAST use (`clockUses(…).slice(-1)`): no front fixture has a misuse followed by an admitted read. It is not a removed guard but a rewritten iteration, and it cannot make a wrong model: the translator judges every use again (`TSL-E500`), and the same mutant there is killed. A `loopThenOnce` row in the front fixture would close it.
+- Hubs: `front/src/lower/expr.ts`, `translate/src/expr.ts`, `translate/src/facade.ts`, `tsir/src/builtins/forms.ts`: clean, no active co-holder (T-TRK-47 and T-TRK-48 are `todo` and wait on this task).
+- Flakes: none.
+- Deviations: the two of the last handoff are closed by the runs above; the seven earlier ones stand as accepted.
+- Open: the refusals left behind tempo's `date()` (`TSL-E230`, `TSL-E246`, `TSL-E244`) still have no task; the orchestrator should file one before T-P6-03b is claimed. `performance.now()` as an opaque external also needs one.
+- train: ready
