@@ -3,21 +3,28 @@ id: T-P6-89
 title: "No call of a nondeterministic external is modelled as a constant: `Math.random()`, `performance.now()`"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf132-impl-T-P6-89
+claimed_at: 2026-12-22T23:26Z
 size: M
 priority: critical-path
 depends_on: [T-P6-60]
 human_gate: null
 touches:
-  - "packages/front/src/lower/external-reads.ts"
+  - "packages/tsir/src/builtins/catalogue.ts"
+  - "packages/tsir/test/external-determinism.test.ts"
+  - "packages/front/src/external-reads.ts"
+  - "packages/front/src/extract.ts"
   - "packages/front/test/nondeterministic-externals.test.ts"
   - "packages/front/test/fixtures/nondeterministic-externals/**"
+  - "spec/components/005-tsir-v0.md"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
+  - "fixtures/README.md"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-367
 ---
 
 # T-P6-89 — nondeterministic externals
