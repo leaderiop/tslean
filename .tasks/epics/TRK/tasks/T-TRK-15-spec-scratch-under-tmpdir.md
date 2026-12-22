@@ -3,7 +3,7 @@ id: T-TRK-15
 title: "The spec-bench scratch directories live under os.tmpdir(), not the project root; the purity guard stays strict"
 phase: TRK
 lane: process
-status: in-progress
+status: review
 owner: wf122-impl-T-TRK-15
 claimed_at: 2026-12-22T03:11Z
 size: S
@@ -60,9 +60,9 @@ relates: [T-TRK-04, T-TRK-08, T-PS-13, T-PS-22]
 - **Kept unchanged (regression guards):** every existing test of the touched files passes untouched.
 
 ## Acceptance criteria
-- [ ] `pnpm vitest run packages/front/test/specs.test.ts packages/front/test/specs-scratch.test.ts tests/test-tree-purity.test.ts` passes; the root-parent mutation fails them
-- [ ] `rg -n "ts-lean-specs" tests/test-tree-purity.test.ts` → no exception remains
-- [ ] Three consecutive full `pnpm check` runs, or the purity test run beside `analyze-bigint` 10 times, show no flake — recorded in the handoff
+- [x] `pnpm vitest run packages/front/test/specs.test.ts packages/front/test/specs-scratch.test.ts tests/test-tree-purity.test.ts` passes; the root-parent mutation fails them
+- [x] `rg -n "ts-lean-specs" tests/test-tree-purity.test.ts` → no exception remains
+- [x] Three consecutive full `pnpm check` runs, or the purity test run beside `analyze-bigint` 10 times, show no flake — recorded in the handoff
 - [ ] `pnpm check` exits 0
 - [ ] `node scripts/check-plan.mjs --check-trackers` exits 0 on `main` after the merge
 
@@ -77,3 +77,30 @@ relates: [T-TRK-04, T-TRK-08, T-PS-13, T-PS-22]
 
 ### 2026-12-18T01:42Z · wf109-impl-T-P5-20 · todo (plan amendment, D-01 V10)
 - depends_on gains T-P5-20: both tasks touch `tests/test-tree-purity.test.ts` (T-P5-20's Pitfalls: whichever is claimed second rebases onto the first). T-P5-20 is claimed first, so this open `.tasks` task waits on the in-flight `.plan` task (V10). No other change to this task.
+
+### 2026-12-22T04:12Z · wf122-impl-T-TRK-15 · in-progress → review
+- Did:
+  - `packages/front/src/specs.ts`: the scratch directory is a `mkdtemp` under `os.tmpdir()`. `linkNodeModules` gives the spec project the user's package lookup as symlinks: one nesting level per ancestor of the user's tsconfig, nearest innermost. A scratch `package.json` (`type: module`) keeps the spec file an ES module. The spec project's root is the filesystem root, because the tsconfig must lie under its root (TSL-E005). Every pass sweeps `os.tmpdir()` and, for directories an earlier version left, the project root. Owner names and signal cleanup are unchanged.
+  - `packages/front/test/specs-scratch.test.ts` (new, 7 tests, starts no process).
+  - `packages/front/test/specs-wiring.test.ts`: each test has its own `TMPDIR` and watches it instead of the root. `packages/front/test/mutation-specs-effects-specs.test.ts`: two titles.
+  - `tests/test-tree-purity.test.ts`: the `specs.ts` exception is deleted and the file is still scanned; the header now says check-step 87 runs the mutation-demo poller.
+- Acceptance:
+  - `npx vitest run packages/front tests/test-tree-purity.test.ts tests/vitest-projects.test.ts packages/cli/test/analyze-bigint.test.ts` (contains the three acceptance files) → exit 0, 190 files, 9091 tests
+  - root-parent mutation (M1) → `specs-scratch` and the purity tripwire fail; with three extraction loops on `packages/cli/test/fixtures/analyze-bigint` beside it, 3 dynamic purity tests fail too (T16 reproduced); the same loops on the real code: 10 passed
+  - `rg -n "ts-lean-specs" tests/test-tree-purity.test.ts` → exit 1, no match
+  - purity test beside `analyze-bigint`, 10 runs → 10 × 37 passed, no flake (run on the `specs.ts` that was reviewed here; only `specs-scratch.test.ts` changed later, plus a rebase)
+  - `pnpm check` exits 0 → deferred to §9 step 5; `--check-trackers` on `main` → after the merge
+  - `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0; `--touches-diff T-TRK-15` → 0, 6 paths inside
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` for 60, 70, 71-census-freshness, 71-tsir-determinism, 72, 73, 85 → each exit 0
+- Tree: code at c379f3296a6aa391d0d11f2156a63a1bf9981440 (commit 81c923416); base 506196ac3
+- Baseline-only: not established (no full check run by the implementer)
+- Probes: 19 mutations on the final code, 19 killed (`specs-scratch`, `mutation-specs-effects-specs` and the purity test per mutation): parent → root; no / only-nearest / reversed / tsconfig-dir-only / root-based / un-nested link chain; no `package.json`; sweep root only / tmp only; in the sweep: any `node_modules` accepted, links refused, nested not checked as a directory, nested contents unchecked, nested refused, `package.json` not a pass file; the three uses of the filesystem root back to the user's root. One earlier survivor (linking only `node_modules` that exist) was resolved by removing that check: a dangling link resolves to nothing. 22 before/after probe projects (types, exports-only package, ancestors, nodenext, typeRoots, paths, ambient types in specs): identical specs and diagnostics.
+- Regenerated artifacts: unchanged
+- Flakes: none. The first package run had 1 failure, a defect of my new test: `vi.mock("node:fs")` misses a `specs.ts` already loaded under `isolate: false`. Fixed by wrapping the builtin; the full package run was repeated and is green.
+- Evidence: this branch
+- Deviations:
+  1. The claim was made at 1-minute load 31.5, above the load-24 guard: the claim script printed the load without checking it. Later heavy steps waited for load ≤ 24 at their start, except the mutation loops, the probes and single-file test runs, which did not check.
+  2. `specs-wiring.test.ts` and `mutation-specs-effects-specs.test.ts` added to `touches` on `main` (a5a73fc86) before editing: they observed the directory in the root.
+  3. Symlinked `node_modules` instead of the task's `typeRoots`: `typeRoots` would replace the user's own and cannot reach a package outside `@types`.
+- Open: a spec project on a Windows drive other than the temp directory's is refused with a located TSL-E262 (no common root); not tested, no Windows lane exists.
+- Next: review; the diff matches neither §7 exception, so it can take the train.
