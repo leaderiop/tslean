@@ -3,7 +3,7 @@ id: T-P6-81
 title: "Spec 007 §10 and spec 016 state the `instanceof Date` test: its located realm.7 reliance and its coverage row"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: wf132-impl-T-P6-81
 claimed_at: 2026-12-22T23:24:30Z
 size: S
@@ -40,7 +40,7 @@ T-P6-57 (CCR-EL-360) lowers `x instanceof Date` to the `typeTest` operation `ins
 3. Change no code.
 
 ## Acceptance criteria
-- [ ] both specs state the behaviour of `packages/front/test/string-or-date-union.test.ts` — `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
+- [x] both specs state the behaviour of `packages/front/test/string-or-date-union.test.ts` — `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -48,3 +48,19 @@ T-P6-57 (CCR-EL-360) lowers `x instanceof Date` to the `typeTest` operation `ins
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-22T23:25Z · wf132-impl-T-P6-81 · in-progress → review
+- Did: EL-COMP-007 revision 1.37: §10 *Located reliances* (each `x instanceof Date` test relies on realm.7, one numbering with the member calls, in source order), *No other value becomes one* (a cast into a union with a `Date` member, `TSL-E305`), *Excluded inputs* (the answer of the test), §13 (the reliances list). EL-COMP-016 revision 1.25: `BinaryExpression` names `instanceof`, `UnionType` names the union. `spec/README.md` revision 1.368, CCR-EL-362. No code changed.
+- Acceptance:
+  - `node spec/scripts/check-registries.mjs` → exit 0, 5 registries; `node spec/scripts/check-links.mjs` → exit 0, 288 links; `node spec/scripts/check-ccr.mjs` → exit 0, 358 registered, 358 cited
+  - `npx vitest run packages/front/test/{construct-coverage,ownership-corpus,ownership-realm,string-or-date-union}.test.ts packages/tsir/test/schema.test.ts tests/check-builtin-ids.test.ts tests/check-plan.test.ts` → exit 0, 7 files, 448 passed (before this entry was written)
+  - `TSL_CHECK_PROFILE=ci pnpm check`: deferred to §9 step 5 / the merge train
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 11-dod-table` → exit 0. No generator reads `spec/`, and the diff touches no package, so no whole-package suite or other check-step applies.
+- Baseline-only: no failing test in the files run; the full gate was not run.
+- Probes: no guard or branch added, so no mutations. Two claims that no committed test covers were checked with a throwaway fixture (removed): `new Date(t) instanceof Date` is extracted with `a:realm.7.fresh.1`, so a fresh receiver is not exempt as it is for a member call, and the same test in a module constant carries `a:realm.7.k.1`. In Node, `instanceof Date` is `false` for a `vm` Date and for one whose prototype was set to `{}`, and `true` for `Object.create(Date.prototype)` and a subclass instance.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: the commits of this branch
+- Deviations: (1) beyond the two instructions, within the Goal and the same files: the `UnionType` row of 016, whose "otherwise TSL-E103" was false for `string | Date`, and the reliances sentence of 007 §13. (2) *Excluded inputs* said that Node throws or calls user code on each excluded input; a cross-realm Date's `getTime()` does neither (it runs the other realm's intrinsic), so the sentence now says "throws, or calls a member that is not this realm's intrinsic".
+- Open: the `UnionType` row still does not name the older `typeofUnion` forms (`string | number`, `string | string[]`); out of this task's goal, not filed.
+- Next: main's `spec/README.md` may take other CCR entries first; the Change History conflict is append-only (§8).
