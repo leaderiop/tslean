@@ -797,12 +797,35 @@ describe("PROTOCOL §8 and the exported lists", () => {
     }
   })
 
-  it("names the DRT mutation report in §8 as outside the regenerated class, with its generator and gate (D-22)", () => {
+  it("names the DRT mutation report in §8 as outside the regenerated class, with its generator, gate and rules M1 to M5 (D-22)", () => {
     const start = section8.indexOf("**Not in the class: the DRT mutation report**")
     expect(start).toBeGreaterThan(section8.indexOf("**Regenerated artifacts**"))
     const note = section8.slice(start, section8.indexOf("### 8.1 "))
-    for (const token of ["D-22", ".reports/tsl/drt/mutation.json", "node scripts/drt-mutation.mjs --jobs 3", "check-step 86", "--check-fresh", "**exclusive**"]) {
+    for (const token of ["D-22", ".reports/tsl/drt/mutation.json", "node scripts/drt-mutation.mjs --jobs 3", "check-step 86", "--check-fresh", "an ordinary **exclusive** file"]) {
       expect(note, token).toContain(token)
+    }
+    const rules: Record<string, readonly string[]> = {
+      M1: ["exit 1, read before the report is regenerated and on a branch whose base exits 0", "exit 2 (missing or malformed) is never fresh", "does not cover the corpus `Oracle.lean` files"],
+      M2: ["before the generator is started", "§6 step 3(c) applies"],
+      M3: ["The implementer commits one complete run per final corpus text", "generator exit 0", "`--jobs 3` by default, up to `--jobs 6`"],
+      M4: ["on the rebased tree", "the run stands while `--check-fresh` exits 0", "never a hand merge", "A merge train never runs the generator"],
+      M5: ["no `--only`; it is never hand-edited", "passes `--out` with a scratch path", "`selection` `[]`, `profile` `pr`, `casesPerFunction` 200, `errors` 0, `survived` 0, and the mutant ids equal to `--list`"],
+    }
+    for (const [rule, clauses] of Object.entries(rules)) {
+      const line = note.split("\n").find((l) => l.startsWith(`- **${rule}.** `))
+      for (const clause of clauses) expect(line, `${rule}: ${clause}`).toContain(clause)
+    }
+  })
+
+  it("says in the .tasks README regenerated row that the DRT mutation report is not in the class (D-22)", () => {
+    const readme = readFileSync(path.join(repoRoot, ".tasks", "README.md"), "utf8")
+    const row = readme.split("\n").find((l) => l.startsWith("| Regenerated artifacts (D-11) |"))
+    for (const token of [
+      "The DRT mutation report `.reports/tsl/drt/mutation.json` is **not** in it (D-22): it is exclusive",
+      "commits one complete `node scripts/drt-mutation.mjs --jobs 3` run per final corpus text",
+      "passes `--out` with a scratch path",
+    ]) {
+      expect(row, token).toContain(token)
     }
   })
 
