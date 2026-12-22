@@ -75,3 +75,26 @@ The T-TRK-18 test covers `CCR-EL-1234` and the boundary `CCR-EL-999`, and the re
 - Deviations: 1. Claimed fresh: the task was `todo`, no worktree existed and there were no reviewer findings. 2. `.lake` was not copied into the worktree: nothing here runs Lean.
 - Open: none
 - Next: eligible for the train (§9.1): the diff matches neither §7 exception.
+
+### 2026-12-22T21:19Z · wf129-rev-T-TRK-21 · review → review (approved, train)
+- Verdict: approved (train)
+- Did: reviewed the diff against the task: exactly the two rows of *Deliverables*; `scripts/check-plan.mjs` unchanged; both TRACKER files untouched. Rebased onto c9639a925 (a plan commit) without conflict.
+- Acceptance:
+  - `npx vitest run tests/check-plan.test.ts` → exit 0, 235 passed, before and after the rebase; both named mutations fail it (Probes)
+  - `node scripts/check-plan.mjs --check-trackers` on `main` after the merge → the train's
+  - `pnpm check` exits 0 → the train's full gate (§9.1); not run here
+- Pre-merge gate on the rebased tree, each exit 0: `pnpm typecheck:packages`; `node scripts/check-front-hygiene.mjs`; `node scripts/check-plan.mjs` (769 tasks valid); `node scripts/check-plan.mjs --touches-diff T-TRK-21` (2 paths, all inside); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint`; the train-bounce guards (8 files, 312 passed). No package is touched.
+- Tree: 60ed95af91efc0b3ba02d01bbeb1fdf818136849 (before this entry); base c9639a925
+- Baseline-only: not measured (no full check; the train runs it).
+- Probes: 9 hand-applied mutants, 8 killed, 1 survivor, all reverted.
+  - `checkCcr` regex: `\d{2,3}` → only "ccr with two digits"; `\d{3}|\d{5}` → only "ccr with five digits"; `\d{3,5}`, `\d{3,}`, `\d+` and no `$` anchor → killed.
+  - The message without its value → killed. The two-digit row given the valid `CCR-EL-099` → that row fails.
+  - Survivor: no `^` anchor (`XCCR-EL-123` would be accepted). It was there before this task and is outside its digit-window deliverables, so it does not block.
+- Regenerated artifacts: unchanged (none listed; R4 has nothing to run)
+- Flakes: none
+- Evidence: this branch
+- Deviations: 1 and 2 accepted (`.lake` held only an empty config directory; nothing in this diff runs Lean).
+- Open: the `^` anchor of the CCR shape rule has no killing test; one more row would pin it. Not filed.
+- Next: the train ticks the last two acceptance lines.
+
+train: ready
