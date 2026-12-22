@@ -110,3 +110,39 @@ offset with seconds (the finding spec 007 §10 already records). Decide how the 
 - Open: a report holds one record per function and kind, so in the third test a second `offsetOf` divergence of another cause
   would show only in the count; the second test covers the offsets directly.
 - Next: no §7 exception applies (no `scripts/**` change), so the train can carry it. The new test takes about a minute.
+
+### 2026-12-22T14:05Z · wf127-rev-T-P6-80 · review → review, approved (train)
+- Did: §9 steps 1 to 5 (pre-merge gate). `main` is still c99ea4d7b, the base, so the rebase is a no-op. No tracker edit; every path is inside `touches`.
+- Acceptance:
+  - `npx vitest run packages/drt/test/zone-window.test.ts` → exit 0, 3 passed
+  - `node scripts/check-lean-axioms.mjs TsLean` → exit 0, clean
+  - `pnpm check` exits 0: the merge train (§9.1)
+- Cheap gates, each exit 0: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-80`,
+  `check-registries`, `check-links`, `check-ccr`, `check-lean-seam`, `gen-lean-grids --check`, `drt-mutation --check-fresh`.
+- Pre-merge gate and train-bounce guards:
+  - `npx vitest run packages/drt packages/cli packages/tsir`, the two date tests and `sourcemap` of translate, `adapter-effect` of front,
+    `tests/{vitest-projects,mutation-scope,t-p5-08-adapter-boundary}.test.ts` → exit 0, 116 files, 3700 passed
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>`, each exit 0: 10, 11, 49, 50, 51, 52, 53, 70, 73, 75, 76, 80-drt-pr,
+    80-lake-oracle, 81, 82, 84, 85, 86
+- Tree: 1309e7f6bea8b7c1ad2699bcadb147a2d3d5f267 (before this entry); base c99ea4d7b3df4c397bc33417f40da84acf127036
+- Baseline-only: not run here (the train's full check)
+- Probes: 10 mutations, 9 killed, 1 equivalent.
+  - `zones.ts`: tail of half a cycle; `o0` read at 1800 for the tail; the tail started 120 days late (3) → `zone-window.test.ts`
+  - `offsetTable` without the clamp of a step to `end` → survives, equivalent on the matrix: no zone has a transition in the
+    6 hours after either end (the clamp is older than this task)
+  - the test's `isTruncatedOffset` always false; its integer condition inverted (2) → the 5000-case test
+  - `Zone.parse` with table and tail swapped; a malformed start read as 0 (2) → guards of `Tests/DateZone.lean`
+  - `Zone.withTail`'s `next` without the cycle's end; `next` = t + 1 from the tail on (2) → the law proofs do not compile
+  - Lean's offsets against Node's at 7000 pseudo-random instants over the whole time-value range (3000 of them 1798 to 2432), nine
+    zones: all equal. This covers the offsets before 2041, which the implementer's *Open* leaves to the count.
+  - Whether the 400-year cycle holds in Node for all 418 IANA zones: only Asia/Gaza and Asia/Hebron break it (their tzdata lists
+    irregular transitions after 2041). `--zone` accepts the nine matrix zones only, so no run reaches them.
+- Regenerated artifacts: none listed, none changed (R4: nothing to run)
+- Flakes: none
+- Evidence: the commits of this branch
+- Deviations: 1 (touches amended on `main` first) and 2 (`SPAWNING_TESTS`) accepted. The decision on the truncated
+  `getTimezoneOffset` is accepted: the run still fails on it, and spec 007 §10 states how to recognise it.
+- Open: whoever adds a zone to `ZONES` must check that it follows its final rules from 2041; `zone-window.test.ts` fails if it does not.
+- Next: T-P2-138, if it lands second, keeps both entries in `spec/README.md` (append-only).
+
+train: ready
