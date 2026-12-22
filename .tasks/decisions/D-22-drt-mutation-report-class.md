@@ -28,7 +28,7 @@ T-RUN-07 added check-step 86 (`scripts/check-steps/86-drt-mutation-fresh.mjs`, `
 
 | D-11 condition | Verdict | Evidence |
 |---|---|---|
-| 1. A pure, deterministic function of committed inputs | **not guaranteed** | Full runs were `cmp`-identical (T-RUN-07 twice; T-RUN-EXIT implementer and reviewer, load 4 to 55). But each case has a wall-clock limit (`timeoutMs: 5000`, `packages/cli/src/commands/drt.ts`), and a Lean timeout is recorded as `div?`. Five `outside-only` mutants of the committed report carry `div?` counts (four in `iterative-role-names.ts`, one in `volume-quote.ts`). This is D-14's objection to `pr.json`. |
+| 1. A pure, deterministic function of committed inputs | **not guaranteed** | Full runs were `cmp`-identical (T-RUN-07 twice; T-RUN-EXIT implementer, at a 1-minute load between 4 and 55, and reviewer). But each case has a wall-clock limit (`timeoutMs: 5000`, `packages/cli/src/commands/drt.ts`), and a Lean timeout is recorded as `div?`. Five `outside-only` mutants of the committed report carry `div?` counts (four in `iterative-role-names.ts`, one in `volume-quote.ts`). This is D-14's objection to `pr.json`. |
 | 2. An offline in-repo generator within `pnpm check`'s budget | **fails** | It is offline and in the repository, but a full run (600 mutants) took about 4 h at `--jobs 3` (T-RUN-07) and about 2 h 15 min at `--jobs 6` (T-RUN-EXIT). |
 | 3. A `pnpm check` gate that fails when it is stale | **partial** | Step 86 compares only the `corpus` digest: `lean/TsLeanCorpus/Apps/*.lean`, the synthetic backward program's sources and its generated Lean. It does not see a hand-edited total, or a change of the mutant list, the `EQUIVALENT` register, the DRT harness or `lean/TsLean/**`. |
 
