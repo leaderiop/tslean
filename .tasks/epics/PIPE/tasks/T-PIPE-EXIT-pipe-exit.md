@@ -3,7 +3,7 @@ id: T-PIPE-EXIT
 title: "Close PIPE: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: PIPE
 lane: process
-status: review
+status: done
 owner: wf126-impl-T-PIPE-EXIT
 claimed_at: 2026-12-22T03:09Z
 size: S
@@ -85,7 +85,7 @@ D-01 §6 requires each epic exit to show, with commands, that the deepening happ
 ## Acceptance criteria
 - [x] `.tasks/reports/PIPE-exit.md` exists, with every check of Instructions step 2 recorded as pass (command + output).
 - [x] `.plan/GLOSSARY.md` has the four new rows, in alphabetical position.
-- [ ] `pnpm check` exits 0.
+- [x] `pnpm check` exits 0.
 - [x] `node .tasks/tracker.mjs` exits 0, and every C07.* finding shows `closed`.
 
 ## Pitfalls
@@ -135,3 +135,23 @@ D-01 §6 requires each epic exit to show, with commands, that the deepening happ
 - Tree before this commit: 71196f1d9; base a3f36ebc2. Regenerated artifacts: none. Mutations: none to run (no code changed); the red proofs above stand for them. Flakes: none.
 - Deviations: D-07 §Verification (not in step 2) expects every test that fails without Lean to name the missing toolchain; one test of `verify.test.ts` fails without naming it (report §5).
 - Open: none.
+
+### 2026-12-22T14:05Z · wf126-rev-T-PIPE-EXIT · review → done (approved, solo: epic exit)
+- Diff: 3 paths, all inside `touches` on `main`; no code changed; tracker diff empty. The report and the glossary rows were compared with the code.
+- **Ruling on the deletion check: accepted.** The `rg` prints 5 lines, all in `packages/cli/test/lean-toolchain.test.ts`: a local `lakePath` in a `resolveLake` test (71, 74) and spellings the seam gate must reject (354, 391, 412). The deleted code is gone and no source file matches.
+- **D-07 §Verification gap: confirmed, not blocking.** With `TSL_LAKE=/nonexistent`, 9 of 42 tests of `verify.test.ts` fail; "an ill-typed project is refused" fails on its empty stdout without naming the toolchain. `verify` itself prints the missing-toolchain message (probe below), so only the test's failure text falls short. No task filed.
+- Exit checks re-run (worktree at base a3f36ebc2):
+  - `check-lean-seam` → 0 (2147 files, 1 exemption: `src/`); L1 (both patterns) and L2 `rg` → no match; `check-extract-callers` → 0; `extractProgram` in `cli/src` → one comment
+  - probes: `TSL_LAKE=/nonexistent` verify, ill-typed analyze, fake lake 9.9.9 → exit 2 each with the expected message, no report written
+  - `pipeline.test.ts` with `TSL_LAKE=/nonexistent` → 60 passed; the 6 files of report §6 → 249 passed; `verify.test.ts` → 42 passed (T-P2-58's reproduction included)
+  - `lean-scenarios --check` → 0 (12 equal); steps 81, 82, 85 → 0; `verify.ts` 952 lines; one lakefile reader; C07.1 to C07.16 and C08.2 `closed`
+- Independent mutations, all caught except the last, all reverted:
+  - 8 scratch violations of L1 to L5 → exit 1 each (the allowed L5 import → 0); the 3 scripts from before T-PIPE-12 → exit 1 each
+  - `extractProgram` imported in `commands/analyze.ts` → the structural test of `pipeline.test.ts` and step 85 fail
+  - a recorded diagnostic of `sorry-proof` changed → `lean-scenarios --check` exits 1, naming the call and field
+  - the free-text `description` of a scenario changed → passes, as designed (only `calls` are derived)
+- Cheap gates: `typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff` → 0; `tests/check-plan.test.ts` → 0
+- Rebased onto c99ea4d7b (T-P6-77 merged meanwhile); seam gate, extract-callers, L1 and deletion `rg`, `check-plan` repeated there: same results. R4: no regenerated artifact listed.
+- Full gate, once, on the rebased tree: `TSL_CHECK_PROFILE=ci pnpm check` → exit 0, "all steps passed"; vitest 17419 passed, 3 failed, the known `evaluate-decision.differential` tests. Skipped by the profile: step 68 and 6 test files (D-21).
+- `node .tasks/tracker.mjs`: only "TRACKER.md is stale" on the branch; re-run on the merge result after `--write`.
+- baseline-only: yes
