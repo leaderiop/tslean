@@ -3,7 +3,7 @@ id: T-TRK-44
 title: "Record the DRT mutation report (`.reports/tsl/drt/mutation.json`, generator `scripts/drt-mutation.mjs`, gate check-step 86) in the D-11 regenerated class, or rule it out, by a superseding decision"
 phase: TRK
 lane: process
-status: in-progress
+status: review
 owner: wf122-impl-T-TRK-44
 claimed_at: 2026-12-22T03:10Z
 size: S
@@ -64,9 +64,9 @@ A decision `D-22` says whether `.reports/tsl/drt/mutation.json` is a D-11 regene
 - **Deleted:** none. **Kept unchanged:** `tests/drt-mutation-fresh.test.ts` and check-step 86.
 
 ## Acceptance criteria
-- [ ] `.tasks/decisions/D-22-drt-mutation-report-class.md` exists, is Decided, and names the report, its generator and check-step 86
-- [ ] `node scripts/check-plan.mjs` exits 0; `npx vitest run tests/check-plan.test.ts` exits 0
-- [ ] PROTOCOL §8 and `.tasks/README.md` agree with D-22 (`rg -n 'drt/mutation.json' .plan/PROTOCOL.md .tasks/README.md`)
+- [x] `.tasks/decisions/D-22-drt-mutation-report-class.md` exists, is Decided, and names the report, its generator and check-step 86
+- [x] `node scripts/check-plan.mjs` exits 0; `npx vitest run tests/check-plan.test.ts` exits 0
+- [x] PROTOCOL §8 and `.tasks/README.md` agree with D-22 (`rg -n 'drt/mutation.json' .plan/PROTOCOL.md .tasks/README.md`)
 - [ ] `pnpm check` exits 0 (§7 exception (a): the diff touches `scripts/**`)
 
 ## Pitfalls
@@ -78,3 +78,26 @@ A decision `D-22` says whether `.reports/tsl/drt/mutation.json` is a D-11 regene
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-22T04:23Z · wf122-impl-T-TRK-44 · in-progress → review
+- Did: wrote D-22. Ruling: `.reports/tsl/drt/mutation.json` is **not** a D-11 regenerated artifact. It fails condition 2 (a run takes hours), meets condition 3 only in part (step 86 compares the corpus digest, not the content), and condition 1 is not guaranteed (wall-clock `div?` outcomes in 5 mutants). It stays exclusive, with rules M1 to M5 for a task that changes the corpus text. PROTOCOL §8 has the note, the `.tasks/README.md` regenerated row names the exclusion, and the `REGENERATED` comment in `scripts/check-plan.mjs` cites D-22 (comment only: no behaviour change, the list stays at seven globs). Two tests added to `tests/check-plan.test.ts`. `scripts/drt-mutation.mjs`, the report and check-step 86 are untouched.
+- Acceptance:
+  - D-22 exists with `status: decided` and names the report, its generator and check-step 86.
+  - `node scripts/check-plan.mjs` → exit 0; `npx vitest run tests/check-plan.test.ts` → exit 0, 221 passed (219 before the edit).
+  - `rg -n 'drt/mutation.json' .plan/PROTOCOL.md .tasks/README.md` → `.plan/PROTOCOL.md:219`, `.tasks/README.md:103`, both saying what D-22 says.
+  - `pnpm check` exits 0: deferred to §9 step 5 (left unticked). Implementer run under §7 exception (a), once, detached, load 21 at start: exit 0, "all steps passed"; vitest 17634 passed, 3 failed, all the known `evaluate-decision.differential` failures.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs --touches-diff T-TRK-44` → 0 (6 paths, all inside); check-step `10-plan-lint` alone → ok; `node scripts/drt-mutation.mjs --check-fresh` → 0 (corpus 27d3bc9b48cbc03a); `npx vitest run tests/check-plan.test.ts tests/vitest-projects.test.ts` → 228 passed. No package touched.
+- Tree: 00a63d60ef77b6fc9f4b2833ada54f718c1ad709 (before this entry); base 0d14d8c3b.
+- Baseline-only: yes.
+- Probes (`mutation → killing test`, `tests/check-plan.test.ts`, each restored with `git checkout`): 4/4 killed.
+  - M1 add the report to `REGENERATED` → "does not exempt the DRT mutation report, which stays exclusive (D-22)" and "lists exactly the seven regenerated globs …".
+  - M2 widen the generality glob to `.reports/tsl/**` → the same two, and "exempts the generality census (D-14) but not the qadi census …".
+  - M3 delete the PROTOCOL §8 note → "names the DRT mutation report in §8 as outside the regenerated class …".
+  - M4 the note says "shared" instead of "exclusive" → the same test.
+- Regenerated artifacts: unchanged. Hubs: none held.
+- Flakes: none.
+- Deviations:
+  1. **No agent panel met.** The Deliverables ask for a panel ruling with its record; this agent had no tool to convene one. D-22 says so (`decided_by`, "Panel record"). The ruling keeps the status quo and relaxes no gate. The reviewer judges it independently, or asks the orchestrator for a panel.
+  2. D-22 supersedes nothing: the class was not extended, so D-11 and D-14 stand.
+- Open: T-P2-138 (claimed) lists `lean/TsLeanCorpus/**` but not the report. If its corpus text changes, step 86 fails and its owner must amend its `touches` and run the generator (D-22 M2, M3). Its task file was not edited here.
+- Next: reviewer, solo (§7 exception (a), §9 step 5).
