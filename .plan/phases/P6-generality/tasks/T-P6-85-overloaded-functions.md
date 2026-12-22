@@ -3,9 +3,9 @@ id: T-P6-85
 title: "An overloaded function is extracted through its implementation: `sameDay` and `diffDays` of tempo"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf132-impl-T-P6-85
+claimed_at: 2026-12-22T23:24Z
 size: M
 priority: critical-path
 depends_on: [T-P6-60]
@@ -18,7 +18,7 @@ touches:
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-363
 ---
 
 # T-P6-85 — overloaded functions
