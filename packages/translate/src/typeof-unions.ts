@@ -129,7 +129,7 @@ export function typeofNarrowing(from: TsirType, to: TsirType, decls: TypeDecls, 
     const arms = kept.map((tag) => `| ${typeofCtorName(names, union, tag)} v => some (${typeofCtorName(names, sub, tag)} v)`)
     // A wildcard arm only for the kinds the target lacks: Lean rejects a redundant alternative.
     const rest = kept.length < tags.length ? " | _ => none" : ""
-    return `(fun (u : ${unionRef(names, union)}) => match u with ${arms.join(" ")}${rest})`
+    return `(fun (o : ${unionRef(names, union)}) => match o with ${arms.join(" ")}${rest})`
   }
   const tag = memberTagOf(to, decls)
   if (tag === undefined || memberOfTag(union, tag, decls) === undefined) return undefined

@@ -2245,7 +2245,7 @@ function mayHoldDate(ctx: LowerContext, type: TsirType): boolean {
  * every other `instanceof` (another constructor, an operand with an object member that is no `Date`): the caller refuses
  * it as before. The operand's type is read before it is lowered, so nothing is lowered twice. */
 function lowerInstanceofDate(ctx: LowerContext, node: Node, left: Node, right: Node): Lowered | undefined {
-  if (right.kind !== SyntaxKind.Identifier || certain(() => ctx.adapter.nodeText(right)) !== "Date" || !isEsGlobalAt(ctx.adapter, right)) return undefined
+  if (esGlobalName(ctx, right) !== "Date") return undefined
   const typed = typeAt(ctx, left)
   if (!("type" in typed) || !mayHoldDate(ctx, typed.type)) return undefined
   const operand = lowerExpr(ctx, left)

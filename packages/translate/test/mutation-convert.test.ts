@@ -290,7 +290,7 @@ describe("a value into a union of primitive members (intoTypeofUnion, T-P6-08)",
 
   it("`x as Sub` onto a union of fewer kinds projects with a wildcard for the kinds it drops", () => {
     expect(show(R("SNB"), R("SN"), CAST)).toBe(
-      `let nonNull_1 ← ((fun (u : ${NS}.Sum_SNB) => match u with | ${NS}.Sum_SNB.string v => some (${SN}.string v) | ${NS}.Sum_SNB.number v => some (${SN}.number v) | _ => none) v)${GETDM}\nnonNull_1`,
+      `let nonNull_1 ← ((fun (o : ${NS}.Sum_SNB) => match o with | ${NS}.Sum_SNB.string v => some (${SN}.string v) | ${NS}.Sum_SNB.number v => some (${SN}.number v) | _ => none) v)${GETDM}\nnonNull_1`,
     )
     // a kind the cast target holds and the source does not: no projection
     expect(show(R("SN"), R("NB"), CAST)).toBe(refused("SN", "NB", "self at body[0].value.arg"))
