@@ -17,10 +17,10 @@ touches:
   - "packages/front/src/extract.ts"
   - "packages/front/test/nondeterministic-externals.test.ts"
   - "packages/front/test/fixtures/nondeterministic-externals/**"
-  - "spec/components/005-tsir-v0.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
   - "fixtures/README.md"
+  - "spec/components/013-tsl-report.md"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
