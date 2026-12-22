@@ -3,9 +3,9 @@ id: T-P6-80
 title: "The DRT's zone is right after 2041: the oracle's zone of an offset table repeats the zone's final rules over the 400-year Gregorian cycle, so an instant past the table is no false divergence"
 phase: P6
 lane: lean
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf127-impl-T-P6-80
+claimed_at: 2026-12-22T13:08Z
 size: M
 priority: normal
 depends_on: [T-P6-77]
@@ -13,12 +13,13 @@ human_gate: null
 touches:
   - "lean/TsLean/Lib/DateZone.lean"
   - "packages/drt/src/zones.ts"
-  - "packages/drt/test/zone-window*.test.ts"
+  - "packages/drt/test/zone-window.test.ts"
   - "spec/components/007-ownership-tier1.md"
   - "spec/README.md"
 kpis: []
 adrs: []
 evidence: []
+ccr: CCR-EL-357
 ---
 
 # T-P6-80 — a zone's offsets after the end of its table (realm.8, DRT only)
