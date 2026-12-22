@@ -3,7 +3,7 @@ id: T-TRK-20
 title: "PROTOCOL §7 cheap gate names every generator --check a translator or tsir change can move"
 phase: TRK
 lane: process
-status: claimed
+status: in-progress
 owner: wf129-impl-T-TRK-20
 claimed_at: 2026-12-22T21:16Z
 size: S
