@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.36 |
+> | Revision | 1.37 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.37 (2026-12-23): CCR-EL-362 — T-P6-81 states what the code does since T-P6-57 (CCR-EL-360; EL-COMP-005 §6; realm.7). §10 *Located reliances*: each test `x instanceof Date` relies on the seventh assumption, next to the member calls and numbered with them in source order, and the two are its whole trusted surface; *No other value becomes one*: a cast into a union with a `Date` member (`string \| Date`) of a value that is neither a primitive nor typed with that `Date` is refused `TSL-E305`, as a cast into `Date`; *Excluded inputs* states the answer of the test on each. §13 names the tests among the per-declaration reliances. The statement of realm.7, the rules and the code are unchanged. |
 > | Change History | 1.36 (2026-12-22): CCR-EL-361 — T-P6-60 (H-18 option (a), D-17; EL-COMP-006 §4, EL-COMP-008, EL-COMP-009 §8.1). §10 adds *Clock reads*: `new Date()` and `Date.now()` are inputs of the run, not an assumption about it, so the assumptions stay eight. A function that reads the clock takes the reads of its run as a `TsLean.JsDate.Clock`, one value per position, each a time value and otherwise unconstrained; a read with no position of its own (in a loop, a function value, an Effect computation or a module constant) stays refused `TSL-E214`. The seventh's *Writes* no longer lists `new Date()` and `new Date(s)` among the refused calls. |
 > | Change History | 1.35 (2026-12-22): CCR-EL-357 — T-P6-80 (realm.8). §10 *The window of the table*: the zone of a DRT run is right after 2041. A zone that still changes its offset there is given with the table of the 400 years from 2041, which the oracle repeats, so a drawn instant past the table is no longer a false divergence. *Excluded inputs and a finding* states how a DRT run reports V8's truncated `getTimezoneOffset`: as a divergence that fails the run. realm.8 and every theorem are unchanged. |
 > | Change History | 1.34 (2026-12-22): CCR-EL-356 — T-P6-77 (realm.8). §10 *The DRT rule*: the product run has zones. `ts-lean drt --zone <name>` runs a program that reads local time in one zone of the matrix and `--zones matrix` in each, in processes started with that `TZ` and `TSL_ZONE`, the table derived by `packages/drt/src/zones.ts`; a run that states no zone outside UTC, and a zone for a program that reads no local time, exit 2. The window of the table (1800 to 2041) and what a run reports outside it are stated. |
@@ -975,14 +976,23 @@ value typed `Date` HAS the slot and the intrinsic prototype chain those members 
 - *No other value becomes one.* Inside verified code a flow into `Date` from a value that is not
   one is refused: a cast `o as Date` of another type (`TSL-E305`, as §6 refuses a non-record value
   flowing into a declared record, T-P3-15), an object literal (no record type maps to `Date`,
-  `TSL-E214`), a subclass instance (`TSL-E121`).
+  `TSL-E214`), a subclass instance (`TSL-E121`). The same holds for a union of primitive members
+  and `Date` (`string | Date`, T-P6-57; EL-COMP-005 §3): a cast into it of a value that is neither
+  a primitive nor typed `Date` or such a union (an `object`, an `unknown`, a record, a
+  `string | string[]`) is `TSL-E305`; a cast into it of a primitive or of a `Date` is admitted.
 - *Located reliances.* A member call on a `Date`-typed receiver that is not a fresh intrinsic
   `Date` of verified code (`new Date(…)`, which builds its slot directly, §21.4.2.1, and never
   calls an overridable member) relies on the seventh: the declaration carries a located
   `a:realm.7.<name>.<n>` at the call (n from 1 in source order), in the module's assumptions next
   to the module-wide `a:realm.7`, and in `ExtractResult.realmReliances`, the same way the sixth's
   spreads do. The number-hint coercion of a `Date` (below) is a call of its `valueOf` and relies on
-  it likewise. `new Date(d)` reads `d`'s slot directly and relies on nothing. The reliances are the
+  it likewise. So does every test `x instanceof Date` (T-P6-57; the `typeTest` `instanceof` of
+  EL-COMP-005 §6), whatever its operand, a fresh `Date` included: the model answers `true` for the
+  `Date` value because %Date.prototype% of this realm is assumed on its prototype chain. The
+  declaration carries a located `a:realm.7.<name>.<n>` at the test, and tests and member calls share
+  one numbering, in source order: `a instanceof Date`, then `a.getTime()`, then `b instanceof Date`
+  are `.1`, `.2` and `.3`. A `typeof` test on a union with a `Date` member relies on nothing, and
+  neither does `new Date(d)`, which reads `d`'s slot directly. These calls and tests are the
   assumption's whole trusted surface: realm.7 is not falsifiable by the DRT (a generator only
   produces real Dates, and a `Date` has no tsl-value/0 codec), so they are kept exact.
 - *Coercion.* Date's `valueOf` and `[Symbol.toPrimitive]` are ES-lib declarations, so `TSL-E310`'s
@@ -1004,8 +1014,10 @@ value typed `Date` HAS the slot and the intrinsic prototype chain those members 
   instance whose override is reached without a copy (`class S extends Date { getTime() { return 7 } }`);
   `Object.create(Date.prototype)`, whose `getTime()` throws a `TypeError` (no slot); a cross-realm
   Date, `vm.runInNewContext("new Date(0)") instanceof Date === false`; a Date whose prototype was
-  changed by `Object.setPrototypeOf`. On each, Node throws or calls user code and the model returns
-  a value.
+  changed by `Object.setPrototypeOf`. On a member call Node throws, or calls a member that is not
+  this realm's intrinsic, and the model returns a value. On the test `x instanceof Date`, Node answers `false` for a cross-realm
+  Date and for one whose changed prototype chain no longer holds %Date.prototype%, where the model
+  answers `true`.
 
 The eighth (human gate H-17, D-17; T-P6-54) is what admits LOCAL time. ECMA-262 leaves the host's
 offset function implementation-defined (§21.4.1.25 LocalTime(t) = t + offset(t), §21.4.1.26 UTC(x)
@@ -1167,7 +1179,8 @@ transitively. Refusing can change another declaration's verdict (a call site dis
 passes run to a fixpoint; the set of declarations only shrinks. The facts of §2 are then written
 into every surviving function's `ownership` field, and every module receives the eight realm
 assumptions of §10, then the per-declaration reliances on the sixth, those on the seventh (one per
-`Date` member call on a receiver that is not a fresh `new Date(…)`, T-P6-52), those on the eighth
+`Date` member call on a receiver that is not a fresh `new Date(…)`, T-P6-52, and one per test
+`x instanceof Date`, T-P6-57), those on the eighth
 (one per local-time member call, T-P6-54) and the declared exact
 boundaries of its surviving functions (§6).
 

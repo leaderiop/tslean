@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-016 |
-> | Revision | 1.24 |
+> | Revision | 1.25 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.25 (2026-12-23): CCR-EL-362 — T-P6-81 states what the code does since T-P6-57 (CCR-EL-360; EL-COMP-005 §3 and §6, EL-COMP-007 §10): the `BinaryExpression` row names `instanceof`, modelled as `x instanceof Date` over a value typed `Date` or a union of primitive members and `Date` and refused `TSL-E213` otherwise, and the `UnionType` row names that union. No code changes. |
 > | Change History | 1.24 (2026-12-22): CCR-EL-361 — T-P6-60 (H-18, D-17; EL-COMP-006 §4, EL-COMP-007 §10 *Clock reads*): `Date.now()` (`CallExpression`) and `new Date()` (`NewExpression`) are modelled, the call forms `Date.now` / `Date.new:now`, each a fresh input of the run; in a loop, a function value, an Effect computation or a module constant they stay `TSL-E214`. |
 > | Change History | 1.23 (2026-12-21): CCR-EL-351 — T-P6-55 (D-17; EL-COMP-006 §4, EL-COMP-007 §10): `NewExpression` of `Date` with a string is modelled, the call form `Date.new:parse` over the Date Time String Format (ECMA-262 §21.4.1.32; a date-time string without an offset is local time, realm.8); `Date.parse(s)` of a string is the form `Date.parse`. A string outside the format fails `unsupported` at run time. |
 > | Change History | 1.22 (2026-12-19): CCR-EL-314 — T-P6-54 (realm.8, EL-COMP-007 §10) models local time: on a `Date` receiver the local getters (`getFullYear` … `getMilliseconds`, `getDay`) and `getTimezoneOffset` are the `Date.getLocal` form and the local setters `setFullYear` … `setMilliseconds` over plain numbers the `Date.setLocal` form (`CallExpression`), translated over the parametric zone `TsLean.JsDate.Zone`; `getYear`/`setYear` (Annex B) stay TSL-E214. |
@@ -109,7 +110,7 @@ table of language constructs, never of project idioms (ADR-EL-001).
 | `AwaitExpression` | refused (TSL-E214) | TSL-E214 — await is outside the v0 subset |
 | `PrefixUnaryExpression` | modelled or refused | `-` → num neg, `!` → not; `+d` / `-d` of a `Date` read its time value (`Date.timeValue`, T-P6-52); `++`/`--` desugar at statement level; others refuse |
 | `PostfixUnaryExpression` | refused (TSL-E215) | TSL-E215 — `++`/`--` desugar at statement level |
-| `BinaryExpression` | modelled or refused | type-directed: numeric ops (a `Date` operand of a relational or an arithmetic operator other than `+` is its time value, `Date.timeValue`, T-P6-52), eq/ne, logic and/or/nullish, strConcat; loose equality E200 (except two operands of one primitive type, lowered as strict equality, T-P6-68), `in` E201 (except `k in v` over the `unknown` carrier narrowed to an object: the `Reflect.has:unknown` form, T-P0-77), comma E204, invalid `+` mix E212, assignment E215 |
+| `BinaryExpression` | modelled or refused | type-directed: numeric ops (a `Date` operand of a relational or an arithmetic operator other than `+` is its time value, `Date.timeValue`, T-P6-52), eq/ne, logic and/or/nullish, strConcat; loose equality E200 (except two operands of one primitive type, lowered as strict equality, T-P6-68), `in` E201 (except `k in v` over the `unknown` carrier narrowed to an object: the `Reflect.has:unknown` form, T-P0-77), `instanceof` E213 (except `x instanceof Date`, the ES-lib `Date` by origin, over a value typed `Date` or a union of primitive members and `Date`, absent or not: the `typeTest` `instanceof`, realm.7, T-P6-57), comma E204, invalid `+` mix E212, assignment E215 |
 | `ConditionalExpression` | modelled | `cond` |
 | `YieldExpression` | refused (TSL-E252) | TSL-E252 bare yield inside owned blocks; TSL-E238 outside |
 | `ClassExpression` | refused (TSL-E214) | TSL-E214 — class expressions |
@@ -154,7 +155,7 @@ per type).
 | `TupleType` | modelled | `tuple`; rest/optional members refuse TSL-E115. **Deliberate limits** (EL-COMP-008 revision 1.34, `TSL-E500` and `TSL-E512`): a tuple is a product, not a list, so an array method or external called on a tuple receiver (`t.map(f)`, `t.filter(p)`, `t.flatMap(f)`) is refused `TSL-E500`, and a mutating one (`t.reverse()`, `t.sort()`) is refused `TSL-E313` by the front; there is no tuple-to-tuple conversion, so a tuple flowing into a tuple type of other member types (widened member by member: `[number, Circle]` into `[number, Shape]`, `[number, string]` into `[number, string \| undefined]`) is refused `TSL-E512`, as is a tuple flowing into an array type |
 | `OptionalType` | modelled | option wrapping |
 | `RestType` | refused (TSL-E115) | TSL-E115 — rest members in tuples |
-| `UnionType` | modelled | string-literal unions → enum; one-sided undefined/null → option; both null and undefined with another member → the option whose `none` is `both` (T-P6-56; an optional field that also admits null, or a nil beneath the option's nils → TSL-E123); discriminated unions; otherwise TSL-E103 |
+| `UnionType` | modelled | string-literal unions → enum; one-sided undefined/null → option; both null and undefined with another member → the option whose `none` is `both` (T-P6-56; an optional field that also admits null, or a nil beneath the option's nils → TSL-E123); discriminated unions; primitive members and the ES-lib `Date` (`string \| Date`) → a `typeofUnion` with a `Date` member (T-P6-57, EL-COMP-005 §3); otherwise TSL-E103 |
 | `IntersectionType` | modelled or refused | object merges → record; non-object members refuse TSL-E108 |
 | `ConditionalType` | refused (TSL-E105) | TSL-E105 — unresolved conditional types |
 | `InferType` | refused (TSL-E105) | TSL-E105 — infer types |

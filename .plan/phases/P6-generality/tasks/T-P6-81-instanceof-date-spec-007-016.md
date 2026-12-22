@@ -3,7 +3,7 @@ id: T-P6-81
 title: "Spec 007 §10 and spec 016 state the `instanceof Date` test: its located realm.7 reliance and its coverage row"
 phase: P6
 lane: process
-status: claimed
+status: in-progress
 owner: wf132-impl-T-P6-81
 claimed_at: 2026-12-22T23:24:30Z
 size: S
