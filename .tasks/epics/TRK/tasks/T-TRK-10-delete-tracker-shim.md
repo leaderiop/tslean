@@ -3,9 +3,9 @@ id: T-TRK-10
 title: "Delete the .tasks/tracker.mjs shim and its tests, rewrite live citations, and make 'no live citation of tracker.mjs' a gate"
 phase: TRK
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf129-impl-T-TRK-10
+claimed_at: 2026-12-22T19:05:54Z
 size: M
 priority: normal
 depends_on: [T-TRK-17, T-TRK-11, T-TRK-12, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-27, T-TRK-28, T-TRK-30, T-TRK-32, T-TRK-39, T-TRK-40, T-P2-96, T-P2-101, T-TRK-42, T-TRK-43, T-TRK-44, T-TRK-45]
