@@ -3,7 +3,7 @@ id: T-TRK-44
 title: "Record the DRT mutation report (`.reports/tsl/drt/mutation.json`, generator `scripts/drt-mutation.mjs`, gate check-step 86) in the D-11 regenerated class, or rule it out, by a superseding decision"
 phase: TRK
 lane: process
-status: review
+status: blocked
 owner: wf122-impl-T-TRK-44
 claimed_at: 2026-12-22T03:10Z
 size: S
@@ -64,7 +64,7 @@ A decision `D-22` says whether `.reports/tsl/drt/mutation.json` is a D-11 regene
 - **Deleted:** none. **Kept unchanged:** `tests/drt-mutation-fresh.test.ts` and check-step 86.
 
 ## Acceptance criteria
-- [x] `.tasks/decisions/D-22-drt-mutation-report-class.md` exists, is Decided, and names the report, its generator and check-step 86
+- [ ] `.tasks/decisions/D-22-drt-mutation-report-class.md` exists, is Decided, and names the report, its generator and check-step 86
 - [x] `node scripts/check-plan.mjs` exits 0; `npx vitest run tests/check-plan.test.ts` exits 0
 - [x] PROTOCOL §8 and `.tasks/README.md` agree with D-22 (`rg -n 'drt/mutation.json' .plan/PROTOCOL.md .tasks/README.md`)
 - [ ] `pnpm check` exits 0 (§7 exception (a): the diff touches `scripts/**`)
@@ -101,3 +101,19 @@ A decision `D-22` says whether `.reports/tsl/drt/mutation.json` is a D-11 regene
   2. D-22 supersedes nothing: the class was not extended, so D-11 and D-14 stand.
 - Open: T-P2-138 (claimed) amended its `touches` with the report on `main` (65792e70f) while this task ran. Under D-22 it holds the report exclusively and its implementer runs the generator once (M2, M3). Its task file was not edited here.
 - Next: reviewer, solo (§7 exception (a), §9 step 5).
+
+### 2026-12-22T04:24Z · wf122-rev-T-TRK-44 · review → blocked
+- Verdict: BLOCKED by a decision (§10), not approved. Reviewed head 7e2caee54 (tree f5cdaccf09fc3fad0d362e887ef1a07df487378e), base a6443ee17. The technical content passes; the authority for the ruling is missing.
+- Blocker: the Deliverables require D-22 to be "decided by the agent panel on the owner's behalf", and Instruction 1 requires "status Decided, with the panel record". No panel met: D-22 says one agent decided. The owner's delegation is to a multi-agent panel, and one reviewer is not a panel, so approval here would not supply it. The "status quo" argument covers only the class staying closed. M1 to M5 and the PROTOCOL §8 note are new binding rules (who runs an hours-long generator, when a rebase voids it, what the train does). The reviewer cannot convene a panel either.
+- Unblocking condition: the orchestrator convenes a panel (or the owner rules) on Options A, B and C of D-22. Then:
+  - [ ] D-22 `decided_by` and "Panel record" cite that panel (run id, members, dissents) or the owner's ruling;
+  - [ ] if the answer differs from Option B or M1 to M5, D-22, PROTOCOL §8, `.tasks/README.md`, the `check-plan.mjs` comment and the two tests follow it;
+  - [ ] status back to `review`; acceptance line 1 (unticked here) is ticked again.
+- Reviewer's input to the panel, not a ruling: Option B looks right. Facts checked: `timeoutMs: 5000` and `div?` in the DRT code; five `outside-only` mutants with `div?` (4 iterative-role-names, 1 volume-quote); 600 mutants; about 4 h at `--jobs 3` and 2 h 15 min at `--jobs 6` per the T-RUN-07 and RUN-exit records; step 86 compares only the corpus digest; T-P2-138 is the only other open task that lists the report.
+- Acceptance: `node scripts/check-plan.mjs` → 0; `npx vitest run tests/check-plan.test.ts` → 0, 221 passed; the `rg` line finds the rule in both files, and they agree with D-22; `pnpm check` → not run (§9 step 5 is only for an approval).
+- Cheap gates: `pnpm typecheck:packages` → 0; `check-front-hygiene` → 0; `--touches-diff T-TRK-44` → 0 (6 paths); tracker diff empty; check-steps 10 and 86 → ok. Report, generator and check-steps unchanged.
+- Probes (6 run, 2 killed, 4 survived, each restored): exempt the report through `APPEND_ONLY` → killed; the note names check-step 88 → killed. Survivors, all in rule prose: the generator gains `--only x`; "the train regenerates"; the implementer "never" runs it; `.tasks/README.md` says the report **is** in the class. Not blocking; when the text is next edited, a README assertion in the D-22 test would close the last one.
+- Baseline-only: not applicable (no full run). Regenerated artifacts: unchanged. Flakes: none.
+- Deviations: 1 (no panel) not accepted, it is the blocker; 2 (supersedes nothing) accepted if the panel keeps Option B.
+- Open: T-TRK-10 waits on this task. T-P2-138 is not affected: the report is exclusive under §3 rule 4 and step 86 is strict on `main` today, whatever D-22 says.
+- Next: after the panel, a short re-review of the new diff, then solo (§7 exception (a)).
