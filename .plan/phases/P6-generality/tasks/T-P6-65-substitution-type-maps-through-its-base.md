@@ -3,7 +3,7 @@ id: T-P6-65
 title: "A substitution type (`NoInfer<T>`, a conditional's true-branch `T`) maps through its base type parameter's binding; the monomorphizer infers through it"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf125-impl-T-P6-65
 claimed_at: 2026-12-22T08:09:05Z
 size: S
@@ -33,7 +33,7 @@ evidence: []
 
 # T-P6-65 — A substitution type maps through its base type parameter's binding
 
-> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-16](T-P6-16-type-parameters-in-bodies.md)
 > **Filed by:** T-P6-16 (wf90-impl-T-P6-16, 2026-12-16), its Instruction 2, which needs an adapter read that file could not take.
 
@@ -70,7 +70,7 @@ T-P6-16 measured it on its fixture (`packages/front/test/fixtures/type-parameter
 
 - [x] tests: `pnpm vitest run packages/front/test/substitution-base.test.ts` → exit 0
 - [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88); the handoff lists every group that moved
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -236,3 +236,10 @@ T-P6-16 measured it on its fixture (`packages/front/test/fixtures/type-parameter
 - Baseline-only: n/a (no full run).
 
 train: ready
+
+### 2026-12-22T12:23Z · wf125-train-1 · review → done
+- full gate: train wf125-train-1, `TSL_CHECK_PROFILE=ci pnpm check` → exit 0, "run-check: all steps passed" (17408 passed, 3 failed; the 3 are the known `evaluate-decision.differential` baseline). This ticks the "`pnpm check` exits 0" line. The profile skips step 68 and the files that start Stryker (PROTOCOL §14, D-21).
+- Stack: this task alone, on main 57186b069 (gate tree 45398e626). `main` did not move during the gate.
+- R4: `node scripts/tsl-census.mjs --corpus generality` on the stack top → exit 0, no file changed.
+- Load: 22.17 (1-minute) at the start of the gate. Flakes: none.
+- Baseline-only: yes.
