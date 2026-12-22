@@ -577,3 +577,11 @@ Sizes: S = 185, M = 237, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P8-02](phases/P8-heap/tasks/T-P8-02-heap-prototype.md) | Prototype: verify three refused aliasing examples | lean | L |  | T-P8-01 |  | `todo` | — |
 | [T-P8-03](phases/P8-heap/tasks/T-P8-03-tag-correlated-any-narrowing-memo.md) | Research memo (ADR candidate): tag-correlated narrowing of written any (zod getParsedType pattern) | front | M |  | T-P6-EXIT |  | `todo` | — |
 | [T-P8-EXIT](phases/P8-heap/tasks/T-P8-EXIT-p8-exit.md) | P8 research exit memo | lean | S |  | T-P8-02 |  | `todo` | — |
+
+## Active in .tasks
+
+> `.tasks` tasks (federated root, D-01) that are claimed, in progress or in review. Check their `touches` before claiming; the full view is [`.tasks/TRACKER.md`](../.tasks/TRACKER.md).
+
+| ID | Task | Status | Owner | Touches |
+|---|---|---|---|---|
+| [T-TRK-EXIT](../.tasks/epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `claimed` | wf130-impl-T-TRK-EXIT | `.tasks/reports/FINAL.md` |
