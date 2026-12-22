@@ -37,6 +37,8 @@ touches:
   - "spec/README.md"
   - ".reports/tsl/census/generality/**"
   - "packages/cli/test/string-or-date-union.test.ts"
+  - "packages/front/test/alias-chains.test.ts"
+  - "packages/translate/test/mutation-convert.test.ts"
 hub_exclusive: []
 kpis: [TSL-C3, TSL-S3]
 adrs: [ADR-EL-005]
