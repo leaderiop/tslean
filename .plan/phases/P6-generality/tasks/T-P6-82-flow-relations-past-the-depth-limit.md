@@ -3,7 +3,7 @@ id: T-P6-82
 title: "The three flow relations decide every nesting depth: no widened record or non-record value is extracted past a walk limit"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf131-impl-T-P6-82
 claimed_at: 2026-12-22T22:40Z
 size: M
@@ -46,11 +46,11 @@ The refusals protect against a model that differs from JavaScript (a dropped key
 4. Audit every other depth-limited walk of `packages/front/src` (`rg -n 'depth >|depth >=' packages/front/src`): for each, state in the handoff what it answers past its limit and why that answer is the safe one. A walk that gives an unsafe answer is fixed here when it lies in the two touched files; otherwise file a task.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/deep-flow-relations.test.ts` → exit 0: for each relation, the flow is refused at limit − 1, limit, limit + 1 and at a depth near the mapper's bound; a recursive record pair that is safe is still extracted, one that is unsafe is refused; both terminate
-- [ ] No flow relation of the two files returns "nothing found" on a depth test; the audit table of instruction 4 is in the handoff
-- [ ] Hand-applied mutants: the old limit restored in each relation, and the pair key made unordered, are each killed
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check`, `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` and `node scripts/tsl-census.mjs --corpus generality --check` → exit 0, or each changed row is explained
-- [ ] `npx vitest run packages/front` → exit 0
+- [x] `npx vitest run packages/front/test/deep-flow-relations.test.ts` → exit 0: for each relation, the flow is refused at limit − 1, limit, limit + 1 and at a depth near the mapper's bound; a recursive record pair that is safe is still extracted, one that is unsafe is refused; both terminate
+- [x] No flow relation of the two files returns "nothing found" on a depth test; the audit table of instruction 4 is in the handoff
+- [x] Hand-applied mutants: the old limit restored in each relation, and the pair key made unordered, are each killed
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check`, `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` and `node scripts/tsl-census.mjs --corpus generality --check` → exit 0, or each changed row is explained
+- [x] `npx vitest run packages/front` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -62,3 +62,52 @@ The refusals protect against a model that differs from JavaScript (a dropped key
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-22T23:19Z · wf131-impl-T-P6-82 · in-progress → review
+- Did: `ownership/exact.ts` has `RelatedPairs`, the ordered pairs one walk has related; `widerRecordFlow` (`lower/expr.ts`), `missingOnWidening` and `nonRecordFlow` stop at a pair met before and have no depth. The exported signatures lose only their unused `depth` parameter. Hub `lower/expr.ts` shared 2/2, edit inside `widerRecordFlow` plus its one call and the import. New `packages/front/test/deep-flow-relations.test.ts` (20 tests; no file under `test/fixtures/deep-flow-relations/`: the source is generated per depth).
+- Reproduced red before the fix, nested arrays: `widerRecordFlow` refused at 7 and 8, extracted at 9, 10, 15 to 18 and 30; `missingOnWidening` and `nonRecordFlow` refused up to 16, extracted at 17, 18 and 30. `Array.from` over a `Map` whose values nest 9 arrays was extracted too. All are refused now.
+- **Termination.** Each side of a pair is a part of a root type or of a declaration, or a type built once from such a part: the option of an optional field, the reference to a variant's record, the `[key, value]` tuple of a `Map` at an iterable. Taking a built type apart gives back a declared part, so nothing grows. No case needed a bound.
+- **Completeness: instruction 2 as written was not enough.** "A pair met again adds nothing" is false for `missingOnWidening`, whose answer also says whether the gap is below the value (`nested`: deep exactness needed) or at it (shallow is enough). With the pair alone as key, `Bare { next }` into `Extra { next; extra? }` changes from refused to extracted for `{ next: inner }` with `inner` a parameter. Its key therefore holds the position (at the value, or below it); test `shallowExact`.
+- Acceptance:
+  - `npx vitest run packages/front/test/deep-flow-relations.test.ts` → exit 0, 20 passed (depths 7, 8, 9, 10, 15, 16, 17, 18, 30; the mapper's bound is 32)
+  - `rg -n 'depth' packages/front/src/ownership/exact.ts` → left: `keysWithin`, `describeType`, `holdsRecord` (audited below)
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0; `node --experimental-strip-types scripts/gen-loop-examples.mjs --check` → exit 0; `node scripts/tsl-census.mjs --corpus generality --check` → exit 0. No row changed
+  - `npx vitest run packages/front` → exit 0, 191 files, 9109 passed (before: 190 files, 9089 passed)
+  - `pnpm check`: deferred to §9 step 5
+- Cheap gates: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-82`, `node scripts/drt-mutation.mjs --check-fresh`, `npx vitest run packages/translate/test/convert.test.ts` (parity of `missingOnWidening` with the translator), `npx vitest run tests/vitest-projects.test.ts` → exit 0 each. Check-steps 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 85-extract-callers, 88-census-generality-fresh with `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>` → exit 0 each. These gates and the front suite ran before the rebase onto `8d4b7588a`, which brought only plan files and trackers; `deep-flow-relations.test.ts` was run again after it.
+- Cost: the front suite took 442 s before and 602 s after, but at a 1-minute load of 12.6 and 32.3, so the two are not comparable. Three alternating runs of both versions: `record-class-wider-value`, `ownership-exact` and `call-flows` tests, user CPU 110.6 / 113.4 / 115.3 s before, 109.8 / 116.5 / 116.0 s after; `extract` of zod 1.55 / 1.52 / 1.49 s before, 1.34 / 1.59 / 1.54 s after. No measurable cost.
+- Stack: the walks recurse, and `missingOnWidening` overflows between 899 and 3599 chained pairs (synthetic cycles of 31×29 pass, 61×59 raise `RangeError`). TypeScript stops first: it refuses the 31×29 program with `TS2321`, so `TSL-E001`. An overflow would be an error, not an accepted flow.
+- Baseline-only: yes for the front suite (no failure); full check not run.
+- Probes: 18 mutants, 18 killed by `deep-flow-relations.test.ts` (3 survived a first run and got the `it.each` on recursion through an array and one-sided options).
+  - old limit restored: `widerRecordFlow` (8) → depths 9 and up; `missingOnWidening` (16) → 17 and up; `nonRecordFlow` (16) → 17 and up
+  - key unordered → "a pair is ordered", "nonRecordFlow relates a parameter's pair…"; key without the position → "a recursive record missing a field misses it below the value too"; key without `from`, key without `to` → "two cycles of different lengths end…"
+  - pair not recorded, and the visit test removed in each of the three relations → the recursive tests; one set shared by all walks → depths 7 and up
+  - `missingField` started inside, `inside` dropped in `widenRecord` or on option/option → "a recursive record missing a field…"; dropped in `below`, into an option, out of an option → "missingOnWidening finds the field below the value when a record recurs through …"
+- **Audit of the other bounded walks of `packages/front/src` (instruction 4):**
+
+  | Walk | Past its limit | Safe? |
+  |---|---|---|
+  | `ownership/exact.ts` `keysWithin` (16) | `false`: not exact | yes, refuses |
+  | `ownership/exact.ts` `holdsRecord` (16) | `true`: may hold a record | yes, refuses |
+  | `ownership/exact.ts` `describeType` (4) | `…` | yes, message text only |
+  | `lower/expr.ts` `constantKeyValue`, `constantObjectLiteral` (64) | "not constant", with a reason | yes, refuses |
+  | `lower/call-flows.ts` inert-type test (8) | `false`: not shown to hold no record | yes |
+  | `lower/call-flows.ts` `relate`, `relateUnmapped` (8) | a residual (spec 007 R9b) | yes |
+  | `types/map-type.ts` (32), `types/schema.ts` `mapSchemaTypeText` (16) | `TSL-E118` | yes, refuses |
+  | `types/schema.ts` sibling constants (16) | `undefined`, which the caller refuses `TSL-E103` | yes, refuses |
+  | `types/structural.ts` `properlyContains` (16) | `false`: growth not seen | yes, the mapper's bound then refuses `TSL-E118` |
+  | `mono.ts` `unifyAgainst` (16) | `false`: type argument not resolved | yes, refuses |
+  | `tsapi.ts` `typeArgumentsOf` (8) | argument left out | yes, the parameter stays unsubstituted, so it is a residual |
+  | `tsapi.ts` `mentionsTypeParameter` (8) | `true` | yes, the type is not read as resolved |
+  | `specs.ts` `renderNested` (64) | the wrapper's parameter is `unknown` | yes, a spec can do less with it |
+  | `literal-range.ts` `carrierOf` (8) | no carrier named | yes, message text of a refusal already made |
+  | `nesting.ts` (256) | `TSL-E006` | yes, refuses |
+  | `throws.ts` `analyzeThrownTypes` (100 rounds) | stops, thrown types lost | **no**: filed T-P6-84 |
+
+  Outside the front: `translate/src/convert.ts` `plan` (16) finds no conversion, which is `TSL-E512`: refuses.
+- Hub `packages/front/src/lower/expr.ts`: clean (`git merge-tree --write-tree --name-only tsl/T-P6-60-clock-reads HEAD` → exit 0, after the rebase).
+- Regenerated artifacts: unchanged. Spec: unchanged, no CCR (007 §6 states no depth limit for these checks).
+- Flakes: none.
+- Deviations: (1) the path in the message changes for one kind of flow refused before: a recursive type whose gap comes after the recursive field. The old path repeated the field until the limit (`next.next.next.next.next.next.next.s.note`), the new one names an early occurrence (`next.s.note`). Paths of non-recursive flows are unchanged. (2) A second walk key, the position (above). (3) `touches` lists `test/fixtures/deep-flow-relations/**`, not used.
+- Open: filed on `main` in `3671983c9`, both soundness: **T-P6-83** (`widerRecordFlow` does not look at the fields of a record class; a first gap excused by shallow exactness hides a gap below it), which T-TRK-48 now waits for; **T-P6-84** (`throws.ts`, above), which T-TRK-47 now waits for. T-P6-EXIT depends on both.
+- Next: T-P6-83 starts from the `position` key.
