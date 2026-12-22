@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.19 |
+> | Revision | 1.20 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.20 (2026-12-22): CCR-EL-355 — T-P6-78: §4 states the register id of an assumption id that names its declaration without the module: the TSIR's id when one module carries it, `<id>@<module>` for each module when several do, so every row, theorem and entry carries the reliance of the module's own declaration (before, the second module's row and theorems lost it). The keys of `tsl-report/1` and the corpus report do not change. |
 > | Change History | 1.19 (2026-12-21): CCR-EL-353 — T-P6-59 (D-17, H-15): §4 states the realm-reliance count the text summary prints after its TSL-C3 line: the extracted declarations with a located `a:realm.6`, `a:realm.7` or `a:realm.8` reliance, once per realm and once in the total, the figure the generality census shows per library. No field of `tsl-report/1` changes and TSL-C3 does not move. |
 > | Change History | 1.17 (2026-12-18): CCR-EL-343 — T-P5-22 (ADR-EL-016, ADR-EL-014; EL-COMP-005 revision 1.33, EL-COMP-009 revision 1.24, EL-COMP-011 revision 1.14) states the register kind `input-domain` that T-P5-12 added without a spec change (§4): id `s:<module>#<fn>.<param name>`, scope the declaration, one entry per manifest `schemaDomains` row of an extracted declaration, with an optional `discharge` `{before, after, reason, schema, evidence}` that only `input-domain` entries carry; `after` and `reason` are `claims.judgeInputDomain` of the recorded `evidence` (for the corpus, `.reports/tsl/drt/pr.json`), the level stays ASSUMED; §6: `validateReport` admits the key and `claimInvariants` re-judges every discharge. |
 > | Change History | 1.18 (2026-12-19): CCR-EL-314 — T-P6-54 (realm.8, EL-COMP-007 §10): the `realm` register rows run `a:realm.1` … `a:realm.8`, and a `realm-reliance` row is also a located `a:realm.8.<name>.<n>` (a local-time member call of `Date`), from the manifest's `realmReliances` like the sixth's and the seventh's. |
@@ -370,6 +371,21 @@ Each entry has `level`, `statement`, `modules`, `decls` and `source`
 (`judgeAssumption`): a register entry is a trust point the claims beside it
 rest on, listed with the property and never a headline (§7, T-CLAIM-05, prints
 it per property). A report whose entry says anything else is refused (§6).
+
+**Same-named declarations (T-P6-78).** A TSIR assumption id that names a
+declaration (`a:realm.<n>.<name>…`, `a:exact.<fn>.<param>`,
+`a:effect.sequential.<name>`, `a:spec.<fn>.…`) does not name its module, so
+two modules that declare the same name carry the same id. Its register id is
+the TSIR's when one verified module carries it, and `<id>@<module>`
+(`a:realm.7.at.1@src/b.ts`) for each module when several do: one entry per
+declaration, with that declaration's `statement`, `source`, `modules` and
+`decls`, and the declaration's row and the theorems that reach it list that
+entry. A reliance is resolved by its id and its module, never by the id alone.
+The module-wide `a:realm.<n>` is one entry of every module. A counted id
+(`a:cast.<n>`, `a:nonNull.<n>`, …: a kind and a number, no name) keeps the
+TSIR's id: every row that has it lists it and `decls` lists every one of those
+declarations, while `statement` and `source` are those of the first module
+that carries it.
 
 **Input-domain discharge (T-P5-12, EL-COMP-011 §6).** An `input-domain` entry,
 and no other, carries `discharge: { before, after, reason, schema, evidence }`:

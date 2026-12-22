@@ -3,7 +3,7 @@ id: T-P6-78
 title: "A located realm reliance of a declaration is lost from the verify report when an earlier module declares the same name: both locate the id `a:realm.<k>.<name>.<n>`"
 phase: P6
 lane: evidence
-status: claimed
+status: in-progress
 owner: wf122-impl-T-P6-78
 claimed_at: 2026-12-22T03:10Z
 size: S
@@ -23,7 +23,7 @@ ccr: CCR-EL-355                     # reserve CCR-EL-NNN in the claim commit if 
 
 # T-P6-78 — Located reliances of same-named declarations in the verify report
 
-> **Status:** `claimed` · **Size:** S · **Lane:** evidence · **Priority:** critical-path
+> **Status:** `in-progress` · **Size:** S · **Lane:** evidence · **Priority:** critical-path
 > **Depends on:** [T-P6-59](T-P6-59-realm-reliance-census-column.md) (edits the same file; its count is already by declaration)
 > **Filed by:** wf121-impl-T-P6-59 (found while testing the realm-reliance count, 2026-12-22).
 > **Unblocks:** [T-P6-EXIT](T-P6-EXIT-p6-exit.md)

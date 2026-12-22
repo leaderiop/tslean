@@ -311,6 +311,22 @@ export function fixtureDeviations(root: string, file: string): { module: string;
   return out
 }
 
+/** An assumption id that carries a number and no name: `a:realm.7` (module-wide), `a:cast.1`, `a:trust-3`. */
+const COUNTED_ID = /^a:[A-Za-z]+[.-]\d+$/
+
+/** The register id of a module's TSIR assumption (EL-COMP-013 §4, T-P6-78). An id that names a declaration
+ * (`a:realm.7.<name>.<n>`, `a:exact.<fn>.<param>`, …) does not name its module: when several modules carry the same
+ * one, each gets an entry of its own, `<id>@<module>`, so no entry states another declaration's trust point. Every
+ * other id is the TSIR's. */
+function registerIds(modules: readonly TsirModule[]): (module: string, id: string) => string {
+  const carriers = new Map<string, Set<string>>()
+  for (const mod of modules) for (const a of mod.assumptions) {
+    const paths = carriers.get(a.id) ?? new Set<string>()
+    carriers.set(a.id, paths.add(mod.path))
+  }
+  return (module, id) => (!COUNTED_ID.test(id) && (carriers.get(id)?.size ?? 0) > 1 ? `${id}@${module}` : id)
+}
+
 export interface BuildContext {
   readonly root: string
   readonly lakeRoot: string
@@ -400,10 +416,11 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   // The assumption register: TSIR module assumptions (realm assumptions are
   // module-wide; the others are attributed to the declaration whose span
   // contains them, or that names them, e.g. `a:exact.<fn>.<param>`).
+  const registerIdOf = registerIds(ctx.modules)
   for (const mod of ctx.modules) {
     const owners = [...mod.functions, ...mod.constants].map((f) => ({ id: f.id as string, span: f.span, text: JSON.stringify(f) }))
     for (const a of mod.assumptions) {
-      const reliance = ctx.manifest.realmReliances.find((r) => r.id === a.id)
+      const reliance = ctx.manifest.realmReliances.find((r) => r.id === a.id && moduleOf(r.decl) === mod.path)
       let decl: string | null = reliance?.decl ?? null
       const exact = /^a:exact\.([^.]+)\./.exec(a.id)
       if (decl === null && exact !== null) decl = `v:${mod.path}#${exact[1]}`
@@ -413,7 +430,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
         decl = inside?.id ?? naming?.id ?? null
       }
       const kind = /^a:realm\.\d+$/.test(a.id) ? "realm" : reliance !== undefined ? "realm-reliance" : exact !== null ? "exact-boundary" : a.k
-      const id = addRegister({ id: a.id, kind, statement: a.note, scope: decl === null ? "module" : "declaration", source: a.span === undefined ? null : { file: tsPath(layout.sourceRoot, a.span.file), line: a.span.line, column: a.span.column } }, mod.path, decl)
+      const id = addRegister({ id: registerIdOf(mod.path, a.id), kind, statement: a.note, scope: decl === null ? "module" : "declaration", source: a.span === undefined ? null : { file: tsPath(layout.sourceRoot, a.span.file), line: a.span.line, column: a.span.column } }, mod.path, decl)
       if (kind === "realm") {
         // Module-wide: a single register row lists the modules; the per-module
         // source location of the first one is kept (every module carries it).
