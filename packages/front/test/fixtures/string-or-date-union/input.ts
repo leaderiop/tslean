@@ -163,3 +163,8 @@ export function castNarrow(x: DateInput): number {
 export function castDown(x: DateInput): number {
   return (x as string).length
 }
+
+/** The checker lists the `Date` before the match array: the `Date` is still not the one object member. */
+export function dateBeforeArray(x: DateInput | RegExpMatchArray): boolean {
+  return typeof x === "string"
+}
