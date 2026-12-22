@@ -835,7 +835,6 @@ function endsInOwner(tokens, k) {
 /** Whether the member chain that starts at `tokens[k]` ends in the name `owner`; calls and indexes inside the chain are skipped. */
 function startsOwnerChain(tokens, k) {
   let last = tokens[k]
-  if (last?.type !== "id") return false
   for (;;) {
     k++
     if (isPunct(tokens[k], "(") || isPunct(tokens[k], "[")) { k = closingIndex(tokens, k); last = undefined; continue }
@@ -862,7 +861,7 @@ function comparedWithOwner(tokens, k) {
 
 /** The alias literals that are a `case` of the `switch` at `tokens[k]`, when its subject ends in `owner`. */
 function aliasCases(tokens, k) {
-  if (tokens[k].type !== "id" || tokens[k].text !== "switch" || isPropName(tokens, k) || !isPunct(tokens[k + 1], "(")) return []
+  if (tokens[k].type !== "id" || tokens[k].text !== "switch") return []
   const close = closingIndex(tokens, k + 1)
   if (!endsInOwner(tokens, close - 1) || !isPunct(tokens[close + 1], "{")) return []
   const out = []
