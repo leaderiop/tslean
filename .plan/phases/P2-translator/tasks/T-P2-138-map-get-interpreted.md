@@ -47,6 +47,9 @@ touches:
   - ".reports/tsl/drt/divergences.json"
   - "packages/translate/test/tuples.test.ts"
   - "packages/translate/test/unknown-record-entries.test.ts"
+  - "packages/tsir/test/fixtures/mutation-catalogue/catalogue.golden.json"
+  - "packages/translate/test/mutation-emit-facade.test.ts"
+  - "packages/front/test/collection-constructors.test.ts"
 kpis: [TSL-C3]
 adrs: [ADR-EL-012]
 evidence: []
