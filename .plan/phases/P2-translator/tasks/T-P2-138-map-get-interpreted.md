@@ -3,9 +3,9 @@ id: T-P2-138
 title: "Interpret Map#get through the library instead of an opaque external, and drop the MapGetSpec hypothesis of the GroupByHead theorems"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf122-impl-T-P2-138
+claimed_at: 2026-12-22T03:10:12Z
 size: S
 priority: normal
 depends_on: [T-P2-31]
@@ -28,6 +28,7 @@ touches:
 kpis: [TSL-C3]
 adrs: [ADR-EL-012]
 evidence: []
+ccr: CCR-EL-354
 ---
 
 # T-P2-138 — Interpret `Map#get`, drop `MapGetSpec`

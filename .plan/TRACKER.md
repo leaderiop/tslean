@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 26 |
-| `claimed` | 6 |
+| `todo` | 25 |
+| `claimed` | 7 |
 | `in-progress` | 0 |
 | `blocked` | 7 |
 | `needs-human` | 0 |
@@ -317,7 +317,7 @@ Sizes: S = 183, M = 236, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-135](phases/P2-translator/tasks/T-P2-135-front-mutation-area-ownership-local.md) | Front mutation area ownership-local: ownership/local.ts reaches a strict full-denominator score ≥ 80 on a cold narrowed run (T-P2-64 area 14 of 14) | front | L |  | T-P2-95, T-P2-109, T-P2-120, T-P2-121, T-P2-156 |  | `claimed` | wf81-impl-T-P2-135 |
 | [T-P2-136](phases/P2-translator/tasks/T-P2-136-mutation-skip-list-template-titles.md) | Step 65's skip-list consistency check accepts the exact names of tests whose title is a template literal with substitutions | process | S |  | — |  | `done` | wf51-impl-T-P2-136 |
 | [T-P2-137](phases/P2-translator/tasks/T-P2-137-scale-sweep-bound-under-instrumentation.md) | The 10,000-interface scale-sweep test holds its linearity bound in front's instrumented mutation dry run | process | S |  | — |  | `done` | wf51-impl-T-P2-137 |
-| [T-P2-138](phases/P2-translator/tasks/T-P2-138-map-get-interpreted.md) | Interpret Map#get through the library instead of an opaque external, and drop the MapGetSpec hypothesis of the GroupByHead theorems | translate | S |  | T-P2-31 |  | `todo` | — |
+| [T-P2-138](phases/P2-translator/tasks/T-P2-138-map-get-interpreted.md) | Interpret Map#get through the library instead of an opaque external, and drop the MapGetSpec hypothesis of the GroupByHead theorems | translate | S |  | T-P2-31 |  | `claimed` | wf122-impl-T-P2-138 |
 | [T-P2-139](phases/P2-translator/tasks/T-P2-139-splice-rebinding.md) | Rebind Array#splice on an owned local builder: a Lean model of splice's clamping, a REBINDINGS row, TSL-E313 narrowed | translate | M |  | T-P2-31 |  | `done` | wf85-impl-T-P2-139 |
 | [T-P2-140](phases/P2-translator/tasks/T-P2-140-builders-in-lambda-bodies.md) | Admit owned local builders declared inside a lambda body (its own frame), as T-P2-31 admits them in a function body | translate | S |  | T-P2-31, T-P2-139 |  | `done` | wf90-impl-T-P2-140 |
 | [T-P2-141](phases/P2-translator/tasks/T-P2-141-front-dry-run-coverage-transport.md) | Front's mutation dry run hands its per-test coverage to Stryker within V8's JSON limit (T-P2-121 blocker) | front | M |  | — |  | `done` | wf58-impl-T-P2-141 |
