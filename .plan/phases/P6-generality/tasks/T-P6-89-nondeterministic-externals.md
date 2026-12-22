@@ -31,6 +31,7 @@ touches:
   - "packages/front/test/effects-trust.test.ts"
   - "packages/translate/test/constant-calls-function.test.ts"
   - "packages/translate/test/fixtures/constant-calls-function/library-impure/input.ts"
+  - "packages/front/test/fixtures/external-and-callback-mutation/input.ts"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
