@@ -3,12 +3,12 @@ id: T-PIPE-EXIT
 title: "Close PIPE: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: PIPE
 lane: process
-status: claimed
+status: blocked
 owner: wf122-impl-T-PIPE-EXIT
 claimed_at: 2026-12-22T03:09Z
 size: S
 priority: normal
-depends_on: [T-PIPE-01, T-PIPE-02, T-PIPE-03, T-PIPE-04, T-PIPE-05, T-PIPE-06, T-PIPE-07, T-PIPE-08, T-PIPE-09, T-PIPE-10, T-PIPE-11]
+depends_on: [T-PIPE-01, T-PIPE-02, T-PIPE-03, T-PIPE-04, T-PIPE-05, T-PIPE-06, T-PIPE-07, T-PIPE-08, T-PIPE-09, T-PIPE-10, T-PIPE-11, T-PIPE-12]
 human_gate: null
 touches:
   - ".tasks/reports/PIPE-exit.md"
@@ -96,3 +96,9 @@ D-01 §6 requires each epic exit to show, with commands, that the deepening happ
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-22T03:21Z · wf122-impl-T-PIPE-EXIT · in-progress → blocked
+- Blocked by: **T-PIPE-12** (C07.16, filed in this commit). Unblocks when it is `done`.
+- Why: D-12 L1 (one spawner) does not hold. `scripts/run-check.mjs:642`, `scripts/tsl-census-e2e.mjs:389` and `scripts/dpg1-pack.mjs:77` run the resolved `lake` outside the toolchain module, and check step 82 passes on them. This task may not change code (Pitfalls).
+- Every command listed in Instructions step 2 was run; the measurements and the draft report are on the branch `tsl/T-PIPE-EXIT-pipe-exit`.
+- Next: after T-PIPE-12 merges, rebase the branch, re-run the exit checks, finish the report.
