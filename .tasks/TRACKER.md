@@ -6,7 +6,7 @@
 
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 0 | 1 | 0 | 0 | 0 | 0 | 46 | 0 | 47 | 96 % |
+| [TRK](epics/TRK/README.md) | 3 | 0 | 0 | 1 | 0 | 0 | 46 | 0 | 50 | 92 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 38 | 0 | 38 | 100 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
@@ -19,15 +19,17 @@
 | [CHK](epics/CHK/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 48 | 0 | 48 | 100 % |
 | [OUT](epics/OUT/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 27 | 0 | 27 | 100 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 0 | 1 | 0 | 0 | 0 | 0 | 263 | 0 | 264 | 99 % |
+| **all** | 3 | 0 | 0 | 1 | 0 | 0 | 263 | 0 | 267 | 99 % |
 
-Sizes: S = 159, M = 82, L = 23 · remaining effort ≈ 1.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 162, M = 82, L = 23 · remaining effort ≈ 3 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root) outside the append-only and regenerated files (PROTOCOL §8) and the shared hubs within their cap (§8.1: fewer than 2 active holders, none of them and not the candidate listing it in `hub_exclusive`), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-_None._
+| ID | Task | Pri | Size | Lane | Fulfils |
+|---|---|---|---|---|---|
+| [T-TRK-49](epics/TRK/tasks/T-TRK-49-one-owner-alias-site.md) | No source outside `builtins/ref.ts` compares a canonical built-in owner with a `Readonly*` spelling, and check-step 83 refuses one |  | S | front | — |
 
 Shared hubs (PROTOCOL §8.1), active holders in either root:
 
@@ -40,7 +42,9 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 
 > `.plan` tasks that `.tasks` work depends on and that are not done.
 
-_None._
+| .plan task | Status | Owner | Waiting |
+|---|---|---|---|
+| T-P6-60 | `claimed` | wf128-impl-T-P6-60 | T-TRK-47, T-TRK-48 |
 
 ## 4. Fulfils ledger
 
@@ -150,7 +154,7 @@ _None._
 | C02.5 | Each declaration is emitted up to three times (module emission, `oracle.ts#translatorRefu… | T-REF-01 (`done`), T-OUT-01 (`done`) | closed |
 | C03.1 | Facts about built-ins sit in about 19 tables across front-end lowering, four ownership pa… | T-FLOW-11 (`done`), T-BLT-01 (`done`), T-BLT-02 (`done`), T-BLT-03 (`done`), T-BLT-04 (`done`), T-BLT-07 (`done`), T-BLT-11 (`done`) | closed |
 | C03.2 | At least six places parse model id strings by hand: regexes such as `(?:Readonly)?Array#p… | T-BLT-01 (`done`), T-BLT-05 (`done`), T-BLT-07 (`done`), T-BLT-09 (`done`), T-BLT-17 (`done`) | closed |
-| C03.3 | Owner aliases (Array/ReadonlyArray, Set/ReadonlySet, Map/ReadonlyMap, Object/ObjectConstr… | T-BLT-01 (`done`) | closed |
+| C03.3 | Owner aliases (Array/ReadonlyArray, Set/ReadonlySet, Map/ReadonlyMap, Object/ObjectConstr… | T-TRK-49 (`todo`), T-BLT-01 (`done`) | open |
 | C03.4 | `ELEMENT_CALLBACKS` and `FOLD_CALLBACKS` match on the member name only and ignore the own… | T-BLT-02 (`done`) | closed |
 | C03.5 | Constructors sit outside the registry. `lib:es/Map#constructor` is created in `lower/expr… | T-BLT-08 (`done`) | closed |
 | C03.6 | The front end's shape checks (`unmodelledCallShape`, `typedShapeRejection`) and the trans… | T-BLT-03 (`done`), T-BLT-06 (`done`), T-BLT-07 (`done`), T-BLT-18 (`done`), T-BLT-19 (`done`), T-RUN-05 (`done`) | closed |
@@ -206,7 +210,7 @@ _None._
 | C04.10 | Gate wording and one name. D-04's deletion grep (`SENTINEL_SPELLINGS\ | T-VAL-09 (`done`) | closed |
 | C05.1 | A `var` reference to another module's declaration is printed unqualified through `refLean… | T-NAME-01 (`done`) | closed |
 | C05.2 | `layout.ts` holds a module-global `leanRoot` that `namespacePrefix`, `isEmitterVocabulary… | T-NAME-01 (`done`) | closed |
-| C05.3 | Callers re-spell qualified names by hand (`oracle.ts:448,470`; `sourcemap.ts:145,154`). `… | T-NAME-01 (`done`), T-OUT-02 (`done`), T-OUT-05 (`done`), T-OUT-09 (`done`), T-OUT-10 (`done`) | closed |
+| C05.3 | Callers re-spell qualified names by hand (`oracle.ts:448,470`; `sourcemap.ts:145,154`). `… | T-TRK-47 (`todo`), T-NAME-01 (`done`), T-OUT-02 (`done`), T-OUT-05 (`done`), T-OUT-09 (`done`), T-OUT-10 (`done`) | open |
 | C05.4 | Callers must keep a naming call order (`withEmissionNames` → `declarationNames` on the re… | T-NAME-01 (`done`) | closed |
 | C05.5 | `types.leanName` is a pure pass-through to `mangleIdent`, and `declName` has its own `ᵤXX… | T-NAME-01 (`done`) | closed |
 | C05.6 | `backward.ts` is a dormant second emitter with a third naming scheme (unmangled `def ${fn… | T-OUT-03 (`done`) | closed |
@@ -331,9 +335,9 @@ _None._
 | C10.24 | **Decision drift (structural; no wrong output).** D-05 Decision 6 says "No test builds a … | T-FLOW-37 (`done`) | closed |
 | C11.1 | Four ownership helpers decide differently which subexpressions pass a value through: `isA… | T-FLOW-10 (`done`), T-SRC-03 (`done`), T-SRC-04 (`done`) | closed |
 | C11.2 | The set of primitive type kinds is declared four times. | T-SRC-02 (`done`) | closed |
-| C11.3 | TSIR alias, record and field lookups are duplicated: `exact.ts` (`unaliased`, `recordOf`,… | T-SRC-01 (`done`), T-SRC-02 (`done`) | closed |
+| C11.3 | TSIR alias, record and field lookups are duplicated: `exact.ts` (`unaliased`, `recordOf`,… | T-TRK-48 (`todo`), T-SRC-01 (`done`), T-SRC-02 (`done`) | open |
 | C11.4 | The helpers disagree, so programs are refused more often than needed. Example: `const t =… | T-SRC-04 (`done`) | closed |
-| C11.5 | Gap against D-10's "one alias resolver (`decls.ts`)" (behaviour-preserving). Two hand-wri… | T-SRC-05 (`done`) | closed |
+| C11.5 | Gap against D-10's "one alias resolver (`decls.ts`)" (behaviour-preserving). Two hand-wri… | T-TRK-48 (`todo`), T-SRC-05 (`done`) | open |
 | C11.6 | An alias walk with a depth cut-off survives (a looser type, not an unsound translation). … | T-SRC-05 (`done`) | closed |
 | C11.7 | Gate wording. The deletion `rg` of T-SRC-EXIT (`valueFlow | T-SRC-05 (`done`) | closed |
 
@@ -341,7 +345,7 @@ _None._
 
 > wave(t) = 0 without `.tasks` dependencies, else 1 + the highest wave among them. `.plan` dependencies appear under External waits.
 
-- **W0** — T-TRK-01 ✓, T-TRK-02 ✓, T-TRK-04 ✓, T-TRK-05 ✓, T-TRK-07 ✓, T-TRK-11 ✓, T-TRK-17 ✓, T-TRK-36 ✓, T-TRK-37 ✓, T-TRK-38 ✓, T-TRK-39 ✓, T-TRK-42 ✓, T-TRK-43 ✓, T-TRK-44 ✓, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04 ✓, T-BUG-05 ✓, T-FLOW-15 ✓, T-FLOW-37 ✓, T-PIPE-01 ✓, T-CHK-35 ✓, T-SRC-01 ✓
+- **W0** — T-TRK-01 ✓, T-TRK-02 ✓, T-TRK-04 ✓, T-TRK-05 ✓, T-TRK-07 ✓, T-TRK-11 ✓, T-TRK-17 ✓, T-TRK-36 ✓, T-TRK-37 ✓, T-TRK-38 ✓, T-TRK-39 ✓, T-TRK-42 ✓, T-TRK-43 ✓, T-TRK-44 ✓, T-TRK-47, T-TRK-48, T-TRK-49, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04 ✓, T-BUG-05 ✓, T-FLOW-15 ✓, T-FLOW-37 ✓, T-PIPE-01 ✓, T-CHK-35 ✓, T-SRC-01 ✓
 - **W1** — T-TRK-06 ✓, T-TRK-08 ✓, T-TRK-13 ✓, T-TRK-18 ✓, T-TRK-40 ✓, T-TRK-45 ✓, T-BUG-03 ✓, T-BUG-06 ✓, T-REF-01 ✓, T-BLT-01 ✓, T-PIPE-02 ✓
 - **W2** — T-TRK-24 ✓, T-BUG-EXIT ✓, T-FLOW-01 ✓, T-REF-EXIT ✓, T-VAL-01 ✓, T-PIPE-03 ✓, T-CLAIM-01 ✓
 - **W3** — T-TRK-33 ✓, T-FLOW-02 ✓, T-BLT-04 ✓, T-VAL-02 ✓, T-CHK-01 ✓, T-SRC-02 ✓
@@ -399,9 +403,9 @@ _None._
 
 ## 7. Critical path
 
-> Longest open chain by size weight: **1.5 agent-days** (★ in the tables).
+> Longest open chain by size weight: **2 agent-days** (★ in the tables).
 
-T-TRK-EXIT
+T-TRK-47 → T-TRK-EXIT
 
 ## 8. Epics
 
@@ -455,7 +459,10 @@ T-TRK-EXIT
 | [T-TRK-44](epics/TRK/tasks/T-TRK-44-drt-mutation-report-regenerated-class.md) | Record the DRT mutation report (`.reports/tsl/drt/mutation.json`, generator `scripts/drt-mutation.mjs`, gate check-step 86) in the D-11 regenerated class, or rule it out, by a superseding decision | `done` | wf124-impl-T-TRK-44 | S |  | W0 | — | D-11, D-14 | T44 | — |
 | [T-TRK-45](epics/TRK/tasks/T-TRK-45-drt-mutation-report-gate-content.md) | Make `drt-mutation.mjs --check-fresh` (check-step 86) refuse a partial, non-default or failed DRT mutation report, and make `--only` refuse the default `--out` | `done` | wf128-impl-T-TRK-45 | M |  | W1 | T-TRK-44, T-P2-138 | D-11, D-14 | T45 | — |
 | [T-TRK-46](epics/TRK/tasks/T-TRK-46-check-default-no-stryker.md) | A plain `pnpm check` starts no Stryker while D-21 defers mutation: the default profile skips what the `ci` profile skips | `done` | wf126-impl-T-TRK-46 | S |  | W51 | T-PIPE-12 | D-21 | T46 | — |
-| [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `claimed` | wf130-impl-T-TRK-EXIT | M |  | W54 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24, T-TRK-25, T-TRK-26, T-TRK-27, T-TRK-28, T-TRK-29, T-TRK-30, T-TRK-31, T-TRK-32, T-TRK-33, T-TRK-34, T-TRK-35, T-TRK-36, T-TRK-37, T-TRK-38, T-TRK-39, T-TRK-40, T-TRK-41, T-TRK-42, T-TRK-43, T-TRK-44, T-TRK-45, T-TRK-46 | D-01, D-10, D-11, D-12 | — | — |
+| [T-TRK-47](epics/TRK/tasks/T-TRK-47-one-id-parser-again.md) ★ | No source outside `ids.ts` parses a TSIR id by hand, and a guard test keeps it so | `todo` | — | S |  | W0 | T-P6-60 | D-05, D-10 | C05.3 | — |
+| [T-TRK-48](epics/TRK/tasks/T-TRK-48-one-declaration-lens-again.md) | The record and alias lookups that grew back outside `decls.ts` read the declaration lens, and a guard test keeps it so | `todo` | — | S |  | W0 | T-P6-60 | D-09, D-10 | C11.3, C11.5 | — |
+| [T-TRK-49](epics/TRK/tasks/T-TRK-49-one-owner-alias-site.md) | No source outside `builtins/ref.ts` compares a canonical built-in owner with a `Readonly*` spelling, and check-step 83 refuses one | `todo` | — | S |  | W0 | — | D-03 | C03.3 | — |
+| [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `blocked` | wf130-impl-T-TRK-EXIT | M |  | W54 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24, T-TRK-25, T-TRK-26, T-TRK-27, T-TRK-28, T-TRK-29, T-TRK-30, T-TRK-31, T-TRK-32, T-TRK-33, T-TRK-34, T-TRK-35, T-TRK-36, T-TRK-37, T-TRK-38, T-TRK-39, T-TRK-40, T-TRK-41, T-TRK-42, T-TRK-43, T-TRK-44, T-TRK-45, T-TRK-46, T-TRK-47, T-TRK-48, T-TRK-49 | D-01, D-10, D-11, D-12 | — | — |
 
 ### [BUG — Confirmed bugs](epics/BUG/README.md)
 

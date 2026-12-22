@@ -3,12 +3,12 @@ id: T-TRK-EXIT
 title: "Close the programme: re-run the architecture review over the touched areas and prove every finding closed"
 phase: TRK
 lane: process
-status: claimed
+status: blocked
 owner: wf130-impl-T-TRK-EXIT
 claimed_at: 2026-12-22T22:14Z
 size: M
 priority: normal
-depends_on: [T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24, T-TRK-25, T-TRK-26, T-TRK-27, T-TRK-28, T-TRK-29, T-TRK-30, T-TRK-31, T-TRK-32, T-TRK-33, T-TRK-34, T-TRK-35, T-TRK-36, T-TRK-37, T-TRK-38, T-TRK-39, T-TRK-40, T-TRK-41, T-TRK-42, T-TRK-43, T-TRK-44, T-TRK-45, T-TRK-46]
+depends_on: [T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24, T-TRK-25, T-TRK-26, T-TRK-27, T-TRK-28, T-TRK-29, T-TRK-30, T-TRK-31, T-TRK-32, T-TRK-33, T-TRK-34, T-TRK-35, T-TRK-36, T-TRK-37, T-TRK-38, T-TRK-39, T-TRK-40, T-TRK-41, T-TRK-42, T-TRK-43, T-TRK-44, T-TRK-45, T-TRK-46, T-TRK-47, T-TRK-48, T-TRK-49]
 human_gate: null
 touches:
   - ".tasks/reports/FINAL.md"
@@ -120,3 +120,13 @@ None. This is a process task; its interface is the report.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-22T22:45Z · wf130-impl-T-TRK-EXIT · in-progress → blocked
+- Did: re-ran a code-level proof for each of the 273 findings of `.tasks/FINDINGS.md` on `main` `d0e3fd07f`. Four closed findings have grown back in code that later tasks added, so §6(a) of this task applies:
+  - **C05.3** (hand parses of TSIR ids): 10 sources outside `ids.ts`. Filed as **T-TRK-47**.
+  - **C11.3, C11.5** (record and alias lookups outside `decls.ts`): 5 sources; D-09's own `grep` prints a second `recordOf`. Filed as **T-TRK-48**.
+  - **C03.3** (owner aliases outside `ref.ts`): 2 dead comparisons, already noted in `BLT-exit.md` §5.3. Filed as **T-TRK-49**.
+- No wrong output is known from any of them. They came back because the greps that closed them are not part of `pnpm check`; each filed task adds a guard.
+- Blocker: T-TRK-47, T-TRK-48, T-TRK-49. Unblocking condition: all three `done` (T-TRK-47 and T-TRK-48 wait on T-P6-60).
+- Evidence: the draft `.tasks/reports/FINAL.md` on branch `tsl/T-TRK-EXIT-programme-exit`, which holds every command and output, the decision tables and the re-walk.
+- Next: rebase the branch, re-run every proof on the new `main`, then write §7 and the HTML report. The reviewer re-runs every §2 command.
