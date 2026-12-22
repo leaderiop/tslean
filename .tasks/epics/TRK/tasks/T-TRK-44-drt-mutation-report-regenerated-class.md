@@ -99,5 +99,5 @@ A decision `D-22` says whether `.reports/tsl/drt/mutation.json` is a D-11 regene
 - Deviations:
   1. **No agent panel met.** The Deliverables ask for a panel ruling with its record; this agent had no tool to convene one. D-22 says so (`decided_by`, "Panel record"). The ruling keeps the status quo and relaxes no gate. The reviewer judges it independently, or asks the orchestrator for a panel.
   2. D-22 supersedes nothing: the class was not extended, so D-11 and D-14 stand.
-- Open: T-P2-138 (claimed) lists `lean/TsLeanCorpus/**` but not the report. If its corpus text changes, step 86 fails and its owner must amend its `touches` and run the generator (D-22 M2, M3). Its task file was not edited here.
+- Open: T-P2-138 (claimed) amended its `touches` with the report on `main` (65792e70f) while this task ran. Under D-22 it holds the report exclusively and its implementer runs the generator once (M2, M3). Its task file was not edited here.
 - Next: reviewer, solo (§7 exception (a), §9 step 5).

@@ -32,7 +32,7 @@ T-RUN-07 added check-step 86 (`scripts/check-steps/86-drt-mutation-fresh.mjs`, `
 | 2. An offline in-repo generator within `pnpm check`'s budget | **fails** | It is offline and in the repository, but a full run (600 mutants) took about 4 h at `--jobs 3` (T-RUN-07) and about 2 h 15 min at `--jobs 6` (T-RUN-EXIT). |
 | 3. A `pnpm check` gate that fails when it is stale | **partial** | Step 86 compares only the `corpus` digest: `lean/TsLeanCorpus/Apps/*.lean`, the synthetic backward program's sources and its generated Lean. It does not see a hand-edited total, or a change of the mutant list, the `EQUIVALENT` register, the DRT harness or `lean/TsLean/**`. |
 
-Demand is low. Of the open tasks in both roots, one (T-P2-138) lists `lean/TsLeanCorpus/**`, and none lists the report.
+Demand is low. Of the open tasks in both roots, one (T-P2-138) lists `lean/TsLeanCorpus/**`; it added the report to its `touches` the same day (65792e70f).
 
 ## Options considered
 
@@ -75,7 +75,7 @@ The task file asks for a ruling by an agent panel. The implementer had no tool t
 
 - PROTOCOL §8 gains a note under the regenerated-artifacts table, and `.tasks/README.md` names the exclusion. The `REGENERATED` comment in `scripts/check-plan.mjs` points here; the list stays at seven globs.
 - `tests/check-plan.test.ts` pins the exclusion: a shared report needs an ordering edge, and §8 names the report, its generator and step 86.
-- T-P2-138 (claimed) lists `lean/TsLeanCorpus/**` but not the report. If its corpus text changes, its owner amends its `touches` (M2). This decision edits no other task.
+- T-P2-138 (claimed) already lists the report (65792e70f), so it holds it exclusively (M2) and owes the run of M3. This decision edits no other task.
 - No spec, ADR or CCR change: merge gate 54 already describes step 86.
 
 ## Verification
